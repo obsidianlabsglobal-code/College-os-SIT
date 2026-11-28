@@ -875,3 +875,5 @@ Claimed by cc: PL-005
   - migrate ×2 + seed, lint, typecheck and build passed;
   - 199/199 PostgreSQL and unit tests, 78/78 Chromium (including the student layout sweep, which now covers /learning), 1/1 tutor.
 - Screenshots at 390 and 1366 are in [evidence/learning-2026-11-28](evidence/learning-2026-11-28/).
+
+Claimed by codex: Student Life · personal learning, rows PL-004, PL-006, PL-008
