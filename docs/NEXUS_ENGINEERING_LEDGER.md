@@ -851,3 +851,13 @@ Request to integration lines, status:
 - The scheduled transport worker and the NEXUS Driver phone checks are waiting on an approved pilot host, and paid workers are not authorized.
 
 Claimed by codex: CR-018, CR-019
+
+## Pre-pilot security review — first pass
+
+Reviewed combined branch `ddada8c`. This pass traced the HTTP route entry points, inventoried the server-action handlers and followed the specific push and profile findings into their services. The remaining action-to-SQL paths still require an individual pass. New deliberately failing tests are isolated on `codex/prepilot-security-review` and use fictional local data only.
+
+- Request to integration: **High — unrestricted push destination.** `app/actions/push.ts:7–16`, `lib/push.ts:38–46,59–74`. A signed-in member can persist any HTTPS destination and the service later attempts delivery when it wakes that member. Require approved push-provider origins both at subscription and delivery, reject redirects, and cap send time and retry volume. `tests/security-review-privacy.test.ts` confirms that a fictional unapproved host is accepted into storage. No outgoing request was made.
+- Request to cc/pilot-access: **Medium — revoked classmate profile remains readable.** `lib/student-life.ts:71–82`, `lib/institution.ts:57–61`. The profile read checks the viewer's active role and shared roster, but a management role revocation can leave the subject roster in place. Require active subject student membership and a current shared roster in a switched-on department before rendering classmate or faculty-shared details. The local regression receives the revoked student's fictional profile.
+- Request to cc/pilot-access: **Medium — group roster retains a former student's name and account ID.** `lib/student-life.ts:13–23,45–55`. The caller must be enrolled, but the members aggregation reads inactive members. Filter active student membership and the current offering roster in both the projection and capacity calculation. Keep the privacy preference filter. The local regression sees the former member in the result.
+
+Earlier transport privacy and authorization requests are in the independent transport review at `9a45301`. They remain open pending a fresh denial run against Dot's corrections. Rate-limit and log-retention acceptance also needs runtime evidence from the chosen proxy and log configuration, particularly for public verification traffic and email values carried in login URLs.
