@@ -29,7 +29,7 @@ test("only a teacher of the course sees its class list, with each student's late
       VALUES ($1,$2,$2,$3,$4,$5,$6,tstzrange(now()-interval '9 days 3 hours',now()-interval '9 days 2 hours','[)'),'conducted',2,$5,now())`,
       [f.institution, session, f.offering, f.section, riya.account, room]);
     // A correction: revision 1 marked her absent, revision 2 present. Only the latest counts.
-    await owner.query("INSERT INTO class_attendance_revision (institution_id,session_id,revision,actor_id) VALUES ($1,$2,1,$3),($1,$2,2,$3)", [f.institution, session, riya.account]);
+    await owner.query("INSERT INTO class_attendance_revision (institution_id,session_id,revision,actor_id,reason) VALUES ($1,$2,1,$3,NULL),($1,$2,2,$3,'Marked present after checking the lab register')", [f.institution, session, riya.account]);
     await owner.query("INSERT INTO class_attendance_mark VALUES ($1,$2,1,$3,'absent'),($1,$2,2,$3,'present')", [f.institution, session, asha.id]);
     const after = (await classRoster(riya, f.offering))!;
     const now = after.members.find(m => m.id === asha.id)!;
