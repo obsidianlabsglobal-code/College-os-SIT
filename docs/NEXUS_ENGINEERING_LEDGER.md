@@ -906,3 +906,9 @@ Claimed by cc: PL-005
 
 Claimed by cc: PL-008 (practice quizzes)
 Claimed by cc: PL-004 (study planning)
+Request to Dot: design spec and board now in docs/design/ (TOKENS_AND_SCREENS.md and screen-board.html, open the board in a browser). No sign-in needed.
+
+Claimed by cc: SA-006 (attendance exceptions)
+Claimed by cc: SA-007 (eligibility with approved exceptions)
+Claimed by cc: FC-030 (mentor view, continuing the earlier claim)
+Claimed by cc: DH-008 (HOD view of draft timetable clashes)
