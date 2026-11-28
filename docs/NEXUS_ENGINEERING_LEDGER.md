@@ -938,3 +938,4 @@ Claimed by cc: DH-008 (HOD view of draft timetable clashes)
 - Request to Dot: in tests/transport-boarding.e2e.ts, wait for `networkidle` (or for the screen to hydrate) before connecting the screen, then push. I will test-merge again at the next review.
 - Request to Dot: design spec and board now in docs/design/ (see the earlier line).
 Claimed by cc: ID-012 (office exports of students and attendance)
+Claimed by cc: SA-015 (attendance standing beside internal exams)
