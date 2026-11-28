@@ -818,3 +818,5 @@ Observed at 5014253, fresh local PostgreSQL in CI order, with the transport test
 - Setup now loads Dot's transport demo seed (`NEXUS_TRANSPORT_DEMO_SEED=1`) and starts the app with `NEXUS_TRANSPORT_SIMULATION_ENABLED=true`, for the demo only.
 - `tests/demo/dec2.rehearsal.ts` has step 0 for this. The full rehearsal passed on a fresh demo database at about 11:17 UTC (1/1).
 Claimed by codex: CR-017
+
+CR-017 implemented on `codex/mentors-research` from audit `a7316dd`, migration 090. Faculty submit their expertise for office review. Only approved and current mentors appear to students. Contact messages and outcomes remain between the two parties. Local verification on fresh PostgreSQL: 155 service/unit passes, mentor browser journey passed within 58 Chromium passes, 10 preview skips, one existing timetable overflow at 320 px, and one passing tutor test. Lint, typecheck, production build and six axe scans passed. [Evidence](evidence/mentor-discovery-20261128/README.md).
