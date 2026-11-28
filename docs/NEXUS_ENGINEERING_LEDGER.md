@@ -820,3 +820,32 @@ Observed at 5014253, fresh local PostgreSQL in CI order, with the transport test
 Claimed by codex: CR-017
 
 CR-017 implemented on `codex/mentors-research` from audit `a7316dd`, migration 090. Faculty submit their expertise for office review. Only approved and current mentors appear to students. Contact messages and outcomes remain between the two parties. Local verification on fresh PostgreSQL: 155 service/unit passes, mentor browser journey passed within 58 Chromium passes, 10 preview skips, one existing timetable overflow at 320 px, and one passing tutor test. Lint, typecheck, production build and six axe scans passed. [Evidence](evidence/mentor-discovery-20261128/README.md).
+
+### 18:00 IST integration review (28 Nov, 12:30 UTC)
+Branches fetched: `cc/pilot-access` and `dot/transport`, which were already in the audit branch (no new commits since 00191bf), and `codex/mentors-research`, which is new. There are no open PRs into the audit branch.
+
+Review of `codex/mentors-research` (CR-017):
+- Migration 090 is inside the 090–099 range. Codex touched only its own files plus the mentoring page mount and shared docs.
+- Every write first takes a FOR SHARE lock on the caller's active membership.
+- Approval is revision-checked.
+- A contact request needs a published listing and a current faculty member; its uniqueness constraint covers pending requests only.
+- Reads are tenant-scoped and only the two parties see a contact request.
+- Denial tests cover: wrong role, other tenant, stale revision, another teacher deciding, duplicate concurrent requests, and requesting after a withdrawal.
+- Its e2e test uses its own client and doesn't end the shared pool.
+- Nothing was sent back.
+
+Codex's branch was rebased locally onto 9dec17d. Ledger conflicts were append-only, kept from both sides; the generated matrix and test-run files were regenerated.
+
+Observed: fresh local PostgreSQL in CI order at 4e81916, with transport local-test env:
+- migrate ×2 + seed, lint, typecheck and build passed;
+- 198/198 PostgreSQL and unit tests, 77/77 Chromium, 1/1 tutor.
+
+Merged into `audit/nexus-engineering-audit` by fast-forward; main untouched.
+
+Matrix: 136 tested, 91 partial, 236 missing, 8 unverified, 13 blocked (484 rows).
+
+Request to integration lines, status:
+- Bus delay: delivered as FC-030 notes for teachers; marks are not changed.
+- Dock order: done.
+- Post-approval routing to /transport: done in app/page.tsx.
+- The scheduled transport worker and the NEXUS Driver phone checks are waiting on an approved pilot host, and paid workers are not authorized.

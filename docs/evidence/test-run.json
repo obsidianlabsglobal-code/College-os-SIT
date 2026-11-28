@@ -1,7 +1,7 @@
 {
- "commit": "5014253406e9d94727b54167fa2e8545393b6160",
+ "commit": "4e8191692d704b469e5c4b4ed80e43ae9ea01572",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-11-28T11:15:55+00:00",
+ "recorded_at": "2026-11-28T12:37:24+00:00",
  "environment": "local fresh PostgreSQL, fictional data, headless Chromium",
  "files": {
   "tests/academic-assistant.test.ts": {
@@ -242,6 +242,14 @@
   },
   "tests/meetings-portfolio.test.ts": {
    "passed": 4,
+   "failed": 0
+  },
+  "tests/mentor-discovery.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/mentor-discovery.test.ts": {
+   "passed": 1,
    "failed": 0
   },
   "tests/notices.test.ts": {
