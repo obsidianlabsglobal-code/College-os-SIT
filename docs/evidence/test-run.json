@@ -1,7 +1,7 @@
 {
- "commit": "34b5d11414f9fcc179960d33fd11b49b7240763c",
+ "commit": "ebb497d0b37800ceb5cefa34a4c15c3d7ad9fd15",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-11-28T13:22:09+00:00",
+ "recorded_at": "2026-11-28T14:30:26+00:00",
  "environment": "local fresh PostgreSQL, fictional data, headless Chromium",
  "files": {
   "tests/academic-assistant.test.ts": {

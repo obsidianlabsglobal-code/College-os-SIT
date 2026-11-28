@@ -898,3 +898,8 @@ Claimed by cc: PL-005
   - 199/199 PostgreSQL and unit tests, 78/78 Chromium, 1/1 tutor, with every test unchanged.
 - **Screenshots:** [evidence/design-v1-2026-11-28](evidence/design-v1-2026-11-28/README.md).
 - Request to Dot: the My bus sheet, the Driver screen layouts and `driver.css` are yours. Please adopt the tokens in `app/tokens.css` (`--accent`, `--danger-solid`, `--warning-solid`, `--font-kannada`) so the override rules in `app/styles.css` can be removed.
+- Merged into `audit/nexus-engineering-audit` on Krishna's instruction ("Merge the restyle first"), by fast-forward. Layout (markup) changes are on hold.
+- Observed: fresh local PostgreSQL in CI order at ebb497d:
+  - migrate ×2 + seed, lint, typecheck and build passed;
+  - 199/199 PostgreSQL and unit tests, 78/78 Chromium, 1/1 tutor.
+- Codex check: `codex/mentors-research` is unchanged at 6f4408e (11:33 UTC), so nothing new to merge. CR-017 is already in. The ledger has no Codex security-review findings.
