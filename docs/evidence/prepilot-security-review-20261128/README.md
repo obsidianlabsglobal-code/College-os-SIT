@@ -19,3 +19,12 @@ All server-action families were inventoried. This pass traced session, switch-de
 ## Results on Design v1
 
 Local PostgreSQL regressions observed seven non-transport and four transport denials missing, with six high and five medium findings. The transport conditions were replayed on the integrated baseline. The test runner reports the failed transport parent as well as the individual cases. The ledger separates additional risks from reproduced findings.
+
+## Additional source review
+
+| Area | Checks reviewed | Open evidence |
+| --- | --- | --- |
+| CLUBVERSE event actions | `app/actions/club-events.ts` resolves current workspace and delegates IDs to validated services. `lib/club-events.ts:14–22` binds tenant, club and event with an active actor and event row lock. `app/clubverse/[id]/page.tsx:39–46` derives the event list and officer indicator from the scoped club view before calling the extras query. | Exercise membership changes between the club view and extras read. Complete the individual grant, notice and task paths. |
+| Cases | `lib/cases.ts:33–76,160–226` binds case reads and writes to the resolved tenant and filters the actor by case type. Students and principals receive no staff note content. | Confirm switch policy for existing department cases and retention of resolved cases. |
+| Sports | `lib/sports.ts:13–62` scopes queries to live tenant membership and checks class roster for departmental team eligibility. The published fixture view lists verified players by name to other current campus members (`app/sports/page.tsx:105`). | Confirm the institution's roster publication policy before real records. Narrow the scope or omit names if approval covers only participants and sports staff. |
+| Action logs | Reviewed console statements in `app` and `lib`. Scoped action errors generally report a static label and error code. AURA logs an operation after dispatch validates it against a fixed set. | Provider request and infrastructure logs remain unverified. The console mail exception is reproduced in the ledger. |
