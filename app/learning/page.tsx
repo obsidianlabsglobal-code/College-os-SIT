@@ -1,3 +1,4 @@
+import { LearningAdditions } from "./additions";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "../page-header";
@@ -36,6 +37,8 @@ export default async function MyLearning({ searchParams }: { searchParams: Promi
         </ActionForm>
       </details>
     </section>
+
+    <LearningAdditions actor={current} selected={params.planPage}/>
 
     <section className="panel stack" aria-labelledby="saved-title">
       <h2 id="saved-title">Saved materials</h2>

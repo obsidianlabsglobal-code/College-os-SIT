@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
@@ -17,6 +18,7 @@ export default async function Questions({ searchParams }: { searchParams: Promis
   return <Chrome user={user} current={current} section="/questions">
     <PageHeader title="Question bank" parent={{ href: `/?${query}`, label: "Workspace" }}
       context="Your questions and those shared in departments you teach in. Editing adds a new version; earlier versions are kept." />
+    {departments.length>0 && <p><Link href={`/learning/practice?${query}`}>Manage course practice</Link></p>}
     <section className="panel stack" aria-labelledby="add-title">
       <h2 id="add-title">Add a question</h2>
       {departments.length ? <ActionForm action={planningAction} context={current} operation="question-save" label="Save question">
