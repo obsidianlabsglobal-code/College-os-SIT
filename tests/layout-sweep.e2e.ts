@@ -1,4 +1,4 @@
-// covers: ID-015, DH-008
+// covers: ID-015, DH-008, FC-003
 import "../scripts/environment";
 import { expect, test } from "@playwright/test";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
@@ -8,7 +8,7 @@ import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
 const sizes = { phone: { width: 390, height: 844 }, laptop: { width: 1366, height: 768 }, wide: { width: 1920, height: 1080 } };
 const plan: [string, string, string[], (keyof typeof sizes)[]][] = [
   ["student", "student", ["/", "/timetable", "/transport", "/clubverse", "/notices", "/cases", "/search?q=exam", "/settings", "/learning", "/attendance-exceptions"], ["phone", "laptop"]],
-  ["faculty", "faculty", ["/", "/timetable", "/grading", "/approvals/students", "/facilities"], ["phone", "laptop"]],
+  ["faculty", "faculty", ["/", "/timetable", "/grading", "/approvals/students", "/facilities", `/courses/${f.offering}`], ["phone", "laptop"]],
   ["hod", "hod", ["/", "/cases", "/timetable", "/attendance-exceptions"], ["phone", "laptop", "wide"]],
   ["admin", "admin", ["/", "/admin/pilot-health", "/admin/students", "/facilities", "/cases"], ["phone", "laptop", "wide"]],
 ];
