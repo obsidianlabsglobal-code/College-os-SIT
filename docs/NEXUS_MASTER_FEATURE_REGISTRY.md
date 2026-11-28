@@ -445,8 +445,8 @@ Students, placement and research offices, opted-in mentors, approved alumni and 
 | CR-015 | Application drafts | Prepare required materials for applicant review. | Tested (statement draft) | db/032, lib/careers.ts, lib/opportunities.ts, app/careers, app/opportunities; tests/careers.test.ts, tests/careers.e2e.ts |
 | CR-016 | Application tracking | Track submission, status, deadlines and verified outcome. | Tested | db/032, lib/careers.ts, lib/opportunities.ts, app/careers, app/opportunities; tests/careers.test.ts, tests/careers.e2e.ts |
 | CR-017 | Mentor discovery | Find available mentors by approved expertise and request contact. | Tested | db/090, lib/mentor-discovery.ts, app/mentoring; tests/mentor-discovery.test.ts, tests/mentor-discovery.e2e.ts |
-| CR-018 | Faculty research projects | Publish approved projects and scoped openings. | Proposed | F |
-| CR-019 | Student research teams | Form opt-in teams and manage role-specific access. | Proposed | F |
+| CR-018 | Faculty research projects | Publish approved projects and scoped openings. | Tested | db/091, lib/research-openings.ts, tests/research-openings.test.ts, tests/research-openings.e2e.ts |
+| CR-019 | Student research teams | Form opt-in teams and manage role-specific access. | Tested | db/092, lib/research-teams.ts, tests/research-teams.test.ts, tests/research-teams.e2e.ts |
 | CR-020 | Laboratory access requests | Request facility access under safety and supervision rules. | Tested (students must name a current teacher as supervisor and the office decides; no safety-induction record) | lib/operations.ts, app/facilities; tests/campus-operations.test.ts, tests/campus-operations.e2e.ts |
 | CR-021 | Industry challenges | Receive approved problem briefs and propose solutions. | Proposed | F |
 | CR-022 | Startup ideas | Capture ideas and validate ownership and disclosure choices. | Proposed | F |
