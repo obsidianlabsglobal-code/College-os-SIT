@@ -1,8 +1,6 @@
 import Link from "next/link";
 import { workspaceQuery,type Scope } from "../../lib/scope";
-import { learningWorkspace } from "../../lib/personal-learning";
-import { bankQuestions } from "../../lib/question-bank";
-import { offerings } from "../../lib/assignments";
+import { learningWorkspace,practiceAuthoring } from "../../lib/personal-learning";
 import { ActionForm } from "../forms";
 import { learningAction } from "../actions/personal-learning";
 import styles from "./additions.module.css";
@@ -20,7 +18,7 @@ export async function LearningAdditions({actor,selected}:{actor:Scope;selected?:
   const {goals,plans,practice}=workspace;
   const query=workspaceQuery(actor);
   const teacher=actor.role==="faculty";
-  const [questions,courses]=teacher?await Promise.all([bankQuestions(actor),offerings(actor)]):[[],[]];
+  const {questions,courses}=await practiceAuthoring(actor);
   const goalSelect=(required:boolean)=><label>Goal<select name="goal" required={required} defaultValue="">
     <option value="">{required?"Choose a goal":"No goal"}</option>
     {goals.slice(0,12).map(goal=><option key={goal.id} value={goal.id}>{goal.title}</option>)}
@@ -47,8 +45,8 @@ export async function LearningAdditions({actor,selected}:{actor:Scope;selected?:
     </>}
     <section className="panel stack" aria-labelledby="quiz-practice">
       <h2 id="quiz-practice">Course practice</h2>
-      {teacher&&questions.some(question=>question.mine)&&courses.length>0&&<details><summary>Publish a question for practice</summary>
-        {questions.filter(question=>question.mine).map(question=><details key={question.id}><summary>{question.topic} · v{question.version}</summary>
+      {teacher&&questions.length>0&&courses.length>0&&<details><summary>Publish a question for practice</summary>
+        {questions.map(question=><details key={question.id}><summary>{question.topic} · v{question.version}</summary>
           <ActionForm action={learningAction} context={actor} operation="publish" label="Publish practice question">
             <input type="hidden" name="question" value={question.id}/><input type="hidden" name="version" value={question.version}/>
             <label>Course offering<select name="offering" required defaultValue=""><option value="" disabled>Choose</option>

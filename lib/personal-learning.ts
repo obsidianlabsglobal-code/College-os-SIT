@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { audit, WorkflowError } from "./assignments";
+import { audit, offerings, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
+import { bankQuestions } from "./question-bank";
 import type { Scope } from "./scope";
 
 const title = z.string().trim().min(1).max(140);
@@ -98,4 +99,27 @@ export async function learningWorkspace(scope:Scope,page:number) {
       ORDER BY p.published_at DESC,p.id LIMIT 13 OFFSET $4`,[...args,offset??0]),
   ]);
   return {goals:offset===null?[]:goals?.rows??[],plans:offset===null?[]:plans?.rows??[],practice:offset===null?[]:practice.rows};
+}
+
+/** Scope the existing question bank and offering summaries to current teaching in a switched-on department. */
+export async function practiceAuthoring(scope: Scope) {
+  if (scope.role !== "faculty") return { questions:[],courses:[] };
+  const args=[scope.institution,scope.account,scope.role];
+  const [access,bank,catalog]=await Promise.all([
+    db.query<{offering_id:string;department_id:string}>(`SELECT r.offering_id,c.department_id FROM roster r
+      JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id)
+      JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+      JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id)
+      WHERE r.institution_id=$1 AND r.account_id=$2 AND r.role=$3 AND r.ended_at IS NULL AND d.active
+        AND EXISTS (${member})`,args),
+    bankQuestions(scope),
+    offerings(scope),
+  ]);
+  const courseIds=new Set(access.rows.map(row=>row.offering_id));
+  const departmentIds=[...new Set(access.rows.map(row=>row.department_id))];
+  const allowed=await db.query<{id:string}>(`SELECT id FROM bank_question
+    WHERE institution_id=$1 AND owner_id=$2 AND department_id=ANY($3::uuid[])`,
+    [scope.institution,scope.account,departmentIds]);
+  const questionIds=new Set(allowed.rows.map(question=>question.id));
+  return { questions:bank.filter(question=>question.mine&&questionIds.has(question.id)),courses:catalog.filter(course=>courseIds.has(course.id)) };
 }
