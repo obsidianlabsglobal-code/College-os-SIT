@@ -17,17 +17,19 @@ async function signIn(page: Page, person: string) {
 }
 const fits = async (page: Page, what: string) => expect(await page.evaluate(() => document.documentElement.scrollWidth), what).toBe(390);
 
-test("pilot pages load on slow 3G at phone width", async ({ page }) => {
+test("pilot pages fit a phone (Chromium also uses slow 3G)", async ({ page, browserName }, testInfo) => {
   test.setTimeout(180_000);
   await page.setExtraHTTPHeaders({ "x-forwarded-for": `198.18.${Math.floor(Math.random() * 250) + 1}.${Math.floor(Math.random() * 250) + 1}` });
   await page.setViewportSize({ width: 390, height: 844 });
-  await slow3g(page);
+  // CDP is Chromium-only; the iPhone project still runs the same screens and navigation.
+  if (browserName === "chromium") await slow3g(page);
   for (const [path, heading] of [["/login", "Sign in"], ["/login/code", "Sign in with an email code"]] as const) {
     const started = Date.now();
     await page.goto(path);
     await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible({ timeout: 20_000 });
     expect(Date.now() - started, `${path} on slow 3G`).toBeLessThan(20_000);
     await fits(page, path);
+    if (browserName === "webkit") await page.screenshot({ path: testInfo.outputPath(path === "/login" ? "iphone-sign-in.png" : "iphone-email-code.png"), scale: "css" });
   }
   await page.goto("/join/student");
   await expect(page).toHaveURL(/\/login\/code\?next=/, { timeout: 20_000 });

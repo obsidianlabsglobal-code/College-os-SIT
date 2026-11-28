@@ -9,5 +9,5 @@ const baseURL = "http://127.0.0.1:3000";
 export default defineConfig({
   testDir: "tests/demo", testMatch: "*.rehearsal.ts", workers: 1, timeout: 240000,
   use: { baseURL, launchOptions: process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {} },
-  webServer: { command: "npm run start -- --hostname 127.0.0.1", url: baseURL + "/api/health", reuseExistingServer: true, timeout: 120000 },
+  webServer: { command: process.env.NEXUS_TRANSPORT_SIMULATION_ENABLED === "true" ? "npm run dev -- --hostname 127.0.0.1" : "npm run start -- --hostname 127.0.0.1", url: baseURL + "/api/health", reuseExistingServer: true, timeout: 120000 },
 });

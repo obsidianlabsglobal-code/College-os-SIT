@@ -60,6 +60,9 @@ test("office sets up a fictional route and stops; student saves an eligible choi
     await expect(page.getByRole("region",{name:"Next trip preference"})).toContainText("Fern Square");
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
     await page.screenshot({path:testInfo.outputPath("transport-choice-390.png"),fullPage:true});
+    await page.setViewportSize({width:1366,height:768});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(1366);
+    await page.screenshot({path:testInfo.outputPath("transport-choice-1366.png"),fullPage:true});
     await signIn(page,"replacement","transport");
     await card().getByRole("button",{name:"Mark bus full"}).click();
     await expect(card()).toContainText("Full for new riders");

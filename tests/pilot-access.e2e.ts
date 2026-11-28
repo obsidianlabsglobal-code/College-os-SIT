@@ -8,7 +8,7 @@ import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
 
 const at = (role: string, path: string) => `${path}?institution=${f.institution}&role=${role}`;
 
-test("the office imports a teacher, a new student joins by email code, the teacher approves, and the student accepts the notice", async ({ page }, testInfo) => {
+test("the office imports a teacher, a new student joins by email code, the teacher approves, and the student accepts the notice", async ({ page, browserName }, testInfo) => {
   const tag = randomUUID().slice(0, 6);
   const teacherEmail = `teacher-${tag}@nexus.example.invalid`, studentEmail = `student-${tag}@nexus.example.invalid`;
   const db = new Client({ connectionString: process.env.MIGRATION_DATABASE_URL });
@@ -55,6 +55,10 @@ test("the office imports a teacher, a new student joins by email code, the teach
     await page.getByLabel("6-digit code").fill(await latestCode(studentEmail));
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page.getByRole("heading", { name: "Join as a student" })).toBeVisible();
+    if (browserName === "webkit") {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+      await page.screenshot({ path: testInfo.outputPath("iphone-join-student.png"), scale: "css" });
+    }
     await page.getByLabel("Full name").fill(`Meera Iyer ${tag}`);
     await page.getByLabel("USN").fill(`4SI${tag}`.toUpperCase());
     await page.getByLabel("Semester").fill("3");

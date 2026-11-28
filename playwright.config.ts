@@ -13,7 +13,8 @@ export default defineConfig({
     launchOptions: process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {},
   },
   webServer: {
-    command: "npm run start -- --hostname 127.0.0.1",
+    command: process.env.NEXUS_TRANSPORT_LOCAL_TEST === "1"
+      ? "npm run dev -- --hostname 127.0.0.1" : "npm run start -- --hostname 127.0.0.1",
     url: "http://127.0.0.1:3000/api/health",
     reuseExistingServer: !process.env.CI,
     timeout: 120000,

@@ -1,3 +1,4 @@
+import { transportBoardingSecret } from "./test-environment";
 import {createHash} from "node:crypto";
 import {z} from "zod";
 import type {PoolClient} from "pg";
@@ -86,7 +87,7 @@ export async function driverToday(phone:unknown,session:unknown) {
   const f=fixes[0];
   const timing=computeTransportEta({departure:trip.departure.toISOString(),stops:stopRows,pickup:"",now:trip.now,
     fix:f?{lat:f.latitude,lon:f.longitude,observedAt:f.observed_at.toISOString(),receivedAt:f.received_at.toISOString()}:null});
-  const qrCode=trip.state==="active"&&stopped&&trip.door&&trip.started_at&&(process.env.NEXUS_TRANSPORT_BOARDING_SECRET?.length??0)>=32
+  const qrCode=trip.state==="active"&&stopped&&trip.door&&trip.started_at&&transportBoardingSecret()
     ?screenCode(trip.id,b.vehicle_id,trip.started_at):null;
   const messages=(await db.query<{id:string;body_en:string;body_kn:string;read:boolean}>(`SELECT id,body_en,body_kn,read_at IS NOT NULL AS read
     FROM transport_driver_message WHERE institution_id=$1 AND trip_id=$2 ORDER BY issued_at DESC LIMIT 6`,[b.institution_id,trip.id])).rows;

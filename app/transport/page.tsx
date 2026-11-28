@@ -1,3 +1,4 @@
+import { FleetImport } from "./fleet-import";
 import { maintenanceDesk } from "../../lib/transport/maintenance";
 import { officeAccidentResponses,riderReplacements } from "../../lib/transport/incident-responses";
 import { SosDesk,TransportOversight } from "./oversight";
@@ -61,6 +62,8 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
         ?"Pick your route and pickup stop below. You can change it for future trips."
         :"Choose your bus and pickup stop. A change applies to your next trip."} />
     {!catalog && <p className="panel">Transport is not available for this department.</p>}
+    {catalog && office && <p><Link className="button secondary" href={`/transport/gps-check?${workspaceQuery(s)}`}>Fleet GPS check</Link></p>}
+    {catalog && office && <FleetImport institution={s.institution}/>}
     {catalog && office && <section className="panel stack">
       <h2>Transport setup</h2>
       <details><summary>Add a route</summary>
@@ -89,6 +92,12 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
       {selected && stop ? <p>{routeName(selected)} · {stop.label}</p> : <p>No bus or stop selected.</p>}
       <p className="meta">Scheduled times are not live arrival predictions.</p>
       {active && <p><strong>{active.mode==="simulated"?"Simulated active trip":"Active trip"}</strong>: {active.route} · {active.vehicle} · {active.stop} at {active.scheduled_at} IST (scheduled)</p>}
+    </section>}
+    {!office && !firstRun && selected && stop && process.env.NEXUS_TRANSPORT_SIMULATION_ENABLED === "true" && <section className="panel stack" aria-labelledby="demo-pass">
+      <h2 id="demo-pass">Fictional bus pass</h2>
+      <p><strong>{active?.mode === "simulated" ? "Valid for this simulated trip" : "Not valid: no active simulated trip"}</strong></p>
+      <p>{active?.mode === "simulated" ? `${active.route} · ${active.stop} · ${active.scheduled_at} IST` : `${routeName(selected)} · ${stop.label}`}</p>
+      <p className="meta">Demonstration only. Not a real travel pass, payment receipt or boarding code.</p>
     </section>}
     {catalog && !office && !firstRun && <DisruptionRider current={s} notices={notices} trip={active?.id} replacements={replacements} />}
     {riderPrefs && !firstRun && <section className="panel stack"><h2>Bus alerts</h2>
@@ -124,7 +133,7 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
         <label>Short comment (optional)<input name="comment" maxLength={250}/></label>
       </ActionForm>
     </section>}
-    {catalog?.routes.map(r=><section key={r.id} className="panel stack" aria-label={routeName(r)}>
+    {catalog?.routes.map(r=><section key={r.id} className="panel stack" id={`route-${r.id}`} aria-label={routeName(r)}>
       <h2 style={{overflowWrap:"anywhere"}}>{routeName(r)}</h2>
       <p className="meta">{r.direction==="inbound"?"To campus":"From campus"} · {r.choice_locked?"Full for new riders":"Open to route choices"}</p>
       {r.stops.length>0 && <ol className="items">{r.stops.map(t=><li key={t.id}>{t.label} · +{t.offset} min from departure</li>)}</ol>}
