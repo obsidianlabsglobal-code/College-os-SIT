@@ -1,4 +1,4 @@
-// covers: ID-015
+// covers: ID-015, DH-008
 import "../scripts/environment";
 import { expect, test } from "@playwright/test";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
@@ -7,9 +7,9 @@ import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
 // and HOD dashboards) must not scroll sideways. Screenshots go to the test output for the evidence folder.
 const sizes = { phone: { width: 390, height: 844 }, laptop: { width: 1366, height: 768 }, wide: { width: 1920, height: 1080 } };
 const plan: [string, string, string[], (keyof typeof sizes)[]][] = [
-  ["student", "student", ["/", "/timetable", "/transport", "/clubverse", "/notices", "/cases", "/search?q=exam", "/settings", "/learning"], ["phone", "laptop"]],
+  ["student", "student", ["/", "/timetable", "/transport", "/clubverse", "/notices", "/cases", "/search?q=exam", "/settings", "/learning", "/attendance-exceptions"], ["phone", "laptop"]],
   ["faculty", "faculty", ["/", "/timetable", "/grading", "/approvals/students", "/facilities"], ["phone", "laptop"]],
-  ["hod", "hod", ["/", "/cases"], ["phone", "laptop", "wide"]],
+  ["hod", "hod", ["/", "/cases", "/timetable", "/attendance-exceptions"], ["phone", "laptop", "wide"]],
   ["admin", "admin", ["/", "/admin/pilot-health", "/admin/students", "/facilities", "/cases"], ["phone", "laptop", "wide"]],
 ];
 

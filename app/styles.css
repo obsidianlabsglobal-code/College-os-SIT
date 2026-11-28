@@ -303,3 +303,7 @@ input:not([type=hidden],[type=checkbox],[type=radio]):focus-visible, textarea:fo
 :root .driver-console .driver-danger { background: var(--danger-solid); color: light-dark(#FFFFFF, #090B10); }
 :root .driver-console .driver-warn { border-left-color: var(--warning-solid); background: var(--peach); color: var(--warning); border-radius: 12px; }
 :root .driver-console input { border-radius: 12px; }
+
+/* Cards on phones, a real table on laptops: render both, show one. display:none keeps the hidden one out of the accessibility tree. */
+.only-laptop { display: none; }
+@media (min-width: 55rem) { .only-laptop { display: block; } .only-phone { display: none; } }
