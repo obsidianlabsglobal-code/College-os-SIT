@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { db } from "../lib/db";
 import { savePushSubscription } from "../lib/push";
+import { sendMail } from "../lib/email";
 import { assignments,createAssignment,publishAssignment } from "../lib/assignments";
 import { createStudyGroup,readProfile,saveProfile,studyGroups } from "../lib/student-life";
 import { fixtures as f,demoEmail } from "../scripts/fixtures";
@@ -83,5 +84,21 @@ test("an assignment stops being visible when its department is switched off",asy
   }finally{
     await owner.query("UPDATE department SET active=$3 WHERE institution_id=$1 AND id=$2",[...department,before.active]);
     if(assignment)await owner.query("DELETE FROM assignment WHERE institution_id=$1 AND id=$2",[actor.institution,assignment]);
+  }
+});
+
+test("the development mail adapter keeps recipient addresses and sign-in codes out of process logs",async()=>{
+  await student(); // Refuse to run unless both database targets are local.
+  const address=randomUUID()+"@nexus.example.invalid";
+  const token="000401";
+  const messages:string[]=[];
+  const original=console.info;
+  try{
+    console.info=(...values:unknown[])=>{messages.push(values.map(String).join(" "));};
+    await sendMail({to:address,subject:token+" is your test sign-in code",text:"Fictional local fixture."});
+    assert.ok(!messages.some(message=>message.includes(address)||message.includes(token)));
+  }finally{
+    console.info=original;
+    await owner.query("DELETE FROM dev_mailbox WHERE to_email=$1",[address]);
   }
 });
