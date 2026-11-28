@@ -42,7 +42,7 @@ test("an approved faculty mentor receives and answers a student's contact reques
     await mentor.getByRole("button",{name:"Send contact request"}).click();
     await expect(student.getByText("Status: pending")).toBeVisible();
     await faculty.reload();
-    await faculty.getByLabel("Decision",{exact:true}).selectOption("accepted");
+    await faculty.getByRole("combobox",{name:"Decision",exact:true}).selectOption("accepted");
     await faculty.getByRole("button",{name:"Record decision"}).click();
     await expect(faculty.getByText("Status: accepted")).toBeVisible();
     await student.reload();
