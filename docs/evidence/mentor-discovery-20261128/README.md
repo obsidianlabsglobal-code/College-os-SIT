@@ -9,3 +9,5 @@ Reproduce with the fictional seed and production app. Run `node --import tsx --t
 ## Observed results
 
 Application code at `2ecafa3`, final test source at `5c04f38`. Fresh PostgreSQL applied 41 migrations. The repeat applied none. Seed, lint, TypeScript and webpack production build passed. PostgreSQL and unit tests 155 passed. Chromium 58 passed, 10 fee-preview skips, and one failure in the existing 320 px timetable assertion (323 px actual). Mentor discovery passed in that run. Tutor Chromium passed 1/1. The supplemental role scan passed six axe-core checks at 390 px and 1280 px with no overflow. [Mobile result](mentor-discovery-390.png) · [Desktop result](mentor-discovery-1280.png) · [axe results](axe-results.txt).
+
+The same three-role browser workflow also passed at 390 × 844 and 1366 × 768. All six axe checks reported zero violations or document-width overflow. [1366 × 768 screenshot](mentor-discovery-1366.png) · [Exact-viewport axe results](axe-exact-results.txt).
