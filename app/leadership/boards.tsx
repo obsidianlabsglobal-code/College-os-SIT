@@ -1,3 +1,4 @@
+import { attendanceExceptions } from "../../lib/attendance-exceptions";
 import Link from "next/link";
 import { cohortProgress, sectionCompliance, departmentComparison, departmentFaculty, departmentSections, escalatedRequests } from "../../lib/department";
 import { adminRequestSummary, campusOperations, departmentSummary, institutionSummary, latestDigest, operationsReport, qualityIndicators, resourcePlanning, type Digest } from "../../lib/reporting";
@@ -41,6 +42,7 @@ export async function HodBoard({ current }: { current: Scope }) {
     departmentDelivery(current)]);
   const [proposals, allocation, schemes, compliance, clubs] = await Promise.all([allocationProposals(current), allocationOptions(current), departmentSchemes(current),
     sectionCompliance(current), departmentClubs(current)]);
+  const exceptions = (await attendanceExceptions(current)).filter(row => row.state === "requested").length;
   const awaitingPlans = await Promise.all(delivery.filter(row => row.plan === "submitted").map(async row => ({ row, plan: await coursePlan(current, row.offering) })));
   const pending = faculty.reduce((n, row) => n + row.pending, 0), awaiting = faculty.reduce((n, row) => n + row.awaiting, 0);
   const unrecorded = faculty.reduce((n, row) => n + row.unrecorded, 0);
@@ -58,6 +60,7 @@ export async function HodBoard({ current }: { current: Scope }) {
         <div><dt>Awaiting evaluation</dt><dd>{pending}</dd></div>
         <div><dt>Classes without attendance (7 days)</dt><dd>{unrecorded}</dd></div>
       </dl>
+      <p><Link href={`/attendance-exceptions?${workspaceQuery(current)}`}>{exceptions ? `${plural(exceptions, "attendance exception")} to decide` : "Attendance exceptions"}</Link></p>
     </section>
 
     <section className="panel">

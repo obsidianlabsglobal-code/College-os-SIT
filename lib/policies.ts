@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { attendancePercentage, attendanceSummary } from "./academic-day";
+import { excusedAbsences } from "./attendance-exceptions";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
@@ -91,10 +92,13 @@ export async function attendanceEligibility(scope: Scope) {
   if (scope.role !== "student") return null;
   const policy = (await publishedPolicies(scope)).find(p => p.kind === "attendance" && p.attendance_threshold !== null);
   if (!policy) return null;
-  const rows = (await attendanceSummary(scope)).map(row => {
-    const percent = attendancePercentage(row.present, row.recorded);
-    return { course: row.course, term: row.term, present: row.present, recorded: row.recorded, percent,
-      eligible: percent !== null && Number(percent) >= policy.attendance_threshold! };
+  // SA-006 / SA-007: absences inside an HOD-approved exception are left out of the classes counted for eligibility.
+  const [summary, excused] = await Promise.all([attendanceSummary(scope), excusedAbsences(scope)]);
+  const rows = summary.map(row => {
+    const ex = excused.get(row.offering_id) ?? 0;
+    const percent = attendancePercentage(row.present, row.recorded - ex);
+    return { course: row.course, term: row.term, present: row.present, recorded: row.recorded, excused: ex, percent,
+      eligible: percent === null ? ex > 0 : Number(percent) >= policy.attendance_threshold! };
   });
   return { policy: { id: policy.id, title: policy.title, version: policy.version, threshold: policy.attendance_threshold!, approved_at: policy.approved_at }, rows };
 }
