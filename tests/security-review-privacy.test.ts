@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { db } from "../lib/db";
 import { savePushSubscription } from "../lib/push";
+import { assignments,createAssignment,publishAssignment } from "../lib/assignments";
 import { createStudyGroup,readProfile,saveProfile,studyGroups } from "../lib/student-life";
 import { fixtures as f,demoEmail } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
@@ -62,5 +63,25 @@ test("a revoked student disappears from group membership and shared profile read
     await owner.query("DELETE FROM roster WHERE institution_id=$1 AND account_id=$2",args);
     await owner.query("DELETE FROM membership WHERE institution_id=$1 AND account_id=$2",args);
     await owner.query('DELETE FROM "user" WHERE id=$1',[subject]);
+  }
+});
+
+test("an assignment stops being visible when its department is switched off",async()=>{
+  const actor=await student();
+  const {rows:[record]}=await owner.query('SELECT id FROM "user" WHERE email=$1',[demoEmail("faculty")]);
+  const faculty={...actor,role:"faculty" as const,account:record.id};
+  const department=[f.institution,f.department];
+  const {rows:[before]}=await owner.query<{active:boolean}>("SELECT active FROM department WHERE institution_id=$1 AND id=$2",department);
+  let assignment:string|undefined;
+  try{
+    assignment=await createAssignment(faculty,{offering:f.offering,title:"Fictional pilot review "+randomUUID(),description:"Fixture only.",
+      marks:5,deadline:"2099-01-01T12:00",file:null});
+    await publishAssignment(faculty,assignment);
+    assert.equal((await assignments(actor,assignment)).length,1);
+    await owner.query("UPDATE department SET active=false WHERE institution_id=$1 AND id=$2",department);
+    assert.deepEqual(await assignments(actor,assignment),[]);
+  }finally{
+    await owner.query("UPDATE department SET active=$3 WHERE institution_id=$1 AND id=$2",[...department,before.active]);
+    if(assignment)await owner.query("DELETE FROM assignment WHERE institution_id=$1 AND id=$2",[actor.institution,assignment]);
   }
 });
