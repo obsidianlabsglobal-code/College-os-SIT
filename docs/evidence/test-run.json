@@ -1,7 +1,7 @@
 {
- "commit": "4e8191692d704b469e5c4b4ed80e43ae9ea01572",
+ "commit": "ddada8c7c1e6cdcb4e6643d89843943300a0d0a1",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-11-28T12:37:24+00:00",
+ "recorded_at": "2026-11-28T13:23:40+00:00",
  "environment": "local fresh PostgreSQL, fictional data, headless Chromium",
  "files": {
   "tests/academic-assistant.test.ts": {
@@ -9,8 +9,8 @@
    "failed": 0
   },
   "tests/academic-day.e2e.ts": {
-   "passed": 1,
-   "failed": 0
+   "passed": 0,
+   "failed": 1
   },
   "tests/academic-day.test.ts": {
    "passed": 5,
@@ -184,12 +184,8 @@
    "passed": 1,
    "failed": 0
   },
-  "tests/fee-review-record.e2e.ts": {
-   "passed": 1,
-   "failed": 0
-  },
   "tests/fees-preview.e2e.ts": {
-   "passed": 10,
+   "passed": 1,
    "failed": 0
   },
   "tests/growth-operations.e2e.ts": {
@@ -332,6 +328,22 @@
    "passed": 3,
    "failed": 0
   },
+  "tests/research-openings.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/research-openings.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/research-teams.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/research-teams.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
   "tests/resource-booking.e2e.ts": {
    "passed": 1,
    "failed": 0
@@ -426,10 +438,6 @@
   },
   "tests/transport-eta.test.ts": {
    "passed": 3,
-   "failed": 0
-  },
-  "tests/transport-iphone.e2e.ts": {
-   "passed": 1,
    "failed": 0
   },
   "tests/transport-parked.test.ts": {
