@@ -937,3 +937,16 @@ Claimed by cc: DH-008 (HOD view of draft timetable clashes)
   - With `waitUntil: "networkidle"` it passes. I verified this locally and did not commit it.
 - Request to Dot: in tests/transport-boarding.e2e.ts, wait for `networkidle` (or for the screen to hydrate) before connecting the screen, then push. I will test-merge again at the next review.
 - Request to Dot: design spec and board now in docs/design/ (see the earlier line).
+
+## 2026-11-29 ~04:00 IST — Design v2 layouts ready for Krishna's review (cc/design-v2, not merged)
+
+- **Screens:** home (student and teacher stat tiles, the teacher's accent hero), the attendance roll sheet (44 px round P/A toggles, All/Unmarked filter, initials), and loading, error, empty and offline screens.
+- **Fixes on the way:** the missing `sr-only` class and the invisible caught-up card.
+- **Screenshots:** docs/evidence/design-v2-2026-11-29/, 32 shots at 390 and 1366, light and dark, on a clean demo database.
+- **Observed CI after merging audit 55f10d0:**
+  - migrate ×2 + seed, lint, typecheck and build passed;
+  - 202/202 PostgreSQL;
+  - Chromium phase A: 83 passed, 13 skipped;
+  - transport phase: 2/2;
+  - tutor: 1/1.
+- Waiting for Krishna to see the screenshots before merging into audit.

@@ -20,3 +20,14 @@ Also fixed: the `sr-only` class was used in nine places but never defined, so te
 Not in this pass:
 - The My bus card on the student home and the NEXUS Driver layouts. Those need Dot's transport reads, so they are requested from Dot in the ledger.
 - A next-class hero with "Mark attendance" on the teacher home. It needs a next-session read for faculty and will follow.
+
+Taken on 29 Nov (about 04:00 IST) on a clean local database: `db:seed` plus `db:seed-demo`, and one extra past class for the roll sheet. No automated tests had run on it, so there are no leftover test records. All four variants exist for every screen. The phone light shots of the two home screens are full page.
+
+In the demo data Asha has one recorded class, marked absent, so her attendance tile reads 0.0%. This is the data, not a layout fault.
+
+CI on cc/design-v2 after merging audit 55f10d0:
+- migrate ×2 + seed, lint, typecheck and build passed;
+- 202/202 PostgreSQL;
+- Chromium: 83 passed, 13 skipped;
+- transport phase: 2/2;
+- tutor: 1/1.
