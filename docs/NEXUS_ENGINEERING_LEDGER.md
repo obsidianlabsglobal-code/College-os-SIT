@@ -908,3 +908,5 @@ Request to Dot: design spec and board now in docs/design/ (TOKENS_AND_SCREENS.md
 
 Claimed by cc: SA-006 (attendance exceptions)
 Claimed by cc: SA-007 (eligibility with approved exceptions)
+Claimed by cc: FC-030 (mentor view, continuing the earlier claim)
+Claimed by cc: DH-008 (HOD view of draft timetable clashes)
