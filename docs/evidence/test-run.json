@@ -1,7 +1,7 @@
 {
- "commit": "a20e66980df6abc257a9b31b505effd2c8e0d6d6",
+ "commit": "367ca519d36d9849e40150f85f0df546d2883091",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-11-28T20:33:43+00:00",
+ "recorded_at": "2026-11-28T20:41:52+00:00",
  "environment": "local fresh PostgreSQL, fictional data, headless Chromium",
  "files": {
   "tests/academic-assistant.test.ts": {
@@ -370,6 +370,22 @@
   },
   "tests/render-pilot.test.ts": {
    "passed": 3,
+   "failed": 0
+  },
+  "tests/research-openings.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/research-openings.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/research-teams.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/research-teams.test.ts": {
+   "passed": 1,
    "failed": 0
   },
   "tests/resource-booking.e2e.ts": {

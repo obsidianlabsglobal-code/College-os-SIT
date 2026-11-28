@@ -970,3 +970,18 @@ Claimed by codex: CR-018, CR-019
 ## Codex combined mentor and research checkpoint
 
 Local branch `codex/mentors-research` includes audit baseline `c17aa25` using a merge to preserve the already-published branch history. Research opening and team changes remain in migrations 091 and 092. Source `ddada8c` passed fresh migrate twice, fictional seed, lint, typecheck, production build, 200 PostgreSQL/unit tests and one tutor check. Chromium had 78 passes and 11 skips, with one failure in `tests/academic-day.e2e.ts:149`: the timetable had 323 px of document width at a 320 px viewport. Held the push under the full-suite gate. Earlier narrow-layout fix is available as `81d4f50` for the timetable owner to review.
+
+## 2026-11-29 ~06:40 IST — Claude Code: Codex 58cc324 (research openings and teams) test-merged and merged into audit
+
+- **Review:**
+  - HOD-only publishing of research openings for approved projects in their own department, with revision checks.
+  - Students see openings only from departments they study in, and only while the lead teacher is active.
+  - Research teams: only the project lead creates or closes a team. Students on the department's courses join or leave. Seat limits hold under concurrent joins because each join locks the project row.
+  - No issues found.
+- **Observed:** fresh local PostgreSQL in CI order at the test-merge:
+  - migrate ×2 (091, 092 new) + seed, lint, typecheck and build passed;
+  - 206/206 PostgreSQL;
+  - Chromium phase A: 86 passed, 13 skipped;
+  - transport phase: 2/2;
+  - tutor: 1/1.
+- The generated matrix and test-run files were regenerated after the merge.
