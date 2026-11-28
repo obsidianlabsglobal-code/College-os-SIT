@@ -1,7 +1,7 @@
 {
- "commit": "67ee93d544e805ca79973235287bddd2a38533bb",
+ "commit": "631560b632d79ae6c9bd1c5bcc4a68089646c1fc",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-11-28T19:51:43+00:00",
+ "recorded_at": "2026-11-28T20:16:11+00:00",
  "environment": "local fresh PostgreSQL, fictional data, headless Chromium",
  "files": {
   "tests/academic-assistant.test.ts": {
@@ -270,6 +270,14 @@
   },
   "tests/notices.test.ts": {
    "passed": 3,
+   "failed": 0
+  },
+  "tests/office-export.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/office-export.test.ts": {
+   "passed": 1,
    "failed": 0
   },
   "tests/operations.e2e.ts": {

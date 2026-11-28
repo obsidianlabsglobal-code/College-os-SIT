@@ -940,3 +940,16 @@ Claimed by cc: DH-008 (HOD view of draft timetable clashes)
 Claimed by cc: ID-012 (office exports of students and attendance)
 Claimed by cc: SA-015 (attendance standing beside internal exams)
 Claimed by cc: SP-019 (team announcement inbox notification)
+
+## 2026-11-29 ~05:00 IST — Claude Code: ID-012, SA-015, SP-019 merged into audit
+
+- **ID-012:** the office downloads the student list and per-course attendance as CSV from Student records. Admin only, own college only, formula cells neutralised, each download audited by kind. The plain export address still answers 404 for the office.
+- **SA-015:** beside each published internal sitting, the student sees their attendance for that course against the approved policy, counting HOD-approved exceptions. The college confirms final eligibility.
+- **SP-019:** a coach's announcement reaches the squad's in-app inbox through the automation outbox (migration 087). Sports mutes apply.
+- **Observed:** fresh local PostgreSQL in CI order at 631560b:
+  - migrate ×2 + seed, lint, typecheck and build passed;
+  - 203/203 PostgreSQL;
+  - Chromium phase A: 84 passed, 13 skipped;
+  - transport phase: 2/2;
+  - tutor: 1/1.
+- **An earlier run failed one test:** learning-records expected the office's plain export address to answer 404. That denial is kept; office exports now need an explicit kind.
