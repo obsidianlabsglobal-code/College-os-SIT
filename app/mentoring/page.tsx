@@ -1,3 +1,4 @@
+import { MentorDiscovery } from "./discovery";
 import { notFound } from "next/navigation";
 import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
@@ -18,6 +19,7 @@ export default async function Mentoring({ searchParams }: { searchParams: Promis
       context={current.role === "admin" ? "Assign each student one current faculty mentor. Earlier pairings and their notes are kept."
         : current.role === "faculty" ? "Your current mentees. Goals and follow-ups you record are visible to the student."
         : "Your mentor’s goals and follow-ups. Mark a goal agreed once you have discussed it."} />
+    <MentorDiscovery current={current} selected={params.mentorPage} />
     {options && <section className="panel stack" aria-labelledby="assign-title">
       <h2 id="assign-title">Assign a mentor</h2>
       <ActionForm action={courseAction} context={current} operation="mentor-assign" label="Assign mentor">
