@@ -1,7 +1,7 @@
 {
- "commit": "631560b632d79ae6c9bd1c5bcc4a68089646c1fc",
+ "commit": "a20e66980df6abc257a9b31b505effd2c8e0d6d6",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-11-28T20:16:11+00:00",
+ "recorded_at": "2026-11-28T20:33:43+00:00",
  "environment": "local fresh PostgreSQL, fictional data, headless Chromium",
  "files": {
   "tests/academic-assistant.test.ts": {
@@ -114,6 +114,10 @@
   },
   "tests/cases.test.ts": {
    "passed": 5,
+   "failed": 0
+  },
+  "tests/class-roster.test.ts": {
+   "passed": 1,
    "failed": 0
   },
   "tests/club-departments.test.ts": {

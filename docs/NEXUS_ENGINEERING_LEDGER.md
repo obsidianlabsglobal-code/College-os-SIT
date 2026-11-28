@@ -954,3 +954,14 @@ Claimed by cc: SP-019 (team announcement inbox notification)
   - tutor: 1/1.
 - **An earlier run failed one test:** learning-records expected the office's plain export address to answer 404. That denial is kept; office exports now need an explicit kind.
 Claimed by cc: FC-003 (class list and session activity for the teacher)
+
+## 2026-11-29 ~06:00 IST — Claude Code: FC-003 merged into audit
+
+- **FC-003:** on the course page, a teacher of the course sees the class list: USN, latest-record attendance, last attended class, and students below the planning target first. Also counts of recorded, upcoming, unrecorded and cancelled classes. Cards on phones, a table on laptops. Other teachers, HODs, students and the office get nothing.
+- **Observed:** fresh local PostgreSQL in CI order at a20e669:
+  - migrate ×2 + seed, lint, typecheck and build passed;
+  - 204/204 PostgreSQL;
+  - Chromium phase A: 84 passed, 13 skipped;
+  - transport phase: 2/2;
+  - tutor: 1/1.
+- **Failed first run:** the new test's fixture inserted a correction revision without a reason, which the schema forbids. The test was fixed; the product was unaffected.
