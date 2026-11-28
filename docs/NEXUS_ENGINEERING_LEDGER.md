@@ -549,3 +549,5 @@ Steps 1–4 of the integration brief were already done (036 in 3794d44, app shel
 Observed:
 - Demo rehearsal on a clean demo database: 1/1 passed.
 - Fresh local PostgreSQL in CI order at 88acb02: migrate ×2 + seed, lint, typecheck and build passed; 154/154 PostgreSQL and unit tests, 58/58 Chromium, 1/1 tutor.
+
+Claimed by codex: CR-017
