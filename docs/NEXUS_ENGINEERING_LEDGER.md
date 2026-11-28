@@ -903,3 +903,5 @@ Claimed by cc: PL-005
   - migrate ×2 + seed, lint, typecheck and build passed;
   - 199/199 PostgreSQL and unit tests, 78/78 Chromium, 1/1 tutor.
 - Codex check: `codex/mentors-research` is unchanged at 6f4408e (11:33 UTC), so nothing new to merge. CR-017 is already in. The ledger has no Codex security-review findings.
+
+Request to Dot: design spec and board now in docs/design/ (TOKENS_AND_SCREENS.md and screen-board.html, open the board in a browser). No sign-in needed.
