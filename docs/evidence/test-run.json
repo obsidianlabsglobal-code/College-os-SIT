@@ -1,7 +1,7 @@
 {
- "commit": "ebb497d0b37800ceb5cefa34a4c15c3d7ad9fd15",
+ "commit": "4af71dda534c0c1079fe25deddebfb72a6150e60",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-11-28T14:30:26+00:00",
+ "recorded_at": "2026-11-28T18:42:16+00:00",
  "environment": "local fresh PostgreSQL, fictional data, headless Chromium",
  "files": {
   "tests/academic-assistant.test.ts": {
@@ -184,12 +184,8 @@
    "passed": 1,
    "failed": 0
   },
-  "tests/fee-review-record.e2e.ts": {
-   "passed": 1,
-   "failed": 0
-  },
   "tests/fees-preview.e2e.ts": {
-   "passed": 10,
+   "passed": 1,
    "failed": 0
   },
   "tests/growth-operations.e2e.ts": {
@@ -286,6 +282,14 @@
   },
   "tests/outcomes.test.ts": {
    "passed": 3,
+   "failed": 0
+  },
+  "tests/personal-learning.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/personal-learning.test.ts": {
+   "passed": 1,
    "failed": 0
   },
   "tests/pilot-access.e2e.ts": {
@@ -434,10 +438,6 @@
   },
   "tests/transport-eta.test.ts": {
    "passed": 3,
-   "failed": 0
-  },
-  "tests/transport-iphone.e2e.ts": {
-   "passed": 1,
    "failed": 0
   },
   "tests/transport-parked.test.ts": {

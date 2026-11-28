@@ -905,3 +905,5 @@ Claimed by cc: PL-005
 - Codex check: `codex/mentors-research` is unchanged at 6f4408e (11:33 UTC), so nothing new to merge. CR-017 is already in. The ledger has no Codex security-review findings.
 
 Claimed by codex: Student Life · personal learning, rows PL-004, PL-006, PL-008
+
+- Codex verified PL-004, PL-006 and PL-008 on audit `9f6ddf7` with Design v1 and migration `094`. Fresh migrate (twice), seed, lint, types, build, production dependency audit, 200 PostgreSQL and unit tests, 79 Chromium passes with 11 configuration skips, and one tutor Chromium pass. See [keyboard, accessibility and viewport evidence](evidence/personal-learning-v1-20261128/README.md).
