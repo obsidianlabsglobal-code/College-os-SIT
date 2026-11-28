@@ -1,7 +1,7 @@
 {
- "commit": "4e8191692d704b469e5c4b4ed80e43ae9ea01572",
+ "commit": "34b5d11414f9fcc179960d33fd11b49b7240763c",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-11-28T12:37:24+00:00",
+ "recorded_at": "2026-11-28T13:22:09+00:00",
  "environment": "local fresh PostgreSQL, fictional data, headless Chromium",
  "files": {
   "tests/academic-assistant.test.ts": {
@@ -226,6 +226,14 @@
   },
   "tests/learning-records.test.ts": {
    "passed": 5,
+   "failed": 0
+  },
+  "tests/learning.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/learning.test.ts": {
+   "passed": 1,
    "failed": 0
   },
   "tests/letters-preferences.e2e.ts": {

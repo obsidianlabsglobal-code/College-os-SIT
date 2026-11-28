@@ -855,3 +855,23 @@ Claimed by cc: PL-011
 Claimed by cc: PL-014
 Claimed by cc: PL-007
 Claimed by cc: PL-005
+
+### My learning (PL-015, PL-011, PL-007, PL-005, PL-014), 28 Nov
+- Migration 083 adds a private learning space for each student at /learning:
+  - goals with an optional target date;
+  - materials saved from a course page, re-checked against the current course roster on every read, so a withdrawn material or a left course drops out;
+  - flashcard decks with Leitner boxes (a card you know returns after 1/2/4/8/16 days; one you miss returns tomorrow);
+  - a Focus timer that runs in the browser and records only the finished minutes;
+  - reflections that stay private unless the student shares one, and then only the current mentor sees it on Mentoring.
+- Every write locks the student's active membership and is audited with metadata only.
+- Denials tested:
+  - other roles and a student without a Northfield membership are refused;
+  - another student can't mark someone else's goals, cards or reflections;
+  - saving a material from a course you aren't on is refused;
+  - another teacher can't see shared reflections;
+  - a card can't be reviewed before it is due.
+- PL-005 doesn't evaluate the earlier prototype; that stays open.
+- Observed: fresh local PostgreSQL in CI order at 34b5d11, with the transport local-test env:
+  - migrate ×2 + seed, lint, typecheck and build passed;
+  - 199/199 PostgreSQL and unit tests, 78/78 Chromium (including the student layout sweep, which now covers /learning), 1/1 tutor.
+- Screenshots at 390 and 1366 are in [evidence/learning-2026-11-28](evidence/learning-2026-11-28/).
