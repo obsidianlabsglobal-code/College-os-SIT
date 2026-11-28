@@ -9,6 +9,7 @@ import { account, scope, workspaceQuery } from "../../lib/scope";
 import { myLearning } from "../../lib/learning";
 
 const date = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+const dayName = new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
 
 export default async function MyLearning({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -17,11 +18,12 @@ export default async function MyLearning({ searchParams }: { searchParams: Promi
   const data = await myLearning(current);
   if (!data) notFound();
   const query = workspaceQuery(current);
+  const todayIso = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date());
   const due = data.cards.filter(c => c.due);
   const decks = [...new Set(data.cards.map(c => c.deck))];
   return <Chrome user={user} current={current} section="/learning">
     <PageHeader title="My learning" parent={{ href: `/?${query}`, label: "Workspace" }}
-      context="Your own goals, saved materials, flashcards, focus sessions and reflections. Only you see them; a reflection reaches your mentor only if you share it." />
+      context="Your own goals, study plan, saved materials, flashcards, focus sessions and reflections. Only you see them; a reflection reaches your mentor only if you share it." />
 
     <section className="panel stack" aria-labelledby="goals-title">
       <h2 id="goals-title">Goals</h2>
@@ -33,6 +35,28 @@ export default async function MyLearning({ searchParams }: { searchParams: Promi
         <ActionForm action={learningAction} context={current} operation="goal-add" label="Add goal">
           <label>Goal<input name="title" required maxLength={160} /></label>
           <label>Target date (optional)<input name="target" type="date" /></label>
+        </ActionForm>
+      </details>
+    </section>
+
+    <section className="panel stack" aria-labelledby="plan-title">
+      <h2 id="plan-title">Study plan</h2>
+      <p className="meta">Plan study time for the next two weeks. Only you see it; change it whenever you like.</p>
+      {data.plan.length ? [...new Set(data.plan.map(b => b.day))].map(day => <div key={day} className="stack">
+        <h3>{dayName.format(new Date(`${day}T00:00:00+05:30`))}</h3>
+        <ul className="items">{data.plan.filter(b => b.day === day).map(b => <li key={b.id} className="row spread">
+          <span>{b.done ? <s>{b.start} · {b.topic}</s> : <>{b.start} · {b.topic}</>} <span className="meta">· {b.minutes} min</span></span>
+          <span className="row">{b.done ? <span className="tag">Done</span>
+            : <ActionForm action={learningAction} context={current} operation="plan-done" label={`Done: ${b.topic} at ${b.start}`} secondary>{hidden("block", b.id)}</ActionForm>}
+            <ActionForm action={learningAction} context={current} operation="plan-remove" label={`Remove: ${b.topic} at ${b.start}`} secondary>{hidden("block", b.id)}</ActionForm></span>
+        </li>)}</ul>
+      </div>) : <p>No study time planned yet.</p>}
+      <details><summary>Plan study time</summary>
+        <ActionForm action={learningAction} context={current} operation="plan-add" label="Add to plan">
+          <label>Day<input name="day" type="date" required defaultValue={todayIso} min={todayIso} /></label>
+          <label>Start time<input name="start" type="time" required defaultValue="18:00" /></label>
+          <label>Minutes<select name="minutes" defaultValue="45">{[30, 45, 60, 90, 120].map(m => <option key={m} value={m}>{m}</option>)}</select></label>
+          <label>What you will study<input name="topic" required maxLength={120} /></label>
         </ActionForm>
       </details>
     </section>

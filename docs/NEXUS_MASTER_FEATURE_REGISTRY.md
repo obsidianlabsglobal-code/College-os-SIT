@@ -76,11 +76,11 @@ Students control private study activity. Choose a goal or concept → work with 
 | PL-001 | AURA learning assistant | Ask a learning question against permissioned course material. | Proposed | F |
 | PL-002 | Course-aware explanations | Receive a concept explanation with approved sources. | Proposed | F |
 | PL-003 | Socratic tutoring | Respond to guiding questions and inspect reasoning gaps. | Proposed | F |
-| PL-004 | Study planning | Create a learner-controlled study schedule. | Proposed | F |
+| PL-004 | Study planning | Create a learner-controlled study schedule. | Tested (private two-week study plan in My learning; no calendar sync) | db/085, lib/learning.ts, app/learning; tests/learning.test.ts, tests/learning.e2e.ts |
 | PL-005 | Focus Planner and Focus Mode timer | Start, pause and review a timed study session; evaluate prototype portability. | Tested (Focus Mode timer and weekly total; the prior prototype was not evaluated) | db/083, lib/learning.ts, app/learning; tests/learning.test.ts, tests/learning.e2e.ts |
 | PL-006 | Personalized revision plans | Schedule revision against goals and evidence. | Proposed | F |
 | PL-007 | Flashcards | Create, review and revise a personal deck. | Tested (personal decks with Leitner review) | db/083, lib/learning.ts, app/learning; tests/learning.test.ts, tests/learning.e2e.ts |
-| PL-008 | Quizzes | Attempt practice questions and review explanations. | Proposed | F |
+| PL-008 | Quizzes | Attempt practice questions and review explanations. | Tested (teacher-written multiple-choice practice per course; scores private, never marks; no AI-generated questions) | db/084, lib/quizzes.ts, app/courses/[id]/quizzes; tests/quizzes.test.ts, tests/quizzes.e2e.ts |
 | PL-009 | Concept maps | Link concepts to source materials and learning goals. | Proposed | F |
 | PL-010 | Knowledge hub | Organize learner-accessible references; evaluate prior prototype. | Proposed | P |
 | PL-011 | Saved learning materials | Bookmark and retrieve sources subject to current permissions. | Tested | db/083, lib/learning.ts, app/learning; tests/learning.test.ts, tests/learning.e2e.ts |
