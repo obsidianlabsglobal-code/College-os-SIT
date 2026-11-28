@@ -42,7 +42,10 @@ test("student uses an existing goal to schedule study and revision, then checks 
     await expect(student.getByText(goal,{exact:true}).first()).toBeVisible();
     for(const [summary,label] of [["Schedule study","Add study session"],["Schedule goal revision","Add revision session"]]){
       const section=student.locator("details").filter({has:student.locator("summary").getByText(summary,{exact:true})});
-      await section.getByText(summary,{exact:true}).click();
+      const toggle=section.locator("summary");
+      await toggle.focus();
+      await expect(toggle).toBeFocused();
+      await toggle.press("Enter");
       await section.getByLabel("Session name").fill(summary+" "+tag);
       await section.getByLabel("Date").fill("2099-05-01");
       await section.getByRole("combobox",{name:"Goal",exact:true}).selectOption({label:goal});
@@ -58,6 +61,17 @@ test("student uses an existing goal to schedule study and revision, then checks 
       for(const page of [student,faculty]){
         await page.setViewportSize({width,height:width===390?844:768});
         expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+        const axeScript=process.env.NEXUS_AXE_SCRIPT;
+        if (axeScript) {
+          await page.addScriptTag({path:axeScript});
+          const result=await page.evaluate(async()=>{
+            const axe=(window as unknown as {axe:{run(options:unknown):Promise<{violations:{id:string;nodes:{target:string[]}[]}[]}>}}).axe;
+            return (await axe.run({runOnly:{type:"tag",values:["wcag2a","wcag2aa","wcag21a","wcag21aa"]}})).violations
+              .map(({id,nodes})=>({id,targets:nodes.map(node=>node.target)}));
+          });
+          await info.attach(`axe-${page===faculty?"faculty":"student"}-${width}.json`,{body:JSON.stringify(result),contentType:"application/json"});
+          expect(result).toEqual([]);
+        }
       }
       await student.screenshot({path:info.outputPath(`personal-learning-${width}.png`),fullPage:true});
     }

@@ -5,6 +5,7 @@ import { bankQuestions } from "../../lib/question-bank";
 import { offerings } from "../../lib/assignments";
 import { ActionForm } from "../forms";
 import { learningAction } from "../actions/personal-learning";
+import styles from "./additions.module.css";
 
 function Change({actor,id,operation,label}:{actor:Scope;id:string;operation:string;label:string}) {
   return <ActionForm action={learningAction} context={actor} operation={operation} label={label}>
@@ -29,7 +30,7 @@ export async function LearningAdditions({actor,selected}:{actor:Scope;selected?:
     {!teacher && <>
       <section className="panel stack" aria-labelledby="study-plan">
         <h2 id="study-plan">Study and revision plan</h2>
-        {(["study","revision"] as const).map(kind=><details key={kind}><summary>{kind==="study"?"Schedule study":"Schedule goal revision"}</summary>
+        <div className={styles.schedulers}>{(["study","revision"] as const).map(kind=><details key={kind}><summary>{kind==="study"?"Schedule study":"Schedule goal revision"}</summary>
           <ActionForm action={learningAction} context={actor} operation="plan" label={kind==="study"?"Add study session":"Add revision session"}>
             <input type="hidden" name="kind" value={kind}/>
             <label>Session name<input name="title" maxLength={140} required/></label>
@@ -37,9 +38,9 @@ export async function LearningAdditions({actor,selected}:{actor:Scope;selected?:
             <label>Minutes<input name="minutes" type="number" min={5} max={240} defaultValue={25} required/></label>
             {goalSelect(kind==="revision")}
           </ActionForm>
-        </details>)}
-        {plans.length>0?<ul className="items">{plans.slice(0,12).map(plan=><li key={plan.id}>
-          <strong>{plan.title}</strong><p>{plan.kind==="revision"?"Revision":"Study"} · {plan.date} · {plan.minutes} min{plan.goal?` · ${plan.goal}`:""}</p>
+        </details>)}</div>
+        {plans.length>0?<ul className="items">{plans.slice(0,12).map(plan=><li key={plan.id} className={styles.record}>
+          <strong>{plan.title}</strong><p className="meta">{plan.kind==="revision"?"Revision":"Study"} · <time dateTime={plan.date}>{plan.date}</time> · {plan.minutes} min{plan.goal?` · ${plan.goal}`:""}</p>
           {plan.complete?<p>Complete</p>:<Change actor={actor} id={plan.id} operation="complete-plan" label="Complete session"/>}
         </li>)}</ul>:<p>No sessions on this page.</p>}
       </section>
@@ -57,10 +58,10 @@ export async function LearningAdditions({actor,selected}:{actor:Scope;selected?:
           </ActionForm>
         </details>)}
       </details>}
-      {practice.length>0?<ul className="items">{practice.slice(0,12).map(question=><li key={question.id}>
+      {practice.length>0?<ul className="items">{practice.slice(0,12).map(question=><li key={question.id} className={styles.record}>
         <h3>{question.topic}</h3><p>{question.course}</p><p className="prose-text">{question.prompt}</p>
         {question.answer&&<p className="prose-text">Your answer: {question.answer}</p>}
-        {question.explanation&&<p className="prose-text">Explanation: {question.explanation}</p>}
+        {question.explanation&&<p className={`prose-text ${styles.explanation}`}>Explanation: {question.explanation}</p>}
         {teacher?<Change actor={actor} id={question.id} operation="withdraw" label="Withdraw practice question"/>:
           !question.answer&&<ActionForm action={learningAction} context={actor} operation="answer" label="Check answer">
             <input type="hidden" name="id" value={question.id}/><label>Your attempt<textarea name="answer" maxLength={2000} required/></label>
