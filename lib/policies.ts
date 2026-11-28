@@ -97,7 +97,7 @@ export async function attendanceEligibility(scope: Scope) {
   const rows = summary.map(row => {
     const ex = excused.get(row.offering_id) ?? 0;
     const percent = attendancePercentage(row.present, row.recorded - ex);
-    return { course: row.course, term: row.term, present: row.present, recorded: row.recorded, excused: ex, percent,
+    return { offering_id: row.offering_id, course: row.course, term: row.term, present: row.present, recorded: row.recorded, excused: ex, percent,
       eligible: percent === null ? ex > 0 : Number(percent) >= policy.attendance_threshold! };
   });
   return { policy: { id: policy.id, title: policy.title, version: policy.version, threshold: policy.attendance_threshold!, approved_at: policy.approved_at }, rows };

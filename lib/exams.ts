@@ -86,7 +86,7 @@ export function cancelExam(scope: Scope, raw: unknown) {
   });
 }
 
-export type Sitting = { id: string; kind: "internal" | "external"; title: string; course: string; section: string; start: Date; finish: Date;
+export type Sitting = { id: string; offering_id: string; kind: "internal" | "external"; title: string; course: string; section: string; start: Date; finish: Date;
   room: string; invigilator: string; invigilator_id: string; source: string | null; state: "draft" | "published" | "cancelled";
   change_reason: string | null; revision: number; enrolled: number; capacity: number | null };
 
@@ -102,7 +102,7 @@ const visible = `${member} AND CASE WHEN ${holdsDuty("exam_cell")} THEN true ELS
   ELSE false END END`;
 
 export async function exams(scope: Scope) {
-  return (await db.query<Sitting>(`SELECT e.id,e.kind,e.title,c.name AS course,s.name AS section,lower(e.slot) AS start,upper(e.slot) AS finish,
+  return (await db.query<Sitting>(`SELECT e.id,e.offering_id,e.kind,e.title,c.name AS course,s.name AS section,lower(e.slot) AS start,upper(e.slot) AS finish,
       room.name AS room,u.name AS invigilator,e.invigilator_id,e.source,e.state,e.change_reason,e.revision,room.capacity,
       (SELECT count(*)::int FROM roster r WHERE (r.institution_id,r.offering_id)=(e.institution_id,e.offering_id) AND r.role='student' AND r.ended_at IS NULL) AS enrolled
     FROM exam_sitting e JOIN offering o ON (o.institution_id,o.id)=(e.institution_id,e.offering_id)

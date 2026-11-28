@@ -57,7 +57,7 @@ Students locate authoritative course work and deadlines for their enrollment. St
 | SA-012 | Submissions | Submit on time once, with an allowed private attachment or text. | Tested | R |
 | SA-013 | Grades | Read own published score and authorized corrections. | Tested | R |
 | SA-014 | Feedback | Read own published feedback while draft grades remain private. | Tested | R |
-| SA-015 | Internal examinations | Find CIE dates, components, eligibility and approved information. | Tested (published internal sittings with room and invigilator; no components or eligibility) | db/023, lib/exams.ts, app/exams; tests/exams-improvement.test.ts, tests/exams-improvement.e2e.ts |
+| SA-015 | Internal examinations | Find CIE dates, components, eligibility and approved information. | Tested (published internal sittings with room and invigilator, and the student's attendance standing against the approved policy beside each; no assessment components) | db/023, lib/exams.ts, app/exams; tests/exams-improvement.test.ts, tests/exams-improvement.e2e.ts |
 | SA-016 | External examinations | Find authorized SEE schedule, registration and official sources. | Tested (published external sittings citing the official source; no registration) | db/023, lib/exams.ts, app/exams; tests/exams-improvement.test.ts, tests/exams-improvement.e2e.ts |
 | SA-017 | Assessment history | Inspect a chronological cross-course assessment record. | Tested | lib/assignments.ts assessmentHistory, app/history; tests/history.test.ts, tests/operations.e2e.ts |
 | SA-018 | Course resources | Retrieve current authorized course material and versions. | Tested | db/021, lib/course-delivery.ts, app/resources; tests/course-delivery.test.ts, tests/course-delivery.e2e.ts |

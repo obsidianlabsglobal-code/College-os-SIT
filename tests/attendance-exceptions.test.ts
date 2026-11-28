@@ -1,10 +1,11 @@
-// covers: SA-006, SA-007
+// covers: SA-006, SA-007, SA-015
 import "../scripts/environment";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { db } from "../lib/db";
+import { attendanceEligibility } from "../lib/policies";
 import { attendanceExceptions, decideException, excusedAbsences, requestException } from "../lib/attendance-exceptions";
 import type { Scope } from "../lib/scope";
 import { demoEmail, fixtures as f } from "../scripts/fixtures";
@@ -58,6 +59,9 @@ test("an HOD excuses a student's absences for approved leave without changing th
     await decideException(dev, { exception: leave, decision: "approve", reason: "Doctor's note seen" });
     await assert.rejects(decideException(dev, { exception: leave, decision: "decline", reason: "Changed mind" }), /unavailable/);
     assert.equal((await excusedAbsences(asha)).get(f.offering), before + 1, "the absence inside the range is excused");
+    // Exams and timetable read the same standing: with a published attendance policy, the row carries the offering and the excused count.
+    const policy = await attendanceEligibility(asha);
+    if (policy) assert.equal(policy.rows.find(r => r.offering_id === f.offering)?.excused, before + 1);
     assert.equal((await excusedAbsences(neel)).get(f.offering) ?? 0, 0);
     const { rows: [mark] } = await owner.query<{ status: string }>("SELECT status FROM class_attendance_mark WHERE institution_id=$1 AND session_id=$2", [f.institution, session]);
     assert.equal(mark.status, "absent", "the recorded mark is unchanged");
