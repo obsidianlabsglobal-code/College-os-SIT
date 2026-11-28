@@ -849,3 +849,5 @@ Request to integration lines, status:
 - Dock order: done.
 - Post-approval routing to /transport: done in app/page.tsx.
 - The scheduled transport worker and the NEXUS Driver phone checks are waiting on an approved pilot host, and paid workers are not authorized.
+
+Claimed by codex: CR-018, CR-019

@@ -21,8 +21,8 @@ test("a faculty lead opens a team and a student opts in then leaves",async({brow
   const project=randomUUID(),title="Fictional prototype "+project.slice(0,8), team=title+" team";
   const [a,b,c]=randomBytes(3);
   const extraHTTPHeaders={"x-forwarded-for":`198.${18+a%2}.${b}.${c}`};
-  const teacher=await browser.newPage({baseURL,extraHTTPHeaders});
-  const student=await browser.newPage({baseURL,extraHTTPHeaders,viewport:{width:390,height:844}});
+  const teacher=await browser.newPage({baseURL,extraHTTPHeaders,reducedMotion:"reduce"});
+  const student=await browser.newPage({baseURL,extraHTTPHeaders,reducedMotion:"reduce",viewport:{width:390,height:844}});
   try {
     await owner.query(`INSERT INTO research_project(institution_id,id,department_id,lead_id,title,summary,state)
       SELECT $1,$2,$3,id,$4,'Fictional internal notes','approved' FROM "user" WHERE email=$5`,
@@ -49,8 +49,8 @@ test("a faculty lead opens a team and a student opts in then leaves",async({brow
         if (axeScript) {
           await page.addScriptTag({path:axeScript});
           const violations=await page.evaluate(async()=>{
-            const axe=(window as unknown as {axe:{run(options:unknown):Promise<{violations:{id:string}[]}>}}).axe;
-            return (await axe.run({runOnly:{type:"tag",values:["wcag2a","wcag2aa","wcag21a","wcag21aa"]}})).violations.map(v=>v.id);
+            const axe=(window as unknown as {axe:{run(options:unknown):Promise<{violations:{id:string;nodes:{target:string[];failureSummary?:string}[]}[]}>}}).axe;
+            return (await axe.run({runOnly:{type:"tag",values:["wcag2a","wcag2aa","wcag21a","wcag21aa"]}})).violations.map(({id,nodes})=>({id,nodes:nodes.map(({target,failureSummary})=>({target,failureSummary}))}));
           });
           await info.attach(`axe-${page===teacher?"faculty":"student"}-${width}.json`,{body:JSON.stringify(violations),contentType:"application/json"});
           expect(violations).toEqual([]);
