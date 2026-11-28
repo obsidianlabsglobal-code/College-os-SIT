@@ -7,7 +7,7 @@ export async function GET(request: Request) {
   const current = await scope(query.get("institution"), query.get("role"));
   const body = current.role === "student" ? await studentRecord(current) : current.role === "faculty" ? await facultyReport(current)
     : current.role === "principal" ? await executiveReport(current, query.get("from") && query.get("to") ? { from: query.get("from")!, to: query.get("to")! } : undefined)
-    : current.role === "admin" ? await officeExport(current, query.get("kind") === "attendance" ? "attendance" : "students") : null;
+    : current.role === "admin" && (query.get("kind") === "students" || query.get("kind") === "attendance") ? await officeExport(current, query.get("kind") as "students" | "attendance") : null;
   if (body === null) return new Response(null, { status: 404 });
   const name = current.role === "admin" ? `office-${query.get("kind") === "attendance" ? "attendance" : "students"}`
     : { student: "academic-record", faculty: "teaching-report", principal: "executive-report" }[current.role as "student"];
