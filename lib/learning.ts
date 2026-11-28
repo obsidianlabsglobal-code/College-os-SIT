@@ -21,6 +21,10 @@ const input = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("reflection-share"), reflection: z.uuid(), shared: z.boolean() }),
   z.object({ operation: z.literal("card-add"), deck: text(60), front: text(300), back: text(600) }),
   z.object({ operation: z.literal("card-review"), card: z.uuid(), knew: z.boolean() }),
+  z.object({ operation: z.literal("plan-add"), day: z.iso.date(), start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+    minutes: z.number().int().min(15).max(240), topic: text(120) }),
+  z.object({ operation: z.literal("plan-done"), block: z.uuid() }),
+  z.object({ operation: z.literal("plan-remove"), block: z.uuid() }),
   z.object({ operation: z.literal("focus"), minutes: z.number().int().min(1).max(180), topic: z.string().trim().max(120).optional() }),
 ]);
 
@@ -63,6 +67,14 @@ export async function changeLearning(scope: Scope, raw: unknown) {
         id = await one(`UPDATE flashcard SET box=CASE WHEN $4 THEN least(box+1,5) ELSE 1 END,
             due_on=${today} + CASE WHEN $4 THEN (1 << (least(box+1,5)-1)) ELSE 1 END
           WHERE institution_id=$1 AND student_id=$2 AND id=$3 AND due_on <= ${today} RETURNING id`, [x.card, x.knew]); break;
+      case "plan-add":
+        // Only today or later, up to 60 days ahead (India time).
+        id = await one(`INSERT INTO study_block (institution_id,student_id,day,starts_at,minutes,topic)
+          SELECT $1,$2,$3::date,$4::time,$5,$6 WHERE $3::date BETWEEN ${today} AND ${today} + 60 RETURNING id`, [x.day, x.start, x.minutes, x.topic]); break;
+      case "plan-done":
+        id = await one(`UPDATE study_block SET done_at=clock_timestamp() WHERE institution_id=$1 AND student_id=$2 AND id=$3 AND done_at IS NULL AND removed_at IS NULL RETURNING id`, [x.block]); break;
+      case "plan-remove":
+        id = await one(`UPDATE study_block SET removed_at=clock_timestamp() WHERE institution_id=$1 AND student_id=$2 AND id=$3 AND removed_at IS NULL RETURNING id`, [x.block]); break;
       case "focus":
         id = await one(`INSERT INTO focus_session (institution_id,student_id,minutes,topic) VALUES ($1,$2,$3,$4) RETURNING id`, [x.minutes, x.topic || null]); break;
     }
@@ -77,7 +89,7 @@ export type Learning = Awaited<ReturnType<typeof myLearning>>;
 export async function myLearning(scope: Scope) {
   if (scope.role !== "student") return null;
   const args = [scope.institution, scope.account];
-  const [goals, saved, reflections, cards, focus] = await Promise.all([
+  const [goals, saved, reflections, cards, focus, plan] = await Promise.all([
     db.query<{ id: string; title: string; target_on: string | null; done_at: Date | null }>(`SELECT id,title,to_char(target_on,'YYYY-MM-DD') AS target_on,done_at
       FROM learning_goal WHERE institution_id=$1 AND student_id=$2 ORDER BY done_at IS NOT NULL,target_on NULLS LAST,created_at DESC LIMIT 50`, args),
     db.query<{ id: string; title: string; course: string; offering: string }>(`SELECT cr.id,cr.title,c.name AS course,o.id AS offering
@@ -90,8 +102,12 @@ export async function myLearning(scope: Scope) {
       FROM flashcard WHERE institution_id=$1 AND student_id=$2 ORDER BY due_on,deck,id LIMIT 200`, args),
     db.query<{ minutes: number; sessions: number }>(`SELECT coalesce(sum(minutes),0)::int AS minutes,count(*)::int AS sessions FROM focus_session
       WHERE institution_id=$1 AND student_id=$2 AND ended_at >= now() - interval '7 days'`, args),
+    db.query<{ id: string; day: string; start: string; minutes: number; topic: string; done: boolean }>(`SELECT id,to_char(day,'YYYY-MM-DD') AS day,
+        to_char(starts_at,'HH24:MI') AS start,minutes,topic,done_at IS NOT NULL AS done
+      FROM study_block WHERE institution_id=$1 AND student_id=$2 AND removed_at IS NULL AND day BETWEEN ${today} AND ${today} + 13
+      ORDER BY day,starts_at LIMIT 100`, args),
   ]);
-  return { goals: goals.rows, saved: saved.rows, reflections: reflections.rows, cards: cards.rows, focus: focus.rows[0] };
+  return { goals: goals.rows, saved: saved.rows, reflections: reflections.rows, cards: cards.rows, focus: focus.rows[0], plan: plan.rows };
 }
 
 /** Saved state of the given materials, for the Save buttons on a course page. */

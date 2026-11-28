@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { actionLabel, auditAreas } from "../../lib/labels";
 import { notFound } from "next/navigation";
 import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
@@ -28,7 +29,8 @@ export default async function AuditLog({ searchParams }: { searchParams: Promise
       {!parsed.success && <p role="alert">Some filters were invalid and have been cleared.</p>}
       <form className="row" method="get">
         <input type="hidden" name="institution" value={current.institution} /><input type="hidden" name="role" value={current.role} />
-        <label>Action starts with<input name="action" defaultValue={filter.action} placeholder="service_request." pattern="[a-z_.]*" maxLength={80} /></label>
+        <label>Area<select name="action" defaultValue={filter.action}><option value="">All areas</option>
+          {auditAreas.map(area => <option key={area.value} value={area.value}>{area.label}</option>)}</select></label>
         <label>Actor name<input name="actor" defaultValue={filter.actor} maxLength={120} /></label>
         <label>From<input type="date" name="from" defaultValue={filter.from} /></label>
         <label>To<input type="date" name="to" defaultValue={filter.to} /></label>
@@ -40,9 +42,9 @@ export default async function AuditLog({ searchParams }: { searchParams: Promise
       {result.rows.length ? <div className="table-scroll" role="region" aria-label="Audit events" tabIndex={0}><table>
         <thead><tr><th scope="col">When</th><th scope="col">Action</th><th scope="col">Actor</th><th scope="col">Record</th></tr></thead>
         <tbody>{result.rows.map(row => <tr key={row.id}>
-          <td>{when.format(row.occurred_at)}</td><td><code>{row.action}</code></td>
+          <td>{when.format(row.occurred_at)}</td><td data-action={row.action}>{actionLabel(row.action)}</td>
           <td>{row.actor}{row.actor_role && <span className="meta"> · {row.actor_role}</span>}</td>
-          <td><code>{row.entity_id.slice(0, 8)}</code>{row.revision !== null && <span className="meta"> · revision {row.revision}</span>}{row.ref && <span className="meta"> · {row.ref}</span>}</td>
+          <td data-record={row.entity_id}>{row.ref ?? "Record"}{row.revision !== null && <span className="meta"> · revision {row.revision}</span>}</td>
         </tr>)}</tbody>
       </table></div> : <p>No events match these filters.</p>}
       <nav className="row" aria-label="Audit pages">

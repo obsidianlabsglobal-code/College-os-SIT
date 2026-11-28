@@ -1,4 +1,4 @@
-// covers: PL-015, PL-011, PL-014, PL-007, PL-005
+// covers: PL-015, PL-011, PL-014, PL-007, PL-005, PL-004
 import "../scripts/environment";
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
@@ -25,6 +25,13 @@ test("a student keeps goals, flashcards and a shared reflection in My learning a
     await page.getByRole("button", { name: `Mark done: Revise sampling ${tag}` }).click();
     await expect(page.getByRole("button", { name: `Mark done: Revise sampling ${tag}` })).toHaveCount(0);
 
+    await page.getByText("Plan study time", { exact: true }).click();
+    await page.getByLabel("Start time").fill("19:30");
+    await page.getByLabel("What you will study").fill(`Network theorems ${tag}`);
+    await page.getByRole("button", { name: "Add to plan" }).click();
+    await page.getByRole("button", { name: `Done: Network theorems ${tag} at 19:30` }).click();
+    await expect(page.getByRole("button", { name: `Done: Network theorems ${tag} at 19:30` })).toHaveCount(0);
+
     await page.getByText("Add a card").click();
     await page.getByLabel("Deck").fill("Signals");
     await page.getByLabel("Front").fill(`Nyquist rate ${tag}?`);
@@ -49,6 +56,7 @@ test("a student keeps goals, flashcards and a shared reflection in My learning a
   } finally {
     const { rows: [u] } = await db.query<{ id: string }>('SELECT id FROM "user" WHERE email=$1', [demoEmail("student")]);
     await db.query("DELETE FROM learning_goal WHERE institution_id=$1 AND student_id=$2 AND title LIKE $3", [f.institution, u.id, `%${tag}`]);
+    await db.query("DELETE FROM study_block WHERE institution_id=$1 AND student_id=$2 AND topic LIKE $3", [f.institution, u.id, `%${tag}`]);
     await db.query("DELETE FROM flashcard WHERE institution_id=$1 AND student_id=$2 AND front LIKE $3", [f.institution, u.id, `%${tag}?`]);
     await db.query("DELETE FROM learning_reflection WHERE institution_id=$1 AND student_id=$2 AND body LIKE $3", [f.institution, u.id, `%${tag}`]);
     await db.end();

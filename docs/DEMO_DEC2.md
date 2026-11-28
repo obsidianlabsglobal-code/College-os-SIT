@@ -174,5 +174,6 @@ Open a second browser profile or private window for the public verification page
 - Notifications are in-app only.
 
 ## If something goes wrong
+- **Titles with random codes (like "Automation 3f2a91c0…") appear:** the database has been used for automated tests, which leave such records behind. Use a separate data directory for the demo, as above, and never run `npm test` or Playwright against it. `npm run db:seed-demo` warns when it finds them.
 - **A step fails:** reload the database with the commands above. The demo data is idempotent but is not reset by a second run, so start from a clean data directory for a full rehearsal.
 - **Classes show as finished or missing:** the demo data was loaded too long ago. Reload it.

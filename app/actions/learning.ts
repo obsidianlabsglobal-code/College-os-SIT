@@ -9,7 +9,7 @@ import type { ActionState } from "./workflow";
 
 const messages: Record<string, string> = { "goal-add": "Goal added.", "goal-done": "Goal marked done.", save: "Saved to My learning.",
   unsave: "Removed from saved materials.", reflect: "Reflection saved.", "reflection-share": "Sharing updated.", "card-add": "Card added.",
-  "card-review": "Review recorded.", focus: "Focus session recorded." };
+  "card-review": "Review recorded.", "plan-add": "Study block added to your plan.", "plan-done": "Study block marked done.", "plan-remove": "Study block removed.", focus: "Focus session recorded." };
 
 export async function learningAction(_state: ActionState, form: FormData): Promise<ActionState> {
   const current = await scope(form.get("institution"), form.get("role"));
@@ -19,7 +19,7 @@ export async function learningAction(_state: ActionState, form: FormData): Promi
     await changeLearning(current, { operation, title: form.get("title"), target: optional("target"), goal: form.get("goal"),
       resource: form.get("resource"), body: form.get("body"), shared: form.get("shared") === "on" || form.get("shared") === "true",
       reflection: form.get("reflection"), deck: form.get("deck"), front: form.get("front"), back: form.get("back"),
-      card: form.get("card"), knew: form.get("knew") === "true", minutes: Number(form.get("minutes")), topic: optional("topic") });
+      card: form.get("card"), day: form.get("day"), start: form.get("start"), block: form.get("block"), knew: form.get("knew") === "true", minutes: Number(form.get("minutes")), topic: optional("topic") });
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
     if (error instanceof z.ZodError) return { error: "Check the details and try again." };

@@ -330,3 +330,6 @@ a.stat-tile:hover { box-shadow: var(--elevation-raised); text-decoration: none; 
 .skeleton-page { display: grid; gap: 16px; padding-block: 8px; }
 .state-icon svg { width: 32px; height: 32px; }
 .skeleton-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+/* Cards on phones, a real table on laptops: render both, show one. display:none keeps the hidden one out of the accessibility tree. */
+.only-laptop { display: none; }
+@media (min-width: 55rem) { .only-laptop { display: block; } .only-phone { display: none; } }

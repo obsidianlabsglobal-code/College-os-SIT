@@ -11,7 +11,7 @@ import { account, scope, workspaceQuery, type Scope } from "../../lib/scope";
 import { clubView } from "../../lib/club-views";
 import { eventPlans } from "../../lib/aura/tasks";
 import { auraRequests, spendSummary, type AuraRequest } from "../../lib/aura/assistant";
-import { capabilitiesFor, type CapabilityItem } from "../../lib/aura/capabilities";
+import { capabilities, capabilitiesFor, type CapabilityItem } from "../../lib/aura/capabilities";
 import { eventInput } from "../../lib/club-contracts";
 import { EventFields } from "../clubverse/controls";
 import { topics,tutorActivity,tutorEnabled } from "../../lib/aura/tutor";
@@ -48,7 +48,7 @@ function Evidence({ request }: { request: AuraRequest }) {
   const result = request.result ?? {};
   return <div className={styles.evidence}>
     {typeof result.source === "string" && <span>Source: {result.source}{typeof result.checkedAt === "string" ? ` · checked ${time(result.checkedAt)}` : ""}</span>}
-    {request.capability && <span>Capability · <code>{request.capability}</code></span>}
+    {request.capability && <span>Used: {capabilities.find(item => item.name === request.capability)?.label ?? "AURA tool"}</span>}
     <span>Model calls {request.model_calls} · Tool operations {request.tool_calls}</span>
     {request.usage.map((call, index) => <span key={index}>
       {call.model} · {call.status}{call.input_tokens !== null ? ` · ${call.input_tokens} input / ${call.output_tokens} output tokens` : ""}

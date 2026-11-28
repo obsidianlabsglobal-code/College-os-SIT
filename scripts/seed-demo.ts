@@ -96,6 +96,11 @@ async function main() {
         'approved',$3,$4,now()-interval '20 days','Approved for the term') ON CONFLICT DO NOTHING`, [i, id(80), people.admin, people.principal]);
     await q("COMMIT");
     console.log(`Demo data ready for ${demoEmail("<alias>")} accounts.`);
+    // Automated tests leave records with random IDs in their titles (for example "Automation 3f2a…"). They look like gibberish in a demo.
+    const { rows: [left] } = await client.query<{ n: number }>(`SELECT (SELECT count(*) FROM assignment WHERE title ~ '[0-9a-f]{8}')
+      + (SELECT count(*) FROM notice WHERE title ~ '[0-9a-f]{8}') + (SELECT count(*) FROM club_proposal WHERE name ~ '[0-9a-f]{8}') AS n`);
+    if (Number(left.n)) console.warn(`Warning: this database has ${left.n} records left by automated tests, with random codes in their titles. ` +
+      "For a clean demo, stop the database, delete its data directory and run the setup in docs/DEMO_DEC2.md again. Never run tests on the demo database.");
   } catch (error) {
     await q("ROLLBACK");
     throw error;

@@ -1,4 +1,4 @@
-// covers: PL-015, PL-011, PL-014, PL-007, PL-005
+// covers: PL-015, PL-011, PL-014, PL-007, PL-005, PL-004
 import "../scripts/environment";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
@@ -20,7 +20,7 @@ before(async () => {
 });
 after(async () => { await Promise.all([db.end(), owner.end()]); });
 const clean = async (student: string) => {
-  for (const table of ["learning_goal", "learning_bookmark", "learning_reflection", "flashcard", "focus_session"])
+  for (const table of ["study_block", "learning_goal", "learning_bookmark", "learning_reflection", "flashcard", "focus_session"])
     await owner.query(`DELETE FROM ${table} WHERE institution_id=$1 AND student_id=$2`, [i, student]);
 };
 
@@ -79,6 +79,24 @@ test("a student's learning space is private, re-checks course access and shares 
     await owner.query("UPDATE flashcard SET due_on=due_on-10 WHERE institution_id=$1 AND id=$2", [i, card]);
     await changeLearning(asha, { operation: "card-review", card, knew: false });
     assert.deepEqual((await myLearning(asha))!.cards.map(c => [c.box, c.due]), [[1, false]]);
+
+    // Study plan (PL-004): today or later, private, done and removed only by the owner.
+    const ist = (offset: number) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date(Date.now() + offset * 86400000));
+    await assert.rejects(changeLearning(asha, { operation: "plan-add", day: ist(-1), start: "18:00", minutes: 45, topic: "Past" }), /unavailable/);
+    await assert.rejects(changeLearning(asha, { operation: "plan-add", day: ist(1), start: "25:00", minutes: 45, topic: "Bad time" }));
+    await assert.rejects(changeLearning(asha, { operation: "plan-add", day: ist(1), start: "18:00", minutes: 5, topic: "Too short" }));
+    const block = await changeLearning(asha, { operation: "plan-add", day: ist(1), start: "18:30", minutes: 60, topic: "Network analysis problems" });
+    await changeLearning(asha, { operation: "plan-add", day: ist(0), start: "07:15", minutes: 30, topic: "Flashcards" });
+    assert.deepEqual((await myLearning(asha))!.plan.map(b => [b.start, b.topic, b.done]), [["07:15", "Flashcards", false], ["18:30", "Network analysis problems", false]]);
+    assert.equal((await myLearning(neel))!.plan.length, 0);
+    await assert.rejects(changeLearning(neel, { operation: "plan-done", block }), /unavailable/);
+    await assert.rejects(changeLearning(riya, { operation: "plan-done", block }), /unavailable/);
+    await changeLearning(asha, { operation: "plan-done", block });
+    await assert.rejects(changeLearning(asha, { operation: "plan-done", block }), /unavailable/);
+    assert.equal((await myLearning(asha))!.plan[1].done, true);
+    await assert.rejects(changeLearning(neel, { operation: "plan-remove", block }), /unavailable/);
+    await changeLearning(asha, { operation: "plan-remove", block });
+    assert.equal((await myLearning(asha))!.plan.length, 1);
 
     // Focus sessions (PL-005)
     await assert.rejects(changeLearning(asha, { operation: "focus", minutes: 0 }));

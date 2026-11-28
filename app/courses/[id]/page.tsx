@@ -15,6 +15,9 @@ import { projectTeams, unteamedStudents } from "../../../lib/teams";
 import { planningAction } from "../../actions/planning";
 import { learningAction } from "../../actions/learning";
 import { savedResources } from "../../../lib/learning";
+import { courseQuizzes } from "../../../lib/quizzes";
+import { quizAction } from "../../actions/quizzes";
+import { QuizBuilder } from "./quiz-builder";
 
 export default async function CourseWorkspace({params, searchParams}: {
   params: Promise<{id: string}>;
@@ -33,6 +36,7 @@ export default async function CourseWorkspace({params, searchParams}: {
   const projects = await projectTeams(actor, id);
   const saved = await savedResources(actor, materials.map(m => m.id));
   const available = await unteamedStudents(actor, id);
+  const quizzes = await courseQuizzes(actor, id);
   const reviewLabel = { pending: "Awaiting review", accepted: "Accepted", changes_requested: "Changes requested" } as Record<string, string>;
   const teacher = actor.role === "faculty";
   const planState = { none: "No plan yet", draft: "Draft", submitted: "Awaiting department approval", approved: "Approved", returned: "Returned for changes" };
@@ -90,6 +94,24 @@ export default async function CourseWorkspace({params, searchParams}: {
         </ActionForm>
       </details>}
     </section>
+
+    {(teacher || quizzes.length > 0) && <section className="panel stack" aria-labelledby="quizzes-title">
+      <h2 id="quizzes-title">Practice quizzes</h2>
+      <p className="meta">{teacher ? "Multiple-choice practice with explanations. Students on this course see a quiz once you publish it. Scores stay private to each student and never become marks."
+        : "Practice with explanations. Your score is private to you and is not a mark."}</p>
+      {quizzes.length > 0 && <ul className="items">{quizzes.map(q => <li key={q.id} className="row spread">
+        <span><Link href={`/courses/${id}/quizzes/${q.id}?${query}`}>{q.title}</Link> <span className="meta">· {q.questions} question{q.questions === 1 ? "" : "s"}</span></span>
+        <span className="tag">{teacher ? (q.withdrawn_at ? "Withdrawn" : q.published_at ? `Published · ${q.students} student${q.students === 1 ? "" : "s"} tried it` : "Draft")
+          : q.best === null ? "Not tried yet" : `Best ${q.best} of ${q.questions}`}</span>
+      </li>)}</ul>}
+      {teacher && <details><summary>Write a practice quiz</summary>
+        <ActionForm action={quizAction} context={actor} operation="create" label="Save draft quiz">
+          <input type="hidden" name="offering" value={id} />
+          <label>Quiz title<input name="title" required maxLength={160} /></label>
+          <QuizBuilder />
+        </ActionForm>
+      </details>}
+    </section>}
 
     {plan && (teacher || plan.state === "approved") && <section className="panel stack" aria-labelledby="plan-title">
       <div className="row spread"><h2 id="plan-title">Course plan</h2><span className={plan.state === "returned" ? "tag tag-attention" : "tag"}>{planState[plan.state]}</span></div>

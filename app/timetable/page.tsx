@@ -12,6 +12,7 @@ import { PreparedMessage } from "../experience/prepared-message";
 import { AttendanceGroupCopy } from "./attendance-group-copy";
 import { AttendanceForm } from "./attendance-form";
 import { busDelayNotes } from "../../lib/bus-delay";
+import { departmentDrafts } from "../../lib/timetable-planning";
 import { planningOptions } from "../../lib/attendance-planning";
 import { AttendanceForecast } from "./forecast";
 import { timetableAction } from "./actions";
@@ -39,11 +40,13 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
     attendanceSummary(current),timetableOptions(current),selectedID.success ? sessionDetail(current,selectedID.data) : null,planningOptions(current),
     corrections(current),
   ]);
-  const [eligibility,busDelays] = await Promise.all([attendanceEligibility(current),
-    detail && current.role==="faculty" ? busDelayNotes(current,detail.row.id) : Promise.resolve([])]);
+  const [eligibility,busDelays,drafts] = await Promise.all([attendanceEligibility(current),
+    detail && current.role==="faculty" ? busDelayNotes(current,detail.row.id) : Promise.resolve([]), departmentDrafts(current)]);
   if (selectedID.success && !detail) notFound();
   const [alternatives,changes] = detail ? await Promise.all([campusChangeAlternatives(current,detail.row.id),upcomingRoomChanges(current,detail.row.id)]) : [[],[]];
   const query = workspaceQuery(current);
+  const clashes = (d:{section_clash:boolean;teacher_clash:boolean;room_clash:boolean;booking_clash:boolean}) =>
+    [d.section_clash && "section busy", d.teacher_clash && "teacher busy", d.room_clash && "room busy", d.booking_clash && "room booked"].filter(Boolean) as string[];
   const base = `/timetable?${query}`;
   const period = `${base}&day=${day}&view=${days===1 ? "day" : "week"}`;
   const offset = (amount:number) => new Date(Date.parse(day)+amount*86400000).toISOString().slice(0,10);
@@ -127,6 +130,23 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
           })}</ol>
         </section>)}</div> : <p className={styles.empty}>No classes in this period.</p>}
       </section>
+    {current.role==="hod" && <section id="planning" className="panel stack" tabIndex={-1} aria-labelledby="planning-title">
+      <h2 id="planning-title">Draft classes for your department</h2>
+      <p className="meta">The office&apos;s drafts that are not published yet, checked against published classes and confirmed room bookings. The office publishes; tell them about any clash.</p>
+      {drafts.length ? <>
+        <ul className="items only-phone">{drafts.map(d=><li key={d.id} className="stack">
+          <strong>{d.course} · {d.section}</strong>
+          <span className="meta">{date.format(d.starts_at)} {time.format(d.starts_at)}–{time.format(d.ends_at)} · {d.teacher} · {d.room}</span>
+          <span className={clashes(d).length ? "tag tag-attention" : "tag"}>{clashes(d).length ? `Clash: ${clashes(d).join(", ")}` : "No clash"}</span>
+        </li>)}</ul>
+        <div className="table-scroll only-laptop"><table aria-label="Draft classes and clashes">
+          <thead><tr><th scope="col">When</th><th scope="col">Class</th><th scope="col">Teacher</th><th scope="col">Room</th><th scope="col">Check</th></tr></thead>
+          <tbody>{drafts.map(d=><tr key={d.id}><td>{date.format(d.starts_at)} {time.format(d.starts_at)}–{time.format(d.ends_at)}</td>
+            <td>{d.course} · {d.section}</td><td>{d.teacher}</td><td>{d.room}</td>
+            <td><span className={clashes(d).length ? "tag tag-attention" : "tag"}>{clashes(d).length ? `Clash: ${clashes(d).join(", ")}` : "No clash"}</span></td></tr>)}</tbody>
+        </table></div>
+      </> : <p>No draft classes for your department.</p>}
+    </section>}
     {current.role==="student" && <section id="attendance" className={`panel ${styles.attendance}`} tabIndex={-1} aria-labelledby="attendance-title">
       <h2 id="attendance-title">My attendance</h2>
       <p className="meta">Present marks divided by classes with a recorded mark for you. Cancelled and unrecorded classes are excluded.
@@ -138,10 +158,12 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
             <p>{row.present} of {row.recorded} recorded classes attended · {attendancePercentage(row.present,row.recorded)}%</p>
             {row.target != null && <p className="meta">Planning target {row.target}%</p>}
             {eligibility && (() => { const e = eligibility.rows.find(r => r.course === row.course && r.term === row.term); return e && <p className="meta">
-              {e.eligible ? "Meets" : <strong>Below</strong>} the {eligibility.policy.threshold}% minimum in {eligibility.policy.title} (version {eligibility.policy.version}) on recorded classes so far</p>; })()}</div>
+              {e.eligible ? "Meets" : <strong>Below</strong>} the {eligibility.policy.threshold}% minimum in {eligibility.policy.title} (version {eligibility.policy.version}) on recorded classes so far
+              {e.excused > 0 && <>, with {e.excused} absence{e.excused === 1 ? "" : "s"} excused by an approved exception ({e.percent ?? "no counted classes"}{e.percent ? "%" : ""})</>}</p>; })()}</div>
         </div>
         <AttendanceForecast present={row.present} recorded={row.recorded} target={row.target} source={row.source} />
       </li>)}</ul> : <p>No attendance recorded yet.</p>}
+      <p><Link href={`/attendance-exceptions?${query}`}>Ask for medical leave or official duty to be excused</Link></p>
     </section>}
       {(current.role==="student" || (current.role==="faculty" && requests.length>0)) && <section id="corrections" className="panel" tabIndex={-1} aria-labelledby="corrections-title">
         <h2 id="corrections-title">{current.role==="student" ? "Attendance corrections" : "Attendance correction requests"}</h2>

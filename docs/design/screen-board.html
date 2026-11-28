@@ -1,0 +1,518 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>College OS Screen Board</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Kannada:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Board layout: a quiet presentation canvas; the product screens carry all the colour. Sections stack, frames wrap. */
+:root{
+  --board-bg:#E9ECF1; --board-fg:#0B1220; --board-fg2:#4A5466; --board-line:#D3D8E0; --board-card:#F6F7F9; --board-accent:#4F46E5;
+  --board-font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --board-bg:#05070A; --board-fg:#F3F5F8; --board-fg2:#9AA3B2; --board-line:#1D232E; --board-card:#0C0F15; --board-accent:#8590FF; color-scheme:dark } }
+:root[data-theme="dark"]{ --board-bg:#05070A; --board-fg:#F3F5F8; --board-fg2:#9AA3B2; --board-line:#1D232E; --board-card:#0C0F15; --board-accent:#8590FF; color-scheme:dark }
+html,body{background:var(--board-bg)}
+body{color:var(--board-fg);font-family:var(--board-font);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:40px 96px;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1840px;margin:0 auto;display:flex;flex-direction:column;gap:72px}
+.top{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-end;justify-content:space-between}
+.top h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.03em;font-weight:600;margin:0;text-wrap:balance}
+.top p{margin:10px 0 0;color:var(--board-fg2);font-size:15px;line-height:1.55;max-width:62ch}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--board-accent);margin:0 0 12px}
+.ctl{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.seg{display:inline-flex;padding:3px;border-radius:12px;background:var(--board-card);box-shadow:inset 0 0 0 1px var(--board-line)}
+.seg button{font:500 14px/20px var(--board-font);color:var(--board-fg2);background:none;border:0;padding:7px 16px;border-radius:9px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--board-bg);color:var(--board-fg);box-shadow:0 1px 2px rgba(0,0,0,.12),0 0 0 1px var(--board-line)}
+.seg button:focus-visible{outline:2px solid var(--board-accent);outline-offset:2px}
+section.group{display:flex;flex-direction:column;gap:28px}
+.ghead{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;border-top:1px solid var(--board-line);padding-top:20px}
+.ghead h2{margin:0;font-size:22px;letter-spacing:-.015em;font-weight:600}
+.ghead p{margin:0;color:var(--board-fg2);font-size:14px;line-height:1.5;max-width:80ch}
+.frames{display:flex;flex-wrap:wrap;gap:48px 40px;align-items:flex-start}
+.shot{width:390px;max-width:100%;display:flex;flex-direction:column;gap:14px;min-width:0}
+.shot.wide{width:1366px}
+.fit{width:100%;position:relative;overflow:hidden;border-radius:46px}
+.shot.wide .fit{border-radius:18px}
+.fit>.app{position:absolute;left:0;top:0;transform-origin:top left}
+.cap h3{margin:0;font-size:15px;font-weight:600;letter-spacing:-.005em}
+.cap p{margin:4px 0 0;font-size:13px;line-height:1.5;color:var(--board-fg2)}
+.cap .motion{display:inline-block;margin-top:6px;font-size:12px;font-weight:500;color:var(--board-accent)}
+
+/* ============ PRODUCT TOKENS (match the Figma variables and the spec doc) ============ */
+.app{
+  --color-bg-canvas:#F7F8FA;--color-bg-surface:#FFFFFF;--color-bg-raised:#FFFFFF;--color-bg-sunken:#F1F3F6;--color-bg-inverse:#101828;
+  --color-border-subtle:#E4E7EC;--color-border-default:#D0D5DD;--color-border-focus:#4F46E5;
+  --color-text-primary:#101828;--color-text-secondary:#475467;--color-text-tertiary:#5B6577;--color-text-on-accent:#FFFFFF;--color-text-on-warning:#101828;--color-text-inverse:#FFFFFF;
+  --color-accent-solid:#4F46E5;--color-accent-pressed:#4338CA;--color-accent-subtle:#EEF0FF;--color-accent-text:#4338CA;
+  --color-success-solid:#067647;--color-success-subtle:#ECFDF3;--color-success-text:#067647;
+  --color-warning-solid:#F79009;--color-warning-subtle:#FFFAEB;--color-warning-text:#B54708;
+  --color-danger-solid:#D92D20;--color-danger-subtle:#FEF3F2;--color-danger-text:#B42318;
+  --color-info-subtle:#EFF8FF;--color-info-text:#175CD3;
+  --color-glass-fill:rgba(255,255,255,.80);--color-glass-stroke:rgba(255,255,255,.90);
+  --shadow-1:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
+  --shadow-2:0 2px 4px -2px rgba(16,24,40,.06),0 6px 16px -4px rgba(16,24,40,.10);
+  --shadow-3:0 4px 8px -4px rgba(16,24,40,.06),0 16px 32px -8px rgba(16,24,40,.16);
+  --ring-focus:0 0 0 4px rgba(79,70,229,.32);
+  --m-water:#DCEBFA;--m-park:#DDF3E6;
+  --font-sans:'Inter','Noto Sans Kannada',system-ui,sans-serif;--font-kn:'Noto Sans Kannada','Inter',sans-serif;--font-mono:'JetBrains Mono',ui-monospace,monospace;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  font-family:var(--font-sans);color:var(--color-text-primary);background:var(--color-bg-canvas);
+  -webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 1,"cv05" 1;overflow:hidden;
+}
+.app[data-mode="dark"]{
+  --color-bg-canvas:#090B10;--color-bg-surface:#0E1117;--color-bg-raised:#141821;--color-bg-sunken:#1B202B;--color-bg-inverse:#FFFFFF;
+  --color-border-subtle:#262C39;--color-border-default:#353C4C;--color-border-focus:#8590FF;
+  --color-text-primary:#FFFFFF;--color-text-secondary:#D0D5DD;--color-text-tertiary:#98A2B3;--color-text-on-accent:#090B10;--color-text-on-warning:#090B10;--color-text-inverse:#101828;
+  --color-accent-solid:#8590FF;--color-accent-pressed:#A5AEFF;--color-accent-subtle:#1A1745;--color-accent-text:#A5AEFF;
+  --color-success-solid:#47CD89;--color-success-subtle:#0A2A1B;--color-success-text:#47CD89;
+  --color-warning-solid:#FEC84B;--color-warning-subtle:#2E1E06;--color-warning-text:#FEC84B;
+  --color-danger-solid:#F97066;--color-danger-subtle:#2E1110;--color-danger-text:#F97066;
+  --color-info-subtle:#0B2142;--color-info-text:#53B1FD;
+  --color-glass-fill:rgba(20,24,33,.72);--color-glass-stroke:rgba(255,255,255,.08);
+  --shadow-1:0 1px 2px rgba(0,0,0,.4);--shadow-2:0 6px 16px -4px rgba(0,0,0,.5);--shadow-3:0 16px 32px -8px rgba(0,0,0,.6);
+  --ring-focus:0 0 0 4px rgba(133,144,255,.36);
+  --m-water:#0F2338;--m-park:#0E2419;
+}
+.app *{box-sizing:border-box}
+.phone{width:390px;height:844px;position:relative}
+.laptop{width:1366px;height:768px;position:relative}
+/* type */
+.t-eta{font:600 44px/48px var(--font-sans);letter-spacing:-.02em}
+.t-eta small{font-size:24px;font-weight:600;color:var(--color-text-secondary);letter-spacing:-.01em;margin-left:4px}
+.t-tl{font:600 28px/34px var(--font-sans);letter-spacing:-.015em}
+.t-tm{font:600 22px/28px var(--font-sans);letter-spacing:-.01em}
+.t-ts{font:600 18px/24px var(--font-sans);letter-spacing:-.005em}
+.t-b{font:400 16px/24px var(--font-sans)} .t-bs{font:500 16px/24px var(--font-sans)}
+.t-c{font:400 14px/20px var(--font-sans)} .t-cs{font:500 14px/20px var(--font-sans)}
+.t-cap{font:500 12px/16px var(--font-sans);letter-spacing:.01em}
+.t-over{font:600 12px/16px var(--font-sans);letter-spacing:.06em;text-transform:uppercase}
+.t-mono{font:500 13px/20px var(--font-mono);letter-spacing:.02em}
+.kn-t{font:600 24px/36px var(--font-kn)} .kn-b{font:400 17px/28px var(--font-kn)} .kn-bs{font:500 17px/28px var(--font-kn)} .kn-btn{font:700 22px/32px var(--font-kn)} .kn-cap{font:500 14px/22px var(--font-kn)}
+.c1{color:var(--color-text-primary)} .c2{color:var(--color-text-secondary)} .c3{color:var(--color-text-tertiary)} .ca{color:var(--color-accent-text)} .cs{color:var(--color-success-text)} .cw{color:var(--color-warning-text)} .cd{color:var(--color-danger-text)}
+.app svg.i{flex:none;display:block}
+/* status bar */
+.sbar{position:absolute;left:0;right:0;top:0;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 24px 0 28px;z-index:20;color:var(--color-text-primary)}
+.sbar .sys{display:flex;gap:6px;align-items:center}
+/* chips */
+.chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;border-radius:999px;font:500 14px/20px var(--font-sans);white-space:nowrap}
+.chip .dot{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+.chip-ok{background:var(--color-success-subtle);color:var(--color-success-text)}
+.chip-warn{background:var(--color-warning-subtle);color:var(--color-warning-text)}
+.chip-bad{background:var(--color-danger-subtle);color:var(--color-danger-text)}
+.chip-acc{background:var(--color-accent-subtle);color:var(--color-accent-text)}
+.chip-info{background:var(--color-info-subtle);color:var(--color-info-text)}
+.chip-neu{background:var(--color-bg-sunken);color:var(--color-text-secondary)}
+/* buttons */
+.btn{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 20px;border-radius:12px;font:600 16px/20px var(--font-sans);cursor:pointer;white-space:nowrap;transition:transform .15s var(--ease),background .15s var(--ease)}
+.btn.s{height:36px;padding:0 16px;border-radius:8px;font-size:14px;gap:6px}
+.btn.full{width:100%}
+.btn:active{transform:scale(.98)}
+.btn-primary{background:var(--color-accent-solid);color:var(--color-text-on-accent)}
+.btn-secondary{background:var(--color-bg-surface);color:var(--color-text-primary);box-shadow:inset 0 0 0 1px var(--color-border-default)}
+.btn-ghost{color:var(--color-accent-text)}
+.btn-danger{background:var(--color-danger-solid);color:var(--color-text-on-accent)}
+.btn-inverse{background:#fff;color:#3730A3}
+/* driver buttons */
+.dbtn{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:14px;width:100%;min-height:72px;padding:12px 20px;border-radius:16px;cursor:pointer}
+.dbtn .dl{display:flex;flex-direction:column;flex:1;min-width:0}
+.dbtn .en{opacity:.85}
+.dbtn-primary{background:var(--color-accent-solid);color:var(--color-text-on-accent)}
+.dbtn-success{background:var(--color-success-solid);color:var(--color-text-on-accent)}
+.dbtn-warning{background:var(--color-warning-solid);color:var(--color-text-on-warning)}
+.dbtn-danger{background:var(--color-danger-solid);color:var(--color-text-on-accent)}
+.dbtn-neutral{background:var(--color-bg-surface);color:var(--color-text-primary);box-shadow:inset 0 0 0 2px var(--color-border-default)}
+.dbtn[disabled]{background:var(--color-bg-sunken);color:var(--color-text-tertiary);box-shadow:inset 0 0 0 1px var(--color-border-subtle);cursor:not-allowed}
+/* banners */
+.banner{display:flex;gap:12px;padding:16px;border-radius:16px;align-items:flex-start}
+.banner .tile{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;flex:none;background:var(--color-bg-surface)}
+.banner .bt{font:600 16px/22px var(--font-sans)}
+.banner .bb{font:400 14px/20px var(--font-sans);color:var(--color-text-secondary);margin-top:2px}
+.banner .bk{font:500 14px/22px var(--font-kn);color:var(--color-text-secondary);margin-top:4px}
+.b-info{background:var(--color-info-subtle);color:var(--color-info-text)}
+.b-warn{background:var(--color-warning-subtle);color:var(--color-warning-text)}
+.b-bad{background:var(--color-danger-subtle);color:var(--color-danger-text)}
+.b-ok{background:var(--color-success-subtle);color:var(--color-success-text)}
+.b-neu{background:var(--color-bg-surface);color:var(--color-text-primary);box-shadow:var(--shadow-2),inset 0 0 0 1px var(--color-border-subtle)}
+.b-neu .bt{color:var(--color-text-primary)}
+.app[data-mode="dark"] .banner .tile{background:rgba(255,255,255,.06)}
+/* glass */
+.glass{background:var(--color-glass-fill);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);box-shadow:inset 0 0 0 1px var(--color-glass-stroke),var(--shadow-2)}
+.iconbtn{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;color:var(--color-text-primary);position:relative}
+.iconbtn.plain{background:var(--color-bg-surface);box-shadow:var(--shadow-1)}
+.badge{position:absolute;top:8px;right:9px;width:10px;height:10px;border-radius:50%;background:var(--color-danger-solid);box-shadow:0 0 0 2px var(--color-bg-surface)}
+/* tab bar */
+.tabbar{position:absolute;left:16px;right:16px;bottom:16px;height:64px;border-radius:24px;display:flex;padding:6px;z-index:15}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:18px;color:var(--color-text-tertiary);font:500 11.5px/14px var(--font-sans);letter-spacing:.01em}
+.tab.on{color:var(--color-accent-text);background:var(--color-accent-subtle)}
+/* map */
+.map{position:absolute;left:0;top:0;overflow:hidden;background:var(--color-bg-sunken)}
+.map svg{position:absolute;inset:0}
+.m-block{fill:var(--color-bg-surface)} .m-park{fill:var(--m-park)} .m-water{fill:var(--m-water)}
+.m-casing{stroke:var(--color-bg-surface)} .m-route{stroke:var(--color-accent-solid)} .m-route.off{stroke:var(--color-text-tertiary)}
+.m-stop{fill:var(--color-bg-surface);stroke:var(--color-accent-solid)} .m-stop.off{stroke:var(--color-text-tertiary)}
+.m-mark{filter:drop-shadow(0 8px 14px rgba(16,24,40,.28))}
+.pulse{transform-box:fill-box;transform-origin:center;animation:pulse 2.2s var(--ease) infinite}
+.pulse.p2{animation-delay:.5s}
+@keyframes pulse{0%{transform:scale(.6);opacity:.38}70%{opacity:.06}100%{transform:scale(1.5);opacity:0}}
+@media (prefers-reduced-motion: reduce){.pulse{animation:none;opacity:.14}}
+.mscrim{position:absolute;left:0;right:0;top:0;height:120px;background:linear-gradient(var(--color-bg-canvas),transparent);opacity:.92;pointer-events:none}
+.mlabel{position:absolute;padding:5px 10px;border-radius:10px;font:500 12px/16px var(--font-sans);color:var(--color-text-primary);white-space:nowrap}
+.mattr{position:absolute;right:12px;font:500 10px/12px var(--font-sans);color:var(--color-text-tertiary);opacity:.9}
+.skel{background:linear-gradient(90deg,var(--color-bg-sunken) 0%,var(--color-border-subtle) 50%,var(--color-bg-sunken) 100%);background-size:200% 100%;animation:shim 1.2s linear infinite;border-radius:10px}
+@keyframes shim{from{background-position:200% 0}to{background-position:-200% 0}}
+@media (prefers-reduced-motion: reduce){.skel{animation:none}}
+/* sheet */
+.sheet{position:absolute;left:0;right:0;top:316px;bottom:0;background:var(--color-bg-surface);border-radius:28px 28px 0 0;box-shadow:var(--shadow-3);padding:8px 20px 0;display:flex;flex-direction:column;gap:16px;z-index:10}
+.grab{width:36px;height:5px;border-radius:3px;background:var(--color-border-default);margin:0 auto}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+/* timeline */
+.tl{display:flex;flex-direction:column}
+.stop{display:flex;gap:12px;align-items:center;height:56px}
+.rail{width:28px;height:56px;position:relative;flex:none}
+.rail .line{position:absolute;left:13px;width:2px;background:var(--color-border-default)}
+.rail .up{top:0;height:28px} .rail .down{top:28px;height:28px}
+.stop.first .up,.stop.last .down{display:none}
+.stop.s-passed .line{background:var(--color-accent-solid);opacity:.35}
+.stop.s-bus .up{background:var(--color-accent-solid);opacity:.35}
+.rail .node{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;display:grid;place-items:center}
+.s-passed .node{width:10px;height:10px;background:var(--color-accent-solid);opacity:.45}
+.s-bus .node{width:28px;height:28px;background:var(--color-accent-solid);color:var(--color-text-on-accent);box-shadow:var(--ring-focus)}
+.s-bus.warn .node{background:var(--color-warning-solid);color:var(--color-text-on-warning);box-shadow:0 0 0 4px rgba(247,144,9,.28)}
+.s-mine .node{width:18px;height:18px;background:var(--color-bg-surface);box-shadow:inset 0 0 0 4px var(--color-accent-solid)}
+.s-next .node{width:12px;height:12px;background:var(--color-bg-surface);box-shadow:inset 0 0 0 2px var(--color-border-default)}
+.stop .nm{font:400 16px/22px var(--font-sans)} .stop.s-bus .nm,.stop.s-mine .nm{font-weight:500}
+.stop.s-passed .nm{color:var(--color-text-tertiary)}
+.stop .tm{font:400 14px/20px var(--font-sans);color:var(--color-text-secondary)}
+.stop.s-mine .tm{color:var(--color-accent-text);font-weight:500}
+.stop.s-passed .tm{color:var(--color-text-tertiary)}
+/* screen scaffolding */
+.screen{position:absolute;inset:0;padding:44px 16px 0;display:flex;flex-direction:column}
+.hdr{padding:8px 0 12px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.av{width:40px;height:40px;border-radius:50%;background:var(--color-accent-subtle);color:var(--color-accent-text);display:grid;place-items:center;font:600 14px/1 var(--font-sans);flex:none}
+.av.s32{width:32px;height:32px;font-size:12px}
+.card{background:var(--color-bg-surface);border-radius:24px;box-shadow:var(--shadow-2)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.stat{background:var(--color-bg-surface);border-radius:16px;box-shadow:var(--shadow-1);padding:16px;display:flex;flex-direction:column;gap:12px}
+.list{background:var(--color-bg-surface);border-radius:16px;box-shadow:var(--shadow-1);overflow:hidden}
+.lrow{display:flex;align-items:center;gap:12px;min-height:64px;padding:12px 16px;border-bottom:1px solid var(--color-border-subtle)}
+.lrow:last-child{border-bottom:0}
+.lead{width:40px;height:40px;border-radius:12px;background:var(--color-accent-subtle);color:var(--color-accent-text);display:grid;place-items:center;flex:none}
+.lead.time{background:var(--color-bg-sunken);color:var(--color-text-primary);flex-direction:column;font:600 13px/14px var(--font-sans);width:48px}
+.grow{flex:1;min-width:0}
+.sect{display:flex;justify-content:space-between;align-items:baseline;margin:4px 4px 0}
+.segc{display:flex;padding:3px;border-radius:12px;background:var(--color-bg-sunken)}
+.segc span{flex:1;text-align:center;height:34px;display:grid;place-items:center;border-radius:9px;font:400 14px/20px var(--font-sans);color:var(--color-text-secondary)}
+.segc span.on{background:var(--color-bg-raised);box-shadow:var(--shadow-1);color:var(--color-text-primary);font-weight:500}
+.field{height:48px;border-radius:12px;display:flex;align-items:center;gap:8px;padding:0 16px;background:var(--color-bg-sunken);color:var(--color-text-tertiary)}
+.field.focus{background:var(--color-bg-surface);box-shadow:inset 0 0 0 2px var(--color-accent-solid),var(--ring-focus);color:var(--color-text-primary)}
+.kbd{font:500 12px/16px var(--font-mono);padding:2px 7px;border-radius:6px;background:var(--color-bg-surface);box-shadow:inset 0 0 0 1px var(--color-border-default);color:var(--color-text-tertiary)}
+.caret{display:inline-block;width:2px;height:20px;background:var(--color-accent-solid);vertical-align:-4px;margin-left:1px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.bar{height:6px;border-radius:3px;background:var(--color-bg-sunken);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px;background:var(--color-accent-solid)}
+.bar.warn i{background:var(--color-warning-solid)}
+.pmark{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;font:600 16px/1 var(--font-sans);flex:none}
+.pmark.on-p{background:var(--color-success-solid);color:var(--color-text-on-accent)}
+.pmark.on-a{background:var(--color-danger-solid);color:var(--color-text-on-accent)}
+.pmark.off{background:var(--color-bg-surface);box-shadow:inset 0 0 0 1.5px var(--color-border-default);color:var(--color-text-secondary)}
+.check{display:flex;align-items:center;gap:16px;min-height:68px;padding:10px 16px;border-radius:16px;background:var(--color-bg-surface);box-shadow:inset 0 0 0 1px var(--color-border-default)}
+.check.done{box-shadow:inset 0 0 0 2px var(--color-success-solid)}
+.box{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;flex:none;box-shadow:inset 0 0 0 2px var(--color-border-default)}
+.check.done .box{background:var(--color-success-solid);color:var(--color-text-on-accent);box-shadow:none}
+.dock{position:absolute;left:0;right:0;bottom:0;padding:12px 16px 24px;background:var(--color-bg-surface);box-shadow:0 -1px 0 var(--color-border-subtle);display:flex;flex-direction:column;gap:8px;z-index:12}
+.lockbar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:14px;background:var(--color-accent-subtle);color:var(--color-accent-text)}
+.next{background:var(--color-bg-inverse);color:var(--color-text-inverse);border-radius:24px;padding:20px 20px 18px;display:flex;flex-direction:column;gap:6px;position:relative;overflow:hidden}
+.next .soft{opacity:.72}
+.next .sep{height:1px;background:currentColor;opacity:.14;margin:10px 0 6px}
+.dgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dtile{min-height:88px;border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between;background:var(--color-bg-sunken);color:var(--color-text-tertiary);box-shadow:inset 0 0 0 1px var(--color-border-subtle);position:relative}
+.dtile .lk{position:absolute;top:12px;right:12px}
+.hero-acc{background:var(--color-accent-solid);color:#fff;border-radius:24px;padding:20px;position:relative;overflow:hidden;display:flex;flex-direction:column;gap:4px}
+.app[data-mode="dark"] .hero-acc{background:#2B2675}
+.hero-acc .glow{position:absolute;right:-60px;top:-80px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.22),rgba(255,255,255,0) 70%)}
+.donut{width:120px;height:120px;flex:none}
+.empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px;padding:0 24px 120px}
+.etile{width:72px;height:72px;border-radius:22px;background:var(--color-accent-subtle);color:var(--color-accent-text);display:grid;place-items:center;margin-bottom:8px}
+/* laptop */
+.side{position:absolute;left:0;top:0;bottom:0;width:248px;background:var(--color-bg-surface);box-shadow:1px 0 0 var(--color-border-subtle);padding:20px 16px;display:flex;flex-direction:column;gap:4px}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 20px}
+.mark{width:32px;height:32px;border-radius:10px;background:var(--color-accent-solid);color:var(--color-text-on-accent);display:grid;place-items:center}
+.nav{display:flex;align-items:center;gap:12px;height:40px;padding:0 12px;border-radius:10px;color:var(--color-text-secondary);font:500 14px/20px var(--font-sans)}
+.nav.on{background:var(--color-accent-subtle);color:var(--color-accent-text)}
+.topbar{position:absolute;left:248px;right:0;top:0;height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;background:var(--color-bg-surface);box-shadow:0 1px 0 var(--color-border-subtle);z-index:5}
+.panel{position:absolute;right:0;top:64px;bottom:0;width:400px;background:var(--color-bg-surface);box-shadow:-1px 0 0 var(--color-border-subtle);padding:24px;display:flex;flex-direction:column;gap:16px;overflow:hidden}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <p class="eyebrow">NEXUS · College OS · Dec 2 demo</p>
+      <h1>College OS Screen Board</h1>
+      <p>Every screen for the SIT EEE pilot, built from the same tokens as the Figma file and the Claude Code spec. Sized at 390 × 844 for phones and 1366 × 768 for laptops. Demo data only: Asha is a sample student on Bus 3.</p>
+    </div>
+    <div class="ctl">
+      <div class="seg" role="group" aria-label="Screen theme">
+        <button type="button" id="mode-light" aria-pressed="true">Light</button>
+        <button type="button" id="mode-dark" aria-pressed="false">Dark</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="group"><div class="ghead"><h2>My bus</h2><p>The hero. A full-bleed live map with a sheet over it, the way a maps app works. One accent route, one marker, the minutes in large type.</p></div><div class="frames" id="g-bus"></div></section>
+  <section class="group"><div class="ghead"><h2>NEXUS Driver</h2><p>Kannada first, English underneath. 64 px and larger targets. While the bus moves, everything except SOS is locked.</p></div><div class="frames" id="g-driver"></div></section>
+  <section class="group"><div class="ghead"><h2>Home</h2><p>Role-based. Students see their bus first; teachers see their next class first.</p></div><div class="frames" id="g-home"></div></section>
+  <section class="group"><div class="ghead"><h2>Attendance and search</h2><p>Marking a full class with one thumb, the student view with the bus-delay excuse, and search that forgives spelling.</p></div><div class="frames" id="g-att"></div></section>
+  <section class="group"><div class="ghead"><h2>States</h2><p>What the app looks like before data arrives, without a signal, with nothing to show, and when something fails.</p></div><div class="frames" id="g-states"></div></section>
+  <section class="group"><div class="ghead"><h2>My bus on a laptop</h2><p>1366 × 768. The map takes the room; the sheet becomes a side panel with the full route. Press / anywhere to search.</p></div><div class="frames" id="g-laptop"></div></section>
+</div>
+
+<script>
+const I={
+bus:'<path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/>',
+clock:'<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+alert:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+wrench:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+qr:'<rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/>',
+home:'<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+calendar:'<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/>',
+search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+user:'<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+bell:'<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
+chevron:'<path d="m9 18 6-6-6-6"/>',
+check:'<path d="M20 6 9 17l-5-5"/>',
+sos:'<path d="M12 16h.01"/><path d="M12 8v4"/><path d="M15.312 2a2 2 0 0 1 1.414.586l4.688 4.688A2 2 0 0 1 22 8.688v6.624a2 2 0 0 1-.586 1.414l-4.688 4.688a2 2 0 0 1-1.414.586H8.688a2 2 0 0 1-1.414-.586l-4.688-4.688A2 2 0 0 1 2 15.312V8.688a2 2 0 0 1 .586-1.414l4.688-4.688A2 2 0 0 1 8.688 2z"/>',
+play:'<polygon points="6 3 20 12 6 21 6 3"/>',
+stop:'<rect width="16" height="16" x="4" y="4" rx="2"/>',
+download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+megaphone:'<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
+sparkles:'<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>',
+back:'<path d="m15 18-6-6 6-6"/>',
+book:'<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+phone:'<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
+lock:'<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+nav:'<polygon points="3 11 22 2 13 21 11 13 3 11"/>',
+grid:'<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+checkCircle:'<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+clipboard:'<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',
+wifiOff:'<path d="M12 20h.01"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/><path d="M5 12.859a10 10 0 0 1 5.17-2.69"/><path d="M19 12.859a10 10 0 0 0-2.007-1.523"/><path d="M2 8.82a15 15 0 0 1 4.177-2.643"/><path d="M22 8.82a15 15 0 0 0-11.288-3.764"/><path d="m2 2 20 20"/>',
+refresh:'<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+door:'<path d="M18 20V6a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v14"/><path d="M2 20h20"/><path d="M14 12v.01"/>',
+fileText:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>'
+};
+const ic=(n,s=24,w=2)=>`<svg class="i" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
+
+/* ---------- pieces ---------- */
+const sbar=()=>`<div class="sbar"><span class="t-cs" style="font-weight:600">8:12</span><span class="sys"><svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor" aria-hidden="true"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="6" width="3" height="6" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg width="26" height="13" viewBox="0 0 26 13" fill="none" aria-hidden="true"><rect x=".5" y=".5" width="22" height="12" rx="3.5" stroke="currentColor" opacity=".45"/><rect x="2.5" y="2.5" width="15" height="8" rx="2" fill="currentColor"/><rect x="24" y="4.5" width="1.6" height="4" rx=".8" fill="currentColor" opacity=".45"/></svg></span></div>`;
+const chip=(t,l)=>`<span class="chip chip-${t}"><i class="dot"></i>${l}</span>`;
+const btn=(v,l,i,o={})=>`<button class="btn btn-${v} ${o.s?'s':''} ${o.full?'full':''}" type="button" tabindex="-1">${i?ic(i,o.s?16:20):''}<span>${l}</span></button>`;
+const dbtn=(t,kn,en,i,dis)=>`<button class="dbtn dbtn-${t}" type="button" tabindex="-1" ${dis?'disabled':''}>${ic(i,28)}<span class="dl"><span class="kn-btn">${kn}</span><span class="t-cap en">${en}</span></span>${dis?ic('lock',20):''}</button>`;
+const banner=(t,icn,title,body,kn)=>`<div class="banner b-${t}"><span class="tile">${ic(icn,18)}</span><div class="grow"><div class="bt">${title}</div><div class="bb">${body}</div>${kn?`<div class="bk">${kn}</div>`:''}</div></div>`;
+const tabbar=a=>`<nav class="tabbar glass">${[['Home','home'],['Bus','bus'],['Attendance','calendar'],['Search','search'],['Me','user']].map(([l,i])=>`<span class="tab ${l===a?'on':''}">${ic(i,22)}${l}</span>`).join('')}</nav>`;
+const stop=(s,nm,tm,f,l,x='')=>`<div class="stop s-${s} ${x} ${f?'first':''} ${l?'last':''}"><div class="rail"><i class="line up"></i><i class="line down"></i><i class="node">${s==='bus'?ic(x==='warn'?'clock':'bus',15):''}</i></div><div class="grow"><div class="nm">${nm}</div><div class="tm">${tm}</div></div></div>`;
+const timeline=rows=>`<div class="tl">${rows.map((r,i)=>stop(r[0],r[1],r[2],i===0,i===rows.length-1,r[3]||'')).join('')}</div>`;
+const lrow=(lead,t,s,v,chev=true)=>`<div class="lrow">${lead}<div class="grow"><div class="t-bs">${t}</div><div class="t-c c2">${s}</div></div>${v?`<span class="t-cs c2">${v}</span>`:''}${chev?`<span class="c3">${ic('chevron',20)}</span>`:''}</div>`;
+const leadI=i=>`<span class="lead">${ic(i,20)}</span>`;
+const stat=(i,cls,v,l)=>`<div class="stat"><span class="${cls}">${ic(i,20)}</span><div><div class="t-tm">${v}</div><div class="t-c c2">${l}</div></div></div>`;
+
+/* ---------- map ---------- */
+const ROUTE=[[-0.06,0.90],[0.14,0.84],[0.28,0.75],[0.40,0.71],[0.53,0.60],[0.63,0.47],[0.73,0.43],[0.87,0.38],[1.06,0.24]];
+function curve(P){let d=`M${P[0][0].toFixed(1)} ${P[0][1].toFixed(1)}`;for(let i=0;i<P.length-1;i++){const p0=P[i-1]||P[i],p1=P[i],p2=P[i+1],p3=P[i+2]||p2;const a=[p1[0]+(p2[0]-p0[0])/6,p1[1]+(p2[1]-p0[1])/6],b=[p2[0]-(p3[0]-p1[0])/6,p2[1]-(p3[1]-p1[1])/6];d+=` C${a[0].toFixed(1)} ${a[1].toFixed(1)},${b[0].toFixed(1)} ${b[1].toFixed(1)},${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`}return d}
+function marker(x,y,fill,iconName,iconColor,pulse){const p=pulse?`<circle class="pulse" cx="${x}" cy="${y}" r="36" fill="${fill}"/><circle class="pulse p2" cx="${x}" cy="${y}" r="36" fill="${fill}"/>`:'';return `${p}<g class="m-mark"><circle cx="${x}" cy="${y}" r="21.5" fill="var(--color-bg-surface)"/><circle cx="${x}" cy="${y}" r="18.5" fill="${fill}"/><g transform="translate(${x-11} ${y-11}) scale(.9167)" fill="none" stroke="${iconColor}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${I[iconName]}</g></g>`}
+function map(w,h,state,o={}){
+  const P=ROUTE.map(([x,y])=>[x*w,y*h]);const off=state==='breakdown'||state==='stale';
+  let b='';let k=0;const cw=84,ch=70;for(let x=-w*.6;x<w*1.6;x+=cw)for(let y=-h*.6;y<h*1.6;y+=ch){k++;const jx=(k*7)%6,jy=(k*5)%5,bw=cw-12-((k*3)%3)*5,bh=ch-12;b+=`<rect x="${(x+jx).toFixed(0)}" y="${(y+jy).toFixed(0)}" width="${bw}" height="${bh}" rx="7" class="${k%11===4?'m-park':'m-block'}"/>`}
+  const d=curve(P);let s=`<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><g transform="rotate(-12 ${w/2} ${h/2})">${b}<ellipse class="m-water" cx="${w*.24}" cy="${h*.34}" rx="${Math.min(w*.2,150)}" ry="${Math.min(h*.12,80)}"/></g>`;
+  if(state!=='loading'){
+    s+=`<path d="${d}" fill="none" class="m-casing" stroke-width="11" stroke-linecap="round"/><path d="${d}" fill="none" class="m-route ${off?'off':''}" stroke-width="6" stroke-linecap="round"/>`;
+    for(const i of [1,3]) s+=`<circle cx="${P[i][0]}" cy="${P[i][1]}" r="5" class="m-stop ${off?'off':''}" stroke-width="2.5"/>`;
+    s+=`<circle cx="${P[6][0]}" cy="${P[6][1]}" r="8.5" class="m-stop" stroke-width="5"/>`;
+    const A='var(--color-accent-solid)',ON='var(--color-text-on-accent)';
+    if(state==='live') s+=marker(P[4][0],P[4][1],A,'bus',ON,true);
+    if(state==='stale') s+=marker(P[4][0],P[4][1],'var(--color-text-tertiary)','bus','var(--color-bg-surface)',false);
+    if(state==='delayed') s+=marker(P[3][0],P[3][1],'var(--color-warning-solid)','clock','var(--color-text-on-warning)',true);
+    if(state==='breakdown'){ s+=marker(P[2][0],P[2][1],'var(--color-danger-solid)','wrench',ON,false); s+=marker(P[7][0],P[7][1],A,'bus',ON,true); }
+  }
+  s+='</svg>';
+  let html=`<div class="map" style="width:${w}px;height:${h}px">${s}`;
+  if(o.scrim!==false) html+='<div class="mscrim"></div>';
+  if(state!=='loading'){
+    if(state!=='breakdown') html+=`<span class="mlabel glass" style="left:${(P[6][0]-44).toFixed(0)}px;top:${(P[6][1]-46).toFixed(0)}px">Your stop · Hebbal</span>`;
+    else html+=`<span class="mlabel glass" style="left:${(P[7][0]-128).toFixed(0)}px;top:${(P[7][1]+32).toFixed(0)}px">Bus 5 · on the way</span>`;
+    html+=`<span class="mattr" style="bottom:${o.attrBottom??36}px">© OpenStreetMap contributors</span>`;
+  } else html+='<div class="skel" style="position:absolute;inset:0;border-radius:0;opacity:.55"></div>';
+  return html+'</div>';
+}
+const mapTop=()=>`<div style="position:absolute;left:16px;top:52px;z-index:11;display:flex;align-items:center;gap:8px;height:44px;padding:0 16px 0 14px;border-radius:999px" class="glass"><span class="ca">${ic('bus',18)}</span><span class="t-cs" style="font-weight:600">Bus 3 · Morning route</span></div>`;
+const bell=(badge,plain)=>`<span class="iconbtn ${plain?'plain':'glass'}">${ic('bell',20)}${badge?'<i class="badge"></i>':''}</span>`;
+
+/* ---------- screens ---------- */
+function myBus(st){
+  const m={live:'live',delayed:'delayed',breakdown:'breakdown',offline:'stale'}[st];
+  let sheet='';
+  if(st==='live') sheet=`<div class="row">${chip('ok','On time')}<span class="t-mono c3">KA-09-F-4521</span></div>
+   <div><div class="t-eta">6<small>min</small></div><div class="t-b c2">Arrives at Hebbal Bus Stand at <b class="c1" style="font-weight:600">8:21</b></div></div>
+   ${timeline([['bus','Ramakrishnanagar','Bus 3 is here · next stop is yours'],['mine','Hebbal Bus Stand','Your stop · 8:21'],['next','SIT Main Gate','8:38']])}
+   ${btn('secondary','Scan to board','qr',{full:1})}<div class="t-c c3" style="text-align:center;margin-top:-6px">Scanning opens when Bus 3 reaches your stop</div>`;
+  if(st==='delayed') sheet=`<div class="row">${chip('warn','Delayed 12 min')}<span class="t-mono c3">KA-09-F-4521</span></div>
+   <div><div class="t-eta">18<small>min</small></div><div class="t-b c2">Now <b class="c1" style="font-weight:600">8:33</b> at Hebbal Bus Stand, was <s>8:21</s></div></div>
+   ${banner('warn','clock','Puncture near Saraswathipuram','The driver is fixing it now. Stay at your stop. Your late mark for period 1 is excused.','ಟೈರ್ ಪಂಕ್ಚರ್ ಆಗಿದೆ. ನಿಮ್ಮ ನಿಲ್ದಾಣದಲ್ಲೇ ಇರಿ.')}
+   ${timeline([['bus','Saraswathipuram','Stopped · 6 min','warn'],['mine','Hebbal Bus Stand','Your stop · now 8:33']])}`;
+  if(st==='breakdown') sheet=`<div class="row">${chip('bad','Bus 3 stopped')}<span class="t-mono c3">KA-09-F-4521</span></div>
+   <div><div class="t-tl">Bus 5 is coming for you</div><div class="t-b c2" style="margin-top:4px">Pickup at Hebbal Bus Stand by <b class="c1" style="font-weight:600">8:40</b></div></div>
+   ${banner('bad','wrench','Sorry, Bus 3 has broken down','Wait at your stop. Bus 5 will take you to college. Period 1 is excused for everyone on Bus 3.','ಬಸ್ 3 ಕೆಟ್ಟುಹೋಗಿದೆ. ಬಸ್ 5 ನಿಮ್ಮನ್ನು 8:40ಕ್ಕೆ ಕರೆದೊಯ್ಯುತ್ತದೆ. ಕ್ಷಮಿಸಿ.')}
+   ${btn('secondary','Call transport desk','phone',{full:1})}<div class="t-c c3" style="text-align:center;margin-top:-6px">We'll alert you when Bus 5 is one stop away</div>`;
+  if(st==='offline') sheet=`<div class="row">${chip('neu','Last seen 8:10')}<span class="t-mono c3">KA-09-F-4521</span></div>
+   <div><div class="t-eta"><span class="c2">~</span>6<small>min</small></div><div class="t-b c2">Estimated from its 8:10 position</div></div>
+   ${timeline([['bus','Ramakrishnanagar','Last seen here · 8:10'],['mine','Hebbal Bus Stand','Your stop · about 8:21'],['next','SIT Main Gate','8:38']])}
+   ${btn('secondary','Scan to board','qr',{full:1})}<div class="t-c c3" style="text-align:center;margin-top:-6px">Boarding works offline. Your code is saved for this trip.</div>`;
+  const off=st==='offline'?`<div style="position:absolute;left:16px;right:16px;top:52px;z-index:11;display:flex;align-items:center;gap:10px;height:44px;padding:0 14px;border-radius:14px" class="glass"><span class="c2">${ic('wifiOff',18)}</span><span class="t-cs">You're offline. Showing data from 8:12.</span></div>`:'';
+  return `<div class="phone">${map(390,340,m)}${sbar()}${st==='offline'?off:mapTop()+`<div style="position:absolute;right:16px;top:52px;z-index:11">${bell(st!=='live')}</div>`}<div class="sheet"><div class="grab"></div>${sheet}</div>${tabbar('Bus')}</div>`;
+}
+function busLoading(){
+  return `<div class="phone">${map(390,340,'loading')}${sbar()}<div class="sheet"><div class="grab"></div>
+  <div class="row"><span class="skel" style="width:96px;height:28px;border-radius:999px"></span><span class="skel" style="width:110px;height:16px"></span></div>
+  <div style="display:flex;flex-direction:column;gap:10px"><span class="skel" style="width:120px;height:44px"></span><span class="skel" style="width:270px;height:18px"></span></div>
+  ${[0,1,2].map(()=>`<div style="display:flex;gap:12px;align-items:center;height:56px"><span class="skel" style="width:28px;height:28px;border-radius:50%"></span><div style="display:flex;flex-direction:column;gap:8px;flex:1"><span class="skel" style="width:60%;height:16px"></span><span class="skel" style="width:40%;height:12px"></span></div></div>`).join('')}
+  <span class="skel" style="height:48px;border-radius:12px"></span></div>${tabbar('Bus')}</div>`;
+}
+function busError(){
+  return `<div class="phone">${map(390,340,'stale')}${sbar()}${mapTop()}<div style="position:absolute;right:16px;top:52px;z-index:11">${bell(false)}</div>
+  <div class="sheet"><div class="grab"></div><div class="row">${chip('neu','Tracker not responding')}<span class="t-mono c3">KA-09-F-4521</span></div>
+  <div style="display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:8px 0">
+   <span class="lead" style="width:48px;height:48px;border-radius:14px;background:var(--color-bg-sunken);color:var(--color-text-secondary)">${ic('alert',24)}</span>
+   <div class="t-tm">We can't reach Bus 3's GPS</div>
+   <div class="t-b c2">The map shows where it was at 8:10. The transport desk has been told. Timings below are the usual schedule.</div>
+  </div>
+  ${timeline([['mine','Hebbal Bus Stand','Your stop · usually 8:21']])}
+  ${btn('primary','Try again','refresh',{full:1})}</div>${tabbar('Bus')}</div>`;
+}
+const kn=(k,e)=>`<div class="grow"><div class="kn-bs">${k}</div><div class="t-c c2">${e}</div></div>`;
+function driverPre(){
+  const items=[['ಟೈರ್‌ಗಳು ಸರಿಯಾಗಿವೆ','Tyres look OK',1],['ಬ್ರೇಕ್ ಸರಿಯಾಗಿದೆ','Brakes work',1],['ದೀಪಗಳು ಮತ್ತು ಇಂಡಿಕೇಟರ್','Lights and indicators',1],['ಸಾಕಷ್ಟು ಇಂಧನ ಇದೆ','Enough fuel',1],['ಪ್ರಥಮ ಚಿಕಿತ್ಸೆ ಕಿಟ್ ಇದೆ','First-aid kit on board',0],['ಬಾಗಿಲು ಸರಿಯಾಗಿ ಮುಚ್ಚುತ್ತದೆ','Door closes properly',0]];
+  return `<div class="phone">${sbar()}<div class="screen" style="gap:12px">
+   <div class="hdr" style="padding-bottom:0"><div><div class="t-over ca">NEXUS Driver</div><div class="kn-t">ಪ್ರಯಾಣದ ಮೊದಲು ಪರಿಶೀಲನೆ</div><div class="t-c c2">Pre-trip check</div></div><div style="text-align:right;padding-top:4px"><div class="t-ts">ಬಸ್ 3</div><div class="t-mono c3">KA-09-F-4521</div></div></div>
+   <div style="display:flex;flex-direction:column;gap:8px"><div class="row"><span class="kn-cap c2">4 / 6 ಪೂರ್ಣ · 4 of 6 done</span><span class="t-cs cs">2 left</span></div><div class="bar"><i style="width:66.6%;background:var(--color-success-solid)"></i></div></div>
+   <div style="display:flex;flex-direction:column;gap:8px">${items.map(([k,e,d])=>`<div class="check ${d?'done':''}"><span class="box">${d?ic('check',20,2.5):''}</span>${kn(k,e)}</div>`).join('')}</div>
+  </div><div class="dock">${dbtn('success','ಪ್ರಯಾಣ ಪ್ರಾರಂಭಿಸಿ','Start trip · after all 6 checks','play',true)}</div></div>`;
+}
+function driverTrip(){
+  return `<div class="phone">${sbar()}<div class="screen" style="gap:12px;padding-top:52px">
+   <div class="lockbar">${ic('lock',18)}<div class="grow"><span class="kn-cap" style="font-weight:600">ಚಲಿಸುತ್ತಿದೆ · ನಿಯಂತ್ರಣ ಲಾಕ್</span><span class="t-cap" style="display:block">Moving · controls locked except SOS</span></div><span class="t-cs" style="font-weight:600">38 km/h</span></div>
+   <div class="next"><div class="t-over soft">ಮುಂದಿನ ನಿಲ್ದಾಣ · Next stop</div><div class="kn-t" style="font-size:28px;line-height:40px">ಹೆಬ್ಬಾಳ ಬಸ್ ನಿಲ್ದಾಣ</div><div class="t-b soft">Hebbal Bus Stand</div>
+    <div class="sep"></div><div class="row" style="align-items:flex-end"><div><span class="t-eta">4</span><span class="kn-bs" style="margin-left:6px">ನಿಮಿಷ</span><div class="t-c soft">min · due 8:21</div></div><div style="text-align:right"><div class="t-tm">12</div><div class="kn-cap soft">ವಿದ್ಯಾರ್ಥಿಗಳು ಕಾಯುತ್ತಿದ್ದಾರೆ</div><div class="t-cap soft">students waiting</div></div></div></div>
+   <div class="dgrid">${[['clock','ತಡ ಸೂಚನೆ','Delay notice'],['wrench','ವಾಹನ ಕೆಟ್ಟಿದೆ','Breakdown'],['qr','ಬಾಗಿಲು QR','Door QR'],['stop','ಪ್ರಯಾಣ ಮುಗಿಸಿ','End trip']].map(([i,k,e])=>`<div class="dtile"><span>${ic(i,24)}</span><span class="lk">${ic('lock',16)}</span><div><div class="kn-bs">${k}</div><div class="t-cap">${e}</div></div></div>`).join('')}</div>
+  </div><div class="dock" style="background:transparent;box-shadow:none;padding-bottom:28px">${dbtn('danger','SOS · ತುರ್ತು ಸಹಾಯ','Hold 2 seconds to call for help','sos',false)}</div></div>`;
+}
+function homeStudent(){
+  return `<div class="phone">${sbar()}<div class="screen" style="gap:16px">
+   <div class="hdr" style="padding-bottom:0"><div><div class="t-over c3">Sat 28 Nov · EEE · Sem 3</div><div class="t-tl" style="margin-top:6px">Good morning, Asha</div></div><div style="display:flex;gap:8px;padding-top:2px">${bell(false,true)}<span class="av" style="width:44px;height:44px">AR</span></div></div>
+   <div class="card" style="overflow:hidden"><div style="position:relative;height:120px">${map(358,120,'live',{scrim:false,attrBottom:8}).replace('class="map"','class="map" data-small="1"')}</div>
+    <div style="padding:14px 16px 16px;display:flex;align-items:center;gap:12px"><div class="grow"><div class="row" style="justify-content:flex-start;gap:8px">${chip('ok','On time')}<span class="t-cs c3">Bus 3</span></div><div class="t-ts" style="margin-top:8px">6 min to Hebbal Bus Stand</div><div class="t-c c2">Arrives 8:21 · college 8:38</div></div><span class="c3">${ic('chevron',22)}</span></div></div>
+   <div class="tiles">${stat('calendar','ca','92%','Attendance this sem')}${stat('alert','cw','1','Subject below 75%')}</div>
+   <div class="sect"><span class="t-ts">Today</span><span class="t-cs ca">Timetable</span></div>
+   <div class="list">${lrow(`<span class="lead time">9:00</span>`,'Power Electronics','Room 204 · Dr. Meera K',chip('acc','Next'),false)}${lrow(`<span class="lead time">10:00</span>`,'Analog Circuits','Lab 2 · Prof. Kiran B','',true)}</div>
+  </div>${tabbar('Home')}</div>`;
+}
+function homeTeacher(){
+  return `<div class="phone">${sbar()}<div class="screen" style="gap:16px">
+   <div class="hdr" style="padding-bottom:0"><div><div class="t-over c3">Sat 28 Nov · EEE Dept</div><div class="t-tl" style="margin-top:6px">Good morning, Dr. Meera</div></div><div style="padding-top:2px">${bell(true,true)}</div></div>
+   <div class="hero-acc"><span class="glow"></span><div class="t-over" style="opacity:.8">Next class · 9:00</div><div class="t-tl">Power Electronics</div><div class="t-c" style="opacity:.85">Sem 3 · Section A · Room 204 · 64 students</div>
+    <div style="margin-top:14px">${btn('inverse','Mark attendance','calendar',{full:1})}</div></div>
+   ${banner('warn','bus','Bus 3 was 12 min late','6 of your students were on it. Their period 1 late marks are excused automatically.')}
+   <div class="tiles">${stat('book','ca','4','Classes today')}${stat('clipboard','cw','3','Leave requests to review')}</div>
+   <div class="sect"><span class="t-ts">Later today</span><span class="t-cs ca">Week</span></div>
+   <div class="list">${lrow(`<span class="lead time">11:15</span>`,'Power Electronics Lab','Lab 3 · Batch A2','',true)}</div>
+  </div>${tabbar('Home')}</div>`;
+}
+function attTeacher(){
+  const ppl=[['AK','Aarav Kumar','4SI25EE001','p'],['AR','Asha Rao','4SI25EE012','p',1],['BS','Bhavana S','4SI25EE015','a'],['CM','Chirag M','4SI25EE019',''],['DN','Deepa N','4SI25EE021','p',1],['FA','Farhan Ali','4SI25EE026','']];
+  return `<div class="phone">${sbar()}<div class="screen" style="gap:12px">
+   <div class="row" style="height:44px;margin:0 -4px"><span class="ca" style="display:flex;align-items:center;gap:2px">${ic('back',24)}<span class="t-b">Home</span></span><span class="t-ts">Attendance</span><span style="width:72px;text-align:right" class="t-cs ca">Help</span></div>
+   <div><div class="t-tm">Power Electronics</div><div class="t-c c2">Period 1 · 9:00 to 9:55 · Room 204 · Sem 3 A</div>
+    <div style="display:flex;gap:8px;margin-top:10px">${chip('ok','58 present')}${chip('bad','4 absent')}${chip('neu','2 left')}</div></div>
+   <div class="segc"><span class="on">All 64</span><span>Bus late 6</span></div>
+   <div class="sect" style="margin:0 2px"><span class="t-over c3">Students · A to Z</span><span class="t-cs ca">Mark all present</span></div>
+   <div class="list" style="box-shadow:none;border-radius:0;margin:0 -16px;background:transparent">${ppl.map(([i,n,u,m,late])=>`<div class="lrow" style="min-height:72px;background:var(--color-bg-surface)"><span class="av">${i}</span><div class="grow"><div class="t-bs">${n}</div><div class="t-mono c2" style="font-size:12px;line-height:18px">${u}</div>${late?`<div class="t-cap cw" style="display:flex;gap:4px;align-items:center;margin-top:2px">${ic('clock',13)}Bus 3 late · excused</div>`:''}</div><span class="pmark ${m==='p'?'on-p':'off'}">P</span><span class="pmark ${m==='a'?'on-a':'off'}">A</span></div>`).join('')}</div>
+  </div><div class="dock">${btn('primary','Submit 62 of 64','',{full:1})}<div class="t-c c3" style="text-align:center">Chirag M and Farhan Ali are not marked yet</div></div></div>`;
+}
+function attStudent(){
+  const subs=[['Power Electronics','41 of 44 classes',93],['Analog Circuits','36 of 41 classes',88],['Network Analysis','28 of 39 classes',72]];
+  const C=2*Math.PI*52, pct=.92;
+  return `<div class="phone">${sbar()}<div class="screen" style="gap:16px">
+   <div class="hdr" style="padding-bottom:0"><div><div class="t-over c3">Sem 3 · up to 27 Nov</div><div class="t-tl" style="margin-top:6px">Attendance</div></div></div>
+   <div class="card" style="padding:20px;display:flex;gap:20px;align-items:center;border-radius:20px"><svg class="donut" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="52" fill="none" stroke="var(--color-bg-sunken)" stroke-width="12"/><circle cx="60" cy="60" r="52" fill="none" stroke="var(--color-accent-solid)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${(C*pct).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 60 60)"/><text x="60" y="68" text-anchor="middle" style="font:600 26px var(--font-sans);fill:var(--color-text-primary);letter-spacing:-.02em">92%</text></svg>
+    <div><div class="t-ts">Overall this semester</div><div class="t-c c2" style="margin-top:4px">151 of 164 classes. You need 75%, so you're 17 points clear.</div></div></div>
+   ${banner('info','bus','Period 1 excused today','Bus 3 was late this morning, so it won\'t count against you.')}
+   <div class="list">${subs.map(([n,s,p])=>`<div class="lrow" style="flex-direction:column;align-items:stretch;gap:8px;padding:14px 16px"><div class="row"><div><div class="t-bs">${n}</div><div class="t-c c2">${s}</div></div><span class="t-ts ${p<75?'cw':''}">${p}%</span></div><div class="bar ${p<75?'warn':''}"><i style="width:${p}%"></i></div>${p<75?`<div class="t-cap cw">Attend the next 4 classes to reach 75%</div>`:''}</div>`).join('')}</div>
+  </div>${tabbar('Attendance')}</div>`;
+}
+function searchScreen(){
+  const grp=(t,rows)=>`<div style="display:flex;flex-direction:column;gap:8px"><div class="sect" style="margin:0 4px"><span class="t-over c3">${t}</span><span class="t-cs ca">See all</span></div><div class="list">${rows}</div></div>`;
+  return `<div class="phone">${sbar()}<div class="screen" style="gap:16px;padding-top:52px">
+   <div class="row"><div class="field focus grow">${ic('search',20)}<span class="t-b">atendance shortage<i class="caret"></i></span></div><span class="t-b ca">Cancel</span></div>
+   <div class="row" style="justify-content:flex-start;gap:10px;padding:12px 14px;border-radius:14px;background:var(--color-accent-subtle)"><span class="ca">${ic('sparkles',18)}</span><span class="t-b c2">Did you mean <b class="ca" style="font-weight:600">attendance shortage</b>?</span></div>
+   ${grp('Notices',lrow(leadI('fileText'),'Attendance shortage list','Sem 3 EEE · from the HOD · 2 days ago','',true))}
+   ${grp('People',lrow('<span class="av">MK</span>','Dr. Meera K','Assistant Professor · Power Electronics','',true)+lrow('<span class="av">AR</span>','Asha Rao','Student · 4SI25EE012 · 92%','',true))}
+   ${grp('Classes',lrow(leadI('book'),'Network Analysis','Your attendance 72% · below 75%',`<span class="t-cs cw">72%</span>`,true))}
+  </div>${tabbar('Search')}</div>`;
+}
+function emptyTeacher(){
+  return `<div class="phone">${sbar()}<div class="screen">
+   <div class="hdr"><div><div class="t-over c3">Sun 29 Nov</div><div class="t-tl" style="margin-top:6px">Attendance</div></div></div>
+   <div class="segc"><span class="on">Today</span><span>This week</span></div>
+   <div class="empty"><span class="etile">${ic('calendar',32)}</span><div class="t-tm">No classes today</div><div class="t-b c2">It's Sunday. Your next class is Power Electronics on Monday at 9:00.</div><div style="margin-top:8px">${btn('secondary','See this week')}</div></div>
+  </div>${tabbar('Attendance')}</div>`;
+}
+function laptop(){
+  const W=1366-248-400,H=768-64;
+  return `<div class="laptop">
+   <aside class="side"><div class="brand"><span class="mark">${ic('grid',18)}</span><div><div class="t-ts" style="font-size:16px;line-height:20px">College OS</div><div class="t-cap c3">SIT · EEE pilot</div></div></div>
+    ${[['home','Home'],['bus','My bus',1],['calendar','Attendance'],['book','Timetable'],['megaphone','Notices'],['search','Search']].map(([i,l,on])=>`<div class="nav ${on?'on':''}">${ic(i,20)}${l}</div>`).join('')}
+    <div style="margin-top:auto;display:flex;gap:10px;align-items:center;padding:12px;border-radius:12px;background:var(--color-bg-sunken)"><span class="av s32">AR</span><div class="grow"><div class="t-cs">Asha Rao</div><div class="t-cap c3">Student · Sem 3 A</div></div></div></aside>
+   <header class="topbar"><div class="field" style="width:420px">${ic('search',20)}<span class="t-b grow">Search people, rooms, buses</span><span class="kbd">/</span></div><div style="display:flex;gap:12px;align-items:center">${bell(true,true)}<span class="av">AR</span></div></header>
+   <div style="position:absolute;left:248px;top:64px;width:${W}px;height:${H}px">${map(W,H,'live',{scrim:false,attrBottom:12})}
+    <div style="position:absolute;left:20px;top:20px;display:flex;align-items:center;gap:8px;height:44px;padding:0 16px 0 14px;border-radius:999px" class="glass"><span class="ca">${ic('bus',18)}</span><span class="t-cs" style="font-weight:600">Bus 3 · Morning route</span></div>
+    <span class="iconbtn glass" style="position:absolute;right:20px;top:20px;color:var(--color-accent-text)">${ic('nav',18)}</span></div>
+   <aside class="panel"><div class="row">${chip('ok','On time')}<span class="t-mono c3">KA-09-F-4521</span></div>
+    <div><div class="t-eta">6<small>min</small></div><div class="t-b c2">Arrives at Hebbal Bus Stand at <b class="c1" style="font-weight:600">8:21</b></div></div>
+    <div style="height:1px;background:var(--color-border-subtle)"></div>
+    <div class="row"><span class="t-over c3">Route · 7 stops</span><span class="t-cap c3">Live · 5 s ago</span></div>
+    ${timeline([['passed','Kuvempunagar','8:02'],['passed','Saraswathipuram','8:09'],['bus','Ramakrishnanagar','Bus 3 is here'],['mine','Hebbal Bus Stand','Your stop · 8:21'],['next','Hebbal Ring Road','8:27'],['next','Metagalli','8:32'],['next','SIT Main Gate','8:38']])}
+    <div class="banner b-info" style="padding:12px 14px"><span class="tile">${ic('qr',18)}</span><div class="grow"><div class="bb" style="margin:0;color:var(--color-text-secondary)">Board with your phone. Scan the QR at the bus door when Bus 3 reaches your stop.</div></div></div>
+   </aside></div>`;
+}
+
+/* ---------- mount ---------- */
+const SHOTS={
+ 'g-bus':[['Student · My bus · On time',myBus('live'),'The minutes are the largest thing on the screen. The route pill and bell float on glass; nothing else does.','Motion: bus marker glides between GPS fixes (1 s), pulse every 2.2 s, ETA rolls up 8 px on change.'],
+          ['Student · My bus · Delayed',myBus('delayed'),'The marker turns amber and shows a clock. The old time is struck through so nobody does maths. Kannada line under every transport notice.','Motion: banner slides down 8 px and fades in, 250 ms.'],
+          ['Student · My bus · Breakdown',myBus('breakdown'),'The route greys out and Bus 3 shows a wrench. Bus 5 becomes the hero. The apology and the attendance excuse come first.','Motion: one short haptic on supported phones.']],
+ 'g-driver':[['NEXUS Driver · Pre-trip check',driverPre(),'Six checks, each a 68 px row the driver can tap with a thumb. Start trip stays locked until all six are done.','Motion: a check fills green with a 150 ms spring.'],
+          ['NEXUS Driver · On trip',driverTrip(),'Next stop in Kannada at 28 px on a dark card for glare. Everything except SOS is locked while moving; SOS needs a 2 second hold.','Motion: SOS ring fills over 2 s while held.']],
+ 'g-home':[['Student · Home',homeStudent(),'The bus comes first because it is the first thing a student checks at 8 am. Two numbers, then today.',''],
+          ['Teacher · Home',homeTeacher(),'The next class is the one bold surface. The bus-delay banner tells the teacher why six students may walk in late.','']],
+ 'g-att':[['Teacher · Mark attendance',attTeacher(),'Two 44 px targets per student. Bus-late students carry an excused note. Submit says exactly who is still unmarked.','Motion: P and A fill with a 150 ms scale from 0.9.'],
+          ['Student · Attendance',attStudent(),'One number first. Subjects below 75% turn amber and say how many classes fix it.','Motion: ring draws from 0 on first open, 600 ms.'],
+          ['Search · Did you mean',searchScreen(),'Misspelling is caught inline, results stay grouped, three per group. On a laptop, / opens search from anywhere.','']],
+ 'g-states':[['Loading',busLoading(),'Skeletons in the shape of the real content. No full-screen spinner.','Motion: shimmer 1.2 s, off with reduced motion.'],
+          ['Offline',myBus('offline'),'Says when the data is from and keeps boarding working, because the QR code is saved per trip.',''],
+          ['Empty',emptyTeacher(),'One line about what is missing, one useful next step.',''],
+          ['Error',busError(),'Says what failed, what still works, and offers one action.','']],
+ 'g-laptop':[['Student · My bus · Laptop 1366 × 768',laptop(),'Same tokens and components. The map fills the room; the full seven-stop route sits in the side panel.','',1]]
+};
+for(const [g,list] of Object.entries(SHOTS)){
+  const el=document.getElementById(g);
+  el.innerHTML=list.map(([t,html,note,motion,wide])=>`<figure class="shot ${wide?'wide':''}" style="margin:0"><div class="fit" data-w="${wide?1366:390}" data-h="${wide?768:844}"><div class="app" data-mode="light">${html}</div></div><figcaption class="cap"><h3>${t}</h3><p>${note}</p>${motion?`<span class="motion">${motion}</span>`:''}</figcaption></figure>`).join('');
+}
+function fit(){document.querySelectorAll('.fit').forEach(w=>{const fw=+w.dataset.w,fh=+w.dataset.h,a=w.firstElementChild;const s=Math.min(1,w.clientWidth/fw);a.style.transform=`scale(${s})`;w.style.height=(fh*s)+'px';w.style.borderRadius=(fw===390?46*s:18*s)+'px'});}
+fit();addEventListener('resize',fit);
+if(document.fonts&&document.fonts.ready) document.fonts.ready.then(fit);
+const setMode=m=>{document.querySelectorAll('.app').forEach(a=>a.dataset.mode=m);document.getElementById('mode-light').setAttribute('aria-pressed',m==='light');document.getElementById('mode-dark').setAttribute('aria-pressed',m==='dark');try{localStorage.setItem('cos-mode',m)}catch(e){}};
+document.getElementById('mode-light').addEventListener('click',()=>setMode('light'));
+document.getElementById('mode-dark').addEventListener('click',()=>setMode('dark'));
+try{const m=localStorage.getItem('cos-mode');if(m==='dark')setMode('dark')}catch(e){}
+</script>
+
+</body></html>

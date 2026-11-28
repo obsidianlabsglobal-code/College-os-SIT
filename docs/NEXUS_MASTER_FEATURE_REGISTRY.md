@@ -48,8 +48,8 @@ Students locate authoritative course work and deadlines for their enrollment. St
 | SA-003 | Enrolled course workspaces | Open a roster-scoped offering and its assigned coursework. | Tested | W2 |
 | SA-004 | Academic schemes and terms | Read the offering’s current scheme and term. Cohort-specific eligibility policy remains a separate requirement. | Tested | W2 |
 | SA-005 | Attendance records | Read own recorded marks and request a correction of an absent mark (SA-021). | Tested | [Academic day](ACADEMIC_DAY.md), tests/learning-records.test.ts, tests/learning-records.e2e.ts |
-| SA-006 | Attendance percentage | Calculate from own present and recorded marks. Institutional policy and leave exceptions remain planned. | Tested (record-based rate) | [Academic day](ACADEMIC_DAY.md) |
-| SA-007 | Attendance eligibility | Explain eligibility with verified scheme and policy version. | Tested (record-based rate against the approved attendance policy version; no scheme rules or exceptions) | lib/policies.ts attendanceEligibility, app/timetable; tests/policies-cases.test.ts |
+| SA-006 | Attendance percentage | Calculate from own present and recorded marks, with the approved attendance policy and HOD-approved leave exceptions. | Tested | [Academic day](ACADEMIC_DAY.md), db/086, lib/attendance-exceptions.ts, app/attendance-exceptions; tests/academic-day.test.ts, tests/attendance-exceptions.test.ts, tests/attendance-exceptions.e2e.ts |
+| SA-007 | Attendance eligibility | Explain eligibility with verified scheme and policy version. | Tested (record-based rate against the approved attendance policy version, leaving out absences on HOD-approved exception days; no scheme rules) | lib/policies.ts attendanceEligibility, lib/attendance-exceptions.ts, app/timetable, app/attendance-exceptions; tests/policies-cases.test.ts, tests/attendance-exceptions.test.ts, tests/attendance-exceptions.e2e.ts |
 | SA-008 | Attendance what-if planning | Compare recorded marks and hypothetical future counts with the offering’s optional, sourced advisory target. | Tested | [Academic day](ACADEMIC_DAY.md) |
 | SA-009 | Timetable | View published whole-section sessions by day or week. Lab subgroup scheduling remains planned. | Tested (whole section) | [Academic day](ACADEMIC_DAY.md) |
 | SA-010 | Academic calendar | Filter institution and course dates and deadlines. | Tested | lib/calendar.ts, app/calendar; tests/learning-records.test.ts, tests/learning-records.e2e.ts, lib/calendar.ts calendarEntries, tests/work-closing.test.ts, tests/work-closing.e2e.ts |
@@ -76,11 +76,11 @@ Students control private study activity. Choose a goal or concept → work with 
 | PL-001 | AURA learning assistant | Ask a learning question against permissioned course material. | Proposed | F |
 | PL-002 | Course-aware explanations | Receive a concept explanation with approved sources. | Proposed | F |
 | PL-003 | Socratic tutoring | Respond to guiding questions and inspect reasoning gaps. | Proposed | F |
-| PL-004 | Study planning | Create a learner-controlled study schedule. | Proposed | F |
+| PL-004 | Study planning | Create a learner-controlled study schedule. | Tested (private two-week study plan in My learning; no calendar sync) | db/085, lib/learning.ts, app/learning; tests/learning.test.ts, tests/learning.e2e.ts |
 | PL-005 | Focus Planner and Focus Mode timer | Start, pause and review a timed study session; evaluate prototype portability. | Tested (Focus Mode timer and weekly total; the prior prototype was not evaluated) | db/083, lib/learning.ts, app/learning; tests/learning.test.ts, tests/learning.e2e.ts |
 | PL-006 | Personalized revision plans | Schedule revision against goals and evidence. | Proposed | F |
 | PL-007 | Flashcards | Create, review and revise a personal deck. | Tested (personal decks with Leitner review) | db/083, lib/learning.ts, app/learning; tests/learning.test.ts, tests/learning.e2e.ts |
-| PL-008 | Quizzes | Attempt practice questions and review explanations. | Proposed | F |
+| PL-008 | Quizzes | Attempt practice questions and review explanations. | Tested (teacher-written multiple-choice practice per course; scores private, never marks; no AI-generated questions) | db/084, lib/quizzes.ts, app/courses/[id]/quizzes; tests/quizzes.test.ts, tests/quizzes.e2e.ts |
 | PL-009 | Concept maps | Link concepts to source materials and learning goals. | Proposed | F |
 | PL-010 | Knowledge hub | Organize learner-accessible references; evaluate prior prototype. | Proposed | P |
 | PL-011 | Saved learning materials | Bookmark and retrieve sources subject to current permissions. | Tested | db/083, lib/learning.ts, app/learning; tests/learning.test.ts, tests/learning.e2e.ts |
@@ -149,7 +149,7 @@ Faculty need to organize teaching and evaluation by assigned offering. Select as
 | FC-027 | Meetings | Coordinate participants, schedules and follow-up actions. | Tested | db/029, lib/meetings.ts, app/meetings; tests/meetings-portfolio.test.ts, tests/meetings-portfolio.e2e.ts |
 | FC-028 | Faculty reports | Produce scoped teaching and workload reports from records. | Tested | lib/exports.ts facultyReport, app/records/export; tests/learning-records.test.ts, tests/learning-records.e2e.ts, tests/work-closing.test.ts, tests/work-closing.e2e.ts |
 | FC-029 | Faculty AURA assistants | Use approved preparation, communication and reporting tools; see agent catalog. | Proposed | F |
-| FC-030 | Bus-delay attendance context | Show a teacher which students' recorded boarding was on a delayed inbound college bus before their first class that day, as context only; marks and teacher decisions are unchanged (contract: dot/transport docs/TRANSPORT_DISRUPTIONS_5B.md, 2026-11-28). | Tested (computed note on the class's attendance view; no late status, no mentor view) | lib/bus-delay.ts, app/timetable; tests/bus-delay.test.ts, tests/bus-delay.e2e.ts |
+| FC-030 | Bus-delay attendance context | Show a teacher which students' recorded boarding was on a delayed inbound college bus before their first class that day, as context only; marks and teacher decisions are unchanged (contract: dot/transport docs/TRANSPORT_DISRUPTIONS_5B.md, 2026-11-28). | Tested (computed note on the class's attendance view, and the bus-delayed days of the last two weeks on the mentor's page; no late status) | lib/bus-delay.ts, app/timetable; tests/bus-delay.test.ts, tests/bus-delay.e2e.ts |
 
 ## Department OS
 
@@ -164,7 +164,7 @@ HODs and explicitly delegated coordinators need department-scoped oversight. Sel
 | DH-005 | Course delivery | Compare delivered sessions against approved course plan. | Tested | lib/course-delivery.ts, app/courses/[id], app/leadership/boards.tsx; tests/course-delivery.test.ts, tests/course-delivery.e2e.ts |
 | DH-006 | Teaching workload | Review teaching and evaluation allocations. | Tested | Shared workload definition with FC-019; tests/department.test.ts, tests/leadership.e2e.ts |
 | DH-007 | Faculty allocation | Propose or approve department teaching assignments. | Tested | db/024, lib/allocation.ts, app/leadership/boards.tsx; tests/allocation-teams.test.ts, tests/allocation-teams.e2e.ts |
-| DH-008 | Timetable planning | Resolve scheduling constraints before publication. | Tested (office drafts checked for section, teacher and room clashes before publication; no HOD planning view) | lib/academic-day.ts; tests/academic-day.test.ts |
+| DH-008 | Timetable planning | Resolve scheduling constraints before publication. | Tested | lib/academic-day.ts, lib/timetable-planning.ts, app/timetable (HOD drafts with section, teacher, room and booking clashes); tests/academic-day.test.ts, tests/timetable-planning.test.ts |
 | DH-009 | Attendance reporting | Aggregate verified attendance with scheme definitions. | Tested (latest-record rates and counts below the approved attendance policy; no scheme-specific rules) | No scheme eligibility definitions; tests/department.test.ts, lib/department.ts sectionCompliance, tests/work-closing.test.ts, tests/work-closing.e2e.ts |
 | DH-010 | Assessment and results reporting | Count published assignments, submissions and published results from records. | Tested | R |
 | DH-011 | Curriculum progress | Review course coverage with source evidence. | Tested | lib/course-delivery.ts, app/courses/[id], app/leadership/boards.tsx; tests/course-delivery.test.ts, tests/course-delivery.e2e.ts |
