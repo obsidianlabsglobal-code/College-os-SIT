@@ -1,7 +1,7 @@
 {
- "commit": "88acb02822f17670f23fac3edcdad58306c905aa",
+ "commit": "5c04f388955b560b9c64c8e7fea8040d45171c9e",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-11-28T07:55:43+00:00",
+ "recorded_at": "2026-11-28T10:37:02+00:00",
  "environment": "local fresh PostgreSQL, fictional data, headless Chromium",
  "files": {
   "tests/academic-assistant.test.ts": {
@@ -9,8 +9,8 @@
    "failed": 0
   },
   "tests/academic-day.e2e.ts": {
-   "passed": 1,
-   "failed": 0
+   "passed": 0,
+   "failed": 1
   },
   "tests/academic-day.test.ts": {
    "passed": 4,
@@ -156,12 +156,8 @@
    "passed": 1,
    "failed": 0
   },
-  "tests/fee-review-record.e2e.ts": {
-   "passed": 1,
-   "failed": 0
-  },
   "tests/fees-preview.e2e.ts": {
-   "passed": 10,
+   "passed": 1,
    "failed": 0
   },
   "tests/growth-operations.e2e.ts": {
@@ -202,6 +198,14 @@
   },
   "tests/meetings-portfolio.test.ts": {
    "passed": 4,
+   "failed": 0
+  },
+  "tests/mentor-discovery.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/mentor-discovery.test.ts": {
+   "passed": 1,
    "failed": 0
   },
   "tests/notices.test.ts": {

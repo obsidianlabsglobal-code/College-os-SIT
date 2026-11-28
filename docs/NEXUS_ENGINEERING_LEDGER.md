@@ -551,3 +551,5 @@ Observed:
 - Fresh local PostgreSQL in CI order at 88acb02: migrate ×2 + seed, lint, typecheck and build passed; 154/154 PostgreSQL and unit tests, 58/58 Chromium, 1/1 tutor.
 
 Claimed by codex: CR-017
+
+CR-017 implemented on `codex/mentors-research` from audit `a7316dd`, migration 090. Faculty submit their expertise for office review. Only approved and current mentors appear to students. Contact messages and outcomes remain between the two parties. Local verification on fresh PostgreSQL: 155 service/unit passes, mentor browser journey passed within 58 Chromium passes, 10 preview skips, one existing timetable overflow at 320 px, and one passing tutor test. Lint, typecheck, production build and six axe scans passed. [Evidence](evidence/mentor-discovery-20261128/README.md).
