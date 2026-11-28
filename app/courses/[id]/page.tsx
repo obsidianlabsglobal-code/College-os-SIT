@@ -13,6 +13,8 @@ import { courseAction } from "../../actions/courses";
 import { coursePlan, courseResources, deliverySessions } from "../../../lib/course-delivery";
 import { projectTeams, unteamedStudents } from "../../../lib/teams";
 import { planningAction } from "../../actions/planning";
+import { learningAction } from "../../actions/learning";
+import { savedResources } from "../../../lib/learning";
 
 export default async function CourseWorkspace({params, searchParams}: {
   params: Promise<{id: string}>;
@@ -29,6 +31,7 @@ export default async function CourseWorkspace({params, searchParams}: {
     courseResources(actor, id), coursePlan(actor, id), deliverySessions(actor, id),
   ]);
   const projects = await projectTeams(actor, id);
+  const saved = await savedResources(actor, materials.map(m => m.id));
   const available = await unteamedStudents(actor, id);
   const reviewLabel = { pending: "Awaiting review", accepted: "Accepted", changes_requested: "Changes requested" } as Record<string, string>;
   const teacher = actor.role === "faculty";
@@ -63,6 +66,8 @@ export default async function CourseWorkspace({params, searchParams}: {
       {materials.length ? <ul className="items">{materials.map(item => <li key={item.id}>
         <div className="row spread"><a href={`/resources/${item.id}?${query}`} download>{item.title}</a><span className="tag">Version {item.version}</span></div>
         <p className="meta">{item.filename} · updated {date.format(item.uploaded_at)}{item.note && ` · ${item.note}`}</p>
+        {actor.role === "student" && (saved.has(item.id) ? <p className="meta">Saved to My learning</p>
+          : <ActionForm action={learningAction} context={actor} operation="save" label={`Save ${item.title} to My learning`} secondary><input type="hidden" name="resource" value={item.id} /></ActionForm>)}
         {teacher && <details><summary>Upload a new version or withdraw</summary>
           {item.version > 1 && <p className="meta">Earlier: {Array.from({ length: item.version - 1 }, (_, n) => n + 1).map(v =>
             <a key={v} href={`/resources/${item.id}?${query}&version=${v}`} download>v{v} </a>)}</p>}

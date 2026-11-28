@@ -30,7 +30,7 @@ export const roleLabels = {
   driver: "Driver",
 } satisfies Record<Scope["role"], string>;
 
-type Destination = "/search" | "/approvals/students" | "/transport" | "/outcomes" | "/facilities" | "/careers" | "/sports" | "/settings" | "/support" | "/meetings" | "/decisions" | "/certificates" | "/groups" | "/profile" | "/work" | "/growth" | "/policies" | "/questions" | "/exams" | "/improvement" | "/cases" | "/mentoring" | "/calendar" | "/catalog" | "/history" | "/audit" | "/automation" | "/fees" | "/letters" | "/opportunities" | "/" | "/grading" | "/notices" | "/requests" | "/admin" | "/clubverse" | "/aura" | "/timetable";
+type Destination = "/learning" | "/search" | "/approvals/students" | "/transport" | "/outcomes" | "/facilities" | "/careers" | "/sports" | "/settings" | "/support" | "/meetings" | "/decisions" | "/certificates" | "/groups" | "/profile" | "/work" | "/growth" | "/policies" | "/questions" | "/exams" | "/improvement" | "/cases" | "/mentoring" | "/calendar" | "/catalog" | "/history" | "/audit" | "/automation" | "/fees" | "/letters" | "/opportunities" | "/" | "/grading" | "/notices" | "/requests" | "/admin" | "/clubverse" | "/aura" | "/timetable";
 const labels: Record<Destination, string> = {
   "/fees": "Fees & dues",
   "/opportunities": "Opportunities",
@@ -62,6 +62,7 @@ const labels: Record<Destination, string> = {
   "/transport": "Transport",
   "/approvals/students": "Student approvals",
   "/search": "Search",
+  "/learning": "My learning",
   "/support": "Support services",
   "/decisions": "Decision simulation",
   "/groups": "Study groups",
@@ -76,7 +77,7 @@ const icons: Record<Destination, ComponentProps<typeof Icon>["name"]> = {
   "/fees": "service",
   "/opportunities": "service",
   "/": "home", "/timetable": "calendar", "/grading": "check", "/notices": "notice", "/clubverse": "people",
-  "/aura": "spark", "/automation": "spark", "/audit": "book", "/history": "check", "/calendar": "calendar", "/mentoring": "people", "/cases": "service", "/exams": "calendar", "/policies": "book", "/growth": "spark", "/work": "check", "/certificates": "book", "/meetings": "people", "/settings": "check", "/sports": "people", "/careers": "service", "/facilities": "book", "/outcomes": "check", "/transport": "calendar", "/approvals/students": "check", "/search": "book", "/support": "service", "/decisions": "spark", "/groups": "people", "/profile": "people", "/questions": "book", "/improvement": "check", "/catalog": "book", "/requests": "service", "/admin": "book", "/letters": "notice",
+  "/aura": "spark", "/automation": "spark", "/audit": "book", "/history": "check", "/calendar": "calendar", "/mentoring": "people", "/cases": "service", "/exams": "calendar", "/policies": "book", "/growth": "spark", "/work": "check", "/certificates": "book", "/meetings": "people", "/settings": "check", "/sports": "people", "/careers": "service", "/facilities": "book", "/outcomes": "check", "/transport": "calendar", "/approvals/students": "check", "/search": "book", "/learning": "spark", "/support": "service", "/decisions": "spark", "/groups": "people", "/profile": "people", "/questions": "book", "/improvement": "check", "/catalog": "book", "/requests": "service", "/admin": "book", "/letters": "notice",
 };
 
 // The transport module (codex/transport) owns app/transport; show its link once that page exists, so no build links to a 404.
@@ -104,7 +105,7 @@ export async function Chrome({ user, current, section = "/", children, skipConse
   if (current?.role === "admin") destinations.push("/admin");
   if (current?.role === "admin" || current?.role === "principal") destinations.push("/automation");
   if (current?.role === "admin") destinations.push("/audit");
-  if (current?.role === "student") destinations.push("/history");
+  if (current?.role === "student") destinations.push("/history", "/learning");
   if (current?.role === "student" || current?.role === "faculty") destinations.push("/calendar");
   if (current) destinations.push("/catalog");
   if (current && ["student", "faculty", "admin"].includes(current.role)) destinations.push("/mentoring");

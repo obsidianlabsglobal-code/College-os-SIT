@@ -222,3 +222,4 @@ legend { font-weight: 650; margin-bottom: var(--space-2); }
 
 .install-banner { flex-wrap: wrap; gap: var(--space-3); align-items: center; padding: var(--space-3) var(--space-4); margin-block-end: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-elevated); }
 .install-banner .button { min-height: 2.75rem; }
+.focus-clock { font-size: 2.5rem; font-variant-numeric: tabular-nums; font-weight: 700; margin: 0; }

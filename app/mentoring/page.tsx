@@ -6,12 +6,14 @@ import { ActionForm } from "../forms";
 import { courseAction } from "../actions/courses";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { mentorOptions, mentorships } from "../../lib/mentoring";
+import { sharedReflections } from "../../lib/learning";
 
 export default async function Mentoring({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
   if (!["student", "faculty", "admin"].includes(current.role)) notFound();
   const [pairs, options] = await Promise.all([mentorships(current), mentorOptions(current)]);
+  const reflections = await Promise.all(pairs.map(p => sharedReflections(current, p.student_id)));
   const query = workspaceQuery(current);
   const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   return <Chrome user={user} current={current} section="/mentoring">
@@ -31,7 +33,7 @@ export default async function Mentoring({ searchParams }: { searchParams: Promis
       <h3>Current pairings</h3>
       {options.pairs.length ? <ul className="items">{options.pairs.map(p => <li key={p.id}>{p.student} · mentored by {p.mentor}</li>)}</ul> : <p>No mentors assigned yet.</p>}
     </section>}
-    {current.role !== "admin" && (pairs.length ? pairs.map(pair => <section key={pair.id} className="panel stack" aria-label={current.role === "faculty" ? pair.student : "Your mentor"}>
+    {current.role !== "admin" && (pairs.length ? pairs.map((pair, n) => <section key={pair.id} className="panel stack" aria-label={current.role === "faculty" ? pair.student : "Your mentor"}>
       <h2>{current.role === "faculty" ? pair.student : `Mentor: ${pair.mentor}`}</h2>
       <p className="meta">Since {when.format(pair.started_at)}</p>
       {pair.records.length ? <ul className="items">{pair.records.map(record => <li key={record.id}>
@@ -42,6 +44,8 @@ export default async function Mentoring({ searchParams }: { searchParams: Promis
         {current.role === "student" && record.kind === "goal" && !record.agreed_at && <ActionForm action={courseAction} context={current} operation="goal-agree" label="Mark goal agreed" secondary>
           <input type="hidden" name="record" value={record.id} /></ActionForm>}
       </li>)}</ul> : <p>No goals or follow-ups yet.</p>}
+      {current.role === "faculty" && reflections[n].length > 0 && <><h3>Reflections {pair.student} shared with you</h3>
+        <ul className="items">{reflections[n].map(r => <li key={r.id}><p className="prose-text">{r.body}</p><p className="meta">{when.format(r.created_at)}</p></li>)}</ul></>}
       {current.role === "faculty" && <ActionForm action={courseAction} context={current} operation="mentor-record" label="Save note">
         <input type="hidden" name="assignment" value={pair.id} />
         <label>Type<select name="kind" defaultValue="goal"><option value="goal">Goal</option><option value="followup">Follow-up</option></select></label>

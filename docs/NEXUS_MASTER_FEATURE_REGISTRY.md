@@ -77,17 +77,17 @@ Students control private study activity. Choose a goal or concept → work with 
 | PL-002 | Course-aware explanations | Receive a concept explanation with approved sources. | Proposed | F |
 | PL-003 | Socratic tutoring | Respond to guiding questions and inspect reasoning gaps. | Proposed | F |
 | PL-004 | Study planning | Create a learner-controlled study schedule. | Proposed | F |
-| PL-005 | Focus Planner and Focus Mode timer | Start, pause and review a timed study session; evaluate prototype portability. | Proposed | P |
+| PL-005 | Focus Planner and Focus Mode timer | Start, pause and review a timed study session; evaluate prototype portability. | Tested (Focus Mode timer and weekly total; the prior prototype was not evaluated) | db/083, lib/learning.ts, app/learning; tests/learning.test.ts, tests/learning.e2e.ts |
 | PL-006 | Personalized revision plans | Schedule revision against goals and evidence. | Proposed | F |
-| PL-007 | Flashcards | Create, review and revise a personal deck. | Proposed | F |
+| PL-007 | Flashcards | Create, review and revise a personal deck. | Tested (personal decks with Leitner review) | db/083, lib/learning.ts, app/learning; tests/learning.test.ts, tests/learning.e2e.ts |
 | PL-008 | Quizzes | Attempt practice questions and review explanations. | Proposed | F |
 | PL-009 | Concept maps | Link concepts to source materials and learning goals. | Proposed | F |
 | PL-010 | Knowledge hub | Organize learner-accessible references; evaluate prior prototype. | Proposed | P |
-| PL-011 | Saved learning materials | Bookmark and retrieve sources subject to current permissions. | Proposed | F |
+| PL-011 | Saved learning materials | Bookmark and retrieve sources subject to current permissions. | Tested | db/083, lib/learning.ts, app/learning; tests/learning.test.ts, tests/learning.e2e.ts |
 | PL-012 | Learning recommendations | Inspect reasons for suggested resources and correct inputs. | Proposed | F |
 | PL-013 | Learning recovery | Select a concept gap, practice and reassess with new evidence; see INV-003. | Proposed | F |
-| PL-014 | Progress reflection | Keep private reflections and optionally share selected entries. | Proposed | F |
-| PL-015 | Academic goals | Set and review personal learning goals. | Proposed | F |
+| PL-014 | Progress reflection | Keep private reflections and optionally share selected entries. | Tested (shared only with the current mentor) | db/083, lib/learning.ts, app/learning; tests/learning.test.ts, tests/learning.e2e.ts |
+| PL-015 | Academic goals | Set and review personal learning goals. | Tested | db/083, lib/learning.ts, app/learning; tests/learning.test.ts, tests/learning.e2e.ts |
 | PL-016 | AI Agent Studio | Evaluate the prior prototype for reusable, governed agent configuration; no arbitrary execution. | Proposed | P |
 
 ## Student Life · campus and growth
