@@ -7,13 +7,17 @@ import { courseAction } from "../actions/courses";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { mentorOptions, mentorships } from "../../lib/mentoring";
 import { sharedReflections } from "../../lib/learning";
+import { menteeBusDelays } from "../../lib/bus-delay";
 
 export default async function Mentoring({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
   if (!["student", "faculty", "admin"].includes(current.role)) notFound();
   const [pairs, options] = await Promise.all([mentorships(current), mentorOptions(current)]);
-  const reflections = await Promise.all(pairs.map(p => sharedReflections(current, p.student_id)));
+  const [reflections, delays] = await Promise.all([Promise.all(pairs.map(p => sharedReflections(current, p.student_id))),
+    Promise.all(pairs.map(p => menteeBusDelays(current, p.student_id)))]);
+  const day = new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+  const clock = new Intl.DateTimeFormat("en-IN", { timeStyle: "short", timeZone: "Asia/Kolkata" });
   const query = workspaceQuery(current);
   const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   return <Chrome user={user} current={current} section="/mentoring">
@@ -46,6 +50,9 @@ export default async function Mentoring({ searchParams }: { searchParams: Promis
       </li>)}</ul> : <p>No goals or follow-ups yet.</p>}
       {current.role === "faculty" && reflections[n].length > 0 && <><h3>Reflections {pair.student} shared with you</h3>
         <ul className="items">{reflections[n].map(r => <li key={r.id}><p className="prose-text">{r.body}</p><p className="meta">{when.format(r.created_at)}</p></li>)}</ul></>}
+      {current.role === "faculty" && delays[n].length > 0 && <><h3>Bus delays in the last two weeks</h3>
+        <p className="meta">{pair.student} boarded a college bus that reported a delay on these days. Context only: attendance marks are unchanged.</p>
+        <ul className="items">{delays[n].map(d => <li key={d.day}>{day.format(new Date(`${d.day}T00:00:00+05:30`))} · delay reported {clock.format(d.reported_at)}</li>)}</ul></>}
       {current.role === "faculty" && <ActionForm action={courseAction} context={current} operation="mentor-record" label="Save note">
         <input type="hidden" name="assignment" value={pair.id} />
         <label>Type<select name="kind" defaultValue="goal"><option value="goal">Goal</option><option value="followup">Follow-up</option></select></label>

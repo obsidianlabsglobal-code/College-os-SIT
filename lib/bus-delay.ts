@@ -28,3 +28,22 @@ export async function busDelayNotes(scope: Scope, session: string): Promise<BusD
           AND (lower(e.slot) AT TIME ZONE i.timezone)::date=(lower(s.slot) AT TIME ZONE i.timezone)::date)
     GROUP BY r.account_id`, [scope.institution, scope.account, session])).rows;
 }
+
+export type MenteeBusDelay = { day: string; reported_at: Date };
+/**
+ * FC-030 mentor view: days in the last 14 on which a current mentee's recorded boarding was on an inbound trip with a
+ * disruption raised. Same evidence rule and the same privacy as the class note: the time only, nothing about the incident.
+ */
+export async function menteeBusDelays(scope: Scope, student: string): Promise<MenteeBusDelay[]> {
+  if (scope.role !== "faculty") return [];
+  return (await db.query<MenteeBusDelay>(`SELECT to_char(t.service_on,'YYYY-MM-DD') AS day,min(d.created_at) AS reported_at
+    FROM mentor_assignment a
+    JOIN membership me ON me.institution_id=a.institution_id AND me.account_id=a.mentor_id AND me.role='faculty' AND me.ended_at IS NULL
+    JOIN membership ms ON ms.institution_id=a.institution_id AND ms.account_id=a.student_id AND ms.role='student' AND ms.ended_at IS NULL
+    JOIN transport_boarding b ON b.institution_id=a.institution_id AND b.student_id=a.student_id
+    JOIN transport_trip t ON (t.institution_id,t.id)=(b.institution_id,b.trip_id) AND t.state<>'cancelled' AND t.service_on >= current_date - 14
+    JOIN transport_route tr ON (tr.institution_id,tr.id)=(t.institution_id,t.route_id) AND tr.direction='inbound'
+    JOIN transport_disruption d ON (d.institution_id,d.trip_id)=(t.institution_id,t.id)
+    WHERE a.institution_id=$1 AND a.mentor_id=$2 AND a.student_id=$3 AND a.ended_at IS NULL
+    GROUP BY t.service_on ORDER BY t.service_on DESC`, [scope.institution, scope.account, student])).rows;
+}
