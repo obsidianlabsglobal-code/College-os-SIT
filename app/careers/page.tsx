@@ -1,4 +1,5 @@
 import { ResearchOpenings } from "./research-openings";
+import { StudentResearchTeams } from "./research-teams";
 import { notFound } from "next/navigation";
 import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
@@ -20,6 +21,7 @@ export default async function Careers({ searchParams }: { searchParams: Promise<
         : "Placement-drive applicants and recorded outcomes. Only offers the office records are counted."} />
 
     {current.role === "student" && <ResearchOpenings actor={current} selected={params.researchPage}/> }
+    {current.role === "student" && <StudentResearchTeams actor={current} selected={params.teamPage}/>}
     {current.role === "student" && <section className="panel stack" aria-labelledby="apps-title">
       <h2 id="apps-title">My applications</h2>
       {mine.length ? <ul className="items">{mine.map(a => <li key={a.listing_id}><article aria-label={a.title} className="stack">
