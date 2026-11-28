@@ -1,7 +1,7 @@
 {
- "commit": "ebb497d0b37800ceb5cefa34a4c15c3d7ad9fd15",
+ "commit": "67ee93d544e805ca79973235287bddd2a38533bb",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-11-28T14:30:26+00:00",
+ "recorded_at": "2026-11-28T19:51:43+00:00",
  "environment": "local fresh PostgreSQL, fictional data, headless Chromium",
  "files": {
   "tests/academic-assistant.test.ts": {
@@ -38,6 +38,14 @@
   },
   "tests/atmosphere.e2e.ts": {
    "passed": 2,
+   "failed": 0
+  },
+  "tests/attendance-exceptions.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/attendance-exceptions.test.ts": {
+   "passed": 1,
    "failed": 0
   },
   "tests/attendance-group-draft.test.ts": {
@@ -312,6 +320,10 @@
    "passed": 2,
    "failed": 0
   },
+  "tests/plain-language.e2e.ts": {
+   "passed": 5,
+   "failed": 0
+  },
   "tests/policies-cases.e2e.ts": {
    "passed": 2,
    "failed": 0
@@ -326,6 +338,14 @@
   },
   "tests/push.test.ts": {
    "passed": 3,
+   "failed": 0
+  },
+  "tests/quizzes.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/quizzes.test.ts": {
+   "passed": 1,
    "failed": 0
   },
   "tests/release-revision.test.ts": {
@@ -400,8 +420,12 @@
    "passed": 1,
    "failed": 0
   },
-  "tests/transport-boarding.e2e.ts": {
+  "tests/timetable-planning.test.ts": {
    "passed": 1,
+   "failed": 0
+  },
+  "tests/transport-boarding.e2e.ts": {
+   "passed": 2,
    "failed": 0
   },
   "tests/transport-boarding.test.ts": {
@@ -429,7 +453,7 @@
    "failed": 0
   },
   "tests/transport-driver.e2e.ts": {
-   "passed": 1,
+   "passed": 2,
    "failed": 0
   },
   "tests/transport-eta.test.ts": {

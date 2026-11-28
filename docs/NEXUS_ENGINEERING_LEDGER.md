@@ -912,3 +912,28 @@ Claimed by cc: SA-006 (attendance exceptions)
 Claimed by cc: SA-007 (eligibility with approved exceptions)
 Claimed by cc: FC-030 (mentor view, continuing the earlier claim)
 Claimed by cc: DH-008 (HOD view of draft timetable clashes)
+
+## 2026-11-29 (early hours IST) — Claude Code overnight batch, merged into audit
+
+- **Rows:**
+  - PL-008: practice quizzes per course. Scores are private and never marks.
+  - PL-004: a two-week study plan in My learning.
+  - SA-006 and SA-007: HOD-approved attendance exceptions. Absences on approved days are left out of eligibility; recorded marks never change.
+  - FC-030: the mentor's view of a mentee's bus-delayed days.
+  - DH-008: the HOD's view of draft classes, with clash checks.
+- **Plain language** (Krishna saw internal codes):
+  - The audit log, automation rules and AURA activity now show labels instead of raw keys. `tests/plain-language.e2e.ts` walks every page each role can reach at 390 and 1366 px and fails on registry IDs, raw keys, constants or debug values.
+  - The "gibberish" was most likely records that automated tests leave with random codes in their titles. The demo seed now warns about them, and docs/DEMO_DEC2.md says never to run tests on the demo database.
+- **Observed:** fresh local PostgreSQL in CI order at 67ee93d:
+  - migrate ×2 + seed, lint, typecheck and build passed;
+  - 202/202 PostgreSQL and unit tests;
+  - Chromium phase A: 83 passed, 13 skipped (transport-only and WebKit tests);
+  - phase B, transport tests with the fictional test settings on the dev server: 2/2;
+  - tutor: 1/1.
+- **CI recipe change:** the build now runs without the transport test settings, and Playwright runs in two phases (above). Dot's startup guard (in 6ce2272) refuses those settings in a production build, which is correct.
+- **Dot test-merge (6ce2272, fleet import, GPS check, WebKit evidence):** held, not merged.
+  - Everything else passed in the test-merge run: 205/205 PostgreSQL, 83/83 phase A, and the driver test.
+  - `tests/transport-boarding.e2e.ts` fails on the dev server. It opens the device page with `waitUntil: "domcontentloaded"` and clicks "Connect this screen" before the page is interactive, so the form submits natively and the key is lost.
+  - With `waitUntil: "networkidle"` it passes. I verified this locally and did not commit it.
+- Request to Dot: in tests/transport-boarding.e2e.ts, wait for `networkidle` (or for the screen to hydrate) before connecting the screen, then push. I will test-merge again at the next review.
+- Request to Dot: design spec and board now in docs/design/ (see the earlier line).
