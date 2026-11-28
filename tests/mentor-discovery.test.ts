@@ -28,17 +28,17 @@ test("opt-in, office review and private contact enforce current membership, tena
   const request = {operation:"request",faculty:faculty.account,message:"Could we discuss robot localization?"};
   const tableArgs = [faculty.institution,faculty.account];
   try {
-    await assert.rejects(changeMentorDiscovery(student,offer),/unavailable/);
+    await assert.rejects(async () => changeMentorDiscovery(student,offer),/unavailable/);
     await changeMentorDiscovery(faculty,offer);
     assert.deepEqual((await mentorDiscovery(student)).listings,[]);
-    await assert.rejects(changeMentorDiscovery(student,request),/unavailable/);
+    await assert.rejects(async () => changeMentorDiscovery(student,request),/unavailable/);
     await changeMentorDiscovery(faculty,{...offer,expertise:"Fictional robot localization"});
-    await assert.rejects(changeMentorDiscovery(office,approve),/changed/);
-    await assert.rejects(changeMentorDiscovery(faculty,{...approve,revision:2}),/unavailable/);
+    await assert.rejects(async () => changeMentorDiscovery(office,approve),/changed/);
+    await assert.rejects(async () => changeMentorDiscovery(faculty,{...approve,revision:2}),/unavailable/);
     await changeMentorDiscovery(office,{...approve,revision:2});
     assert.equal((await mentorDiscovery(student)).listings[0].expertise,"Fictional robot localization");
     assert.deepEqual((await mentorDiscovery(tenant)).listings,[]);
-    await assert.rejects(changeMentorDiscovery(tenant,request),/unavailable/);
+    await assert.rejects(async () => changeMentorDiscovery(tenant,request),/unavailable/);
     const results = await Promise.allSettled([changeMentorDiscovery(student,request),changeMentorDiscovery(student,request)]);
     assert.equal(results.filter(result=>result.status==="fulfilled").length,1);
     const [item] = (await mentorDiscovery(faculty)).requests;
@@ -46,13 +46,13 @@ test("opt-in, office review and private contact enforce current membership, tena
     assert.deepEqual((await mentorDiscovery(other)).requests,[]);
     assert.deepEqual((await mentorDiscovery(office)).requests,[]);
     const decide = {operation:"decide",request:item.id,decision:"accepted"};
-    await assert.rejects(changeMentorDiscovery(other,decide),/unavailable/);
+    await assert.rejects(async () => changeMentorDiscovery(other,decide),/unavailable/);
     await changeMentorDiscovery(faculty,decide);
-    await assert.rejects(changeMentorDiscovery(faculty,decide),/changed/);
+    await assert.rejects(async () => changeMentorDiscovery(faculty,decide),/changed/);
     assert.equal((await mentorDiscovery(student)).requests[0].state,"accepted");
     await changeMentorDiscovery(faculty,{operation:"withdraw"});
     assert.deepEqual((await mentorDiscovery(student)).listings,[]);
-    await assert.rejects(changeMentorDiscovery(student,request),/unavailable/);
+    await assert.rejects(async () => changeMentorDiscovery(student,request),/unavailable/);
   } finally {
     await owner.query("DELETE FROM mentor_contact_request WHERE institution_id=$1 AND faculty_id=$2",tableArgs);
     await owner.query("DELETE FROM mentor_listing WHERE institution_id=$1 AND faculty_id=$2",tableArgs);
