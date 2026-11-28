@@ -355,7 +355,7 @@ Players, coaches, officials, sports coordinators and venue custodians need relia
 | SP-016 | Participation verification | Verify who competed separately from roster membership. | Tested | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
 | SP-017 | Sporting achievements | Attach verified results to consented portfolios. | Tested (portfolio entry from verified participation) | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
 | SP-018 | Sports calendars | Publish authorized season dates. | Tested (fixtures and training listed; no season calendar entries) | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
-| SP-019 | Team announcements | Deliver relevant updates to team members. | Tested (on the Sports page; no inbox notification) | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
+| SP-019 | Team announcements | Deliver relevant updates to team members. | Tested | db/031, db/087, lib/sports.ts, lib/automation.ts (in-app inbox), app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
 | SP-020 | Interdepartmental competitions | Schedule department teams under approved rules. | Tested | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
 | SP-021 | Intercollege competitions | Validate external opponents and cross-institution sharing. | Tested (office-validated external opponents; no cross-institution sharing) | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
 | SP-022 | Sports planning agents | Draft fixtures and plans for human review. | Proposed | F |
