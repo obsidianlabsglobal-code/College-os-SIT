@@ -1,3 +1,4 @@
+import { PageSkeleton } from "../skeleton";
 import { recordTransition } from "../experience/record-transition";
 import { QuickLookup } from "../aura/quick-lookup";
 import { ClassTimeline } from "../experience/class-timeline";
@@ -16,9 +17,7 @@ import { notifications } from "../../lib/automation";
 import { Inbox } from "../experience/inbox";
 
 export function StudentHomeLoading() {
-  return <div className={styles.home} role="status">
-    <p className={styles.loading}>Loading your campus overview…</p>
-  </div>;
+  return <div className={styles.home}><PageSkeleton label="Loading your campus overview…" /></div>;
 }
 
 export async function StudentHome({current, name, timezone}:{current:Scope;name:string;timezone:string}) {
@@ -32,6 +31,7 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
   const open = assignments.filter(item=>item.accepting && !item.submitted);
   const recorded = attendance.reduce((sum,row) => sum + row.recorded, 0);
   const present = attendance.reduce((sum,row) => sum + row.present, 0);
+  const below = attendance.filter(row => row.target != null && classesNeeded(row.present,row.recorded,row.target) !== 0).length;
   const published = assignments.flatMap(item => item.result_published_at
     ? [{ id: item.id, title: item.title, course: item.course, publishedAt: item.result_published_at }]
     : []);
@@ -81,12 +81,16 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
         </> : <><strong>You’re caught up</strong><p>No assignments awaiting submission.</p><a className={styles.secondary} href="#student-courses">See my courses</a></>}
       </section>
     </div>
+    <div className="stat-tiles" role="group" aria-label="Attendance this semester">
+      <Link className="stat-tile" href={`/timetable?${query}#attendance`}><Icon name="calendar" /><strong>{recorded ? `${attendancePercentage(present,recorded)}%` : "None yet"}</strong><span>Attendance this semester</span></Link>
+      <Link className="stat-tile" data-tone={below ? "warning" : "success"} href={`/timetable?${query}#attendance`}><Icon name={below ? "notice" : "check"} /><strong>{below}</strong><span>{below === 1 ? "Subject" : "Subjects"} below the planning target</span></Link>
+    </div>
     <div className={styles.timeline} data-focus-secondary><ClassTimeline current={current} timezone={timezone} /></div>
-      <nav className={styles.stats} aria-label="Academic summary" data-focus-secondary>
-        <h2><Icon name="check" />At a glance</h2>
-        <a href="#student-assignments"><Icon name="book" /><span>Open assignments</span><strong>{open.length}</strong></a>
-        <a href={latestFeedback ? `/assignments/${latestFeedback.id}?${query}` : "#student-assignments"}><Icon name="check" /><span>Published results</span><strong>{published.length}</strong></a>
-        <Link href={`/opportunities?${query}`}><Icon name="spark" /><span>Open opportunities</span><strong>{opportunityCount}</strong></Link>
+      <nav className="stat-tiles" aria-label="Academic summary" data-focus-secondary>
+        <h2 className={styles.tilesTitle}>At a glance</h2>
+        <a className="stat-tile" href="#student-assignments"><Icon name="book" /><strong>{open.length}</strong><span>Open assignments</span></a>
+        <a className="stat-tile" data-tone="success" href={latestFeedback ? `/assignments/${latestFeedback.id}?${query}` : "#student-assignments"}><Icon name="check" /><strong>{published.length}</strong><span>Published results</span></a>
+        <Link className="stat-tile" href={`/opportunities?${query}`}><Icon name="spark" /><strong>{opportunityCount}</strong><span>Open opportunities</span></Link>
       </nav>
 
     <div className={styles.content}>

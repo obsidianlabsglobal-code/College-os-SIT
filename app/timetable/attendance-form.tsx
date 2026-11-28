@@ -7,6 +7,7 @@ import { timetableAction } from "./actions";
 import type { Scope } from "../../lib/scope";
 import styles from "./attendance-form.module.css";
 
+const initials = (name:string) => name.trim().split(/\s+/).slice(0,2).map(part=>part[0]?.toUpperCase() ?? "").join("");
 type Mark = "present"|"absent"|"";
 type Learner = {student:string;name:string;status:Exclude<Mark,"">|null};
 type Edit = {marks:Record<string,Mark>;beforeBulk:Record<string,Mark>|null};
@@ -65,7 +66,10 @@ export function AttendanceForm({current,session,revision,learners,correction}:{
       {learners.map(learner=><input type="hidden" key={learner.student} name={`mark:${learner.student}`} value={marks[learner.student] ?? ""}/>)}
       <div className={styles.controls}>
         <label>Find a student<input type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Search by name" /></label>
-        <button type="button" className="button secondary" ref={filter} aria-pressed={onlyUnmarked} onClick={()=>setOnlyUnmarked(value=>!value)}>Unmarked only</button>
+        <div className={`segmented ${styles.filter}`} role="group" aria-label="Show students">
+          <button type="button" aria-pressed={!onlyUnmarked} onClick={()=>setOnlyUnmarked(false)}>All {learners.length}</button>
+          <button type="button" ref={filter} aria-pressed={onlyUnmarked} onClick={()=>setOnlyUnmarked(true)}>Unmarked {unmarked}</button>
+        </div>
       </div>
       <div className={styles.bulk}>
         {!correction && <button type="button" className="button secondary" disabled={!unmarked} onClick={()=>bulk("present",true)}>Mark remaining present</button>}
@@ -81,17 +85,18 @@ export function AttendanceForm({current,session,revision,learners,correction}:{
       </div>}
       <p className="meta">{visible.length} of {learners.length} students shown</p>
       {visible.length ? <ul ref={roll} className={styles.roll}>{visible.map(learner=><li key={learner.student}>
+        <span className={styles.avatar} aria-hidden="true">{initials(learner.name)}</span>
         <span className={styles.student}>{learner.name}</span>
         <div className={styles.marks} role="group" aria-label={learner.name}>
           <button type="button" aria-pressed={marks[learner.student]==="present"} data-status="present"
-            onClick={()=>setMark(learner.student,"present")}>Present</button>
+            onClick={()=>setMark(learner.student,"present")}><span aria-hidden="true">P</span><span className="sr-only">Present</span></button>
           <button type="button" aria-pressed={marks[learner.student]==="absent"} data-status="absent"
-            onClick={()=>setMark(learner.student,"absent")}>Absent</button>
+            onClick={()=>setMark(learner.student,"absent")}><span aria-hidden="true">A</span><span className="sr-only">Absent</span></button>
         </div>
       </li>)}</ul> : <p className="meta">{onlyUnmarked && !unmarked ? "Everyone has been marked." : "No students match this filter."}</p>}
       <div className={styles.review} id={review} tabIndex={-1}>
         <h4>Review class record</h4>
-        <p className="meta">{unmarked ? "Mark every student before saving." :
+        <p className="meta">{unmarked ? `Mark every student before saving. ${unmarked} not marked yet${unmarked <= 3 ? `: ${learners.filter(l=>!marks[l.student]).map(l=>l.name).join(", ")}` : ""}.` :
           `${present} present and ${absent} absent. Nothing is recorded until you save.`}</p>
       </div>
       {correction && <label>Correction reason<input name="reason" maxLength={500} required /></label>}

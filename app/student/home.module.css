@@ -123,3 +123,7 @@
   .priorityLink svg { transition: transform var(--motion-fast) var(--motion-easing); }
   .priorityLink:is(:hover, :focus-visible) svg { transform: translateX(2px); }
 }
+.tilesTitle { font: 650 var(--text-meta)/1.3 var(--font-body); }
+.coursework :is(h2, strong) { color: var(--ink); }
+.coursework p { color: var(--muted); }
+.coursework h2 svg { color: var(--accent); }

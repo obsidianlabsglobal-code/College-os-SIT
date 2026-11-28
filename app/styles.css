@@ -303,3 +303,30 @@ input:not([type=hidden],[type=checkbox],[type=radio]):focus-visible, textarea:fo
 :root .driver-console .driver-danger { background: var(--danger-solid); color: light-dark(#FFFFFF, #090B10); }
 :root .driver-console .driver-warn { border-left-color: var(--warning-solid); background: var(--peach); color: var(--warning); border-radius: 12px; }
 :root .driver-console input { border-radius: 12px; }
+
+/* Design v2 (29 Nov): layout components from the screen spec. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Stat tile: icon tile, 22 px number, 14 px label; two per row on phones. */
+.stat-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
+.stat-tiles > h2 { grid-column: 1 / -1; margin: 0; }
+.stat-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; min-height: 0; padding: 16px; border: 0; border-radius: 16px;
+  background: var(--surface); box-shadow: var(--elevation-panel); color: var(--ink); text-decoration: none; font: 400 14px/20px var(--font-body); overflow-wrap: anywhere; }
+a.stat-tile:hover { box-shadow: var(--elevation-raised); text-decoration: none; }
+.stat-tile svg { box-sizing: content-box; padding: 8px; border-radius: 10px; background: var(--lilac); color: var(--accent-text); }
+.stat-tile[data-tone="warning"] svg { background: var(--peach); color: var(--warning); }
+.stat-tile[data-tone="success"] svg { background: var(--sage); color: var(--success); }
+.stat-tile strong { margin: 0; color: var(--ink); font: 600 22px/28px var(--font-body); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.stat-tile span { margin: -12px 0 0; color: var(--muted); }
+@media (min-width: 48rem) { .stat-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* Segmented control: sunken track, raised selected segment. */
+.segmented { display: flex; padding: 3px; gap: 0; border-radius: 12px; background: var(--sunken); }
+.segmented button { flex: 1; min-height: 44px; border: 0; border-radius: 9px; background: none; color: var(--muted); font: 400 14px/20px var(--font-body); cursor: pointer; }
+.segmented button[aria-pressed="true"] { background: var(--surface-elevated); box-shadow: var(--elevation-panel); color: var(--ink); font-weight: 500; }
+/* State screens (loading, empty, error, offline): one icon tile, one line on what happened, one action. */
+.state-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 60vh; padding: 24px; text-align: center; }
+.state-screen > p { max-width: 34ch; color: var(--muted); }
+.state-icon { display: grid; place-items: center; width: 72px; height: 72px; margin-bottom: 8px; border-radius: 22px; background: var(--lilac); color: var(--accent-text); }
+.state-icon[data-tone="neutral"] { background: var(--sunken); color: var(--muted); }
+.skeleton-page { display: grid; gap: 16px; padding-block: 8px; }
+.state-icon svg { width: 32px; height: 32px; }
+.skeleton-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
