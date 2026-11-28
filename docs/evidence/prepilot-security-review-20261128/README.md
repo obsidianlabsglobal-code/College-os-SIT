@@ -15,3 +15,7 @@ Initial review at `ddada8c`, then checked the revised route surfaces on audit `9
 | `/driver/manifest.webmanifest`, `/driver/sw.js`, `/verify` | Public static driver assets, certificate-code syntax and minimal public result. Certificate-verifier rate control has no hosted evidence. |
 
 All server-action families were inventoried. This pass traced session, switch-dependent academics, push and profile/group flows to their relevant controls. A per-operation SQL and IDOR pass remains for the other action families, including enrollment, CLUBVERSE, sports, operations, cases, AURA, and leadership. See the ledger for the reproduced findings and owner requests. Existing independent transport evidence remains in `codex/transport-review`.
+
+## Results on Design v1
+
+Local PostgreSQL regressions observed seven non-transport and four transport denials missing, with six high and five medium findings. The transport conditions were replayed on the integrated baseline. The test runner reports the failed transport parent as well as the individual cases. The ledger separates additional risks from reproduced findings.

@@ -6,6 +6,7 @@ import { Pool } from "pg";
 import { db } from "../lib/db";
 import { savePushSubscription,takeAllPushMessages } from "../lib/push";
 import { sendMail } from "../lib/email";
+import { composeAssessment,saveQuestion } from "../lib/question-bank";
 import { assignments,createAssignment,publishAssignment } from "../lib/assignments";
 import { createStudyGroup,readProfile,saveProfile,studyGroups } from "../lib/student-life";
 import { fixtures as f,demoEmail } from "../scripts/fixtures";
@@ -122,5 +123,36 @@ test("a queued staff receipt is withheld after that role is revoked",async()=>{
   }finally{
     if(message)await owner.query("DELETE FROM push_message WHERE id=$1",[message]);
     if(grant)await owner.query("DELETE FROM membership WHERE id=$1",[grant]);
+  }
+});
+
+test("department-shared bank questions cannot be distributed through an unrelated department offering",async()=>{
+  const viewer=await student();
+  const account=async(alias:string)=>(await owner.query<{id:string}>('SELECT id FROM "user" WHERE email=$1',[demoEmail(alias)])).rows[0].id;
+  const author={...viewer,account:await account("faculty"),role:"faculty" as const};
+  const teacher={...author,account:await account("replacement")};
+  const extraOfferings=[f.offering,f.otherDepartmentOffering];
+  const inserted:string[]=[];
+  let question:string|undefined;
+  let draft:string|undefined;
+  try{
+    for(const offering of extraOfferings){
+      const added=await owner.query(`INSERT INTO roster(institution_id,offering_id,account_id,role)
+        VALUES($1,$2,$3,'faculty') ON CONFLICT DO NOTHING`,[f.institution,offering,teacher.account]);
+      if(added.rowCount)inserted.push(offering);
+    }
+    question=(await saveQuestion(author,{department:f.department,visibility:"department",topic:"Fictional private exam bank "+randomUUID(),
+      prompt:"Fictional educational content.",marks:5})).question;
+    await assert.rejects(async()=>{
+      draft=await composeAssessment(teacher,{offering:f.otherDepartmentOffering,title:"Fictional wrong department draft",
+        deadline:"2099-01-01T12:00",questions:[question]});
+    });
+  }finally{
+    if(draft)await owner.query("DELETE FROM assignment WHERE institution_id=$1 AND id=$2",[f.institution,draft]);
+    if(question){
+      await owner.query("DELETE FROM bank_question_version WHERE institution_id=$1 AND question_id=$2",[f.institution,question]);
+      await owner.query("DELETE FROM bank_question WHERE institution_id=$1 AND id=$2",[f.institution,question]);
+    }
+    if(inserted.length)await owner.query("DELETE FROM roster WHERE institution_id=$1 AND account_id=$2 AND role='faculty' AND offering_id=ANY($3)",[f.institution,teacher.account,inserted]);
   }
 });
