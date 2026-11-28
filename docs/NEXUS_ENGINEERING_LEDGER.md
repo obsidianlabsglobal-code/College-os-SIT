@@ -875,3 +875,26 @@ Claimed by cc: PL-005
   - migrate ×2 + seed, lint, typecheck and build passed;
   - 199/199 PostgreSQL and unit tests, 78/78 Chromium (including the student layout sweep, which now covers /learning), 1/1 tutor.
 - Screenshots at 390 and 1366 are in [evidence/learning-2026-11-28](evidence/learning-2026-11-28/).
+
+### Design v1 styling pass (cc/design-v1, 28 Nov; waiting for Krishna's review, not merged)
+- **Source:** the College OS design tokens and screen spec doc. I read the spec doc; I didn't read the screen board or the Figma file.
+- **Change:** styling only, no markup, route, data or test changes.
+  - `app/tokens.css` now carries the spec palette (light and dark via `light-dark()`), radii, elevation, motion easing, and the spec's `--color-*` names as aliases.
+  - Inter, Noto Sans Kannada and JetBrains Mono are loaded through `next/font/google`, which self-hosts them at build time.
+  - `app/styles.css` has a component layer: 48 px buttons, 28 px status chips, sunken search field with icon and focus ring, floating glass tab bar on phones, accent-subtle active rail item, skeleton shimmer class, tabular numbers, and Kannada line height 1.6.
+  - NEXUS Driver gets the tokens through override rules in `app/styles.css`. Dot's `app/driver` and `app/transport` files are untouched.
+- **Deviations:**
+  - Form-control borders use #7D8698 / #6B7487 to keep 3:1 non-text contrast; the spec's #D0D5DD is 1.5:1.
+  - The dark-mode danger driver button uses dark text, because white on #F97066 is 2.8:1.
+- **Not done (needs markup, so outside a styling-only pass):**
+  - the My bus map with its bottom sheet and the large ETA;
+  - Driver pre-trip and on-trip layouts (also not reachable here without an enrolled phone; only the connection state was captured);
+  - attendance P/A toggles and the segmented filter;
+  - stat tiles on home;
+  - loading, offline and error screens (the skeleton class exists, but no `loading.tsx` was added);
+  - step 4, the rest of the app.
+- **Observed:** fresh local PostgreSQL in CI order, with the transport local-test env:
+  - migrate ×2 + seed, lint, typecheck and build passed;
+  - 199/199 PostgreSQL and unit tests, 78/78 Chromium, 1/1 tutor, with every test unchanged.
+- **Screenshots:** [evidence/design-v1-2026-11-28](evidence/design-v1-2026-11-28/README.md).
+- Request to Dot: the My bus sheet, the Driver screen layouts and `driver.css` are yours. Please adopt the tokens in `app/tokens.css` (`--accent`, `--danger-solid`, `--warning-solid`, `--font-kannada`) so the override rules in `app/styles.css` can be removed.

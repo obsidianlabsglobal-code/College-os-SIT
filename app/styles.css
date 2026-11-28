@@ -107,7 +107,7 @@ body { margin: 0; }
 .more-trigger span { height: 20px; line-height: 16px; letter-spacing: .12em; }
 .sidebar-role, .sidebar-toggle, #workspace-navigation .nav-secondary { display: none; }
 .workspace-sheet { position: fixed; inset: auto 0 0; margin: 0 auto; width: min(100%,32rem); max-height: 84dvh; overflow: auto; padding: var(--space-5); padding-bottom: max(var(--space-5),env(safe-area-inset-bottom)); border-radius: var(--radius-sheet) var(--radius-sheet) 0 0; background: var(--surface-elevated); color: var(--ink); box-shadow: var(--elevation-overlay); }
-.workspace-sheet::backdrop { background: #14233a66; }
+.workspace-sheet::backdrop { background: var(--scrim); }
 .workspace-sheet nav { grid-auto-flow: row; padding-inline: 0; }
 .workspace-sheet nav a { justify-content: flex-start; flex-direction: row; font-size: 1rem; gap: var(--space-3); padding-inline: var(--space-3); }
 body:has(dialog[open]) { overflow: hidden; }
@@ -174,7 +174,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 .faculty-workspace section:has(> #next-work) { background: var(--atmosphere); }
 .faculty-workspace .work-list > li { padding-block: var(--space-2); }
 .context-sheet { position: fixed; inset: 0 0 0 auto; margin: 0; height: 100dvh; max-height: 100dvh; width: min(100%,26rem); max-width: 100%; padding: var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-sheet) 0 0 var(--radius-sheet); color: var(--ink); background: var(--surface-elevated); box-shadow: var(--elevation-overlay); }
-.context-sheet::backdrop { background: #14233a66; }
+.context-sheet::backdrop { background: var(--scrim); }
 .context-sheet > .row { margin-bottom: var(--space-5); }
 .context-sheet h2 { font-family: var(--font-display); font-size: 1.8rem; }
 @media (prefers-reduced-motion: no-preference) {
@@ -195,7 +195,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 }
 .review-dialog { position: fixed; inset: 0; margin: auto; max-height: 85dvh; width: min(28rem,calc(100% - 2rem)); padding: var(--space-5); border-radius: var(--radius-sheet); border: 1px solid var(--border); background: var(--surface-elevated); color: var(--ink); box-shadow: var(--elevation-overlay); }
-.review-dialog::backdrop { background: #14233a66; }
+.review-dialog::backdrop { background: var(--scrim); }
 .review-dialog[open] { display: grid; gap: var(--space-4); }
 .review-selection { border-inline-start: 3px solid var(--accent); padding-inline-start: var(--space-3); font-weight: 620; }
 
@@ -223,3 +223,83 @@ legend { font-weight: 650; margin-bottom: var(--space-2); }
 .install-banner { flex-wrap: wrap; gap: var(--space-3); align-items: center; padding: var(--space-3) var(--space-4); margin-block-end: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-elevated); }
 .install-banner .button { min-height: 2.75rem; }
 .focus-clock { font-size: 2.5rem; font-variant-numeric: tabular-nums; font-weight: 700; margin: 0; }
+
+/* ---- Design v1 (28 Nov): component layer from the College OS design spec. Styling only: no class, DOM or test-id changes. ---- */
+body { line-height: 1.5; font-size: 1rem; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+h1 { font-weight: 600; line-height: 1.2; letter-spacing: -.015em; }
+h2 { font-size: clamp(1.25rem, 2vw, 1.375rem); font-weight: 600; line-height: 1.27; letter-spacing: -.01em; }
+h3 { font-size: 1.125rem; font-weight: 600; line-height: 1.33; letter-spacing: -.005em; }
+time, .tag, .metrics dd, .work-count, td, .focus-clock { font-variant-numeric: tabular-nums; }
+:lang(kn), [lang|="kn"] { font-family: var(--font-kannada); line-height: 1.6; }
+code, kbd, samp { font-family: var(--font-mono); font-size: .875rem; }
+a { color: var(--accent-text); }
+.meta { color: var(--muted); }
+
+/* Surfaces: content cards are solid, never glass. */
+.panel { border-color: var(--border); box-shadow: var(--elevation-panel); }
+.metrics > div { background: var(--surface); box-shadow: var(--elevation-panel); border-radius: var(--radius-panel); }
+.metrics dd { font-size: 1.375rem; font-weight: 600; line-height: 1.27; }
+.record-cards > * { border-radius: var(--radius-panel); background: var(--surface); }
+.install-banner { background: var(--surface-elevated); box-shadow: var(--elevation-raised); border-radius: var(--radius-panel); }
+
+/* Buttons: M is 48 px, 20 px sides, 16 px semibold; pressed darkens and scales to .98. */
+.button { padding: 0 20px; font-size: 1rem; font-weight: 600; gap: 8px; }
+.button.secondary { color: var(--accent-text); background: var(--surface); border-color: var(--control-border); }
+.button:active:not(:disabled) { background: var(--accent-hover); }
+.button.secondary:active:not(:disabled) { background: var(--control-hover); }
+
+/* Status chip: 28 px pill, 12 px sides, callout text. Status colours carry a word, never colour alone. */
+.tag { display: inline-flex; align-items: center; min-height: 28px; padding: 0 12px; border-radius: var(--radius-pill); background: var(--lilac); color: var(--accent-text); font-size: .875rem; font-weight: 500; line-height: 1.25; }
+.tag-attention { background: var(--peach); color: var(--warning); }
+.status-tabs .count { color: var(--accent-text); }
+
+/* Fields: focus moves to an accent border plus the 4 px focus ring. */
+input:not([type=hidden],[type=checkbox],[type=radio]), textarea, select { border-radius: var(--radius-control); padding-inline: 12px; }
+input:not([type=hidden],[type=checkbox],[type=radio]):focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; border-color: var(--focus); box-shadow: var(--ring-focus); }
+.global-search input { min-height: 48px; background: var(--sunken); border-color: transparent; padding-inline-start: 40px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' fill='none' stroke='%23667085' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='9' cy='9' r='6'/%3E%3Cpath d='m14 14 4 4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: 12px center; }
+.global-search input:focus-visible { background-color: var(--surface); }
+
+/* Header and rail */
+.app-top { background: var(--surface); }
+@media (min-width: 55rem) {
+  .app-shell:not(.app-shell-single) { background: linear-gradient(to right, var(--surface) var(--rail-width), var(--canvas) var(--rail-width)); }
+  .app-top .brand, .app-sidebar { background: var(--surface); }
+  .app-sidebar nav a { border-radius: var(--radius-control); font-weight: 500; }
+  .app-sidebar nav a[aria-current], #workspace-navigation .nav-secondary[aria-current] { background: var(--lilac); color: var(--accent-text); font-weight: 600; }
+}
+
+/* Phone tab bar: floating glass, 16 px from the sides and bottom, 24 px radius. Glass is used only on floating chrome. */
+@media (max-width: 54.99rem) {
+  .app-sidebar { bottom: max(var(--space-4), env(safe-area-inset-bottom)); margin: 0 var(--space-4) var(--space-4); padding-bottom: 0;
+    border: 1px solid var(--glass-stroke); border-radius: 24px; background: var(--glass-fill);
+    backdrop-filter: blur(24px) saturate(180%); -webkit-backdrop-filter: blur(24px) saturate(180%); box-shadow: var(--elevation-raised); }
+  .app-sidebar nav { min-height: 64px; align-items: center; }
+  .app-sidebar nav a, .more-trigger { font-size: .75rem; font-weight: 500; border-radius: var(--radius-control); }
+  .app-sidebar nav a[aria-current]:not([href^="/aura"]), .more-trigger[data-current="true"] { background: var(--lilac); color: var(--accent-text); font-weight: 600; }
+  .app-sidebar nav a[href^="/aura"] { box-shadow: var(--elevation-raised); }
+  html { scroll-padding-bottom: 7rem; }
+}
+@media (prefers-reduced-transparency: reduce) { .app-sidebar { background: var(--surface); } }
+
+/* Loading: skeleton blocks in the sunken colour with a 1.2 s shimmer; never a full-screen spinner. */
+.skeleton { display: block; border-radius: var(--radius-control); background: var(--sunken); min-height: 1rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton { background: linear-gradient(90deg, var(--sunken) 0%, var(--surface-elevated) 50%, var(--sunken) 100%) 0 0 / 200% 100%; animation: shimmer 1.2s linear infinite; }
+  .button:active:not(:disabled) { transform: scale(.98); }
+  .button, .tag, input, textarea, select { transition-duration: 150ms; transition-timing-function: var(--motion-easing); }
+}
+@keyframes shimmer { to { background-position: -200% 0; } }
+@media (min-width: 55rem) { .app-top { flex-wrap: nowrap; } .global-search { flex-basis: 10rem; } }
+
+/* NEXUS Driver (Dot's app/driver, styled here without editing its files): tokens, Kannada type, 64 px driver buttons. */
+:root .driver-console { background: var(--canvas); color: var(--ink); font-family: var(--font-kannada); line-height: 1.6; }
+:root .driver-console h1, :root .driver-console h2 { color: var(--ink); font-weight: 600; letter-spacing: 0; }
+:root .driver-console h1 { font-size: 1.5rem; line-height: 1.5; }
+:root .driver-console section { background: var(--surface); border-color: var(--border); border-radius: 16px; box-shadow: var(--elevation-panel); }
+:root .driver-console .driver-action { min-height: 64px; border-radius: 16px; background: var(--accent); color: var(--on-accent); font-size: 1.375rem; font-weight: 700; line-height: 1.45; box-shadow: var(--elevation-panel); }
+:root .driver-console .driver-action:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+:root .driver-console .driver-danger { background: var(--danger-solid); color: light-dark(#FFFFFF, #090B10); }
+:root .driver-console .driver-warn { border-left-color: var(--warning-solid); background: var(--peach); color: var(--warning); border-radius: 12px; }
+:root .driver-console input { border-radius: 12px; }

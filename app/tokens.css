@@ -1,42 +1,64 @@
 :root {
   color-scheme: light dark;
-  --canvas: light-dark(#f9f7f3, #171720);
-  --surface: light-dark(#fff, #22232d);
-  --surface-elevated: light-dark(#fffefc, #2c2d38);
-  --ink: light-dark(#25232e, #f4f1f6);
+  /* Design v1 (28 Nov): NEXUS design-system tokens. Names on the left are the app's existing names; the spec's --color-* names alias them below. */
+  --canvas: light-dark(#F7F8FA, #090B10);
+  --surface: light-dark(#FFFFFF, #0E1117);
+  --surface-elevated: light-dark(#FFFFFF, #141821);
+  --sunken: light-dark(#F1F3F6, #1B202B);
+  --ink: light-dark(#101828, #FFFFFF);
   --text: var(--ink);
-  --muted: light-dark(#5e5a69, #b7b4c0);
-  --border: light-dark(#e7e2ec, #3a3b48);
-  --control-border: light-dark(#857f92, #8d8a9b);
-  --accent: light-dark(#6e54b7, #b7a4f4);
-  --accent-hover: light-dark(#5a429e, #cdbff8);
-  --on-accent: light-dark(#fff, #1c1631);
-  --forest: light-dark(#f2eef8, #1c1c26);
-  --rail-text: light-dark(#25232e, #f4f1f6);
-  --rail-muted: light-dark(#5e5a69, #b7b4c0);
-  --rail-hover: light-dark(#e8e1f4, #2c2d38);
-  --sage: light-dark(#ddefe6, #1f3a30);
-  --lilac: light-dark(#eae2f6, #2f2847);
-  --peach: light-dark(#f8e5d2, #43342a);
+  --muted: light-dark(#475467, #D0D5DD);
+  --tertiary: light-dark(#5B6577, #98A2B3);
+  --border: light-dark(#E4E7EC, #262C39);
+  --border-strong: light-dark(#D0D5DD, #353C4C);
+  /* Form controls keep a 3:1 non-text contrast border (WCAG 1.4.11); the spec's #D0D5DD is 1.5:1 on white. */
+  --control-border: light-dark(#7D8698, #6B7487);
+  --accent: light-dark(#4F46E5, #8590FF);
+  --accent-hover: light-dark(#4338CA, #A5AEFF);
+  --accent-text: light-dark(#4338CA, #A5AEFF);
+  --on-accent: light-dark(#FFFFFF, #090B10);
+  --forest: light-dark(#F1F3F6, #0E1117);
+  --rail-text: var(--ink);
+  --rail-muted: var(--muted);
+  --rail-hover: light-dark(#EEF0FF, #1A1745);
+  --sage: light-dark(#ECFDF3, #0A2A1B);
+  --lilac: light-dark(#EEF0FF, #1A1745);
+  --peach: light-dark(#FFFAEB, #2E1E06);
   --tint: var(--lilac);
-  --chart-1: light-dark(#5a429e, #cdbff8);
-  --chart-2: light-dark(#8f78d8, #9a86e0);
-  --chart-3: light-dark(#c4b4ee, #6650a8);
-  --danger: light-dark(#a03f48, #ffb3ba);
-  --warning: light-dark(#7a4e00, #ffd39f);
-  --info: light-dark(#2d5c8c, #a9cbf0);
-  --focus: light-dark(#6e54b7, #cdbff8);
+  --chart-1: light-dark(#4338CA, #A5AEFF);
+  --chart-2: light-dark(#6366F1, #8590FF);
+  --chart-3: light-dark(#A5B4FC, #4F46E5);
+  --danger: light-dark(#B42318, #F97066);
+  --danger-solid: light-dark(#D92D20, #F97066);
+  --warning: light-dark(#B54708, #FEC84B);
+  --warning-solid: light-dark(#F79009, #FEC84B);
+  --info: light-dark(#175CD3, #53B1FD);
+  --focus: light-dark(#4F46E5, #8590FF);
   --focus-width: 3px;
-  --font-body: Inter, system-ui, "Noto Sans Kannada", sans-serif;
+  --ring-focus: 0 0 0 4px light-dark(#4F46E552, #8590FF5C);
+  --font-body: var(--font-inter, Inter), var(--font-noto-kannada, "Noto Sans Kannada"), system-ui, sans-serif;
   --font-display: var(--font-body);
-  --font-editorial: "Instrument Serif", Georgia, "Noto Serif Kannada", serif;
-  --sky: light-dark(#dceaf5, #22324a);
-  --rose: light-dark(#f1dce4, #432a35);
-  --success: light-dark(#316b51, #9fd9bc);
-  --violet-deep: #4b3590;
-  --brand-blue: var(--accent); /* Sites-direction alias: the identity is violet (Design Bible decision, 27 Nov) */
-  --text-meta: .875rem;
-  --text-heading: clamp(2rem, 3.8vw, 3.3rem);
+  --font-kannada: var(--font-noto-kannada, "Noto Sans Kannada"), var(--font-inter, Inter), sans-serif;
+  --font-mono: var(--font-jetbrains, "JetBrains Mono"), ui-monospace, monospace;
+  --font-editorial: var(--font-body);
+  --sky: light-dark(#EFF8FF, #0B2142);
+  --rose: light-dark(#FEF3F2, #2E1110);
+  --success: light-dark(#067647, #47CD89);
+  --violet-deep: #3730A3;
+  --brand-blue: var(--accent);
+  --glass-fill: light-dark(#FFFFFFCC, #141821B8);
+  --glass-stroke: light-dark(#FFFFFFE6, #FFFFFF14);
+  --scrim: light-dark(#1018287A, #000000A3);
+
+  /* Spec names (docs: College OS design tokens and screen spec), for new styles. */
+  --color-bg-canvas: var(--canvas); --color-bg-surface: var(--surface); --color-bg-raised: var(--surface-elevated); --color-bg-sunken: var(--sunken);
+  --color-border-subtle: var(--border); --color-border-default: var(--border-strong); --color-border-focus: var(--focus);
+  --color-text-primary: var(--ink); --color-text-secondary: var(--muted); --color-text-tertiary: var(--tertiary); --color-text-on-accent: var(--on-accent);
+  --color-accent-solid: var(--accent); --color-accent-pressed: var(--accent-hover); --color-accent-subtle: var(--lilac); --color-accent-text: var(--accent-text);
+  --color-success-subtle: var(--sage); --color-success-text: var(--success); --color-warning-subtle: var(--peach); --color-warning-text: var(--warning);
+  --color-danger-subtle: var(--rose); --color-danger-text: var(--danger); --color-info-subtle: var(--sky); --color-info-text: var(--info);
+--text-meta: .875rem;
+  --text-heading: clamp(1.75rem, 2.4vw, 2.25rem);
   --space-1: .25rem;
   --space-2: .5rem;
   --space-3: .75rem;
@@ -46,25 +68,25 @@
   --space-7: 2.5rem;
   --space-8: 3rem;
   --space-9: 4rem;
-  --control-height: 44px;
-  --control-rest: light-dark(#fff, #181f2b);
-  --control-hover: light-dark(#eff6ff, #22364d);
-  --control-shadow: 0 1px 2px light-dark(#102f4e20,#0005), 0 2px 6px light-dark(#102f4e12,#0002);
-  --radius-control: .68rem;
-  --radius-panel: 1.12rem;
-  --radius-sheet: 1.5rem;
+  --control-height: 48px;
+  --control-rest: light-dark(#FFFFFF, #0E1117);
+  --control-hover: light-dark(#F1F3F6, #1B202B);
+  --control-shadow: 0 1px 2px light-dark(#1018280F,#00000066), 0 1px 3px light-dark(#10182814,#0000);
+  --radius-control: 12px;
+  --radius-panel: 16px;
+  --radius-sheet: 28px;
   --radius-pill: 999px;
-  --elevation-panel: 0 1px 2px #25232e0a, 0 10px 30px -12px #6e54b71f;
-  --elevation-overlay: 0 24px 64px -16px #25232e40;
+  --elevation-panel: 0 1px 2px light-dark(#1018280F,#00000066), 0 1px 3px light-dark(#10182814,#0000);
+  --elevation-raised: 0 2px 4px -2px light-dark(#1018280F,#0000), 0 6px 16px -4px light-dark(#1018281A,#00000080);
+  --elevation-overlay: 0 4px 8px -4px light-dark(#1018280F,#0000), 0 16px 32px -8px light-dark(#10182829,#00000099);
   --motion-press: 95ms;
   --motion-fast: 140ms;
   --motion-menu: 160ms;
   --motion-reveal: 200ms;
   --motion-drawer: 240ms;
-  --motion-easing: cubic-bezier(.2,.75,.25,1);
-  --atmosphere: radial-gradient(120% 90% at 100% 0%, var(--lilac), transparent 55%),
-    radial-gradient(90% 80% at 0% 100%, var(--sky), transparent 60%),
-    linear-gradient(135deg, var(--surface-elevated), var(--rose) 140%);
+  --motion-easing: cubic-bezier(.2,.8,.2,1);
+  /* One accent: status colours are not decoration, so the atmosphere is accent-subtle only. */
+  --atmosphere: radial-gradient(120% 90% at 100% 0%, var(--lilac), transparent 60%), var(--surface);
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
