@@ -37,7 +37,7 @@ test("a teacher writes and publishes a practice quiz; a student takes it and rev
     await quizzes.getByRole("link", { name: title }).click();
     await expect(page.getByRole("heading", { name: "Answer key" })).toBeVisible();
     await page.getByRole("button", { name: "Publish to the course" }).click();
-    await expect(page.getByText("Quiz published to the course.")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Published", exact: true })).toBeVisible();
 
     await signIn(page, "student");
     await page.goto(course("student"));

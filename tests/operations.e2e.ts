@@ -39,10 +39,10 @@ test("admin claims a request from the unassigned queue, then finds the change in
 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole("link", { name: "Audit log" }).first().click();
-  await page.getByLabel("Action starts with").fill("service_request.assigned");
+  await page.getByLabel("Area").selectOption({ label: "Service request" });
   await page.getByRole("button", { name: "Search" }).click();
   const events = page.getByRole("region", { name: "Audit events" });
-  await expect(events.getByRole("row").filter({ hasText: "service_request.assigned" }).first()).toContainText("Mira Bose");
+  await expect(events.getByRole("row").filter({ hasText: "Service request · Assigned" }).first()).toContainText("Mira Bose");
   await expect(events).not.toContainText(text);
   await page.screenshot({ path: testInfo.outputPath("audit-1280.png"), fullPage: true });
 

@@ -1,3 +1,4 @@
+import { actionLabel } from "../../lib/labels";
 import { notFound } from "next/navigation";
 import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
@@ -61,7 +62,7 @@ export default async function AutomationCentre({ searchParams }: { searchParams:
             <h3>{rule.title}</h3>
             <span className="tag" data-state={rule.state}>{stateLabel[rule.state]}</span>
           </div>
-          <p className="meta">When <code>{rule.event_type}</code> · {rule.authority} {authority[rule.authority]} · {rule.last_run ? `last run ${when.format(rule.last_run)}` : "not run yet"}</p>
+          <p className="meta">When: {actionLabel(rule.event_type)} · {rule.authority} {authority[rule.authority]} · {rule.last_run ? `last run ${when.format(rule.last_run)}` : "not run yet"}</p>
           <SegmentedBar label={`${rule.title} runs`} total={total} parts={[
             { label: "completed", value: rule.succeeded, tone: 1 },
             { label: "scheduled or waiting", value: rule.scheduled + rule.waiting, tone: 2 },

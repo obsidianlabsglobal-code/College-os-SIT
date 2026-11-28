@@ -25,7 +25,7 @@ test("a student keeps goals, flashcards and a shared reflection in My learning a
     await page.getByRole("button", { name: `Mark done: Revise sampling ${tag}` }).click();
     await expect(page.getByRole("button", { name: `Mark done: Revise sampling ${tag}` })).toHaveCount(0);
 
-    await page.getByText("Plan study time").click();
+    await page.getByText("Plan study time", { exact: true }).click();
     await page.getByLabel("Start time").fill("19:30");
     await page.getByLabel("What you will study").fill(`Network theorems ${tag}`);
     await page.getByRole("button", { name: "Add to plan" }).click();
