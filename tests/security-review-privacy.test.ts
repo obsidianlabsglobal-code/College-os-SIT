@@ -4,7 +4,7 @@ import { after,test } from "node:test";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { db } from "../lib/db";
-import { savePushSubscription } from "../lib/push";
+import { savePushSubscription,takeAllPushMessages } from "../lib/push";
 import { sendMail } from "../lib/email";
 import { assignments,createAssignment,publishAssignment } from "../lib/assignments";
 import { createStudyGroup,readProfile,saveProfile,studyGroups } from "../lib/student-life";
@@ -100,5 +100,27 @@ test("the development mail adapter keeps recipient addresses and sign-in codes o
   }finally{
     console.info=original;
     await owner.query("DELETE FROM dev_mailbox WHERE to_email=$1",[address]);
+  }
+});
+
+test("a queued staff receipt is withheld after that role is revoked",async()=>{
+  const actor=await student();
+  const suffix=randomUUID();
+  const title="Fictional office receipt "+suffix;
+  let grant:string|undefined;
+  let message:string|undefined;
+  try{
+    const inserted=await owner.query<{id:string}>(`INSERT INTO membership(institution_id,account_id,role)
+      VALUES($1,$2,'transport') RETURNING id`,[actor.institution,actor.account]);
+    grant=inserted.rows[0].id;
+    const seeded=await owner.query<{id:string}>(`INSERT INTO push_message(institution_id,account_id,title,body,url)
+      VALUES($1,$2,$3,'Restricted fictional office notice.',$4) RETURNING id`,[actor.institution,actor.account,title,
+        `/transport?institution=${actor.institution}&role=transport`]);
+    message=seeded.rows[0].id;
+    await owner.query("UPDATE membership SET ended_at=clock_timestamp() WHERE id=$1",[grant]);
+    assert.ok(!(await takeAllPushMessages(actor.account)).some(receipt=>receipt.id===message));
+  }finally{
+    if(message)await owner.query("DELETE FROM push_message WHERE id=$1",[message]);
+    if(grant)await owner.query("DELETE FROM membership WHERE id=$1",[grant]);
   }
 });
