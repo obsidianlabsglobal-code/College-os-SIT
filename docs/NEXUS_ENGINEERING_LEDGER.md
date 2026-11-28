@@ -953,3 +953,4 @@ Claimed by cc: SP-019 (team announcement inbox notification)
   - transport phase: 2/2;
   - tutor: 1/1.
 - **An earlier run failed one test:** learning-records expected the office's plain export address to answer 404. That denial is kept; office exports now need an explicit kind.
+Claimed by cc: FC-003 (class list and session activity for the teacher)
