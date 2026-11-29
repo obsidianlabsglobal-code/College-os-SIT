@@ -18,13 +18,26 @@ const command = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("remove"), section: z.uuid(), student: z.string().min(1).max(100) }),
 ]);
 
+// FC-003: a current teacher of a course in the section may also move that course's enrolled students between the section's batches.
+// SQL: $2 teaches a course of section `sec` on which student `st` is currently enrolled.
+const teachesStudentIn = (sec: string, st: string) => `EXISTS (SELECT 1 FROM offering fo
+  JOIN roster ft ON (ft.institution_id,ft.offering_id)=(fo.institution_id,fo.id) AND ft.account_id=$2 AND ft.role='faculty' AND ft.ended_at IS NULL
+  JOIN roster fs ON (fs.institution_id,fs.offering_id)=(fo.institution_id,fo.id) AND fs.account_id=${st} AND fs.role='student' AND fs.ended_at IS NULL
+  WHERE fo.institution_id=$1 AND fo.section_id=${sec})`;
+
 export function changeBatch(scope: Scope, raw: unknown) {
   const input = command.parse(raw);
-  if (scope.role !== "admin") throw unavailable();
+  if (scope.role !== "admin" && !(scope.role === "faculty" && input.operation !== "create")) throw unavailable();
   return transaction(async client => {
-    const { rowCount } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL FOR SHARE",
-      [scope.institution, scope.account]);
+    const { rowCount } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL FOR SHARE",
+      [scope.institution, scope.account, scope.role]);
     if (!rowCount) throw unavailable();
+    if (scope.role === "faculty" && input.operation !== "create") {
+      const { rows: [{ ok }] } = await client.query<{ ok: boolean }>(input.operation === "remove"
+        ? `SELECT ${teachesStudentIn("$3", "$4")} AS ok` : `SELECT ${teachesStudentIn("(SELECT section_id FROM lab_batch WHERE institution_id=$1 AND id=$3)", "$4")} AS ok`,
+      [scope.institution, scope.account, input.operation === "remove" ? input.section : input.batch, input.student]);
+      if (!ok) throw new WorkflowError("You can place only students enrolled on a course you teach in this section.");
+    }
     if (input.operation === "create") {
       try {
         const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO lab_batch (institution_id,section_id,number,name,created_by)
@@ -76,4 +89,19 @@ export async function sectionBatches(scope: Scope): Promise<SectionBatches[]> {
     FROM section sec WHERE sec.institution_id=$1
       AND EXISTS (SELECT 1 FROM membership me WHERE me.institution_id=$1 AND me.account_id=$2 AND me.role='admin' AND me.ended_at IS NULL)
     ORDER BY sec.name,sec.id`, [scope.institution, scope.account])).rows;
+}
+
+export type ClassBatches = { section: string; batches: { id: string; number: number; name: string }[]; placed: Record<string, string> };
+/** FC-003: the batches of a course's section and where its enrolled students are placed, for a current teacher of the course. */
+export async function classBatches(scope: Scope, offering: string): Promise<ClassBatches | null> {
+  if (scope.role !== "faculty") return null;
+  const { rows: [row] } = await db.query<{ section_id: string; batches: ClassBatches["batches"]; placed: ClassBatches["placed"] }>(`SELECT o.section_id,
+      coalesce((SELECT json_agg(json_build_object('id',b.id,'number',b.number,'name',b.name) ORDER BY b.number) FROM lab_batch b
+        WHERE (b.institution_id,b.section_id)=(o.institution_id,o.section_id)),'[]') AS batches,
+      coalesce((SELECT json_object_agg(bm.student_id,bm.batch_id) FROM lab_batch_member bm JOIN roster rs ON (rs.institution_id,rs.offering_id,rs.account_id)=(o.institution_id,o.id,bm.student_id)
+        AND rs.role='student' AND rs.ended_at IS NULL WHERE (bm.institution_id,bm.section_id)=(o.institution_id,o.section_id)),'{}') AS placed
+    FROM offering o JOIN roster t ON (t.institution_id,t.offering_id)=(o.institution_id,o.id) AND t.account_id=$2 AND t.role='faculty' AND t.ended_at IS NULL
+    JOIN membership m ON m.institution_id=o.institution_id AND m.account_id=$2 AND m.role='faculty' AND m.ended_at IS NULL
+    WHERE o.institution_id=$1 AND o.id=$3`, [scope.institution, scope.account, offering]);
+  return row ? { section: row.section_id, batches: row.batches, placed: row.placed } : null;
 }

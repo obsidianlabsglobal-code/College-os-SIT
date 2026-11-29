@@ -103,11 +103,20 @@ export function decidePolicy(scope: Scope, raw: unknown) {
   });
 }
 
+/** SQL ($1 institution): the student attendance policy version in force, as attendanceEligibility picks it. */
+export const attendancePolicyInForce = `SELECT * FROM (SELECT DISTINCT ON (p.id) p.id,p.title,v.version,v.attendance_threshold AS threshold,v.decided_at
+    FROM policy p JOIN policy_version v ON (v.institution_id,v.policy_id)=(p.institution_id,p.id) AND v.state='approved'
+    WHERE p.institution_id=$1 AND p.audience IN ('everyone','students') ORDER BY p.id,v.version DESC) x
+  WHERE x.threshold IS NOT NULL AND EXISTS (SELECT 1 FROM policy k WHERE k.institution_id=$1 AND k.id=x.id AND k.kind='attendance')
+  ORDER BY x.decided_at DESC,x.id LIMIT 1`;
+
 /** SA-007: each course's record-based attendance against the latest approved attendance policy, citing its version and,
  * where the version sets one, the minimum for the course's scheme. */
 export async function attendanceEligibility(scope: Scope) {
   if (scope.role !== "student") return null;
-  const policy = (await publishedPolicies(scope)).find(p => p.kind === "attendance" && p.attendance_threshold !== null);
+  // The policy in force is the most recently approved one; DH-009 and LE-018 use the same rule (attendancePolicyInForce).
+  const policy = (await publishedPolicies(scope)).filter(p => p.kind === "attendance" && p.attendance_threshold !== null)
+    .sort((a, b) => b.approved_at.getTime() - a.approved_at.getTime() || a.id.localeCompare(b.id))[0];
   if (!policy) return null;
   // SA-006 / SA-007: absences inside an HOD-approved exception are left out of the classes counted for eligibility.
   const [summary, excused] = await Promise.all([attendanceSummary(scope), excusedAbsences(scope)]);

@@ -74,7 +74,8 @@ test("lab batches run in parallel, each seen and marked only by its own students
   await changeBatch(admin, { operation: "assign", batch: b1, student: student.account });
   await changeBatch(admin, { operation: "assign", batch: b2, student: mate.account });
   await rejects(() => changeBatch(admin, { operation: "assign", batch: b1, student: accounts.get("outsider")! }), /enrolled in this section/);
-  await rejects(() => changeBatch(faculty, { operation: "assign", batch: b1, student: mate.account }));
+  // FC-003 lets a teacher of the student's course place them (tests/class-batches.test.ts); other staff roles still cannot.
+  await rejects(() => changeBatch(actor("hod", "hod"), { operation: "assign", batch: b1, student: mate.account }));
   const listed = (await sectionBatches(admin)).find(s => s.id === f.section)!;
   assert.deepEqual(listed.batches.filter(b => b.name.endsWith(tag)).map(b => b.number), [1, 2]);
   assert.equal(listed.students.find(s => s.id === mate.account)?.batch_id, b2);

@@ -1222,3 +1222,31 @@ Claimed by cc (helper e): OP-010 (building-level operational notices)
 - **Shared files edited (small, additive):**
   - lib/automation.ts: the new handler; safety-case notifications are readable by the office and principal; the principal's inbox now includes the `case` kind.
   - lib/connected.ts, app/notices/page.tsx, app/actions/connected.ts.
+Claimed by cc (helper h): DH-009 (department attendance report on the eligibility rule and scheme minimums)
+Claimed by cc (helper h): LE-018 (a second decision scenario: extra-support cut-off)
+Claimed by cc (helper h): FC-003 (teacher edits lab batch membership for their class)
+Claimed by cc (helper h): DH-016 (HOD training nominations and coordination)
+Claimed by cc (helper h): DH-013 (corrective actions tied to course outcome attainment)
+
+## 2026-11-29 — Claude Code helper h: DH-009, LE-018, FC-003, DH-016, DH-013 (branch cc/batch-h)
+
+- **DH-009 → Tested.** The HOD section report now counts attendance the way SA-007 eligibility does: the policy in force, the course's scheme minimum, approved exceptions left out, conducted classes only, and the same rounding. A test checks that the HOD's count equals every enrolled student's own eligibility, before and after an exception and a fallback to the general minimum. Decision: the policy in force is the most recently approved student attendance version. Eligibility used to pick by title, so the report and eligibility could name different policies.
+- **LE-018 → Tested (partial).** The attendance-minimum scenario uses the same rule, scheme minimums included. A second decision was added: a cut-off for extra academic support, compared with the 60% attainment line on published results. Fees, timetable and other decisions are not modelled.
+- **FC-003 → Tested.** From the class list, a current teacher of the course can move that course's enrolled students between the section's lab batches. Only the office creates batches. tests/lab-batches.test.ts was changed to match: a teacher of the student's course may now place them; the HOD still may not.
+- **DH-016 → Tested.** Migration 128 adds `development_plan.nominated_by`. The HOD nominates current department teachers for a training activity, and sees each one as not yet done, awaiting verification, verified, returned or dropped. Teachers see who nominated them.
+- **DH-013 → Tested.** Migration 129 adds `outcome_corrective_action`. The course's HOD raises an improvement action against an outcome below level 2, and the level and percentage at that moment are kept. It is owned by a teacher of the course or by the HOD and closed through the improvement flow. The attainment screen shows each action's state and the current level.
+- **Observed (local PostgreSQL on port 55448, fictional seed):**
+  - migrations 128 and 129 applied; a second run applied nothing;
+  - `tsc --noEmit` and eslint on every changed file passed;
+  - `tsx --test --test-concurrency=1 tests/*.test.ts`: 245/246. The one failure is tests/transport-parked.test.ts, which does not load `.env`. It is unrelated to this batch, and the same failure is noted in earlier batches.
+  - New suites: attendance-reporting 2/2, class-batches 1/1, training-coordination 1/1, outcome-corrective-actions 1/1.
+- **Not run here:** Playwright and the build (port 3000 is shared). New e2e files:
+  - tests/attendance-reporting.e2e.ts (HOD and principal at 390, 1366 and 1920);
+  - tests/class-batches.e2e.ts (390 and 1366);
+  - tests/training-coordination.e2e.ts (HOD at 390, 1366 and 1920; teacher at 390 and 1366);
+  - tests/outcome-corrective-actions.e2e.ts (HOD at 390, 1366 and 1920; teacher at 390 and 1366).
+  - tests/meetings-portfolio.e2e.ts now scopes its Compare click to the attendance form, because /decisions has two forms.
+- **Skipped:**
+  - DH-018: its gap is facility booking, which belongs to helper E's lib/operations.ts;
+  - LE-003: no stated gap;
+  - SA-019 and FC-014 concept level: both need per-question marks.
