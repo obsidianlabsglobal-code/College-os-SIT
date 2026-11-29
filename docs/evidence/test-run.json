@@ -1,7 +1,7 @@
 {
- "commit": "b1589792dbca77c696511fe633bdedf6cdac62d4",
+ "commit": "d7e25f5fdaca9e4ac1de12783eac8e17cfe5425b",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-11-29T14:12:08+00:00",
+ "recorded_at": "2026-11-29T15:03:01+00:00",
  "environment": "local fresh PostgreSQL, fictional data, headless Chromium",
  "files": {
   "tests/academic-assistant.test.ts": {
@@ -84,8 +84,68 @@
    "passed": 1,
    "failed": 0
   },
+  "tests/aura-agents-adapter.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/aura-agents-administration-services.test.ts": {
+   "passed": 5,
+   "failed": 0
+  },
+  "tests/aura-agents-administration.test.ts": {
+   "passed": 5,
+   "failed": 0
+  },
+  "tests/aura-agents-campus.test.ts": {
+   "passed": 5,
+   "failed": 0
+  },
+  "tests/aura-agents-community-programs.test.ts": {
+   "passed": 7,
+   "failed": 0
+  },
+  "tests/aura-agents-community.test.ts": {
+   "passed": 9,
+   "failed": 0
+  },
+  "tests/aura-agents-leadership.test.ts": {
+   "passed": 7,
+   "failed": 0
+  },
+  "tests/aura-agents-staff.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/aura-agents-transport.test.ts": {
+   "passed": 6,
+   "failed": 0
+  },
+  "tests/aura-agents.e2e.ts": {
+   "passed": 4,
+   "failed": 0
+  },
   "tests/aura-authority.test.ts": {
    "passed": 4,
+   "failed": 0
+  },
+  "tests/aura-catalog-department.test.ts": {
+   "passed": 10,
+   "failed": 0
+  },
+  "tests/aura-catalog-faculty.test.ts": {
+   "passed": 12,
+   "failed": 0
+  },
+  "tests/aura-catalog-runtime.test.ts": {
+   "passed": 4,
+   "failed": 0
+  },
+  "tests/aura-catalog-student-campus.test.ts": {
+   "passed": 7,
+   "failed": 0
+  },
+  "tests/aura-catalog-student-learning.test.ts": {
+   "passed": 8,
    "failed": 0
   },
   "tests/aura-orchestration.e2e.ts": {
