@@ -5,13 +5,21 @@ import { after, test } from "node:test";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { db } from "../lib/db";
-import { changeInvoice, invoices, invoiceStateLabels, invoiceStepLabels, invoiceSummary } from "../lib/finance-invoices";
+import { billablePurchases, changeInvoice, invoices, invoiceStateLabels, invoiceStepLabels, invoiceSummary } from "../lib/finance-invoices";
 import { demoEmail, fixtures as f } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
 
 const owner = new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL });
 const tag = randomUUID().slice(0, 6);
+const requests: { institution: string; id: string }[] = [];
 after(async () => {
+  for (const r of requests) {
+    await owner.query("DELETE FROM finance_invoice_step WHERE institution_id=$1 AND invoice_id IN (SELECT id FROM finance_invoice WHERE institution_id=$1 AND purchase_request_id=$2)", [r.institution, r.id]);
+    await owner.query("DELETE FROM finance_invoice WHERE institution_id=$1 AND purchase_request_id=$2", [r.institution, r.id]);
+    await owner.query(`UPDATE procurement_request SET state='withdrawn',chosen_proposal=NULL,decided_by=NULL,decided_at=NULL,decision_reason=NULL WHERE institution_id=$1 AND id=$2`, [r.institution, r.id]);
+    await owner.query("DELETE FROM procurement_proposal WHERE institution_id=$1 AND request_id=$2", [r.institution, r.id]);
+    await owner.query("DELETE FROM procurement_request WHERE institution_id=$1 AND id=$2", [r.institution, r.id]);
+  }
   await owner.query("DELETE FROM finance_invoice_step WHERE institution_id=$1 AND invoice_id IN (SELECT id FROM finance_invoice WHERE institution_id=$1 AND vendor LIKE $2)", [f.institution, `%${tag}`]);
   await owner.query("DELETE FROM finance_invoice WHERE institution_id=$1 AND vendor LIKE $2", [f.institution, `%${tag}`]);
   await Promise.all([owner.end(), db.end()]);
@@ -84,4 +92,66 @@ test("AD-030: an office invoice is approved by the principal with a reason, mark
   const { rows: events } = await owner.query<{ action: string }>("SELECT action FROM audit_event WHERE institution_id=$1 AND entity_id=$2 ORDER BY id", [f.institution, id]);
   assert.deepEqual(events.map(e => e.action), ["invoice.recorded", "invoice.returned", "invoice.resent", "invoice.approved", "invoice.paid", "invoice.reconciled"]);
   for (const label of [...Object.values(invoiceStateLabels), ...Object.values(invoiceStepLabels)]) plain(label);
+});
+
+/** A fictional purchase request with two proposals; authorized (choosing the first) unless left submitted. */
+async function purchase(institution: string, requester: string, principal: string, item: string, authorize: boolean) {
+  const id = randomUUID(), first = randomUUID(), second = randomUUID();
+  requests.push({ institution, id });
+  await owner.query(`INSERT INTO procurement_request (institution_id,id,department_id,requested_by,item,quantity,purpose,needed_by,state,submitted_by,submitted_at,recommendation)
+    VALUES ($1,$2,$3,$4,$5,4,'Fictional lab need.',current_date+30,'submitted',$6,now(),'Lowest complete quote.')`, [institution, id, f.department, requester, item, principal]);
+  await owner.query(`INSERT INTO procurement_proposal (institution_id,id,request_id,vendor,amount,delivery_days,recorded_by) VALUES
+    ($1,$2,$4,$5,25000.50,7,$6),($1,$3,$4,'Fictional Other Traders',27000,5,$6)`, [institution, first, second, id, `Fictional Optics ${tag}`, principal]);
+  if (authorize) await owner.query(`UPDATE procurement_request SET state='authorized',chosen_proposal=$3,decided_by=$4,decided_at=now(),decision_reason='Lowest quote that meets the specification.'
+    WHERE institution_id=$1 AND id=$2`, [institution, id, first, principal]);
+  return id;
+}
+
+test("AD-030: an invoice can bill an authorized purchase request only when its vendor and amount match the authorized proposal", async () => {
+  const [office, principal, faculty] = await Promise.all([actor("admin", "admin"), actor("principal", "principal"), actor("faculty", "faculty")]);
+  const vendor = `Fictional Optics ${tag}`;
+  const authorized = await purchase(f.institution, faculty.account, principal.account, `Fictional lenses ${tag}`, true);
+  const pending = await purchase(f.institution, faculty.account, principal.account, `Fictional mirrors ${tag}`, false);
+  const tenantOwner = (await owner.query("SELECT account_id FROM membership WHERE institution_id=$1 LIMIT 1", [f.otherInstitution])).rows[0].account_id;
+  const foreign = await purchase(f.otherInstitution, tenantOwner, tenantOwner, `Fictional prisms ${tag}`, true);
+  const record = (extra: Record<string, string>) => ({ operation: "record", vendor, number: `PO-${tag}`.toUpperCase(), description: "Fictional lenses (4)",
+    amount: "25000.50", invoiceDate: "2026-11-05", due: "2026-12-05", purchase: authorized, ...extra });
+
+  // Only authorized requests without a live invoice are offered, and only to the office.
+  const offered = (await billablePurchases(office)).filter(p => p.item.endsWith(tag));
+  assert.deepEqual(offered.map(p => [p.id, p.vendor, p.amount_paise, p.reason]), [[authorized, vendor, 2500050, "Lowest quote that meets the specification."]]);
+  assert.deepEqual(await billablePurchases(principal), []);
+  assert.deepEqual(await billablePurchases({ ...office, institution: f.otherInstitution }), []);
+
+  // Refusals: not authorized, another institution, vendor or amount different, a bad link.
+  await assert.rejects(() => changeInvoice(office, record({ purchase: pending })), /Only a purchase request the principal authorized/);
+  await assert.rejects(() => changeInvoice(office, record({ purchase: foreign })), /purchase request from this college/);
+  await assert.rejects(() => changeInvoice(office, record({ vendor: "Fictional Other Traders" })), /does not match the authorized purchase: the authorized vendor is Fictional Optics/);
+  await assert.rejects(() => changeInvoice(office, record({ amount: "26000" })), /the authorized amount is ₹25,000.50, not ₹26,000\./);
+  await assert.rejects(() => changeInvoice(office, record({ vendor: "Elsewhere", amount: "1" })), /authorized vendor is .* and the authorized amount is/);
+  await assert.rejects(() => changeInvoice(office, record({ purchase: "not-a-uuid" })), { name: "ZodError" });
+  await assert.rejects(() => changeInvoice(principal, record({})), /unavailable/);
+
+  // The link: vendor compared without case, the principal sees the request and its authorization reason.
+  const id = await changeInvoice(office, record({ vendor: vendor.toUpperCase() }));
+  const seen = (await invoices(principal)).find(v => v.id === id)!;
+  assert.deepEqual(seen.purchase, { id: authorized, item: `Fictional lenses ${tag}`, quantity: 4, department: seen.purchase!.department, vendor,
+    amount_paise: 2500050, authorized_by: "Leela Varma", reason: "Lowest quote that meets the specification." });
+  assert.equal((await billablePurchases(office)).find(p => p.id === authorized), undefined, "a billed request is no longer offered");
+
+  // One live invoice per request; a cancelled one frees the request again.
+  await assert.rejects(() => changeInvoice(office, record({ number: `PO2-${tag}`.toUpperCase() })), /already has an invoice/);
+  await changeInvoice(principal, { operation: "return", invoice: id, expected: 1, note: "Add the delivery note number please." });
+  await assert.rejects(() => changeInvoice(office, { operation: "resend", invoice: id, expected: 2, description: "Fictional lenses (4), note DN-3", amount: "25500", due: "2026-12-05",
+    note: "Raised the amount for delivery." }), /authorized amount is ₹25,000.50, not ₹25,500/);
+  await changeInvoice(office, { operation: "cancel", invoice: id, expected: 2, note: "Vendor will send a fresh invoice." });
+  const again = await changeInvoice(office, record({ number: `PO3-${tag}`.toUpperCase() }));
+  assert.equal((await invoices(office)).find(v => v.id === again)!.purchase!.id, authorized);
+
+  // Invoices without a purchase stay allowed.
+  const plainInvoice = await changeInvoice(office, record({ purchase: "", vendor: `Fictional Canteen ${tag}`, amount: "999" }));
+  assert.equal((await invoices(office)).find(v => v.id === plainInvoice)!.purchase, null);
+
+  const { rows: events } = await owner.query<{ action: string }>("SELECT action FROM audit_event WHERE institution_id=$1 AND entity_id=$2 ORDER BY id", [f.institution, authorized]);
+  assert.deepEqual(events.map(e => e.action), ["invoice.purchase_linked", "invoice.purchase_linked"]);
 });

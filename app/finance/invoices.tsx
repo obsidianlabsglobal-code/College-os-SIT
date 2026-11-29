@@ -1,7 +1,7 @@
 import { ActionForm } from "../forms";
 import { financeAction } from "../actions/finance";
 import { feeRupees } from "../../lib/fee-office";
-import { invoices, invoiceStateLabels, invoiceStepLabels, invoiceSummary, type Invoice } from "../../lib/finance-invoices";
+import { billablePurchases, invoices, invoiceStateLabels, invoiceStepLabels, invoiceSummary, type Invoice } from "../../lib/finance-invoices";
 import type { Scope } from "../../lib/scope";
 
 // AD-030: the office records invoices from fictional vendors, the principal approves or returns them with a reason, and the
@@ -18,13 +18,13 @@ function Hidden({ invoice }: { invoice: Invoice }) {
 }
 
 export async function FinanceInvoices({ actor }: { actor: Scope }) {
-  const rows = await invoices(actor);
+  const [rows, purchases] = await Promise.all([invoices(actor), billablePurchases(actor)]);
   const office = actor.role === "admin";
   const summary = invoiceSummary(rows);
   return <section className="panel stack" aria-labelledby="invoices-title">
     <h2 id="invoices-title">Invoices</h2>
     <p className="meta">{office ? "Record each vendor invoice for the principal to approve. After approval, mark it paid with the payment reference and reconcile it against the statement line."
-      : "Approve or return invoices the office recorded, with a reason."} Purchase requests are not linked yet. Nothing is paid or sent from NEXUS.</p>
+      : "Approve or return invoices the office recorded, with a reason."} An invoice for an authorized purchase request must match the vendor and amount the principal authorized. Nothing is paid or sent from NEXUS.</p>
     <dl className="row">
       <div><dt>Waiting for the principal</dt><dd>{summary.waiting}</dd></div>
       <div><dt>Approved, not yet paid</dt><dd>{feeRupees(summary.toPay)}</dd></div>
@@ -33,6 +33,9 @@ export async function FinanceInvoices({ actor }: { actor: Scope }) {
     </dl>
     {office && <details><summary>Record an invoice</summary>
       <ActionForm action={financeAction} context={actor} operation="invoice-record" label="Send to the principal">
+        <label>Authorized purchase (optional)<select name="purchase" defaultValue="">
+          <option value="">Not for a purchase request</option>
+          {purchases.map(p => <option key={p.id} value={p.id}>{p.item} × {p.quantity} · {p.department} · {p.vendor} · {feeRupees(p.amount_paise)}</option>)}</select></label>
         <label>Vendor<input name="vendor" required maxLength={140} /></label>
         <label>Invoice number<input name="number" required maxLength={40} /></label>
         <label>What it is for<textarea name="description" required maxLength={1000} /></label>
@@ -45,6 +48,8 @@ export async function FinanceInvoices({ actor }: { actor: Scope }) {
       <div className="row spread"><h3>{v.vendor} · {v.invoice_number}</h3>
         <span className={["awaiting_approval", "returned", "paid"].includes(v.state) ? "tag tag-attention" : "tag"}>{invoiceStateLabels[v.state]}</span></div>
       <p>{v.description}</p>
+      {v.purchase && <p className="meta">For the authorized purchase of {v.purchase.item} × {v.purchase.quantity} ({v.purchase.department}) from {v.purchase.vendor} at {feeRupees(v.purchase.amount_paise)}.
+        Authorized by {v.purchase.authorized_by}: {v.purchase.reason}</p>}
       <p className="meta">{feeRupees(v.amount_paise)} · Invoice date {v.invoice_date} · Due {v.due_on}
         {v.payment_reference ? ` · Paid ${v.paid_on}, reference ${v.payment_reference}` : ""}{v.statement_line ? ` · Statement line ${v.statement_line}` : ""}</p>
       {!office && v.state === "awaiting_approval" && <div className="row">
