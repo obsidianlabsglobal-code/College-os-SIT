@@ -17,5 +17,7 @@ export async function sendMail(mail: Mail) {
   if (provider !== "console") throw new Error(`Mail provider "${provider}" is not set up yet.`);
   if (!mailConfigured()) throw new Error("Email is not configured for this environment.");
   await db.query("INSERT INTO dev_mailbox (to_email,subject,body) VALUES ($1,$2,$3)", [mail.to, mail.subject, mail.text]);
-  console.info(`[mail:console] to=${mail.to} subject=${JSON.stringify(mail.subject)}`);
+  await db.query("DELETE FROM dev_mailbox WHERE created_at < now() - interval '1 day'");
+  // Never log the recipient or the subject: sign-in subjects carry the one-time code. Read the message in dev_mailbox.
+  console.info("[mail:console] one message stored in the development mailbox");
 }

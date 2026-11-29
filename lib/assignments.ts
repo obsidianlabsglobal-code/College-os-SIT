@@ -5,18 +5,23 @@ import type { Scope } from "./scope";
 
 export class WorkflowError extends Error {}
 
+// The course's department must be switched on (db/036): when the office switches a department off, its assignments,
+// submissions and attachments close to everyone on its rosters (security review, 28 Nov).
+const departmentOn = (offering: string) => `EXISTS (SELECT 1 FROM offering dof JOIN course dc ON (dc.institution_id,dc.id)=(dof.institution_id,dof.course_id)
+ JOIN department dd ON (dd.institution_id,dd.id)=(dc.institution_id,dc.department_id) AND dd.active
+ WHERE dof.institution_id=$1 AND dof.id=${offering})`;
 const activeRoster = `EXISTS (
  SELECT 1 FROM roster r JOIN membership m
  ON m.institution_id=r.institution_id AND m.account_id=r.account_id AND m.role=r.role
  WHERE r.institution_id=a.institution_id AND r.offering_id=a.offering_id
- AND r.account_id=$2 AND r.role=$3 AND r.ended_at IS NULL AND m.ended_at IS NULL)`;
+ AND r.account_id=$2 AND r.role=$3 AND r.ended_at IS NULL AND m.ended_at IS NULL) AND ${departmentOn("a.offering_id")}`;
 
 async function requireRoster(client: PoolClient, scope: Scope, offering: string, role: "student" | "faculty") {
   if (scope.role !== role) throw new WorkflowError("This action is unavailable.");
   const result = await client.query(
     `SELECT 1 FROM membership m JOIN roster r USING (institution_id,account_id,role)
      WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND r.offering_id=$4
-     AND m.ended_at IS NULL AND r.ended_at IS NULL FOR SHARE OF m,r`,
+     AND m.ended_at IS NULL AND r.ended_at IS NULL AND ${departmentOn("$4")} FOR SHARE OF m,r`,
     [scope.institution, scope.account, role, offering],
   );
   if (!result.rowCount) throw new WorkflowError("This action is unavailable.");

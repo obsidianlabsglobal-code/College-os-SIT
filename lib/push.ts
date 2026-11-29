@@ -35,7 +35,17 @@ export function verifyVapid(authorization: string, publicKey: string) {
   return verify("sha256", Buffer.from(`${header}.${claims}`), { key: verifier, dsaEncoding: "ieee-p1363" }, Buffer.from(signature, "base64url"));
 }
 
-const subscriptionInput = z.object({ endpoint: z.url({ protocol: /^https$/ }).max(1000) });
+// Browser push services NEXUS may wake (Chrome/Android, Firefox, Safari, Edge). Anything else is refused at subscription
+// and again before delivery, so a member cannot make the server call an arbitrary host.
+const pushHosts = ["fcm.googleapis.com", "android.googleapis.com", "updates.push.services.mozilla.com", "web.push.apple.com"];
+export const pushHostAllowed = (endpoint: string) => {
+  try {
+    const url = new URL(endpoint);
+    return url.protocol === "https:" && !url.port && !url.username && !url.password &&
+      (pushHosts.includes(url.hostname) || /^[a-z0-9-]+\.notify\.windows\.com$/.test(url.hostname));
+  } catch { return false; }
+};
+const subscriptionInput = z.object({ endpoint: z.url({ protocol: /^https$/ }).max(1000).refine(pushHostAllowed, "Unsupported push service.") });
 /** The member's browser subscribed; stored per institution and account. */
 export async function savePushSubscription(scope: Scope, raw: unknown) {
   const { endpoint } = subscriptionInput.parse(raw);
@@ -51,7 +61,7 @@ export async function removePushSubscriptions(scope: Scope) {
 }
 
 export type PushNote = { title: string; body: string; url: string };
-type Fetcher = (url: string, init: { method: string; headers: Record<string, string> }) => Promise<{ status: number }>;
+type Fetcher = (url: string, init: { method: string; headers: Record<string, string>; redirect: "manual"; signal: AbortSignal }) => Promise<{ status: number }>;
 
 /** Queue a message for each account and wake their phones. Callers decide who may receive it (e.g. riders of one route).
  * Returns how many phones were woken. Gone subscriptions (404/410) are removed; other failures leave the message for the
@@ -66,8 +76,10 @@ export async function sendPush(institution: string, accounts: string[], note: Pu
     "SELECT account_id,endpoint FROM push_subscription WHERE institution_id=$1 AND account_id=ANY($2)", [institution, accounts]);
   let woken = 0;
   for (const row of rows) {
+    if (!pushHostAllowed(row.endpoint)) continue;  // stored before the allowlist existed: never contacted
     try {
-      const response = await fetcher(row.endpoint, { method: "POST", headers: { Authorization: vapidAuthorization(row.endpoint), TTL: "300", Urgency: "high", "Content-Length": "0" } });
+      const response = await fetcher(row.endpoint, { method: "POST", headers: { Authorization: vapidAuthorization(row.endpoint), TTL: "300", Urgency: "high", "Content-Length": "0" },
+        redirect: "manual", signal: AbortSignal.timeout(5000) });
       if (response.status === 404 || response.status === 410) await db.query("DELETE FROM push_subscription WHERE institution_id=$1 AND account_id=$2 AND endpoint=$3",
         [institution, row.account_id, row.endpoint]);
       else if (response.status < 300) woken++;

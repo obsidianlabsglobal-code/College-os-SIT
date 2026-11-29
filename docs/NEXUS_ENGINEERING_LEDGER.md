@@ -997,3 +997,12 @@ Reviewed combined branch `ddada8c`. This pass traced the HTTP route entry points
 Earlier transport privacy and authorization requests are in the independent transport review at `9a45301`. They remain open pending a fresh denial run against Dot's corrections. Rate-limit and log-retention acceptance also needs runtime evidence from the chosen proxy and log configuration, particularly for public verification traffic and email values carried in login URLs.
 
 - Request to cc/pilot-access: **Medium — development mail logs contain recipient and one-time code.** `lib/email/index.ts:8–20`, `lib/auth.ts:38–39`. The console adapter is limited to loopback or fictional pilot mode, but the logged subject still carries the sign-in code and includes the recipient address. Remove both values from process logs. Keep the restricted test mailbox for automated fixtures and enforce short retention for its contents. The regression captures one fictional send without sending email or printing the token.
+
+## 2026-11-29 — Claude Code: fixes for Codex's pre-pilot security review (codex/prepilot-security-review 69f78ea)
+
+Codex's regression tests (tests/security-review-privacy.test.ts) failed before these changes and pass after them.
+- **High, push destination:** subscriptions now accept only the known browser push services (Google, Mozilla, Apple, Windows), over HTTPS, with no port or credentials. Delivery re-checks the same list, never follows redirects (`redirect: "manual"`) and times out after 5 seconds. tests/push.test.ts now uses a Google push address and refuses four bad ones.
+- **High, switched-off department:** the assignment roster guard (reads, submissions, attachments, and writes through requireRoster) now also requires the course's department to be switched on.
+- **Medium, revoked classmate profile:** a profile is returned only while the subject is an active student. Shared-course access also requires the course's department to be switched on.
+- **Medium, former study-group member:** the members list and the capacity count include only active students still on the group's course roster.
+- **Medium, mail logs:** the console adapter no longer logs the recipient or subject; sign-in subjects carry the code. The development mailbox is pruned to the last day on every send (migration 100 grants DELETE).

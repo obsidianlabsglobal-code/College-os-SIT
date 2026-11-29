@@ -14,7 +14,7 @@ const owner = new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL })
 const as = new Map<string, Scope>();
 const i = fixtures.institution;
 const tag = randomUUID().slice(0, 8);
-const endpoint = (n: string) => `https://push.example.invalid/${tag}/${n}`;
+const endpoint = (n: string) => `https://fcm.googleapis.com/fcm/send/nexus-test-${tag}/${n}`;
 const rejects = (run: () => Promise<unknown>) => assert.rejects(async () => run(), (e: unknown) => e instanceof WorkflowError || (e as Error).name === "ZodError");
 
 before(async () => {
@@ -30,7 +30,7 @@ before(async () => {
   process.env.NEXUS_PUSH_SUBJECT = "mailto:pilot@nexus.example.invalid";
 });
 after(async () => {
-  await owner.query("DELETE FROM push_subscription WHERE endpoint LIKE $1", [`https://push.example.invalid/${tag}/%`]);
+  await owner.query("DELETE FROM push_subscription WHERE endpoint LIKE $1", [`https://fcm.googleapis.com/fcm/send/nexus-test-${tag}/%`]);
   await owner.query("DELETE FROM push_message WHERE title LIKE $1", [`% ${tag}`]);
   await Promise.all([db.end(), owner.end()]);
 });
@@ -49,7 +49,9 @@ test("VAPID tokens are signed for the push service origin and verify with the pu
 
 test("members store their own subscriptions; content waits in NEXUS and only an empty signed wake-up is sent", async () => {
   const student = as.get("student")!, faculty = as.get("faculty")!;
-  await rejects(() => savePushSubscription(student, { endpoint: "http://push.example.invalid/insecure" }));
+  await rejects(() => savePushSubscription(student, { endpoint: "http://fcm.googleapis.com/fcm/send/insecure" }));
+  for (const bad of ["https://push.example.invalid/x", "https://fcm.googleapis.com:8443/x", "https://user@fcm.googleapis.com/x", "https://evil.notify.windows.com.example/x"])
+    await rejects(() => savePushSubscription(student, { endpoint: bad }));
   await rejects(() => savePushSubscription({ ...student, role: "admin" }, { endpoint: endpoint("forged") }));
   await savePushSubscription(student, { endpoint: endpoint("asha-phone") });
   await savePushSubscription(student, { endpoint: endpoint("asha-phone") });
@@ -66,7 +68,7 @@ test("members store their own subscriptions; content waits in NEXUS and only an 
     assert.equal(c.headers["Content-Length"], "0", "no content goes to the push service");
     assert.ok(verifyVapid(c.headers.Authorization, process.env.NEXUS_PUSH_PUBLIC_KEY!));
   }
-  const { rows } = await owner.query("SELECT endpoint FROM push_subscription WHERE endpoint LIKE $1", [`https://push.example.invalid/${tag}/%`]);
+  const { rows } = await owner.query("SELECT endpoint FROM push_subscription WHERE endpoint LIKE $1", [`https://fcm.googleapis.com/fcm/send/nexus-test-${tag}/%`]);
   assert.deepEqual(rows.map(r => r.endpoint), [endpoint("asha-phone")], "a gone subscription is removed");
   await assert.rejects(() => sendPush(i, [student.account], { title: "x", body: "", url: "https://elsewhere.example" }, fake), { name: "ZodError" });
 });
