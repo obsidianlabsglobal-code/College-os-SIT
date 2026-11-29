@@ -22,7 +22,7 @@ const input = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("card-add"), deck: text(60), front: text(300), back: text(600) }),
   z.object({ operation: z.literal("card-review"), card: z.uuid(), knew: z.boolean() }),
   z.object({ operation: z.literal("plan-add"), day: z.iso.date(), start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
-    minutes: z.number().int().min(15).max(240), topic: text(120) }),
+    minutes: z.number().int().min(15).max(240), topic: text(120), goal: z.uuid().optional() }),
   z.object({ operation: z.literal("plan-done"), block: z.uuid() }),
   z.object({ operation: z.literal("plan-remove"), block: z.uuid() }),
   z.object({ operation: z.literal("focus"), minutes: z.number().int().min(1).max(180), topic: z.string().trim().max(120).optional() }),
@@ -69,8 +69,11 @@ export async function changeLearning(scope: Scope, raw: unknown) {
           WHERE institution_id=$1 AND student_id=$2 AND id=$3 AND due_on <= ${today} RETURNING id`, [x.card, x.knew]); break;
       case "plan-add":
         // Only today or later, up to 60 days ahead (India time).
-        id = await one(`INSERT INTO study_block (institution_id,student_id,day,starts_at,minutes,topic)
-          SELECT $1,$2,$3::date,$4::time,$5,$6 WHERE $3::date BETWEEN ${today} AND ${today} + 60 RETURNING id`, [x.day, x.start, x.minutes, x.topic]); break;
+        id = await one(`INSERT INTO study_block (institution_id,student_id,day,starts_at,minutes,topic,goal_id)
+          SELECT $1,$2,$3::date,$4::time,$5,$6,$7::uuid WHERE $3::date BETWEEN ${today} AND ${today} + 60
+            AND ($7::uuid IS NULL OR EXISTS (SELECT 1 FROM learning_goal
+              WHERE institution_id=$1 AND student_id=$2 AND id=$7 AND done_at IS NULL FOR SHARE))
+          RETURNING id`, [x.day, x.start, x.minutes, x.topic, x.goal ?? null]); break;
       case "plan-done":
         id = await one(`UPDATE study_block SET done_at=clock_timestamp() WHERE institution_id=$1 AND student_id=$2 AND id=$3 AND done_at IS NULL AND removed_at IS NULL RETURNING id`, [x.block]); break;
       case "plan-remove":
@@ -102,10 +105,11 @@ export async function myLearning(scope: Scope) {
       FROM flashcard WHERE institution_id=$1 AND student_id=$2 ORDER BY due_on,deck,id LIMIT 200`, args),
     db.query<{ minutes: number; sessions: number }>(`SELECT coalesce(sum(minutes),0)::int AS minutes,count(*)::int AS sessions FROM focus_session
       WHERE institution_id=$1 AND student_id=$2 AND ended_at >= now() - interval '7 days'`, args),
-    db.query<{ id: string; day: string; start: string; minutes: number; topic: string; done: boolean }>(`SELECT id,to_char(day,'YYYY-MM-DD') AS day,
-        to_char(starts_at,'HH24:MI') AS start,minutes,topic,done_at IS NOT NULL AS done
-      FROM study_block WHERE institution_id=$1 AND student_id=$2 AND removed_at IS NULL AND day BETWEEN ${today} AND ${today} + 13
-      ORDER BY day,starts_at LIMIT 100`, args),
+    db.query<{ id: string; day: string; start: string; minutes: number; topic: string; done: boolean; goal: string | null }>(`SELECT b.id,to_char(b.day,'YYYY-MM-DD') AS day,
+        to_char(b.starts_at,'HH24:MI') AS start,b.minutes,b.topic,b.done_at IS NOT NULL AS done,g.title AS goal
+      FROM study_block b LEFT JOIN learning_goal g ON (g.institution_id,g.student_id,g.id)=(b.institution_id,b.student_id,b.goal_id)
+      WHERE b.institution_id=$1 AND b.student_id=$2 AND b.removed_at IS NULL AND b.day BETWEEN ${today} AND ${today} + 13
+      ORDER BY b.day,b.starts_at,b.id LIMIT 100`, args),
   ]);
   return { goals: goals.rows, saved: saved.rows, reflections: reflections.rows, cards: cards.rows, focus: focus.rows[0], plan: plan.rows };
 }
