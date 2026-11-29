@@ -7,6 +7,8 @@ import { Chrome } from "../../../../chrome";
 import { PageHeader } from "../../../../page-header";
 import { ActionForm } from "../../../../forms";
 import { quizAction } from "../../../../actions/quizzes";
+import { recoveryAction } from "../../../../actions/learning-tools";
+import { quizOutcomeTags } from "../../../../../lib/learning-recovery";
 
 const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
 
@@ -21,6 +23,7 @@ export default async function QuizPage({ params, searchParams }: {
   const data = await quizDetail(current, quiz, attempt);
   if (!data || data.offering_id !== id) notFound();
   const query = workspaceQuery(current);
+  const outcomeTags = await quizOutcomeTags(current, quiz);
   const teacher = current.role === "faculty";
   const state = data.withdrawn_at ? "Withdrawn" : data.published_at ? "Published" : "Draft";
   return <Chrome user={user} current={current}>
@@ -32,6 +35,16 @@ export default async function QuizPage({ params, searchParams }: {
       <h2 id="quiz-state">{state}</h2>
       {!data.published_at && <ActionForm action={quizAction} context={current} operation="publish" label="Publish to the course">{hidden("quiz", quiz)}</ActionForm>}
       {data.published_at && !data.withdrawn_at && <ActionForm action={quizAction} context={current} operation="withdraw" label="Withdraw quiz" secondary>{hidden("quiz", quiz)}</ActionForm>}
+    </section>}
+
+    {teacher && <section className="panel stack" aria-labelledby="quiz-outcomes">
+      <h2 id="quiz-outcomes">Outcomes this quiz practises</h2>
+      <p className="meta">Students whose evidence on a tagged outcome is low can practise this quiz&apos;s questions in recovery practice, then check themselves on different ones. Their results stay private and never become marks.</p>
+      {outcomeTags.length ? <ul className="items">{outcomeTags.map(k => <li key={k.id} className="row spread">
+        <span><strong>{k.code}</strong> · {k.statement}</span>
+        <ActionForm action={recoveryAction} context={current} operation={k.tagged ? "untag" : "tag"} label={k.tagged ? `Untag ${k.code}` : `Tag ${k.code}`} secondary>
+          {hidden("quiz", quiz)}{hidden("outcome", k.id)}</ActionForm>
+      </li>)}</ul> : <p>This course has no approved outcomes yet.</p>}
     </section>}
 
     {data.result && <section className="panel stack" id="result" aria-labelledby="result-title" tabIndex={-1}>
