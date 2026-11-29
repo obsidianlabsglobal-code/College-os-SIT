@@ -1,3 +1,5 @@
+import { ResumeEditor } from "./resume-editor";
+import { savedResumeDraft } from "../../lib/resume-draft";
 import { Credentials } from "./credentials";
 import { SkillGoals } from "./skill-goals";
 import { ResearchOpenings } from "./research-openings";
@@ -16,7 +18,7 @@ export default async function Careers({ searchParams }: { searchParams: Promise<
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
   if (!["student", "admin", "principal"].includes(current.role)) notFound();
-  const [mine, applicants, outcomes, resume] = await Promise.all([myApplications(current), placementApplicants(current), placementOutcomes(current), resumeDraft(current)]);
+  const [mine, applicants, outcomes, resume, savedResume] = await Promise.all([myApplications(current), placementApplicants(current), placementOutcomes(current), resumeDraft(current), savedResumeDraft(current)]);
   return <Chrome user={user} current={current} section="/careers">
     <PageHeader title="Careers" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }}
       context={current.role === "student" ? "Track listings you saved from Opportunities. For outside listings, apply at the official source; placement drives are decided by the office."
@@ -46,11 +48,8 @@ export default async function Careers({ searchParams }: { searchParams: Promise<
       </article></li>)}</ul> : <p>Nothing saved yet. Use “Track” on a listing in Opportunities.</p>}
     </section>}
 
-    {resume !== null && <section className="panel stack" aria-labelledby="resume-title">
-      <h2 id="resume-title">Résumé draft</h2>
-      <p className="meta">Built from your profile interests and the verified records you chose for your portfolio. Copy and edit it; NEXUS does not send it anywhere.</p>
-      <label>Résumé text<textarea readOnly rows={10} value={resume} /></label>
-    </section>}
+    {resume !== null && <ResumeEditor actor={{institution:current.institution,role:current.role}}
+      starter={resume} body={savedResume?.body??resume} revision={savedResume?.revision??0} />}
 
     {current.role === "admin" && <section className="panel stack" aria-labelledby="placements-title">
       <h2 id="placements-title">Placement-drive applicants</h2>

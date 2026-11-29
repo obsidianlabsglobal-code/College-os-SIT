@@ -6,12 +6,13 @@ import { WorkflowError } from "../../lib/assignments";
 import { recordOutcome, saveApplication, trackListing, withdrawApplication } from "../../lib/careers";
 import { changeSkillTarget } from "../../lib/career-skills";
 import { changeCredential } from "../../lib/learning-credentials";
+import { saveResumeDraft } from "../../lib/resume-draft";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
 
 const messages: Record<string, string> = { track: "Saved to My applications.", draft: "Draft saved.", submit: "Application marked as submitted.",
   withdraw: "Application withdrawn.", outcome: "Outcome recorded.", "skill-add": "Skill added.", "skill-remove": "Skill removed.", "skill-link": "Evidence linked.", "credential-submit": "Sent for verification.",
-  "credential-withdraw": "Credential withdrawn.", "credential-review": "Decision recorded." };
+  "credential-withdraw": "Credential withdrawn.", "credential-review": "Decision recorded.", "resume-save":"Résumé draft saved." };
 
 export async function careersAction(_state: ActionState, form: FormData): Promise<ActionState> {
   const current = await scope(form.get("institution"), form.get("role"));
@@ -29,6 +30,7 @@ export async function careersAction(_state: ActionState, form: FormData): Promis
     } else if (operation === "credential-submit" || operation === "credential-review" || operation === "credential-withdraw")
       await changeCredential(current, { operation, id:value("credential"), title:value("title"), issuer:value("issuer"),
         earnedOn:value("earnedOn"), source:value("source"), decision:value("decision"), reason:value("reason") });
+    else if (operation === "resume-save") await saveResumeDraft(current,{body:value("body"),expected:Number(value("revision"))});
     else return { error: "This action is unavailable." };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
