@@ -1143,3 +1143,11 @@ Rows Codex claimed or pushed today on codex/careers-learning (CR-003, 004, 007�
 Claimed by aura-b: CR-021, CR-022, CR-023, CR-024, CR-025, CR-026, CR-027, CR-034, CR-035, CR-036, CR-037
 Claimed by aura-b: PL-001, PL-002, PL-003, PL-009, PL-010, PL-012, PL-013, PL-016
 - aura-b: merged aura-a 9b17569 (agents receive only declared form fields; empty required choices disable Prepare). Fresh local PostgreSQL in CI order at 16b45cb: migrate ×2 + seed, lint, typecheck and build passed; 304/304 PostgreSQL and unit tests.
+
+### Batch 1: industry, alumni, startup ideas, incubation, invention disclosures
+
+- **Rows to Tested:** CR-021 industry challenges, CR-026 alumni collaboration, CR-027 industry collaboration (db/210–212, app/careers), CR-022 startup ideas, CR-023 incubation, CR-035 invention disclosures (db/214–216, app/ventures).
+- **Who decides:** the placement office publishes challenge briefs and manages alumni and industry partner records (no outside accounts, nothing sent outside NEXUS); the office or principal acts as the incubation cell; the principal reviews invention disclosures and every reviewer read is audited. Students' ideas and disclosures stay private to them until they submit.
+- **Observed:** fresh local PostgreSQL in CI order at e45fafe: migrate ×2 + seed, lint, typecheck and build passed; 310/310 PostgreSQL and unit tests.
+- **Not run:** Chromium (download blocked here). tests/ventures.e2e.ts and tests/industry.e2e.ts are written without `// covers:` and have not run; browser entries in docs/evidence/test-run.json are carried and marked.
+Request to integration: test-merge claude/aura-catalog-b-isn9ws at its head and run the Chromium phases, including tests/ventures.e2e.ts, tests/industry.e2e.ts, plain-language.e2e.ts and layout-sweep.e2e.ts (new pages /ventures and new careers sections).

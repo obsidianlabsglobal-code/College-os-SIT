@@ -1,7 +1,7 @@
 {
- "commit": "16b45cb85bc54aa97809400821c7ecc4c8c079f6",
+ "commit": "e45fafe2052d7c2047cf079d7ee020db3bcae2ed",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-11-29T12:50:50+00:00",
+ "recorded_at": "2026-11-29T13:07:45+00:00",
  "environment": "local fresh PostgreSQL, fictional data; PostgreSQL and unit tests at this commit, browser results carried from e4fa8d4 (Chromium not available in this sandbox)",
  "browser_results_from": "e4fa8d4817b18b55374b1bf6b9f5e24e2a40af50",
  "files": {
@@ -25,6 +25,10 @@
   },
   "tests/allocation-teams.test.ts": {
    "passed": 4,
+   "failed": 0
+  },
+  "tests/alumni.test.ts": {
+   "passed": 1,
    "failed": 0
   },
   "tests/app-shell.e2e.ts": {
@@ -297,6 +301,14 @@
    "passed": 1,
    "failed": 0
   },
+  "tests/industry-challenges.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/industry-collaboration.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
   "tests/install.e2e.ts": {
    "passed": 2,
    "failed": 0,
@@ -312,6 +324,10 @@
    "carried_from": "e4fa8d4"
   },
   "tests/institution-profile.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/ip-disclosure.test.ts": {
    "passed": 1,
    "failed": 0
   },
@@ -640,6 +656,10 @@
    "failed": 0
   },
   "tests/transport-telemetry.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/ventures.test.ts": {
    "passed": 2,
    "failed": 0
   },

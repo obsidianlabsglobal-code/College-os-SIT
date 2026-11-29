@@ -448,13 +448,13 @@ Students, placement and research offices, opted-in mentors, approved alumni and 
 | CR-018 | Faculty research projects | Publish approved projects and scoped openings. | Tested | db/091, lib/research-openings.ts, tests/research-openings.test.ts, tests/research-openings.e2e.ts |
 | CR-019 | Student research teams | Form opt-in teams and manage role-specific access. | Tested | db/092, lib/research-teams.ts, tests/research-teams.test.ts, tests/research-teams.e2e.ts |
 | CR-020 | Laboratory access requests | Request facility access under safety and supervision rules. | Tested (students must name a current teacher as supervisor and the office decides; no safety-induction record) | lib/operations.ts, app/facilities; tests/campus-operations.test.ts, tests/campus-operations.e2e.ts |
-| CR-021 | Industry challenges | Receive approved problem briefs and propose solutions. | Proposed | F |
-| CR-022 | Startup ideas | Capture ideas and validate ownership and disclosure choices. | Proposed | F |
-| CR-023 | Incubation | Track applications, reviews and milestones. | Proposed | F |
+| CR-021 | Industry challenges | Receive approved problem briefs and propose solutions. | Tested | db/210, lib/industry-challenges.ts, app/careers; tests/industry-challenges.test.ts |
+| CR-022 | Startup ideas | Capture ideas and validate ownership and disclosure choices. | Tested | db/214, lib/ventures.ts, app/ventures; tests/ventures.test.ts |
+| CR-023 | Incubation | Track applications, reviews and milestones. | Tested | db/215, lib/ventures.ts, app/ventures; tests/ventures.test.ts (the office or principal acts as the incubation cell) |
 | CR-024 | Research milestones | Review authorized project and experiment outputs. | Proposed | F |
 | CR-025 | Credential verification | Check authorized evidence and issuer provenance. | Proposed | F |
-| CR-026 | Alumni collaboration | Coordinate approved alumni mentoring and projects. | Proposed | F |
-| CR-027 | Industry collaboration | Manage approved participation without disclosing protected records. | Proposed | F |
+| CR-026 | Alumni collaboration | Coordinate approved alumni mentoring and projects. | Tested | db/211, lib/alumni.ts, app/careers; tests/alumni.test.ts |
+| CR-027 | Industry collaboration | Manage approved participation without disclosing protected records. | Tested | db/212, lib/industry-collaboration.ts, app/careers; tests/industry-collaboration.test.ts |
 | CR-028 | Certifications | Track learning credentials and verification status. | Proposed | F |
 | CR-029 | Project discovery | Find eligible projects, mentors and resources. | Proposed | F |
 | CR-030 | Team formation | Invite opted-in collaborators and track membership. | Proposed | F |
@@ -462,7 +462,7 @@ Students, placement and research offices, opted-in mentors, approved alumni and 
 | CR-032 | Placement drives | Register eligible students and track authorized outcomes. | Tested | db/032, lib/careers.ts, lib/opportunities.ts, app/careers, app/opportunities; tests/careers.test.ts, tests/careers.e2e.ts |
 | CR-033 | Graduate outcomes | Aggregate verified outcomes with appropriate definitions. | Tested (office-recorded placement offers per department) | db/032, lib/careers.ts, lib/opportunities.ts, app/careers, app/opportunities; tests/careers.test.ts, tests/careers.e2e.ts |
 | CR-034 | Grant applications | Track calls, budgets, approvals and decisions. | Proposed | F |
-| CR-035 | Intellectual property disclosure | Route private disclosure to authorized reviewers. | Proposed | F |
+| CR-035 | Intellectual property disclosure | Route private disclosure to authorized reviewers. | Tested | db/216, lib/ip-disclosure.ts, app/ventures; tests/ip-disclosure.test.ts (the principal is the reviewer; reviewer reads are audited) |
 | CR-036 | Experiment documentation | Record scoped experimental methods, evidence and revisions. | Proposed | F |
 | CR-037 | Verified individual project contributions | A project participant submits an artifact with consent to share. A named reviewer verifies the contribution before it appears in a portfolio. Track reviewed artifacts and test withdrawal. | Proposed | Master plan §20 |
 
