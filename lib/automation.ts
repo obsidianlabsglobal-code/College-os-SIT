@@ -2,6 +2,7 @@ import type { PoolClient } from "pg";
 import { WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { batchVisible } from "./lab-batches";
 
 type Job = { id: string; institution_id: string; event_id: string; rule_key: string; attempt: number; lease_token: string;
   entity_id: string; revision: number | null; occurred_at: Date };
@@ -26,7 +27,7 @@ async function classChange(client: PoolClient, job: Job, state: string, title: s
      FROM class_session s JOIN institution i ON i.id=s.institution_id JOIN offering o ON o.institution_id=s.institution_id AND o.id=s.offering_id
      JOIN course c ON c.institution_id=o.institution_id AND c.id=o.course_id
      JOIN campus_resource room ON room.institution_id=s.institution_id AND room.id=s.room_id ${students}
-     WHERE s.institution_id=$1 AND s.id=$2 ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, job.event_id]);
+     WHERE s.institution_id=$1 AND s.id=$2 AND ${batchVisible("s","r.account_id")} ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, job.event_id]);
 }
 
 /** SP-004: the event's subject is the student; the decision must still stand when the job runs. */

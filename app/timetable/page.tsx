@@ -20,6 +20,8 @@ import styles from "./timetable.module.css";
 import { ProgressRing } from "../experience/progress-ring";
 import { corrections } from "../../lib/corrections";
 import { attendanceEligibility } from "../../lib/policies";
+import { sectionBatches } from "../../lib/lab-batches";
+import { LabBatches } from "./lab-batches";
 
 export default async function Timetable({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}) {
   const params = await searchParams;
@@ -40,8 +42,8 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
     attendanceSummary(current),timetableOptions(current),selectedID.success ? sessionDetail(current,selectedID.data) : null,planningOptions(current),
     corrections(current),
   ]);
-  const [eligibility,busDelays,drafts] = await Promise.all([attendanceEligibility(current),
-    detail && current.role==="faculty" ? busDelayNotes(current,detail.row.id) : Promise.resolve([]), departmentDrafts(current)]);
+  const [eligibility,busDelays,drafts,batches] = await Promise.all([attendanceEligibility(current),
+    detail && current.role==="faculty" ? busDelayNotes(current,detail.row.id) : Promise.resolve([]), departmentDrafts(current), sectionBatches(current)]);
   if (selectedID.success && !detail) notFound();
   const [alternatives,changes] = detail ? await Promise.all([campusChangeAlternatives(current,detail.row.id),upcomingRoomChanges(current,detail.row.id)]) : [[],[]];
   const query = workspaceQuery(current);
@@ -183,6 +185,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
           </ActionForm>}
         </li>)}</ul> : <p>No correction requests.</p>}
       </section>}
+      {current.role==="admin" && <LabBatches sections={batches} current={current} />}
       {current.role==="admin" && <section className="panel">
         <h2>Draft a weekly series</h2>
         {options.staff.length && options.rooms.length ? <ActionForm action={timetableAction} context={current} operation="draft" label="Create class draft">
@@ -191,6 +194,8 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
           <label>First start<input type="datetime-local" name="start" required /></label>
           <label>First end<input type="datetime-local" name="end" required /></label>
           <label>Weekly occurrences<input type="number" min={1} max={16} name="weeks" defaultValue={1} required /></label>
+          <label>Who attends<select name="batch" defaultValue=""><option value="">Whole section</option>
+            {batches.flatMap(sec=>sec.batches.map(b=><option key={b.id} value={b.id}>{sec.name} · {b.name}</option>))}</select></label>
         </ActionForm> : <p>Assign an active instructor and <Link href={`/clubverse/booking?${query}`}>add a campus room</Link> before drafting.</p>}
       </section>}
       {targets.length > 0 && <section className="panel">
