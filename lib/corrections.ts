@@ -58,8 +58,9 @@ export async function decideCorrection(scope: Scope, raw: unknown) {
         [scope.institution, row.session_id, scope.account, `Correction request accepted: ${input.reason}`]);
       revision = saved.revision;
       const copied = await client.query(
-        `INSERT INTO class_attendance_mark (institution_id,session_id,revision,student_id,status)
-         SELECT institution_id,session_id,$3,student_id,CASE WHEN student_id=$4 THEN 'present' ELSE status END
+        `INSERT INTO class_attendance_mark (institution_id,session_id,revision,student_id,status,observed_late,teacher_counts_late)
+         SELECT institution_id,session_id,$3,student_id,CASE WHEN student_id=$4 THEN 'present' ELSE status END,
+           student_id<>$4 AND observed_late,student_id<>$4 AND teacher_counts_late
          FROM class_attendance_mark WHERE institution_id=$1 AND session_id=$2 AND revision=$3-1`,
         [scope.institution, row.session_id, revision, row.student_id]);
       if (!copied.rowCount) throw unavailable();

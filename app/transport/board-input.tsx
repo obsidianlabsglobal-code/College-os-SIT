@@ -4,7 +4,7 @@ type NativeDetector={
   new (settings:{formats:string[]}):{detect(video:HTMLVideoElement):Promise<{rawValue:string}[]>};
   getSupportedFormats?:()=>Promise<string[]>;
 };
-const valid=(code:string)=>/^(?:b1\.[A-Za-z0-9_-]{43}|s1\.[0-9a-f-]{36}\.[0-9a-f-]{36}\.[A-Za-z0-9_-]{43})$/.test(code);
+const valid=(code:string)=>/^(?:b1\.[A-Za-z0-9_-]{43}|s2\.[0-9a-f-]{36}\.[0-9a-f-]{36}\.[1-9][0-9]{0,11}\.[A-Za-z0-9_-]{43})$/.test(code);
 function softwareScanner(){
   const canvas=document.createElement("canvas");
   const ctx=canvas.getContext("2d",{willReadFrequently:true});

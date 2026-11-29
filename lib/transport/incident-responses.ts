@@ -1,3 +1,4 @@
+import {replacementAvailableSql} from "./confirmed-alternative";
 import {z} from "zod";
 import {audit,WorkflowError} from "../assignments";
 import {db,transaction} from "../db";
@@ -43,7 +44,7 @@ export async function officeAccidentResponses(s:Scope){
     AND EXISTS (${transportMemberSql("$2","'transport'")}) ORDER BY r.responded_at DESC LIMIT 200`,[s.institution,s.account])).rows;
 }
 export function linkReplacement(s:Scope,raw:unknown){
-  const i=z.object({incident:z.uuid(),trip:z.uuid(),stop:z.uuid()}).parse(raw);
+  const i=z.object({incident:z.uuid(),trip:z.uuid(),stop:z.uuid(),officeConfirmed:z.literal(true)}).parse(raw);
   return transaction(async c=>{
     await holdTransportMember(c,s,"transport");
     const {rows:[d]}=await c.query<{trip_id:string;mode:string;state:string}>(`SELECT d.trip_id,d.state,t.mode FROM transport_disruption d
@@ -52,12 +53,15 @@ export function linkReplacement(s:Scope,raw:unknown){
     if(!d||d.state!=="open"||d.trip_id===i.trip)throw unavailable();
     const {rows:[t]}=await c.query<{route_id:string;revision:number}>(`SELECT t.route_id,t.revision FROM transport_trip t JOIN transport_route_stop r
       ON (r.institution_id,r.route_id,r.revision)=(t.institution_id,t.route_id,t.revision)
-      WHERE t.institution_id=$1 AND t.id=$2 AND r.stop_id=$3 AND t.mode=$4 AND t.state='active' FOR SHARE OF t`,
+      WHERE t.institution_id=$1 AND t.id=$2 AND r.stop_id=$3 AND t.mode=$4 AND t.state='active' FOR UPDATE OF t`,
       [s.institution,i.trip,i.stop,d.mode]);
     if(!t)throw new WorkflowError("Choose an active replacement trip of the same tracking mode and a stop on that trip.");
-    await c.query(`INSERT INTO transport_replacement(institution_id,disruption_id,replacement_trip_id,route_id,revision,stop_id)
-      VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(institution_id,disruption_id) DO UPDATE SET replacement_trip_id=EXCLUDED.replacement_trip_id,
-      route_id=EXCLUDED.route_id,revision=EXCLUDED.revision,stop_id=EXCLUDED.stop_id,changed_at=clock_timestamp()`,
+    const available=await c.query(`SELECT 1 FROM transport_trip t WHERE t.institution_id=$1 AND t.id=$2
+      AND ${replacementAvailableSql("$2","$3","$4")}`,[s.institution,i.trip,i.stop,i.incident]);
+    if(!available.rowCount)throw new WorkflowError("The replacement’s meeting stop or seating is no longer available.");
+    await c.query(`INSERT INTO transport_replacement(institution_id,disruption_id,replacement_trip_id,route_id,revision,stop_id,confirmed_at)
+      VALUES($1,$2,$3,$4,$5,$6,clock_timestamp()) ON CONFLICT(institution_id,disruption_id) DO UPDATE SET replacement_trip_id=EXCLUDED.replacement_trip_id,
+      route_id=EXCLUDED.route_id,revision=EXCLUDED.revision,stop_id=EXCLUDED.stop_id,changed_at=clock_timestamp(),confirmed_at=clock_timestamp(),announced_at=NULL,announced_sequence=NULL`,
       [s.institution,i.incident,i.trip,t.route_id,t.revision,i.stop]);
     await audit(c,s,i.incident,"transport.replacement_assigned");
   });
@@ -75,7 +79,8 @@ export async function riderReplacements(s:Scope) {
     FROM transport_replacement x JOIN transport_disruption d ON (d.institution_id,d.id)=(x.institution_id,x.disruption_id)
     JOIN transport_trip t ON (t.institution_id,t.id)=(x.institution_id,x.replacement_trip_id)
     JOIN transport_vehicle v ON (v.institution_id,v.id)=(t.institution_id,t.vehicle_id)
-    WHERE x.institution_id=$1 AND d.state='open' AND t.state='active' AND (t.mode='simulated' OR $3::boolean)
+    WHERE x.institution_id=$1 AND x.announced_at IS NOT NULL AND x.announced_sequence=d.latest_sequence AND d.state='open' AND t.state='active' AND (t.mode='simulated' OR $3::boolean)
+      AND ${replacementAvailableSql("t.id","x.stop_id","x.disruption_id")}
       AND EXISTS (SELECT 1 FROM transport_disruption_receipt r WHERE (r.institution_id,r.disruption_id)=(x.institution_id,x.disruption_id) AND r.student_id=$2)
       AND EXISTS (${transportMemberSql("$2","'student'")}) AND ${accountInActiveDepartmentSql("$2")} ORDER BY x.changed_at DESC LIMIT 10`,
     [s.institution,s.account,process.env.NEXUS_TRANSPORT_LIVE_ENABLED==="true"]);

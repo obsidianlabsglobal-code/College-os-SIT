@@ -71,7 +71,8 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
     course:detail.row.course,section:detail.row.section,
     date:periodLabel.format(new Date(date.format(detail.row.start))),
     time:`${time.format(detail.row.start)} – ${time.format(detail.row.finish)}`,
-    timezone,faculty:detail.row.teacher,roster:detail.learners,fictionalPractice,
+    timezone,faculty:detail.row.teacher,roster:detail.learners.map(({ name, status })=>({name,status: status==="late" || status==="late-manual" ? "present" as const : status})),
+    fictionalPractice,
   }) : null;
   const stateLabel = {draft:"Draft",published:"Scheduled",cancelled:"Cancelled",conducted:"Attendance recorded"};
   const label = (localDay:string) => new Intl.DateTimeFormat("en-IN",{weekday:"short",day:"numeric",month:"short",timeZone:"UTC"}).format(new Date(localDay));
@@ -127,7 +128,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
                 <p className="meta">{item.section} · {item.room} · {item.teacher}</p>
                 {item.change_reason && <p className="meta">Change: {item.change_reason}</p>}
               </div>
-              <span className={styles.state} data-state={item.state}>{live ? "Now" : stateLabel[item.state]}{item.attendance ? ` · ${item.attendance === "present" ? "Present" : "Absent"}` : ""}</span>
+              <span className={styles.state} data-state={item.state}>{live ? "Now" : stateLabel[item.state]}{item.attendance ? ` · ${({"present":"Present","absent":"Absent","late":"Arrived late","bus delay excuse":"Bus delay excuse"})[item.attendance]}` : ""}</span>
             </li>;
           })}</ol>
         </section>)}</div> : <p className={styles.empty}>No classes in this period.</p>}
@@ -255,7 +256,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
           <p><strong>Bus delayed this morning</strong> · boarding recorded on a delayed college bus before this, their first class today.</p>
           <ul className="items">{busDelays.map(note=><li key={note.student_id}>{detail.learners.find(l=>l.student===note.student_id)?.name ?? "A student"}
             <span className="meta"> · delay reported {new Intl.DateTimeFormat("en-IN",{timeStyle:"short",timeZone:timezone}).format(note.reported_at)}</span></li>)}</ul>
-          <p className="meta">Context only. Your attendance mark stands as you record it.</p>
+          <p className="meta">Record what you observed. A confirmed delay can excuse late arrival, never absence. You can still choose to count the arrival as late.</p>
         </section>}
         {current.role==="faculty" && (detail.row.state==="published" || detail.row.state==="conducted") && detail.row.finish<=new Date() && detail.learners.length>0 &&
           <AttendanceForm key={`${detail.row.id}:${detail.row.revision}`} current={{institution:current.institution,role:current.role}} session={detail.row.id}

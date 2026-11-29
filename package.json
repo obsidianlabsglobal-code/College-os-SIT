@@ -3,9 +3,9 @@
   "version": "1.0.0",
   "scripts": {
     "test": "tsx --test --test-concurrency=1 tests/*.test.ts",
-    "dev": "next dev",
+    "dev": "node --import ./lib/transport/startup-hook.mjs ./node_modules/next/dist/bin/next dev",
     "build": "next build",
-    "start": "next start",
+    "start": "node --import ./lib/transport/startup-hook.mjs ./node_modules/next/dist/bin/next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "db:local": "tsx scripts/postgres.ts",

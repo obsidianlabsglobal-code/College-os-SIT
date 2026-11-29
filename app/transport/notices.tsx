@@ -1,3 +1,4 @@
+import {transportLabel} from "../../lib/transport/display-labels";
 import {OfficeWarningPoll} from "./office-warning-poll";
 import type {Scope} from "../../lib/scope";
 import { disruptionKinds } from "../../lib/transport/disruption-copy";
@@ -26,7 +27,7 @@ function Timing({routes}:{routes:TransportRoute[]}){
     <label>Optional Kannada message edit<textarea name="noteKn" maxLength={160}/></label>
     <p className="meta">The standard message keeps the stop, timing and action. Add a short, confirmed clarification without names, phone numbers or coordinates.</p>
     <label>Alternative route (if selected)<select name="alternative"><option value="">Not applicable</option>
-      {routes.filter(r=>r.published_revision).map(r=><option key={r.id} value={r.id}>{r.code} · {r.label}</option>)}</select></label>
+      {routes.filter(r=>r.published_revision).map(r=><option key={r.id} value={r.id}>{r.label}</option>)}</select></label>
   </>;
 }
 const time=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"short",timeStyle:"short"});
@@ -35,8 +36,8 @@ export function DisruptionOffice({current,data,routes,responses}:{current:Scope;
   return <section className="panel stack" id="disruptions" aria-label="Bus disruptions">
     <OfficeWarningPoll institution={current.institution}/>
     <h2>Bus disruptions</h2>
-    <p>In-app notices use each rider’s selected language. Only confirmed transport information should be published.</p>
-    {data.trips.map(t=><details key={t.id}><summary>{t.name} · {t.mode==="simulated"?"Simulated":"Live"} · {t.state}</summary>
+    <p>In-app notices use each rider’s selected language. To cancel a trip, select Trip cancelled and promise the next update. Only confirmed transport information should be published.</p>
+    {data.trips.map(t=><details key={t.id}><summary>{t.name} · {t.mode==="simulated"?"Simulated":"Live"} · {transportLabel(t.state)}</summary>
       <ActionForm action={transportAction} context={current} operation="open-disruption" label="Publish disruption notice" confirmation="Confirm the incident, timing and what riders should do.">
         {hidden("trip",t.id)}
         <label>Incident type<select name="kind">{disruptionKinds.filter(k=>t.state==="active"||k==="trip_cancelled").map(k=><option key={k} value={k}>{kinds[k]}</option>)}</select></label>
@@ -45,12 +46,12 @@ export function DisruptionOffice({current,data,routes,responses}:{current:Scope;
       </ActionForm>
     </details>)}
     {!data.events.length && <p>No disruption history.</p>}
-    {data.events.map(e=><section className="panel stack" key={e.id} aria-label={`${e.vehicle}: ${e.kind}`}>
+    {data.events.map(e=><section className="panel stack" key={e.id} aria-label={`${e.vehicle}: ${transportLabel(e.kind)}`}>
       <h3>{e.vehicle} · {kinds[e.kind as keyof typeof kinds]}</h3>
-      <p>{e.location} · {e.state} · {e.age} minutes {e.state==="resolved"?"to resolve":"since reporting"}</p>
+      <p>{e.location} · {transportLabel(e.state)} · {e.age} minutes {e.state==="resolved"?"to resolve":"since reporting"}</p>
       {e.photo && <p><a href={`/api/transport/driver/photo?institution=${current.institution}&incident=${e.id}`}>Open private driver photo</a></p>}
       {e.overdue && <p className="error" role="status">The promised update is overdue.</p>}
-      <ol className="items">{e.history.map(n=><li key={n.sequence}>{time.format(new Date(n.at))} IST · {n.stage.replaceAll("_"," ")} · {n.read} of {n.receipts} read
+      <ol className="items">{e.history.map(n=><li key={n.sequence}>{time.format(new Date(n.at))} IST · {transportLabel(n.stage)} · {n.read} of {n.receipts} read
         {n.readers.length>0&&<details><summary>Read by</summary><p>{n.readers.join(", ")}</p></details>}</li>)}</ol>
       {responses.filter(r=>r.incident===e.id).map((r,i)=><p key={i}>{r.name}: {r.response==="safe"?"Safe":"Needs help"} · {time.format(r.at)} IST</p>)}
       {e.state==="open" && data.trips.some(t=>t.state==="active") && <details><summary>Assign replacement trip</summary>
@@ -58,6 +59,7 @@ export function DisruptionOffice({current,data,routes,responses}:{current:Scope;
           {hidden("incident",e.id)}<label>Replacement and meeting stop<select name="replacement" required defaultValue=""><option value="" disabled>Choose a replacement</option>
             {data.trips.filter(t=>t.state==="active").flatMap(t=>t.stops.map(st=><option key={t.id+st.id} value={t.id+":"+st.id}>{t.name} · {st.label}</option>))}
           </select></label>
+          <label><input type="checkbox" name="officeConfirmed" required/> Confirm the pickup is safe and affected riders may board with staff assistance</label>
         </ActionForm>
       </details>}
       {e.state==="open" && <details><summary>Publish follow-up</summary>
@@ -73,7 +75,7 @@ export function DisruptionOffice({current,data,routes,responses}:{current:Scope;
 export function DisruptionRider({current,notices,trip,replacements}:{current:Scope;notices:Awaited<ReturnType<typeof riderDisruptions>>;trip?:string;
   replacements:Awaited<ReturnType<typeof riderReplacements>>}){
   if(!notices.length&&!trip)return null;
-  return <section className="panel stack" aria-label="Bus notices">
+  return <section className="panel stack" id="bus-notices" aria-label="Bus notices">
     <h2>Bus notices</h2>
     {replacements.map(r=><section className="panel stack" key={r.incident}><h3>{r.mode==="simulated"?"Simulated replacement":"Replacement bus"}: {r.vehicle}</h3>
       <p>Meeting stop: {r.stop} · {r.expected?`Estimated ${time.format(new Date(r.expected))} IST`:"No live estimate"}</p>
@@ -81,6 +83,8 @@ export function DisruptionRider({current,notices,trip,replacements}:{current:Sco
     </section>)}
     {notices.map(n=><div className="stack" key={`${n.id}:${n.seq}`}>
       <p lang={n.locale}>{n.body}</p>
+      {n.alternative_recheck&&!replacements.some(r=>r.incident===n.id)&&<p role="status" lang={n.locale}>{n.locale==="kn"?"ಬದಲಿ ಬಸ್ ಈಗ ಖಚಿತವಾಗಿಲ್ಲ. ಹೊರಡುವ ಮೊದಲು ಸಾರಿಗೆ ಕಚೇರಿಯಿಂದ ಮಾಹಿತಿ ಪಡೆಯಿರಿ.":"The replacement is no longer confirmed. Check with the transport office before leaving."}</p>}
+      {n.stale&&<p role="status" lang={n.locale}>{n.locale==="kn"?"ಹೊಸ ಸೂಚನೆ ತಡವಾಗಿದೆ. ಹೊರಡುವ ಮೊದಲು ಸಾರಿಗೆ ಕಚೇರಿಯಿಂದ ಮಾಹಿತಿ ಪಡೆಯಿರಿ.":"The promised update is overdue. Confirm with the transport office before changing your plans."}</p>}
       {n.check_in && !notices.some(o=>o.id===n.id&&o.seq>n.seq) && <div className="row" style={{flexWrap:"wrap"}}>
         <ActionForm action={transportAction} context={current} operation="accident-response" label={n.locale==="kn"?"ನಾನು ಸುರಕ್ಷಿತವಾಗಿದ್ದೇನೆ":"I’m safe"} secondary>
           {hidden("incident",n.id)}{hidden("response","safe")}</ActionForm>

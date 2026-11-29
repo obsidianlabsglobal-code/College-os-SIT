@@ -28,3 +28,9 @@
 .bulk a { text-decoration:none; }
 .review { padding:.68rem .85rem; border-inline-start:3px solid var(--accent); background:var(--canvas); scroll-margin-block:1rem; }
 .review h4 { font-weight:700; }
+
+.roll > li { flex-wrap:wrap; }
+.student { min-width:3rem; }
+.marks button[aria-pressed="true"][data-status="late"] { background:var(--peach); color:var(--text); box-shadow:none; }
+.override { width:100%; min-height:44px; display:flex; align-items:center; gap:.5rem; font-size:var(--text-sm, .875rem); }
+@media (max-width:380px) { .avatar { display:none; } }

@@ -12,7 +12,7 @@ export default async function Search({ searchParams }: { searchParams: Promise<R
   const current = await scope(params.institution, params.role);
   const q = (params.q ?? "").trim().slice(0, 120);
   const extra: Intent[] = [
-    ...(transportBuilt ? [{ words: ["bus", "transport", "route", "stop", "my bus"], title: "My bus and stop", path: "/transport" }] : []),
+    ...(transportBuilt && (current.role === "student" || current.role === "transport") ? [{ words: ["bus", "transport", "route", "stop", "my bus"], title: "My bus and stop", path: "/transport" }] : []),
     ...(feesPreviewAvailable(current, user) ? [{ words: ["fee", "fees", "payment"], title: "Fees", path: "/fees" }] : []),
   ];
   const result = q.length >= 2 ? await search(current, q, extra) : null;
@@ -42,7 +42,10 @@ export default async function Search({ searchParams }: { searchParams: Promise<R
       {[...groups].map(([kind, hits]) => <section key={kind} aria-label={kind} className="stack">
         <h3>{kind}</h3>
         <ul className="items">{hits.map((h, i) => <li key={i}><article aria-label={h.title} className="stack">
-          <div className="row spread"><h4><Link href={link(h.path)}>{h.title}</Link></h4><span className="tag">{h.kind}</span></div>
+          <div className="row spread"><h4>{h.path.startsWith("/transport#")
+            // Use native fragment navigation for the scoped document target; Next Link history navigation does not set :target.
+            ? <a href={link(h.path)}>{h.title}</a>
+            : <Link href={link(h.path)}>{h.title}</Link>}</h4><span className="tag">{h.kind}</span></div>
           <p className="meta">{h.detail}</p></article></li>)}</ul>
       </section>)}
     </section>}

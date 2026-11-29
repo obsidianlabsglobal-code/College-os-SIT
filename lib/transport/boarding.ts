@@ -1,3 +1,4 @@
+import { transportBoardingSecret } from "./test-environment";
 import {createHash,createHmac,randomBytes,timingSafeEqual} from "node:crypto";
 import {z} from "zod";
 import type {Scope} from "../scope";
@@ -9,16 +10,20 @@ import {distanceMeters} from "./osmand";
 
 const unavailable=()=>new WorkflowError("This boarding code or trip is unavailable.");
 const keyPattern=/^[A-Za-z0-9_-]{43}$/;
-const signed=/^s1\.([0-9a-f-]{36})\.([0-9a-f-]{36})\.([A-Za-z0-9_-]{43})$/;
+const signed=/^s2\.([0-9a-f-]{36})\.([0-9a-f-]{36})\.([1-9][0-9]{0,11})\.([A-Za-z0-9_-]{43})$/;
+const qrWindowMs=30_000;
 const dns=(s:string)=>createHash("sha256").update(s).digest("hex");
-const secret=()=>{const v=process.env.NEXUS_TRANSPORT_BOARDING_SECRET; return v && v.length>=32?v:null;};
+const secret=transportBoardingSecret;
 const newKey=()=>randomBytes(32).toString("base64url");
 const modeAllowed=(s:string)=>s==="simulated" ? process.env.NEXUS_TRANSPORT_SIMULATION_ENABLED==="true" :
   process.env.NEXUS_TRANSPORT_LIVE_ENABLED==="true";
-export function screenCode(trip:string,vehicle:string,started:Date) {
+function signScreen(trip:string,device:string,started:Date,window:number) {
   const k=secret();if(!k)throw unavailable();
-  const msg=`s1.${trip}.${vehicle}`;
+  const msg=`s2.${trip}.${device}.${window}`;
   return `${msg}.${createHmac("sha256",k).update(msg+"."+started.toISOString()).digest("base64url")}`;
+}
+export function screenCode(trip:string,device:string,started:Date,now=Date.now()) {
+  return signScreen(trip,device,started,Math.floor(now/qrWindowMs));
 }
 export function issueBoardCredential(s:Scope,raw:unknown){
   const i=z.object({vehicle:z.uuid(),kind:z.enum(["device","sticker"]),label:z.string().trim().min(1).max(100).optional()}).parse(raw);
@@ -56,14 +61,14 @@ export async function officeBoardingDevices(s:Scope){
 }
 export async function boardDisplay(credential:string) {
   if(!secret()||!keyPattern.test(credential))return null;
-  const {rows:[r]}=await db.query<{vehicle:string;vehicle_id:string;id:string|null;started_at:Date|null;mode:string|null}>(`SELECT v.label AS vehicle,
-    d.vehicle_id,t.id,t.started_at,t.mode FROM transport_boarding_device d
+  const {rows:[r]}=await db.query<{vehicle:string;vehicle_id:string;device_id:string;id:string|null;started_at:Date|null;mode:string|null}>(`SELECT v.label AS vehicle,
+    d.vehicle_id,d.id AS device_id,t.id,t.started_at,t.mode FROM transport_boarding_device d
     JOIN transport_vehicle v ON (v.institution_id,v.id)=(d.institution_id,d.vehicle_id)
     LEFT JOIN transport_trip t ON (t.institution_id,t.vehicle_id)=(d.institution_id,d.vehicle_id) AND t.state='active'
     WHERE d.digest=$1 AND d.revoked_at IS NULL AND v.active`,[dns(credential)]);
   if(!r)return null;
   return {vehicle:r.vehicle,simulated:r.mode==="simulated",
-    code:r.id&&r.started_at&&modeAllowed(r.mode??"")?screenCode(r.id,r.vehicle_id,r.started_at):null};
+    code:r.id&&r.started_at&&modeAllowed(r.mode??"")?screenCode(r.id,r.device_id,r.started_at):null};
 }
 export function boardBus(s:Scope,raw:unknown) {
   const code=z.string().trim().min(40).max(160).parse(raw);
@@ -82,14 +87,18 @@ export function boardBus(s:Scope,raw:unknown) {
       JOIN transport_vehicle v ON (v.institution_id,v.id)=(t.institution_id,t.vehicle_id)
       JOIN transport_route_stop r ON (r.institution_id,r.route_id,r.revision,r.stop_id)=(p.institution_id,p.route_id,p.revision,p.stop_id)
       LEFT JOIN transport_latest_position l ON (l.institution_id,l.trip_id)=(t.institution_id,t.id)
-      LEFT JOIN transport_position x ON (x.institution_id,x.id)=(l.institution_id,l.position_id) AND x.source=t.mode
+      LEFT JOIN transport_position x ON (x.institution_id,x.id)=(l.institution_id,l.position_id) AND x.source=t.mode AND NOT x.quarantined
       WHERE p.institution_id=$1 AND p.student_id=$2 AND p.released_at IS NULL AND t.state='active' FOR UPDATE OF t`,[s.institution,s.account]);
     if(!p||!p.active||!modeAllowed(p.mode))throw unavailable();
     if(parsed) {
-      if(parsed[1]!==p.trip||parsed[2]!==p.vehicle_id)throw unavailable();
-      const activeDevice=await c.query("SELECT 1 FROM transport_boarding_device WHERE institution_id=$1 AND vehicle_id=$2 AND revoked_at IS NULL FOR SHARE",[s.institution,p.vehicle_id]);
+      if(parsed[1]!==p.trip)throw unavailable();
+      const now=Math.floor(Date.now()/qrWindowMs),issued=Number(parsed[3]);
+      // A code has at most 60 seconds of validity, including the previous interval during a rotation.
+      if(issued<now-1||issued>now||Number(parsed[3])*qrWindowMs+qrWindowMs<=p.started_at.getTime())throw unavailable();
+      const activeDevice=await c.query(`SELECT 1 FROM transport_boarding_device
+        WHERE institution_id=$1 AND vehicle_id=$2 AND id=$3 AND revoked_at IS NULL FOR SHARE`,[s.institution,p.vehicle_id,parsed[2]]);
       if(!activeDevice.rowCount)throw unavailable();
-      const expected=screenCode(p.trip,p.vehicle_id,p.started_at);
+      const expected=signScreen(p.trip,parsed[2],p.started_at,issued);
       if(!timingSafeEqual(Buffer.from(expected),Buffer.from(code)))throw unavailable();
     }else{
       const {rowCount}=await c.query("SELECT 1 FROM transport_sticker WHERE institution_id=$1 AND vehicle_id=$2 AND digest=$3 FOR SHARE",[s.institution,p.vehicle_id,dns(code.slice(3))]);

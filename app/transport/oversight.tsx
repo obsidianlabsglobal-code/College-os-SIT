@@ -1,3 +1,5 @@
+import {RouteComparison} from "./route-comparison";
+import {transportLabel} from "../../lib/transport/display-labels";
 import type {Scope} from "../../lib/scope";
 import type {busSosDesk,availableRouteTeachers} from "../../lib/transport/sos";
 import type {maintenanceDesk} from "../../lib/transport/maintenance";
@@ -65,7 +67,7 @@ export function TransportOversight({current,data,teachers,routes,maintenance,veh
       </article>)}
       <h3>Reported disruption patterns, last 30 days</h3>
       {maintenance.patterns.length?<ul className="items">{maintenance.patterns.map((m,i)=><li key={i}>
-        {m.vehicle} · {m.route} · near {m.stop} · {m.kind.replaceAll("_"," ")} · around {m.hour}:00 IST · {m.count} reports
+        {m.vehicle} · {m.route} · near {m.stop} · {transportLabel(m.kind)} · around {m.hour}:00 IST · {m.count} reports
       </li>)}</ul>:<p>No recent recorded disruptions to compare.</p>}
     </details>
     <details><summary>Route insights, last 30 days</summary>
@@ -76,6 +78,7 @@ export function TransportOversight({current,data,teachers,routes,maintenance,veh
         {!!r.vehicles.length&&<p>By bus: {r.vehicles.map(v=>`${v.name} (${v.boardings})`).join(", ")}</p>}
       </article>)}
       <h3>Route merge screening</h3>
+      <RouteComparison />
       {data.merge.length?<ul className="items">{data.merge.map(m=><li key={m.routes}>{m.routes}: {m.shared} shared named stops, {m.a}/{m.sa} and {m.b}/{m.sb} recorded boardings per available seats. Review geography and demand before any change.</li>)}</ul>
         :<p>No route pairs meet the current screening criteria.</p>}
     </details>
