@@ -108,7 +108,7 @@ test("the office records a lab induction and the student requests access", async
     await request.getByRole("button",{name:"Request booking"}).click();
     await expect(request.getByRole("alert")).toContainText("valid lab safety induction");
     await panel.getByText("Record or revoke an induction",{exact:true}).click();
-    const form=panel.locator("form").filter({has:panel.getByRole("button",{name:"Record induction",exact:true})});
+    const form=panel.locator("form").filter({has:office.getByRole("button",{name:"Record induction",exact:true})});
     await form.getByRole("combobox",{name:/^Lab/}).selectOption(room);
     await form.getByRole("combobox",{name:/Student/}).selectOption({label:"Asha Sen"});
     await form.getByLabel("Valid through").fill(nextWeek);
