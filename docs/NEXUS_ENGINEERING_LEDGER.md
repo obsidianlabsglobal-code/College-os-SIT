@@ -1045,3 +1045,5 @@ Claimed by codex: CR-030 (research-team invitations to opted-in students, with e
 - Codex verified CR-011, CR-012, CR-028, CR-029 and CR-030 at source `bab488a` from audit `fc796fd`. Migrations 095–098, fresh migrate twice, fictional seed, lint, types, build and dependency audit passed. PostgreSQL/unit 214, focused Chromium 4, full Chromium 90 with 11 configuration skips, and tutor Chromium 1. [Evidence at 390 px and 1366 × 768](evidence/careers-research-20261129/README.md).
 
 Claimed by codex: CR-013 (an editable, private résumé draft sourced from the learner’s own curated evidence).
+
+Claimed by codex: CR-014 (share a curated portfolio with current teachers or classmates, with revocable links using the existing profile policy).
