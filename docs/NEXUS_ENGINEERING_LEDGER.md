@@ -1197,3 +1197,28 @@ Claimed by cc (helper g): AI-012 (bounded deterministic AURA plans)
 - **Observed (local PostgreSQL, fictional seed):** migration 123 applied; typecheck and eslint on changed files passed; `tsx --test --test-concurrency=1 tests/*.test.ts`: 250/251. The one failure is tests/aura-runtime.test.ts "read history refreshes from the live roster after withdrawal". It also fails with this branch's changes stashed, so it predates them. It looks data-dependent: the student read lists at most ten assignments. New suites: worker-schedules 3/3, aura-authority 4/4, aura-orchestration 3/3.
 - **Not run here:** Playwright and the build (port 3000 is shared). New e2e files: tests/worker-schedules.e2e.ts, tests/aura-orchestration.e2e.ts.
 - **Skipped:** AI-011, whose remaining gap is model-based retrieval and is out of scope without model calls. AI-005, AI-010 and AI-015 are out of scope, because they need model calls or billing. Migration 127 is unused.
+Claimed by cc (helper e): OP-006 (repairs verified by their reporter)
+Claimed by cc (helper e): OP-015 (reporter confirms or reopens a resolved repair)
+Claimed by cc (helper e): OP-013 (owner who left the staff is flagged for reassignment)
+Claimed by cc (helper e): OP-011 (safety response window approved by the principal, with in-app alerts)
+Claimed by cc (helper e): OP-016 (step history on repair and safety reports)
+Claimed by cc (helper e): OP-010 (building-level operational notices)
+
+## 2026-11-29 — Claude Code helper e: OP-006, OP-015, OP-013, OP-011, OP-016, OP-010 (branch cc/batch-e)
+
+- **OP-006 and OP-015 → Tested.** Whoever reported a repair can confirm it is fixed once it is resolved. After that it can't be reopened, and a declined repair can't be confirmed. The database constraint `case_record_confirmed` enforces this (migration 110). The confirmation raises the case revision on the audit event.
+- **OP-013 → Tested.** If an owner's office membership ends, they can no longer start or close the case. The case shows "The owner is no longer on the staff. Reassign this case.", and that person is no longer offered as an owner.
+- **OP-011 → Tested (partial).** The office proposes a safety response window of 1 to 168 hours, with a reason. The principal approves or declines it against the proposal's revision, and the office can't approve its own proposal. The escalation flag uses the approved window, which is 24 hours by default. A new worker rule, `safety-escalate`, sends an in-app alert to the office and the principal when a report still has no owner at the end of the window. It re-reads the report and the window each time it runs. There's no phone or SMS paging.
+- **OP-016 → Tested (partial).** Each repair and safety report shows its step history from audit metadata. Reporters who are students see staff steps without names, and notes stay hidden from students and the principal. Other record types still rely on the office audit viewer.
+- **OP-010 → Tested.** The office can send a maintenance or closure notice to one building, meaning a room location (migration 111). It reaches people with a published class there between yesterday and 14 days ahead: students in the class's batch, the teacher, and the department head. It also reaches the requester and supervisor of any approved booking there in that window, plus the office and the principal. The rule is enforced in `notices()`, so search, AURA and the student home inherit it.
+- **Observed (local PostgreSQL on port 55445, fictional seed):** migrations 110 and 111 applied, and a second migrate run applied nothing. Typecheck and eslint passed on the changed files. New suites: facility-service 4/4 (ran twice, so they clean up after themselves) and building-notices 1/1. Related suites: policies-cases 6/6, automation 10/10, notices 3/3, search 3/3. Full `tests/*.test.ts`: 245/246. The one failure is tests/transport-parked.test.ts, which does not load `.env`; it is the known failure from earlier batches and is unrelated.
+- **Not run here:** Playwright and the build, which the integrator runs. New e2e files: tests/facility-service.e2e.ts and tests/building-notices.e2e.ts (390 and 1366 px).
+- **Skipped:**
+  - OP-003: member-initiated equipment requests need a new table, and only two migration numbers were available.
+  - OP-009: automatic room allocation is a larger policy design.
+  - OP-012: routing to the office is already met.
+  - OP-007: photo evidence needs image storage.
+  - OP-011 paging: needs an outside SMS or push provider.
+- **Shared files edited (small, additive):**
+  - lib/automation.ts: the new handler; safety-case notifications are readable by the office and principal; the principal's inbox now includes the `case` kind.
+  - lib/connected.ts, app/notices/page.tsx, app/actions/connected.ts.
