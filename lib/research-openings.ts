@@ -74,3 +74,19 @@ export async function studentOpenings(scope: Scope,page: number) {
         AND c.department_id=p.department_id)
     ORDER BY r.deadline,r.project_id LIMIT 13 OFFSET $3`,[scope.institution,scope.account,(page-1)*12])).rows;
 }
+
+/** AGEX-006: current openings on approved projects disclosed to the institution, for the principal, soonest deadline first. */
+export async function institutionOpenings(scope: Scope) {
+  if (scope.role !== "principal") return [];
+  return (await db.query<{project_id:string;title:string;summary:string;deadline:string;lead:string;department:string}>(`
+    SELECT r.project_id,r.public_title AS title,r.public_summary AS summary,to_char(r.deadline,'YYYY-MM-DD') AS deadline,
+      u.name AS lead,d.name AS department
+    FROM research_opening r JOIN research_project p ON (p.institution_id,p.id)=(r.institution_id,r.project_id)
+    JOIN institution i ON i.id=r.institution_id
+    JOIN department d ON (d.institution_id,d.id)=(p.institution_id,p.department_id)
+    JOIN "user" u ON u.id=p.lead_id
+    WHERE r.institution_id=$1 AND r.withdrawn_at IS NULL AND p.state='approved' AND p.disclosure='institution'
+      AND r.deadline >= (clock_timestamp() AT TIME ZONE i.timezone)::date
+      AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='principal' AND m.ended_at IS NULL)
+    ORDER BY r.deadline,r.project_id LIMIT 50`,[scope.institution,scope.account])).rows;
+}
