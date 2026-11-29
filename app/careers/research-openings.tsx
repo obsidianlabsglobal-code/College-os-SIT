@@ -13,7 +13,7 @@ export async function ResearchOpenings({actor,selected,query}: {actor:Scope;sele
     <form action="/careers#research-openings" className="row">
       <input type="hidden" name="institution" value={actor.institution} /><input type="hidden" name="role" value={actor.role} />
       <label>Find a research project<input name="researchQuery" type="search" maxLength={100} defaultValue={search} /></label>
-      <button type="submit">Search projects</button>
+      <button type="submit" className="button secondary">Search projects</button>
     </form>
     {rows.length ? <ul className="items">{rows.slice(0,12).map(row=><li key={row.id}>
       <h3>{row.title}</h3><p>{row.department} · Lead {row.lead}</p>
