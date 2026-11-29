@@ -50,10 +50,10 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
         </li>)}</ul> : <p>{current.role === "hod" ? "No development plans in your departments yet." : "No plans yet."}</p>}
         {current.role === "faculty" && departments.length > 0 && <details><summary>Plan an activity</summary>
           <ActionForm action={planningAction} context={current} operation="dev-plan" label="Add to my plan">
-            <label>Department for the plan<select name="department" required defaultValue={departments[0].id}>{departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
-            <label>Planned activity<input name="title" required maxLength={160} /></label>
-            <label>Target date<input name="target" type="date" required /></label>
-            <label>Expected hours<input name="hours" type="number" min={0.5} max={500} step={0.5} required /></label>
+            <label>For which department<select name="department" required defaultValue={departments[0].id}>{departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+            <label>What you plan to do<input name="title" required maxLength={160} /></label>
+            <label>By when<input name="target" type="date" required /></label>
+            <label>Time to set aside (h)<input name="hours" type="number" min={0.5} max={500} step={0.5} required /></label>
           </ActionForm></details>}
       </>}
       {records.length ? <ul className="items">{records.map(r => <li key={r.id}><article aria-label={r.title} className="stack">
