@@ -34,3 +34,17 @@ export async function classRoster(scope: Scope, offering: string): Promise<{ mem
   if (!(await db.query(`SELECT 1 WHERE ${teaches}`, args)).rowCount) return null;
   return { members: members.rows, activity: activity.rows[0], target: target.rows[0]?.percent ?? null };
 }
+
+export type SessionAttendance = { session: string; start: Date; present: number; recorded: number };
+
+/** Teachers on the course: present and recorded counts for each conducted class, on its latest attendance revision. */
+export async function sessionAttendance(scope: Scope, offering: string, limit = 30): Promise<SessionAttendance[]> {
+  if (scope.role !== "faculty") return [];
+  return (await db.query<SessionAttendance>(`SELECT s.id AS session,lower(s.slot) AS start,
+      count(mk.*) FILTER (WHERE mk.status='present')::int AS present,count(mk.*)::int AS recorded
+    FROM class_session s
+    LEFT JOIN class_attendance_mark mk ON (mk.institution_id,mk.session_id)=(s.institution_id,s.id)
+      AND mk.revision=(SELECT max(v.revision) FROM class_attendance_revision v WHERE (v.institution_id,v.session_id)=(s.institution_id,s.id))
+    WHERE s.institution_id=$1 AND s.offering_id=$3 AND s.state='conducted' AND ${teaches}
+    GROUP BY s.institution_id,s.id ORDER BY lower(s.slot) DESC,s.id LIMIT $4`, [scope.institution, scope.account, offering, Math.min(Math.max(limit, 1), 60)])).rows;
+}

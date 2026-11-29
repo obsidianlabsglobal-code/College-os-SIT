@@ -61,6 +61,7 @@ export async function HodBoard({ current }: { current: Scope }) {
         <div><dt>Classes without attendance (7 days)</dt><dd>{unrecorded}</dd></div>
       </dl>
       <p><Link href={`/attendance-exceptions?${workspaceQuery(current)}`}>{exceptions ? `${plural(exceptions, "attendance exception")} to decide` : "Attendance exceptions"}</Link></p>
+      <p><Link href={`/aura/agents?${workspaceQuery(current)}`}>AURA agents</Link></p>
     </section>
 
     <section className="panel">

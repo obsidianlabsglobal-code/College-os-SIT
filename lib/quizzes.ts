@@ -121,3 +121,26 @@ export async function quizDetail(scope: Scope, quiz: string, attempt?: string) {
     answer: reveal ? q.answer : null, explanation: reveal ? q.explanation : null, chosen: mine ? mine.answers[i] ?? null : null }));
   return { ...head, questions, result: mine ? { score: mine.score, total: mine.total } : null };
 }
+
+export type QuizQuestionResult = { quiz_id: string; title: string; position: number; prompt: string; attempted: number; correct: number };
+
+/**
+ * Teachers on the course: for each question of its quizzes, how many students answered it on their first attempt and how
+ * many of those were correct. Counts only; no student is named.
+ */
+export async function quizQuestionResults(scope: Scope, offering: string): Promise<QuizQuestionResult[]> {
+  if (scope.role !== "faculty") return [];
+  const { rows } = await db.query<QuizQuestionResult>(`
+    WITH first AS (SELECT DISTINCT ON (a.quiz_id,a.student_id) a.quiz_id,a.answers FROM quiz_attempt a
+      JOIN practice_quiz q ON (q.institution_id,q.id)=(a.institution_id,a.quiz_id)
+      WHERE a.institution_id=$1 AND q.offering_id=$4 ORDER BY a.quiz_id,a.student_id,a.created_at,a.id)
+    SELECT q.id AS quiz_id,q.title,p.position,p.prompt,
+      (SELECT count(*)::int FROM first f WHERE f.quiz_id=q.id AND cardinality(f.answers)>=p.position) AS attempted,
+      (SELECT count(*)::int FROM first f WHERE f.quiz_id=q.id AND f.answers[p.position]=p.answer) AS correct
+    FROM practice_quiz q JOIN practice_question p ON (p.institution_id,p.quiz_id)=(q.institution_id,q.id)
+    WHERE q.institution_id=$1 AND q.offering_id=$4
+      AND EXISTS (SELECT 1 FROM roster r JOIN membership m USING (institution_id,account_id,role)
+        WHERE r.institution_id=q.institution_id AND r.offering_id=q.offering_id AND r.account_id=$2 AND r.role=$3 AND r.ended_at IS NULL AND m.ended_at IS NULL)
+    ORDER BY q.created_at DESC,q.id,p.position`, [scope.institution, scope.account, scope.role, offering]);
+  return rows;
+}

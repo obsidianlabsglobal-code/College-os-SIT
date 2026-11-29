@@ -1262,3 +1262,55 @@ Request to integration: merge claude/ci-fix-ff0512 at 0c6cd67 (GitHub CI green, 
 - **Test diagnostic:** the width check now names the widest overflowing elements in its failure message.
 - **Green run at 0c6cd67:** migrate ×2 + seed, lint, typecheck, build, unit/PostgreSQL passed; Playwright 87 passed, 13 skipped (all skips are the existing flag-gated fee preview and transport local-mode tests, each with its own logged reason); tutor 1/1.
 - **Not in GitHub CI:** the transport phase (NEXUS_TRANSPORT_LOCAL_TEST) and WebKit iPhone tests still run only locally.
+
+## 2026-11-29 — aura-a: AURA catalog runtime (student, faculty, department agents)
+Claimed by aura-a: AGST-001, AGST-002, AGST-003, AGST-004, AGST-005, AGST-006, AGST-007, AGST-008, AGST-009, AGST-010, AGST-011, AGST-012, AGST-013, AGST-014, AGST-015
+Claimed by aura-a: AGFT-001, AGFT-002, AGFT-003, AGFT-004, AGFT-005, AGFT-006, AGFT-007, AGFT-008, AGFT-009, AGFT-010, AGFT-011, AGFT-012
+Claimed by aura-a: AGHD-001, AGHD-002, AGHD-003, AGHD-004, AGHD-005, AGHD-006, AGHD-007, AGHD-008, AGHD-009
+- Branch `claude/aura-catalog-a-8qzyw1` (the session's required name for claude/aura-catalog-a), base audit 09e6963. Migration 180 (aura_agent_run, aura_agent_tool_call).
+- Shared runtime: `lib/aura/catalog/` (types, runtime, one file per area, index). Screens `/aura/agents` and `/aura/agents/[agent]`. Other catalog builders add an area file and list it in `index.ts`.
+- **Batch 1 (all 36 rows), commit 513f839:** 18 Tested (AGST-001, 006, 007, 008, 009, 012, 014; AGFT-004, 006, 008, 009, 011, 012; AGHD-001, 004, 007, 008, 009), 18 Tested with stated limits (matrix: Partially implemented), each limit written in its registry row. Generated text (explanations, draft reviews, new questions, teaching narrative, literature synthesis, rubric judgement) needs an approved model; fixture tests cover that path.
+- **Writes, all after owner confirmation through existing services:** service request (createRequest), study session (changeLearning), draft application (saveApplication, never submitted), portfolio entry (setPortfolioItem), draft course plan, unpublished assignment, unpublished grade feedback (scoreByRubric publish false), support case (openCase), mentoring follow-up, unpublished notices (draftNotice, now returns its id), allocation proposal to the office (proposeAllocation). IDs in drafts are fixed fields shown by name, not editable.
+- **New access-checked readers:** club-views ownClubMemberships (+ upcomingEvents starts_at), club-departments visibleClubDepartments, corrections departmentCorrections, reporting departmentResourceDemand, faculty-records created_at on research/development, quizzes quizQuestionResults, class-roster sessionAttendance, faculty missingWork. HOD board has an "AURA agents" link.
+- **Observed at 513f839, fresh local PostgreSQL (database nexus), env exported as in CI:** migrate x2 + seed, lint, typecheck passed; build passed at 1a79fcc (only a test file changed since); 257/257 PostgreSQL. docs/evidence/test-run.json keeps the integration run of f732985 and adds a `supplements` entry for the five tests/aura-catalog-* files only.
+- **Not run here:** Chromium. This sandbox blocks browser downloads (Krishna approved installing; the environment's download host is disabled). `tests/aura-agents.e2e.ts` opens and runs every catalog agent for student, faculty and HOD at 390 px and 1366x768 and confirms one service request end to end; it carries no covers line until a recorded Chromium run passes. Screenshots go to docs/evidence/aura-catalog-2026-11-29/.
+- **Pre-existing:** tests/transport-parked.test.ts fails unless the database URLs are exported (it does not load scripts/environment); it passes in CI order with them exported.
+- Request to integration: test-merge claude/aura-catalog-a-8qzyw1 at 6f80ef2 (code as tested at 513f839; 6f80ef2 adds docs only) and run the Chromium phase including tests/aura-agents.e2e.ts. aura-b (claude/aura-catalog-b) will add its leadership/office/community/campus agents to `lib/aura/catalog/index.ts` on top of this runtime.
+
+
+## 2026-11-29 — aura-b: AURA catalog agents for leadership, administration, community and campus operations
+
+Built on aura-a's shared catalog runtime (`lib/aura/catalog/`, migration 180, `/aura/agents`), so there is one runtime, one run table and one set of screens. aura-b's agent definitions live in `lib/aura/agents/<area>.ts` and join the catalog through `lib/aura/catalog/catalog-b.ts`. An earlier aura-b runtime draft (migration 190, its own page) was dropped before integration.
+Claimed by aura-b: AGEX-001, AGEX-002, AGEX-003, AGEX-004, AGEX-005, AGEX-006, AGEX-007
+Claimed by aura-b: AGOF-001, AGOF-002, AGOF-003, AGOF-004, AGOF-005, AGOF-006, AGOF-007, AGOF-008, AGOF-009, AGOF-010
+Claimed by aura-b: AGCM-001, AGCM-002, AGCM-003, AGCM-004, AGCM-005, AGCM-006, AGCM-007, AGCM-008, AGCM-009, AGCM-010, AGCM-011, AGCM-012, AGCM-013, AGCM-014, AGCM-015
+Claimed by aura-b: AGCP-001, AGCP-002, AGCP-003, AGCP-004, AGCP-005, AGCP-006, AGCP-007, AGCP-008, AGCP-009, AGCP-010
+
+## 2026-11-29 — aura-b: 42 AURA catalog agents (leadership, office, community, campus operations)
+
+- **Rows:** AGEX-001..007, AGOF-001..010, AGCM-001..015 and AGCP-001..010. 41 are Tested; AGCM-003 (event planning) is In development because its wording needs an approved model. It is tested with a fixture model only, and without one it shows its schedule, clash, capacity and checklist results and says so.
+- **One runtime:** the agents run on aura-a's shared catalog runtime (lib/aura/catalog, migration 180, /aura/agents) through the adapter lib/aura/catalog/catalog-b.ts. aura-b's own runtime draft and migration 190 were dropped before integration.
+- **Two additive shared changes:**
+  - `AgentDraft.hidden`: context for the save step, never shown or edited, agreed with aura-a.
+  - `joinTransaction` in lib/db.ts: opt-in, so a confirmed write and its domain service commit together.
+- **Writes:** every write is a draft, request, assignment, task or open record created through an existing domain service after the owner confirms. Nothing is sent, published, booked, paid, approved or decided.
+- **New access-checked readers** are listed in docs/AURA_TOOL_CATALOG.md. Transport `changeMaintenance` now returns the id it creates.
+- **Observed:** fresh local PostgreSQL in CI order at fd2870e:
+  - migrate ×2 + seed, lint, typecheck and build passed;
+  - 266/266 PostgreSQL and unit tests.
+- **Not run here:** Chromium. Its download host is blocked in this sandbox, so tests/aura-agents-staff.e2e.ts (principal journey at 390 and 1366 px) and the transport phase did not run locally.
+  - docs/evidence/test-run.json records this commit's PostgreSQL results.
+  - Browser entries are carried from f732985 and marked `carried_from`.
+- **Note on GitHub CI:** the e2e step also fails on the audit branch head, so a red GitHub run here is not by itself a regression.
+Request to integration: test-merge claude/aura-catalog-b-isn9ws at 661f0c4 (fd2870e plus the recorded run and docs), after or together with claude/aura-catalog-a-8qzyw1 (it contains aura-a's 07ab588). Please run the Chromium phases, including tests/aura-agents-staff.e2e.ts, plain-language.e2e.ts and layout-sweep.e2e.ts, because the agent screens are new pages for principal, admin and transport.
+
+## 2026-11-29 — aura-b: combined branch with aura-a's 36 rows
+
+- **Merged** aura-a's head 9f55c87 (AGST, AGFT, AGHD) into claude/aura-catalog-b-isn9ws, so one branch now carries all 78 catalog rows on one runtime.
+- **Conflicts:** kept both AgentDraft additions (`hidden`, `fixed`) and both new readers in lib/club-views.ts and lib/reporting.ts.
+- **Renamed** the campus research agent's page key to research-partnerships, because AGHD-006 already uses research-coordination.
+- **Observed:** fresh local PostgreSQL in CI order at 61bb94f:
+  - migrate ×2 + seed, lint, typecheck and build passed;
+  - 303/303 PostgreSQL and unit tests.
+- **Not run:** Chromium, still unavailable here.
+Request to integration: test-merge claude/aura-catalog-b-isn9ws at its head (contains claude/aura-catalog-a-8qzyw1 9f55c87) with the Chromium phases.

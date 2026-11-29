@@ -30,7 +30,7 @@ export const roleLabels = {
   driver: "Driver",
 } satisfies Record<Scope["role"], string>;
 
-type Destination = "/learning" | "/search" | "/approvals/students" | "/transport" | "/outcomes" | "/facilities" | "/careers" | "/sports" | "/settings" | "/support" | "/meetings" | "/decisions" | "/certificates" | "/groups" | "/profile" | "/work" | "/growth" | "/policies" | "/questions" | "/exams" | "/improvement" | "/accreditation" | "/partnerships" | "/cases" | "/mentoring" | "/calendar" | "/catalog" | "/history" | "/audit" | "/automation" | "/fees" | "/letters" | "/opportunities" | "/" | "/grading" | "/notices" | "/requests" | "/admin" | "/clubverse" | "/aura" | "/timetable" | "/scholarships" | "/procurement";
+type Destination = "/aura/agents" | "/learning" | "/search" | "/approvals/students" | "/transport" | "/outcomes" | "/facilities" | "/careers" | "/sports" | "/settings" | "/support" | "/meetings" | "/decisions" | "/certificates" | "/groups" | "/profile" | "/work" | "/growth" | "/policies" | "/questions" | "/exams" | "/improvement" | "/accreditation" | "/partnerships" | "/cases" | "/mentoring" | "/calendar" | "/catalog" | "/history" | "/audit" | "/automation" | "/fees" | "/letters" | "/opportunities" | "/" | "/grading" | "/notices" | "/requests" | "/admin" | "/clubverse" | "/aura" | "/timetable" | "/scholarships" | "/procurement";
 const labels: Record<Destination, string> = {
   "/fees": "Fees & dues",
   "/opportunities": "Opportunities",
@@ -41,6 +41,7 @@ const labels: Record<Destination, string> = {
   "/notices": "Notices",
   "/clubverse": "CLUBVERSE",
   "/aura": "AURA",
+  "/aura/agents": "AURA agents",
   "/requests": "Service requests",
   "/automation": "Automation",
   "/audit": "Audit log",
@@ -81,7 +82,7 @@ const icons: Record<Destination, ComponentProps<typeof Icon>["name"]> = {
   "/fees": "service",
   "/opportunities": "service",
   "/": "home", "/timetable": "calendar", "/grading": "check", "/notices": "notice", "/clubverse": "people",
-  "/aura": "spark", "/automation": "spark", "/audit": "book", "/history": "check", "/calendar": "calendar", "/mentoring": "people", "/cases": "service", "/exams": "calendar", "/policies": "book", "/growth": "spark", "/work": "check", "/certificates": "book", "/meetings": "people", "/settings": "check", "/sports": "people", "/careers": "service", "/facilities": "book", "/outcomes": "check", "/transport": "calendar", "/approvals/students": "check", "/search": "book", "/learning": "spark", "/support": "service", "/decisions": "spark", "/groups": "people", "/profile": "people", "/questions": "book", "/improvement": "check", "/accreditation": "check", "/partnerships": "service", "/catalog": "book", "/requests": "service", "/admin": "book", "/letters": "notice", "/scholarships": "service", "/procurement": "service",
+  "/aura": "spark", "/aura/agents": "spark", "/automation": "spark", "/audit": "book", "/history": "check", "/calendar": "calendar", "/mentoring": "people", "/cases": "service", "/exams": "calendar", "/policies": "book", "/growth": "spark", "/work": "check", "/certificates": "book", "/meetings": "people", "/settings": "check", "/sports": "people", "/careers": "service", "/facilities": "book", "/outcomes": "check", "/transport": "calendar", "/approvals/students": "check", "/search": "book", "/learning": "spark", "/support": "service", "/decisions": "spark", "/groups": "people", "/profile": "people", "/questions": "book", "/improvement": "check", "/accreditation": "check", "/partnerships": "service", "/catalog": "book", "/requests": "service", "/admin": "book", "/letters": "notice", "/scholarships": "service", "/procurement": "service",
 };
 
 // The transport module (codex/transport) owns app/transport; show its link once that page exists, so no build links to a 404.
@@ -121,6 +122,7 @@ export async function Chrome({ user, current, section = "/", children, skipConse
   if (current && ["faculty", "hod", "principal"].includes(current.role)) destinations.push("/growth");
   if (current) destinations.push("/policies");
   if (current?.role === "student" || current?.role === "faculty") destinations.push("/aura");
+  if (current && ["student", "faculty", "admin", "principal"].includes(current.role)) destinations.push("/aura/agents");
   // Design Bible student dock: Today, Timetable (learn), AURA, Campus first; the rest sit under More.
   const rank = (d: Destination) => dock.includes(d) ? dock.indexOf(d) : dock.length;  // unlisted pages follow, in insertion order
   if (current?.role === "student") destinations.sort((a, b) => rank(a) - rank(b));
@@ -144,7 +146,7 @@ export async function Chrome({ user, current, section = "/", children, skipConse
   else if (current && transportBuilt) destinations.push("/transport");
   // Transport office and drivers see only what their work needs.
   if (current?.role === "transport" || current?.role === "driver") destinations.splice(0, destinations.length,
-    ...(["/", ...(transportBuilt ? ["/transport" as const] : []), "/cases", "/notices", "/support", "/settings"] as Destination[]));
+    ...(["/", ...(transportBuilt ? ["/transport" as const] : []), "/cases", "/notices", ...(current.role === "transport" ? ["/aura/agents" as const] : []), "/support", "/settings"] as Destination[]));
 
   return <div className={current ? "app-shell" : "app-shell app-shell-single"} data-text={chosen?.large_text ? "large" : undefined} data-motion={chosen?.reduced_motion ? "reduce" : undefined}>
     <header className="app-top">

@@ -195,3 +195,101 @@ export async function resourcePlanning(scope: Scope) {
       ORDER BY students DESC`, [scope.institution])]);
   return { rooms: rooms.rows, oversized: oversized.rows };
 }
+
+export type RoomUseKind = "class" | "exam" | "booking" | "event";
+export type AllocationConflicts = {
+  overlaps: { room: string; first_kind: RoomUseKind; first_label: string; second_kind: RoomUseKind; second_label: string; starts_at: Date; ends_at: Date }[];
+  over_capacity: { room: string; capacity: number; kind: "class" | "exam"; label: string; students: number; sittings: number; next_at: Date }[];
+  pending_clashes: { room: string; starts_at: Date; ends_at: Date; clashes_with: RoomUseKind[] }[];
+};
+/** AGCP-008: over the next `days` days, the same room held by two different kinds of record at once (published classes,
+ * published exam sittings, approved room bookings, confirmed club event bookings), classes and sittings with more enrolled
+ * students than the room seats, and room requests still awaiting the office that overlap something already scheduled.
+ * Office and principal only (as `resourcePlanning`); room bookings are labelled without their requester or purpose. */
+export async function allocationConflicts(scope: Scope, raw: unknown = {}): Promise<AllocationConflicts | null> {
+  const { days } = z.object({ days: z.number().int().min(1).max(60).default(14) }).parse(raw);
+  if (scope.role !== "principal" && scope.role !== "admin") return null;
+  const values = [scope.institution, scope.account, scope.role, days];
+  const allowed = "EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.role IN ('admin','principal') AND m.ended_at IS NULL)";
+  const { rows: [ok] } = await db.query<{ ok: boolean }>(`SELECT ${allowed} AS ok`, values.slice(0, 3));
+  if (!ok.ok) return null;
+  const window = "tstzrange(clock_timestamp(),clock_timestamp()+make_interval(days=>$4))";
+  const occupied = `SELECT 'class' AS kind,s.id,s.room_id,s.slot,c.name||' · '||sec.name AS label FROM class_session s
+      JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+      JOIN section sec ON (sec.institution_id,sec.id)=(s.institution_id,s.section_id)
+      WHERE s.institution_id=$1 AND s.state IN ('published','conducted') AND s.slot && ${window}
+    UNION ALL SELECT 'exam',e.id,e.room_id,e.slot,e.title FROM exam_sitting e WHERE e.institution_id=$1 AND e.state='published' AND e.slot && ${window}
+    UNION ALL SELECT 'booking',b.id,b.resource_id,b.slot,'Approved room booking' FROM facility_booking b
+      WHERE b.institution_id=$1 AND b.state='approved' AND b.slot && ${window}
+    UNION ALL SELECT 'event',b.id,b.resource_id,b.slot,'Club event: '||ev.title FROM resource_booking b
+      JOIN club_event ev ON (ev.institution_id,ev.id)=(b.institution_id,b.event_id) WHERE b.institution_id=$1 AND b.state='confirmed' AND b.slot && ${window}`;
+  const [overlaps, crowded, pending] = await Promise.all([
+    db.query<AllocationConflicts["overlaps"][number]>(`WITH occ AS (${occupied})
+      SELECT r.name AS room,a.kind AS first_kind,a.label AS first_label,b.kind AS second_kind,b.label AS second_label,
+        lower(a.slot*b.slot) AS starts_at,upper(a.slot*b.slot) AS ends_at
+      FROM occ a JOIN occ b ON a.room_id=b.room_id AND a.slot && b.slot AND (a.kind,a.id::text) < (b.kind,b.id::text)
+      JOIN campus_resource r ON r.institution_id=$1 AND r.id=a.room_id
+      WHERE ${allowed} ORDER BY 6,1 LIMIT 40`, values),
+    db.query<AllocationConflicts["over_capacity"][number]>(`SELECT * FROM (
+        SELECT r.name AS room,r.capacity,'class' AS kind,c.name||' · '||sec.name AS label,
+          (SELECT count(*)::int FROM roster ro WHERE (ro.institution_id,ro.offering_id)=(s.institution_id,s.offering_id) AND ro.role='student' AND ro.ended_at IS NULL) AS students,
+          count(*)::int AS sittings,min(lower(s.slot)) AS next_at
+        FROM class_session s JOIN campus_resource r ON (r.institution_id,r.id)=(s.institution_id,s.room_id)
+        JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+        JOIN section sec ON (sec.institution_id,sec.id)=(s.institution_id,s.section_id)
+        WHERE s.institution_id=$1 AND s.state='published' AND s.slot && ${window} AND r.capacity IS NOT NULL
+        GROUP BY r.id,r.name,r.capacity,s.institution_id,s.offering_id,c.name,sec.name
+        UNION ALL
+        SELECT r.name,r.capacity,'exam',e.title,
+          (SELECT count(*)::int FROM roster ro WHERE (ro.institution_id,ro.offering_id)=(e.institution_id,e.offering_id) AND ro.role='student' AND ro.ended_at IS NULL),
+          1,lower(e.slot)
+        FROM exam_sitting e JOIN campus_resource r ON (r.institution_id,r.id)=(e.institution_id,e.room_id)
+        WHERE e.institution_id=$1 AND e.state='published' AND e.slot && ${window} AND r.capacity IS NOT NULL) x
+      WHERE students > capacity AND ${allowed} ORDER BY students-capacity DESC,next_at,room LIMIT 40`, values),
+    db.query<AllocationConflicts["pending_clashes"][number]>(`WITH occ AS (${occupied})
+      SELECT r.name AS room,lower(b.slot) AS starts_at,upper(b.slot) AS ends_at,array_agg(DISTINCT o.kind ORDER BY o.kind) AS clashes_with
+      FROM facility_booking b JOIN campus_resource r ON (r.institution_id,r.id)=(b.institution_id,b.resource_id)
+      JOIN occ o ON o.room_id=b.resource_id AND o.slot && b.slot
+      WHERE b.institution_id=$1 AND b.state='requested' AND b.slot && ${window} AND ${allowed}
+      GROUP BY b.id,r.name,b.slot ORDER BY 2,1 LIMIT 40`, values),
+  ]);
+  return { overlaps: overlaps.rows, over_capacity: crowded.rows, pending_clashes: pending.rows };
+}
+
+export type ResourceDemand = { id: string; name: string; kind: string; location: string; capacity: number | null; department_hours: number;
+  planned_hours: number; other_hours: number; requested_hours: number; largest_section: number | null; sessions: number };
+
+/** HOD (AGHD-007): rooms and labs that the HOD's department uses over the next `days` days. Department hours are its
+ * published or held classes and published exams; planned hours are office drafts; other hours are other departments'
+ * classes and exams plus confirmed bookings; requested hours are bookings still awaiting a custodian. Hours are clipped
+ * to the window. `largest_section` is the largest current student roster among the department's scheduled classes there. */
+export async function departmentResourceDemand(scope: Scope, days: number) {
+  if (scope.role !== "hod" || !Number.isInteger(days) || days < 1 || days > 60) return [];
+  const hours = (demand: string) => `round((coalesce(sum(extract(epoch FROM upper(u.slot)-lower(u.slot))) FILTER (WHERE u.demand='${demand}'),0)/3600)::numeric,1)::float8`;
+  return (await db.query<ResourceDemand>(`WITH win AS (SELECT tstzrange(clock_timestamp(),clock_timestamp()+make_interval(days=>$3::int)) AS w),
+    dept AS (SELECT department_id FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='hod' AND ended_at IS NULL),
+    demand_rows AS (
+      SELECT cs.room_id AS resource_id,cs.slot * (SELECT w FROM win) AS slot,
+        CASE WHEN c.department_id IN (SELECT department_id FROM dept) THEN CASE WHEN cs.state='draft' THEN 'planned' ELSE 'department' END ELSE 'other' END AS demand,
+        CASE WHEN c.department_id IN (SELECT department_id FROM dept) AND cs.state<>'draft' THEN (SELECT count(*)::int FROM roster ro
+          WHERE (ro.institution_id,ro.offering_id)=(cs.institution_id,cs.offering_id) AND ro.role='student' AND ro.ended_at IS NULL) END AS students
+      FROM class_session cs JOIN offering o ON (o.institution_id,o.id)=(cs.institution_id,cs.offering_id)
+      JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+      WHERE cs.institution_id=$1 AND cs.state IN ('draft','published','conducted') AND cs.slot && (SELECT w FROM win)
+      UNION ALL
+      SELECT e.room_id,e.slot * (SELECT w FROM win),CASE WHEN c.department_id IN (SELECT department_id FROM dept) THEN 'department' ELSE 'other' END,NULL
+      FROM exam_sitting e JOIN offering o ON (o.institution_id,o.id)=(e.institution_id,e.offering_id)
+      JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+      WHERE e.institution_id=$1 AND e.state='published' AND e.slot && (SELECT w FROM win)
+      UNION ALL
+      SELECT b.resource_id,b.slot * (SELECT w FROM win),CASE WHEN b.state='confirmed' THEN 'other' ELSE 'requested' END,NULL
+      FROM resource_booking b WHERE b.institution_id=$1 AND b.state IN ('requested','confirmed') AND b.slot && (SELECT w FROM win))
+    SELECT r.id,r.name,r.kind,r.location,r.capacity,${hours("department")} AS department_hours,${hours("planned")} AS planned_hours,
+      ${hours("other")} AS other_hours,${hours("requested")} AS requested_hours,max(u.students) AS largest_section,
+      count(*) FILTER (WHERE u.demand IN ('department','planned'))::int AS sessions
+    FROM campus_resource r JOIN demand_rows u ON u.resource_id=r.id
+    WHERE r.institution_id=$1
+    GROUP BY r.id,r.name,r.kind,r.location,r.capacity
+    HAVING count(*) FILTER (WHERE u.demand IN ('department','planned')) > 0
+    ORDER BY 6 DESC,7 DESC,r.name LIMIT 50`, [scope.institution, scope.account, days])).rows;
+}
