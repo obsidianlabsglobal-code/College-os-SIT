@@ -56,6 +56,7 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
 
     <section className="panel stack" aria-labelledby="bookings-title">
       <h2 id="bookings-title">{admin ? "Booking requests" : "My bookings"}</h2>
+      {(admin || current.role === "hod") && <p><Link href={`/facilities/labs?${query}`}>{admin ? "Department labs and lab allocation requests" : "Department laboratories"}</Link></p>}
       {booked.length ? <ul className="items">{booked.map(b => <li key={b.id}><article aria-label={`${b.room} · ${b.purpose}`} className="stack">
         <div className="row spread"><h3>{b.room}</h3><span className={b.state === "requested" ? "tag tag-attention" : "tag"}>{stateLabel[b.state]}</span></div>
         <p className="meta">{when.format(b.starts_at)} · {b.purpose} · {b.requester}{b.supervisor ? ` · supervised by ${b.supervisor}` : ""}</p>

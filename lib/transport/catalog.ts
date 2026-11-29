@@ -3,6 +3,7 @@ import { z } from "zod";
 import { accountInActiveDepartmentSql } from "../active-departments";
 import { audit, WorkflowError } from "../assignments";
 import { db, transaction } from "../db";
+import { notSuspendedSql } from "../suspension-sql";
 import type { Scope } from "../scope";
 
 const label = (max:number) => z.string().trim().min(1).max(max);
@@ -18,7 +19,7 @@ const ops = z.discriminatedUnion("operation",[
   z.object({operation:z.literal("retire-schedule"),schedule:z.uuid()}),
   z.object({operation:z.literal("student-choice"),route:z.uuid(),stop:z.uuid()}),
 ]);
-export const transportMemberSql = (account:string, role:string) => `SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=${account} AND m.role=${role} AND m.ended_at IS NULL`;
+export const transportMemberSql = (account:string, role:string) => `SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=${account} AND m.role=${role} AND m.ended_at IS NULL AND ${notSuspendedSql("m.institution_id","m.account_id")}`;
 export async function holdTransportMember(c:PoolClient,s:Scope,role:Scope["role"],exclusive=false) {
   if(s.role!==role || !(await c.query(`${transportMemberSql("$2","$3")} FOR ${exclusive?"UPDATE":"SHARE"}`,[s.institution,s.account,role])).rowCount) throw unavailable();
 }

@@ -17,7 +17,8 @@ import { calendarEntries } from "../../lib/calendar";
 import { delegateOptions, delegations, dutyLabel, labOptions } from "../../lib/delegation";
 import { departmentSwitches } from "../../lib/active-departments";
 import { institutionProfile } from "../../lib/institution-profile";
-import { scheduledEnds } from "../../lib/lifecycle";
+import { scheduledEnds, suspensions } from "../../lib/lifecycle";
+import { DoneNotice } from "../done-notice";
 import { consentStatus } from "../../lib/consent";
 import { consentRequiredAction } from "../actions/onboarding";
 import Link from "next/link";
@@ -29,7 +30,7 @@ function Choices({ label, field, options, required = true }: { label: string; fi
     {options.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}</select></label>;
 }
 
-export default async function Admin({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string }> }) {
+export default async function Admin({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string; done?: string }> }) {
   const [selection,user] = await Promise.all([searchParams,account()]);
   const current = await scope(selection.institution,selection.role);
   if (current.role !== "admin") notFound();
@@ -38,10 +39,12 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
     adminCatalog(current), institutionCatalog(current), preview ? studentAdmissions(current) : [], catalogHistory(current), calendarEntries(current),
     delegations(current), delegateOptions(current), departmentSwitches(current), consentStatus(current), institutionProfile(current), scheduledEnds(current), labOptions(current),
   ]);
-  const retirements = await catalogRetirements(current);
+  const [retirements, suspended] = await Promise.all([catalogRetirements(current), suspensions(current)]);
+  const day = (iso: string) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+  const suspendedNow = new Set(suspended.filter(s => !s.lifted_at).map(s => s.account_id));
   return <Chrome user={user} current={current} section="/admin">
     <PageHeader title="Academic setup" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }} />
-    <nav className="section-jumps" aria-label="Academic setup sections"><a href="#admin-catalog">Courses and sections</a><a href="#admin-rosters">Course rosters</a><a href="#admin-structure">Departments, schemes and terms</a><a href="#admin-access">Role assignments</a>{preview && <a href="#student-admission">Student admissions preview</a>}</nav>
+    <nav className="section-jumps" aria-label="Academic setup sections"><a href="#admin-catalog">Courses and sections</a><a href="#admin-rosters">Course rosters</a><a href="#admin-structure">Departments, schemes and terms</a><a href="#admin-access">Role assignments</a><a href="#suspension-title">Suspend access</a>{preview && <a href="#student-admission">Student admissions preview</a>}</nav>
     <div className="grid">
       <section className="panel stack">
         <h2 id="admin-catalog" tabIndex={-1}>Courses and sections</h2>
@@ -97,6 +100,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         </ActionForm>
         <ul className="items">{setup.grants.map(grant => <li key={grant.id}>
           <strong>{grant.account_name}</strong> · {grant.role}{grant.department && ` · ${grant.department}`}
+          {!grant.ended_at && suspendedNow.has(grant.account_id) && <> <span className="tag tag-attention">Suspended</span></>}
           {grant.ended_at ? <span className="tag">Ended</span> : grant.role !== "admin" && <ActionForm action={institution} context={current} operation="end" confirmation={`End ${grant.account_name}’s ${grant.role} workspace access${grant.department ? " for "+grant.department : ""}.`} label="End role" secondary>
             <input type="hidden" name="membership" value={grant.id} />
           </ActionForm>}
@@ -222,6 +226,24 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <Choices label="Person" field="account" options={Array.from(new Map(setup.grants.filter(grant => !grant.ended_at && grant.role !== "admin").map(grant => [grant.account_id,{ id: grant.account_id, name: grant.account_name }])).values())} />
           <label>Last day of access ends at midnight on<input name="endsOn" type="date" required /></label>
           <label>Reason<input name="reason" required maxLength={300} /></label>
+        </ActionForm>
+      </section>
+      <section className="panel stack" aria-labelledby="suspension-title">
+        <h2 id="suspension-title" tabIndex={-1}>Suspend access for a while</h2>
+        <p className="meta">A suspended person cannot open this college&apos;s workspace or act in it, from any device, until access is reinstated or the end date comes. Their posts, course rosters, records and history are kept. You cannot suspend yourself or the last active administrator.</p>
+        <DoneNotice done={selection.done} messages={{ suspended: "Access suspended. The person is signed out of this college now.", reinstated: "Access reinstated." }} />
+        {suspended.length > 0 && <ul className="items">{suspended.map(s => <li key={`${s.account_id}-${String(s.suspended_at)}`} className="row spread">
+          <span><strong>{s.name}</strong> · {s.lifted_at ? "Access reinstated" : s.until ? `Suspended until ${day(s.until)}` : "Suspended until reinstated"}<span className="meta"> · {s.reason} · by {s.by}</span></span>
+          {!s.lifted_at && s.account_id !== current.account && <ActionForm action={planningAction} context={current} operation="reinstate" label="Reinstate access" secondary
+            confirmationTitle="Reinstate access" confirmationLabel="Reinstate access" confirmation={`${s.name} gets their access to this college back now.`}>
+            <input type="hidden" name="account" value={s.account_id} /></ActionForm>}
+        </li>)}</ul>}
+        <ActionForm action={planningAction} context={current} operation="suspend" label="Review suspension"
+          confirmationTitle="Confirm suspension" confirmationLabel="Suspend access"
+          confirmation="The selected person loses access to this college now, including on devices where they are already signed in. Nothing is deleted.">
+          <Choices label="Person to suspend" field="account" options={Array.from(new Map(setup.grants.filter(grant => !grant.ended_at && grant.account_id !== current.account && !suspendedNow.has(grant.account_id)).map(grant => [grant.account_id,{ id: grant.account_id, name: grant.account_name }])).values())} />
+          <label>Reason<input name="reason" required maxLength={300} /></label>
+          <label>Access returns on (leave empty to reinstate by hand)<input name="until" type="date" /></label>
         </ActionForm>
       </section>
       {preview && <section className="panel stack">

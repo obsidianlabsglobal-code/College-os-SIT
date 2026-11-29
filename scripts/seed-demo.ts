@@ -27,6 +27,8 @@ async function main() {
       ($1,$2,'Room 101','room','Academic block A',60),($1,$3,'ECE Lab 2','room','ECE building, first floor',30),
       ($1,$4,'Main ground','room','Sports complex',null),($1,$5,'Oscilloscope OSC-07','equipment','ECE Lab 2',null) ON CONFLICT DO NOTHING`,
     [i, id(1), id(2), id(3), id(4)]);
+    // DH-018: the ECE lab and its oscilloscope are recorded as Electronics and Communication labs.
+    await q("UPDATE campus_resource SET lab_department_id=$2 WHERE institution_id=$1 AND id=ANY($3) AND lab_department_id IS NULL", [i, f.department, [id(2), id(4)]]);
 
     // Classes: one held three hours ago (Asha marked absent, so she can ask for a correction), one later today, one tomorrow.
     const sessions: [number, string, string][] = [[10, "now()-interval '3 hours'", "conducted"], [11, "now()+interval '2 hours'", "published"], [12, "now()+interval '26 hours'", "published"]];

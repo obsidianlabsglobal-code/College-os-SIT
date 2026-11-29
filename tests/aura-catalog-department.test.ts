@@ -76,7 +76,7 @@ test("department briefing summarizes the HOD's department and lists what needs a
   const ids = { exception: randomUUID(), mine: randomUUID(), other: randomUUID() };
   try {
     const before = await answered(hod, "department-briefing");
-    const decisionsBefore = section(before.preview, "Waiting for your decision").items.filter(item => item.href === "/attendance-exceptions").length;
+    const decisionsBefore = section(before.preview, "Waiting for your decision").items.filter(item => item.href?.startsWith("/attendance-exceptions#exception-")).length;
     await owner.query(`INSERT INTO attendance_exception (institution_id,id,student_id,starts_on,ends_on,kind,reason) VALUES ($1,$2,$3,current_date,current_date+1,'medical','Fictional fever')`,
       [i, ids.exception, student.account]);
     await owner.query(`INSERT INTO case_record (institution_id,id,kind,subject_id,department_id,opened_by,title,body) VALUES
@@ -90,7 +90,8 @@ test("department briefing summarizes the HOD's department and lists what needs a
     wellFormed(run?.preview);
     assert.ok(titles(run?.preview, "Department totals").includes("Electronics and Communication Engineering"));
     assert.ok(!titles(run?.preview, "Department totals").includes("Mechanical Engineering"));
-    assert.equal(section(run?.preview, "Waiting for your decision").items.filter(item => item.href === "/attendance-exceptions").length, decisionsBefore + 1);
+    assert.equal(section(run?.preview, "Waiting for your decision").items.filter(item => item.href?.startsWith("/attendance-exceptions#exception-")).length, decisionsBefore + 1);
+    assert.ok(section(run?.preview, "Waiting for your decision").items.some(item => item.href === `/attendance-exceptions#exception-${ids.exception}`), "the exception links to its own record");
     assert.ok(titles(run?.preview, "Cases without an owner").includes(`Briefing support ${tag}`));
     assert.ok(!JSON.stringify(run?.preview).includes(`Mechanical support ${tag}`), "another department's case is not shown");
     assert.match(run!.preview!.summary, /need/);
