@@ -1,4 +1,4 @@
-// covers: PL-015, PL-011, PL-014, PL-007, PL-005, PL-004
+// covers: PL-006, PL-015, PL-011, PL-014, PL-007, PL-005, PL-004
 import "../scripts/environment";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
@@ -85,6 +85,15 @@ test("a student's learning space is private, re-checks course access and shares 
     await assert.rejects(changeLearning(asha, { operation: "plan-add", day: ist(-1), start: "18:00", minutes: 45, topic: "Past" }), /unavailable/);
     await assert.rejects(changeLearning(asha, { operation: "plan-add", day: ist(1), start: "25:00", minutes: 45, topic: "Bad time" }));
     await assert.rejects(changeLearning(asha, { operation: "plan-add", day: ist(1), start: "18:00", minutes: 5, topic: "Too short" }));
+    const revisionGoal = await changeLearning(asha, { operation: "goal-add", title: "Revise circuits" });
+    const revision = { operation: "plan-add", day: ist(1), start: "18:30", minutes: 60, topic: "Practice circuits", goal: revisionGoal };
+    await assert.rejects(changeLearning(neel, revision), /unavailable/);
+    await assert.rejects(changeLearning(as("tenant", "student", fixtures.otherInstitution), revision), /unavailable/);
+    const revisionBlock = await changeLearning(asha, revision);
+    assert.equal((await myLearning(asha))!.plan.find(b => b.id === revisionBlock)?.goal, "Revise circuits");
+    await changeLearning(asha, { operation: "plan-remove", block: revisionBlock });
+    await changeLearning(asha, { operation: "goal-done", goal: revisionGoal });
+    await assert.rejects(changeLearning(asha, revision), /unavailable/);
     const block = await changeLearning(asha, { operation: "plan-add", day: ist(1), start: "18:30", minutes: 60, topic: "Network analysis problems" });
     await changeLearning(asha, { operation: "plan-add", day: ist(0), start: "07:15", minutes: 30, topic: "Flashcards" });
     assert.deepEqual((await myLearning(asha))!.plan.map(b => [b.start, b.topic, b.done]), [["07:15", "Flashcards", false], ["18:30", "Network analysis problems", false]]);

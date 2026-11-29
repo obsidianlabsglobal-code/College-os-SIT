@@ -5,7 +5,7 @@ import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { outcomesAction } from "../actions/outcomes";
 import { account, scope, workspaceQuery } from "../../lib/scope";
-import { ATTAIN_PERCENT, courseOutcomes, myOutcomeEvidence, offeringAttainment, outcomeChoices, programmeAttainment, programmeOutcomes } from "../../lib/outcomes";
+import { ATTAIN_PERCENT, correctiveActions, correctiveOwners, courseOutcomes, myOutcomeEvidence, offeringAttainment, outcomeChoices, programmeAttainment, programmeOutcomes } from "../../lib/outcomes";
 
 const rule = `A student attains an outcome when their published marks on its tagged assessments reach ${ATTAIN_PERCENT}% of the available marks. Level 3 when at least 70% of assessed students attain it, 2 at 60%, 1 at 50%, otherwise 0. Programme outcome levels are mapping-weighted means. Unpublished marks never count.`;
 
@@ -27,7 +27,9 @@ export default async function Outcomes({ searchParams }: { searchParams: Promise
   }
   const [outcomes, pos, choices] = await Promise.all([courseOutcomes(current), programmeOutcomes(current), outcomeChoices(current)]);
   const chosen = choices.offerings.find(o => o.id === params.offering) ?? choices.offerings[0];
-  const [attainment, poLevels] = chosen ? await Promise.all([offeringAttainment(current, chosen.id), programmeAttainment(current, chosen.id)]) : [null, null];
+  const [attainment, poLevels, corrective, owners] = chosen ? await Promise.all([offeringAttainment(current, chosen.id), programmeAttainment(current, chosen.id),
+    correctiveActions(current, chosen.id), correctiveOwners(current, chosen.id)]) : [null, null, null, []];
+  const actionState = { open: "Open", done: "Done", dropped: "Dropped" };
   if (!["faculty", "hod", "admin", "principal"].includes(current.role)) notFound();
   const courses = [...new Map(choices.offerings.map(o => [o.course_id, o.label.split(" · ")[0]])).entries()];
   return <Chrome user={user} current={current} section="/outcomes">
@@ -89,6 +91,24 @@ export default async function Outcomes({ searchParams }: { searchParams: Promise
         {attainment.some(r => r.level < 2) && <p className="meta">Needs support: {attainment.filter(r => r.level < 2).map(r => r.code).join(", ")}.</p>}
         {poLevels && poLevels.length > 0 && <p className="meta">Programme outcomes: {poLevels.map(p => `${p.code} ${p.level}`).join(" · ")}</p>}
       </> : <p>No published marks on tagged assessments yet.</p>}
+      <section className="stack" aria-labelledby="corrective-title">
+        <h3 id="corrective-title">Corrective actions</h3>
+        <p className="meta">Raised by the department head on outcomes below level 2. The owner reports progress and closes each one on Improvement actions.</p>
+        {corrective?.length ? <ul className="items">{corrective.map(a => <li key={a.id} className="stack">
+          <div className="row spread"><strong>{a.code} · {a.title}</strong>
+            <span className={a.overdue ? "tag tag-attention" : "tag"}>{a.overdue ? "Overdue" : actionState[a.state]}{a.state === "open" && ` · ${a.progress}%`}</span></div>
+          <span className="meta">{a.owner} · due {a.due_on} · raised at level {a.level_raised} ({a.percent_raised}% attained) · now level {attainment?.find(r => r.outcome_id === a.outcome_id)?.level ?? "—"} · {a.measure}</span>
+        </li>)}</ul> : <p>No corrective actions for this course yet.</p>}
+        {current.role === "hod" && owners.length > 0 && attainment?.filter(r => r.level < 2).map(r => <details key={r.outcome_id}><summary>Raise a corrective action for {r.code}</summary>
+          <ActionForm action={outcomesAction} context={current} operation="corrective" label={`Raise action for ${r.code}`}>
+            <input type="hidden" name="offering" value={chosen.id} /><input type="hidden" name="outcome" value={r.outcome_id} />
+            <label>Action<input name="title" required maxLength={160} /></label>
+            <label>How success is measured<input name="measure" required maxLength={500} /></label>
+            <label>Owner<select name="owner" required defaultValue="">{[<option key="" value="" disabled>Choose</option>, ...owners.map(o =>
+              <option key={o.id} value={o.id}>{o.id === current.account ? `${o.name} (you)` : o.name}</option>)]}</select></label>
+            <label>Due<input name="due" type="date" required /></label>
+          </ActionForm></details>)}
+      </section>
     </section>}
   </Chrome>;
 }

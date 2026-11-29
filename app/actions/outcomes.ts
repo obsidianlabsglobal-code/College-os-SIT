@@ -3,12 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
-import { addProgrammeOutcome, decideCourseOutcome, proposeCourseOutcome, tagAssessment } from "../../lib/outcomes";
+import { addProgrammeOutcome, decideCourseOutcome, proposeCourseOutcome, raiseCorrectiveAction, tagAssessment } from "../../lib/outcomes";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
 
 const messages: Record<string, string> = { programme: "Programme outcome added.", propose: "Sent to the department head.", decide: "Decision recorded.",
-  tag: "Assessment tagged.", untag: "Tag removed." };
+  tag: "Assessment tagged.", untag: "Tag removed.", corrective: "Corrective action raised. The owner reports progress on Improvement actions." };
 
 export async function outcomesAction(_state: ActionState, form: FormData): Promise<ActionState> {
   const current = await scope(form.get("institution"), form.get("role"));
@@ -20,6 +20,8 @@ export async function outcomesAction(_state: ActionState, form: FormData): Promi
       mapping: form.getAll("po").map(String).filter(po => form.get(`level:${po}`)).map(po => ({ outcome: po, level: form.get(`level:${po}`) })) });
     else if (operation === "decide") await decideCourseOutcome(current, { outcome: value("outcome"), decision: value("decision"), reason: value("reason") });
     else if (operation === "tag" || operation === "untag") await tagAssessment(current, { assignment: value("assignment"), outcome: value("outcome"), tagged: operation === "tag" });
+    else if (operation === "corrective") await raiseCorrectiveAction(current, { offering: value("offering"), outcome: value("outcome"), title: value("title"),
+      measure: value("measure"), owner: value("owner"), due: value("due") });
     else return { error: "This action is unavailable." };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };

@@ -1,7 +1,7 @@
 import { PageHeader } from "../page-header";
 import Link from "next/link";
 import { account, scope, workspaces, workspaceQuery } from "../../lib/scope";
-import { notices, noticeTargets } from "../../lib/connected";
+import { noticeBuildings, notices, noticeTargets } from "../../lib/connected";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { connected } from "../actions/connected";
@@ -10,7 +10,7 @@ export default async function Notices({ searchParams }: { searchParams: Promise<
   const [selection,user] = await Promise.all([searchParams,account()]);
   const current = await scope(selection.institution,selection.role);
   const filter = selection.filter === "published" || selection.filter === "draft" ? selection.filter : "all";
-  const [records,targets,options] = await Promise.all([notices(current,filter),noticeTargets(current),workspaces(user.id)]);
+  const [records,targets,options,buildings] = await Promise.all([notices(current,filter),noticeTargets(current),workspaces(user.id),noticeBuildings(current)]);
   const timezone = options.find(option => option.id === current.institution)?.timezone ?? "UTC";
   const query = workspaceQuery(current);
   const canDraft = current.role === "admin" || targets.length > 0;
@@ -36,7 +36,10 @@ export default async function Notices({ searchParams }: { searchParams: Promise<
       {canDraft && <section className="panel">
         <h2>Create notice</h2>
         <ActionForm action={connected} context={current} label="Save notice draft" operation="draft-notice">
-          {current.role === "admin" ? <p className="meta">Audience · Entire institution</p> : <label>Audience<select name="target" required>
+          {current.role === "admin" ? <label>Audience<select name="building" defaultValue="">
+            <option value="">Entire institution</option>
+            {buildings.map(name => <option key={name} value={name}>Only people using {name}</option>)}
+          </select><span className="meta">A building notice must be a maintenance or closure notice. It reaches people with a class or an approved booking there in the next 14 days.</span></label> : <label>Audience<select name="target" required>
             {targets.map(target => <option key={target.id} value={target.id}>{target.name}</option>)}
           </select></label>}
           <label>Title<input name="title" required maxLength={160} /></label>

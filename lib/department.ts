@@ -1,5 +1,7 @@
 import { db } from "./db";
 import type { Scope } from "./scope";
+import { attendancePolicyInForce } from "./policies";
+import { ATTAIN_PERCENT } from "./outcomes";
 
 // Department and leadership read models. Every query re-checks the caller's active post in SQL, so a revoked HOD,
 // principal or faculty membership returns nothing even with a stale session. Counts come from records only.
@@ -161,46 +163,71 @@ export async function cohortProgress(scope: Scope) {
     GROUP BY t.id,t.name,s.id,s.name ORDER BY t.name,s.name`, [scope.institution, scope.account])).rows;
 }
 
-export type Compliance = { offering: string; measured: number; below: number; policy: string; version: number; threshold: number };
-/** DH-009: per section, how many students with recorded classes are below the latest approved attendance policy minimum.
- * Uses each class's latest attendance revision. Empty when no attendance policy has been approved. */
+// DH-009 / LE-018: each active student's rate per course, counted exactly as SA-007 eligibility counts it: conducted classes, each
+// class's latest attendance revision, absences inside an HOD-approved exception left out. NULL when every recorded class is excused.
+const studentRates = `rates AS (SELECT cs.offering_id,m.student_id,count(*) FILTER (WHERE m.status='present') AS present,
+      count(*) FILTER (WHERE NOT (m.status='absent' AND EXISTS (SELECT 1 FROM attendance_exception e WHERE e.institution_id=m.institution_id
+        AND e.student_id=m.student_id AND e.state='approved' AND (lower(cs.slot) AT TIME ZONE 'Asia/Kolkata')::date BETWEEN e.starts_on AND e.ends_on))) AS counted
+    FROM class_session cs JOIN class_attendance_mark m ON (m.institution_id,m.session_id)=(cs.institution_id,cs.id)
+    JOIN roster r ON (r.institution_id,r.offering_id,r.account_id)=(cs.institution_id,cs.offering_id,m.student_id) AND r.role='student' AND r.ended_at IS NULL
+    WHERE cs.institution_id=$1 AND cs.state='conducted'
+      AND m.revision=(SELECT max(revision) FROM class_attendance_revision v WHERE (v.institution_id,v.session_id)=(cs.institution_id,cs.id))
+    GROUP BY cs.offering_id,m.student_id),
+  rated AS (SELECT offering_id,student_id,CASE WHEN counted>0 THEN round(100.0*present/counted,1) END AS rate FROM rates),
+  pol AS (${attendancePolicyInForce})`;
+// The minimum for offering `o`: the policy's rule for the course's scheme, else its general minimum.
+const offeringMinimum = `LEFT JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id)
+  LEFT JOIN academic_scheme sc ON (sc.institution_id,sc.id)=(t.institution_id,t.scheme_id)
+  LEFT JOIN policy_scheme_threshold st ON (st.institution_id,st.policy_id,st.version,st.scheme_id)=(o.institution_id,pol.id,pol.version,t.scheme_id)`;
+
+export type Compliance = { offering: string; measured: number; below: number; policy: string; version: number; threshold: number;
+  scheme: string | null; scheme_rule: boolean };
+/** DH-009: per section, how many students with recorded classes are below the attendance minimum in force for that course,
+ * using the same policy, scheme minimum, exceptions and rounding as the student's eligibility. Empty when no policy is approved. */
 export async function sectionCompliance(scope: Scope) {
   if (scope.role !== "hod") return [];
-  return (await db.query<Compliance>(`WITH pol AS (
-      SELECT p.title,v.version,v.attendance_threshold AS threshold FROM policy p
-      JOIN policy_version v ON (v.institution_id,v.policy_id)=(p.institution_id,p.id) AND v.state='approved' AND v.attendance_threshold IS NOT NULL
-      WHERE p.institution_id=$1 AND p.kind='attendance' AND p.audience IN ('everyone','students') ORDER BY v.decided_at DESC LIMIT 1),
-    rates AS (SELECT cs.offering_id,m.student_id,100.0*count(*) FILTER (WHERE m.status='present')/count(*) AS rate
-      FROM class_session cs JOIN class_attendance_mark m ON (m.institution_id,m.session_id)=(cs.institution_id,cs.id)
-      JOIN roster r ON (r.institution_id,r.offering_id,r.account_id)=(cs.institution_id,cs.offering_id,m.student_id) AND r.role='student' AND r.ended_at IS NULL
-      WHERE cs.institution_id=$1 AND cs.state IN ('published','conducted')
-        AND m.revision=(SELECT max(revision) FROM class_attendance_revision v WHERE (v.institution_id,v.session_id)=(cs.institution_id,cs.id))
-      GROUP BY cs.offering_id,m.student_id)
-    SELECT r.offering_id AS offering,count(*)::int AS measured,count(*) FILTER (WHERE r.rate < pol.threshold)::int AS below,
-      pol.title AS policy,pol.version,pol.threshold
-    FROM rates r CROSS JOIN pol JOIN offering o ON (o.institution_id,o.id)=($1,r.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
-    WHERE c.department_id IN (${hodDepartments}) GROUP BY r.offering_id,pol.title,pol.version,pol.threshold`, [scope.institution, scope.account])).rows;
+  return (await db.query<Compliance>(`WITH ${studentRates}
+    SELECT r.offering_id AS offering,count(*)::int AS measured,count(*) FILTER (WHERE r.rate < coalesce(st.threshold,pol.threshold))::int AS below,
+      pol.title AS policy,pol.version,coalesce(st.threshold,pol.threshold) AS threshold,sc.name AS scheme,(st.threshold IS NOT NULL) AS scheme_rule
+    FROM rated r CROSS JOIN pol JOIN offering o ON (o.institution_id,o.id)=($1,r.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+    ${offeringMinimum}
+    WHERE c.department_id IN (${hodDepartments})
+    GROUP BY r.offering_id,pol.title,pol.version,pol.threshold,st.threshold,sc.name`, [scope.institution, scope.account])).rows;
 }
 
-/** LE-018: compare a proposed attendance minimum with the approved one, per section, on the same latest-record rates.
- * The assumption is explicit: rates so far, with no future classes or leave exceptions. Read-only. */
+/** LE-018: compare a proposed attendance minimum with the one in force, per section, on the same rates as eligibility.
+ * Assumptions, stated on the page: rates so far, no future classes; the proposal replaces every scheme minimum. Read-only. */
 export async function thresholdScenario(scope: Scope, proposed: number) {
   if (scope.role !== "principal" || !Number.isInteger(proposed) || proposed < 1 || proposed > 100) return null;
-  const { rows } = await db.query<{ course: string; section: string; measured: number; below_current: number | null; below_proposed: number; current: number | null }>(`WITH pol AS (
-      SELECT v.attendance_threshold AS threshold FROM policy p JOIN policy_version v ON (v.institution_id,v.policy_id)=(p.institution_id,p.id) AND v.state='approved'
-      WHERE p.institution_id=$1 AND p.kind='attendance' AND v.attendance_threshold IS NOT NULL ORDER BY v.decided_at DESC LIMIT 1),
-    rates AS (SELECT cs.offering_id,m.student_id,100.0*count(*) FILTER (WHERE m.status='present')/count(*) AS rate
-      FROM class_session cs JOIN class_attendance_mark m ON (m.institution_id,m.session_id)=(cs.institution_id,cs.id)
-      JOIN roster r ON (r.institution_id,r.offering_id,r.account_id)=(cs.institution_id,cs.offering_id,m.student_id) AND r.role='student' AND r.ended_at IS NULL
-      WHERE cs.institution_id=$1 AND cs.state IN ('published','conducted')
-        AND m.revision=(SELECT max(revision) FROM class_attendance_revision v WHERE (v.institution_id,v.session_id)=(cs.institution_id,cs.id))
-      GROUP BY cs.offering_id,m.student_id)
+  const { rows } = await db.query<{ course: string; section: string; measured: number; below_current: number | null; below_proposed: number; current: number | null;
+    scheme_rule: boolean }>(`WITH ${studentRates}
     SELECT c.name AS course,s.name AS section,count(*)::int AS measured,
-      (count(*) FILTER (WHERE r.rate < (SELECT threshold FROM pol)))::int AS below_current,
-      count(*) FILTER (WHERE r.rate < $3)::int AS below_proposed,(SELECT threshold FROM pol) AS current
-    FROM rates r JOIN offering o ON (o.institution_id,o.id)=($1,r.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+      (count(*) FILTER (WHERE r.rate < coalesce(st.threshold,pol.threshold)))::int AS below_current,
+      count(*) FILTER (WHERE r.rate < $3)::int AS below_proposed,max(coalesce(st.threshold,pol.threshold)) AS current,bool_or(st.threshold IS NOT NULL) AS scheme_rule
+    FROM rated r JOIN offering o ON (o.institution_id,o.id)=($1,r.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
     JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
+    LEFT JOIN pol ON true ${offeringMinimum}
     WHERE EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='principal' AND ended_at IS NULL)
     GROUP BY c.name,s.name ORDER BY c.name,s.name`, [scope.institution, scope.account, proposed]);
-  return rows.map(r => ({ ...r, below_current: r.current === null ? null : r.below_current }));
+  return rows.map(r => ({ ...r, below_current: r.current === null ? null : r.below_current, scheme_rule: Boolean(r.scheme_rule) }));
+}
+
+/** LE-018: a second decision — a proposed cut-off for extra academic support. Each student's mean of their latest published results
+ * per course, compared with the outcome attainment line (ATTAIN_PERCENT) and the proposed cut-off. Read-only, principal only. */
+export async function supportCutoffScenario(scope: Scope, proposed: number) {
+  if (scope.role !== "principal" || !Number.isInteger(proposed) || proposed < 1 || proposed > 100) return null;
+  return (await db.query<{ course: string; section: string; assessed: number; below_line: number; below_proposed: number }>(`WITH latest AS (
+      SELECT DISTINCT ON (g.submission_id) a.offering_id,sub.student_id,g.marks,a.max_marks FROM grade g
+      JOIN submission sub ON (sub.institution_id,sub.id)=(g.institution_id,g.submission_id)
+      JOIN assignment a ON (a.institution_id,a.id)=(sub.institution_id,sub.assignment_id)
+      WHERE g.institution_id=$1 AND g.published_at IS NOT NULL ORDER BY g.submission_id,g.revision DESC),
+    means AS (SELECT l.offering_id,l.student_id,100.0*sum(l.marks)/nullif(sum(l.max_marks),0) AS mean FROM latest l
+      JOIN roster r ON (r.institution_id,r.offering_id,r.account_id)=($1,l.offering_id,l.student_id) AND r.role='student' AND r.ended_at IS NULL
+      GROUP BY l.offering_id,l.student_id)
+    SELECT c.name AS course,s.name AS section,count(*)::int AS assessed,count(*) FILTER (WHERE m.mean < ${ATTAIN_PERCENT})::int AS below_line,
+      count(*) FILTER (WHERE m.mean < $3)::int AS below_proposed
+    FROM means m JOIN offering o ON (o.institution_id,o.id)=($1,m.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+    JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
+    WHERE m.mean IS NOT NULL AND EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='principal' AND ended_at IS NULL)
+    GROUP BY c.name,s.name ORDER BY c.name,s.name`, [scope.institution, scope.account, proposed])).rows;
 }

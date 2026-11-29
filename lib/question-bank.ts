@@ -4,20 +4,26 @@ import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 
 // FC-009: a teacher's versioned question bank, private or shared with a department they teach in.
-// FC-008 slice: compose a draft assignment from selected questions; the draft cites each question's version.
+// FC-008: each version names the approved course outcomes it assesses; a composed draft cites each question's version and
+// outcomes, states marks per outcome, and is tagged with the outcomes of its own course so attainment (FC-014) uses it.
 const unavailable = () => new WorkflowError("This action is unavailable.");
 const teachesIn = `SELECT DISTINCT c.department_id FROM roster r JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id)
   JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
   JOIN membership m ON m.institution_id=r.institution_id AND m.account_id=r.account_id AND m.role='faculty' AND m.ended_at IS NULL
   WHERE r.institution_id=$1 AND r.account_id=$2 AND r.role='faculty' AND r.ended_at IS NULL`;
 
+export type QuestionOutcome = { id: string; code: string; course_id: string; course: string };
 export type BankQuestion = { id: string; topic: string; visibility: "private" | "department"; owner: string; mine: boolean; department: string;
-  version: number; prompt: string; marks: number };
+  version: number; prompt: string; marks: number; outcomes: QuestionOutcome[] };
 
 /** Own questions, and department-shared questions in departments the caller currently teaches in. */
 export async function bankQuestions(scope: Scope) {
   if (scope.role !== "faculty") return [];
-  return (await db.query<BankQuestion>(`SELECT q.id,q.topic,q.visibility,u.name AS owner,q.owner_id=$2 AS mine,d.name AS department,v.version,v.prompt,v.marks
+  return (await db.query<BankQuestion>(`SELECT q.id,q.topic,q.visibility,u.name AS owner,q.owner_id=$2 AS mine,d.name AS department,v.version,v.prompt,v.marks,
+      (SELECT coalesce(json_agg(json_build_object('id',k.id,'code',k.code,'course_id',k.course_id,'course',c.name) ORDER BY c.name,k.code),'[]')
+        FROM bank_question_outcome t JOIN course_outcome k ON (k.institution_id,k.id)=(t.institution_id,t.course_outcome_id)
+        JOIN course c ON (c.institution_id,c.id)=(k.institution_id,k.course_id)
+        WHERE (t.institution_id,t.question_id,t.version)=(q.institution_id,q.id,v.version)) AS outcomes
     FROM bank_question q JOIN "user" u ON u.id=q.owner_id JOIN department d ON (d.institution_id,d.id)=(q.institution_id,q.department_id)
     JOIN LATERAL (SELECT version,prompt,marks FROM bank_question_version x WHERE (x.institution_id,x.question_id)=(q.institution_id,q.id) ORDER BY version DESC LIMIT 1) v ON true
     WHERE q.institution_id=$1 AND q.department_id IN (${teachesIn}) AND (q.owner_id=$2 OR q.visibility='department')
@@ -31,7 +37,8 @@ export async function bankDepartments(scope: Scope) {
 }
 
 const saveInput = z.object({ question: z.uuid().optional(), department: z.uuid().optional(), topic: z.string().trim().min(1).max(120).optional(),
-  visibility: z.enum(["private", "department"]).optional(), prompt: z.string().trim().min(1).max(4000), marks: z.coerce.number().int().min(1).max(100) });
+  visibility: z.enum(["private", "department"]).optional(), prompt: z.string().trim().min(1).max(4000), marks: z.coerce.number().int().min(1).max(100),
+  outcomes: z.array(z.uuid()).max(10).default([]) });
 /** Create a question, or add a new version of one you own. Earlier versions stay as they were. */
 export function saveQuestion(scope: Scope, raw: unknown) {
   const input = saveInput.parse(raw);
@@ -54,6 +61,18 @@ export function saveQuestion(scope: Scope, raw: unknown) {
     const { rows: [v] } = await client.query<{ version: number }>(`INSERT INTO bank_question_version (institution_id,question_id,version,prompt,marks)
       SELECT $1,$2,coalesce(max(version),0)+1,$3,$4 FROM bank_question_version WHERE institution_id=$1 AND question_id=$2 RETURNING version`,
     [scope.institution, id, input.prompt, input.marks]);
+    const outcomes = [...new Set(input.outcomes)];
+    if (outcomes.length) {
+      // Approved outcomes of a course in the question's department that the author currently teaches.
+      const { rowCount } = await client.query(`INSERT INTO bank_question_outcome (institution_id,question_id,version,course_outcome_id)
+        SELECT k.institution_id,q.id,$4,k.id FROM bank_question q JOIN course_outcome k ON k.institution_id=q.institution_id AND k.state='approved'
+        JOIN course c ON (c.institution_id,c.id)=(k.institution_id,k.course_id) AND c.department_id=q.department_id
+        WHERE q.institution_id=$1 AND q.id=$3 AND k.id=ANY($5::uuid[]) AND EXISTS (SELECT 1 FROM offering xo
+          JOIN roster xr ON (xr.institution_id,xr.offering_id)=(xo.institution_id,xo.id)
+          WHERE xo.institution_id=$1 AND xo.course_id=k.course_id AND xr.account_id=$2 AND xr.role='faculty' AND xr.ended_at IS NULL)`,
+      [scope.institution, scope.account, id, v.version, outcomes]);
+      if (rowCount !== outcomes.length) throw new WorkflowError("Choose approved outcomes of a course you teach in this question’s department.");
+    }
     await audit(client, scope, id!, "question.saved", v.version);
     return { question: id!, version: v.version };
   });
@@ -66,9 +85,18 @@ export async function composeAssessment(scope: Scope, raw: unknown) {
   const visible = new Map((await bankQuestions(scope)).map(q => [q.id, q]));
   const chosen = [...new Set(input.questions)].map(id => visible.get(id));
   if (chosen.some(q => !q)) throw new WorkflowError("Choose questions from your bank or your department’s shared bank.");
-  const description = chosen.map((q, n) => `${n + 1}. ${q!.prompt} (${q!.marks} marks · bank: ${q!.topic} v${q!.version})`).join("\n\n");
+  // Outcomes count only when they belong to the chosen offering's course; createAssignment re-checks they are still approved.
+  const { rows: [course] } = await db.query<{ course_id: string }>("SELECT course_id FROM offering WHERE institution_id=$1 AND id=$2", [scope.institution, input.offering]);
+  const own = (q: BankQuestion) => q.outcomes.filter(o => o.course_id === course?.course_id);
+  const coverage = new Map<string, number>();
+  for (const q of chosen) for (const o of own(q!)) coverage.set(o.code, (coverage.get(o.code) ?? 0) + q!.marks);
+  const unaligned = chosen.filter(q => !own(q!).length).reduce((sum, q) => sum + q!.marks, 0);
+  const summary = [...[...coverage].sort(([a], [b]) => a.localeCompare(b)).map(([code, marks]) => `${code} ${marks} marks`),
+    ...(unaligned ? [`not aligned to an outcome ${unaligned} marks`] : [])].join(" · ");
+  const description = [...chosen.map((q, n) => `${n + 1}. ${q!.prompt} (${q!.marks} marks · bank: ${q!.topic} v${q!.version}${own(q!).length ? ` · ${own(q!).map(o => o.code).join(", ")}` : ""})`),
+    `Outcome coverage: ${summary}`].join("\n\n");
   return createAssignment(scope, { offering: input.offering, title: input.title, description, deadline: input.deadline,
-    marks: chosen.reduce((sum, q) => sum + q!.marks, 0), file: null });
+    marks: chosen.reduce((sum, q) => sum + q!.marks, 0), file: null, outcomes: [...new Set(chosen.flatMap(q => own(q!).map(o => o.id)))] });
 }
 
 export type LadderQuestion = { id: string; department_id: string; topic: string; version: number; prompt: string; marks: number };

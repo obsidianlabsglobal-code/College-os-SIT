@@ -3,14 +3,17 @@ import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { planningAction } from "../actions/planning";
 import { account, scope, workspaceQuery } from "../../lib/scope";
-import { policyVersions, publishedPolicies } from "../../lib/policies";
+import { policyVersions, publishedPolicies, type SchemeRule } from "../../lib/policies";
+import { institutionCatalog } from "../../lib/institution";
 
+const schemeText = (rules: SchemeRule[]) => rules.map(r => ` · ${r.scheme} ${r.threshold}%`).join("");
 const kindLabel = { general: "General", attendance: "Attendance", service: "Office service", integrity: "Academic integrity" };
 
 export default async function Policies({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
-  const [published, versions] = await Promise.all([publishedPolicies(current), policyVersions(current)]);
+  const [published, versions, catalog] = await Promise.all([publishedPolicies(current), policyVersions(current),
+    current.role === "admin" ? institutionCatalog(current) : null]);
   const query = workspaceQuery(current);
   const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   const drafts = versions.filter(v => v.state === "draft");
@@ -21,7 +24,7 @@ export default async function Policies({ searchParams }: { searchParams: Promise
       <h2 id="decide-title">Awaiting your approval</h2>
       {drafts.map(d => <article key={`${d.policy_id}:${d.version}`} aria-label={`${d.title} version ${d.version}`} className="stack">
         <h3>{d.title} · version {d.version}</h3>
-        <p className="meta">{kindLabel[d.kind]} · drafted by {d.drafted_by}{d.attendance_threshold !== null && ` · minimum attendance ${d.attendance_threshold}%`}</p>
+        <p className="meta">{kindLabel[d.kind]} · drafted by {d.drafted_by}{d.attendance_threshold !== null && ` · minimum attendance ${d.attendance_threshold}%`}{schemeText(d.scheme_rules)}</p>
         <p style={{ whiteSpace: "pre-wrap" }}>{d.body}</p>
         <ActionForm action={planningAction} context={current} operation="policy-decide" label="Record policy decision">
           <input type="hidden" name="policy" value={d.policy_id} /><input type="hidden" name="version" value={d.version} />
@@ -41,6 +44,10 @@ export default async function Policies({ searchParams }: { searchParams: Promise
         <label>Type (new policy)<select name="kind" defaultValue="general">{Object.entries(kindLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         <label>Audience (new policy)<select name="audience" defaultValue="everyone"><option value="everyone">Everyone</option><option value="staff">Staff</option><option value="students">Students</option></select></label>
         <label>Minimum attendance % (attendance policies)<input name="threshold" type="number" min={1} max={100} /></label>
+        {catalog && catalog.schemes.length > 0 && <fieldset className="stack"><legend>Scheme minimums (optional, attendance policies)</legend>
+          <p className="meta">Leave empty to use the general minimum for that scheme.</p>
+          {catalog.schemes.map(sc => <label key={sc.id}>{sc.name} minimum %<input name={`scheme-threshold:${sc.id}`} type="number" min={1} max={100} /></label>)}
+        </fieldset>}
         <label>Text<textarea name="body" required maxLength={20000} rows={6} /></label>
       </ActionForm>
       {versions.length > 0 && <ul className="items">{versions.map(v => <li key={`${v.policy_id}:${v.version}`} className="meta">
@@ -50,7 +57,7 @@ export default async function Policies({ searchParams }: { searchParams: Promise
       <h2 id="published-title">In force</h2>
       {published.length ? published.map(p => <article key={p.id} aria-label={p.title} className="stack">
         <div className="row spread"><h3>{p.title}</h3><span className="tag">{kindLabel[p.kind]} · v{p.version}</span></div>
-        <p className="meta">Approved {when.format(p.approved_at)}{p.attendance_threshold !== null && ` · minimum attendance ${p.attendance_threshold}%`}</p>
+        <p className="meta">Approved {when.format(p.approved_at)}{p.attendance_threshold !== null && ` · minimum attendance ${p.attendance_threshold}%`}{schemeText(p.scheme_rules)}</p>
         <p style={{ whiteSpace: "pre-wrap" }}>{p.body}</p>
       </article>) : <p>No policies are published yet.</p>}
     </section>

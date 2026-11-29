@@ -4,22 +4,25 @@ import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { caseAction } from "../actions/cases";
 import { account, scope, workspaceQuery } from "../../lib/scope";
-import { caseKinds, coordinatorRole, caseStaff, cases, caseSummary, integrityPolicy, studentDepartments, supportStudents, type CaseKind } from "../../lib/cases";
+import { caseKinds, coordinatorRole, caseStaff, cases, caseSummary, integrityPolicy, responsePolicy, studentDepartments, supportStudents, type CaseKind } from "../../lib/cases";
 import { assessmentHistory } from "../../lib/assignments";
 
+// OP-016: plain-language names for the recorded steps on a repair or safety report.
+const stepLabel: Record<string, string> = { "case.opened": "Reported", "case.assigned": "Owner assigned", "case.started": "Work started", "case.noted": "Note added",
+  "case.closed": "Outcome recorded", "case.reopened": "Reopened", "case.confirmed": "Confirmed fixed" };
 const stateLabel = { open: "Open", in_progress: "In progress", resolved: "Resolved", declined: "Declined" };
 const kindLabel: Record<CaseKind, string> = { support: "Student support", grievance: "Grievances", facility: "Repairs", integrity: "Integrity appeals", department: "Department requests", representation: "Student representation", letter: "Letters", transport_incident: "Transport incidents", lost_and_found: "Lost and found", safety: "Safety incidents" };
 const about: Record<CaseKind, string> = {
   support: "Academic support coordinated by the department head. Students do not see these cases.",
   grievance: "Confidential complaints to the administrative office. Grievances open for more than 7 days are visible to the principal by title only.",
-  facility: "Repairs reported to the office. Whoever reported a repair can reopen it within 14 days if it is not fixed.",
+  facility: "Repairs reported to the office. Whoever reported a repair confirms it is fixed, or reopens it within 14 days if it is not.",
   integrity: "Confidential appeals about an assessment, tied to the published integrity policy version. Reviewed in the course’s department.",
   department: "Requests to a department where you study, routed by its head to an accountable teacher.",
   representation: "Issues raised for students generally. Every current student can read them and add support; the office owns the response.",
   letter: "Leave and permission letters submitted to the office. Only you and the office can read them; draft one from Letter drafts.",
   transport_incident: "Problems on a bus or at a stop, reported to the transport office. Only you and the transport office can read your report.",
   lost_and_found: "Items lost or found on college transport. Only you and the transport office can read your report.",
-  safety: "Injuries, hazards and near misses on campus, reported to the office. The principal can read them; reports nobody has taken up within 24 hours are flagged. In an emergency, call for help first.",
+  safety: "Injuries, hazards and near misses on campus, reported to the office. The principal can read them; reports nobody has taken up within the response window are flagged. In an emergency, call for help first.",
 };
 
 export default async function Cases({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -27,8 +30,9 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
   const current = await scope(params.institution, params.role);
   const kinds = caseKinds[current.role];
   const kind = kinds.find(k => k === params.kind) ?? kinds[0];
-  const [rows, summary, staff, students, departments, policy, assessments] = await Promise.all([cases(current, kind), caseSummary(current, kind),
-    caseStaff(current, kind), supportStudents(current), studentDepartments(current), integrityPolicy(current), assessmentHistory(current)]);
+  const [rows, summary, staff, students, departments, policy, assessments, response] = await Promise.all([cases(current, kind), caseSummary(current, kind),
+    caseStaff(current, kind), supportStudents(current), studentDepartments(current), integrityPolicy(current), assessmentHistory(current),
+    kind === "safety" ? responsePolicy(current) : null]);
   const query = workspaceQuery(current);
   const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   const coordinator = current.role === coordinatorRole(kind);
@@ -44,6 +48,23 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
         <div><dt>Closed · 90 days</dt><dd>{summary.closed_90d}</dd></div>
         <div><dt>Median time to close</dt><dd>{summary.median_hours === null ? "—" : `${summary.median_hours} h`}</dd></div>
       </dl>
+    </section>}
+    {response && <section className="panel stack" aria-labelledby="response-title">
+      <h2 id="response-title">Response window</h2>
+      <p>A safety report with no owner after <strong>{response.escalate_hours} {response.escalate_hours === 1 ? "hour" : "hours"}</strong> is flagged, and the office and the principal are told.
+        {response.approved_by && response.approved_at && ` Approved by ${response.approved_by} on ${when.format(response.approved_at)}.`}</p>
+      {response.proposed_hours !== null && <p className="meta">Proposed by {response.proposer}: {response.proposed_hours} hours. Reason: {response.proposed_reason}</p>}
+      {current.role === "principal" && response.proposed_hours !== null && <div className="row">
+        <ActionForm action={caseAction} context={current} operation="decide-window" label="Approve new window">
+          <input type="hidden" name="decision" value="approved" /><input type="hidden" name="revision" value={response.revision} /></ActionForm>
+        <ActionForm action={caseAction} context={current} operation="decide-window" label="Keep current window" secondary>
+          <input type="hidden" name="decision" value="declined" /><input type="hidden" name="revision" value={response.revision} /></ActionForm>
+      </div>}
+      {current.role === "admin" && <details><summary>Propose a different window</summary>
+        <ActionForm action={caseAction} context={current} operation="propose-window" label="Send to the principal">
+          <label>Hours before a report is flagged<input name="hours" type="number" min={1} max={168} required defaultValue={response.escalate_hours} /></label>
+          <label>Reason<textarea name="reason" required maxLength={500} /></label>
+        </ActionForm></details>}
     </section>}
     {canOpen && <section className="panel stack" aria-labelledby="open-title">
       <h2 id="open-title">{{ support: "Open a support case", grievance: "Raise a grievance", facility: "Report a repair", integrity: "Appeal an integrity decision", department: "Request from a department", representation: "Raise an issue for students", letter: "", transport_incident: "Report a transport incident", lost_and_found: "Report a lost or found item", safety: "Report a safety incident" }[kind]}</h2>
@@ -64,7 +85,8 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
       <h2 id="cases-title">{kindLabel[kind]}</h2>
       {rows.length ? <ul className="items">{rows.map(row => <li key={row.id}>
         <article aria-label={row.title} className="stack">
-          <div className="row spread"><h3>{row.title}</h3><span className={row.state === "open" ? "tag tag-attention" : "tag"}>{stateLabel[row.state]}{row.escalated && " · escalated"}{row.reopened > 0 && ` · reopened ×${row.reopened}`}</span></div>
+          <div className="row spread"><h3>{row.title}</h3><span className={row.state === "open" ? "tag tag-attention" : "tag"}>{stateLabel[row.state]}{row.escalated && " · escalated"}{row.reopened > 0 && ` · reopened ×${row.reopened}`}{row.confirmed_at && " · confirmed fixed"}</span></div>
+          {current.role !== "student" && !row.owner_current && (row.state === "open" || row.state === "in_progress") && <p className="tag tag-attention">The owner is no longer on the staff. Reassign this case.</p>}
           <p className="meta">{current.role !== "student" && row.opened_by !== current.account && row.opener !== row.subject ? `${row.subject} · ` : ""}{current.role !== "student" ? `Opened by ${row.opener} · ` : ""}{row.department && `${row.department} · `}Opened {when.format(row.created_at)}
             {current.role !== "student" && ` · ${row.assignee ? `Owner ${row.assignee}` : "No owner"}`}</p>
           {(row.policy || row.assignment) && <p className="meta">{row.assignment && `Assessment: ${row.assignment}`}{row.policy && ` · Policy: ${row.policy}`}</p>}
@@ -90,9 +112,13 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
               <label>Outcome<select name="outcome" required defaultValue="resolved"><option value="resolved">Resolved</option><option value="declined">Declined</option></select></label>
               <label>Reason<textarea name="reason" required maxLength={1000} /></label>
             </ActionForm></details>}
-          {kind === "facility" && row.state === "resolved" && row.opened_by === current.account && <details><summary>Not fixed? Reopen</summary>
+          {kind === "facility" && row.state === "resolved" && row.opened_by === current.account && !row.confirmed_at &&
+            <ActionForm action={caseAction} context={current} operation="confirm" label="Confirm it is fixed"><input type="hidden" name="case" value={row.id} /></ActionForm>}
+          {kind === "facility" && row.state === "resolved" && row.opened_by === current.account && !row.confirmed_at && <details><summary>Not fixed? Reopen</summary>
             <ActionForm action={caseAction} context={current} operation="reopen" label="Reopen repair">
               <input type="hidden" name="case" value={row.id} /><label>What is still wrong<textarea name="reason" required maxLength={2000} /></label></ActionForm></details>}
+          {row.history.length > 0 && <details><summary>History</summary><ol className="items">{row.history.map((h, n) => <li key={n} className="meta">
+            {when.format(new Date(h.at))} · {stepLabel[h.action] ?? "Updated"}{h.actor ? ` · ${h.actor}` : ""}</li>)}</ol></details>}
         </article>
       </li>)}</ul> : <p>No cases.</p>}
     </section>

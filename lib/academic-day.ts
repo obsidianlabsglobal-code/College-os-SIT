@@ -3,6 +3,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { batchVisible } from "./lab-batches";
 
 const id = z.uuid();
 const wallTime = z.iso.datetime({ local:true, precision:-1 }).refine(value=>!value.endsWith("Z"),"Use institutional local time.");
@@ -10,7 +11,7 @@ const revision = z.number().int().min(0).max(2147483646);
 const reason = z.string().trim().min(1,"Enter a reason.").max(500);
 const status = z.enum(["present","absent"]);
 const command = z.discriminatedUnion("operation",[
-  z.object({operation:z.literal("draft"),offering:id,faculty:z.string().min(1).max(100),room:id,start:wallTime,end:wallTime,weeks:z.number().int().min(1).max(16)}),
+  z.object({operation:z.literal("draft"),offering:id,faculty:z.string().min(1).max(100),room:id,start:wallTime,end:wallTime,weeks:z.number().int().min(1).max(16),batch:id.optional()}),
   z.object({operation:z.literal("publish"),session:id,revision}),
   z.object({operation:z.literal("cancel"),session:id,revision,reason}),
   z.object({operation:z.literal("move"),session:id,revision,reason,start:wallTime,end:wallTime}),
@@ -26,7 +27,7 @@ const roster = `EXISTS (SELECT 1 FROM roster r WHERE (r.institution_id,r.offerin
 const readable = `${membership("s")} AND ($3='admin' OR (s.state<>'draft' AND (
   ($3='hod' AND EXISTS (SELECT 1 FROM membership h WHERE h.institution_id=s.institution_id
     AND h.account_id=$2 AND h.role='hod' AND h.ended_at IS NULL AND h.department_id=c.department_id))
-  OR (${roster} AND ($3='student' OR ($3='faculty' AND s.faculty_id=$2))))))`;
+  OR (${roster} AND (($3='student' AND ${batchVisible("s","$2")}) OR ($3='faculty' AND s.faculty_id=$2))))))`;
 
 type Session = {
   id:string; offering_id:string; section_id:string; room_id:string; faculty_id:string;
@@ -35,11 +36,12 @@ type Session = {
 };
 
 const sessionSelect = `SELECT s.id,s.offering_id,s.section_id,s.room_id,s.faculty_id,s.state,s.revision,s.series_id,s.change_reason,
-  lower(s.slot) AS start,upper(s.slot) AS finish,c.name AS course,sec.name AS section,room.name AS room,u.name AS teacher,
+  lower(s.slot) AS start,upper(s.slot) AS finish,c.name AS course,sec.name||coalesce(' · '||lb.name,'') AS section,room.name AS room,u.name AS teacher,
   mark.status AS attendance
   FROM class_session s JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id)
   JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
   JOIN section sec ON (sec.institution_id,sec.id)=(s.institution_id,s.section_id)
+  LEFT JOIN lab_batch lb ON (lb.institution_id,lb.id)=(s.institution_id,s.batch_id)
   JOIN campus_resource room ON (room.institution_id,room.id)=(s.institution_id,s.room_id)
   JOIN "user" u ON u.id=s.faculty_id
   LEFT JOIN LATERAL (
@@ -167,6 +169,7 @@ async function roll(client:Pick<PoolClient,"query">,scope:Scope,session:string,o
     WHERE r.institution_id=$1 AND r.offering_id=$4 AND r.role='student' AND ${faculty}
       AND ((r.ended_at IS NULL AND m.ended_at IS NULL) OR mark.status IS NOT NULL)
       AND (mark.status IS NOT NULL OR NOT EXISTS (SELECT 1 FROM class_attendance_revision WHERE institution_id=$1 AND session_id=$2))
+      AND (mark.status IS NOT NULL OR EXISTS (SELECT 1 FROM class_session bs WHERE bs.institution_id=$1 AND bs.id=$2 AND ${batchVisible("bs","r.account_id")}))
     ORDER BY u.name,u.id ${lock ? "FOR SHARE OF r,m" : ""}`,[scope.institution,session,scope.account,offering]);
   return rows;
 }
@@ -240,14 +243,19 @@ export async function changeClass(scope:Scope,raw:unknown) {
       if (input.operation==="draft") {
         await lockFaculty(client,institution,input.offering,input.faculty);
         const ranges = await scheduleSlots(client,institution,input.start,input.end,input.weeks);
+        if (input.batch && !(await client.query(`SELECT 1 FROM lab_batch b JOIN offering o ON (o.institution_id,o.section_id)=(b.institution_id,b.section_id)
+          WHERE b.institution_id=$1 AND b.id=$2 AND o.id=$3`,[institution,input.batch,input.offering])).rowCount) {
+          throw new WorkflowError("Choose a lab batch of this course’s section.");
+        }
         const {rows} = await client.query<{id:string}>(`
           WITH series AS (SELECT gen_random_uuid() AS id)
-          INSERT INTO class_session (institution_id,series_id,offering_id,section_id,faculty_id,room_id,slot,created_by)
-          SELECT o.institution_id,series.id,o.id,o.section_id,$3,room.id,slot,$5
+          INSERT INTO class_session (institution_id,series_id,offering_id,section_id,faculty_id,room_id,slot,created_by,batch_id,batch_number)
+          SELECT o.institution_id,series.id,o.id,o.section_id,$3,room.id,slot,$5,lb.id,lb.number
           FROM offering o JOIN campus_resource room ON room.institution_id=o.institution_id
+          LEFT JOIN lab_batch lb ON lb.institution_id=o.institution_id AND lb.section_id=o.section_id AND lb.id=$7
           CROSS JOIN series CROSS JOIN unnest($6::tstzrange[]) AS slots(slot)
-          WHERE o.institution_id=$1 AND o.id=$2 AND room.id=$4 AND room.kind='room'
-          RETURNING id`,[institution,input.offering,input.faculty,input.room,scope.account,ranges]);
+          WHERE o.institution_id=$1 AND o.id=$2 AND room.id=$4 AND room.kind='room' AND ($7::uuid IS NULL OR lb.id IS NOT NULL)
+          RETURNING id`,[institution,input.offering,input.faculty,input.room,scope.account,ranges,input.batch ?? null]);
         if (rows.length!==input.weeks) throw unavailable();
         for (const row of rows) await audit(client,scope,row.id,"class.drafted",0);
         return rows[0].id;
@@ -334,7 +342,7 @@ export async function changeClass(scope:Scope,raw:unknown) {
   } catch (error) {
     const conflict = error as {code?:string;constraint?:string};
     if (conflict.code==="23P01") {
-      const subject = {class_room_overlap:"room",class_faculty_overlap:"faculty member",class_section_overlap:"section"}[conflict.constraint ?? ""];
+      const subject = {class_room_overlap:"room",class_faculty_overlap:"faculty member",class_section_overlap:"section or lab batch"}[conflict.constraint ?? ""];
       throw new WorkflowError(subject ? `This ${subject} already has a class during part of the proposed time.` : "A published class conflicts with this time.");
     }
     throw error;

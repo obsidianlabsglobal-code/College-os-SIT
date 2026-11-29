@@ -4,18 +4,23 @@ import { ActionForm } from "../forms";
 import { sportsAction } from "../actions/sports";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { sportsChoices, sportsOverview, venues } from "../../lib/sports";
+import { travelRequests } from "../../lib/sports-travel";
+import { sportsTravelAction } from "../actions/sports-travel";
 
 const levelLabel: Record<string, string> = { intramural: "Intramural", interdepartmental: "Interdepartmental", intercollege: "Intercollege" };
 const stateLabel: Record<string, string> = { requested: "Trial requested", selected: "Selected", declined: "Not selected" };
+const travelLabel: Record<string, string> = { requested: "Waiting for the office", approved: "Approved", declined: "Declined", withdrawn: "Withdrawn" };
 
 export default async function Sports({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
-  const [{ teams, tournaments, fixtures, standings }, choices, rooms] = await Promise.all([sportsOverview(current), sportsChoices(current), venues(current)]);
+  const [{ teams, tournaments, fixtures, standings }, choices, rooms, travel] = await Promise.all([sportsOverview(current), sportsChoices(current), venues(current),
+    travelRequests(current)]);
   const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   const admin = current.role === "admin";
   const coached = teams.filter(t => t.coach_id === current.account);
   const internal = teams.filter(t => !t.external);
+  const travelEntries = coached.flatMap(team => tournaments.filter(t => t.entries.some(e => e.id === team.id)).map(t => ({ value: `${team.id}|${t.id}`, label: `${team.name} · ${t.name}` })));
   return <Chrome user={user} current={current} section="/sports">
     <PageHeader title="Sports" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }}
       context="Teams, trials, fixtures and standings. Standings count completed results only; who played is verified by the match official." />
@@ -95,6 +100,31 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
           <label>Team<select name="team" required>{coached.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
           <label>Announcement<textarea name="body" required maxLength={1000} /></label>
         </ActionForm></details>
+    </section>}
+
+    {(travel.length > 0 || travelEntries.length > 0) && <section className="panel stack" aria-labelledby="travel-title">
+      <h2 id="travel-title">Team travel</h2>
+      <p className="meta">Coaches ask the office before taking a squad to a tournament. The squad is the team&apos;s selected players when the request is sent.</p>
+      {travelEntries.length > 0 && <details><summary>Ask to travel</summary>
+        <ActionForm action={sportsTravelAction} context={current} operation="request" label="Send travel request">
+          <label>Team and tournament<select name="entry" required>{travelEntries.map(e => <option key={e.value} value={e.value}>{e.label}</option>)}</select></label>
+          <label>Destination<input name="destination" required maxLength={200} /></label>
+          <label>Purpose<input name="purpose" required maxLength={500} /></label>
+          <label>Departs<input type="datetime-local" name="departs" required /></label>
+          <label>Returns<input type="datetime-local" name="returns" required /></label>
+        </ActionForm></details>}
+      {travel.length ? <ul className="items">{travel.map(t => <li key={t.id}><article aria-label={`${t.team} to ${t.destination}`} className="stack">
+        <div className="row spread"><h3>{t.team} to {t.destination}</h3><span className={t.state === "requested" ? "tag tag-attention" : "tag"}>{travelLabel[t.state]}</span></div>
+        <p className="meta">{t.tournament} · {when.format(t.departs)} to {when.format(t.returns)} · Coach {t.coach}</p>
+        <p className="meta">{t.purpose} · Squad: {t.squad.join(", ")}</p>
+        {t.reason && <p className="meta">Office: {t.reason}</p>}
+        {admin && t.state === "requested" && <ActionForm action={sportsTravelAction} context={current} operation="decide" label="Record decision">
+          <input type="hidden" name="travel" value={t.id} />
+          <label>Decision<select name="decision" defaultValue="approved"><option value="approved">Approve</option><option value="declined">Decline</option></select></label>
+          <label>Reason<input name="reason" required maxLength={500} /></label></ActionForm>}
+        {t.mine && t.state === "requested" && <ActionForm action={sportsTravelAction} context={current} operation="withdraw" label="Withdraw request" secondary>
+          <input type="hidden" name="travel" value={t.id} /></ActionForm>}
+      </article></li>)}</ul> : <p>No travel requests yet.</p>}
     </section>}
 
     <section className="panel stack" aria-labelledby="fixtures-title">

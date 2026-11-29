@@ -15,7 +15,7 @@ import type { Scope } from "./scope";
 //   letter    — AD-020: a leave or permission letter a member submits to the office; only they and the office read it.
 //   transport_incident / lost_and_found — TR-025, TO-012, TR-024: reported by any member, coordinated by the transport office.
 //   safety    — OP-011: a safety incident reported by any member, owned by the office; the principal reads them, and an
-//               unassigned open report is escalated after 24 hours.
+//               unassigned open report is escalated after the approved response window (24 hours unless changed).
 export type CaseKind = "support" | "grievance" | "facility" | "integrity" | "department" | "representation" | "letter" | "transport_incident" | "lost_and_found" | "safety";
 /** Kinds a role works with, in display order. */
 export const caseKinds: Record<Scope["role"], CaseKind[]> = {
@@ -31,6 +31,8 @@ export const coordinatorRole = (kind: CaseKind): Scope["role"] => transportKinds
 const REOPEN_DAYS = 14;
 const unavailable = () => new WorkflowError("This case is unavailable or has already changed.");
 const ESCALATE_DAYS = 7;
+// OP-011: hours an unassigned safety report may wait, from the principal-approved response policy.
+const responseHours = `coalesce((SELECT p.escalate_hours FROM incident_response_policy p WHERE p.institution_id=k.institution_id),24)`;
 
 const member = (role: string, account = "$2") =>
   `EXISTS (SELECT 1 FROM membership x WHERE x.institution_id=k.institution_id AND x.account_id=${account} AND x.role='${role}' AND x.ended_at IS NULL)`;
@@ -56,17 +58,27 @@ END`;
 
 export type CaseRow = { id: string; kind: CaseKind; title: string; body: string; state: "open" | "in_progress" | "resolved" | "declined";
   subject: string; opener: string; opened_by: string; assignee: string | null; assigned_to: string | null; outcome: string | null; department: string | null; department_id: string | null;
-  created_at: Date; closed_at: Date | null; escalated: boolean; reopened: number; supporters: number; supported: boolean; policy: string | null; assignment: string | null; notes: { author: string; body: string; created_at: string }[] };
+  created_at: Date; closed_at: Date | null; confirmed_at: Date | null; owner_current: boolean; escalated: boolean; reopened: number; supporters: number; supported: boolean; policy: string | null; assignment: string | null; notes: { author: string; body: string; created_at: string }[];
+  history: { action: string; actor: string | null; at: string }[] };
 
 export async function cases(scope: Scope, kind: CaseKind) {
   return (await db.query<CaseRow>(`SELECT k.id,k.kind,k.title,k.body,k.state,su.name AS subject,ou.name AS opener,k.opened_by,au.name AS assignee,k.assigned_to,
-      k.outcome,d.name AS department,k.department_id,k.created_at,k.closed_at,k.reopened,
+      k.outcome,d.name AS department,k.department_id,k.created_at,k.closed_at,k.confirmed_at,k.reopened,
+      -- OP-013: an owner whose staff membership has ended can no longer act on the case; the coordinator reassigns it.
+      (k.assigned_to IS NULL OR EXISTS (SELECT 1 FROM membership x WHERE x.institution_id=k.institution_id AND x.account_id=k.assigned_to AND x.ended_at IS NULL
+        AND x.role=CASE WHEN k.kind IN ('transport_incident','lost_and_found') THEN 'transport' WHEN k.kind IN ('grievance','facility','representation','letter','safety') THEN 'admin' ELSE x.role END)) AS owner_current,
       (SELECT count(*)::int FROM case_support cs WHERE (cs.institution_id,cs.case_id)=(k.institution_id,k.id)) AS supporters,
       EXISTS (SELECT 1 FROM case_support cs WHERE (cs.institution_id,cs.case_id)=(k.institution_id,k.id) AND cs.account_id=$2) AS supported,
       (SELECT p.title||' v'||k.policy_version FROM policy p WHERE (p.institution_id,p.id)=(k.institution_id,k.policy_id)) AS policy,
       (SELECT a.title FROM assignment a WHERE (a.institution_id,a.id)=(k.institution_id,k.assignment_id)) AS assignment,
       ((k.kind='grievance' AND k.state IN ('open','in_progress') AND k.created_at < clock_timestamp()-interval '${ESCALATE_DAYS} days')
-        OR (k.kind='safety' AND k.state='open' AND k.assigned_to IS NULL AND k.created_at < clock_timestamp()-interval '24 hours')) AS escalated,
+        OR (k.kind='safety' AND k.state='open' AND k.assigned_to IS NULL AND k.created_at < clock_timestamp()-make_interval(hours=>${responseHours}))) AS escalated,
+      -- OP-016: the decisions on a repair or safety report, from audit metadata. Students see their own steps by name, staff steps
+      -- without names; notes stay with staff.
+      CASE WHEN k.kind IN ('facility','safety') THEN coalesce((SELECT json_agg(json_build_object('action',e.action,
+          'actor',CASE WHEN $3<>'student' OR e.actor_id=$2 THEN eu.name END,'at',e.occurred_at) ORDER BY e.occurred_at,e.id)
+        FROM audit_event e JOIN "user" eu ON eu.id=e.actor_id WHERE e.institution_id=k.institution_id AND e.entity_id=k.id AND e.action LIKE 'case.%'
+          AND (e.action<>'case.noted' OR $3 NOT IN ('student','principal'))),'[]') ELSE '[]'::json END AS history,
       CASE WHEN $3 IN ('student','principal') THEN '[]'::json ELSE coalesce((SELECT json_agg(json_build_object('author',nu.name,'body',n.body,'created_at',n.created_at) ORDER BY n.created_at)
         FROM case_note n JOIN "user" nu ON nu.id=n.author_id WHERE (n.institution_id,n.case_id)=(k.institution_id,k.id)),'[]') END AS notes
     FROM case_record k JOIN "user" su ON su.id=k.subject_id JOIN "user" ou ON ou.id=k.opened_by
@@ -267,13 +279,71 @@ export function reopenCase(scope: Scope, raw: unknown) {
   const input = z.object({ case: z.uuid(), reason: text(2000) }).parse(raw);
   return transaction(async client => {
     const { rows: [row] } = await client.query<{ revision: number }>(`SELECT k.revision FROM case_record k
-      WHERE k.institution_id=$1 AND k.id=$4 AND ${readable} AND k.kind='facility' AND k.opened_by=$2 AND k.state='resolved'
+      WHERE k.institution_id=$1 AND k.id=$4 AND ${readable} AND k.kind='facility' AND k.opened_by=$2 AND k.state='resolved' AND k.confirmed_at IS NULL
         AND k.closed_at > clock_timestamp()-interval '${REOPEN_DAYS} days' FOR UPDATE`, [scope.institution, scope.account, scope.role, input.case]);
     if (!row) throw unavailable();
     await client.query(`UPDATE case_record SET state='in_progress',outcome=NULL,closed_at=NULL,reopened=reopened+1,revision=revision+1
       WHERE institution_id=$1 AND id=$2`, [scope.institution, input.case]);
     await client.query("INSERT INTO case_note (institution_id,case_id,author_id,body) VALUES ($1,$2,$3,$4)", [scope.institution, input.case, scope.account, `Reopened: ${input.reason}`]);
     await audit(client, scope, input.case, "case.reopened", row.revision + 1);
+  });
+}
+
+/** OP-015: the person who reported a repair confirms it is fixed. A confirmed repair is closed for good. */
+export function confirmCase(scope: Scope, id: unknown) {
+  const caseId = z.uuid().parse(id);
+  return transaction(async client => {
+    if (!(await locked(client, scope, scope.role))) throw unavailable();
+    const { rows: [row] } = await client.query<{ revision: number }>(`SELECT k.revision FROM case_record k
+      WHERE k.institution_id=$1 AND k.id=$4 AND ${readable} AND k.kind='facility' AND k.opened_by=$2 AND k.state='resolved' AND k.confirmed_at IS NULL
+      FOR UPDATE`, [scope.institution, scope.account, scope.role, caseId]);
+    if (!row) throw unavailable();
+    await client.query("UPDATE case_record SET confirmed_at=clock_timestamp(),revision=revision+1 WHERE institution_id=$1 AND id=$2", [scope.institution, caseId]);
+    await audit(client, scope, caseId, "case.confirmed", row.revision + 1);
+  });
+}
+
+export type ResponsePolicy = { escalate_hours: number; approved_by: string | null; approved_at: Date | null; proposed_hours: number | null;
+  proposed_reason: string | null; proposer: string | null; revision: number };
+/** OP-011: the safety response window, readable by the office and the principal. */
+export async function responsePolicy(scope: Scope): Promise<ResponsePolicy | null> {
+  if (scope.role !== "admin" && scope.role !== "principal") return null;
+  const { rows: [row] } = await db.query<ResponsePolicy>(`SELECT coalesce(p.escalate_hours,24) AS escalate_hours,au.name AS approved_by,p.approved_at,
+      p.proposed_hours,p.proposed_reason,pu.name AS proposer,coalesce(p.revision,0) AS revision
+    FROM membership m LEFT JOIN incident_response_policy p ON p.institution_id=m.institution_id
+    LEFT JOIN "user" au ON au.id=p.approved_by LEFT JOIN "user" pu ON pu.id=p.proposed_by
+    WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL LIMIT 1`, [scope.institution, scope.account, scope.role]);
+  return row ?? null;
+}
+
+/** OP-011: the office proposes a new response window with a reason; it applies only once the principal approves it. */
+export function proposeResponseWindow(scope: Scope, raw: unknown) {
+  const input = z.object({ hours: z.coerce.number().int().min(1).max(168), reason: text(500) }).parse(raw);
+  if (scope.role !== "admin") throw unavailable();
+  return transaction(async client => {
+    if (!(await locked(client, scope, "admin"))) throw unavailable();
+    const { rows: [row] } = await client.query<{ revision: number; escalate_hours: number }>(`INSERT INTO incident_response_policy (institution_id,proposed_hours,proposed_reason,proposed_by)
+      VALUES ($1,$2,$3,$4) ON CONFLICT (institution_id) DO UPDATE SET proposed_hours=EXCLUDED.proposed_hours,proposed_reason=EXCLUDED.proposed_reason,
+        proposed_by=EXCLUDED.proposed_by,revision=incident_response_policy.revision+1
+      RETURNING revision,escalate_hours`, [scope.institution, input.hours, input.reason, scope.account]);
+    if (row.escalate_hours === input.hours) throw new WorkflowError("That is already the response window.");
+    await audit(client, scope, scope.institution, "incident_policy.proposed", row.revision);
+  });
+}
+
+/** OP-011: the principal approves or declines the pending proposal; the office cannot approve its own. */
+export function decideResponseWindow(scope: Scope, raw: unknown) {
+  const input = z.object({ decision: z.enum(["approved", "declined"]), revision: z.coerce.number().int().min(1) }).parse(raw);
+  if (scope.role !== "principal") throw unavailable();
+  return transaction(async client => {
+    if (!(await locked(client, scope, "principal"))) throw unavailable();
+    const { rows: [row] } = await client.query<{ revision: number }>(`SELECT revision FROM incident_response_policy
+      WHERE institution_id=$1 AND proposed_hours IS NOT NULL AND revision=$2 FOR UPDATE`, [scope.institution, input.revision]);
+    if (!row) throw new WorkflowError("This proposal is unavailable or has changed. Refresh to see the latest.");
+    await client.query(`UPDATE incident_response_policy SET escalate_hours=CASE WHEN $2='approved' THEN proposed_hours ELSE escalate_hours END,
+        approved_by=CASE WHEN $2='approved' THEN $3 ELSE approved_by END,approved_at=CASE WHEN $2='approved' THEN clock_timestamp() ELSE approved_at END,
+        proposed_hours=NULL,proposed_reason=NULL,proposed_by=NULL,revision=revision+1 WHERE institution_id=$1`, [scope.institution, input.decision, scope.account]);
+    await audit(client, scope, scope.institution, `incident_policy.${input.decision}`, row.revision + 1);
   });
 }
 

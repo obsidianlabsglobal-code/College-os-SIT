@@ -1,4 +1,6 @@
 import { departmentOpenings } from "../../lib/research-openings";
+import { callDepartments, researchCalls } from "../../lib/research-calls";
+import { ResearchCalls } from "./research-calls";
 import { ResearchOpening } from "./research-opening";
 import { LeadResearchTeam } from "../careers/research-teams";
 import { researchTeams } from "../../lib/research-teams";
@@ -9,7 +11,8 @@ import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { planningAction } from "../actions/planning";
 import { account, scope, workspaceQuery } from "../../lib/scope";
-import { developmentPlans, developmentRecords, researchProjects, teachingDepartments } from "../../lib/faculty-records";
+import { developmentPlans, developmentRecords, nominationChoices, researchProjects, teachingDepartments, trainingCoordination } from "../../lib/faculty-records";
+import { trainingAction } from "../actions/training";
 
 const devState = { submitted: "Awaiting verification", verified: "Verified", returned: "Returned" };
 const projectState = { proposed: "Awaiting approval", approved: "Approved", returned: "Returned", completed: "Completed" };
@@ -18,7 +21,10 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
   if (!["faculty", "hod", "principal"].includes(current.role)) notFound();
-  const [records, projects, departments, plans] = await Promise.all([developmentRecords(current), researchProjects(current), teachingDepartments(current), developmentPlans(current)]);
+  const [records, projects, departments, plans, calls, headed] = await Promise.all([developmentRecords(current), researchProjects(current), teachingDepartments(current),
+    developmentPlans(current), researchCalls(current), callDepartments(current)]);
+  const [nominees, trainings] = await Promise.all([nominationChoices(current), trainingCoordination(current)]);
+  const headedDepartments = [...new Map(nominees.map(n => [n.department_id, n.department]))];
   const open = plans.filter(p => p.state === "planned");
   const query = workspaceQuery(current);
   const verifiedHours = records.filter(r => r.state === "verified").reduce((n, r) => n + r.hours, 0);
@@ -45,10 +51,32 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
           {open.length > 0 && <label>From your plan (optional)<select name="plan" defaultValue=""><option value="">Not planned</option>
             {open.map(p => <option key={p.id} value={p.id}>{p.title} · by {p.target_on}</option>)}</select></label>}
         </ActionForm></details>}
+      {current.role === "hod" && <section className="stack" aria-labelledby="training-title">
+        <h3 id="training-title">Training coordination</h3>
+        <p className="meta">Nominate teachers for a workshop, course or certification. Each nominee sees it in their plans, records it with evidence when done, and you verify the record below.</p>
+        {trainings.length ? <>
+          <ul className="items only-phone">{trainings.map(t => <li key={`${t.department}|${t.title}`} className="stack"><strong>{t.title}</strong>
+            <span className="meta">{t.department} · by {t.target_on} · {t.nominated} nominated · {t.planned} not yet done · {t.awaiting} awaiting your verification · {t.verified} verified{t.returned > 0 && ` · ${t.returned} returned`}{t.dropped > 0 && ` · ${t.dropped} dropped`}</span></li>)}</ul>
+          <div className="table-scroll only-laptop"><table aria-label="Nominated training">
+            <thead><tr><th scope="col">Training</th><th scope="col">Department</th><th scope="col">By</th><th scope="col">Nominated</th><th scope="col">Not yet done</th>
+              <th scope="col">Awaiting verification</th><th scope="col">Verified</th><th scope="col">Returned</th><th scope="col">Dropped</th></tr></thead>
+            <tbody>{trainings.map(t => <tr key={`${t.department}|${t.title}`}><th scope="row">{t.title}</th><td>{t.department}</td><td>{t.target_on}</td><td>{t.nominated}</td>
+              <td>{t.planned}</td><td>{t.awaiting}</td><td>{t.verified}</td><td>{t.returned}</td><td>{t.dropped}</td></tr>)}</tbody>
+          </table></div></> : <p>No nominations yet.</p>}
+        {headedDepartments.map(([id, name]) => <details key={id}><summary>Nominate teachers in {name}</summary>
+          <ActionForm action={trainingAction} context={current} label="Send nominations">
+            <input type="hidden" name="department" value={id} />
+            <label>Training activity<input name="title" required maxLength={160} /></label>
+            <label>Complete by<input name="target" type="date" required /></label>
+            <label>Time to set aside (h)<input name="hours" type="number" min={0.5} max={500} step={0.5} required /></label>
+            <fieldset><legend>Teachers</legend>{nominees.filter(n => n.department_id === id).map(n =>
+              <label key={n.id}><input type="checkbox" name="faculty" value={n.id} /> {n.name}</label>)}</fieldset>
+          </ActionForm></details>)}
+      </section>}
       {current.role !== "admin" && <>
         <h3>Plans</h3>
         {plans.length ? <ul className="items">{plans.map(p => <li key={p.id} className="row spread">
-          <span>{current.role === "hod" && <strong>{p.faculty} · </strong>}{p.title} <span className="meta">· by {p.target_on} · {p.hours} h · {p.department}</span></span>
+          <span>{current.role === "hod" && <strong>{p.faculty} · </strong>}{p.title} <span className="meta">· by {p.target_on} · {p.hours} h · {p.department}{p.nominated_by && ` · nominated by ${p.nominated_by}`}</span></span>
           <span className="row"><span className={p.state === "planned" ? "tag tag-attention" : "tag"}>{{ planned: "Planned", done: "Done", dropped: "Dropped" }[p.state]}</span>
             {current.role === "faculty" && p.state === "planned" && <ActionForm action={planningAction} context={current} operation="dev-plan-drop" label={`Drop the plan ${p.title}`} secondary>
               <input type="hidden" name="plan" value={p.id} /></ActionForm>}</span>
@@ -102,5 +130,7 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
           <label>Reason<input name="reason" required maxLength={500} /></label></ActionForm>}
       </article></li>)}</ul> : <p>No research projects.</p>}
     </section>
+    {current.role !== "principal" && <ResearchCalls current={current} calls={calls} departments={headed}
+      projects={projects.filter(p => p.lead_id === current.account && (p.state === "proposed" || p.state === "approved"))} />}
   </Chrome>;
 }

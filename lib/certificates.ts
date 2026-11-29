@@ -44,13 +44,13 @@ async function compose(institution: string, student: string, kind: CertificateKi
     sources: rows.map(r => `assignment:${r.id} grade r${r.revision}`) };
 }
 
-export type Certificate = { id: string; student: string; kind: CertificateKind; body: string; sources: string[]; state: "draft" | "issued" | "revoked";
+export type Certificate = { id: string; student: string; student_id: string; kind: CertificateKind; body: string; sources: string[]; state: "draft" | "issued" | "revoked";
   drafted_at: Date; issued_at: Date | null; verification_code: string | null; revoke_reason: string | null };
 export async function certificates(scope: Scope) {
   const where = scope.role === "admin" ? admin : scope.role === "student"
     ? `k.student_id=$2 AND k.state<>'draft' AND EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL)` : null;
   if (!where) return [];
-  return (await db.query<Certificate>(`SELECT k.id,u.name AS student,k.kind,k.body,k.sources,k.state,k.drafted_at,k.issued_at,k.verification_code,k.revoke_reason
+  return (await db.query<Certificate>(`SELECT k.id,u.name AS student,k.student_id,k.kind,k.body,k.sources,k.state,k.drafted_at,k.issued_at,k.verification_code,k.revoke_reason
     FROM certificate k JOIN "user" u ON u.id=k.student_id WHERE k.institution_id=$1 AND ${where} ORDER BY k.drafted_at DESC LIMIT 100`,
   [scope.institution, scope.account])).rows;
 }
@@ -77,6 +77,20 @@ export async function draftCertificate(scope: Scope, raw: unknown) {
     await audit(client, scope, row.id, "certificate.drafted", undefined, input.student);
     return row.id;
   });
+}
+
+/** The text a draft certificate would hold, built from current records, without saving anything (AURA document preparation).
+ * Same checks as `draftCertificate`: the caller holds a current office post and the student is current. */
+export async function certificatePreview(scope: Scope, raw: unknown) {
+  const input = draftInput.parse(raw);
+  if (scope.role !== "admin") throw unavailable();
+  const { rows: [ok] } = await db.query<{ admin: boolean; student: boolean; name: string | null }>(`SELECT ${admin} AS admin,
+    EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$3 AND role='student' AND ended_at IS NULL) AS student,
+    (SELECT name FROM "user" WHERE id=$3) AS name`, [scope.institution, scope.account, input.student]);
+  if (!ok.admin) throw unavailable();
+  if (!ok.student || !ok.name) throw new WorkflowError("Choose a current student.");
+  const { body, sources } = await compose(scope.institution, input.student, input.kind);
+  return { student: ok.name, kind: input.kind, body, records: sources.length };
 }
 
 export function issueCertificate(scope: Scope, id: unknown) {

@@ -50,7 +50,7 @@ test("a department head minutes a meeting with an action, the principal compares
     await signIn(page, "principal");
     await page.goto(at("principal", "/decisions"));
     await page.getByLabel("Proposed minimum (%)").fill("90");
-    await page.getByRole("button", { name: "Compare" }).click();
+    await page.getByRole("form", { name: "Scenario", exact: true }).getByRole("button", { name: "Compare" }).click();
     await expect(page).toHaveURL(/threshold=90/);
     await page.screenshot({ path: testInfo.outputPath("decisions-1280.png"), fullPage: true });
 

@@ -16,7 +16,7 @@ export async function learningAction(_state: ActionState, form: FormData): Promi
   const operation = String(form.get("operation"));
   const optional = (name: string) => String(form.get(name) ?? "").trim() || undefined;
   try {
-    await changeLearning(current, { operation, title: form.get("title"), target: optional("target"), goal: form.get("goal"),
+    await changeLearning(current, { operation, title: form.get("title"), target: optional("target"), goal: optional("goal"),
       resource: form.get("resource"), body: form.get("body"), shared: form.get("shared") === "on" || form.get("shared") === "true",
       reflection: form.get("reflection"), deck: form.get("deck"), front: form.get("front"), back: form.get("back"),
       card: form.get("card"), day: form.get("day"), start: form.get("start"), block: form.get("block"), knew: form.get("knew") === "true", minutes: Number(form.get("minutes")), topic: optional("topic") });

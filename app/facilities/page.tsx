@@ -3,7 +3,9 @@ import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { operationsAction } from "../actions/operations";
 import { account, scope, workspaceQuery } from "../../lib/scope";
-import { bookings, busyTimes, equipmentStatus, holdings, loans, operationChoices, roomUse } from "../../lib/operations";
+import { bookings, busyTimes, equipmentMoves, equipmentStatus, holdings, holds, loans, operationChoices, roomUse } from "../../lib/operations";
+import { maintenanceSchedule } from "../../lib/equipment-maintenance";
+import { MaintenanceSchedule } from "./maintenance";
 
 const stateLabel: Record<string, string> = { requested: "Requested", approved: "Approved", declined: "Declined", cancelled: "Cancelled" };
 
@@ -11,8 +13,10 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
   const admin = current.role === "admin";
-  const [booked, books, myLoans, use, choices, equipment] = await Promise.all([bookings(current), holdings(current, params.q ?? ""), loans(current), roomUse(current),
-    operationChoices(current), equipmentStatus(current)]);
+  const [booked, books, myLoans, use, choices, equipment, waiting] = await Promise.all([bookings(current), holdings(current, params.q ?? ""), loans(current), roomUse(current),
+    operationChoices(current), equipmentStatus(current), holds(current)]);
+  const moves = admin ? await equipmentMoves(current) : [];
+  const maintenance = await maintenanceSchedule(current);
   const check = params.room && params.date ? { room: params.room, date: params.date } : null;
   const busy = check ? await busyTimes(current, check).catch(() => null) : null;
   const time = new Intl.DateTimeFormat("en-IN", { timeStyle: "short", timeZone: "Asia/Kolkata" });
@@ -49,7 +53,13 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
       {booked.length ? <ul className="items">{booked.map(b => <li key={b.id}><article aria-label={`${b.room} · ${b.purpose}`} className="stack">
         <div className="row spread"><h3>{b.room}</h3><span className={b.state === "requested" ? "tag tag-attention" : "tag"}>{stateLabel[b.state]}</span></div>
         <p className="meta">{when.format(b.starts_at)} · {b.purpose} · {b.requester}{b.supervisor ? ` · supervised by ${b.supervisor}` : ""}</p>
-        {b.reason && <p className="meta">Office: {b.reason}</p>}
+        {b.endorse_reason && <p className="meta">Supervisor: {b.endorse_reason}</p>}
+        {b.state === "requested" && b.awaiting_supervisor && <p className="meta">Waiting for the supervising teacher, then the office.</p>}
+        {b.reason && <p className="meta">Decision: {b.reason}</p>}
+        {b.supervising && b.state === "requested" && b.awaiting_supervisor && <ActionForm action={operationsAction} context={current} operation="endorse" label="Send to the office">
+          <input type="hidden" name="booking" value={b.id} />
+          <label>Your decision<select name="decision" defaultValue="endorsed"><option value="endorsed">Endorse</option><option value="declined">Decline</option></select></label>
+          <label>Reason<input name="reason" required maxLength={500} /></label></ActionForm>}
         {admin && b.state === "requested" && <ActionForm action={operationsAction} context={current} operation="decide" label="Record decision">
           <input type="hidden" name="booking" value={b.id} />
           <label>Decision<select name="decision" defaultValue="approved"><option value="approved">Approve</option><option value="declined">Decline</option></select></label>
@@ -63,8 +73,15 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
       <h2 id="library-title">Library</h2>
       <form method="get" className="row"><input type="hidden" name="institution" value={current.institution} /><input type="hidden" name="role" value={current.role} />
         <label>Search title or author<input type="search" name="q" maxLength={120} defaultValue={params.q ?? ""} /></label><button className="button secondary">Search</button></form>
-      {books.length ? <ul className="items">{books.map(b => <li key={b.id} className="row spread"><span><strong>{b.title}</strong> · {b.author}</span>
-        <span className="tag">{b.available} of {b.copies} available</span></li>)}</ul> : <p>No holdings match.</p>}
+      {books.length ? <ul className="items">{books.map(b => <li key={b.id}><article aria-label={b.title} className="stack">
+        <div className="row spread"><span><strong>{b.title}</strong> · {b.author}</span>
+          <span className="tag">{b.available} of {b.copies} available{b.waiting ? ` · ${b.waiting} waiting` : ""}</span></div>
+        {!admin && (b.my_hold ? <ActionForm action={operationsAction} context={current} operation="unhold" label="Cancel hold" secondary><input type="hidden" name="hold" value={b.my_hold} /></ActionForm>
+          : b.available <= b.waiting && !b.on_loan && <ActionForm action={operationsAction} context={current} operation="hold" label="Place hold" secondary><input type="hidden" name="book" value={b.id} /></ActionForm>)}
+      </article></li>)}</ul> : <p>No holdings match.</p>}
+      {waiting.length > 0 && <div className="stack" role="group" aria-label={admin ? "Holds waiting" : "My holds"}><h3>{admin ? "Holds waiting" : "My holds"}</h3>
+        <ul className="items">{waiting.map(h => <li key={h.id} className="row spread"><span><strong>{h.title}</strong>{admin ? ` · ${h.member}` : ""}</span>
+          <span className="tag">{h.position === 1 ? "Next in line" : `Number ${h.position} in line`}</span></li>)}</ul></div>}
       {admin && <details><summary>Add a holding</summary>
         <ActionForm action={operationsAction} context={current} operation="holding" label="Add to library">
           <label>Title<input name="title" required maxLength={200} /></label><label>Author<input name="author" required maxLength={160} /></label>
@@ -83,6 +100,7 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
       {myLoans.length ? <ul className="items">{myLoans.map(l => <li key={l.id}><article aria-label={`${l.item} · ${l.borrower}`} className="stack">
         <div className="row spread"><h3>{l.item}</h3><span className={l.overdue ? "tag tag-attention" : "tag"}>{l.returned_at ? `Returned · ${l.condition}` : l.overdue ? "Overdue" : `Due ${l.due_on}`}</span></div>
         <p className="meta">{l.kind === "book" ? "Book" : "Equipment"} · {l.borrower}</p>
+        {l.renewable && <ActionForm action={operationsAction} context={current} operation="renew" label="Renew for 14 days" secondary><input type="hidden" name="loan" value={l.id} /></ActionForm>}
         {admin && !l.returned_at && <ActionForm action={operationsAction} context={current} operation="return" label="Record return" secondary>
           <input type="hidden" name="loan" value={l.id} />
           <label>Condition<select name="condition" defaultValue="good"><option value="good">Good</option><option value="damaged">Damaged</option><option value="lost">Lost</option></select></label>
@@ -94,7 +112,16 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
       <h2 id="equipment-title">Equipment status</h2>
       <ul className="items">{equipment.map(e => <li key={e.id} className="row spread"><span><strong>{e.name}</strong> · {e.location}{e.last_condition ? ` · last returned ${e.last_condition}` : ""}</span>
         <span className={e.state === "overdue" ? "tag tag-attention" : "tag"}>{e.state === "available" ? "Available" : e.state === "overdue" ? `Overdue since ${e.due_on}` : `On loan until ${e.due_on}`}</span></li>)}</ul>
+      {admin && <details><summary>Move equipment</summary>
+        <ActionForm action={operationsAction} context={current} operation="move" label="Record new location">
+          <label>Equipment<select name="item" required>{equipment.map(e => <option key={e.id} value={e.id}>{e.name} · {e.location}</option>)}</select></label>
+          <label>New location<input name="location" required maxLength={120} /></label>
+          <label>Reason<input name="reason" required maxLength={300} /></label></ActionForm></details>}
+      {moves.length > 0 && <div className="stack" role="group" aria-label="Recent moves"><h3>Recent moves</h3>
+        <ul className="items">{moves.map(m => <li key={m.id}><strong>{m.item}</strong> · {m.from_location} → {m.to_location}
+          <p className="meta">{when.format(m.moved_at)} · {m.moved_by} · {m.reason}</p></li>)}</ul></div>}
     </section>}
+    <MaintenanceSchedule rows={maintenance} current={current} />
     {use.length > 0 && <section className="panel stack" aria-labelledby="use-title">
       <h2 id="use-title">Room use · next 7 days</h2>
       <table className="standings"><thead><tr><th scope="col">Room</th><th scope="col">Class h</th><th scope="col">Booked h</th><th scope="col">Waiting</th></tr></thead>

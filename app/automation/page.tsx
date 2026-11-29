@@ -79,6 +79,26 @@ export default async function AutomationCentre({ searchParams }: { searchParams:
       })}</ul>
     </section>)}
 
+    <section className="panel stack" aria-labelledby="active-title">
+      <h2 id="active-title">Waiting and running</h2>
+      {overview.active.length ? <ul className={styles.rules}>{overview.active.map(job => <li key={job.id} className={styles.rule}>
+        <p><strong>Job {job.id}</strong> · {overview.rules.find(rule => rule.key === job.rule_key)?.title ?? "Automation"} · {job.status === "running" ? "Running now" : `Waiting until ${when.format(job.run_after)}`}</p>
+        {current.role === "admin" && <ActionForm action={automation} context={current} operation="cancel-job" label="Cancel" secondary
+          confirmation="Cancel this job? A running job stops before it saves anything.">
+          <input type="hidden" name="id" value={job.id} /></ActionForm>}
+      </li>)}</ul> : <p>No jobs are waiting or running.</p>}
+    </section>
+
+    <section className="panel stack" aria-labelledby="schedules-title">
+      <h2 id="schedules-title">Recurring schedules</h2>
+      <ul className={styles.rules}>{overview.schedules.map(item => <li key={item.key} className={styles.rule}>
+        <h3>{item.title}</h3>
+        <p className="meta">Every {item.every_minutes} minutes · next run {when.format(item.next_run_at)} · {item.last_finished_at
+          ? `last run ${when.format(item.last_finished_at)}, ${item.last_outcome === "failed" ? "failed and will retry" : `${item.last_count ?? 0} handled`}`
+          : "not run yet"}</p>
+      </li>)}</ul>
+    </section>
+
     <section className="panel stack" aria-labelledby="failures-title">
       <h2 id="failures-title">Needs attention</h2>
       {overview.failures.length ? <ul className={styles.rules}>{overview.failures.map(job => <li key={job.id} className={styles.rule}>

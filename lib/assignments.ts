@@ -101,7 +101,8 @@ export async function offerings(scope: Scope, id?: string) {
   )).rows;
 }
 
-export function createAssignment(scope: Scope, input: { offering: string; title: string; description: string; deadline: string; marks: number; rubric?: string; file: Upload | null }) {
+export function createAssignment(scope: Scope, input: { offering: string; title: string; description: string; deadline: string; marks: number; rubric?: string; file: Upload | null;
+  outcomes?: string[] }) {
   return transaction(async client => {
     await requireRoster(client, scope, input.offering, "faculty");
     const { rows: [created] } = await client.query<{ id: string }>(
@@ -112,6 +113,11 @@ export function createAssignment(scope: Scope, input: { offering: string; title:
     );
     if (!created) throw new WorkflowError("Choose a deadline in the future.");
     if (input.file) await saveFile(client, scope.institution, { assignment: created.id }, input.file);
+    // FC-008: tag the draft with approved outcomes of this offering's course, in the same transaction.
+    if (input.outcomes?.length) await client.query(`INSERT INTO assessment_outcome (institution_id,assignment_id,course_outcome_id,tagged_by)
+      SELECT k.institution_id,$2,k.id,$4 FROM course_outcome k JOIN offering o ON o.institution_id=k.institution_id AND o.course_id=k.course_id
+      WHERE k.institution_id=$1 AND o.id=$3 AND k.state='approved' AND k.id=ANY($5::uuid[])`,
+    [scope.institution, created.id, input.offering, scope.account, input.outcomes]);
     await audit(client, scope, created.id, "assignment.created");
     return created.id;
   });

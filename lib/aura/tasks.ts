@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { PoolClient } from "pg";
-import { eventPlanner } from "./registry";
+import { eventPlanner, eventPlannerLevels, withinAuthority } from "./registry";
 import { audit, WorkflowError } from "../assignments";
 import { clubAccess, eventSchedule, lockClubActor, saveEventDraft } from "../clubverse";
 import { db, transaction } from "../db";
@@ -10,6 +10,7 @@ const unavailable = () => new WorkflowError("This AURA task is unavailable.");
 
 function requireSupportedRole(scope: Scope) {
   if (!(eventPlanner.roles as readonly string[]).includes(scope.role)) throw unavailable();
+  if (!Object.values(eventPlannerLevels).every(level => withinAuthority(level, scope.role))) throw unavailable();
 }
 
 async function logTool(client: PoolClient, scope: Scope, task: string, sequence: number, tool: string, started: number) {
@@ -19,7 +20,7 @@ async function logTool(client: PoolClient, scope: Scope, task: string, sequence:
   );
 }
 
-export async function prepareEventPlan(scope: Scope, raw: unknown, request?:string) {
+export async function prepareEventPlan(scope: Scope, raw: unknown, request?:string, retryOf?:string) {
   requireSupportedRole(scope);
   const input = eventPlanner.input.parse(raw);
   return transaction(async client => {
@@ -31,15 +32,15 @@ export async function prepareEventPlan(scope: Scope, raw: unknown, request?:stri
       `SELECT count(*)::int AS total,count(*) FILTER (WHERE actor_id=$2)::int AS personal
        FROM aura_task WHERE institution_id=$1 AND created_at > clock_timestamp()-interval '1 hour'`,[scope.institution,scope.account],
     );
-    if (budget.total >= 200 || budget.personal >= 20) throw new WorkflowError("The event planning limit has been reached for this hour.");
+    if (budget.total >= eventPlanner.limits.institutionPerHour || budget.personal >= eventPlanner.limits.actorPerHour) throw new WorkflowError("The event planning limit has been reached for this hour.");
     const started = performance.now();
     const plan = eventPlanner.output.parse(await eventPlanner.provider.prepare(input,AbortSignal.timeout(eventPlanner.timeoutMs)));
     if (plan.club !== input.club) throw unavailable();
     await eventSchedule(client,scope.institution,plan);
     const { rows: [task] } = await client.query<{ id:string }>(
-      `INSERT INTO aura_task (institution_id,club_id,actor_id,actor_role,agent,agent_version,provider,payload)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
-      [scope.institution,plan.club,scope.account,scope.role,eventPlanner.id,eventPlanner.version,eventPlanner.provider.id,plan],
+      `INSERT INTO aura_task (institution_id,club_id,actor_id,actor_role,agent,agent_version,provider,payload,retry_of)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+      [scope.institution,plan.club,scope.account,scope.role,eventPlanner.id,eventPlanner.version,eventPlanner.provider.id,plan,retryOf ?? null],
     );
     await logTool(client,scope,task.id,1,eventPlanner.tools.prepare,started);
     await audit(client,scope,task.id,"aura.event_preview_created");
@@ -55,8 +56,50 @@ export async function prepareEventPlan(scope: Scope, raw: unknown, request?:stri
 
 type Task = {
   id: string; club_id: string; event_id: string | null; state: string; payload: unknown;
-  expires_at: Date; expired: boolean; agent_version: number; provider: string; tools?: string[];
+  expires_at: Date; expired: boolean; agent_version: number; provider: string; tools?: string[]; retried_by?: string | null;
 };
+
+// Prepares a closed (expired or cancelled) preview again from its saved plan. prepareEventPlan rechecks the officer
+// grant, schedule and hourly limit; a repeated retry returns the preview already made.
+export async function retryEventPlan(scope: Scope, id: string) {
+  requireSupportedRole(scope);
+  const key = [scope.institution,id,scope.account,scope.role,eventPlanner.id];
+  const owned = `(t.institution_id,t.retry_of,t.actor_id)=($1,$2,$3)`;
+  const { rows: [task] } = await db.query<Task>(
+    `SELECT s.*,clock_timestamp() >= s.expires_at AS expired,(SELECT t.id FROM aura_task t WHERE ${owned}) AS retried_by
+     FROM aura_task s WHERE (s.institution_id,s.id,s.actor_id,s.actor_role,s.agent)=($1,$2,$3,$4,$5)
+     AND EXISTS (SELECT 1 FROM membership m WHERE (m.institution_id,m.account_id,m.role)=($1,$3,$4) AND m.ended_at IS NULL)`,key,
+  );
+  if (!task || !(task.state === "cancelled" || (task.state === "awaiting_approval" && task.expired))) throw unavailable();
+  if (task.retried_by) return task.retried_by;
+  try {
+    return await prepareEventPlan(scope,task.payload,undefined,id);
+  } catch (error) {
+    if ((error as { code?: string }).code !== "23505") throw error;
+    const { rows: [retry] } = await db.query<{ id:string }>(`SELECT t.id FROM aura_task t WHERE ${owned}`,[scope.institution,id,scope.account]);
+    if (!retry) throw unavailable();
+    return retry.id;
+  }
+}
+
+// Counts of owned AURA work that needs the owner: open previews, closed previews that can be prepared again,
+// and requests that could not complete in the last 30 days.
+export async function auraAttention(scope: Scope) {
+  requireSupportedRole(scope);
+  const { rows: [row] } = await db.query<{ awaiting:number; retryable:number; failed:number }>(
+    `SELECT
+       count(*) FILTER (WHERE t.state='awaiting_approval' AND t.expires_at > clock_timestamp())::int AS awaiting,
+       count(*) FILTER (WHERE (t.state='cancelled' OR (t.state='awaiting_approval' AND t.expires_at <= clock_timestamp()))
+         AND NOT EXISTS (SELECT 1 FROM aura_task r WHERE (r.institution_id,r.retry_of)=(t.institution_id,t.id)))::int AS retryable,
+       (SELECT count(*)::int FROM aura_request q WHERE (q.institution_id,q.actor_id,q.actor_role)=($1,$2,$3) AND q.state='failed'
+         AND q.created_at > clock_timestamp()-interval '30 days') AS failed
+     FROM aura_task t WHERE (t.institution_id,t.actor_id,t.actor_role,t.agent)=($1,$2,$3,$4)
+       AND t.created_at > clock_timestamp()-interval '30 days'
+       AND EXISTS (SELECT 1 FROM membership m WHERE (m.institution_id,m.account_id,m.role)=($1,$2,$3) AND m.ended_at IS NULL)`,
+    [scope.institution,scope.account,scope.role,eventPlanner.id],
+  );
+  return row;
+}
 
 export async function decideEventPlan(scope: Scope, id: string, decision: "confirmed" | "cancelled") {
   requireSupportedRole(scope);
@@ -109,6 +152,7 @@ export async function eventPlans(scope: Scope) {
   requireSupportedRole(scope);
   return (await db.query<Task>(
     `SELECT t.id,t.club_id,t.event_id,t.state,t.payload,t.expires_at,t.agent_version,t.provider,clock_timestamp() >= t.expires_at AS expired,
+       (SELECT r.id FROM aura_task r WHERE (r.institution_id,r.retry_of)=(t.institution_id,t.id)) AS retried_by,
        ARRAY(SELECT i.tool FROM aura_invocation i WHERE (i.institution_id,i.task_id)=(t.institution_id,t.id) ORDER BY i.sequence) AS tools
      FROM aura_task t WHERE (t.institution_id,t.actor_id,t.actor_role,t.agent)=($1,$2,$3,$4)
      AND EXISTS (SELECT 1 FROM membership m WHERE (m.institution_id,m.account_id,m.role)=($1,$2,$3) AND m.ended_at IS NULL)

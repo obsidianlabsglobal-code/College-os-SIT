@@ -92,6 +92,19 @@ export async function readProfile(scope: Scope, student: string) {
       OR ($3='student' AND p.visibility='classmates' AND ${shares}))`, [scope.institution, scope.account, scope.role, student])).rows[0] ?? null;
 }
 
+/** Profiles the caller may read under readProfile's rule whose owners also left discovery on and listed interests;
+ * never the caller's own. Read-only and capped, for suggesting collaborators. */
+export async function discoverableProfiles(scope: Scope, limit = 100) {
+  return (await db.query<Pick<Profile, "student_id" | "name" | "interests">>(`SELECT p.student_id,u.name,p.interests FROM student_profile p JOIN "user" u ON u.id=p.student_id
+    JOIN membership me ON me.institution_id=p.institution_id AND me.account_id=$2 AND me.role=$3 AND me.ended_at IS NULL
+    WHERE p.institution_id=$1 AND p.student_id<>$2 AND ${subjectActive} AND p.interests<>''
+      AND coalesce((SELECT ap.discoverable FROM account_preference ap WHERE ap.institution_id=p.institution_id AND ap.account_id=p.student_id),true)
+      AND (($3='faculty' AND p.visibility IN ('teachers','classmates') AND (${shares} OR EXISTS (SELECT 1 FROM mentor_assignment ma
+        WHERE ma.institution_id=p.institution_id AND ma.student_id=p.student_id AND ma.mentor_id=$2 AND ma.ended_at IS NULL)))
+      OR ($3='student' AND p.visibility='classmates' AND ${shares}))
+    ORDER BY u.name,p.student_id LIMIT $4`, [scope.institution, scope.account, scope.role, Math.min(Math.max(1, Math.trunc(limit)), 200)])).rows;
+}
+
 const profileInput = z.object({ bio: z.string().trim().max(1000), interests: z.string().trim().max(300), visibility: z.enum(["private", "teachers", "classmates"]) });
 export function saveProfile(scope: Scope, raw: unknown) {
   const input = profileInput.parse(raw);

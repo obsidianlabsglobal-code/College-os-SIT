@@ -3,6 +3,7 @@ import { db, transaction } from "./db";
 import { audit, WorkflowError } from "./assignments";
 import { hasDuty, holdsDuty } from "./delegation";
 import type { Scope } from "./scope";
+import { batchVisible } from "./lab-batches";
 
 // SA-010: institution dates published by the office, and one month of dated records the caller can already see — assignment deadlines, classes and published
 // examinations in their current rosters (and invigilation duties), and campus events they registered for. Nothing here is a separate calendar store; dates come from the records.
@@ -36,7 +37,7 @@ export async function calendar(scope: Scope, input: CalendarFilter) {
       FROM class_session s CROSS JOIN i JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id)
       JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
       JOIN section sec ON (sec.institution_id,sec.id)=(s.institution_id,s.section_id) ${roster}
-      WHERE s.institution_id=$1 AND s.state<>'draft' AND ($3='student' OR s.faculty_id=$2) AND ${span} && s.slot
+      WHERE s.institution_id=$1 AND s.state<>'draft' AND (($3='student' AND ${batchVisible("s","$2")}) OR s.faculty_id=$2) AND ${span} && s.slot
       UNION ALL
       SELECT 'exam',e.id,e.title||' · '||room.name,c.name,o.id,lower(e.slot),upper(e.slot),e.state
       FROM exam_sitting e CROSS JOIN i JOIN offering o ON (o.institution_id,o.id)=(e.institution_id,e.offering_id)

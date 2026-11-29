@@ -14,14 +14,19 @@ async function requireAdmin(client: PoolClient, scope: Scope) {
     [scope.institution, scope.account]);
   if (scope.role !== "admin" || !rowCount) throw unavailable();
 }
+/** Locks the actor's active membership for the write. */
+const activeMember = (client: PoolClient, scope: Scope) => client.query(
+  "SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL FOR SHARE", [scope.institution, scope.account, scope.role]).then(r => !!r.rowCount);
 const slotInput = { start: z.iso.datetime({ local: true }), minutes: z.coerce.number().int().min(15).max(600) };
 const range = (start: string, minutes: number) => `[${start}+05:30,${new Date(new Date(`${start}+05:30`).getTime() + minutes * 60000).toISOString()})`;
 
-export type Booking = { id: string; room: string; requester: string; supervisor: string | null; purpose: string; starts_at: Date; ends_at: Date; state: string; reason: string | null; mine: boolean };
+export type Booking = { id: string; room: string; requester: string; supervisor: string | null; purpose: string; starts_at: Date; ends_at: Date; state: string; reason: string | null; mine: boolean;
+  supervising: boolean; awaiting_supervisor: boolean; endorse_reason: string | null; revision: number };
 /** The requester sees their own bookings; the office sees all. Others never see private purposes. */
 export async function bookings(scope: Scope) {
   return (await db.query<Booking>(`SELECT b.id,r.name AS room,ru.name AS requester,su.name AS supervisor,b.purpose,lower(b.slot) AS starts_at,upper(b.slot) AS ends_at,
-      b.state,b.reason,b.requester_id=$2 AS mine
+      b.state,b.reason,b.requester_id=$2 AS mine,b.supervisor_id=$2 AS supervising,(b.supervisor_id IS NOT NULL AND b.endorsed_by IS NULL) AS awaiting_supervisor,
+      b.endorse_reason,b.revision
     FROM facility_booking b JOIN campus_resource r ON (r.institution_id,r.id)=(b.institution_id,b.resource_id) JOIN "user" ru ON ru.id=b.requester_id
     LEFT JOIN "user" su ON su.id=b.supervisor_id
     WHERE b.institution_id=$1 AND (b.requester_id=$2 OR $3='admin' OR b.supervisor_id=$2)
@@ -55,24 +60,42 @@ export function decideBooking(scope: Scope, raw: unknown) {
   const input = z.object({ booking: z.uuid(), decision: z.enum(["approved", "declined"]), reason: z.string().trim().min(1).max(500) }).parse(raw);
   return transaction(async client => {
     await requireAdmin(client, scope);
-    const { rows: [b] } = await client.query<{ state: string; resource_id: string; slot: string; future: boolean }>(
-      "SELECT state,resource_id,slot::text,lower(slot)>clock_timestamp() AS future FROM facility_booking WHERE institution_id=$1 AND id=$2 FOR UPDATE",
-      [scope.institution, input.booking]);
+    const { rows: [b] } = await client.query<{ state: string; resource_id: string; slot: string; future: boolean; awaiting: boolean; revision: number }>(
+      `SELECT state,resource_id,slot::text,lower(slot)>clock_timestamp() AS future,(supervisor_id IS NOT NULL AND endorsed_by IS NULL) AS awaiting,revision
+       FROM facility_booking WHERE institution_id=$1 AND id=$2 FOR UPDATE`, [scope.institution, input.booking]);
     if (!b || b.state !== "requested") throw new WorkflowError("This request is unavailable or already decided.");
     if (input.decision === "approved") {
+      if (b.awaiting) throw new WorkflowError("The supervising teacher has not endorsed this request yet.");
       if (!b.future) throw new WorkflowError("This slot has already started.");
       const { rowCount } = await client.query(`SELECT 1 FROM class_session WHERE institution_id=$1 AND room_id=$2 AND state IN ('published','conducted') AND slot && $3::tstzrange`,
         [scope.institution, b.resource_id, b.slot]);
       if (rowCount) throw new WorkflowError("A class is scheduled in this room at that time.");
     }
     try {
-      await client.query("UPDATE facility_booking SET state=$3,decided_by=$4,reason=$5 WHERE institution_id=$1 AND id=$2",
+      await client.query("UPDATE facility_booking SET state=$3,decided_by=$4,reason=$5,revision=revision+1 WHERE institution_id=$1 AND id=$2",
         [scope.institution, input.booking, input.decision, scope.account, input.reason]);
     } catch (error) {
       if ((error as { code?: string }).code === "23P01") throw new WorkflowError("Another approved booking already holds this room at that time.");
       throw error;
     }
-    await audit(client, scope, input.booking, `booking.${input.decision}`);
+    await audit(client, scope, input.booking, `booking.${input.decision}`, b.revision + 1);
+  });
+}
+
+/** OP-014: the named supervising teacher endorses a student's request for the office, or declines it, with a reason. */
+export function endorseBooking(scope: Scope, raw: unknown) {
+  const input = z.object({ booking: z.uuid(), decision: z.enum(["endorsed", "declined"]), reason: z.string().trim().min(1).max(500) }).parse(raw);
+  if (scope.role !== "faculty") throw unavailable();
+  return transaction(async client => {
+    if (!(await activeMember(client, scope))) throw unavailable();
+    const { rows: [b] } = await client.query<{ revision: number }>(`SELECT revision FROM facility_booking WHERE institution_id=$1 AND id=$2 AND supervisor_id=$3
+      AND state='requested' AND endorsed_by IS NULL FOR UPDATE`, [scope.institution, input.booking, scope.account]);
+    if (!b) throw new WorkflowError("This request is unavailable or already endorsed.");
+    if (input.decision === "endorsed") await client.query(`UPDATE facility_booking SET endorsed_by=$3,endorsed_at=clock_timestamp(),endorse_reason=$4,revision=revision+1
+      WHERE institution_id=$1 AND id=$2`, [scope.institution, input.booking, scope.account, input.reason]);
+    else await client.query("UPDATE facility_booking SET state='declined',decided_by=$3,reason=$4,revision=revision+1 WHERE institution_id=$1 AND id=$2",
+      [scope.institution, input.booking, scope.account, input.reason]);
+    await audit(client, scope, input.booking, input.decision === "endorsed" ? "booking.endorsed" : "booking.declined_by_supervisor", b.revision + 1);
   });
 }
 
@@ -86,11 +109,14 @@ export function cancelBooking(scope: Scope, id: unknown) {
   });
 }
 
-export type Holding = { id: string; title: string; author: string; copies: number; available: number };
+export type Holding = { id: string; title: string; author: string; copies: number; available: number; waiting: number; my_hold: string | null; on_loan: boolean };
 /** OP-004: every current member can search the holdings. */
 export async function holdings(scope: Scope, query = "") {
   return (await db.query<Holding>(`SELECT b.id,b.title,b.author,b.copies,
-      b.copies-(SELECT count(*)::int FROM custody_loan l WHERE (l.institution_id,l.book_id)=(b.institution_id,b.id) AND l.returned_at IS NULL) AS available
+      b.copies-(SELECT count(*)::int FROM custody_loan l WHERE (l.institution_id,l.book_id)=(b.institution_id,b.id) AND l.returned_at IS NULL) AS available,
+      (SELECT count(*)::int FROM library_hold h WHERE (h.institution_id,h.book_id)=(b.institution_id,b.id) AND h.ended_at IS NULL) AS waiting,
+      (SELECT h.id FROM library_hold h WHERE (h.institution_id,h.book_id)=(b.institution_id,b.id) AND h.member_id=$2 AND h.ended_at IS NULL) AS my_hold,
+      EXISTS (SELECT 1 FROM custody_loan l WHERE (l.institution_id,l.book_id)=(b.institution_id,b.id) AND l.borrower_id=$2 AND l.returned_at IS NULL) AS on_loan
     FROM library_item b WHERE b.institution_id=$1 AND strpos(lower(b.title||' '||b.author),lower($4))>0
       AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)
     ORDER BY b.title LIMIT 50`, [scope.institution, scope.account, scope.role, query.trim().slice(0, 120)])).rows;
@@ -123,6 +149,11 @@ export function issueLoan(scope: Scope, raw: unknown) {
       const { rows: [{ out }] } = await client.query<{ out: number }>("SELECT count(*)::int AS out FROM custody_loan WHERE institution_id=$1 AND book_id=$2 AND returned_at IS NULL",
         [scope.institution, input.item]);
       if (out >= b.copies) throw new WorkflowError("No copy is available.");
+      // OP-004: free copies go to holders in the order they asked; the borrower may take one only if fewer people are ahead.
+      const { rows: [{ ahead }] } = await client.query<{ ahead: number }>(`SELECT count(*)::int AS ahead FROM library_hold h WHERE h.institution_id=$1 AND h.book_id=$2
+        AND h.ended_at IS NULL AND h.member_id<>$3 AND h.created_at < coalesce((SELECT created_at FROM library_hold WHERE institution_id=$1 AND book_id=$2 AND member_id=$3
+        AND ended_at IS NULL),'infinity')`, [scope.institution, input.item, input.borrower]);
+      if (ahead >= b.copies - out) throw new WorkflowError("This copy is held for a member who asked earlier.");
     } else {
       const { rowCount } = await client.query("SELECT 1 FROM campus_resource WHERE institution_id=$1 AND id=$2 AND kind='equipment'", [scope.institution, input.item]);
       if (!rowCount) throw unavailable();
@@ -132,6 +163,11 @@ export function issueLoan(scope: Scope, raw: unknown) {
         VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`, [scope.institution, input.kind === "book" ? input.item : null, input.kind === "equipment" ? input.item : null,
         input.borrower, input.due, scope.account]);
       await audit(client, scope, row.id, `loan.issued_${input.kind}`, undefined, input.borrower);
+      if (input.kind === "book") {
+        const { rows: [hold] } = await client.query<{ id: string }>(`UPDATE library_hold SET ended_at=clock_timestamp(),outcome='fulfilled'
+          WHERE institution_id=$1 AND book_id=$2 AND member_id=$3 AND ended_at IS NULL RETURNING id`, [scope.institution, input.item, input.borrower]);
+        if (hold) await audit(client, scope, hold.id, "library.hold_fulfilled", undefined, input.borrower);
+      }
       return row.id;
     } catch (error) {
       if ((error as { code?: string }).code === "23505") throw new WorkflowError("This equipment is already out.");
@@ -152,11 +188,80 @@ export function returnLoan(scope: Scope, raw: unknown) {
   });
 }
 
-export type Loan = { id: string; item: string; kind: "book" | "equipment"; borrower: string; due_on: string; overdue: boolean; returned_at: Date | null; condition: string | null };
+/** OP-004: a member asks for the next free copy of a title that has none on the shelf for them. */
+export function placeHold(scope: Scope, raw: unknown) {
+  const book = z.uuid().parse(raw);
+  if (scope.role === "admin") throw unavailable();
+  return transaction(async client => {
+    if (!(await activeMember(client, scope))) throw unavailable();
+    const { rows: [b] } = await client.query<{ free: number; mine: boolean }>(`SELECT b.copies
+        -(SELECT count(*)::int FROM custody_loan l WHERE (l.institution_id,l.book_id)=(b.institution_id,b.id) AND l.returned_at IS NULL)
+        -(SELECT count(*)::int FROM library_hold h WHERE (h.institution_id,h.book_id)=(b.institution_id,b.id) AND h.ended_at IS NULL) AS free,
+        EXISTS (SELECT 1 FROM custody_loan l WHERE (l.institution_id,l.book_id)=(b.institution_id,b.id) AND l.borrower_id=$3 AND l.returned_at IS NULL) AS mine
+      FROM library_item b WHERE b.institution_id=$1 AND b.id=$2 FOR UPDATE`, [scope.institution, book, scope.account]);
+    if (!b) throw unavailable();
+    if (b.mine) throw new WorkflowError("You already have this book.");
+    if (b.free > 0) throw new WorkflowError("A copy is on the shelf. Ask at the library desk.");
+    try {
+      const { rows: [row] } = await client.query<{ id: string }>("INSERT INTO library_hold (institution_id,book_id,member_id) VALUES ($1,$2,$3) RETURNING id",
+        [scope.institution, book, scope.account]);
+      await audit(client, scope, row.id, "library.hold_placed");
+      return row.id;
+    } catch (error) {
+      if ((error as { code?: string }).code === "23505") throw new WorkflowError("You are already waiting for this title.");
+      throw error;
+    }
+  });
+}
+
+export function cancelHold(scope: Scope, raw: unknown) {
+  const hold = z.uuid().parse(raw);
+  return transaction(async client => {
+    if (!(await activeMember(client, scope))) throw unavailable();
+    const { rowCount } = await client.query(`UPDATE library_hold SET ended_at=clock_timestamp(),outcome='cancelled'
+      WHERE institution_id=$1 AND id=$2 AND member_id=$3 AND ended_at IS NULL`, [scope.institution, hold, scope.account]);
+    if (!rowCount) throw new WorkflowError("This hold is unavailable or already closed.");
+    await audit(client, scope, hold, "library.hold_cancelled");
+  });
+}
+
+/** OP-004: the borrower renews a book loan once by 14 days, if it is not overdue and nobody else is waiting for the title. */
+export function renewLoan(scope: Scope, raw: unknown) {
+  const loan = z.uuid().parse(raw);
+  return transaction(async client => {
+    if (!(await activeMember(client, scope))) throw unavailable();
+    const { rows: [l] } = await client.query<{ book_id: string; renewals: number; overdue: boolean }>(`SELECT book_id,renewals,
+        due_on < (now() AT TIME ZONE 'Asia/Kolkata')::date AS overdue FROM custody_loan
+      WHERE institution_id=$1 AND id=$2 AND borrower_id=$3 AND returned_at IS NULL AND book_id IS NOT NULL FOR UPDATE`, [scope.institution, loan, scope.account]);
+    if (!l) throw unavailable();
+    if (l.overdue) throw new WorkflowError("This book is overdue. Return it at the library desk.");
+    if (l.renewals >= 1) throw new WorkflowError("This loan has already been renewed once.");
+    const { rowCount: waiting } = await client.query("SELECT 1 FROM library_hold WHERE institution_id=$1 AND book_id=$2 AND ended_at IS NULL AND member_id<>$3",
+      [scope.institution, l.book_id, scope.account]);
+    if (waiting) throw new WorkflowError("Another member is waiting for this title.");
+    await client.query("UPDATE custody_loan SET due_on=due_on+14,renewals=renewals+1 WHERE institution_id=$1 AND id=$2", [scope.institution, loan]);
+    await audit(client, scope, loan, "loan.renewed");
+  });
+}
+
+export type Hold = { id: string; title: string; member: string; created_at: Date; position: number };
+/** A member sees their own open holds; the office sees the whole queue in the order copies will be given out. */
+export async function holds(scope: Scope) {
+  return (await db.query<Hold>(`SELECT id,title,member,created_at,position FROM (SELECT h.id,b.title,u.name AS member,h.created_at,h.member_id,
+      (row_number() OVER (PARTITION BY h.book_id ORDER BY h.created_at))::int AS position
+    FROM library_hold h JOIN library_item b ON (b.institution_id,b.id)=(h.institution_id,h.book_id) JOIN "user" u ON u.id=h.member_id
+    WHERE h.institution_id=$1 AND h.ended_at IS NULL
+      AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)) q
+    WHERE q.member_id=$2 OR $3='admin' ORDER BY title,position LIMIT 100`, [scope.institution, scope.account, scope.role])).rows;
+}
+
+export type Loan = { id: string; item: string; kind: "book" | "equipment"; borrower: string; due_on: string; overdue: boolean; returned_at: Date | null; condition: string | null; renewable: boolean };
 /** A member sees their own loans; the office sees every open loan and the last 50 returns (OP-005 custody history). */
 export async function loans(scope: Scope) {
   return (await db.query<Loan>(`SELECT l.id,coalesce(b.title,r.name) AS item,CASE WHEN l.book_id IS NULL THEN 'equipment' ELSE 'book' END AS kind,u.name AS borrower,
-      to_char(l.due_on,'YYYY-MM-DD') AS due_on,(l.returned_at IS NULL AND l.due_on < (now() AT TIME ZONE 'Asia/Kolkata')::date) AS overdue,l.returned_at,l.condition
+      to_char(l.due_on,'YYYY-MM-DD') AS due_on,(l.returned_at IS NULL AND l.due_on < (now() AT TIME ZONE 'Asia/Kolkata')::date) AS overdue,l.returned_at,l.condition,
+      (l.borrower_id=$2 AND l.book_id IS NOT NULL AND l.returned_at IS NULL AND l.renewals=0 AND l.due_on >= (now() AT TIME ZONE 'Asia/Kolkata')::date
+        AND NOT EXISTS (SELECT 1 FROM library_hold h WHERE (h.institution_id,h.book_id)=(l.institution_id,l.book_id) AND h.ended_at IS NULL AND h.member_id<>$2)) AS renewable
     FROM custody_loan l JOIN "user" u ON u.id=l.borrower_id
     LEFT JOIN library_item b ON (b.institution_id,b.id)=(l.institution_id,l.book_id) LEFT JOIN campus_resource r ON (r.institution_id,r.id)=(l.institution_id,l.resource_id)
     WHERE l.institution_id=$1 AND (l.borrower_id=$2 OR $3='admin')
@@ -206,6 +311,38 @@ export async function equipmentStatus(scope: Scope) {
     ORDER BY r.name`, [scope.institution, scope.account, scope.role])).rows;
 }
 
+/** OP-005: the office records where a piece of equipment now lives, with a reason; the old place stays in the history. */
+export function moveEquipment(scope: Scope, raw: unknown) {
+  const input = z.object({ item: z.uuid(), location: z.string().trim().min(1).max(120), reason: z.string().trim().min(1).max(300) }).parse(raw);
+  return transaction(async client => {
+    await requireAdmin(client, scope);
+    const { rows: [r] } = await client.query<{ location: string }>("SELECT location FROM campus_resource WHERE institution_id=$1 AND id=$2 AND kind='equipment' FOR UPDATE",
+      [scope.institution, input.item]);
+    if (!r) throw unavailable();
+    if (r.location === input.location) throw new WorkflowError("It is already there.");
+    try {
+      await client.query("UPDATE campus_resource SET location=$3 WHERE institution_id=$1 AND id=$2", [scope.institution, input.item, input.location]);
+    } catch (error) {
+      if ((error as { code?: string }).code === "23505") throw new WorkflowError("Equipment with this name is already at that location.");
+      throw error;
+    }
+    const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO equipment_move (institution_id,resource_id,from_location,to_location,reason,moved_by)
+      VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`, [scope.institution, input.item, r.location, input.location, input.reason, scope.account]);
+    await audit(client, scope, input.item, "equipment.moved");
+    return row.id;
+  });
+}
+
+export type EquipmentMove = { id: string; item: string; from_location: string; to_location: string; reason: string; moved_by: string; moved_at: Date };
+/** OP-005: the office reads the 30 most recent equipment moves. */
+export async function equipmentMoves(scope: Scope) {
+  if (scope.role !== "admin") return [];
+  return (await db.query<EquipmentMove>(`SELECT m.id,r.name AS item,m.from_location,m.to_location,m.reason,u.name AS moved_by,m.moved_at
+    FROM equipment_move m JOIN campus_resource r ON (r.institution_id,r.id)=(m.institution_id,m.resource_id) JOIN "user" u ON u.id=m.moved_by
+    WHERE m.institution_id=$1 AND EXISTS (SELECT 1 FROM membership x WHERE x.institution_id=$1 AND x.account_id=$2 AND x.role='admin' AND x.role=$3 AND x.ended_at IS NULL)
+    ORDER BY m.moved_at DESC LIMIT 30`, [scope.institution, scope.account, scope.role])).rows;
+}
+
 export type BusyTime = { starts_at: Date; ends_at: Date; kind: "class" | "booked" };
 /** SP-012 / OP-002: when a room is taken on a college-local date (published classes and approved bookings), for any current
  * member planning a request. Times only: never who booked it, why, or which class. */
@@ -221,4 +358,15 @@ export async function busyTimes(scope: Scope, raw: unknown) {
     SELECT lower(b.slot),upper(b.slot),'booked' FROM facility_booking b,day
       WHERE b.institution_id=$1 AND b.resource_id=$4 AND b.state='approved' AND b.slot && day.span
     ORDER BY 1 LIMIT 100`, [scope.institution, scope.account, scope.role, input.room, input.date])).rows;
+}
+
+export type BookableRoom = { id: string; name: string; location: string; capacity: number | null };
+/** AGCP-007: rooms and labs a current member may request through `requestBooking`, with their location and seats, optionally
+ * only those with at least `capacity` seats or one chosen room. Never who booked them or why. */
+export async function bookableRooms(scope: Scope, raw: unknown = {}) {
+  const input = z.object({ capacity: z.number().int().min(1).max(100000).optional(), room: z.uuid().optional() }).parse(raw);
+  return (await db.query<BookableRoom>(`SELECT r.id,r.name,r.location,r.capacity FROM campus_resource r
+    WHERE r.institution_id=$1 AND r.kind='room' AND ($4::int IS NULL OR r.capacity >= $4) AND ($5::uuid IS NULL OR r.id=$5)
+      AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)
+    ORDER BY r.capacity NULLS LAST,r.name,r.id LIMIT 200`, [scope.institution, scope.account, scope.role, input.capacity ?? null, input.room ?? null])).rows;
 }
