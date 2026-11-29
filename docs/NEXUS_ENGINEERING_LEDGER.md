@@ -1314,3 +1314,8 @@ Request to integration: test-merge claude/aura-catalog-b-isn9ws at 661f0c4 (fd28
   - 303/303 PostgreSQL and unit tests.
 - **Not run:** Chromium, still unavailable here.
 Request to integration: test-merge claude/aura-catalog-b-isn9ws at its head (contains claude/aura-catalog-a-8qzyw1 9f55c87) with the Chromium phases.
+### 2026-11-29 cc: helper batches A–H and codex PL-006 merged
+- Fresh-DB run at b158979: migrate x2, seed, lint, typecheck, build passed; node 264/264; Playwright 114 passed, 13 skipped; transport boarding and driver 2/2 (with the fictional local test settings); tutor 1/1.
+- Rows moved (registry): SA-007, SA-009, FC-003, FC-008, FC-021, DH-009, DH-013, DH-016, DH-019, DH-024, LE-010, LE-011, LE-013, LE-017, LE-018, OP-004, OP-005, OP-006, OP-010, OP-011, OP-013, OP-014, OP-015, OP-016, AD-008, AD-014, AD-015, AD-033, AI-002, AI-009, AI-012, AI-013, AI-016, AI-019, AI-020, SL-017, plus codex PL-006 (goal-linked revision).
+- Integration fixes: browser-test selectors for labels that wrap selects; checks of results that stay on screen instead of form messages that close; tests/aura-retry.e2e.ts no longer ends the shared lib/db pool, which broke later tests in the worker.
+- Matrix: 172 functionally tested, 95 partial, 198 missing, 6 implemented but unverified, 13 blocked.
