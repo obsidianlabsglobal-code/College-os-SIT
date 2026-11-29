@@ -9,6 +9,7 @@ import {changeTransportCatalog} from "../lib/transport/catalog";
 import {changeTransportTrip} from "../lib/transport/trips";
 import {fictionalTransportRoutes} from "../lib/transport/demo-fixtures";
 import {driverOfficeAction} from "../lib/transport/driver-office";
+import {publishFictionalTransportPosition} from "../lib/transport/telemetry";
 import {configureDriverPhone} from "../lib/transport/driver-phone";
 
 test("NEXUS Driver binds to the assigned bus, replays a queued pre-trip check, and locks controls",async({page,context,request},info)=>{
@@ -19,10 +20,10 @@ test("NEXUS Driver binds to the assigned bus, replays a queued pre-trip check, a
   const scope={institution:f.institution,account:grant.account,role:"transport"} as const;
   const driver=(await owner.query<{id:string}>('SELECT id FROM "user" WHERE email=$1',[demoEmail("outsider")])).rows[0].id;
   const driverAdded=(await owner.query("INSERT INTO membership(institution_id,account_id,role) VALUES($1,$2,'driver') ON CONFLICT DO NOTHING",[f.institution,driver])).rowCount;
-  const sid=randomUUID().slice(0,8),code="DRV"+sid,title="Fictional driver vehicle "+sid;
+  const sid=randomUUID().slice(0,8),code="DRV"+sid,title="Campus Bus 7";
   let trip="",vehicle="";
   try{
-    const route=await changeTransportCatalog(scope,{operation:"create-route",code,title,direction:"inbound"});
+    const route=await changeTransportCatalog(scope,{operation:"create-route",code,title:"Northfield Morning Shuttle",direction:"inbound"});
     await changeTransportCatalog(scope,{operation:"publish-stops",route,expected:0,stops:fictionalTransportRoutes[0].stops});
     vehicle=await changeTransportCatalog(scope,{operation:"create-vehicle",title,seats:36,capacity:40});
     const day=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
@@ -51,6 +52,18 @@ test("NEXUS Driver binds to the assigned bus, replays a queued pre-trip check, a
     await page.getByRole("button",{name:"Unlock"}).click();
     await expect(page.getByRole("heading",{name:"Pre-trip check"})).toBeVisible();
     await expect(page.getByRole("button",{name:"Start trip"})).toBeDisabled();
+    await page.getByRole("button",{name:"ಕನ್ನಡ"}).click();
+    for (const width of [390,1366]) {
+      await page.setViewportSize({width,height:width===390?844:768});
+      await expect(page.getByRole("main")).toHaveAttribute("lang","kn-IN");
+      const checks=page.locator(".driver-checklist");
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+      expect((await checks.getByRole("button").first().boundingBox())!.height).toBeGreaterThanOrEqual(64);
+      await checks.evaluate(el=>el.scrollIntoView({block:"start"}));
+      await page.screenshot({path:info.outputPath(`driver-pre-trip-kn-${width}.png`),scale:"css",caret:"initial",style:"nextjs-portal { visibility: hidden !important; }"});
+    }
+    await page.setViewportSize({width:390,height:844});
+    await page.getByRole("button",{name:"English"}).click();
     for(const name of ["Tyres","Brakes","Lights","Horn","Wipers","First-aid box","Fire extinguisher","Fuel level","Phone charging"]){
       await page.getByRole("button",{name:name+": OK",exact:true}).click();
     }
@@ -68,16 +81,34 @@ test("NEXUS Driver binds to the assigned bus, replays a queued pre-trip check, a
     await expect(page.getByText("Controls locked.",{exact:false})).toBeVisible();
     await expect(page.getByRole("button",{name:"Hold 2 seconds to send SOS"})).toBeVisible();
     await expect(page.getByRole("heading",{name:"Quick reports"})).toHaveCount(0);
+    for(const name of ["Delay notice","Breakdown","Open boarding QR","End trip"])
+      await expect(page.getByRole("button",{name,exact:true})).toBeDisabled();
     await page.getByRole("button",{name:"Read aloud"}).click();
     await expect(page.getByText("Speech is unavailable.",{exact:false})).toBeVisible();
     await expect(page.getByRole("button",{name:"OK, understood"})).toHaveCount(0);
     await page.setViewportSize({width:1366,height:768});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(1366);
     await page.screenshot({path:info.outputPath("driver-locked-1366.png"),fullPage:true});
+    const parked=fictionalTransportRoutes[0].stops[0];
+    const now=Date.now();
+    await owner.query("UPDATE transport_trip SET started_at=$3 WHERE institution_id=$1 AND id=$2",[f.institution,trip,new Date(now-8_000)]);
+    for (const time of [now-4_500,now]) {
+      await publishFictionalTransportPosition(scope,{trip,fix:{lat:parked.lat,lon:parked.lon,speedKmh:0,accuracy:8,observedAt:new Date(time).toISOString()}});
+    }
+    await expect(page.getByRole("heading",{name:"Quick reports"})).toBeVisible({timeout:15000});
+    await page.getByRole("button",{name:"ಕನ್ನಡ"}).click();
+    for (const width of [390,1366]) {
+      await page.setViewportSize({width,height:width===390?844:768});
+      await expect(page.getByRole("main")).toHaveAttribute("lang","kn-IN");
+      await expect(page.locator(".driver-stops")).toBeVisible();
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+      await page.evaluate(()=>window.scrollTo(0,0));
+      await page.screenshot({path:info.outputPath(`driver-on-trip-${width}.png`),scale:"css",caret:"initial",style:"nextjs-portal { visibility: hidden !important; }"});
+    }
   }finally{
     await context.setOffline(false);
     if(trip){
-      for(const table of ["transport_driver_command","transport_driver_check","transport_driver_message","transport_trip_rider"])
+      for(const table of ["transport_driver_command","transport_driver_check","transport_driver_message","transport_position","transport_trip_rider"])
         await owner.query(`DELETE FROM ${table} WHERE institution_id=$1 AND trip_id=$2`,[f.institution,trip]);
       await owner.query("DELETE FROM transport_trip WHERE institution_id=$1 AND id=$2",[f.institution,trip]);
     }

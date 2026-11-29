@@ -21,7 +21,7 @@ test("office sets up a fictional route and stops; student saves an eligible choi
   page.setDefaultTimeout(9000);
   const suffix=randomUUID().slice(0,7),code=`SIM-${suffix}`,name="Fictional Cedar shuttle",bus=`Fictional vehicle ${suffix}`;
   const grant=await grantFakeTransportOffice(owner);
-  const card=()=>page.getByRole("region",{name:`${code} · ${name}`,exact:true});
+  const card=()=>page.getByRole("region",{name,exact:true});
   await page.setViewportSize({width:390,height:844});
   await page.setExtraHTTPHeaders({"x-forwarded-for":"198.19.208.82"});
   try{
@@ -31,6 +31,7 @@ test("office sets up a fictional route and stops; student saves an eligible choi
     await page.getByLabel("Route name").fill(name);
     await page.getByRole("button",{name:"Create route"}).click();
     await expect(card()).toBeVisible();
+    await expect(card()).not.toContainText(code);
     await card().getByText("Publish route stops",{exact:true}).click();
     await card().getByLabel("Stop list").fill("Cedar Depot | 12.25 | 76.62 | 0\nFern Square | 12.255 | 76.61 | 8");
     await card().getByRole("button",{name:"Save ordered stop list"}).click();

@@ -26,7 +26,7 @@ import { ActionForm } from "../forms";
 import { PageHeader } from "../page-header";
 
 const day=["","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
-const routeName=(r:TransportRoute)=>`${r.code} · ${r.label}`;
+const routeName=(r:TransportRoute)=>r.label;
 const h=(name:string,value:string|number)=><input type="hidden" name={name} value={value} />;
 
 export default async function Transport({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
@@ -57,10 +57,10 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
     transportOversight(s),busSosDesk(s),availableRouteTeachers(s),officeAccidentResponses(s),riderReplacements(s),maintenanceDesk(s)]);
   const firstRun=!office && Boolean(catalog) && !stop;
   return <Chrome user={user} current={s} section="/transport">
-    <PageHeader title={office?"Transport office":firstRun?"Choose your bus and stop":"My bus"} parent={{href:`/?${workspaceQuery(s)}`,label:"Workspace"}}
+    <PageHeader title={office?"Transport office":firstRun?"Choose your bus and stop":"My bus"} parent={timeline&&!firstRun?undefined:{href:`/?${workspaceQuery(s)}`,label:"Workspace"}}
       context={office?"Configure routes, ordered stops, vehicles and weekly service.":firstRun
         ?"Pick your route and pickup stop below. You can change it for future trips."
-        :"Choose your bus and pickup stop. A change applies to your next trip."} />
+        :timeline?undefined:"Choose your bus and pickup stop. A change applies to your next trip."} />
     {!catalog && <p className="panel">Transport is not available for this department.</p>}
     {catalog && office && <p><Link className="button secondary" href={`/transport/gps-check?${workspaceQuery(s)}`}>Fleet GPS check</Link></p>}
     {catalog && office && <FleetImport institution={s.institution}/>}
@@ -87,6 +87,7 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
       <p>Review the routes below, choose the stop you use, then save. A full route isn’t open to new riders.</p>
       <p className="meta">If none of these routes is yours, contact the transport office before choosing one.</p>
     </section>}
+    {timeline && !firstRun && <BusTimeline key={`${timeline.trip}:${timeline.boarded}:${backup?.opted??false}`} initial={timeline} institution={s.institution} tiles={tiles} backupOpted={Boolean(backup?.opted)} />}
     {catalog && !office && !firstRun && <section className="panel stack" aria-label="Next trip preference">
       <h2>Your next trip preference</h2>
       {selected && stop ? <p>{routeName(selected)} · {stop.label}</p> : <p>No bus or stop selected.</p>}
@@ -107,7 +108,6 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
       </ActionForm>
       <p className="meta">In-app information is always shown when available. Phone alerts require enabled notifications and a connection.</p>
     </section>}
-    {timeline && !firstRun && <BusTimeline key={`${timeline.trip}:${timeline.boarded}:${backup?.opted??false}`} initial={timeline} institution={s.institution} tiles={tiles} backupOpted={Boolean(backup?.opted)} />}
     {catalog && !office && !firstRun && <RiderBoarding current={s} active={Boolean(timeline)} history={boardingHistory}/>}
     {timeline && boardingHistory.some(b=>b.trip===timeline.trip) && <section className="panel stack" aria-label="Bus assistance">
       <h2>Need help on the bus?</h2>

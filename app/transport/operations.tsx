@@ -1,3 +1,4 @@
+import {transportLabel} from "../../lib/transport/display-labels";
 import type { Scope } from "../../lib/scope";
 import type { transportCatalog } from "../../lib/transport/catalog";
 import type { officeTripList } from "../../lib/transport/trips";
@@ -31,7 +32,7 @@ export async function OfficeOperations({current,catalog,ops,devices}:{
     </details>
     {ops.trips.length ? <ul className="items">{ops.trips.map(t=><li key={t.id}>
       <p><strong>{t.route}</strong> · {t.vehicle}</p>
-      <p>{t.day} {t.departure} IST · {t.mode==="simulated"?"Simulated":"Live"} · {t.state}</p>
+      <p>{t.day} {t.departure} IST · {t.mode==="simulated"?"Simulated":"Live"} · {transportLabel(t.state)}</p>
       {t.state==="scheduled" && <ActionForm action={transportAction} context={current} operation="start-trip" label="Start trip">
         {hidden("trip",t.id)}</ActionForm>}
       {t.state==="active" && <ActionForm action={transportAction} context={current} operation="complete-trip" label="Complete trip">
@@ -87,7 +88,7 @@ export async function OfficeOperations({current,catalog,ops,devices}:{
         <label>Kind<select name="kind"><option value="replacement">Replacement bus</option><option value="diversion">Diversion</option><option value="stop_change">Stop change</option></select></label>
         <label>English<textarea name="bodyEn" maxLength={240} required/></label><label>Kannada<textarea name="bodyKn" maxLength={240} required/></label>
       </ActionForm>
-      {driverQueue.messages.map(m=><p key={m.id}>{m.vehicle} · {m.kind.replaceAll("_"," ")} · {m.read_at?"Acknowledged":"Not yet acknowledged"}</p>)}
+      {driverQueue.messages.map(m=><p key={m.id}>{m.vehicle} · {transportLabel(m.kind)} · {m.read_at?"Acknowledged":"Not yet acknowledged"}</p>)}
       <ActionForm action={transportAction} context={current} operation="driver-document-expiry" label="Record document expiry">
         <label>Bus<select name="vehicle" required>{catalog.vehicles.map(v=><option key={v.id} value={v.id}>{v.label}</option>)}</select></label>
         <label>Driver<select name="driver" required>{ops.drivers.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
@@ -95,7 +96,7 @@ export async function OfficeOperations({current,catalog,ops,devices}:{
           <option value="permit">Permit</option><option value="puc">PUC</option></select></label>
         <label>Expiry date<input type="date" name="expiry" required/></label>
       </ActionForm>
-      {driverQueue.requests.map(r=><div key={r.id}><p>{r.driver} · {r.vehicle} · {r.day} · {r.kind} · {r.state}</p>
+      {driverQueue.requests.map(r=><div key={r.id}><p>{r.driver} · {r.vehicle} · {r.day} · {transportLabel(r.kind)} · {transportLabel(r.state)}</p>
         {r.state==="pending"&&<ActionForm action={transportAction} context={current} operation="driver-decide-leave" label="Record leave decision">
           {hidden("request",r.id)}<label>Decision<select name="decision"><option value="approved">Approve</option><option value="rejected">Reject</option></select></label>
         </ActionForm>}

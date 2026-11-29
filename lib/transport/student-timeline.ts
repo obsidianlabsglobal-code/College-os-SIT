@@ -2,6 +2,7 @@ import {db} from "../db";
 import type {Scope} from "../scope";
 import {accountInActiveDepartmentSql} from "../active-departments";
 import {transportMemberSql} from "./catalog";
+import {riderReplacements} from "./incident-responses";
 import {computeTransportEta,type RoutePoint} from "./eta";
 export async function studentTimeline(s:Scope){
   if(s.role!=="student")return null;
@@ -9,9 +10,19 @@ export async function studentTimeline(s:Scope){
   const args=[s.institution,s.account,allowLive,process.env.NEXUS_TRANSPORT_RIDER_BACKUP_ENABLED==="true"];
   const {rows:[row]}=await db.query<{
     id:string;route:string;vehicle:string;mode:"live"|"simulated";departure:Date;pickup:string;
-    stops:RoutePoint[]; alerted_at:Date|null; seats:number|null; boarded:number; backup:{lat:number;lon:number;observedAt:string;receivedAt:string}|null; fix:{lat:number;lon:number;observedAt:string;receivedAt:string}|null;
+    stops:RoutePoint[]; notice:{id:string;kind:"breakdown"|"delayed";body:string;locale:"kn"|"en"}|null; alerted_at:Date|null; seats:number|null; boarded:number; backup:{lat:number;lon:number;observedAt:string;receivedAt:string}|null; fix:{lat:number;lon:number;observedAt:string;receivedAt:string}|null;
   }>(`SELECT t.id,r.label AS route,v.label AS vehicle,t.mode,t.scheduled_departure_at AS departure,p.stop_id AS pickup,t.seats_at_start AS seats,
     (SELECT count(*)::int FROM transport_boarding b WHERE (b.institution_id,b.trip_id)=(t.institution_id,t.id)) AS boarded,
+    (SELECT jsonb_build_object('id',d.id,'kind',CASE WHEN d.kind IN ('breakdown','puncture') THEN 'breakdown' ELSE 'delayed' END,
+       'locale',receipt.locale,'body',CASE WHEN receipt.audience='aboard'
+         THEN CASE WHEN receipt.locale='kn' THEN n.aboard_kn ELSE n.aboard_en END
+         ELSE CASE WHEN receipt.locale='kn' THEN n.body_kn ELSE n.body_en END END)
+      FROM transport_disruption d JOIN transport_disruption_receipt receipt ON
+        (receipt.institution_id,receipt.disruption_id,receipt.notice_sequence)=(d.institution_id,d.id,d.latest_sequence)
+      JOIN transport_disruption_notice n ON
+        (n.institution_id,n.disruption_id,n.sequence)=(receipt.institution_id,receipt.disruption_id,receipt.notice_sequence)
+      WHERE (d.institution_id,d.trip_id)=(t.institution_id,t.id) AND d.state='open' AND receipt.student_id=p.student_id
+      ORDER BY (d.kind IN ('breakdown','puncture')) DESC,n.published_at DESC,d.id LIMIT 1) AS notice,
     (SELECT alerted_at FROM transport_pickup_alert n WHERE (n.institution_id,n.trip_id,n.student_id)=(p.institution_id,p.trip_id,p.student_id)) AS alerted_at,
     COALESCE((SELECT jsonb_agg(jsonb_build_object('id',rs.stop_id,'label',rs.label,'lat',rs.lat,'lon',rs.lon,'offset',rs.arrival_offset_min) ORDER BY rs.stop_order)
       FROM transport_route_stop rs WHERE (rs.institution_id,rs.route_id,rs.revision)=(t.institution_id,t.route_id,t.revision)),'[]') AS stops,
@@ -33,7 +44,10 @@ export async function studentTimeline(s:Scope){
   const main=computeTransportEta({...context,fix:row.fix});
   const usedBackup=Boolean(main.state==="no-signal"&&row.backup);
   const projection=usedBackup ? {...computeTransportEta({...context,fix:row.backup}),closeToPickup:false}:main;
+  const replacement=row.notice?.kind==="breakdown"
+    ? (await riderReplacements(s)).find(r=>r.incident===row.notice?.id)??null : null;
   return {trip:row.id,route:row.route,vehicle:row.vehicle,mode:row.mode,alertedAt:row.alerted_at?.toISOString()??null,
-    seats:row.seats,boarded:row.boarded,usedBackup,...projection};
+    seats:row.seats,boarded:row.boarded,usedBackup,disruption:row.notice?.kind??null, notice:row.notice?{body:row.notice.body,locale:row.notice.locale}:null,
+    replacement:replacement?{vehicle:replacement.vehicle,stop:replacement.stop,expected:replacement.expected,simulated:replacement.mode==="simulated"}:null,estimatedAt:context.now.toISOString(),...projection};
 }
 export type StudentTimeline=NonNullable<Awaited<ReturnType<typeof studentTimeline>>>;

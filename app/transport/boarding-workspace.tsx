@@ -1,3 +1,4 @@
+import {transportLabel} from "../../lib/transport/display-labels";
 import Link from "next/link";
 import type {Scope} from "../../lib/scope";
 import type {officeBoardingDevices,officeBoardingLog,riderBoardingHistory} from "../../lib/transport/boarding";
@@ -5,7 +6,7 @@ import {transportAction} from "../actions/transport";
 import {ActionForm} from "../forms";
 import {BoardingInput} from "./board-input";
 export function RiderBoarding({current,active,history}:{current:Scope;active:boolean;history:Awaited<ReturnType<typeof riderBoardingHistory>>}){
-  return <section className="panel stack" aria-label="My bus boarding">
+  return <section className="panel stack" id="bus-boarding" aria-label="My bus boarding">
     <h2>Bus boarding</h2>
     {active?<ActionForm action={transportAction} context={current} operation="board-bus" label="Confirm boarding">
       <p className="meta">Scan the screen or sticker when you step onto your bus. The location check uses the bus’s position, never yours.</p>
@@ -38,7 +39,7 @@ export function BoardingOffice({current,vehicles,devices,log}:{current:Scope;veh
     </details>}
     {log.length>0&&<details><summary>Daily boarding records</summary>
       {log.map(x=><div key={x.trip} className="stack"><h3>{x.day} · {x.vehicle}</h3>
-        <p>{x.route} · {x.state} · {x.manifest.filter(m=>m.boarded).length} recorded check-ins</p>
+        <p>{x.route} · {transportLabel(x.state)} · {x.manifest.filter(m=>m.boarded).length} recorded check-ins</p>
         <ul className="items">{x.manifest.map((m,i)=><li key={i}>{m.name} · {m.stop} · {m.boarded?"Boarded":"No check-in recorded"}</li>)}</ul>
       </div>)}
     </details>}
