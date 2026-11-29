@@ -6,6 +6,7 @@ import { caseAction } from "../actions/cases";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { caseKinds, coordinatorRole, caseStaff, cases, caseSummary, integrityPolicy, responsePolicy, studentDepartments, supportStudents, type CaseKind } from "../../lib/cases";
 import { assessmentHistory } from "../../lib/assignments";
+import { selectedItem } from "../../lib/queue-detail";
 
 // OP-016: plain-language names for the recorded steps on a repair or safety report.
 const stepLabel: Record<string, string> = { "case.opened": "Reported", "case.assigned": "Owner assigned", "case.started": "Work started", "case.noted": "Note added",
@@ -38,6 +39,46 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
   const coordinator = current.role === coordinatorRole(kind);
   const canOpen = kind === "letter" ? false : kind === "facility" || kind === "safety" || kind === "transport_incident" || kind === "lost_and_found" ? current.role !== "principal" : kind === "support" ? (current.role === "hod" || current.role === "faculty") && students.length > 0
     : current.role === "student" && (kind !== "integrity" || !!policy) && (kind !== "department" || departments.length > 0);
+  const base = `/cases?${query}&kind=${kind}`;
+  // ID-015: ?item=<id> opens one case beside the list on laptops, and on its own on phones.
+  const selected = params.item === undefined ? undefined : selectedItem(rows, params.item);
+  const caseArticle = (row: (typeof rows)[number], open = false) =>
+        <article aria-label={row.title} className="stack">
+          <div className="row spread"><h3>{open ? <Link className="queue-open" href={`${base}&item=${row.id}`}>{row.title}</Link> : row.title}</h3><span className={row.state === "open" ? "tag tag-attention" : "tag"}>{stateLabel[row.state]}{row.escalated && " · escalated"}{row.reopened > 0 && ` · reopened ×${row.reopened}`}{row.confirmed_at && " · confirmed fixed"}</span></div>
+          {current.role !== "student" && !row.owner_current && (row.state === "open" || row.state === "in_progress") && <p className="tag tag-attention">The owner is no longer on the staff. Reassign this case.</p>}
+          <p className="meta">{current.role !== "student" && row.opened_by !== current.account && row.opener !== row.subject ? `${row.subject} · ` : ""}{current.role !== "student" ? `Opened by ${row.opener} · ` : ""}{row.department && `${row.department} · `}Opened {when.format(row.created_at)}
+            {current.role !== "student" && ` · ${row.assignee ? `Owner ${row.assignee}` : "No owner"}`}</p>
+          {(row.policy || row.assignment) && <p className="meta">{row.assignment && `Assessment: ${row.assignment}`}{row.policy && ` · Policy: ${row.policy}`}</p>}
+          {current.role !== "principal" && <p style={kind === "letter" ? { whiteSpace: "pre-wrap" } : undefined}>{row.body}</p>}
+          {row.outcome && <p><strong>Outcome:</strong> {row.outcome}</p>}
+          {kind === "representation" && <p className="meta">{row.supporters} {row.supporters === 1 ? "student supports" : "students support"} this issue</p>}
+          {kind === "representation" && current.role === "student" && !row.supported && (row.state === "open" || row.state === "in_progress") &&
+            <ActionForm action={caseAction} context={current} operation="support" label="Add my support" secondary><input type="hidden" name="case" value={row.id} /></ActionForm>}
+          {row.notes.length > 0 && <ul className="items">{row.notes.map((n, i) => <li key={i} className="meta">{n.author} · {when.format(new Date(n.created_at))}: {n.body}</li>)}</ul>}
+          {coordinator && (row.state === "open" || row.state === "in_progress") && <ActionForm action={caseAction} context={current} operation="assign" label={row.assignee ? "Reassign" : "Assign"} secondary>
+            <input type="hidden" name="case" value={row.id} />
+            <label>Owner<select name="assignee" required defaultValue={row.assigned_to ?? ""}><option value="" disabled>Choose</option>
+              {staff.filter(p => coordinatorRole(kind) !== "hod" || p.department === row.department_id).map(p => <option key={`${p.id}${p.department}`} value={p.id}>{p.name}</option>)}</select></label>
+          </ActionForm>}
+          {row.assigned_to === current.account && row.state === "open" && <ActionForm action={caseAction} context={current} operation="start" label="Start work" secondary>
+            <input type="hidden" name="case" value={row.id} /></ActionForm>}
+          {current.role !== "student" && current.role !== "principal" && (row.state === "open" || row.state === "in_progress") && <details><summary>Add a note</summary>
+            <ActionForm action={caseAction} context={current} operation="note" label="Save note">
+              <input type="hidden" name="case" value={row.id} /><label>Note<textarea name="body" required maxLength={2000} /></label></ActionForm></details>}
+          {row.assigned_to === current.account && (row.state === "open" || row.state === "in_progress") && <details><summary>Close this case</summary>
+            <ActionForm action={caseAction} context={current} operation="close" label="Record outcome">
+              <input type="hidden" name="case" value={row.id} />
+              <label>Outcome<select name="outcome" required defaultValue="resolved"><option value="resolved">Resolved</option><option value="declined">Declined</option></select></label>
+              <label>Reason<textarea name="reason" required maxLength={1000} /></label>
+            </ActionForm></details>}
+          {kind === "facility" && row.state === "resolved" && row.opened_by === current.account && !row.confirmed_at &&
+            <ActionForm action={caseAction} context={current} operation="confirm" label="Confirm it is fixed"><input type="hidden" name="case" value={row.id} /></ActionForm>}
+          {kind === "facility" && row.state === "resolved" && row.opened_by === current.account && !row.confirmed_at && <details><summary>Not fixed? Reopen</summary>
+            <ActionForm action={caseAction} context={current} operation="reopen" label="Reopen repair">
+              <input type="hidden" name="case" value={row.id} /><label>What is still wrong<textarea name="reason" required maxLength={2000} /></label></ActionForm></details>}
+          {row.history.length > 0 && <details><summary>History</summary><ol className="items">{row.history.map((h, n) => <li key={n} className="meta">
+            {when.format(new Date(h.at))} · {stepLabel[h.action] ?? "Updated"}{h.actor ? ` · ${h.actor}` : ""}</li>)}</ol></details>}
+        </article>;
   return <Chrome user={user} current={current} section="/cases">
     <PageHeader title="Cases and requests" parent={{ href: `/?${query}`, label: "Workspace" }} context={about[kind]} />
     {kinds.length > 1 && <nav aria-label="Case type" className="row">{kinds.map(k => <Link key={k} href={`/cases?${query}&kind=${k}`}
@@ -83,44 +124,17 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
     </section>}
     <section className="panel stack" aria-labelledby="cases-title">
       <h2 id="cases-title">{kindLabel[kind]}</h2>
-      {rows.length ? <ul className="items">{rows.map(row => <li key={row.id}>
-        <article aria-label={row.title} className="stack">
-          <div className="row spread"><h3>{row.title}</h3><span className={row.state === "open" ? "tag tag-attention" : "tag"}>{stateLabel[row.state]}{row.escalated && " · escalated"}{row.reopened > 0 && ` · reopened ×${row.reopened}`}{row.confirmed_at && " · confirmed fixed"}</span></div>
-          {current.role !== "student" && !row.owner_current && (row.state === "open" || row.state === "in_progress") && <p className="tag tag-attention">The owner is no longer on the staff. Reassign this case.</p>}
-          <p className="meta">{current.role !== "student" && row.opened_by !== current.account && row.opener !== row.subject ? `${row.subject} · ` : ""}{current.role !== "student" ? `Opened by ${row.opener} · ` : ""}{row.department && `${row.department} · `}Opened {when.format(row.created_at)}
-            {current.role !== "student" && ` · ${row.assignee ? `Owner ${row.assignee}` : "No owner"}`}</p>
-          {(row.policy || row.assignment) && <p className="meta">{row.assignment && `Assessment: ${row.assignment}`}{row.policy && ` · Policy: ${row.policy}`}</p>}
-          {current.role !== "principal" && <p style={kind === "letter" ? { whiteSpace: "pre-wrap" } : undefined}>{row.body}</p>}
-          {row.outcome && <p><strong>Outcome:</strong> {row.outcome}</p>}
-          {kind === "representation" && <p className="meta">{row.supporters} {row.supporters === 1 ? "student supports" : "students support"} this issue</p>}
-          {kind === "representation" && current.role === "student" && !row.supported && (row.state === "open" || row.state === "in_progress") &&
-            <ActionForm action={caseAction} context={current} operation="support" label="Add my support" secondary><input type="hidden" name="case" value={row.id} /></ActionForm>}
-          {row.notes.length > 0 && <ul className="items">{row.notes.map((n, i) => <li key={i} className="meta">{n.author} · {when.format(new Date(n.created_at))}: {n.body}</li>)}</ul>}
-          {coordinator && (row.state === "open" || row.state === "in_progress") && <ActionForm action={caseAction} context={current} operation="assign" label={row.assignee ? "Reassign" : "Assign"} secondary>
-            <input type="hidden" name="case" value={row.id} />
-            <label>Owner<select name="assignee" required defaultValue={row.assigned_to ?? ""}><option value="" disabled>Choose</option>
-              {staff.filter(p => coordinatorRole(kind) !== "hod" || p.department === row.department_id).map(p => <option key={`${p.id}${p.department}`} value={p.id}>{p.name}</option>)}</select></label>
-          </ActionForm>}
-          {row.assigned_to === current.account && row.state === "open" && <ActionForm action={caseAction} context={current} operation="start" label="Start work" secondary>
-            <input type="hidden" name="case" value={row.id} /></ActionForm>}
-          {current.role !== "student" && current.role !== "principal" && (row.state === "open" || row.state === "in_progress") && <details><summary>Add a note</summary>
-            <ActionForm action={caseAction} context={current} operation="note" label="Save note">
-              <input type="hidden" name="case" value={row.id} /><label>Note<textarea name="body" required maxLength={2000} /></label></ActionForm></details>}
-          {row.assigned_to === current.account && (row.state === "open" || row.state === "in_progress") && <details><summary>Close this case</summary>
-            <ActionForm action={caseAction} context={current} operation="close" label="Record outcome">
-              <input type="hidden" name="case" value={row.id} />
-              <label>Outcome<select name="outcome" required defaultValue="resolved"><option value="resolved">Resolved</option><option value="declined">Declined</option></select></label>
-              <label>Reason<textarea name="reason" required maxLength={1000} /></label>
-            </ActionForm></details>}
-          {kind === "facility" && row.state === "resolved" && row.opened_by === current.account && !row.confirmed_at &&
-            <ActionForm action={caseAction} context={current} operation="confirm" label="Confirm it is fixed"><input type="hidden" name="case" value={row.id} /></ActionForm>}
-          {kind === "facility" && row.state === "resolved" && row.opened_by === current.account && !row.confirmed_at && <details><summary>Not fixed? Reopen</summary>
-            <ActionForm action={caseAction} context={current} operation="reopen" label="Reopen repair">
-              <input type="hidden" name="case" value={row.id} /><label>What is still wrong<textarea name="reason" required maxLength={2000} /></label></ActionForm></details>}
-          {row.history.length > 0 && <details><summary>History</summary><ol className="items">{row.history.map((h, n) => <li key={n} className="meta">
-            {when.format(new Date(h.at))} · {stepLabel[h.action] ?? "Updated"}{h.actor ? ` · ${h.actor}` : ""}</li>)}</ol></details>}
-        </article>
-      </li>)}</ul> : <p>No cases.</p>}
+      {selected === undefined ? (rows.length ? <ul className="items">{rows.map(row => <li key={row.id}>{caseArticle(row, true)}</li>)}</ul> : <p>No cases.</p>)
+        : <div className="queue-detail">
+          <nav className="queue-detail-list stack" aria-label={`All ${kindLabel[kind].toLowerCase()}`}>
+            {rows.length ? <ul>{rows.map(row => <li key={row.id}><Link className="queue-detail-link" href={`${base}&item=${row.id}`} aria-current={row.id === selected?.id ? "true" : undefined}>
+              <span>{row.title}</span><span className="tag">{stateLabel[row.state]}</span></Link></li>)}</ul> : <p>No cases.</p>}
+          </nav>
+          <div className="stack" aria-label="Chosen case" role="region">
+            <Link className="queue-detail-back" href={base}>Back to all {kindLabel[kind].toLowerCase()}</Link>
+            {selected ? caseArticle(selected) : <p>This case is not available to you, or it is in another list.</p>}
+          </div>
+        </div>}
     </section>
   </Chrome>;
 }
