@@ -1031,3 +1031,4 @@ Codex's regression tests (tests/security-review-privacy.test.ts) failed before t
 
 Claimed by cc: ID-011 (campuses, short name, academic year)
 Claimed by cc: ID-013 (institution adoption and onboarding)
+Claimed by cc: ID-010 (retention clean-up)
