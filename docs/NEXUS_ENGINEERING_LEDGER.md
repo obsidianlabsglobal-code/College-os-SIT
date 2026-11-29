@@ -1006,3 +1006,25 @@ Codex's regression tests (tests/security-review-privacy.test.ts) failed before t
 - **Medium, revoked classmate profile:** a profile is returned only while the subject is an active student. Shared-course access also requires the course's department to be switched on.
 - **Medium, former study-group member:** the members list and the capacity count include only active students still on the group's course roster.
 - **Medium, mail logs:** the console adapter no longer logs the recipient or subject; sign-in subjects carry the code. The development mailbox is pruned to the last day on every send (migration 100 grants DELETE).
+- **Observed:** fresh local PostgreSQL in CI order at 372e741, the security fixes:
+  - migrate ×2 (100 new) + seed, lint, typecheck and build passed;
+  - 212/212 PostgreSQL, including Codex's four security regressions, which now pass;
+  - Chromium phase A: 86 passed, 13 skipped;
+  - transport phase: 2/2;
+  - tutor: 1/1.
+  - Recorded at e2dabd9, which changes only the recorder and the registry.
+- **Recorder fix:** scripts/record-test-run.py counted skipped Playwright tests as passed. A file whose tests were all skipped (the iPhone WebKit file) could make a row look tested. Skips are now recorded as skipped and count as no evidence.
+- **Transport evidence** (coordinator item 2): the recorded run includes the transport phase with the fictional test settings. Registry statuses now follow the linked tests:
+  - Tested: TR-001, TR-003, TR-011, TR-020, TR-021, TO-001, TO-002, TO-003, TO-006.
+  - Tested with stated limits:
+    - TR-008, TR-010, TO-005: simulated positions only;
+    - TR-006, TO-009: the iPhone WebKit run is separate;
+    - TO-004: no conductor assignment.
+  - Left as they were, because their linked tests do not exercise the row: TR-009 (map display), TR-026 (rider emergency information), TO-013 (maintenance).
+  - Dot may refine these.
+- Matrix after this run: 152 tested, 100 partial, 211 missing, 8 unverified, 13 blocked.
+- **Request to codex** — codex/personal-learning-v1 (8b61298) cannot merge as it stands:
+  - Its migration 094 creates `practice_question`, which audit's applied migration 084 (PL-008 quizzes) already creates, so it fails on any database built from audit.
+  - It also re-implements PL-004 (study plan, audit's study_block in 085) and PL-008 (practice, audit's practice_quiz in 084), which were claimed and merged first.
+  - Please rebase onto audit and keep only PL-006 revision plans. Reuse study_block or learning_goal, or use new table names, under a fresh migration number in your range (093 or 095–099).
+  - Drop the duplicate PL-004 and PL-008 parts, then push. I will test-merge it again.

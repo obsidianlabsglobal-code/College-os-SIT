@@ -1,7 +1,7 @@
 {
- "commit": "367ca519d36d9849e40150f85f0df546d2883091",
+ "commit": "e2dabd92faaebc6a72ec6b64af91b15d62690a16",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-11-28T20:41:52+00:00",
+ "recorded_at": "2026-11-29T06:35:33+00:00",
  "environment": "local fresh PostgreSQL, fictional data, headless Chromium",
  "files": {
   "tests/academic-assistant.test.ts": {
@@ -197,12 +197,14 @@
    "failed": 0
   },
   "tests/fee-review-record.e2e.ts": {
-   "passed": 1,
-   "failed": 0
+   "passed": 0,
+   "failed": 0,
+   "skipped": 1
   },
   "tests/fees-preview.e2e.ts": {
-   "passed": 10,
-   "failed": 0
+   "passed": 1,
+   "failed": 0,
+   "skipped": 9
   },
   "tests/growth-operations.e2e.ts": {
    "passed": 2,
@@ -412,6 +414,10 @@
    "passed": 3,
    "failed": 0
   },
+  "tests/security-review-privacy.test.ts": {
+   "passed": 5,
+   "failed": 0
+  },
   "tests/segments.test.ts": {
    "passed": 2,
    "failed": 0
@@ -453,8 +459,9 @@
    "failed": 0
   },
   "tests/transport-boarding.e2e.ts": {
-   "passed": 2,
-   "failed": 0
+   "passed": 1,
+   "failed": 0,
+   "skipped": 1
   },
   "tests/transport-boarding.test.ts": {
    "passed": 1,
@@ -481,16 +488,18 @@
    "failed": 0
   },
   "tests/transport-driver.e2e.ts": {
-   "passed": 2,
-   "failed": 0
+   "passed": 1,
+   "failed": 0,
+   "skipped": 1
   },
   "tests/transport-eta.test.ts": {
    "passed": 3,
    "failed": 0
   },
   "tests/transport-iphone.e2e.ts": {
-   "passed": 1,
-   "failed": 0
+   "passed": 0,
+   "failed": 0,
+   "skipped": 1
   },
   "tests/transport-parked.test.ts": {
    "passed": 1,
