@@ -1,7 +1,7 @@
 {
- "commit": "e31c762db8ebfd6a3cea330dae5546667ff1e65e",
+ "commit": "04253b6b0180e4f9cd288624d6eaf4b4684cca78",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-11-29T15:17:47+00:00",
+ "recorded_at": "2026-11-29T18:05:50+00:00",
  "environment": "local fresh PostgreSQL, fictional data; PostgreSQL and unit tests at this commit, browser results carried from e4fa8d4 (Chromium not available in this sandbox)",
  "browser_results_from": "e4fa8d4817b18b55374b1bf6b9f5e24e2a40af50",
  "files": {
@@ -292,6 +292,10 @@
    "passed": 3,
    "failed": 0
   },
+  "tests/fee-office.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
   "tests/fee-reconciliation.test.ts": {
    "passed": 3,
    "failed": 0
@@ -311,6 +315,10 @@
    "failed": 0,
    "skipped": 9,
    "carried_from": "e4fa8d4"
+  },
+  "tests/finance-invoices.test.ts": {
+   "passed": 1,
+   "failed": 0
   },
   "tests/growth-operations.e2e.ts": {
    "passed": 2,
@@ -513,6 +521,10 @@
    "failed": 0,
    "carried_from": "e4fa8d4"
   },
+  "tests/placement-employers.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
   "tests/plain-language.e2e.ts": {
    "passed": 5,
    "failed": 0,
@@ -560,6 +572,10 @@
   },
   "tests/render-pilot.test.ts": {
    "passed": 3,
+   "failed": 0
+  },
+  "tests/research-admin.test.ts": {
+   "passed": 1,
    "failed": 0
   },
   "tests/research-grants.test.ts": {

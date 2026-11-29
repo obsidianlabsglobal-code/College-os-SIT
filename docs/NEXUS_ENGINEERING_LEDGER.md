@@ -1219,3 +1219,9 @@ Base: claude/aura-catalog-b-isn9ws at bcc96d3 (audit 544a8af plus the tested mer
 Claimed by aura-b: AD-013, AD-027, AD-028, AD-030
 Claimed by aura-b: AD-005, AD-016, AD-019, AD-025, AD-026
 Claimed by aura-b: AI-010, AI-011, AI-015, AI-017, AI-018, AI-005
+
+### Batch A: fees, finance office, research administration, employers (04253b6)
+- **Rows:** AD-013 fee reconciliation (db/230, /finance: office records fees, principal approves, the office imports a fictional fee-system file, flagged lines are applied or excluded with a reason, each student sees only their own status), AD-030 finance office (db/231: invoices with principal approval, payment reference and reconciliation; no money moves; Tested with the qualifier that there is no link to purchase requests because AD-015 procurement is not on this base), AD-027 research administration (read-only over grants, disclosure counts and milestones, each role reading what it already could), AD-028 employer records (db/232: office-only contacts, drives linked to employers, outcome counts per employer).
+- **Observed:** fresh local PostgreSQL in CI order at 04253b6: migrate ×2 + seed, lint, typecheck, build passed; 358/358.
+- **Not run:** Chromium. tests/finance.e2e.ts, tests/placement-employers.e2e.ts and tests/research-admin.e2e.ts have no `// covers:` and have not run.
+Request to integration: test-merge claude/aura-catalog-b-isn9ws at its head and run the Chromium phases including the three e2e files above.
