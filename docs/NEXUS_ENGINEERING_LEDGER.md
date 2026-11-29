@@ -1142,3 +1142,4 @@ Request to integration: test-merge claude/aura-catalog-b-isn9ws at its head (con
 Rows Codex claimed or pushed today on codex/careers-learning (CR-003, 004, 007–012, 028–030) and PL-006 are left to Codex. Migrations 210–229. Same branch as the catalog agents (claude/aura-catalog-b-isn9ws), stacked on them.
 Claimed by aura-b: CR-021, CR-022, CR-023, CR-024, CR-025, CR-026, CR-027, CR-034, CR-035, CR-036, CR-037
 Claimed by aura-b: PL-001, PL-002, PL-003, PL-009, PL-010, PL-012, PL-013, PL-016
+- aura-b: merged aura-a 9b17569 (agents receive only declared form fields; empty required choices disable Prepare). Fresh local PostgreSQL in CI order at 16b45cb: migrate ×2 + seed, lint, typecheck and build passed; 304/304 PostgreSQL and unit tests.
