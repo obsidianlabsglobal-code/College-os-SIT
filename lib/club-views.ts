@@ -124,7 +124,7 @@ export async function officerClubs(scope: Scope) {
 
 // SL-003 (partial) and search: published club events the caller may see, soonest first (same visibility as the club page).
 export async function upcomingEvents(scope: Scope, limit = 20) {
-  return (await db.query<{ id: string; club_id: string; title: string; location: string; club: string; starts: string }>(`SELECT e.id,e.club_id,e.title,e.location,cp.name AS club,
+  return (await db.query<{ id: string; club_id: string; title: string; location: string; club: string; starts: string; starts_at: Date }>(`SELECT e.id,e.club_id,e.title,e.location,cp.name AS club,e.starts_at,
         to_char(e.starts_at AT TIME ZONE 'Asia/Kolkata','DD Mon YYYY, HH12:MI AM') AS starts FROM club_event e JOIN club c ON (c.institution_id,c.id)=(e.institution_id,e.club_id)
         JOIN club_proposal cp ON (cp.institution_id,cp.id)=(c.institution_id,c.id)
       WHERE e.institution_id=$1 AND c.state='active' AND e.published_at IS NOT NULL
@@ -133,4 +133,55 @@ export async function upcomingEvents(scope: Scope, limit = 20) {
         AND (e.audience='eligible' OR $3='admin' OR EXISTS (SELECT 1 FROM club_member cm WHERE (cm.institution_id,cm.club_id)=(e.institution_id,e.club_id)
           AND cm.account_id=$2 AND cm.state='active'))
       ORDER BY e.starts_at LIMIT $4`, [scope.institution, scope.account, scope.role, limit])).rows;
+}
+
+// AGST-014: the caller's own membership state in clubs they can see (same visibility as clubs()). Read-only, capped.
+export async function ownClubMemberships(scope: Scope) {
+  return (await db.query<{ club_id: string; state: string }>(
+    `SELECT m.club_id,m.state FROM club_member m JOIN club c ON (c.institution_id,c.id)=(m.institution_id,m.club_id)
+     JOIN club_proposal p ON (p.institution_id,p.id)=(c.institution_id,c.id)
+     WHERE m.institution_id=$1 AND m.account_id=$2 AND ${activeScope} AND ($3='admin' OR (c.state='active' AND ${activeAudience}))
+     ORDER BY m.club_id LIMIT 100`,[scope.institution,scope.account,scope.role],
+  )).rows;
+}
+
+// ---- INV-011: club collaboration counts for clubs whose current officers opted in ----
+export type ClubPair = { first: string; second: string; shared_members: number; same_department: boolean; shared_events: number };
+export type ClubCollaboration = { clubs: number; events: number; events_shared: number; pairs: ClubPair[] };
+/** A club counts when one of the given accounts (in the given role) is its current lead or officer: active club, active club
+ * membership in an eligible audience, an unended grant and a current institution membership (as officerClubs). Per pair of
+ * such clubs: active members in both (count only), whether both are linked to the same department, and published or later
+ * events of either club that registered an active member of the other club who is not a member of the host club. For an
+ * active admin or principal. Club names only; never member names. */
+export async function clubCollaboration(scope: Scope, officers: { account: string; role: string }[]): Promise<ClubCollaboration | null> {
+  if (scope.role !== "admin" && scope.role !== "principal") return null;
+  const { rows: [allowed] } = await db.query<{ ok: boolean }>(`SELECT ${activeScope} AS ok`, [scope.institution, scope.account, scope.role]);
+  if (!allowed.ok) return null;
+  const query = `WITH opted AS (SELECT DISTINCT c.id,p.name FROM unnest($4::text[],$5::text[]) x(account,role)
+        JOIN club_grant g ON g.institution_id=$1 AND g.account_id=x.account AND g.kind IN ('lead','officer') AND g.ended_at IS NULL
+        JOIN club c ON (c.institution_id,c.id)=(g.institution_id,g.club_id) AND c.state='active'
+        JOIN club_proposal p ON (p.institution_id,p.id)=(c.institution_id,c.id)
+        JOIN club_member cm ON (cm.institution_id,cm.club_id,cm.account_id)=(c.institution_id,c.id,x.account) AND cm.state='active'
+        WHERE ((x.role='student' AND p.audience<>'faculty') OR (x.role='faculty' AND p.audience<>'students'))
+          AND EXISTS (SELECT 1 FROM membership om WHERE om.institution_id=$1 AND om.account_id=x.account AND om.role=x.role AND om.ended_at IS NULL)
+          AND ${activeScope}),
+      current AS (SELECT cm.club_id,cm.account_id FROM club_member cm WHERE cm.institution_id=$1 AND cm.state='active' AND cm.club_id IN (SELECT id FROM opted)
+        AND EXISTS (SELECT 1 FROM membership am WHERE am.institution_id=$1 AND am.account_id=cm.account_id AND am.ended_at IS NULL)),
+      events AS (SELECT e.id,e.club_id,
+          ARRAY(SELECT DISTINCT oc.club_id FROM club_registration r JOIN current oc ON oc.account_id=r.account_id AND oc.club_id<>e.club_id
+            WHERE r.institution_id=e.institution_id AND r.event_id=e.id
+              AND NOT EXISTS (SELECT 1 FROM current hc WHERE hc.club_id=e.club_id AND hc.account_id=r.account_id)) AS guests
+        FROM club_event e WHERE e.institution_id=$1 AND e.club_id IN (SELECT id FROM opted)
+          AND e.state IN ('published','registration_open','registration_closed','in_progress','completed'))
+    SELECT (SELECT count(*) FROM opted)::int AS clubs,(SELECT count(*) FROM events)::int AS events,
+      (SELECT count(*) FROM events WHERE cardinality(guests)>0)::int AS events_shared,
+      coalesce((SELECT json_agg(json_build_object('first',a.name,'second',b.name,
+        'shared_members',(SELECT count(*) FROM current x JOIN current y ON y.account_id=x.account_id AND y.club_id=b.id WHERE x.club_id=a.id),
+        'same_department',EXISTS (SELECT 1 FROM club_department da JOIN club_department db ON (db.institution_id,db.department_id)=(da.institution_id,da.department_id)
+          WHERE da.institution_id=$1 AND da.club_id=a.id AND db.club_id=b.id),
+        'shared_events',(SELECT count(*) FROM events e WHERE (e.club_id=a.id AND b.id=ANY(e.guests)) OR (e.club_id=b.id AND a.id=ANY(e.guests))))
+        ORDER BY a.name,b.name) FROM opted a JOIN opted b ON a.id<b.id),'[]') AS pairs`;
+  const { rows: [row] } = await db.query<ClubCollaboration>(query, [scope.institution, scope.account, scope.role,
+    officers.map(item => item.account), officers.map(item => item.role)]);
+  return row;
 }

@@ -10,12 +10,12 @@ No row is Hosted and verified, Visually accepted or User-validated.
 
 | Class | Count |
 | --- | --- |
-| Functionally tested (local) | 156 |
+| Functionally tested (local) | 174 |
 | Tested claim without linked evidence | 0 |
 | Implemented but unverified | 8 |
-| Partially implemented | 98 |
+| Partially implemented | 135 |
 | Blocked by an actual dependency | 13 |
-| Missing | 209 |
+| Missing | 154 |
 | Hosted and verified | 0 |
 | User-validated | 0 |
 | **Total** | **484** |
@@ -28,7 +28,7 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | Student Life · academics | 19 | 0 | 0 | 4 | 0 | 0 |
 | Student Life · personal learning | 2 | 0 | 0 | 5 | 0 | 9 |
 | Student Life · campus and growth | 5 | 0 | 0 | 8 | 0 | 4 |
-| Faculty Intelligence OS | 20 | 0 | 0 | 6 | 0 | 4 |
+| Faculty Intelligence OS | 20 | 0 | 0 | 10 | 0 | 0 |
 | Department OS | 17 | 0 | 0 | 7 | 0 | 3 |
 | Institutional Leadership OS | 11 | 0 | 0 | 4 | 0 | 5 |
 | Guardian experience | 0 | 0 | 0 | 0 | 12 | 0 |
@@ -40,14 +40,14 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | Careers, research and opportunities | 10 | 0 | 0 | 9 | 0 | 18 |
 | Campus operations | 2 | 0 | 0 | 14 | 0 | 1 |
 | AURA · shared agent platform | 7 | 0 | 2 | 5 | 0 | 6 |
-| AURA catalog · student and personal | 0 | 0 | 0 | 0 | 0 | 15 |
-| AURA catalog · faculty | 0 | 0 | 0 | 0 | 0 | 12 |
-| AURA catalog · department | 0 | 0 | 0 | 0 | 0 | 9 |
+| AURA catalog · student and personal | 7 | 0 | 0 | 8 | 0 | 0 |
+| AURA catalog · faculty | 6 | 0 | 0 | 6 | 0 | 0 |
+| AURA catalog · department | 5 | 0 | 0 | 4 | 0 | 0 |
 | AURA catalog · leadership | 0 | 0 | 0 | 0 | 0 | 7 |
 | AURA catalog · administration | 0 | 0 | 0 | 0 | 0 | 10 |
 | AURA catalog · community | 0 | 0 | 0 | 0 | 0 | 15 |
 | AURA catalog · campus operations | 0 | 0 | 0 | 0 | 0 | 10 |
-| Research and invention portfolio | 0 | 0 | 0 | 0 | 0 | 15 |
+| Research and invention portfolio | 0 | 0 | 0 | 15 | 0 | 0 |
 
 ## Every registry ID
 
@@ -146,14 +146,14 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | FC-019 | Faculty workload | Tested | Functionally tested (local) | `tests/department.test.ts`, `tests/exams-improvement.test.ts` | lib/department.ts facultyWorkload; tests/department.test.ts, tests/exams-improvement.test.ts, tests/leadership.e2e.ts |
 | FC-020 | Teaching resources | Tested | Functionally tested (local) | `tests/course-delivery.e2e.ts`, `tests/course-delivery.test.ts` | db/021, lib/course-delivery.ts, app/courses/[id]; tests/course-delivery.test.ts, tests/course-delivery.e2e.ts |
 | FC-021 | Research support | Tested (departmental project tracking only; no opportunity discovery) | Partially implemented | `tests/growth-operations.test.ts` | db/026, lib/faculty-records.ts, app/growth; tests/growth-operations.test.ts, tests/growth-operations.e2e.ts |
-| FC-022 | Literature search | Proposed | Missing | — | F |
-| FC-023 | Faculty collaboration | Proposed | Missing | — | F |
-| FC-024 | Faculty communities | Designed | Missing | — | S |
+| FC-022 | Literature search | Tested (department publication library with provenance, literal keyword, author and year search, IEEE and APA citations; searches only the college's own library, no external indexes; browser journey written, not yet run) | Partially implemented | `tests/publications.e2e.ts` (not passing), `tests/publications.test.ts` | db/202, lib/publications.ts, app/publications; tests/publications.test.ts, tests/publications.e2e.ts |
+| FC-023 | Faculty collaboration | Tested (share a led research project, own course material or one bank question with a named colleague; head of department approves shares outside the item's department; revocable at once; browser journey written, not yet run) | Partially implemented | `tests/faculty-collaboration.e2e.ts` (not passing), `tests/faculty-collaboration.test.ts` | db/203, lib/faculty-collaboration.ts, app/collaboration; tests/faculty-collaboration.test.ts, tests/faculty-collaboration.e2e.ts |
+| FC-024 | Faculty communities | Tested (restricted groups by invitation, posts, draft revisions with review and owner release of immutable numbered versions; private attachments, abstract-only release and review-turnaround metrics not built; browser journey written, not yet run) | Partially implemented | `tests/faculty-communities.e2e.ts` (not passing), `tests/faculty-communities.test.ts` | db/204, db/205, lib/faculty-communities.ts, app/communities; tests/faculty-communities.test.ts, tests/faculty-communities.e2e.ts |
 | FC-025 | Professional development | Tested | Functionally tested (local) | `tests/development-plan.test.ts`, `tests/growth-operations.e2e.ts`, `tests/growth-operations.test.ts` | db/026, lib/faculty-records.ts, app/growth; tests/growth-operations.test.ts, tests/growth-operations.e2e.ts, db/105 plans with target dates, recorded as done or dropped, seen by the HOD (tests/development-plan.test.ts) |
 | FC-026 | Faculty notices | Tested | Functionally tested (local) | `tests/release.e2e.ts`, `tests/workflow.test.ts` | R |
 | FC-027 | Meetings | Tested | Functionally tested (local) | `tests/meetings-portfolio.e2e.ts`, `tests/meetings-portfolio.test.ts` | db/029, lib/meetings.ts, app/meetings; tests/meetings-portfolio.test.ts, tests/meetings-portfolio.e2e.ts |
 | FC-028 | Faculty reports | Tested | Functionally tested (local) | `tests/learning-records.e2e.ts`, `tests/learning-records.test.ts`, `tests/work-closing.test.ts` | lib/exports.ts facultyReport, app/records/export; tests/learning-records.test.ts, tests/learning-records.e2e.ts, tests/work-closing.test.ts, tests/work-closing.e2e.ts |
-| FC-029 | Faculty AURA assistants | Proposed | Missing | — | F |
+| FC-029 | Faculty AURA assistants | Tested (preparation, assessment, feedback, intervention, scheduling, mentoring, supervision, research, reporting and notice agents for faculty in the AURA catalog; generated writing needs an approved AI model) | Partially implemented | `tests/aura-catalog-faculty.test.ts` | lib/aura/catalog/faculty.ts, /aura/agents; tests/aura-catalog-faculty.test.ts |
 | FC-030 | Bus-delay attendance context | Tested (computed note on the class's attendance view, and the bus-delayed days of the last two weeks on the mentor's page; no late status) | Partially implemented | `tests/bus-delay.e2e.ts`, `tests/bus-delay.test.ts` | lib/bus-delay.ts, app/timetable; tests/bus-delay.test.ts, tests/bus-delay.e2e.ts |
 | DH-001 | Department dashboard | Tested | Functionally tested (local) | `tests/release.e2e.ts`, `tests/workflow.test.ts` | R |
 | DH-002 | Department faculty | Tested | Functionally tested (local) | `tests/department.test.ts`, `tests/leadership.e2e.ts` | lib/department.ts departmentFaculty, app/leadership/boards.tsx; tests/department.test.ts, tests/leadership.e2e.ts |
@@ -444,42 +444,42 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | AI-018 | Faculty Workflow Assistant | Proposed | Missing | — | F |
 | AI-019 | Policy and prompt versioning | Proposed | Missing | — | F |
 | AI-020 | Approval activity and retry | Proposed | Missing | — | F |
-| AGST-001 | Daily planner | Proposed | Missing | — | F |
-| AGST-002 | Learning assistant | Proposed | Missing | — | F |
-| AGST-003 | Assignment preparation | Proposed | Missing | — | F |
-| AGST-004 | Exam preparation | Proposed | Missing | — | F |
-| AGST-005 | Course discovery | Proposed | Missing | — | F |
-| AGST-006 | Internship discovery | Proposed | Missing | — | F |
-| AGST-007 | Career pathway | Proposed | Missing | — | F |
-| AGST-008 | Application preparation | Proposed | Missing | — | F |
-| AGST-009 | Opportunity radar | Proposed | Missing | — | F |
-| AGST-010 | Scholarship assistant | Proposed | Missing | — | F |
-| AGST-011 | Project discovery | Proposed | Missing | — | F |
-| AGST-012 | Student services | Proposed | Missing | — | F |
-| AGST-013 | Campus transport | Proposed | Missing | — | F |
-| AGST-014 | Club discovery | Proposed | Missing | — | F |
-| AGST-015 | Personal portfolio | Proposed | Missing | — | F |
-| AGFT-001 | Teaching preparation | Proposed | Missing | — | F |
-| AGFT-002 | Assessment creation | Proposed | Missing | — | F |
-| AGFT-003 | Rubric assistant | Proposed | Missing | — | F |
-| AGFT-004 | Feedback drafting | Proposed | Missing | — | F |
-| AGFT-005 | Classroom understanding | Proposed | Missing | — | F |
-| AGFT-006 | Academic intervention | Proposed | Missing | — | F |
-| AGFT-007 | Faculty scheduling | Proposed | Missing | — | F |
-| AGFT-008 | Student mentorship | Proposed | Missing | — | F |
-| AGFT-009 | Project supervision | Proposed | Missing | — | F |
-| AGFT-010 | Faculty research | Proposed | Missing | — | F |
-| AGFT-011 | Faculty reporting | Proposed | Missing | — | F |
-| AGFT-012 | Faculty communication | Proposed | Missing | — | F |
-| AGHD-001 | Department briefing | Proposed | Missing | — | F |
-| AGHD-002 | Workload planning | Proposed | Missing | — | F |
-| AGHD-003 | Timetable optimization | Proposed | Missing | — | F |
-| AGHD-004 | Academic quality | Proposed | Missing | — | F |
-| AGHD-005 | Department workflow | Proposed | Missing | — | F |
-| AGHD-006 | Research coordination | Proposed | Missing | — | F |
-| AGHD-007 | Resource planning | Proposed | Missing | — | F |
-| AGHD-008 | Department communication | Proposed | Missing | — | F |
-| AGHD-009 | Department improvement | Proposed | Missing | — | F |
+| AGST-001 | Daily planner | Tested | Functionally tested (local) | `tests/aura-catalog-runtime.test.ts` | lib/aura/catalog/student.ts, /aura/agents/daily-planner; tests/aura-catalog-runtime.test.ts |
+| AGST-002 | Learning assistant | Tested (approved course materials and approved course topics found and listed for the student's own course; explanations need an approved AI model) | Partially implemented | `tests/aura-catalog-student-learning.test.ts` | lib/aura/catalog/student-learning.ts, /aura/agents/learning-assistant; tests/aura-catalog-student-learning.test.ts |
+| AGST-003 | Assignment preparation | Tested (checklist from instructions, rubric criteria, deadline, submission rules, own submission state and a keyword check of a pasted draft; draft reviews need an approved AI model; never submits) | Partially implemented | `tests/aura-catalog-student-learning.test.ts` | lib/aura/catalog/student-learning.ts, /aura/agents/assignment-preparation; tests/aura-catalog-student-learning.test.ts |
+| AGST-004 | Exam preparation | Tested (revision plan from published exams, approved course topics, practice quizzes, flashcards, attendance and open work; first session saved to the study plan on confirmation; question banks are teacher-only and not used) | Partially implemented | `tests/aura-catalog-student-learning.test.ts` | lib/aura/catalog/student-learning.ts, /aura/agents/exam-preparation; tests/aura-catalog-student-learning.test.ts |
+| AGST-005 | Course discovery | Tested (ranks catalog courses by fit with a typed goal or learning goals, with department, term, sections and teachers; credits and prerequisites are not recorded in the catalog) | Partially implemented | `tests/aura-catalog-student-learning.test.ts` | lib/aura/catalog/student-learning.ts, /aura/agents/course-discovery; tests/aura-catalog-student-learning.test.ts |
+| AGST-006 | Internship discovery | Tested | Functionally tested (local) | `tests/aura-catalog-student-learning.test.ts` | lib/aura/catalog/student-learning.ts, /aura/agents/internship-discovery; tests/aura-catalog-student-learning.test.ts |
+| AGST-007 | Career pathway | Tested | Functionally tested (local) | `tests/aura-catalog-student-learning.test.ts` | lib/aura/catalog/student-learning.ts, /aura/agents/career-pathway; tests/aura-catalog-student-learning.test.ts |
+| AGST-008 | Application preparation | Tested | Functionally tested (local) | `tests/aura-catalog-student-learning.test.ts` | lib/aura/catalog/student-learning.ts, /aura/agents/application-preparation; tests/aura-catalog-student-learning.test.ts |
+| AGST-009 | Opportunity radar | Tested | Functionally tested (local) | `tests/aura-catalog-student-campus.test.ts` | lib/aura/catalog/student-campus.ts, /aura/agents/opportunity-radar; tests/aura-catalog-student-campus.test.ts |
+| AGST-010 | Scholarship assistant | Tested (checks enrolment, attendance, year or semester, seat number and bonafide certificate against own records for open scholarship listings, falling back to approved policies; marks, income, category and residence criteria are shown as cannot be checked, because NEXUS holds no such data) | Partially implemented | `tests/aura-catalog-student-campus.test.ts` | lib/aura/catalog/student-campus.ts, /aura/agents/scholarship-assistant; tests/aura-catalog-student-campus.test.ts |
+| AGST-011 | Project discovery | Tested (research openings, open research teams and published mentor listings, ranked by interest; read-only, no join or mentor request from the agent; course project teams are formed by teachers, not opt-in, so not listed) | Partially implemented | `tests/aura-catalog-student-campus.test.ts` | lib/aura/catalog/student-campus.ts, /aura/agents/project-discovery; tests/aura-catalog-student-campus.test.ts |
+| AGST-012 | Student services | Tested | Functionally tested (local) | `tests/aura-catalog-runtime.test.ts` | lib/aura/catalog/student.ts, /aura/agents/student-services, lib/connected.ts createRequest; tests/aura-catalog-runtime.test.ts |
+| AGST-013 | Campus transport | Tested (own route and stop, today's departures, active trip with ETA and signal, delay notices from the last 7 days and replacement buses, through rider-scoped readers) | Partially implemented | `tests/aura-catalog-student-campus.test.ts` | lib/aura/catalog/student-campus.ts, /aura/agents/campus-transport; tests/aura-catalog-student-campus.test.ts |
+| AGST-014 | Club discovery | Tested | Functionally tested (local) | `tests/aura-catalog-student-campus.test.ts` | lib/aura/catalog/student-campus.ts, /aura/agents/club-discovery, lib/club-views.ts ownClubMemberships, lib/club-departments.ts visibleClubDepartments; tests/aura-catalog-student-campus.test.ts |
+| AGST-015 | Personal portfolio | Tested (groups verified certificates, accepted milestones, published results, sports fixtures and attained course outcomes; adds one record to the portfolio after confirmation; portfolio order is not saved, portfolio_item has no order column) | Partially implemented | `tests/aura-catalog-student-campus.test.ts` | lib/aura/catalog/student-campus.ts, /aura/agents/personal-portfolio; tests/aura-catalog-student-campus.test.ts |
+| AGFT-001 | Teaching preparation | Tested (lesson outline from the next classes, course plan, materials and coming assessments; plan topics saved as the draft course plan on confirmation; the written teaching narrative needs an approved AI model) | Partially implemented | `tests/aura-catalog-faculty.test.ts` | lib/aura/catalog/faculty.ts, /aura/agents/teaching-preparation; tests/aura-catalog-faculty.test.ts |
+| AGFT-002 | Assessment creation | Tested (bank questions picked by topic and marks, saved as an unpublished assignment on confirmation; the bank records no difficulty, so marks are used; writing new questions needs an approved AI model) | Partially implemented | `tests/aura-catalog-faculty.test.ts` | lib/aura/catalog/faculty.ts, /aura/agents/assessment-creation; tests/aura-catalog-faculty.test.ts |
+| AGFT-003 | Rubric assistant | Tested (rubric criteria and a scoring sheet with saved scores; never saves a grade; judging the work against the rubric needs an approved AI model) | Partially implemented | `tests/aura-catalog-faculty.test.ts` | lib/aura/catalog/faculty.ts, /aura/agents/rubric-assistant; tests/aura-catalog-faculty.test.ts |
+| AGFT-004 | Feedback drafting | Tested | Functionally tested (local) | `tests/aura-catalog-faculty.test.ts` | lib/aura/catalog/faculty.ts, /aura/agents/feedback-drafting; tests/aura-catalog-faculty.test.ts |
+| AGFT-005 | Classroom understanding | Tested (first-try correct counts per practice-quiz question, course outcome attainment and attendance per class, weakest concepts flagged; question-bank topics are not linked to quiz results) | Partially implemented | `tests/aura-catalog-faculty.test.ts` | lib/aura/catalog/faculty.ts, /aura/agents/classroom-understanding; tests/aura-catalog-faculty.test.ts, lib/quizzes.ts quizQuestionResults, lib/class-roster.ts sessionAttendance |
+| AGFT-006 | Academic intervention | Tested | Functionally tested (local) | `tests/aura-catalog-faculty.test.ts` | lib/aura/catalog/faculty.ts, /aura/agents/academic-intervention; tests/aura-catalog-faculty.test.ts, lib/faculty.ts missingWork, lib/cases.ts openCase |
+| AGFT-007 | Faculty scheduling | Tested (read-only: clashes and free weekday slots between 9 AM and 5 PM; no service creates a change request, since class changes are office-only and meetings invite people) | Partially implemented | `tests/aura-catalog-faculty.test.ts` | lib/aura/catalog/faculty.ts, /aura/agents/faculty-scheduling; tests/aura-catalog-faculty.test.ts |
+| AGFT-008 | Student mentorship | Tested | Functionally tested (local) | `tests/aura-catalog-faculty.test.ts` | lib/aura/catalog/faculty.ts, /aura/agents/student-mentorship; tests/aura-catalog-faculty.test.ts |
+| AGFT-009 | Project supervision | Tested | Functionally tested (local) | `tests/aura-catalog-faculty.test.ts` | lib/aura/catalog/faculty.ts, /aura/agents/project-supervision; tests/aura-catalog-faculty.test.ts |
+| AGFT-010 | Faculty research | Tested (readable research projects with their milestone evidence; no reference list is stored and faculty have no reader for research openings; the written synthesis needs an approved AI model) | Partially implemented | `tests/aura-catalog-faculty.test.ts` | lib/aura/catalog/faculty.ts, /aura/agents/faculty-research; tests/aura-catalog-faculty.test.ts |
+| AGFT-011 | Faculty reporting | Tested | Functionally tested (local) | `tests/aura-catalog-faculty.test.ts` | lib/aura/catalog/faculty.ts, /aura/agents/faculty-reporting; tests/aura-catalog-faculty.test.ts |
+| AGFT-012 | Faculty communication | Tested | Functionally tested (local) | `tests/aura-catalog-faculty.test.ts` | lib/aura/catalog/faculty.ts, /aura/agents/faculty-communication; tests/aura-catalog-faculty.test.ts, lib/connected.ts draftNotice |
+| AGHD-001 | Department briefing | Tested | Functionally tested (local) | `tests/aura-catalog-department.test.ts` | lib/aura/catalog/department.ts, /aura/agents/department-briefing; tests/aura-catalog-department.test.ts |
+| AGHD-002 | Workload planning | Tested (current load, balanced proposal for offerings without a teacher, sent to the office as an allocation proposal after confirmation; no teaching-hour limit is recorded, so load compares offerings and scheduled classes with the department average) | Partially implemented | `tests/aura-catalog-department.test.ts` | lib/aura/catalog/department.ts, /aura/agents/workload-planning; tests/aura-catalog-department.test.ts |
+| AGHD-003 | Timetable optimization | Tested (compares the office's draft timetable week by week, with clashes, room use and teacher hours; does not generate alternative timetables, the office publishes) | Partially implemented | `tests/aura-catalog-department.test.ts` | lib/aura/catalog/department.ts, /aura/agents/timetable-optimization; tests/aura-catalog-department.test.ts |
+| AGHD-004 | Academic quality | Tested | Functionally tested (local) | `tests/aura-catalog-department.test.ts` | lib/aura/catalog/department.ts, /aura/agents/academic-quality; tests/aura-catalog-department.test.ts |
+| AGHD-005 | Department workflow | Tested (exceptions, outcome, research, development, plan and allocation approvals, cases and correction counts, oldest first, with bottlenecks; student sign-up approvals are decided by teachers and not visible to the HOD) | Partially implemented | `tests/aura-catalog-department.test.ts` | lib/aura/catalog/department.ts, /aura/agents/department-workflow, lib/corrections.ts departmentCorrections; tests/aura-catalog-department.test.ts |
+| AGHD-006 | Research coordination | Tested (approved and completed projects, milestones, overdue work, openings and proposals; research team membership is not readable by the HOD) | Partially implemented | `tests/aura-catalog-department.test.ts` | lib/aura/catalog/department.ts, /aura/agents/research-coordination; tests/aura-catalog-department.test.ts |
+| AGHD-007 | Resource planning | Tested | Functionally tested (local) | `tests/aura-catalog-department.test.ts` | lib/aura/catalog/department.ts, /aura/agents/resource-planning, lib/reporting.ts departmentResourceDemand; tests/aura-catalog-department.test.ts |
+| AGHD-008 | Department communication | Tested | Functionally tested (local) | `tests/aura-catalog-department.test.ts` | lib/aura/catalog/department.ts, /aura/agents/department-communication, lib/connected.ts draftNotice; tests/aura-catalog-department.test.ts |
+| AGHD-009 | Department improvement | Tested | Functionally tested (local) | `tests/aura-catalog-department.test.ts` | lib/aura/catalog/department.ts, /aura/agents/department-improvement; tests/aura-catalog-department.test.ts |
 | AGEX-001 | Executive briefing | Proposed | Missing | — | F |
 | AGEX-002 | Strategic planning | Proposed | Missing | — | F |
 | AGEX-003 | Resource simulation | Proposed | Missing | — | F |
@@ -522,18 +522,18 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | AGCP-008 | Campus resource | Proposed | Missing | — | F |
 | AGCP-009 | Facilities reporting | Proposed | Missing | — | F |
 | AGCP-010 | Industry collaboration | Proposed | Missing | — | F |
-| INV-001 | Institutional Outcome Graph | Proposed | Missing | — | F |
-| INV-002 | Institutional Knowledge Graph | Proposed | Missing | — | F |
-| INV-003 | Learning Recovery Engine | Proposed | Missing | — | F |
-| INV-004 | Socratic Blind-Spot Navigator | Proposed | Missing | — | F |
-| INV-005 | Knowledge Compression and Learning Studio | Proposed | Missing | — | F |
-| INV-006 | Opportunity Equity Engine | Proposed | Missing | — | F |
-| INV-007 | Campus Execution Engine | Proposed | Missing | — | F |
-| INV-008 | Institutional Friction Map | Proposed | Missing | — | F |
-| INV-009 | Institutional Dependency Graph | Proposed | Missing | — | F |
-| INV-010 | Campus Decision Simulator | Proposed | Missing | — | F |
-| INV-011 | Club Collaboration Graph | Proposed | Missing | — | F |
-| INV-012 | Verified Skill and Achievement Passport | Proposed | Missing | — | F |
-| INV-013 | Faculty Teaching Improvement Loop | Proposed | Missing | — | F |
-| INV-014 | Student-to-Research-to-Industry Network | Proposed | Missing | — | F |
-| INV-015 | Governed Agent Execution Network | Proposed | Missing | — | F |
+| INV-001 | Institutional Outcome Graph | Tested (prototype and baseline measurement from records; the hypothesis needs an opt-in student pilot that rates suggestions to evaluate) | Partially implemented | `tests/innovation-graphs.test.ts` | lib/innovation/graphs.ts, /innovation/outcome-graph; tests/innovation-graphs.test.ts |
+| INV-002 | Institutional Knowledge Graph | Tested (prototype and baseline measurement from records; result relevance needs a pilot where people rate linked sources; course materials are linked by title and note only) | Partially implemented | `tests/innovation-graphs.test.ts` | lib/innovation/graphs.ts, /innovation/knowledge-graph; tests/innovation-graphs.test.ts |
+| INV-003 | Learning Recovery Engine | Tested (prototype and baseline measurement from records; targeted re-practice of missed questions and later outcome attainment compared for opted-in students; the hypothesis needs an opt-in pilot with at least 5 students per group to evaluate learning gains) | Partially implemented | `tests/innovation-learning.test.ts` | lib/innovation/learning.ts, /innovation/learning-recovery; tests/innovation-learning.test.ts |
+| INV-004 | Socratic Blind-Spot Navigator | Tested (prototype and baseline measurement from records; topic-grouped weak spots and question ladders from approved outcomes and released bank questions; the guided Socratic dialogue needs an approved AI model, and whether it corrects gaps needs an opt-in pilot) | Partially implemented | `tests/innovation-learning.test.ts` | lib/innovation/learning.ts, /innovation/blind-spot-navigator; tests/innovation-learning.test.ts |
+| INV-005 | Knowledge Compression and Learning Studio | Tested (prototype and baseline measurement from records; extractive outlines of current text materials with word counts and coverage of outcome terms and plan topics as a fidelity check; generated summaries need an approved AI model, PDFs are not read, and comprehension needs an opt-in pilot) | Partially implemented | `tests/innovation-learning.test.ts` | lib/innovation/learning.ts, /innovation/knowledge-compression; tests/innovation-learning.test.ts |
+| INV-006 | Opportunity Equity Engine | Tested (prototype and baseline measurement from records; the effect on applications and on the gap between groups needs a pilot that sends the targeted list) | Partially implemented | `tests/innovation-graphs.test.ts` | lib/innovation/graphs.ts, /innovation/opportunity-equity; tests/innovation-graphs.test.ts |
+| INV-007 | Campus Execution Engine | Tested (prototype and baseline measurement from records; the rule-routing share is projected, so the hypothesis needs a pilot that routes by rule to evaluate) | Partially implemented | `tests/innovation-operations.test.ts` | lib/innovation/operations.ts, /innovation/campus-execution-engine; tests/innovation-operations.test.ts |
+| INV-008 | Institutional Friction Map | Tested (prototype and baseline measurement from records; before and after is not causal and accessibility needs user feedback, so the hypothesis needs a recorded simplification in a pilot) | Partially implemented | `tests/innovation-operations.test.ts` | lib/innovation/operations.ts, /innovation/institutional-friction-map; tests/innovation-operations.test.ts |
+| INV-009 | Institutional Dependency Graph | Tested (prototype and baseline measurement from records; links show where time passed, not why, so the hypothesis needs a pilot investigation of real delays) | Partially implemented | `tests/innovation-operations.test.ts` | lib/innovation/operations.ts, /innovation/institutional-dependency-graph; tests/innovation-operations.test.ts |
+| INV-010 | Campus Decision Simulator | Tested (prototype and baseline measurement from records; placement is greedy and ignores teacher preferences, so the hypothesis needs office review of simulated alternatives in a pilot) | Partially implemented | `tests/innovation-operations.test.ts` | lib/innovation/operations.ts, /innovation/campus-decision-simulator; tests/innovation-operations.test.ts |
+| INV-011 | Club Collaboration Graph | Tested (prototype and baseline measurement from records; whether links produce useful shared projects needs a pilot with club officers) | Partially implemented | `tests/innovation-graphs.test.ts` | lib/innovation/graphs.ts, /innovation/club-collaboration; tests/innovation-graphs.test.ts |
+| INV-012 | Verified Skill and Achievement Passport | Tested (students issue revocable, expiring passport links of chosen verified records; a public page re-checks each record with its issuer; the experiment compares passports with office letter requests; the hypothesis needs an opt-in pilot with employers; browser journey written, not yet run) | Partially implemented | `tests/passport.e2e.ts` (not passing), `tests/passport.test.ts` | db/201, lib/passport.ts, lib/innovation/passport.ts, app/passport, app/passport/[token], /innovation/skill-passport; tests/passport.test.ts, tests/passport.e2e.ts |
+| INV-013 | Faculty Teaching Improvement Loop | Tested (prototype and baseline measurement from records; source-linked material versions, approved plan revisions and rubric changes with first-try practice and outcome attainment before and after each course's first change; the hypothesis needs a multi-term pilot) | Partially implemented | `tests/innovation-learning.test.ts` | lib/innovation/learning.ts, /innovation/teaching-improvement; tests/innovation-learning.test.ts |
+| INV-014 | Student-to-Research-to-Industry Network | Tested (prototype and baseline measurement from records; the comparison is associative and needs an opt-in pilot offering linked suggestions to evaluate) | Partially implemented | `tests/innovation-graphs.test.ts` | lib/innovation/graphs.ts, /innovation/research-industry-network; tests/innovation-graphs.test.ts |
+| INV-015 | Governed Agent Execution Network | Tested (prototype and baseline measurement from records; chains are replayed over drafts made one after another, so the hypothesis needs an opt-in pilot in which chains actually run) | Partially implemented | `tests/innovation-operations.test.ts` | lib/innovation/operations.ts, /innovation/governed-agent-execution; tests/innovation-operations.test.ts |

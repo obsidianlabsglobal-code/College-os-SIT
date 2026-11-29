@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
-import { portfolio } from "./student-life";
+import { mentoringLink } from "./mentor-discovery";
+import { attainedDepartments, attainedWords, courseDepartments, labReaderAllowed, linkCountsQuery, mentions, toLinkCounts, type LinkCounts } from "./outcomes";
+import { interestWords, portfolio } from "./student-life";
 import type { Scope } from "./scope";
 
 // CR-010 / CR-015 / CR-016 / CR-031 / CR-032 / CR-033: application tracking on verified listings, office-recorded placement
@@ -34,8 +36,12 @@ export async function eligibility(scope: Scope, listing: string) {
     FROM opportunity_listing l LEFT JOIN department d ON (d.institution_id,d.id)=(l.institution_id,l.department_id) WHERE l.institution_id=$1 AND l.id=$3`,
   [scope.institution, scope.account, listing]);
   if (!row) return null;
-  return { eligible: row.eligible, explanation: row.eligible ? (row.department ? `You currently take a ${row.department} course.` : "Open to all current students.")
-    : `Requires a current ${row.department} course. If your enrolment is missing, ask the office to correct it.` };
+  return { eligible: row.eligible, explanation: explainEligibility(row.eligible, row.department) };
+}
+/** The plain explanation shown with a listing's eligibility (CR-010; reused by INV-006). */
+export function explainEligibility(eligible: boolean, department: string | null) {
+  return eligible ? (department ? `You currently take a ${department} course.` : "Open to all current students.")
+    : `Requires a current ${department} course. If your enrolment is missing, ask the office to correct it.`;
 }
 
 export function trackListing(scope: Scope, id: unknown) {
@@ -138,4 +144,93 @@ export async function resumeDraft(scope: Scope) {
   const lines = [me.name, "", "Interests", me.interests || "—", "", "Verified record"];
   lines.push(...(entries.length ? entries.map(e => `• ${e.title} — ${e.detail}`) : ["• Add verified records to your portfolio on My profile."]));
   return lines.join("\n");
+}
+
+// ---- INV-001 / INV-014: aggregate opportunity links for opted-in students (counts only) ----
+const industryKinds = "('internship','job','placement','research','fellowship')";
+/** Per opted-in student and listing (not withdrawn, deadline within the last year or still open): keyword (profile interests in
+ * the listing text), graph (meets the listing's eligibility rule), chain (an eligible industry or research listing in the
+ * department of research the student is linked to by mentoring or team membership), directory (every listing is shown to every
+ * current student), relevant (shared outcome department or outcome word) and verified (an office-recorded offer). For an active
+ * admin or principal, or the department's head. */
+export async function opportunityLinks(scope: Scope, students: string[], department: string | null = null): Promise<LinkCounts | null> {
+  if (!(await labReaderAllowed(scope, department))) return null;
+  const text = "concat_ws(' ',l.title,l.sponsor,l.eligibility,l.kind)";
+  const { rows: [row] } = await db.query(linkCountsQuery(`SELECT s.student,l.id,
+      ${mentions(interestWords("s.student"), text)} AS keyword,
+      ${eligible("l", "s.student")} AS graph,
+      (l.kind IN ${industryKinds} AND ${eligible("l", "s.student")} AND l.department_id IN (SELECT cp.department_id FROM research_project cp
+        WHERE cp.institution_id=$1 AND cp.state='approved' AND (${mentoringLink("cp.lead_id", "s.student")} OR EXISTS (SELECT 1 FROM research_team_member cm
+          WHERE cm.institution_id=$1 AND cm.project_id=cp.id AND cm.student_id=s.student AND cm.ended_at IS NULL)))) AS chain,
+      true AS directory,
+      (l.department_id IN (${attainedDepartments("s.student")}) OR ${mentions(attainedWords("s.student"), text)}) AS relevant,
+      EXISTS (SELECT 1 FROM opportunity_application va WHERE va.institution_id=$1 AND va.listing_id=l.id AND va.student_id=s.student AND va.state='offered') AS verified
+    FROM students s CROSS JOIN opportunity_listing l JOIN institution i ON i.id=l.institution_id
+    WHERE l.institution_id=$1 AND l.withdrawn_at IS NULL AND l.deadline >= (now() AT TIME ZONE i.timezone)::date - 365`),
+  [scope.institution, scope.account, scope.role, department, students]);
+  return toLinkCounts(row);
+}
+
+// ---- INV-006: opportunity equity, counts per department and year ----
+export type ReachGroup = { department: string | null; year: number | null; students: number; pairs: number; eligible: number; explained: number;
+  mismatched: number; noticed: number; applied: number; applied_ineligible: number; offered: number };
+const reachInput = z.object({ listing: z.uuid().nullable(), department: z.uuid().nullable() });
+/** Each current student is counted once, under the department of most of their current courses and the year from their
+ * recorded semester. Per group: students, student–listing pairs, pairs eligible by the listing rule (the same rule the
+ * application uses), pairs whose explanation agrees (independently recomputed from the listing's department), eligible pairs
+ * reached by a published, unexpired notice naming the listing (in that notice's own audience), applications made and offers
+ * recorded. Listings: the chosen one, or every open listing. For an active admin or principal, or the department's head. */
+export async function opportunityReach(scope: Scope, raw: { listing?: string | null; department?: string | null }) {
+  const input = reachInput.parse({ listing: raw.listing ?? null, department: raw.department ?? null });
+  if (!(await labReaderAllowed(scope, input.department))) return null;
+  return (await db.query<ReachGroup>(`WITH students AS (SELECT m.account_id AS student,
+        (SELECT mc.department_id FROM roster mr JOIN offering mo ON (mo.institution_id,mo.id)=(mr.institution_id,mr.offering_id)
+          JOIN course mc ON (mc.institution_id,mc.id)=(mo.institution_id,mo.course_id)
+          WHERE mr.institution_id=$1 AND mr.account_id=m.account_id AND mr.role='student' AND mr.ended_at IS NULL
+          GROUP BY mc.department_id ORDER BY count(*) DESC,mc.department_id LIMIT 1) AS department_id,
+        (SELECT (pd.semester+1)/2 FROM person_detail pd WHERE pd.institution_id=$1 AND pd.account_id=m.account_id) AS year
+      FROM (SELECT DISTINCT account_id FROM membership WHERE institution_id=$1 AND role='student' AND ended_at IS NULL) m
+      WHERE EXISTS (SELECT 1 FROM membership me WHERE me.institution_id=$1 AND me.account_id=$2 AND me.role=$3 AND me.ended_at IS NULL)),
+    scoped AS (SELECT * FROM students WHERE $4::uuid IS NULL OR department_id=$4::uuid),
+    listings AS (SELECT l.* FROM opportunity_listing l JOIN institution i ON i.id=l.institution_id WHERE l.institution_id=$1 AND l.withdrawn_at IS NULL
+      AND (CASE WHEN $5::uuid IS NULL THEN l.deadline >= (now() AT TIME ZONE i.timezone)::date ELSE l.id=$5::uuid END)),
+    pairs AS (SELECT s.department_id,s.year,s.student,${eligible("l", "s.student")} AS eligible,
+        (l.department_id IS NULL OR l.department_id IN (${courseDepartments("s.student")})) AS explained,
+        EXISTS (SELECT 1 FROM notice n JOIN institution ni ON ni.id=n.institution_id WHERE n.institution_id=$1 AND n.published_at IS NOT NULL
+          AND (n.expires_on IS NULL OR n.expires_on >= (clock_timestamp() AT TIME ZONE ni.timezone)::date)
+          AND strpos(lower(n.title||' '||n.body),lower(l.title))>0
+          AND ((n.department_id IS NULL AND n.offering_id IS NULL) OR n.department_id IN (${courseDepartments("s.student")})
+            OR n.offering_id IN (SELECT nr.offering_id FROM roster nr WHERE nr.institution_id=$1 AND nr.account_id=s.student AND nr.role='student' AND nr.ended_at IS NULL))) AS noticed,
+        EXISTS (SELECT 1 FROM opportunity_application a WHERE a.institution_id=$1 AND a.listing_id=l.id AND a.student_id=s.student
+          AND a.state IN ('submitted','shortlisted','offered','rejected')) AS applied,
+        EXISTS (SELECT 1 FROM opportunity_application a WHERE a.institution_id=$1 AND a.listing_id=l.id AND a.student_id=s.student AND a.state='offered') AS offered
+      FROM scoped s CROSS JOIN listings l)
+    SELECT d.name AS department,g.year,g.students,g.pairs,g.eligible,g.explained,g.mismatched,g.noticed,g.applied,g.applied_ineligible,g.offered FROM (
+      SELECT s.department_id,s.year,count(DISTINCT s.student)::int AS students,count(p.student)::int AS pairs,
+        count(*) FILTER (WHERE p.eligible)::int AS eligible,count(*) FILTER (WHERE p.eligible AND p.explained)::int AS explained,
+        count(*) FILTER (WHERE p.eligible IS DISTINCT FROM p.explained AND p.student IS NOT NULL)::int AS mismatched,
+        count(*) FILTER (WHERE p.eligible AND p.noticed)::int AS noticed,count(*) FILTER (WHERE p.eligible AND p.applied)::int AS applied,
+        count(*) FILTER (WHERE p.applied AND NOT p.eligible)::int AS applied_ineligible,count(*) FILTER (WHERE p.offered)::int AS offered
+      FROM scoped s LEFT JOIN pairs p ON p.student=s.student GROUP BY s.department_id,s.year) g
+    LEFT JOIN department d ON (d.institution_id,d.id)=($1,g.department_id)
+    ORDER BY d.name NULLS LAST,g.year NULLS LAST`, [scope.institution, scope.account, scope.role, input.department, input.listing])).rows;
+}
+
+/** INV-006 choices: listings (open, or closed in the last year) and departments the caller may measure. */
+export async function equityChoices(scope: Scope) {
+  const allowed = ["admin", "principal", "hod"].includes(scope.role);
+  if (!allowed) return { listings: [], departments: [] };
+  const [listings, departments] = await Promise.all([
+    db.query<{ id: string; title: string }>(`SELECT l.id,l.title||' · apply by '||to_char(l.deadline,'DD Mon YYYY') AS title FROM opportunity_listing l
+      JOIN institution i ON i.id=l.institution_id WHERE l.institution_id=$1 AND l.withdrawn_at IS NULL
+        AND l.deadline >= (now() AT TIME ZONE i.timezone)::date - 365
+        AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)
+        AND ($3<>'hod' OR l.department_id IS NULL OR EXISTS (SELECT 1 FROM membership h WHERE h.institution_id=$1 AND h.account_id=$2
+          AND h.role='hod' AND h.ended_at IS NULL AND h.department_id=l.department_id))
+      ORDER BY l.deadline DESC,l.id LIMIT 60`, [scope.institution, scope.account, scope.role]),
+    db.query<{ id: string; name: string }>(`SELECT d.id,d.name FROM department d WHERE d.institution_id=$1 AND EXISTS (SELECT 1 FROM membership m
+      WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL AND ($3 IN ('admin','principal') OR m.department_id=d.id))
+      ORDER BY d.name,d.id`, [scope.institution, scope.account, scope.role]),
+  ]);
+  return { listings: listings.rows, departments: departments.rows };
 }

@@ -2,6 +2,7 @@ import { departmentOpenings } from "../../lib/research-openings";
 import { ResearchOpening } from "./research-opening";
 import { LeadResearchTeam } from "../careers/research-teams";
 import { researchTeams } from "../../lib/research-teams";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
@@ -27,6 +28,10 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
     <PageHeader title="Development and research" parent={{ href: `/?${query}`, label: "Workspace" }}
       context={current.role === "principal" ? "Approved research projects that departments have disclosed to the institution."
         : "Professional development records verified by the department head, and departmental research projects with milestones."} />
+    {current.role !== "principal" && <nav className="section-jumps" aria-label="Faculty collaboration">
+      <Link href={`/collaboration?${query}`}>Shared work</Link>
+      <Link href={`/communities?${query}`}>Faculty communities</Link>
+    </nav>}
     {current.role !== "principal" && <section className="panel stack" aria-labelledby="dev-title">
       <h2 id="dev-title">Professional development</h2>
       <p className="meta">{current.role === "hod" ? "Records from teachers in your departments." : "Your records."} Verified hours: {verifiedHours}</p>
@@ -67,6 +72,7 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
     </section>}
     <section className="panel stack" aria-labelledby="research-title">
       <h2 id="research-title">Research projects</h2>
+      <p className="meta"><Link href={`/publications?${query}`}>Search and cite the department publication library</Link></p>
       {current.role === "faculty" && departments.length > 0 && <details><summary>Propose a project</summary>
         <ActionForm action={planningAction} context={current} operation="research-propose" label="Send proposal">
           <label>Department<select name="department" required defaultValue={departments[0].id}>{departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>

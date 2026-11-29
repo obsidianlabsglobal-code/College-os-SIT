@@ -42,3 +42,15 @@ export async function departmentClubs(scope: Scope) {
     JOIN membership m ON m.institution_id=cd.institution_id AND m.account_id=$2 AND m.role='hod' AND m.department_id=cd.department_id AND m.ended_at IS NULL
     WHERE cd.institution_id=$1 ORDER BY p.name LIMIT 100`, [scope.institution, scope.account])).rows;
 }
+
+/** AGST-014: department links for clubs the caller can browse (active club, audience open to their role, active membership). */
+export async function visibleClubDepartments(scope: Scope, clubs: string[]) {
+  if (!clubs.length) return [];
+  return (await db.query<{ club_id: string; department: string }>(`SELECT cd.club_id,d.name AS department FROM club_department cd
+    JOIN department d ON (d.institution_id,d.id)=(cd.institution_id,cd.department_id)
+    JOIN club c ON (c.institution_id,c.id)=(cd.institution_id,cd.club_id) JOIN club_proposal p ON (p.institution_id,p.id)=(c.institution_id,c.id)
+    JOIN membership m ON m.institution_id=cd.institution_id AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL
+    WHERE cd.institution_id=$1 AND cd.club_id=ANY($4::uuid[]) AND ($3='admin' OR (c.state='active'
+      AND (($3='student' AND p.audience<>'faculty') OR ($3='faculty' AND p.audience<>'students'))))
+    ORDER BY cd.club_id LIMIT 100`, [scope.institution, scope.account, scope.role, clubs.slice(0, 100)])).rows;
+}
