@@ -14,7 +14,7 @@ function HeadFields({ departments, budget }: { departments: { id: string; name: 
   return <>{Array.from({ length: HEAD_ROWS }, (_, n) => {
     const head = budget?.heads[n];
     const department = head ? departments.find(d => d.name === head.department)?.id ?? "" : "";
-    return <fieldset key={n} className="stack"><legend>Budget head {n + 1}{n === 0 ? "" : " (optional)"}</legend>
+    return <fieldset key={n} className="stack" style={{ minWidth: 0 }}><legend>Budget head {n + 1}{n === 0 ? "" : " (optional)"}</legend>
       <label>Head<input name={`head${n + 1}`} required={n === 0} maxLength={120} defaultValue={head?.name} /></label>
       <label>Department<select name={`department${n + 1}`} defaultValue={department}><option value="">Whole college</option>
         {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>

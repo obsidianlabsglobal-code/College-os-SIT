@@ -13,7 +13,7 @@ const GOAL_ROWS = 5;
 function GoalFields({ plan }: { plan?: Plan }) {
   return <>{Array.from({ length: GOAL_ROWS }, (_, n) => {
     const goal = plan?.goals[n];
-    return <fieldset key={n} className="stack"><legend>Goal {n + 1}{n === 0 ? "" : " (optional)"}</legend>
+    return <fieldset key={n} className="stack" style={{ minWidth: 0 }}><legend>Goal {n + 1}{n === 0 ? "" : " (optional)"}</legend>
       <label>Goal<input name={`goal${n + 1}`} required={n === 0} maxLength={300} defaultValue={goal?.goal} /></label>
       <label>Target<input name={`target${n + 1}`} required={n === 0} maxLength={300} defaultValue={goal?.target} /></label>
     </fieldset>;
