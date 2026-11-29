@@ -30,5 +30,6 @@ export async function scholarshipAction(_state: ActionState, form: FormData): Pr
     return { error: "Could not confirm the change. Refresh before retrying." };
   }
   revalidatePath("/scholarships");
+  revalidatePath("/approvals/delegated");
   return { message: done[operation] ?? "Saved." };
 }

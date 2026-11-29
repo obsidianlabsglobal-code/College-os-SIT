@@ -1,5 +1,6 @@
 import type { PoolClient } from "pg";
 import { z } from "zod";
+import { recordDelegatedDecision, ruleFor } from "./approval-rules";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
@@ -83,16 +84,21 @@ const stepInput = z.discriminatedUnion("operation", [
 ]);
 const stepRole = { withdraw: "student", route: "admin", decide: "principal" } as const;
 const stepFrom = { withdraw: ["submitted", "routed"], route: ["submitted"], decide: ["routed"] };
-/** Student withdraws their own application; the office routes it to the principal; the principal records the decision. */
+/** Student withdraws their own application; the office routes it to the principal; the principal records the decision.
+ * AD-016: a person holding a live scholarship-decision rule from the principal may also decide, never an application of
+ * their own or one they routed, and the decision records the rule. */
 export function advanceApplication(scope: Scope, raw: unknown) {
   const input = stepInput.parse(raw);
-  if (scope.role !== stepRole[input.operation]) throw unavailable();
+  const delegated = input.operation === "decide" && scope.role !== "principal";
+  if (!delegated && scope.role !== stepRole[input.operation]) throw unavailable();
   return transaction(async client => {
-    if (!(await client.query(active(scope.role), [scope.institution, scope.account])).rowCount) throw unavailable();
-    const { rows: [app] } = await client.query<{ student_id: string; state: string; min_semester: number; max_semester: number }>(`SELECT a.student_id,a.state,s.min_semester,s.max_semester
+    const rule = delegated ? await ruleFor(client, scope, "scholarship") : null;
+    if (delegated ? !rule : !(await client.query(active(scope.role), [scope.institution, scope.account])).rowCount) throw unavailable();
+    const { rows: [app] } = await client.query<{ student_id: string; state: string; min_semester: number; max_semester: number; routed_by: string | null }>(`SELECT a.student_id,a.state,a.routed_by,s.min_semester,s.max_semester
       FROM scholarship_application a JOIN scholarship_scheme s ON (s.institution_id,s.id)=(a.institution_id,a.scheme_id)
       WHERE a.institution_id=$1 AND a.id=$2 FOR UPDATE OF a`, [scope.institution, input.application]);
     if (!app || (input.operation === "withdraw" && app.student_id !== scope.account)) throw unavailable();
+    if (rule && (app.student_id === scope.account || app.routed_by === scope.account)) throw unavailable();
     if (!stepFrom[input.operation].includes(app.state)) throw new WorkflowError("This application has already moved on. Refresh to see its current state.");
     if (input.operation === "withdraw") {
       await client.query("UPDATE scholarship_application SET state='withdrawn' WHERE institution_id=$1 AND id=$2", [scope.institution, input.application]);
@@ -104,6 +110,7 @@ export function advanceApplication(scope: Scope, raw: unknown) {
     } else {
       await client.query(`UPDATE scholarship_application SET state=$3,decided_by=$4,decided_at=clock_timestamp(),decision_reason=$5
         WHERE institution_id=$1 AND id=$2`, [scope.institution, input.application, input.decision, scope.account, input.reason]);
+      if (rule) await recordDelegatedDecision(client, scope, rule, input.application, 0, input.decision, input.reason);
     }
     const action = input.operation === "decide" ? input.decision : input.operation === "route" ? "routed" : "withdrawn";
     await audit(client, scope, input.application, `scholarship_application.${action}`, undefined, app.student_id);

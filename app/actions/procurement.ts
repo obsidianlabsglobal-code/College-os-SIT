@@ -31,5 +31,6 @@ export async function procurementAction(_state: ActionState, form: FormData): Pr
     return { error: "Could not confirm the change. Refresh before retrying." };
   }
   revalidatePath("/procurement");
+  revalidatePath("/approvals/delegated");
   return { message: done[operation] ?? "Saved." };
 }
