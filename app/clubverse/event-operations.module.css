@@ -1,0 +1,12 @@
+.detail {
+  border-block-start: 1px solid var(--color-border-subtle);
+  padding-block: 0.75rem;
+  overflow-wrap: anywhere;
+}
+.detail > summary {
+  min-block-size: 44px;
+  color: var(--color-text-primary);
+  cursor: pointer;
+  padding-block: 0.65rem;
+}
+.detail p { white-space: pre-line; }

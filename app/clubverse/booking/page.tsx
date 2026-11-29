@@ -2,6 +2,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { z } from "zod";
+import { clubEquipment } from "../../../lib/club-equipment";
+import { EquipmentCustody } from "../finance";
 import { eventBooking, resourceQueue } from "../../../lib/resource-views";
 import { account, scope, workspaceQuery, type Scope } from "../../../lib/scope";
 import { Chrome } from "../../chrome";
@@ -29,6 +31,7 @@ export default async function BookingPage({searchParams}:{searchParams:Promise<R
     if (!z.uuid().safeParse(settings.event).success || actor.role === "admin") notFound();
     const data = await eventBooking(actor,settings.event);
     if (!data) notFound();
+    const equipment=await clubEquipment(actor,data.bookings.map(b=>b.id));
     const date = new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:data.timezone});
     return <Chrome user={user} current={actor} section="/clubverse">
       <PageHeader title="Event booking" context={data.title} parent={{href:`/clubverse/${data.club_id}?${query}`,label:"Club events"}}/>
@@ -40,7 +43,7 @@ export default async function BookingPage({searchParams}:{searchParams:Promise<R
             {data.resources.length ? <ul className="items">{data.resources.map(resource=>{
               const own = data.bookings.find(booking=>booking.resource_id===resource.id && ["requested","confirmed"].includes(booking.state));
               return <li key={resource.id}>
-                <h3>{resource.name}</h3><p>{resource.location} · {resource.kind}{resource.capacity && ` · Capacity ${resource.capacity}`}</p>
+                <h3>{resource.name}</h3><p>{resource.location} · {resource.kind==="equipment"?"Equipment":"Room"}{resource.capacity && ` · Capacity ${resource.capacity}`}</p>
                 {own ? <p>{own.state==="confirmed" ? "Reserved for this event" : "Requested for this event"}</p> :
                   resource.busy ? <p>Unavailable during this event</p> :
                   <Form actor={actor} operation="request" label="Request resource" fields={{resource:resource.id,event:settings.event!}}/>}
@@ -52,6 +55,7 @@ export default async function BookingPage({searchParams}:{searchParams:Promise<R
           {!data.bookings.length && <p>No booking requests have been made.</p>}
           {data.bookings.map(booking=><article key={booking.id} className="stack">
             <h3>{booking.name}</h3><p>{states[booking.state as keyof typeof states]}</p>
+            <EquipmentCustody current={actor} booking={booking} custody={equipment.get(booking.id)} custodian={false} date={date}/>
             {booking.reason && <p className="prose-text">{booking.reason}</p>}
             {data.canCancel && ["requested","confirmed"].includes(booking.state) && <Cancel actor={actor} booking={booking}/>}
           </article>)}
@@ -63,6 +67,7 @@ export default async function BookingPage({searchParams}:{searchParams:Promise<R
   const page = z.coerce.number().int().min(1).max(1000).catch(1).parse(settings.page);
   const {bookings,timezone,admin} = await resourceQueue(actor,page);
   const date = new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:timezone});
+  const equipment=await clubEquipment(actor,bookings.map(b=>b.id));
   return <Chrome user={user} current={actor} section="/clubverse">
     <PageHeader title="Resource bookings" parent={{href:`/clubverse?${query}`,label:"CLUBVERSE"}}/>
     <div className="stack">
@@ -71,6 +76,7 @@ export default async function BookingPage({searchParams}:{searchParams:Promise<R
         {bookings.slice(0,25).map(booking=><article key={booking.id} className="stack">
           <h3>{booking.name}</h3><p>{date.format(booking.starts)} to {date.format(booking.ends)} ({timezone})</p>
           <p>{states[booking.state as keyof typeof states]}</p>
+          <EquipmentCustody current={actor} booking={booking} custody={equipment.get(booking.id)} custodian date={date}/>
           {booking.reason && <p className="prose-text">{booking.reason}</p>}
           {booking.state==="requested" && !booking.own && <>
             <Form actor={actor} operation="confirm" label="Confirm booking" fields={{booking:booking.id,revision:booking.revision}}/>

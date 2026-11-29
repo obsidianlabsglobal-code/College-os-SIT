@@ -1327,3 +1327,14 @@ Request to integration: test-merge claude/aura-catalog-b-isn9ws at its head (con
 - tests/aura-agents.e2e.ts and tests/innovation-lab.e2e.ts imported lib modules that reach next/headers, so Playwright loaded no test files at all; both now read the agent or experiment list from the rendered page. The per-agent sweep accepts a result or a plain-language refusal for generic input and records agents whose required choice has no options; only the student service request (prepare, confirm, save, open) is verified end to end in the browser.
 - AI-016: questions that start with how, where, when, what, why, who or which are answered; requests to make a grade, credential, money or permission decision are still refused.
 - Matrix: 231 functionally tested, 114 partial, 120 missing, 6 implemented but unverified, 13 blocked.
+
+Claimed by dot/clubverse: CL-002, CL-003, CL-004, CL-006, CL-007 and CL-020 (community categories, faculty eligibility, and category-specific templates; batch 1).
+
+Clubverse batch 1 evidence (CL-002/003/004/006/007/020): local production build, lint and typecheck; clean database migrations x2 plus fictional seed; 4/4 focused PostgreSQL and 2/2 Chromium catalog journeys (390x844, 1366x768). Captures: docs/evidence/clubverse-batch1. Full gate not green; not pushed.
+Claimed by dot/clubverse: CL-008, CL-009, CL-010, CL-013 and CL-024 (sports, cultural and creative communities, department scope and faculty advisorship; batch 2).
+
+Claimed by dot/clubverse: CL-011, CL-040, CL-045, CL-046 and CL-051 (verified service events, club analytics, volunteer shifts, event outcomes and approved schedules/promotional materials; batch 3).
+
+Claimed by dot/clubverse: CL-012, CL-025, CL-026, CL-027, CL-048 and CL-049 (student leadership, officer terms and succession, governed elections, recognition and founding records; batch 4).
+
+Claimed by dot/clubverse: CL-033, CL-034, CL-036 and CL-050 (budgets, sponsorship review, equipment custody and approved expenditure evidence; batch 5).
