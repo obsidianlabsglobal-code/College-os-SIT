@@ -1079,3 +1079,7 @@ Claimed by cc: ID-010 (retention clean-up)
 Claimed by cc: ID-008 (evidence), ID-009 (scheduled end of access)
 Claimed by cc: SA-016 (external exam registration status)
 Claimed by cc: FC-025 (development planning)
+
+### 2026-11-29 cc: SA-016 and FC-025 merged
+- Fresh-DB run at e4fa8d4: migrate x2, seed, lint, typecheck and build passed; node 217/217; Playwright 87 passed, 13 skipped; transport 2/2; tutor 1/1.
+- SA-016 exam registration and FC-025 development plans are now Tested. Matrix: 156 tested, 98 partial, 209 missing.
