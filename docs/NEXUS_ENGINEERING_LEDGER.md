@@ -1039,3 +1039,5 @@ Claimed by codex: CR-012 (paths from a selected skill goal to current courses, r
 Claimed by codex: CR-028 (private learning credential records with evidence and office verification status).
 
 Claimed by codex: CR-029 (filter eligible research openings and see the published mentor and room context).
+
+Claimed by codex: CR-030 (research-team invitations to opted-in students, with explicit acceptance and capacity checks).
