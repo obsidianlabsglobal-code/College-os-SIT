@@ -1260,3 +1260,12 @@ Claimed by codex: PL-006 (goal-linked revision on the existing study planner, re
 - Rows moved (registry): SA-007, SA-009, FC-003, FC-008, FC-021, DH-009, DH-013, DH-016, DH-019, DH-024, LE-010, LE-011, LE-013, LE-017, LE-018, OP-004, OP-005, OP-006, OP-010, OP-011, OP-013, OP-014, OP-015, OP-016, AD-008, AD-014, AD-015, AD-033, AI-002, AI-009, AI-012, AI-013, AI-016, AI-019, AI-020, SL-017, plus codex PL-006 (goal-linked revision).
 - Integration fixes: browser-test selectors for labels that wrap selects; checks of results that stay on screen instead of form messages that close; tests/aura-retry.e2e.ts no longer ends the shared lib/db pool, which broke later tests in the worker.
 - Matrix: 172 functionally tested, 95 partial, 198 missing, 6 implemented but unverified, 13 blocked.
+
+Claimed by dot/clubverse: CL-002, CL-003, CL-004, CL-006, CL-007 and CL-020 (community categories, faculty eligibility, and category-specific templates; batch 1).
+
+Clubverse batch 1 evidence (CL-002/003/004/006/007/020): local production build, lint and typecheck; clean database migrations x2 plus fictional seed; 4/4 focused PostgreSQL and 2/2 Chromium catalog journeys (390x844, 1366x768). Captures: docs/evidence/clubverse-batch1. Full gate not green; not pushed.
+Claimed by dot/clubverse: CL-008, CL-009, CL-010, CL-013 and CL-024 (sports, cultural and creative communities, department scope and faculty advisorship; batch 2).
+
+Claimed by dot/clubverse: CL-011, CL-040, CL-045, CL-046 and CL-051 (verified service events, club analytics, volunteer shifts, event outcomes and approved schedules/promotional materials; batch 3).
+
+Claimed by dot/clubverse: CL-012, CL-025, CL-026, CL-027, CL-048 and CL-049 (student leadership, officer terms and succession, governed elections, recognition and founding records; batch 4).

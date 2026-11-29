@@ -250,12 +250,12 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | AD-034 | Transport administration | Designed | Missing | — | T |
 | AD-035 | Controlled announcements | Tested | Functionally tested (local) | `tests/notices.test.ts` | R; tests/notices.test.ts |
 | CL-001 | Student clubs | Tested | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/release.e2e.ts` | C |
-| CL-002 | Technical societies | Implemented | Implemented but unverified | — | C |
-| CL-003 | Faculty clubs | Implemented | Implemented but unverified | — | C |
-| CL-004 | Academic communities | Implemented | Implemented but unverified | — | C |
+| CL-002 | Technical societies | Tested (focused local PostgreSQL and Chromium) | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/club-catalog.e2e.ts` | db/160, proposal/category UI and Clubverse services; docs/evidence/clubverse-batch1 |
+| CL-003 | Faculty clubs | Tested (focused local PostgreSQL and Chromium) | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/club-catalog.e2e.ts` | db/160, proposal/category UI and Clubverse services; docs/evidence/clubverse-batch1 |
+| CL-004 | Academic communities | Tested (focused local PostgreSQL and Chromium) | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/club-catalog.e2e.ts` | db/160, proposal/category UI and Clubverse services; docs/evidence/clubverse-batch1 |
 | CL-005 | Research circles | Designed | Missing | — | S |
-| CL-006 | Entrepreneurship cells | Proposed | Missing | — | F |
-| CL-007 | Professional chapters | Proposed | Missing | — | F |
+| CL-006 | Entrepreneurship cells | Tested (focused local PostgreSQL and Chromium) | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/club-catalog.e2e.ts` | db/160, proposal/category UI and Clubverse services; docs/evidence/clubverse-batch1 |
+| CL-007 | Professional chapters | Tested (focused local PostgreSQL and Chromium) | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/club-catalog.e2e.ts` | db/160, proposal/category UI and Clubverse services; docs/evidence/clubverse-batch1 |
 | CL-008 | Sports clubs | Implemented | Implemented but unverified | — | C |
 | CL-009 | Cultural societies | Proposed | Missing | — | F |
 | CL-010 | Creative clubs | Proposed | Missing | — | F |
@@ -268,7 +268,7 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | CL-017 | Club discovery | Tested | Functionally tested (local) | `tests/release.e2e.ts` | C |
 | CL-018 | Club proposals | Tested | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/release.e2e.ts` | C |
 | CL-019 | Institutional recognition | Tested | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/release.e2e.ts` | C |
-| CL-020 | Community templates | Implemented | Implemented but unverified | — | C |
+| CL-020 | Community templates | Tested (focused local PostgreSQL and Chromium) | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/club-catalog.e2e.ts` | db/160, proposal/category UI and Clubverse services; docs/evidence/clubverse-batch1 |
 | CL-021 | Member applications | Tested | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/release.e2e.ts` | C |
 | CL-022 | Membership management | Tested | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/release.e2e.ts` | C |
 | CL-023 | Officer assignments | Tested | Functionally tested (local) | `tests/clubverse.test.ts` | C |

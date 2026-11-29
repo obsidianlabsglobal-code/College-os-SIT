@@ -25,7 +25,12 @@ export function linkClubDepartment(scope: Scope, raw: unknown) {
 
 export async function clubDepartment(scope: Scope, club: string) {
   return (await db.query<{ id: string; name: string }>(`SELECT d.id,d.name FROM club_department cd JOIN department d ON (d.institution_id,d.id)=(cd.institution_id,cd.department_id)
-    WHERE cd.institution_id=$1 AND cd.club_id=$2`, [scope.institution, club])).rows[0] ?? null;
+    JOIN club c ON (c.institution_id,c.id)=(cd.institution_id,cd.club_id)
+    JOIN club_proposal p ON (p.institution_id,p.id)=(c.institution_id,c.id)
+    WHERE cd.institution_id=$1 AND cd.club_id=$2
+      AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$3 AND m.role=$4 AND m.ended_at IS NULL)
+      AND ($4='admin' OR (c.state='active' AND (($4='student' AND p.audience<>'faculty') OR ($4='faculty' AND p.audience<>'students'))))`,
+    [scope.institution,club,scope.account,scope.role])).rows[0] ?? null;
 }
 
 export type DepartmentClub = { id: string; name: string; state: string; department: string; members: number; upcoming: number };
