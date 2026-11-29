@@ -1338,3 +1338,6 @@ Claimed by dot/clubverse: CL-011, CL-040, CL-045, CL-046 and CL-051 (verified se
 Claimed by dot/clubverse: CL-012, CL-025, CL-026, CL-027, CL-048 and CL-049 (student leadership, officer terms and succession, governed elections, recognition and founding records; batch 4).
 
 Claimed by dot/clubverse: CL-033, CL-034, CL-036 and CL-050 (budgets, sponsorship review, equipment custody and approved expenditure evidence; batch 5).
+
+Clubverse batch 5 release (CL-033/034/036/050): pushed to `dot/clubverse` as `32b7ec6` on audit `544a8af`. Exact release tree passed fresh migrations twice, fictional seed, lint, typecheck, production build, PostgreSQL 359/359, Chromium 123 passed with 13 optional skips, and tutor 1/1. Equipment fixtures were isolated without changing campus operations code or tests. This does not imply a merge, deployment or institutional use.
+Claimed by dot/clubverse: CL-005, CL-016, CL-032 and CL-037 (private manuscript review, temporary teams, projects and scoped club collaboration; batch 6).

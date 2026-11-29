@@ -7,7 +7,9 @@ import { clubEventMessage } from "../../../lib/prepared-message";
 import { ExperienceHeading } from "../../experience/heading";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { clubActivityLabels } from "../../../lib/club-activity";
-import { clubView } from "../../../lib/club-views";
+import { clubProjects } from "../../../lib/club-projects";
+import { ClubProjects } from "../projects";
+import { clubs, clubView } from "../../../lib/club-views";
 import { clubFinance } from "../../../lib/club-finance";
 import { ClubFinancePanel } from "../finance";
 import { clubElections } from "../../../lib/club-elections";
@@ -51,10 +53,11 @@ export default async function ClubHome({ params,searchParams }: {
   const active = club.club_state === "active";
   const date = new Intl.DateTimeFormat("en-IN",{ dateStyle:"medium",timeStyle:"short",timeZone:club.timezone });
   const query = workspaceQuery(current);
-  const [extras,notices,tasks,linked,departments,analytics,operations,elections,governance,recognition,finance] = await Promise.all([eventExtras(current,id,events.map(event => event.id),officer),clubNotices(current,id),clubTasks(current,id),
+  const [extras,notices,tasks,linked,departments,analytics,operations,elections,governance,recognition,finance,projects,partners] = await Promise.all([eventExtras(current,id,events.map(event => event.id),officer),clubNotices(current,id),clubTasks(current,id),
     clubDepartment(current,id),admin ? departmentSwitches(current) : Promise.resolve([]),
     admin || officer ? clubEventAnalytics(current,id) : Promise.resolve(null), eventOperations(current,id,events.map(e=>e.id)), clubElections(current,id), governanceRecord(current,id),
-    lead ? recognitionView(current) : Promise.resolve(null), admin || officer ? clubFinance(current,id) : Promise.resolve([])]);
+    lead ? recognitionView(current) : Promise.resolve(null), admin || officer ? clubFinance(current,id) : Promise.resolve([]),
+    clubProjects(current,id),officer ? clubs(current,"","").then(view=>view.recognized.filter(peer=>peer.id!==id)) : Promise.resolve([])]);
   return <Chrome user={user} current={current} section="/clubverse">
     <ExperienceHeading title={club.name} context={club.template ? `${club.category} · ${club.template}` : club.category} parent={{ href:`/clubverse?${query}`,label:"CLUBVERSE" }} />
     <div className="grid">
@@ -203,6 +206,7 @@ export default async function ClubHome({ params,searchParams }: {
             <EventFields timezone={club.timezone} category={club.category_id} />
           </ClubForm>
         </section>}
+        <ClubProjects current={current} club={id} category={club.category_id} officer={officer} data={projects} partners={partners}/>
         <ClubFinancePanel current={current} club={id} officer={officer} records={finance}/>
         <ClubGovernance current={current} club={id} timezone={club.timezone} record={governance} data={elections}
           lead={lead} policyAllowsElections={recognition?.policy?.elections_allowed??false} people={people}/>
