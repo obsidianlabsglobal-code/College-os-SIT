@@ -1327,3 +1327,26 @@ Request to integration: test-merge claude/aura-catalog-b-isn9ws at its head (con
 - tests/aura-agents.e2e.ts and tests/innovation-lab.e2e.ts imported lib modules that reach next/headers, so Playwright loaded no test files at all; both now read the agent or experiment list from the rendered page. The per-agent sweep accepts a result or a plain-language refusal for generic input and records agents whose required choice has no options; only the student service request (prepare, confirm, save, open) is verified end to end in the browser.
 - AI-016: questions that start with how, where, when, what, why, who or which are answered; requests to make a grade, credential, money or permission decision are still refused.
 - Matrix: 231 functionally tested, 114 partial, 120 missing, 6 implemented but unverified, 13 blocked.
+
+## 2026-11-29 — claude-builder-3: student affairs, leadership and campus operations rows (claims)
+Integration branch `claude/project-thread-qroj9z` (the only branch this session may push). Work is built on local branches claude/student-affairs (migrations 190–194), claude/leave (195–197) and claude/operations (198–204) and merged here before each push.
+Claimed by claude-builder-3: SA-015 (assessment components beside each internal sitting)
+Claimed by claude-builder-3: SA-019 (concept-level evidence from the student's own practice attempts, with limits)
+Claimed by claude-builder-3: LE-003 (principal-approved cohort indicators with targets)
+Claimed by claude-builder-3: LE-006 (approved budgets and authorized expenditure reports)
+Claimed by claude-builder-3: LE-011 (principal-approved improvement plans measured through their actions)
+Claimed by claude-builder-3: LE-013 (agreement document and renewal reminders)
+Claimed by claude-builder-3: LE-017 (approved accreditation criteria catalogue)
+Claimed by claude-builder-3: LE-018 (timetable change scenario)
+Claimed by claude-builder-3: LE-020 (leadership briefings and decision-support drafts on the AURA catalog)
+Claimed by claude-builder-3: OP-001 (confirmed-use clashes at class publication)
+Claimed by claude-builder-3: OP-003 (member equipment requests before custody)
+Claimed by claude-builder-3: OP-005 (equipment retirement and disposal)
+Claimed by claude-builder-3: OP-006, OP-013, OP-015 (repair assignment, current staff and resolution evidence)
+Claimed by claude-builder-3: OP-007 (photo evidence on facility reports)
+Claimed by claude-builder-3: OP-009 (room allocation under policy)
+Claimed by claude-builder-3: OP-010 (scoped maintenance and closure notices)
+Claimed by claude-builder-3: OP-012 (routing requests to the responsible office desk)
+Claimed by claude-builder-3: OP-016 (per-record history for more record types)
+Claimed by claude-builder-3: OP-017 (resource use with documented provenance)
+Not claimed: LE-016 (claimed by dot on dot/transport); OP-011 (its remaining gap is phone or SMS paging, which needs an outside provider).
