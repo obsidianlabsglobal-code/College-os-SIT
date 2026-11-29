@@ -1,0 +1,30 @@
+import type {Scope} from "../../lib/scope";
+import {officeOccupancy} from "../../lib/transport/occupancy";
+import {transportAction} from "../actions/transport";
+import {ActionForm} from "../forms";
+const when=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+
+export async function OfficeOccupancy({scope}:{scope:Scope}){
+  const trips=await officeOccupancy(scope);
+  if(!trips.length)return null;
+  return <section className="panel stack" aria-label="Passenger counts">
+    <h2>Passenger counts</h2>
+    <p>Record a confirmed staff count only. Counts are not inferred from QR check-ins.</p>
+    {trips.map(t=><details key={t.id}><summary>{t.vehicle} · {t.route}</summary>
+      <p>{t.seats===null?"Seat count unavailable":`${t.seats} seats`} · {t.capacity} riders permitted</p>
+      {t.observation?<p>{t.observation.count} riders · Staff {t.observation.corrected?"corrected the":"recorded a"} count observed at <time dateTime={t.observation.at}>{when.format(new Date(t.observation.at))} IST</time>
+        {t.observation.count>t.capacity&&<> · <strong>Above permitted capacity</strong></>}
+      </p>:<p>No staff count recorded; current occupancy is unknown.</p>}
+      <ActionForm action={transportAction} context={scope} operation="record-count" label="Record passenger count">
+        <input type="hidden" name="trip" value={t.id}/>
+        <label>Confirmed passengers<input type="number" name="count" min={0} max={600} required/></label>
+      </ActionForm>
+      {t.observation&&<ActionForm action={transportAction} context={scope} operation="correct-count" label="Correct latest count" secondary>
+        <input type="hidden" name="trip" value={t.id}/>
+        <input type="hidden" name="previous" value={t.observation.id}/>
+        <label>Corrected passengers<input type="number" name="count" min={0} max={600} required/></label>
+        <label>Reason for correction<input name="reason" maxLength={160} required/></label>
+      </ActionForm>}
+    </details>)}
+  </section>;
+}

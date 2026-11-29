@@ -20,7 +20,7 @@ test("Get the app shows the visitor's own device first, without signing in", asy
   }
 });
 
-test("in a browser tab the install banner shows on every visit until closed for that visit; never inside the installed app", async ({ browser }) => {
+test("in a browser tab the install banner shows on every visit until closed for that visit; never inside the installed app", async ({ browser, browserName }, testInfo) => {
   const signIn = async (standalone: boolean) => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, userAgent: IPHONE,
       extraHTTPHeaders: { "x-forwarded-for": `198.18.${Math.floor(Math.random() * 250) + 1}.${Math.floor(Math.random() * 250) + 1}` } });
@@ -36,6 +36,7 @@ test("in a browser tab the install banner shows on every visit until closed for 
   const tab = await signIn(false);
   const banner = tab.page.getByRole("complementary", { name: "Install College OS" });
   await expect(banner).toBeVisible();
+  if (browserName === "webkit") await tab.page.screenshot({ path: testInfo.outputPath("iphone-install-banner.png"), scale: "css" });
   await banner.getByRole("button", { name: "Not now" }).click();
   await expect(banner).toHaveCount(0);
   await tab.page.goto(`/timetable?institution=${f.institution}&role=student`);

@@ -21,7 +21,7 @@ test("office sets up a fictional route and stops; student saves an eligible choi
   page.setDefaultTimeout(9000);
   const suffix=randomUUID().slice(0,7),code=`SIM-${suffix}`,name="Fictional Cedar shuttle",bus=`Fictional vehicle ${suffix}`;
   const grant=await grantFakeTransportOffice(owner);
-  const card=()=>page.getByRole("region",{name:`${code} · ${name}`,exact:true});
+  const card=()=>page.getByRole("region",{name,exact:true});
   await page.setViewportSize({width:390,height:844});
   await page.setExtraHTTPHeaders({"x-forwarded-for":"198.19.208.82"});
   try{
@@ -31,15 +31,17 @@ test("office sets up a fictional route and stops; student saves an eligible choi
     await page.getByLabel("Route name").fill(name);
     await page.getByRole("button",{name:"Create route"}).click();
     await expect(card()).toBeVisible();
+    await expect(card()).not.toContainText(code);
     await card().getByText("Publish route stops",{exact:true}).click();
     await card().getByLabel("Stop list").fill("Cedar Depot | 12.25 | 76.62 | 0\nFern Square | 12.255 | 76.61 | 8");
     await card().getByRole("button",{name:"Save ordered stop list"}).click();
     await expect(card()).toContainText("Fern Square");
     await page.getByText("Add a vehicle",{exact:true}).click();
-    await page.getByLabel("Vehicle label").fill(bus);
-    await page.getByLabel("Seats",{exact:true}).fill("36");
-    await page.getByLabel("Permitted capacity").fill("40");
-    await page.getByRole("button",{name:"Create vehicle"}).click();
+    const vehicleForm=page.locator("form").filter({has:page.getByRole("button",{name:"Create vehicle",exact:true})});
+    await vehicleForm.getByLabel("Vehicle label").fill(bus);
+    await vehicleForm.getByLabel("Seats",{exact:true}).fill("36");
+    await vehicleForm.getByLabel("Permitted capacity").fill("40");
+    await vehicleForm.getByRole("button",{name:"Create vehicle",exact:true}).click();
     await expect(page.getByText(`${bus} · 36 seats`)).toBeVisible();
     await card().getByText("Schedule weekly service",{exact:true}).click();
     await card().locator("select[name=vehicle]").selectOption({label:bus});
@@ -60,6 +62,9 @@ test("office sets up a fictional route and stops; student saves an eligible choi
     await expect(page.getByRole("region",{name:"Next trip preference"})).toContainText("Fern Square");
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
     await page.screenshot({path:testInfo.outputPath("transport-choice-390.png"),fullPage:true});
+    await page.setViewportSize({width:1366,height:768});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(1366);
+    await page.screenshot({path:testInfo.outputPath("transport-choice-1366.png"),fullPage:true});
     await signIn(page,"replacement","transport");
     await card().getByRole("button",{name:"Mark bus full"}).click();
     await expect(card()).toContainText("Full for new riders");

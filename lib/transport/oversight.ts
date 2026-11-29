@@ -69,7 +69,7 @@ export async function transportOversight(s:Scope){
     const shared=a.stops.filter(x=>b.stops.some(y=>y.name.toLowerCase()===x.name.toLowerCase())).length;
     // Read-only screening: same direction, enough observed service and more than a common campus stop.
     return a.direction===b.direction && a.trips>=3 && b.trips>=3 && shared>=2 && a.seats>0 && b.seats>0 &&
-      a.checkins/a.seats<.4 && b.checkins/b.seats<.4 ? [{routes:`${a.code} + ${b.code}`,shared,a:a.checkins,b:b.checkins,sa:a.seats,sb:b.seats}]:[];
+      a.checkins/a.seats<.4 && b.checkins/b.seats<.4 ? [{routes:`${a.name} + ${b.name}`,shared,a:a.checkins,b:b.checkins,sa:a.seats,sb:b.seats}]:[];
   }));
   return {fees:fees.rows,policy:policy.rows[0]??{enabled:false,limit_kmh:70},alerts:alerts.rows,insights:insights.rows,merge};
 }

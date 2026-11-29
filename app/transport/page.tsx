@@ -1,3 +1,10 @@
+import {LostItems} from "./lost-items";
+import {CommandCentre} from "./command-centre";
+import {OfficeOccupancy} from "./occupancy";
+import {OfficePasses,RiderPass} from "./passes";
+import {RiderSchedule} from "./rider-schedule";
+import {StopEvents} from "./stop-events";
+import { FleetImport } from "./fleet-import";
 import { maintenanceDesk } from "../../lib/transport/maintenance";
 import { officeAccidentResponses,riderReplacements } from "../../lib/transport/incident-responses";
 import { SosDesk,TransportOversight } from "./oversight";
@@ -25,7 +32,7 @@ import { ActionForm } from "../forms";
 import { PageHeader } from "../page-header";
 
 const day=["","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
-const routeName=(r:TransportRoute)=>`${r.code} · ${r.label}`;
+const routeName=(r:TransportRoute)=>r.label;
 const h=(name:string,value:string|number)=><input type="hidden" name={name} value={value} />;
 
 export default async function Transport({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
@@ -38,6 +45,11 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
       <p>Ask the transport office for the credential assigned to this bus. No personal phone number or rider roster is shown on the screen.</p>
       <p><Link href="/transport/board" className="button">Open boarding screen</Link></p>
     </section>
+  </Chrome>;
+  if(s.role==="principal") return <Chrome user={user} current={s} section="/transport">
+    <PageHeader title="Transport oversight" parent={{href:`/?${workspaceQuery(s)}`,label:"Workspace"}}
+      context="Aggregate service health without driver details, tracking coordinates or boarding records."/>
+    <CommandCentre scope={s}/>
   </Chrome>;
   if(s.role==="faculty") {
     const assigned=await busSosDesk(s);
@@ -56,11 +68,15 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
     transportOversight(s),busSosDesk(s),availableRouteTeachers(s),officeAccidentResponses(s),riderReplacements(s),maintenanceDesk(s)]);
   const firstRun=!office && Boolean(catalog) && !stop;
   return <Chrome user={user} current={s} section="/transport">
-    <PageHeader title={office?"Transport office":firstRun?"Choose your bus and stop":"My bus"} parent={{href:`/?${workspaceQuery(s)}`,label:"Workspace"}}
+    <PageHeader title={office?"Transport office":firstRun?"Choose your bus and stop":"My bus"} parent={timeline&&!firstRun?undefined:{href:`/?${workspaceQuery(s)}`,label:"Workspace"}}
       context={office?"Configure routes, ordered stops, vehicles and weekly service.":firstRun
         ?"Pick your route and pickup stop below. You can change it for future trips."
-        :"Choose your bus and pickup stop. A change applies to your next trip."} />
+        :timeline?undefined:"Choose your bus and pickup stop. A change applies to your next trip."} />
     {!catalog && <p className="panel">Transport is not available for this department.</p>}
+    {catalog && office && <p><Link className="button secondary" href={`/transport/gps-check?${workspaceQuery(s)}`}>Fleet GPS check</Link></p>}
+    {catalog && office && <CommandCentre scope={s}/>}
+    {catalog && office && <OfficePasses scope={s}/>}
+    {catalog && office && <FleetImport institution={s.institution}/>}
     {catalog && office && <section className="panel stack">
       <h2>Transport setup</h2>
       <details><summary>Add a route</summary>
@@ -76,7 +92,7 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
           <label>Seats<input name="seats" type="number" min={1} max={250} required /></label>
           <label>Permitted capacity<input name="capacity" type="number" min={1} max={300} required /></label>
         </ActionForm>
-        {!!catalog.vehicles.length && <ul className="items">{catalog.vehicles.map(v=><li key={v.id}>{v.label} · {v.seat_capacity} seats</li>)}</ul>}
+        {!!catalog.vehicles.length && <ul className="items">{catalog.vehicles.map(v=><li key={v.id}>{v.label} · {v.seat_capacity} seats · {v.permitted_capacity} riders permitted</li>)}</ul>}
       </details>
     </section>}
     {firstRun && <section className="panel stack" aria-label="Bus setup">
@@ -84,12 +100,21 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
       <p>Review the routes below, choose the stop you use, then save. A full route isn’t open to new riders.</p>
       <p className="meta">If none of these routes is yours, contact the transport office before choosing one.</p>
     </section>}
+    {timeline && !firstRun && <BusTimeline key={`${timeline.trip}:${timeline.boarded}:${backup?.opted??false}`} initial={timeline} institution={s.institution} tiles={tiles} backupOpted={Boolean(backup?.opted)} />}
     {catalog && !office && !firstRun && <section className="panel stack" aria-label="Next trip preference">
       <h2>Your next trip preference</h2>
       {selected && stop ? <p>{routeName(selected)} · {stop.label}</p> : <p>No bus or stop selected.</p>}
       <p className="meta">Scheduled times are not live arrival predictions.</p>
       {active && <p><strong>{active.mode==="simulated"?"Simulated active trip":"Active trip"}</strong>: {active.route} · {active.vehicle} · {active.stop} at {active.scheduled_at} IST (scheduled)</p>}
     </section>}
+    {!office && !firstRun && selected && stop && <RiderSchedule scope={s}/>}
+    {!office && !firstRun && selected && stop && process.env.NEXUS_TRANSPORT_SIMULATION_ENABLED === "true" && <section className="panel stack" aria-labelledby="demo-pass">
+      <h2 id="demo-pass">Fictional bus pass</h2>
+      <p><strong>{active?.mode === "simulated" ? "Valid for this simulated trip" : "Not valid: no active simulated trip"}</strong></p>
+      <p>{active?.mode === "simulated" ? `${active.route} · ${active.stop} · ${active.scheduled_at} IST` : `${routeName(selected)} · ${stop.label}`}</p>
+      <p className="meta">Demonstration only. Not a real travel pass, payment receipt or boarding code.</p>
+    </section>}
+    {catalog && !office && !firstRun && <RiderPass scope={s}/>}
     {catalog && !office && !firstRun && <DisruptionRider current={s} notices={notices} trip={active?.id} replacements={replacements} />}
     {riderPrefs && !firstRun && <section className="panel stack"><h2>Bus alerts</h2>
       <ActionForm action={transportAction} context={s} operation="save-transport-prefs" label="Save bus alert preferences">
@@ -98,7 +123,6 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
       </ActionForm>
       <p className="meta">In-app information is always shown when available. Phone alerts require enabled notifications and a connection.</p>
     </section>}
-    {timeline && !firstRun && <BusTimeline key={`${timeline.trip}:${timeline.boarded}:${backup?.opted??false}`} initial={timeline} institution={s.institution} tiles={tiles} backupOpted={Boolean(backup?.opted)} />}
     {catalog && !office && !firstRun && <RiderBoarding current={s} active={Boolean(timeline)} history={boardingHistory}/>}
     {timeline && boardingHistory.some(b=>b.trip===timeline.trip) && <section className="panel stack" aria-label="Bus assistance">
       <h2>Need help on the bus?</h2>
@@ -124,7 +148,7 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
         <label>Short comment (optional)<input name="comment" maxLength={250}/></label>
       </ActionForm>
     </section>}
-    {catalog?.routes.map(r=><section key={r.id} className="panel stack" aria-label={routeName(r)}>
+    {catalog?.routes.map(r=><section key={r.id} className="panel stack" id={`route-${r.id}`} aria-label={routeName(r)}>
       <h2 style={{overflowWrap:"anywhere"}}>{routeName(r)}</h2>
       <p className="meta">{r.direction==="inbound"?"To campus":"From campus"} · {r.choice_locked?"Full for new riders":"Open to route choices"}</p>
       {r.stops.length>0 && <ol className="items">{r.stops.map(t=><li key={t.id}>{t.label} · +{t.offset} min from departure</li>)}</ol>}
@@ -158,6 +182,9 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
           </select></label>
         </ActionForm>}
     </section>)}
+    {catalog && !firstRun && <LostItems scope={s}/>}
+    {catalog && office && <OfficeOccupancy scope={s}/>}
+    {catalog && office && <StopEvents scope={s} />}
     {catalog && office && <DisruptionOffice current={s} data={incidents} routes={catalog.routes} responses={accidents} />}
     {catalog && office && <BoardingOffice current={s} vehicles={catalog.vehicles} devices={boardDevices} log={boardLog}/> }
     {office && feedback.length>0 && <section className="panel stack"><h2>Recent ETA feedback</h2><ul className="items">

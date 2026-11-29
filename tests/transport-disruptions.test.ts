@@ -1,4 +1,4 @@
-// covers: TR-020, TR-021, TR-025, TO-012, TO-013 (office and localized in-app notices only)
+// covers: TR-018, TR-020, TR-021, TR-023, TR-025, TO-011, TO-012, TO-013 (office and localized in-app notices only)
 import "../scripts/environment";
 import {after,before,test} from "node:test";
 import assert from "node:assert/strict";
@@ -10,13 +10,15 @@ import {fixtures as f,demoEmail} from "../scripts/fixtures";
 import {changeTransportCatalog,transportCatalog} from "../lib/transport/catalog";
 import {changeTransportTrip} from "../lib/transport/trips";
 import {changeDisruption,officeDisruptions,riderDisruptions} from "../lib/transport/disruptions";
+import {changeOccupancy} from "../lib/transport/occupancy";
+import {linkReplacement,riderReplacements} from "../lib/transport/incident-responses";
 import {saveTransportPreferences} from "../lib/transport/pickup-alerts";
 import {fictionalTransportRoutes} from "../lib/transport/demo-fixtures";
 import {clearTransportFixture,grantFakeTransportOffice,scheduledTransportTestPool} from "./transport-fixture";
 const owner=new Pool({connectionString:process.env.MIGRATION_DATABASE_URL});
 const worker=scheduledTransportTestPool();
 const mark=randomUUID().slice(0,8),code="INC-"+mark,title="Example Disruption Bus "+mark;
-let gate:Awaited<ReturnType<typeof grantFakeTransportOffice>>,office:Scope,en:Scope,kn:Scope,tenant:Scope,trip="",incident="",report="";
+let gate:Awaited<ReturnType<typeof grantFakeTransportOffice>>,office:Scope,en:Scope,kn:Scope,tenant:Scope,trip="",incident="",report="",backupTrip="";
 let options: {student_id:string;notice_language:string;phone_alerts:boolean}[]=[];
 before(async()=>{
   gate=await grantFakeTransportOffice(owner);
@@ -30,6 +32,7 @@ after(async()=>{
   try{
     if(incident) {
       const {rows:[r]}=await owner.query<{case_id:string}>("SELECT case_id FROM transport_disruption WHERE institution_id=$1 AND id=$2",[f.institution,incident]);
+      await owner.query("DELETE FROM transport_replacement WHERE institution_id=$1 AND disruption_id=$2",[f.institution,incident]);
       await owner.query("DELETE FROM transport_update_warning WHERE institution_id=$1 AND disruption_id=$2",[f.institution,incident]);
       await owner.query("DELETE FROM transport_disruption_receipt WHERE institution_id=$1 AND disruption_id=$2",[f.institution,incident]);
       await owner.query("DELETE FROM transport_disruption_notice WHERE institution_id=$1 AND disruption_id=$2",[f.institution,incident]);
@@ -41,11 +44,15 @@ after(async()=>{
       await owner.query("DELETE FROM transport_trip_rider WHERE institution_id=$1 AND trip_id=$2",[f.institution,trip]);
       await owner.query("DELETE FROM transport_trip WHERE institution_id=$1 AND id=$2",[f.institution,trip]);
     }
+    if(backupTrip){
+      await owner.query("DELETE FROM transport_occupancy WHERE institution_id=$1 AND trip_id=$2",[f.institution,backupTrip]);
+      await owner.query("DELETE FROM transport_trip WHERE institution_id=$1 AND id=$2",[f.institution,backupTrip]);
+    }
     if(en&&kn){
       await owner.query("DELETE FROM transport_rider_preference WHERE institution_id=$1 AND student_id=ANY($2)",[f.institution,[en.account,kn.account]]);
       for(const o of options)await owner.query("INSERT INTO transport_rider_preference(institution_id,student_id,notice_language,phone_alerts) VALUES($1,$2,$3,$4)",[f.institution,o.student_id,o.notice_language,o.phone_alerts]);
     }
-    if(gate)await clearTransportFixture(owner,[code],[title],gate);
+    if(gate)await clearTransportFixture(owner,[code,code+"-B"],[title,title+" Relief"],gate);
   }finally{await Promise.all([owner.end(),db.end(),worker.end()]);}
 });
 test("office posts English and Kannada trip-scoped messages, counts reads, warns overdue and closes once",async()=>{
@@ -65,6 +72,7 @@ test("office posts English and Kannada trip-scoped messages, counts reads, warns
   await assert.rejects(()=>changeDisruption({...office,institution:f.otherInstitution},input));
   incident=await changeDisruption(office,input);
   const enNotice=(await riderDisruptions(en))[0],knNotice=(await riderDisruptions(kn))[0];
+  assert.equal(enNotice.stale,false);
   assert.match(enNotice.body,/flat tyre.+update/);
   assert.match(knNotice.body,/ಕ್ಷಮಿಸಿ/);
   assert.doesNotMatch(knNotice.body,/flat tyre/);
@@ -83,10 +91,34 @@ test("office posts English and Kannada trip-scoped messages, counts reads, warns
   assert.deepEqual((await messages()).rows,[{institution_id:f.institution,account_id:office.account}]);
   await owner.query("UPDATE transport_disruption SET update_by=clock_timestamp()-interval '1 minute' WHERE institution_id=$1 AND id=$2",[f.institution,incident]);
   assert.equal((await officeDisruptions(office)).events[0].overdue,true);
-  const resolve={operation:"publish-disruption",incident,expected:1,stage:"all_clear",clock:"actual",when:new Date(Date.now()-1000).toISOString(),action:"resume"};
+  assert.equal((await riderDisruptions(en))[0].stale,true);
+  assert.equal((await riderDisruptions(kn))[0].stale,true);
+  const backupRoute=await changeTransportCatalog(office,{operation:"create-route",code:code+"-B",title:"Relief Route",direction:"inbound"});
+  await changeTransportCatalog(office,{operation:"publish-stops",route:backupRoute,expected:0,stops:fictionalTransportRoutes[0].stops});
+  const backupVehicle=await changeTransportCatalog(office,{operation:"create-vehicle",title:title+" Relief",seats:2,capacity:4});
+  const backupSchedule=await changeTransportCatalog(office,{operation:"create-schedule",route:backupRoute,vehicle:backupVehicle,weekday:3,departure:"07:30"});
+  backupTrip=await changeTransportTrip(office,{operation:"create-trip",schedule:backupSchedule,day:"2026-12-02",mode:"simulated"});
+  await changeTransportTrip(office,{operation:"start-trip",trip:backupTrip});
+  const pickup=(await transportCatalog(office))!.routes.find(r=>r.id===backupRoute)!.stops[0].id;
+  const alternative={incident,trip:backupTrip,stop:pickup,officeConfirmed:true};
+  await changeOccupancy(office,{operation:"record-count",trip:backupTrip,count:1});
+  await assert.rejects(()=>linkReplacement(office,alternative),/seating/);
+  await changeOccupancy(office,{operation:"record-count",trip:backupTrip,count:0});
+  await linkReplacement(office,alternative);
+  assert.deepEqual(await riderReplacements(en),[]);
+  await changeDisruption(office,{operation:"publish-disruption",incident,expected:1,stage:"update",clock:"update",
+    when:new Date(Date.now()+60_000).toISOString(),action:"replacement"});
+  assert.equal((await riderReplacements(en))[0]?.vehicle,title+" Relief");
+  assert.equal((await riderReplacements(kn))[0]?.vehicle,title+" Relief");
+  assert.deepEqual(await riderReplacements(tenant),[]);
+  await changeTransportTrip(office,{operation:"complete-trip",trip:backupTrip});
+  assert.deepEqual(await riderReplacements(en),[]);
+  assert.equal((await riderDisruptions(en))[0].alternative_recheck,true);
+  const resolve={operation:"publish-disruption",incident,expected:2,stage:"all_clear",clock:"actual",when:new Date(Date.now()-1000).toISOString(),action:"resume"};
   await changeDisruption(office,resolve);
   await assert.rejects(()=>changeDisruption(office,resolve));
   assert.equal((await riderDisruptions(en))[0].stage,"all_clear");
+  assert.equal((await riderDisruptions(en))[0].stale,false);
   assert.equal((await riderDisruptions(kn))[0].stage,"all_clear");
   const event=(await officeDisruptions(office)).events[0];
   assert.equal(event.overdue,false);

@@ -6,16 +6,18 @@ and the recorded run `docs/evidence/test-run.json` (commit b158979, 2026-11-29T1
 validation. "Tested claim without linked evidence" means the registry says Tested but no annotated passing test supports it yet.
 No row is Hosted and verified, Visually accepted or User-validated.
 
+This Transport branch adds the scoped fictional evidence linked in its affected rows below; other rows retain the integrated evidence above.
+
 ## Summary
 
 | Class | Count |
 | --- | --- |
-| Functionally tested (local) | 172 |
+| Functionally tested (local) | 196 |
 | Tested claim without linked evidence | 0 |
 | Implemented but unverified | 6 |
-| Partially implemented | 95 |
+| Partially implemented | 99 |
 | Blocked by an actual dependency | 13 |
-| Missing | 198 |
+| Missing | 170 |
 | Hosted and verified | 0 |
 | User-validated | 0 |
 | **Total** | **484** |
@@ -27,16 +29,16 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | Identity, delivery and trust | 8 | 0 | 0 | 7 | 1 | 0 |
 | Student Life · academics | 21 | 0 | 0 | 2 | 0 | 0 |
 | Student Life · personal learning | 2 | 0 | 0 | 6 | 0 | 8 |
-| Student Life · campus and growth | 5 | 0 | 0 | 9 | 0 | 3 |
+| Student Life · campus and growth | 6 | 0 | 0 | 9 | 0 | 2 |
 | Faculty Intelligence OS | 21 | 0 | 0 | 5 | 0 | 4 |
 | Department OS | 22 | 0 | 0 | 3 | 0 | 2 |
-| Institutional Leadership OS | 12 | 0 | 0 | 5 | 0 | 3 |
+| Institutional Leadership OS | 13 | 0 | 0 | 5 | 0 | 2 |
 | Guardian experience | 0 | 0 | 0 | 0 | 12 | 0 |
-| Administration and specialist staff | 20 | 0 | 0 | 11 | 0 | 4 |
+| Administration and specialist staff | 20 | 0 | 0 | 12 | 0 | 3 |
 | CLUBVERSE · organizations and governance | 16 | 0 | 6 | 2 | 0 | 27 |
 | Sports specialization | 11 | 0 | 0 | 8 | 0 | 5 |
-| Smart Campus · student mobility | 6 | 0 | 0 | 4 | 0 | 16 |
-| Smart Campus · transport operations | 4 | 0 | 0 | 4 | 0 | 12 |
+| Smart Campus · student mobility | 19 | 0 | 0 | 5 | 0 | 2 |
+| Smart Campus · transport operations | 13 | 0 | 0 | 6 | 0 | 1 |
 | Careers, research and opportunities | 10 | 0 | 0 | 9 | 0 | 18 |
 | Campus operations | 4 | 0 | 0 | 12 | 0 | 1 |
 | AURA · shared agent platform | 10 | 0 | 0 | 8 | 0 | 2 |
@@ -113,7 +115,7 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | SL-003 | Cultural events | Tested (upcoming club events on CLUBVERSE and in search; no separate cultural-production records) | Partially implemented | `tests/club-events.e2e.ts`, `tests/club-events.test.ts` | lib/club-views.ts, app/clubverse; tests/club-events.test.ts, tests/club-events.e2e.ts |
 | SL-004 | Academic societies | Proposed | Missing | — | F |
 | SL-005 | Volunteering | Proposed | Missing | — | F |
-| SL-006 | Campus transport | Designed | Missing | — | T |
+| SL-006 | Campus transport | Tested (local fictional Chromium) | Functionally tested | `tests/transport-design-v2.e2e.ts` | Eligible rider finds stop and scoped dated service, then sees cancellation in schedule and notices. |
 | SL-007 | College services | Tested (approved office service policies; no office directory or channels) | Partially implemented | `tests/policies-cases.test.ts` | db/025, lib/policies.ts, app/policies; tests/policies-cases.test.ts, tests/policies-cases.e2e.ts |
 | SL-008 | Administrative requests | Tested | Functionally tested (local) | `tests/release.e2e.ts`, `tests/workflow.test.ts` | R |
 | SL-009 | Student profile | Tested | Functionally tested (local) | `tests/delegation-certificates.e2e.ts`, `tests/delegation-certificates.test.ts` | lib/student-life.ts, app/profile; tests/delegation-certificates.test.ts, tests/delegation-certificates.e2e.ts |
@@ -197,7 +199,7 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | LE-013 | Industry partnerships | Tested (office records, principal approves or returns with a reason, office assigns dated commitments to current staff who close their own; no agreement document upload or renewal reminders) | Partially implemented | `tests/partnerships.e2e.ts`, `tests/partnerships.test.ts` | db/115, lib/partnerships.ts, app/partnerships, app/actions/leadership.ts; tests/partnerships.test.ts, tests/partnerships.e2e.ts |
 | LE-014 | Placement performance | Tested | Functionally tested (local) | `tests/careers.test.ts` | db/032, lib/careers.ts placementOutcomes, app/careers; tests/careers.test.ts, tests/careers.e2e.ts |
 | LE-015 | Campus operations | Tested | Functionally tested (local) | `tests/growth-operations.e2e.ts`, `tests/growth-operations.test.ts` | lib/reporting.ts campusOperations, app/leadership/boards.tsx; tests/growth-operations.test.ts, tests/growth-operations.e2e.ts |
-| LE-016 | Transport oversight | Proposed | Missing | — | F |
+| LE-016 | Transport oversight | Tested (local fictional Chromium) | Functionally tested | `tests/transport-design-v2.e2e.ts` | Principal sees institution-only aggregate service health without individual vehicles, names or coordinates. |
 | LE-017 | Accreditation evidence | Tested (principal reviews and decides evidence grouped by criterion with the cited record and verifier; criteria are free text, no approved criteria catalogue) | Partially implemented | `tests/accreditation.e2e.ts`, `tests/accreditation.test.ts` | db/114, lib/accreditation.ts, app/accreditation; tests/accreditation.test.ts, tests/accreditation.e2e.ts |
 | LE-018 | Decision simulation | Tested (attendance-minimum scenario on the eligibility rule with scheme minimums, and an extra-support cut-off on published results; other decisions such as fees or timetable changes are not modelled) | Partially implemented | `tests/attendance-reporting.e2e.ts`, `tests/attendance-reporting.test.ts`, `tests/meetings-portfolio.e2e.ts`, `tests/meetings-portfolio.test.ts` | lib/department.ts thresholdScenario, supportCutoffScenario, app/decisions; tests/meetings-portfolio.test.ts, tests/meetings-portfolio.e2e.ts, tests/attendance-reporting.test.ts, tests/attendance-reporting.e2e.ts |
 | LE-019 | Executive reports | Tested | Functionally tested (local) | `tests/course-delivery.e2e.ts`, `tests/course-delivery.test.ts`, `tests/work-closing.e2e.ts`, `tests/work-closing.test.ts` | lib/exports.ts executiveReport, app/records/export; tests/course-delivery.test.ts, tests/course-delivery.e2e.ts, tests/work-closing.test.ts, tests/work-closing.e2e.ts |
@@ -247,7 +249,7 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | AD-031 | Facilities office | Tested | Functionally tested (local) | `tests/policies-cases.e2e.ts`, `tests/policies-cases.test.ts` | db/025, lib/cases.ts, app/cases; tests/policies-cases.test.ts, tests/policies-cases.e2e.ts |
 | AD-032 | Maintenance staff | Tested | Functionally tested (local) | `tests/policies-cases.e2e.ts`, `tests/policies-cases.test.ts` | db/025, lib/cases.ts, app/cases; tests/policies-cases.test.ts, tests/policies-cases.e2e.ts |
 | AD-033 | Sports coordination | Tested | Functionally tested (local) | `tests/sports-travel.e2e.ts`, `tests/sports-travel.test.ts`, `tests/sports.test.ts` | db/031, db/121, lib/sports.ts, lib/sports-travel.ts, app/sports, app/actions/sports-travel.ts; tests/sports.test.ts, tests/sports-travel.test.ts, tests/sports.e2e.ts, tests/sports-travel.e2e.ts |
-| AD-034 | Transport administration | Designed | Missing | — | T |
+| AD-034 | Transport administration | Tested (local fictional scope only) | Partially implemented | `tests/transport-design-v2.e2e.ts`, `tests/transport-driver.e2e.ts` | Dated bus/route/operator assignments, delegated phone and PostgreSQL-tested reassignment of the route teacher; the previous teacher loses access. |
 | AD-035 | Controlled announcements | Tested | Functionally tested (local) | `tests/notices.test.ts` | R; tests/notices.test.ts |
 | CL-001 | Student clubs | Tested | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/release.e2e.ts` | C |
 | CL-002 | Technical societies | Implemented | Implemented but unverified | — | C |
@@ -325,29 +327,29 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | SP-023 | Match officials | Tested | Functionally tested (local) | `tests/sports.test.ts` | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
 | SP-024 | Tournament brackets | Proposed | Missing | — | F |
 | TR-001 | Assigned route | Tested | Functionally tested (local) | `tests/transport-catalog.e2e.ts`, `tests/transport-catalog.test.ts` | T |
-| TR-002 | Bus identifier | Designed | Missing | — | T |
+| TR-002 | Assigned bus | Tested (local fictional Chromium) | Functionally tested | `tests/transport-design-v2.e2e.ts` | Service resolves the rider’s active assigned vehicle and excludes the unrelated vehicle. |
 | TR-003 | Boarding stop | Tested | Functionally tested (local) | `tests/transport-catalog.e2e.ts`, `tests/transport-catalog.test.ts` | T |
-| TR-004 | Bus pass | Proposed | Missing | — | F |
-| TR-005 | Pass validity | Proposed | Missing | — | F |
+| TR-004 | Bus pass | Tested (local fictional Chromium) | Functionally tested | `tests/transport-design-v2.e2e.ts` | Transport office issues the eligible rider a private route-specific entitlement, distinct from boarding QR. |
+| TR-005 | Pass validity | Tested (local fictional Chromium) | Functionally tested | `tests/transport-design-v2.e2e.ts` | Current membership, route choice, effective dates and revocation determine the displayed state. |
 | TR-006 | QR boarding | Tested (Chromium; the iPhone WebKit run is separate) | Partially implemented | `tests/transport-boarding.e2e.ts`, `tests/transport-boarding.test.ts`, `tests/transport-iphone.e2e.ts` (not passing) | F |
-| TR-007 | Trip schedule | Designed | Missing | — | T |
+| TR-007 | Trip schedule | Tested (local fictional Chromium) | Functionally tested | `tests/transport-design-v2.e2e.ts` | Dated upcoming and active pickup and destination times, simulated labels and cancellation states. |
 | TR-008 | Live GPS | Tested (simulated fictional positions; no live device in a hosted run) | Partially implemented | `tests/transport-driver-workspace.test.ts`, `tests/transport-driver.e2e.ts`, `tests/transport-telemetry.test.ts` | T |
 | TR-009 | Route map | Designed | Missing | `tests/transport-eta.test.ts` | T |
 | TR-010 | Current bus position | Tested (simulated fictional positions; no live device in a hosted run) | Partially implemented | `tests/transport-boarding.e2e.ts`, `tests/transport-eta.test.ts`, `tests/transport-telemetry.test.ts` | T |
 | TR-011 | Pickup ETA | Tested | Functionally tested (local) | `tests/transport-eta.test.ts` | T |
-| TR-012 | College ETA | Designed | Missing | — | T |
-| TR-013 | Stop arrival predictions | Designed | Missing | — | T |
-| TR-014 | Actual stop events | Designed | Missing | — | T |
-| TR-015 | Passed-stop status | Designed | Missing | — | T |
-| TR-016 | Bus occupancy | Designed | Missing | — | T |
-| TR-017 | Available capacity | Designed | Missing | — | T |
-| TR-018 | Delay alerts | Designed | Missing | — | T |
-| TR-019 | Cancellation alerts | Designed | Missing | — | T |
+| TR-012 | College ETA | Tested (local fictional Chromium, 390 and 1366) | Functionally tested | `tests/transport-design-v2.e2e.ts` | Campus estimate with explicit uncertainty, or scheduled arrival when GPS is unavailable or service is disrupted. |
+| TR-013 | Stop arrival predictions | Tested (local fictional Chromium, 390 and 1366) | Functionally tested | `tests/transport-design-v2.e2e.ts` | Upcoming stop estimates, stale or ambiguous inputs suppress predictions. |
+| TR-014 | Actual stop events | Tested (local fictional Chromium, 390 and 1366) | Functionally tested | `tests/transport-design-v2.e2e.ts` | Office-confirmed arrival and departure, ordered transaction, actor audit, role and institution denials, distinct from GPS projections. |
+| TR-015 | Passed-stop status | Tested (local fictional Chromium, 390 and 1366) | Functionally tested | `tests/transport-design-v2.e2e.ts` | Projected passed stops have no future ETA. Projection is not a recorded event. |
+| TR-016 | Bus occupancy | Tested (local fictional Chromium) | Functionally tested | `tests/transport-design-v2.e2e.ts` | Last authorized staff observation with timestamp and source, separate from QR check-ins or live passenger counts. |
+| TR-017 | Available capacity | Tested (local fictional Chromium, 390 and 1366) | Functionally tested | `tests/transport-design-v2.e2e.ts` | Seated and permitted capacity shown separately. Unverified available seats stay unknown. |
+| TR-018 | Delay alerts | Tested (local fictional scope only) | Functionally tested | `tests/transport-design-v2.e2e.ts`, `tests/transport-disruptions.test.ts` | In-app rider receipt is scoped to the trip and selected language; overdue promise flagged on latest notice. |
+| TR-019 | Cancellation alerts | Tested (local fictional Chromium) | Functionally tested | `tests/transport-design-v2.e2e.ts` | Office publishes a scoped cancellation message; the open rider page drops ETA on the next authenticated refresh. |
 | TR-020 | Diversion notices | Tested | Functionally tested (local) | `tests/transport-disruption-copy.test.ts`, `tests/transport-disruptions.test.ts` | T |
 | TR-021 | Replacement vehicle notices | Tested | Functionally tested (local) | `tests/transport-disruption-copy.test.ts`, `tests/transport-disruptions.test.ts` | T |
-| TR-022 | Arrival reminders | Designed | Missing | — | T |
-| TR-023 | Alternative services | Proposed | Missing | — | F |
-| TR-024 | Lost and found | Tested (private report resolved by the transport office; no item matching) | Partially implemented | `tests/pilot-foundation.test.ts` | db/036, lib/cases.ts, app/cases; tests/pilot-foundation.test.ts, tests/pilot-foundation.e2e.ts |
+| TR-022 | Arrival reminders | Tested (local fictional scope only) | Partially implemented | `tests/transport-design-v2.e2e.ts`, `tests/transport-disruptions.test.ts` | Deduplicated in-app pickup receipt with private scope and user opt-in for phone alerts; no hosted phone delivery verified. |
+| TR-023 | Alternative services | Tested (local fictional scope only) | Partially implemented | `tests/transport-design-v2.e2e.ts`, `tests/transport-disruptions.test.ts` | Office-confirmed, capacity-checked same-mode replacement published only to intended riders. Service/database denials and the fictional browser flow passed at phone and laptop widths, including withdrawal after the replacement ends. |
+| TR-024 | Lost and found | Tested (local fictional scope only) | Functionally tested | `tests/transport-design-v2.e2e.ts`, `tests/transport-disruptions.test.ts` | Private office matching of compatible records on the same trip, followed by audited return; rider sees only own record. |
 | TR-025 | Transport incidents | Tested | Functionally tested (local) | `tests/pilot-foundation.e2e.ts`, `tests/pilot-foundation.test.ts`, `tests/transport-disruption-copy.test.ts`, `tests/transport-disruptions.test.ts`, `tests/transport-driver-workspace.test.ts`, `tests/transport-driver.e2e.ts`, `tests/transport-parked.test.ts` | db/036, lib/cases.ts, app/cases; tests/pilot-foundation.test.ts, tests/pilot-foundation.e2e.ts |
 | TR-026 | Emergency information | Proposed | Missing | `tests/transport-driver-workspace.test.ts`, `tests/transport-driver.e2e.ts` | F |
 | TO-001 | Route management | Tested | Functionally tested (local) | `tests/transport-catalog.e2e.ts`, `tests/transport-catalog.test.ts` | T |
@@ -356,20 +358,20 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | TO-004 | Operator assignments | Tested (a driver bound to an assigned bus; no conductor assignment) | Partially implemented | `tests/transport-driver-workspace.test.ts`, `tests/transport-driver.e2e.ts` | T |
 | TO-005 | Device integration | Tested (simulated fictional positions and the bound driver phone; no live device in a hosted run) | Partially implemented | `tests/transport-driver-workspace.test.ts`, `tests/transport-driver.e2e.ts`, `tests/transport-telemetry.test.ts` | T |
 | TO-006 | Service schedules | Tested | Functionally tested (local) | `tests/transport-catalog.e2e.ts`, `tests/transport-catalog.test.ts`, `tests/transport-driver-workspace.test.ts`, `tests/transport-driver.e2e.ts` | T |
-| TO-007 | Capacity management | Designed | Missing | — | T |
-| TO-008 | Pass administration | Proposed | Missing | — | F |
+| TO-007 | Capacity management | Tested (local fictional Chromium) | Functionally tested | `tests/transport-design-v2.e2e.ts` | Office configures seated and permitted capacity separately and can identify an observed over-capacity count. |
+| TO-008 | Pass administration | Tested (local fictional Chromium) | Functionally tested | `tests/transport-design-v2.e2e.ts` | Office issues or revokes a dated pass; duplicate and out-of-scope actions denied. Audit receipts maintained. |
 | TO-009 | QR boarding verification | Tested (Chromium; the iPhone WebKit run is separate) | Partially implemented | `tests/transport-boarding.e2e.ts`, `tests/transport-boarding.test.ts`, `tests/transport-iphone.e2e.ts` (not passing) | F |
-| TO-010 | Authorized counts | Designed | Missing | — | T |
-| TO-011 | Disruption management | Designed | Missing | — | T |
+| TO-010 | Authorized counts | Tested (local fictional Chromium) | Functionally tested | `tests/transport-design-v2.e2e.ts` | Append-only staff counts and reasoned corrections, preserving earlier evidence and observation time. |
+| TO-011 | Disruption management | Tested (local fictional scope only) | Functionally tested | `tests/transport-design-v2.e2e.ts`, `tests/transport-disruptions.test.ts` | Scoped bilingual publication, update deadline, overdue office and rider states, and receipt-safe all-clear. |
 | TO-012 | Incident response | Tested (assign, record outcome; the reporter reads the outcome, no reporter confirmation step) | Partially implemented | `tests/pilot-foundation.e2e.ts`, `tests/pilot-foundation.test.ts`, `tests/transport-disruption-copy.test.ts`, `tests/transport-disruptions.test.ts`, `tests/transport-parked.test.ts` | db/036, lib/cases.ts, app/cases; tests/pilot-foundation.test.ts, tests/pilot-foundation.e2e.ts |
 | TO-013 | Vehicle maintenance | Proposed | Missing | `tests/transport-disruption-copy.test.ts`, `tests/transport-disruptions.test.ts` | F |
-| TO-014 | Operational analytics | Designed | Missing | — | T |
-| TO-015 | Route optimization | Proposed | Missing | — | F |
-| TO-016 | Transport command center | Designed | Missing | — | T |
-| TO-017 | Fictional simulation | Designed | Missing | — | T |
-| TO-018 | Realtime delivery | Designed | Missing | — | T |
-| TO-019 | Trip progression | Designed | Missing | — | T |
-| TO-020 | Operator safety | Designed | Missing | — | T |
+| TO-014 | Operational analytics | Tested (local fictional Chromium) | Partially implemented | `tests/transport-design-v2.e2e.ts` | Counts service and freshness, separates rider ratings from PostgreSQL-tested short-horizon forecast error against staff-confirmed arrivals, and splits fictional from live evidence. No measured live performance is claimed. |
+| TO-015 | Route optimization | Tested (local fictional scope only) | Functionally tested | `tests/transport-route-comparison.test.ts`, `tests/transport-route-comparison.e2e.ts` | Read-only comparison of user-supplied distance, cost and aggregate demand; rejects over-capacity proposal and does not alter service. |
+| TO-016 | Transport command center | Tested (local fictional Chromium) | Functionally tested | `tests/transport-design-v2.e2e.ts` | Office sees active buses and signal freshness, with overdue notices and simulated service separated. |
+| TO-017 | Fictional simulation | Tested (local fictional scope only) | Functionally tested | `tests/transport-design-v2.e2e.ts`, `tests/transport-disruptions.test.ts` | Fictional source and bus labelled, private transport reads, and test-only settings denied in production/pilot. |
+| TO-018 | Realtime delivery | Tested (local fictional scope only) | Functionally tested | `tests/transport-design-v2.e2e.ts`, `tests/transport-disruptions.test.ts` | Private no-store poll, outage hides ETA, reconnect restores it, cancellation refreshes notice and clears map. |
+| TO-019 | Trip progression | Tested (local fictional scope only) | Partially implemented | `tests/transport-design-v2.e2e.ts`, `tests/transport-driver.e2e.ts` | Preparing and paused from checked evidence, and existing scheduled, active, complete and cancel controls. Delay signal wired but not independently covered yet. |
+| TO-020 | Operator safety | Tested (local fictional scope only) | Functionally tested | `tests/transport-design-v2.e2e.ts`, `tests/transport-driver.e2e.ts` | Unknown/moving states lock operating inputs while SOS remains reachable; parked-motion gate separately verified. |
 | CR-001 | Internship search | Tested | Functionally tested (local) | `tests/opportunities.test.ts` | Staff-reviewed directory, lib/opportunities.ts and tests/opportunities.*. Eligibility is displayed for manual review. |
 | CR-002 | Jobs and placement opportunities | Tested | Functionally tested (local) | `tests/careers.e2e.ts`, `tests/careers.test.ts` | db/032, lib/careers.ts, lib/opportunities.ts, app/careers, app/opportunities; tests/careers.test.ts, tests/careers.e2e.ts |
 | CR-003 | Course discovery | Proposed | Missing | — | F |

@@ -73,7 +73,7 @@
 .state[data-state="draft"] { background: var(--peach); color: var(--warning); }
 .session[data-live] .state { background: var(--accent); color: var(--on-accent); }
 .empty { color: var(--muted); padding: var(--space-4); border: 1px dashed var(--border); border-radius: var(--radius-panel); text-align: center; }
-@media (max-width: 30rem) { .session { grid-template-columns: 4.6rem minmax(0,1fr); } .session time strong { font-size: .85rem; } .state { grid-column: 2; justify-self: start; } }
+@media (max-width: 30rem) { .session { grid-template-columns: 4.6rem minmax(0,1fr); } .session time strong { font-size: .85rem; } .state { grid-column: 2; justify-self: start; max-width: 100%; white-space: normal; overflow-wrap: anywhere; } }
 .hero { display:flex; justify-content:space-between; align-items:end; flex-wrap:wrap; gap:var(--space-3); }
 .hero h1 { line-height:1.1; letter-spacing:-.04em; }
 .eyebrow { color:var(--accent); font-size:var(--text-meta); font-weight:750; letter-spacing:.11em; text-transform:uppercase; }

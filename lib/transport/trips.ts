@@ -94,11 +94,19 @@ export async function officeTripList(s:Scope){
   if(s.role!=="transport")return {trips:[],drivers:[]};
   const args=[s.institution,s.account];
   const [trips,drivers]=await Promise.all([
-    db.query<{id:string;route:string;vehicle:string;day:string;departure:string;mode:"live"|"simulated";state:string}>(`
+    db.query<{id:string;route:string;vehicle:string;day:string;departure:string;mode:"live"|"simulated";state:string;service_state:string;operator:string|null}>(`
       SELECT t.id,r.label AS route,v.label AS vehicle,to_char(t.service_on,'YYYY-MM-DD') AS day,
-        to_char(t.scheduled_departure_at AT TIME ZONE 'Asia/Kolkata','HH24:MI') AS departure,t.mode,t.state
+        to_char(t.scheduled_departure_at AT TIME ZONE 'Asia/Kolkata','HH24:MI') AS departure,t.mode,t.state,
+        u.name AS operator,CASE
+          WHEN t.state='scheduled' AND EXISTS (SELECT 1 FROM transport_driver_check c WHERE (c.institution_id,c.trip_id)=(t.institution_id,t.id)) THEN 'preparing'
+          WHEN t.state='active' AND EXISTS (SELECT 1 FROM transport_disruption d WHERE (d.institution_id,d.trip_id)=(t.institution_id,t.id)
+            AND d.state='open' AND d.kind IN ('breakdown','puncture','accident_injury','accident_no_injuries')) THEN 'paused'
+          WHEN t.state='active' AND EXISTS (SELECT 1 FROM transport_disruption d WHERE (d.institution_id,d.trip_id)=(t.institution_id,t.id)
+            AND d.state='open' AND d.kind IN ('heavy_traffic','road_block','weather_flooding','driver_delayed','fuel','route_diverted')) THEN 'delayed'
+          ELSE t.state END AS service_state
       FROM transport_trip t JOIN transport_route r ON (r.institution_id,r.id)=(t.institution_id,t.route_id)
       JOIN transport_vehicle v ON (v.institution_id,v.id)=(t.institution_id,t.vehicle_id)
+      LEFT JOIN "user" u ON u.id=t.driver_id
       WHERE t.institution_id=$1 AND EXISTS (${transportMemberSql("$2","'transport'")})
       ORDER BY (t.state='active') DESC,t.service_on DESC,t.id LIMIT 60`,args),
     db.query<{id:string;name:string}>(`SELECT DISTINCT u.id,u.name FROM membership m JOIN "user" u ON u.id=m.account_id
