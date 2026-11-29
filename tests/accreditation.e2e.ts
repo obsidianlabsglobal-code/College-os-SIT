@@ -17,15 +17,19 @@ async function signIn(page: Page, person: string) {
 test("the department head cites a verified record and the principal approves it with its provenance", async ({ page }, info) => {
   const db = new Client({ connectionString: process.env.MIGRATION_DATABASE_URL });
   await db.connect();
-  const record = randomUUID(), title = `Test drives workshop ${record.slice(0, 6)}`, criterion = `Test criterion 5 ${record.slice(0, 6)}`;
-  const { rows: [who] } = await db.query(`SELECT (SELECT id FROM "user" WHERE email=$1) AS faculty,(SELECT id FROM "user" WHERE email=$2) AS hod`, [demoEmail("faculty"), demoEmail("hod")]);
+  const record = randomUUID(), title = `Test drives workshop ${record.slice(0, 6)}`, criterionId = randomUUID(), criterion = `Test framework 5.${record.slice(0, 6)} · Test criterion five`;
+  const { rows: [who] } = await db.query(`SELECT (SELECT id FROM "user" WHERE email=$1) AS faculty,(SELECT id FROM "user" WHERE email=$2) AS hod,
+    (SELECT id FROM "user" WHERE email=$3) AS admin,(SELECT id FROM "user" WHERE email=$4) AS principal`, [demoEmail("faculty"), demoEmail("hod"), demoEmail("admin"), demoEmail("principal")]);
+  // LE-017: evidence is filed under an approved criterion of the catalogue.
+  await db.query(`INSERT INTO accreditation_criterion (institution_id,id,framework,code,title,description,applicability,state,proposed_by,decided_by,decided_at)
+    VALUES ($1,$2,'Test framework',$3,'Test criterion five','Fictional description','department','approved',$4,$5,now())`, [f.institution, criterionId, `5.${record.slice(0, 6)}`, who.admin, who.principal]);
   await db.query(`INSERT INTO development_record (institution_id,id,faculty_id,department_id,title,completed_on,hours,evidence,state,decided_by,decided_at,decision_reason)
     VALUES ($1,$2,$3,$4,$5,current_date-7,8,'Certificate on file','verified',$6,now(),'Certificate checked')`, [f.institution, record, who.faculty, f.department, title, who.hod]);
   try {
     await page.setExtraHTTPHeaders({ "x-forwarded-for": "198.19.202.75" });
     await signIn(page, "hod");
     await page.goto(`/accreditation?institution=${f.institution}&role=hod`);
-    await page.getByLabel("Criterion").fill(criterion);
+    await page.getByRole("combobox", { name: "Criterion" }).selectOption({ label: criterion });
     await page.getByLabel("What this record shows").fill("Faculty trained in electric drives");
     await page.getByRole("combobox", { name: "Record" }).selectOption({ label: `Verified development record · Riya Rao · ${title} · ${(await db.query("SELECT name FROM department WHERE id=$1", [f.department])).rows[0].name}` });
     await page.getByRole("button", { name: "Submit evidence" }).click();
@@ -54,6 +58,7 @@ test("the department head cites a verified record and the principal approves it 
     await db.query("DELETE FROM audit_event WHERE entity_id IN (SELECT id FROM accreditation_evidence WHERE source_id=$1)", [record]);
     await db.query("DELETE FROM accreditation_evidence WHERE source_id=$1", [record]);
     await db.query("DELETE FROM development_record WHERE id=$1", [record]);
+    await db.query("DELETE FROM accreditation_criterion WHERE id=$1", [criterionId]);
     await db.end();
   }
 });

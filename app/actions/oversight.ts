@@ -3,13 +3,15 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
+import { decideCriterion, fileEvidence, proposeCriterion } from "../../lib/accreditation";
 import { decidePlan, draftPlan, linkActionToPlan, MAX_GOALS, revisePlan } from "../../lib/improvement-plans";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
 
 // Leadership oversight writes added by claude-builder-3 (LE-011 plans and the rows that follow). Each call goes through its domain service.
 const messages: Record<string, string> = { "plan-draft": "Plan sent to the principal.", "plan-revise": "Revised plan sent to the principal.",
-  "plan-decide": "Decision recorded.", "plan-link": "Action linked to the plan." };
+  "plan-decide": "Decision recorded.", "plan-link": "Action linked to the plan.", "criterion-propose": "Criterion sent to the principal.",
+  "criterion-decide": "Decision recorded.", "evidence-file": "Evidence filed under the criterion." };
 
 /** Goal and target pairs from numbered form fields; rows left empty are ignored. */
 function goals(form: FormData) {
@@ -34,10 +36,14 @@ export async function oversightAction(_state: ActionState, form: FormData): Prom
     else if (operation === "plan-link") {
       const [plan, goal] = String(value("goal") ?? "").split("|");
       await linkActionToPlan(current, { action: value("action"), plan, goal });
-    } else return { error: "This action is unavailable." };
+    } else if (operation === "criterion-propose") await proposeCriterion(current, { framework: value("framework"), code: value("code"), title: value("title"),
+      description: value("description"), applicability: value("applicability") });
+    else if (operation === "criterion-decide") await decideCriterion(current, { criterion: value("criterion"), decision: value("decision"), reason: value("reason") });
+    else if (operation === "evidence-file") await fileEvidence(current, { evidence: value("evidence"), criterion: value("criterion") });
+    else return { error: "This action is unavailable." };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
-    if (error instanceof z.ZodError) return { error: error.issues.find(i => i.code === "custom" || i.code === "too_small" && i.path[0] === "goals")?.message ?? "Check the required fields." };
+    if (error instanceof z.ZodError) return { error: error.issues.find(i => i.code === "custom" || (i.code === "too_small" && ["goals", "reason"].includes(String(i.path[0]))))?.message ?? "Check the required fields." };
     console.error("Oversight write failed", { code: (error as { code?: string }).code ?? "unknown" });
     return { error: "Could not confirm the change. Refresh to check the current record." };
   }
