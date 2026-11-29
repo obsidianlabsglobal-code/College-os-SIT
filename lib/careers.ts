@@ -9,7 +9,7 @@ import type { Scope } from "./scope";
 const unavailable = () => new WorkflowError("This action is unavailable.");
 
 /** A current student, and for a department listing a current course in that department. */
-const eligible = (listing: string, student: string) => `(EXISTS (SELECT 1 FROM membership em WHERE em.institution_id=${listing}.institution_id
+export const eligible = (listing: string, student: string) => `(EXISTS (SELECT 1 FROM membership em WHERE em.institution_id=${listing}.institution_id
     AND em.account_id=${student} AND em.role='student' AND em.ended_at IS NULL)
   AND (${listing}.department_id IS NULL OR EXISTS (SELECT 1 FROM roster er JOIN offering eo ON (eo.institution_id,eo.id)=(er.institution_id,er.offering_id)
     JOIN course ec ON (ec.institution_id,ec.id)=(eo.institution_id,eo.course_id)
