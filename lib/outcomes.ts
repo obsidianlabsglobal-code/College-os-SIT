@@ -222,3 +222,55 @@ export async function outcomeAttainmentWindows(scope: Scope, raw: unknown): Prom
     FROM e GROUP BY grp ORDER BY grp`, [scope.institution, scope.account, scope.role, windows.map(w => w.group), windows.map(w => w.offering),
     windows.map(w => w.student), windows.map(w => w.from), windows.map(w => w.until)])).rows;
 }
+
+// ---- Innovation lab link counts (INV-001, INV-014) ----
+// Shared fragments for aggregate link readers in other domain files. Parameters: $1 institution, $2 caller, $3 caller role,
+// $4 department filter (null for the whole institution), $5 opted-in student accounts. Readers return counts only.
+export type LinkReach = { reached: number; relevant: number; verified: number };
+export type LinkCounts = { participants: number; verified: number; keyword: LinkReach; graph: LinkReach; chain: LinkReach; directory: LinkReach };
+const ways = ["keyword", "graph", "chain", "directory"] as const;
+
+/** An active admin or principal, or the active head of the filtered department. */
+export async function labReaderAllowed(scope: Scope, department: string | null) {
+  if (!["admin", "principal", "hod"].includes(scope.role) || (scope.role === "hod" && !department)) return false;
+  const { rows: [row] } = await db.query<{ ok: boolean }>(`SELECT EXISTS (SELECT 1 FROM membership me WHERE me.institution_id=$1 AND me.account_id=$2
+    AND me.role=$3 AND me.ended_at IS NULL AND ($3 IN ('admin','principal') OR ($3='hod' AND me.department_id=$4::uuid))) AS ok`,
+  [scope.institution, scope.account, scope.role, department]);
+  return row.ok;
+}
+/** Departments of a student's current courses. */
+export const courseDepartments = (student: string) => `SELECT cdc.department_id FROM roster cdr
+  JOIN offering cdo ON (cdo.institution_id,cdo.id)=(cdr.institution_id,cdr.offering_id) JOIN course cdc ON (cdc.institution_id,cdc.id)=(cdo.institution_id,cdo.course_id)
+  WHERE cdr.institution_id=$1 AND cdr.account_id=${student} AND cdr.role='student' AND cdr.ended_at IS NULL`;
+/** Opted-in accounts that are current students, and in the filtered department when one is given. */
+export const participantStudents = `SELECT DISTINCT x.account AS student FROM unnest($5::text[]) x(account)
+  JOIN membership pm ON pm.institution_id=$1 AND pm.account_id=x.account AND pm.role='student' AND pm.ended_at IS NULL
+  WHERE ($4::uuid IS NULL OR $4::uuid IN (${courseDepartments("x.account")}))
+    AND EXISTS (SELECT 1 FROM membership me WHERE me.institution_id=$1 AND me.account_id=$2 AND me.role=$3 AND me.ended_at IS NULL)`;
+// Approved course outcomes a student attained on a current offering (the attainment rule above).
+const attained = (student: string) => `SELECT atc.department_id,atk.statement FROM roster atr
+  JOIN offering ato ON (ato.institution_id,ato.id)=(atr.institution_id,atr.offering_id) JOIN course atc ON (atc.institution_id,atc.id)=(ato.institution_id,ato.course_id)
+  JOIN course_outcome atk ON atk.institution_id=ato.institution_id AND atk.course_id=ato.course_id AND atk.state='approved'
+  JOIN assessment_outcome att ON (att.institution_id,att.course_outcome_id)=(atk.institution_id,atk.id)
+  JOIN assignment ata ON (ata.institution_id,ata.id)=(att.institution_id,att.assignment_id) AND ata.offering_id=ato.id
+  JOIN submission ats ON (ats.institution_id,ats.assignment_id)=(ata.institution_id,ata.id) AND ats.student_id=atr.account_id
+  JOIN LATERAL (SELECT g.marks FROM grade g WHERE (g.institution_id,g.submission_id)=(ats.institution_id,ats.id) AND g.published_at IS NOT NULL
+    ORDER BY g.revision DESC LIMIT 1) atg ON true
+  WHERE atr.institution_id=$1 AND atr.account_id=${student} AND atr.role='student' AND atr.ended_at IS NULL
+  GROUP BY atc.department_id,atk.id,atk.statement HAVING sum(atg.marks) >= sum(ata.max_marks)*${ATTAIN_PERCENT}/100.0`;
+export const attainedDepartments = (student: string) => `SELECT ad.department_id FROM (${attained(student)}) ad`;
+/** Words of five or more letters from the statements of outcomes the student attained (the shared skill link). */
+export const attainedWords = (student: string) => `SELECT DISTINCT aw FROM (${attained(student)}) aws,
+  regexp_split_to_table(lower(aws.statement),'[^[:alnum:]]+') aw WHERE length(aw) >= 5`;
+/** Whether any word from the word list starts a word in the text (the whole-word prefix rule of universal search). */
+export const mentions = (words: string, text: string) => `EXISTS (SELECT 1 FROM (${words}) mw(w)
+  WHERE position(' '||mw.w IN ' '||regexp_replace(lower(${text}),'[^[:alnum:]]+',' ','g')||' ')>0)`;
+/** Wraps a pairs query (columns: keyword, graph, chain, directory, relevant, verified booleans, one row per student and target). */
+export const linkCountsQuery = (pairs: string) => `WITH students AS (${participantStudents}), pairs AS (${pairs})
+  SELECT (SELECT count(*) FROM students)::int AS participants,count(*) FILTER (WHERE verified)::int AS verified,
+  ${ways.map(way => `count(*) FILTER (WHERE ${way})::int AS ${way}_reached,count(*) FILTER (WHERE ${way} AND relevant)::int AS ${way}_relevant,
+  count(*) FILTER (WHERE ${way} AND verified)::int AS ${way}_verified`).join(",")} FROM pairs`;
+export function toLinkCounts(row: Record<string, number>): LinkCounts {
+  const reach = (way: string) => ({ reached: row[`${way}_reached`], relevant: row[`${way}_relevant`], verified: row[`${way}_verified`] });
+  return { participants: row.participants, verified: row.verified, keyword: reach("keyword"), graph: reach("graph"), chain: reach("chain"), directory: reach("directory") };
+}

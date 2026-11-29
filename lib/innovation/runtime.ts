@@ -88,9 +88,11 @@ type Row = { id: string; experiment: string; experiment_version: number; actor_r
 const select = `SELECT m.id,m.experiment,m.experiment_version,m.actor_role,m.input,m.result,m.sample_size,m.tools,m.created_at,
   d.decision,d.reason,d.decided_at FROM innovation_measurement m
   LEFT JOIN innovation_decision d ON (d.institution_id,d.measurement_id)=(m.institution_id,m.id)
-  WHERE m.institution_id=$1 AND EXISTS (SELECT 1 FROM membership x WHERE (x.institution_id,x.account_id,x.role)=($1,$2,$3) AND x.ended_at IS NULL)`;
+  WHERE m.institution_id=$1 AND EXISTS (SELECT 1 FROM membership x WHERE (x.institution_id,x.account_id,x.role)=($1,$2,$3) AND x.ended_at IS NULL)
+    AND ($3 IN ('admin','principal') OR (m.actor_id=$2 AND m.actor_role=$3))`;
 
-// Measurements are aggregate, so anyone who may run an experiment sees its measurements in their institution.
+// The office and principal see every measurement in their institution. Anyone else (a department head or teacher, whose
+// measurements are scoped to their own department or courses) sees only their own, so no one reads another unit's figures.
 export async function measurements(scope: Scope, key: string, limit = 10) {
   const experiment = canMeasure(scope, key);
   if (!experiment) return [];
