@@ -5,6 +5,7 @@ import { test, before, after } from "node:test";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { db } from "../lib/db";
+import { changeLabInduction } from "../lib/lab-induction";
 import { WorkflowError } from "../lib/assignments";
 import { addHolding, bookings, cancelBooking, decideBooking, busyTimes, equipmentStatus, holdings, issueLoan, loans, requestBooking, returnLoan, roomUse } from "../lib/operations";
 import { fixtures, demoEmail, personas } from "../scripts/fixtures";
@@ -72,6 +73,37 @@ test("lab bookings need a supervising teacher for students and an office decisio
   assert.ok(!(await busyTimes(student, { room: ids.lab, date: local(30).slice(0, 10) })).some(b => b.kind === "booked"), "a cancelled booking frees the slot");
   assert.equal((await bookings(student)).find(b => b.id === mine)?.state, "cancelled");
   assert.ok(!(await bookings({ ...as.get("tenant")!, role: "admin" })).some(b => b.id === mine));
+});
+
+// covers: CR-020
+test("a configured lab requires safety induction at request and again at approval",async()=>{
+  const admin=as.get("admin")!,student=as.get("student")!,teacher=as.get("faculty")!;
+  const room=randomUUID();
+  const opt={operation:"lab-policy",room,department:fixtures.department};
+  const grant={operation:"lab-verify",room,student:student.account,validThrough:day(7)};
+  const slot={room,purpose:"Fictional induction test",start:local(30),minutes:90,supervisor:teacher.account};
+  try {
+    await owner.query("INSERT INTO campus_resource (institution_id,id,name,kind,location) VALUES($1,$2,$3,'room','Fictional')",[i,room,`Safety lab ${tag}`]);
+    await rejects(()=>changeLabInduction(teacher,opt),/Only the office/);
+    await changeLabInduction(admin,opt);
+    await rejects(()=>requestBooking(student,slot),/valid lab safety induction/);
+    await rejects(()=>changeLabInduction(admin,{...grant,student:as.get("tenant")!.account}),/current student/);
+    await changeLabInduction(admin,{...grant,validThrough:day(0)});
+    await rejects(()=>requestBooking(student,slot),/valid lab safety induction/);
+    await changeLabInduction(admin,grant);
+    const booking=await requestBooking(student,slot);
+    await changeLabInduction(admin,{...grant,operation:"lab-revoke"});
+    const approval={booking,decision:"approved",reason:"Induction verified and lab supervised"};
+    await rejects(()=>decideBooking(admin,approval),/valid lab safety induction/);
+    await changeLabInduction(admin,grant);
+    await decideBooking(admin,approval);
+    assert.equal((await bookings(student)).find(row=>row.id===booking)?.state,"approved");
+  }finally{
+    await owner.query("DELETE FROM facility_booking WHERE institution_id=$1 AND resource_id=$2",[i,room]);
+    await owner.query("DELETE FROM lab_induction WHERE institution_id=$1 AND room_id=$2",[i,room]);
+    await owner.query("DELETE FROM lab_induction_policy WHERE institution_id=$1 AND room_id=$2",[i,room]);
+    await owner.query("DELETE FROM campus_resource WHERE institution_id=$1 AND id=$2",[i,room]);
+  }
 });
 
 test("the office lends library copies and equipment, receives them with a condition, and tracks custody", async () => {
