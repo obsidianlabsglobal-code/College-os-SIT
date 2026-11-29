@@ -1087,3 +1087,5 @@ Claimed by dot/clubverse: CL-002, CL-003, CL-004, CL-006, CL-007 and CL-020 (com
 
 Clubverse batch 1 evidence (CL-002/003/004/006/007/020): local production build, lint and typecheck; clean database migrations x2 plus fictional seed; 4/4 focused PostgreSQL and 2/2 Chromium catalog journeys (390x844, 1366x768). Captures: docs/evidence/clubverse-batch1. Full gate not green; not pushed.
 Claimed by dot/clubverse: CL-008, CL-009, CL-010, CL-013 and CL-024 (sports, cultural and creative communities, department scope and faculty advisorship; batch 2).
+
+Claimed by dot/clubverse: CL-011, CL-040, CL-045, CL-046 and CL-051 (verified service events, club analytics, volunteer shifts, event outcomes and approved schedules/promotional materials; batch 3).

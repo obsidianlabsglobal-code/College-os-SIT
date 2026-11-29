@@ -8,6 +8,8 @@ import { ExperienceHeading } from "../../experience/heading";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { clubActivityLabels } from "../../../lib/club-activity";
 import { clubView } from "../../../lib/club-views";
+import { clubEventAnalytics, eventOperations } from "../../../lib/club-event-operations";
+import { ClubEventOperations } from "../event-operations";
 import { eventExtras } from "../../../lib/club-events";
 import { clubNotices } from "../../../lib/club-notices";
 import { clubTasks } from "../../../lib/club-tasks";
@@ -44,8 +46,9 @@ export default async function ClubHome({ params,searchParams }: {
   const active = club.club_state === "active";
   const date = new Intl.DateTimeFormat("en-IN",{ dateStyle:"medium",timeStyle:"short",timeZone:club.timezone });
   const query = workspaceQuery(current);
-  const [extras,notices,tasks,linked,departments] = await Promise.all([eventExtras(current,id,events.map(event => event.id),officer),clubNotices(current,id),clubTasks(current,id),
-    clubDepartment(current,id),admin ? departmentSwitches(current) : Promise.resolve([])]);
+  const [extras,notices,tasks,linked,departments,analytics,operations] = await Promise.all([eventExtras(current,id,events.map(event => event.id),officer),clubNotices(current,id),clubTasks(current,id),
+    clubDepartment(current,id),admin ? departmentSwitches(current) : Promise.resolve([]),
+    admin || officer ? clubEventAnalytics(current,id) : Promise.resolve(null), eventOperations(current,id,events.map(e=>e.id))]);
   return <Chrome user={user} current={current} section="/clubverse">
     <ExperienceHeading title={club.name} context={club.template ? `${club.category} · ${club.template}` : club.category} parent={{ href:`/clubverse?${query}`,label:"CLUBVERSE" }} />
     <div className="grid">
@@ -110,6 +113,12 @@ export default async function ClubHome({ params,searchParams }: {
         </section>}
         <section className="panel stack">
           <h2>Events</h2>
+          {analytics && <details><summary>Club event outcomes</summary><dl className="items">
+            <dt>Completed events</dt><dd>{analytics.completed}</dd>
+            <dt>Verified attendance</dt><dd>{analytics.verified} of {analytics.registered} registrations</dd>
+            <dt>Completed community service events</dt><dd>{analytics.service}</dd>
+            <dt>Published outcome reports</dt><dd>{analytics.reports}</dd>
+          </dl></details>}
           {!events.length && <p>No events are available in this view.</p>}
           {events.map(event => {
             const values = { ...key,id:event.id,revision:event.revision };
@@ -157,6 +166,8 @@ export default async function ClubHome({ params,searchParams }: {
                   </section>}
                 </>;
               })()}
+              <ClubEventOperations current={current} club={id} event={event.id} state={event.state} timezone={club.timezone}
+                officer={officer} people={people} data={operations}/>
               {available.length > 0 && <ClubForm current={current} operation="event-state" label="Update event status" values={values}>
                 <label>Next event status<select name="next">{available.map(next=><option key={next} value={next}>{eventLabels[next]}</option>)}</select></label>
               </ClubForm>}
