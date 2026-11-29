@@ -1,4 +1,4 @@
-// covers: CR-011
+// covers: CR-011, CR-012
 import "../scripts/environment";
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
@@ -34,6 +34,9 @@ test("a student compares a private goal with their own portfolio evidence on mob
     await item.getByLabel("Portfolio record").selectOption(`certificate|${id}`);
     await item.getByRole("button",{name:"Link evidence"}).press("Enter");
     await expect(item.getByText("Evidence linked: Certificate: attendance")).toBeVisible();
+    await item.getByRole("link",{name:`Explore a path for ${skill}`}).press("Enter");
+    await expect(goals.getByRole("heading",{name:"Your career path"})).toBeVisible();
+    await expect(goals.getByText("No matching enrolled courses.")).toBeVisible();
     await page.reload();
     await expect(item.getByText("Evidence linked: Certificate: attendance")).toBeVisible();
     for(const [width,height] of [[390,844],[1366,768]]) {

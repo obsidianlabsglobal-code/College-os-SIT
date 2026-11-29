@@ -53,7 +53,13 @@ export async function openOpportunityCount(scope: Scope) {
   return row.count;
 }
 
-export async function opportunities(scope:Scope,input:z.infer<typeof filters>) {
+/** A current student, and for a department listing a current course in that department. */
+export const listingEligible = (listing: string, student: string) => `(EXISTS (SELECT 1 FROM membership em WHERE em.institution_id=${listing}.institution_id
+    AND em.account_id=${student} AND em.role='student' AND em.ended_at IS NULL)
+  AND (${listing}.department_id IS NULL OR EXISTS (SELECT 1 FROM roster er JOIN offering eo ON (eo.institution_id,eo.id)=(er.institution_id,er.offering_id)
+    JOIN course ec ON (ec.institution_id,ec.id)=(eo.institution_id,eo.course_id)
+    WHERE er.institution_id=${listing}.institution_id AND er.account_id=${student} AND er.role='student' AND er.ended_at IS NULL AND ec.department_id=${listing}.department_id)))`;
+export async function opportunities(scope:Scope,input:z.infer<typeof filters>,eligibleOnly = false) {
   const {kind,query,page}=filters.parse(input);
   if (scope.role!=="admin" && scope.role!=="student") throw new WorkflowError("The directory is unavailable.");
   const result=await db.query<{id:string;kind:typeof kinds[number];title:string;sponsor:string;eligibility:string;source_url:string;
@@ -64,7 +70,9 @@ export async function opportunities(scope:Scope,input:z.infer<typeof filters>) {
     FROM opportunity_listing l JOIN institution i ON i.id=l.institution_id
     WHERE l.institution_id=$1 AND ${currentMember}
       AND ($3='admin' OR (${openListing}))
+      AND (NOT $7::boolean OR (${listingEligible("l", "$2")} AND (l.department_id IS NULL OR EXISTS (
+        SELECT 1 FROM department d WHERE d.institution_id=l.institution_id AND d.id=l.department_id AND d.active))))
       AND ($4::text IS NULL OR kind=$4) AND strpos(lower(concat_ws(' ',title,sponsor,eligibility)),lower($5))>0
-    ORDER BY l.deadline,l.id LIMIT 21 OFFSET $6`,[scope.institution,scope.account,scope.role,kind??null,query,(page-1)*20]);
+    ORDER BY l.deadline,l.id LIMIT 21 OFFSET $6`,[scope.institution,scope.account,scope.role,kind??null,query,(page-1)*20,eligibleOnly]);
   return {rows:result.rows.slice(0,20),more:result.rows.length>20};
 }

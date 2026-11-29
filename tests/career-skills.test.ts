@@ -1,9 +1,10 @@
-// covers: CR-011
+// covers: CR-011, CR-012
 import "../scripts/environment";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import { Pool } from "pg";
+import { careerPathway } from "../lib/career-pathways";
 import { careerSkills, changeSkillTarget } from "../lib/career-skills";
 import { draftCertificate, issueCertificate, revokeCertificate } from "../lib/certificates";
 import { db } from "../lib/db";
@@ -31,6 +32,34 @@ test("a private skill goal counts only still-valid evidence owned by the student
     const row = (await careerSkills(student))!.targets.find(t => t.skill === skill)!;
     assert.equal(row.evidence, undefined);
     assert.ok(!(await careerSkills(peer))?.targets.some(t => t.skill === skill));
+    const pathwaySkill = "Programming";
+    await changeSkillTarget(student, {operation:"skill-add",skill:pathwaySkill});
+    const pathwayTarget = (await careerSkills(student))!.targets.find(t => t.skill === pathwaySkill)!;
+    const project = randomUUID(), open = randomUUID(), unrelated = randomUUID();
+    try {
+      await owner.query(`INSERT INTO research_project (institution_id,id,department_id,lead_id,title,summary,state)
+        VALUES ($1,$2,$3,$4,'Internal title','Private project notes','approved')`,
+        [fixtures.institution,project,fixtures.department,faculty.account]);
+      await owner.query(`INSERT INTO research_opening (institution_id,project_id,public_title,public_summary,deadline,published_by)
+        VALUES ($1,$2,'Programming study','Fictional practice',current_date+9,$3)`,[fixtures.institution,project,admin.account]);
+      await owner.query(`INSERT INTO opportunity_listing (institution_id,id,kind,title,sponsor,eligibility,source_url,deadline,verified_by,department_id)
+        VALUES ($1,$2,'internship','Programming practice','Fictional','Sample','https://example.org',current_date+9,$4,$5),
+               ($1,$3,'internship','Programming for another department','Fictional','Sample','https://example.org',current_date+9,$4,$6)`,
+        [fixtures.institution,open,unrelated,admin.account,fixtures.department,fixtures.otherDepartment]);
+      const view = await careerPathway(student,pathwayTarget.id);
+      assert.ok(view?.courses.some(course => course.id === fixtures.offering));
+      assert.ok(view?.openings.some(opening => opening.id === project));
+      assert.ok(!JSON.stringify(view).includes("Private project notes"));
+      assert.ok(view?.listings.some(listing => listing.id === open));
+      assert.ok(!view?.listings.some(listing => listing.id === unrelated));
+      assert.equal(await careerPathway(peer,pathwayTarget.id),null);
+      assert.equal(await careerPathway({...student,institution:fixtures.otherInstitution},pathwayTarget.id),null);
+    } finally {
+      await owner.query("DELETE FROM opportunity_listing WHERE institution_id=$1 AND id=ANY($2)",[fixtures.institution,[open,unrelated]]);
+      await owner.query("DELETE FROM research_opening WHERE institution_id=$1 AND project_id=$2",[fixtures.institution,project]);
+      await owner.query("DELETE FROM research_project WHERE institution_id=$1 AND id=$2",[fixtures.institution,project]);
+      await changeSkillTarget(student,{operation:"skill-remove",target:pathwayTarget.id});
+    }
     const link = {operation:"skill-link", target:row.id, source:"certificate", sourceId:draft};
     await assert.rejects(changeSkillTarget(student, link), /unavailable/);
     await assert.rejects(changeSkillTarget(peer, link), /unavailable/);

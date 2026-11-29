@@ -55,7 +55,7 @@ export async function departmentOpenings(scope: Scope, projectIds: string[]) {
       AND m.department_id=p.department_id AND m.ended_at IS NULL)`,[scope.institution,scope.account,projectIds])).rows;
 }
 
-export async function studentOpenings(scope: Scope,page: number) {
+export async function studentOpenings(scope: Scope,page: number,query = "") {
   if (scope.role !== "student" || !Number.isSafeInteger(page) || page < 1 || page > 10000) return [];
   return (await db.query<{id:string;title:string;summary:string;deadline:string;lead:string;department:string}>(`
     SELECT r.project_id AS id,r.public_title AS title,r.public_summary AS summary,to_char(r.deadline,'YYYY-MM-DD') AS deadline,
@@ -65,6 +65,7 @@ export async function studentOpenings(scope: Scope,page: number) {
     JOIN department d ON (d.institution_id,d.id)=(p.institution_id,p.department_id)
     JOIN "user" u ON u.id=p.lead_id
     WHERE r.institution_id=$1 AND r.withdrawn_at IS NULL AND p.state='approved'
+      AND d.active AND strpos(lower(concat_ws(' ', r.public_title, r.public_summary)), lower($4)) > 0
       AND r.deadline >= (clock_timestamp() AT TIME ZONE i.timezone)::date
       AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=p.lead_id AND m.role='faculty' AND m.ended_at IS NULL)
       AND EXISTS (SELECT 1 FROM membership m JOIN roster ro USING (institution_id,account_id,role)
@@ -72,5 +73,5 @@ export async function studentOpenings(scope: Scope,page: number) {
         JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
         WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='student' AND m.ended_at IS NULL AND ro.ended_at IS NULL
         AND c.department_id=p.department_id)
-    ORDER BY r.deadline,r.project_id LIMIT 13 OFFSET $3`,[scope.institution,scope.account,(page-1)*12])).rows;
+    ORDER BY r.deadline,r.project_id LIMIT 13 OFFSET $3`,[scope.institution,scope.account,(page-1)*12,query])).rows;
 }

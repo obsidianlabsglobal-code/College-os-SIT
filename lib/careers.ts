@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
+import { listingEligible } from "./opportunities";
 import { portfolio } from "./student-life";
 import type { Scope } from "./scope";
 
@@ -8,12 +9,6 @@ import type { Scope } from "./scope";
 // outcomes, and an outcome summary that counts only office-recorded placement offers.
 const unavailable = () => new WorkflowError("This action is unavailable.");
 
-/** A current student, and for a department listing a current course in that department. */
-const eligible = (listing: string, student: string) => `(EXISTS (SELECT 1 FROM membership em WHERE em.institution_id=${listing}.institution_id
-    AND em.account_id=${student} AND em.role='student' AND em.ended_at IS NULL)
-  AND (${listing}.department_id IS NULL OR EXISTS (SELECT 1 FROM roster er JOIN offering eo ON (eo.institution_id,eo.id)=(er.institution_id,er.offering_id)
-    JOIN course ec ON (ec.institution_id,ec.id)=(eo.institution_id,eo.course_id)
-    WHERE er.institution_id=${listing}.institution_id AND er.account_id=${student} AND er.role='student' AND er.ended_at IS NULL AND ec.department_id=${listing}.department_id)))`;
 const open = `l.withdrawn_at IS NULL AND l.deadline >= (now() AT TIME ZONE i.timezone)::date`;
 
 export type Application = { listing_id: string; title: string; kind: string; sponsor: string; deadline: string; state: string; statement: string;
@@ -21,7 +16,7 @@ export type Application = { listing_id: string; title: string; kind: string; spo
 export async function myApplications(scope: Scope) {
   if (scope.role !== "student") return [];
   return (await db.query<Application>(`SELECT a.listing_id,l.title,l.kind,l.sponsor,to_char(l.deadline,'YYYY-MM-DD') AS deadline,a.state,a.statement,a.outcome_note,
-      (${open}) AS open,${eligible("l", "$2")} AS eligible,d.name AS department
+      (${open}) AS open,${listingEligible("l", "$2")} AS eligible,d.name AS department
     FROM opportunity_application a JOIN opportunity_listing l ON (l.institution_id,l.id)=(a.institution_id,a.listing_id)
     JOIN institution i ON i.id=l.institution_id LEFT JOIN department d ON (d.institution_id,d.id)=(l.institution_id,l.department_id)
     WHERE a.institution_id=$1 AND a.student_id=$2 AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='student' AND m.ended_at IS NULL)
@@ -30,7 +25,7 @@ export async function myApplications(scope: Scope) {
 
 /** CR-010: whether the student meets a listing's structured requirement, and what to correct if not. */
 export async function eligibility(scope: Scope, listing: string) {
-  const { rows: [row] } = await db.query<{ eligible: boolean; department: string | null }>(`SELECT ${eligible("l", "$2")} AS eligible,d.name AS department
+  const { rows: [row] } = await db.query<{ eligible: boolean; department: string | null }>(`SELECT ${listingEligible("l", "$2")} AS eligible,d.name AS department
     FROM opportunity_listing l LEFT JOIN department d ON (d.institution_id,d.id)=(l.institution_id,l.department_id) WHERE l.institution_id=$1 AND l.id=$3`,
   [scope.institution, scope.account, listing]);
   if (!row) return null;
@@ -59,7 +54,7 @@ export function saveApplication(scope: Scope, raw: unknown) {
   const input = draftInput.parse(raw);
   if (scope.role !== "student") throw unavailable();
   return transaction(async client => {
-    const { rows: [a] } = await client.query<{ state: string; open: boolean; eligible: boolean }>(`SELECT a.state,(${open}) AS open,${eligible("l", "$3")} AS eligible
+    const { rows: [a] } = await client.query<{ state: string; open: boolean; eligible: boolean }>(`SELECT a.state,(${open}) AS open,${listingEligible("l", "$3")} AS eligible
       FROM opportunity_application a JOIN opportunity_listing l ON (l.institution_id,l.id)=(a.institution_id,a.listing_id) JOIN institution i ON i.id=l.institution_id
       WHERE a.institution_id=$1 AND a.listing_id=$2 AND a.student_id=$3 FOR UPDATE OF a`, [scope.institution, input.listing, scope.account]);
     if (!a || a.state !== "saved") throw new WorkflowError("Only a saved application can be edited.");
