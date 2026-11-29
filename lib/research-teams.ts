@@ -147,14 +147,14 @@ export function setResearchInvitePreference(scope:Scope, enabled:boolean) {
 
 export async function researchInviteOptions(scope:Scope, projectId:string) {
   if (scope.role !== "faculty") return [];
-  return (await db.query<{id:string;name:string}>(`SELECT o.student_id AS id,u.name FROM research_project p
+  return (await db.query<{id:string;name:string}>(`SELECT choice.student_id AS id,u.name FROM research_project p
     JOIN research_team t ON (t.institution_id,t.project_id)=(p.institution_id,p.id)
-    JOIN research_team_opt_in o ON o.institution_id=p.institution_id JOIN "user" u ON u.id=o.student_id
+    JOIN research_team_opt_in choice ON choice.institution_id=p.institution_id JOIN "user" u ON u.id=choice.student_id
     WHERE p.institution_id=$1 AND p.id=$3 AND p.state='approved' AND t.closed_at IS NULL
       AND ${manager()} AND EXISTS (${active("$2","'faculty'")})
-      AND EXISTS (${active("o.student_id","'student'")}) AND EXISTS (${roster("o.student_id","'student'")})
-      AND NOT EXISTS (SELECT 1 FROM research_team_invitation i WHERE (i.institution_id,i.project_id,i.student_id)=(p.institution_id,p.id,o.student_id))
-      AND NOT EXISTS (SELECT 1 FROM research_team_member m WHERE (m.institution_id,m.project_id,m.student_id)=(p.institution_id,p.id,o.student_id) AND m.ended_at IS NULL)
+      AND EXISTS (${active("choice.student_id","'student'")}) AND EXISTS (${roster("choice.student_id","'student'")})
+      AND NOT EXISTS (SELECT 1 FROM research_team_invitation i WHERE (i.institution_id,i.project_id,i.student_id)=(p.institution_id,p.id,choice.student_id))
+      AND NOT EXISTS (SELECT 1 FROM research_team_member m WHERE (m.institution_id,m.project_id,m.student_id)=(p.institution_id,p.id,choice.student_id) AND m.ended_at IS NULL)
     ORDER BY u.name,u.id LIMIT 100`,[scope.institution,scope.account,projectId])).rows;
 }
 
