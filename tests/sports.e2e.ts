@@ -249,3 +249,87 @@ test("sports office publishes a bracket and awards a winner from the assigned of
     await owner.end();
   }
 });
+
+// covers: SP-013, SP-014, SP-022
+test("coaches request kit and travel, the office approves both and previews fixture options without scheduling", async ({ page }, testInfo) => {
+  const tag=randomUUID().slice(0,6), owner=new Client({connectionString:process.env.MIGRATION_DATABASE_URL});
+  await owner.connect();
+  const i=f.institution, cup=randomUUID(), home=randomUUID(), away=randomUUID(), venue=randomUUID(), kit=randomUUID(), fixture=randomUUID();
+  const admin=(await owner.query('SELECT id FROM "user" WHERE email=$1',[demoEmail("admin")])).rows[0].id;
+  const coach=(await owner.query('SELECT id FROM "user" WHERE email=$1',[demoEmail("faculty")])).rows[0].id;
+  const local=(hours:number)=>new Intl.DateTimeFormat("sv-SE",{dateStyle:"short",timeStyle:"short",timeZone:"Asia/Kolkata"})
+    .format(new Date(Date.now()+hours*3600000)).replace(" ","T");
+  const name=`Travel Cup ${tag}`, pitch=`Stadium ${tag}`, equipment=`Uniforms ${tag}`, first=`Rain ${tag}`, second=`River ${tag}`;
+  try{
+    await owner.query(`INSERT INTO campus_resource (institution_id,id,name,kind,location)
+      VALUES ($1,$2,$3,'room','Fictional campus'),($1,$4,$5,'equipment','Fictional campus')`,[i,venue,pitch,kit,equipment]);
+    await owner.query(`INSERT INTO sport_team (institution_id,id,name,sport,created_by,coach_id)
+      VALUES ($1,$2,$3,'Hockey',$6,$7),($1,$4,$5,'Hockey',$6,NULL)`,[i,home,first,away,second,admin,coach]);
+    await owner.query(`INSERT INTO sport_tournament (institution_id,id,name,sport,level,starts_on,ends_on,created_by)
+      VALUES ($1,$2,$3,'Hockey','intramural',current_date-5,current_date+10,$4)`,[i,cup,name,admin]);
+    await owner.query("INSERT INTO tournament_entry (institution_id,tournament_id,team_id) VALUES ($1,$2,$3),($1,$2,$4)",[i,cup,home,away]);
+    await owner.query(`INSERT INTO sport_fixture(institution_id,id,tournament_id,home_team_id,away_team_id,venue_id,official_id,slot,created_by)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,tstzrange(($9||'+05:30')::timestamptz,(($9||'+05:30')::timestamptz)+interval '1 hour'),$8)`,
+    [i,fixture,cup,home,away,venue,coach,admin,local(50)]);
+    await page.setExtraHTTPHeaders({"x-forwarded-for":"198.19.204.22"});
+    await signIn(page,"faculty");
+    await page.goto(at("faculty","/sports"));
+    const equipmentGroup=page.getByRole("region",{name:"Team equipment"});
+    await equipmentGroup.locator("summary").filter({hasText:"Request equipment"}).click();
+    await equipmentGroup.locator("select[name=resource]").selectOption({label:equipment});
+    await equipmentGroup.getByLabel("Needed from").fill(local(40));
+    await equipmentGroup.getByLabel("Return by").fill(local(45));
+    await equipmentGroup.getByRole("button",{name:"Request equipment"}).click();
+    await expect(equipmentGroup.getByText("Equipment requested.")).toBeVisible();
+
+    const travel=page.getByRole("region",{name:"Competition travel"});
+    await travel.getByText("Request travel for a fixture").click();
+    await travel.getByLabel("Destination").fill("Fictional sports complex");
+    await travel.getByLabel("Seats").fill("12");
+    await travel.getByLabel("Depart at").fill(local(46));
+    await travel.getByLabel("Return at").fill(local(57));
+    await travel.getByRole("button",{name:"Request travel"}).click();
+    await expect(travel.getByText("Travel requested.")).toBeVisible();
+
+    await signIn(page,"admin");
+    await page.goto(at("admin","/sports"));
+    const kitRow=equipmentGroup.getByRole("listitem").filter({hasText:equipment});
+    await kitRow.getByLabel("Reason or condition").fill("Equipment available");
+    await kitRow.getByRole("button",{name:"Save equipment status"}).click();
+    await expect(kitRow).toContainText("Approved");
+    const tripRow=travel.getByRole("listitem").filter({hasText:"Fictional sports complex"});
+    await tripRow.getByLabel("Reason").fill("Approved for the fictional team");
+    await tripRow.getByRole("button",{name:"Record travel decision"}).click();
+    await expect(tripRow).toContainText("12 seats · Approved");
+
+    const planner=page.getByRole("form",{name:"Draft fixture times"});
+    await planner.getByLabel("League").selectOption({label:name});
+    await planner.getByLabel("Home team for draft").selectOption({label:first});
+    await planner.getByLabel("Away team for draft").selectOption({label:second});
+    await planner.getByLabel("Venue for draft").selectOption({label:pitch});
+    await planner.getByLabel("Official for draft").selectOption({label:"Riya Rao"});
+    await planner.getByLabel("Day for draft").fill(local(96).slice(0,10));
+    await planner.getByRole("button",{name:"Find draft times"}).click();
+    const plan=page.getByRole("region",{name:"Fixture planning assistant"});
+    await expect(plan.getByText(/^Draft:/)).toHaveCount(3);
+    {
+      const count=(await owner.query("SELECT count(*)::int AS n FROM sport_fixture WHERE institution_id=$1 AND tournament_id=$2",[i,cup])).rows[0].n;
+      expect(count).toBe(1);
+    }
+    await expect(page.getByRole("region",{name:"Intercollege result sharing"})).toContainText("Only the teams and confirmed score are shared.");
+    for(const width of [390,1366]){
+      await page.setViewportSize({width,height:width===390?844:768});
+      await expect.poll(()=>page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await travel.screenshot({path:testInfo.outputPath(`sports-travel-${width}.png`)});
+    }
+  } finally{
+    await owner.query("DELETE FROM sport_kit_reservation WHERE institution_id=$1 AND team_id=$2",[i,home]);
+    await owner.query("DELETE FROM sport_travel_request WHERE institution_id=$1 AND team_id=$2",[i,home]);
+    await owner.query("DELETE FROM sport_fixture WHERE institution_id=$1 AND tournament_id=$2",[i,cup]);
+    await owner.query("DELETE FROM tournament_entry WHERE institution_id=$1 AND tournament_id=$2",[i,cup]);
+    await owner.query("DELETE FROM sport_tournament WHERE institution_id=$1 AND id=$2",[i,cup]);
+    await owner.query("DELETE FROM sport_team WHERE institution_id=$1 AND id IN ($2,$3)",[i,home,away]);
+    await owner.query("DELETE FROM campus_resource WHERE institution_id=$1 AND id IN ($2,$3)",[i,venue,kit]);
+    await owner.end();
+  }
+});

@@ -571,3 +571,33 @@ export async function sportVenueAvailability(scope: Scope, raw: unknown) {
   if (cursor < selected.end) free.push({ start: cursor, end: selected.end });
   return { name: selected.name, location: selected.location, type: selected.venue_type, busy, free };
 }
+
+/** SP-022: bounded and read-only fixture drafts. Scheduling still requires the office's explicit action. */
+export async function draftSportPlan(scope: Scope, raw: unknown) {
+  const parsed = z.object({ tournament:z.uuid(),home:z.uuid(),away:z.uuid(),venue:z.uuid(),official:text(100),day:z.iso.date() }).safeParse(raw);
+  if (scope.role !== "admin" || !parsed.success || parsed.data.home===parsed.data.away) return null;
+  const p=parsed.data;
+  const { rows }=await db.query<{ start:Date; end:Date }>(`WITH valid AS (
+    SELECT 1 FROM sport_tournament t JOIN campus_resource r ON r.institution_id=t.institution_id AND r.id=$2 AND r.kind='room'
+    WHERE t.institution_id=$1 AND t.id=$3 AND t.format='league' AND $7::date BETWEEN t.starts_on AND t.ends_on
+      AND (SELECT count(*) FROM tournament_entry e WHERE (e.institution_id,e.tournament_id)=(t.institution_id,t.id) AND e.team_id IN ($4,$5))=2
+      AND EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$6 AND role IN ('admin','faculty','hod') AND ended_at IS NULL)
+      AND EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$8 AND role='admin' AND ended_at IS NULL)
+  ), choices AS (
+    SELECT lower(ts) AS start,upper(ts) AS "end",ts
+    FROM generate_series((($7::date)+time '08:00') AT TIME ZONE 'Asia/Kolkata',(($7::date)+time '16:00') AT TIME ZONE 'Asia/Kolkata',interval '1 hour') x
+    CROSS JOIN LATERAL (SELECT tstzrange(x,x+interval '1 hour') AS ts) y
+    WHERE x>clock_timestamp()
+  ), venue_busy AS (${busySources})
+  SELECT start,"end" FROM choices c,valid
+  WHERE NOT EXISTS (SELECT 1 FROM venue_busy v WHERE v.slot && c.ts)
+    AND NOT EXISTS (SELECT 1 FROM sport_fixture f WHERE f.institution_id=$1 AND f.state<>'cancelled' AND f.slot && c.ts
+      AND (f.home_team_id IN ($4,$5) OR f.away_team_id IN ($4,$5) OR f.official_id=$6))
+    AND NOT EXISTS (SELECT 1 FROM team_training t WHERE t.institution_id=$1 AND t.team_id IN ($4,$5) AND t.slot && c.ts)
+    AND NOT EXISTS (SELECT 1 FROM class_session s WHERE s.institution_id=$1 AND s.state IN ('published','conducted') AND s.slot && c.ts
+      AND (s.faculty_id=$6 OR EXISTS (SELECT 1 FROM team_player p JOIN roster r ON r.institution_id=p.institution_id
+        AND r.account_id=p.student_id AND r.role='student' AND r.ended_at IS NULL AND r.offering_id=s.offering_id
+        WHERE p.institution_id=$1 AND p.state='selected' AND p.team_id IN ($4,$5))))
+  ORDER BY start LIMIT 3`,[scope.institution,p.venue,p.tournament,p.home,p.away,p.official,p.day,scope.account]);
+  return rows;
+}

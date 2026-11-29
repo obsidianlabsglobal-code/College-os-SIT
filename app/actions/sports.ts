@@ -4,10 +4,11 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
 import { addSportVenue, addTraining, announce, assignCoach, publishSportDate, saveSportProfile, setSportsEligibility, shareSportResult, unpublishSportDate, createTeam, createTournament, decideTrial, enterTeam, recordResult, requestTrial, scheduleFixture, scheduleBracketMatch, startBracket, setTrials, verifyParticipation } from "../../lib/sports";
+import { decideSportTravel, makeSportShareInvitation, moveKit, requestKit, requestSportTravel, revokeSportResult, sendSportResult } from "../../lib/sports-operations";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
 
-const messages: Record<string, string> = { venue: "Sports venue registered.", bracket: "Bracket published.", bracketfixture: "Knockout match scheduled.", profile: "Sporting profile saved.", eligibility: "Eligibility updated.", sportdate: "Season date published.", dropdate: "Season date unpublished.", achievement: "Portfolio choice saved.", tournament: "Tournament created.", team: "Team created.", coach: "Coach assigned.", trials: "Trials updated.",
+const messages: Record<string, string> = { kit: "Equipment requested.", kitmove: "Equipment status updated.", travel: "Travel requested.", traveldecide: "Travel decision recorded.", share: "Result shared with the other sports office.", revoke: "Result sharing stopped.", venue: "Sports venue registered.", bracket: "Bracket published.", bracketfixture: "Knockout match scheduled.", profile: "Sporting profile saved.", eligibility: "Eligibility updated.", sportdate: "Season date published.", dropdate: "Season date unpublished.", achievement: "Portfolio choice saved.", tournament: "Tournament created.", team: "Team created.", coach: "Coach assigned.", trials: "Trials updated.",
   trial: "Trial requested. The coach will decide.", decide: "Decision recorded.", enter: "Team entered.", fixture: "Fixture scheduled.",
   result: "Result recorded.", participation: "Participation verified.", training: "Training published to the team.", announce: "Announcement posted." };
 
@@ -38,6 +39,13 @@ export async function sportsAction(_state: ActionState, form: FormData): Promise
     else if (operation === "sportdate") await publishSportDate(current, { tournament: value("tournament"), title: value("title"), day: value("day") });
     else if (operation === "dropdate") await unpublishSportDate(current, value("date"));
     else if (operation === "achievement") await shareSportResult(current, { fixture: value("fixture"), include: value("include") === "true" });
+    else if (operation === "kit") await requestKit(current, {team: value("team"), resource: value("resource"), start: value("start"), end: value("end") });
+    else if (operation === "kitmove") await moveKit(current, {id: value("id"), state: value("state"), note: value("note"), condition: value("condition") });
+    else if (operation === "travel") await requestSportTravel(current, {team: value("team"), fixture: value("fixture"), destination: value("destination"), seats: value("seats"), start: value("start"), end: value("end") });
+    else if (operation === "traveldecide") await decideSportTravel(current, {id: value("id"), state: value("state"), note: value("note") });
+    else if (operation === "invite") return { message: `Single-use invitation: ${await makeSportShareInvitation(current)}. It expires in 48 hours. Share it directly with the other sports office.` };
+    else if (operation === "share") await sendSportResult(current, {fixture: value("fixture"), code: value("code") });
+    else if (operation === "revoke") await revokeSportResult(current, value("id"));
     else return { error: "This action is unavailable." };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };

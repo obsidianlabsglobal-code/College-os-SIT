@@ -6,6 +6,7 @@ import { account, scope, workspaceQuery } from "../../lib/scope";
 import { brackets, canOfficiate, eligibilityReason, sportCalendar, sportProfiles, sportsChoices, sportsOverview, sportVenueAvailability, venues } from "../../lib/sports";
 
 import { portfolioCandidates } from "../../lib/student-life";
+import { SportsOperations, SportsPlanner } from "./operations";
 import styles from "./sports.module.css";
 
 const levelLabel: Record<string, string> = { intramural: "Intramural", interdepartmental: "Interdepartmental", intercollege: "Intercollege" };
@@ -82,6 +83,9 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
           <label>Length in minutes<input type="number" name="minutes" min={15} max={480} defaultValue={90} required /></label>
         </ActionForm></details>}
     </section>}
+
+    <SportsPlanner current={current} params={params} tournaments={tournaments.filter(t=>t.format==="league")}
+      teams={teams} venues={choices.venues} staff={choices.staff} />
 
     <section className="panel stack" aria-labelledby="teams-title">
       <h2 id="teams-title">Teams</h2>
@@ -239,6 +243,7 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
       </article></li>)}</ul> : <p>No fixtures yet.</p>}
     </section>
 
+    <SportsOperations current={current} teams={teams} fixtures={fixtures} />
     <section className="panel stack" aria-labelledby="standings-title">
       <h2 id="standings-title">Tournaments and standings</h2>
       {tournaments.some(t => t.format === "league") ? tournaments.filter(t => t.format === "league").map(t => <div key={t.id} className="stack">

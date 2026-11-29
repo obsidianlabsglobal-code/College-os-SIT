@@ -312,16 +312,16 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | SP-010 | Match results | Tested | Functionally tested (local) | `tests/sports.e2e.ts`, `tests/sports.test.ts` | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
 | SP-011 | Standings | Tested | Functionally tested (local) | `tests/sports.e2e.ts`, `tests/sports.test.ts` | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
 | SP-012 | Venue availability | Tested (taken times per room and date from classes and approved bookings; sports grounds only if listed as rooms) | Functionally tested (local) | `tests/sports-brackets.test.ts`, `tests/sports.e2e.ts` | db/171, lib/sports.ts, app/sports; docs/evidence/sports-batch-2 |
-| SP-013 | Equipment | Proposed | Missing | — | F |
-| SP-014 | Travel coordination | Proposed | Missing | — | F |
+| SP-013 | Equipment | Proposed | Functionally tested (local) | `tests/sports-operations.test.ts`, `tests/sports.e2e.ts` | db/172, lib/sports-operations.ts, app/sports; docs/evidence/sports-batch-3 |
+| SP-014 | Travel coordination | Proposed | Functionally tested (local) | `tests/sports-operations.test.ts`, `tests/sports.e2e.ts` | db/172, lib/sports-operations.ts, app/sports; docs/evidence/sports-batch-3 |
 | SP-015 | Competition eligibility | Tested (department enrolment rule only) | Functionally tested (local) | `tests/sports.test.ts`, `tests/sports.e2e.ts` | db/170, lib/sports.ts, app/sports; docs/evidence/sports-batch-1 |
 | SP-016 | Participation verification | Tested | Functionally tested (local) | `tests/sports.test.ts` | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
 | SP-017 | Sporting achievements | Tested (portfolio entry from verified participation) | Functionally tested (local) | `tests/sports.test.ts`, `tests/sports.e2e.ts` | db/170, lib/sports.ts, app/sports; docs/evidence/sports-batch-1 |
 | SP-018 | Sports calendars | Tested (fixtures and training listed; no season calendar entries) | Functionally tested (local) | `tests/sports.test.ts`, `tests/sports.e2e.ts` | db/170, lib/sports.ts, app/sports; docs/evidence/sports-batch-1 |
 | SP-019 | Team announcements | Tested | Functionally tested (local) | `tests/sports.test.ts` | db/031, db/087, lib/sports.ts, lib/automation.ts (in-app inbox), app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
 | SP-020 | Interdepartmental competitions | Tested | Functionally tested (local) | `tests/sports.test.ts` | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
-| SP-021 | Intercollege competitions | Tested (office-validated external opponents; no cross-institution sharing) | Partially implemented | `tests/sports.test.ts` | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
-| SP-022 | Sports planning agents | Proposed | Missing | — | F |
+| SP-021 | Intercollege competitions | Tested (office-validated external opponents; no cross-institution sharing) | Functionally tested (local) | `tests/sports-operations.test.ts` | db/173, lib/sports-operations.ts, app/sports |
+| SP-022 | Sports planning agents | Proposed | Functionally tested (local) | `tests/sports-operations.test.ts`, `tests/sports.e2e.ts` | lib/sports.ts, app/sports; docs/evidence/sports-batch-3 |
 | SP-023 | Match officials | Tested | Functionally tested (local) | `tests/sports.test.ts` | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
 | SP-024 | Tournament brackets | Proposed | Functionally tested (local) | `tests/sports-brackets.test.ts`, `tests/sports.e2e.ts` | db/171, lib/sports.ts, app/sports; docs/evidence/sports-batch-2 |
 | TR-001 | Assigned route | Tested | Functionally tested (local) | `tests/transport-catalog.e2e.ts`, `tests/transport-catalog.test.ts` | T |
