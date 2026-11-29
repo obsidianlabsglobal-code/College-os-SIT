@@ -1352,3 +1352,4 @@ Claimed by aura-a: DH-018, DH-020, DH-021, DH-026, DH-027
 Claimed by aura-a (remaining scope only; cc's earlier parts untouched): ID-009 (temporary suspension and reinstatement), ID-010 (per-college retention periods), ID-015 (two-column queue and detail on laptop)
 Not taken: ID-007 (blocked by a real dependency), ID-011 logo, ID-012 outside-system reconciliation, ID-013 (adoption and training are human work), ID-016 APK build (needs signing keys).
 - Base: claude/aura-catalog-a-8qzyw1 at 8029bcf (origin/audit/nexus-engineering-audit at 544a8af merged in, with the faculty communities fix c5ab47c).
+- **Merged base checked:** fresh PostgreSQL at a90b873: migrate x2 + seed, lint, typecheck, build passed; 369/369 PostgreSQL tests. Contains the faculty communities fix c5ab47c on top of origin/audit/nexus-engineering-audit 544a8af.
