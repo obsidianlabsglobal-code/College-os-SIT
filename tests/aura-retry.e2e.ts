@@ -30,10 +30,6 @@ async function cancelledPreview(name: string) {
   await decideEventPlan(faculty, task, "cancelled");
 }
 
-test.afterAll(async () => {
-  const { db } = await import("../lib/db");
-  await db.end();
-});
 
 async function signIn(page: Page) {
   await page.goto("/login");

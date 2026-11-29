@@ -46,7 +46,7 @@ test("the HOD nominates a teacher for training, follows it, and the teacher sees
     for (const [width, height] of [[390, 844], [1366, 768]] as const) {
       await page.setViewportSize({ width, height });
       await page.goto(at("faculty"));
-      await expect(page.getByText(`${title}`).first()).toBeVisible();
+      await expect(page.getByText(`${title}`).filter({ visible: true }).first()).toBeVisible();
       await expect(page.getByText("nominated by Dev Iyer").first()).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       await page.screenshot({ path: info.outputPath(`training-nominee-${width}.png`), fullPage: true });
