@@ -1044,3 +1044,8 @@ Claimed by codex: CR-030 (research-team invitations to opted-in students, with e
 
 Claimed by codex: CR-003 (course discovery through the verified opportunity directory).
 Claimed by codex: CR-004 (manual NPTEL and SWAYAM verification through official provider links).
+
+Claimed by codex: CR-007 (verified hackathon listings with structured team size rules).
+Claimed by codex: CR-008 (eligible project openings and directory links to published external research programs).
+Claimed by codex: CR-009 (verified fellowship funding terms in the existing directory).
+Claimed by codex: CR-010 (explain current enrollment and published team size requirements before marking an application submitted).
