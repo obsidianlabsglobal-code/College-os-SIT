@@ -25,6 +25,7 @@ const previewSchema = z.object({
     label: z.string().min(1).max(120), target: z.string().min(1).max(300),
     fields: z.record(z.string(), z.union([z.string().max(8000), z.number(), z.boolean(), z.null()])),
     fieldLabels: z.record(z.string(), z.string().max(80)).optional(),
+    fixed: z.record(z.string(), z.string().max(300)).optional(),
   }).strict().optional(),
   generated: generatedSchema.optional(),
   needsModel: z.string().max(300).optional(),
@@ -188,7 +189,7 @@ export async function decideAgentRun(scope: Scope, id: string, decision: "confir
       return { cancelled: true as const };
     }
     if (run.expired || run.agent_version !== agent.version) throw new WorkflowError("This preview has expired. Run the agent again.");
-    const unknown = Object.keys(changes).filter(name => !(name in run.draft!.fields));
+    const unknown = Object.keys(changes).filter(name => !(name in run.draft!.fields) || name in (run.draft!.fixed ?? {}));
     if (unknown.length) throw new WorkflowError("Only the draft's own fields can be edited.");
     const draft: AgentDraft = { ...run.draft, fields: { ...run.draft.fields, ...changes } };
     await client.query("UPDATE aura_agent_run SET state='confirming' WHERE (institution_id,id)=($1,$2)", [scope.institution, runId]);

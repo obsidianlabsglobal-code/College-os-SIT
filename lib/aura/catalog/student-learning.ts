@@ -531,7 +531,7 @@ const applicationPreparation = defineAgent({
           empty: "No other verified records." },
       ],
       draft: editable ? { label: "Draft application", target: "Saved as a draft application in Careers. It is not submitted; you submit it yourself.",
-        fields: { listing: input.listing, statement }, fieldLabels: { listing: "Opening", statement: "Statement" } } : undefined,
+        fields: { listing: input.listing, statement }, fieldLabels: { listing: "Opening", statement: "Statement" }, fixed: { listing: `${title} · ${sponsor}` } } : undefined,
     };
   },
   async commit(scope, draft) {
