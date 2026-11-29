@@ -222,3 +222,14 @@ export async function busyTimes(scope: Scope, raw: unknown) {
       WHERE b.institution_id=$1 AND b.resource_id=$4 AND b.state='approved' AND b.slot && day.span
     ORDER BY 1 LIMIT 100`, [scope.institution, scope.account, scope.role, input.room, input.date])).rows;
 }
+
+export type BookableRoom = { id: string; name: string; location: string; capacity: number | null };
+/** AGCP-007: rooms and labs a current member may request through `requestBooking`, with their location and seats, optionally
+ * only those with at least `capacity` seats or one chosen room. Never who booked them or why. */
+export async function bookableRooms(scope: Scope, raw: unknown = {}) {
+  const input = z.object({ capacity: z.number().int().min(1).max(100000).optional(), room: z.uuid().optional() }).parse(raw);
+  return (await db.query<BookableRoom>(`SELECT r.id,r.name,r.location,r.capacity FROM campus_resource r
+    WHERE r.institution_id=$1 AND r.kind='room' AND ($4::int IS NULL OR r.capacity >= $4) AND ($5::uuid IS NULL OR r.id=$5)
+      AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)
+    ORDER BY r.capacity NULLS LAST,r.name,r.id LIMIT 200`, [scope.institution, scope.account, scope.role, input.capacity ?? null, input.room ?? null])).rows;
+}
