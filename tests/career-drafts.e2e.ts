@@ -52,7 +52,7 @@ test("a student saves private materials and revokes a teacher’s portfolio link
     await profile.getByRole("button",{name:"Save profile"}).click();
     await expect(portfolio.getByText("Sharing: Only me")).toBeVisible();
     await expect(portfolio.getByText("Copy an authorized portfolio link",{exact:true})).toHaveCount(0);
-    await faculty.goto(share);
+    await faculty.reload();
     await expect(faculty.getByRole("region",{name:"Portfolio highlights"})).toHaveCount(0);
     await expect(faculty.getByText("Certificate: attendance",{exact:true})).toHaveCount(0);
     await student.goto(`/careers?${query}`);
