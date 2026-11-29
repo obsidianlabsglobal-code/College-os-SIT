@@ -1,7 +1,7 @@
 {
- "commit": "e45fafe2052d7c2047cf079d7ee020db3bcae2ed",
+ "commit": "f409744cc053ad8b04d075b7ad8a8810876165e8",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-11-29T13:07:45+00:00",
+ "recorded_at": "2026-11-29T13:13:44+00:00",
  "environment": "local fresh PostgreSQL, fictional data; PostgreSQL and unit tests at this commit, browser results carried from e4fa8d4 (Chromium not available in this sandbox)",
  "browser_results_from": "e4fa8d4817b18b55374b1bf6b9f5e24e2a40af50",
  "files": {
@@ -16,6 +16,10 @@
   },
   "tests/academic-day.test.ts": {
    "passed": 5,
+   "failed": 0
+  },
+  "tests/agent-studio.test.ts": {
+   "passed": 2,
    "failed": 0
   },
   "tests/allocation-teams.e2e.ts": {
@@ -216,6 +220,10 @@
    "passed": 3,
    "failed": 0
   },
+  "tests/concept-maps.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
   "tests/course-delivery.e2e.ts": {
    "passed": 2,
    "failed": 0,
@@ -223,6 +231,14 @@
   },
   "tests/course-delivery.test.ts": {
    "passed": 4,
+   "failed": 0
+  },
+  "tests/course-tutor.test.ts": {
+   "passed": 6,
+   "failed": 0
+  },
+  "tests/credential-verification.test.ts": {
+   "passed": 5,
    "failed": 0
   },
   "tests/database-target.test.ts": {
@@ -297,6 +313,10 @@
    "passed": 4,
    "failed": 0
   },
+  "tests/guided-questions.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
   "tests/history.test.ts": {
    "passed": 1,
    "failed": 0
@@ -331,6 +351,10 @@
    "passed": 1,
    "failed": 0
   },
+  "tests/knowledge-hub.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
   "tests/layout-sweep.e2e.ts": {
    "passed": 4,
    "failed": 0,
@@ -341,6 +365,10 @@
    "failed": 0,
    "carried_from": "e4fa8d4"
   },
+  "tests/learning-recommendations.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
   "tests/learning-records.e2e.ts": {
    "passed": 2,
    "failed": 0,
@@ -348,6 +376,10 @@
   },
   "tests/learning-records.test.ts": {
    "passed": 5,
+   "failed": 0
+  },
+  "tests/learning-recovery.test.ts": {
+   "passed": 1,
    "failed": 0
   },
   "tests/learning.e2e.ts": {
@@ -502,6 +534,10 @@
    "passed": 3,
    "failed": 0
   },
+  "tests/research-grants.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
   "tests/research-openings.e2e.ts": {
    "passed": 1,
    "failed": 0,
@@ -509,6 +545,10 @@
   },
   "tests/research-openings.test.ts": {
    "passed": 1,
+   "failed": 0
+  },
+  "tests/research-records.test.ts": {
+   "passed": 5,
    "failed": 0
   },
   "tests/research-teams.e2e.ts": {

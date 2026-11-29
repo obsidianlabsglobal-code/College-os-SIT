@@ -1151,3 +1151,16 @@ Claimed by aura-b: PL-001, PL-002, PL-003, PL-009, PL-010, PL-012, PL-013, PL-01
 - **Observed:** fresh local PostgreSQL in CI order at e45fafe: migrate ×2 + seed, lint, typecheck and build passed; 310/310 PostgreSQL and unit tests.
 - **Not run:** Chromium (download blocked here). tests/ventures.e2e.ts and tests/industry.e2e.ts are written without `// covers:` and have not run; browser entries in docs/evidence/test-run.json are carried and marked.
 Request to integration: test-merge claude/aura-catalog-b-isn9ws at its head and run the Chromium phases, including tests/ventures.e2e.ts, tests/industry.e2e.ts, plain-language.e2e.ts and layout-sweep.e2e.ts (new pages /ventures and new careers sections).
+
+### Batch 2: research records, grants, learning tools, course tutor, credential checks
+
+- **Rows to Tested:** CR-024 research milestones, CR-036 research data, CR-037 publications (db/218–220, app/research/[id]), CR-034 research grants (db/221, app/growth), CR-025 credential verification (db/228, app/certificates/verification), PL-009 concept maps (db/222), PL-012 learning suggestions (db/224), PL-013 learning recovery (db/225).
+- **Partially implemented, honestly:**
+  - PL-001 course questions and PL-002 explanations (db/226): cited passages from materials the asker can open now, and teacher-written explanations, work without a model; written answers need an approved model and are tested with a fixture model only.
+  - PL-003 guided questions (db/227): Tested with a qualifier, because key points are checked by phrase matching, not meaning.
+  - PL-010 knowledge hub (db/223): Tested with a qualifier; the prior prototype was not evaluated.
+  - PL-016 agent studio: a read-only view for the office and principal. A per-college switch needs an enforced check in lib/aura/catalog/runtime.ts (runAgent/catalogFor); not built.
+- **Who decides:** supervising teachers sign off research milestones; the office records grant decisions from funders and credential-check outcomes ("authentic" is refused while any check is flagged); certificate fingerprints are written by a database trigger at issue and the app role can only read them.
+- **Observed:** fresh local PostgreSQL in CI order at f409744: migrate ×2 + seed, lint, typecheck and build passed; 335/335 PostgreSQL and unit tests. Migration 229 unused.
+- **Not run:** Chromium (download blocked here). tests/research-records.e2e.ts, tests/research-grants.e2e.ts, tests/learning-tools.e2e.ts, tests/course-tutor.e2e.ts and tests/credential-verification.e2e.ts are written without `// covers:` and have not run; the new pages /research/[id], /learning/concepts, /learning/hub, /learning/suggestions, /learning/recovery, /aura/tutor, /aura/studio and /certificates/verification have only been typechecked, linted and built.
+Request to integration: test-merge claude/aura-catalog-b-isn9ws at its head and run the Chromium phases, including the five e2e files above, plain-language.e2e.ts and layout-sweep.e2e.ts.
