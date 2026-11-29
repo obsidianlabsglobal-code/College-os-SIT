@@ -1083,3 +1083,29 @@ Claimed by cc (helper b): LE-010 (milestones under institutional priorities), LE
 Claimed by cc (helper b): DH-019 (equipment maintenance schedule)
 Claimed by cc (helper b): DH-024 (department accreditation evidence traced to records), LE-017 (principal review of evidence and provenance)
 Claimed by cc (helper b): LE-013 (industry agreements with owned responsibilities)
+
+### Helper b (HOD and leadership), cc/batch-b, migrations 112–115
+Rows done:
+- LE-010 → Tested;
+- LE-011 → Tested, partial: there is no separately approved plan document;
+- DH-019 → Tested;
+- DH-024 → Tested;
+- LE-017 → Tested, partial: criteria are free text;
+- LE-013 → Tested, partial: no document upload or renewal reminders.
+
+Observed node test runs, against a local PostgreSQL on 55442:
+- new suites: tests/improvement-milestones.test.ts 1/1, tests/equipment-maintenance.test.ts 1/1, tests/accreditation.test.ts 1/1, tests/partnerships.test.ts 1/1;
+- regression: tests/exams-improvement.test.ts 5/5 and tests/campus-operations.test.ts 4/4;
+- full `tests/*.test.ts`: 219/220. The one failure is tests/transport-parked.test.ts, which does not load scripts/environment and so fails the database-target check. It is not touched by this batch.
+
+E2E specs written but not run here, because port 3000 is shared: tests/improvement-milestones.e2e.ts, tests/equipment-maintenance.e2e.ts, tests/accreditation.e2e.ts (390/1366/1920), tests/partnerships.e2e.ts.
+
+Skipped, with reasons:
+- DH-027 and LE-020: need model calls.
+- LE-016: transport.
+- DH-016: overlaps the FC-025 development-planning claim in lib/faculty-records.ts.
+- DH-009: scheme-specific minimums would differ from the student eligibility rule (SA-007) that other lanes own.
+- DH-020: CLUBVERSE branch and scoped club grants.
+- DH-026: depends on INV-009, which is not built.
+- LE-006: no authorized finance source.
+- DH-013, DH-018, DH-021, LE-003 and LE-018: lower pilot value in the time available.
