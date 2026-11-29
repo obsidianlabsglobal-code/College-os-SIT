@@ -1,5 +1,6 @@
 // covers: CR-007, CR-008, CR-009, CR-010
 import "../scripts/environment";
+import { browserIdentity } from "./browser-identity";
 import { expect,test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
@@ -18,6 +19,7 @@ test("a student finds the research directory and verifies a hackathon team size 
         ($1,$3,'research',$7,'Fictional','Published research program','https://example.org',current_date+9,$5,NULL,NULL,NULL),
         ($1,$4,'fellowship',$8,'Fictional','Official requirements','https://example.org',current_date+9,$5,NULL,NULL,'Fictional stipend, travel excluded.')`,
       [institution,hack,research,fellow,reviewer.id,`Fictional hackathon ${tag}`,`Fictional research ${tag}`,`Fictional fellowship ${tag}`]);
+    await page.setExtraHTTPHeaders(browserIdentity());
     await page.setViewportSize({width:390,height:844});
     await page.goto("/login");
     await page.getByLabel("Email").fill(demoEmail("student"));

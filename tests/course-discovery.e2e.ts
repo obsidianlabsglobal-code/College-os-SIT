@@ -1,5 +1,6 @@
 // covers: CR-003, CR-004
 import "../scripts/environment";
+import { browserIdentity } from "./browser-identity";
 import { expect,test,type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
@@ -17,8 +18,8 @@ async function open(page:Page,role:"student"|"admin") {
 test("the office publishes a verified course and a student finds and compares its prerequisites",async ({browser,baseURL},info) => {
   const title = "Fictional NPTEL listing " + randomUUID().slice(0,8);
   const source = "https://nptel.ac.in/fictional-course-not-a-real-listing";
-  const student = await browser.newPage({baseURL,viewport:{width:390,height:844}});
-  const admin = await browser.newPage({baseURL,viewport:{width:1366,height:768}});
+  const student = await browser.newPage({baseURL,extraHTTPHeaders:browserIdentity(),viewport:{width:390,height:844}});
+  const admin = await browser.newPage({baseURL,extraHTTPHeaders:browserIdentity(),viewport:{width:1366,height:768}});
   const owner = new Client({connectionString:process.env.MIGRATION_DATABASE_URL});
   await owner.connect();
   try {

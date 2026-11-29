@@ -1,5 +1,6 @@
 // covers: CR-020, OP-002, OP-004, OP-014, SP-012
 import "../scripts/environment";
+import { browserIdentity } from "./browser-identity";
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
@@ -83,8 +84,8 @@ test("the office records a lab induction and the student requests access", async
   const db=new Client({connectionString:process.env.MIGRATION_DATABASE_URL});
   await db.connect();
   const room=randomUUID(), lab=`Fictional supervised lab ${room.slice(0,8)}`;
-  const office=await browser.newPage({baseURL,viewport:{width:1366,height:768}});
-  const student=await browser.newPage({baseURL,viewport:{width:390,height:844}});
+  const office=await browser.newPage({baseURL,extraHTTPHeaders:browserIdentity(),viewport:{width:1366,height:768}});
+  const student=await browser.newPage({baseURL,extraHTTPHeaders:browserIdentity(),viewport:{width:390,height:844}});
   try {
     await db.query("INSERT INTO campus_resource (institution_id,id,name,kind,location) VALUES($1,$2,$3,'room','Fictional')",[f.institution,room,lab]);
     await signIn(office,"admin");

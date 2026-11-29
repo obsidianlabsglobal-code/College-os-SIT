@@ -1,5 +1,6 @@
 // covers: CR-011, CR-012
 import "../scripts/environment";
+import { browserIdentity } from "./browser-identity";
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
@@ -19,6 +20,7 @@ test("a student compares a private goal with their own portfolio evidence on mob
       VALUES ($1,$2,$3,'attendance','Fictional attendance record','[]','issued',$4,$4,now(),$5)`,
       [institution,id,student,admin,id.replaceAll("-","").slice(0,12).toUpperCase()]);
     await sql.query("INSERT INTO portfolio_item (institution_id,student_id,source,source_id) VALUES ($1,$2,'certificate',$3)",[institution,student,id]);
+    await page.setExtraHTTPHeaders(browserIdentity());
     await page.setViewportSize({width:390,height:844});
     await page.goto("/login");
     await page.getByLabel("Email").fill(demoEmail("student"));

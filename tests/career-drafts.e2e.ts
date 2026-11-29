@@ -1,5 +1,6 @@
 // covers: CR-013, CR-014, CR-015
 import "../scripts/environment";
+import { browserIdentity } from "./browser-identity";
 import { expect,test,type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
@@ -19,8 +20,8 @@ test("a student saves private materials and revokes a teacher’s portfolio link
   const institution=fixtures.institution;
   const listing=randomUUID(),certificate=randomUUID();
   const tag=listing.slice(0,8);
-  const student=await browser.newPage({baseURL,viewport:{width:390,height:844}});
-  const faculty=await browser.newPage({baseURL,viewport:{width:1366,height:768}});
+  const student=await browser.newPage({baseURL,extraHTTPHeaders:browserIdentity(),viewport:{width:390,height:844}});
+  const faculty=await browser.newPage({baseURL,extraHTTPHeaders:browserIdentity(),viewport:{width:1366,height:768}});
   const {rows: users}=await db.query<{id:string;email:string}>('SELECT id,email FROM "user" WHERE email=ANY($1)',[[demoEmail("student"),demoEmail("admin")]]);
   const owner=users.find(row=>row.email===demoEmail("student"))!.id;
   const reviewer=users.find(row=>row.email===demoEmail("admin"))!.id;

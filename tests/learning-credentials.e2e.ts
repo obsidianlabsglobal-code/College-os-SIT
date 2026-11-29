@@ -1,5 +1,6 @@
 // covers: CR-028
 import "../scripts/environment";
+import { browserIdentity } from "./browser-identity";
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
@@ -18,8 +19,8 @@ test("a student submits an external credential and sees the office decision",asy
   const owner = new Client({connectionString:process.env.MIGRATION_DATABASE_URL});
   await owner.connect();
   const name = "Fictional signal processing credential " + randomUUID().slice(0,8);
-  const student = await browser.newPage({baseURL,viewport:{width:390,height:844}});
-  const admin = await browser.newPage({baseURL,viewport:{width:1366,height:768}});
+  const student = await browser.newPage({baseURL,extraHTTPHeaders:browserIdentity(),viewport:{width:390,height:844}});
+  const admin = await browser.newPage({baseURL,extraHTTPHeaders:browserIdentity(),viewport:{width:1366,height:768}});
   try {
     await careers(student,"student");
     const credentials = student.getByRole("region",{name:"My learning credentials"});
