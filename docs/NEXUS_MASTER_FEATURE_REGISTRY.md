@@ -430,14 +430,14 @@ Students, placement and research offices, opted-in mentors, approved alumni and 
 | --- | --- | --- | --- | --- |
 | CR-001 | Internship search | Discover active verified internships. | Tested | Staff-reviewed directory, lib/opportunities.ts and tests/opportunities.*. Eligibility is displayed for manual review. |
 | CR-002 | Jobs and placement opportunities | Search roles and approved placement drives. | Tested | db/032, lib/careers.ts, lib/opportunities.ts, app/careers, app/opportunities; tests/careers.test.ts, tests/careers.e2e.ts |
-| CR-003 | Course discovery | Compare relevant courses with prerequisites and source links. | Proposed | F |
-| CR-004 | NPTEL and SWAYAM discovery | Discover verified listings through permitted interfaces. | Proposed | F |
+| CR-003 | Course discovery | Compare relevant courses with prerequisites and source links. | Tested (verified course directory with prerequisites) | docs/evidence/career-opportunities-20261129 |
+| CR-004 | NPTEL and SWAYAM discovery | Discover verified listings through permitted interfaces. | Tested (office-verified official links) | docs/evidence/career-opportunities-20261129 |
 | CR-005 | Scholarships | Find applicable funding and application deadlines. | Tested | Staff-reviewed directory, lib/opportunities.ts and tests/opportunities.*. Eligibility is displayed for manual review. |
 | CR-006 | Competitions | Compare verified competition requirements. | Tested | Staff-reviewed directory, lib/opportunities.ts and tests/opportunities.*. Eligibility is displayed for manual review. |
-| CR-007 | Hackathons | Find challenges, deadlines and team eligibility. | Tested (verified listings; no team eligibility) | db/032, lib/careers.ts, lib/opportunities.ts, app/careers, app/opportunities; tests/careers.test.ts, tests/careers.e2e.ts |
-| CR-008 | Research opportunities | Find approved programs and openings. | Tested (verified research listings) | db/032, lib/careers.ts, lib/opportunities.ts, app/careers, app/opportunities; tests/careers.test.ts, tests/careers.e2e.ts |
-| CR-009 | Fellowships | Compare eligibility and funding terms. | Tested (verified listings; funding terms in the eligibility text) | db/032, lib/careers.ts, lib/opportunities.ts, app/careers, app/opportunities; tests/careers.test.ts, tests/careers.e2e.ts |
-| CR-010 | Eligibility matching | Explain requirements met, missing evidence and correction paths. | Tested (department enrolment requirement with a correction path) | db/032, lib/careers.ts, lib/opportunities.ts, app/careers, app/opportunities; tests/careers.test.ts, tests/careers.e2e.ts |
+| CR-007 | Hackathons | Find challenges, deadlines and team eligibility. | Tested (published team requirements and applicant declaration) | docs/evidence/career-opportunities-20261129 |
+| CR-008 | Research opportunities | Find approved programs and openings. | Tested (eligible openings and verified external research) | docs/evidence/career-opportunities-20261129 |
+| CR-009 | Fellowships | Compare eligibility and funding terms. | Tested (published funding terms) | docs/evidence/career-opportunities-20261129 |
+| CR-010 | Eligibility matching | Explain requirements met, missing evidence and correction paths. | Tested (current department and declared team size) | docs/evidence/career-opportunities-20261129 |
 | CR-011 | Skills and skill gaps | Compare evidenced skills with a selected goal. | Tested (private skill targets and portfolio evidence) | lib, app/careers; docs/evidence/careers-research-20261129 |
 | CR-012 | Career pathways | Map user-selected goals to courses, projects and opportunities. | Tested (text matches in eligible records) | lib, app/careers; docs/evidence/careers-research-20261129 |
 | CR-013 | Résumé preparation | Draft and review a résumé using authorized portfolio data. | Tested (plain-text draft from profile and chosen portfolio records) | db/032, lib/careers.ts, lib/opportunities.ts, app/careers, app/opportunities; tests/careers.test.ts, tests/careers.e2e.ts |

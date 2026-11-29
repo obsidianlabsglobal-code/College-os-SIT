@@ -1082,3 +1082,5 @@ Claimed by codex: CR-009 (verified fellowship funding terms in the existing dire
 Claimed by codex: CR-010 (explain current enrollment and published team size requirements before marking an application submitted).
 
 - Codex verified CR-011, CR-012, CR-028, CR-029 and CR-030 at source `bab488a` from audit `fc796fd`. Migrations 095–098, fresh migrate twice, fictional seed, lint, types, build and dependency audit passed. PostgreSQL/unit 214, focused Chromium 4, full Chromium 90 with 11 configuration skips, and tutor Chromium 1. [Evidence at 390 px and 1366 × 768](evidence/careers-research-20261129/README.md).
+
+- Codex verified CR-003, CR-004 and CR-007–CR-010 on source `0abdaeb`, based on audit `5777258` and Design v2. New migrations 099 and 140. Fresh migrate twice, fictional seed, lint, types, build and dependency audit passed. PostgreSQL/unit 218, Chromium 93 with 11 configuration skips, tutor 1. [Evidence at 390 px and 1366 × 768](evidence/career-opportunities-20261129/README.md).
