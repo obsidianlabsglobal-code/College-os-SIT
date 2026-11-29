@@ -134,3 +134,15 @@ export async function upcomingEvents(scope: Scope, limit = 20) {
           AND cm.account_id=$2 AND cm.state='active'))
       ORDER BY e.starts_at LIMIT $4`, [scope.institution, scope.account, scope.role, limit])).rows;
 }
+
+// One club from officerClubs: the same rule (active club, active eligible membership, unended lead or officer grant,
+// active institution membership) for a chosen club, without the list cap. Null when the caller is not an officer there.
+export async function officerClub(scope: Scope, club: string) {
+  return (await db.query<{ id: string; name: string; timezone: string }>(
+    `SELECT c.id,p.name,i.timezone FROM club c JOIN club_proposal p USING (institution_id,id) JOIN institution i ON i.id=c.institution_id
+     JOIN club_member m ON (m.institution_id,m.club_id,m.account_id)=(c.institution_id,c.id,$2) AND m.state='active'
+     WHERE c.institution_id=$1 AND c.id=$4 AND c.state='active' AND ${activeScope} AND ${activeAudience}
+     AND EXISTS (SELECT 1 FROM club_grant g WHERE (g.institution_id,g.club_id,g.account_id)=(c.institution_id,c.id,$2)
+       AND g.kind IN ('lead','officer') AND g.ended_at IS NULL)`,[scope.institution,scope.account,scope.role,club],
+  )).rows[0] ?? null;
+}
