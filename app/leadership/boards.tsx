@@ -61,7 +61,7 @@ export async function HodBoard({ current }: { current: Scope }) {
         <div><dt>Classes without attendance (7 days)</dt><dd>{unrecorded}</dd></div>
       </dl>
       <p><Link href={`/attendance-exceptions?${workspaceQuery(current)}`}>{exceptions ? `${plural(exceptions, "attendance exception")} to decide` : "Attendance exceptions"}</Link></p>
-      <p><Link href={`/aura/agents?${workspaceQuery(current)}`}>AURA agents</Link></p>
+      <p className="row"><Link href={`/aura/agents?${workspaceQuery(current)}`}>AURA agents</Link><Link href={`/innovation?${workspaceQuery(current)}`}>Innovation lab</Link></p>
     </section>
 
     <section className="panel">
@@ -179,6 +179,7 @@ export async function PrincipalBoard({ current, timezone }: { current: Scope; ti
       <p className={styles.eyebrow}>Institution focus</p>
       <h2 id="principal-focus">{open.length ? `${open.length} escalated ${open.length === 1 ? "request is" : "requests are"} still open` : "No open escalations"}</h2>
       <p className="meta">Escalations come from the service-request rule after 48 hours without review. Decisions stay with the administrative office.</p>
+      <p><Link href={`/innovation?${query}`}>Innovation lab</Link></p>
       {overview.map(row => <dl className={styles.kpis} key={row.name}>
         <div><dt>Departments</dt><dd>{departments.length}</dd></div>
         <div><dt>Students enrolled</dt><dd>{departments.reduce((n, d) => n + d.students, 0)}</dd></div>
@@ -289,6 +290,7 @@ export async function AdminBoard({ current, timezone }: { current: Scope; timezo
         ops?.unassigned ? `${ops.unassigned} without an owner` : null,
         ops?.oldest_open_hours != null ? `oldest waiting ${ops.oldest_open_hours} h` : null].filter(Boolean).join(" · ")}</h2>
       <p className="meta">Current enrollment-letter requests in this institution. Starting review claims an unassigned request for you.</p>
+      <p><Link href={`/innovation?${query}`}>Innovation lab</Link></p>
       <dl className={styles.kpis} aria-label="Enrollment-letter queue">
         <div><dt>Awaiting review</dt><dd>{counts.submitted}</dd></div>
         <div><dt>In review</dt><dd>{counts.in_review}</dd></div>

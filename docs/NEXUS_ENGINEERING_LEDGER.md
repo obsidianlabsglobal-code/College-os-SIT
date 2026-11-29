@@ -1098,3 +1098,8 @@ Claimed by aura-a: AGHD-001, AGHD-002, AGHD-003, AGHD-004, AGHD-005, AGHD-006, A
 - Request to integration: test-merge claude/aura-catalog-a-8qzyw1 at 6f80ef2 (code as tested at 513f839; 6f80ef2 adds docs only) and run the Chromium phase including tests/aura-agents.e2e.ts. aura-b (claude/aura-catalog-b) will add its leadership/office/community/campus agents to `lib/aura/catalog/index.ts` on top of this runtime.
 - **GitHub CI at e1eca74 (Chromium):** tests/aura-agents.e2e.ts failed: after "Check now" no result appeared. Cause: the run action passed React's hidden `$ACTION_*` form inputs into the agents' strict inputs, which rejected them. Fixed: only an agent's declared fields are passed. A required choice with no options now shows "Nothing to choose yet" and keeps the button off instead of failing. Locally (no browser), all 35 agents with seed data ran through runAgent and their result pages rendered (HTTP 200, Result shown) on the production build; application preparation has no open listing in the seed. academic-day.e2e.ts (16 px overflow at 320 px) fails on the audit base too.
 
+
+## 2026-11-29 — aura-a: research and invention portfolio, faculty research and collaboration
+Claimed by aura-a: INV-001, INV-002, INV-003, INV-004, INV-005, INV-006, INV-007, INV-008, INV-009, INV-010, INV-011, INV-012, INV-013, INV-014, INV-015
+Claimed by aura-a: FC-022, FC-023, FC-024, FC-029
+- Same branch `claude/aura-catalog-a-8qzyw1` (the session may push only there), merged with audit bc3c56d. Migrations 200-209.
