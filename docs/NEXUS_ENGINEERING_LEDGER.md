@@ -1080,9 +1080,17 @@ Claimed by cc: ID-008 (evidence), ID-009 (scheduled end of access)
 Claimed by cc: SA-016 (external exam registration status)
 Claimed by cc: FC-025 (development planning)
 
+## 2026-11-29 — aura-a: AURA catalog runtime (student, faculty, department agents)
+Claimed by aura-a: AGST-001, AGST-002, AGST-003, AGST-004, AGST-005, AGST-006, AGST-007, AGST-008, AGST-009, AGST-010, AGST-011, AGST-012, AGST-013, AGST-014, AGST-015
+Claimed by aura-a: AGFT-001, AGFT-002, AGFT-003, AGFT-004, AGFT-005, AGFT-006, AGFT-007, AGFT-008, AGFT-009, AGFT-010, AGFT-011, AGFT-012
+Claimed by aura-a: AGHD-001, AGHD-002, AGHD-003, AGHD-004, AGHD-005, AGHD-006, AGHD-007, AGHD-008, AGHD-009
+- Branch `claude/aura-catalog-a-8qzyw1` (the session's required name for claude/aura-catalog-a), base audit 09e6963. Migration 180 (aura_agent_run, aura_agent_tool_call).
+- Shared runtime: `lib/aura/catalog/` (types, runtime, one file per area, index). Screens `/aura/agents` and `/aura/agents/[agent]`. Other catalog builders add an area file and list it in `index.ts`.
+
+
 ## 2026-11-29 — aura-b: AURA catalog agents for leadership, administration, community and campus operations
 
-Shared runtime on the existing AURA pattern (no new framework): each agent is a versioned registry entry in `lib/aura/agents/`, its tools wrap existing access-checked domain readers and are logged per call, read-only agents are answered at once, and any write waits for the run owner's confirmation in the same workspace, rechecks access and runs the domain service in the same transaction as the approval and audit (`joinTransaction` in lib/db.ts, opt-in only). Migration 190. Page `/aura/agents`.
+Built on aura-a's shared catalog runtime (`lib/aura/catalog/`, migration 180, `/aura/agents`), so there is one runtime, one run table and one set of screens. aura-b's agent definitions live in `lib/aura/agents/<area>.ts` and join the catalog through `lib/aura/catalog/catalog-b.ts`. An earlier aura-b runtime draft (migration 190, its own page) was dropped before integration.
 Claimed by aura-b: AGEX-001, AGEX-002, AGEX-003, AGEX-004, AGEX-005, AGEX-006, AGEX-007
 Claimed by aura-b: AGOF-001, AGOF-002, AGOF-003, AGOF-004, AGOF-005, AGOF-006, AGOF-007, AGOF-008, AGOF-009, AGOF-010
 Claimed by aura-b: AGCM-001, AGCM-002, AGCM-003, AGCM-004, AGCM-005, AGCM-006, AGCM-007, AGCM-008, AGCM-009, AGCM-010, AGCM-011, AGCM-012, AGCM-013, AGCM-014, AGCM-015

@@ -1,0 +1,94 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Chrome } from "../../../chrome";
+import { PageHeader } from "../../../page-header";
+import { ActionForm } from "../../../forms";
+import { decideAgentAction, runAgentAction } from "../../../actions/aura-agents";
+import { agentRun, agentRuns, findAgent } from "../../../../lib/aura/catalog/runtime";
+import type { AgentField, FieldOption } from "../../../../lib/aura/catalog/types";
+import { account, scope, workspaceQuery } from "../../../../lib/scope";
+
+const states: Record<string, string> = { answered: "Answered", awaiting_confirmation: "Waiting for your confirmation", confirming: "Saving",
+  confirmed: "Saved", cancelled: "Discarded" };
+const time = (value: Date) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(value);
+const link = (href: string, query: string) => {
+  const [path, hash] = href.split("#");
+  return `${path}${path.includes("?") ? "&" : "?"}${query}${hash ? `#${hash}` : ""}`;
+};
+
+function Field({ field, options, value }: { field: AgentField; options: FieldOption[]; value?: string }) {
+  const common = { name: field.name, required: field.required, defaultValue: value };
+  return <label>{field.label}
+    {field.kind === "select" ? <select {...common}>{!field.required && <option value="">Any</option>}{options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
+      : field.kind === "textarea" ? <textarea {...common} maxLength={field.max ?? 1000} />
+      : <input {...common} type={field.kind === "number" ? "number" : field.kind === "date" ? "date" : "text"} maxLength={field.kind === "text" ? field.max ?? 200 : undefined} />}
+    {field.help && <span className="meta">{field.help}</span>}
+  </label>;
+}
+
+export default async function AgentPage({ params, searchParams }: { params: Promise<{ agent: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
+  const [{ agent: key }, search, user] = await Promise.all([params, searchParams, account()]);
+  const current = await scope(search.institution, search.role);
+  const agent = findAgent(key, current.role);
+  if (!agent) notFound();
+  const query = workspaceQuery(current);
+  const [options, run, history] = await Promise.all([agent.options?.(current) ?? {}, search.run ? agentRun(current, search.run) : null, agentRuns(current, agent.id, 5)]);
+  const context = { institution: current.institution, role: current.role };
+  const input = (run?.input ?? {}) as Record<string, unknown>;
+  return <Chrome user={user} current={current} section="/aura">
+    <PageHeader title={agent.label} parent={{ href: `/aura/agents?${query}`, label: "AURA agents" }} context={agent.purpose} />
+    <section className="panel stack" aria-labelledby="agent-form">
+      <h2 id="agent-form">{agent.fields.length ? "What should it look at" : "Run this agent"}</h2>
+      <ActionForm action={runAgentAction} context={context} label={agent.commit ? "Prepare" : "Check now"}>
+        <input type="hidden" name="agent" value={agent.key} />
+        {agent.fields.map(field => <Field key={field.name} field={field} value={input[field.name] === undefined ? undefined : String(input[field.name])}
+          options={field.options ?? (field.optionsFrom ? (options as Record<string, FieldOption[]>)[field.optionsFrom] ?? [] : [])} />)}
+      </ActionForm>
+      <p className="meta">Reads: {agent.tools.map(tool => tool.permission).join(" · ")}</p>
+    </section>
+    {search.run && !run && <section className="panel" id="result"><p>This result is unavailable in this workspace.</p></section>}
+    {run && <section className="stack" id="result" aria-labelledby="result-title">
+      <div className="panel stack">
+        <h2 id="result-title">Result</h2>
+        <p><span className="tag">{states[run.state] ?? run.state}</span> <span className="meta">Checked {time(run.created_at)} · {run.tool_calls} record lookups · {run.model_calls ? `${run.model_calls} AI model call` : "No AI model used"}</span></p>
+        {run.preview ? <p className="work-count">{run.preview.summary}</p> : <p>This result is older than 30 minutes, so its records are no longer shown. Run the agent again for current records.</p>}
+        {run.state === "confirmed" && run.result_href && <p><Link className="button secondary" href={link(run.result_href, query)}>Open what was saved</Link></p>}
+      </div>
+      {run.preview?.needsModel && <div className="panel"><p><span className="tag tag-attention">Needs an approved AI model</span></p><p>{run.preview.needsModel}</p></div>}
+      {run.preview?.generated && <div className="panel stack" aria-label="Written by the AI model">
+        <h3>Written by the AI model from the sources below</h3>
+        <p className="prose-text">{run.preview.generated.text}</p>
+        <p className="meta">Based on: {run.preview.generated.citations.join(", ")}</p>
+      </div>}
+      {run.preview?.sections.map((section, index) => <div key={index} className="panel stack">
+        <h3>{section.heading}</h3>
+        {section.items.length ? <ul className="items">{section.items.map((item, itemIndex) => <li key={itemIndex}>
+          <strong>{item.href ? <Link href={link(item.href, query)}>{item.title}</Link> : item.title}</strong>
+          <div>{item.detail}</div>
+          <div className="meta">Source: {item.source}</div>
+        </li>)}</ul> : <p className="meta">{section.empty ?? "Nothing to show."}</p>}
+      </div>)}
+      {run.draft && run.state === "awaiting_confirmation" && <div className="panel stack" aria-labelledby="draft-title">
+        <h3 id="draft-title">Draft {run.draft.label.toLowerCase()}</h3>
+        <p className="meta">{run.draft.target}. Nothing is saved until you confirm.</p>
+        <ActionForm action={decideAgentAction} context={context} operation="confirm" label="Confirm and save"
+          confirmation={`Save this ${run.draft.label.toLowerCase()}? ${run.draft.target}.`} confirmationTitle="Save this draft" confirmationLabel="Save">
+          <input type="hidden" name="run" value={run.id} />
+          {Object.entries(run.draft.fields).map(([name, value]) => typeof value === "string"
+            ? <label key={name}>{run.draft!.fieldLabels?.[name] ?? name}<textarea name={`draft.${name}`} defaultValue={value} maxLength={8000} rows={Math.min(12, Math.max(3, Math.ceil(value.length / 70)))} /></label>
+            : <p key={name}><strong>{run.draft!.fieldLabels?.[name] ?? name}:</strong> {String(value ?? "None")}</p>)}
+        </ActionForm>
+        <ActionForm action={decideAgentAction} context={context} operation="cancel" label="Discard draft" secondary>
+          <input type="hidden" name="run" value={run.id} />
+        </ActionForm>
+      </div>}
+    </section>}
+    {history.length > 0 && <section className="panel stack" aria-labelledby="history-title">
+      <h2 id="history-title">Your recent runs</h2>
+      <ul className="items">{history.map(item => <li key={item.id}>
+        <Link href={`/aura/agents/${agent.key}?${query}&run=${item.id}#result`}>{time(item.created_at)}</Link> · {states[item.state] ?? item.state}
+        {item.state === "confirmed" && item.result_href && <> · <Link href={link(item.result_href, query)}>Open saved record</Link></>}
+      </li>)}</ul>
+    </section>}
+  </Chrome>;
+}

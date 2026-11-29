@@ -2,6 +2,8 @@ import type { PoolClient } from "pg";
 import { z } from "zod";
 import type { Role, Scope } from "../../scope";
 
+// aura-b's catalog agent definitions. They run on the shared catalog runtime in lib/aura/catalog (one run table, one
+// set of screens) through lib/aura/catalog/catalog-b.ts, which adapts each entry to that runtime's CatalogAgent.
 // A catalog agent is a versioned registry entry on the existing AURA runtime, not a framework of its own. It declares
 // who may use it, a strict input schema, the read tools it may call (each wrapping an existing access-checked domain
 // reader) and, optionally, one write that only runs after the run owner confirms the exact preview.
@@ -72,6 +74,8 @@ export type AgentWrite<I> = {
    * through the domain service, write, and return the persistent record it created.
    */
   run: (scope: Scope, input: I, preview: AgentPreview, client: PoolClient) => Promise<{ kind: string; ref: string }>;
+  /** In-app path (no workspace query) where the owner opens what was saved. Defaults to the agent's own page. */
+  resultHref?: (ref: string, input: I) => string;
 };
 
 export type CatalogAgent<I extends Record<string, unknown> = Record<string, unknown>> = {
