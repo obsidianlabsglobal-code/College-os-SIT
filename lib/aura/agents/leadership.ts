@@ -507,7 +507,7 @@ export const leadershipFollowUp = defineAgent({
     };
   },
   write: {
-    action: "save_follow_up_task", label: "Save follow-up task", domainService: "createAction",
+    action: "save_follow_up_task", label: "Save follow-up task", domainService: "createAction", resultHref: () => "/improvement",
     effect: "Saves one open improvement action owned by you to track these reminders; nothing is sent, and each owner still updates and closes their own work.",
     async run(scope, input, preview) {
       if (!preview.draft) throw new WorkflowError("Nothing is waiting for follow-up.");
