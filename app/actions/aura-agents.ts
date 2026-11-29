@@ -22,8 +22,11 @@ export async function runAgentAction(_state: ActionState, form: FormData): Promi
   const key = String(form.get("agent") ?? "");
   let run: string;
   try {
-    if (!findAgent(key, actor.role)) return { error: "This AURA agent is unavailable in this workspace." };
-    const fields = Object.fromEntries([...form].filter(([name, value]) => !reserved.has(name) && typeof value === "string"));
+    const agent = findAgent(key, actor.role);
+    if (!agent) return { error: "This AURA agent is unavailable in this workspace." };
+    // Only the agent's declared fields are passed on; framework fields (such as React's $ACTION_ inputs) never reach its strict input.
+    const declared = new Set(agent.fields.map(field => field.name));
+    const fields = Object.fromEntries([...form].filter(([name, value]) => declared.has(name) && !reserved.has(name) && typeof value === "string"));
     run = await runAgent(actor, key, fields);
   } catch (error) {
     return failure(error, "Check the details you entered.");
@@ -39,7 +42,7 @@ export async function decideAgentAction(_state: ActionState, form: FormData): Pr
   try {
     const run = z.uuid().parse(form.get("run"));
     if (operation === "confirm") {
-      const edits = Object.fromEntries([...form].filter(([name, value]) => name.startsWith("draft.") && typeof value === "string")
+      const edits = Object.fromEntries([...form].filter(([name, value]) => /^draft\.[A-Za-z][A-Za-z0-9]*$/.test(name) && typeof value === "string")
         .map(([name, value]) => [name.slice(6), String(value)]));
       const saved = await decideAgentRun(actor, run, "confirmed", edits);
       message = saved && "message" in saved ? String(saved.message) : "Saved.";

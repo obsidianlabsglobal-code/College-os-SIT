@@ -35,14 +35,17 @@ export default async function AgentPage({ params, searchParams }: { params: Prom
   const [options, run, history] = await Promise.all([agent.options?.(current) ?? {}, search.run ? agentRun(current, search.run) : null, agentRuns(current, agent.id, 5)]);
   const context = { institution: current.institution, role: current.role };
   const input = (run?.input ?? {}) as Record<string, unknown>;
+  const choices = (field: AgentField) => field.options ?? (field.optionsFrom ? (options as Record<string, FieldOption[]>)[field.optionsFrom] ?? [] : []);
+  const empty = agent.fields.filter(field => field.kind === "select" && field.required && !choices(field).length);
   return <Chrome user={user} current={current} section={current.role === "student" || current.role === "faculty" ? "/aura" : "/aura/agents"}>
     <PageHeader title={agent.label} parent={{ href: `/aura/agents?${query}`, label: "AURA agents" }} context={agent.purpose} />
     <section className="panel stack" aria-labelledby="agent-form">
       <h2 id="agent-form">{agent.fields.length ? "What should it look at" : "Run this agent"}</h2>
-      <ActionForm action={runAgentAction} context={context} label={agent.commit ? "Prepare" : "Check now"}>
+      {empty.length > 0 && <p className="meta" role="note">Nothing to choose yet for {empty.map(field => field.label.toLowerCase()).join(" and ")}. This agent can run once there is one.</p>}
+      <ActionForm action={runAgentAction} context={context} label={agent.commit ? "Prepare" : "Check now"} submissionDisabled={empty.length > 0}>
         <input type="hidden" name="agent" value={agent.key} />
         {agent.fields.map(field => <Field key={field.name} field={field} value={input[field.name] === undefined ? undefined : String(input[field.name])}
-          options={field.options ?? (field.optionsFrom ? (options as Record<string, FieldOption[]>)[field.optionsFrom] ?? [] : [])} />)}
+          options={choices(field)} />)}
       </ActionForm>
       <p className="meta">Reads: {agent.tools.map(tool => tool.permission).join(" · ")}</p>
     </section>
