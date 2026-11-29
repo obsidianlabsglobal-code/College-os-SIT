@@ -180,7 +180,7 @@ HODs and explicitly delegated coordinators need department-scoped oversight. Sel
 | DH-021 | Sports and activity oversight | Review assigned activities within delegated scope. | Tested (read-only overview of the department's teams) | lib/sports.ts, app/sports; tests/sports.test.ts |
 | DH-022 | Department approvals | Review and record a department decision with reason. | Tested | lib/course-delivery.ts, app/courses/[id], app/leadership/boards.tsx; tests/course-delivery.test.ts, tests/course-delivery.e2e.ts |
 | DH-023 | Department service requests | Route requests to accountable staff and track resolution. | Tested | db/025, lib/cases.ts, app/cases; tests/policies-cases.test.ts, tests/policies-cases.e2e.ts |
-| DH-024 | Accreditation evidence | Trace approved evidence back to records. | Proposed | F |
+| DH-024 | Accreditation evidence | Trace approved evidence back to records. | Tested | db/114, lib/accreditation.ts, app/accreditation, app/actions/leadership.ts (HOD cites one approved course outcome, verified development record, approved research project or completed improvement action of their department; the principal approves or returns with a reason; the cited record, its verifier and whether it is still approved are re-read on every view); tests/accreditation.test.ts, tests/accreditation.e2e.ts |
 | DH-025 | Improvement tracking | Assign, measure and close department improvement actions. | Tested | db/023, lib/improvement.ts, app/improvement; tests/exams-improvement.test.ts, tests/exams-improvement.e2e.ts |
 | DH-026 | Institutional Dependency Graph | Inspect verified dependencies affecting the department; see INV-009. | Proposed | F |
 | DH-027 | HOD AURA assistant | Request a source-linked department briefing. | Proposed | F |
@@ -207,7 +207,7 @@ Principal and authorized leaders need defensible institution-level decisions. Re
 | LE-014 | Placement performance | Review verified and appropriately aggregated outcomes. | Tested | db/032, lib/careers.ts placementOutcomes, app/careers; tests/careers.test.ts, tests/careers.e2e.ts |
 | LE-015 | Campus operations | Inspect critical issues and verified resolutions. | Tested | lib/reporting.ts campusOperations, app/leadership/boards.tsx; tests/growth-operations.test.ts, tests/growth-operations.e2e.ts |
 | LE-016 | Transport oversight | Review authorized aggregate service health. | Proposed | F |
-| LE-017 | Accreditation evidence | Review approved evidence and provenance for applicable criteria. | Proposed | F |
+| LE-017 | Accreditation evidence | Review approved evidence and provenance for applicable criteria. | Tested (principal reviews and decides evidence grouped by criterion with the cited record and verifier; criteria are free text, no approved criteria catalogue) | db/114, lib/accreditation.ts, app/accreditation; tests/accreditation.test.ts, tests/accreditation.e2e.ts |
 | LE-018 | Decision simulation | Compare proposed changes under explicit assumptions. | Tested (attendance-minimum scenarios on current records; other decisions not modelled) | lib/department.ts thresholdScenario, app/decisions; tests/meetings-portfolio.test.ts, tests/meetings-portfolio.e2e.ts |
 | LE-019 | Executive reports | Trace summary claims to approved records and time windows. | Tested | lib/exports.ts executiveReport, app/records/export; tests/course-delivery.test.ts, tests/course-delivery.e2e.ts, tests/work-closing.test.ts, tests/work-closing.e2e.ts |
 | LE-020 | Leadership AURA | Prepare authorized briefings and decision-support drafts. | Proposed | F |
