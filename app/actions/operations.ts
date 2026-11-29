@@ -3,21 +3,25 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
-import { addHolding, endorseBooking, moveEquipment, cancelBooking, cancelHold, decideBooking, issueLoan, placeHold, renewLoan, requestBooking, returnLoan } from "../../lib/operations";
+import { addHolding, endorseBooking, setRoomDetails, moveEquipment, cancelBooking, cancelHold, decideBooking, issueLoan, placeHold, renewLoan, requestBooking, returnLoan } from "../../lib/operations";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
 
 const messages: Record<string, string> = { book: "Booking requested from the office.", decide: "Decision recorded.", cancel: "Booking cancelled.",
   holding: "Added to the library.", issue: "Loan issued.", return: "Return recorded.",
-  hold: "You are on the waiting list.", unhold: "Hold cancelled.", renew: "Loan renewed for 14 days.", move: "New location recorded.", endorse: "Recorded for the office." };
+  hold: "You are on the waiting list.", unhold: "Hold cancelled.", renew: "Loan renewed for 14 days.", move: "New location recorded.", endorse: "Recorded for the office.",
+  "room-details": "Room details saved." };
 
 export async function operationsAction(_state: ActionState, form: FormData): Promise<ActionState> {
   const current = await scope(form.get("institution"), form.get("role"));
   const operation = String(form.get("operation"));
   const value = (name: string) => form.get(name) || undefined;
   try {
-    if (operation === "book") await requestBooking(current, { room: value("room"), purpose: value("purpose"), supervisor: value("supervisor"), start: value("start"), minutes: value("minutes") });
-    else if (operation === "decide") await decideBooking(current, { booking: value("booking"), decision: value("decision"), reason: value("reason") });
+    if (operation === "book") await requestBooking(current, { room: value("room"), purpose: value("purpose"), supervisor: value("supervisor"), start: value("start"), minutes: value("minutes"),
+      attendance: value("attendance") });
+    else if (operation === "decide") await decideBooking(current, { booking: value("booking"), decision: value("decision"), reason: value("reason"),
+      room: value("decision") === "approved" ? value("room") : undefined });
+    else if (operation === "room-details") await setRoomDetails(current, { room: value("room"), capacity: value("capacity"), type: value("type") });
     else if (operation === "cancel") await cancelBooking(current, value("booking"));
     else if (operation === "holding") await addHolding(current, { title: value("title"), author: value("author"), copies: value("copies") });
     else if (operation === "issue") await issueLoan(current, { item: value("item")?.toString().split(":")[1], kind: value("item")?.toString().split(":")[0], borrower: value("borrower"), due: value("due") });

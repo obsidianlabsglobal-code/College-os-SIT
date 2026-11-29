@@ -21,20 +21,21 @@ const slotInput = { start: z.iso.datetime({ local: true }), minutes: z.coerce.nu
 const range = (start: string, minutes: number) => `[${start}+05:30,${new Date(new Date(`${start}+05:30`).getTime() + minutes * 60000).toISOString()})`;
 
 export type Booking = { id: string; room: string; requester: string; supervisor: string | null; purpose: string; starts_at: Date; ends_at: Date; state: string; reason: string | null; mine: boolean;
-  supervising: boolean; awaiting_supervisor: boolean; endorse_reason: string | null; revision: number };
+  supervising: boolean; awaiting_supervisor: boolean; endorse_reason: string | null; revision: number; expected_attendance: number | null; requested_room: string | null };
 /** The requester sees their own bookings; the office sees all. Others never see private purposes. */
 export async function bookings(scope: Scope) {
   return (await db.query<Booking>(`SELECT b.id,r.name AS room,ru.name AS requester,su.name AS supervisor,b.purpose,lower(b.slot) AS starts_at,upper(b.slot) AS ends_at,
       b.state,b.reason,b.requester_id=$2 AS mine,b.supervisor_id=$2 AS supervising,(b.supervisor_id IS NOT NULL AND b.endorsed_by IS NULL) AS awaiting_supervisor,
-      b.endorse_reason,b.revision
+      b.endorse_reason,b.revision,b.expected_attendance,asked.name AS requested_room
     FROM facility_booking b JOIN campus_resource r ON (r.institution_id,r.id)=(b.institution_id,b.resource_id) JOIN "user" ru ON ru.id=b.requester_id
-    LEFT JOIN "user" su ON su.id=b.supervisor_id
+    LEFT JOIN "user" su ON su.id=b.supervisor_id LEFT JOIN campus_resource asked ON (asked.institution_id,asked.id)=(b.institution_id,b.requested_resource_id)
     WHERE b.institution_id=$1 AND (b.requester_id=$2 OR $3='admin' OR b.supervisor_id=$2)
       AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)
     ORDER BY (b.state='requested') DESC,lower(b.slot) LIMIT 100`, [scope.institution, scope.account, scope.role])).rows;
 }
 
-const bookingInput = z.object({ room: z.uuid(), purpose: z.string().trim().min(1).max(300), supervisor: z.string().max(100).optional(), ...slotInput });
+const bookingInput = z.object({ room: z.uuid(), purpose: z.string().trim().min(1).max(300), supervisor: z.string().max(100).optional(),
+  attendance: z.coerce.number().int().min(1).max(5000).optional(), ...slotInput });
 /** OP-002: a student must name a current teacher as supervisor; staff book for themselves. */
 export function requestBooking(scope: Scope, raw: unknown) {
   const input = bookingInput.parse(raw);
@@ -48,42 +49,89 @@ export function requestBooking(scope: Scope, raw: unknown) {
     }
     const { rowCount } = await client.query("SELECT 1 FROM campus_resource WHERE institution_id=$1 AND id=$2 AND kind='room'", [scope.institution, input.room]);
     if (!rowCount) throw new WorkflowError("Choose a room or lab.");
-    const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO facility_booking (institution_id,resource_id,requester_id,supervisor_id,purpose,slot)
-      VALUES ($1,$2,$3,$4,$5,$6::tstzrange) RETURNING id`, [scope.institution, input.room, scope.account, scope.role === "student" ? input.supervisor : null, input.purpose, slot]);
+    const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO facility_booking (institution_id,resource_id,requester_id,supervisor_id,purpose,slot,expected_attendance)
+      VALUES ($1,$2,$3,$4,$5,$6::tstzrange,$7) RETURNING id`, [scope.institution, input.room, scope.account, scope.role === "student" ? input.supervisor : null, input.purpose, slot,
+      input.attendance ?? null]);
     await audit(client, scope, row.id, "booking.requested");
     return row.id;
   });
 }
 
-/** OP-014: the office approves (no clash with approved bookings or published classes) or declines, with a reason. */
+// OP-009: the allocation policy for a room request `b` (asked for room `asked`) and a candidate room `r`: the same type as the room
+// asked for (where it has one), recorded seats for everyone expected, and free of classes, other approved bookings and confirmed
+// events in the slot. A request without an expected number of people needs no seat count.
+const policy = {
+  seats: "(b.expected_attendance IS NULL OR (r.capacity IS NOT NULL AND r.capacity >= b.expected_attendance))",
+  type: "(asked.room_type IS NULL OR r.room_type = asked.room_type)",
+  classes: `NOT EXISTS (SELECT 1 FROM class_session s WHERE s.institution_id=b.institution_id AND s.room_id=r.id AND s.state IN ('published','conducted') AND s.slot && b.slot)`,
+  events: `NOT EXISTS (SELECT 1 FROM resource_booking e WHERE e.institution_id=b.institution_id AND e.resource_id=r.id AND e.state='confirmed' AND e.slot && b.slot)`,
+  bookings: `NOT EXISTS (SELECT 1 FROM facility_booking o WHERE o.institution_id=b.institution_id AND o.resource_id=r.id AND o.state='approved' AND o.id<>b.id AND o.slot && b.slot)`,
+};
+const fits = Object.values(policy).join(" AND ");
+const policyFrom = `FROM facility_booking b JOIN campus_resource asked ON (asked.institution_id,asked.id)=(b.institution_id,b.resource_id)`;
+
+export type RoomOption = { booking: string; id: string; name: string; location: string; capacity: number | null; room_type: string | null; requested: boolean };
+/** OP-009: for each waiting request the office can decide, up to six rooms that satisfy the policy, the requested room first, then
+ * the smallest that seats everyone. */
+export async function allocationOptions(scope: Scope) {
+  if (scope.role !== "admin") return [];
+  return (await db.query<RoomOption>(`SELECT b.id AS booking,r.id,r.name,r.location,r.capacity,r.room_type,r.id=b.resource_id AS requested
+    ${policyFrom} CROSS JOIN LATERAL (SELECT r.* FROM campus_resource r WHERE r.institution_id=b.institution_id AND r.kind='room' AND ${fits}
+      ORDER BY (r.id=b.resource_id) DESC,r.capacity NULLS LAST,r.name,r.id LIMIT 6) r
+    WHERE b.institution_id=$1 AND b.state='requested' AND lower(b.slot) > clock_timestamp()
+      AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='admin' AND m.ended_at IS NULL)
+    ORDER BY b.id,(r.id=b.resource_id) DESC,r.capacity NULLS LAST,r.name`, [scope.institution, scope.account])).rows;
+}
+
+/** OP-014 / OP-009: the office approves or declines with a reason. Approval may assign another room; whichever room is approved
+ * must satisfy the allocation policy, checked here under the room lock that class publication also takes. */
 export function decideBooking(scope: Scope, raw: unknown) {
-  const input = z.object({ booking: z.uuid(), decision: z.enum(["approved", "declined"]), reason: z.string().trim().min(1).max(500) }).parse(raw);
+  const input = z.object({ booking: z.uuid(), decision: z.enum(["approved", "declined"]), reason: z.string().trim().min(1).max(500), room: z.uuid().optional() }).parse(raw);
   return transaction(async client => {
     await requireAdmin(client, scope);
     const { rows: [b] } = await client.query<{ state: string; resource_id: string; slot: string; future: boolean; awaiting: boolean; revision: number }>(
       `SELECT state,resource_id,slot::text,lower(slot)>clock_timestamp() AS future,(supervisor_id IS NOT NULL AND endorsed_by IS NULL) AS awaiting,revision
        FROM facility_booking WHERE institution_id=$1 AND id=$2 FOR UPDATE`, [scope.institution, input.booking]);
     if (!b || b.state !== "requested") throw new WorkflowError("This request is unavailable or already decided.");
+    const room = input.decision === "approved" ? input.room ?? b.resource_id : b.resource_id;
     if (input.decision === "approved") {
       if (b.awaiting) throw new WorkflowError("The supervising teacher has not endorsed this request yet.");
       if (!b.future) throw new WorkflowError("This slot has already started.");
       // OP-001: the same lock class publication takes, so a class and a booking cannot both claim the room.
-      await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`booking:${scope.institution}:${b.resource_id}`]);
-      const { rowCount } = await client.query(`SELECT 1 FROM class_session WHERE institution_id=$1 AND room_id=$2 AND state IN ('published','conducted') AND slot && $3::tstzrange`,
-        [scope.institution, b.resource_id, b.slot]);
-      if (rowCount) throw new WorkflowError("A class is scheduled in this room at that time.");
-      const { rowCount: event } = await client.query(`SELECT 1 FROM resource_booking WHERE institution_id=$1 AND resource_id=$2 AND state='confirmed' AND slot && $3::tstzrange`,
-        [scope.institution, b.resource_id, b.slot]);
-      if (event) throw new WorkflowError("A confirmed event already holds this room at that time.");
+      await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`booking:${scope.institution}:${room}`]);
+      const { rows: [check] } = await client.query<Record<keyof typeof policy, boolean>>(`SELECT ${Object.entries(policy).map(([name, sql]) => `${sql} AS ${name}`).join(",")}
+        ${policyFrom} JOIN campus_resource r ON r.institution_id=b.institution_id AND r.id=$3 AND r.kind='room' WHERE b.institution_id=$1 AND b.id=$2`,
+      [scope.institution, input.booking, room]);
+      if (!check) throw new WorkflowError("Choose a room or lab of this college.");
+      if (!check.classes) throw new WorkflowError("A class is scheduled in this room at that time.");
+      if (!check.events) throw new WorkflowError("A confirmed event already holds this room at that time.");
+      if (!check.bookings) throw new WorkflowError("Another approved booking already holds this room at that time.");
+      if (!check.type) throw new WorkflowError("Choose a room of the same type as the one requested.");
+      if (!check.seats) throw new WorkflowError("This room does not have recorded seats for everyone expected.");
     }
     try {
-      await client.query("UPDATE facility_booking SET state=$3,decided_by=$4,reason=$5,revision=revision+1 WHERE institution_id=$1 AND id=$2",
-        [scope.institution, input.booking, input.decision, scope.account, input.reason]);
+      await client.query(`UPDATE facility_booking SET state=$3,decided_by=$4,reason=$5,revision=revision+1,
+          requested_resource_id=CASE WHEN $6::uuid<>resource_id THEN resource_id ELSE requested_resource_id END,resource_id=$6
+        WHERE institution_id=$1 AND id=$2`, [scope.institution, input.booking, input.decision, scope.account, input.reason, room]);
     } catch (error) {
       if ((error as { code?: string }).code === "23P01") throw new WorkflowError("Another approved booking already holds this room at that time.");
       throw error;
     }
     await audit(client, scope, input.booking, `booking.${input.decision}`, b.revision + 1);
+    if (room !== b.resource_id) await audit(client, scope, input.booking, "booking.room_assigned", b.revision + 1);
+  });
+}
+
+const roomTypes = ["classroom", "lab", "seminar_hall", "auditorium"] as const;
+/** OP-009: the office records a room's seats and type, which the allocation policy uses. */
+export function setRoomDetails(scope: Scope, raw: unknown) {
+  const input = z.object({ room: z.uuid(), capacity: z.coerce.number().int().min(1).max(5000), type: z.enum(roomTypes) }).parse(raw);
+  return transaction(async client => {
+    await requireAdmin(client, scope);
+    const { rowCount } = await client.query("UPDATE campus_resource SET capacity=$3,room_type=$4 WHERE institution_id=$1 AND id=$2 AND kind='room'",
+      [scope.institution, input.room, input.capacity, input.type]);
+    if (!rowCount) throw unavailable();
+    await audit(client, scope, input.room, "room.details_changed");
   });
 }
 
@@ -289,7 +337,8 @@ export async function loans(scope: Scope) {
  * department heads (who plan and request lab time). Only totals are shown, never who booked or why. */
 export async function roomUse(scope: Scope) {
   if (scope.role !== "admin" && scope.role !== "hod") return [];
-  return (await db.query<{ room: string; class_hours: number; booking_hours: number; requested: number }>(`SELECT * FROM (SELECT r.name AS room,
+  return (await db.query<{ room: string; seats: number | null; room_type: string | null; class_hours: number; booking_hours: number; requested: number }>(`SELECT * FROM (SELECT r.name AS room,
+      r.capacity AS seats,r.room_type,
       coalesce(round((SELECT sum(extract(epoch FROM upper(s.slot)-lower(s.slot)))/3600 FROM class_session s WHERE (s.institution_id,s.room_id)=(r.institution_id,r.id)
         AND s.state IN ('published','conducted') AND s.slot && tstzrange(clock_timestamp(),clock_timestamp()+interval '7 days'))::numeric,1),0)::float8 AS class_hours,
       coalesce(round((SELECT sum(extract(epoch FROM upper(b.slot)-lower(b.slot)))/3600 FROM facility_booking b WHERE (b.institution_id,b.resource_id)=(r.institution_id,r.id)
