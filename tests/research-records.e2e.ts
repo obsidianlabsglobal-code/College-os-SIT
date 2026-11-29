@@ -43,7 +43,9 @@ test("a team member sends an output, records an experiment and a verified contri
     await survey.getByLabel("What you produced").fill("Fictional survey of four sampling points.");
     await survey.getByLabel(/^File/).setInputFiles({ name: "survey.txt", mimeType: "text/plain", buffer: Buffer.from("fictional survey") });
     await survey.getByRole("button", { name: "Send for review" }).click();
-    await expect(survey.getByText("Output sent to the supervisor.")).toBeVisible();
+    // The send form closes once an output waits for review, so the saved output itself is checked.
+    await expect(survey.locator(".tag", { hasText: "Waiting for review" })).toBeVisible();
+    await expect(survey.getByRole("link", { name: "Download survey.txt" })).toBeVisible();
 
     // Student: start an experiment record.
     await student.getByText("Start an experiment record").click();
@@ -71,7 +73,8 @@ test("a team member sends an output, records an experiment and a verified contri
     const review = teacher.getByRole("article", { name: "Fictional site survey" });
     await review.getByLabel("Decision").selectOption("accept");
     await review.getByRole("button", { name: "Record review" }).click();
-    await expect(review.getByText("Review recorded.")).toBeVisible();
+    // The review form closes after the decision; the output now shows it.
+    await expect(review.locator(".tag", { hasText: "Accepted" })).toBeVisible();
     await teacher.reload();
     const experiment = teacher.getByRole("article", { name: "Fictional turbidity test " + tag });
     await experiment.getByText("Edit as a new revision").click();
@@ -82,11 +85,13 @@ test("a team member sends an output, records an experiment and a verified contri
     await teacher.reload();
     await experiment.getByRole("button", { name: "Lock revision 2" }).click();
     await teacher.getByRole("dialog").getByRole("button", { name: "Lock revision" }).click();
-    await expect(experiment.getByText("Revision locked.")).toBeVisible();
+    // Locking removes the edit and lock controls; the record says it is locked.
+    await expect(experiment.locator(".tag", { hasText: "Locked at revision 2" })).toBeVisible();
+    await expect(experiment.getByText("Edit as a new revision")).toHaveCount(0);
     const verify = teacher.getByRole("article", { name: contribution });
     await verify.getByLabel("Decision").selectOption("verify");
     await verify.getByRole("button", { name: "Record review" }).click();
-    await expect(verify.getByText("Review recorded.")).toBeVisible();
+    await expect(verify.locator(".tag", { hasText: "Verified" })).toBeVisible();
 
     // Student: the verified contribution is in the portfolio; withdrawing consent removes it.
     await open(student, "student", "/profile");

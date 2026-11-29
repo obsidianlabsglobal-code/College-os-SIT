@@ -44,7 +44,7 @@ test("a student asks about course materials, reads the teacher's explanation and
     const query = `institution=${f.institution}&role=student`;
     await page.goto(`/aura?${query}`);
     await page.getByRole("link", { name: "Course tutor" }).click();
-    await page.getByLabel("Question").fill("What happens with a null pointer?");
+    await page.getByLabel("Question", { exact: true }).fill("What happens with a null pointer?");
     await page.getByRole("button", { name: "Search my materials" }).click();
     const answer = page.getByRole("region", { name: "Passages that answer your question" }).or(page.locator("#answer"));
     await expect(answer.getByText("dereferencing it crashes the program")).toBeVisible();

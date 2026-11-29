@@ -55,18 +55,19 @@ test("a grant application goes from draft to an awarded decision", async ({ brow
     for (const width of [390, 1366]) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 768 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
-      await expect(item.getByText("₹1,50,000").first()).toBeVisible();
+      await expect(item.getByText("₹1,50,000").filter({ visible: true }).first()).toBeVisible();
       await page.screenshot({ path: info.outputPath(`grant-application-${width}.png`) });
     }
     await item.getByRole("button", { name: "Send to the department head" }).click();
-    await expect(item.getByText("Sent to the department head.")).toBeVisible();
+    // The send form closes once the application leaves the draft state, so its new state is checked.
+    await expect(item.locator(".tag", { hasText: "With the department head" })).toBeVisible();
 
     for (const [alias, button] of [["hod", "Approve and send to the principal"], ["principal", "Approve for the funder"]] as const) {
       await page.context().clearCookies();
       panel = await open(page, alias);
       item = panel.getByRole("article", { name: title });
       await item.getByRole("button", { name: button }).click();
-      await expect(item.getByText("Approval recorded.")).toBeVisible();
+      await expect(item.locator(".tag", { hasText: alias === "hod" ? "With the principal" : "Approved inside the college" })).toBeVisible();
     }
 
     await page.context().clearCookies();
@@ -75,8 +76,7 @@ test("a grant application goes from draft to an awarded decision", async ({ brow
     await item.getByLabel("Amount awarded in whole rupees").fill("120000");
     await item.getByLabel("Funder’s reference or letter").first().fill("Fictional letter " + tag);
     await item.getByRole("button", { name: "Record award" }).click();
-    await expect(item.getByText("Funder's award recorded.")).toBeVisible();
-    await page.reload();
+        await page.reload();
     await expect(item.getByText("Awarded by the funder")).toBeVisible();
     await expect(item.getByText(/Awarded ₹1,20,000/)).toBeVisible();
   } finally {

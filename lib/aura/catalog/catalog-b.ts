@@ -89,8 +89,8 @@ export function adapt(agent: SourceAgent): CatalogAgent {
   const dynamic = agent.fields.filter(field => typeof field.options === "function");
   const fields: AgentField[] = agent.fields.map(field => ({
     name: field.name, label: field.label, required: field.required, max: field.max,
-    kind: field.type === "datetime" ? "text" : field.type,
-    help: field.hint ?? (field.type === "datetime" ? "Date and time, like 2026-12-05T10:00" : field.placeholder),
+    kind: field.type,
+    help: field.hint ?? field.placeholder,
     ...(Array.isArray(field.options) ? { options: field.options } : typeof field.options === "function" ? { optionsFrom: field.name } : {}),
   }));
   return {

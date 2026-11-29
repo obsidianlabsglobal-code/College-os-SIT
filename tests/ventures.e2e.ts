@@ -52,7 +52,7 @@ test("founders record a private idea, apply for incubation, and an inventor file
     await create.getByLabel("Summary").fill("A fictional low-cost soil sensor.");
     await create.getByRole("button", { name: "Save idea privately" }).click();
     const card = ideas.getByRole("article", { name: title });
-    await expect(card.getByText("Private to the founders")).toBeVisible();
+    await expect(card.getByText("Private to the founders", { exact: true })).toBeVisible();
     await expect(card.getByRole("list", { name: "Still needed" })).toBeVisible();
     await card.getByText("Edit the idea and ownership declaration").click();
     await card.getByLabel("Were college labs, equipment or other college resources used?").selectOption("no");

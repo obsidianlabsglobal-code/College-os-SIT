@@ -45,7 +45,7 @@ test("industry briefs, alumni pairings and a consented collaboration from phone 
     await expect(office.getByText("Partner recorded.")).toBeVisible();
     await page.reload();
     await office.getByText("Add a problem brief").click();
-    await office.getByLabel("Partner", { exact: true }).selectOption({ label: partner });
+    await office.locator("select[name=partner]").selectOption({ label: partner });
     await office.getByLabel("Title").fill(brief);
     await office.getByLabel("Problem brief").fill("Detect tampering in a fictional meter box.");
     await office.getByLabel("Closes on").fill(soon(7));
@@ -72,7 +72,7 @@ test("industry briefs, alumni pairings and a consented collaboration from phone 
     await expect(alumni.getByText("Alum recorded.")).toBeVisible();
     await page.reload();
     await alumni.getByText("Add a mentoring or project offer").click();
-    await alumni.getByLabel("Alum", { exact: true }).selectOption({ label: `${alum} (2016)` });
+    await alumni.locator("select[name=alumni]").selectOption({ label: `${alum} (2016)` });
     await alumni.getByLabel("Title").fill(offer);
     await alumni.getByLabel("What it involves").fill("Monthly calls about first jobs.");
     await alumni.getByRole("button", { name: "Save offer as draft" }).click();
@@ -84,7 +84,7 @@ test("industry briefs, alumni pairings and a consented collaboration from phone 
     // CR-027: the office proposes a collaboration; protected kinds are not offered.
     const collabs = page.getByRole("region", { name: "Industry collaborations" });
     await collabs.getByText("Propose a collaboration").click();
-    await collabs.getByLabel("Partner", { exact: true }).selectOption({ label: partner });
+    await collabs.locator("select[name=partner]").selectOption({ label: partner });
     await collabs.getByLabel("Title").fill(collab);
     await collabs.getByLabel("Scope").fill("Students test fictional meter alarms on campus.");
     await collabs.getByLabel("Participant name and department").check();
@@ -117,9 +117,11 @@ test("industry briefs, alumni pairings and a consented collaboration from phone 
     await open.getByText("Start a proposal").click();
     await open.getByLabel("Working title").fill(`Tamper alarm ${tag}`);
     await open.getByRole("button", { name: "Start proposal" }).click();
-    await expect(open.getByText("Proposal started.", { exact: false })).toBeVisible();
-    await page.reload();
+    // Starting a proposal replaces the start form with the student's own proposal, so the proposal itself is checked.
     const mine = page.getByRole("article", { name: `Proposal Tamper alarm ${tag}` });
+    await expect(mine).toBeVisible();
+    await expect(open.getByText("Start a proposal")).toHaveCount(0);
+    await page.reload();
     await expect(mine).toContainText("Join code for teammates:");
     await mine.getByText("Submit to the office").click();
     await mine.getByLabel("Final proposed solution").fill("A light sensor inside the meter box raises an alarm.");

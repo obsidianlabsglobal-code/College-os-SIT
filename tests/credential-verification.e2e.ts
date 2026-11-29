@@ -43,7 +43,7 @@ test("the office checks a presented certificate, sees a flagged issuer and recor
     const result = page.getByRole("region", { name: /flagged/ });
     await expect(result.getByText("Issuing college")).toBeVisible();
     await expect(result.getByText("Flagged").first()).toBeVisible();
-    await expect(result.getByLabel("Outcome").locator("option", { hasText: "Authentic" })).toHaveCount(0);
+    await expect(result.getByLabel("Outcome").locator("option", { hasText: /^Authentic$/ })).toHaveCount(0);
     await result.getByLabel("Outcome").selectOption({ label: "Not authentic" });
     await result.getByLabel("Note").fill("Issuer name altered on the copy.");
     await result.getByRole("button", { name: "Record outcome" }).click();
