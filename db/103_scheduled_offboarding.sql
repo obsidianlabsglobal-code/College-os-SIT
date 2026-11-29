@@ -16,4 +16,6 @@ GRANT SELECT ON account_expiry, institution TO nexus_worker;
 GRANT UPDATE (done_at) ON account_expiry TO nexus_worker;
 GRANT SELECT, UPDATE (ended_at) ON membership, roster, mentor_assignment TO nexus_worker;
 GRANT INSERT ON audit_event TO nexus_worker;
+-- Writing an audit event fires enqueue_automation(), which inserts the follow-up jobs.
+GRANT INSERT ON job TO nexus_worker;
 GRANT USAGE ON SEQUENCE audit_event_id_seq TO nexus_worker;
