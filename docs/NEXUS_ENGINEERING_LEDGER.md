@@ -1044,3 +1044,19 @@ Codex's regression tests (tests/security-review-privacy.test.ts) failed before t
 
 Claimed by cc: ID-011 (campuses, short name, academic year)
 Claimed by cc: ID-013 (institution adoption and onboarding)
+
+## 2026-11-29 — Claude Code: design v2 (approved by Krishna), ID-011, ID-013 and ID-010 merged into audit
+
+- **Design v2:** cc/design-v2 at 88bbcef, approved by Krishna through the coordinator ("Merge design v2"). Merged together with the rows below after one full CI.
+- **ID-011:** college details on Academic setup: short name, academic year (checked like 2026-27) and campuses. The office edits them, every member reads them, and each change is audited. Migration 101.
+- **ID-013:** an eight-step setup checklist on Pilot health, each step read from the college's records.
+- **ID-010:** the worker deletes short-lived personal data hourly: development mailbox 1 day, code requests 7 days, phone alerts 7 days, failed sign-ins 30 days, recent searches 90 days. Each run is recorded and shown on Pilot health; docs/PRIVACY_RETENTION.md lists the periods. Migration 102.
+- **Observed:** fresh local PostgreSQL in CI order at 8750633:
+  - migrate ×2 + seed, lint, typecheck and build passed;
+  - 214/214 PostgreSQL;
+  - Chromium phase A: 87 passed, 13 skipped;
+  - transport phase: 2/2;
+  - tutor: 1/1.
+- **Earlier runs on this branch failed twice, both on test-side mistakes:**
+  - a campus-name selector that matched three elements;
+  - an assertion that the web role cannot delete failed sign-ins, which it can, and long has. It now asserts the same for phone alerts, which only the worker may delete.

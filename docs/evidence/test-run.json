@@ -1,7 +1,7 @@
 {
- "commit": "e2dabd92faaebc6a72ec6b64af91b15d62690a16",
+ "commit": "8750633529c5dda764e856b661bfaa3c8f736eaf",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-11-29T06:35:33+00:00",
+ "recorded_at": "2026-11-29T07:06:47+00:00",
  "environment": "local fresh PostgreSQL, fictional data, headless Chromium",
  "files": {
   "tests/academic-assistant.test.ts": {
@@ -226,6 +226,14 @@
    "passed": 1,
    "failed": 0
   },
+  "tests/institution-profile.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/institution-profile.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
   "tests/layout-sweep.e2e.ts": {
    "passed": 4,
    "failed": 0
@@ -395,6 +403,10 @@
    "failed": 0
   },
   "tests/resource-booking.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/retention.test.ts": {
    "passed": 1,
    "failed": 0
   },
