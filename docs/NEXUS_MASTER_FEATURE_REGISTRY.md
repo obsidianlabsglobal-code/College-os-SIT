@@ -99,7 +99,7 @@ Students need a single route from discovery to action. From a student workspace 
 | SL-002 | Sports participation | Find eligible teams and trials; see sports specialization. | Tested (sports teams with the student's eligibility and trial requests) | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
 | SL-003 | Cultural events | Find productions, rehearsals and participation opportunities. | Tested (upcoming club events on CLUBVERSE and in search; no separate cultural-production records) | lib/club-views.ts, app/clubverse; tests/club-events.test.ts, tests/club-events.e2e.ts |
 | SL-004 | Academic societies | Discover recognized subject communities and join. | Proposed | F |
-| SL-005 | Volunteering | Discover service activities and track verified contributions. | Proposed | F |
+| SL-005 | Volunteering | Discover service activities and track verified contributions. | Tested | db/290, lib/volunteering.ts, app/volunteering, app/profile; tests/volunteering.test.ts |
 | SL-006 | Campus transport | Find eligible bus, stop and service status. | Designed | T |
 | SL-007 | College services | Find available offices, requirements and service channels. | Tested (approved office service policies; no office directory or channels) | db/025, lib/policies.ts, app/policies; tests/policies-cases.test.ts, tests/policies-cases.e2e.ts |
 | SL-008 | Administrative requests | Submit an enrollment-letter request and inspect recorded outcome. | Tested | R |
