@@ -42,6 +42,14 @@ const open = async (scope: Scope, input: Record<string, unknown>) => { const id 
 
 test("the worker writes one weekly digest per institution from the previous local week", async () => {
   await owner.query("DELETE FROM operations_digest");
+  // Digests are delivered from Monday 08:00 college time (lib/automation.ts); before that in a new week the worker writes nothing.
+  const { rows: [{ due }] } = await owner.query<{ due: boolean }>(`SELECT bool_and(now() AT TIME ZONE timezone >= date_trunc('week',now() AT TIME ZONE timezone) + interval '8 hours') AS due
+    FROM institution WHERE id = ANY($1)`, [[fixtures.institution, fixtures.otherInstitution]]);
+  if (!due) {
+    await promisify(execFile)(process.execPath, ["--import", "tsx", "scripts/worker.ts", "--once"], { env: { ...process.env, NEXUS_DB_ROLE: "worker" } });
+    assert.equal((await owner.query("SELECT 1 FROM operations_digest")).rowCount, 0, "nothing is delivered before Monday 08:00 college time");
+    return;
+  }
   const { stdout } = await promisify(execFile)(process.execPath, ["--import", "tsx", "scripts/worker.ts", "--once"], { env: { ...process.env, NEXUS_DB_ROLE: "worker" } });
   assert.ok(typeof stdout === "string");
   const { rows } = await owner.query<{ institution_id: string; period_start: string; resolved: number }>(
