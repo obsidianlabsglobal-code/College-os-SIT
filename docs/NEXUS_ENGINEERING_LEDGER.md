@@ -1080,6 +1080,9 @@ Claimed by cc: ID-008 (evidence), ID-009 (scheduled end of access)
 Claimed by cc: SA-016 (external exam registration status)
 Claimed by cc: FC-025 (development planning)
 
+### 2026-11-29 cc: SA-016 and FC-025 merged
+- Fresh-DB run at e4fa8d4: migrate x2, seed, lint, typecheck and build passed; node 217/217; Playwright 87 passed, 13 skipped; transport 2/2; tutor 1/1.
+- SA-016 exam registration and FC-025 development plans are now Tested. Matrix: 156 tested, 98 partial, 209 missing.
 ## 2026-11-29 — aura-a: AURA catalog runtime (student, faculty, department agents)
 Claimed by aura-a: AGST-001, AGST-002, AGST-003, AGST-004, AGST-005, AGST-006, AGST-007, AGST-008, AGST-009, AGST-010, AGST-011, AGST-012, AGST-013, AGST-014, AGST-015
 Claimed by aura-a: AGFT-001, AGFT-002, AGFT-003, AGFT-004, AGFT-005, AGFT-006, AGFT-007, AGFT-008, AGFT-009, AGFT-010, AGFT-011, AGFT-012

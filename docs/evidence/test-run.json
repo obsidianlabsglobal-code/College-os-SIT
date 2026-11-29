@@ -1,7 +1,7 @@
 {
- "commit": "f732985c31283bb6352fd4e169ca60111c0c49ed",
+ "commit": "e4fa8d4817b18b55374b1bf6b9f5e24e2a40af50",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-11-29T07:36:49+00:00",
+ "recorded_at": "2026-11-29T08:00:24+00:00",
  "environment": "local fresh PostgreSQL, fictional data, headless Chromium",
  "files": {
   "tests/academic-assistant.test.ts": {
@@ -186,6 +186,10 @@
   },
   "tests/department.test.ts": {
    "passed": 4,
+   "failed": 0
+  },
+  "tests/development-plan.test.ts": {
+   "passed": 1,
    "failed": 0
   },
   "tests/exams-improvement.e2e.ts": {
