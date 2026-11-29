@@ -25,6 +25,7 @@ const previewSchema = z.object({
     label: z.string().min(1).max(120), target: z.string().min(1).max(300),
     fields: z.record(z.string(), z.union([z.string().max(8000), z.number(), z.boolean(), z.null()])),
     fieldLabels: z.record(z.string(), z.string().max(80)).optional(),
+    hidden: z.record(z.string().max(40), z.string().max(60000)).optional(),
     fixed: z.record(z.string(), z.string().max(300)).optional(),
   }).strict().optional(),
   generated: generatedSchema.optional(),

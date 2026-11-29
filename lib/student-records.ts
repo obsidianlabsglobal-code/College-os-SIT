@@ -39,6 +39,13 @@ export async function studentRecord(scope: Scope, account: string) {
   return { ...row, history };
 }
 
+/** The office reads several students' records at once, without change history (e.g. to check pending applications). */
+export async function studentRecords(scope: Scope, raw: unknown) {
+  const accounts = z.array(z.string().min(1).max(100)).max(200).parse(raw);
+  if (scope.role !== "admin" || !accounts.length) return [];
+  return (await db.query<StudentRecord>(`${record(`u.id=ANY($3::text[]) AND ${office}`)} ORDER BY u.name`, [scope.institution, scope.account, [...new Set(accounts)]])).rows;
+}
+
 const fields = { usn: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{6,16}$/), semester: z.coerce.number().int().min(1).max(10),
   phone: z.string().trim().regex(/^\+?[0-9 ]{7,16}$/) };
 const correction = z.object({ account: z.string().min(1).max(100), field: z.enum(["usn", "semester", "phone"]), value: z.string().trim().max(20), reason: z.string().trim().min(1).max(300) });

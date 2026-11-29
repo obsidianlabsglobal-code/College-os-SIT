@@ -17,7 +17,7 @@ export function changeMaintenance(s:Scope,raw:unknown){
         throw new WorkflowError("Choose a vehicle in your institution.");
       const {rows:[entry]}=await c.query<{id:string}>(`INSERT INTO transport_maintenance(institution_id,vehicle_id,opened_by,summary)
         VALUES($1,$2,$3,$4) RETURNING id`,[s.institution,i.vehicle,s.account,i.summary]);
-      await audit(c,s,entry.id,"transport.maintenance_recorded");return;
+      await audit(c,s,entry.id,"transport.maintenance_recorded");return entry.id;
     }
     const {rows:[r]}=await c.query<{cleared_at:Date|null}>("SELECT cleared_at FROM transport_maintenance WHERE institution_id=$1 AND id=$2 FOR UPDATE",[s.institution,i.maintenance]);
     if(!r||r.cleared_at)throw new WorkflowError("This maintenance record is already closed or unavailable.");
@@ -46,4 +46,34 @@ export async function maintenanceDesk(s:Scope){
       GROUP BY v.label,a.label,r.label,d.kind,hour ORDER BY count DESC LIMIT 60`,args)
   ]);
   return {items:items.rows,patterns:patterns.rows};
+}
+
+export type MaintenanceVehicle={id:string;label:string;active:boolean;last_service:string|null;upcoming:number;
+  open:{summary:string;recorded_at:string}[]};
+export type ReportedFault={kind:string;created_at:Date;vehicle_id:string;vehicle:string;location:string;recorded:boolean};
+/**
+ * Transport office: every bus with its open maintenance records, last recorded service and trips still to run, plus faults
+ * reported on trips in the last `days` days and whether a maintenance record was opened for that bus after each one.
+ */
+export async function maintenanceCoordination(s:Scope,days:number){
+  if(s.role!=="transport"||!Number.isInteger(days)||days<1||days>180)return {vehicles:[],faults:[]};
+  const args=[s.institution,s.account],gate=`EXISTS (${transportMemberSql("$2","'transport'")})`;
+  const [vehicles,faults]=await Promise.all([
+    db.query<MaintenanceVehicle>(`SELECT v.id,v.label,v.active,
+        (SELECT to_char(max(m.service_on),'YYYY-MM-DD') FROM transport_maintenance m WHERE (m.institution_id,m.vehicle_id)=(v.institution_id,v.id)) AS last_service,
+        (SELECT count(*) FROM transport_trip t WHERE (t.institution_id,t.vehicle_id)=(v.institution_id,v.id) AND t.state IN ('scheduled','active')
+          AND t.service_on>=(clock_timestamp() AT TIME ZONE 'Asia/Kolkata')::date)::int AS upcoming,
+        COALESCE((SELECT jsonb_agg(jsonb_build_object('summary',m.summary,'recorded_at',m.recorded_at) ORDER BY m.recorded_at)
+          FROM transport_maintenance m WHERE (m.institution_id,m.vehicle_id)=(v.institution_id,v.id) AND m.cleared_at IS NULL),'[]') AS open
+      FROM transport_vehicle v WHERE v.institution_id=$1 AND ${gate} ORDER BY v.label LIMIT 100`,args),
+    db.query<ReportedFault>(`SELECT d.kind,d.created_at,t.vehicle_id,v.label AS vehicle,l.label AS location,
+        EXISTS (SELECT 1 FROM transport_maintenance m WHERE (m.institution_id,m.vehicle_id)=(t.institution_id,t.vehicle_id) AND m.recorded_at>=d.created_at) AS recorded
+      FROM transport_disruption d JOIN transport_trip t ON (t.institution_id,t.id)=(d.institution_id,d.trip_id)
+      JOIN transport_vehicle v ON (v.institution_id,v.id)=(t.institution_id,t.vehicle_id)
+      JOIN transport_route_stop l ON (l.institution_id,l.route_id,l.revision,l.stop_id)=(d.institution_id,d.route_id,d.revision,d.stop_id)
+      WHERE d.institution_id=$1 AND d.kind IN ('puncture','breakdown','fuel','accident_no_injuries','accident_injury')
+        AND d.created_at>clock_timestamp()-make_interval(days=>$3::int) AND ${gate}
+      ORDER BY d.created_at DESC LIMIT 100`,[...args,days]),
+  ]);
+  return {vehicles:vehicles.rows,faults:faults.rows};
 }

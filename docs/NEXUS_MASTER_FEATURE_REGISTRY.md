@@ -73,23 +73,22 @@ Students control private study activity. Choose a goal or concept → work with 
 
 | ID | Capability | Functional workflow or acceptance outcome | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| PL-001 | AURA learning assistant | Ask a learning question against permissioned course material. | Proposed | F |
-| PL-002 | Course-aware explanations | Receive a concept explanation with approved sources. | Proposed | F |
-| PL-003 | Socratic tutoring | Respond to guiding questions and inspect reasoning gaps. | Proposed | F |
+| PL-001 | AURA learning assistant | Ask a learning question against permissioned course material. | In development | db/226, lib/course-tutor.ts, app/aura/tutor; tests/course-tutor.test.ts (cited passages from course materials the asker can open now, re-checked on reopen; text materials only; written answers need an approved model and are tested with a fixture model only). Partially implemented (needs approved model) |
+| PL-002 | Course-aware explanations | Receive a concept explanation with approved sources. | In development | db/226, lib/course-tutor.ts, app/aura/tutor; tests/course-tutor.test.ts (teacher-written explanations linked to current materials, with cited passages; generated wording needs an approved model). Partially implemented (needs approved model) |
+| PL-003 | Socratic tutoring | Respond to guiding questions and inspect reasoning gaps. | Tested (teacher-written guiding questions; key points checked by phrase matching, which cannot judge meaning or negation; no generated questions) | db/227, lib/guided-questions.ts, app/aura/tutor, app/aura/tutor/guided/[set]; tests/guided-questions.test.ts |
 | PL-004 | Study planning | Create a learner-controlled study schedule. | Tested (private two-week study plan in My learning; no calendar sync) | db/085, lib/learning.ts, app/learning; tests/learning.test.ts, tests/learning.e2e.ts |
 | PL-005 | Focus Planner and Focus Mode timer | Start, pause and review a timed study session; evaluate prototype portability. | Tested (Focus Mode timer and weekly total; the prior prototype was not evaluated) | db/083, lib/learning.ts, app/learning; tests/learning.test.ts, tests/learning.e2e.ts |
 | PL-006 | Personalized revision plans | Schedule revision against goals and evidence. | Proposed | F |
 | PL-007 | Flashcards | Create, review and revise a personal deck. | Tested (personal decks with Leitner review) | db/083, lib/learning.ts, app/learning; tests/learning.test.ts, tests/learning.e2e.ts |
 | PL-008 | Quizzes | Attempt practice questions and review explanations. | Tested (teacher-written multiple-choice practice per course; scores private, never marks; no AI-generated questions) | db/084, lib/quizzes.ts, app/courses/[id]/quizzes; tests/quizzes.test.ts, tests/quizzes.e2e.ts |
-| PL-009 | Concept maps | Link concepts to source materials and learning goals. | Proposed | F |
-| PL-010 | Knowledge hub | Organize learner-accessible references; evaluate prior prototype. | Proposed | P |
+| PL-009 | Concept maps | Link concepts to source materials and learning goals. | Tested | db/222, lib/concept-maps.ts, app/learning/concepts; tests/concept-maps.test.ts |
+| PL-010 | Knowledge hub | Organize learner-accessible references; evaluate prior prototype. | Tested (private tagged, searchable collections with access re-checked on every read; the prior prototype was not evaluated) | db/223, lib/knowledge-hub.ts, app/learning/hub; tests/knowledge-hub.test.ts |
 | PL-011 | Saved learning materials | Bookmark and retrieve sources subject to current permissions. | Tested | db/083, lib/learning.ts, app/learning; tests/learning.test.ts, tests/learning.e2e.ts |
-| PL-012 | Learning recommendations | Inspect reasons for suggested resources and correct inputs. | Proposed | F |
-| PL-013 | Learning recovery | Select a concept gap, practice and reassess with new evidence; see INV-003. | Proposed | F |
+| PL-012 | Learning recommendations | Inspect reasons for suggested resources and correct inputs. | Tested | db/224, lib/learning-recommendations.ts, app/learning/suggestions; tests/learning-recommendations.test.ts |
+| PL-013 | Learning recovery | Select a concept gap, practice and reassess with new evidence; see INV-003. | Tested | db/225, lib/learning-recovery.ts, app/learning/recovery, app/courses/[id]/quizzes/[quiz]; tests/learning-recovery.test.ts |
 | PL-014 | Progress reflection | Keep private reflections and optionally share selected entries. | Tested (shared only with the current mentor) | db/083, lib/learning.ts, app/learning; tests/learning.test.ts, tests/learning.e2e.ts |
 | PL-015 | Academic goals | Set and review personal learning goals. | Tested | db/083, lib/learning.ts, app/learning; tests/learning.test.ts, tests/learning.e2e.ts |
-| PL-016 | AI Agent Studio | Evaluate the prior prototype for reusable, governed agent configuration; no arbitrary execution. | Proposed | P |
-
+| PL-016 | AI Agent Studio | Evaluate the prior prototype for reusable, governed agent configuration; no arbitrary execution. | In development | lib/aura/studio.ts, app/aura/studio; tests/agent-studio.test.ts (read-only view of every catalog agent for the office and principal: users, readers, limits, confirmation and model needs, 30-day run counts; the prior prototype was not evaluated; a per-college switch needs a runtime change). Partially implemented |
 ## Student Life · campus and growth
 
 Students need a single route from discovery to action. From a student workspace choose an eligible service → inspect terms → apply or follow up. Data: opportunities, user preferences, community records, eligibility, notices and outcomes. Related career, sports, transport and CLUBVERSE records are defined in their blocks. Personal grants and opt-in sharing apply. W3–4/P1. Founder §3.
@@ -448,24 +447,23 @@ Students, placement and research offices, opted-in mentors, approved alumni and 
 | CR-018 | Faculty research projects | Publish approved projects and scoped openings. | Tested | db/091, lib/research-openings.ts, tests/research-openings.test.ts, tests/research-openings.e2e.ts |
 | CR-019 | Student research teams | Form opt-in teams and manage role-specific access. | Tested | db/092, lib/research-teams.ts, tests/research-teams.test.ts, tests/research-teams.e2e.ts |
 | CR-020 | Laboratory access requests | Request facility access under safety and supervision rules. | Tested (students must name a current teacher as supervisor and the office decides; no safety-induction record) | lib/operations.ts, app/facilities; tests/campus-operations.test.ts, tests/campus-operations.e2e.ts |
-| CR-021 | Industry challenges | Receive approved problem briefs and propose solutions. | Proposed | F |
-| CR-022 | Startup ideas | Capture ideas and validate ownership and disclosure choices. | Proposed | F |
-| CR-023 | Incubation | Track applications, reviews and milestones. | Proposed | F |
-| CR-024 | Research milestones | Review authorized project and experiment outputs. | Proposed | F |
-| CR-025 | Credential verification | Check authorized evidence and issuer provenance. | Proposed | F |
-| CR-026 | Alumni collaboration | Coordinate approved alumni mentoring and projects. | Proposed | F |
-| CR-027 | Industry collaboration | Manage approved participation without disclosing protected records. | Proposed | F |
+| CR-021 | Industry challenges | Receive approved problem briefs and propose solutions. | Tested | db/210, lib/industry-challenges.ts, app/careers; tests/industry-challenges.test.ts |
+| CR-022 | Startup ideas | Capture ideas and validate ownership and disclosure choices. | Tested | db/214, lib/ventures.ts, app/ventures; tests/ventures.test.ts |
+| CR-023 | Incubation | Track applications, reviews and milestones. | Tested | db/215, lib/ventures.ts, app/ventures; tests/ventures.test.ts (the office or principal acts as the incubation cell) |
+| CR-024 | Research milestones | Review authorized project and experiment outputs. | Tested | db/218, lib/research-records.ts, app/research/[id], app/files/research/[id]; tests/research-records.test.ts |
+| CR-025 | Credential verification | Check authorized evidence and issuer provenance. | Tested | db/228, lib/credential-verification.ts, lib/certificates.ts, app/certificates, app/certificates/verification; tests/credential-verification.test.ts |
+| CR-026 | Alumni collaboration | Coordinate approved alumni mentoring and projects. | Tested | db/211, lib/alumni.ts, app/careers; tests/alumni.test.ts |
+| CR-027 | Industry collaboration | Manage approved participation without disclosing protected records. | Tested | db/212, lib/industry-collaboration.ts, app/careers; tests/industry-collaboration.test.ts |
 | CR-028 | Certifications | Track learning credentials and verification status. | Proposed | F |
 | CR-029 | Project discovery | Find eligible projects, mentors and resources. | Proposed | F |
 | CR-030 | Team formation | Invite opted-in collaborators and track membership. | Proposed | F |
 | CR-031 | Opportunity tracking | Save relevant opportunities and track decisions. | Tested | db/032, lib/careers.ts, lib/opportunities.ts, app/careers, app/opportunities; tests/careers.test.ts, tests/careers.e2e.ts |
 | CR-032 | Placement drives | Register eligible students and track authorized outcomes. | Tested | db/032, lib/careers.ts, lib/opportunities.ts, app/careers, app/opportunities; tests/careers.test.ts, tests/careers.e2e.ts |
 | CR-033 | Graduate outcomes | Aggregate verified outcomes with appropriate definitions. | Tested (office-recorded placement offers per department) | db/032, lib/careers.ts, lib/opportunities.ts, app/careers, app/opportunities; tests/careers.test.ts, tests/careers.e2e.ts |
-| CR-034 | Grant applications | Track calls, budgets, approvals and decisions. | Proposed | F |
-| CR-035 | Intellectual property disclosure | Route private disclosure to authorized reviewers. | Proposed | F |
-| CR-036 | Experiment documentation | Record scoped experimental methods, evidence and revisions. | Proposed | F |
-| CR-037 | Verified individual project contributions | A project participant submits an artifact with consent to share. A named reviewer verifies the contribution before it appears in a portfolio. Track reviewed artifacts and test withdrawal. | Proposed | Master plan §20 |
-
+| CR-034 | Grant applications | Track calls, budgets, approvals and decisions. | Tested | db/221, lib/research-grants.ts, app/growth/grants.tsx, app/growth; tests/research-grants.test.ts |
+| CR-035 | Intellectual property disclosure | Route private disclosure to authorized reviewers. | Tested | db/216, lib/ip-disclosure.ts, app/ventures; tests/ip-disclosure.test.ts (the principal is the reviewer; reviewer reads are audited) |
+| CR-036 | Experiment documentation | Record scoped experimental methods, evidence and revisions. | Tested | db/219, lib/research-records.ts, app/research/[id]; tests/research-records.test.ts |
+| CR-037 | Verified individual project contributions | A project participant submits an artifact with consent to share. A named reviewer verifies the contribution before it appears in a portfolio. Track reviewed artifacts and test withdrawal. | Tested | db/220, lib/research-records.ts, lib/student-life.ts, app/research/[id], app/profile; tests/research-records.test.ts |
 ## Campus operations
 
 Resource custodians, library/lab staff, facilities teams, requesters and approvers need verified availability and resolution. Request → validate → assign → record outcome → confirm or reopen. Data: resource, interval, custodian grant, service history and evidence. Depends on shared tenant identity, approval/audit and scheduling constraints. W3/P1. Founder §13.
@@ -580,70 +578,66 @@ Domain: AURA / leadership. Intended users: authorized leadership participants in
 
 | ID | Capability | Functional workflow or acceptance outcome | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| AGEX-001 | Executive briefing | prepare factual executive reports | Proposed | F |
-| AGEX-002 | Strategic planning | compare institutional options | Proposed | F |
-| AGEX-003 | Resource simulation | evaluate scenarios and assumptions | Proposed | F |
-| AGEX-004 | Accreditation evidence | organize approved documents | Proposed | F |
-| AGEX-005 | Institutional operations | identify unresolved issues | Proposed | F |
-| AGEX-006 | Institutional opportunity | identify partnership or grant options | Proposed | F |
-| AGEX-007 | Leadership follow-up | prepare reminders for approved work | Proposed | F |
-
+| AGEX-001 | Executive briefing | prepare factual executive reports | Tested | lib/aura/agents/leadership.ts (executive briefing); tests/aura-agents-leadership.test.ts; reads institutionSummary, operationsReport, qualityIndicators, campusOperations, improvementActions, latestDigest; read-only; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGEX-002 | Strategic planning | compare institutional options | Tested | lib/aura/agents/leadership.ts (strategic planning: weighted ranking and ±20% weight sensitivity of typed options); tests/aura-agents-leadership.test.ts; reads qualityIndicators, improvementActions; read-only; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGEX-003 | Resource simulation | evaluate scenarios and assumptions | Tested | lib/aura/agents/leadership.ts (resource simulation, simulateRooms); tests/aura-agents-leadership.test.ts; reads resourcePlanning; read-only; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGEX-004 | Accreditation evidence | organize approved documents | Tested | lib/aura/agents/leadership.ts (accreditation evidence pack from approved records only); tests/aura-agents-leadership.test.ts; reads publishedPolicies, programme and course outcomes, offeringAttainment, improvementActions, qualityIndicators; read-only; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGEX-005 | Institutional operations | identify unresolved issues | Tested | lib/aura/agents/leadership.ts (unresolved issues); tests/aura-agents-leadership.test.ts; reads operationsReport, campusOperations, improvementActions; read-only; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGEX-006 | Institutional opportunity | identify partnership or grant options | Tested | lib/aura/agents/leadership.ts (institutional opportunity); tests/aura-agents-leadership.test.ts; reads institutionOpportunities, institutionOpenings (new, principal/admin only), researchProjects; read-only; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGEX-007 | Leadership follow-up | prepare reminders for approved work | Tested | lib/aura/agents/leadership.ts (leadership follow-up reminders by owner); tests/aura-agents-leadership.test.ts; reads improvementActions, meetings; writes createAction (a follow-up action owned by the principal) after confirmation; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
 ## AURA catalog · administration
 
 Domain: AURA / administration. Intended users: authorized administration participants in the matching domain record above. Problem: repetitive retrieval, preparation and coordination. Select task → retrieve minimum authorized domain records → preview cited answer or draft → confirm allowed writes → return recorded evidence. Data, tools and grants follow that domain; no direct database or independent high-impact decisions. Requires tested domain tools, approved data sources, cost limit and evaluation. W5/P2. Origin: founder §14 and agent catalog §§7.1–7.7. Agents are proposed configurations, except the separate deterministic AI-008 path.
 
 | ID | Capability | Functional workflow or acceptance outcome | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| AGOF-001 | Document preparation | prepare editable documents | Proposed | F |
-| AGOF-002 | Application verification | flag missing evidence | Proposed | F |
-| AGOF-003 | Request routing | recommend responsible office | Proposed | F |
-| AGOF-004 | Records assistant | locate permitted records | Proposed | F |
-| AGOF-005 | Account lifecycle | prepare access-change requests | Proposed | F |
-| AGOF-006 | Procurement | prepare purchase comparisons | Proposed | F |
-| AGOF-007 | Examination planning | draft invigilation and room plans | Proposed | F |
-| AGOF-008 | Knowledge assistant | answer from approved policies | Proposed | F |
-| AGOF-009 | Workflow design | draft forms and transition policies | Proposed | F |
-| AGOF-010 | Library assistant | locate permitted holdings and circulation workflows | Proposed | F |
-
+| AGOF-001 | Document preparation | prepare editable documents | Tested | lib/aura/agents/administration.ts (document preparation); tests/aura-agents-administration.test.ts; reads certificatePreview (new), certificates; writes draftCertificate after confirmation; issuing stays with the office; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGOF-002 | Application verification | flag missing evidence | Tested | lib/aura/agents/administration.ts (application verification: draft certificates, placement applications, leave letters); tests/aura-agents-administration.test.ts; reads certificates, placementApplicants, cases, studentRecords (new); read-only; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGOF-003 | Request routing | recommend responsible office | Tested | lib/aura/agents/administration.ts (request routing by fixed rules and workload); tests/aura-agents-administration.test.ts; reads requests, requestStaff, cases; writes assignRequest or assignCase for the one chosen item after confirmation; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGOF-004 | Records assistant | locate permitted records | Tested | lib/aura/agents/administration.ts (records assistant); tests/aura-agents-administration.test.ts; reads findStudents, certificates, requests, cases; read-only; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGOF-005 | Account lifecycle | prepare access-change requests | Tested | lib/aura/agents/administration.ts (account lifecycle checklist and access-change request text); tests/aura-agents-administration.test.ts; reads scheduledEnds, institutionCatalog, requests, cases, requestStaff; read-only, changes no access; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGOF-006 | Procurement | prepare purchase comparisons | Tested | lib/aura/agents/administration-services.ts (procurement comparison of typed quotes: totals, lowest compliant, weighted ranking); tests/aura-agents-administration-services.test.ts; reads equipmentStatus; read-only, nothing is bought; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGOF-007 | Examination planning | draft invigilation and room plans | Tested | lib/aura/agents/administration-services.ts (examination room and invigilator plan); tests/aura-agents-administration-services.test.ts; reads examOptions, exams, activeFaculty, examSlotContext (new, exam cell only); writes draftExam after confirmation; publishing stays with the exam cell; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGOF-008 | Knowledge assistant | answer from approved policies | Tested | lib/aura/agents/administration-services.ts (cited passages from approved policies, keyword retrieval, no model); tests/aura-agents-administration-services.test.ts; reads publishedPolicies; read-only; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGOF-009 | Workflow design | draft forms and transition policies | Tested | lib/aura/agents/administration-services.ts (workflow design checks, transition and form tables); tests/aura-agents-administration-services.test.ts; reads policyVersions; writes draftPolicy after confirmation; approval stays with the principal; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGOF-010 | Library assistant | locate permitted holdings and circulation workflows | Tested | lib/aura/agents/administration-services.ts (library holdings, availability and own or overdue loans); tests/aura-agents-administration-services.test.ts; reads holdings, loans; read-only; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
 ## AURA catalog · community
 
 Domain: AURA / community. Intended users: authorized community participants in the matching domain record above. Problem: repetitive retrieval, preparation and coordination. Select task → retrieve minimum authorized domain records → preview cited answer or draft → confirm allowed writes → return recorded evidence. Data, tools and grants follow that domain; no direct database or independent high-impact decisions. Requires tested domain tools, approved data sources, cost limit and evaluation. W5/P2. Origin: founder §14 and agent catalog §§7.1–7.7. Agents are proposed configurations, except the separate deterministic AI-008 path.
 
 | ID | Capability | Functional workflow or acceptance outcome | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| AGCM-001 | Club creation | prepare recognition proposals | Proposed | F |
-| AGCM-002 | Club administration | organize members and tasks | Proposed | F |
-| AGCM-003 | Event planning | prepare model-assisted event proposals after organizer review | Proposed | F |
-| AGCM-004 | Event promotion | draft event communications | Proposed | F |
-| AGCM-005 | Volunteer coordination | prepare shifts | Proposed | F |
-| AGCM-006 | Budget proposal | prepare budget estimates | Proposed | F |
-| AGCM-007 | Sponsorship preparation | draft outreach for separate external approval | Proposed | F |
-| AGCM-008 | Team formation | suggest opted-in collaborators | Proposed | F |
-| AGCM-009 | Competition assistant | organize entry checklists | Proposed | F |
-| AGCM-010 | Sports tournament | prepare fixtures and standings | Proposed | F |
-| AGCM-011 | Sports training planner | prepare coach-reviewed sessions | Proposed | F |
-| AGCM-012 | Club project | track technical milestones | Proposed | F |
-| AGCM-013 | Club achievement | prepare evidence for verification | Proposed | F |
-| AGCM-014 | Leadership handover | prepare transition documentation | Proposed | F |
-| AGCM-015 | Cross-club collaboration | propose explicitly shared work | Proposed | F |
-
+| AGCM-001 | Club creation | prepare recognition proposals | Tested | lib/aura/agents/community.ts (club proposal); tests/aura-agents-community.test.ts; reads catalogOptions, clubs; writes changeClub draft after confirmation; submission stays a human step; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGCM-002 | Club administration | organize members and tasks | Tested | lib/aura/agents/community.ts (club administration); tests/aura-agents-community.test.ts; reads clubView, clubTasks with an officer grant; writes addClubTask after confirmation; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGCM-003 | Event planning | prepare model-assisted event proposals after organizer review | In development | lib/aura/agents/community.ts (event planning: schedule, clashes, capacity, checklist deterministic; wording needs an approved model, tested with a fixture model only); tests/aura-agents-community.test.ts; writes a private event draft after confirmation. Partially implemented (needs approved model); runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGCM-004 | Event promotion | draft event communications | Tested | lib/aura/agents/community.ts (event announcement text from the event record); tests/aura-agents-community.test.ts; reads clubView; read-only (club notices publish at once, so nothing is posted); runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGCM-005 | Volunteer coordination | prepare shifts | Tested | lib/aura/agents/community.ts (volunteer shifts from active members); tests/aura-agents-community.test.ts; reads clubView; read-only; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGCM-006 | Budget proposal | prepare budget estimates | Tested | lib/aura/agents/community.ts (budget estimate with contingency and cost per attendee); tests/aura-agents-community.test.ts; reads clubView; read-only, no money moves; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGCM-007 | Sponsorship preparation | draft outreach for separate external approval | Tested | lib/aura/agents/community.ts (sponsorship letter draft); tests/aura-agents-community.test.ts; reads clubView; read-only, nothing is sent; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGCM-008 | Team formation | suggest opted-in collaborators | Tested | lib/aura/agents/community.ts (team formation from people who chose to share); tests/aura-agents-community.test.ts; reads discoverableProfiles (new), mentorDiscovery, researchTeams; read-only; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGCM-009 | Competition assistant | organize entry checklists | Tested | lib/aura/agents/community-programs.ts (competition entry checklists); tests/aura-agents-community-programs.test.ts; reads opportunities, myApplications, eligibility; read-only; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGCM-010 | Sports tournament | prepare fixtures and standings | Tested | lib/aura/agents/community-programs.ts (round-robin fixtures and standings); tests/aura-agents-community-programs.test.ts; reads sportsOverview; read-only (scheduling fixtures stays with the sports workflow); runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGCM-011 | Sports training planner | prepare coach-reviewed sessions | Tested | lib/aura/agents/community-programs.ts (weekly training plan for coach review); tests/aura-agents-community-programs.test.ts; reads sportsOverview; read-only; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGCM-012 | Club project | track technical milestones | Tested | lib/aura/agents/community-programs.ts (club milestones from meeting decisions and tasks); tests/aura-agents-community-programs.test.ts; reads officerClubs, clubTasks; read-only; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGCM-013 | Club achievement | prepare evidence for verification | Tested | lib/aura/agents/community-programs.ts (club achievement evidence marked not verified, for staff); tests/aura-agents-community-programs.test.ts; reads clubView, clubTasks, eventExtras; read-only; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGCM-014 | Leadership handover | prepare transition documentation | Tested | lib/aura/agents/community-programs.ts (leadership handover document for the club lead); tests/aura-agents-community-programs.test.ts; reads clubView, clubTasks, clubNotices; read-only, no role moves; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGCM-015 | Cross-club collaboration | propose explicitly shared work | Tested | lib/aura/agents/community-programs.ts (cross-club collaboration proposal); tests/aura-agents-community-programs.test.ts; reads clubView, clubs, clubDepartment, upcomingEvents; writes one private event draft in the caller's club after confirmation; the partner club is not contacted; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
 ## AURA catalog · campus operations
 
 Domain: AURA / campus operations. Intended users: authorized campus operations participants in the matching domain record above. Problem: repetitive retrieval, preparation and coordination. Select task → retrieve minimum authorized domain records → preview cited answer or draft → confirm allowed writes → return recorded evidence. Data, tools and grants follow that domain; no direct database or independent high-impact decisions. Requires tested domain tools, approved data sources, cost limit and evaluation. W5/P2. Origin: founder §14 and agent catalog §§7.1–7.7. Agents are proposed configurations, except the separate deterministic AI-008 path.
 
 | ID | Capability | Functional workflow or acceptance outcome | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| AGCP-001 | Route planning | propose route and stop changes | Proposed | F |
-| AGCP-002 | Transport status | summarize verified trip state | Proposed | F |
-| AGCP-003 | Delay communication | draft alerts from confirmed events | Proposed | F |
-| AGCP-004 | ETA analysis | measure prediction error | Proposed | F |
-| AGCP-005 | Capacity monitoring | summarize aggregate occupancy | Proposed | F |
-| AGCP-006 | Maintenance coordination | coordinate faults and repair evidence | Proposed | F |
-| AGCP-007 | Laboratory resource | find authorized equipment and booking options | Proposed | F |
-| AGCP-008 | Campus resource | identify allocation conflicts | Proposed | F |
-| AGCP-009 | Facilities reporting | summarize service backlogs | Proposed | F |
-| AGCP-010 | Industry collaboration | prepare scoped research and partnership coordination | Proposed | F |
-
+| AGCP-001 | Route planning | propose route and stop changes | Tested | lib/aura/agents/campus-transport.ts (route and stop change proposals with evidence); tests/aura-agents-transport.test.ts; reads transportCatalog, routeStopDemand, officeTripLoads (new, transport office only), transportOversight; read-only; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGCP-002 | Transport status | summarize verified trip state | Tested | lib/aura/agents/campus-transport.ts (verified trip state for a day); tests/aura-agents-transport.test.ts; reads officeTripStatus (new, transport office only); read-only, unknown positions stay unknown; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGCP-003 | Delay communication | draft alerts from confirmed events | Tested | lib/aura/agents/campus-transport.ts (rider update text in English and Kannada from a recorded disruption); tests/aura-agents-transport.test.ts; reads officeDisruptions, renderDisruption; read-only, nothing is sent; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGCP-004 | ETA analysis | measure prediction error | Tested | lib/aura/agents/campus-transport.ts (ETA error by route and stop, replayed from accepted positions); tests/aura-agents-transport.test.ts; reads officeTrackHistory (new), officeEtaFeedback, computeTransportEta; read-only; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGCP-005 | Capacity monitoring | summarize aggregate occupancy | Tested | lib/aura/agents/campus-transport.ts (aggregate occupancy against seats and permitted capacity); tests/aura-agents-transport.test.ts; reads officeTripLoads (new, counts only); read-only; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGCP-006 | Maintenance coordination | coordinate faults and repair evidence | Tested | lib/aura/agents/campus-transport.ts (faults, missing repair records and service due by bus); tests/aura-agents-transport.test.ts; reads maintenanceCoordination (new); writes one open maintenance record through changeMaintenance after confirmation; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGCP-007 | Laboratory resource | find authorized equipment and booking options | Tested | lib/aura/agents/campus.ts (laboratory resource: earliest free slot); tests/aura-agents-campus.test.ts; reads bookableRooms (new), busyTimes, bookings, equipmentStatus; writes requestBooking (a room request for the office) after confirmation; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGCP-008 | Campus resource | identify allocation conflicts | Tested | lib/aura/agents/campus.ts (allocation conflicts); tests/aura-agents-campus.test.ts; reads allocationConflicts (new, office/principal only), resourcePlanning; read-only; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGCP-009 | Facilities reporting | summarize service backlogs | Tested | lib/aura/agents/campus.ts (service backlog); tests/aura-agents-campus.test.ts; reads campusOperations, cases, caseSummary, operationsReport; read-only; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
+| AGCP-010 | Industry collaboration | prepare scoped research and partnership coordination | Tested | lib/aura/agents/campus.ts (research and partnership coordination plan); tests/aura-agents-campus.test.ts; reads researchProjects, departmentOpenings, researchTeams, opportunities; read-only; runs on lib/aura/catalog/catalog-b.ts (shared catalog runtime, db/180) |
 ## Research and invention portfolio
 
 Researchers and authorized design partners investigate mechanisms against existing alternatives. Define problem and baseline → test opt-in prototype → measure outcomes and guardrails → retain or revise hypothesis. Requires curated, authorized evidence and appropriate pilot policy; private data access is purpose-specific. W6/P2. Founder §15 and innovation directives. No novelty or performance claims.

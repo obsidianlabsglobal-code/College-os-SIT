@@ -92,6 +92,19 @@ export async function readProfile(scope: Scope, student: string) {
       OR ($3='student' AND p.visibility='classmates' AND ${shares}))`, [scope.institution, scope.account, scope.role, student])).rows[0] ?? null;
 }
 
+/** Profiles the caller may read under readProfile's rule whose owners also left discovery on and listed interests;
+ * never the caller's own. Read-only and capped, for suggesting collaborators. */
+export async function discoverableProfiles(scope: Scope, limit = 100) {
+  return (await db.query<Pick<Profile, "student_id" | "name" | "interests">>(`SELECT p.student_id,u.name,p.interests FROM student_profile p JOIN "user" u ON u.id=p.student_id
+    JOIN membership me ON me.institution_id=p.institution_id AND me.account_id=$2 AND me.role=$3 AND me.ended_at IS NULL
+    WHERE p.institution_id=$1 AND p.student_id<>$2 AND ${subjectActive} AND p.interests<>''
+      AND coalesce((SELECT ap.discoverable FROM account_preference ap WHERE ap.institution_id=p.institution_id AND ap.account_id=p.student_id),true)
+      AND (($3='faculty' AND p.visibility IN ('teachers','classmates') AND (${shares} OR EXISTS (SELECT 1 FROM mentor_assignment ma
+        WHERE ma.institution_id=p.institution_id AND ma.student_id=p.student_id AND ma.mentor_id=$2 AND ma.ended_at IS NULL)))
+      OR ($3='student' AND p.visibility='classmates' AND ${shares}))
+    ORDER BY u.name,p.student_id LIMIT $4`, [scope.institution, scope.account, scope.role, Math.min(Math.max(1, Math.trunc(limit)), 200)])).rows;
+}
+
 const profileInput = z.object({ bio: z.string().trim().max(1000), interests: z.string().trim().max(300), visibility: z.enum(["private", "teachers", "classmates"]) });
 export function saveProfile(scope: Scope, raw: unknown) {
   const input = profileInput.parse(raw);
@@ -132,11 +145,23 @@ export async function portfolioCandidates(scope: Scope, student = scope.account)
   return rows;
 }
 
+// CR-037: research contributions the named reviewer verified, while the student's consent stands (lib/research-records.ts).
+// They are always shown; withdrawing consent removes them at once. Kept apart from portfolioCandidates so its callers are unchanged.
+export type PortfolioListing = Omit<PortfolioEntry, "source"> & { source: PortfolioEntry["source"] | "contribution" };
+export async function verifiedContributions(scope: Scope, student = scope.account) {
+  return (await db.query<PortfolioListing>(`SELECT 'contribution' AS source,c.id AS source_id,'Research contribution: '||c.title AS title,
+      'Verified by '||r.name||' · '||to_char(c.reviewed_at,'DD Mon YYYY') AS detail,true AS included
+    FROM research_contribution c JOIN "user" r ON r.id=c.reviewer_id
+    WHERE c.institution_id=$1 AND c.student_id=$2 AND c.state='verified' AND c.withdrawn_at IS NULL ORDER BY c.reviewed_at DESC,c.id`,
+  [scope.institution, student])).rows;
+}
+
 /** The student's own curation, or another reader's view when the profile is visible to them. */
-export async function portfolio(scope: Scope, student: string) {
+export async function portfolio(scope: Scope, student: string): Promise<PortfolioListing[] | null> {
   if (student !== scope.account && !(await readProfile(scope, student))) return null;
   if (scope.role !== "student" && student === scope.account) return null;
-  return (await portfolioCandidates(scope, student)).filter(e => e.included);
+  const [chosen, contributions] = await Promise.all([portfolioCandidates(scope, student), verifiedContributions(scope, student)]);
+  return [...chosen.filter(e => e.included), ...contributions];
 }
 
 export function setPortfolioItem(scope: Scope, raw: unknown) {
