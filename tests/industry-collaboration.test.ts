@@ -116,9 +116,9 @@ test("a principal-approved collaboration shares only consented, permitted record
     // The log is append-only for the app, and closing ends sharing.
     const app = new Pool({ connectionString: process.env.DATABASE_URL });
     try {
-      await assert.rejects(app.query("UPDATE collaboration_share SET summary='changed' WHERE institution_id=$1 AND id=$2", [f.institution, profileShare]), /permission denied/);
-      await assert.rejects(app.query("DELETE FROM collaboration_share WHERE institution_id=$1 AND id=$2", [f.institution, profileShare]), /permission denied/);
-      await assert.rejects(app.query("INSERT INTO collaboration_share (institution_id,collaboration_id,kind,summary,shared_by) VALUES ($1,$2,'marks','x',$3)",
+      await assert.rejects(app.query("UPDATE industry_collaboration_share SET summary='changed' WHERE institution_id=$1 AND id=$2", [f.institution, profileShare]), /permission denied/);
+      await assert.rejects(app.query("DELETE FROM industry_collaboration_share WHERE institution_id=$1 AND id=$2", [f.institution, profileShare]), /permission denied/);
+      await assert.rejects(app.query("INSERT INTO industry_collaboration_share (institution_id,collaboration_id,kind,summary,shared_by) VALUES ($1,$2,'marks','x',$3)",
         [f.institution, collab, admin.account]), /check constraint/);
     } finally { await app.end(); }
     await assert.rejects(async () => changeCollaboration(principal, { operation: "collab-close", collaboration: collab }), /unavailable/);
@@ -137,7 +137,7 @@ test("a principal-approved collaboration shares only consented, permitted record
   } finally {
     for (const id of [partner, otherPartner].filter(Boolean)) {
       const collabs = "SELECT id FROM industry_collaboration WHERE institution_id=$1 AND partner_id=$2";
-      await owner.query(`DELETE FROM collaboration_share WHERE institution_id=$1 AND collaboration_id IN (${collabs})`, [f.institution, id]);
+      await owner.query(`DELETE FROM industry_collaboration_share WHERE institution_id=$1 AND collaboration_id IN (${collabs})`, [f.institution, id]);
       await owner.query(`DELETE FROM collaboration_participant WHERE institution_id=$1 AND collaboration_id IN (${collabs})`, [f.institution, id]);
       await owner.query("DELETE FROM industry_collaboration WHERE institution_id=$1 AND partner_id=$2", [f.institution, id]);
       const challenges = "SELECT id FROM industry_challenge WHERE institution_id=$1 AND partner_id=$2";

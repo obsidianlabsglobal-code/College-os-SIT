@@ -39,7 +39,7 @@ CREATE TABLE collaboration_participant (
 CREATE INDEX collaboration_participant_student ON collaboration_participant (institution_id,student_id);
 
 -- Append-only: the app may insert and read, never change or delete, what was shared.
-CREATE TABLE collaboration_share (
+CREATE TABLE industry_collaboration_share (
   institution_id uuid NOT NULL,
   id uuid NOT NULL DEFAULT gen_random_uuid(),
   collaboration_id uuid NOT NULL,
@@ -56,8 +56,8 @@ CREATE TABLE collaboration_share (
   CHECK ((kind = 'participant_profile') = (student_id IS NOT NULL)),
   CHECK ((kind = 'challenge_proposal') = (proposal_id IS NOT NULL))
 );
-CREATE INDEX collaboration_share_log ON collaboration_share (institution_id,collaboration_id,shared_at DESC);
+CREATE INDEX industry_collaboration_share_log ON industry_collaboration_share (institution_id,collaboration_id,shared_at DESC);
 
-GRANT SELECT, INSERT ON industry_collaboration, collaboration_participant, collaboration_share TO nexus_app;
+GRANT SELECT, INSERT ON industry_collaboration, collaboration_participant, industry_collaboration_share TO nexus_app;
 GRANT UPDATE (state,decided_by,decision_note,decided_at,closed_at) ON industry_collaboration TO nexus_app;
 GRANT UPDATE (state,invited_by,invited_at,responded_at) ON collaboration_participant TO nexus_app;
