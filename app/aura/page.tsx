@@ -20,7 +20,7 @@ import { Composer } from "./composer";
 import styles from "./aura.module.css";
 import { ActionCapsule } from "./capsule";
 
-const suggestions = { student: ["My assignments", "My results", "Latest notices", "My requests"], faculty: ["Pending grading", "My assignments", "Latest notices", "Clubs"] };
+const suggestions = { student: ["Brief me", "My assignments", "My results", "Latest notices", "My requests"], faculty: ["Brief me", "Pending grading", "My assignments", "Latest notices", "Clubs"] };
 const time = (value: Date | string) => new Intl.DateTimeFormat("en-IN", { timeStyle: "short", dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(new Date(value));
 const dollars = (micros: number) => `$${(micros / 1_000_000).toFixed(micros < 10_000 ? 4 : 2)}`;
 
@@ -58,6 +58,9 @@ function Evidence({ request }: { request: AuraRequest }) {
     </span>)}
   </div>;
 }
+
+const stepStatus: Record<string, string> = { failed: "Could not be read this time.", skipped: "Skipped because the step before it could not be read.",
+  unavailable: "No longer available to you." };
 
 function Items({ items }: { items: CapabilityItem[] }) {
   if (!items.length) return null;
@@ -115,6 +118,14 @@ function RequestCard({ request, current, query, task }: { request: AuraRequest; 
     </div>
     <ActionCapsule request={request} />
     {kind === "read" && <><p>{String(result.summary)}</p><Items items={result.items as CapabilityItem[]} /></>}
+    {kind === "plan" && Array.isArray(result.steps) && <section className="stack" aria-label={String(result.label)}>
+      <h3>{String(result.label)}</h3>
+      <ol className="stack">{(result.steps as { tool: string; label: string; status: string; summary?: string; items?: CapabilityItem[] }[]).map(step => <li key={step.tool}>
+        <strong>{step.label}</strong>
+        {step.summary ? <><p>{step.summary}</p><Items items={step.items ?? []} /></>
+          : <p className="meta">{stepStatus[step.status] ?? "Not shown"}</p>}
+      </li>)}</ol>
+    </section>}
     {reply && <figure className="stack" style={{ margin: 0 }}>
       <figcaption className="meta">AI-generated {kind === "explanation" ? "explanation. Educational help, not an official statement" : "note"}</figcaption>
       <p className={styles.reply}>{reply}</p>

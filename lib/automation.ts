@@ -329,7 +329,7 @@ export async function automationOverview(current: Scope) {
   if (current.role !== "admin" && current.role !== "principal") return null;
   const member = await db.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL", [current.institution, current.account, current.role]);
   if (!member.rowCount) return null;
-  const [rules, failures, health, workers, effort] = await Promise.all([
+  const [rules, failures, health, workers, effort, active, schedules] = await Promise.all([
     db.query<{ key: string; title: string; event_type: string; authority: string; workflow: string; state: string;
       succeeded: number; skipped: number; waiting: number; scheduled: number; dead: number; cancelled: number; notified: number; last_run: Date | null }>(
       `SELECT r.key,r.title,r.event_type,r.authority,r.workflow,coalesce(s.state,'active') AS state,
@@ -350,8 +350,12 @@ export async function automationOverview(current: Scope) {
     db.query<{ live: number; seen_at: Date | null }>(
       "SELECT count(*) FILTER (WHERE seen_at>clock_timestamp()-interval '30 seconds')::int AS live, max(seen_at) AS seen_at FROM worker_heartbeat"),
     effortSummary(current),
+    db.query<{ id: string; rule_key: string; status: string; run_after: Date }>(
+      "SELECT id::text,rule_key,status,run_after FROM job WHERE institution_id=$1 AND status IN ('queued','running') ORDER BY run_after,id LIMIT 10", [current.institution]),
+    db.query<{ key: string; title: string; every_minutes: number; next_run_at: Date; last_finished_at: Date | null; last_outcome: string | null; last_count: number | null }>(
+      "SELECT key,title,(extract(epoch FROM every)/60)::int AS every_minutes,next_run_at,last_finished_at,last_outcome,last_count FROM worker_schedule ORDER BY key"),
   ]);
-  return { rules: rules.rows, failures: failures.rows, health: health.rows[0], workersLive: workers.rows[0].live,
+  return { rules: rules.rows, failures: failures.rows, active: active.rows, schedules: schedules.rows, health: health.rows[0], workersLive: workers.rows[0].live,
     workerSeenAt: workers.rows[0].seen_at, workerLive: workers.rows[0].live > 0, effort };
 }
 
@@ -390,7 +394,7 @@ async function changeJob(current: Scope, id: string, action: "retried" | "cancel
     await requireAdmin(client, current);
     const { rowCount } = await client.query(action === "retried"
       ? "UPDATE job SET status='queued',attempt=0,run_after=clock_timestamp(),finished_at=NULL,last_error=NULL WHERE institution_id=$1 AND id=$2 AND status='dead'"
-      : "UPDATE job SET status='cancelled',finished_at=clock_timestamp() WHERE institution_id=$1 AND id=$2 AND status IN ('queued','dead')",
+      : "UPDATE job SET status='cancelled',finished_at=clock_timestamp() WHERE institution_id=$1 AND id=$2 AND status IN ('queued','running','dead')",
       [current.institution, id]);
     if (!rowCount) throw new WorkflowError("This job is unavailable.");
     await operatorAudit(client, current, `automation.job.${action}`, `job:${id}`);

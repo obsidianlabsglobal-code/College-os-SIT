@@ -1185,3 +1185,15 @@ Claimed by cc (helper f): AD-015 (purchase requests, compared proposals and prin
   - AD-016 general delegation rules and principal-decision delegation (needs a schema change to the delegation duty list);
   - AD-019 and AD-005 (no gap is stated in their scope notes).
 - Shared file edited: app/chrome.tsx (two nav entries: Scholarships for student, office and principal; Purchase requests for faculty, HOD, office and principal).
+Claimed by cc (helper g): AI-013 (worker schedules and job cancellation)
+Claimed by cc (helper g): AI-016 (AURA authority levels L0–L4)
+Claimed by cc (helper g): AI-012 (bounded deterministic AURA plans)
+
+## 2026-11-29 — Claude Code helper g: AI-013, AI-016, AI-012 (branch cc/batch-g)
+
+- **AI-013 → Tested (no hosted worker).** Recurring worker work (retention, scheduled access ends) now runs from `worker_schedule` (migration 123, lib/schedules.ts). A due schedule is claimed with SKIP LOCKED and its next run is set in the same statement, so concurrent workers and restarts run it once per interval. A failed run retries within five minutes. The worker role may only move schedules, and writes no audit_event. Admins can now cancel running jobs as well as waiting and failed ones; the worker is fenced and never reclaims a cancelled job. The Automation Centre lists recurring schedules and waiting or running work.
+- **AI-016 → Tested.** Each AURA tool declares an authority level (L0 read, L1 draft, L2 confirmation). Students and faculty are allowed up to L2, and other roles have none. L3 is used only by institution automation rules. L4 decisions (grades, credentials, money, permissions) are declared as human-only, with no executor. The router refuses them before any tool or model call. One existing assertion changed: "publish my grades" now routes as refused instead of interpret.
+- **AI-012 → Tested (deterministic, no model planning).** “Brief me” runs the caller's declared plan: up to five read tools, where a step can depend on an earlier one. Each step has a timeout. A failed step skips the steps that depend on it, and the independent steps still run. Only step metadata is stored, and records are read again through current grants when shown.
+- **Observed (local PostgreSQL, fictional seed):** migration 123 applied; typecheck and eslint on changed files passed; `tsx --test --test-concurrency=1 tests/*.test.ts`: 250/251. The one failure is tests/aura-runtime.test.ts "read history refreshes from the live roster after withdrawal". It also fails with this branch's changes stashed, so it predates them. It looks data-dependent: the student read lists at most ten assignments. New suites: worker-schedules 3/3, aura-authority 4/4, aura-orchestration 3/3.
+- **Not run here:** Playwright and the build (port 3000 is shared). New e2e files: tests/worker-schedules.e2e.ts, tests/aura-orchestration.e2e.ts.
+- **Skipped:** AI-011, whose remaining gap is model-based retrieval and is out of scope without model calls. AI-005, AI-010 and AI-015 are out of scope, because they need model calls or billing. Migration 127 is unused.

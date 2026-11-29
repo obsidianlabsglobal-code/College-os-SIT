@@ -1,5 +1,5 @@
 import type { PoolClient } from "pg";
-import { eventPlanner } from "./registry";
+import { eventPlanner, eventPlannerLevels, withinAuthority } from "./registry";
 import { audit, WorkflowError } from "../assignments";
 import { clubAccess, eventSchedule, lockClubActor, saveEventDraft } from "../clubverse";
 import { db, transaction } from "../db";
@@ -9,6 +9,7 @@ const unavailable = () => new WorkflowError("This AURA task is unavailable.");
 
 function requireSupportedRole(scope: Scope) {
   if (!(eventPlanner.roles as readonly string[]).includes(scope.role)) throw unavailable();
+  if (!Object.values(eventPlannerLevels).every(level => withinAuthority(level, scope.role))) throw unavailable();
 }
 
 async function logTool(client: PoolClient, scope: Scope, task: string, sequence: number, tool: string, started: number) {
