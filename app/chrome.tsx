@@ -132,6 +132,7 @@ export async function Chrome({ user, current, section = "/", children, skipConse
   if (current?.role === "student" || current?.role === "admin") destinations.push("/certificates");
   if (current && feesPreviewAvailable(current,user)) destinations.push("/fees");
   if (current && ["student", "admin", "principal"].includes(current.role)) destinations.push("/scholarships");
+  if (current && ["faculty", "hod", "admin", "principal"].includes(current.role)) destinations.push("/procurement");
 
   if (current && current.role !== "principal") destinations.push("/sports");
   if (current && ["student", "admin", "principal"].includes(current.role)) destinations.push("/careers");

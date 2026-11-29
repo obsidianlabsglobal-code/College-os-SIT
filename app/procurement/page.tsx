@@ -1,0 +1,86 @@
+import { notFound } from "next/navigation";
+import { PageHeader } from "../page-header";
+import { Chrome } from "../chrome";
+import { ActionForm } from "../forms";
+import { procurementAction } from "../actions/procurement";
+import { account, scope, workspaceQuery } from "../../lib/scope";
+import { MIN_PROPOSALS, purchaseRequests, requestDepartments, type PurchaseRequest } from "../../lib/procurement";
+
+const stateLabel: Record<PurchaseRequest["state"], string> = { open: "Office collecting proposals", submitted: "With the principal",
+  authorized: "Authorized", declined: "Declined", withdrawn: "Withdrawn" };
+const rupees = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
+
+function Proposals({ r }: { r: PurchaseRequest }) {
+  if (!r.proposals.length) return <p className="meta">No proposals recorded yet.</p>;
+  const note = (p: PurchaseRequest["proposals"][number]) => [p.lowest && "Lowest price", p.chosen && "Authorized", p.note].filter(Boolean).join(" · ");
+  return <>
+    <ul className="items only-phone" aria-label={`Proposals for ${r.item}`}>{r.proposals.map(p => <li key={p.id} className="stack">
+      <strong>{p.vendor}</strong><span>{rupees.format(Number(p.amount))} · {p.delivery_days} days to deliver</span>
+      {note(p) && <span className="meta">{note(p)}</span>}</li>)}</ul>
+    <div className="table-scroll only-laptop"><table aria-label={`Proposals for ${r.item}`}>
+      <thead><tr><th scope="col">Vendor</th><th scope="col">Quoted amount</th><th scope="col">Days to deliver</th><th scope="col">Notes</th></tr></thead>
+      <tbody>{r.proposals.map(p => <tr key={p.id}><td>{p.vendor}</td><td>{rupees.format(Number(p.amount))}</td><td>{p.delivery_days}</td><td>{note(p)}</td></tr>)}</tbody>
+    </table></div>
+  </>;
+}
+
+/** AD-015: purchase requests, the office's comparison of vendor proposals, and the principal's authorization. */
+export default async function Procurement({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const [params, user] = await Promise.all([searchParams, account()]);
+  const current = await scope(params.institution, params.role);
+  if (!["faculty", "hod", "admin", "principal"].includes(current.role)) notFound();
+  const [requests, departments] = await Promise.all([purchaseRequests(current), requestDepartments(current)]);
+  return <Chrome user={user} current={current} section="/procurement">
+    <PageHeader title="Purchase requests" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }}
+      context={`The office compares at least ${MIN_PROPOSALS} vendor proposals for each request. The principal authorizes one, or declines, with a reason. NEXUS places no orders and makes no payments.`} />
+
+    {departments.length > 0 && <section className="panel stack" aria-labelledby="request-title">
+      <h2 id="request-title">Request goods</h2>
+      <ActionForm action={procurementAction} context={current} operation="request" label="Send request">
+        <label>Department<select name="department" required defaultValue={departments.length === 1 ? departments[0].id : ""}>
+          {departments.length > 1 && <option value="" disabled>Choose</option>}
+          {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+        <label>Item<input name="item" required maxLength={160} /></label>
+        <label>Quantity<input name="quantity" type="number" min={1} max={10000} required /></label>
+        <label>Purpose<textarea name="purpose" required maxLength={1000} rows={3} /></label>
+        <label>Needed by<input name="needed_by" type="date" required /></label>
+      </ActionForm>
+    </section>}
+
+    <section className="panel stack" aria-labelledby="requests-title">
+      <h2 id="requests-title">{current.role === "principal" ? "Requests sent for authorization" : "Requests"}</h2>
+      {requests.length ? <ul className="items">{requests.map(r => <li key={r.id}><article className="stack" aria-label={r.item}>
+        <div className="row spread"><h3>{r.item} × {r.quantity}</h3>
+          <span className={r.state === "submitted" || r.state === "open" ? "tag tag-attention" : "tag"}>{stateLabel[r.state]}</span></div>
+        <p>{r.purpose}</p>
+        <p className="meta">{r.department} · Requested by {r.requester} · Needed by {r.needed_by}</p>
+        <Proposals r={r} />
+        {r.recommendation && <p className="meta">Office recommendation from {r.submitted_by}: {r.recommendation}</p>}
+        {r.decision_reason && <p className="meta">{r.decided_by}: {r.decision_reason}</p>}
+        {current.role === "admin" && r.state === "open" && <>
+          <details><summary>Add a proposal</summary>
+            <ActionForm action={procurementAction} context={current} operation="proposal" label="Record proposal">
+              <input type="hidden" name="request" value={r.id} />
+              <label>Vendor<input name="vendor" required maxLength={160} /></label>
+              <label>Quoted amount in rupees<input name="amount" required inputMode="decimal" pattern="[0-9]{1,10}(\.[0-9]{1,2})?" /></label>
+              <label>Days to deliver<input name="delivery_days" type="number" min={0} max={365} required /></label>
+              <label>Note (optional)<input name="note" maxLength={500} /></label>
+            </ActionForm></details>
+          {r.proposals.length >= MIN_PROPOSALS && <ActionForm action={procurementAction} context={current} operation="submit" label="Send to the principal">
+            <input type="hidden" name="request" value={r.id} />
+            <label>Recommendation<input name="recommendation" required maxLength={500} /></label>
+          </ActionForm>}
+        </>}
+        {current.role === "principal" && r.state === "submitted" && <ActionForm action={procurementAction} context={current} operation="decide" label="Record decision">
+          <input type="hidden" name="request" value={r.id} />
+          <label>Decision<select name="choice" required defaultValue=""><option value="" disabled>Choose</option>
+            {r.proposals.map(p => <option key={p.id} value={p.id}>Authorize {p.vendor} ({rupees.format(Number(p.amount))})</option>)}
+            <option value="decline">Decline the request</option></select></label>
+          <label>Reason<input name="reason" required maxLength={500} /></label>
+        </ActionForm>}
+        {r.mine && ["open", "submitted"].includes(r.state) && <ActionForm action={procurementAction} context={current} operation="withdraw" label="Withdraw request" secondary>
+          <input type="hidden" name="request" value={r.id} /></ActionForm>}
+      </article></li>)}</ul> : <p>No purchase requests yet.</p>}
+    </section>
+  </Chrome>;
+}
