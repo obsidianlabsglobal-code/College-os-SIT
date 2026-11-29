@@ -1077,3 +1077,5 @@ Claimed by cc: ID-010 (retention clean-up)
   - transport phase: 2/2;
   - tutor: 1/1.
 Claimed by cc: ID-008 (evidence), ID-009 (scheduled end of access)
+Claimed by cc: SA-016 (external exam registration status)
+Claimed by cc: FC-025 (development planning)
