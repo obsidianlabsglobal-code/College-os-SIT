@@ -1,3 +1,4 @@
+import { Credentials } from "./credentials";
 import { SkillGoals } from "./skill-goals";
 import { ResearchOpenings } from "./research-openings";
 import { StudentResearchTeams } from "./research-teams";
@@ -22,6 +23,7 @@ export default async function Careers({ searchParams }: { searchParams: Promise<
         : "Placement-drive applicants and recorded outcomes. Only offers the office records are counted."} />
 
     {current.role === "student" && <SkillGoals actor={current} selected={params.pathway} />}
+    {(current.role === "student" || current.role === "admin") && <Credentials actor={current} />}
     {current.role === "student" && <ResearchOpenings actor={current} selected={params.researchPage}/> }
     {current.role === "student" && <StudentResearchTeams actor={current} selected={params.teamPage}/>}
     {current.role === "student" && <section className="panel stack" aria-labelledby="apps-title">
