@@ -107,3 +107,27 @@ export async function officeTripList(s:Scope){
   ]);
   return {trips:trips.rows,drivers:drivers.rows};
 }
+
+export type OfficeTripStatus={id:string;route_id:string;code:string;route:string;vehicle:string;mode:"live"|"simulated";state:"scheduled"|"active"|"completed"|"cancelled";
+  departure:Date;started_at:Date|null;ended_at:Date|null;
+  position:{lat:number;lon:number;observedAt:string;receivedAt:string}|null;
+  stops:{id:string;label:string;lat:number;lon:number;offset:number}[];
+  disruptions:{kind:string;state:string;created_at:string;overdue:boolean}[]};
+/** Transport office day board: the trips of one service day with their recorded state, latest accepted position and disruptions. */
+export async function officeTripStatus(s:Scope,day:string){
+  if(s.role!=="transport"||!z.iso.date().safeParse(day).success)return [];
+  return (await db.query<OfficeTripStatus>(`
+    SELECT t.id,t.route_id,r.code,r.label AS route,v.label AS vehicle,t.mode,t.state,t.scheduled_departure_at AS departure,t.started_at,t.ended_at,
+      (SELECT jsonb_build_object('lat',p.latitude,'lon',p.longitude,'observedAt',p.observed_at,'receivedAt',p.received_at)
+        FROM transport_latest_position l JOIN transport_position p ON (p.institution_id,p.id)=(l.institution_id,l.position_id)
+        WHERE (l.institution_id,l.trip_id)=(t.institution_id,t.id) AND NOT p.quarantined) AS position,
+      COALESCE((SELECT jsonb_agg(jsonb_build_object('id',x.stop_id,'label',x.label,'lat',x.lat,'lon',x.lon,'offset',x.arrival_offset_min) ORDER BY x.stop_order)
+        FROM transport_route_stop x WHERE (x.institution_id,x.route_id,x.revision)=(t.institution_id,t.route_id,t.revision)),'[]') AS stops,
+      COALESCE((SELECT jsonb_agg(jsonb_build_object('kind',d.kind,'state',d.state,'created_at',d.created_at,
+          'overdue',d.state='open' AND COALESCE(d.update_by<=clock_timestamp(),false)) ORDER BY d.created_at)
+        FROM transport_disruption d WHERE (d.institution_id,d.trip_id)=(t.institution_id,t.id)),'[]') AS disruptions
+    FROM transport_trip t JOIN transport_route r ON (r.institution_id,r.id)=(t.institution_id,t.route_id)
+    JOIN transport_vehicle v ON (v.institution_id,v.id)=(t.institution_id,t.vehicle_id)
+    WHERE t.institution_id=$1 AND t.service_on=$3::date AND EXISTS (${transportMemberSql("$2","'transport'")})
+    ORDER BY t.scheduled_departure_at,r.code,t.id LIMIT 100`,[s.institution,s.account,day])).rows;
+}

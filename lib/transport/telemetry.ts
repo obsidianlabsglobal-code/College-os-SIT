@@ -130,3 +130,26 @@ export function purgeTransportHistory(s:Scope) {
     return Number(rowCount??0);
   });
 }
+
+export type OfficeTrack={id:string;route_id:string;code:string;route:string;departure:Date;
+  stops:{id:string;label:string;lat:number;lon:number;offset:number}[];
+  positions:{lat:number;lon:number;observedAt:string;receivedAt:string}[]};
+/**
+ * Transport office: started trips of the last `days` service days (positions are kept seven days) with their route stops and
+ * accepted (not quarantined) positions in time order, for measuring how estimates compared with what happened.
+ */
+export async function officeTrackHistory(s:Scope,days:number,route?:string){
+  if(s.role!=="transport"||!Number.isInteger(days)||days<1||days>7||(route!==undefined&&!z.uuid().safeParse(route).success))return [];
+  return (await db.query<OfficeTrack>(`
+    SELECT t.id,t.route_id,r.code,r.label AS route,t.scheduled_departure_at AS departure,
+      COALESCE((SELECT jsonb_agg(jsonb_build_object('id',x.stop_id,'label',x.label,'lat',x.lat,'lon',x.lon,'offset',x.arrival_offset_min) ORDER BY x.stop_order)
+        FROM transport_route_stop x WHERE (x.institution_id,x.route_id,x.revision)=(t.institution_id,t.route_id,t.revision)),'[]') AS stops,
+      COALESCE((SELECT jsonb_agg(jsonb_build_object('lat',p.latitude,'lon',p.longitude,'observedAt',p.observed_at,'receivedAt',p.received_at) ORDER BY p.observed_at)
+        FROM (SELECT * FROM transport_position q WHERE (q.institution_id,q.trip_id)=(t.institution_id,t.id) AND NOT q.quarantined
+          ORDER BY q.observed_at LIMIT 400) p),'[]') AS positions
+    FROM transport_trip t JOIN transport_route r ON (r.institution_id,r.id)=(t.institution_id,t.route_id)
+    WHERE t.institution_id=$1 AND t.state IN ('active','completed') AND t.started_at IS NOT NULL
+      AND t.service_on BETWEEN (clock_timestamp() AT TIME ZONE 'Asia/Kolkata')::date-$3::int AND (clock_timestamp() AT TIME ZONE 'Asia/Kolkata')::date
+      AND ($4::uuid IS NULL OR t.route_id=$4::uuid) AND EXISTS (${transportMemberSql("$2","'transport'")})
+    ORDER BY t.service_on DESC,t.scheduled_departure_at DESC,t.id LIMIT 40`,[s.institution,s.account,days,route??null])).rows;
+}

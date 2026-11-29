@@ -79,3 +79,23 @@ export async function recordSpeedAlert(c:PoolClient,tenant:string,trip:string,km
     SELECT $1,$2,date_trunc('minute',clock_timestamp()),limit_kmh,round($3::double precision)::int FROM transport_speed_policy
     WHERE institution_id=$1 AND enabled AND $3::double precision>limit_kmh ON CONFLICT DO NOTHING`,[tenant,trip,kmh]);
 }
+
+/**
+ * Transport office: each stop of a route's published stop list with how many current riders chose it and how many recorded
+ * boardings it had on completed trips of the last `days` service days. Counts only.
+ */
+export async function routeStopDemand(s:Scope,route:string,days:number){
+  if(s.role!=="transport"||!z.uuid().safeParse(route).success||!Number.isInteger(days)||days<1||days>90)return [];
+  return (await db.query<{id:string;label:string;order:number;offset:number;riders:number;boardings:number}>(`
+    SELECT x.stop_id AS id,x.label,x.stop_order AS "order",x.arrival_offset_min AS "offset",
+      (SELECT count(*) FROM transport_choice c WHERE (c.institution_id,c.route_id,c.stop_id)=(x.institution_id,x.route_id,x.stop_id)
+        AND EXISTS (${transportMemberSql("c.student_id","'student'")}))::int AS riders,
+      (SELECT count(*) FROM transport_boarding b
+        JOIN transport_trip_rider p ON (p.institution_id,p.trip_id,p.student_id)=(b.institution_id,b.trip_id,b.student_id)
+        JOIN transport_trip t ON (t.institution_id,t.id)=(p.institution_id,p.trip_id)
+        WHERE p.institution_id=x.institution_id AND p.route_id=x.route_id AND p.stop_id=x.stop_id AND t.state='completed'
+          AND t.service_on BETWEEN (clock_timestamp() AT TIME ZONE 'Asia/Kolkata')::date-$4::int AND (clock_timestamp() AT TIME ZONE 'Asia/Kolkata')::date)::int AS boardings
+    FROM transport_route r JOIN transport_route_stop x ON (x.institution_id,x.route_id,x.revision)=(r.institution_id,r.id,r.published_revision)
+    WHERE r.institution_id=$1 AND r.id=$3 AND r.active AND EXISTS (${transportMemberSql("$2","'transport'")})
+    ORDER BY x.stop_order`,[s.institution,s.account,route,days])).rows;
+}
