@@ -99,7 +99,18 @@ const handlers: Record<string, (client: PoolClient, job: Job) => Promise<Result>
     return notify(client,
       `INSERT INTO notification (institution_id,recipient_id,event_id,kind,entity_id,title)
        SELECT m.institution_id,m.account_id,$3::bigint,'request',$2::uuid,'New enrollment-letter request awaiting review'
-       FROM membership m WHERE m.institution_id=$1 AND m.role='admin' AND m.ended_at IS NULL ON CONFLICT DO NOTHING`,
+       FROM membership m JOIN service_request q ON q.institution_id=m.institution_id AND q.id=$2::uuid
+       WHERE m.institution_id=$1 AND m.role='admin' AND m.ended_at IS NULL AND q.category='enrollment_letter'
+         -- OP-012: a request routed to a desk pages that desk's members; the general office pages the whole office.
+         AND (q.desk='general' OR EXISTS (SELECT 1 FROM service_desk_member k WHERE k.institution_id=m.institution_id AND k.desk=q.desk
+           AND k.account_id=m.account_id AND k.removed_at IS NULL))
+       UNION ALL
+       SELECT m.institution_id,m.account_id,$3::bigint,'request',$2::uuid,'New service request awaiting review'
+       FROM membership m JOIN service_request q ON q.institution_id=m.institution_id AND q.id=$2::uuid
+       WHERE m.institution_id=$1 AND m.role='admin' AND m.ended_at IS NULL AND q.category<>'enrollment_letter'
+         AND (q.desk='general' OR EXISTS (SELECT 1 FROM service_desk_member k WHERE k.institution_id=m.institution_id AND k.desk=q.desk
+           AND k.account_id=m.account_id AND k.removed_at IS NULL))
+       ON CONFLICT DO NOTHING`,
       [job.institution_id, job.entity_id, job.event_id]);
   },
   async "request-assigned-notify"(client, job) {
