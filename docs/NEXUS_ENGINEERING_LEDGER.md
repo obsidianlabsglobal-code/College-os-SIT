@@ -1166,3 +1166,8 @@ Claimed by cc (helper a): FC-021 (research opportunities shared by the departmen
   - FC-004 (needs an atomic proposal-to-move path through `changeClass`);
   - FC-014 item-level concepts and SA-019 concept-level evidence (both need per-question marks, which do not exist yet).
 - The traceability matrix was not regenerated, to avoid conflicts. Run scripts/traceability.py after merge.
+Claimed by cc (helper h): DH-009 (department attendance report on the eligibility rule and scheme minimums)
+Claimed by cc (helper h): LE-018 (a second decision scenario: extra-support cut-off)
+Claimed by cc (helper h): FC-003 (teacher edits lab batch membership for their class)
+Claimed by cc (helper h): DH-016 (HOD training nominations and coordination)
+Claimed by cc (helper h): DH-013 (corrective actions tied to course outcome attainment)

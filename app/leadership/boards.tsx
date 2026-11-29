@@ -152,7 +152,7 @@ export async function HodBoard({ current }: { current: Scope }) {
           <p className="meta">{row.term} · {row.faculty.join(", ") || "No faculty assigned"} · {row.classes} recorded classes · {rate(row.present, row.marked)} present
             {row.target !== null && ` · target ${row.target}% (${row.target_source})`}</p>
           {(() => { const c = compliance.find(x => x.offering === row.offering); return c && <p className="meta">
-            {c.below ? <strong>{c.below} of {c.measured}</strong> : `0 of ${c.measured}`} students below the {c.threshold}% minimum in {c.policy} (version {c.version})</p>; })()}
+            {c.below ? <strong>{c.below} of {c.measured}</strong> : `0 of ${c.measured}`} students below the {c.threshold}% minimum{c.scheme_rule && c.scheme ? ` for ${c.scheme}` : ""} in {c.policy} (version {c.version}), counted as student eligibility is</p>; })()}
           {row.marked > 0 && <SegmentedBar label={`${row.course} ${row.section} attendance`} total={row.marked} rest="absent"
             parts={[{ label: "present", value: row.present, tone: 1 }]} />}
           <details><summary>Roster · {plural(row.students.length, "student")}</summary>
