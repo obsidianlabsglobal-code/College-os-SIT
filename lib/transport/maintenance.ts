@@ -22,9 +22,9 @@ export function changeMaintenance(s:Scope,raw:unknown){
     const {rows:[r]}=await c.query<{cleared_at:Date|null}>("SELECT cleared_at FROM transport_maintenance WHERE institution_id=$1 AND id=$2 FOR UPDATE",[s.institution,i.maintenance]);
     if(!r||r.cleared_at)throw new WorkflowError("This maintenance record is already closed or unavailable.");
     const changed=await c.query(`UPDATE transport_maintenance SET service_on=$3,cleared_by=$4,clearance_note=$5,cleared_at=clock_timestamp()
-      WHERE institution_id=$1 AND id=$2 AND $3::date<=(clock_timestamp() AT TIME ZONE 'Asia/Kolkata')::date`,
+      WHERE institution_id=$1 AND id=$2 AND $3::date BETWEEN (recorded_at AT TIME ZONE 'Asia/Kolkata')::date AND (clock_timestamp() AT TIME ZONE 'Asia/Kolkata')::date`,
       [s.institution,i.maintenance,i.day,s.account,i.note]);
-    if(!changed.rowCount)throw new WorkflowError("Record the actual service date, not an appointment.");
+    if(!changed.rowCount)throw new WorkflowError("Record an actual service date from when the fault was logged through today.");
     await audit(c,s,i.maintenance,"transport.maintenance_cleared");
   });
 }

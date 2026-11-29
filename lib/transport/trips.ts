@@ -60,6 +60,20 @@ export function changeTransportTrip(s:Scope,raw:unknown) {
 // Called only from transaction paths that have verified scope, locked the route and trip,
  // and validated the current state. Keeping both callers here preserves the rider snapshot.
 export async function activateTransportTrip(c:PoolClient,tenant:string,trip:string,route:string,revision:number) {
+        const {rows:[vehicle]}=await c.query<{id:string;active:boolean;crew_conflict:boolean;conductor_id:string|null}>(`
+          SELECT v.id,v.active,x.conductor_id,COALESCE(x.conductor_id=t.driver_id,false) AS crew_conflict FROM transport_trip t
+          JOIN transport_vehicle v ON (v.institution_id,v.id)=(t.institution_id,t.vehicle_id)
+          LEFT JOIN transport_trip_conductor x ON (x.institution_id,x.trip_id)=(t.institution_id,t.id)
+          WHERE t.institution_id=$1 AND t.id=$2 FOR UPDATE OF v`,[tenant,trip]);
+        if(!vehicle?.active)throw new WorkflowError("This bus is unavailable.");
+        if(vehicle.crew_conflict)throw new WorkflowError("Ask the office to assign a different conductor before starting.");
+        if(vehicle.conductor_id&&!(await c.query(`${transportMemberSql("$2","ANY($3::text[])")} FOR SHARE`,
+          [tenant,vehicle.conductor_id,["driver","transport"]])).rowCount)
+          throw new WorkflowError("Ask the office to update the conductor before starting.");
+        if((await c.query(`SELECT 1 FROM transport_maintenance
+          WHERE institution_id=$1 AND vehicle_id=$2 AND cleared_at IS NULL LIMIT 1`,[tenant,vehicle.id])).rowCount)
+          throw new WorkflowError("This bus has an open maintenance record. The office must record service and clear it before departure.");
+
         await c.query(`UPDATE transport_trip t SET state='active',started_at=clock_timestamp(),seats_at_start=v.seat_capacity
           FROM transport_vehicle v WHERE t.institution_id=$1 AND t.id=$2 AND (v.institution_id,v.id)=(t.institution_id,t.vehicle_id)`,[tenant,trip]);
         await c.query(`INSERT INTO transport_trip_rider(institution_id,trip_id,student_id,route_id,revision,stop_id)

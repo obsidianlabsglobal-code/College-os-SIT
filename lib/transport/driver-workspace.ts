@@ -137,6 +137,8 @@ export function applyDriverCommand(phone:unknown,session:unknown,raw:unknown) {
       if(!rowCount)throw unavailable();
       const problems=checklist.filter(x=>!i.results[x]);
       if(problems.length) {
+        // Serialize new faults with trip activation on this same vehicle.
+        await c.query("SELECT 1 FROM transport_vehicle WHERE institution_id=$1 AND id=$2 FOR UPDATE",[tenant,b.vehicle_id]);
         await c.query(`INSERT INTO transport_maintenance(institution_id,vehicle_id,opened_by,summary) VALUES($1,$2,$3,$4)`,
           [tenant,b.vehicle_id,s.account,"Driver pre-trip check: "+problems.join(", ")]);
         await c.query(`INSERT INTO case_record(institution_id,kind,subject_id,opened_by,title,body)

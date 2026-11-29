@@ -1,3 +1,5 @@
+import {RouteGeometry} from "./route-geometry";
+import {transportStoredGeometry} from "../../lib/transport/route-geometry";
 import {LostItems} from "./lost-items";
 import {CommandCentre} from "./command-centre";
 import {OfficeOccupancy} from "./occupancy";
@@ -44,11 +46,13 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
     <section className="panel stack"><h2>Bus boarding screen</h2>
       <p>Ask the transport office for the credential assigned to this bus. No personal phone number or rider roster is shown on the screen.</p>
       <p><Link href="/transport/board" className="button">Open boarding screen</Link></p>
+      <p><Link href={`/transport/safety?${workspaceQuery(s)}`}>Transport safety guidance</Link></p>
     </section>
   </Chrome>;
   if(s.role==="principal") return <Chrome user={user} current={s} section="/transport">
     <PageHeader title="Transport oversight" parent={{href:`/?${workspaceQuery(s)}`,label:"Workspace"}}
       context="Aggregate service health without driver details, tracking coordinates or boarding records."/>
+    <p><Link href={`/transport/safety?${workspaceQuery(s)}`}>Transport safety guidance</Link></p>
     <CommandCentre scope={s}/>
   </Chrome>;
   if(s.role==="faculty") {
@@ -64,8 +68,8 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
   const choice=catalog?.choice;
   const selected=catalog?.routes.find(r=>r.id===choice?.route_id);
   const stop=selected?.stops.find(t=>t.id===choice?.stop_id);
-  const [backup,oversight,sos,teachers,accidents,replacements,maintenance]=await Promise.all([timeline?backupView(s,timeline.trip):null,
-    transportOversight(s),busSosDesk(s),availableRouteTeachers(s),officeAccidentResponses(s),riderReplacements(s),maintenanceDesk(s)]);
+  const [backup,oversight,sos,teachers,accidents,replacements,maintenance,geometries]=await Promise.all([timeline?backupView(s,timeline.trip):null,
+    transportOversight(s),busSosDesk(s),availableRouteTeachers(s),officeAccidentResponses(s),riderReplacements(s),maintenanceDesk(s),transportStoredGeometry(s,catalog?.routes.map(r=>r.id)??[])]);
   const firstRun=!office && Boolean(catalog) && !stop;
   return <Chrome user={user} current={s} section="/transport">
     <PageHeader title={office?"Transport office":firstRun?"Choose your bus and stop":"My bus"} parent={timeline&&!firstRun?undefined:{href:`/?${workspaceQuery(s)}`,label:"Workspace"}}
@@ -73,6 +77,7 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
         ?"Pick your route and pickup stop below. You can change it for future trips."
         :timeline?undefined:"Choose your bus and pickup stop. A change applies to your next trip."} />
     {!catalog && <p className="panel">Transport is not available for this department.</p>}
+    {catalog && <p><Link className="button secondary" href={`/transport/safety?${workspaceQuery(s)}`}>{office?"Transport safety and crews":"Transport safety guidance"}</Link></p>}
     {catalog && office && <p><Link className="button secondary" href={`/transport/gps-check?${workspaceQuery(s)}`}>Fleet GPS check</Link></p>}
     {catalog && office && <CommandCentre scope={s}/>}
     {catalog && office && <OfficePasses scope={s}/>}
@@ -151,7 +156,8 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
     {catalog?.routes.map(r=><section key={r.id} className="panel stack" id={`route-${r.id}`} tabIndex={-1} style={{scrollMarginBlock:"var(--space-9)"}} aria-label={routeName(r)}>
       <h2 style={{overflowWrap:"anywhere"}}>{routeName(r)}</h2>
       <p className="meta">{r.direction==="inbound"?"To campus":"From campus"} · {r.choice_locked?"Full for new riders":"Open to route choices"}</p>
-      {r.stops.length>0 && <ol className="items">{r.stops.map(t=><li key={t.id} id={`stop-${r.id}-${t.id}`} tabIndex={-1} style={{scrollMarginBlock:"var(--space-9)"}}>{t.label} · +{t.offset} min from departure</li>)}</ol>}
+      <RouteGeometry route={r} geometry={geometries.get(r.id)}/>
+      {r.stops.length>0 && <ol className="items" aria-label="Ordered route stops">{r.stops.map(t=><li key={t.id} id={`stop-${r.id}-${t.id}`} tabIndex={-1} style={{scrollMarginBlock:"var(--space-9)"}}>{t.label} · +{t.offset} min from departure</li>)}</ol>}
       {r.schedules.length>0 ? <ul className="items">{r.schedules.map(t=><li key={t.id}>
         {day[t.day]} {t.departure} IST · {t.vehicle}
         {office && <ActionForm action={transportAction} context={s} operation="retire-schedule" label="Retire schedule" secondary>{h("schedule",t.id)}</ActionForm>}
