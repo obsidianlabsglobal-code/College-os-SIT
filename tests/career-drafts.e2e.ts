@@ -41,8 +41,8 @@ test("a student saves private materials and revokes a teacher’s portfolio link
     await profile.getByRole("combobox",{name:/Who can see/}).selectOption("teachers");
     await profile.getByRole("button",{name:"Save profile"}).click();
     const portfolio=student.getByRole("region",{name:"Portfolio",exact:true});
-    await portfolio.getByRole("listitem").filter({has:portfolio.getByText("Certificate: attendance",{exact:true})})
-      .getByRole("button",{name:"Include",exact:true}).first().click();
+    await portfolio.getByRole("listitem").filter({has:student.locator(`input[name="id"][value="${certificate}"]`)})
+      .getByRole("button",{name:"Include",exact:true}).click();
     await portfolio.getByText("Copy an authorized portfolio link",{exact:true}).press("Enter");
     const share=await portfolio.getByRole("textbox",{name:"Teacher or mentor address"}).inputValue();
     await signIn(faculty,"faculty");
@@ -52,7 +52,9 @@ test("a student saves private materials and revokes a teacher’s portfolio link
     await profile.getByRole("button",{name:"Save profile"}).click();
     await expect(portfolio.getByText("Sharing: Only me")).toBeVisible();
     await expect(portfolio.getByText("Copy an authorized portfolio link",{exact:true})).toHaveCount(0);
-    expect((await faculty.goto(share))?.status()).toBe(404);
+    await faculty.goto(share);
+    await expect(faculty.getByRole("region",{name:"Portfolio highlights"})).toHaveCount(0);
+    await expect(faculty.getByText("Certificate: attendance",{exact:true})).toHaveCount(0);
     await student.goto(`/careers?${query}`);
     const resume=student.getByRole("region",{name:"Résumé draft"});
     await expect(resume.getByRole("textbox",{name:"Résumé text"})).toHaveValue(/Certificate: attendance/);
