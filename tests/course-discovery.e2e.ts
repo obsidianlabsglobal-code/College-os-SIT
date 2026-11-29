@@ -27,7 +27,7 @@ test("the office publishes a verified course and a student finds and compares it
     await admin.getByLabel("Title",{exact:true}).fill(title);
     await admin.getByLabel("Organizer",{exact:true}).fill("Fictional course test");
     await admin.getByLabel("Opportunity type").selectOption("course");
-    await admin.getByLabel("Course provider (for courses)").selectOption("nptel");
+    await admin.getByRole("combobox",{name:/Course provider \(for courses\)/}).selectOption("nptel");
     await admin.getByLabel("Eligibility and requirements").fill("Basic programming and functions.");
     await admin.getByLabel("Official source URL").fill(source);
     await admin.getByLabel("Last application day",{exact:false}).fill("2099-12-11");
@@ -36,7 +36,7 @@ test("the office publishes a verified course and a student finds and compares it
     await expect(admin.getByRole("heading",{name:title})).toBeVisible();
     await open(student,"student");
     await student.getByLabel("Search listings").fill(title);
-    await student.getByLabel("Course provider",{exact:true}).selectOption("nptel");
+    await student.getByRole("combobox",{name:/Course provider/}).selectOption("nptel");
     await student.getByRole("button",{name:"Filter",exact:true}).press("Enter");
     const card = student.getByRole("article").filter({has:student.getByRole("heading",{name:title})});
     await expect(card.getByText("Course · NPTEL",{exact:false})).toBeVisible();
