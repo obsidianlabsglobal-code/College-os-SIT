@@ -3,7 +3,10 @@ import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { sportsAction } from "../actions/sports";
 import { account, scope, workspaceQuery } from "../../lib/scope";
-import { sportsChoices, sportsOverview, venues } from "../../lib/sports";
+import { eligibilityReason, sportCalendar, sportProfiles, sportsChoices, sportsOverview, venues } from "../../lib/sports";
+
+import { portfolioCandidates } from "../../lib/student-life";
+import styles from "./sports.module.css";
 
 const levelLabel: Record<string, string> = { intramural: "Intramural", interdepartmental: "Interdepartmental", intercollege: "Intercollege" };
 const stateLabel: Record<string, string> = { requested: "Trial requested", selected: "Selected", declined: "Not selected" };
@@ -11,11 +14,22 @@ const stateLabel: Record<string, string> = { requested: "Trial requested", selec
 export default async function Sports({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
-  const [{ teams, tournaments, fixtures, standings }, choices, rooms] = await Promise.all([sportsOverview(current), sportsChoices(current), venues(current)]);
+  const student = current.role === "student";
+  const [{ teams, tournaments, fixtures, standings }, choices, rooms, profiles, dates, portfolio] = await Promise.all([
+    sportsOverview(current), sportsChoices(current), venues(current), sportProfiles(current), sportCalendar(current),
+    student ? portfolioCandidates(current) : [],
+  ]);
   const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   const admin = current.role === "admin";
   const coached = teams.filter(t => t.coach_id === current.account);
   const internal = teams.filter(t => !t.external);
+  const sports = [...new Set(internal.map(t => t.sport))].sort();
+  const sportFilter = params.sport && sports.includes(params.sport) ? params.sport : "";
+  const ready = student && params.trials === "eligible";
+  const visibleTeams = internal.filter(t => (!sportFilter || t.sport === sportFilter) && (!ready || (t.trials_open && t.eligible && !t.my_state)));
+  const myProfile = student ? profiles.find(p => p.student_id === current.account) : undefined;
+  const achievements = portfolio.filter(p => p.source === "participation");
+  const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" });
   return <Chrome user={user} current={current} section="/sports">
     <PageHeader title="Sports" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }}
       context="Teams, trials, fixtures and standings. Standings count completed results only; who played is verified by the match official." />
@@ -42,6 +56,12 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
           <label>Tournament<select name="tournament" required>{tournaments.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
           <label>Team<select name="team" required>{teams.map(t => <option key={t.id} value={t.id}>{t.name} · {t.sport}</option>)}</select></label>
         </ActionForm></details>}
+      {tournaments.length > 0 && <details><summary>Publish a season date</summary>
+        <ActionForm action={sportsAction} context={current} operation="sportdate" label="Publish season date">
+          <label>Season<select name="tournament" required>{tournaments.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+          <label>Calendar title<input name="title" maxLength={120} required /></label>
+          <label>Calendar date<input name="day" type="date" required /></label>
+        </ActionForm></details>}
       {tournaments.length > 0 && <details><summary>Schedule a fixture</summary>
         <ActionForm action={sportsAction} context={current} operation="fixture" label="Schedule fixture">
           <label>Tournament<select name="tournament" required>{tournaments.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
@@ -56,12 +76,28 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
 
     <section className="panel stack" aria-labelledby="teams-title">
       <h2 id="teams-title">Teams</h2>
-      {internal.length ? <ul className="items">{internal.map(t => <li key={t.id}><article aria-label={t.name} className="stack">
+      <div className={styles.discovery}>
+        <form className={styles.filters} action="/sports" method="get" aria-label="Find a sports team">
+          <input type="hidden" name="institution" value={current.institution} />
+          <input type="hidden" name="role" value={current.role} />
+          <label>Filter by sport<select name="sport" defaultValue={sportFilter}><option value="">All sports</option>{sports.map(s => <option key={s}>{s}</option>)}</select></label>
+          {student && <label><input type="checkbox" name="trials" value="eligible" defaultChecked={ready} /> Trials I can request now</label>}
+          <button type="submit">Apply filters</button><a href={`/sports?${workspaceQuery(current)}`}>Clear filters</a>
+        </form>
+      </div>
+      {visibleTeams.length ? <ul className="items">{visibleTeams.map(t => <li key={t.id}><article aria-label={t.name} className="stack">
         <div className="row spread"><h3>{t.name}</h3><span className="tag">{t.sport}{t.department ? ` · ${t.department}` : ""}</span></div>
         <p className="meta">Coach: {t.coach ?? "not assigned"} · {t.selected} selected · Trials {t.trials_open ? "open" : "closed"}</p>
         {current.role === "student" && (t.my_state ? <p><strong>{stateLabel[t.my_state]}</strong>{t.my_reason ? ` · ${t.my_reason}` : ""}</p>
           : t.trials_open && (t.eligible ? <ActionForm action={sportsAction} context={current} operation="trial" label="Request a trial"><input type="hidden" name="team" value={t.id} /></ActionForm>
-            : <p className="meta">You are not eligible: this team takes students currently taking a {t.department} course.</p>))}
+            : <p className="meta">No trial available for your current enrolment.</p>))}
+        {student && <p className="meta">{eligibilityReason(t.department, t.needs_enrolment)}
+          {(t.department || t.needs_enrolment) && (t.roster_evidence ? " Your current courses meet this rule." : " No matching enrolment was found. Ask the office if your enrolment is missing.")}</p>}
+        {admin && !t.department && <details><summary>Competition eligibility</summary>
+          <ActionForm action={sportsAction} context={current} operation="eligibility" label="Save eligibility rule" secondary>
+            <input type="hidden" name="team" value={t.id} />
+            <label><input type="checkbox" name="needs_enrolment" defaultChecked={t.needs_enrolment} /> Require at least one current course enrolment</label>
+          </ActionForm></details>}
         {admin && <ActionForm action={sportsAction} context={current} operation="coach" label="Assign coach" secondary>
           <input type="hidden" name="team" value={t.id} />
           <label>Coach<select name="coach" required defaultValue={t.coach_id ?? ""}><option value="" disabled>Choose</option>
@@ -78,7 +114,38 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
         {t.requests.some(r => r.state === "selected") && <p className="meta">Squad: {t.requests.filter(r => r.state === "selected").map(r => r.name).join(", ")}</p>}
         {t.training.length > 0 && <ul className="items">{t.training.map(x => <li key={x.id} className="meta">Training · {when.format(new Date(x.starts_at))} · {x.venue}</li>)}</ul>}
         {t.announcements.length > 0 && <ul className="items">{t.announcements.map((a, i) => <li key={i}><p>{a.body}</p><p className="meta">{a.author} · {when.format(new Date(a.created_at))}</p></li>)}</ul>}
-      </article></li>)}</ul> : <p>No teams yet.</p>}
+      </article></li>)}</ul> : <p>{internal.length ? "No teams match these filters." : "No teams yet."}</p>}
+    </section>
+
+    <section className="panel stack" aria-labelledby="sport-profile-title">
+      <h2 id="sport-profile-title">Sporting profiles</h2>
+      {student && <details><summary>Edit my sporting profile</summary>
+        <ActionForm action={sportsAction} context={current} operation="profile" label="Save sporting profile">
+          <label>My sport<input name="sport" required maxLength={60} defaultValue={myProfile?.sport} /></label>
+          <label>Position or event<input name="position" required maxLength={100} defaultValue={myProfile?.position} /></label>
+          <label><input type="checkbox" name="visible" defaultChecked={myProfile?.visible} /> Share my name, sport and position within my college</label>
+          <p className="meta">Leave sharing off to keep your profile private.</p>
+        </ActionForm></details>}
+      {profiles.some(p => p.visible) ? <ul className="items">{profiles.filter(p => p.visible).map(p =>
+        <li key={p.student_id}><strong>{p.name}</strong><p className="meta">{p.sport} · {p.position}</p></li>)}</ul> : <p>No shared player profiles yet.</p>}
+    </section>
+
+    {student && <section className="panel stack" aria-labelledby="sport-achievement-title">
+      <h2 id="sport-achievement-title">My verified sporting achievements</h2>
+      <p className="meta">Match officials verify who played. You choose which results appear in your portfolio.</p>
+      {achievements.length ? <ul className="items">{achievements.map(p => <li key={p.source_id}>
+        <h3>{p.title}</h3><p>{p.detail}</p>
+        <ActionForm action={sportsAction} context={current} operation="achievement" label={p.included ? "Remove from my portfolio" : "Add to my portfolio"} secondary>
+          <input type="hidden" name="fixture" value={p.source_id} /><input type="hidden" name="include" value={String(!p.included)} />
+        </ActionForm></li>)}</ul> : <p>No verified appearances yet.</p>}
+    </section>}
+
+    <section className="panel stack" aria-labelledby="sport-season-title">
+      <h2 id="sport-season-title">Season calendar</h2>
+      {dates.length ? <ul className="items">{dates.map(d => <li key={d.id}>
+        <h3>{d.title}</h3><p><time className={styles.date} dateTime={d.day}>{dateFormat.format(new Date(d.day))}</time> · {d.tournament}</p>
+        {admin && <ActionForm action={sportsAction} context={current} operation="dropdate" label="Unpublish date" secondary><input type="hidden" name="date" value={d.id} /></ActionForm>}
+      </li>)}</ul> : <p>No season dates have been published.</p>}
     </section>
 
     {coached.length > 0 && <section className="panel stack" aria-labelledby="coach-title">

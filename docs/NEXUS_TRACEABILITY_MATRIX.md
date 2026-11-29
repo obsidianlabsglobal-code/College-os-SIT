@@ -300,8 +300,8 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | CL-049 | Founding members | Proposed | Missing | — | F |
 | CL-050 | Approved expenditures | Proposed | Missing | — | F |
 | CL-051 | Event schedules and marketing | Designed | Missing | — | S |
-| SP-001 | Sports discovery | Tested (teams with trial status and the student's eligibility) | Partially implemented | `tests/sports.test.ts` | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
-| SP-002 | Player profiles | Proposed | Missing | — | F |
+| SP-001 | Sports discovery | Tested (teams with trial status and the student's eligibility) | Functionally tested (local) | `tests/sports.test.ts`, `tests/sports.e2e.ts` | db/170, lib/sports.ts, app/sports; docs/evidence/sports-batch-1 |
+| SP-002 | Player profiles | Proposed | Functionally tested (local) | `tests/sports.test.ts`, `tests/sports.e2e.ts` | db/170, lib/sports.ts, app/sports; docs/evidence/sports-batch-1 |
 | SP-003 | Teams | Tested | Functionally tested (local) | `tests/sports.e2e.ts`, `tests/sports.test.ts` | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
 | SP-004 | Selection and trials | Tested | Functionally tested (local) | `tests/sports.e2e.ts`, `tests/sports.test.ts` | db/031, db/035, lib/sports.ts, lib/automation.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
 | SP-005 | Coaches | Tested | Functionally tested (local) | `tests/sports.e2e.ts`, `tests/sports.test.ts` | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
@@ -314,10 +314,10 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | SP-012 | Venue availability | Tested (taken times per room and date from classes and approved bookings; sports grounds only if listed as rooms) | Partially implemented | `tests/campus-operations.e2e.ts`, `tests/campus-operations.test.ts` | lib/operations.ts, app/facilities; tests/campus-operations.test.ts, tests/campus-operations.e2e.ts |
 | SP-013 | Equipment | Proposed | Missing | — | F |
 | SP-014 | Travel coordination | Proposed | Missing | — | F |
-| SP-015 | Competition eligibility | Tested (department enrolment rule only) | Partially implemented | `tests/sports.test.ts` | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
+| SP-015 | Competition eligibility | Tested (department enrolment rule only) | Functionally tested (local) | `tests/sports.test.ts`, `tests/sports.e2e.ts` | db/170, lib/sports.ts, app/sports; docs/evidence/sports-batch-1 |
 | SP-016 | Participation verification | Tested | Functionally tested (local) | `tests/sports.test.ts` | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
-| SP-017 | Sporting achievements | Tested (portfolio entry from verified participation) | Partially implemented | `tests/sports.test.ts` | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
-| SP-018 | Sports calendars | Tested (fixtures and training listed; no season calendar entries) | Partially implemented | `tests/sports.test.ts` | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
+| SP-017 | Sporting achievements | Tested (portfolio entry from verified participation) | Functionally tested (local) | `tests/sports.test.ts`, `tests/sports.e2e.ts` | db/170, lib/sports.ts, app/sports; docs/evidence/sports-batch-1 |
+| SP-018 | Sports calendars | Tested (fixtures and training listed; no season calendar entries) | Functionally tested (local) | `tests/sports.test.ts`, `tests/sports.e2e.ts` | db/170, lib/sports.ts, app/sports; docs/evidence/sports-batch-1 |
 | SP-019 | Team announcements | Tested | Functionally tested (local) | `tests/sports.test.ts` | db/031, db/087, lib/sports.ts, lib/automation.ts (in-app inbox), app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
 | SP-020 | Interdepartmental competitions | Tested | Functionally tested (local) | `tests/sports.test.ts` | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
 | SP-021 | Intercollege competitions | Tested (office-validated external opponents; no cross-institution sharing) | Partially implemented | `tests/sports.test.ts` | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |

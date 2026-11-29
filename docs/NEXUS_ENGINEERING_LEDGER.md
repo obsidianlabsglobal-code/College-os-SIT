@@ -1083,3 +1083,7 @@ Claimed by cc: FC-025 (development planning)
 ### 2026-11-29 cc: SA-016 and FC-025 merged
 - Fresh-DB run at e4fa8d4: migrate x2, seed, lint, typecheck and build passed; node 217/217; Playwright 87 passed, 13 skipped; transport 2/2; tutor 1/1.
 - SA-016 exam registration and FC-025 development plans are now Tested. Matrix: 156 tested, 98 partial, 209 missing.
+
+Claimed by Dot (dot/sports, batch 1): SP-001 (eligible team discovery), SP-002 (player-controlled profile), SP-015 (competition eligibility evidence), SP-017 (consented achievements), SP-018 (published season calendar). Migration 170.
+
+Sports batch 1 evidence (local, source a8daa51): SP-001, SP-002, SP-015, SP-017, SP-018. Fresh migrations twice, fictional seed, lint, typecheck, build, all 218 PostgreSQL/unit tests and both focused Chromium journeys passed. Discovery and profile rendered at 390×844 and 1366×768; screenshots in docs/evidence/sports-batch-1. Full unfiltered Chromium still required before any push. No publishing or outside services.

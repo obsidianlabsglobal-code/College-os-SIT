@@ -337,8 +337,8 @@ Players, coaches, officials, sports coordinators and venue custodians need relia
 
 | ID | Capability | Functional workflow or acceptance outcome | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| SP-001 | Sports discovery | Find sports and currently eligible teams. | Tested (teams with trial status and the student's eligibility) | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
-| SP-002 | Player profiles | Share approved sporting information under player controls. | Proposed | F |
+| SP-001 | Sports discovery | Find sports and currently eligible teams. | Tested (local): Sport and eligible open-trial filters; needs-based evidence is shown without exposing another player’s enrolment. | db/170, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts; docs/evidence/sports-batch-1 |
+| SP-002 | Player profiles | Share approved sporting information under player controls. | Tested (local): Players can publish and withdraw their name, sport and position for active members of their own college. | db/170, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts; docs/evidence/sports-batch-1 |
 | SP-003 | Teams | Form season rosters from verified members. | Tested | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
 | SP-004 | Selection and trials | Request a tryout, record an authorized selection and notify the player. | Tested | db/031, db/035, lib/sports.ts, lib/automation.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
 | SP-005 | Coaches | Assign a coach for a team and term. | Tested | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
@@ -351,10 +351,10 @@ Players, coaches, officials, sports coordinators and venue custodians need relia
 | SP-012 | Venue availability | Query bookable slots without disclosing private reservations. | Tested (taken times per room and date from classes and approved bookings; sports grounds only if listed as rooms) | lib/operations.ts, app/facilities; tests/campus-operations.test.ts, tests/campus-operations.e2e.ts |
 | SP-013 | Equipment | Reserve and return team equipment. | Proposed | F |
 | SP-014 | Travel coordination | Request authorized transport for competitions. | Proposed | F |
-| SP-015 | Competition eligibility | Evaluate approved rules and show correctable evidence. | Tested (department enrolment rule only) | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
+| SP-015 | Competition eligibility | Evaluate approved rules and show correctable evidence. | Tested (local): Office-approved current-course rule for campus teams; department rule remains enforced with correctable evidence. | db/170, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts; docs/evidence/sports-batch-1 |
 | SP-016 | Participation verification | Verify who competed separately from roster membership. | Tested | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
-| SP-017 | Sporting achievements | Attach verified results to consented portfolios. | Tested (portfolio entry from verified participation) | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
-| SP-018 | Sports calendars | Publish authorized season dates. | Tested (fixtures and training listed; no season calendar entries) | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
+| SP-017 | Sporting achievements | Attach verified results to consented portfolios. | Tested (local): Verified participants opt in or remove the result directly from Sports; existing portfolio visibility still governs. | db/170, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts; docs/evidence/sports-batch-1 |
+| SP-018 | Sports calendars | Publish authorized season dates. | Tested (local): Office publishes and withdraws dates inside a tournament’s season; active members read them. | db/170, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts; docs/evidence/sports-batch-1 |
 | SP-019 | Team announcements | Deliver relevant updates to team members. | Tested | db/031, db/087, lib/sports.ts, lib/automation.ts (in-app inbox), app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
 | SP-020 | Interdepartmental competitions | Schedule department teams under approved rules. | Tested | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
 | SP-021 | Intercollege competitions | Validate external opponents and cross-institution sharing. | Tested (office-validated external opponents; no cross-institution sharing) | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |

@@ -3,11 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
-import { addTraining, announce, assignCoach, createTeam, createTournament, decideTrial, enterTeam, recordResult, requestTrial, scheduleFixture, setTrials, verifyParticipation } from "../../lib/sports";
+import { addTraining, announce, assignCoach, publishSportDate, saveSportProfile, setSportsEligibility, shareSportResult, unpublishSportDate, createTeam, createTournament, decideTrial, enterTeam, recordResult, requestTrial, scheduleFixture, setTrials, verifyParticipation } from "../../lib/sports";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
 
-const messages: Record<string, string> = { tournament: "Tournament created.", team: "Team created.", coach: "Coach assigned.", trials: "Trials updated.",
+const messages: Record<string, string> = { profile: "Sporting profile saved.", eligibility: "Eligibility updated.", sportdate: "Season date published.", dropdate: "Season date unpublished.", achievement: "Portfolio choice saved.", tournament: "Tournament created.", team: "Team created.", coach: "Coach assigned.", trials: "Trials updated.",
   trial: "Trial requested. The coach will decide.", decide: "Decision recorded.", enter: "Team entered.", fixture: "Fixture scheduled.",
   result: "Result recorded.", participation: "Participation verified.", training: "Training published to the team.", announce: "Announcement posted." };
 
@@ -29,6 +29,11 @@ export async function sportsAction(_state: ActionState, form: FormData): Promise
     else if (operation === "participation") await verifyParticipation(current, { fixture: value("fixture"), students: form.getAll("students").map(String) });
     else if (operation === "training") await addTraining(current, { team: value("team"), venue: value("venue"), start: value("start"), minutes: value("minutes") });
     else if (operation === "announce") await announce(current, { team: value("team"), body: value("body") });
+    else if (operation === "profile") await saveSportProfile(current, { sport: value("sport"), position: value("position"), visible: form.get("visible") === "on" });
+    else if (operation === "eligibility") await setSportsEligibility(current, { team: value("team"), needsEnrolment: form.get("needs_enrolment") === "on" });
+    else if (operation === "sportdate") await publishSportDate(current, { tournament: value("tournament"), title: value("title"), day: value("day") });
+    else if (operation === "dropdate") await unpublishSportDate(current, value("date"));
+    else if (operation === "achievement") await shareSportResult(current, { fixture: value("fixture"), include: value("include") === "true" });
     else return { error: "This action is unavailable." };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };

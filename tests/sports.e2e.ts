@@ -1,4 +1,4 @@
-// covers: SP-003, SP-004, SP-005, SP-007, SP-010, SP-011
+// covers: SP-003, SP-004, SP-005, SP-007, SP-010, SP-011, SP-017
 import "../scripts/environment";
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
@@ -95,6 +95,9 @@ test("the office sets up a league, a coach selects a student, the official recor
     await match.getByLabel(`ECE B ${tag} score`).fill("27");
     await match.getByRole("button", { name: "Record result" }).click();
     await expect(match.locator(".tag")).toHaveText("31–27");
+    await match.getByLabel("Asha Sen").check();
+    await match.getByRole("button", { name: "Verify players" }).click();
+    await expect(match).toContainText("Played: Asha Sen");
 
     await signIn(page, "student");
     await page.setViewportSize({ width: 390, height: 844 });
@@ -102,15 +105,80 @@ test("the office sets up a league, a coach selects a student, the official recor
     await expect(page.getByRole("article", { name: `ECE ${tag}`, exact: true })).toContainText("Selected · Quick raider");
     const standings = page.getByRole("table", { name: `Standings for League ${tag}` });
     await expect(standings.getByRole("row", { name: new RegExp(`^ECE ${tag} 1 1 0 0 31 27 3$`) })).toBeVisible();
+    const achievements = page.getByRole("region", { name: "My verified sporting achievements" });
+    const achievement = achievements.getByRole("listitem").filter({ hasText: `ECE ${tag} v ECE B ${tag}` });
+    await achievement.getByRole("button", { name: "Add to my portfolio" }).click();
+    await expect(achievement.getByRole("button", { name: "Remove from my portfolio" })).toBeVisible();
+    await page.reload();
+    await achievement.getByRole("button", { name: "Remove from my portfolio" }).click();
+    await expect(achievement.getByRole("button", { name: "Add to my portfolio" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
     await page.screenshot({ path: testInfo.outputPath("sports-student-390.png"), fullPage: true });
   } finally {
     const teams = (await db.query("SELECT id FROM sport_team WHERE institution_id=$1 AND sport=$2", [f.institution, sport])).rows.map(r => r.id);
+    const fixtures = (await db.query("SELECT id FROM sport_fixture WHERE institution_id=$1 AND home_team_id=ANY($2)", [f.institution, teams])).rows.map(r => r.id);
+    await db.query("DELETE FROM portfolio_item WHERE institution_id=$1 AND source='participation' AND source_id=ANY($2)", [f.institution, fixtures]);
+    await db.query("DELETE FROM fixture_participant WHERE institution_id=$1 AND fixture_id=ANY($2)", [f.institution, fixtures]);
     await db.query("DELETE FROM sport_fixture WHERE institution_id=$1 AND home_team_id=ANY($2)", [f.institution, teams]);
     for (const table of ["team_player", "tournament_entry"]) await db.query(`DELETE FROM ${table} WHERE institution_id=$1 AND team_id=ANY($2)`, [f.institution, teams]);
     await db.query("DELETE FROM sport_team WHERE institution_id=$1 AND id=ANY($2)", [f.institution, teams]);
     await db.query("DELETE FROM sport_tournament WHERE institution_id=$1 AND sport=$2", [f.institution, sport]);
     await db.query("DELETE FROM campus_resource WHERE institution_id=$1 AND id=$2", [f.institution, venue]);
     await db.end();
+  }
+});
+
+// covers: SP-001, SP-002, SP-015, SP-018
+test("sports discovery applies course rules and shows the approved calendar; players control profile sharing", async ({ page }, testInfo) => {
+  const tag = randomUUID().slice(0, 6);
+  const owner = new Client({ connectionString: process.env.MIGRATION_DATABASE_URL });
+  await owner.connect();
+  const i = f.institution, first = randomUUID(), second = randomUUID(), season = randomUUID(), date = randomUUID();
+  const sporting = `Hockey ${tag}`;
+  const account = (await owner.query('SELECT id FROM "user" WHERE email=$1', [demoEmail("student")])).rows[0].id;
+  const officer = (await owner.query('SELECT id FROM "user" WHERE email=$1', [demoEmail("admin")])).rows[0].id;
+  try {
+    await owner.query(`INSERT INTO sport_team (institution_id,id,name,sport,department_id,trials_open,created_by)
+      VALUES ($1,$2,$3,$4,$5,true,$8),($1,$6,$7,$4,$9,true,$8)`,
+    [i, first, `Campus side ${tag}`, sporting, f.department, second, `Other division ${tag}`, officer, f.otherDepartment]);
+    await owner.query(`INSERT INTO sport_tournament (institution_id,id,name,sport,level,starts_on,ends_on,created_by)
+      VALUES ($1,$2,$3,$4,'intramural','2026-12-01','2026-12-31',$5)`, [i, season, `Winter season ${tag}`, sporting, officer]);
+    await owner.query(`INSERT INTO sport_calendar_date (institution_id,id,tournament_id,title,day,published_by)
+      VALUES ($1,$2,$3,$4,'2026-12-08',$5)`, [i, date, season, `Season briefing ${tag}`, officer]);
+    await page.setExtraHTTPHeaders({ "x-forwarded-for": "198.19.204.19" });
+    await signIn(page, "student");
+    await page.goto(at("student", "/sports"));
+    const filter = page.getByRole("form", { name: "Find a sports team" });
+    await filter.getByLabel("Filter by sport").selectOption(sporting);
+    await filter.getByLabel("Trials I can request now").check();
+    await filter.getByRole("button", { name: "Apply filters" }).click();
+    await expect(page.getByRole("article", { name: `Campus side ${tag}` })).toContainText("Your current courses meet this rule.");
+    await expect(page.getByRole("article", { name: `Other division ${tag}` })).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "Season calendar" })).toContainText(`Season briefing ${tag}`);
+
+    const profile = page.getByRole("region", { name: "Sporting profiles" });
+    await profile.getByText("Edit my sporting profile").click();
+    await profile.getByLabel("My sport").fill(sporting);
+    await profile.getByLabel("Position or event").fill("Goalkeeper");
+    await profile.getByLabel("Share my name, sport and position within my college").check();
+    await profile.getByRole("button", { name: "Save sporting profile" }).click();
+    await expect(profile.getByText(`${sporting} · Goalkeeper`)).toBeVisible();
+    await page.reload();
+    await expect(profile.getByText(`${sporting} · Goalkeeper`)).toBeVisible();
+    for (const width of [390, 1366]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 768 });
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await page.screenshot({ path: testInfo.outputPath(`sports-discovery-${width}.png`), fullPage: true });
+    }
+    await profile.getByText("Edit my sporting profile").click();
+    await profile.getByLabel("Share my name, sport and position within my college").uncheck();
+    await profile.getByRole("button", { name: "Save sporting profile" }).click();
+    await expect(profile.getByText(`${sporting} · Goalkeeper`)).toHaveCount(0);
+  } finally {
+    await owner.query("DELETE FROM sport_player_profile WHERE institution_id=$1 AND student_id=$2", [i, account]);
+    await owner.query("DELETE FROM sport_calendar_date WHERE institution_id=$1 AND id=$2", [i, date]);
+    await owner.query("DELETE FROM sport_tournament WHERE institution_id=$1 AND id=$2", [i, season]);
+    await owner.query("DELETE FROM sport_team WHERE institution_id=$1 AND id IN ($2,$3)", [i, first, second]);
+    await owner.end();
   }
 });

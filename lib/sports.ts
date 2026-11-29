@@ -19,15 +19,22 @@ async function requireAdmin(client: PoolClient, scope: Scope) { if (!(await hold
 const isStaff = (client: PoolClient, scope: Scope, account: string) => client.query(
   "SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role IN ('faculty','hod','admin') AND ended_at IS NULL", [scope.institution, account]).then(r => !!r.rowCount);
 
-/** SP-015: a current student is eligible for an internal team; a department team also needs a current course in that department. */
+const rosterEvidence = (team: string, student: string) => `EXISTS (
+  SELECT 1 FROM roster er JOIN offering eo ON (eo.institution_id,eo.id)=(er.institution_id,er.offering_id)
+  JOIN course ec ON (ec.institution_id,ec.id)=(eo.institution_id,eo.course_id)
+  WHERE er.institution_id=${team}.institution_id AND er.account_id=${student} AND er.role='student'
+    AND er.ended_at IS NULL AND (${team}.department_id IS NULL OR ec.department_id=${team}.department_id))`;
 const eligibleSql = (team: string, student: string) => `(NOT ${team}.external
   AND EXISTS (SELECT 1 FROM membership em WHERE em.institution_id=${team}.institution_id AND em.account_id=${student} AND em.role='student' AND em.ended_at IS NULL)
-  AND (${team}.department_id IS NULL OR EXISTS (SELECT 1 FROM roster er JOIN offering eo ON (eo.institution_id,eo.id)=(er.institution_id,er.offering_id)
-    JOIN course ec ON (ec.institution_id,ec.id)=(eo.institution_id,eo.course_id)
-    WHERE er.institution_id=${team}.institution_id AND er.account_id=${student} AND er.role='student' AND er.ended_at IS NULL AND ec.department_id=${team}.department_id)))`;
+  AND ((${team}.department_id IS NULL AND NOT ${team}.needs_enrolment) OR ${rosterEvidence(team, student)}))`;
+
+export function eligibilityReason(department: string | null, needsEnrolment: boolean) {
+  return department ? `This team requires current enrolment in a ${department} course.`
+    : needsEnrolment ? "This team requires at least one current course enrolment." : "This team is open to current students.";
+}
 
 export type Team = { id: string; sport: string; name: string; department: string | null; external: boolean; coach: string | null; coach_id: string | null;
-  trials_open: boolean; selected: number; my_state: string | null; my_reason: string | null; eligible: boolean;
+  trials_open: boolean; needs_enrolment: boolean; roster_evidence: boolean; selected: number; my_state: string | null; my_reason: string | null; eligible: boolean;
   requests: { student_id: string; name: string; state: string }[]; announcements: { body: string; author: string; created_at: string }[];
   training: { id: string; venue: string; starts_at: string; ends_at: string }[] };
 export type Fixture = { id: string; tournament_id: string; tournament: string; home: string; away: string; home_team_id: string; away_team_id: string; venue: string;
@@ -41,7 +48,7 @@ export async function sportsOverview(scope: Scope) {
   // Team members (selected players) and the coach read announcements and training; the office reads everything.
   const inner = `($3='admin' OR t.coach_id=$2 OR EXISTS (SELECT 1 FROM team_player ip WHERE (ip.institution_id,ip.team_id)=(t.institution_id,t.id) AND ip.student_id=$2 AND ip.state='selected'))`;
   const [teams, tournaments, fixtures, standings] = await Promise.all([
-    db.query<Team>(`SELECT t.id,t.sport,t.name,d.name AS department,t.external,cu.name AS coach,t.coach_id,t.trials_open,
+    db.query<Team>(`SELECT t.id,t.sport,t.name,d.name AS department,t.external,cu.name AS coach,t.coach_id,t.trials_open,t.needs_enrolment,($3='student' AND ${rosterEvidence("t", "$2")}) AS roster_evidence,
         (SELECT count(*)::int FROM team_player s WHERE (s.institution_id,s.team_id)=(t.institution_id,t.id) AND s.state='selected') AS selected,
         mp.state AS my_state,mp.reason AS my_reason,($3='student' AND ${eligibleSql("t", "$2")}) AS eligible,
         CASE WHEN $3='admin' OR t.coach_id=$2 THEN coalesce((SELECT json_agg(json_build_object('student_id',p.student_id,'name',pu.name,'state',p.state) ORDER BY p.state,pu.name)
@@ -169,12 +176,12 @@ export function requestTrial(scope: Scope, id: unknown) {
   const teamId = z.uuid().parse(id);
   return transaction(async client => {
     if (!(await holds(client, scope, "student"))) throw unavailable();
-    const { rows: [team] } = await client.query<{ trials_open: boolean; eligible: boolean; department: string | null }>(
-      `SELECT t.trials_open,${eligibleSql("t", "$3")} AS eligible,d.name AS department FROM sport_team t
+    const { rows: [team] } = await client.query<{ trials_open: boolean; eligible: boolean; department: string | null; needs_enrolment: boolean }>(
+      `SELECT t.trials_open,t.needs_enrolment,${eligibleSql("t", "$3")} AS eligible,d.name AS department FROM sport_team t
        LEFT JOIN department d ON (d.institution_id,d.id)=(t.institution_id,t.department_id) WHERE t.institution_id=$1 AND t.id=$2 FOR SHARE OF t`,
       [scope.institution, teamId, scope.account]);
     if (!team || !team.trials_open) throw new WorkflowError("Trials are not open for this team.");
-    if (!team.eligible) throw new WorkflowError(`Only students currently taking a ${team.department ?? "listed"} course can try out. Ask the office if your enrolment is missing.`);
+    if (!team.eligible) throw new WorkflowError(`${eligibilityReason(team.department, team.needs_enrolment)} Ask the office if your enrolment is missing.`);
     const added = await client.query("INSERT INTO team_player (institution_id,team_id,student_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING", [scope.institution, teamId, scope.account]);
     if (!added.rowCount) throw new WorkflowError("You already asked for a trial with this team.");
     await audit(client, scope, teamId, "sport.trial_requested");
@@ -339,4 +346,84 @@ export async function sportsChoices(scope: Scope) {
 
 export async function venues(scope: Scope) {
   return (await db.query<{ id: string; name: string }>("SELECT id,name FROM campus_resource WHERE institution_id=$1 AND kind='room' ORDER BY name", [scope.institution])).rows;
+}
+
+/** SP-015: the office may require course evidence for campus-wide teams; departmental rules are never removed. */
+export function setSportsEligibility(scope: Scope, raw: unknown) {
+  const input = z.object({ team: z.uuid(), needsEnrolment: z.boolean() }).parse(raw);
+  return transaction(async client => {
+    await requireAdmin(client, scope);
+    const team = await lockTeam(client, scope, input.team);
+    if (team.external || team.department_id) throw unavailable();
+    await client.query("UPDATE sport_team SET needs_enrolment=$3 WHERE institution_id=$1 AND id=$2", [scope.institution, input.team, input.needsEnrolment]);
+    await audit(client, scope, input.team, "sport.eligibility_updated");
+  });
+}
+
+/** SP-002: the student publishes only the chosen sport and position, or keeps them private. */
+export function saveSportProfile(scope: Scope, raw: unknown) {
+  const input = z.object({ sport: text(60), position: text(100), visible: z.boolean() }).parse(raw);
+  return transaction(async client => {
+    if (!(await holds(client, scope, "student"))) throw unavailable();
+    await client.query(`INSERT INTO sport_player_profile (institution_id,student_id,sport,position,visible) VALUES ($1,$2,$3,$4,$5)
+      ON CONFLICT(institution_id,student_id) DO UPDATE SET sport=excluded.sport,position=excluded.position,
+      visible=excluded.visible,updated_at=clock_timestamp()`, [scope.institution, scope.account, input.sport, input.position, input.visible]);
+    await audit(client, scope, scope.institution, input.visible ? "sport.profile_shared" : "sport.profile_private");
+  });
+}
+
+export type SportProfile = { student_id: string; name: string; sport: string; position: string; visible: boolean };
+export async function sportProfiles(scope: Scope) {
+  return (await db.query<SportProfile>(`SELECT p.student_id,u.name,p.sport,p.position,p.visible
+    FROM sport_player_profile p JOIN "user" u ON u.id=p.student_id
+    WHERE p.institution_id=$1 AND (p.visible OR ($2=p.student_id AND $3='student'))
+      AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=p.institution_id AND m.account_id=p.student_id AND m.role='student' AND m.ended_at IS NULL)
+      AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)
+    ORDER BY u.name,p.student_id`, [scope.institution, scope.account, scope.role])).rows;
+}
+
+export function publishSportDate(scope: Scope, raw: unknown) {
+  const input = z.object({ tournament: z.uuid(), title: text(120), day: z.iso.date() }).parse(raw);
+  return transaction(async client => {
+    await requireAdmin(client, scope);
+    const { rows } = await client.query<{ id: string }>(`INSERT INTO sport_calendar_date (institution_id,tournament_id,title,day,published_by)
+      SELECT institution_id,id,$3,$4,$5 FROM sport_tournament WHERE institution_id=$1 AND id=$2 AND $4::date BETWEEN starts_on AND ends_on
+      ON CONFLICT DO NOTHING RETURNING id`, [scope.institution, input.tournament, input.title, input.day, scope.account]);
+    if (!rows.length) throw new WorkflowError("Choose a new date within this tournament’s season.");
+    await audit(client, scope, rows[0].id, "sport.calendar_published");
+    return rows[0].id;
+  });
+}
+
+export function unpublishSportDate(scope: Scope, raw: unknown) {
+  const id = z.uuid().parse(raw);
+  return transaction(async client => {
+    await requireAdmin(client, scope);
+    const result = await client.query("DELETE FROM sport_calendar_date WHERE institution_id=$1 AND id=$2", [scope.institution, id]);
+    if (!result.rowCount) throw unavailable();
+    await audit(client, scope, id, "sport.calendar_unpublished");
+  });
+}
+
+export async function sportCalendar(scope: Scope) {
+  return (await db.query<{ id: string; title: string; day: string; tournament: string }>(`SELECT c.id,c.title,c.day::text,s.name AS tournament
+    FROM sport_calendar_date c JOIN sport_tournament s ON (c.institution_id,c.tournament_id)=(s.institution_id,s.id)
+    WHERE c.institution_id=$1 AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)
+    ORDER BY c.day,c.title,c.id`, [scope.institution, scope.account, scope.role])).rows;
+}
+
+/** SP-017: only the verified player can include or withdraw the result; the existing portfolio's visibility rules still apply. */
+export function shareSportResult(scope: Scope, raw: unknown) {
+  const input = z.object({ fixture: z.uuid(), include: z.boolean() }).parse(raw);
+  return transaction(async client => {
+    if (!(await holds(client, scope, "student"))) throw unavailable();
+    const verified = await client.query(`SELECT 1 FROM fixture_participant p JOIN sport_fixture f ON (f.institution_id,f.id)=(p.institution_id,p.fixture_id)
+      WHERE p.institution_id=$1 AND p.fixture_id=$2 AND p.student_id=$3 AND f.state='completed' FOR SHARE OF f`, [scope.institution, input.fixture, scope.account]);
+    if (input.include && !verified.rowCount) throw new WorkflowError("Only a match official can verify that you played.");
+    if (input.include) await client.query(`INSERT INTO portfolio_item (institution_id,student_id,source,source_id) VALUES ($1,$2,'participation',$3)
+      ON CONFLICT DO NOTHING`, [scope.institution, scope.account, input.fixture]);
+    else await client.query(`DELETE FROM portfolio_item WHERE institution_id=$1 AND student_id=$2 AND source='participation' AND source_id=$3`,
+      [scope.institution, scope.account, input.fixture]);
+    await audit(client, scope, input.fixture, input.include ? "portfolio.added" : "portfolio.removed");
+  });
 }
