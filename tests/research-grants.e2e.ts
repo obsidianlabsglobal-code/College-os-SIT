@@ -76,7 +76,8 @@ test("a grant application goes from draft to an awarded decision", async ({ brow
     await item.getByLabel("Amount awarded in whole rupees").fill("120000");
     await item.getByLabel("Funder’s reference or letter").first().fill("Fictional letter " + tag);
     await item.getByRole("button", { name: "Record award" }).click();
-        await page.reload();
+    await page.waitForLoadState("networkidle");  // let the save finish before reloading
+    await page.reload();
     await expect(item.getByText("Awarded by the funder")).toBeVisible();
     await expect(item.getByText(/Awarded ₹1,20,000/)).toBeVisible();
   } finally {
