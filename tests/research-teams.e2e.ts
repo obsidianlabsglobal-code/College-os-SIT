@@ -1,4 +1,4 @@
-// covers: CR-019
+// covers: CR-019, CR-030
 import { expect,test,type Page } from "@playwright/test";
 import { randomBytes,randomUUID } from "node:crypto";
 import { Client } from "pg";
@@ -37,7 +37,17 @@ test("a faculty lead opens a team and a student opts in then leaves",async({brow
     await open(student,"student","/careers");
     const panel=student.getByRole("region",{name:"Research teams"});
     await expect(panel.getByRole("list",{name:"Team members"})).toHaveCount(0);
-    await panel.getByRole("button",{name:"Join team"}).click();
+    await panel.getByRole("button",{name:"Allow team invitations"}).press("Enter");
+    await expect(panel.getByRole("button",{name:"Stop receiving team invitations"})).toBeVisible();
+    await teacher.reload();
+    await article.getByText("Research team",{exact:true}).click();
+    const {rows:[studentAccount]} = await owner.query<{id:string}>('SELECT id FROM "user" WHERE email=$1',[demoEmail("student")]);
+    await article.getByLabel("Student who opted in").selectOption(studentAccount.id);
+    await article.getByRole("button",{name:"Send team invitation"}).click();
+    await expect(article.getByText("Saved.",{exact:true})).toBeVisible();
+    await student.reload();
+    await panel.getByRole("button",{name:"Accept invitation"}).press("Enter");
+    await expect(panel.getByText("No pending team invitations.")).toBeVisible();
     await expect(panel.getByRole("button",{name:"Leave team"})).toBeVisible();
     await expect(panel.getByRole("list",{name:"Team members"})).toBeVisible();
     const axeScript=process.env.NEXUS_AXE_SCRIPT;
@@ -63,7 +73,9 @@ test("a faculty lead opens a team and a student opts in then leaves",async({brow
   } finally {
     await Promise.all([teacher.close(),student.close()]);
     try {
-      for (const [table,column] of [["research_team_member","project_id"],["research_team","project_id"],["research_project","id"]]) {
+      await owner.query(`DELETE FROM research_team_opt_in WHERE institution_id=$1 AND student_id IN
+        (SELECT id FROM "user" WHERE email=$2)`,[f.institution,demoEmail("student")]);
+      for (const [table,column] of [["research_team_invitation","project_id"],["research_team_member","project_id"],["research_team","project_id"],["research_project","id"]]) {
         await owner.query(`DELETE FROM ${table} WHERE institution_id=$1 AND ${column}=$2`,[f.institution,project]);
       }
     } finally { await owner.end(); }
