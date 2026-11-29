@@ -4,7 +4,6 @@ import { LeadResearchTeam } from "../careers/research-teams";
 import { researchTeams } from "../../lib/research-teams";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import Link from "next/link";
 import { GrantApplications } from "./grants";
 import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
