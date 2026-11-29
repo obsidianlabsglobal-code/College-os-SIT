@@ -4,8 +4,9 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 
-// ID-009: scheduled end of access. The office schedules a date; on that date (India time) the worker ends the person's
-// memberships, rosters and mentoring here, as an office offboard would, and audits it as the admin who scheduled it.
+// ID-009: scheduled end of access. The office schedules a date (audited as that admin); on that date (India time) the
+// worker ends the person's memberships, rosters and mentoring here, as an office offboard would, and records done_at.
+// The worker role never writes the audit log.
 const unavailable = () => new WorkflowError("This action is unavailable.");
 const today = "(now() AT TIME ZONE 'Asia/Kolkata')::date";
 const input = z.discriminatedUnion("operation", [
@@ -50,8 +51,8 @@ export async function scheduledEnds(scope: Scope) {
 
 /** Worker: end access whose date has come. Each person is ended in its own transaction. */
 export async function runScheduledEnds(pool: Pool = db) {
-  const { rows } = await pool.query<{ institution_id: string; account_id: string; set_by: string }>(
-    `SELECT institution_id,account_id,set_by FROM account_expiry WHERE done_at IS NULL AND ends_on <= ${today} ORDER BY ends_on LIMIT 100`);
+  const { rows } = await pool.query<{ institution_id: string; account_id: string }>(
+    `SELECT institution_id,account_id FROM account_expiry WHERE done_at IS NULL AND ends_on <= ${today} ORDER BY ends_on LIMIT 100`);
   let ended = 0;
   for (const row of rows) {
     const client = await pool.connect();
@@ -65,7 +66,6 @@ export async function runScheduledEnds(pool: Pool = db) {
         await client.query("UPDATE membership SET ended_at=clock_timestamp() WHERE institution_id=$1 AND account_id=$2 AND ended_at IS NULL AND role<>'admin'", args);
         await client.query("UPDATE roster SET ended_at=clock_timestamp() WHERE institution_id=$1 AND account_id=$2 AND ended_at IS NULL", args);
         await client.query("UPDATE mentor_assignment SET ended_at=clock_timestamp() WHERE institution_id=$1 AND (mentor_id=$2 OR student_id=$2) AND ended_at IS NULL", args);
-        await audit(client, { institution: row.institution_id, account: row.set_by, role: "admin" }, row.institution_id, "account.offboarded_on_schedule", undefined, row.account_id);
         ended++;
       }
       await client.query("COMMIT");

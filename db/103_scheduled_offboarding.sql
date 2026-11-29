@@ -1,5 +1,6 @@
 -- ID-009: the office schedules the day a person's access ends (end of contract, end of course). The worker ends their
--- memberships, rosters and mentoring on that day, the same effects as an office offboard, and records who scheduled it.
+-- memberships, rosters and mentoring on that day, the same effects as an office offboard. Scheduling is audited as the
+-- admin; the worker records the time it ran in done_at (the worker never writes the audit log).
 CREATE TABLE account_expiry (
   institution_id uuid NOT NULL REFERENCES institution,
   account_id text NOT NULL REFERENCES "user",
@@ -15,7 +16,3 @@ GRANT UPDATE (ends_on,reason,set_by,set_at) ON account_expiry TO nexus_app;
 GRANT SELECT ON account_expiry, institution TO nexus_worker;
 GRANT UPDATE (done_at) ON account_expiry TO nexus_worker;
 GRANT SELECT, UPDATE (ended_at) ON membership, roster, mentor_assignment TO nexus_worker;
-GRANT INSERT ON audit_event TO nexus_worker;
--- Writing an audit event fires enqueue_automation(), which inserts the follow-up jobs.
-GRANT INSERT ON job TO nexus_worker;
-GRANT USAGE ON SEQUENCE audit_event_id_seq TO nexus_worker;

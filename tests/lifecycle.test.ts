@@ -42,10 +42,12 @@ test("the office schedules an end of access; on the day the worker ends posts, r
     assert.ok(await runScheduledEnds(worker) >= 1);
     assert.equal((await owner.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND ended_at IS NULL", args)).rowCount, 0);
     assert.equal((await owner.query("SELECT 1 FROM roster WHERE institution_id=$1 AND account_id=$2 AND ended_at IS NULL", args)).rowCount, 0);
-    const { rows: [event] } = await owner.query<{ actor_id: string }>("SELECT actor_id FROM audit_event WHERE institution_id=$1 AND subject_id=$2 AND action='account.offboarded_on_schedule'", args);
-    assert.equal(event.actor_id, admin.account, "audited as the admin who scheduled it");
-    assert.equal(await runScheduledEnds(worker) >= 0, true);
-    assert.equal((await owner.query<{ n: number }>("SELECT count(*)::int AS n FROM audit_event WHERE subject_id=$1 AND action='account.offboarded_on_schedule'", [person])).rows[0].n, 1, "runs once");
+    const { rows: [event] } = await owner.query<{ actor_id: string }>("SELECT actor_id FROM audit_event WHERE institution_id=$1 AND subject_id=$2 AND action='account.expiry_scheduled'", args);
+    assert.equal(event.actor_id, admin.account, "the schedule is audited as the admin who set it");
+    const { rows: [done] } = await owner.query<{ done_at: Date }>("SELECT done_at FROM account_expiry WHERE institution_id=$1 AND account_id=$2", args);
+    assert.ok(done.done_at, "the worker records when it ended access");
+    assert.equal(await runScheduledEnds(worker), 0, "runs once");
+    assert.equal((await scheduledEnds(admin)).find(e => e.account_id === person)?.done, true);
     await assert.rejects(scheduleAccess(admin, { operation: "cancel", account: person }), /unavailable/, "a completed end cannot be cancelled");
   } finally {
     await owner.query("DELETE FROM account_expiry WHERE institution_id=$1 AND account_id=$2", args);
