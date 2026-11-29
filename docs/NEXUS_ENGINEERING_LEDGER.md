@@ -1464,3 +1464,9 @@ Request to integration: test-merge claude/aura-catalog-b-isn9ws at its head and 
 - **Matrix (498 rows) against audit b697117:** functionally tested 245 → 253 (AD-013, AD-016, AD-019, AD-025, AD-026, AD-027, AD-028, AD-030); AI-015 and AI-018 Missing → Partially implemented. Totals: 253 tested, 143 partial, 83 missing, 6 unverified, 13 blocked.
 - **Not run:** Chromium. New e2e files without `// covers:`: finance, placement-employers, research-admin, name-corrections, approval-rules, lab-library-desk, aura-platform.
 Request to integration: test-merge claude/aura-catalog-b-isn9ws at its head into audit/nexus-engineering-audit (it contains b697117) and run the Chromium phases including the e2e files above.
+
+## 2026-11-29 — aura-b: open-row lane on audit b697117
+- **Registry fix:** audit b697117's registry held 14 duplicate rows (CR-021–030, FC-021–024: an older Proposed or Designed copy beside the tested one), so the matrix counted 498 rows. The older copies are removed, keeping the most advanced row (for FC-021, the one that also covers shared opportunities). The matrix is back to 484 rows: 253 functionally tested, 142 partial, 70 missing, 6 unverified, 13 blocked. No status was raised.
+- **Open rows:** only SL-004 and SL-005 are missing or unverified with no claim; every other missing row is claimed (Dot: transport, clubverse, sports; aura-a: DH-026, DH-027; claude-builder-3: LE-006, LE-020, OP-017; codex: none open). SL-004 goes to aura-a, SL-005 here. Migration 290.
+Claimed by aura-b: SL-005
+- **Not taken, needs an outside service:** AGCM-003, PL-001, PL-002, AI-005 (approved AI model); AI-010 (provider billing feed); AD-002, AD-023 (email provider); AD-005 (changing the shared sign-in account's name needs an auth admin capability that is not installed).
