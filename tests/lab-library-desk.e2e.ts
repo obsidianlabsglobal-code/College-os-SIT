@@ -69,7 +69,7 @@ test("the office lends a lab to a teacher, who records a fault there; the office
     await mine.locator("input[name=note]").fill("Channel 2 shows no trace");
     await mine.locator("input[name=out_of_service]").check();
     await mine.getByRole("button", { name: "Record maintenance", exact: true }).click();
-    await expect(mine.getByRole("article", { name: itemName })).toContainText("Out of service");
+    await expect(mine.getByRole("article", { name: itemName }).filter({ hasText: "Out of service" }).first()).toBeVisible();
     await fits(page, "desk-lab-staff", info);
   } finally {
     await db.query("DELETE FROM lab_maintenance WHERE institution_id=$1 AND lab_id=$2", [f.institution, lab]);

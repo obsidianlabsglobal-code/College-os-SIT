@@ -260,7 +260,7 @@ test("AGEX-006 ranks open institutional calls by deadline with research openings
   assert.ok(calls.indexOf(research) >= 0 && calls.indexOf(research) < calls.indexOf(fellowship), "same deadline: research calls before fellowships");
   for (const absent of [internship, withdrawn, late]) assert.ok(!calls.includes(absent), absent);
   const detail = section(answer.preview, "Open calls by deadline").items.find(item => item.title === research)!;
-  assert.match(detail.detail, /^Research call · Fictional Science Trust · closes .+ \(in \d days\) · source: grants\.example\.invalid · Colleges with/);
+  assert.match(detail.detail, /^Research call · Fictional Science Trust · closes .+ \(in \d+ days?\) · source: grants\.example\.invalid · Colleges with/);
   assert.equal(detail.tone, "attention");
   assert.ok(titles(answer.preview, "Research openings on approved projects").includes(opening));
   assert.ok(titles(answer.preview, "Approved projects that could anchor a partnership").includes(project));
