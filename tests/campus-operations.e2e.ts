@@ -35,6 +35,13 @@ test("a student requests a supervised lab slot the office approves, and borrows 
     await form.getByRole("button", { name: "Request booking" }).click();
     await expect(page.getByRole("article", { name: `Lab ${tag} · Robot build ${tag}` }).locator(".tag")).toHaveText("Requested");
 
+    await signIn(page, "faculty");
+    await page.goto(at("faculty", "/facilities"));
+    const supervised = page.getByRole("article", { name: `Lab ${tag} · Robot build ${tag}` });
+    await supervised.getByLabel("Reason").fill("I will be present");
+    await supervised.getByRole("button", { name: "Send to the office" }).click();
+    await expect(supervised).toContainText("Supervisor: I will be present");
+
     await signIn(page, "admin");
     await page.goto(at("admin", "/facilities"));
     const request = page.getByRole("article", { name: `Lab ${tag} · Robot build ${tag}` });
@@ -58,7 +65,7 @@ test("a student requests a supervised lab slot the office approves, and borrows 
     await signIn(page, "student");
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(at("student", "/facilities") + `&q=${tag}`);
-    await expect(page.getByRole("article", { name: `Lab ${tag} · Robot build ${tag}` })).toContainText("Office: Lab assistant on duty");
+    await expect(page.getByRole("article", { name: `Lab ${tag} · Robot build ${tag}` })).toContainText("Decision: Lab assistant on duty");
     await expect(page.getByRole("article", { name: `Microelectronics ${tag} · Asha Sen` })).toBeVisible();
     await expect(page.getByText("0 of 1 available")).toBeVisible();
     const check = page.getByRole("form", { name: "Check when a room is free" });

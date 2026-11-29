@@ -20,11 +20,13 @@ const activeMember = (client: PoolClient, scope: Scope) => client.query(
 const slotInput = { start: z.iso.datetime({ local: true }), minutes: z.coerce.number().int().min(15).max(600) };
 const range = (start: string, minutes: number) => `[${start}+05:30,${new Date(new Date(`${start}+05:30`).getTime() + minutes * 60000).toISOString()})`;
 
-export type Booking = { id: string; room: string; requester: string; supervisor: string | null; purpose: string; starts_at: Date; ends_at: Date; state: string; reason: string | null; mine: boolean };
+export type Booking = { id: string; room: string; requester: string; supervisor: string | null; purpose: string; starts_at: Date; ends_at: Date; state: string; reason: string | null; mine: boolean;
+  supervising: boolean; awaiting_supervisor: boolean; endorse_reason: string | null; revision: number };
 /** The requester sees their own bookings; the office sees all. Others never see private purposes. */
 export async function bookings(scope: Scope) {
   return (await db.query<Booking>(`SELECT b.id,r.name AS room,ru.name AS requester,su.name AS supervisor,b.purpose,lower(b.slot) AS starts_at,upper(b.slot) AS ends_at,
-      b.state,b.reason,b.requester_id=$2 AS mine
+      b.state,b.reason,b.requester_id=$2 AS mine,b.supervisor_id=$2 AS supervising,(b.supervisor_id IS NOT NULL AND b.endorsed_by IS NULL) AS awaiting_supervisor,
+      b.endorse_reason,b.revision
     FROM facility_booking b JOIN campus_resource r ON (r.institution_id,r.id)=(b.institution_id,b.resource_id) JOIN "user" ru ON ru.id=b.requester_id
     LEFT JOIN "user" su ON su.id=b.supervisor_id
     WHERE b.institution_id=$1 AND (b.requester_id=$2 OR $3='admin' OR b.supervisor_id=$2)
@@ -58,24 +60,42 @@ export function decideBooking(scope: Scope, raw: unknown) {
   const input = z.object({ booking: z.uuid(), decision: z.enum(["approved", "declined"]), reason: z.string().trim().min(1).max(500) }).parse(raw);
   return transaction(async client => {
     await requireAdmin(client, scope);
-    const { rows: [b] } = await client.query<{ state: string; resource_id: string; slot: string; future: boolean }>(
-      "SELECT state,resource_id,slot::text,lower(slot)>clock_timestamp() AS future FROM facility_booking WHERE institution_id=$1 AND id=$2 FOR UPDATE",
-      [scope.institution, input.booking]);
+    const { rows: [b] } = await client.query<{ state: string; resource_id: string; slot: string; future: boolean; awaiting: boolean; revision: number }>(
+      `SELECT state,resource_id,slot::text,lower(slot)>clock_timestamp() AS future,(supervisor_id IS NOT NULL AND endorsed_by IS NULL) AS awaiting,revision
+       FROM facility_booking WHERE institution_id=$1 AND id=$2 FOR UPDATE`, [scope.institution, input.booking]);
     if (!b || b.state !== "requested") throw new WorkflowError("This request is unavailable or already decided.");
     if (input.decision === "approved") {
+      if (b.awaiting) throw new WorkflowError("The supervising teacher has not endorsed this request yet.");
       if (!b.future) throw new WorkflowError("This slot has already started.");
       const { rowCount } = await client.query(`SELECT 1 FROM class_session WHERE institution_id=$1 AND room_id=$2 AND state IN ('published','conducted') AND slot && $3::tstzrange`,
         [scope.institution, b.resource_id, b.slot]);
       if (rowCount) throw new WorkflowError("A class is scheduled in this room at that time.");
     }
     try {
-      await client.query("UPDATE facility_booking SET state=$3,decided_by=$4,reason=$5 WHERE institution_id=$1 AND id=$2",
+      await client.query("UPDATE facility_booking SET state=$3,decided_by=$4,reason=$5,revision=revision+1 WHERE institution_id=$1 AND id=$2",
         [scope.institution, input.booking, input.decision, scope.account, input.reason]);
     } catch (error) {
       if ((error as { code?: string }).code === "23P01") throw new WorkflowError("Another approved booking already holds this room at that time.");
       throw error;
     }
-    await audit(client, scope, input.booking, `booking.${input.decision}`);
+    await audit(client, scope, input.booking, `booking.${input.decision}`, b.revision + 1);
+  });
+}
+
+/** OP-014: the named supervising teacher endorses a student's request for the office, or declines it, with a reason. */
+export function endorseBooking(scope: Scope, raw: unknown) {
+  const input = z.object({ booking: z.uuid(), decision: z.enum(["endorsed", "declined"]), reason: z.string().trim().min(1).max(500) }).parse(raw);
+  if (scope.role !== "faculty") throw unavailable();
+  return transaction(async client => {
+    if (!(await activeMember(client, scope))) throw unavailable();
+    const { rows: [b] } = await client.query<{ revision: number }>(`SELECT revision FROM facility_booking WHERE institution_id=$1 AND id=$2 AND supervisor_id=$3
+      AND state='requested' AND endorsed_by IS NULL FOR UPDATE`, [scope.institution, input.booking, scope.account]);
+    if (!b) throw new WorkflowError("This request is unavailable or already endorsed.");
+    if (input.decision === "endorsed") await client.query(`UPDATE facility_booking SET endorsed_by=$3,endorsed_at=clock_timestamp(),endorse_reason=$4,revision=revision+1
+      WHERE institution_id=$1 AND id=$2`, [scope.institution, input.booking, scope.account, input.reason]);
+    else await client.query("UPDATE facility_booking SET state='declined',decided_by=$3,reason=$4,revision=revision+1 WHERE institution_id=$1 AND id=$2",
+      [scope.institution, input.booking, scope.account, input.reason]);
+    await audit(client, scope, input.booking, input.decision === "endorsed" ? "booking.endorsed" : "booking.declined_by_supervisor", b.revision + 1);
   });
 }
 

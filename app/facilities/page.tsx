@@ -50,7 +50,13 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
       {booked.length ? <ul className="items">{booked.map(b => <li key={b.id}><article aria-label={`${b.room} · ${b.purpose}`} className="stack">
         <div className="row spread"><h3>{b.room}</h3><span className={b.state === "requested" ? "tag tag-attention" : "tag"}>{stateLabel[b.state]}</span></div>
         <p className="meta">{when.format(b.starts_at)} · {b.purpose} · {b.requester}{b.supervisor ? ` · supervised by ${b.supervisor}` : ""}</p>
-        {b.reason && <p className="meta">Office: {b.reason}</p>}
+        {b.endorse_reason && <p className="meta">Supervisor: {b.endorse_reason}</p>}
+        {b.state === "requested" && b.awaiting_supervisor && <p className="meta">Waiting for the supervising teacher, then the office.</p>}
+        {b.reason && <p className="meta">Decision: {b.reason}</p>}
+        {b.supervising && b.state === "requested" && b.awaiting_supervisor && <ActionForm action={operationsAction} context={current} operation="endorse" label="Send to the office">
+          <input type="hidden" name="booking" value={b.id} />
+          <label>Your decision<select name="decision" defaultValue="endorsed"><option value="endorsed">Endorse</option><option value="declined">Decline</option></select></label>
+          <label>Reason<input name="reason" required maxLength={500} /></label></ActionForm>}
         {admin && b.state === "requested" && <ActionForm action={operationsAction} context={current} operation="decide" label="Record decision">
           <input type="hidden" name="booking" value={b.id} />
           <label>Decision<select name="decision" defaultValue="approved"><option value="approved">Approve</option><option value="declined">Decline</option></select></label>
