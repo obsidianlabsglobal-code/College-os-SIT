@@ -1753,3 +1753,6 @@ Request to integration: merge claude/aura-catalog-b-isn9ws at its head and run t
 - Where project-thread and integration had both fixed the same six browser tests, the builder's versions were taken (they match its relabelled renewal reminder field).
 - Forms now keep what someone typed when the server refuses it (shared form component), closing the usability gap recorded in the previous entry.
 - Matrix (484 rows): 276 functionally tested, 159 partial, 30 missing, 5 implemented but unverified, 1 tested claim without linked evidence (TR-011), 13 blocked. No row moved: these commits fix tests and form behaviour, not rows.
+
+Claimed by codex: FC-004 (faculty class-time proposals with office review through the existing atomic class move).
+- Rechecked audit d0c81e0 and Claude/Dot ownership. Earlier timetable display work exists; the proposal path was explicitly skipped. Other faculty partials owned by cc/aura remain with their owners. FC-029 stays partial pending an approved model. Unpublished proposal migration is 440 in the revised allocation.
