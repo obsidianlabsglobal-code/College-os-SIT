@@ -488,7 +488,7 @@ Resource custodians, library/lab staff, facilities teams, requesters and approve
 | OP-014 | Approval management | Collect required approvals with reason and version. | Tested | db/033, db/122, lib/operations.ts (endorseBooking, decideBooking), app/facilities; tests/campus-operations.test.ts, tests/booking-approvals.test.ts, tests/campus-operations.e2e.ts, tests/booking-approvals.e2e.ts |
 | OP-015 | Verified service completion | Record resolution evidence and allow confirmation or reopening. | Tested (outcome recorded; the reporter confirms it is fixed, which closes it for good, or reopens it within 14 days) | db/025, db/110, lib/cases.ts, app/cases (facility kind); tests/policies-cases.test.ts, tests/policies-cases.e2e.ts, tests/facility-service.test.ts, tests/facility-service.e2e.ts |
 | OP-016 | Operational history | Inspect authorized events and decisions. | Tested (office audit viewer over event metadata, and a step history on each repair and safety report for the people who can read it; other record types have no per-record history) | lib/reporting.ts auditEvents, app/audit, db/110, lib/cases.ts, app/cases; tests/operations.test.ts, tests/operations.e2e.ts, tests/facility-service.test.ts, tests/facility-service.e2e.ts |
-| OP-017 | Sustainability reporting | Measure resource use with documented provenance. | Proposed | F |
+| OP-017 | Sustainability reporting | Measure resource use with documented provenance. | Tested | db/193, lib/resource-use.ts, app/sustainability, app/actions/resource-use.ts; tests/resource-use.test.ts, tests/resource-use.e2e.ts |
 
 ## AURA · shared agent platform
 
