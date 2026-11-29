@@ -11,11 +11,11 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | Class | Count |
 | --- | --- |
 | Functionally tested (local) | 245 |
-| Tested claim without linked evidence | 5 |
+| Tested claim without linked evidence | 6 |
 | Implemented but unverified | 6 |
 | Partially implemented | 143 |
 | Blocked by an actual dependency | 13 |
-| Missing | 82 |
+| Missing | 81 |
 | Hosted and verified | 0 |
 | User-validated | 0 |
 | **Total** | **494** |
@@ -39,7 +39,7 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | Smart Campus · transport operations | 4 | 0 | 0 | 4 | 0 | 12 |
 | Careers, research and opportunities | 21 | 0 | 0 | 16 | 0 | 10 |
 | Campus operations | 4 | 0 | 0 | 12 | 0 | 1 |
-| AURA · shared agent platform | 10 | 1 | 0 | 8 | 0 | 1 |
+| AURA · shared agent platform | 10 | 2 | 0 | 8 | 0 | 0 |
 | AURA catalog · student and personal | 7 | 0 | 0 | 8 | 0 | 0 |
 | AURA catalog · faculty | 6 | 0 | 0 | 6 | 0 | 0 |
 | AURA catalog · department | 5 | 0 | 0 | 4 | 0 | 0 |
