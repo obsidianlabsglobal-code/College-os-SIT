@@ -1,4 +1,4 @@
-import { departmentOpenings } from "../../lib/research-openings";
+import { departmentOpenings, researchRoomChoices } from "../../lib/research-openings";
 import { ResearchOpening } from "./research-opening";
 import { LeadResearchTeam } from "../careers/research-teams";
 import { researchTeams } from "../../lib/research-teams";
@@ -20,6 +20,7 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
   const [records, projects, departments] = await Promise.all([developmentRecords(current), researchProjects(current), teachingDepartments(current)]);
   const query = workspaceQuery(current);
   const verifiedHours = records.filter(r => r.state === "verified").reduce((n, r) => n + r.hours, 0);
+  const researchRooms = await researchRoomChoices(current);
   const openings = new Map((await departmentOpenings(current,projects.map(p=>p.id))).map(row=>[row.project_id,row]));
   const teams = new Map((await researchTeams(current,1,projects.map(project=>project.id))).map(team=>[team.project_id,team]));
   return <Chrome user={user} current={current} section="/growth">
@@ -69,7 +70,7 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
             <input type="hidden" name="project" value={p.id} />
             <label>Milestone<input name="title" required maxLength={160} /></label><label>Due<input name="due" type="date" required /></label></ActionForm></details>}
         {current.role === "hod" && (p.state === "approved" || openings.has(p.id)) &&
-          <ResearchOpening actor={current} project={p.id} approved={p.state === "approved"} opening={openings.get(p.id)} />}
+          <ResearchOpening actor={current} project={p.id} approved={p.state === "approved"} opening={openings.get(p.id)} rooms={researchRooms} />}
         {current.role === "hod" && p.state === "proposed" && <ActionForm action={planningAction} context={current} operation="research-decide" label="Record project decision">
           <input type="hidden" name="project" value={p.id} />
           <label>Decision<select name="decision" required defaultValue=""><option value="" disabled>Choose</option><option value="approve">Approve</option><option value="return">Return</option></select></label>

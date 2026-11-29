@@ -24,7 +24,7 @@ export default async function Careers({ searchParams }: { searchParams: Promise<
 
     {current.role === "student" && <SkillGoals actor={current} selected={params.pathway} />}
     {(current.role === "student" || current.role === "admin") && <Credentials actor={current} />}
-    {current.role === "student" && <ResearchOpenings actor={current} selected={params.researchPage}/> }
+    {current.role === "student" && <ResearchOpenings actor={current} selected={params.researchPage} query={params.researchQuery} /> }
     {current.role === "student" && <StudentResearchTeams actor={current} selected={params.teamPage}/>}
     {current.role === "student" && <section className="panel stack" aria-labelledby="apps-title">
       <h2 id="apps-title">My applications</h2>
