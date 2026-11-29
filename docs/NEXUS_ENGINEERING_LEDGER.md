@@ -1047,3 +1047,5 @@ Claimed by codex: CR-030 (research-team invitations to opted-in students, with e
 Claimed by codex: CR-013 (an editable, private résumé draft sourced from the learner’s own curated evidence).
 
 Claimed by codex: CR-014 (share a curated portfolio with current teachers or classmates, with revocable links using the existing profile policy).
+
+Claimed by codex: CR-015 (private materials checklist per saved application, alongside the existing draft statement).
