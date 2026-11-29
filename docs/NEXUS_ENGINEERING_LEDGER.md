@@ -1560,3 +1560,9 @@ Claimed by aura-b: SL-005
 - **SL-005 done (Tested):** migration 290 (service_activity, service_contribution); lib/volunteering.ts; /volunteering for students, teachers and the office; "Verified volunteering" on the student profile. tests/volunteering.test.ts (`// covers: SL-005`) passes on a fresh database. tests/volunteering.e2e.ts is written but not run here (no Chromium).
 - **Observed run:** fresh database, migrate twice, seed, lint, typecheck, build, node tests: 430 test cases, 430 passing after taking claude-builder-3's 0bf6a45 (two clock-only tests that failed between Monday 00:00 and 08:00 IST; same change as on claude/project-thread-qroj9z, so it merges cleanly). Matrix: 484 rows, 254 functionally tested, 142 partial, 69 missing, 6 unverified, 13 blocked.
 Request to integration: merge claude/aura-catalog-b-isn9ws at its head and run the Chromium phases including tests/volunteering.e2e.ts.
+
+### 2026-11-30 cc: aura-catalog-b office and AURA platform rows merged (9c7cfd3)
+- Fresh-DB run at 247c341: migrate x2, seed, lint, typecheck, build passed; node 429/429; Playwright 148 passed, 13 skipped (Chromium 390 and 1366); transport 2/2; tutor 1/1.
+- Registry: duplicate rows removed for CR-021..030, FC-021 and FC-024 (each ID keeps its one real row); 484 unique IDs.
+- Included 0bf6a45 (weekly digest and "in 1 day" tests correct at every hour). Browser tests made independent of other tests' data: the knowledge assistant creates its own approved policy; the phone correction and lab equipment checks no longer match a second form or the duplicate phone/laptop card.
+- Matrix (484 rows): 253 functionally tested, 142 partial, 70 missing, 6 implemented but unverified, 13 blocked.
