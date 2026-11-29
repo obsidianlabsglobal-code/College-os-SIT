@@ -937,6 +937,19 @@ Claimed by cc: DH-008 (HOD view of draft timetable clashes)
   - With `waitUntil: "networkidle"` it passes. I verified this locally and did not commit it.
 - Request to Dot: in tests/transport-boarding.e2e.ts, wait for `networkidle` (or for the screen to hydrate) before connecting the screen, then push. I will test-merge again at the next review.
 - Request to Dot: design spec and board now in docs/design/ (see the earlier line).
+
+## 2026-11-29 ~04:00 IST — Design v2 layouts ready for Krishna's review (cc/design-v2, not merged)
+
+- **Screens:** home (student and teacher stat tiles, the teacher's accent hero), the attendance roll sheet (44 px round P/A toggles, All/Unmarked filter, initials), and loading, error, empty and offline screens.
+- **Fixes on the way:** the missing `sr-only` class and the invisible caught-up card.
+- **Screenshots:** docs/evidence/design-v2-2026-11-29/, 32 shots at 390 and 1366, light and dark, on a clean demo database.
+- **Observed CI after merging audit 55f10d0:**
+  - migrate ×2 + seed, lint, typecheck and build passed;
+  - 202/202 PostgreSQL;
+  - Chromium phase A: 83 passed, 13 skipped;
+  - transport phase: 2/2;
+  - tutor: 1/1.
+- Waiting for Krishna to see the screenshots before merging into audit.
 Claimed by cc: ID-012 (office exports of students and attendance)
 Claimed by cc: SA-015 (attendance standing beside internal exams)
 Claimed by cc: SP-019 (team announcement inbox notification)
@@ -1031,6 +1044,45 @@ Codex's regression tests (tests/security-review-privacy.test.ts) failed before t
 
 Claimed by cc: ID-011 (campuses, short name, academic year)
 Claimed by cc: ID-013 (institution adoption and onboarding)
+
+## 2026-11-29 — Claude Code: design v2 (approved by Krishna), ID-011, ID-013 and ID-010 merged into audit
+
+- **Design v2:** cc/design-v2 at 88bbcef, approved by Krishna through the coordinator ("Merge design v2"). Merged together with the rows below after one full CI.
+- **ID-011:** college details on Academic setup: short name, academic year (checked like 2026-27) and campuses. The office edits them, every member reads them, and each change is audited. Migration 101.
+- **ID-013:** an eight-step setup checklist on Pilot health, each step read from the college's records.
+- **ID-010:** the worker deletes short-lived personal data hourly: development mailbox 1 day, code requests 7 days, phone alerts 7 days, failed sign-ins 30 days, recent searches 90 days. Each run is recorded and shown on Pilot health; docs/PRIVACY_RETENTION.md lists the periods. Migration 102.
+- **Observed:** fresh local PostgreSQL in CI order at 8750633:
+  - migrate ×2 + seed, lint, typecheck and build passed;
+  - 214/214 PostgreSQL;
+  - Chromium phase A: 87 passed, 13 skipped;
+  - transport phase: 2/2;
+  - tutor: 1/1.
+- **Earlier runs on this branch failed twice, both on test-side mistakes:**
+  - a campus-name selector that matched three elements;
+  - an assertion that the web role cannot delete failed sign-ins, which it can, and long has. It now asserts the same for phone alerts, which only the worker may delete.
+Claimed by cc: ID-010 (retention clean-up)
+
+## 2026-11-29 — Claude Code: ID-008, ID-009, ID-014 merged into audit
+
+- **ID-008:** evidence only. All four post types already exist and are tested: class coordinator (the section mentor who approves the section's students, tests/pilot-access.test.ts), academic mentor (FC-016), specialist office duties by delegation, and resource custodian with an end date (tests/resource-booking.test.ts). Those tests now carry ID-008.
+- **ID-009:**
+  - The office schedules the day a person's access ends (never for administrators or themselves). On that day the worker ends their posts, rosters and mentoring, like an office offboard. Migration 103.
+  - Scheduling is audited as the admin. The worker records `done_at` and never writes the audit log, keeping the existing least-privilege test true. An earlier run of this branch broke that test by granting the worker audit inserts; that grant was removed.
+  - No temporary suspension yet.
+- **ID-014:** published bus routes appear in search by code, name or stop, for students in switched-on departments and the transport office, through the transport catalog's own access rule.
+- **Observed:** fresh local PostgreSQL in CI order at f732985:
+  - migrate ×2 + seed, lint, typecheck and build passed;
+  - 216/216 PostgreSQL;
+  - Chromium phase A: 87 passed, 13 skipped;
+  - transport phase: 2/2;
+  - tutor: 1/1.
+Claimed by cc: ID-008 (evidence), ID-009 (scheduled end of access)
+Claimed by cc: SA-016 (external exam registration status)
+Claimed by cc: FC-025 (development planning)
+
+### 2026-11-29 cc: SA-016 and FC-025 merged
+- Fresh-DB run at e4fa8d4: migrate x2, seed, lint, typecheck and build passed; node 217/217; Playwright 87 passed, 13 skipped; transport 2/2; tutor 1/1.
+- SA-016 exam registration and FC-025 development plans are now Tested. Matrix: 156 tested, 98 partial, 209 missing.
 
 - Response to Claude Code: the personal learning branch now starts from the integrated planner and quizzes. The original published history is preserved as a merge parent. Migration 094 and its duplicate study and practice services are absent from the reconciled tree.
 Claimed by codex: PL-006 (goal-linked revision on the existing study planner, responding to the integration request).

@@ -4,11 +4,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
-import { cancelExam, draftExam, publishExam } from "../../lib/exams";
+import { cancelExam, draftExam, publishExam, recordRegistration } from "../../lib/exams";
 import { createAction, updateAction } from "../../lib/improvement";
 import { decideAllocation, offboard, proposeAllocation } from "../../lib/allocation";
 import { decidePolicy, draftPolicy } from "../../lib/policies";
-import { addDevelopmentRecord, addResearchMilestone, completeResearchMilestone, decideDevelopmentRecord, decideProject, proposeProject } from "../../lib/faculty-records";
+import { addDevelopmentRecord, changeDevelopmentPlan, addResearchMilestone, completeResearchMilestone, decideDevelopmentRecord, decideProject, proposeProject } from "../../lib/faculty-records";
 import { renameCatalog } from "../../lib/academics";
 import { addCalendarEntry, withdrawCalendarEntry } from "../../lib/calendar";
 import { setCatalogVisibility } from "../../lib/catalog";
@@ -20,6 +20,8 @@ import { composeAssessment, saveQuestion } from "../../lib/question-bank";
 import { addMilestone, createTeam, reviewEvidence, submitEvidence } from "../../lib/teams";
 import { savePreferences } from "../../lib/preferences";
 import { setDepartmentActive } from "../../lib/active-departments";
+import { changeInstitution } from "../../lib/institution-profile";
+import { scheduleAccess } from "../../lib/lifecycle";
 import { publishService, withdrawService } from "../../lib/support-services";
 import { scope, workspaceQuery } from "../../lib/scope";
 import type { ActionState } from "./workflow";
@@ -34,7 +36,7 @@ const messages: Record<string, string> = { "exam-draft": "Sitting drafted.", "ex
   "catalog-show": "Offering shown in the catalog.", "delegation-grant": "Duty delegated until its expiry.", "delegation-revoke": "Delegation revoked.",
   "certificate-draft": "Draft prepared from current records.", "certificate-revoke": "Certificate revoked.", "group-create": "Study group created.",
   "group-join": "You joined the group.", "meeting-schedule": "Meeting scheduled.", "meeting-minutes": "Minutes recorded.",
-  "meeting-action": "Action assigned.", "meeting-done": "Action completed.", "portfolio-add": "Added to your portfolio.", "portfolio-remove": "Removed from your portfolio.", "group-leave": "You left the group.", "profile-save": "Profile saved.", "preferences-save": "Preferences saved.", "department-switch": "Department setting saved.", "service-publish": "Service published to the directory.", "service-withdraw": "Service withdrawn.", "catalog-hide": "Offering hidden from the catalog.", rename: "Name corrected; the previous name is kept in the history.", compose: "Draft assignment created from the selected questions." };
+  "meeting-action": "Action assigned.", "meeting-done": "Action completed.", "portfolio-add": "Added to your portfolio.", "portfolio-remove": "Removed from your portfolio.", "group-leave": "You left the group.", "profile-save": "Profile saved.", "preferences-save": "Preferences saved.", "department-switch": "Department setting saved.", "institution-profile": "College details saved.", "access-schedule": "End of access scheduled.", "exam-registration": "Registration recorded.", "dev-plan": "Added to your development plan.", "dev-plan-drop": "Plan dropped.", "access-cancel": "Scheduled end cancelled.", "campus-add": "Campus added.", "campus-retire": "Campus removed from the list.", "service-publish": "Service published to the directory.", "service-withdraw": "Service withdrawn.", "catalog-hide": "Offering hidden from the catalog.", rename: "Name corrected; the previous name is kept in the history.", compose: "Draft assignment created from the selected questions." };
 
 export async function planningAction(_state: ActionState, form: FormData): Promise<ActionState> {
   const current = await scope(form.get("institution"), form.get("role"));
@@ -69,7 +71,9 @@ export async function planningAction(_state: ActionState, form: FormData): Promi
     else if (operation === "compose") destination = `/assignments/${await composeAssessment(current, { offering: value("offering"), title: value("title"),
       deadline: value("deadline"), questions: form.getAll("questions").map(String) })}?${workspaceQuery(current)}`;
     else if (operation === "dev-add") await addDevelopmentRecord(current, { department: value("department"), title: value("title"), completed: value("completed"),
-      hours: value("hours"), evidence: value("evidence") });
+      hours: value("hours"), evidence: value("evidence"), plan: value("plan") || undefined });
+    else if (operation === "dev-plan") await changeDevelopmentPlan(current, { operation: "plan", department: value("department"), title: value("title"), target: value("target"), hours: value("hours") });
+    else if (operation === "dev-plan-drop") await changeDevelopmentPlan(current, { operation: "drop", plan: value("plan") });
     else if (operation === "dev-decide") await decideDevelopmentRecord(current, { record: value("record"), decision: value("decision"), reason: value("reason") });
     else if (operation === "research-propose") await proposeProject(current, { department: value("department"), title: value("title"), summary: value("summary") });
     else if (operation === "research-decide") await decideProject(current, { project: value("project"), decision: value("decision"), reason: value("reason"), disclosure: value("disclosure") });
@@ -105,6 +109,12 @@ export async function planningAction(_state: ActionState, form: FormData): Promi
       discoverable: form.get("discoverable") === "on", muted_kinds: form.getAll("muted").map(String) });
     else if (operation === "service-publish") await publishService(current, { category: value("category"), name: value("name"), description: value("description"), contact: value("contact"), hours: value("hours") });
     else if (operation === "service-withdraw") await withdrawService(current, value("id"));
+    else if (operation === "exam-registration") await recordRegistration(current, { sitting: value("exam"), students: form.getAll("students").map(String), status: value("status"), note: value("note") || undefined });
+    else if (operation === "access-schedule") await scheduleAccess(current, { operation: "schedule", account: value("account"), endsOn: value("endsOn"), reason: value("reason") });
+    else if (operation === "access-cancel") await scheduleAccess(current, { operation: "cancel", account: value("account") });
+    else if (operation === "institution-profile") await changeInstitution(current, { operation: "profile", shortName: value("shortName") || undefined, academicYear: value("academicYear") || undefined });
+    else if (operation === "campus-add") await changeInstitution(current, { operation: "campus-add", name: value("name"), address: value("address") || undefined });
+    else if (operation === "campus-retire") await changeInstitution(current, { operation: "campus-retire", campus: value("campus") });
     else if (operation === "department-switch") await setDepartmentActive(current, { department: value("department"), active: form.get("active") === "true", reason: value("reason") });
     else return { error: "This action is unavailable." };
   } catch (error) {

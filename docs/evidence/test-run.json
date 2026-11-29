@@ -1,7 +1,7 @@
 {
- "commit": "e2dabd92faaebc6a72ec6b64af91b15d62690a16",
+ "commit": "e4fa8d4817b18b55374b1bf6b9f5e24e2a40af50",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-11-29T06:35:33+00:00",
+ "recorded_at": "2026-11-29T08:00:24+00:00",
  "environment": "local fresh PostgreSQL, fictional data, headless Chromium",
  "files": {
   "tests/academic-assistant.test.ts": {
@@ -168,6 +168,10 @@
    "passed": 4,
    "failed": 0
   },
+  "tests/development-plan.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
   "tests/exams-improvement.e2e.ts": {
    "passed": 2,
    "failed": 0
@@ -226,6 +230,14 @@
    "passed": 1,
    "failed": 0
   },
+  "tests/institution-profile.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/institution-profile.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
   "tests/layout-sweep.e2e.ts": {
    "passed": 4,
    "failed": 0
@@ -256,6 +268,10 @@
   },
   "tests/letters-preferences.test.ts": {
    "passed": 4,
+   "failed": 0
+  },
+  "tests/lifecycle.test.ts": {
+   "passed": 1,
    "failed": 0
   },
   "tests/meetings-portfolio.e2e.ts": {
@@ -398,12 +414,20 @@
    "passed": 1,
    "failed": 0
   },
+  "tests/retention.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
   "tests/rubrics.e2e.ts": {
    "passed": 1,
    "failed": 0
   },
   "tests/rubrics.test.ts": {
    "passed": 2,
+   "failed": 0
+  },
+  "tests/search-transport.test.ts": {
+   "passed": 1,
    "failed": 0
   },
   "tests/search.e2e.ts": {

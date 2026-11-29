@@ -15,6 +15,8 @@ import { catalogHistory } from "../../lib/academics";
 import { calendarEntries } from "../../lib/calendar";
 import { delegateOptions, delegations, dutyLabel } from "../../lib/delegation";
 import { departmentSwitches } from "../../lib/active-departments";
+import { institutionProfile } from "../../lib/institution-profile";
+import { scheduledEnds } from "../../lib/lifecycle";
 import { consentStatus } from "../../lib/consent";
 import { consentRequiredAction } from "../actions/onboarding";
 import Link from "next/link";
@@ -31,9 +33,9 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const current = await scope(selection.institution,selection.role);
   if (current.role !== "admin") notFound();
   const preview = onboardingPreviewEnabled();
-  const [data, setup, admissions, history, dates, lent, delegates, switches, consent] = await Promise.all([
+  const [data, setup, admissions, history, dates, lent, delegates, switches, consent, college, ends] = await Promise.all([
     adminCatalog(current), institutionCatalog(current), preview ? studentAdmissions(current) : [], catalogHistory(current), calendarEntries(current),
-    delegations(current), delegateOptions(current), departmentSwitches(current), consentStatus(current),
+    delegations(current), delegateOptions(current), departmentSwitches(current), consentStatus(current), institutionProfile(current), scheduledEnds(current),
   ]);
   return <Chrome user={user} current={current} section="/admin">
     <PageHeader title="Academic setup" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }} />
@@ -114,6 +116,26 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         {consent.required && <><p><strong>{consent.missing.length}</strong> current {consent.missing.length === 1 ? "member has" : "members have"} not accepted yet.</p>
           {consent.missing.length > 0 && <details><summary>Show who</summary><ul className="items">{consent.missing.map(m => <li key={m.email}>{m.name} · {m.email} · {m.roles}</li>)}</ul></details>}</>}
       </section>}
+      {college && <section className="panel stack" aria-labelledby="college-title">
+        <h2 id="college-title">College details</h2>
+        <p className="meta">{college.name} · times shown in {college.timezone}. The interface is in English. Departments, schemes and terms are set up below.</p>
+        <ActionForm action={planningAction} context={current} operation="institution-profile" label="Save college details">
+          <label>Short name for headings (optional)<input name="shortName" maxLength={24} defaultValue={college.short_name ?? ""} /></label>
+          <label>Current academic year (like 2026-27)<input name="academicYear" pattern="20[0-9]{2}-[0-9]{2}" defaultValue={college.academic_year ?? ""} /></label>
+        </ActionForm>
+        <h3>Campuses</h3>
+        {college.campuses.length ? <ul className="items">{college.campuses.map(c => <li key={c.id} className="row spread">
+          <span><strong>{c.name}</strong>{c.address && <span className="meta"> · {c.address}</span>}</span>
+          <ActionForm action={planningAction} context={current} operation="campus-retire" label={`Remove ${c.name}`} secondary confirmation={`Remove ${c.name} from the campus list. Past records keep their room names.`}>
+            <input type="hidden" name="campus" value={c.id} /></ActionForm>
+        </li>)}</ul> : <p>No campuses listed yet.</p>}
+        <details><summary>Add a campus</summary>
+          <ActionForm action={planningAction} context={current} operation="campus-add" label="Add campus">
+            <label>Campus name<input name="name" required maxLength={80} /></label>
+            <label>Address (optional)<input name="address" maxLength={200} /></label>
+          </ActionForm>
+        </details>
+      </section>}
       <section className="panel stack" aria-labelledby="pilot-departments">
         <h2 id="pilot-departments">Departments switched on</h2>
         <p className="meta">Sign-up, roster imports and live buses are open only to members of departments that are switched on. Every change is recorded with your reason.</p>
@@ -166,6 +188,20 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           confirmationTitle="Confirm offboarding" confirmationLabel="End all access"
           confirmation="All current posts, course rosters and mentoring pairings for the selected person in this institution will end now. This cannot be undone from this screen; access can be granted again later.">
           <Choices label="Person to offboard" field="account" options={Array.from(new Map(setup.grants.filter(grant => !grant.ended_at && grant.role !== "admin").map(grant => [grant.account_id,{ id: grant.account_id, name: grant.account_name }])).values())} />
+        </ActionForm>
+      </section>
+      <section className="panel stack" aria-labelledby="schedule-end-title">
+        <h2 id="schedule-end-title">Scheduled end of access</h2>
+        <p className="meta">Set the day a person&apos;s access ends, such as the end of a contract or a course. On that day the background worker ends their posts, course rosters and mentoring, the same as Offboard a person, and records it under your name.</p>
+        {ends.length > 0 && <ul className="items">{ends.map(e => <li key={e.account_id} className="row spread">
+          <span><strong>{e.name}</strong> · {e.done ? "Ended" : "Ends"} {e.ends_on} · {e.reason}</span>
+          {!e.done && <ActionForm action={planningAction} context={current} operation="access-cancel" label={`Cancel the end date for ${e.name}`} secondary>
+            <input type="hidden" name="account" value={e.account_id} /></ActionForm>}
+        </li>)}</ul>}
+        <ActionForm action={planningAction} context={current} operation="access-schedule" label="Schedule end of access">
+          <Choices label="Person" field="account" options={Array.from(new Map(setup.grants.filter(grant => !grant.ended_at && grant.role !== "admin").map(grant => [grant.account_id,{ id: grant.account_id, name: grant.account_name }])).values())} />
+          <label>Last day of access ends at midnight on<input name="endsOn" type="date" required /></label>
+          <label>Reason<input name="reason" required maxLength={300} /></label>
         </ActionForm>
       </section>
       {preview && <section className="panel stack">

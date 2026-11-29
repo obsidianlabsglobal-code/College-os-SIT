@@ -1,4 +1,4 @@
-// covers: ID-012, AD-002, ID-009, ID-010, ID-004, ID-006
+// covers: ID-012, AD-002, ID-009, ID-010, ID-004, ID-006, ID-008
 import "../scripts/environment";
 import assert from "node:assert/strict";
 import { test, before, after } from "node:test";

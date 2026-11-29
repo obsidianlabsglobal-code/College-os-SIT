@@ -3,7 +3,7 @@ import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { planningAction } from "../actions/planning";
 import { account, scope, workspaceQuery, workspaces } from "../../lib/scope";
-import { activeFaculty, examIssues, examOptions, exams } from "../../lib/exams";
+import { activeFaculty, examIssues, examOptions, examRegistrations, exams, registrationLabels } from "../../lib/exams";
 import { attendanceEligibility } from "../../lib/policies";
 
 const stateLabel = { draft: "Draft", published: "Published", cancelled: "Cancelled" };
@@ -13,6 +13,8 @@ export default async function Exams({ searchParams }: { searchParams: Promise<Re
   const current = await scope(params.institution, params.role);
   const timezone = (await workspaces(user.id)).find(w => w.id === current.institution && w.role === current.role)?.timezone ?? "UTC";
   const [rows, options, active, eligibility] = await Promise.all([exams(current), examOptions(current), activeFaculty(current), attendanceEligibility(current)]);
+  const registrations = new Map(await Promise.all(rows.filter(e => e.kind === "external" && e.state === "published")
+    .map(async e => [e.id, await examRegistrations(current, e.id)] as const)));
   const issues = current.role === "admin" || current.role === "principal" ? examIssues(rows, active) : [];
   const query = workspaceQuery(current);
   const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
@@ -53,6 +55,16 @@ export default async function Exams({ searchParams }: { searchParams: Promise<Re
             : `Attendance ${row.percent ?? "—"}%${row.excused ? ` (${row.excused} excused)` : ""}: ${row.eligible ? "meets" : "below"} the ${eligibility.policy.threshold}% minimum in ${eligibility.policy.title}. The college confirms final eligibility.`}</p>;
         })()}
         {e.source && <p className="meta">Source: {e.source}</p>}
+        {current.role === "student" && registrations.get(e.id)?.[0] && (() => { const mine = registrations.get(e.id)![0];
+          return <p className={mine.status === "not_eligible" ? "tag tag-attention" : "meta"}>Registration: {mine.status ? registrationLabels[mine.status] : "Not recorded yet"}{mine.note ? ` · ${mine.note}` : ""}</p>; })()}
+        {options && (registrations.get(e.id)?.length ?? 0) > 0 && <details><summary>Registration for {registrations.get(e.id)!.length} student{registrations.get(e.id)!.length === 1 ? "" : "s"}</summary>
+          <ActionForm action={planningAction} context={current} operation="exam-registration" label="Record registration">
+            <input type="hidden" name="exam" value={e.id} />
+            <fieldset className="stack"><legend>Students</legend>{registrations.get(e.id)!.map(r => <label key={r.student_id} className="row">
+              <input type="checkbox" name="students" value={r.student_id} /> {r.name} <span className="meta">· {r.status ? registrationLabels[r.status] : "Not recorded"}</span></label>)}</fieldset>
+            <label>Status<select name="status" required defaultValue="registered">{Object.entries(registrationLabels).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+            <label>Note (required when not eligible)<input name="note" maxLength={300} /></label>
+          </ActionForm></details>}
         {e.change_reason && <p className="meta">Cancelled: {e.change_reason}</p>}
         {options && e.state === "draft" && <ActionForm action={planningAction} context={current} operation="exam-publish" label="Publish sitting">
           <input type="hidden" name="exam" value={e.id} /><input type="hidden" name="revision" value={e.revision} /></ActionForm>}

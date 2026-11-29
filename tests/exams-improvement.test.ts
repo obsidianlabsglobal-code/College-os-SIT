@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { db } from "../lib/db";
 import { WorkflowError } from "../lib/assignments";
-import { cancelExam, draftExam, examIssues, exams, publishExam, type Sitting } from "../lib/exams";
+import { cancelExam, draftExam, examIssues, examRegistrations, exams, publishExam, recordRegistration, type Sitting } from "../lib/exams";
 import { actionMeasures, createAction, improvementActions, updateAction } from "../lib/improvement";
 import { calendar } from "../lib/calendar";
 import { facultyWorkload } from "../lib/department";
@@ -34,6 +34,7 @@ before(async () => {
   for (const [n, id] of rooms.entries()) await owner.query("INSERT INTO campus_resource (institution_id,id,name,kind,location,capacity) VALUES ($1,$2,$3,'room','Fictional exam block',60)", [i, id, `Exam hall ${id.slice(0, 6)} ${n}`]);
 });
 after(async () => {
+  await owner.query("DELETE FROM exam_registration WHERE institution_id=$1 AND sitting_id IN (SELECT id FROM exam_sitting WHERE institution_id=$1 AND room_id=ANY($2))", [i, rooms]);
   await owner.query("DELETE FROM exam_sitting WHERE institution_id=$1 AND room_id=ANY($2)", [i, rooms]);
   await owner.query("DELETE FROM class_session WHERE institution_id=$1 AND room_id=ANY($2)", [i, rooms]);
   await owner.query("DELETE FROM campus_resource WHERE institution_id=$1 AND id=ANY($2)", [i, rooms]);
@@ -68,10 +69,21 @@ test("the office drafts and publishes a sitting; only rostered students, the inv
   const external = await draft({ kind: "external", title: "SEE", start: at(4, 10), end: at(4, 12), source: "Fictional university circular 12/2026" });
   await publishExam(as.get("admin")!, { exam: external, revision: 1 });
   assert.equal((await find("student", external))?.source, "Fictional university circular 12/2026");
+  // SA-016: the exam cell records registration as the university confirms it; a student sees only their own.
+  const asha = as.get("student")!.account, neel = as.get("outsider")!.account;
+  await assert.rejects(recordRegistration(as.get("faculty")!, { sitting: external, students: [asha], status: "registered" }), WorkflowError);
+  await assert.rejects(recordRegistration(as.get("admin")!, { sitting: external, students: [asha], status: "not_eligible" }), /reason/);
+  await assert.rejects(recordRegistration(as.get("admin")!, { sitting: external, students: [asha, neel], status: "registered" }), /not on this course/);
+  await assert.rejects(recordRegistration(as.get("admin")!, { sitting: id, students: [asha], status: "registered" }), WorkflowError, "internal sittings have no registration");
+  await recordRegistration(as.get("admin")!, { sitting: external, students: [asha], status: "hall_ticket" });
+  assert.deepEqual((await examRegistrations(as.get("student")!, external)).map(r => [r.student_id, r.status]), [[asha, "hall_ticket"]]);
+  assert.ok((await examRegistrations(as.get("admin")!, external)).some(r => r.student_id === asha && r.status === "hall_ticket"));
+  assert.deepEqual(await examRegistrations(as.get("outsider")!, external), [], "a student not on the course sees nothing");
+  assert.deepEqual(await examRegistrations(as.get("faculty")!, external), [], "teachers without the exam-cell duty see nothing");
   await cancelExam(as.get("admin")!, { exam: external, reason: "Rescheduled by the university" });
   assert.deepEqual([(await find("student", external))?.state, (await find("student", external))?.change_reason], ["cancelled", "Rescheduled by the university"]);
   const actions = (await owner.query("SELECT action FROM audit_event WHERE institution_id=$1 AND entity_id=$2 ORDER BY id", [i, external])).rows.map(r => r.action);
-  assert.deepEqual(actions, ["exam.drafted", "exam.published", "exam.cancelled"]);
+  assert.deepEqual(actions, ["exam.drafted", "exam.published", "exam.registration_recorded", "exam.cancelled"]);
 });
 
 test("publication refuses section, room, invigilator and class conflicts", async () => {
