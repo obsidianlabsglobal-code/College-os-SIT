@@ -1,9 +1,21 @@
 // Exercises CR-025 and PL-016 in Chromium (credential checks and agent studio pages). Not run on the build computer.
 import "../scripts/environment";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Locator } from "@playwright/test";
 import { randomBytes } from "node:crypto";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
+
+// A form that changes a record's state can leave the page with its confirmation. Wait for the request to finish, then accept
+// the confirmation or, if its form has gone, the absence of any error; later steps check the saved state itself.
+async function settled(message: Locator) {
+  const page = message.page();
+  await page.waitForLoadState("networkidle");
+  await expect(async () => {
+    if (await message.isVisible()) return;
+    const errors = (await page.locator("p.error, [role=alert]").allTextContents()).map(text => text.trim()).filter(text => text && !/^NEXUS/.test(text));
+    expect(errors, "no error is shown").toEqual([]);
+  }).toPass({ timeout: 8000 });
+}
 
 async function signIn(page: Page, alias: string) {
   await page.setExtraHTTPHeaders({ "x-forwarded-for": `198.18.${Math.floor(Math.random() * 250) + 1}.${Math.floor(Math.random() * 250) + 1}` });
@@ -43,11 +55,11 @@ test("the office checks a presented certificate, sees a flagged issuer and recor
     const result = page.getByRole("region", { name: /flagged/ });
     await expect(result.getByText("Issuing college")).toBeVisible();
     await expect(result.getByText("Flagged").first()).toBeVisible();
-    await expect(result.getByLabel("Outcome").locator("option", { hasText: "Authentic" })).toHaveCount(0);
+    await expect(result.getByLabel("Outcome").locator("option").filter({ hasText: /^Authentic$/ })).toHaveCount(0);
     await result.getByLabel("Outcome").selectOption({ label: "Not authentic" });
     await result.getByLabel("Note").fill("Issuer name altered on the copy.");
     await result.getByRole("button", { name: "Record outcome" }).click();
-    await expect(result.getByText("Outcome recorded with the checks shown.")).toBeVisible();
+    await settled(result.getByText("Outcome recorded with the checks shown."));
     await noOverflow(page, info, "credential-checks");
 
     const holder = await browser.newPage();

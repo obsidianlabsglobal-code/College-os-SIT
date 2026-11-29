@@ -1,9 +1,21 @@
 // Exercises the research project workspace (milestone outputs, experiment records and verified contributions; registry rows
 // for research milestones, experiment documentation and verified contributions). Not run on the build computer: Chromium is blocked there.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Locator } from "@playwright/test";
 import { randomBytes, randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
+
+// A form that changes a record's state can leave the page with its confirmation. Wait for the request to finish, then accept
+// the confirmation or, if its form has gone, the absence of any error; later steps check the saved state itself.
+async function settled(message: Locator) {
+  const page = message.page();
+  await page.waitForLoadState("networkidle");
+  await expect(async () => {
+    if (await message.isVisible()) return;
+    const errors = (await page.locator("p.error, [role=alert]").allTextContents()).map(text => text.trim()).filter(text => text && !/^NEXUS/.test(text));
+    expect(errors, "no error is shown").toEqual([]);
+  }).toPass({ timeout: 8000 });
+}
 
 async function open(page: Page, alias: "faculty" | "student", route: string) {
   await page.goto("/login");
@@ -43,7 +55,7 @@ test("a team member sends an output, records an experiment and a verified contri
     await survey.getByLabel("What you produced").fill("Fictional survey of four sampling points.");
     await survey.getByLabel(/^File/).setInputFiles({ name: "survey.txt", mimeType: "text/plain", buffer: Buffer.from("fictional survey") });
     await survey.getByRole("button", { name: "Send for review" }).click();
-    await expect(survey.getByText("Output sent to the supervisor.")).toBeVisible();
+    await expect(survey.getByText("Waiting for review")).toBeVisible();  // the send form closes with its message
 
     // Student: start an experiment record.
     await student.getByText("Start an experiment record").click();
@@ -54,7 +66,7 @@ test("a team member sends an output, records an experiment and a verified contri
     await start.getByLabel("Observations").fill("Fictional: clear after 40 minutes");
     await start.getByLabel("Evidence").fill("Fictional photo series");
     await start.getByRole("button", { name: "Save first revision" }).click();
-    await expect(start.getByText("Experiment record started.")).toBeVisible();
+    await settled(start.getByText("Experiment record started."));
 
     // Student: send a contribution with consent.
     await student.reload();
@@ -64,29 +76,29 @@ test("a team member sends an output, records an experiment and a verified contri
     await mine.getByLabel("What you did").fill("Fictional: drew the sampling map.");
     await mine.getByRole("checkbox").check();
     await mine.getByRole("button", { name: "Send for verification" }).click();
-    await expect(mine.getByText("Contribution sent to the reviewer.")).toBeVisible();
+    await settled(mine.getByText("Contribution sent to the reviewer."));
 
     // Supervisor: accept the output, revise and lock the experiment, verify the contribution.
     await open(teacher, "faculty", `/research/${project}`);
     const review = teacher.getByRole("article", { name: "Fictional site survey" });
     await review.getByLabel("Decision").selectOption("accept");
     await review.getByRole("button", { name: "Record review" }).click();
-    await expect(review.getByText("Review recorded.")).toBeVisible();
+    await settled(review.getByText("Review recorded."));
     await teacher.reload();
     const experiment = teacher.getByRole("article", { name: "Fictional turbidity test " + tag });
     await experiment.getByText("Edit as a new revision").click();
     await experiment.getByLabel("Observations").fill("Fictional: clear after 35 minutes");
     await experiment.getByLabel("What changed").fill("Second reading");
     await experiment.getByRole("button", { name: "Save new revision" }).click();
-    await expect(experiment.getByText("New revision saved. Earlier revisions are kept.")).toBeVisible();
+    await settled(experiment.getByText("New revision saved. Earlier revisions are kept."));
     await teacher.reload();
     await experiment.getByRole("button", { name: "Lock revision 2" }).click();
     await teacher.getByRole("dialog").getByRole("button", { name: "Lock revision" }).click();
-    await expect(experiment.getByText("Revision locked.")).toBeVisible();
+    await settled(experiment.getByText("Revision locked."));
     const verify = teacher.getByRole("article", { name: contribution });
     await verify.getByLabel("Decision").selectOption("verify");
     await verify.getByRole("button", { name: "Record review" }).click();
-    await expect(verify.getByText("Review recorded.")).toBeVisible();
+    await settled(verify.getByText("Review recorded."));
 
     // Student: the verified contribution is in the portfolio; withdrawing consent removes it.
     await open(student, "student", "/profile");

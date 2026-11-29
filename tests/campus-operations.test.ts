@@ -93,6 +93,7 @@ test("a configured lab requires safety induction at request and again at approva
     await rejects(()=>requestBooking(student,slot),/valid lab safety induction/);
     await changeLabInduction(admin,grant);
     const booking=await requestBooking(student,slot);
+    await endorseBooking(teacher,{booking,decision:"endorsed",reason:"I will supervise"});  // OP-014: the teacher endorses first
     await changeLabInduction(admin,{...grant,operation:"lab-revoke"});
     const approval={booking,decision:"approved",reason:"Induction verified and lab supervised"};
     await rejects(()=>decideBooking(admin,approval),/valid lab safety induction/);
