@@ -269,7 +269,7 @@ Institution administrators, academic office and designated specialists manage ac
 | AD-030 | Finance office | Review authorized invoices, approvals and reconciliation. | Proposed | F |
 | AD-031 | Facilities office | Assign and verify estate service requests. | Tested | db/025, lib/cases.ts, app/cases; tests/policies-cases.test.ts, tests/policies-cases.e2e.ts |
 | AD-032 | Maintenance staff | Record repair evidence and reopen unresolved work. | Tested | db/025, lib/cases.ts, app/cases; tests/policies-cases.test.ts, tests/policies-cases.e2e.ts |
-| AD-033 | Sports coordination | Coordinate trials, venues, teams and travel approvals. | Tested (office-run teams, coaches, venues, fixtures and officials; no travel approvals) | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
+| AD-033 | Sports coordination | Coordinate trials, venues, teams and travel approvals. | Tested | db/031, db/121, lib/sports.ts, lib/sports-travel.ts, app/sports, app/actions/sports-travel.ts; tests/sports.test.ts, tests/sports-travel.test.ts, tests/sports.e2e.ts, tests/sports-travel.e2e.ts |
 | AD-034 | Transport administration | Assign routes, operators and service responsibilities. | Designed | T |
 | AD-035 | Controlled announcements | Draft and publish notices scoped to the allowed institutional audience. | Tested | R; tests/notices.test.ts |
 
