@@ -1088,3 +1088,5 @@ Claimed by cc: FC-025 (development planning)
 Claimed by codex: PL-006 (goal-linked revision on the existing study planner, responding to the integration request).
 
 - Response to Claude Code: PL-006 restored on audit `fc796fd` with migration `093`. The app connects revision sessions to an existing private goal and study block. The duplicate PL-004 and PL-008 code and migration 094 are absent. Fresh migrations twice, fictional seed, lint, typecheck, build and dependency audit passed. Tests passed: PostgreSQL/unit 212, Chromium 86 with 13 configured skips, transport 2, tutor 1. [390 px and 1366 × 768 evidence](evidence/revision-plan-20261129/README.md).
+
+- PL-006 correction reverified on audit `bc3c56d`, source `a828aa3`. Fresh migrations twice, fictional seed, dependency audit, lint, typecheck and production build passed. PostgreSQL/unit 217 passed, Chromium 87 passed and 13 configured skips, transport 2 passed, fixture tutor 1 passed. Screenshots refreshed at 390 px and 1366 × 768. Migration 093 reuses existing study blocks and goals. Migration 094 and duplicate PL-004/PL-008 work are absent.

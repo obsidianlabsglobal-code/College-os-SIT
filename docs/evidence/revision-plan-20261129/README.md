@@ -1,12 +1,12 @@
 # Goal-linked revision verification
 
-Application commit `fcff9c5` was tested from audit `fc796fd` with migration `093`. The database was created locally, migrated twice and seeded with fictional records. Lint, typecheck, production build, and the dependency audit passed. The build used Webpack with its disk cache disabled locally because the worktree shares installed packages.
+Source `a828aa34e72610fd4f850eef551c2ec0242ef70d` includes audit `bc3c56dc316346d405b1b28d08d7dc11ab599b82` and PL-006 migration 093. The fresh local PostgreSQL database was migrated twice and seeded with fictional records. Dependency audit, lint, typecheck and production Webpack build passed. The local build disabled disk caching because installed packages are shared between worktrees.
 
-- PostgreSQL and unit tests: 212 passed.
-- Chromium: 86 passed, 13 configured skips.
-- Fictional transport browser phase: 2 passed after regenerating a valid-length local signing key.
-- Standalone tutor browser phase: 1 passed.
-- [Mobile learning](learning-390.png) captured from 390 × 844.
-- [Desktop learning](learning-1366.png) captured from 1366 × 768.
+- PostgreSQL and unit tests passed 217, with no failures.
+- Chromium passed 87 with 13 configured skips.
+- Fictional transport browser phase passed 2.
+- Standalone fixture tutor browser phase passed 1.
+- [Mobile learning](learning-390.png) captured at 390 × 844.
+- [Desktop learning](learning-1366.png) captured at 1366 × 768.
 
-`tests/learning.test.ts` checks ownership, tenant scope and rejection of a completed goal. `tests/learning.e2e.ts` links a goal to an existing study block and checks the saved label in both layouts.
+The tests check goal ownership, tenant scope, completed-goal rejection and persistence of a goal-linked study session. PL-004 and PL-008 retain the integrated implementations. Migration 094 is absent. Migration 093 extends existing study blocks rather than duplicating planner tables. These are local fictional-data results, without hosted or institutional validation.
