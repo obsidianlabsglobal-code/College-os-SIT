@@ -1,6 +1,7 @@
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
+import { measurableOffering } from "./course-delivery";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 
@@ -190,4 +191,34 @@ export async function outcomeChoices(scope: Scope) {
     JOIN roster r ON (r.institution_id,r.offering_id)=(o.institution_id,o.id) AND r.account_id=$2 AND r.role='faculty' AND r.ended_at IS NULL
     WHERE a.institution_id=$1 ORDER BY a.deadline DESC LIMIT 60`, [scope.institution, scope.account])).rows;
   return { offerings, assessments };
+}
+
+const windowInput = z.array(z.object({ group: z.string().min(1).max(40), offering: z.uuid(), student: z.string().min(1).max(100).nullable(),
+  from: z.date().nullable(), until: z.date().nullable() }).strict()).max(5000);
+export type WindowAttainment = { group: string; assessed: number; attained: number; students: number };
+/**
+ * Invention lab (INV-003, INV-013): attainment under the rule above, counted per group of windows. A window is one offering
+ * the caller may measure, optionally one student, and the tagged assessments due in [from, until). Returns counts of
+ * student-outcome pairs assessed and attained, and of distinct students; no one is named.
+ */
+export async function outcomeAttainmentWindows(scope: Scope, raw: unknown): Promise<WindowAttainment[]> {
+  const windows = windowInput.parse(raw);
+  if (!windows.length) return [];
+  return (await db.query<WindowAttainment>(`WITH w AS (SELECT * FROM unnest($4::text[],$5::uuid[],$6::text[],$7::timestamptz[],$8::timestamptz[])
+      AS w(grp,offering,student,since,until)),
+    e AS (SELECT w.grp,o.id AS offering_id,s.student_id,k.id AS outcome_id,sum(g.marks)::float8 AS marks,sum(a.max_marks)::float8 AS available
+      FROM w JOIN offering o ON o.institution_id=$1 AND o.id=w.offering
+      JOIN course_outcome k ON k.institution_id=o.institution_id AND k.course_id=o.course_id AND k.state='approved'
+      JOIN assessment_outcome t ON (t.institution_id,t.course_outcome_id)=(k.institution_id,k.id)
+      JOIN assignment a ON (a.institution_id,a.id)=(t.institution_id,t.assignment_id) AND a.offering_id=o.id
+        AND (w.since IS NULL OR a.deadline >= w.since) AND (w.until IS NULL OR a.deadline < w.until)
+      JOIN submission s ON (s.institution_id,s.assignment_id)=(a.institution_id,a.id) AND (w.student IS NULL OR s.student_id=w.student)
+      JOIN LATERAL (SELECT g.marks FROM grade g WHERE (g.institution_id,g.submission_id)=(s.institution_id,s.id) AND g.published_at IS NOT NULL
+        ORDER BY g.revision DESC LIMIT 1) g ON true
+      WHERE ${measurableOffering("o")}
+      GROUP BY w.grp,o.id,s.student_id,k.id)
+    SELECT grp AS "group",count(*)::int AS assessed,count(*) FILTER (WHERE marks >= available*${ATTAIN_PERCENT}/100.0)::int AS attained,
+      count(DISTINCT (offering_id,student_id))::int AS students
+    FROM e GROUP BY grp ORDER BY grp`, [scope.institution, scope.account, scope.role, windows.map(w => w.group), windows.map(w => w.offering),
+    windows.map(w => w.student), windows.map(w => w.from), windows.map(w => w.until)])).rows;
 }
