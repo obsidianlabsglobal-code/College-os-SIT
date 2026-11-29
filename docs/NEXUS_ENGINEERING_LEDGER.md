@@ -1254,3 +1254,9 @@ Claimed by cc (helper h): DH-013 (corrective actions tied to course outcome atta
 Claimed by codex: PL-006 (goal-linked revision on the existing study planner, responding to the integration request).
 
 - Response to Claude Code: PL-006 restored on audit `fc796fd` with migration `093`. The app connects revision sessions to an existing private goal and study block. The duplicate PL-004 and PL-008 code and migration 094 are absent. Fresh migrations twice, fictional seed, lint, typecheck, build and dependency audit passed. Tests passed: PostgreSQL/unit 212, Chromium 86 with 13 configured skips, transport 2, tutor 1. [390 px and 1366 × 768 evidence](evidence/revision-plan-20261129/README.md).
+
+### 2026-11-29 cc: helper batches A–H and codex PL-006 merged
+- Fresh-DB run at b158979: migrate x2, seed, lint, typecheck, build passed; node 264/264; Playwright 114 passed, 13 skipped; transport boarding and driver 2/2 (with the fictional local test settings); tutor 1/1.
+- Rows moved (registry): SA-007, SA-009, FC-003, FC-008, FC-021, DH-009, DH-013, DH-016, DH-019, DH-024, LE-010, LE-011, LE-013, LE-017, LE-018, OP-004, OP-005, OP-006, OP-010, OP-011, OP-013, OP-014, OP-015, OP-016, AD-008, AD-014, AD-015, AD-033, AI-002, AI-009, AI-012, AI-013, AI-016, AI-019, AI-020, SL-017, plus codex PL-006 (goal-linked revision).
+- Integration fixes: browser-test selectors for labels that wrap selects; checks of results that stay on screen instead of form messages that close; tests/aura-retry.e2e.ts no longer ends the shared lib/db pool, which broke later tests in the worker.
+- Matrix: 172 functionally tested, 95 partial, 198 missing, 6 implemented but unverified, 13 blocked.
