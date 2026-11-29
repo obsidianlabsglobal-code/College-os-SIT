@@ -250,3 +250,25 @@ export function evaluationState(submission: { draft: unknown; published: unknown
   if (submission.draft) return "draft";
   return submission.published ? "published" : "pending";
 }
+
+export type MissingWork = { offering_id: string; student_id: string; student: string; assignment: string; title: string; deadline: Date };
+
+/**
+ * Published assignments whose deadline has passed with no submission, for each student currently enrolled in an offering
+ * the caller currently teaches. Optional offering filter; bounded.
+ */
+export async function missingWork(scope: Scope, filter: { offering?: string; limit?: number } = {}) {
+  if (scope.role !== "faculty") return [] as MissingWork[];
+  const limit = Math.min(Math.max(filter.limit ?? 200, 1), 500);
+  return (await db.query<MissingWork>(
+    `WITH ${taught}, ${enrolled}
+     SELECT e.offering_id,e.account_id AS student_id,u.name AS student,a.id AS assignment,a.title,a.deadline
+     FROM enrolled e JOIN "user" u ON u.id=e.account_id
+     JOIN assignment a ON a.institution_id=e.institution_id AND a.offering_id=e.offering_id
+       AND a.published_at IS NOT NULL AND a.deadline < clock_timestamp()
+     WHERE ($3::uuid IS NULL OR e.offering_id=$3)
+       AND NOT EXISTS (SELECT 1 FROM submission s WHERE (s.institution_id,s.assignment_id,s.student_id)=(a.institution_id,a.id,e.account_id))
+     ORDER BY u.name,e.account_id,a.deadline,a.id LIMIT $4`,
+    [scope.institution, scope.account, filter.offering ?? null, limit],
+  )).rows;
+}
