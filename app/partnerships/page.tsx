@@ -48,7 +48,7 @@ export default async function Partnerships({ searchParams }: { searchParams: Pro
           {choices.departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
         <label>Starts<input name="starts" type="date" required /></label>
         <label>Ends<input name="ends" type="date" required /></label>
-        <label>Remind the office and the principal this many days before it ends<input name="remind_days" type="number" min={1} max={365} defaultValue={30} required /></label>
+        <label>Renewal reminder, in days before the end date<input name="remind_days" type="number" min={1} max={365} defaultValue={30} required /></label>
       </ActionForm>
     </section>}
     <section className="panel stack" aria-labelledby="agreements-title">
