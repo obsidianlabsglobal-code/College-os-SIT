@@ -1037,3 +1037,5 @@ Claimed by codex: CR-011 (private evidenced skills and goal comparison).
 Claimed by codex: CR-012 (paths from a selected skill goal to current courses, research openings and verified listings).
 
 Claimed by codex: CR-028 (private learning credential records with evidence and office verification status).
+
+Claimed by codex: CR-029 (filter eligible research openings and see the published mentor and room context).
