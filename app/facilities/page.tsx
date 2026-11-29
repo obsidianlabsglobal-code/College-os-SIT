@@ -1,9 +1,11 @@
+import Link from "next/link";
 import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { operationsAction } from "../actions/operations";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { bookings, busyTimes, equipmentStatus, holdings, loans, operationChoices, roomUse } from "../../lib/operations";
+import { hasDuty, myLabs } from "../../lib/delegation";
 
 const stateLabel: Record<string, string> = { requested: "Requested", approved: "Approved", declined: "Declined", cancelled: "Cancelled" };
 
@@ -11,8 +13,8 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
   const admin = current.role === "admin";
-  const [booked, books, myLoans, use, choices, equipment] = await Promise.all([bookings(current), holdings(current, params.q ?? ""), loans(current), roomUse(current),
-    operationChoices(current), equipmentStatus(current)]);
+  const [booked, books, myLoans, use, choices, equipment, libraryDesk, labs] = await Promise.all([bookings(current), holdings(current, params.q ?? ""), loans(current), roomUse(current),
+    operationChoices(current), equipmentStatus(current), hasDuty(current, "library"), current.role === "faculty" || current.role === "hod" ? myLabs(current) : []]);
   const check = params.room && params.date ? { room: params.room, date: params.date } : null;
   const busy = check ? await busyTimes(current, check).catch(() => null) : null;
   const time = new Intl.DateTimeFormat("en-IN", { timeStyle: "short", timeZone: "Asia/Kolkata" });
@@ -22,6 +24,7 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
     <PageHeader title="Rooms, labs and library" parent={{ href: `/?${query}`, label: "Workspace" }}
       context={admin ? "Decide room and lab requests, run the library and equipment desk, and see room use for the next seven days."
         : "Request a room or lab slot from the office, search the library, and see what you have borrowed."} />
+    {(admin || libraryDesk || labs.length > 0) && <p><Link className="button secondary" href={`/facilities/desk?${query}`}>{admin ? "Lab and library desk" : "Open your desk duties"}</Link></p>}
 
     {!admin && current.role !== "principal" && <section className="panel stack" aria-labelledby="book-title">
       <h2 id="book-title">Request a room or lab</h2>
