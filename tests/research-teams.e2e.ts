@@ -44,7 +44,7 @@ test("a faculty lead opens a team and a student opts in then leaves",async({brow
     const {rows:[studentAccount]} = await owner.query<{id:string}>('SELECT id FROM "user" WHERE email=$1',[demoEmail("student")]);
     await article.getByLabel("Student who opted in").selectOption(studentAccount.id);
     await article.getByRole("button",{name:"Send team invitation"}).click();
-    await expect(article.getByText("Saved.",{exact:true})).toBeVisible();
+    await expect(article.getByRole("button",{name:"Send team invitation"})).toHaveCount(0);
     await student.reload();
     await panel.getByRole("button",{name:"Accept invitation"}).press("Enter");
     await expect(panel.getByText("No pending team invitations.")).toBeVisible();
