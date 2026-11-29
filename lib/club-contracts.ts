@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { clubActivities } from "./club-activity";
 
 const text = (limit: number) => z.string().trim().min(1).max(limit);
 const uuid = z.uuid();
@@ -8,7 +9,7 @@ const date = z.iso.datetime({ local: true, precision: -1 }).refine(value => !val
 export const eventInput = z.object({
   club: uuid, title: text(140), location: text(180), requirements: text(4000),
   audience: z.enum(["club", "eligible"]), starts: date, ends: date,
-  capacity: z.coerce.number().int().min(1).max(10000),
+  capacity: z.coerce.number().int().min(1).max(10000), activity: z.enum(clubActivities).optional(),
 });
 export type EventInput = z.infer<typeof eventInput>;
 

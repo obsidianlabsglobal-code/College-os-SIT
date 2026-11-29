@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { activitiesForCategory, clubActivityLabels } from "../../lib/club-activity";
 import { ProposalCategory } from "./proposal-category";
 import { ActionForm } from "../forms";
 import { clubAction } from "../actions/clubverse";
@@ -30,8 +31,12 @@ export function ProposalFields({ options, draft }: {
 
 export const stateText = (value: string) => value.replaceAll("_"," ");
 
-export function EventFields({ timezone }: { timezone: string }) {
+export function EventFields({ timezone, category }: { timezone: string; category?: string }) {
+  const activities = activitiesForCategory(category ?? "");
   return <>
+    {activities.length > 1 && <label>Activity type<select name="activity">
+      {activities.map(activity => <option key={activity} value={activity}>{clubActivityLabels[activity]}</option>)}
+    </select></label>}
     <label>Event title<input name="title" maxLength={140} required /></label>
     <label>Location<input name="location" maxLength={180} required /></label>
     <label>Starts ({timezone})<input name="starts" type="datetime-local" required /></label>

@@ -5,7 +5,7 @@ import { after, before, test } from "node:test";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { changeClub } from "../lib/clubverse";
-import { clubs, clubView } from "../lib/club-views";
+import { clubs, clubView, upcomingEvents } from "../lib/club-views";
 import { clubInput, type ClubInput } from "../lib/club-contracts";
 import { db } from "../lib/db";
 import type { Scope } from "../lib/scope";
@@ -22,7 +22,7 @@ const stamp = (offset: number) => new Intl.DateTimeFormat("sv-SE",{
 const future = () => ({ starts:stamp(3600000),ends:stamp(7200000) });
 const proposal = () => ({
   operation:"draft" as const, template:undefined as string | undefined, name:`Workshop club ${randomUUID()}`, purpose:"Build projects together.",
-  rules:"Monthly workshops.", category:"technical", joining:"approval" as const, audience:"campus" as Extract<ClubInput, { operation:"draft" }>["audience"],
+  rules:"Monthly workshops.", category:"technical", joining:"approval" as Extract<ClubInput, { operation:"draft" }>["joining"], audience:"campus" as Extract<ClubInput, { operation:"draft" }>["audience"],
 });
 
 before(async () => {
@@ -196,4 +196,64 @@ test("community templates classify recognized clubs; faculty and professional af
   await changeClub(admin,{operation:"proposal",id,revision:2,next:"approved"});
   assert.equal((await clubView(student,id))?.club.affiliation,"Fictional Society of Engineering Practice");
   assert.equal(await clubView(viewer("tenant","student",fixtures.otherInstitution),id),null);
+});
+
+// covers: CL-008, CL-009, CL-010
+test("sports, culture and creative communities can publish their own activity types", async () => {
+  const founder = viewer("faculty","faculty");
+  const student = viewer("student","student");
+  const admin = viewer("admin","admin");
+  for (const [category,template,activity,label] of [
+    ["sports","sports-team","sports","Sports team"],
+    ["creative","cultural-society","performance","Cultural society"],
+    ["creative","creative-club","production","Creative club"],
+  ] as const) {
+    const club = await recognize(founder,{category,template});
+    const eventDraft = { operation:"event-draft", club, activity, title:label, location:"Campus hall",
+      requirements:"Bring a notebook.", audience:"eligible", capacity:5, ...future() } satisfies ClubInput;
+    await assert.rejects(changeClub(student,eventDraft),/unavailable/);
+    if (category === "sports") await assert.rejects(changeClub(founder,{...eventDraft,activity:"production"}),/fits this club/);
+    const id = await changeClub(founder,eventDraft);
+    for (const [revision,next,who] of [[0,"pending_approval",founder],[1,"approved",admin],[2,"published",founder]] as const)
+      await changeClub(who,{operation:"event-state",club,id,revision,next});
+    const view = await clubView(student,club);
+    assert.equal(view?.club.template,label);
+    assert.equal(view?.events.find(e=>e.id===id)?.activity_kind,activity);
+  }
+});
+
+// covers: CL-024
+test("a club's assigned faculty advisor is visible only to active members or the office, and loses visibility on revocation", async () => {
+  const founder = viewer("faculty","faculty");
+  const student = viewer("student","student");
+  const admin = viewer("admin","admin");
+  const advisor = viewer("replacement","faculty");
+  const outsider = viewer("outsider","student");
+  const club = await recognize(founder,{joining:"open"});
+  const other = await recognize(founder);
+  await changeClub(student,{operation:"join",club});
+  await changeClub(advisor,{operation:"join",club});
+  await assert.rejects(changeClub(founder,{operation:"grant",club,person:student.account,kind:"advisor"}),/unavailable/);
+  await assert.rejects(changeClub(student,{operation:"grant",club,person:advisor.account,kind:"advisor"}),/unavailable/);
+  await changeClub(founder,{operation:"grant",club,person:advisor.account,kind:"advisor"});
+  assert.equal((await clubView(student,club))?.advisors.length,1);
+  assert.equal((await clubView(admin,club))?.advisors.length,1);
+  assert.deepEqual((await clubView(outsider,club))?.advisors,[]);
+  assert.deepEqual((await clubView(founder,other))?.advisors,[]);
+  const grant = (await clubView(founder,club))?.grants.find(g=>g.kind==="advisor");
+  assert.ok(grant);
+  await changeClub(founder,{operation:"revoke",club,grant:grant.id});
+  assert.deepEqual((await clubView(student,club))?.advisors,[]);
+});
+
+// covers: CL-003
+test("events from faculty-only clubs never appear in student discovery", async () => {
+  const founder=viewer("faculty","faculty"), admin=viewer("admin","admin"), student=viewer("student","student");
+  const club=await recognize(founder,{category:"faculty",template:"faculty-club",audience:"faculty"});
+  const id=await changeClub(founder,{operation:"event-draft",club,title:"Faculty activity",location:"Staff room",
+    requirements:"None.",audience:"eligible",capacity:5,...future()});
+  for (const [revision,next,who] of [[0,"pending_approval",founder],[1,"approved",admin],[2,"published",founder]] as const)
+    await changeClub(who,{operation:"event-state",club,id,revision,next});
+  assert.ok((await upcomingEvents(founder,100)).some(e=>e.id===id));
+  assert.ok(!(await upcomingEvents(student,100)).some(e=>e.id===id));
 });

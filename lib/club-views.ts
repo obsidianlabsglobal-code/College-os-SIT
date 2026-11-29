@@ -1,3 +1,4 @@
+import type { ClubActivity } from "./club-activity";
 import { db } from "./db";
 import { eligible } from "./clubverse";
 import type { Scope } from "./scope";
@@ -39,7 +40,7 @@ export async function clubs(scope: Scope, search: string, category: string) {
 }
 
 export type ClubEvent = { id: string; title: string; author_id: string; location: string; requirements: string; audience: string;
-  starts_at: Date; ends_at: Date; state: string; capacity: number; revision: number; registered: boolean; verified: boolean; total: number; attended: number };
+  starts_at: Date; ends_at: Date; state: string; capacity: number; revision: number; activity_kind: ClubActivity; registered: boolean; verified: boolean; total: number; attended: number };
 type Person = { account_id: string; name: string; state: string };
 type Registration = { event_id: string; account_id: string; name: string; verified_at: Date | null; evidence: string | null };
 
@@ -61,7 +62,7 @@ export async function clubView(scope: Scope, id: string, selection?: { event: st
   const officer = lead || (member && club.kinds.includes("officer"));
   const admin = scope.role === "admin";
   const clubKey = [scope.institution,id];
-  const [events,people,grants,candidates,handovers] = await Promise.all([
+  const [events,people,grants,candidates,handovers,advisors] = await Promise.all([
     db.query<ClubEvent>(`
       SELECT e.*, (mine.account_id IS NOT NULL) AS registered,(mine.verified_at IS NOT NULL) AS verified,
         result.total,result.attended FROM club_event e
@@ -94,6 +95,14 @@ export async function clubView(scope: Scope, id: string, selection?: { event: st
       `SELECT h.id,h.notes,u.name,h.approved_at,h.cancelled_at FROM club_handover h JOIN "user" u ON u.id=h.incoming_id
        WHERE (h.institution_id,h.club_id)=($1,$2) ORDER BY COALESCE(h.approved_at,h.cancelled_at) DESC NULLS FIRST LIMIT 20`,clubKey,
     ) : null,
+    (admin || member) ? db.query<{ name: string }>(
+      `SELECT u.name FROM club_grant g JOIN "user" u ON u.id=g.account_id
+       JOIN club_member cm ON (cm.institution_id,cm.club_id,cm.account_id)=(g.institution_id,g.club_id,g.account_id) AND cm.state='active'
+       WHERE (g.institution_id,g.club_id)=($1,$2) AND g.kind='advisor' AND g.ended_at IS NULL
+       AND EXISTS (SELECT 1 FROM membership m WHERE (m.institution_id,m.account_id)=(g.institution_id,g.account_id)
+         AND m.role='faculty' AND m.ended_at IS NULL)
+       ORDER BY u.name,g.id LIMIT 100`,clubKey,
+    ) : null,
   ]);
   const participantEvent = officer
     ? (selection ? events.rows.find(event => event.id === selection.event) : events.rows.find(event => event.total > 0))?.id
@@ -105,7 +114,7 @@ export async function clubView(scope: Scope, id: string, selection?: { event: st
     [scope.institution,participantEvent,participantPage*50],
   )).rows : [];
   return { club, member, lead, officer, events:events.rows, people:people?.rows ?? [], grants:grants?.rows ?? [],
-    candidates:candidates?.rows ?? [], registrations:registrations.slice(0,50), participantEvent, participantPage,
+    candidates:candidates?.rows ?? [], advisors:advisors?.rows ?? [], registrations:registrations.slice(0,50), participantEvent, participantPage,
     moreParticipants:registrations.length>50, handovers:handovers?.rows ?? [] };
 }
 
@@ -130,6 +139,7 @@ export async function upcomingEvents(scope: Scope, limit = 20) {
       WHERE e.institution_id=$1 AND c.state='active' AND e.published_at IS NOT NULL
         AND e.state IN ('published','registration_open','registration_closed','in_progress') AND e.ends_at > clock_timestamp()
         AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)
+        AND ($3='admin' OR (($3='student' AND cp.audience<>'faculty') OR ($3='faculty' AND cp.audience<>'students')))
         AND (e.audience='eligible' OR $3='admin' OR EXISTS (SELECT 1 FROM club_member cm WHERE (cm.institution_id,cm.club_id)=(e.institution_id,e.club_id)
           AND cm.account_id=$2 AND cm.state='active'))
       ORDER BY e.starts_at LIMIT $4`, [scope.institution, scope.account, scope.role, limit])).rows;

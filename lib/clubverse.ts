@@ -1,6 +1,7 @@
 import type { PoolClient } from "pg";
 import { audit, WorkflowError } from "./assignments";
 import { transaction } from "./db";
+import { activitiesForCategory } from "./club-activity";
 import type { ClubInput, EventInput } from "./club-contracts";
 import type { Scope } from "./scope";
 
@@ -22,8 +23,8 @@ export function eligible(audience: string, role: Scope["role"]) {
 }
 
 export async function clubAccess(client: PoolClient, scope: Scope, club: string) {
-  const { rows: [record] } = await client.query<{ state: string; audience: string }>(
-    `SELECT c.state,p.audience FROM club c JOIN club_proposal p USING (institution_id,id)
+  const { rows: [record] } = await client.query<{ state: string; audience: string; category_id: string }>(
+    `SELECT c.state,p.audience,p.category_id FROM club c JOIN club_proposal p USING (institution_id,id)
      WHERE c.institution_id=$1 AND c.id=$2 FOR UPDATE OF c`, [scope.institution, club],
   );
   if (!record) denied();
@@ -127,11 +128,13 @@ export async function saveEventDraft(client: PoolClient, scope: Scope, input: Ev
   await lockClubActor(client,scope);
   const access = await clubAccess(client,scope,input.club);
   if (!access.officer || access.state !== "active") denied();
+  const activity = input.activity ?? "general";
+  if (!activitiesForCategory(access.category_id).includes(activity)) throw new WorkflowError("Choose an activity that fits this club.");
   const schedule = await eventSchedule(client,scope.institution,input);
   const { rows: [record] } = await client.query<{ id: string }>(
-    `INSERT INTO club_event (institution_id,club_id,author_id,title,location,requirements,starts_at,ends_at,capacity,audience)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
-    [scope.institution,input.club,scope.account,input.title,input.location,input.requirements,schedule.starts,schedule.ends,input.capacity,input.audience],
+    `INSERT INTO club_event (institution_id,club_id,author_id,title,location,requirements,starts_at,ends_at,capacity,audience,activity_kind)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+    [scope.institution,input.club,scope.account,input.title,input.location,input.requirements,schedule.starts,schedule.ends,input.capacity,input.audience,activity],
   );
   await audit(client,scope,record.id,"club.event_drafted");
   return record.id;
