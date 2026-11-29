@@ -33,6 +33,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
     </section>
     {record && <section className="panel stack" aria-labelledby="record-title">
       <h2 id="record-title">My college record</h2>
+      {record.name !== record.account_name && <p>Name on college records: <strong>{record.name}</strong> <span className="meta">(your sign-in name stays {record.account_name})</span></p>}
       <p>{record.email} · USN {record.usn ?? "not recorded"} · Semester {record.semester ?? "not recorded"} · Phone {record.phone ?? "not recorded"} · {record.sections.join(", ") || "no current section"}</p>
       <p className="meta">Only you and the college office see this. If something is wrong, <Link href={`/requests?${query}`}>ask the office to correct it</Link>.</p>
     </section>}

@@ -13,7 +13,7 @@ import { delegatedRoles, institutionCatalog } from "../../lib/institution";
 import { planningAction } from "../actions/planning";
 import { catalogHistory } from "../../lib/academics";
 import { calendarEntries } from "../../lib/calendar";
-import { delegateOptions, delegations, dutyLabel } from "../../lib/delegation";
+import { delegateOptions, delegations, dutyLabel, labOptions } from "../../lib/delegation";
 import { departmentSwitches } from "../../lib/active-departments";
 import { institutionProfile } from "../../lib/institution-profile";
 import { scheduledEnds } from "../../lib/lifecycle";
@@ -33,9 +33,9 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const current = await scope(selection.institution,selection.role);
   if (current.role !== "admin") notFound();
   const preview = onboardingPreviewEnabled();
-  const [data, setup, admissions, history, dates, lent, delegates, switches, consent, college, ends] = await Promise.all([
+  const [data, setup, admissions, history, dates, lent, delegates, switches, consent, college, ends, labs] = await Promise.all([
     adminCatalog(current), institutionCatalog(current), preview ? studentAdmissions(current) : [], catalogHistory(current), calendarEntries(current),
-    delegations(current), delegateOptions(current), departmentSwitches(current), consentStatus(current), institutionProfile(current), scheduledEnds(current),
+    delegations(current), delegateOptions(current), departmentSwitches(current), consentStatus(current), institutionProfile(current), scheduledEnds(current), labOptions(current),
   ]);
   return <Chrome user={user} current={current} section="/admin">
     <PageHeader title="Academic setup" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }} />
@@ -150,11 +150,12 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         <ActionForm action={planningAction} context={current} operation="delegation-grant" label="Delegate duty">
           <label>Duty<select name="duty" defaultValue="exam_cell">{Object.entries(dutyLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
           <Choices label="Staff member" field="delegate" options={delegates} />
+          <Choices label="Lab (lab staff duty only)" field="lab" options={labs} required={false} />
           <label>Days until expiry<input name="days" type="number" min={1} max={365} defaultValue={30} required /></label>
           <label>Reason<input name="reason" required maxLength={500} /></label>
         </ActionForm>
         {lent.length > 0 && <ul className="items">{lent.map(d => <li key={d.id}><div className="row spread">
-          <span>{dutyLabel[d.duty]} · {d.delegate} · until {d.expires_at.toISOString().slice(0, 10)} · {d.active ? "active" : d.revoked_at ? "revoked" : "expired"}</span>
+          <span>{dutyLabel[d.duty]}{d.lab ? ` · ${d.lab}` : ""} · {d.delegate} · until {d.expires_at.toISOString().slice(0, 10)} · {d.active ? "active" : d.revoked_at ? "revoked" : "expired"}</span>
           {d.active && <ActionForm action={planningAction} context={current} operation="delegation-revoke" label="Revoke" secondary><input type="hidden" name="delegation" value={d.id} /></ActionForm>}
         </div></li>)}</ul>}
       </section>

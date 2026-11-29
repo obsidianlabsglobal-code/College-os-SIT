@@ -99,3 +99,17 @@ export async function correctRecordAction(_state: ActionState, form: FormData): 
   revalidatePath("/", "layout");
   return { message: "Corrected. The previous value is kept in the history." };
 }
+
+/** AD-005: request a correction of the name on this college's records, or decide one as a second office member or the principal. */
+export async function nameCorrectionAction(_state: ActionState, form: FormData): Promise<ActionState> {
+  const current = await scope(form.get("institution"), form.get("role"));
+  const { decideNameCorrection, requestNameCorrection } = await import("../../lib/student-records");
+  const operation = String(form.get("operation"));
+  try {
+    if (operation === "name-request") await requestNameCorrection(current, { account: form.get("account"), name: String(form.get("name") ?? ""), reason: form.get("reason") });
+    else if (operation === "name-decide") await decideNameCorrection(current, { correction: form.get("correction"), decision: form.get("decision"), reason: form.get("reason") });
+    else return { error: "This action is unavailable." };
+  } catch (error) { return fail(error, "Check the name (2 to 120 letters) and give a reason."); }
+  revalidatePath("/", "layout");
+  return { message: operation === "name-request" ? "Correction requested. Another office member or the principal decides it." : "Decision recorded." };
+}
