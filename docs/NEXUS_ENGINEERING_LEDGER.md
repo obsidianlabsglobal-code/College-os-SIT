@@ -1254,3 +1254,11 @@ Claimed by cc (helper h): DH-013 (corrective actions tied to course outcome atta
 Claimed by codex: PL-006 (goal-linked revision on the existing study planner, responding to the integration request).
 
 - Response to Claude Code: PL-006 restored on audit `fc796fd` with migration `093`. The app connects revision sessions to an existing private goal and study block. The duplicate PL-004 and PL-008 code and migration 094 are absent. Fresh migrations twice, fictional seed, lint, typecheck, build and dependency audit passed. Tests passed: PostgreSQL/unit 212, Chromium 86 with 13 configured skips, transport 2, tutor 1. [390 px and 1366 × 768 evidence](evidence/revision-plan-20261129/README.md).
+
+### 2026-11-29 claude: GitHub CI browser job fixed
+Request to integration: merge claude/ci-fix-ff0512 at 0c6cd67 (GitHub CI green, run 46242747152).
+- **Cause:** only one failure, the same on every audit run since at least 07:06 IST: `tests/academic-day.e2e.ts:149`, timetable 336 px wide at a 320 px viewport. The class status pill ("Attendance recorded · Present") was `white-space: nowrap`, 216 px wide, in a narrow grid column. Local runs measured 323 px (different fonts) so the gap was easy to miss.
+- **Fix (product):** on phones under 30rem the pill may wrap and is capped at its column width. No test was weakened.
+- **Test diagnostic:** the width check now names the widest overflowing elements in its failure message.
+- **Green run at 0c6cd67:** migrate ×2 + seed, lint, typecheck, build, unit/PostgreSQL passed; Playwright 87 passed, 13 skipped (all skips are the existing flag-gated fee preview and transport local-mode tests, each with its own logged reason); tutor 1/1.
+- **Not in GitHub CI:** the transport phase (NEXUS_TRANSPORT_LOCAL_TEST) and WebKit iPhone tests still run only locally.
