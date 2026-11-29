@@ -2,7 +2,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
-import { portfolio } from "./student-life";
+import { portfolio, portfolioCandidates } from "./student-life";
 
 const unavailable = () => new WorkflowError("This skill goal or evidence is unavailable.");
 const learner = `SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2
@@ -39,8 +39,8 @@ export function changeSkillTarget(scope: Scope, raw: unknown) {
       if (item.operation === "skill-remove") {
         if (!(await client.query("DELETE FROM career_skill_target WHERE institution_id=$1 AND student_id=$2 AND id=$3", key)).rowCount) throw unavailable();
       } else {
-        const evidence = await portfolio(scope, scope.account);
-        if (!evidence?.some(row => row.source === item.source && row.source_id === item.sourceId)) throw unavailable();
+        const evidence = await portfolioCandidates(scope,scope.account,client);
+        if (!evidence.some(row => row.included && row.source === item.source && row.source_id === item.sourceId)) throw unavailable();
         const saved = await client.query(`INSERT INTO career_skill_evidence (institution_id,student_id,target_id,source,source_id)
           SELECT institution_id,student_id,id,$4,$5 FROM career_skill_target
           WHERE institution_id=$1 AND student_id=$2 AND id=$3
