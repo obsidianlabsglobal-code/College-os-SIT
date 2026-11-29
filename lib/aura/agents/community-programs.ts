@@ -257,11 +257,16 @@ export const tournamentPlanner = defineAgent({
     legs: z.enum(["1", "2"]).default("1"),
     start: localDate.optional(),
     gap: count(1, 14).default(7),
+    organiser: z.enum(["office", "coach"]).optional(),
   }).strict().refine(value => !!value.tournament !== !!value.teams, { message: "Choose a tournament or type the teams, not both." }),
   fields: [
+    // Offered only to the sports office and to team coaches, so others see that there is nothing to prepare; the save path still checks.
+    { name: "organiser", label: "Preparing as", type: "select", required: true, options: async scope => scope.role === "admin"
+      ? [{ value: "office", label: "The sports office" }]
+      : (await sportsOverview(scope)).teams.some(team => team.coach_id === scope.account) ? [{ value: "coach", label: "A team coach" }] : [] },
     { name: "tournament", label: "Tournament", type: "select", hint: "Uses the teams entered in it.", options: async scope =>
       (await sportsOverview(scope)).tournaments.map(t => ({ value: t.id, label: `${t.name} (${t.sport})` })) },
-    { name: "teams", label: "Or type the teams", type: "textarea", max: 1200, hint: "One team per line, 2 to 20 teams." },
+    { name: "teams", label: "Or type the teams", type: "textarea", max: 1200, hint: "One team per line, 2 to 20 teams.", example: "Team A\nTeam B\nTeam C\nTeam D" },
     { name: "legs", label: "Each pair meets", type: "select", options: [{ value: "1", label: "Once" }, { value: "2", label: "Twice (home and away)" }] },
     { name: "start", label: "First round on", type: "date", hint: "Optional. Spaces the rounds from this date." },
     { name: "gap", label: "Days between rounds", type: "number", min: 1, max: 14 },
@@ -382,7 +387,7 @@ export const trainingPlanner = defineAgent({
       (await sportsOverview(scope)).teams.filter(t => t.coach_id === scope.account).map(t => ({ value: t.id, label: `${t.name} (${t.sport})` })) },
     { name: "level", label: "Squad level", type: "select", options: [{ value: "beginner", label: "Beginner" }, { value: "intermediate", label: "Intermediate" }, { value: "advanced", label: "Advanced" }] },
     { name: "days", label: "Training days", type: "text", required: true, max: 60, placeholder: "Mon, Wed, Fri" },
-    { name: "time", label: "Start time", type: "text", required: true, placeholder: "16:30" },
+    { name: "time", label: "Start time", type: "text", required: true, placeholder: "16:30", example: "16:30" },
     { name: "minutes", label: "Minutes per session", type: "number", min: 30, max: 180 },
     { name: "week", label: "Week starting", type: "date", required: true },
   ],
@@ -596,7 +601,11 @@ export const leadershipHandover = defineAgent({
   description: "Prepare handover notes for the incoming club lead: who holds which role, open tasks, upcoming events, current notices and the club rules.",
   roles: ["student", "faculty"], generation: "deterministic",
   input: z.object({ club: z.uuid(), incoming: optionalText(100), notes: optionalText(1000) }).strict(),
-  fields: [{ ...clubField, hint: "A club where you are the current lead." },
+  fields: [{ ...clubField, hint: "A club where you are the current lead.", options: async scope => {
+    const led: FieldOption[] = [];
+    for (const club of await officerClubs(scope)) if ((await clubView(scope, club.id))?.lead) led.push({ value: club.id, label: club.name });
+    return led;
+  } },
     { name: "incoming", label: "Incoming lead's name", type: "text", max: 100, hint: "Optional, used in the heading." },
     { name: "notes", label: "Anything else to pass on", type: "textarea", max: 1000 }],
   tools: [readClub, readClubTasks, readNotices], maxToolCalls: 3,
@@ -696,8 +705,8 @@ export const crossClubCollaboration = defineAgent({
       ["student", "faculty"].includes(scope.role) ? (await clubs(scope, "", "")).recognized.filter(c => c.club_state === "active").map(c => ({ value: c.id, label: c.name })) : [] },
     { name: "title", label: "Shared event title", type: "text", required: true, max: 140 },
     { name: "location", label: "Location", type: "text", required: true, max: 180 },
-    { name: "starts", label: "Starts", type: "datetime", required: true },
-    { name: "ends", label: "Ends", type: "datetime", required: true },
+    { name: "starts", label: "Starts", type: "datetime", required: true, example: "2027-03-10T10:00" },
+    { name: "ends", label: "Ends", type: "datetime", required: true, example: "2027-03-10T12:00" },
     { name: "capacity", label: "Capacity", type: "number", required: true, min: 1, max: 10000 },
     { name: "window", label: "Look for published events within (days)", type: "number", min: 1, max: 30 }],
   tools: [readClub, readClubs, readDepartments, readUpcoming], maxToolCalls: 6,

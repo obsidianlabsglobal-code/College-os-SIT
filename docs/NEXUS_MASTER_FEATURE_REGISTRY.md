@@ -73,23 +73,22 @@ Students control private study activity. Choose a goal or concept → work with 
 
 | ID | Capability | Functional workflow or acceptance outcome | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| PL-001 | AURA learning assistant | Ask a learning question against permissioned course material. | Proposed | F |
-| PL-002 | Course-aware explanations | Receive a concept explanation with approved sources. | Proposed | F |
-| PL-003 | Socratic tutoring | Respond to guiding questions and inspect reasoning gaps. | Proposed | F |
+| PL-001 | AURA learning assistant | Ask a learning question against permissioned course material. | In development | db/226, lib/course-tutor.ts, app/aura/tutor; tests/course-tutor.test.ts (cited passages from course materials the asker can open now, re-checked on reopen; text materials only; written answers need an approved model and are tested with a fixture model only). Partially implemented (needs approved model) |
+| PL-002 | Course-aware explanations | Receive a concept explanation with approved sources. | In development | db/226, lib/course-tutor.ts, app/aura/tutor; tests/course-tutor.test.ts (teacher-written explanations linked to current materials, with cited passages; generated wording needs an approved model). Partially implemented (needs approved model) |
+| PL-003 | Socratic tutoring | Respond to guiding questions and inspect reasoning gaps. | Tested (teacher-written guiding questions; key points checked by phrase matching, which cannot judge meaning or negation; no generated questions) | db/227, lib/guided-questions.ts, app/aura/tutor, app/aura/tutor/guided/[set]; tests/guided-questions.test.ts |
 | PL-004 | Study planning | Create a learner-controlled study schedule. | Tested (private two-week study plan in My learning; no calendar sync) | db/085, lib/learning.ts, app/learning; tests/learning.test.ts, tests/learning.e2e.ts |
 | PL-005 | Focus Planner and Focus Mode timer | Start, pause and review a timed study session; evaluate prototype portability. | Tested (Focus Mode timer and weekly total; the prior prototype was not evaluated) | db/083, lib/learning.ts, app/learning; tests/learning.test.ts, tests/learning.e2e.ts |
 | PL-006 | Personalized revision plans | Schedule revision against goals and evidence. | Tested (goal-linked revision in study planner) | F |
 | PL-007 | Flashcards | Create, review and revise a personal deck. | Tested (personal decks with Leitner review) | db/083, lib/learning.ts, app/learning; tests/learning.test.ts, tests/learning.e2e.ts |
 | PL-008 | Quizzes | Attempt practice questions and review explanations. | Tested (teacher-written multiple-choice practice per course; scores private, never marks; no AI-generated questions) | db/084, lib/quizzes.ts, app/courses/[id]/quizzes; tests/quizzes.test.ts, tests/quizzes.e2e.ts |
-| PL-009 | Concept maps | Link concepts to source materials and learning goals. | Proposed | F |
-| PL-010 | Knowledge hub | Organize learner-accessible references; evaluate prior prototype. | Proposed | P |
+| PL-009 | Concept maps | Link concepts to source materials and learning goals. | Tested | db/222, lib/concept-maps.ts, app/learning/concepts; tests/concept-maps.test.ts |
+| PL-010 | Knowledge hub | Organize learner-accessible references; evaluate prior prototype. | Tested (private tagged, searchable collections with access re-checked on every read; the prior prototype was not evaluated) | db/223, lib/knowledge-hub.ts, app/learning/hub; tests/knowledge-hub.test.ts |
 | PL-011 | Saved learning materials | Bookmark and retrieve sources subject to current permissions. | Tested | db/083, lib/learning.ts, app/learning; tests/learning.test.ts, tests/learning.e2e.ts |
-| PL-012 | Learning recommendations | Inspect reasons for suggested resources and correct inputs. | Proposed | F |
-| PL-013 | Learning recovery | Select a concept gap, practice and reassess with new evidence; see INV-003. | Proposed | F |
+| PL-012 | Learning recommendations | Inspect reasons for suggested resources and correct inputs. | Tested | db/224, lib/learning-recommendations.ts, app/learning/suggestions; tests/learning-recommendations.test.ts |
+| PL-013 | Learning recovery | Select a concept gap, practice and reassess with new evidence; see INV-003. | Tested | db/225, lib/learning-recovery.ts, app/learning/recovery, app/courses/[id]/quizzes/[quiz]; tests/learning-recovery.test.ts |
 | PL-014 | Progress reflection | Keep private reflections and optionally share selected entries. | Tested (shared only with the current mentor) | db/083, lib/learning.ts, app/learning; tests/learning.test.ts, tests/learning.e2e.ts |
 | PL-015 | Academic goals | Set and review personal learning goals. | Tested | db/083, lib/learning.ts, app/learning; tests/learning.test.ts, tests/learning.e2e.ts |
-| PL-016 | AI Agent Studio | Evaluate the prior prototype for reusable, governed agent configuration; no arbitrary execution. | Proposed | P |
-
+| PL-016 | AI Agent Studio | Evaluate the prior prototype for reusable, governed agent configuration; no arbitrary execution. | In development | lib/aura/studio.ts, app/aura/studio; tests/agent-studio.test.ts (read-only view of every catalog agent for the office and principal: users, readers, limits, confirmation and model needs, 30-day run counts; the prior prototype was not evaluated; a per-college switch needs a runtime change). Partially implemented |
 ## Student Life · campus and growth
 
 Students need a single route from discovery to action. From a student workspace choose an eligible service → inspect terms → apply or follow up. Data: opportunities, user preferences, community records, eligibility, notices and outcomes. Related career, sports, transport and CLUBVERSE records are defined in their blocks. Personal grants and opt-in sharing apply. W3–4/P1. Founder §3.
@@ -430,16 +429,16 @@ Students, placement and research offices, opted-in mentors, approved alumni and 
 | --- | --- | --- | --- | --- |
 | CR-001 | Internship search | Discover active verified internships. | Tested | Staff-reviewed directory, lib/opportunities.ts and tests/opportunities.*. Eligibility is displayed for manual review. |
 | CR-002 | Jobs and placement opportunities | Search roles and approved placement drives. | Tested | db/032, lib/careers.ts, lib/opportunities.ts, app/careers, app/opportunities; tests/careers.test.ts, tests/careers.e2e.ts |
-| CR-003 | Course discovery | Compare relevant courses with prerequisites and source links. | Proposed | F |
-| CR-004 | NPTEL and SWAYAM discovery | Discover verified listings through permitted interfaces. | Proposed | F |
+| CR-003 | Course discovery | Compare relevant courses with prerequisites and source links. | Tested (verified course directory with prerequisites) | docs/evidence/career-opportunities-20261129 |
+| CR-004 | NPTEL and SWAYAM discovery | Discover verified listings through permitted interfaces. | Tested (office-verified official links) | docs/evidence/career-opportunities-20261129 |
 | CR-005 | Scholarships | Find applicable funding and application deadlines. | Tested | Staff-reviewed directory, lib/opportunities.ts and tests/opportunities.*. Eligibility is displayed for manual review. |
 | CR-006 | Competitions | Compare verified competition requirements. | Tested | Staff-reviewed directory, lib/opportunities.ts and tests/opportunities.*. Eligibility is displayed for manual review. |
-| CR-007 | Hackathons | Find challenges, deadlines and team eligibility. | Tested (verified listings; no team eligibility) | db/032, lib/careers.ts, lib/opportunities.ts, app/careers, app/opportunities; tests/careers.test.ts, tests/careers.e2e.ts |
-| CR-008 | Research opportunities | Find approved programs and openings. | Tested (verified research listings) | db/032, lib/careers.ts, lib/opportunities.ts, app/careers, app/opportunities; tests/careers.test.ts, tests/careers.e2e.ts |
-| CR-009 | Fellowships | Compare eligibility and funding terms. | Tested (verified listings; funding terms in the eligibility text) | db/032, lib/careers.ts, lib/opportunities.ts, app/careers, app/opportunities; tests/careers.test.ts, tests/careers.e2e.ts |
-| CR-010 | Eligibility matching | Explain requirements met, missing evidence and correction paths. | Tested (department enrolment requirement with a correction path) | db/032, lib/careers.ts, lib/opportunities.ts, app/careers, app/opportunities; tests/careers.test.ts, tests/careers.e2e.ts |
-| CR-011 | Skills and skill gaps | Compare evidenced skills with a selected goal. | Proposed | F |
-| CR-012 | Career pathways | Map user-selected goals to courses, projects and opportunities. | Proposed | F |
+| CR-007 | Hackathons | Find challenges, deadlines and team eligibility. | Tested (published team requirements and applicant declaration) | docs/evidence/career-opportunities-20261129 |
+| CR-008 | Research opportunities | Find approved programs and openings. | Tested (eligible openings and verified external research) | docs/evidence/career-opportunities-20261129 |
+| CR-009 | Fellowships | Compare eligibility and funding terms. | Tested (published funding terms) | docs/evidence/career-opportunities-20261129 |
+| CR-010 | Eligibility matching | Explain requirements met, missing evidence and correction paths. | Tested (current department and declared team size) | docs/evidence/career-opportunities-20261129 |
+| CR-011 | Skills and skill gaps | Compare evidenced skills with a selected goal. | Tested (private skill targets and portfolio evidence) | lib, app/careers; docs/evidence/careers-research-20261129 |
+| CR-012 | Career pathways | Map user-selected goals to courses, projects and opportunities. | Tested (text matches in eligible records) | lib, app/careers; docs/evidence/careers-research-20261129 |
 | CR-013 | Résumé preparation | Draft and review a résumé using authorized portfolio data. | Tested (plain-text draft from profile and chosen portfolio records) | db/032, lib/careers.ts, lib/opportunities.ts, app/careers, app/opportunities; tests/careers.test.ts, tests/careers.e2e.ts |
 | CR-014 | Portfolios | Select and share evidence with revocable visibility. | Tested (the student portfolio, shared by profile visibility) | lib/student-life.ts, app/profile; tests/meetings-portfolio.test.ts, tests/sports.test.ts |
 | CR-015 | Application drafts | Prepare required materials for applicant review. | Tested (statement draft) | db/032, lib/careers.ts, lib/opportunities.ts, app/careers, app/opportunities; tests/careers.test.ts, tests/careers.e2e.ts |
@@ -455,17 +454,26 @@ Students, placement and research offices, opted-in mentors, approved alumni and 
 | CR-025 | Credential verification | Check authorized evidence and issuer provenance. | Proposed | F |
 | CR-026 | Alumni collaboration | Coordinate approved alumni mentoring and projects. | Proposed | F |
 | CR-027 | Industry collaboration | Manage approved participation without disclosing protected records. | Proposed | F |
+| CR-028 | Certifications | Track learning credentials and verification status. | Tested (external credentials with manual office verification) | lib, app/careers; docs/evidence/careers-research-20261129 |
+| CR-029 | Project discovery | Find eligible projects, mentors and resources. | Tested (eligible projects with published mentor and room details) | lib, app/careers; docs/evidence/careers-research-20261129 |
+| CR-030 | Team formation | Invite opted-in collaborators and track membership. | Tested (opt-in research-team invitations) | lib, app/careers; docs/evidence/careers-research-20261129 |
+| CR-021 | Industry challenges | Receive approved problem briefs and propose solutions. | Tested | db/210, lib/industry-challenges.ts, app/careers; tests/industry-challenges.test.ts |
+| CR-022 | Startup ideas | Capture ideas and validate ownership and disclosure choices. | Tested | db/214, lib/ventures.ts, app/ventures; tests/ventures.test.ts |
+| CR-023 | Incubation | Track applications, reviews and milestones. | Tested | db/215, lib/ventures.ts, app/ventures; tests/ventures.test.ts (the office or principal acts as the incubation cell) |
+| CR-024 | Research milestones | Review authorized project and experiment outputs. | Tested | db/218, lib/research-records.ts, app/research/[id], app/files/research/[id]; tests/research-records.test.ts |
+| CR-025 | Credential verification | Check authorized evidence and issuer provenance. | Tested | db/228, lib/credential-verification.ts, lib/certificates.ts, app/certificates, app/certificates/verification; tests/credential-verification.test.ts |
+| CR-026 | Alumni collaboration | Coordinate approved alumni mentoring and projects. | Tested | db/211, lib/alumni.ts, app/careers; tests/alumni.test.ts |
+| CR-027 | Industry collaboration | Manage approved participation without disclosing protected records. | Tested | db/212, lib/industry-collaboration.ts, app/careers; tests/industry-collaboration.test.ts |
 | CR-028 | Certifications | Track learning credentials and verification status. | Proposed | F |
 | CR-029 | Project discovery | Find eligible projects, mentors and resources. | Proposed | F |
 | CR-030 | Team formation | Invite opted-in collaborators and track membership. | Proposed | F |
 | CR-031 | Opportunity tracking | Save relevant opportunities and track decisions. | Tested | db/032, lib/careers.ts, lib/opportunities.ts, app/careers, app/opportunities; tests/careers.test.ts, tests/careers.e2e.ts |
 | CR-032 | Placement drives | Register eligible students and track authorized outcomes. | Tested | db/032, lib/careers.ts, lib/opportunities.ts, app/careers, app/opportunities; tests/careers.test.ts, tests/careers.e2e.ts |
 | CR-033 | Graduate outcomes | Aggregate verified outcomes with appropriate definitions. | Tested (office-recorded placement offers per department) | db/032, lib/careers.ts, lib/opportunities.ts, app/careers, app/opportunities; tests/careers.test.ts, tests/careers.e2e.ts |
-| CR-034 | Grant applications | Track calls, budgets, approvals and decisions. | Proposed | F |
-| CR-035 | Intellectual property disclosure | Route private disclosure to authorized reviewers. | Proposed | F |
-| CR-036 | Experiment documentation | Record scoped experimental methods, evidence and revisions. | Proposed | F |
-| CR-037 | Verified individual project contributions | A project participant submits an artifact with consent to share. A named reviewer verifies the contribution before it appears in a portfolio. Track reviewed artifacts and test withdrawal. | Proposed | Master plan §20 |
-
+| CR-034 | Grant applications | Track calls, budgets, approvals and decisions. | Tested | db/221, lib/research-grants.ts, app/growth/grants.tsx, app/growth; tests/research-grants.test.ts |
+| CR-035 | Intellectual property disclosure | Route private disclosure to authorized reviewers. | Tested | db/216, lib/ip-disclosure.ts, app/ventures; tests/ip-disclosure.test.ts (the principal is the reviewer; reviewer reads are audited) |
+| CR-036 | Experiment documentation | Record scoped experimental methods, evidence and revisions. | Tested | db/219, lib/research-records.ts, app/research/[id]; tests/research-records.test.ts |
+| CR-037 | Verified individual project contributions | A project participant submits an artifact with consent to share. A named reviewer verifies the contribution before it appears in a portfolio. Track reviewed artifacts and test withdrawal. | Tested | db/220, lib/research-records.ts, lib/student-life.ts, app/research/[id], app/profile; tests/research-records.test.ts |
 ## Campus operations
 
 Resource custodians, library/lab staff, facilities teams, requesters and approvers need verified availability and resolution. Request → validate → assign → record outcome → confirm or reopen. Data: resource, interval, custodian grant, service history and evidence. Depends on shared tenant identity, approval/audit and scheduling constraints. W3/P1. Founder §13.

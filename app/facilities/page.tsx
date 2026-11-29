@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LabSafety } from "./lab-safety";
 import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
@@ -48,6 +49,8 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
         <label>Length in minutes<input type="number" name="minutes" min={15} max={600} defaultValue={60} required /></label>
       </ActionForm>
     </section>}
+
+    <LabSafety actor={current} rooms={choices.rooms} />
 
     <section className="panel stack" aria-labelledby="bookings-title">
       <h2 id="bookings-title">{admin ? "Booking requests" : "My bookings"}</h2>

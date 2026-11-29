@@ -1,7 +1,7 @@
 {
- "commit": "d7e25f5fdaca9e4ac1de12783eac8e17cfe5425b",
+ "commit": "ba26e1a21ec84a8f498eb8630c1665a6b4a822bd",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-11-29T15:03:01+00:00",
+ "recorded_at": "2026-11-29T15:53:52+00:00",
  "environment": "local fresh PostgreSQL, fictional data, headless Chromium",
  "files": {
   "tests/academic-assistant.test.ts": {
@@ -24,12 +24,20 @@
    "passed": 1,
    "failed": 0
   },
+  "tests/agent-studio.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
   "tests/allocation-teams.e2e.ts": {
    "passed": 2,
    "failed": 0
   },
   "tests/allocation-teams.test.ts": {
    "passed": 4,
+   "failed": 0
+  },
+  "tests/alumni.test.ts": {
+   "passed": 1,
    "failed": 0
   },
   "tests/app-shell.e2e.ts": {
@@ -217,11 +225,27 @@
    "failed": 0
   },
   "tests/campus-operations.e2e.ts": {
-   "passed": 1,
+   "passed": 2,
    "failed": 0
   },
   "tests/campus-operations.test.ts": {
-   "passed": 4,
+   "passed": 5,
+   "failed": 0
+  },
+  "tests/career-drafts.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/career-drafts.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/career-skills.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/career-skills.test.ts": {
+   "passed": 1,
    "failed": 0
   },
   "tests/careers.e2e.ts": {
@@ -284,12 +308,40 @@
    "passed": 3,
    "failed": 0
   },
+  "tests/concept-maps.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
   "tests/course-delivery.e2e.ts": {
    "passed": 2,
    "failed": 0
   },
   "tests/course-delivery.test.ts": {
    "passed": 4,
+   "failed": 0
+  },
+  "tests/course-discovery.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/course-discovery.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/course-tutor.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/course-tutor.test.ts": {
+   "passed": 6,
+   "failed": 0
+  },
+  "tests/credential-verification.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/credential-verification.test.ts": {
+   "passed": 5,
    "failed": 0
   },
   "tests/database-target.test.ts": {
@@ -352,6 +404,22 @@
    "passed": 4,
    "failed": 0
   },
+  "tests/faculty-collaboration.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/faculty-collaboration.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/faculty-communities.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/faculty-communities.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
   "tests/faculty.e2e.ts": {
    "passed": 3,
    "failed": 0
@@ -390,6 +458,10 @@
    "passed": 4,
    "failed": 0
   },
+  "tests/guided-questions.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
   "tests/history.test.ts": {
    "passed": 1,
    "failed": 0
@@ -400,6 +472,34 @@
   },
   "tests/improvement-milestones.test.ts": {
    "passed": 1,
+   "failed": 0
+  },
+  "tests/industry-challenges.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/industry-collaboration.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/industry.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/innovation-graphs.test.ts": {
+   "passed": 5,
+   "failed": 0
+  },
+  "tests/innovation-lab.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/innovation-learning.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/innovation-operations.test.ts": {
+   "passed": 6,
    "failed": 0
   },
   "tests/install.e2e.ts": {
@@ -415,6 +515,14 @@
    "failed": 0
   },
   "tests/institution-profile.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/ip-disclosure.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/knowledge-hub.test.ts": {
    "passed": 1,
    "failed": 0
   },
@@ -434,12 +542,32 @@
    "passed": 1,
    "failed": 0
   },
+  "tests/learning-credentials.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/learning-credentials.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/learning-recommendations.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
   "tests/learning-records.e2e.ts": {
    "passed": 2,
    "failed": 0
   },
   "tests/learning-records.test.ts": {
    "passed": 5,
+   "failed": 0
+  },
+  "tests/learning-recovery.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/learning-tools.e2e.ts": {
+   "passed": 1,
    "failed": 0
   },
   "tests/learning.e2e.ts": {
@@ -467,6 +595,14 @@
    "failed": 0
   },
   "tests/lifecycle.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/listing-terms.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/listing-terms.test.ts": {
    "passed": 1,
    "failed": 0
   },
@@ -538,6 +674,14 @@
    "passed": 1,
    "failed": 0
   },
+  "tests/passport.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/passport.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
   "tests/pilot-access.e2e.ts": {
    "passed": 1,
    "failed": 0
@@ -586,6 +730,14 @@
    "passed": 1,
    "failed": 0
   },
+  "tests/publications.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/publications.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
   "tests/push.test.ts": {
    "passed": 3,
    "failed": 0
@@ -626,12 +778,28 @@
    "passed": 1,
    "failed": 0
   },
+  "tests/research-grants.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/research-grants.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
   "tests/research-openings.e2e.ts": {
    "passed": 1,
    "failed": 0
   },
   "tests/research-openings.test.ts": {
    "passed": 1,
+   "failed": 0
+  },
+  "tests/research-records.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/research-records.test.ts": {
+   "passed": 5,
    "failed": 0
   },
   "tests/research-teams.e2e.ts": {
@@ -795,6 +963,14 @@
   },
   "tests/tutor.spec.ts": {
    "passed": 1,
+   "failed": 0
+  },
+  "tests/ventures.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/ventures.test.ts": {
+   "passed": 2,
    "failed": 0
   },
   "tests/work-closing.e2e.ts": {

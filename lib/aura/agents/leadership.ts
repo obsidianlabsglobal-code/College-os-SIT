@@ -198,10 +198,10 @@ export const strategicPlanning = defineAgent({
   input: planningInput,
   fields: [
     { name: "question", label: "What is being decided", type: "text", max: 160, placeholder: "Where to add laboratory space next year" },
-    { name: "options", label: "Options", type: "textarea", required: true, max: 400, hint: "Two to four options, one per line." },
+    { name: "options", label: "Options", type: "textarea", required: true, max: 400, hint: "Two to four options, one per line.", example: "Option A\nOption B" },
     { name: "criteria", label: "Criteria, weights and scores", type: "textarea", required: true, max: 1500,
       hint: "Two to five lines, each: name; weight from 1 to 100; one score from 0 to 10 per option in the order above. Higher scores are better.",
-      placeholder: "Cost; 30; 6, 8, 4" },
+      placeholder: "Cost; 30; 6, 8, 4", example: "Cost; 30; 6, 8\nQuality; 70; 7, 5" },
   ],
   tools: [indicatorsTool, actions], maxToolCalls: 2,
   async prepare({ call, query }, input) {
@@ -407,7 +407,7 @@ export const accreditationEvidence = defineAgent({
 });
 
 const kindLabels: Record<typeof kinds[number], string> = { internship: "Internship", scholarship: "Scholarship", competition: "Competition", job: "Job", placement: "Placement",
-  hackathon: "Hackathon", fellowship: "Fellowship", research: "Research call" };
+  hackathon: "Hackathon", fellowship: "Fellowship", research: "Research call", course: "Course" };
 const institutional = ["research", "fellowship", "scholarship", "competition", "hackathon"] as const;
 const sourceHost = (url: string) => { try { return new URL(url).host; } catch { return "the listed source"; } };
 

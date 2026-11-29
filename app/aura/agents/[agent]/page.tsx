@@ -22,7 +22,7 @@ function Field({ field, options, value }: { field: AgentField; options: FieldOpt
   return <label>{field.label}
     {field.kind === "select" ? <select {...common}>{!field.required && <option value="">Any</option>}{options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
       : field.kind === "textarea" ? <textarea {...common} maxLength={field.max ?? 1000} />
-      : <input {...common} type={field.kind === "number" ? "number" : field.kind === "date" ? "date" : "text"} maxLength={field.kind === "text" ? field.max ?? 200 : undefined} />}
+      : <input {...common} type={field.kind === "number" ? "number" : field.kind === "date" ? "date" : field.kind === "datetime" ? "datetime-local" : "text"} maxLength={field.kind === "text" ? field.max ?? 200 : undefined} />}
     {field.help && <span className="meta">{field.help}</span>}
   </label>;
 }

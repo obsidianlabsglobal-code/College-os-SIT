@@ -1,3 +1,4 @@
+import type { PoolClient } from "pg";
 import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
@@ -122,8 +123,8 @@ export function saveProfile(scope: Scope, raw: unknown) {
 // SL-013: portfolio entries are references to verified records the student owns — issued certificates, accepted team
 // milestone evidence and published results. Readers follow the profile visibility (readProfile).
 export type PortfolioEntry = { source: "certificate" | "milestone" | "result" | "participation"; source_id: string; title: string; detail: string; included: boolean };
-export async function portfolioCandidates(scope: Scope, student = scope.account) {
-  const { rows } = await db.query<PortfolioEntry>(`WITH items AS (
+export async function portfolioCandidates(scope: Scope, student = scope.account, reader: typeof db | PoolClient = db) {
+  const { rows } = await reader.query<PortfolioEntry>(`WITH items AS (
       SELECT 'certificate'::text AS source,k.id AS source_id,'Certificate: '||k.kind AS title,'Issued '||to_char(k.issued_at,'DD Mon YYYY') AS detail
         FROM certificate k WHERE k.institution_id=$1 AND k.student_id=$2 AND k.state='issued'
       UNION ALL SELECT 'milestone',e.id,'Project milestone: '||m.title,'Accepted · '||t.name
@@ -145,11 +146,23 @@ export async function portfolioCandidates(scope: Scope, student = scope.account)
   return rows;
 }
 
+// CR-037: research contributions the named reviewer verified, while the student's consent stands (lib/research-records.ts).
+// They are always shown; withdrawing consent removes them at once. Kept apart from portfolioCandidates so its callers are unchanged.
+export type PortfolioListing = Omit<PortfolioEntry, "source"> & { source: PortfolioEntry["source"] | "contribution" };
+export async function verifiedContributions(scope: Scope, student = scope.account) {
+  return (await db.query<PortfolioListing>(`SELECT 'contribution' AS source,c.id AS source_id,'Research contribution: '||c.title AS title,
+      'Verified by '||r.name||' · '||to_char(c.reviewed_at,'DD Mon YYYY') AS detail,true AS included
+    FROM research_contribution c JOIN "user" r ON r.id=c.reviewer_id
+    WHERE c.institution_id=$1 AND c.student_id=$2 AND c.state='verified' AND c.withdrawn_at IS NULL ORDER BY c.reviewed_at DESC,c.id`,
+  [scope.institution, student])).rows;
+}
+
 /** The student's own curation, or another reader's view when the profile is visible to them. */
-export async function portfolio(scope: Scope, student: string) {
+export async function portfolio(scope: Scope, student: string): Promise<PortfolioListing[] | null> {
   if (student !== scope.account && !(await readProfile(scope, student))) return null;
   if (scope.role !== "student" && student === scope.account) return null;
-  return (await portfolioCandidates(scope, student)).filter(e => e.included);
+  const [chosen, contributions] = await Promise.all([portfolioCandidates(scope, student), verifiedContributions(scope, student)]);
+  return [...chosen.filter(e => e.included), ...contributions];
 }
 
 export function setPortfolioItem(scope: Scope, raw: unknown) {

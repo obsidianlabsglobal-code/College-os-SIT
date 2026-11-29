@@ -37,7 +37,7 @@ export type AgentPreview = {
 export type FieldOption = { value: string; label: string };
 export type AgentField = {
   name: string; label: string;
-  kind: "text" | "textarea" | "select" | "date" | "number";
+  kind: "text" | "textarea" | "select" | "date" | "datetime" | "number";
   required?: boolean; max?: number; help?: string;
   example?: string;                  // a valid fictional value; browser checks fill required fields with it
   options?: FieldOption[];           // static options
