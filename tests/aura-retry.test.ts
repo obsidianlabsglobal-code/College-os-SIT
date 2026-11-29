@@ -23,11 +23,20 @@ before(async () => {
   };
   [faculty, student, admin] = await Promise.all([actor("faculty"), actor("student"), actor("admin")]);
 });
-after(async () => { await Promise.all([owner.end(), db.end()]); });
+const clubs: string[] = [];
+// Remove this file's previews so they do not count against the hourly preview limit of later tests.
+after(async () => {
+  const mine = "SELECT id FROM aura_task WHERE institution_id=$1 AND club_id=ANY($2::uuid[])";
+  for (const table of ["aura_invocation", "aura_approval"])
+    await owner.query(`DELETE FROM ${table} WHERE institution_id=$1 AND task_id IN (${mine})`, [fixtures.institution, clubs]);
+  await owner.query("DELETE FROM aura_task WHERE institution_id=$1 AND club_id=ANY($2::uuid[])", [fixtures.institution, clubs]);
+  await Promise.all([owner.end(), db.end()]);
+});
 
 async function plan() {
   const club = await changeClub(faculty, { operation: "draft", name: `Retry club ${randomUUID()}`, purpose: "Plan campus activities.",
     rules: "Attend orientation.", joining: "open", category: "technical", audience: "campus" });
+  clubs.push(club);
   await changeClub(faculty, { operation: "proposal", id: club, revision: 0, next: "submitted" });
   await changeClub(admin, { operation: "proposal", id: club, revision: 1, next: "under_review" });
   await changeClub(admin, { operation: "proposal", id: club, revision: 2, next: "approved" });
