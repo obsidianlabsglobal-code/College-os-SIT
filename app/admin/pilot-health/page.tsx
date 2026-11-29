@@ -4,11 +4,12 @@ import { PageHeader } from "../../page-header";
 import { Chrome, roleLabels } from "../../chrome";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { pilotHealth } from "../../../lib/pilot-health";
+import { lastRetention, retentionRules } from "../../../lib/retention";
 
 export default async function PilotHealth({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
-  const health = await pilotHealth(current);
+  const [health, retention] = await Promise.all([pilotHealth(current), lastRetention(current)]);
   if (!health) notFound();
   const query = workspaceQuery(current);
   const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
@@ -52,6 +53,12 @@ export default async function PilotHealth({ searchParams }: { searchParams: Prom
       <p className="meta">Emails of this college’s members and applicants with failed sign-ins. Repeated failures usually mean a mistyped email or an expired code.</p>
       {health.failures.length ? <ul className="items">{health.failures.map(f => <li key={f.email}>{f.email} · {f.failures} {f.failures === 1 ? "failure" : "failures"} · last {when.format(f.last)}</li>)}</ul>
         : <p>No failed sign-ins.</p>}
+    </section>
+    <section className="panel stack" aria-labelledby="retention-title">
+      <h2 id="retention-title">Data clean-up</h2>
+      <p className="meta">The background worker deletes short-lived personal data about once an hour. Academic records, consent and the audit log are kept.</p>
+      <ul className="items">{retentionRules.map(r => <li key={r.table}>{r.label} · kept {r.keep}{retention?.ran_at ? ` · ${retention.deleted[r.table] ?? 0} removed last run` : ""}</li>)}</ul>
+      <p className="meta">{retention?.ran_at ? `Last clean-up ${when.format(retention.ran_at)}.` : "The clean-up has not run yet. It runs while the background worker is on."}</p>
     </section>
     <section className="panel stack" aria-labelledby="notice-title">
       <h2 id="notice-title">Privacy notice</h2>
