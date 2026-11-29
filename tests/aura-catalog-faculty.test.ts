@@ -405,7 +405,7 @@ test("academic intervention flags low attendance and missing work in taught cour
     assert.deepEqual(review.tools, ["list_taught_offerings", "read_attendance_policy", "list_missing_work", "read_class_list"]);
     const asha = section(review.preview, "Students who may need support")!.items.find(item => item.title.startsWith("Asha Sen"));
     assert.ok(asha, "the enrolled student is flagged");
-    assert.match(asha.detail, /^Attendance 0% \(minimum \d+%\) · Missing: (.*, )?AURA missed lab(,| ·).* · Suggested: Open a support case/);
+    assert.match(asha.detail, /^Attendance 0% \(minimum \d+%\) · Missing: (.*, )?AURA missed lab(, [^·]*)? · Suggested: Open a support case/);
     assert.ok(!text(review.preview).includes("Neel Das") && !text(review.preview).includes("AURA other missed lab"), "another section's student never appears");
     const empty = await prepared(replacement, "academic-intervention", {});
     assert.equal(section(empty.preview, "Students who may need support")!.items.length, 0);
