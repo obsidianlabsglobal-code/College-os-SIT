@@ -68,3 +68,14 @@ export async function opportunities(scope:Scope,input:z.infer<typeof filters>) {
     ORDER BY l.deadline,l.id LIMIT 21 OFFSET $6`,[scope.institution,scope.account,scope.role,kind??null,query,(page-1)*20]);
   return {rows:result.rows.slice(0,20),more:result.rows.length>20};
 }
+
+/** AGEX-006: open (not withdrawn, deadline not passed) listings for the principal or an admin, soonest deadline first. */
+export async function institutionOpportunities(scope: Scope) {
+  if (scope.role !== "principal" && scope.role !== "admin") return [];
+  return (await db.query<{id:string;kind:typeof kinds[number];title:string;sponsor:string;eligibility:string;source_url:string;deadline:string;department:string|null}>(`
+    SELECT l.id,l.kind,l.title,l.sponsor,l.eligibility,l.source_url,to_char(l.deadline,'YYYY-MM-DD') AS deadline,
+      (SELECT d.name FROM department d WHERE d.institution_id=l.institution_id AND d.id=l.department_id) AS department
+    FROM opportunity_listing l JOIN institution i ON i.id=l.institution_id
+    WHERE l.institution_id=$1 AND ${currentMember} AND ${openListing}
+    ORDER BY l.deadline,l.id LIMIT 100`,[scope.institution,scope.account,scope.role])).rows;
+}
