@@ -15,6 +15,8 @@ export type AgentDraft = {
   target: string;              // where it will be saved, in plain words, e.g. "Your service requests, as a new open request"
   fields: Record<string, string | number | boolean | null>;
   fieldLabels?: Record<string, string>;
+  // Context the save step needs that the owner neither sees nor edits (for example the preview it must match).
+  hidden?: Record<string, string>;
 };
 
 // A model-generated passage. Only produced through ModelPort with a validated schema; citations must name

@@ -66,6 +66,8 @@ function draftOf(agent: SourceAgent, input: Record<string, string | number | boo
     label: noun.charAt(0).toUpperCase() + noun.slice(1), target: write.effect.replace(/\.\s*$/, ""),
     fields: { ...inputFields(agent, input), ...(preview.draft ? { draftTitle: preview.draft.title, draftBody: preview.draft.body } : {}) },
     fieldLabels: { ...labels, draftTitle: "Title", draftBody: "Text" },
+    // The save step receives the preview the owner confirmed, as the definition's write expects.
+    hidden: { preview: JSON.stringify({ ...preview, draft: undefined }) },
   };
 }
 
@@ -105,11 +107,17 @@ export function adapt(agent: SourceAgent): CatalogAgent {
       await agent.authorize?.(context.scope, input);
       const query = workspaceQuery(context.scope);
       // Tool results are kept for this run so a retry without a model does not read or log anything twice.
+      // Calls run one after another, so the tool log keeps the order the agent made them in.
       const results = new Map<string, Promise<unknown>>();
+      let queue: Promise<unknown> = Promise.resolve();
       const call: PrepareContext["call"] = (tool, args) => {
         if (!agent.tools.includes(tool)) throw new WorkflowError("This AURA agent is unavailable in this workspace.");
         const key = `${tool.name}:${JSON.stringify(args ?? null)}`;
-        if (!results.has(key)) results.set(key, context.call(tool.name, () => tool.run({ scope: context.scope, query }, args), tool.count));
+        if (!results.has(key)) {
+          const next = queue.catch(() => undefined).then(() => context.call(tool.name, () => tool.run({ scope: context.scope, query }, args), tool.count));
+          queue = next;
+          results.set(key, next);
+        }
         return results.get(key) as Promise<never>;
       };
       const used: { text: string; citations: string[] }[] = [];
@@ -136,7 +144,10 @@ export function adapt(agent: SourceAgent): CatalogAgent {
         await agent.authorize?.(scope, input);
         const title = typeof draft.fields.draftTitle === "string" ? draft.fields.draftTitle : null;
         const body = typeof draft.fields.draftBody === "string" ? draft.fields.draftBody : null;
-        const preview: SourcePreview = { summary: "", sections: [], sources: [], ...(title !== null && body !== null ? { draft: { title: title.trim(), body: body.trim() } } : {}) };
+        const shown = JSON.parse(draft.hidden?.preview ?? "{}") as Partial<SourcePreview>;
+        const preview: SourcePreview = { summary: shown.summary ?? "", sections: shown.sections ?? [], sources: shown.sources ?? [],
+          ...(shown.assumptions ? { assumptions: shown.assumptions } : {}),
+          ...(title !== null && body !== null ? { draft: { title: title.trim(), body: body.trim() } } : {}) };
         const saved = await transaction(client => joinTransaction(client, () => write.run(scope, input, preview, client)));
         catalogBProbe.outcomes.set(agent.id, saved.kind);
         return { entity: saved.ref, href: write.resultHref?.(saved.ref, input) ?? `/aura/agents/${keyOf(agent)}`, message: `${draft.label} saved. Nothing else was sent or decided.` };

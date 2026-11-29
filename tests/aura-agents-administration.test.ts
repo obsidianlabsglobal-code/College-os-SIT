@@ -114,7 +114,8 @@ test("AGOF-001 fills a certificate from current records and saves it only as a d
   const done = await storedRun(admin, prepared.id);
   assert.equal(done.state, "succeeded");
   assert.equal(done.outcome_kind, "certificate_draft");
-  assert.deepEqual(done.tools, ["read_certificate_text", "read_certificates", "draft_certificate"]);
+  // The shared runtime records the confirmed write on the run itself (saved record and audit), not as a read tool.
+  assert.deepEqual(done.tools, ["read_certificate_text", "read_certificates"]);
   const saved = (await certificates(admin)).find(c => c.id === ref);
   assert.equal(saved?.state, "draft");
   assert.equal(saved?.body, prepared.preview.draft!.body);
