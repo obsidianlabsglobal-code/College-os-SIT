@@ -1464,3 +1464,9 @@ Request to integration: test-merge claude/aura-catalog-b-isn9ws at its head and 
 - **Matrix (498 rows) against audit b697117:** functionally tested 245 → 253 (AD-013, AD-016, AD-019, AD-025, AD-026, AD-027, AD-028, AD-030); AI-015 and AI-018 Missing → Partially implemented. Totals: 253 tested, 143 partial, 83 missing, 6 unverified, 13 blocked.
 - **Not run:** Chromium. New e2e files without `// covers:`: finance, placement-employers, research-admin, name-corrections, approval-rules, lab-library-desk, aura-platform.
 Request to integration: test-merge claude/aura-catalog-b-isn9ws at its head into audit/nexus-engineering-audit (it contains b697117) and run the Chromium phases including the e2e files above.
+
+### 2026-11-30 cc: aura-catalog-b office and AURA platform rows merged (9c7cfd3)
+- Fresh-DB run at 247c341: migrate x2, seed, lint, typecheck, build passed; node 429/429; Playwright 148 passed, 13 skipped (Chromium 390 and 1366); transport 2/2; tutor 1/1.
+- Registry: duplicate rows removed for CR-021..030, FC-021 and FC-024 (each ID keeps its one real row); 484 unique IDs.
+- Included 0bf6a45 (weekly digest and "in 1 day" tests correct at every hour). Browser tests made independent of other tests' data: the knowledge assistant creates its own approved policy; the phone correction and lab equipment checks no longer match a second form or the duplicate phone/laptop card.
+- Matrix (484 rows): 253 functionally tested, 142 partial, 70 missing, 6 implemented but unverified, 13 blocked.
