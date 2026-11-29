@@ -57,6 +57,7 @@ after(async () => {
   await Promise.all([db.end(), owner.end()]);
 });
 
+// covers: SP-003, SP-008, SP-020, SP-021
 test("the office creates tournaments and teams; entries follow the tournament level", async () => {
   const admin = as.get("admin")!;
   for (const alias of ["student", "faculty", "hod", "principal"]) await rejects(() => createTournament(as.get(alias)!, { name: `x ${tag}`, sport, level: "intramural", starts_on: "2026-12-01", ends_on: "2026-12-31" }));
@@ -81,6 +82,7 @@ test("the office creates tournaments and teams; entries follow the tournament le
   assert.equal(oversight?.department, "Electronics and Communication Engineering", "the HOD sees their department's team");
 });
 
+// covers: SP-001, SP-003, SP-004, SP-005, SP-006, SP-015, SP-019
 test("a coach runs trials for an eligible student, then training and announcements only the squad reads", async () => {
   const admin = as.get("admin")!, coach = as.get("faculty")!, student = as.get("student")!;
   await rejects(() => assignCoach(admin, { team: team.ece, coach: student.account }), /current teacher/);
@@ -121,6 +123,7 @@ test("a coach runs trials for an eligible student, then training and announcemen
   assert.ok(!(await notifications(as.get("outsider")!)).some(x => x.entity_id === team.ece));
 });
 
+// covers: SP-007, SP-009, SP-010, SP-011, SP-023
 test("fixtures check entries, venue, team and class clashes; only the official records and revises results", async () => {
   const admin = as.get("admin")!, coach = as.get("faculty")!, student = as.get("student")!;
   const base = { tournament: league, home: team.ece, away: team.mech, venue: ids.ground, official: coach.account, minutes: 90 };
@@ -143,6 +146,7 @@ test("fixtures check entries, venue, team and class clashes; only the official r
   assert.deepEqual(table.map(s => [s.played, s.drawn, s.points]), [[1, 1, 1], [1, 1, 1]], "the future fixture does not count");
 });
 
+// covers: SP-016, SP-017
 test("the official verifies who played; the student may add it to their portfolio", async () => {
   const coach = as.get("faculty")!, student = as.get("student")!;
   const played = (await sportsOverview(coach)).fixtures.find(f => f.home_team_id === team.ece && f.state === "completed")!;

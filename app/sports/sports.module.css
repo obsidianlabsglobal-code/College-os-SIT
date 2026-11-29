@@ -3,3 +3,4 @@
 .filters > * { min-inline-size: 0; max-inline-size: 100%; }
 .filters a { display: inline-flex; align-items: center; min-block-size: var(--control-height); }
 .date { color: var(--color-accent-text); font-variant-numeric: tabular-nums; }
+.rounds { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,18rem),1fr)); gap: var(--space-3); }

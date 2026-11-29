@@ -307,11 +307,11 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | SP-005 | Coaches | Tested | Functionally tested (local) | `tests/sports.e2e.ts`, `tests/sports.test.ts` | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
 | SP-006 | Training schedules | Tested | Functionally tested (local) | `tests/sports.test.ts` | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
 | SP-007 | Fixtures | Tested | Functionally tested (local) | `tests/sports.e2e.ts`, `tests/sports.test.ts` | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
-| SP-008 | Tournaments | Tested (league format only; no knockout progression) | Partially implemented | `tests/sports.test.ts` | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
-| SP-009 | Match scheduling | Tested (venue, team and selected players' class clashes) | Partially implemented | `tests/sports.test.ts` | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
+| SP-008 | Tournaments | Tested (league format only; no knockout progression) | Functionally tested (local) | `tests/sports-brackets.test.ts`, `tests/sports.e2e.ts` | db/171, lib/sports.ts, app/sports; docs/evidence/sports-batch-2 |
+| SP-009 | Match scheduling | Tested (venue, team and selected players' class clashes) | Functionally tested (local) | `tests/sports-brackets.test.ts`, `tests/sports.e2e.ts` | db/171, lib/sports.ts, app/sports; docs/evidence/sports-batch-2 |
 | SP-010 | Match results | Tested | Functionally tested (local) | `tests/sports.e2e.ts`, `tests/sports.test.ts` | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
 | SP-011 | Standings | Tested | Functionally tested (local) | `tests/sports.e2e.ts`, `tests/sports.test.ts` | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
-| SP-012 | Venue availability | Tested (taken times per room and date from classes and approved bookings; sports grounds only if listed as rooms) | Partially implemented | `tests/campus-operations.e2e.ts`, `tests/campus-operations.test.ts` | lib/operations.ts, app/facilities; tests/campus-operations.test.ts, tests/campus-operations.e2e.ts |
+| SP-012 | Venue availability | Tested (taken times per room and date from classes and approved bookings; sports grounds only if listed as rooms) | Functionally tested (local) | `tests/sports-brackets.test.ts`, `tests/sports.e2e.ts` | db/171, lib/sports.ts, app/sports; docs/evidence/sports-batch-2 |
 | SP-013 | Equipment | Proposed | Missing | — | F |
 | SP-014 | Travel coordination | Proposed | Missing | — | F |
 | SP-015 | Competition eligibility | Tested (department enrolment rule only) | Functionally tested (local) | `tests/sports.test.ts`, `tests/sports.e2e.ts` | db/170, lib/sports.ts, app/sports; docs/evidence/sports-batch-1 |
@@ -323,7 +323,7 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | SP-021 | Intercollege competitions | Tested (office-validated external opponents; no cross-institution sharing) | Partially implemented | `tests/sports.test.ts` | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
 | SP-022 | Sports planning agents | Proposed | Missing | — | F |
 | SP-023 | Match officials | Tested | Functionally tested (local) | `tests/sports.test.ts` | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
-| SP-024 | Tournament brackets | Proposed | Missing | — | F |
+| SP-024 | Tournament brackets | Proposed | Functionally tested (local) | `tests/sports-brackets.test.ts`, `tests/sports.e2e.ts` | db/171, lib/sports.ts, app/sports; docs/evidence/sports-batch-2 |
 | TR-001 | Assigned route | Tested | Functionally tested (local) | `tests/transport-catalog.e2e.ts`, `tests/transport-catalog.test.ts` | T |
 | TR-002 | Bus identifier | Designed | Missing | — | T |
 | TR-003 | Boarding stop | Tested | Functionally tested (local) | `tests/transport-catalog.e2e.ts`, `tests/transport-catalog.test.ts` | T |

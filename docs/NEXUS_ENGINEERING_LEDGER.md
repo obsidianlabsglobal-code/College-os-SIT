@@ -1087,3 +1087,7 @@ Claimed by cc: FC-025 (development planning)
 Claimed by Dot (dot/sports, batch 1): SP-001 (eligible team discovery), SP-002 (player-controlled profile), SP-015 (competition eligibility evidence), SP-017 (consented achievements), SP-018 (published season calendar). Migration 170.
 
 Sports batch 1 evidence (local, source a8daa51): SP-001, SP-002, SP-015, SP-017, SP-018. Fresh migrations twice, fictional seed, lint, typecheck, build, all 218 PostgreSQL/unit tests and both focused Chromium journeys passed. Discovery and profile rendered at 390×844 and 1366×768; screenshots in docs/evidence/sports-batch-1. Full unfiltered Chromium still required before any push. No publishing or outside services.
+
+Claimed by Dot (dot/sports, batch 2): SP-008 (knockout tournaments), SP-009 (academic, venue, team and official scheduling conflicts), SP-012 (sports-ground availability), SP-024 (verified bracket progression). Migration 171.
+
+Sports batch 2 (local): SP-008, SP-009, SP-012, SP-024. Fresh focused PostgreSQL 7/7 at the original boundary, and combined Chromium proved the draw rejection, official score, and venue view at 390×844 and 1366×768. The active-staff follow-up blocks official results or participation from non-staff/inactive roles; reran focused PostgreSQL successfully with denial and valid progression. The existing general form clears the two score inputs on a rejected save; re-enter both. Full unfiltered gate still required before this boundary can be published.

@@ -3,23 +3,25 @@ import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { sportsAction } from "../actions/sports";
 import { account, scope, workspaceQuery } from "../../lib/scope";
-import { eligibilityReason, sportCalendar, sportProfiles, sportsChoices, sportsOverview, venues } from "../../lib/sports";
+import { brackets, canOfficiate, eligibilityReason, sportCalendar, sportProfiles, sportsChoices, sportsOverview, sportVenueAvailability, venues } from "../../lib/sports";
 
 import { portfolioCandidates } from "../../lib/student-life";
 import styles from "./sports.module.css";
 
 const levelLabel: Record<string, string> = { intramural: "Intramural", interdepartmental: "Interdepartmental", intercollege: "Intercollege" };
+const venueLabel: Record<string, string> = { field: "Playing field", court: "Sports court", track: "Running track" };
 const stateLabel: Record<string, string> = { requested: "Trial requested", selected: "Selected", declined: "Not selected" };
 
 export default async function Sports({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
   const student = current.role === "student";
-  const [{ teams, tournaments, fixtures, standings }, choices, rooms, profiles, dates, portfolio] = await Promise.all([
+  const [{ teams, tournaments, fixtures, standings }, choices, rooms, profiles, dates, portfolio, knockout, availability] = await Promise.all([
     sportsOverview(current), sportsChoices(current), venues(current), sportProfiles(current), sportCalendar(current),
-    student ? portfolioCandidates(current) : [],
+    student ? portfolioCandidates(current) : [], brackets(current), sportVenueAvailability(current, { venue: params.venue, day: params.day }),
   ]);
   const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+  const timeOnly = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
   const admin = current.role === "admin";
   const coached = teams.filter(t => t.coach_id === current.account);
   const internal = teams.filter(t => !t.external);
@@ -41,7 +43,14 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
           <label>Tournament name<input name="name" required maxLength={160} /></label>
           <label>Sport<input name="sport" required maxLength={60} /></label>
           <label>Level<select name="level" defaultValue="interdepartmental">{Object.entries(levelLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+          <label>Format<select name="format"><option value="league">League</option><option value="knockout">Single elimination</option></select></label>
           <label>Starts<input type="date" name="starts_on" required /></label><label>Ends<input type="date" name="ends_on" required /></label>
+        </ActionForm></details>
+      <details><summary>Register a sports venue</summary>
+        <ActionForm action={sportsAction} context={current} operation="venue" label="Register venue">
+          <label>Sports venue name<input name="name" required maxLength={120} /></label>
+          <label>Location<input name="location" required maxLength={200} /></label>
+          <label>Venue type<select name="type">{Object.entries(venueLabel).map(([key, name]) => <option value={key} key={key}>{name}</option>)}</select></label>
         </ActionForm></details>
       <details><summary>New team or external opponent</summary>
         <ActionForm action={sportsAction} context={current} operation="team" label="Create team">
@@ -62,9 +71,9 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
           <label>Calendar title<input name="title" maxLength={120} required /></label>
           <label>Calendar date<input name="day" type="date" required /></label>
         </ActionForm></details>}
-      {tournaments.length > 0 && <details><summary>Schedule a fixture</summary>
+      {tournaments.some(t => t.format === "league") && <details><summary>Schedule a fixture</summary>
         <ActionForm action={sportsAction} context={current} operation="fixture" label="Schedule fixture">
-          <label>Tournament<select name="tournament" required>{tournaments.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+          <label>Tournament<select name="tournament" required>{tournaments.filter(t => t.format === "league").map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
           <label>Home team<select name="home" required>{teams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
           <label>Away team<select name="away" required>{teams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
           <label>Venue<select name="venue" required>{choices.venues.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}</select></label>
@@ -164,13 +173,57 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
         </ActionForm></details>
     </section>}
 
+    <section className="panel stack" aria-labelledby="sports-venues-title">
+      <h2 id="sports-venues-title">Sports venue availability</h2>
+      <form className={styles.filters} method="get" action="/sports" aria-label="Check a sports venue">
+        <input type="hidden" name="institution" value={current.institution} /><input type="hidden" name="role" value={current.role} />
+        <label>Venue to check<select name="venue" defaultValue={params.venue ?? ""} required><option value="">Choose a venue</option>{rooms.map(v =>
+          <option key={v.id} value={v.id}>{v.name}</option>)}</select></label>
+        <label>Day to check<input name="day" type="date" required defaultValue={params.day} /></label><button type="submit">Find free times</button>
+      </form>
+      {availability ? <div className="stack"><h3>{availability.name}</h3><p>{availability.location}{availability.type && ` · ${venueLabel[availability.type]}`}</p>
+        <ul className="items">{availability.free.map(x => <li key={x.start.toISOString()}>Free: {timeOnly.format(x.start)} to {timeOnly.format(x.end)}</li>)}</ul>
+        {!availability.free.length && <p>No free time on this day.</p>}<p className="meta">Free times are not reservations.</p>
+      </div> : params.venue && <p>No availability found for that selection.</p>}
+    </section>
+
+    {tournaments.some(t => t.format === "knockout") && <section className="panel stack" aria-labelledby="sports-brackets-title">
+      <h2 id="sports-brackets-title">Knockout brackets</h2>
+      {tournaments.filter(t => t.format === "knockout").map(t => {
+        const matches = knockout.filter(m => m.tournament === t.id);
+        const last = Math.max(0, ...matches.map(m => m.round));
+        return <div className="stack" key={t.id}>
+          <h3>{t.name}</h3>
+          {!matches.length && <p>The bracket has not been published.</p>}
+          {admin && !matches.length && <ActionForm action={sportsAction} context={current} operation="bracket" label="Publish bracket">
+            <input type="hidden" name="tournament" value={t.id} /><p className="meta">The first round pairs teams alphabetically. Enter 2, 4, 8, 16 or 32 teams.</p>
+          </ActionForm>}
+          <div className={styles.rounds}>{[...new Set(matches.map(m => m.round))].map(round => <section className={styles.discovery} key={round}>
+            <h4>{round === last ? "Final" : round === last - 1 ? "Semifinals" : `Round ${round}`}</h4>
+            <ul className="items">{matches.filter(m => m.round === round).map(m => <li key={m.position}>
+              <p><strong>{m.home ?? "Awaiting winner"} v {m.away ?? "Awaiting winner"}</strong></p>
+              <p>{m.winner ? `Winner: ${m.winner}` : m.starts_at ? when.format(m.starts_at) : "Not scheduled"}</p>
+              {admin && m.home && m.away && !m.fixture_id && <details><summary>Schedule this match</summary>
+                <ActionForm action={sportsAction} context={current} operation="bracketfixture" label="Schedule knockout match">
+                  <input type="hidden" name="tournament" value={t.id} /><input type="hidden" name="round" value={m.round} /><input type="hidden" name="position" value={m.position} />
+                  <label>Knockout venue<select name="venue" required>{choices.venues.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}</select></label>
+                  <label>Match official<select name="official" required>{choices.staff.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}</select></label>
+                  <label>Match starts<input type="datetime-local" name="start" required /></label>
+                  <label>Match length in minutes<input type="number" name="minutes" min={15} max={480} defaultValue={90} required /></label>
+                </ActionForm></details>}
+            </li>)}</ul>
+          </section>)}</div>
+        </div>;
+      })}
+    </section>}
+
     <section className="panel stack" aria-labelledby="fixtures-title">
       <h2 id="fixtures-title">Fixtures and results</h2>
       {fixtures.length ? <ul className="items">{fixtures.map(f => <li key={f.id}><article aria-label={`${f.home} v ${f.away}`} className="stack">
         <div className="row spread"><h3>{f.home} v {f.away}</h3><span className="tag">{f.state === "completed" ? `${f.home_score}–${f.away_score}` : "Scheduled"}</span></div>
         <p className="meta">{f.tournament} · {when.format(f.starts_at)} · {f.venue} · Official {f.official}{f.revision > 1 ? ` · revised: ${f.result_reason}` : ""}</p>
         {f.participants.length > 0 && <p className="meta">Played: {f.participants.map(p => p.name).join(", ")}</p>}
-        {f.official_id === current.account && <details><summary>{f.state === "completed" ? "Revise result or verify players" : "Record result"}</summary>
+        {f.official_id === current.account && canOfficiate(current.role) && <details><summary>{f.state === "completed" ? "Revise result or verify players" : "Record result"}</summary>
           <ActionForm action={sportsAction} context={current} operation="result" label={f.state === "completed" ? "Revise result" : "Record result"}>
             <input type="hidden" name="fixture" value={f.id} />
             <label>{f.home} score<input type="number" name="home" min={0} required defaultValue={f.home_score ?? undefined} /></label>
@@ -188,12 +241,12 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
 
     <section className="panel stack" aria-labelledby="standings-title">
       <h2 id="standings-title">Tournaments and standings</h2>
-      {tournaments.length ? tournaments.map(t => <div key={t.id} className="stack">
+      {tournaments.some(t => t.format === "league") ? tournaments.filter(t => t.format === "league").map(t => <div key={t.id} className="stack">
         <h3>{t.name}</h3><p className="meta">{t.sport} · {levelLabel[t.level]} · {t.starts_on} to {t.ends_on}</p>
         <table className="standings"><caption className="sr-only">Standings for {t.name}</caption>
           <thead><tr><th scope="col">Team</th><th scope="col">P</th><th scope="col">W</th><th scope="col">D</th><th scope="col">L</th><th scope="col"><abbr title="Points scored">F</abbr></th><th scope="col"><abbr title="Points conceded">A</abbr></th><th scope="col">Pts</th></tr></thead>
           <tbody>{standings.filter(s => s.tournament_id === t.id).map(s => <tr key={s.team}><th scope="row">{s.team}</th><td>{s.played}</td><td>{s.won}</td><td>{s.drawn}</td><td>{s.lost}</td><td>{s.scored}</td><td>{s.conceded}</td><td>{s.points}</td></tr>)}</tbody>
-        </table></div>) : <p>No tournaments yet.</p>}
+        </table></div>) : <p>No league tournaments yet.</p>}
     </section>
   </Chrome>;
 }
