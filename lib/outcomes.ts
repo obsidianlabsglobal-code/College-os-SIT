@@ -193,6 +193,51 @@ export async function outcomeChoices(scope: Scope) {
   return { offerings, assessments };
 }
 
+// DH-013: corrective actions on outcomes that need support (level below 2). The course's HOD raises one as a department
+// improvement action owned by a current teacher of the offering or the HOD; the owner reports progress and closes it on /improvement.
+const correctiveInput = z.object({ offering: z.uuid(), outcome: z.uuid(), title: text(160), measure: text(500), owner: z.string().min(1).max(100), due: z.iso.date() });
+export async function raiseCorrectiveAction(scope: Scope, raw: unknown) {
+  const input = correctiveInput.parse(raw);
+  if (scope.role !== "hod") throw unavailable();
+  const row = (await offeringAttainment(scope, input.offering))?.find(r => r.outcome_id === input.outcome);
+  if (!row) throw new WorkflowError("Choose an outcome with attainment evidence in a course your department offers.");
+  if (row.level >= 2) throw new WorkflowError("This outcome meets the attainment target; corrective actions are for outcomes that need support.");
+  return transaction(async client => {
+    if (!(await holds(client, scope, "hod"))) throw unavailable();
+    const { rows: [action] } = await client.query<{ id: string }>(`INSERT INTO improvement_action (institution_id,department_id,title,measure,owner_id,due_on,created_by)
+      SELECT $1,c.department_id,$4,$5,$6,$7,$2 FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN institution i ON i.id=o.institution_id
+      WHERE o.institution_id=$1 AND o.id=$3 AND ${headsCourse("o.course_id")} AND $7::date >= (clock_timestamp() AT TIME ZONE i.timezone)::date
+        AND ($6=$2 OR EXISTS (SELECT 1 FROM roster r JOIN membership m ON m.institution_id=r.institution_id AND m.account_id=r.account_id AND m.role='faculty' AND m.ended_at IS NULL
+          WHERE (r.institution_id,r.offering_id)=(o.institution_id,o.id) AND r.account_id=$6 AND r.role='faculty' AND r.ended_at IS NULL))
+      RETURNING id`, [scope.institution, scope.account, input.offering, input.title, input.measure, input.owner, input.due]);
+    if (!action) throw new WorkflowError("Choose a teacher of this course (or yourself) and a due date from today onward.");
+    await client.query("INSERT INTO outcome_corrective_action (institution_id,action_id,offering_id,course_outcome_id,level_raised,percent_raised) VALUES ($1,$2,$3,$4,$5,$6)",
+      [scope.institution, action.id, input.offering, input.outcome, row.level, row.percent]);
+    await audit(client, scope, action.id, "improvement.created", 1, input.owner);
+    return action.id;
+  });
+}
+
+export type CorrectiveAction = { id: string; outcome_id: string; code: string; title: string; measure: string; owner: string; due_on: string;
+  state: "open" | "done" | "dropped"; progress: number; overdue: boolean; level_raised: number; percent_raised: number };
+/** DH-013: corrective actions on an offering's outcomes, for the same readers as its attainment. */
+export async function correctiveActions(scope: Scope, offering: string) {
+  if (!(await offeringAttainment(scope, offering))) return null;
+  return (await db.query<CorrectiveAction>(`SELECT a.id,k.id AS outcome_id,k.code,a.title,a.measure,u.name AS owner,to_char(a.due_on,'YYYY-MM-DD') AS due_on,a.state,a.progress,
+      (a.state='open' AND a.due_on < (clock_timestamp() AT TIME ZONE i.timezone)::date) AS overdue,x.level_raised,x.percent_raised
+    FROM outcome_corrective_action x JOIN improvement_action a ON (a.institution_id,a.id)=(x.institution_id,x.action_id)
+    JOIN course_outcome k ON (k.institution_id,k.id)=(x.institution_id,x.course_outcome_id) JOIN "user" u ON u.id=a.owner_id JOIN institution i ON i.id=a.institution_id
+    WHERE x.institution_id=$1 AND x.offering_id=$2 ORDER BY (a.state='open') DESC,k.code,a.due_on`, [scope.institution, offering])).rows;
+}
+
+/** Who the HOD may make owner of a corrective action on the offering: its current teachers and the HOD. */
+export async function correctiveOwners(scope: Scope, offering: string) {
+  if (scope.role !== "hod" || !(await offeringAttainment(scope, offering))) return [];
+  return (await db.query<{ id: string; name: string }>(`SELECT u.id,u.name FROM "user" u WHERE u.id=$2
+    OR u.id IN (SELECT r.account_id FROM roster r JOIN membership m ON m.institution_id=r.institution_id AND m.account_id=r.account_id AND m.role='faculty' AND m.ended_at IS NULL
+      WHERE r.institution_id=$1 AND r.offering_id=$3 AND r.role='faculty' AND r.ended_at IS NULL) ORDER BY u.id=$2,u.name`, [scope.institution, scope.account, offering])).rows;
+}
+
 const windowInput = z.array(z.object({ group: z.string().min(1).max(40), offering: z.uuid(), student: z.string().min(1).max(100).nullable(),
   from: z.date().nullable(), until: z.date().nullable() }).strict()).max(5000);
 export type WindowAttainment = { group: string; assessed: number; attained: number; students: number };

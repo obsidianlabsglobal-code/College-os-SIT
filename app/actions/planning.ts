@@ -64,10 +64,11 @@ export async function planningAction(_state: ActionState, form: FormData): Promi
     else if (operation === "evidence-submit") await submitEvidence(current, { milestone: value("milestone"), body: value("body") });
     else if (operation === "evidence-review") await reviewEvidence(current, { evidence: value("evidence"), decision: value("decision"), note: value("note") });
     else if (operation === "policy-draft") await draftPolicy(current, { policy: value("policy"), kind: value("kind"), title: value("title"),
-      audience: value("audience"), body: value("body"), threshold: value("threshold") });
+      audience: value("audience"), body: value("body"), threshold: value("threshold"),
+      schemes: [...form.entries()].filter(([k, v]) => k.startsWith("scheme-threshold:") && String(v).trim()).map(([k, v]) => ({ scheme: k.slice(17), threshold: String(v) })) });
     else if (operation === "policy-decide") await decidePolicy(current, { policy: value("policy"), version: value("version"), decision: value("decision"), reason: value("reason") });
     else if (operation === "question-save") await saveQuestion(current, { question: value("question"), department: value("department"), topic: value("topic"),
-      visibility: value("visibility"), prompt: value("prompt"), marks: value("marks") });
+      visibility: value("visibility"), prompt: value("prompt"), marks: value("marks"), outcomes: form.getAll("outcomes").map(String) });
     else if (operation === "compose") destination = `/assignments/${await composeAssessment(current, { offering: value("offering"), title: value("title"),
       deadline: value("deadline"), questions: form.getAll("questions").map(String) })}?${workspaceQuery(current)}`;
     else if (operation === "dev-add") await addDevelopmentRecord(current, { department: value("department"), title: value("title"), completed: value("completed"),

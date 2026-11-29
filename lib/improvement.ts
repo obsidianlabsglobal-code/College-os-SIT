@@ -17,24 +17,32 @@ const readable = `(a.owner_id=$2 OR a.created_by=$2
 
 export type Action = { id: string; title: string; measure: string; department: string | null; owner: string; owner_id: string; due_on: string;
   state: "open" | "done" | "dropped"; progress: number; overdue: boolean; closed_at: Date | null;
-  updates: { author: string; progress: number; note: string; created_at: string }[] };
+  updates: { author: string; progress: number; note: string; created_at: string }[]; created_by: string;
+  milestones: { id: string; title: string; due_on: string; done_on: string | null; on_time: boolean; overdue: boolean }[] };
 
 export async function improvementActions(scope: Scope) {
   return (await db.query<Action>(`SELECT a.id,a.title,a.measure,d.name AS department,u.name AS owner,a.owner_id,to_char(a.due_on,'YYYY-MM-DD') AS due_on,
       a.state,a.progress,(a.state='open' AND a.due_on < (clock_timestamp() AT TIME ZONE i.timezone)::date) AS overdue,a.closed_at,
       coalesce((SELECT json_agg(json_build_object('author',au.name,'progress',x.progress,'note',x.note,'created_at',x.created_at) ORDER BY x.created_at DESC)
-        FROM improvement_update x JOIN "user" au ON au.id=x.author_id WHERE (x.institution_id,x.action_id)=(a.institution_id,a.id)),'[]') AS updates
+        FROM improvement_update x JOIN "user" au ON au.id=x.author_id WHERE (x.institution_id,x.action_id)=(a.institution_id,a.id)),'[]') AS updates,
+      a.created_by,coalesce((SELECT json_agg(json_build_object('id',ms.id,'title',ms.title,'due_on',to_char(ms.due_on,'YYYY-MM-DD'),
+          'done_on',to_char((ms.done_at AT TIME ZONE i.timezone)::date,'YYYY-MM-DD'),'on_time',coalesce((ms.done_at AT TIME ZONE i.timezone)::date <= ms.due_on,false),
+          'overdue',ms.done_at IS NULL AND a.state='open' AND ms.due_on < (clock_timestamp() AT TIME ZONE i.timezone)::date) ORDER BY ms.due_on,ms.id)
+        FROM improvement_milestone ms WHERE (ms.institution_id,ms.action_id)=(a.institution_id,a.id)),'[]') AS milestones
     FROM improvement_action a JOIN institution i ON i.id=a.institution_id JOIN "user" u ON u.id=a.owner_id
     LEFT JOIN department d ON (d.institution_id,d.id)=(a.institution_id,a.department_id)
     WHERE a.institution_id=$1 AND ${readable}
     ORDER BY (a.state='open') DESC,a.due_on,a.id LIMIT 200`, [scope.institution, scope.account, scope.role])).rows;
 }
 
-/** LE-011 measure: open, overdue, and closed-done on or before the due date. */
+/** LE-011 measure: open, overdue, and closed-done on or before the due date; milestones met, met on time and overdue. */
 export function actionMeasures(rows: Action[]) {
   const done = rows.filter(a => a.state === "done");
+  const milestones = rows.flatMap(a => a.milestones ?? []);
   return { open: rows.filter(a => a.state === "open").length, overdue: rows.filter(a => a.overdue).length, done: done.length,
-    onTime: done.filter(a => a.closed_at && a.closed_at.toISOString().slice(0, 10) <= a.due_on).length };
+    onTime: done.filter(a => a.closed_at && a.closed_at.toISOString().slice(0, 10) <= a.due_on).length,
+    milestones: milestones.length, milestonesMet: milestones.filter(m => m.done_on).length,
+    milestonesOnTime: milestones.filter(m => m.on_time).length, milestonesOverdue: milestones.filter(m => m.overdue).length };
 }
 
 /** Who may own an action the caller creates, and in which department. */
@@ -89,5 +97,41 @@ export function updateAction(scope: Scope, raw: unknown) {
     await client.query(`UPDATE improvement_action SET progress=$3,state=coalesce($4,'open'),closed_at=CASE WHEN $4::text IS NULL THEN NULL ELSE clock_timestamp() END
       WHERE institution_id=$1 AND id=$2`, [scope.institution, input.action, input.close === "done" ? 100 : input.progress, input.close ?? null]);
     await audit(client, scope, input.action, input.close ? `improvement.${input.close}` : "improvement.updated");
+  });
+}
+
+// LE-010: the creator or owner adds dated milestones to an open action they can read; the date falls between today and the action's due date.
+const milestoneInput = z.object({ action: z.uuid(), title: z.string().trim().min(1).max(160), due: z.iso.date() });
+export function addActionMilestone(scope: Scope, raw: unknown) {
+  const input = milestoneInput.parse(raw);
+  return transaction(async client => {
+    if (!(await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL FOR SHARE",
+      [scope.institution, scope.account, scope.role])).rowCount) throw unavailable();
+    const { rows: [action] } = await client.query<{ fits: boolean }>(`SELECT $5::date BETWEEN (clock_timestamp() AT TIME ZONE i.timezone)::date AND a.due_on AS fits
+      FROM improvement_action a JOIN institution i ON i.id=a.institution_id
+      WHERE a.institution_id=$1 AND a.id=$4 AND a.state='open' AND (a.owner_id=$2 OR a.created_by=$2) AND ${readable} FOR UPDATE OF a`,
+    [scope.institution, scope.account, scope.role, input.action, input.due]);
+    if (!action) throw unavailable();
+    if (!action.fits) throw new WorkflowError("Choose a milestone date from today up to the action's due date.");
+    const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO improvement_milestone (institution_id,action_id,title,due_on,created_by)
+      VALUES ($1,$2,$3,$4,$5) RETURNING id`, [scope.institution, input.action, input.title, input.due, scope.account]);
+    await audit(client, scope, row.id, "improvement.milestone_added");
+    return row.id;
+  });
+}
+
+/** LE-010: only the action's owner marks a milestone done, once, while the action is open. */
+export function completeActionMilestone(scope: Scope, raw: unknown) {
+  const milestone = z.uuid().parse(raw);
+  return transaction(async client => {
+    if (!(await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL FOR SHARE",
+      [scope.institution, scope.account, scope.role])).rowCount) throw unavailable();
+    const { rowCount: open } = await client.query(`SELECT 1 FROM improvement_milestone ms
+      JOIN improvement_action a ON (a.institution_id,a.id)=(ms.institution_id,ms.action_id)
+      WHERE ms.institution_id=$1 AND ms.id=$4 AND ms.done_at IS NULL AND a.state='open' AND a.owner_id=$2 AND ${readable} FOR UPDATE OF ms`,
+    [scope.institution, scope.account, scope.role, milestone]);
+    if (!open) throw unavailable();
+    await client.query("UPDATE improvement_milestone SET done_at=clock_timestamp(),done_by=$3 WHERE institution_id=$1 AND id=$2", [scope.institution, milestone, scope.account]);
+    await audit(client, scope, milestone, "improvement.milestone_done");
   });
 }

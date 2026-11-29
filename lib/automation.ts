@@ -2,6 +2,7 @@ import type { PoolClient } from "pg";
 import { WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { batchVisible } from "./lab-batches";
 
 type Job = { id: string; institution_id: string; event_id: string; rule_key: string; attempt: number; lease_token: string;
   entity_id: string; revision: number | null; occurred_at: Date };
@@ -26,7 +27,7 @@ async function classChange(client: PoolClient, job: Job, state: string, title: s
      FROM class_session s JOIN institution i ON i.id=s.institution_id JOIN offering o ON o.institution_id=s.institution_id AND o.id=s.offering_id
      JOIN course c ON c.institution_id=o.institution_id AND c.id=o.course_id
      JOIN campus_resource room ON room.institution_id=s.institution_id AND room.id=s.room_id ${students}
-     WHERE s.institution_id=$1 AND s.id=$2 ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, job.event_id]);
+     WHERE s.institution_id=$1 AND s.id=$2 AND ${batchVisible("s","r.account_id")} ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, job.event_id]);
 }
 
 /** SP-004: the event's subject is the student; the decision must still stand when the job runs. */
@@ -177,6 +178,20 @@ const handlers: Record<string, (client: PoolClient, job: Job) => Promise<Result>
        FROM case_record k WHERE k.institution_id=$1 AND k.id=$2 AND k.state IN ('resolved','declined') AND k.opened_by<>
          (SELECT actor_id FROM audit_event WHERE id=$3) ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, job.event_id]);
   },
+  async "safety-escalate"(client, job) {
+    // OP-011: re-read the report and the approved window each run, so a later assignment or a changed window wins.
+    const { rows: [k] } = await client.query<{ kind: string; open: boolean; due: Date; now: Date }>(`SELECT k.kind,(k.state='open' AND k.assigned_to IS NULL) AS open,
+        k.created_at+make_interval(hours=>coalesce((SELECT p.escalate_hours FROM incident_response_policy p WHERE p.institution_id=k.institution_id),24)) AS due,
+        clock_timestamp() AS now FROM case_record k WHERE k.institution_id=$1 AND k.id=$2`, [job.institution_id, job.entity_id]);
+    if (!k || k.kind !== "safety") return { skip: "not_safety" };
+    if (!k.open) return { skip: "handled" };
+    if (k.now < k.due) return { defer: k.due };
+    return notify(client,
+      `INSERT INTO notification (institution_id,recipient_id,event_id,kind,entity_id,title)
+       SELECT m.institution_id,m.account_id,$3::bigint,'case',$2::uuid,'A safety report has no owner past the response window'
+       FROM membership m WHERE m.institution_id=$1 AND m.role IN ('admin','principal') AND m.ended_at IS NULL ON CONFLICT DO NOTHING`,
+      [job.institution_id, job.entity_id, job.event_id]);
+  },
   async "request-sla-escalate"(client, job) {
     const { rows: [r] } = await client.query<{ status: string; created_at: Date; now: Date }>(
       "SELECT status,created_at,clock_timestamp() AS now FROM service_request WHERE institution_id=$1 AND id=$2", [job.institution_id, job.entity_id]);
@@ -268,7 +283,7 @@ export async function runJobs({ worker = "local", limit = 20, leaseSeconds = 60 
 
 export const roleKinds: Record<Scope["role"], string[]> = {
   student: ["assignment", "reminder", "result", "class", "correction", "case", "sport"], faculty: ["attendance", "correction", "case"],
-  admin: ["request", "followup", "case"], principal: ["escalation"], hod: ["case"], transport: ["case"], driver: ["case"],
+  admin: ["request", "followup", "case"], principal: ["escalation", "case"], hod: ["case"], transport: ["case"], driver: ["case"],
 };
 
 /** Inbox read model. Access is re-checked at read time, so a revoked roster, grant or withdrawn record hides the item. */
@@ -300,7 +315,7 @@ export async function notifications(current: Scope) {
            SELECT 1 FROM team_player p WHERE p.institution_id=n.institution_id AND p.team_id=n.entity_id AND p.student_id=n.recipient_id AND p.state<>'requested')
          WHEN n.kind='case' THEN EXISTS (
            SELECT 1 FROM case_record k WHERE k.institution_id=n.institution_id AND k.id=n.entity_id
-             AND (k.assigned_to=n.recipient_id OR k.opened_by=n.recipient_id))
+             AND (k.assigned_to=n.recipient_id OR k.opened_by=n.recipient_id OR (k.kind='safety' AND $3 IN ('admin','principal'))))
          ELSE EXISTS (SELECT 1 FROM service_request q WHERE q.institution_id=n.institution_id AND q.id=n.entity_id)
        END
      ORDER BY n.created_at DESC LIMIT 20`,
@@ -328,7 +343,7 @@ export async function automationOverview(current: Scope) {
   if (current.role !== "admin" && current.role !== "principal") return null;
   const member = await db.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL", [current.institution, current.account, current.role]);
   if (!member.rowCount) return null;
-  const [rules, failures, health, workers, effort] = await Promise.all([
+  const [rules, failures, health, workers, effort, active, schedules] = await Promise.all([
     db.query<{ key: string; title: string; event_type: string; authority: string; workflow: string; state: string;
       succeeded: number; skipped: number; waiting: number; scheduled: number; dead: number; cancelled: number; notified: number; last_run: Date | null }>(
       `SELECT r.key,r.title,r.event_type,r.authority,r.workflow,coalesce(s.state,'active') AS state,
@@ -349,8 +364,12 @@ export async function automationOverview(current: Scope) {
     db.query<{ live: number; seen_at: Date | null }>(
       "SELECT count(*) FILTER (WHERE seen_at>clock_timestamp()-interval '30 seconds')::int AS live, max(seen_at) AS seen_at FROM worker_heartbeat"),
     effortSummary(current),
+    db.query<{ id: string; rule_key: string; status: string; run_after: Date }>(
+      "SELECT id::text,rule_key,status,run_after FROM job WHERE institution_id=$1 AND status IN ('queued','running') ORDER BY run_after,id LIMIT 10", [current.institution]),
+    db.query<{ key: string; title: string; every_minutes: number; next_run_at: Date; last_finished_at: Date | null; last_outcome: string | null; last_count: number | null }>(
+      "SELECT key,title,(extract(epoch FROM every)/60)::int AS every_minutes,next_run_at,last_finished_at,last_outcome,last_count FROM worker_schedule ORDER BY key"),
   ]);
-  return { rules: rules.rows, failures: failures.rows, health: health.rows[0], workersLive: workers.rows[0].live,
+  return { rules: rules.rows, failures: failures.rows, active: active.rows, schedules: schedules.rows, health: health.rows[0], workersLive: workers.rows[0].live,
     workerSeenAt: workers.rows[0].seen_at, workerLive: workers.rows[0].live > 0, effort };
 }
 
@@ -389,7 +408,7 @@ async function changeJob(current: Scope, id: string, action: "retried" | "cancel
     await requireAdmin(client, current);
     const { rowCount } = await client.query(action === "retried"
       ? "UPDATE job SET status='queued',attempt=0,run_after=clock_timestamp(),finished_at=NULL,last_error=NULL WHERE institution_id=$1 AND id=$2 AND status='dead'"
-      : "UPDATE job SET status='cancelled',finished_at=clock_timestamp() WHERE institution_id=$1 AND id=$2 AND status IN ('queued','dead')",
+      : "UPDATE job SET status='cancelled',finished_at=clock_timestamp() WHERE institution_id=$1 AND id=$2 AND status IN ('queued','running','dead')",
       [current.institution, id]);
     if (!rowCount) throw new WorkflowError("This job is unavailable.");
     await operatorAudit(client, current, `automation.job.${action}`, `job:${id}`);

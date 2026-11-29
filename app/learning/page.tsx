@@ -19,6 +19,7 @@ export default async function MyLearning({ searchParams }: { searchParams: Promi
   if (!data) notFound();
   const query = workspaceQuery(current);
   const todayIso = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date());
+  const openGoals = data.goals.filter(goal => !goal.done_at);
   const due = data.cards.filter(c => c.due);
   const decks = [...new Set(data.cards.map(c => c.deck))];
   return <Chrome user={user} current={current} section="/learning">
@@ -55,7 +56,8 @@ export default async function MyLearning({ searchParams }: { searchParams: Promi
       {data.plan.length ? [...new Set(data.plan.map(b => b.day))].map(day => <div key={day} className="stack">
         <h3>{dayName.format(new Date(`${day}T00:00:00+05:30`))}</h3>
         <ul className="items">{data.plan.filter(b => b.day === day).map(b => <li key={b.id} className="row spread">
-          <span>{b.done ? <s>{b.start} · {b.topic}</s> : <>{b.start} · {b.topic}</>} <span className="meta">· {b.minutes} min</span></span>
+          <span>{b.done ? <s>{b.start} · {b.topic}</s> : <>{b.start} · {b.topic}</>} <span className="meta">· {b.minutes} min</span>
+            {b.goal && <> <span className="tag">Revision</span> <span className="meta">Goal: {b.goal}</span></>}</span>
           <span className="row">{b.done ? <span className="tag">Done</span>
             : <ActionForm action={learningAction} context={current} operation="plan-done" label={`Done: ${b.topic} at ${b.start}`} secondary>{hidden("block", b.id)}</ActionForm>}
             <ActionForm action={learningAction} context={current} operation="plan-remove" label={`Remove: ${b.topic} at ${b.start}`} secondary>{hidden("block", b.id)}</ActionForm></span>
@@ -67,6 +69,10 @@ export default async function MyLearning({ searchParams }: { searchParams: Promi
           <label>Start time<input name="start" type="time" required defaultValue="18:00" /></label>
           <label>Minutes<select name="minutes" defaultValue="45">{[30, 45, 60, 90, 120].map(m => <option key={m} value={m}>{m}</option>)}</select></label>
           <label>What you will study<input name="topic" required maxLength={120} /></label>
+          {openGoals.length > 0 && <label>Revise for a goal (optional)<select name="goal">
+            <option value="">General study</option>
+            {openGoals.map(goal => <option key={goal.id} value={goal.id}>{goal.title}</option>)}
+          </select></label>}
         </ActionForm>
       </details>
     </section>

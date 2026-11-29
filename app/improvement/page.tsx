@@ -3,6 +3,7 @@ import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { planningAction } from "../actions/planning";
+import { leadershipAction } from "../actions/leadership";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { actionMeasures, actionOwners, improvementActions } from "../../lib/improvement";
 
@@ -19,7 +20,9 @@ export default async function Improvement({ searchParams }: { searchParams: Prom
       context="Each action has one owner, a measure of success and a due date. Only the owner records progress or closes it." />
     <section className="panel" aria-label="Action measures">
       <dl className="metrics"><div><dt>Open</dt><dd>{measures.open}</dd></div><div><dt>Overdue</dt><dd>{measures.overdue}</dd></div>
-        <div><dt>Done</dt><dd>{measures.done}</dd></div><div><dt>Done on time</dt><dd>{measures.onTime}</dd></div></dl>
+        <div><dt>Done</dt><dd>{measures.done}</dd></div><div><dt>Done on time</dt><dd>{measures.onTime}</dd></div>
+        <div><dt>Milestones met</dt><dd>{measures.milestonesMet} of {measures.milestones}</dd></div><div><dt>Milestones met on time</dt><dd>{measures.milestonesOnTime}</dd></div>
+        <div><dt>Milestones overdue</dt><dd>{measures.milestonesOverdue}</dd></div></dl>
     </section>
     {owners.length > 0 && <section className="panel stack" aria-labelledby="new-action">
       <h2 id="new-action">{current.role === "principal" ? "New institution action" : "New department action"}</h2>
@@ -38,6 +41,19 @@ export default async function Improvement({ searchParams }: { searchParams: Prom
           {a.state === "open" ? (a.overdue ? "Overdue" : `${a.progress}%`) : a.state === "done" ? "Done" : "Dropped"}</span></div>
         <p className="meta">{a.department ?? "Institution"} · Owner {a.owner} · Due {a.due_on}</p>
         <p>Measure: {a.measure}</p>
+        {a.milestones.length > 0 && <section className="stack" aria-label={`Milestones for ${a.title}`}><h4>Milestones</h4>
+          <ul className="items">{a.milestones.map(m => <li key={m.id} className="row spread">
+            <span><strong>{m.title}</strong> · Due {m.due_on}{m.done_on ? ` · Met ${m.done_on}` : ""}</span>
+            <span className="row"><span className={m.overdue ? "tag tag-attention" : "tag"}>{m.done_on ? (m.on_time ? "Met on time" : "Met late") : m.overdue ? "Overdue" : "Pending"}</span>
+              {!m.done_on && a.owner_id === current.account && a.state === "open" && <ActionForm action={leadershipAction} context={current} operation="milestone-done" label="Mark met" secondary>
+                <input type="hidden" name="milestone" value={m.id} /></ActionForm>}</span>
+          </li>)}</ul></section>}
+        {a.state === "open" && (a.owner_id === current.account || a.created_by === current.account) && <details><summary className="touch">Add a milestone</summary>
+          <ActionForm action={leadershipAction} context={current} operation="milestone-add" label="Add milestone">
+            <input type="hidden" name="action" value={a.id} />
+            <label>Milestone<input name="title" required maxLength={160} /></label>
+            <label>Milestone date<input name="due" type="date" required max={a.due_on} /></label>
+          </ActionForm></details>}
         {a.updates.length > 0 && <ul className="items">{a.updates.map((u, n) => <li key={n} className="meta">{when.format(new Date(u.created_at))} · {u.author} · {u.progress}% — {u.note}</li>)}</ul>}
         {a.owner_id === current.account && a.state === "open" && <ActionForm action={planningAction} context={current} operation="action-update" label="Record progress">
           <input type="hidden" name="action" value={a.id} />

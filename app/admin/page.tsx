@@ -11,7 +11,8 @@ import { studentAdmissions } from "../../lib/student-admission";
 import { onboardingPreviewEnabled } from "../../lib/onboarding-preview";
 import { delegatedRoles, institutionCatalog } from "../../lib/institution";
 import { planningAction } from "../actions/planning";
-import { catalogHistory } from "../../lib/academics";
+import { catalogHistory, catalogRetirements } from "../../lib/academics";
+import { catalogRetirementAction } from "../actions/catalog-retirement";
 import { calendarEntries } from "../../lib/calendar";
 import { delegateOptions, delegations, dutyLabel, labOptions } from "../../lib/delegation";
 import { departmentSwitches } from "../../lib/active-departments";
@@ -37,6 +38,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
     adminCatalog(current), institutionCatalog(current), preview ? studentAdmissions(current) : [], catalogHistory(current), calendarEntries(current),
     delegations(current), delegateOptions(current), departmentSwitches(current), consentStatus(current), institutionProfile(current), scheduledEnds(current), labOptions(current),
   ]);
+  const retirements = await catalogRetirements(current);
   return <Chrome user={user} current={current} section="/admin">
     <PageHeader title="Academic setup" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }} />
     <nav className="section-jumps" aria-label="Academic setup sections"><a href="#admin-catalog">Courses and sections</a><a href="#admin-rosters">Course rosters</a><a href="#admin-structure">Departments, schemes and terms</a><a href="#admin-access">Role assignments</a>{preview && <a href="#student-admission">Student admissions preview</a>}</nav>
@@ -181,6 +183,23 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <label>Reason<input name="reason" required maxLength={500} /></label>
         </ActionForm>
         {history.length > 0 && <ul className="items">{history.map((h, n) => <li key={n} className="meta">{h.entity}: {h.old_name} → {h.new_name} · {h.reason} · {h.changed_by}</li>)}</ul>}
+      </section>
+      <section className="panel stack" aria-labelledby="retire-title">
+        <h2 id="retire-title">Retire or restore a course or section</h2>
+        <p className="meta">A retired course or section keeps its offerings, marks and history but cannot get new offerings. End its current rosters first.</p>
+        <ActionForm action={catalogRetirementAction} context={current} operation="retire" label="Retire">
+          <label>Record<select name="target" required defaultValue=""><option value="" disabled>Choose</option>
+            {data.courses.map(c => <option key={c.id} value={`course|${c.id}`}>Course · {c.name}</option>)}
+            {data.sections.map(c => <option key={c.id} value={`section|${c.id}`}>Section · {c.name}</option>)}</select></label>
+          <label>Reason<input name="reason" required maxLength={500} /></label>
+        </ActionForm>
+        {retirements.retired.length > 0 && <ActionForm action={catalogRetirementAction} context={current} operation="restore" label="Restore" secondary>
+          <label>Retired record<select name="target" required defaultValue=""><option value="" disabled>Choose</option>
+            {retirements.retired.map(c => <option key={c.id} value={`${c.entity}|${c.id}`}>{c.entity === "course" ? "Course" : "Section"} · {c.name}</option>)}</select></label>
+          <label>Reason<input name="reason" required maxLength={500} /></label>
+        </ActionForm>}
+        {retirements.history.length > 0 && <ul className="items">{retirements.history.map(h => <li key={h.id} className="meta">
+          {h.entity === "course" ? "Course" : "Section"} · {h.name} · {h.action === "retired" ? "Retired" : "Restored"} · {h.reason} · {h.changed_by}</li>)}</ul>}
       </section>
       <section className="panel stack" aria-labelledby="offboard-title">
         <h2 id="offboard-title">Offboard a person</h2>

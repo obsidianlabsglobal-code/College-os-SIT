@@ -6,13 +6,23 @@ import { planningAction } from "../actions/planning";
 import { account, scope, workspaceQuery, workspaces } from "../../lib/scope";
 import { bankDepartments, bankQuestions } from "../../lib/question-bank";
 import { offerings } from "../../lib/assignments";
+import { courseOutcomes, type CourseOutcome } from "../../lib/outcomes";
+
+// FC-008: approved outcomes of courses the teacher teaches; a question version names the ones it assesses.
+function OutcomeChoices({ outcomes, chosen = [] }: { outcomes: CourseOutcome[]; chosen?: string[] }) {
+  if (!outcomes.length) return <p className="meta">No approved course outcomes yet, so questions cannot be aligned.</p>;
+  return <fieldset className="stack"><legend>Outcomes this question assesses (optional)</legend>
+    {outcomes.map(o => <label key={o.id}><input type="checkbox" name="outcomes" value={o.id} defaultChecked={chosen.includes(o.id)} /> {o.course} · {o.code}: {o.statement}</label>)}
+  </fieldset>;
+}
 
 export default async function Questions({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
   if (current.role !== "faculty") notFound();
   const timezone = (await workspaces(user.id)).find(w => w.id === current.institution && w.role === current.role)?.timezone ?? "UTC";
-  const [questions, departments, courses] = await Promise.all([bankQuestions(current), bankDepartments(current), offerings(current)]);
+  const [questions, departments, courses, outcomes] = await Promise.all([bankQuestions(current), bankDepartments(current), offerings(current),
+    courseOutcomes(current).then(list => list.filter(o => o.state === "approved"))]);
   const query = workspaceQuery(current);
   return <Chrome user={user} current={current} section="/questions">
     <PageHeader title="Question bank" parent={{ href: `/?${query}`, label: "Workspace" }}
@@ -25,6 +35,7 @@ export default async function Questions({ searchParams }: { searchParams: Promis
         <label>Question<textarea name="prompt" required maxLength={4000} /></label>
         <label>Marks<input name="marks" type="number" min={1} max={100} required defaultValue={5} /></label>
         <label>Visibility<select name="visibility" defaultValue="private"><option value="private">Only me</option><option value="department">Share with my department</option></select></label>
+        <OutcomeChoices outcomes={outcomes} />
       </ActionForm> : <p>You need a current teaching assignment to keep a question bank.</p>}
     </section>
     <section className="panel stack" aria-labelledby="bank-title">
@@ -32,23 +43,25 @@ export default async function Questions({ searchParams }: { searchParams: Promis
       {questions.length ? <ul className="items">{questions.map(q => <li key={q.id}><article aria-label={`${q.topic} question`} className="stack">
         <div className="row spread"><h3>{q.topic}</h3><span className="tag">v{q.version} · {q.marks} marks · {q.visibility === "private" ? "Private" : `Shared · ${q.department}`}</span></div>
         <p>{q.prompt}</p>{!q.mine && <p className="meta">By {q.owner}</p>}
+        <p className="meta">{q.outcomes.length ? `Assesses ${q.outcomes.map(o => `${o.course} ${o.code}`).join(", ")}` : "Not aligned to an outcome"}</p>
         {q.mine && <details><summary>New version</summary>
           <ActionForm action={planningAction} context={current} operation="question-save" label="Save new version">
             <input type="hidden" name="question" value={q.id} />
             <label>Question<textarea name="prompt" required maxLength={4000} defaultValue={q.prompt} /></label>
             <label>Marks<input name="marks" type="number" min={1} max={100} required defaultValue={q.marks} /></label>
             <label>Visibility<select name="visibility" defaultValue={q.visibility}><option value="private">Only me</option><option value="department">Share with my department</option></select></label>
+            <OutcomeChoices outcomes={outcomes} chosen={q.outcomes.map(o => o.id)} />
           </ActionForm></details>}
       </article></li>)}</ul> : <p>No questions yet.</p>}
     </section>
     {questions.length > 0 && courses.length > 0 && <section className="panel stack" aria-labelledby="compose-title">
       <h2 id="compose-title">Build a draft assignment</h2>
-      <p className="meta">Creates a private draft in the chosen course with the selected questions and their total marks. Publish it from the assignment page.</p>
+      <p className="meta">Creates a private draft in the chosen course with the selected questions, their total marks and the marks for each outcome. The draft counts towards those outcomes&rsquo; attainment. Publish it from the assignment page.</p>
       <ActionForm action={planningAction} context={current} operation="compose" label="Create draft assignment">
         <label>Course<select name="offering" required defaultValue="">{[<option key="" value="" disabled>Choose</option>, ...courses.map(c => <option key={c.id} value={c.id}>{c.label}</option>)]}</select></label>
         <label>Title<input name="title" required maxLength={160} /></label>
         <label>Deadline ({timezone})<input name="deadline" type="datetime-local" required /></label>
-        <fieldset><legend>Questions</legend>{questions.map(q => <label key={q.id}><input type="checkbox" name="questions" value={q.id} /> {q.topic} · v{q.version} · {q.marks} marks</label>)}</fieldset>
+        <fieldset><legend>Questions</legend>{questions.map(q => <label key={q.id}><input type="checkbox" name="questions" value={q.id} /> {q.topic} · v{q.version} · {q.marks} marks{q.outcomes.length > 0 && ` · ${q.outcomes.map(o => o.code).join(", ")}`}</label>)}</fieldset>
       </ActionForm>
     </section>}
   </Chrome>;

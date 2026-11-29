@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { savePlanningTarget } from "../../lib/attendance-planning";
 import { changeClass } from "../../lib/academic-day";
+import { changeBatch } from "../../lib/lab-batches";
 import { decideCorrection, requestCorrection } from "../../lib/corrections";
 import { WorkflowError } from "../../lib/assignments";
 import { scope, workspaceQuery } from "../../lib/scope";
@@ -30,12 +31,20 @@ export async function timetableAction(_state:ActionState, form:FormData):Promise
       revalidatePath("/", "layout");
       return {message:operation === "correction-request" ? "Correction request sent to your teacher." : "Decision recorded."};
     }
+    if (operation === "batch-create" || operation === "batch-place") {
+      const batch = form.get("batch");
+      await changeBatch(current, operation === "batch-create" ? {operation:"create",section:form.get("section"),number:form.get("number"),name:form.get("name")}
+        : batch === "none" ? {operation:"remove",section:form.get("section"),student:form.get("student")} : {operation:"assign",batch,student:form.get("student")});
+      revalidatePath("/timetable");
+      revalidatePath("/courses/[id]","page");
+      return {message:operation === "batch-create" ? "Batch added." : "Student placed."};
+    }
     const [offering,faculty] = String(form.get("teaching") ?? "").split("|");
     const marks = [...form.entries()].filter(([name])=>name.startsWith("mark:"))
       .map(([name,value])=>({student:name.slice(5),status:value}));
     session = await changeClass(current,{
       operation,offering,faculty,room:form.get("room"),session:form.get("session"),
-      start:form.get("start"),end:form.get("end"),weeks:Number(form.get("weeks")),
+      start:form.get("start"),end:form.get("end"),weeks:Number(form.get("weeks")),batch:form.get("batch") || undefined,
       revision:Number(form.get("revision") ?? NaN),reason:form.get("reason") ?? "",marks,
     });
   } catch (error) {

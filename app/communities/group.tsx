@@ -59,19 +59,19 @@ export function FacultyGroup({ current, group, options }: { current: Scope; grou
             {review.comment && <p className="prose-text">{review.comment}</p>}
           </li>)}</ul> : <p>No reviews yet.</p>}
           {draft.author_id !== current.account && <ActionForm action={facultyGroupAction} context={current} operation="review" label="Save review">
-            <input type="hidden" name="draft" value={draft.id} /><input type="hidden" name="revision" value={draft.revision} />
+            {hidden}<input type="hidden" name="draft" value={draft.id} /><input type="hidden" name="revision" value={draft.revision} />
             <label>Review<select name="decision" required defaultValue=""><option value="" disabled>Choose</option>
               <option value="comment">Comment only</option><option value="approve">Approve</option><option value="changes">Ask for changes</option></select></label>
             <label>Comment (needed unless you approve)<textarea name="comment" maxLength={1000} /></label>
           </ActionForm>}
           {draft.author_id === current.account && <details><summary>Revise this draft</summary>
             <ActionForm action={facultyGroupAction} context={current} operation="revise" label="Save new revision">
-              <input type="hidden" name="draft" value={draft.id} />
+              {hidden}<input type="hidden" name="draft" value={draft.id} />
               <label>Revised text<textarea name="body" required maxLength={10000} defaultValue={draft.body} /></label>
             </ActionForm></details>}
           {owner && !released && <ActionForm action={facultyGroupAction} context={current} operation="release" label={`Release revision ${draft.revision}`}
             confirmation="The released version is final and cannot be changed." confirmationTitle="Release draft" confirmationLabel="Release">
-            <input type="hidden" name="draft" value={draft.id} /><input type="hidden" name="revision" value={draft.revision} />
+            {hidden}<input type="hidden" name="draft" value={draft.id} /><input type="hidden" name="revision" value={draft.revision} />
           </ActionForm>}
           {draft.releases.length > 0 && <><h4>Released versions</h4>
             <ul className="items">{draft.releases.map(release => <li key={release.version}><details>

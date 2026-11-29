@@ -12,7 +12,7 @@ export async function researchOpeningAction(_state:ActionState,form:FormData):Pr
   try {
     const expected = z.string().regex(/^\d+$/).transform(Number).parse(form.get("expected"));
     await changeOpening(current,{expected,operation:form.get("operation"),project:form.get("project"),
-      title:form.get("title"),summary:form.get("summary"),deadline:form.get("deadline")});
+      title:form.get("title"),summary:form.get("summary"),deadline:form.get("deadline"),room:form.get("room") || undefined});
   } catch (error) {
     if (error instanceof WorkflowError) return {error:error.message};
     if (error instanceof z.ZodError) return {error:"Check the title, summary and closing date."};

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { researchTeams, type ResearchTeam } from "../../lib/research-teams";
+import { researchInviteInbox, researchInviteOptions, researchTeams, type ResearchTeam } from "../../lib/research-teams";
 import { workspaceQuery, type Scope } from "../../lib/scope";
 import { ActionForm } from "../forms";
 import { researchTeamAction } from "../actions/research-teams";
@@ -17,11 +17,19 @@ function TeamDetails({team}: {team:ResearchTeam}) {
   </>;
 }
 
-export function LeadResearchTeam({actor,project,team,approved}: {actor:Scope;project:string;team?:ResearchTeam;approved:boolean}) {
+export async function LeadResearchTeam({actor,project,team,approved}: {actor:Scope;project:string;team?:ResearchTeam;approved:boolean}) {
   if (!approved && !team) return null;
+  const candidates = team && !team.closed ? await researchInviteOptions(actor,project) : [];
   return <details><summary>{team ? "Research team" : "Create an opt-in research team"}</summary>
     {team ? <>
       <h4>{team.title}</h4><TeamDetails team={team}/>
+      {candidates.length > 0 && <ActionForm action={researchTeamAction} context={actor} operation="invite" label="Send team invitation">
+        <input type="hidden" name="project" value={project} />
+        <label>Student who opted in<select name="student" required defaultValue="">
+          <option value="" disabled>Choose a student</option>
+          {candidates.map(student => <option key={student.id} value={student.id}>{student.name}</option>)}
+        </select></label>
+      </ActionForm>}
       {!team.closed && <TeamAction actor={actor} project={project} operation="close" label="Close joining"/>}
     </> : <ActionForm action={researchTeamAction} context={actor} operation="create" label="Create research team">
       <input type="hidden" name="project" value={project}/>
@@ -33,10 +41,21 @@ export function LeadResearchTeam({actor,project,team,approved}: {actor:Scope;pro
 
 export async function StudentResearchTeams({actor,selected}: {actor:Scope;selected?:string}) {
   const page=selected===undefined ? 1 : /^(?:[1-9]\d{0,3}|10000)$/.test(selected) ? Number(selected) : 0;
-  const teams=await researchTeams(actor,page);
+  const [teams,inbox]=await Promise.all([researchTeams(actor,page),researchInviteInbox(actor)]);
   const url=(number:number)=>`/careers?${workspaceQuery(actor)}&teamPage=${number}#research-teams`;
   return <section className="panel stack" aria-labelledby="research-teams">
     <h2 id="research-teams">Research teams</h2>
+    {inbox && <div className="stack">
+      <h3>Team invitations</h3>
+      <p className="meta">Opt in to let research leads in your departments invite you. They see your name while you’re opted in. You choose whether to join.</p>
+      <ActionForm action={researchTeamAction} context={actor} operation={inbox.enabled ? "disable-invites" : "enable-invites"}
+        label={inbox.enabled ? "Stop receiving team invitations" : "Allow team invitations"} secondary />
+      {inbox.invitations.length ? <ul className="items">{inbox.invitations.map(invitation => <li className="stack" key={invitation.project}>
+        <h4>{invitation.title}</h4><p className="meta">Invited by {invitation.lead}</p>
+        <div className="row"><TeamAction actor={actor} project={invitation.project} operation="accept" label="Accept invitation" />
+          <TeamAction actor={actor} project={invitation.project} operation="decline" label="Decline invitation" /></div>
+      </li>)}</ul> : <p>No pending team invitations.</p>}
+    </div>}
     {teams.length ? <ul className="items">{teams.slice(0,12).map(team=><li key={team.project_id}>
       <h3>{team.title}</h3><TeamDetails team={team}/>
       {team.joined && <p><Link href={`/research/${team.project_id}?${workspaceQuery(actor)}`}>Open the project workspace for {team.title}</Link></p>}

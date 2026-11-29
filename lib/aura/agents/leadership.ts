@@ -407,7 +407,7 @@ export const accreditationEvidence = defineAgent({
 });
 
 const kindLabels: Record<typeof kinds[number], string> = { internship: "Internship", scholarship: "Scholarship", competition: "Competition", job: "Job", placement: "Placement",
-  hackathon: "Hackathon", fellowship: "Fellowship", research: "Research call" };
+  hackathon: "Hackathon", fellowship: "Fellowship", research: "Research call", course: "Course" };
 const institutional = ["research", "fellowship", "scholarship", "competition", "hackathon"] as const;
 const sourceHost = (url: string) => { try { return new URL(url).host; } catch { return "the listed source"; } };
 

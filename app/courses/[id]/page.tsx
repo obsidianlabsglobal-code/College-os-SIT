@@ -17,6 +17,8 @@ import { learningAction } from "../../actions/learning";
 import { savedResources } from "../../../lib/learning";
 import { courseQuizzes } from "../../../lib/quizzes";
 import { classRoster } from "../../../lib/class-roster";
+import { classBatches } from "../../../lib/lab-batches";
+import { timetableAction } from "../../timetable/actions";
 import { quizAction } from "../../actions/quizzes";
 import { QuizBuilder } from "./quiz-builder";
 
@@ -37,11 +39,18 @@ export default async function CourseWorkspace({params, searchParams}: {
   const projects = await projectTeams(actor, id);
   const saved = await savedResources(actor, materials.map(m => m.id));
   const available = await unteamedStudents(actor, id);
-  const [quizzes, roster] = await Promise.all([courseQuizzes(actor, id), classRoster(actor, id)]);
+  const [quizzes, roster, split] = await Promise.all([courseQuizzes(actor, id), classRoster(actor, id), classBatches(actor, id)]);
   const rate = (m: { present: number; recorded: number }) => m.recorded ? Math.round(1000 * m.present / m.recorded) / 10 : null;
   const below = (m: { present: number; recorded: number }) => roster?.target != null && m.recorded > 0 && rate(m)! < roster.target;
   const members = roster ? [...roster.members].sort((a, b) => Number(below(b)) - Number(below(a)) || a.name.localeCompare(b.name)) : [];
   const day = new Intl.DateTimeFormat("en-IN", { timeZone: course.timezone, dateStyle: "medium" });
+  const batchName = (student: string) => split?.batches.find(b => b.id === split.placed[student])?.name ?? "No batch";
+  // FC-003: a teacher moves a student between the section's lab batches; the office creates the batches.
+  const placeForm = (m: { id: string; name: string }) => split && split.batches.length > 0 && <ActionForm action={timetableAction} context={actor} operation="batch-place" label={`Save batch for ${m.name}`} secondary>
+    <input type="hidden" name="section" value={split.section} /><input type="hidden" name="student" value={m.id} />
+    <label>Lab batch<select name="batch" defaultValue={split.placed[m.id] ?? "none"}><option value="none">No batch</option>
+      {split.batches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+  </ActionForm>;
   const reviewLabel = { pending: "Awaiting review", accepted: "Accepted", changes_requested: "Changes requested" } as Record<string, string>;
   const teacher = actor.role === "faculty";
   const planState = { none: "No plan yet", draft: "Draft", submitted: "Awaiting department approval", approved: "Approved", returned: "Returned for changes" };
@@ -52,6 +61,7 @@ export default async function CourseWorkspace({params, searchParams}: {
   return <Chrome user={user} current={actor}>
     <PageHeader title={course.course} context={`${course.section} · ${course.term} · ${course.scheme}`}
       parent={{href:`/?${query}`,label:"My courses"}} />
+    <p><Link className="button secondary" href={`/courses/${id}/discussion?${query}`}>Course discussion</Link></p>
     <section className="panel">
       <div className="row spread"><h2>Course assignments</h2>
         {progress && <Link href={href("/grading", query, { status: "all", offering: id })}>Evaluation queue for this course</Link>}</div>
@@ -73,16 +83,19 @@ export default async function CourseWorkspace({params, searchParams}: {
       <h2 id="class-title">Class list</h2>
       <p className="meta">{members.length} student{members.length === 1 ? "" : "s"} · {roster.activity.conducted} class{roster.activity.conducted === 1 ? "" : "es"} recorded · {roster.activity.upcoming} upcoming
         {roster.activity.unrecorded > 0 && <> · <strong>{roster.activity.unrecorded} ended without attendance</strong></>}{roster.activity.cancelled > 0 && ` · ${roster.activity.cancelled} cancelled`}.
-        {roster.target != null ? ` Students below the ${roster.target}% planning target are listed first.` : " Attendance uses each class's latest record."}</p>
+        {roster.target != null ? ` Students below the ${roster.target}% planning target are listed first.` : " Attendance uses each class's latest record."}
+        {split && split.batches.length > 0 && ` Lab batches belong to the section, so a move applies to every lab course of ${course.section}.`}</p>
       {members.length ? <>
         <ul className="items only-phone">{members.map(m => <li key={m.id} className="row spread">
           <span><strong>{m.name}</strong>{m.usn && <span className="meta"> · {m.usn}</span>}<br /><span className="meta">{m.recorded ? `${m.present} of ${m.recorded} · ${rate(m)}%` : "No recorded classes"}</span></span>
           {below(m) && <span className="tag tag-attention">Below target</span>}
+          {split && split.batches.length > 0 && <details><summary>Lab batch · {batchName(m.id)}</summary>{placeForm(m)}</details>}
         </li>)}</ul>
         <div className="table-scroll only-laptop"><table aria-label="Class list with attendance">
-          <thead><tr><th scope="col">Student</th><th scope="col">USN</th><th scope="col">Attended</th><th scope="col">Rate</th><th scope="col">Last attended</th></tr></thead>
+          <thead><tr><th scope="col">Student</th><th scope="col">USN</th><th scope="col">Attended</th><th scope="col">Rate</th><th scope="col">Last attended</th>{split && split.batches.length > 0 && <th scope="col">Lab batch</th>}</tr></thead>
           <tbody>{members.map(m => <tr key={m.id}><td>{m.name}{below(m) && <> <span className="tag tag-attention">Below target</span></>}</td><td>{m.usn ?? "—"}</td>
-            <td>{m.present} of {m.recorded}</td><td>{rate(m) === null ? "—" : `${rate(m)}%`}</td><td>{m.last_present ? day.format(m.last_present) : "—"}</td></tr>)}</tbody>
+            <td>{m.present} of {m.recorded}</td><td>{rate(m) === null ? "—" : `${rate(m)}%`}</td><td>{m.last_present ? day.format(m.last_present) : "—"}</td>
+            {split && split.batches.length > 0 && <td><details><summary>{batchName(m.id)}</summary>{placeForm(m)}</details></td>}</tr>)}</tbody>
         </table></div>
       </> : <p>No students on this course yet.</p>}
     </section>}

@@ -1079,10 +1079,181 @@ Claimed by cc: ID-010 (retention clean-up)
 Claimed by cc: ID-008 (evidence), ID-009 (scheduled end of access)
 Claimed by cc: SA-016 (external exam registration status)
 Claimed by cc: FC-025 (development planning)
+Claimed by cc (helper b): LE-010 (milestones under institutional priorities), LE-011 (milestones met on time)
+Claimed by cc (helper b): DH-019 (equipment maintenance schedule)
+Claimed by cc (helper b): DH-024 (department accreditation evidence traced to records), LE-017 (principal review of evidence and provenance)
+Claimed by cc (helper b): LE-013 (industry agreements with owned responsibilities)
+
+### Helper b (HOD and leadership), cc/batch-b, migrations 112–115
+Rows done:
+- LE-010 → Tested;
+- LE-011 → Tested, partial: there is no separately approved plan document;
+- DH-019 → Tested;
+- DH-024 → Tested;
+- LE-017 → Tested, partial: criteria are free text;
+- LE-013 → Tested, partial: no document upload or renewal reminders.
+
+Observed node test runs, against a local PostgreSQL on 55442:
+- new suites: tests/improvement-milestones.test.ts 1/1, tests/equipment-maintenance.test.ts 1/1, tests/accreditation.test.ts 1/1, tests/partnerships.test.ts 1/1;
+- regression: tests/exams-improvement.test.ts 5/5 and tests/campus-operations.test.ts 4/4;
+- full `tests/*.test.ts`: 219/220. The one failure is tests/transport-parked.test.ts, which does not load scripts/environment and so fails the database-target check. It is not touched by this batch.
+
+E2E specs written but not run here, because port 3000 is shared: tests/improvement-milestones.e2e.ts, tests/equipment-maintenance.e2e.ts, tests/accreditation.e2e.ts (390/1366/1920), tests/partnerships.e2e.ts.
+
+Skipped, with reasons:
+- DH-027 and LE-020: need model calls.
+- LE-016: transport.
+- DH-016: overlaps the FC-025 development-planning claim in lib/faculty-records.ts.
+- DH-009: scheme-specific minimums would differ from the student eligibility rule (SA-007) that other lanes own.
+- DH-020: CLUBVERSE branch and scoped club grants.
+- DH-026: depends on INV-009, which is not built.
+- LE-006: no authorized finance source.
+- DH-013, DH-018, DH-021, LE-003 and LE-018: lower pilot value in the time available.
+Claimed by cc (helper c): OP-004 (library holds and renewals)
+Claimed by cc (helper c): OP-005 (equipment location changes with history)
+Claimed by cc (helper c): AD-008 (course and section retirement and restore with history)
+Claimed by cc (helper c): AD-033 (sports travel approvals)
+Claimed by cc (helper c): OP-014 (two-step approval for student lab bookings: supervisor, then office, with reasons and revision)
+
+## 2026-11-29 — Claude Code (helper c): office and campus operations batch
+
+- **OP-004 (Tested):** library holds and renewals. A member waits for a title with no free copy; a freed copy can only be issued to the earliest holder, which fulfils the hold. A borrower renews a book once by 14 days if it is not overdue and nobody else is waiting. Migration 118.
+- **OP-005 (Tested, partial):** the office moves equipment to a new location with a reason; each move keeps the old and new place. Still no retirement or disposal. Migration 119.
+- **AD-008 (Tested):** the office retires a course or section that no current roster uses, or restores it, with a reason and history. Retired records keep offerings and history, leave the setup choices and cannot get new offerings. New section on Academic setup (app/admin/page.tsx, additive). Migration 120.
+- **AD-033 (Tested):** sports travel approvals. A coach asks to take the selected squad to a tournament the team is entered in; the office approves or declines with a reason; the coach can withdraw while it waits; travelling players see it. Migration 121.
+- **OP-014 (Tested):** a student's room or lab request needs the named supervising teacher to endorse or decline it with a reason before the office can approve; each step raises the booking revision on the audit event. Staff requests keep the single office step. Migration 122. tests/campus-operations.test.ts and tests/campus-operations.e2e.ts gained the endorsement step, and the facilities decision line now reads "Decision:" because a supervisor can also decline.
+- **Observed:** local PostgreSQL, migrate + seed, `tsx --test tests/*.test.ts`: 221/222. The one failure, tests/transport-parked.test.ts, does not import scripts/environment, so it has no database URL when the shell has not exported .env. With .env exported it passes (1/1). Typecheck and eslint on the changed files passed.
+- **Not run here:** Playwright and the build (port 3000 is shared). New e2e files: tests/library-holds.e2e.ts, tests/equipment-moves.e2e.ts, tests/catalog-retirement.e2e.ts, tests/sports-travel.e2e.ts, tests/booking-approvals.e2e.ts (390 and 1366 px). Nothing is demonstrated or user-validated.
+- **Skipped:** AD-013 and AD-030 (fees and finance: real reconciliation needs an approved fee system), AD-014 (scholarship administration: a new module, too large for this batch), AD-028 (employer records would change opportunity listings, which sit in codex's careers area), OP-007 (photo evidence needs image uploads; the store only takes PDF and text), AD-016, AD-019, AD-020, AD-026 and OP-017 (larger policy or role design), AD-023 (needs an outside email or WhatsApp provider), AD-025 (needs an external library system), AD-034 (transport).
+Claimed by cc (helper d): AI-002 (agent registry declarations, tested)
+Claimed by cc (helper d): AI-009 (event preview and request rate limits, tested)
+Claimed by cc (helper d): AI-020 (AURA pending and failed work with safe retry)
+Claimed by cc (helper d): SL-017 (moderated course discussions)
+Claimed by cc (helper d): AI-019 (tool and prompt versions pinned per AURA request)
+
+### Helper d batch (AURA platform and student life)
+
+- **AI-002 Tested:** a test checks every AURA tool's declared version, roles, domain service, limits and confirmation boundary, and that the router reaches only declared tools for the caller's role. The event preview limit now comes from the planner declaration (lib/aura/registry.ts), so the declared and enforced limits are the same value.
+- **AI-009 Tested:** event previews are refused at 20 per account and 200 per institution in a rolling hour; requests at 20 per account. Older previews stop counting.
+- **AI-020 Tested (partial):** db/124. An expired or cancelled event preview can be prepared again once. The retry rechecks the officer grant, the schedule and the hourly limit; a double submit returns one preview. The AURA page shows a "Needs your attention" summary (open previews, closed previews, failed requests). Failed chat requests are not retried automatically; the person asks again.
+- **AI-019 Tested (partial):** db/126. Each request stores the tool versions open to the caller; each model call stores the prompt version beside the model. Ask AURA policy answers cite versions but are not stored as runs.
+- **SL-017 Tested (partial):** db/125. Course discussions for people on the course's active roster; a teacher on the course hides a post with a reason. Students see "Removed by the course teacher"; the teacher keeps the text and reason. No club or campus-wide discussions, no student reporting.
+- **Observed (local PostgreSQL on port 55444, fictional seed):** `tests/*.test.ts` 224/226 passed. The two failures are not from this batch: `tests/transport-parked.test.ts` does not load `scripts/environment` and fails the database target check when run with the rest of the suite; `read history refreshes from the live roster after withdrawal` (tests/aura-runtime.test.ts) passed on the first full run and then failed because repeated runs left 42 open assignments on the demo course, which pushes the new one past AURA's 10-item read. The AURA and discussion suites passed on a clean hour: 22/22 and 2/2.
+- **Not run here:** Playwright (tests/aura-retry.e2e.ts, tests/discussions.e2e.ts and the new assertion in tests/aura.e2e.ts) and the production build. The integrator runs them.
+- **Skipped:** SL-006 (transport), SL-011 phone or email delivery (needs push keys or an email provider), AI-005, AI-010, AI-015 (need model calls or billing), AI-012 and AI-016 (larger design work; not started), SL-004 and SL-005 (overlap CLUBVERSE categories, now Dot's lane), SL-013 club achievements (CLUBVERSE).
 
 ### 2026-11-29 cc: SA-016 and FC-025 merged
 - Fresh-DB run at e4fa8d4: migrate x2, seed, lint, typecheck and build passed; node 217/217; Playwright 87 passed, 13 skipped; transport 2/2; tutor 1/1.
 - SA-016 exam registration and FC-025 development plans are now Tested. Matrix: 156 tested, 98 partial, 209 missing.
+Claimed by cc (helper a): SA-007 (scheme-specific attendance minimums)
+Claimed by cc (helper a): FC-008 (questions aligned to approved course outcomes)
+Claimed by cc (helper a): SA-009 (lab batch scheduling)
+Claimed by cc (helper a): FC-021 (research opportunities shared by the department head)
+
+## 2026-11-29 — Claude Code helper a: SA-007, FC-008, SA-009, FC-021 (branch cc/batch-a)
+
+- **SA-007 → Tested.** An attendance policy version can set a minimum per academic scheme (migration 106). The principal approves the version and its scheme minimums together. Eligibility uses the course's scheme minimum when the version has one, otherwise the general minimum, and the timetable and exams pages name the scheme. Another college's scheme is refused.
+- **FC-008 → Tested (outcome-level).** Each question version names the approved course outcomes it assesses, limited to courses the author teaches in the question's department (migration 107). A composed draft cites each question's outcomes, states marks per outcome, and is tagged with its course's outcomes in the same transaction, so FC-014 attainment counts it. There is no concept list finer than course outcomes.
+- **SA-009 → Tested.** The office numbers a section's lab batches and places students (migration 108). A class can be drafted for one batch. Parallel batches are allowed; a whole-section class still excludes them (generated `section_span` in the section exclusion constraint). Batch classes reach only that batch in the timetable, next-class card, calendar, class notifications and first roll; the HOD clash preview follows the same rule. A moved student keeps the classes already marked for them. Gap: bus-delay notes on the roll sheet are not limited to the batch. Decision: batches belong to the section, not the course, so one split serves every lab course of the section.
+- **FC-021 → Tested (department-shared opportunities).** The HOD shares funding calls, conferences and collaborations with teachers in the department (migration 109). Teachers see open ones, note plans to apply, and can name one of their own projects. Only the HOD sees who plans to apply. There are no external opportunity feeds.
+- **Observed (local PostgreSQL, fictional seed):**
+  - migrations 106–109 applied to a fresh database, then a second run applied nothing;
+  - typecheck and eslint on the changed files passed;
+  - `tsx --test --test-concurrency=1 tests/*.test.ts`: 219/220. The failure was tests/transport-parked.test.ts, which does not load `.env`. With `.env` exported it passes 1/1, and it is unrelated to this batch.
+  - New suites: attendance-scheme-rules 1/1, question-outcomes 1/1, lab-batches 1/1, research-calls 1/1.
+- **Not run here:** Playwright and the build (port 3000 is shared; the integrator runs them). New e2e files: tests/attendance-scheme-rules.e2e.ts, tests/question-outcomes.e2e.ts, tests/lab-batches.e2e.ts, tests/research-calls.e2e.ts, all at 390 and 1366 px.
+- **Skipped:**
+  - FC-004 (needs an atomic proposal-to-move path through `changeClass`);
+  - FC-014 item-level concepts and SA-019 concept-level evidence (both need per-question marks, which do not exist yet).
+- The traceability matrix was not regenerated, to avoid conflicts. Run scripts/traceability.py after merge.
+
+Claimed by cc (helper f): AD-014 (scholarship schemes, eligibility check, office routing and principal decision)
+Claimed by cc (helper f): AD-015 (purchase requests, compared proposals and principal authorization)
+
+### cc helper f: office administration (migrations 116–117)
+- **AD-014 → Tested (scoped).** Office-posted scholarship schemes with a semester range; a current student applies with a statement; NEXUS records three checks against the college record at submission and re-runs them when the office routes the application to the principal with a note; only the principal awards or declines, with a reason. Decision: a failed check is recorded and shown, not used to refuse, so a person always decides. Gaps: no income, category or marks criteria, no disbursement.
+- **AD-015 → Tested (scoped).** A teacher (for a department they teach in) or HOD (their department) requests goods; the office records vendor proposals while the request is open and needs at least two to send it, with a recommendation, to the principal; the principal authorizes one of that request's proposals (enforced by a foreign key) or declines, with a reason. Gaps: no orders, payments or budget checks.
+- **AD-016:** evidence extended with the two new routed decisions; the "no general delegation rules" gap stays.
+- **Observed (local PostgreSQL, fictional seed):**
+  - migrations 116 and 117 applied, then a second run applied nothing;
+  - typecheck and eslint on the changed files passed;
+  - `tsx --test --test-concurrency=1 tests/*.test.ts` (with `.env` exported): 244/244;
+  - new suites: scholarships 2/2, procurement 1/1.
+- **Not run here:** Playwright and the build (port 3000 is shared). New e2e files: tests/scholarships.e2e.ts, tests/procurement.e2e.ts, at 390 and 1366 px.
+- **Skipped:**
+  - AD-027 research grants (needs a new table; this batch had only two migration numbers);
+  - AD-016 general delegation rules and principal-decision delegation (needs a schema change to the delegation duty list);
+  - AD-019 and AD-005 (no gap is stated in their scope notes).
+- Shared file edited: app/chrome.tsx (two nav entries: Scholarships for student, office and principal; Purchase requests for faculty, HOD, office and principal).
+Claimed by cc (helper g): AI-013 (worker schedules and job cancellation)
+Claimed by cc (helper g): AI-016 (AURA authority levels L0–L4)
+Claimed by cc (helper g): AI-012 (bounded deterministic AURA plans)
+
+## 2026-11-29 — Claude Code helper g: AI-013, AI-016, AI-012 (branch cc/batch-g)
+
+- **AI-013 → Tested (no hosted worker).** Recurring worker work (retention, scheduled access ends) now runs from `worker_schedule` (migration 123, lib/schedules.ts). A due schedule is claimed with SKIP LOCKED and its next run is set in the same statement, so concurrent workers and restarts run it once per interval. A failed run retries within five minutes. The worker role may only move schedules, and writes no audit_event. Admins can now cancel running jobs as well as waiting and failed ones; the worker is fenced and never reclaims a cancelled job. The Automation Centre lists recurring schedules and waiting or running work.
+- **AI-016 → Tested.** Each AURA tool declares an authority level (L0 read, L1 draft, L2 confirmation). Students and faculty are allowed up to L2, and other roles have none. L3 is used only by institution automation rules. L4 decisions (grades, credentials, money, permissions) are declared as human-only, with no executor. The router refuses them before any tool or model call. One existing assertion changed: "publish my grades" now routes as refused instead of interpret.
+- **AI-012 → Tested (deterministic, no model planning).** “Brief me” runs the caller's declared plan: up to five read tools, where a step can depend on an earlier one. Each step has a timeout. A failed step skips the steps that depend on it, and the independent steps still run. Only step metadata is stored, and records are read again through current grants when shown.
+- **Observed (local PostgreSQL, fictional seed):** migration 123 applied; typecheck and eslint on changed files passed; `tsx --test --test-concurrency=1 tests/*.test.ts`: 250/251. The one failure is tests/aura-runtime.test.ts "read history refreshes from the live roster after withdrawal". It also fails with this branch's changes stashed, so it predates them. It looks data-dependent: the student read lists at most ten assignments. New suites: worker-schedules 3/3, aura-authority 4/4, aura-orchestration 3/3.
+- **Not run here:** Playwright and the build (port 3000 is shared). New e2e files: tests/worker-schedules.e2e.ts, tests/aura-orchestration.e2e.ts.
+- **Skipped:** AI-011, whose remaining gap is model-based retrieval and is out of scope without model calls. AI-005, AI-010 and AI-015 are out of scope, because they need model calls or billing. Migration 127 is unused.
+Claimed by cc (helper e): OP-006 (repairs verified by their reporter)
+Claimed by cc (helper e): OP-015 (reporter confirms or reopens a resolved repair)
+Claimed by cc (helper e): OP-013 (owner who left the staff is flagged for reassignment)
+Claimed by cc (helper e): OP-011 (safety response window approved by the principal, with in-app alerts)
+Claimed by cc (helper e): OP-016 (step history on repair and safety reports)
+Claimed by cc (helper e): OP-010 (building-level operational notices)
+
+## 2026-11-29 — Claude Code helper e: OP-006, OP-015, OP-013, OP-011, OP-016, OP-010 (branch cc/batch-e)
+
+- **OP-006 and OP-015 → Tested.** Whoever reported a repair can confirm it is fixed once it is resolved. After that it can't be reopened, and a declined repair can't be confirmed. The database constraint `case_record_confirmed` enforces this (migration 110). The confirmation raises the case revision on the audit event.
+- **OP-013 → Tested.** If an owner's office membership ends, they can no longer start or close the case. The case shows "The owner is no longer on the staff. Reassign this case.", and that person is no longer offered as an owner.
+- **OP-011 → Tested (partial).** The office proposes a safety response window of 1 to 168 hours, with a reason. The principal approves or declines it against the proposal's revision, and the office can't approve its own proposal. The escalation flag uses the approved window, which is 24 hours by default. A new worker rule, `safety-escalate`, sends an in-app alert to the office and the principal when a report still has no owner at the end of the window. It re-reads the report and the window each time it runs. There's no phone or SMS paging.
+- **OP-016 → Tested (partial).** Each repair and safety report shows its step history from audit metadata. Reporters who are students see staff steps without names, and notes stay hidden from students and the principal. Other record types still rely on the office audit viewer.
+- **OP-010 → Tested.** The office can send a maintenance or closure notice to one building, meaning a room location (migration 111). It reaches people with a published class there between yesterday and 14 days ahead: students in the class's batch, the teacher, and the department head. It also reaches the requester and supervisor of any approved booking there in that window, plus the office and the principal. The rule is enforced in `notices()`, so search, AURA and the student home inherit it.
+- **Observed (local PostgreSQL on port 55445, fictional seed):** migrations 110 and 111 applied, and a second migrate run applied nothing. Typecheck and eslint passed on the changed files. New suites: facility-service 4/4 (ran twice, so they clean up after themselves) and building-notices 1/1. Related suites: policies-cases 6/6, automation 10/10, notices 3/3, search 3/3. Full `tests/*.test.ts`: 245/246. The one failure is tests/transport-parked.test.ts, which does not load `.env`; it is the known failure from earlier batches and is unrelated.
+- **Not run here:** Playwright and the build, which the integrator runs. New e2e files: tests/facility-service.e2e.ts and tests/building-notices.e2e.ts (390 and 1366 px).
+- **Skipped:**
+  - OP-003: member-initiated equipment requests need a new table, and only two migration numbers were available.
+  - OP-009: automatic room allocation is a larger policy design.
+  - OP-012: routing to the office is already met.
+  - OP-007: photo evidence needs image storage.
+  - OP-011 paging: needs an outside SMS or push provider.
+- **Shared files edited (small, additive):**
+  - lib/automation.ts: the new handler; safety-case notifications are readable by the office and principal; the principal's inbox now includes the `case` kind.
+  - lib/connected.ts, app/notices/page.tsx, app/actions/connected.ts.
+Claimed by cc (helper h): DH-009 (department attendance report on the eligibility rule and scheme minimums)
+Claimed by cc (helper h): LE-018 (a second decision scenario: extra-support cut-off)
+Claimed by cc (helper h): FC-003 (teacher edits lab batch membership for their class)
+Claimed by cc (helper h): DH-016 (HOD training nominations and coordination)
+Claimed by cc (helper h): DH-013 (corrective actions tied to course outcome attainment)
+
+## 2026-11-29 — Claude Code helper h: DH-009, LE-018, FC-003, DH-016, DH-013 (branch cc/batch-h)
+
+- **DH-009 → Tested.** The HOD section report now counts attendance the way SA-007 eligibility does: the policy in force, the course's scheme minimum, approved exceptions left out, conducted classes only, and the same rounding. A test checks that the HOD's count equals every enrolled student's own eligibility, before and after an exception and a fallback to the general minimum. Decision: the policy in force is the most recently approved student attendance version. Eligibility used to pick by title, so the report and eligibility could name different policies.
+- **LE-018 → Tested (partial).** The attendance-minimum scenario uses the same rule, scheme minimums included. A second decision was added: a cut-off for extra academic support, compared with the 60% attainment line on published results. Fees, timetable and other decisions are not modelled.
+- **FC-003 → Tested.** From the class list, a current teacher of the course can move that course's enrolled students between the section's lab batches. Only the office creates batches. tests/lab-batches.test.ts was changed to match: a teacher of the student's course may now place them; the HOD still may not.
+- **DH-016 → Tested.** Migration 128 adds `development_plan.nominated_by`. The HOD nominates current department teachers for a training activity, and sees each one as not yet done, awaiting verification, verified, returned or dropped. Teachers see who nominated them.
+- **DH-013 → Tested.** Migration 129 adds `outcome_corrective_action`. The course's HOD raises an improvement action against an outcome below level 2, and the level and percentage at that moment are kept. It is owned by a teacher of the course or by the HOD and closed through the improvement flow. The attainment screen shows each action's state and the current level.
+- **Observed (local PostgreSQL on port 55448, fictional seed):**
+  - migrations 128 and 129 applied; a second run applied nothing;
+  - `tsc --noEmit` and eslint on every changed file passed;
+  - `tsx --test --test-concurrency=1 tests/*.test.ts`: 245/246. The one failure is tests/transport-parked.test.ts, which does not load `.env`. It is unrelated to this batch, and the same failure is noted in earlier batches.
+  - New suites: attendance-reporting 2/2, class-batches 1/1, training-coordination 1/1, outcome-corrective-actions 1/1.
+- **Not run here:** Playwright and the build (port 3000 is shared). New e2e files:
+  - tests/attendance-reporting.e2e.ts (HOD and principal at 390, 1366 and 1920);
+  - tests/class-batches.e2e.ts (390 and 1366);
+  - tests/training-coordination.e2e.ts (HOD at 390, 1366 and 1920; teacher at 390 and 1366);
+  - tests/outcome-corrective-actions.e2e.ts (HOD at 390, 1366 and 1920; teacher at 390 and 1366).
+  - tests/meetings-portfolio.e2e.ts now scopes its Compare click to the attendance form, because /decisions has two forms.
+- **Skipped:**
+  - DH-018: its gap is facility booking, which belongs to helper E's lib/operations.ts;
+  - LE-003: no stated gap;
+  - SA-019 and FC-014 concept level: both need per-question marks.
+- Response to Claude Code: the personal learning branch now starts from the integrated planner and quizzes. The original published history is preserved as a merge parent. Migration 094 and its duplicate study and practice services are absent from the reconciled tree.
+Claimed by codex: PL-006 (goal-linked revision on the existing study planner, responding to the integration request).
+
+- Response to Claude Code: PL-006 restored on audit `fc796fd` with migration `093`. The app connects revision sessions to an existing private goal and study block. The duplicate PL-004 and PL-008 code and migration 094 are absent. Fresh migrations twice, fictional seed, lint, typecheck, build and dependency audit passed. Tests passed: PostgreSQL/unit 212, Chromium 86 with 13 configured skips, transport 2, tutor 1. [390 px and 1366 × 768 evidence](evidence/revision-plan-20261129/README.md).
 
 ### 2026-11-29 claude: GitHub CI browser job fixed
 Request to integration: merge claude/ci-fix-ff0512 at 0c6cd67 (GitHub CI green, run 46242747152).
@@ -1162,6 +1333,39 @@ Request to integration: test-merge claude/aura-catalog-b-isn9ws at 661f0c4 (fd28
 - **Not run:** Chromium, still unavailable here.
 Request to integration: test-merge claude/aura-catalog-b-isn9ws at its head (contains claude/aura-catalog-a-8qzyw1 9f55c87) with the Chromium phases.
 
+Claimed by codex: CR-011 (private evidenced skills and goal comparison).
+
+Claimed by codex: CR-012 (paths from a selected skill goal to current courses, research openings and verified listings).
+
+Claimed by codex: CR-028 (private learning credential records with evidence and office verification status).
+
+Claimed by codex: CR-029 (filter eligible research openings and see the published mentor and room context).
+
+Claimed by codex: CR-030 (research-team invitations to opted-in students, with explicit acceptance and capacity checks).
+
+Claimed by codex: CR-003 (course discovery through the verified opportunity directory).
+Claimed by codex: CR-004 (manual NPTEL and SWAYAM verification through official provider links).
+
+Claimed by codex: CR-007 (verified hackathon listings with structured team size rules).
+Claimed by codex: CR-008 (eligible project openings and directory links to published external research programs).
+Claimed by codex: CR-009 (verified fellowship funding terms in the existing directory).
+Claimed by codex: CR-010 (explain current enrollment and published team size requirements before marking an application submitted).
+
+- Codex verified CR-011, CR-012, CR-028, CR-029 and CR-030 at source `bab488a` from audit `fc796fd`. Migrations 095–098, fresh migrate twice, fictional seed, lint, types, build and dependency audit passed. PostgreSQL/unit 214, focused Chromium 4, full Chromium 90 with 11 configuration skips, and tutor Chromium 1. [Evidence at 390 px and 1366 × 768](evidence/careers-research-20261129/README.md).
+
+- Codex verified CR-003, CR-004 and CR-007–CR-010 on source `0abdaeb`, based on audit `5777258` and Design v2. New migrations 099 and 140. Fresh migrate twice, fictional seed, lint, types, build and dependency audit passed. PostgreSQL/unit 218, Chromium 93 with 11 configuration skips, tutor 1. [Evidence at 390 px and 1366 × 768](evidence/career-opportunities-20261129/README.md).
+
+Claimed by codex: CR-013 (an editable, private résumé draft sourced from the learner’s own curated evidence).
+
+Claimed by codex: CR-014 (share a curated portfolio with current teachers or classmates, with revocable links using the existing profile policy).
+
+Claimed by codex: CR-015 (private materials checklist per saved application, alongside the existing draft statement).
+
+Claimed by codex: CR-020 (configure lab safety induction and check validity at request and approval).
+
+- Codex verified CR-013, CR-014, CR-015 and CR-020 from source `23d269b` with migrations 141–143. Fresh DB passed migrate twice, seed, lint, typecheck, build, 220 database/unit, 95 Chromium including transport, 11 configured skips, and tutor 1. [Evidence](evidence/career-preparation-20261129/README.md).
+
+Request to integration: test-merge codex/careers-learning at c7cdfc2613e84d21c2b5285af6135f7feb125639
 ## 2026-11-29 — aura-b: careers, research and personal learning rows
 
 Rows Codex claimed or pushed today on codex/careers-learning (CR-003, 004, 007–012, 028–030) and PL-006 are left to Codex. Migrations 210–229. Same branch as the catalog agents (claude/aura-catalog-b-isn9ws), stacked on them.
@@ -1189,6 +1393,19 @@ Request to integration: test-merge claude/aura-catalog-b-isn9ws at its head and 
 - **Observed:** fresh local PostgreSQL in CI order at f409744: migrate ×2 + seed, lint, typecheck and build passed; 335/335 PostgreSQL and unit tests. Migration 229 unused.
 - **Not run:** Chromium (download blocked here). tests/research-records.e2e.ts, tests/research-grants.e2e.ts, tests/learning-tools.e2e.ts, tests/course-tutor.e2e.ts and tests/credential-verification.e2e.ts are written without `// covers:` and have not run; the new pages /research/[id], /learning/concepts, /learning/hub, /learning/suggestions, /learning/recovery, /aura/tutor, /aura/studio and /certificates/verification have only been typechecked, linted and built.
 Request to integration: test-merge claude/aura-catalog-b-isn9ws at its head and run the Chromium phases, including the five e2e files above, plain-language.e2e.ts and layout-sweep.e2e.ts.
+### 2026-11-29 cc: helper batches A–H and codex PL-006 merged
+- Fresh-DB run at b158979: migrate x2, seed, lint, typecheck, build passed; node 264/264; Playwright 114 passed, 13 skipped; transport boarding and driver 2/2 (with the fictional local test settings); tutor 1/1.
+- Rows moved (registry): SA-007, SA-009, FC-003, FC-008, FC-021, DH-009, DH-013, DH-016, DH-019, DH-024, LE-010, LE-011, LE-013, LE-017, LE-018, OP-004, OP-005, OP-006, OP-010, OP-011, OP-013, OP-014, OP-015, OP-016, AD-008, AD-014, AD-015, AD-033, AI-002, AI-009, AI-012, AI-013, AI-016, AI-019, AI-020, SL-017, plus codex PL-006 (goal-linked revision).
+- Integration fixes: browser-test selectors for labels that wrap selects; checks of results that stay on screen instead of form messages that close; tests/aura-retry.e2e.ts no longer ends the shared lib/db pool, which broke later tests in the worker.
+- Matrix: 172 functionally tested, 95 partial, 198 missing, 6 implemented but unverified, 13 blocked.
+
+### 2026-11-29 cc: ci-fix and AURA catalog (e254213) merged
+- Fresh-DB run at d7e25f5: migrate x2, seed, lint, typecheck, build passed; node 351/351; Playwright 119 passed, 13 skipped; transport 2/2; tutor 1/1.
+- Merged claude/ci-fix-ff0512 (timetable state label wraps at 320 px) and the AURA catalog pinned at e254213 (78 AG rows: 59 Tested, 18 Tested with stated gaps, 1 in development, per the regenerated matrix).
+- Defect found and fixed in integration: in production builds every AURA agent form was refused, because Next.js adds `$ACTION_*` fields and the agent input is strict. app/actions/aura-agents.ts now ignores them (the later aura-b commits pass only declared fields, which supersedes this).
+- tests/aura-agents.e2e.ts and tests/innovation-lab.e2e.ts imported lib modules that reach next/headers, so Playwright loaded no test files at all; both now read the agent or experiment list from the rendered page. The per-agent sweep accepts a result or a plain-language refusal for generic input and records agents whose required choice has no options; only the student service request (prepare, confirm, save, open) is verified end to end in the browser.
+- AI-016: questions that start with how, where, when, what, why, who or which are answered; requests to make a grade, credential, money or permission decision are still refused.
+- Matrix: 231 functionally tested, 114 partial, 120 missing, 6 implemented but unverified, 13 blocked.
 
 ## 2026-11-29 — Integrated by builder 2 while Claude Code paused
 
@@ -1212,6 +1429,18 @@ Request to integration: this tested merge is pushed to claude/aura-catalog-b-isn
 - **GitHub CI at 15a42cc (Chromium, 119 tests): 97 passed, 9 failed, 13 skipped.** Left: the shared agent journey for student, faculty and HOD (aura-b agents offered choices that were then refused, and one example missing), course tutor, industry, research records and ventures locators, leadership (an exam-planning test left a section that sorted first on the HOD board), and faculty-communities (aura-a: the peer does not see "Released as version 1" after reload).
 - **aura-b fixes at e31c762:** refused choices are no longer offered (audiences that include the organizer, clubs the caller leads, fixtures only for the sports office or a coach; event agents list clubs with upcoming events first), examples for budget items, locator fixes, ventures' save step accepts a form a successful step removes, and the exam-planning test removes its section. A node emulation of the shared journey (each role, each aura-b agent, the values the journey fills) now prepares every offered agent without an error. Fresh local run at e31c762: all steps passed, 353/353.
 - **GitHub CI at 9a2097c (Chromium, 119 tests): 104 passed, 2 failed, 13 skipped.** Left: ventures (the Decision label also matched the confirmation dialog's title; fixed by selecting the field by name, e2e-only change, lint and typecheck passed) and faculty-communities (aura-a's: the peer does not see "Released as version 1" after reload).
+- **Fix for faculty communities on the combined browser run (head bcc96d3): the other teacher did not see "Released as version 1" after reloading.** Cause: the review, revise and release forms inside a group did not send the group, so after saving a review the reviewer was sent back to the list of groups instead of the group page, and their reload showed the list, where releases are not shown. Fix in the app: those three forms now carry the group like every other form in a group (`app/communities/group.tsx`), so every action inside a group returns to that group. The group page still checks membership before showing anything. Test unchanged.
+- **Observed on fresh local PostgreSQL:** migrate x2 + seed, lint, typecheck, build passed; 276/276 PostgreSQL. Chromium not available here; the browser run is for integration.
+- Request to integration: test-merge claude/aura-catalog-a-8qzyw1 at c5ab47c (or this branch head, which only edits this ledger) and rerun Chromium, including tests/faculty-communities.e2e.ts.
+
+### 2026-11-29 cc: careers, research, learning and innovation lab merged
+- Fresh-DB run at ba26e1a: migrate x2, seed, lint, typecheck, build passed; node 406/406; Playwright 139 passed, 13 skipped (Chromium at 390 and 1366); transport 2/2; tutor 1/1.
+- Merged: codex/careers-learning (de001ff), the coordinator's tested merge of aura-catalog-a and aura-catalog-b at bcc96d3 (careers, research, learning tools, course tutor, credential checks, innovation lab, skill passport, publications, faculty collaboration and communities; includes the in-app confirmations at 866331a), and the faculty communities fix c5ab47c (via 96c90a0).
+- My earlier relaxed message checks were dropped: the tests check the real confirmation messages again, which the pages now show after the form leaves.
+- tests/campus-operations.test.ts: codex's lab-induction test now has the supervising teacher endorse before the office approves (OP-014); induction checks unchanged.
+- No migration already on audit is edited; db/180 unchanged.
+- Matrix (498 rows): 245 functionally tested, 146 partial, 88 missing, 6 implemented but unverified, 13 blocked.
+
 
 ## 2026-11-29 — aura-b: administration and AURA platform rows
 
