@@ -72,6 +72,7 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
     </section>}
     <section className="panel stack" aria-labelledby="research-title">
       <h2 id="research-title">Research projects</h2>
+      <p className="meta"><Link href={`/publications?${query}`}>Search and cite the department publication library</Link></p>
       {current.role === "faculty" && departments.length > 0 && <details><summary>Propose a project</summary>
         <ActionForm action={planningAction} context={current} operation="research-propose" label="Send proposal">
           <label>Department<select name="department" required defaultValue={departments[0].id}>{departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
