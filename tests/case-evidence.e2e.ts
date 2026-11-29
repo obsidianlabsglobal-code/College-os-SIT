@@ -49,6 +49,8 @@ test("a repair is reported with a photo, resolved with evidence the reporter can
     await page.getByRole("button", { name: "Report repair" }).click();
     await expect(page.getByRole("alert")).toContainText("Attach a JPEG or PNG photo");
     await expect(page.getByRole("article", { name: `Window latch ${tag}` })).toHaveCount(0);
+    await page.getByLabel("Subject").fill(`Window latch ${tag}`);
+    await page.getByLabel("Details").fill("The window latch in Room 101 is broken.");
     await page.getByLabel(/^Photos/).setInputFiles({ name: "latch.png", mimeType: "image/png", buffer: png });
     await page.getByRole("button", { name: "Report repair" }).click();
     const mine = page.getByRole("article", { name: `Window latch ${tag}` });

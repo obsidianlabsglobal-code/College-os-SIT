@@ -20,7 +20,7 @@ export async function maintenanceSchedule(scope: Scope) {
     LEFT JOIN equipment_maintenance o ON (o.institution_id,o.resource_id)=(r.institution_id,r.id) AND o.completed_at IS NULL
     LEFT JOIN LATERAL (SELECT x.outcome,x.completed_at FROM equipment_maintenance x WHERE (x.institution_id,x.resource_id)=(r.institution_id,r.id)
       AND x.completed_at IS NOT NULL ORDER BY x.completed_at DESC LIMIT 1) l ON true
-    WHERE r.institution_id=$1 AND r.kind='equipment'
+    WHERE r.institution_id=$1 AND r.kind='equipment' AND r.lifecycle<>'disposed'
       AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)
     ORDER BY o.due_on NULLS LAST,r.name LIMIT 300`, [scope.institution, scope.account, scope.role])).rows;
 }
@@ -39,7 +39,7 @@ export function scheduleMaintenance(scope: Scope, raw: unknown) {
     try {
       const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO equipment_maintenance (institution_id,resource_id,task,due_on,scheduled_by)
         SELECT r.institution_id,r.id,$3,$4,$5 FROM campus_resource r JOIN institution i ON i.id=r.institution_id
-        WHERE r.institution_id=$1 AND r.id=$2 AND r.kind='equipment' AND $4::date >= (clock_timestamp() AT TIME ZONE i.timezone)::date
+        WHERE r.institution_id=$1 AND r.id=$2 AND r.kind='equipment' AND r.lifecycle<>'disposed' AND $4::date >= (clock_timestamp() AT TIME ZONE i.timezone)::date
         RETURNING id`, [scope.institution, input.item, input.task, input.due, scope.account]);
       if (!row) throw new WorkflowError("Choose equipment of this college and a date from today onward.");
       await audit(client, scope, row.id, "maintenance.scheduled");
@@ -60,5 +60,19 @@ export function completeMaintenance(scope: Scope, raw: unknown) {
       WHERE institution_id=$1 AND id=$2 AND completed_at IS NULL`, [scope.institution, input.service, scope.account, input.outcome, input.note || null]);
     if (!rowCount) throw unavailable();
     await audit(client, scope, input.service, `maintenance.${input.outcome}`);
+    // OP-005: a service that retires the item retires it in the equipment lifecycle too, with the same checks.
+    if (input.outcome === "retired") {
+      const { rows: [m] } = await client.query<{ resource_id: string; task: string; lifecycle: string }>(`SELECT m.resource_id,m.task,r.lifecycle FROM equipment_maintenance m
+        JOIN campus_resource r ON (r.institution_id,r.id)=(m.institution_id,m.resource_id) WHERE m.institution_id=$1 AND m.id=$2 FOR UPDATE OF r`, [scope.institution, input.service]);
+      if (m.lifecycle === "in_service" || m.lifecycle === "under_repair") {
+        const busy = await client.query(`SELECT 1 FROM custody_loan WHERE institution_id=$1 AND resource_id=$2 AND returned_at IS NULL
+          UNION ALL SELECT 1 FROM equipment_request WHERE institution_id=$1 AND resource_id=$2 AND state='approved'`, [scope.institution, m.resource_id]);
+        if (busy.rowCount) throw new WorkflowError("This equipment is on loan or reserved. Record its return or cancel the request before retiring it.");
+        await client.query("UPDATE campus_resource SET lifecycle='retired' WHERE institution_id=$1 AND id=$2", [scope.institution, m.resource_id]);
+        await client.query(`INSERT INTO equipment_lifecycle_change (institution_id,resource_id,from_state,to_state,reason,requested_by) VALUES ($1,$2,$3,'retired',$4,$5)`,
+          [scope.institution, m.resource_id, m.lifecycle, `Retired at service: ${input.note || m.task}`.slice(0, 500), scope.account]);
+        await audit(client, scope, m.resource_id, "equipment.retired");
+      }
+    }
   });
 }

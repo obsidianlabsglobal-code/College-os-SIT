@@ -6,6 +6,8 @@ import { account, scope, workspaceQuery } from "../../lib/scope";
 import { bookings, busyTimes, equipmentMoves, equipmentStatus, holdings, holds, loans, operationChoices, roomUse } from "../../lib/operations";
 import { maintenanceSchedule } from "../../lib/equipment-maintenance";
 import { MaintenanceSchedule } from "./maintenance";
+import { EquipmentRegister, EquipmentRequests } from "./equipment";
+import { equipmentLifecycle, equipmentRequests, requestableEquipment } from "../../lib/equipment";
 
 const stateLabel: Record<string, string> = { requested: "Requested", approved: "Approved", declined: "Declined", cancelled: "Cancelled" };
 
@@ -17,6 +19,7 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
     operationChoices(current), equipmentStatus(current), holds(current)]);
   const moves = admin ? await equipmentMoves(current) : [];
   const maintenance = await maintenanceSchedule(current);
+  const [requestable, equipmentAsks, register] = await Promise.all([requestableEquipment(current), equipmentRequests(current), equipmentLifecycle(current)]);
   const check = params.room && params.date ? { room: params.room, date: params.date } : null;
   const busy = check ? await busyTimes(current, check).catch(() => null) : null;
   const time = new Intl.DateTimeFormat("en-IN", { timeStyle: "short", timeZone: "Asia/Kolkata" });
@@ -111,16 +114,19 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
     {equipment.length > 0 && <section className="panel stack" aria-labelledby="equipment-title">
       <h2 id="equipment-title">Equipment status</h2>
       <ul className="items">{equipment.map(e => <li key={e.id} className="row spread"><span><strong>{e.name}</strong> · {e.location}{e.last_condition ? ` · last returned ${e.last_condition}` : ""}</span>
-        <span className={e.state === "overdue" ? "tag tag-attention" : "tag"}>{e.state === "available" ? "Available" : e.state === "overdue" ? `Overdue since ${e.due_on}` : `On loan until ${e.due_on}`}</span></li>)}</ul>
+        <span className={e.state === "available" || e.state === "on loan" ? "tag" : "tag tag-attention"}>{e.state === "available" ? "Available" : e.state === "overdue" ? `Overdue since ${e.due_on}`
+          : e.state === "on loan" ? `On loan until ${e.due_on}` : e.state === "under repair" ? "Under repair" : e.state === "retired" ? "Retired" : "Disposed"}</span></li>)}</ul>
       {admin && <details><summary>Move equipment</summary>
         <ActionForm action={operationsAction} context={current} operation="move" label="Record new location">
-          <label>Equipment<select name="item" required>{equipment.map(e => <option key={e.id} value={e.id}>{e.name} · {e.location}</option>)}</select></label>
+          <label>Equipment<select name="item" required>{equipment.filter(e => e.state !== "retired" && e.state !== "disposed").map(e => <option key={e.id} value={e.id}>{e.name} · {e.location}</option>)}</select></label>
           <label>New location<input name="location" required maxLength={120} /></label>
           <label>Reason<input name="reason" required maxLength={300} /></label></ActionForm></details>}
       {moves.length > 0 && <div className="stack" role="group" aria-label="Recent moves"><h3>Recent moves</h3>
         <ul className="items">{moves.map(m => <li key={m.id}><strong>{m.item}</strong> · {m.from_location} → {m.to_location}
           <p className="meta">{when.format(m.moved_at)} · {m.moved_by} · {m.reason}</p></li>)}</ul></div>}
     </section>}
+    <EquipmentRequests current={current} items={requestable} requests={equipmentAsks} teachers={choices.teachers} />
+    <EquipmentRegister current={current} items={register} />
     <MaintenanceSchedule rows={maintenance} current={current} />
     {use.length > 0 && <section className="panel stack" aria-labelledby="use-title">
       <h2 id="use-title">Room use · next 7 days</h2>

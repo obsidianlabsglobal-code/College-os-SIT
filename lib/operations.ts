@@ -160,8 +160,15 @@ export function issueLoan(scope: Scope, raw: unknown) {
         AND ended_at IS NULL),'infinity')`, [scope.institution, input.item, input.borrower]);
       if (ahead >= b.copies - out) throw new WorkflowError("This copy is held for a member who asked earlier.");
     } else {
-      const { rowCount } = await client.query("SELECT 1 FROM campus_resource WHERE institution_id=$1 AND id=$2 AND kind='equipment'", [scope.institution, input.item]);
-      if (!rowCount) throw unavailable();
+      const { rows: [item] } = await client.query<{ lifecycle: string }>("SELECT lifecycle FROM campus_resource WHERE institution_id=$1 AND id=$2 AND kind='equipment' FOR SHARE",
+        [scope.institution, input.item]);
+      if (!item) throw unavailable();
+      // OP-005: only equipment in service is lent. OP-003: dates an approved request holds stay free for it.
+      if (item.lifecycle !== "in_service") throw new WorkflowError("This equipment is not in service.");
+      const { rowCount: reserved } = await client.query(`SELECT 1 FROM equipment_request q JOIN institution i ON i.id=q.institution_id
+        WHERE q.institution_id=$1 AND q.resource_id=$2 AND q.state='approved'
+          AND daterange(q.from_on,q.to_on,'[]') && daterange((clock_timestamp() AT TIME ZONE i.timezone)::date,$3::date,'[]')`, [scope.institution, input.item, input.due]);
+      if (reserved) throw new WorkflowError("An approved request holds this equipment on some of these dates.");
     }
     try {
       const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO custody_loan (institution_id,book_id,resource_id,borrower_id,due_on,issued_by)
@@ -190,6 +197,10 @@ export function returnLoan(scope: Scope, raw: unknown) {
       WHERE institution_id=$1 AND id=$2 AND returned_at IS NULL`, [scope.institution, input.loan, scope.account, input.condition]);
     if (!rowCount) throw new WorkflowError("This loan is unavailable or already returned.");
     await audit(client, scope, input.loan, `loan.returned_${input.condition}`);
+    // OP-003: a hand-over from a request closes with the inspected return.
+    const { rows: [request] } = await client.query<{ id: string; revision: number }>(`UPDATE equipment_request SET state='returned',revision=revision+1
+      WHERE institution_id=$1 AND loan_id=$2 AND state='issued' RETURNING id,revision`, [scope.institution, input.loan]);
+    if (request) await audit(client, scope, request.id, `equipment_request.returned_${input.condition}`, request.revision);
   });
 }
 
@@ -292,7 +303,7 @@ export async function roomUse(scope: Scope) {
 export async function operationChoices(scope: Scope) {
   const [rooms, equipment, teachers, people] = await Promise.all([
     db.query<{ id: string; name: string }>("SELECT id,name FROM campus_resource WHERE institution_id=$1 AND kind='room' ORDER BY name", [scope.institution]),
-    scope.role === "admin" ? db.query<{ id: string; name: string }>("SELECT id,name FROM campus_resource WHERE institution_id=$1 AND kind='equipment' ORDER BY name", [scope.institution]) : { rows: [] },
+    scope.role === "admin" ? db.query<{ id: string; name: string }>("SELECT id,name FROM campus_resource WHERE institution_id=$1 AND kind='equipment' AND lifecycle='in_service' ORDER BY name", [scope.institution]) : { rows: [] },
     db.query<{ id: string; name: string }>(`SELECT DISTINCT u.id,u.name FROM membership m JOIN "user" u ON u.id=m.account_id
       WHERE m.institution_id=$1 AND m.role='faculty' AND m.ended_at IS NULL ORDER BY u.name`, [scope.institution]),
     scope.role === "admin" ? db.query<{ id: string; name: string }>(`SELECT DISTINCT u.id,u.name FROM membership m JOIN "user" u ON u.id=m.account_id
@@ -301,13 +312,14 @@ export async function operationChoices(scope: Scope) {
   return { rooms: rooms.rows, equipment: equipment.rows, teachers: teachers.rows, people: people.rows };
 }
 
-export type EquipmentStatus = { id: string; name: string; location: string; state: "available" | "on loan" | "overdue"; due_on: string | null; last_condition: string | null };
+export type EquipmentStatus = { id: string; name: string; location: string; state: "available" | "on loan" | "overdue" | "under repair" | "retired" | "disposed";
+  due_on: string | null; last_condition: string | null };
 /** DH-019: equipment and whether it is free, on loan or overdue, with its last returned condition. The office also sees who
  * holds it on the loans list; department heads see status only. */
 export async function equipmentStatus(scope: Scope) {
   if (scope.role !== "admin" && scope.role !== "hod") return [];
   return (await db.query<EquipmentStatus>(`SELECT r.id,r.name,r.location,
-      CASE WHEN l.id IS NULL THEN 'available' WHEN l.due_on < (now() AT TIME ZONE 'Asia/Kolkata')::date THEN 'overdue' ELSE 'on loan' END AS state,
+      CASE WHEN l.id IS NULL AND r.lifecycle<>'in_service' THEN replace(r.lifecycle,'_',' ') WHEN l.id IS NULL THEN 'available' WHEN l.due_on < (now() AT TIME ZONE 'Asia/Kolkata')::date THEN 'overdue' ELSE 'on loan' END AS state,
       to_char(l.due_on,'YYYY-MM-DD') AS due_on,
       (SELECT x.condition FROM custody_loan x WHERE (x.institution_id,x.resource_id)=(r.institution_id,r.id) AND x.returned_at IS NOT NULL ORDER BY x.returned_at DESC LIMIT 1) AS last_condition
     FROM campus_resource r LEFT JOIN custody_loan l ON (l.institution_id,l.resource_id)=(r.institution_id,r.id) AND l.returned_at IS NULL
@@ -321,9 +333,10 @@ export function moveEquipment(scope: Scope, raw: unknown) {
   const input = z.object({ item: z.uuid(), location: z.string().trim().min(1).max(120), reason: z.string().trim().min(1).max(300) }).parse(raw);
   return transaction(async client => {
     await requireAdmin(client, scope);
-    const { rows: [r] } = await client.query<{ location: string }>("SELECT location FROM campus_resource WHERE institution_id=$1 AND id=$2 AND kind='equipment' FOR UPDATE",
+    const { rows: [r] } = await client.query<{ location: string; lifecycle: string }>("SELECT location,lifecycle FROM campus_resource WHERE institution_id=$1 AND id=$2 AND kind='equipment' FOR UPDATE",
       [scope.institution, input.item]);
     if (!r) throw unavailable();
+    if (r.lifecycle === "retired" || r.lifecycle === "disposed") throw new WorkflowError("Retired or disposed equipment cannot be moved.");
     if (r.location === input.location) throw new WorkflowError("It is already there.");
     try {
       await client.query("UPDATE campus_resource SET location=$3 WHERE institution_id=$1 AND id=$2", [scope.institution, input.item, input.location]);
