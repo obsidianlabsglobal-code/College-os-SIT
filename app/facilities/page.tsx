@@ -4,6 +4,8 @@ import { ActionForm } from "../forms";
 import { operationsAction } from "../actions/operations";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { bookings, busyTimes, equipmentStatus, holdings, loans, operationChoices, roomUse } from "../../lib/operations";
+import { maintenanceSchedule } from "../../lib/equipment-maintenance";
+import { MaintenanceSchedule } from "./maintenance";
 
 const stateLabel: Record<string, string> = { requested: "Requested", approved: "Approved", declined: "Declined", cancelled: "Cancelled" };
 
@@ -13,6 +15,7 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
   const admin = current.role === "admin";
   const [booked, books, myLoans, use, choices, equipment] = await Promise.all([bookings(current), holdings(current, params.q ?? ""), loans(current), roomUse(current),
     operationChoices(current), equipmentStatus(current)]);
+  const maintenance = await maintenanceSchedule(current);
   const check = params.room && params.date ? { room: params.room, date: params.date } : null;
   const busy = check ? await busyTimes(current, check).catch(() => null) : null;
   const time = new Intl.DateTimeFormat("en-IN", { timeStyle: "short", timeZone: "Asia/Kolkata" });
@@ -95,6 +98,7 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
       <ul className="items">{equipment.map(e => <li key={e.id} className="row spread"><span><strong>{e.name}</strong> · {e.location}{e.last_condition ? ` · last returned ${e.last_condition}` : ""}</span>
         <span className={e.state === "overdue" ? "tag tag-attention" : "tag"}>{e.state === "available" ? "Available" : e.state === "overdue" ? `Overdue since ${e.due_on}` : `On loan until ${e.due_on}`}</span></li>)}</ul>
     </section>}
+    <MaintenanceSchedule rows={maintenance} current={current} />
     {use.length > 0 && <section className="panel stack" aria-labelledby="use-title">
       <h2 id="use-title">Room use · next 7 days</h2>
       <table className="standings"><thead><tr><th scope="col">Room</th><th scope="col">Class h</th><th scope="col">Booked h</th><th scope="col">Waiting</th></tr></thead>

@@ -71,3 +71,9 @@ Pilot access (cc/pilot-access, migration 070):
 - **Consent:** an institution can require the versioned privacy notice before any workspace page. The office sees who has not accepted.
 
 Bus stops belong to transport: student sign-up does not collect or store a stop (migration 071 removes the columns). dot/transport owns each student's route and stop (TR-001, TR-003), and QR boarding checks only that record. For two weeks after approval, a student's home shows "Pick your bus stop", which links to Transport once `app/transport/page.tsx` exists and says "coming soon" until then. The privacy notice still lists the stop, because transport collects it.
+
+HOD and leadership authority (cc/batch-b, migrations 112–115):
+- **Improvement milestones (LE-010):** the action's creator or owner adds dated milestones between today and the action's due date while it is open; only the owner marks one met. LE-011 measures count milestones met, met on time and overdue.
+- **Equipment maintenance (DH-019):** only the office schedules a service (one open per item) and records its result. Department heads read the schedule; it shows no borrower names.
+- **Accreditation evidence (DH-024, LE-017):** an HOD cites one approved or verified record of their own department (course outcome, development record, research project, completed improvement action); the office may cite any department's. Only the principal decides, never on an item they submitted, and approval needs the cited record to be approved still. Each read re-checks the cited record, so if it changes later the page shows that. Depends on the outcome (DH-012), faculty-record (DH-016/DH-017) and improvement (DH-025) approval flows.
+- **Industry partnerships (LE-013):** the office records an agreement and the principal approves or returns it. On approved agreements only, the office assigns dated commitments to current staff, and only the named person closes theirs.

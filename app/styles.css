@@ -333,3 +333,5 @@ a.stat-tile:hover { box-shadow: var(--elevation-raised); text-decoration: none; 
 /* Cards on phones, a real table on laptops: render both, show one. display:none keeps the hidden one out of the accessibility tree. */
 .only-laptop { display: none; }
 @media (min-width: 55rem) { .only-laptop { display: block; } .only-phone { display: none; } }
+/* 44 px disclosure targets for inline add forms (LE-010, DH-019). */
+summary.touch { min-height: 44px; padding-block: .6rem; cursor: pointer; }
