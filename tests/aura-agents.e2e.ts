@@ -99,6 +99,7 @@ test("a student confirms a prepared service request and can open it", async ({ b
     await draft.fill(`Academic records: ${marker}, sealed`);
     await page.getByRole("button", { name: "Confirm and save" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("link", { name: "Open what was saved" })).toBeVisible({ timeout: 15000 });  // the save has finished
     await page.reload();
     await expect(page.getByText("Saved", { exact: true }).first()).toBeVisible();
     await page.getByRole("link", { name: "Open what was saved" }).click();

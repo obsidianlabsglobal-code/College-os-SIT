@@ -59,7 +59,7 @@ test("a student requests a supervised lab slot the office approves, and borrows 
     await page.getByText("Issue a book or equipment").click();
     await page.getByLabel("Item").selectOption({ label: `Book · Microelectronics ${tag}` });
     await page.getByLabel("Borrower").selectOption({ label: "Asha Sen" });
-    await page.getByLabel("Due").fill(nextWeek);
+    await page.getByLabel("Due", { exact: true }).fill(nextWeek);
     await page.getByRole("button", { name: "Issue loan" }).click();
     await expect(page.getByRole("article", { name: `Microelectronics ${tag} · Asha Sen` })).toContainText(`Due ${nextWeek}`);
 
