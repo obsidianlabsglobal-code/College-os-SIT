@@ -1,3 +1,5 @@
+import { ApplicationMaterials } from "./application-materials";
+import { myApplicationMaterials } from "../../lib/application-materials";
 import { ResumeEditor } from "./resume-editor";
 import { savedResumeDraft } from "../../lib/resume-draft";
 import { Credentials } from "./credentials";
@@ -18,7 +20,7 @@ export default async function Careers({ searchParams }: { searchParams: Promise<
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
   if (!["student", "admin", "principal"].includes(current.role)) notFound();
-  const [mine, applicants, outcomes, resume, savedResume] = await Promise.all([myApplications(current), placementApplicants(current), placementOutcomes(current), resumeDraft(current), savedResumeDraft(current)]);
+  const [mine, applicants, outcomes, resume, savedResume, materials] = await Promise.all([myApplications(current), placementApplicants(current), placementOutcomes(current), resumeDraft(current), savedResumeDraft(current), myApplicationMaterials(current)]);
   return <Chrome user={user} current={current} section="/careers">
     <PageHeader title="Careers" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }}
       context={current.role === "student" ? "Track listings you saved from Opportunities. For outside listings, apply at the official source; placement drives are decided by the office."
@@ -38,6 +40,7 @@ export default async function Careers({ searchParams }: { searchParams: Promise<
         {a.state === "saved" && <ActionForm action={careersAction} context={current} operation="draft" label="Save draft" secondary>
           <input type="hidden" name="listing" value={a.listing_id} />
           <label>Statement<textarea name="statement" maxLength={3000} defaultValue={a.statement} /></label></ActionForm>}
+        <ApplicationMaterials actor={current} listing={a.listing_id} items={materials.filter(item=>item.listing_id===a.listing_id)} editable={a.state==="saved"} />
         {a.state === "saved" && a.open && a.eligible && <details><summary>Mark as submitted</summary>
           <ActionForm action={careersAction} context={current} operation="submit" label="Submit application">
             <input type="hidden" name="listing" value={a.listing_id} />
