@@ -344,3 +344,18 @@ summary.touch { min-height: 44px; padding-block: .6rem; cursor: pointer; }
 /* Innovation lab comparison: cards on phones, the table on laptops. */
 .experiment-cards { list-style: none; margin: 0; padding: 0; }
 @media (min-width: 55rem) { .experiment-cards { display: none; } }
+/* ID-015 queue/detail: phones show the list, then the chosen item on its own with a way back; at 1100 px and wider the
+   list and the chosen item sit side by side. The choice is kept in the address (?item=). */
+.queue-detail { display: grid; gap: var(--space-4); align-items: start; min-width: 0; }
+.queue-detail-list { display: none; }
+.queue-detail-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.queue-detail-link { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); min-height: 44px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
+.queue-detail-link:hover { background: var(--lilac); }
+.queue-detail-link[aria-current="true"] { background: var(--lilac); color: var(--accent-text); font-weight: 700; }
+.queue-detail-back { display: inline-flex; align-items: center; min-height: 44px; }
+.queue-open { display: inline-flex; align-items: center; min-height: 44px; }
+@media (min-width: 68.75rem) {
+  .queue-detail { grid-template-columns: minmax(16rem, 1fr) minmax(0, 2fr); }
+  .queue-detail-list { display: grid; max-height: calc(100vh - 8rem); overflow-y: auto; }
+  .queue-detail-back { display: none; }
+}

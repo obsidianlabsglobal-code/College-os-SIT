@@ -8,6 +8,7 @@ import { cookies } from "next/headers";
 import { Chrome, roleLabels, transportBuilt } from "./chrome";
 import Link from "next/link";
 import { myJoinRequests, recentlyApproved } from "../lib/student-admission";
+import { mySuspensions } from "../lib/lifecycle";
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string }> }) {
   const user = await account();
@@ -32,10 +33,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
   }
 
   if (!current) {
-    const requests = await myJoinRequests(user);
+    const [requests, held] = await Promise.all([myJoinRequests(user), mySuspensions(user.id)]);
+    const day = (iso: string) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
     return <Chrome user={user} current={null}>
       <section className="panel stack" aria-labelledby="no-workspace">
         <h1 id="no-workspace">No workspace yet</h1>
+        {held.map(h => <p key={h.institution}>Your access to {h.institution} is suspended{h.until ? ` until ${day(h.until)}` : ""}. Ask the college office if you think this is a mistake.</p>)}
         {requests.length ? <ul className="items">{requests.map(r => <li key={r.id}>{r.institution} · {r.section} · {r.state === "pending" ? "Waiting for your teacher's approval" : r.state === "approved" ? "Approved" : `Not approved: ${r.reason}`}</li>)}</ul>
           : <p>Your account is not part of a college workspace yet. Students: open the join link your college shared. Teachers: ask the office to add you.</p>}
       </section>

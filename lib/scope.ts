@@ -3,6 +3,7 @@ import { redirect, notFound } from "next/navigation";
 import { z } from "zod";
 import { auth } from "./auth";
 import { db } from "./db";
+import { notSuspendedSql } from "./suspension-sql";
 
 export type Role = "student" | "faculty" | "hod" | "admin" | "principal" | "transport" | "driver";
 export type Scope = { institution: string; account: string; role: Role };
@@ -17,7 +18,7 @@ export async function workspaces(accountId: string) {
   const { rows } = await db.query<{ id: string; name: string; role: Role; timezone: string }>(
     `SELECT DISTINCT i.id,i.name,i.timezone,m.role FROM membership m
      JOIN institution i ON i.id=m.institution_id
-     WHERE account_id=$1 AND ended_at IS NULL ORDER BY i.name,m.role`, [accountId],
+     WHERE account_id=$1 AND ended_at IS NULL AND ${notSuspendedSql("m.institution_id", "m.account_id")} ORDER BY i.name,m.role`, [accountId],
   );
   return rows;
 }

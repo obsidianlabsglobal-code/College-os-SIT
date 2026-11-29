@@ -78,3 +78,79 @@ export async function runScheduledEnds(pool: Pool = db) {
   }
   return ended;
 }
+
+// ---- ID-009: temporary suspension ----
+// The office suspends a member's access in its own institution with a reason and an optional end date, and reinstates
+// it. Memberships, rosters, grants and records are kept; lib/scope.ts withholds the institution's workspaces while the
+// suspension stands, so the person's existing sessions stop working there at once. Audited as the admin. The worker
+// lifts a suspension whose end date has come (India time) and records lifted_at only.
+const suspendInput = z.discriminatedUnion("operation", [
+  z.object({ operation: z.literal("suspend"), account: z.string().min(1).max(100), reason: z.string().trim().min(1, "Give a reason.").max(300),
+    until: z.union([z.literal(""), z.iso.date()]).optional() }),
+  z.object({ operation: z.literal("reinstate"), account: z.string().min(1).max(100) }),
+]);
+
+export async function changeSuspension(scope: Scope, raw: unknown) {
+  const x = suspendInput.parse(raw);
+  if (scope.role !== "admin") throw unavailable();
+  if (x.account === scope.account) throw new WorkflowError("You cannot suspend or reinstate your own access.");
+  return transaction(async client => {
+    // The acting admin must hold a current, unsuspended admin post here.
+    const { rowCount } = await client.query(`SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='admin' AND m.ended_at IS NULL
+      AND NOT EXISTS (SELECT 1 FROM account_suspension s WHERE s.institution_id=m.institution_id AND s.account_id=m.account_id AND s.lifted_at IS NULL) FOR SHARE`,
+      [scope.institution, scope.account]);
+    if (!rowCount) throw unavailable();
+    if (x.operation === "reinstate") {
+      const { rowCount: n } = await client.query(`UPDATE account_suspension SET lifted_at=clock_timestamp(),lifted_by=$3
+        WHERE institution_id=$1 AND account_id=$2 AND lifted_at IS NULL`, [scope.institution, x.account, scope.account]);
+      if (!n) throw new WorkflowError("This person's access is not suspended.");
+      await audit(client, scope, scope.institution, "account.reinstated", undefined, x.account);
+      return;
+    }
+    const { rows: [who] } = await client.query<{ admin: boolean }>(`SELECT bool_or(role='admin') AS admin FROM membership
+      WHERE institution_id=$1 AND account_id=$2 AND ended_at IS NULL HAVING count(*) > 0`, [scope.institution, x.account]);
+    if (!who) throw new WorkflowError("This person holds no current post here.");
+    if (who.admin) {
+      // Never leave the institution without an administrator who can act.
+      const { rows: [{ others }] } = await client.query<{ others: number }>(`SELECT count(DISTINCT m.account_id)::int AS others FROM membership m
+        WHERE m.institution_id=$1 AND m.role='admin' AND m.ended_at IS NULL AND m.account_id<>$2
+          AND NOT EXISTS (SELECT 1 FROM account_suspension s WHERE s.institution_id=m.institution_id AND s.account_id=m.account_id AND s.lifted_at IS NULL)`,
+        [scope.institution, x.account]);
+      if (others < 1) throw new WorkflowError("This is the last active administrator. Add another administrator first.");
+    }
+    const until = x.until || null;
+    if (until) {
+      const { rows: [{ future }] } = await client.query<{ future: boolean }>(`SELECT $1::date > ${today} AS future`, [until]);
+      if (!future) throw new WorkflowError("Choose an end date after today, or leave it empty to suspend until you reinstate.");
+    }
+    const { rowCount: n } = await client.query(`INSERT INTO account_suspension (institution_id,account_id,reason,until,suspended_by)
+      VALUES ($1,$2,$3,$4::date,$5) ON CONFLICT (institution_id,account_id) WHERE lifted_at IS NULL DO NOTHING`,
+      [scope.institution, x.account, x.reason, until, scope.account]);
+    if (!n) throw new WorkflowError("This person's access is already suspended.");
+    await audit(client, scope, scope.institution, "account.suspended", undefined, x.account);
+  });
+}
+
+export type Suspension = { account_id: string; name: string; reason: string; until: string | null; suspended_at: Date; lifted_at: Date | null; by: string };
+
+/** Office: current suspensions, and those lifted in the last 30 days. */
+export async function suspensions(scope: Scope) {
+  if (scope.role !== "admin") return [];
+  return (await db.query<Suspension>(`SELECT s.account_id,u.name,s.reason,to_char(s.until,'YYYY-MM-DD') AS until,s.suspended_at,s.lifted_at,b.name AS by
+    FROM account_suspension s JOIN "user" u ON u.id=s.account_id JOIN "user" b ON b.id=s.suspended_by
+    WHERE s.institution_id=$1 AND EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL)
+      AND (s.lifted_at IS NULL OR s.lifted_at > now() - interval '30 days')
+    ORDER BY s.lifted_at IS NOT NULL,s.suspended_at DESC LIMIT 100`, [scope.institution, scope.account])).rows;
+}
+
+/** Worker: lift suspensions whose end date has come. Records lifted_at only (lifted_by stays empty: the worker lifted it). */
+export async function runSuspensionLifts(pool: Pool = db) {
+  return (await pool.query(`UPDATE account_suspension SET lifted_at=clock_timestamp()
+    WHERE lifted_at IS NULL AND until IS NOT NULL AND until <= ${today}`)).rowCount ?? 0;
+}
+
+/** The signed-in person's own current suspensions, so an empty home page can say why a college is missing. */
+export async function mySuspensions(accountId: string) {
+  return (await db.query<{ institution: string; until: string | null }>(`SELECT i.name AS institution,to_char(s.until,'YYYY-MM-DD') AS until
+    FROM account_suspension s JOIN institution i ON i.id=s.institution_id WHERE s.account_id=$1 AND s.lifted_at IS NULL ORDER BY i.name`, [accountId])).rows;
+}
