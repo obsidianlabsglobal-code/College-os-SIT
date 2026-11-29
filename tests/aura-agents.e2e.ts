@@ -48,7 +48,8 @@ for (const role of ["student", "faculty", "hod"] as const) {
         for (const field of agent.fields.filter(item => item.required || item.example !== undefined)) {
           // Labels can carry help text, so the control is found by its field name.
           const control = page.locator(`form [name="${field.name}"]`);
-          if (field.kind === "select") {
+          if (field.example !== undefined && field.kind === "select") await control.selectOption(field.example);
+          else if (field.kind === "select") {
             const values = await control.locator("option").evaluateAll(options => options.map(option => (option as HTMLOptionElement).value).filter(Boolean));
             if (values.length) await control.selectOption(values[0]);
           } else if (field.example !== undefined) await control.fill(field.example);

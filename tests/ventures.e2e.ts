@@ -17,13 +17,19 @@ async function open(browser: Browser, baseURL: string | undefined, alias: string
   await page.goto(`/ventures?institution=${f.institution}&role=${role}`);
   return page;
 }
-// Each form keeps its own "Saved." status, so wait on the status of the form that holds the button.
+// Each form keeps its own "Saved." status, so wait on the status of the form that holds the button. A step that moves
+// the record on (start a review, record a decision, file) removes its own form; then the state the later steps check is
+// the result, and an error would have kept the form on the page with its message.
 const form = (scope: Locator, button: string) => scope.locator("form").filter({ has: scope.page().getByRole("button", { name: button, exact: true }) });
 async function save(scope: Locator, button: string, confirm?: string) {
   const target = form(scope, button);
   await target.getByRole("button", { name: button, exact: true }).click();
   if (confirm) await scope.page().getByRole("dialog").getByRole("button", { name: confirm, exact: true }).click();
-  await expect(target.getByRole("status")).toHaveText("Saved.");
+  await expect(async () => {
+    if (await target.count() === 0) return;
+    await expect(target.getByRole("alert")).toHaveCount(0, { timeout: 250 });
+    await expect(target.getByRole("status")).toHaveText("Saved.", { timeout: 250 });
+  }).toPass({ timeout: 8_000 });
 }
 async function noOverflow(page: Page) {
   for (const width of [390, 1366]) {

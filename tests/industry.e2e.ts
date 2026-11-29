@@ -83,7 +83,7 @@ test("industry briefs, alumni pairings and a consented collaboration from phone 
 
     // CR-027: the office proposes a collaboration; protected kinds are not offered.
     const collabs = page.getByRole("region", { name: "Industry collaborations" });
-    await collabs.getByText("Propose a collaboration").click();
+    await collabs.getByText("Propose a collaboration", { exact: true }).click();
     await collabs.locator("select[name=partner]").selectOption({ label: partner });
     await collabs.getByLabel("Title").fill(collab);
     await collabs.getByLabel("Scope").fill("Students test fictional meter alarms on campus.");

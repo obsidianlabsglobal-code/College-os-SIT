@@ -74,7 +74,7 @@ test("a team member sends an output, records an experiment and a verified contri
     await review.getByLabel("Decision").selectOption("accept");
     await review.getByRole("button", { name: "Record review" }).click();
     // The review form closes after the decision; the output now shows it.
-    await expect(review.locator(".tag", { hasText: "Accepted" })).toBeVisible();
+    await expect(review.locator(".tag").getByText("Accepted", { exact: true })).toBeVisible();
     await teacher.reload();
     const experiment = teacher.getByRole("article", { name: "Fictional turbidity test " + tag });
     await experiment.getByText("Edit as a new revision").click();
@@ -91,7 +91,7 @@ test("a team member sends an output, records an experiment and a verified contri
     const verify = teacher.getByRole("article", { name: contribution });
     await verify.getByLabel("Decision").selectOption("verify");
     await verify.getByRole("button", { name: "Record review" }).click();
-    await expect(verify.locator(".tag", { hasText: "Verified" })).toBeVisible();
+    await expect(verify.locator(".tag").getByText("Verified", { exact: true })).toBeVisible();
 
     // Student: the verified contribution is in the portfolio; withdrawing consent removes it.
     await open(student, "student", "/profile");

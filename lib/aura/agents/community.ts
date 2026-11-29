@@ -101,6 +101,17 @@ async function eventOptions(scope: Scope): Promise<FieldOption[]> {
 }
 
 const clubField: AgentField = { name: "club", label: "Club", type: "select", required: true, options: clubOptions, hint: "Clubs where you are a lead or officer." };
+/** Clubs the caller runs with an upcoming event listed first, in the same order as the event choices, so the first club and first event match. */
+async function eventClubOptions(scope: Scope): Promise<FieldOption[]> {
+  const clubs = await officerClubs(scope);
+  const busy = new Set<string>();
+  for (const club of clubs.slice(0, 10)) {
+    const view = await clubView(scope, club.id);
+    if (view?.officer && upcoming(view.events).length) busy.add(club.id);
+  }
+  return [...clubs.filter(club => busy.has(club.id)), ...clubs.filter(club => !busy.has(club.id))].map(club => ({ value: club.id, label: club.name }));
+}
+const eventClubField: AgentField = { ...clubField, options: eventClubOptions };
 const eventField = (required = true): AgentField => ({ name: "event", label: "Event", type: "select", required, options: eventOptions, hint: "An upcoming event of the chosen club." });
 
 async function officerOnly(scope: Scope, input: { club: string }) {
@@ -158,7 +169,9 @@ export const clubProposal = defineAgent<ProposalInput>({
     { name: "template", label: "Template", type: "select",
       options: async () => (await catalogOptions()).templates.map(item => ({ value: item.id, label: item.label })), hint: "Optional. It must belong to the category." },
     { name: "audience", label: "Who can join", type: "select", required: true,
-      options: [{ value: "students", label: "Students" }, { value: "faculty", label: "Faculty" }, { value: "campus", label: "Students and faculty" }] },
+      // Only audiences that include the organizer, who must be able to lead the club.
+      options: async scope => ([{ value: "students", label: "Students" }, { value: "faculty", label: "Faculty" }, { value: "campus", label: "Students and faculty" }] as const)
+        .filter(option => eligible(option.value, scope.role)).map(option => ({ ...option })) },
     { name: "joining", label: "Joining policy", type: "select", required: true,
       options: [{ value: "open", label: "Open joining" }, { value: "approval", label: "Officer approval" }, { value: "invitation", label: "Invitation only" }] },
     { name: "rules", label: "Club rules", type: "textarea", max: 4000, hint: "Optional. Leave empty to start from a standard set you can edit later." },
@@ -397,7 +410,7 @@ export const eventPromotion = defineAgent<PromoInput>({
   id: "aura.community.event-promotion", registryId: "AGCM-004", area: "community", version: 1,
   label: "Draft an event announcement",
   description: "Build an announcement from an event's own record for you to post as a club notice yourself. AURA posts nothing.",
-  roles, generation: "deterministic", input: promoInput, fields: [clubField, eventField()],
+  roles, generation: "deterministic", input: promoInput, fields: [eventClubField, eventField()],
   tools: [readClub], maxToolCalls: 1, authorize: officerOnly,
   async prepare({ call, query }, input) {
     const view = await officerView(call, input.club);
@@ -457,7 +470,7 @@ export const volunteerShifts = defineAgent<ShiftInput>({
   label: "Plan volunteer shifts",
   description: "Split an event into shifts and spread the club's active members across them evenly. Nobody is assigned or told until you share the plan.",
   roles, generation: "deterministic", input: shiftInput,
-  fields: [clubField, eventField(),
+  fields: [eventClubField, eventField(),
     { name: "minutes", label: "Shift length in minutes", type: "number", required: true, min: 15, max: 480, example: "60" },
     { name: "perShift", label: "Volunteers per shift", type: "number", required: true, min: 1, max: 20 },
     { name: "setup", label: "Setup time before the start, in minutes", type: "number", min: 0, max: 180, hint: "Optional." }],
@@ -516,7 +529,7 @@ export const budgetProposal = defineAgent<BudgetInput>({
   description: "Total the items you list by category, with a contingency and a cost per attendee. It is an estimate only; no money is requested or moved.",
   roles, generation: "deterministic", input: budgetInput,
   fields: [clubField, eventField(false),
-    { name: "items", label: "Budget items", type: "textarea", required: true, max: 3000, hint: "One per line: item; category; quantity; unit cost in rupees." },
+    { name: "items", label: "Budget items", type: "textarea", required: true, max: 3000, hint: "One per line: item; category; quantity; unit cost in rupees.", example: "Banner; Publicity; 2; 450\nSnacks; Food; 40; 30" },
     { name: "contingency", label: "Contingency percent", type: "number", min: 0, max: 50, hint: "Optional, 10 if left empty." },
     { name: "attendees", label: "Expected attendees", type: "number", min: 1, max: 10000, hint: "Optional. The event's capacity is used if you leave it empty." }],
   tools: [readClub], maxToolCalls: 1, authorize: officerOnly,
@@ -564,7 +577,7 @@ export const sponsorshipOutreach = defineAgent<SponsorInput>({
   label: "Draft a sponsorship letter",
   description: "Draft an outreach letter from the club's and the event's own records. Nothing is sent; outreach needs separate approval from the college.",
   roles, generation: "deterministic", input: sponsorInput,
-  fields: [clubField, eventField(),
+  fields: [eventClubField, eventField(),
     { name: "sponsor", label: "Organisation to approach", type: "text", required: true, max: 120 },
     { name: "offer", label: "What the club offers", type: "textarea", max: 500, hint: "Optional, for example a stall or a logo on banners." },
     { name: "amount", label: "Support sought in rupees", type: "number", min: 1, max: 10000000, hint: "Optional." }],

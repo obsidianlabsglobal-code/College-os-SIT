@@ -257,8 +257,13 @@ export const tournamentPlanner = defineAgent({
     legs: z.enum(["1", "2"]).default("1"),
     start: localDate.optional(),
     gap: count(1, 14).default(7),
+    organiser: z.enum(["office", "coach"]).optional(),
   }).strict().refine(value => !!value.tournament !== !!value.teams, { message: "Choose a tournament or type the teams, not both." }),
   fields: [
+    // Offered only to the sports office and to team coaches, so others see that there is nothing to prepare; the save path still checks.
+    { name: "organiser", label: "Preparing as", type: "select", required: true, options: async scope => scope.role === "admin"
+      ? [{ value: "office", label: "The sports office" }]
+      : (await sportsOverview(scope)).teams.some(team => team.coach_id === scope.account) ? [{ value: "coach", label: "A team coach" }] : [] },
     { name: "tournament", label: "Tournament", type: "select", hint: "Uses the teams entered in it.", options: async scope =>
       (await sportsOverview(scope)).tournaments.map(t => ({ value: t.id, label: `${t.name} (${t.sport})` })) },
     { name: "teams", label: "Or type the teams", type: "textarea", max: 1200, hint: "One team per line, 2 to 20 teams.", example: "Team A\nTeam B\nTeam C\nTeam D" },
@@ -596,7 +601,11 @@ export const leadershipHandover = defineAgent({
   description: "Prepare handover notes for the incoming club lead: who holds which role, open tasks, upcoming events, current notices and the club rules.",
   roles: ["student", "faculty"], generation: "deterministic",
   input: z.object({ club: z.uuid(), incoming: optionalText(100), notes: optionalText(1000) }).strict(),
-  fields: [{ ...clubField, hint: "A club where you are the current lead." },
+  fields: [{ ...clubField, hint: "A club where you are the current lead.", options: async scope => {
+    const led: FieldOption[] = [];
+    for (const club of await officerClubs(scope)) if ((await clubView(scope, club.id))?.lead) led.push({ value: club.id, label: club.name });
+    return led;
+  } },
     { name: "incoming", label: "Incoming lead's name", type: "text", max: 100, hint: "Optional, used in the heading." },
     { name: "notes", label: "Anything else to pass on", type: "textarea", max: 1000 }],
   tools: [readClub, readClubTasks, readNotices], maxToolCalls: 3,

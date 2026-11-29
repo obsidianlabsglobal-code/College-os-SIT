@@ -56,7 +56,7 @@ test("a student asks about course materials, reads the teacher's explanation and
     await page.reload();
     await expect(page.getByRole("region", { name: "Your kept questions" }).getByText("What happens with a null pointer?")).toBeVisible();
 
-    await page.getByLabel("Explain a concept").fill("null pointer");
+    await page.getByRole("textbox", { name: "Explain a concept" }).fill("null pointer");
     await page.getByRole("button", { name: "Explain", exact: true }).click();
     await expect(page.getByRole("article", { name: `Teacher's explanation: ${tag} null pointer` })).toBeVisible();
     await expect(page.getByText("A null pointer holds no address.").first()).toBeVisible();
