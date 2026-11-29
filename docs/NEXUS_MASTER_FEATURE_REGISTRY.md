@@ -515,7 +515,7 @@ Authenticated user and accountable tool owners. Route task from session → scop
 | AI-017 | Institutional Knowledge Assistant | Explain enrollment-letter process from approved source and offer scoped next action. | Tested (local, no model) | lib/aura/ask.ts, app/aura/ask; tests/ask-aura.test.ts, tests/ask-aura.e2e.ts |
 | AI-018 | Faculty Workflow Assistant | Prepare editable course assignment draft under current faculty authority. | Proposed | F |
 | AI-019 | Policy and prompt versioning | Pin tool, prompt, model and source policy versions per run. | Proposed | F |
-| AI-020 | Approval activity and retry | Inspect failed and pending work, with safe cancellation and retry where supported. | Proposed | F |
+| AI-020 | Approval activity and retry | Inspect failed and pending work, with safe cancellation and retry where supported. | Tested (attention summary of open, closed and failed work; cancel and one-time retry of expired or cancelled event previews; failed chat requests are retried by asking again) | db/124, lib/aura/tasks.ts retryEventPlan and auraAttention, app/aura; tests/aura-retry.test.ts, tests/aura-retry.e2e.ts |
 
 ## AURA catalog · student and personal
 
