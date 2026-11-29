@@ -147,6 +147,7 @@ export async function createRequest(current: Scope, description: string) {
       [current.institution,current.account,description],
     );
     await audit(client,current,request.id,"service_request.submitted");
+    return request.id;
   });
 }
 
