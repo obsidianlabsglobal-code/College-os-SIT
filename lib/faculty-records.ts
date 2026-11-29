@@ -32,7 +32,7 @@ export async function developmentRecords(scope: Scope) {
 }
 
 const devInput = z.object({ department: z.uuid(), title: z.string().trim().min(1).max(160), completed: z.iso.date(),
-  hours: z.coerce.number().positive().max(500), evidence: z.string().trim().min(1).max(1000) });
+  hours: z.coerce.number().positive().max(500), evidence: z.string().trim().min(1).max(1000), plan: z.uuid().optional() });
 export function addDevelopmentRecord(scope: Scope, raw: unknown) {
   const input = devInput.parse(raw);
   if (scope.role !== "faculty") throw unavailable();
@@ -42,9 +42,56 @@ export function addDevelopmentRecord(scope: Scope, raw: unknown) {
         AND $5::date <= (clock_timestamp() AT TIME ZONE i.timezone)::date RETURNING id`,
     [scope.institution, scope.account, input.department, input.title, input.completed, input.hours, input.evidence]);
     if (!row) throw new WorkflowError("Choose a department you teach in and a completion date that has passed.");
+    if (input.plan) {
+      const { rowCount } = await client.query(`UPDATE development_plan SET record_id=$4 WHERE institution_id=$1 AND id=$3 AND faculty_id=$2
+        AND record_id IS NULL AND dropped_at IS NULL`, [scope.institution, scope.account, input.plan, row.id]);
+      if (!rowCount) throw new WorkflowError("That plan is not open any more. Refresh and try again.");
+    }
     await audit(client, scope, row.id, "development.recorded");
     return row.id;
   });
+}
+
+// FC-025: plans ahead of the record. Recording with a plan marks that plan done.
+const planInput = z.discriminatedUnion("operation", [
+  z.object({ operation: z.literal("plan"), department: z.uuid(), title: z.string().trim().min(1).max(160), target: z.iso.date(),
+    hours: z.coerce.number().positive().max(500) }),
+  z.object({ operation: z.literal("drop"), plan: z.uuid() }),
+]);
+export async function changeDevelopmentPlan(scope: Scope, raw: unknown) {
+  const input = planInput.parse(raw);
+  if (scope.role !== "faculty") throw unavailable();
+  return transaction(async client => {
+    let id: string;
+    if (input.operation === "plan") {
+      const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO development_plan (institution_id,faculty_id,department_id,title,target_on,hours)
+        SELECT $1,$2,$3,$4,$5,$6 FROM institution i WHERE i.id=$1 AND $3::uuid IN (${teachesIn})
+          AND $5::date > (clock_timestamp() AT TIME ZONE i.timezone)::date RETURNING id`,
+        [scope.institution, scope.account, input.department, input.title, input.target, input.hours]);
+      if (!row) throw new WorkflowError("Choose a department you teach in and a future target date.");
+      id = row.id;
+    } else {
+      const { rowCount } = await client.query(`UPDATE development_plan SET dropped_at=clock_timestamp() WHERE institution_id=$1 AND id=$3 AND faculty_id=$2
+        AND record_id IS NULL AND dropped_at IS NULL AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='faculty' AND m.ended_at IS NULL)`,
+        [scope.institution, scope.account, input.plan]);
+      if (!rowCount) throw unavailable();
+      id = input.plan;
+    }
+    await audit(client, scope, id, `development.${input.operation === "plan" ? "planned" : "plan_dropped"}`);
+    return id;
+  });
+}
+
+export type DevPlan = { id: string; faculty: string; department: string; title: string; target_on: string; hours: number; state: "planned" | "done" | "dropped" };
+/** A teacher's own plans, or an HOD's department plans. */
+export async function developmentPlans(scope: Scope) {
+  const where = scope.role === "faculty" ? "p.faculty_id=$2 AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='faculty' AND m.ended_at IS NULL)"
+    : scope.role === "hod" ? `p.department_id IN (${hodDepartments})` : null;
+  if (!where) return [];
+  return (await db.query<DevPlan>(`SELECT p.id,u.name AS faculty,d.name AS department,p.title,to_char(p.target_on,'YYYY-MM-DD') AS target_on,p.hours::float8 AS hours,
+      CASE WHEN p.record_id IS NOT NULL THEN 'done' WHEN p.dropped_at IS NOT NULL THEN 'dropped' ELSE 'planned' END AS state
+    FROM development_plan p JOIN "user" u ON u.id=p.faculty_id JOIN department d ON (d.institution_id,d.id)=(p.institution_id,p.department_id)
+    WHERE p.institution_id=$1 AND ${where} ORDER BY (p.record_id IS NULL AND p.dropped_at IS NULL) DESC,p.target_on LIMIT 200`, [scope.institution, scope.account])).rows;
 }
 
 const decideDev = z.object({ record: z.uuid(), decision: z.enum(["verify", "return"]), reason: z.string().trim().min(1).max(500) });

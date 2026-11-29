@@ -8,7 +8,7 @@ import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { planningAction } from "../actions/planning";
 import { account, scope, workspaceQuery } from "../../lib/scope";
-import { developmentRecords, researchProjects, teachingDepartments } from "../../lib/faculty-records";
+import { developmentPlans, developmentRecords, researchProjects, teachingDepartments } from "../../lib/faculty-records";
 
 const devState = { submitted: "Awaiting verification", verified: "Verified", returned: "Returned" };
 const projectState = { proposed: "Awaiting approval", approved: "Approved", returned: "Returned", completed: "Completed" };
@@ -17,7 +17,8 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
   if (!["faculty", "hod", "principal"].includes(current.role)) notFound();
-  const [records, projects, departments] = await Promise.all([developmentRecords(current), researchProjects(current), teachingDepartments(current)]);
+  const [records, projects, departments, plans] = await Promise.all([developmentRecords(current), researchProjects(current), teachingDepartments(current), developmentPlans(current)]);
+  const open = plans.filter(p => p.state === "planned");
   const query = workspaceQuery(current);
   const verifiedHours = records.filter(r => r.state === "verified").reduce((n, r) => n + r.hours, 0);
   const openings = new Map((await departmentOpenings(current,projects.map(p=>p.id))).map(row=>[row.project_id,row]));
@@ -36,7 +37,25 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
           <label>Completed on<input name="completed" type="date" required /></label>
           <label>Hours<input name="hours" type="number" min={0.5} max={500} step={0.5} required /></label>
           <label>Evidence<input name="evidence" required maxLength={1000} /></label>
+          {open.length > 0 && <label>From your plan (optional)<select name="plan" defaultValue=""><option value="">Not planned</option>
+            {open.map(p => <option key={p.id} value={p.id}>{p.title} · by {p.target_on}</option>)}</select></label>}
         </ActionForm></details>}
+      {current.role !== "admin" && <>
+        <h3>Plans</h3>
+        {plans.length ? <ul className="items">{plans.map(p => <li key={p.id} className="row spread">
+          <span>{current.role === "hod" && <strong>{p.faculty} · </strong>}{p.title} <span className="meta">· by {p.target_on} · {p.hours} h · {p.department}</span></span>
+          <span className="row"><span className={p.state === "planned" ? "tag tag-attention" : "tag"}>{{ planned: "Planned", done: "Done", dropped: "Dropped" }[p.state]}</span>
+            {current.role === "faculty" && p.state === "planned" && <ActionForm action={planningAction} context={current} operation="dev-plan-drop" label={`Drop the plan ${p.title}`} secondary>
+              <input type="hidden" name="plan" value={p.id} /></ActionForm>}</span>
+        </li>)}</ul> : <p>{current.role === "hod" ? "No development plans in your departments yet." : "No plans yet."}</p>}
+        {current.role === "faculty" && departments.length > 0 && <details><summary>Plan an activity</summary>
+          <ActionForm action={planningAction} context={current} operation="dev-plan" label="Add to my plan">
+            <label>Department<select name="department" required defaultValue={departments[0].id}>{departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+            <label>Activity<input name="title" required maxLength={160} /></label>
+            <label>Target date<input name="target" type="date" required /></label>
+            <label>Expected hours<input name="hours" type="number" min={0.5} max={500} step={0.5} required /></label>
+          </ActionForm></details>}
+      </>}
       {records.length ? <ul className="items">{records.map(r => <li key={r.id}><article aria-label={r.title} className="stack">
         <div className="row spread"><h3>{r.title}</h3><span className={r.state === "submitted" ? "tag tag-attention" : "tag"}>{devState[r.state]}</span></div>
         <p className="meta">{r.faculty} · {r.department} · {r.completed_on} · {r.hours} h · {r.evidence}{r.decision_reason && ` · ${r.decision_reason}`}</p>

@@ -138,3 +138,42 @@ export async function activeFaculty(scope: Scope) {
   return new Set((await db.query<{ account_id: string }>("SELECT account_id FROM membership WHERE institution_id=$1 AND role='faculty' AND ended_at IS NULL",
     [scope.institution])).rows.map(r => r.account_id));
 }
+
+// SA-016: registration for external (university) sittings, recorded by the exam cell as the university confirms it.
+export const registrationLabels = { registered: "Registered", fee_paid: "Fee paid", hall_ticket: "Hall ticket issued", not_eligible: "Not eligible" } as const;
+const registrationInput = z.object({ sitting: z.uuid(), students: z.array(z.string().min(1).max(100)).min(1).max(500),
+  status: z.enum(["registered", "fee_paid", "hall_ticket", "not_eligible"]), note: z.string().trim().max(300).optional() })
+  .refine(v => v.status !== "not_eligible" || !!v.note, { message: "Give the reason a student is not eligible." });
+
+export async function recordRegistration(scope: Scope, raw: unknown) {
+  const input = registrationInput.parse(raw);
+  return transaction(async client => {
+    await requireAdmin(client, scope);
+    const { rows: [sitting] } = await client.query<{ offering_id: string }>(
+      "SELECT offering_id FROM exam_sitting WHERE institution_id=$1 AND id=$2 AND kind='external' AND state='published' FOR SHARE", [scope.institution, input.sitting]);
+    if (!sitting) throw unavailable();
+    // Only students currently on the sitting's course roster.
+    const { rowCount } = await client.query(`INSERT INTO exam_registration (institution_id,sitting_id,student_id,status,note,updated_by)
+      SELECT $1,$2,r.account_id,$4,$5,$6 FROM roster r JOIN membership m USING (institution_id,account_id,role)
+      WHERE r.institution_id=$1 AND r.offering_id=$7 AND r.role='student' AND r.ended_at IS NULL AND m.ended_at IS NULL AND r.account_id=ANY($3)
+      ON CONFLICT (institution_id,sitting_id,student_id) DO UPDATE SET status=EXCLUDED.status,note=EXCLUDED.note,updated_by=EXCLUDED.updated_by,updated_at=clock_timestamp()`,
+      [scope.institution, input.sitting, input.students, input.status, input.note || null, scope.account, sitting.offering_id]);
+    if (rowCount !== new Set(input.students).size) throw new WorkflowError("Some students are not on this course. Refresh and try again.");
+    await audit(client, scope, input.sitting, "exam.registration_recorded");
+    return rowCount;
+  });
+}
+
+export type Registration = { student_id: string; name: string; status: keyof typeof registrationLabels | null; note: string | null };
+/** The exam cell sees every rostered student's status; a student sees only their own. */
+export async function examRegistrations(scope: Scope, sitting: string): Promise<Registration[]> {
+  if (scope.role !== "student" && !(await hasDuty(scope, "exam_cell"))) return [];
+  return (await db.query<Registration>(`SELECT r.account_id AS student_id,u.name,g.status,g.note
+    FROM exam_sitting e JOIN roster r ON (r.institution_id,r.offering_id)=(e.institution_id,e.offering_id) AND r.role='student' AND r.ended_at IS NULL
+    JOIN membership m ON m.institution_id=r.institution_id AND m.account_id=r.account_id AND m.role='student' AND m.ended_at IS NULL
+    JOIN "user" u ON u.id=r.account_id
+    LEFT JOIN exam_registration g ON (g.institution_id,g.sitting_id,g.student_id)=(e.institution_id,e.id,r.account_id)
+    WHERE e.institution_id=$1 AND e.id=$4 AND e.kind='external' AND e.state<>'draft' AND ($3<>'student' OR r.account_id=$2)
+      AND EXISTS (SELECT 1 FROM membership me WHERE me.institution_id=$1 AND me.account_id=$2 AND me.role=$3 AND me.ended_at IS NULL)
+    ORDER BY u.name`, [scope.institution, scope.account, scope.role, sitting])).rows;
+}
