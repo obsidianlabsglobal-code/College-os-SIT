@@ -140,7 +140,7 @@ Faculty need to organize teaching and evaluation by assigned offering. Select as
 | FC-018 | Student team management | Form and oversee authorized project teams. | Tested | db/024, lib/teams.ts, app/courses/[id]; tests/allocation-teams.test.ts, tests/allocation-teams.e2e.ts |
 | FC-019 | Faculty workload | Inspect teaching, assessment and mentoring commitments. | Tested | lib/department.ts facultyWorkload; tests/department.test.ts, tests/exams-improvement.test.ts, tests/leadership.e2e.ts |
 | FC-020 | Teaching resources | Organize authorized learning materials and versions. | Tested | db/021, lib/course-delivery.ts, app/courses/[id]; tests/course-delivery.test.ts, tests/course-delivery.e2e.ts |
-| FC-021 | Research support | Track research activity and relevant opportunities. | Tested (departmental project tracking only; no opportunity discovery) | db/026, lib/faculty-records.ts, app/growth; tests/growth-operations.test.ts, tests/growth-operations.e2e.ts |
+| FC-021 | Research support | Track research activity and relevant opportunities. | Tested (departmental project tracking, and opportunities the department head shares with its teachers, who note plans to apply; no external opportunity feeds) | db/026, lib/faculty-records.ts, app/growth; tests/growth-operations.test.ts, tests/growth-operations.e2e.ts; opportunities: db/109, lib/research-calls.ts, app/growth/research-calls.tsx; tests/research-calls.test.ts, tests/research-calls.e2e.ts |
 | FC-022 | Literature search | Find and cite accessible publications with provenance. | Proposed | F |
 | FC-023 | Faculty collaboration | Share selected work with approved collaborators. | Proposed | F |
 | FC-024 | Faculty communities | Collaborate in restricted groups and review draft releases. | Designed | S |
