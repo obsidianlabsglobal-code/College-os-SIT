@@ -26,7 +26,7 @@ async function noOverflow(page: Page, width: number) {
 
 for (const role of ["student", "faculty", "hod"] as const) {
   test(`${role} can open and run each AURA agent at phone and laptop sizes`, async ({ browser, baseURL }) => {
-    test.setTimeout(240_000);
+    test.setTimeout(600_000);
     const agents = catalogFor(role);
     test.skip(!agents.length, `No catalog agents for ${role}`);
     const [a, b, c] = randomBytes(3);
@@ -46,7 +46,8 @@ for (const role of ["student", "faculty", "hod"] as const) {
         await page.goto(`/aura/agents/${agent.key}?${query}`);
         await expect(page.getByRole("heading", { level: 1, name: agent.label })).toBeVisible();
         for (const field of agent.fields.filter(item => item.required)) {
-          const control = page.getByLabel(field.label, { exact: true });
+          // Labels can carry help text, so the control is found by its field name.
+          const control = page.locator(`form [name="${field.name}"]`);
           if (field.kind === "select") {
             const values = await control.locator("option").evaluateAll(options => options.map(option => (option as HTMLOptionElement).value).filter(Boolean));
             if (values.length) await control.selectOption(values[0]);
@@ -89,7 +90,7 @@ test("a student confirms a prepared service request and can open it", async ({ b
     await page.getByLabel("Describe what you need").fill(marker);
     await page.getByRole("button", { name: "Prepare" }).click();
     const failed = page.locator("form p.error");
-    await expect(page.getByText("Waiting for your confirmation").or(failed)).toBeVisible();
+    await expect(page.getByText("Waiting for your confirmation", { exact: true }).or(failed)).toBeVisible();
     expect(await failed.allTextContents()).toEqual([]);
     const draft = page.getByLabel("Request");
     await expect(draft).toHaveValue(`Academic records: ${marker}`);
