@@ -1,7 +1,7 @@
 {
- "commit": "bd128c4ee09c926a338770e2a376061c0e5e10df",
+ "commit": "52bf44d3b0950ed2e15b08e34a75b843dcbfa5ef",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-11-29T18:19:29+00:00",
+ "recorded_at": "2026-11-29T19:11:57+00:00",
  "environment": "local fresh PostgreSQL, fictional data; PostgreSQL and unit tests at this commit, browser results carried from ba26e1a (Chromium not available in this sandbox)",
  "browser_results_from": "ba26e1a21ec84a8f498eb8630c1665a6b4a822bd",
  "files": {
@@ -1099,6 +1099,10 @@
    "carried_from": "ba26e1a"
   },
   "tests/ventures.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/volunteering.test.ts": {
    "passed": 2,
    "failed": 0
   },
