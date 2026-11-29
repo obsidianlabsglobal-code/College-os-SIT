@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { WorkflowError } from "../../assignments";
 import { joinTransaction, transaction } from "../../db";
-import { workspaceQuery, type Scope } from "../../scope";
+import type { Scope } from "../../scope";
 import { catalogAgents } from "../agents";
 import type { AgentPreview as SourcePreview, CatalogAgent as SourceAgent, DraftWriter, PrepareContext } from "../agents/types";
 import type { AgentContext, AgentDraft, AgentField, AgentItem, AgentPreview, AgentSection, CatalogAgent, FieldOption } from "./types";
@@ -105,7 +105,7 @@ export function adapt(agent: SourceAgent): CatalogAgent {
     async plan(context, typed) {
       const input = agent.input.parse(typed);
       await agent.authorize?.(context.scope, input);
-      const query = workspaceQuery(context.scope);
+      const query = new URLSearchParams({ institution: context.scope.institution, role: context.scope.role }).toString();
       // Tool results are kept for this run so a retry without a model does not read or log anything twice.
       // Calls run one after another, so the tool log keeps the order the agent made them in.
       const results = new Map<string, Promise<unknown>>();
