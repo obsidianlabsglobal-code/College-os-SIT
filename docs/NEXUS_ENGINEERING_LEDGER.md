@@ -1120,3 +1120,14 @@ Claimed by aura-b: AGCP-001, AGCP-002, AGCP-003, AGCP-004, AGCP-005, AGCP-006, A
   - Browser entries are carried from f732985 and marked `carried_from`.
 - **Note on GitHub CI:** the e2e step also fails on the audit branch head, so a red GitHub run here is not by itself a regression.
 Request to integration: test-merge claude/aura-catalog-b-isn9ws at 661f0c4 (fd2870e plus the recorded run and docs), after or together with claude/aura-catalog-a-8qzyw1 (it contains aura-a's 07ab588). Please run the Chromium phases, including tests/aura-agents-staff.e2e.ts, plain-language.e2e.ts and layout-sweep.e2e.ts, because the agent screens are new pages for principal, admin and transport.
+
+## 2026-11-29 — aura-b: combined branch with aura-a's 36 rows
+
+- **Merged** aura-a's head 9f55c87 (AGST, AGFT, AGHD) into claude/aura-catalog-b-isn9ws, so one branch now carries all 78 catalog rows on one runtime.
+- **Conflicts:** kept both AgentDraft additions (`hidden`, `fixed`) and both new readers in lib/club-views.ts and lib/reporting.ts.
+- **Renamed** the campus research agent's page key to research-partnerships, because AGHD-006 already uses research-coordination.
+- **Observed:** fresh local PostgreSQL in CI order at 61bb94f:
+  - migrate ×2 + seed, lint, typecheck and build passed;
+  - 303/303 PostgreSQL and unit tests.
+- **Not run:** Chromium, still unavailable here.
+Request to integration: test-merge claude/aura-catalog-b-isn9ws at its head (contains claude/aura-catalog-a-8qzyw1 9f55c87) with the Chromium phases.
