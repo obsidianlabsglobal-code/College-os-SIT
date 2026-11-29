@@ -105,7 +105,7 @@ export function decideBooking(scope: Scope, raw: unknown) {
     else {
       // AD-026: lab staff decide requests for their own lab only, and never their own request; only the office assigns another room.
       const { rows: [b] } = await client.query<{ resource_id: string; requester_id: string }>(
-        "SELECT resource_id,requester_id FROM facility_booking WHERE institution_id=$1 AND id=$2", [scope.institution, input.booking]);
+        "SELECT resource_id,requester_id FROM facility_booking WHERE institution_id=$1 AND id=$2 FOR UPDATE", [scope.institution, input.booking]);
       if (!b || b.requester_id === scope.account || (input.room && input.room !== b.resource_id)) throw unavailable();
       await requireDesk(client, scope, { lab: b.resource_id });
     }
