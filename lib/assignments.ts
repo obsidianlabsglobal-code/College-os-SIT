@@ -88,8 +88,8 @@ export async function studentAssignmentSummaries(scope: Scope) {
 
 export async function offerings(scope: Scope, id?: string) {
   if (scope.role !== "faculty" && scope.role !== "student") return [];
-  return (await db.query<{ id: string; label: string; course: string; section: string; term: string; scheme: string; timezone: string }>(
-    `SELECT a.id,c.name || ' · ' || s.name || ' · ' || t.name AS label,c.name AS course,s.name AS section,t.name AS term,sc.name AS scheme,i.timezone
+  return (await db.query<{ id: string; label: string; course: string; course_id: string; section: string; term: string; scheme: string; timezone: string }>(
+    `SELECT a.id,c.name || ' · ' || s.name || ' · ' || t.name AS label,c.name AS course,a.course_id,s.name AS section,t.name AS term,sc.name AS scheme,i.timezone
      FROM (SELECT id AS offering_id,id,institution_id,course_id,section_id,term_id FROM offering) a
      JOIN course c ON (c.institution_id,c.id)=(a.institution_id,a.course_id)
      JOIN section s ON (s.institution_id,s.id)=(a.institution_id,a.section_id)

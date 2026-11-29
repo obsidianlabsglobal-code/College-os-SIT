@@ -11,11 +11,11 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | Class | Count |
 | --- | --- |
 | Functionally tested (local) | 245 |
-| Tested claim without linked evidence | 4 |
+| Tested claim without linked evidence | 5 |
 | Implemented but unverified | 6 |
 | Partially implemented | 143 |
 | Blocked by an actual dependency | 13 |
-| Missing | 83 |
+| Missing | 82 |
 | Hosted and verified | 0 |
 | User-validated | 0 |
 | **Total** | **494** |
@@ -39,7 +39,7 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | Smart Campus · transport operations | 4 | 0 | 0 | 4 | 0 | 12 |
 | Careers, research and opportunities | 21 | 0 | 0 | 16 | 0 | 10 |
 | Campus operations | 4 | 0 | 0 | 12 | 0 | 1 |
-| AURA · shared agent platform | 10 | 0 | 0 | 8 | 0 | 2 |
+| AURA · shared agent platform | 10 | 1 | 0 | 8 | 0 | 1 |
 | AURA catalog · student and personal | 7 | 0 | 0 | 8 | 0 | 0 |
 | AURA catalog · faculty | 6 | 0 | 0 | 6 | 0 | 0 |
 | AURA catalog · department | 5 | 0 | 0 | 4 | 0 | 0 |
@@ -451,7 +451,7 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | AI-015 | Agent evaluation | Proposed | Missing | — | F |
 | AI-016 | Authority levels L0–L4 | Tested | Functionally tested (local) | `tests/aura-authority.test.ts`, `tests/aura-orchestration.e2e.ts` | lib/aura/registry.ts (levels, allowance, human-only decisions for grades, credentials, money and permissions), lib/aura/capabilities.ts (each tool declares its level; lookup filters by allowance), lib/aura/router.ts (L4 requests refused before any tool or model), lib/aura/assistant.ts, lib/aura/tasks.ts; db/016_automation.sql keeps automation rules at L0–L3. tests/aura-authority.test.ts, tests/aura-runtime.test.ts |
 | AI-017 | Institutional Knowledge Assistant | Tested (local, no model) | Partially implemented | `tests/ask-aura.e2e.ts`, `tests/ask-aura.test.ts` | lib/aura/ask.ts, app/aura/ask; tests/ask-aura.test.ts, tests/ask-aura.e2e.ts |
-| AI-018 | Faculty Workflow Assistant | Proposed | Missing | — | F |
+| AI-018 | Faculty Workflow Assistant | Tested | Tested claim without linked evidence | `tests/faculty-workflow-assistant.test.ts` (not passing) | lib/aura/catalog/faculty-workflow.ts (catalog agent, deterministic, no model; draft cites the course plan topic, approved outcomes, materials and bank questions; save re-checks the teacher still teaches the section and goes through createAssignment as an unpublished assignment), /aura/agents/assignment-drafting; tests/faculty-workflow-assistant.test.ts, tests/faculty-workflow-assistant.e2e.ts (browser run pending) |
 | AI-019 | Policy and prompt versioning | Tested (tool versions per request, prompt version and model per model call, planner version per event preview; Ask AURA answers cite policy versions but are not stored as runs) | Partially implemented | `tests/aura-runtime.test.ts`, `tests/aura.e2e.ts` | db/126, lib/aura/assistant.ts promptVersion and pins, app/aura; tests/aura-runtime.test.ts, tests/aura.e2e.ts |
 | AI-020 | Approval activity and retry | Tested (attention summary of open, closed and failed work; cancel and one-time retry of expired or cancelled event previews; failed chat requests are retried by asking again) | Partially implemented | `tests/aura-retry.e2e.ts`, `tests/aura-retry.test.ts` | db/124, lib/aura/tasks.ts retryEventPlan and auraAttention, app/aura; tests/aura-retry.test.ts, tests/aura-retry.e2e.ts |
 | AGST-001 | Daily planner | Tested | Functionally tested (local) | `tests/aura-catalog-runtime.test.ts` | lib/aura/catalog/student.ts, /aura/agents/daily-planner; tests/aura-catalog-runtime.test.ts |
