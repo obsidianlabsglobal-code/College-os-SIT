@@ -6,7 +6,7 @@ import { catalogAgents } from "../lib/aura/agents";
 import { catalogBProbe } from "../lib/aura/catalog/catalog-b";
 import { decideAgentRun, runAgent } from "../lib/aura/catalog/runtime";
 import type { ModelPort } from "../lib/aura/catalog/types";
-import type { AgentPreview, DraftWriter } from "../lib/aura/agents/types";
+import type { AgentPreview, DraftWriter, FieldOption } from "../lib/aura/agents/types";
 import type { Role, Scope } from "../lib/scope";
 import { demoEmail, fixtures } from "../scripts/fixtures";
 
@@ -96,3 +96,10 @@ const actions: Record<string, string> = { "aura.agent_answer_prepared": "aura.ag
   "aura.agent_write_confirmed": "aura.agent_draft_confirmed", "aura.agent_preview_cancelled": "aura.agent_draft_cancelled" };
 export const auditCount = async (scope: Scope, entity: string, action: string) =>
   (await owner.query("SELECT 1 FROM audit_event WHERE institution_id=$1 AND entity_id=$2 AND action=$3", [scope.institution, entity, actions[action] ?? action])).rowCount;
+
+/** The choices each select field offers the caller (their clubs, events, routes), as the agent screen shows them. */
+export async function agentFieldOptions(scope: Scope, agent: { fields: { name: string; options?: FieldOption[] | ((scope: Scope) => Promise<FieldOption[]>) }[] }) {
+  const entries = await Promise.all(agent.fields.filter(field => field.options).map(async field =>
+    [field.name, typeof field.options === "function" ? await field.options(scope) : field.options ?? []] as const));
+  return Object.fromEntries(entries) as Record<string, FieldOption[]>;
+}

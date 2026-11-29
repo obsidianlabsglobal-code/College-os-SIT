@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
 import { budgetLines, communityAgents, planShifts } from "../lib/aura/agents/community";
-import { agentFieldOptions } from "../lib/aura/agents/runtime";
 import type { AgentPreview } from "../lib/aura/agents/types";
 import { addClubTask, clubTasks } from "../lib/club-tasks";
 import { clubs, clubView } from "../lib/club-views";
@@ -12,7 +11,7 @@ import { changeClub } from "../lib/clubverse";
 import { db } from "../lib/db";
 import type { Scope } from "../lib/scope";
 import { fixtures as f } from "../scripts/fixtures";
-import { actor, assertLocal, auditCount, cancel, confirm, fixtureWriter, owner, run } from "./aura-agents-support";
+import { actor, agentFieldOptions, assertLocal, auditCount, cancel, confirm, fixtureWriter, owner, run } from "./aura-agents-support";
 
 // Fictional data only. One club per test run, founded by the faculty persona (its lead) with the student persona as a
 // member and later an officer, and a synthetic student as a plain member. Team formation uses synthetic people on a
