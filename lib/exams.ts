@@ -138,3 +138,38 @@ export async function activeFaculty(scope: Scope) {
   return new Set((await db.query<{ account_id: string }>("SELECT account_id FROM membership WHERE institution_id=$1 AND role='faculty' AND ended_at IS NULL",
     [scope.institution])).rows.map(r => r.account_id));
 }
+
+export type ExamSlotRoom = { id: string; name: string; location: string; capacity: number | null; taken: "class" | "booking" | "exam" | null };
+export type ExamSlotContext = { course: string; section: string; enrolled: number; future: boolean; course_teachers: string[]; busy_faculty: string[];
+  section_busy: boolean; rooms: ExamSlotRoom[] };
+const slotInput = z.object({ offering: z.uuid(), start: wall, end: wall }).refine(v => v.end > v.start, { message: "The end must be after the start." });
+/** AGOF-007: what planning one sitting needs, for the office or an exam-cell delegate only: the offering's enrolment, who teaches
+ * any section of the course, which faculty and rooms are taken in the slot (classes, approved or confirmed bookings, other
+ * sittings that are not cancelled) and whether the section is already busy. Null for everyone else. */
+export async function examSlotContext(scope: Scope, raw: unknown): Promise<ExamSlotContext | null> {
+  const input = slotInput.parse(raw);
+  if (!(await hasDuty(scope, "exam_cell"))) return null;
+  const span = (from: string, to: string) => `span AS (SELECT tstzrange(${from}::timestamp AT TIME ZONE i.timezone,${to}::timestamp AT TIME ZONE i.timezone,'[)') AS slot
+    FROM institution i WHERE i.id=$1)`;
+  const { rows: [head] } = await db.query<Omit<ExamSlotContext, "rooms">>(`WITH ${span("$3", "$4")}
+    SELECT c.name AS course,s.name AS section,lower(span.slot) > clock_timestamp() AS future,
+      (SELECT count(*)::int FROM roster r WHERE (r.institution_id,r.offering_id)=(o.institution_id,o.id) AND r.role='student' AND r.ended_at IS NULL) AS enrolled,
+      ARRAY(SELECT DISTINCT r.account_id FROM roster r JOIN offering x ON (x.institution_id,x.id)=(r.institution_id,r.offering_id)
+        WHERE x.institution_id=o.institution_id AND x.course_id=o.course_id AND r.role='faculty' AND r.ended_at IS NULL) AS course_teachers,
+      ARRAY(SELECT cs.faculty_id FROM class_session cs WHERE cs.institution_id=o.institution_id AND cs.state IN ('published','conducted') AND cs.slot && span.slot
+        UNION SELECT e.invigilator_id FROM exam_sitting e WHERE e.institution_id=o.institution_id AND e.state<>'cancelled' AND e.slot && span.slot) AS busy_faculty,
+      (EXISTS (SELECT 1 FROM class_session cs WHERE cs.institution_id=o.institution_id AND cs.section_id=o.section_id AND cs.state IN ('published','conducted') AND cs.slot && span.slot)
+        OR EXISTS (SELECT 1 FROM exam_sitting e WHERE e.institution_id=o.institution_id AND e.section_id=o.section_id AND e.state<>'cancelled' AND e.slot && span.slot)) AS section_busy
+    FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id),span
+    WHERE o.institution_id=$1 AND o.id=$2`, [scope.institution, input.offering, input.start, input.end]);
+  if (!head) return null;
+  const { rows: rooms } = await db.query<ExamSlotRoom>(`WITH ${span("$2", "$3")}
+    SELECT r.id,r.name,r.location,r.capacity,CASE
+        WHEN EXISTS (SELECT 1 FROM class_session cs WHERE (cs.institution_id,cs.room_id)=(r.institution_id,r.id) AND cs.state IN ('published','conducted') AND cs.slot && span.slot) THEN 'class'
+        WHEN EXISTS (SELECT 1 FROM facility_booking b WHERE (b.institution_id,b.resource_id)=(r.institution_id,r.id) AND b.state='approved' AND b.slot && span.slot)
+          OR EXISTS (SELECT 1 FROM resource_booking b WHERE (b.institution_id,b.resource_id)=(r.institution_id,r.id) AND b.state='confirmed' AND b.slot && span.slot) THEN 'booking'
+        WHEN EXISTS (SELECT 1 FROM exam_sitting e WHERE (e.institution_id,e.room_id)=(r.institution_id,r.id) AND e.state<>'cancelled' AND e.slot && span.slot) THEN 'exam'
+      END AS taken
+    FROM campus_resource r,span WHERE r.institution_id=$1 AND r.kind='room' ORDER BY r.name,r.location LIMIT 300`, [scope.institution, input.start, input.end]);
+  return { ...head, rooms };
+}
