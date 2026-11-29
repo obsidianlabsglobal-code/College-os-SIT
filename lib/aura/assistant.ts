@@ -7,6 +7,7 @@ import { admissionLimits as limits, capabilitiesFor, findCapability, type Capabi
 import { auraModelConfig, costMicros, micros, modelGate, type AuraModelConfig } from "./config";
 import { anthropicProvider, type ModelProvider, type ModelUsage } from "./provider";
 import { routeMessage } from "./router";
+import { capDenial } from "./spend";
 
 // AURA request orchestration. The state machine is
 //   created -> executing -> succeeded | failed                                  (direct read, zero model calls)
@@ -119,6 +120,9 @@ async function reserveSpend(scope: ActorScope, id: string, config: AuraModelConf
     if (reserve > micros(config.perCallCapUsd)) return "This request would exceed the per-call spending limit.";
     if (Number(spend.today) + reserve > micros(config.dailyInstitutionCapUsd)) return "Today's model spending limit for this institution has been reached.";
     if (Number(spend.total) + reserve > micros(config.totalCapUsd)) return "The approved experimental model budget has been used.";
+    // AI-010: office-set limits per institution and per feature, when any are set.
+    const capped = await capDenial(client, scope.institution, purpose === "plan_event" ? "event_suggestions" : "request_interpretation", reserve);
+    if (capped) return capped;
     await client.query(
       `INSERT INTO aura_model_call (institution_id,request_id,sequence,provider,model,purpose,reserved_micros) VALUES ($1,$2,$3,'anthropic',$4,$5,$6)`,
       [scope.institution, id, spend.calls + 1, model, purpose, reserve],

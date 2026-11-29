@@ -48,7 +48,13 @@ export type ModelMaterial = { id: string; title: string; text: string };
 export type ModelRequest = { agent: string; instruction: string; materials: ModelMaterial[]; maxWords: number };
 // The only way a catalog agent can reach a model. Production wiring returns null until a model, price, budget
 // and institution are approved; tests inject a fixture. It receives text only: no scope, client or tools.
-export interface ModelPort { id: string; generate(request: ModelRequest): Promise<unknown> }
+export interface ModelPort {
+  id: string;
+  generate(request: ModelRequest): Promise<unknown>;
+  // AI-010: a priced port has its worst-case spend reserved under the office's limits before each call, and may return
+  // `usage` ({ input, output } tokens) and `requestId` beside the passage so the reservation is settled and reconcilable.
+  pricing?: { model: string; inputMicrosPerToken: number; outputMicrosPerToken: number };
+}
 
 export type AgentContext = {
   scope: Scope;
@@ -70,6 +76,9 @@ export type CatalogAgent<I = Record<string, unknown>> = {
   roles: readonly Role[];
   version: number;
   mode: "deterministic" | "model";    // model: needs an approved model for its generated part
+  // "sentence": every sentence of a generated passage must cite a supplied material as [id], and a passage that claims a
+  // decision (approved, booked, sent) or carries a web link is withheld. Agents without it keep the whole-passage check.
+  grounding?: "sentence";
   tools: readonly AgentTool[];
   maxToolCalls: number;
   fields: readonly AgentField[];

@@ -17,6 +17,8 @@ export default async function Agents({ searchParams }: { searchParams: Promise<R
     <PageHeader title="AURA agents" parent={current.role === "student" || current.role === "faculty" ? { href: `/aura?${query}`, label: "AURA" } : undefined}
       context="Each agent reads only records you can already open, shows where every line came from, and saves nothing until you confirm." />
     {(current.role === "admin" || current.role === "principal") && <p><Link className="button secondary" href={`/aura/studio?${query}`}>Agent studio: how each agent is configured</Link></p>}
+    {(current.role === "admin" || current.role === "principal") && <p className="row"><Link className="button secondary" href={`/aura/spend?${query}`}>AI spending</Link>
+      <Link className="button secondary" href={`/aura/evaluation?${query}`}>Agent evaluation</Link></p>}
     {!agents.length && <section className="panel"><p>No AURA agents are available in this workspace.</p></section>}
     {groups.map(area => <section key={area} className="panel stack" aria-labelledby={`area-${area}`}>
       <h2 id={`area-${area}`}>{areas[area]}</h2>

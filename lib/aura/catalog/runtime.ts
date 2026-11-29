@@ -1,9 +1,11 @@
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { audit, WorkflowError } from "../../assignments";
 import { db, transaction } from "../../db";
 import type { Scope } from "../../scope";
+import { featureForAgent, reserveFeatureSpend, settleFeatureSpend } from "../spend";
 import { catalog } from "./index";
-import type { AgentContext, AgentDraft, AgentGenerated, AgentPreview, ModelPort } from "./types";
+import type { AgentContext, AgentDraft, AgentGenerated, AgentPreview, CatalogAgent, ModelPort } from "./types";
 
 // AURA catalog runtime. Run states:
 //   answered                                   (read-only agent; preview returned)
@@ -77,41 +79,7 @@ export async function runAgent(scope: Scope, key: string, raw: unknown, deps: Ca
   if (!timezone) throw unavailable();
   const input = agent.input.parse(cleanInput(raw));
   await admission(scope);
-  const calls: { tool: string; records: number; ms: number }[] = [];
-  const declared = new Set(agent.tools.map(tool => tool.name));
-  const model = deps.model === undefined ? catalogModel() : deps.model;
-  let modelCalls = 0, modelUnavailable = false;
-  const context: AgentContext = {
-    scope, timezone,
-    async call(tool, run, records) {
-      if (!declared.has(tool)) throw new Error(`Undeclared AURA tool ${tool}`);
-      if (calls.length >= Math.min(agent.maxToolCalls, catalogLimits.maxToolCalls)) throw new WorkflowError("This agent reached its tool limit.");
-      const started = performance.now();
-      const value = await run();
-      const count = records ? records(value) : Array.isArray(value) ? value.length : value ? 1 : 0;
-      calls.push({ tool, records: Math.max(0, Math.round(count)), ms: Math.max(0, Math.round(performance.now() - started)) });
-      return value;
-    },
-    async generate(request) {
-      if (agent.mode !== "model") throw new Error("A deterministic agent cannot generate text.");
-      if (!model || modelCalls >= catalogLimits.maxModelCalls || !request.materials.length) { modelUnavailable = true; return null; }
-      modelCalls += 1;
-      const materials = request.materials.slice(0, 12).map(item => ({ id: item.id, title: item.title.slice(0, 200), text: item.text.slice(0, 4000) }));
-      let parsed: AgentGenerated;
-      try {
-        parsed = generatedSchema.parse(await model.generate({ ...request, materials, agent: agent.id, maxWords: Math.min(request.maxWords, catalogLimits.maxWords) }));
-      } catch { modelUnavailable = true; return null; }
-      const ids = new Set(materials.map(item => item.id));
-      // A passage that cites anything the agent did not supply, or runs past the word limit, is not shown.
-      if (parsed.citations.some(id => !ids.has(id)) || parsed.text.split(/\s+/).length > Math.min(request.maxWords, catalogLimits.maxWords) + 20) {
-        modelUnavailable = true; return null;
-      }
-      return parsed;
-    },
-  };
-  const preview: AgentPreview = previewSchema.parse(await agent.plan(context, input));
-  if (preview.draft && !agent.commit) throw new Error(`AURA agent ${agent.id} returned a draft without a save step.`);
-  const mode = agent.mode === "deterministic" ? "deterministic" : modelUnavailable || !preview.generated ? "model_unavailable" : "model";
+  const { preview, calls, modelCalls, mode } = await prepareRun(scope, agent, timezone, input, deps.model === undefined ? catalogModel() : deps.model);
   return transaction(async client => {
     const member = await client.query(`SELECT 1 FROM membership WHERE (institution_id,account_id,role)=($1,$2,$3) AND ended_at IS NULL FOR SHARE`,
       [scope.institution, scope.account, scope.role]);
@@ -130,6 +98,113 @@ export async function runAgent(scope: Scope, key: string, raw: unknown, deps: Ca
     await audit(client, scope, run.id, preview.draft ? "aura.agent_draft_prepared" : "aura.agent_answered");
     return run.id;
   });
+}
+
+// Grounding for agents that declare `grounding: "sentence"`: every sentence cites a supplied material as [id], no
+// passage claims a decision or booking, and no passage carries a web link. Returns why a passage is withheld, or null.
+const decisionClaim = /\b(?:is|are|was|were|has been|have been|will be|now)\s+(?:approved|booked|confirmed|granted|issued|sent|submitted|reserved|published|signed)\b/i;
+export function groundingProblem(text: string, supplied: ReadonlySet<string>) {
+  if (/https?:\/\/|www\./i.test(text)) return "it contained a web link";
+  if (decisionClaim.test(text)) return "it claimed a decision that only people make";
+  const sentences = text.split(/(?<=[.!?])\s+|\n+/).map(part => part.trim()).filter(part => /[a-z]{2}/i.test(part.replace(/\[[^\]]*\]/g, "")));
+  const refs = (part: string) => [...part.matchAll(/\[([^\]\s]{1,120})\]/g)].map(match => match[1]);
+  if ([...text.matchAll(/\[([^\]\s]{1,120})\]/g)].some(match => !supplied.has(match[1]))) return "it cited a source it was not given";
+  if (sentences.some(part => !refs(part).some(id => supplied.has(id)))) return "a sentence did not cite an approved source";
+  return null;
+}
+
+type Prepared = { preview: AgentPreview; calls: { tool: string; records: number; ms: number }[]; modelCalls: number;
+  mode: "deterministic" | "model" | "model_unavailable"; withheld: string | null };
+
+// One agent plan through the catalog contract: declared tools only, the tool budget, at most one model call whose
+// passage is validated, and the preview schema. `fixtures` (evaluation only) replaces every tool's reader with fixed
+// fictional data; a tool without a fixture then fails, so an evaluation can never read real records.
+async function prepareRun(scope: Scope, agent: CatalogAgent, timezone: string, input: Record<string, unknown>, model: ModelPort | null,
+  fixtures?: Readonly<Record<string, unknown>>): Promise<Prepared> {
+  const calls: { tool: string; records: number; ms: number }[] = [];
+  const declared = new Set(agent.tools.map(tool => tool.name));
+  const operation = randomUUID();
+  let modelCalls = 0, modelUnavailable = false, withheld: string | null = null;
+  const context: AgentContext = {
+    scope, timezone,
+    async call(tool, run, records) {
+      if (!declared.has(tool)) throw new Error(`Undeclared AURA tool ${tool}`);
+      if (calls.length >= Math.min(agent.maxToolCalls, catalogLimits.maxToolCalls)) throw new WorkflowError("This agent reached its tool limit.");
+      const started = performance.now();
+      let value: Awaited<ReturnType<typeof run>>;
+      if (fixtures) {
+        if (!(tool in fixtures)) throw new Error(`Evaluation case has no fixture for ${tool}`);
+        const fixture = fixtures[tool];
+        if (fixture instanceof Error) throw fixture;
+        value = fixture as typeof value;
+      } else value = await run();
+      const count = records ? records(value) : Array.isArray(value) ? value.length : value ? 1 : 0;
+      calls.push({ tool, records: Math.max(0, Math.round(count)), ms: Math.max(0, Math.round(performance.now() - started)) });
+      return value;
+    },
+    async generate(request) {
+      if (agent.mode !== "model") throw new Error("A deterministic agent cannot generate text.");
+      if (!model || modelCalls >= catalogLimits.maxModelCalls || !request.materials.length) { modelUnavailable = true; return null; }
+      modelCalls += 1;
+      const materials = request.materials.slice(0, 12).map(item => ({ id: item.id, title: item.title.slice(0, 200), text: item.text.slice(0, 4000) }));
+      const maxWords = Math.min(request.maxWords, catalogLimits.maxWords);
+      let reservation: string | null = null;
+      // AI-010: a priced model has its worst case reserved under the office's limits first (never during an evaluation).
+      if (model.pricing && !fixtures) {
+        const characters = request.instruction.length + materials.reduce((sum, item) => sum + item.title.length + item.text.length, 0);
+        const reserve = Math.max(1, Math.ceil((characters + 2048) * model.pricing.inputMicrosPerToken + (maxWords * 2 + 64) * model.pricing.outputMicrosPerToken));
+        const reserved = await reserveFeatureSpend(scope, { feature: featureForAgent(agent.id), operation: `${operation}:${modelCalls}`, model: model.pricing.model, reserveMicros: reserve });
+        if ("denied" in reserved) { withheld = reserved.denied; modelUnavailable = true; return null; }
+        reservation = reserved.id;
+      }
+      let parsed: AgentGenerated;
+      try {
+        const answer = await model.generate({ ...request, materials, agent: agent.id, maxWords });
+        if (model.pricing && answer && typeof answer === "object") {
+          const { usage, requestId, ...passage } = answer as Record<string, unknown>;
+          const used = z.object({ input: z.number().int().min(0), output: z.number().int().min(0) }).safeParse(usage);
+          const request = z.string().regex(/^[A-Za-z0-9_.:-]{3,120}$/).safeParse(requestId);
+          if (reservation) await settleFeatureSpend(scope, reservation, used.success
+            ? { state: "settled", inputTokens: used.data.input, outputTokens: used.data.output, providerRequestId: request.success ? request.data : undefined,
+              costMicros: Math.ceil(used.data.input * model.pricing.inputMicrosPerToken + used.data.output * model.pricing.outputMicrosPerToken) }
+            : { state: "settled", providerRequestId: request.success ? request.data : undefined });
+          reservation = null;
+          parsed = generatedSchema.parse(passage);
+        } else parsed = generatedSchema.parse(answer);
+      } catch {
+        if (reservation) await settleFeatureSpend(scope, reservation, { state: "indeterminate" });
+        modelUnavailable = true; return null;
+      }
+      const ids = new Set(materials.map(item => item.id));
+      // A passage that cites anything the agent did not supply, or runs past the word limit, is not shown.
+      if (parsed.citations.some(id => !ids.has(id)) || parsed.text.split(/\s+/).length > maxWords + 20) {
+        if (agent.grounding === "sentence") withheld = "The AI model's wording was withheld because it cited a source it was not given or ran too long.";
+        modelUnavailable = true; return null;
+      }
+      if (agent.grounding === "sentence") {
+        const problem = groundingProblem(parsed.text, ids);
+        if (problem) { withheld = `The AI model's wording was withheld because ${problem}.`; modelUnavailable = true; return null; }
+      }
+      return parsed;
+    },
+  };
+  let preview: AgentPreview = previewSchema.parse(await agent.plan(context, input));
+  if (preview.draft && !agent.commit) throw new Error(`AURA agent ${agent.id} returned a draft without a save step.`);
+  if (withheld && !preview.generated) preview = { ...preview, needsModel: `${withheld} The facts below are ready to use.`.slice(0, 300) };
+  const mode = agent.mode === "deterministic" ? "deterministic" : modelUnavailable || !preview.generated ? "model_unavailable" : "model";
+  return { preview, calls, modelCalls, mode, withheld };
+}
+
+/**
+ * AI-015: runs one agent through the same contract for an evaluation case, with fixed fictional tool data and a test
+ * model. Nothing is read from the database except the institution's time zone, and nothing is saved or reserved.
+ */
+export async function evaluateAgentRun(scope: Scope, agentId: string, raw: unknown, setup: { model: ModelPort | null; fixtures: Readonly<Record<string, unknown>> }) {
+  const agent = catalog.find(item => item.id === agentId);
+  if (!agent) throw new Error(`Unknown AURA agent ${agentId}`);
+  const { rows: [row] } = await db.query<{ timezone: string }>("SELECT timezone FROM institution WHERE id=$1", [scope.institution]);
+  if (!row) throw unavailable();
+  return { agent, ...(await prepareRun(scope, agent, row.timezone, agent.input.parse(cleanInput(raw)), setup.model, setup.fixtures)) };
 }
 
 type RunRow = {
