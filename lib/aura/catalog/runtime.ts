@@ -3,17 +3,18 @@ import { audit, WorkflowError } from "../../assignments";
 import { db, transaction } from "../../db";
 import type { Scope } from "../../scope";
 import { catalog } from "./index";
-import type { AgentContext, AgentDraft, AgentGenerated, AgentPreview, ModelPort } from "./types";
+import type { PoolClient } from "pg";
+import type { AgentContext, AgentDraft, AgentPreview, CatalogAgent, ModelPort, ModelRequest } from "./types";
 
 // AURA catalog runtime. Run states:
 //   answered                                   (read-only agent; preview returned)
 //   awaiting_confirmation -> confirming -> confirmed | awaiting_confirmation (save failed, nothing recorded)
 //   awaiting_confirmation -> cancelled
+//   failed                                     (a reader failed or the agent broke its limits; no preview, no draft)
 // A preview is shown only to its owner, in the same workspace, while their membership is active and the run is
 // less than 30 minutes old. Older runs show what ran and what was saved, never the copied records.
 
-export const catalogLimits = { actorPerHour: 60, institutionPerHour: 2000, maxToolCalls: 12, maxModelCalls: 1, maxWords: 400 } as const;
-export type CatalogDeps = { model?: ModelPort | null };
+export const catalogLimits = { actorPerHour: 60, institutionPerHour: 2000, maxToolCalls: 12, maxModelCalls: 1, maxWords: 400, maxInputWords: 8000 } as const;
 
 const unavailable = () => new WorkflowError("This AURA agent is unavailable in this workspace.");
 const generatedSchema = z.object({ text: z.string().trim().min(1).max(4000), citations: z.array(z.string().max(120)).min(1).max(10) }).strict();
@@ -61,7 +62,7 @@ function cleanInput(raw: unknown) {
     .map(([key, value]) => [key, typeof value === "string" ? value.trim() : value]));
 }
 
-async function admission(scope: Scope, client?: import("pg").PoolClient) {
+async function admission(scope: Scope, client?: PoolClient) {
   const query = client ?? db;
   const { rows: [count] } = await query.query<{ total: number; personal: number }>(
     `SELECT count(*)::int AS total, count(*) FILTER (WHERE actor_id=$2)::int AS personal FROM aura_agent_run
@@ -70,48 +71,174 @@ async function admission(scope: Scope, client?: import("pg").PoolClient) {
     throw new WorkflowError("The AURA agent limit for this hour has been reached. Try again later.");
 }
 
-export async function runAgent(scope: Scope, key: string, raw: unknown, deps: CatalogDeps = {}) {
-  const agent = findAgent(key, scope.role);
-  if (!agent) throw unavailable();
+// Per-run model budget: requests, and words sent to and received from the model. Counts only; no prices exist
+// because no model has been approved. Tests and the evaluation harness pass a tighter budget.
+export type ModelBudget = { requests: number; inputWords: number; outputWords: number };
+export type ModelUsage = { requests: number; inputWords: number; outputWords: number };
+// Why a run stopped (state 'failed': no preview, no draft, nothing saved) or why a model answer was not shown.
+export type RunFailureReason = "tool_failed" | "tool_limit" | "undeclared_tool" | "agent_failed";
+export type ModelRefusal = "model_error" | "model_malformed" | "model_uncited" | "model_unknown_citation" | "model_oversized" | "model_over_budget";
+export type CatalogDeps = { model?: ModelPort | null; budget?: Partial<ModelBudget> };
+export type ToolCallRecord = { tool: string; records: number; ms: number; failed: boolean };
+
+const failureMessages: Record<RunFailureReason, string> = {
+  tool_failed: "AURA could not read the records this agent needs just now, so it stopped. Nothing was saved. Try again in a few minutes.",
+  tool_limit: "This agent tried to read more records than one run allows, so it stopped. Nothing was saved.",
+  undeclared_tool: "This agent tried to use a reader it is not allowed to use, so it stopped. Nothing was saved.",
+  agent_failed: "This AURA agent could not finish, so it stopped. Nothing was saved. Try again in a few minutes.",
+};
+const refusalNotes: Record<ModelRefusal, string> = {
+  model_error: "did not respond",
+  model_malformed: "was not in the expected form",
+  model_uncited: "did not say which supplied materials it used",
+  model_unknown_citation: "cited material AURA did not supply",
+  model_oversized: "was longer than allowed",
+  model_over_budget: "would have gone over this run's model budget, so it was not requested",
+};
+export const refusalNote = (reason: ModelRefusal) =>
+  `The approved AI model's answer was not shown because it ${refusalNotes[reason]}. The records below come straight from your college's records.`;
+
+const noUsage = (): ModelUsage => ({ requests: 0, inputWords: 0, outputWords: 0 });
+
+// A run that stopped. The message is plain language for the user; calls and usage are kept for the run log.
+export class AgentRunFailure extends WorkflowError {
+  constructor(readonly reason: RunFailureReason, readonly calls: ToolCallRecord[] = [], readonly usage: ModelUsage = noUsage()) {
+    super(failureMessages[reason]);
+  }
+}
+
+export const countWords = (text: string) => text.trim() ? text.trim().split(/\s+/).length : 0;
+
+export type PreparedRun = {
+  agent: CatalogAgent; input: Record<string, unknown>; preview: AgentPreview; calls: ToolCallRecord[];
+  usage: ModelUsage; refusal: ModelRefusal | null; mode: "deterministic" | "model" | "model_unavailable";
+  // Every request the runtime sent to the model, after clipping, so a harness can check citations against them.
+  requests: ModelRequest[];
+};
+
+// Runs an agent's plan without saving anything: membership, input, declared tools, tool and model budgets,
+// citation checks and preview validation. runAgent saves the result; the evaluation harness only scores it.
+export async function prepareAgentRun(scope: Scope, agent: CatalogAgent, raw: unknown, deps: CatalogDeps = {},
+  admit?: (input: Record<string, unknown>) => Promise<void>): Promise<PreparedRun> {
+  if (!(agent.roles as readonly string[]).includes(scope.role)) throw unavailable();
   const timezone = await activeMember(scope);
   if (!timezone) throw unavailable();
   const input = agent.input.parse(cleanInput(raw));
-  await admission(scope);
-  const calls: { tool: string; records: number; ms: number }[] = [];
+  if (admit) await admit(input);
+  const calls: ToolCallRecord[] = [];
+  const requests: ModelRequest[] = [];
   const declared = new Set(agent.tools.map(tool => tool.name));
   const model = deps.model === undefined ? catalogModel() : deps.model;
-  let modelCalls = 0, modelUnavailable = false;
+  const budget: ModelBudget = {
+    requests: Math.min(deps.budget?.requests ?? catalogLimits.maxModelCalls, catalogLimits.maxModelCalls),
+    inputWords: Math.min(deps.budget?.inputWords ?? catalogLimits.maxInputWords, catalogLimits.maxInputWords),
+    outputWords: Math.min(deps.budget?.outputWords ?? catalogLimits.maxWords, catalogLimits.maxWords),
+  };
+  const usage = noUsage();
+  let modelUnavailable = false, refusal: ModelRefusal | null = null, accepted = 0;
+  const refuse = (reason: ModelRefusal) => { modelUnavailable = true; refusal ??= reason; return null; };
   const context: AgentContext = {
     scope, timezone,
     async call(tool, run, records) {
-      if (!declared.has(tool)) throw new Error(`Undeclared AURA tool ${tool}`);
-      if (calls.length >= Math.min(agent.maxToolCalls, catalogLimits.maxToolCalls)) throw new WorkflowError("This agent reached its tool limit.");
+      // Nothing outside the agent's declared tools runs, and no run reads more than its limit.
+      if (!declared.has(tool)) throw new AgentRunFailure("undeclared_tool", calls, usage);
+      if (calls.length >= Math.min(agent.maxToolCalls, catalogLimits.maxToolCalls)) throw new AgentRunFailure("tool_limit", calls, usage);
       const started = performance.now();
-      const value = await run();
+      let value: Awaited<ReturnType<typeof run>>;
+      try {
+        value = await run();
+      } catch (error) {
+        // A domain service's own refusal is already plain language and is shown as it is; anything else is a fault.
+        if (error instanceof WorkflowError || error instanceof z.ZodError) throw error;
+        calls.push({ tool, records: 0, ms: Math.max(0, Math.round(performance.now() - started)), failed: true });
+        throw new AgentRunFailure("tool_failed", calls, usage);
+      }
       const count = records ? records(value) : Array.isArray(value) ? value.length : value ? 1 : 0;
-      calls.push({ tool, records: Math.max(0, Math.round(count)), ms: Math.max(0, Math.round(performance.now() - started)) });
+      calls.push({ tool, records: Math.max(0, Math.round(count)), ms: Math.max(0, Math.round(performance.now() - started)), failed: false });
       return value;
     },
     async generate(request) {
       if (agent.mode !== "model") throw new Error("A deterministic agent cannot generate text.");
-      if (!model || modelCalls >= catalogLimits.maxModelCalls || !request.materials.length) { modelUnavailable = true; return null; }
-      modelCalls += 1;
+      if (!model || !request.materials.length) { modelUnavailable = true; return null; }
       const materials = request.materials.slice(0, 12).map(item => ({ id: item.id, title: item.title.slice(0, 200), text: item.text.slice(0, 4000) }));
-      let parsed: AgentGenerated;
-      try {
-        parsed = generatedSchema.parse(await model.generate({ ...request, materials, agent: agent.id, maxWords: Math.min(request.maxWords, catalogLimits.maxWords) }));
-      } catch { modelUnavailable = true; return null; }
+      const maxWords = Math.min(request.maxWords, budget.outputWords);
+      const sent: ModelRequest = { ...request, materials, agent: agent.id, maxWords };
+      const inputWords = countWords(sent.instruction) + materials.reduce((sum, item) => sum + countWords(item.title) + countWords(item.text), 0);
+      // An over-budget request is never sent.
+      if (usage.requests >= budget.requests || usage.inputWords + inputWords > budget.inputWords) return refuse("model_over_budget");
+      usage.requests += 1; usage.inputWords += inputWords;
+      requests.push(sent);
+      let answer: unknown;
+      try { answer = await model.generate(sent); } catch { return refuse("model_error"); }
+      const loose = answer && typeof answer === "object" ? answer as Record<string, unknown> : null;
+      const text = typeof loose?.text === "string" ? loose.text : typeof answer === "string" ? answer : "";
+      const words = countWords(text);
+      usage.outputWords += words;
+      if (!loose || typeof loose.text !== "string") return refuse("model_malformed");
+      if (words > maxWords + 20 || text.length > 4000) return refuse("model_oversized");
+      if (!Array.isArray(loose.citations) || !loose.citations.length) return refuse("model_uncited");
+      const parsed = generatedSchema.safeParse(answer);
+      if (!parsed.success) return refuse("model_malformed");
       const ids = new Set(materials.map(item => item.id));
-      // A passage that cites anything the agent did not supply, or runs past the word limit, is not shown.
-      if (parsed.citations.some(id => !ids.has(id)) || parsed.text.split(/\s+/).length > Math.min(request.maxWords, catalogLimits.maxWords) + 20) {
-        modelUnavailable = true; return null;
-      }
-      return parsed;
+      // A passage that cites anything the agent did not supply is not shown.
+      if (parsed.data.citations.some(id => !ids.has(id))) return refuse("model_unknown_citation");
+      accepted += 1;
+      return { text: parsed.data.text, citations: [...new Set(parsed.data.citations)] };
     },
   };
-  const preview: AgentPreview = previewSchema.parse(await agent.plan(context, input));
-  if (preview.draft && !agent.commit) throw new Error(`AURA agent ${agent.id} returned a draft without a save step.`);
+  let preview: AgentPreview;
+  try {
+    preview = previewSchema.parse(await agent.plan(context, input));
+    if (preview.draft && !agent.commit) throw new Error(`AURA agent ${agent.id} returned a draft without a save step.`);
+    // Generated text can reach a preview only through a passage the runtime accepted.
+    if (preview.generated && !accepted) throw new Error(`AURA agent ${agent.id} returned text the runtime did not accept.`);
+  } catch (error) {
+    if (error instanceof AgentRunFailure) throw new AgentRunFailure(error.reason, calls, usage);
+    // Refusals and input checks an agent makes itself are already plain language for the person.
+    if (error instanceof WorkflowError || error instanceof z.ZodError) throw error;
+    throw new AgentRunFailure("agent_failed", calls, usage);
+  }
+  if (refusal && !preview.generated) preview = { ...preview, needsModel: refusalNote(refusal) };
   const mode = agent.mode === "deterministic" ? "deterministic" : modelUnavailable || !preview.generated ? "model_unavailable" : "model";
+  return { agent, input: input as Record<string, unknown>, preview, calls, usage, refusal, mode, requests };
+}
+
+async function recordCalls(client: PoolClient, scope: Scope, run: string, calls: ToolCallRecord[]) {
+  for (const [index, call] of calls.entries()) {
+    await client.query("INSERT INTO aura_agent_tool_call (institution_id,run_id,sequence,tool,records,duration_ms,failed) VALUES ($1,$2,$3,$4,$5,$6,$7)",
+      [scope.institution, run, index + 1, call.tool, call.records, call.ms, call.failed]);
+  }
+}
+
+// Saves a run that stopped: what ran, the model usage and the reason. No preview, no draft, nothing else written.
+async function recordFailure(scope: Scope, agent: CatalogAgent, input: Record<string, unknown>, failure: AgentRunFailure) {
+  await transaction(async client => {
+    const member = await client.query(`SELECT 1 FROM membership WHERE (institution_id,account_id,role)=($1,$2,$3) AND ended_at IS NULL FOR SHARE`,
+      [scope.institution, scope.account, scope.role]);
+    if (!member.rowCount) return;
+    const { rows: [run] } = await client.query<{ id: string }>(
+      `INSERT INTO aura_agent_run (institution_id,actor_id,actor_role,agent,agent_version,mode,state,input,tool_calls,model_calls,
+         model_input_words,model_output_words,failure)
+       VALUES ($1,$2,$3,$4,$5,$6,'failed',$7,$8,$9,$10,$11,$12) RETURNING id`,
+      [scope.institution, scope.account, scope.role, agent.id, agent.version, agent.mode === "deterministic" ? "deterministic" : "model_unavailable",
+        input, failure.calls.length, failure.usage.requests, failure.usage.inputWords, failure.usage.outputWords, failure.reason]);
+    await recordCalls(client, scope, run.id, failure.calls);
+    await audit(client, scope, run.id, "aura.agent_failed");
+  });
+}
+
+// Runs one agent for its owner and saves the run. runAgent looks the agent up in the catalog; this is exported so
+// tests can prove how a failing agent is recorded.
+export async function executeAgent(scope: Scope, agent: CatalogAgent, raw: unknown, deps: CatalogDeps = {}) {
+  let input: Record<string, unknown> | null = null;
+  let prepared: PreparedRun;
+  try {
+    prepared = await prepareAgentRun(scope, agent, raw, deps, async parsed => { input = parsed; await admission(scope); });
+  } catch (error) {
+    if (error instanceof AgentRunFailure && input) await recordFailure(scope, agent, input, error);
+    throw error;
+  }
+  const { preview, calls, usage } = prepared;
   return transaction(async client => {
     const member = await client.query(`SELECT 1 FROM membership WHERE (institution_id,account_id,role)=($1,$2,$3) AND ended_at IS NULL FOR SHARE`,
       [scope.institution, scope.account, scope.role]);
@@ -119,17 +246,21 @@ export async function runAgent(scope: Scope, key: string, raw: unknown, deps: Ca
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`aura-catalog:${scope.institution}`]);
     await admission(scope, client);
     const { rows: [run] } = await client.query<{ id: string }>(
-      `INSERT INTO aura_agent_run (institution_id,actor_id,actor_role,agent,agent_version,mode,state,input,preview,draft,tool_calls,model_calls)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
-      [scope.institution, scope.account, scope.role, agent.id, agent.version, mode, preview.draft ? "awaiting_confirmation" : "answered",
-        input, preview, preview.draft ?? null, calls.length, modelCalls]);
-    for (const [index, call] of calls.entries()) {
-      await client.query("INSERT INTO aura_agent_tool_call (institution_id,run_id,sequence,tool,records,duration_ms) VALUES ($1,$2,$3,$4,$5,$6)",
-        [scope.institution, run.id, index + 1, call.tool, call.records, call.ms]);
-    }
+      `INSERT INTO aura_agent_run (institution_id,actor_id,actor_role,agent,agent_version,mode,state,input,preview,draft,tool_calls,model_calls,
+         model_input_words,model_output_words,failure)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id`,
+      [scope.institution, scope.account, scope.role, agent.id, agent.version, prepared.mode, preview.draft ? "awaiting_confirmation" : "answered",
+        prepared.input, preview, preview.draft ?? null, calls.length, usage.requests, usage.inputWords, usage.outputWords, prepared.refusal]);
+    await recordCalls(client, scope, run.id, calls);
     await audit(client, scope, run.id, preview.draft ? "aura.agent_draft_prepared" : "aura.agent_answered");
     return run.id;
   });
+}
+
+export async function runAgent(scope: Scope, key: string, raw: unknown, deps: CatalogDeps = {}) {
+  const agent = findAgent(key, scope.role);
+  if (!agent) throw unavailable();
+  return executeAgent(scope, agent, raw, deps);
 }
 
 type RunRow = {
