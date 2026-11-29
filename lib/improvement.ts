@@ -2,6 +2,7 @@ import type { PoolClient } from "pg";
 import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
+import { checkGoalLink } from "./improvement-plans";
 import type { Scope } from "./scope";
 
 // LE-010 / LE-011 / DH-025: improvement actions. The principal sets institution actions owned by an HOD, admin or
@@ -18,7 +19,9 @@ const readable = `(a.owner_id=$2 OR a.created_by=$2
 export type Action = { id: string; title: string; measure: string; department: string | null; owner: string; owner_id: string; due_on: string;
   state: "open" | "done" | "dropped"; progress: number; overdue: boolean; closed_at: Date | null;
   updates: { author: string; progress: number; note: string; created_at: string }[]; created_by: string;
-  milestones: { id: string; title: string; due_on: string; done_on: string | null; on_time: boolean; overdue: boolean }[] };
+  milestones: { id: string; title: string; due_on: string; done_on: string | null; on_time: boolean; overdue: boolean }[];
+  /** LE-011: the approved plan and goal this action delivers, if linked. */
+  plan_id: string | null; plan: string | null; goal: string | null };
 
 export async function improvementActions(scope: Scope) {
   return (await db.query<Action>(`SELECT a.id,a.title,a.measure,d.name AS department,u.name AS owner,a.owner_id,to_char(a.due_on,'YYYY-MM-DD') AS due_on,
@@ -28,9 +31,12 @@ export async function improvementActions(scope: Scope) {
       a.created_by,coalesce((SELECT json_agg(json_build_object('id',ms.id,'title',ms.title,'due_on',to_char(ms.due_on,'YYYY-MM-DD'),
           'done_on',to_char((ms.done_at AT TIME ZONE i.timezone)::date,'YYYY-MM-DD'),'on_time',coalesce((ms.done_at AT TIME ZONE i.timezone)::date <= ms.due_on,false),
           'overdue',ms.done_at IS NULL AND a.state='open' AND ms.due_on < (clock_timestamp() AT TIME ZONE i.timezone)::date) ORDER BY ms.due_on,ms.id)
-        FROM improvement_milestone ms WHERE (ms.institution_id,ms.action_id)=(a.institution_id,a.id)),'[]') AS milestones
+        FROM improvement_milestone ms WHERE (ms.institution_id,ms.action_id)=(a.institution_id,a.id)),'[]') AS milestones,
+      a.plan_id,pl.title AS plan,CASE WHEN pg.id IS NOT NULL THEN 'Goal '||pg.position||': '||pg.goal END AS goal
     FROM improvement_action a JOIN institution i ON i.id=a.institution_id JOIN "user" u ON u.id=a.owner_id
     LEFT JOIN department d ON (d.institution_id,d.id)=(a.institution_id,a.department_id)
+    LEFT JOIN improvement_plan pl ON (pl.institution_id,pl.id)=(a.institution_id,a.plan_id)
+    LEFT JOIN improvement_plan_goal pg ON (pg.institution_id,pg.id)=(a.institution_id,a.goal_id)
     WHERE a.institution_id=$1 AND ${readable}
     ORDER BY (a.state='open') DESC,a.due_on,a.id LIMIT 200`, [scope.institution, scope.account, scope.role])).rows;
 }
@@ -63,17 +69,20 @@ export async function actionOwners(scope: Scope) {
 }
 
 const createInput = z.object({ title: z.string().trim().min(1).max(160), measure: z.string().trim().min(1).max(500),
-  owner: z.string().min(1).max(100), department: z.uuid().optional(), due: z.iso.date() });
+  owner: z.string().min(1).max(100), department: z.uuid().optional(), due: z.iso.date(), plan: z.uuid().optional(), goal: z.uuid().optional() })
+  .refine(v => !v.plan === !v.goal, { message: "Choose a plan goal or none." });
 
 export function createAction(scope: Scope, raw: unknown) {
   const input = createInput.parse(raw);
   return transaction(async client => {
     const owners = await actionOwners(scope);
     if (!owners.some(o => o.id === input.owner && (o.department ?? undefined) === input.department)) throw new WorkflowError("Choose an owner you can assign.");
-    const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO improvement_action (institution_id,department_id,title,measure,owner_id,due_on,created_by)
-      SELECT $1,$2,$3,$4,$5,$6,$7 FROM institution i WHERE i.id=$1 AND $6::date >= (clock_timestamp() AT TIME ZONE i.timezone)::date
+    if (input.plan && input.goal) await checkGoalLink(client, scope, { plan: input.plan, goal: input.goal }, { department: input.department ?? null, due: input.due });
+    const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO improvement_action (institution_id,department_id,title,measure,owner_id,due_on,created_by,plan_id,goal_id)
+      SELECT $1,$2,$3,$4,$5,$6,$7,$9,$10 FROM institution i WHERE i.id=$1 AND $6::date >= (clock_timestamp() AT TIME ZONE i.timezone)::date
         AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$7 AND m.role=$8 AND m.ended_at IS NULL)
-      RETURNING id`, [scope.institution, input.department ?? null, input.title, input.measure, input.owner, input.due, scope.account, scope.role]);
+      RETURNING id`, [scope.institution, input.department ?? null, input.title, input.measure, input.owner, input.due, scope.account, scope.role,
+      input.plan ?? null, input.goal ?? null]);
     if (!row) throw new WorkflowError("Choose a due date from today onward.");
     await audit(client, scope, row.id, "improvement.created", 1, input.owner);
     return row.id;

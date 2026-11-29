@@ -4,13 +4,14 @@ import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { caseAction } from "../actions/cases";
 import { account, scope, workspaceQuery } from "../../lib/scope";
-import { caseKinds, coordinatorRole, caseStaff, cases, caseSummary, integrityPolicy, responsePolicy, studentDepartments, supportStudents, type CaseKind } from "../../lib/cases";
+import { caseKinds, coordinatorRole, evidenceKinds, caseStaff, cases, caseSummary, integrityPolicy, responsePolicy, studentDepartments, supportStudents, type CaseKind } from "../../lib/cases";
 import { assessmentHistory } from "../../lib/assignments";
 import { selectedItem } from "../../lib/queue-detail";
 
 // OP-016: plain-language names for the recorded steps on a repair or safety report.
 const stepLabel: Record<string, string> = { "case.opened": "Reported", "case.assigned": "Owner assigned", "case.started": "Work started", "case.noted": "Note added",
-  "case.closed": "Outcome recorded", "case.reopened": "Reopened", "case.confirmed": "Confirmed fixed" };
+  "case.closed": "Outcome recorded", "case.reopened": "Reopened", "case.confirmed": "Confirmed fixed", "case.evidence_report": "Photo added",
+  "case.evidence_resolution": "Evidence of the fix added" };
 const stateLabel = { open: "Open", in_progress: "In progress", resolved: "Resolved", declined: "Declined" };
 const kindLabel: Record<CaseKind, string> = { support: "Student support", grievance: "Grievances", facility: "Repairs", integrity: "Integrity appeals", department: "Department requests", representation: "Student representation", letter: "Letters", transport_incident: "Transport incidents", lost_and_found: "Lost and found", safety: "Safety incidents" };
 const about: Record<CaseKind, string> = {
@@ -51,6 +52,19 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
           {(row.policy || row.assignment) && <p className="meta">{row.assignment && `Assessment: ${row.assignment}`}{row.policy && ` · Policy: ${row.policy}`}</p>}
           {current.role !== "principal" && <p style={kind === "letter" ? { whiteSpace: "pre-wrap" } : undefined}>{row.body}</p>}
           {row.outcome && <p><strong>Outcome:</strong> {row.outcome}</p>}
+          {(["report", "resolution"] as const).map(stage => {
+            const files = row.evidence.filter(e => e.stage === stage);
+            return files.length > 0 && <div key={stage} className="stack" role="group" aria-label={stage === "report" ? "Photos from the report" : "Evidence of the fix"}>
+              <p className="meta">{stage === "report" ? "Photos from the report" : "Evidence of the fix"}</p>
+              <ul className="evidence-list">{files.map((file, n) => {
+                const href = `/cases/evidence/${file.id}?${query}`;
+                return <li key={file.id}>{file.mime === "application/pdf"
+                  ? <a href={href}>Download {file.filename}</a>
+                  // eslint-disable-next-line @next/next/no-img-element
+                  : <a href={href} target="_blank" rel="noopener"><img src={href} alt={`${stage === "report" ? "Report photo" : "Fix photo"} ${n + 1}: ${file.filename}`} width={160} height={120} loading="lazy" /></a>}</li>;
+              })}</ul>
+            </div>;
+          })}
           {kind === "representation" && <p className="meta">{row.supporters} {row.supporters === 1 ? "student supports" : "students support"} this issue</p>}
           {kind === "representation" && current.role === "student" && !row.supported && (row.state === "open" || row.state === "in_progress") &&
             <ActionForm action={caseAction} context={current} operation="support" label="Add my support" secondary><input type="hidden" name="case" value={row.id} /></ActionForm>}
@@ -70,6 +84,8 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
               <input type="hidden" name="case" value={row.id} />
               <label>Outcome<select name="outcome" required defaultValue="resolved"><option value="resolved">Resolved</option><option value="declined">Declined</option></select></label>
               <label>Reason<textarea name="reason" required maxLength={1000} /></label>
+              {evidenceKinds.includes(kind) && <label>Evidence of the fix (optional photo or PDF, 4 MiB, when resolved)
+                <input name="evidence" type="file" accept="image/jpeg,image/png,application/pdf,.jpg,.jpeg,.png,.pdf" /></label>}
             </ActionForm></details>}
           {kind === "facility" && row.state === "resolved" && row.opened_by === current.account && !row.confirmed_at &&
             <ActionForm action={caseAction} context={current} operation="confirm" label="Confirm it is fixed"><input type="hidden" name="case" value={row.id} /></ActionForm>}
@@ -120,6 +136,8 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
           {assessments.map(a => <option key={a.id} value={a.id}>{a.course} · {a.title}</option>)}</select></label>}
         <label>Subject<input name="title" required maxLength={160} /></label>
         <label>Details<textarea name="body" required maxLength={4000} /></label>
+        {evidenceKinds.includes(kind) && <label>Photos (optional, JPEG or PNG, up to 3, 4 MiB in total)
+          <input name="photo" type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" multiple /></label>}
       </ActionForm>
     </section>}
     <section className="panel stack" aria-labelledby="cases-title">

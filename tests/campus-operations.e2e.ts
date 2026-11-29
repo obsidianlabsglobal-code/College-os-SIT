@@ -24,13 +24,14 @@ test("a student requests a supervised lab slot the office approves, and borrows 
   const db = new Client({ connectionString: process.env.MIGRATION_DATABASE_URL });
   await db.connect();
   try {
-    await db.query("INSERT INTO campus_resource (institution_id,id,name,kind,location) VALUES ($1,$2,$3,'room','Fictional')", [f.institution, lab, `Lab ${tag}`]);
+    await db.query("INSERT INTO campus_resource (institution_id,id,name,kind,location,capacity) VALUES ($1,$2,$3,'room','Fictional',30)", [f.institution, lab, `Lab ${tag}`]);
     await page.setExtraHTTPHeaders({ "x-forwarded-for": "198.19.206.51" });
     await signIn(page, "student");
     await page.goto(at("student", "/facilities"));
     const form = page.getByRole("region", { name: "Request a room or lab" });
     await form.getByLabel("Room or lab").selectOption({ label: `Lab ${tag}` });
     await form.getByLabel("Purpose").fill(`Robot build ${tag}`);
+    await form.getByLabel("People expected").fill("6");
     await form.getByLabel("Supervising teacher").selectOption({ label: "Riya Rao" });
     await form.locator("input[name=start]").fill(tomorrowNight);
     await form.getByRole("button", { name: "Request booking" }).click();

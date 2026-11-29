@@ -10,6 +10,7 @@ const target = (item: Item, query: string) =>
   : item.kind === "class" || item.kind === "attendance" ? `/timetable?${query}&session=${item.entity_id}#class-details`
   : item.kind === "case" ? `/cases?${query}`
   : item.kind === "correction" ? `/timetable?${query}#corrections`
+  : item.kind === "partnership" ? `/partnerships?${query}`
   : item.kind === "escalation" ? `/automation?${query}` : `/requests?${query}`;
 
 /** Automation inbox shared by every role. Items are already access-checked by `notifications()`. */

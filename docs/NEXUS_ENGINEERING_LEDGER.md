@@ -1492,3 +1492,62 @@ Not taken: ID-007 (blocked by a real dependency), ID-011 logo, ID-012 outside-sy
 - **Overlap with Dot (checked against origin/dot/sports d93539b and origin/dot/clubverse 50ffa29, neither in audit yet).** Same files: app/sports/page.tsx (DH-021 shows HOD reviews on the sports page; Dot's sports batches 1-3 also edit it), app/clubverse/[id]/page.tsx and lib/club-departments.ts (DH-020 coordinator, endorsements and notes; Dot's Clubverse batches edit the same page), app/facilities/page.tsx (DH-018 link to department labs). A trial merge shows text conflicts in app/sports/page.tsx, app/clubverse/[id]/page.tsx and app/facilities/page.tsx, plus app/timetable/timetable.module.css from dot/sports. No migration number clash (Dot 170-173; this lane 210, 212, 213, 215, 216). The DH work adds HOD-only records and panels and does not change Dot's tables or flows, except `linkClubDepartment` now keeps the link and coordinator when the same department is saved again.
 - **Observed on fresh local PostgreSQL at d1f9ab9:** migrate x2 + seed, lint, typecheck, build passed; 424/424 PostgreSQL. Chromium not available here.
 - Request to integration: test-merge claude/aura-catalog-a-8qzyw1 at d1f9ab9 (or this branch head, which only edits this ledger) and run Chromium, including tests/department-labs.e2e.ts, tests/department-dependencies.e2e.ts, tests/department-briefing.e2e.ts, tests/suspension.e2e.ts, tests/queue-detail.e2e.ts, tests/department-clubs.e2e.ts and tests/sport-oversight.e2e.ts.
+## 2026-11-29 — claude-builder-3: student affairs, leadership and campus operations rows (claims)
+Integration branch `claude/project-thread-qroj9z` (the only branch this session may push). Work is built on local branches claude/student-affairs (migrations 190–194), claude/leave (195–197) and claude/operations (198–204) and merged here before each push.
+Claimed by claude-builder-3: SA-015 (assessment components beside each internal sitting)
+Claimed by claude-builder-3: SA-019 (concept-level evidence from the student's own practice attempts, with limits)
+Claimed by claude-builder-3: LE-003 (principal-approved cohort indicators with targets)
+Claimed by claude-builder-3: LE-006 (approved budgets and authorized expenditure reports)
+Claimed by claude-builder-3: LE-011 (principal-approved improvement plans measured through their actions)
+Claimed by claude-builder-3: LE-013 (agreement document and renewal reminders)
+Claimed by claude-builder-3: LE-017 (approved accreditation criteria catalogue)
+Claimed by claude-builder-3: LE-018 (timetable change scenario)
+Claimed by claude-builder-3: LE-020 (leadership briefings and decision-support drafts on the AURA catalog)
+Claimed by claude-builder-3: OP-001 (confirmed-use clashes at class publication)
+Claimed by claude-builder-3: OP-003 (member equipment requests before custody)
+Claimed by claude-builder-3: OP-005 (equipment retirement and disposal)
+Claimed by claude-builder-3: OP-006, OP-013, OP-015 (repair assignment, current staff and resolution evidence)
+Claimed by claude-builder-3: OP-007 (photo evidence on facility reports)
+Claimed by claude-builder-3: OP-009 (room allocation under policy)
+Claimed by claude-builder-3: OP-010 (scoped maintenance and closure notices)
+Claimed by claude-builder-3: OP-012 (routing requests to the responsible office desk)
+Claimed by claude-builder-3: OP-016 (per-record history for more record types)
+Claimed by claude-builder-3: OP-017 (resource use with documented provenance)
+Not claimed: LE-016 (claimed by dot on dot/transport); OP-011 (its remaining gap is phone or SMS paging, which needs an outside provider).
+
+### 2026-11-29 claude-builder-3 batch 1 (builder A, local branch claude/student-affairs, migrations 190–193)
+Details per row: [docs/handoff/claude-builder-3-a.md](handoff/claude-builder-3-a.md).
+- **SA-015 → Tested.** CIE components per offering (db/190): a current teacher proposes the set (weights total 100, optional linked published sitting), the course's HOD approves or returns with a reason; approved sets are immutable and revised by new versions; students see only the approved set beside each sitting on /exams.
+- **SA-019 → Tested.** Concepts under approved course outcomes, tagged on practice-quiz questions (db/191). Students see per-concept evidence from their own practice attempts with the limits on screen (practice only, not a grade, small samples flagged). Graded work has no per-question marks anywhere, so it is not used.
+- **LE-003 → Tested.** Principal-approved, versioned cohort indicator set with targets and definitions (db/192, /indicators); the principal's cohort board shows only approved indicators against target.
+- **LE-018 → Tested (fees not modelled: no approved fee source).** Third scenario: move a section's upcoming classes to another room or time, with clashes, seat shortfall and students affected, assumptions stated.
+- **OP-017 → Tested.** Resource use per building and month (electricity, water, fuel, waste) with source kind, reference, date and recorder; corrections are new versions (db/193, /sustainability). No supporting PDF: the private file store is tied to assignments.
+- Shared files: app/chrome.tsx (two nav entries), app/leadership/boards.tsx (principal cohort section), app/actions/outcomes.ts, app/exams/page.tsx, app/outcomes/page.tsx, app/decisions/page.tsx.
+- Fresh-DB run at 905fbf1 (integration branch claude/project-thread-qroj9z): migrate x2, seed, lint, typecheck, build passed; node 365/365 (baseline on audit 2846b07 was 351/351).
+- Not run here: Chromium (no browser download in this sandbox). New e2e files tests/cie.e2e.ts, tests/concepts.e2e.ts, tests/indicators.e2e.ts, tests/timetable-scenario.e2e.ts, tests/resource-use.e2e.ts run in GitHub CI on push. The matrix and docs/evidence/test-run.json were not regenerated; the integrator's recorded run will move these rows.
+
+### 2026-11-29 claude-builder-3 batch 2 (builder B, local branch claude/leave, migrations 194–197)
+Details per row: [docs/handoff/claude-builder-3-b.md](handoff/claude-builder-3-b.md). Integration branch now includes audit b697117.
+- **LE-020 → Tested.** The leadership AURA catalog agents (AGEX-001..007) already prepare briefings and decision-support drafts; tests/leadership-aura.test.ts proves they are deterministic, offered only to the principal (room scenario also to the office), refused for other roles, other colleges and ended memberships, that briefing figures equal the principal's own readers, and that the follow-up draft saves one task only on the owner's confirmation. No app code changed.
+- **LE-011 → Tested.** Improvement plans with goals and targets (db/194): office or HOD drafts, the principal approves or returns the exact version; actions link to a goal of an approved plan within its period; each plan and goal is measured through its actions and milestones.
+- **LE-017 → Tested.** Accreditation criteria catalogue (db/195): office proposes, principal approves, returns or retires; new evidence must cite an approved current criterion; older free-text evidence shows as "Not yet catalogued" until filed once. The two existing accreditation suites now select an approved criterion; no assertion was removed.
+- **LE-013 → Tested.** Private PDF agreement documents (versioned, access-checked download route) and worker-run renewal reminders (db/196): one in-app alert to current office members and the principal at 09:00 college time on the reminder date, idempotent across retries and workers; backfill for agreements approved earlier.
+- **LE-006 → Tested.** Budgets per financial year with heads in whole paise (db/197, /budgets): principal approves or returns; principal-authorized purchase requests are charged as commitments and the office records spending with a reference (voided with a reason, never edited); report per head of allocated, committed, spent and remaining with the source records; principal and office see all heads, an HOD only their departments'. Out of scope (needs a real finance system): payments, bank reconciliation, ledger postings.
+- Shared files: lib/automation.ts (reminder handler, `partnership` inbox kind), lib/preferences.ts, app/settings, app/experience/inbox.tsx, app/automation, app/chrome.tsx (/budgets). db/196 recreates `automation_rule_workflow_check` and `account_preference_muted_kinds_check` from the current lists; a later migration that recreates either must keep 'partnerships' and 'partnership'.
+- Fresh-DB run at 936572a (claude/project-thread-qroj9z = audit b697117 + batches 1 and 2): migrate x2, seed, lint, typecheck, build passed; node 434/434.
+- Not run here: Chromium. New e2e files tests/improvement-plans.e2e.ts, tests/accreditation-criteria.e2e.ts, tests/partnership-documents.e2e.ts, tests/budgets.e2e.ts (390, 1366, 1920) run in GitHub CI.
+
+### 2026-11-29 claude-builder-3 batch 3 (builder C, local branch claude/operations, migrations 198, 199, 260–263) and fixes
+Details per row: [docs/handoff/claude-builder-3-c.md](handoff/claude-builder-3-c.md). Migrations 200–203 were renumbered to 260–263 before push because audit b697117 now uses 200–205.
+- **OP-001 → Tested.** Real gap fixed: class publication and time or room moves refused only confirmed club event bookings, not approved room and lab bookings. Both now count as confirmed use (lib/academic-day.ts), and booking decisions take the same per-room lock. tests/room-confirmed-use.test.ts.
+- **OP-006, OP-010 → Tested.** Verified against existing suites; notes dropped.
+- **OP-007, OP-015 → Tested.** Photo evidence (JPEG/PNG recognised by magic bytes; SVG and others refused) on repair and safety reports, and resolution evidence (photo or PDF) from the owner that the reporter opens before confirming or reopening (db/198). Access-checked download route with nosniff, no-store and a sandbox policy.
+- **OP-003 → Tested.** Member equipment requests (a student's named teacher endorses first), office decision without overlaps, hand-over opens the custody loan, return records condition (db/199).
+- **OP-005 → Tested.** Equipment lifecycle: in service, under repair, retired, disposed (principal approves disposal), with reasons and history; retired or disposed items cannot be lent, reserved or moved (db/260).
+- **OP-009 → Tested.** Room type and seats; requests state attendance; the office approves into a room that meets the policy (type, seats, free of classes, bookings and events), enforced on the server (db/261).
+- **OP-012, OP-013 → Tested.** Examinations, accounts, library and transport desks staffed by current office staff, kind-to-desk routing with fallback to the general office, desk owners must be current desk members (db/262).
+- **OP-016 → Tested.** One access-checked per-record history reader over audit metadata (lib/record-history.ts, index db/263) on room and lab bookings, loans, equipment requests, equipment items and service requests, beside the existing case history and the office audit viewer. Library holds, notices and classes still rely on the audit viewer.
+- **GitHub CI 46294578000 (1e5be53):** 122 browser tests passed, 2 failed: tests/resource-use.e2e.ts and tests/timetable-scenario.e2e.ts used exact label matches on selects wrapped by their label, whose accessible name includes the chosen option. Fixed by selecting those dropdowns by role (also in budgets, room-allocation and service-desks e2e) in 06f7736.
+- **Two existing tests were wrong for part of the week** (seen at Monday 00:07 IST): tests/cases.test.ts expected a weekly digest before the Monday 08:00 boundary, and tests/aura-agents-leadership.test.ts did not accept "in 1 day". Both now hold at every hour; no assertion was dropped.
+- Not built: OP-011 phone or SMS paging (needs an outside provider). The service requests page still shows a request's internal reference ID (pre-existing).
+- Fresh-DB run at 0bf6a45 (audit b697117 + batches 1–3 + fixes): migrate x2, seed, lint, typecheck, build passed; node 452/452.
