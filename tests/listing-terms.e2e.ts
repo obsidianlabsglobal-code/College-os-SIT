@@ -41,6 +41,7 @@ test("a student finds the research directory and verifies a hackathon team size 
     await app.getByLabel("Final statement").fill("Fictional test statement.");
     await app.getByRole("button",{name:"Submit application"}).click();
     await expect(app.getByText("This hackathon needs a team of 2–4 people.",{exact:false})).toBeVisible();
+    await expect(app.getByLabel("Final statement")).toHaveValue("Fictional test statement.");
     await app.getByLabel("Confirm team size").fill("3");
     await app.getByRole("button",{name:"Submit application"}).click();
     await expect(app.getByText("Submitted",{exact:true})).toBeVisible();

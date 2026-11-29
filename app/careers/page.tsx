@@ -1,3 +1,4 @@
+import { ApplicationFields } from "./application-fields";
 import { Credentials } from "./credentials";
 import { SkillGoals } from "./skill-goals";
 import { ResearchOpenings } from "./research-openings";
@@ -37,13 +38,13 @@ export default async function Careers({ searchParams }: { searchParams: Promise<
         {a.outcome_note && <p><strong>Office note:</strong> {a.outcome_note}</p>}
         {a.state === "saved" && <ActionForm action={careersAction} context={current} operation="draft" label="Save draft" secondary>
           <input type="hidden" name="listing" value={a.listing_id} />
-          {a.team_min!==null && <label>Declared team size<input name="teamSize" type="number" min={1} max={50} defaultValue={a.declared_team_size??""} /></label>}
-          <label>Statement<textarea name="statement" maxLength={3000} defaultValue={a.statement} /></label></ActionForm>}
+          <ApplicationFields key={a.statement + (a.declared_team_size ?? "")} final={false} teamRequired={a.team_min!==null}
+            statement={a.statement} teamSize={a.declared_team_size} /></ActionForm>}
         {a.state === "saved" && a.open && a.eligible && <details><summary>Mark as submitted</summary>
           <ActionForm action={careersAction} context={current} operation="submit" label="Submit application">
             <input type="hidden" name="listing" value={a.listing_id} />
-            {a.team_min!==null && <label>Confirm team size<input name="teamSize" type="number" required min={1} max={50} defaultValue={a.declared_team_size??""} /></label>}
-            <label>Final statement<textarea name="statement" required maxLength={3000} defaultValue={a.statement} /></label></ActionForm></details>}
+            <ApplicationFields key={a.statement + (a.declared_team_size ?? "")} final teamRequired={a.team_min!==null}
+              statement={a.statement} teamSize={a.declared_team_size} /></ActionForm></details>}
         {a.state !== "saved" && a.statement && <p className="meta" style={{ whiteSpace: "pre-wrap" }}>{a.statement}</p>}
         {["saved", "submitted", "shortlisted"].includes(a.state) && <ActionForm action={careersAction} context={current} operation="withdraw" label="Withdraw" secondary>
           <input type="hidden" name="listing" value={a.listing_id} /></ActionForm>}
