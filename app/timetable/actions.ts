@@ -36,6 +36,7 @@ export async function timetableAction(_state:ActionState, form:FormData):Promise
       await changeBatch(current, operation === "batch-create" ? {operation:"create",section:form.get("section"),number:form.get("number"),name:form.get("name")}
         : batch === "none" ? {operation:"remove",section:form.get("section"),student:form.get("student")} : {operation:"assign",batch,student:form.get("student")});
       revalidatePath("/timetable");
+      revalidatePath("/courses/[id]","page");
       return {message:operation === "batch-create" ? "Batch added." : "Student placed."};
     }
     const [offering,faculty] = String(form.get("teaching") ?? "").split("|");

@@ -122,7 +122,7 @@ Faculty need to organize teaching and evaluation by assigned offering. Select as
 | --- | --- | --- | --- | --- |
 | FC-001 | Faculty mission control | Find assigned courses, deadlines, evaluation queue and unpublished feedback. | Tested | FQ; no faculty user validation |
 | FC-002 | Assigned courses | Choose an authorized offering for assignment creation. | Tested | R |
-| FC-003 | Class management | Organize classes, sections and session activity. | Tested (per-course class list with latest-record attendance, below-target students first, and session counts; no subgroup editing) | lib/class-roster.ts, app/courses/[id]; tests/class-roster.test.ts, tests/layout-sweep.e2e.ts |
+| FC-003 | Class management | Organize classes, sections and session activity. | Tested | lib/class-roster.ts, app/courses/[id]; tests/class-roster.test.ts, tests/layout-sweep.e2e.ts; subgroup editing: a current teacher of the course moves its enrolled students between the section's lab batches from the class list (the office creates batches): lib/lab-batches.ts changeBatch, classBatches; tests/class-batches.test.ts, tests/class-batches.e2e.ts |
 | FC-004 | Faculty timetable | See assigned classes. Faculty change proposals remain planned. | Tested (assigned schedule) | [Academic day](ACADEMIC_DAY.md) |
 | FC-005 | Attendance recording | Record present or absent in bulk for an ended assigned session and save a reasoned revision. | Tested | [Academic day](ACADEMIC_DAY.md) |
 | FC-006 | Teaching records | Log class delivery and coverage against the curriculum. | Tested | lib/course-delivery.ts, app/courses/[id], app/leadership/boards.tsx; tests/course-delivery.test.ts, tests/course-delivery.e2e.ts |
