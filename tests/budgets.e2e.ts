@@ -60,7 +60,7 @@ test("the office drafts a budget, the principal approves it, spending is recorde
     await expect(budget.getByRole("alert")).toContainText("Spending cannot be dated in the future.");
     await budget.getByLabel("Date spent").fill(date(0));
     await budget.getByRole("button", { name: "Record spending" }).click();
-    await expect(budget.getByRole("status")).toContainText("Spending recorded.");
+    await expect(budget.getByText(/^INV-TEST-1 · /)).toBeAttached();
 
     await signIn(page, "hod");
     for (const [width, height] of [[390, 844], [1366, 768], [1920, 1080]]) {

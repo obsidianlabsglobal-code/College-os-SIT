@@ -49,7 +49,7 @@ test("the principal compares moving a section's classes to a smaller room an hou
     }
     // Choosing no change is refused with a plain message.
     await page.goto(`/decisions?institution=${f.institution}&role=principal&tt_offering=${f.offering}&tt_shift=0`);
-    await expect(page.getByRole("alert")).toContainText("Choose a different room");
+    await expect(page.getByRole("alert").filter({ hasText: "Choose a different room" })).toBeVisible();
 
     await signIn(page, "hod");
     expect((await page.goto(`/decisions?institution=${f.institution}&role=hod`))?.status()).toBe(404);

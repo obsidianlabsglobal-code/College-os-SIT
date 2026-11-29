@@ -78,7 +78,7 @@ test("a student borrows equipment through their teacher and the office, and the 
 
     const register = page.getByRole("region", { name: "Equipment register" });
     await register.getByText("Change an item’s state").click();
-    await register.getByLabel("Equipment").selectOption({ label: `${retired} · In service` });
+    await register.getByRole("combobox", { name: /^Equipment\b/ }).selectOption({ label: `${retired} · In service` });
     await register.getByLabel("Change").selectOption({ label: "Retire" });
     await register.getByLabel("Reason").fill("Display no longer works");
     await register.getByRole("button", { name: "Record change" }).click();

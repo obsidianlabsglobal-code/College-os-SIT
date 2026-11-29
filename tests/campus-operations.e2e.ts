@@ -112,6 +112,7 @@ test("the office records a lab induction and the student requests access", async
     const fill=async()=>{
       await request.getByLabel("Room or lab").selectOption(room);
       await request.getByLabel("Purpose").fill("Fictional supervised project");
+      await request.getByLabel("People expected").fill("2");
       await request.getByLabel("Supervising teacher").selectOption({label:"Riya Rao"});
       await request.locator('input[name="start"]').fill(tomorrowNight);
     };
