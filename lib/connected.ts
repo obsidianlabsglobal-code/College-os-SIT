@@ -79,6 +79,7 @@ export function draftNotice(current: Scope, title: string, body: string, target?
       [current.institution,current.account,current.role,current.role === "hod" ? target : null,current.role === "faculty" ? target : null,title,body,extra.kind ?? "general",extra.expires ?? null],
     );
     await audit(client,current,notice.id,"notice.drafted");
+    return notice.id;
   });
 }
 

@@ -98,3 +98,22 @@ export async function corrections(scope: Scope) {
     WHERE k.institution_id=$1 AND s.faculty_id=$2 AND k.status='submitted' ORDER BY k.created_at LIMIT 50`, [scope.institution, scope.account, scope.role])).rows;
   return [];
 }
+
+export type CorrectionBacklog = { offering: string; course: string; section: string; teachers: string[]; open: number; oldest: Date };
+
+/** HOD (AGHD-005): open correction requests on classes of the HOD's department courses, counted per offering with the
+ * oldest request's time. Counts only, no student names; the class's teacher still decides each request. */
+export async function departmentCorrections(scope: Scope) {
+  if (scope.role !== "hod") return [];
+  return (await db.query<CorrectionBacklog>(`SELECT o.id AS offering,c.name AS course,sec.name AS section,
+      array_agg(DISTINCT u.name ORDER BY u.name) AS teachers,count(DISTINCT k.id)::int AS open,min(k.created_at) AS oldest
+    FROM attendance_correction k
+    JOIN class_session s ON (s.institution_id,s.id)=(k.institution_id,k.session_id)
+    JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id)
+    JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+    JOIN section sec ON (sec.institution_id,sec.id)=(s.institution_id,s.section_id)
+    JOIN "user" u ON u.id=s.faculty_id
+    JOIN membership m ON m.institution_id=k.institution_id AND m.account_id=$2 AND m.role='hod' AND m.ended_at IS NULL AND m.department_id=c.department_id
+    WHERE k.institution_id=$1 AND k.status='submitted'
+    GROUP BY o.id,c.name,sec.name ORDER BY min(k.created_at) LIMIT 50`, [scope.institution, scope.account])).rows;
+}
