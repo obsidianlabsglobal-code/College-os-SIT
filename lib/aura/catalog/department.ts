@@ -161,7 +161,7 @@ const workload = defineAgent({
         label: "Teaching allocation proposal",
         target: "Sent to the office as a proposal. The office approves or rejects it; the roster changes only after approval",
         fields: { offering: offering.label, teacher: teacher.name, reason: reasonFor(teacher) },
-        fieldLabels: { offering: "Offering", teacher: "Teacher (exact name)", reason: "Reason the office will see" },
+        fieldLabels: { offering: "Offering", teacher: "Teacher (exact name)", reason: "Reason the office will see" }, fixed: { offering: offering.label },
       };
     }
     return {
@@ -501,7 +501,7 @@ const communication = defineAgent({
         { heading: "Your unpublished drafts", items: recent.filter(row => !row.published_at).slice(0, 10).map(item), empty: "You have no unpublished drafts for this department." },
       ],
       draft: { label: "Department notice", target: `Saved as an unpublished notice for ${target.name}. Nobody sees it until you publish it from Notices`,
-        fields: { department: target.name, title: input.title, body }, fieldLabels: { department: "Department (exact name)", title: "Title", body: "Notice" } },
+        fields: { department: target.name, title: input.title, body }, fieldLabels: { department: "Department", title: "Title", body: "Notice" }, fixed: { department: target.name } },
     };
   },
   async commit(scope, draft) {

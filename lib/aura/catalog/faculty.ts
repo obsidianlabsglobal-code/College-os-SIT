@@ -144,7 +144,7 @@ const teachingPreparation = defineAgent({
       generated: generated ?? undefined,
       needsModel: generated ? undefined : "A written teaching narrative needs an approved AI model. The outline above is built from your course records.",
       draft: editable && topics.length ? { label: "Course plan", target: `Saved as the draft course plan for ${chosen.label}. It goes to the department only when you submit it from the course page`,
-        fields: { offering: input.offering, topics: topics.join("\n") }, fieldLabels: { offering: "Course record (leave as is)", topics: "Topics, one per line in teaching order" } } : undefined,
+        fields: { offering: input.offering, topics: topics.join("\n") }, fieldLabels: { offering: "Course", topics: "Topics, one per line in teaching order" }, fixed: { offering: chosen.label } } : undefined,
     };
   },
   async commit(scope, draft) {
@@ -206,7 +206,7 @@ const assessmentCreation = defineAgent({
       draft: picked.length ? { label: "Assignment draft", target: `Saved as an unpublished assignment in ${chosen.label}. Students see it only after you publish it from the assignment page`,
         fields: { offering: input.offering, title: input.title || `${input.topic ?? "Mixed topics"} assessment`, deadline: `${deadline} 17:00`,
           questions: picked.map(item => `${item.id} · ${item.topic} · ${item.marks} marks · ${clip(item.prompt, 80)}`).join("\n") },
-        fieldLabels: { offering: "Course record (leave as is)", title: "Title", deadline: "Due (date and 24-hour time)", questions: "Questions (remove a line to leave a question out)" } } : undefined,
+        fieldLabels: { offering: "Course", title: "Title", deadline: "Due (date and 24-hour time)", questions: "Questions (remove a line to leave a question out)" }, fixed: { offering: chosen.label } } : undefined,
     };
   },
   async commit(scope, draft) {
@@ -321,7 +321,8 @@ const feedbackDrafting = defineAgent({
       ],
       draft: draft ? { label: "Grade feedback", target: "Saved to the unpublished grade draft for this submission, with the same rubric scores. The student sees it only after you publish it from the assignment page",
         fields: { assignment: assignment.id, submission: submission.id, revision: draft.revision, ...(draft.reason ? { reason: draft.reason } : {}), feedback: text },
-        fieldLabels: { assignment: "Assignment record (leave as is)", submission: "Submission record (leave as is)", revision: "Draft revision", reason: "Correction reason", feedback: "Feedback" } } : undefined,
+        fieldLabels: { assignment: "Assignment", submission: "Submission", revision: "Draft revision", reason: "Correction reason", feedback: "Feedback" },
+        fixed: { assignment: assignment.title, submission: "The submission you chose", revision: `Revision ${draft.revision}` } } : undefined,
     };
   },
   async commit(scope, draft) {
@@ -451,7 +452,8 @@ const academicIntervention = defineAgent({
       ].join("\n"), 4000);
       draft = { label: "Support case", target: `Opened as an academic support case for ${allowed.name} that you own. The department head can see it; the student does not`,
         fields: { student, department, title: `Academic support: ${allowed.name}`, body },
-        fieldLabels: { student: "Student record (leave as is)", department: "Department record (leave as is)", title: "Case title", body: "What the case is about" } };
+        fieldLabels: { student: "Student", department: "Department", title: "Case title", body: "What the case is about" },
+        fixed: { student: allowed.name, department: "The student's department" } };
     }
     return {
       summary: `${plural(flagged.length, "student")} in ${plural(courses.length, "course")} may need support${policy ? ` (attendance minimum ${policy.attendance_threshold}% from ${policy.title})` : ""}.`,
@@ -585,7 +587,7 @@ const studentMentorship = defineAgent({
             detail: `${clip(record.body, 300)}${record.kind === "goal" ? record.agreed_at ? " · Agreed" : " · Not yet agreed" : ""}`, href: "/mentoring", source: "Your mentoring records" })) }] : []),
       ],
       draft: chosen ? { label: "Mentoring follow-up", target: `Saved as a follow-up in your mentoring records with ${chosen.item.student}. The student can read it there`,
-        fields: { mentorship: chosen.item.id, body }, fieldLabels: { mentorship: "Mentoring record (leave as is)", body: "Follow-up" } } : undefined,
+        fields: { mentorship: chosen.item.id, body }, fieldLabels: { mentorship: "Mentee", body: "Follow-up" }, fixed: { mentorship: chosen.item.student } } : undefined,
     };
   },
   async commit(scope, draft) {
@@ -796,7 +798,7 @@ const facultyCommunication = defineAgent({
             href: item.published_at ? "/notices" : "/notices?filter=draft", source: "Notices" })) },
       ],
       draft: body ? { label: "Notice", target: `Saved as an unpublished notice for ${target.name}. It reaches students only when you publish it from Notices`,
-        fields: { audience: input.audience, title, body }, fieldLabels: { audience: "Course record (leave as is)", title: "Title", body: "Notice" } } : undefined,
+        fields: { audience: input.audience, title, body }, fieldLabels: { audience: "Course", title: "Title", body: "Notice" }, fixed: { audience: target.name } } : undefined,
     };
   },
   async commit(scope, draft) {

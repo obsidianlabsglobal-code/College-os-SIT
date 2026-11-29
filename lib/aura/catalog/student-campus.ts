@@ -457,7 +457,7 @@ const personalPortfolio = defineAgent({
       sections,
       draft: chosen && !chosen.included ? { label: clip(`Portfolio entry: ${chosen.title}`, 120),
         target: "Added to the portfolio on your profile, shown according to your profile visibility",
-        fields: { record: `${chosen.source}:${chosen.source_id}` }, fieldLabels: { record: "Verified record" } } : undefined,
+        fields: { record: `${chosen.source}:${chosen.source_id}` }, fieldLabels: { record: "Verified record" }, fixed: { record: clip(chosen.title, 280) } } : undefined,
     };
   },
   async commit(scope, draft) {

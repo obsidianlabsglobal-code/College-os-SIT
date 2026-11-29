@@ -354,7 +354,7 @@ test("department communication drafts a notice that is saved unpublished only on
     assert.equal(run?.draft?.fields.body, "• Wear closed shoes in the lab\n• Bring your college ID\n\nWhat to do: Read the lab rules before Monday\n\nHead of Department, Electronics and Communication Engineering");
     assert.equal(await count(), 0, "nothing is saved before confirmation");
     await assert.rejects(() => decideAgentRun(faculty, id, "confirmed"), /unavailable/);
-    await assert.rejects(() => decideAgentRun(hod, id, "confirmed", { department: "Mechanical Engineering" }), /department you head/);
+    await assert.rejects(() => decideAgentRun(hod, id, "confirmed", { department: "Mechanical Engineering" }), /own fields/);
     const saved = await decideAgentRun(hod, id, "confirmed", { title: `${title} (edited)` });
     assert.equal(saved?.href, "/notices");
     assert.equal(await count(), 1, "confirmation saves exactly one notice");

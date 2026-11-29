@@ -1,4 +1,4 @@
-// covers: AGHD-001, AGHD-002, AGHD-003, AGHD-004, AGHD-005, AGHD-006, AGHD-007, AGHD-008, AGHD-009, AGST-001, AGST-002, AGST-003, AGST-004, AGST-005, AGST-006, AGST-007, AGST-008, AGST-009, AGST-010, AGST-011, AGST-012, AGST-013, AGST-014, AGST-015
+// Screen check for every AURA catalog agent (AGST, AGFT, AGHD). Add a covers line once a recorded Chromium run of this file passes.
 import "../scripts/environment";
 import { expect, test, type Page } from "@playwright/test";
 import { randomBytes } from "node:crypto";

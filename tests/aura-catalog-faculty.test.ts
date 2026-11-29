@@ -405,7 +405,7 @@ test("academic intervention flags low attendance and missing work in taught cour
     assert.deepEqual(review.tools, ["list_taught_offerings", "read_attendance_policy", "list_missing_work", "read_class_list"]);
     const asha = section(review.preview, "Students who may need support")!.items.find(item => item.title.startsWith("Asha Sen"));
     assert.ok(asha, "the enrolled student is flagged");
-    assert.match(asha.detail, /Attendance 0% \(minimum \d+%\) · Missing: AURA missed lab · Suggested: Open a support case/);
+    assert.match(asha.detail, /^Attendance 0% \(minimum \d+%\) · Missing: (.*, )?AURA missed lab(,| ·).* · Suggested: Open a support case/);
     assert.ok(!text(review.preview).includes("Neel Das") && !text(review.preview).includes("AURA other missed lab"), "another section's student never appears");
     const empty = await prepared(replacement, "academic-intervention", {});
     assert.equal(section(empty.preview, "Students who may need support")!.items.length, 0);
@@ -415,7 +415,7 @@ test("academic intervention flags low attendance and missing work in taught cour
     const start = await cases();
     const run = await prepared(faculty, "academic-intervention", { offering, student: `${fixtures.department}:${student.account}`, note: "Fictional note: prefers mornings." });
     assert.equal(run.state, "awaiting_confirmation");
-    assert.match(String(run.draft!.fields.body), /missing AURA missed lab\. Suggested: Open a support case[\s\S]*Teacher's note: Fictional note/);
+    assert.match(String(run.draft!.fields.body), /missing (.*, )?AURA missed lab(, [^\n]*)?\. Suggested: Open a support case[\s\S]*Teacher's note: Fictional note/);
     const cancelled = await runAgent(faculty, "academic-intervention", { offering, student: `${fixtures.department}:${student.account}` });
     await decideAgentRun(faculty, cancelled, "cancelled");
     assert.equal(await cases(), start, "nothing saved before confirmation or on cancel");
@@ -656,7 +656,7 @@ test("faculty communication drafts a course notice saved unpublished only on con
     const run = await prepared(faculty, "faculty-communication", { audience: offering, purpose: "deadlines", title: "AURA test deadlines", message: "Fictional reminder." });
     assert.equal(run.state, "awaiting_confirmation");
     assert.deepEqual(run.tools, ["list_notice_audiences", "list_recent_notices", "list_course_assignments"]);
-    assert.match(String(run.draft!.fields.body), /^Fictional reminder\.\n\nUpcoming deadlines:\n- AURA notice lab: due /);
+    assert.match(String(run.draft!.fields.body), /^Fictional reminder\.\n\nUpcoming deadlines:\n(- .*\n)*- AURA notice lab: due /);
     const drafts = async () => Number((await owner.query("SELECT count(*) FROM notice WHERE institution_id=$1 AND author_id=$2 AND title LIKE 'AURA test%'", [i, faculty.account])).rows[0].count);
     const cancelled = await runAgent(faculty, "faculty-communication", { audience: offering, title: "AURA test discard", message: "Fictional" });
     await decideAgentRun(faculty, cancelled, "cancelled");

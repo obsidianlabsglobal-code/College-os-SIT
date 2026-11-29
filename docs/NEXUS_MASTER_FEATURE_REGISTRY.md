@@ -545,18 +545,18 @@ Domain: AURA / faculty. Intended users: authorized faculty participants in the m
 
 | ID | Capability | Functional workflow or acceptance outcome | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| AGFT-001 | Teaching preparation | draft lesson plans | Proposed | F |
-| AGFT-002 | Assessment creation | prepare aligned questions | Proposed | F |
-| AGFT-003 | Rubric assistant | propose rubric-based evaluation | Proposed | F |
-| AGFT-004 | Feedback drafting | draft editable feedback | Proposed | F |
-| AGFT-005 | Classroom understanding | analyze concept-level evidence | Proposed | F |
-| AGFT-006 | Academic intervention | propose support activities | Proposed | F |
-| AGFT-007 | Faculty scheduling | propose changes to commitments | Proposed | F |
-| AGFT-008 | Student mentorship | coordinate follow-ups | Proposed | F |
-| AGFT-009 | Project supervision | review milestones | Proposed | F |
-| AGFT-010 | Faculty research | synthesize accessible literature | Proposed | F |
-| AGFT-011 | Faculty reporting | prepare course reports | Proposed | F |
-| AGFT-012 | Faculty communication | draft scoped notices | Proposed | F |
+| AGFT-001 | Teaching preparation | draft lesson plans | Tested (lesson outline from the next classes, course plan, materials and coming assessments; plan topics saved as the draft course plan on confirmation; the written teaching narrative needs an approved AI model) | lib/aura/catalog/faculty.ts, /aura/agents/teaching-preparation; tests/aura-catalog-faculty.test.ts |
+| AGFT-002 | Assessment creation | prepare aligned questions | Tested (bank questions picked by topic and marks, saved as an unpublished assignment on confirmation; the bank records no difficulty, so marks are used; writing new questions needs an approved AI model) | lib/aura/catalog/faculty.ts, /aura/agents/assessment-creation; tests/aura-catalog-faculty.test.ts |
+| AGFT-003 | Rubric assistant | propose rubric-based evaluation | Tested (rubric criteria and a scoring sheet with saved scores; never saves a grade; judging the work against the rubric needs an approved AI model) | lib/aura/catalog/faculty.ts, /aura/agents/rubric-assistant; tests/aura-catalog-faculty.test.ts |
+| AGFT-004 | Feedback drafting | draft editable feedback | Tested | lib/aura/catalog/faculty.ts, /aura/agents/feedback-drafting; tests/aura-catalog-faculty.test.ts |
+| AGFT-005 | Classroom understanding | analyze concept-level evidence | Tested (first-try correct counts per practice-quiz question, course outcome attainment and attendance per class, weakest concepts flagged; question-bank topics are not linked to quiz results) | lib/aura/catalog/faculty.ts, /aura/agents/classroom-understanding; tests/aura-catalog-faculty.test.ts, lib/quizzes.ts quizQuestionResults, lib/class-roster.ts sessionAttendance |
+| AGFT-006 | Academic intervention | propose support activities | Tested | lib/aura/catalog/faculty.ts, /aura/agents/academic-intervention; tests/aura-catalog-faculty.test.ts, lib/faculty.ts missingWork, lib/cases.ts openCase |
+| AGFT-007 | Faculty scheduling | propose changes to commitments | Tested (read-only: clashes and free weekday slots between 9 AM and 5 PM; no service creates a change request, since class changes are office-only and meetings invite people) | lib/aura/catalog/faculty.ts, /aura/agents/faculty-scheduling; tests/aura-catalog-faculty.test.ts |
+| AGFT-008 | Student mentorship | coordinate follow-ups | Tested | lib/aura/catalog/faculty.ts, /aura/agents/student-mentorship; tests/aura-catalog-faculty.test.ts |
+| AGFT-009 | Project supervision | review milestones | Tested | lib/aura/catalog/faculty.ts, /aura/agents/project-supervision; tests/aura-catalog-faculty.test.ts |
+| AGFT-010 | Faculty research | synthesize accessible literature | Tested (readable research projects with their milestone evidence; no reference list is stored and faculty have no reader for research openings; the written synthesis needs an approved AI model) | lib/aura/catalog/faculty.ts, /aura/agents/faculty-research; tests/aura-catalog-faculty.test.ts |
+| AGFT-011 | Faculty reporting | prepare course reports | Tested | lib/aura/catalog/faculty.ts, /aura/agents/faculty-reporting; tests/aura-catalog-faculty.test.ts |
+| AGFT-012 | Faculty communication | draft scoped notices | Tested | lib/aura/catalog/faculty.ts, /aura/agents/faculty-communication; tests/aura-catalog-faculty.test.ts, lib/connected.ts draftNotice |
 
 ## AURA catalog · department
 

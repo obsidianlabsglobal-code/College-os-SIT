@@ -388,7 +388,7 @@ test("personal portfolio groups verified records and adds one only after the own
     assert.equal(await count(), before, "nothing is saved before confirmation");
     await assert.rejects(() => decideAgentRun(outsider, id, "confirmed"), /unavailable/);
     await assert.rejects(() => decideAgentRun(tenant, id, "confirmed"), /unavailable/);
-    await assert.rejects(() => decideAgentRun(student, id, "confirmed", { record: `certificate:${certs.theirs}` }), /own verified records/);
+    await assert.rejects(() => decideAgentRun(student, id, "confirmed", { record: `certificate:${certs.theirs}` }), /own fields/);
     assert.equal((await agentRun(student, id))?.state, "awaiting_confirmation", "a refused edit saves nothing and keeps the draft");
     assert.equal(await count(), before);
     const saved = await decideAgentRun(student, id, "confirmed");
