@@ -1083,3 +1083,20 @@ Claimed by cc: FC-025 (development planning)
 ### 2026-11-29 cc: SA-016 and FC-025 merged
 - Fresh-DB run at e4fa8d4: migrate x2, seed, lint, typecheck and build passed; node 217/217; Playwright 87 passed, 13 skipped; transport 2/2; tutor 1/1.
 - SA-016 exam registration and FC-025 development plans are now Tested. Matrix: 156 tested, 98 partial, 209 missing.
+### 2026-11-28 — Dot transport follow-through, based on audit b432fa3
+
+- TR-004/TR-005: after PR #18 merged, added a fictional trip-bound bus pass. No active simulated trip means it is not valid. No real boarding or payment authority.
+- ID-013/TO-005/TR-006: case-by-case production/pilot startup test denies all three test-only settings, even empty. The executable start checks before binding; Next also stops direct invocations with leaked settings. Use `NEXUS_TRANSPORT_LIVE_BOARDING_SECRET` only on authorized live infrastructure.
+- ID-014/TO-001/TO-002: `searchableRoutes(scope)` returns active, published route/stop names only, with current role and switched-on department checks. No driver details, coordinates or devices. Route cards have deep-link anchors.
+- ID-010/TO-001–TO-006/TR-008: seven-bus CSV dry run, signed confirmation, all-or-nothing creation of buses, published routes/stops, weekly schedules and the first dated driver assignments. The office GPS check shows accepted live ping and fix times without locations. Fictional sample and bilingual Traccar driver guide included. No migrations changed or added.
+- Runtime/test commit: `873233414e03594162a0f58a64fe4848a59cadf3`. Fresh PostgreSQL: 70 migrations, no-op replay, seed, lint, build and typecheck passed; 204/204 Node/PostgreSQL. Six WebKit checks passed at 390 × 844 (including join, consent, banner, the in-app alert and persisted QR boarding); two opt-in Chromium boarding/driver checks passed at phone and laptop widths. No physical iPhone, actual GPS, hosted push or actual installation claimed.
+
+Request to integration: Use `searchableRoutes(scope)` in shared Search and link each result to `/transport#route-<id>` using the existing tenant/role link builder. Leave transport index results off for roles without the reader's access. The reader is verified independently; global Search is not wired by Dot.
+
+Request to integration: Update the shared Dec 2 runbook command to `NEXUS_TRANSPORT_SIMULATION_ENABLED=true npm run dev -- --hostname 127.0.0.1` for a local demo; production and pilot now reject the flag. In early approved-student onboarding preserve consent then redirect eligible students with a selectable route but no valid stop directly to the picker. Confirm the case of older approvals and the return to Home after a stop is saved; audit still uses the Home link path.
+
+Request to integration: The active trip delay note is not the requested teacher-overrideable excuse and does not notify current mentors. Connect the remaining effects only after confirming the central attendance model and role boundaries. Hosted transport retention, promised-update warning cadence, reminders and device-level alert checks still need an approved host.
+
+Ready for integration once the required full suite is green: runtime/test commit `8732334`. Do not promote to hosted or user-validated. Audit base b432fa3 already fails timetable at 320 px and Facilities at 390 px in GitHub Actions #180; the requested gate prohibits pushing a red suite. No main, force-push, deployment or real records.
+
+Full local browser results, same runtime/test commit and a fresh database: Chromium 76 passed, 13 fixture skips, 1 failed. The only local failure was the inherited timetable test (323 px measured at 320 px). Facilities passed on this local browser, but is still red in audit CI #180. The separate tutor fixture passed 1/1. WebKit passed 6/6; explicit local boarding/driver passed 2/2. Evidence: `docs/evidence/transport-webkit-2026-11-28/` and `docs/evidence/transport-fleet-2026-11-28/`. No push: neither the full local suite nor the audit branch's GitHub run is entirely green.

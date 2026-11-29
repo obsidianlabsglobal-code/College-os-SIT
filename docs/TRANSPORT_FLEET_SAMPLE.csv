@@ -1,0 +1,22 @@
+bus,seats,capacity,route_code,route_name,direction,service_date,driver_email,stop_name,latitude,longitude,scheduled_time
+Fictional Bus 1,36,40,DEMO-001,Cedar line,inbound,2026-12-02,driver1@example.invalid,Cedar depot,12.205000,76.605000,07:13
+Fictional Bus 1,36,40,DEMO-001,Cedar line,inbound,2026-12-02,driver1@example.invalid,Cedar square,12.206000,76.604000,07:18
+Fictional Bus 1,36,40,DEMO-001,Cedar line,inbound,2026-12-02,driver1@example.invalid,Fictional campus,12.207000,76.603000,07:23
+Fictional Bus 2,36,40,DEMO-002,Quartz line,inbound,2026-12-02,driver2@example.invalid,Quartz depot,12.210000,76.610000,07:16
+Fictional Bus 2,36,40,DEMO-002,Quartz line,inbound,2026-12-02,driver2@example.invalid,Quartz square,12.211000,76.609000,07:21
+Fictional Bus 2,36,40,DEMO-002,Quartz line,inbound,2026-12-02,driver2@example.invalid,Fictional campus,12.212000,76.608000,07:26
+Fictional Bus 3,36,40,DEMO-003,Linden line,inbound,2026-12-02,driver3@example.invalid,Linden depot,12.215000,76.615000,07:19
+Fictional Bus 3,36,40,DEMO-003,Linden line,inbound,2026-12-02,driver3@example.invalid,Linden square,12.216000,76.614000,07:24
+Fictional Bus 3,36,40,DEMO-003,Linden line,inbound,2026-12-02,driver3@example.invalid,Fictional campus,12.217000,76.613000,07:29
+Fictional Bus 4,36,40,DEMO-004,Indigo line,inbound,2026-12-02,driver4@example.invalid,Indigo depot,12.220000,76.620000,07:22
+Fictional Bus 4,36,40,DEMO-004,Indigo line,inbound,2026-12-02,driver4@example.invalid,Indigo square,12.221000,76.619000,07:27
+Fictional Bus 4,36,40,DEMO-004,Indigo line,inbound,2026-12-02,driver4@example.invalid,Fictional campus,12.222000,76.618000,07:32
+Fictional Bus 5,36,40,DEMO-005,Fern line,inbound,2026-12-02,driver5@example.invalid,Fern depot,12.225000,76.625000,07:25
+Fictional Bus 5,36,40,DEMO-005,Fern line,inbound,2026-12-02,driver5@example.invalid,Fern square,12.226000,76.624000,07:30
+Fictional Bus 5,36,40,DEMO-005,Fern line,inbound,2026-12-02,driver5@example.invalid,Fictional campus,12.227000,76.623000,07:35
+Fictional Bus 6,36,40,DEMO-006,Willow line,inbound,2026-12-02,driver6@example.invalid,Willow depot,12.230000,76.630000,07:28
+Fictional Bus 6,36,40,DEMO-006,Willow line,inbound,2026-12-02,driver6@example.invalid,Willow square,12.231000,76.629000,07:33
+Fictional Bus 6,36,40,DEMO-006,Willow line,inbound,2026-12-02,driver6@example.invalid,Fictional campus,12.232000,76.628000,07:38
+Fictional Bus 7,36,40,DEMO-007,Maple line,inbound,2026-12-02,driver7@example.invalid,Maple depot,12.235000,76.635000,07:31
+Fictional Bus 7,36,40,DEMO-007,Maple line,inbound,2026-12-02,driver7@example.invalid,Maple square,12.236000,76.634000,07:36
+Fictional Bus 7,36,40,DEMO-007,Maple line,inbound,2026-12-02,driver7@example.invalid,Fictional campus,12.237000,76.633000,07:41

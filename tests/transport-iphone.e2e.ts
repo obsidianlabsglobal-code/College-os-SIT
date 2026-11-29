@@ -1,4 +1,4 @@
-// covers: TR-006, TO-009 (WebKit software QR decode using a deterministic camera frame)
+// covers: TR-004, TR-005, TR-006, TR-010, TR-011, TO-009 (WebKit software QR decode using a deterministic camera frame)
 import "../scripts/environment";
 import {test,expect} from "@playwright/test";
 import {randomUUID} from "node:crypto";
@@ -22,16 +22,16 @@ test("iPhone WebKit with no native detector decodes a generated bus QR and recor
   let trip="",vehicle="";
   try{
     const route=await changeTransportCatalog(office,{operation:"create-route",code:routeCode,title,direction:"inbound"});
-    await changeTransportCatalog(office,{operation:"publish-stops",route,expected:0,stops:fictionalTransportRoutes[0].stops});
+    await changeTransportCatalog(office,{operation:"publish-stops",route,expected:0,stops:fictionalTransportRoutes[0].stops.slice(0,2).map((stop,i)=>({...stop, offset:i*4}))});
     vehicle=await changeTransportCatalog(office,{operation:"create-vehicle",title,seats:36,capacity:40});
     const schedule=await changeTransportCatalog(office,{operation:"create-schedule",route,vehicle,weekday:3,departure:"07:20"});
-    const stop=(await transportCatalog(student))!.routes.find(r=>r.id===route)!.stops[0];
+    const stop=(await transportCatalog(student))!.routes.find(r=>r.id===route)!.stops[1];
     await changeTransportCatalog(student,{operation:"student-choice",route,stop:stop.id});
     const key=await issueBoardCredential(office,{vehicle,kind:"device",label:"iPhone preview fixture"});
     trip=await changeTransportTrip(office,{operation:"create-trip",schedule,day:"2026-12-02",mode:"simulated"});
+
     await changeTransportTrip(office,{operation:"start-trip",trip});
-    const coord=fictionalTransportRoutes[0].stops[0];
-    await publishFictionalTransportPosition(office,{trip,fix:{observedAt:new Date().toISOString(),lat:coord.lat,lon:coord.lon,accuracy:8,speedKmh:0}});
+    const coord=fictionalTransportRoutes[0].stops[1];
     const code=(await boardDisplay(key))!.code!;
     expect(code).toMatch(/^s1\./);
     const qr=qrcodegen.QrCode.encodeText(code,qrcodegen.QrCode.Ecc.MEDIUM),size=qr.size+8;
@@ -71,7 +71,13 @@ test("iPhone WebKit with no native detector decodes a generated bus QR and recor
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button",{name:"Sign in"}).click();
     await expect(page.getByRole("button",{name:"Sign out"})).toBeVisible();
+    const approach=fictionalTransportRoutes[0].stops[0];
+    await publishFictionalTransportPosition(office,{trip,fix:{observedAt:new Date().toISOString(),lat:approach.lat,lon:approach.lon,accuracy:8,speedKmh:0}});
     await page.goto(`/transport?institution=${f.institution}&role=student`);
+    await expect(page.getByRole("heading",{name:"My bus",exact:true})).toBeVisible();
+    await expect(page.getByText("Your bus is estimated about 5 minutes away.")).toBeVisible();
+    await expect(page.getByText("Valid for this simulated trip")).toBeVisible();
+    await page.screenshot({path:info.outputPath("iphone-my-bus-and-alert-390.png"),fullPage:true,scale:"css"});
     await page.getByRole("button",{name:"Scan bus QR"}).click();
     await expect(page.getByText("Camera unavailable. Enter the boarding code instead.")).toBeVisible();
     await expect(page.getByLabel("Boarding code")).toBeEditable();
@@ -79,13 +85,20 @@ test("iPhone WebKit with no native detector decodes a generated bus QR and recor
     await page.getByRole("button",{name:"Scan bus QR"}).click();
     await expect(page.getByLabel("Boarding code")).toHaveValue(code,{timeout:15000});
     await expect.poll(()=>page.evaluate(()=>(window as unknown as {qaCamera:{stopped:number}}).qaCamera.stopped)).toBeGreaterThan(0);
-    // Refresh only the fictional bus fix to keep the real server near-stop check current.
+    // Emulate an interval before pulling in at the pickup stop; avoid a synthetic impossible jump.
+    await owner.query("UPDATE transport_position SET observed_at=observed_at-interval '75 seconds' WHERE trip_id=$1 AND institution_id=$2",[trip,f.institution]);
     await publishFictionalTransportPosition(office,{trip,fix:{observedAt:new Date().toISOString(),lat:coord.lat,lon:coord.lon,accuracy:8,speedKmh:0}});
     await page.getByRole("button",{name:"Confirm boarding"}).click();
     await expect(page.getByText("Your boarding was recorded.")).toBeVisible();
     expect((await owner.query("SELECT 1 FROM transport_boarding WHERE institution_id=$1 AND trip_id=$2 AND student_id=$3",[f.institution,trip,student.account])).rowCount).toBe(1);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
-    await page.screenshot({path:info.outputPath("iphone-webkit-qr-boarding-390.png"),fullPage:true});
+    await page.screenshot({path:info.outputPath("iphone-webkit-qr-boarding-390.png"),fullPage:true,scale:"css"});
+    await page.setViewportSize({width:1366,height:768});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(1366);
+    await changeTransportTrip(office,{operation:"complete-trip",trip});
+    await page.reload();
+    await expect(page.getByText("Not valid: no active simulated trip")).toBeVisible();
+    await page.screenshot({path:info.outputPath("demo-pass-expired-1366.png"),scale:"css"});
   }finally{
     if(trip){
       for(const t of ["transport_pickup_alert","transport_boarding","transport_position","transport_trip_rider"])

@@ -1,5 +1,6 @@
 // covers: TR-008, TO-005, TR-010 (local adapter and retention only)
 import "../scripts/environment";
+import {fleetGps} from "../lib/transport/gps-check";
 import assert from "node:assert/strict";
 import { after,before,test } from "node:test";
 import { randomUUID } from "node:crypto";
@@ -75,6 +76,7 @@ test("device token, trip, ordering, revocation, plausibility, limit and seven-da
   trip=await changeTransportTrip(office,{operation:"create-trip",schedule,day:today,mode:"live",driver});
   await changeTransportTrip(office,{operation:"start-trip",trip});
   await owner.query("UPDATE transport_trip SET started_at=clock_timestamp()-interval '2 minutes' WHERE institution_id=$1 AND id=$2",[f.institution,trip]);
+  assert.equal((await fleetGps(office)).find(b=>b.id===vehicle)?.status,"waiting");
   const initial=fix(60);
   assert.equal(await acceptOsmAnd(d.token,primaryId,initial),"accepted");
   assert.equal(await acceptOsmAnd(d.token,primaryId,initial),"duplicate-or-old");
@@ -85,6 +87,11 @@ test("device token, trip, ordering, revocation, plausibility, limit and seven-da
   const latest=await owner.query<{latitude:number}>(`SELECT p.latitude FROM transport_latest_position l JOIN transport_position p
     ON (l.institution_id,l.position_id)=(p.institution_id,p.id) WHERE l.institution_id=$1 AND l.trip_id=$2`,[f.institution,trip]);
   assert.equal(latest.rows[0].latitude,12.2505);
+  const ping=(await fleetGps(office)).find(b=>b.id===vehicle);
+  assert.equal(ping?.status,"receiving");
+  assert.equal(ping?.devices,3);
+  assert.ok(ping?.last_ping instanceof Date);
+  assert.equal(Object.hasOwn(ping!,"latitude"),false);
   await revokeTransportDevice(office,stock.id);
   assert.equal(await acceptStockOsmAnd(stock.token,fix(15)),"unauthorized");
   await revokeTransportDevice(office,d.id);
@@ -103,6 +110,7 @@ test("device token, trip, ordering, revocation, plausibility, limit and seven-da
   assert.equal((await owner.query("SELECT 1 FROM transport_latest_position WHERE institution_id=$1 AND trip_id=$2",[f.institution,trip])).rowCount,1);
   assert.equal((await owner.query("SELECT 1 FROM transport_position WHERE institution_id=$1 AND id=$2",[f.institution,aged.rows[0].id])).rowCount,0);
   await changeTransportTrip(office,{operation:"complete-trip",trip});
+  assert.equal((await fleetGps(office)).find(v=>v.id===vehicle)?.status,"off duty");
   await owner.query("UPDATE transport_device SET rate_count=0 WHERE institution_id=$1 AND id=$2",[f.institution,b.id]);
   assert.equal(await acceptOsmAnd(b.token,backupId,fix(1)),"no-trip");
 });

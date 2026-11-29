@@ -1,3 +1,4 @@
+import { transportBoardingSecret } from "./test-environment";
 import {createHash,createHmac,randomBytes,timingSafeEqual} from "node:crypto";
 import {z} from "zod";
 import type {Scope} from "../scope";
@@ -11,7 +12,7 @@ const unavailable=()=>new WorkflowError("This boarding code or trip is unavailab
 const keyPattern=/^[A-Za-z0-9_-]{43}$/;
 const signed=/^s1\.([0-9a-f-]{36})\.([0-9a-f-]{36})\.([A-Za-z0-9_-]{43})$/;
 const dns=(s:string)=>createHash("sha256").update(s).digest("hex");
-const secret=()=>{const v=process.env.NEXUS_TRANSPORT_BOARDING_SECRET; return v && v.length>=32?v:null;};
+const secret=transportBoardingSecret;
 const newKey=()=>randomBytes(32).toString("base64url");
 const modeAllowed=(s:string)=>s==="simulated" ? process.env.NEXUS_TRANSPORT_SIMULATION_ENABLED==="true" :
   process.env.NEXUS_TRANSPORT_LIVE_ENABLED==="true";
