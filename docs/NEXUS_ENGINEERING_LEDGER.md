@@ -1169,3 +1169,4 @@ Claimed by cc (helper a): FC-021 (research opportunities shared by the departmen
 
 Claimed by cc (helper g): AI-013 (worker schedules and job cancellation)
 Claimed by cc (helper g): AI-016 (AURA authority levels L0–L4)
+Claimed by cc (helper g): AI-012 (bounded deterministic AURA plans)

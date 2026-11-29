@@ -24,8 +24,12 @@ const event = /\b(event|workshop|meetup|session|hackathon|seminar|talk)\b/;
 const decide = /\b(change|update|edit|set|raise|increase|lower|publish|approve|award|issue|revoke|waive|refund|pay|charge|grant|remove|assign|promote|make)\b/;
 const sensitive = /\b(grades?|marks|results?|scores?|cgpa|gpa|certificates?|credentials?|degrees?|transcripts?|fees?|fines?|payments?|refunds?|money|scholarships?|roles?|permissions?|access|admin)\b/;
 
+// AI-012: a short request for the day's overview runs the caller's declared multi-step plan.
+const briefing = /^(?:brief me|my day|plan my day|my briefing|daily briefing|what(?:'s| is) on today|today)[?.!]?$/;
+
 export type Route =
   | { kind: "refused"; level: 4 }
+  | { kind: "plan" }
   | { kind: "direct"; capability: CapabilityName }
   | { kind: "event" }
   | { kind: "interpret" };
@@ -34,6 +38,7 @@ export function routeMessage(message: string, allowed: readonly string[]): Route
   const text = message.toLowerCase().replace(/\s+/g, " ").trim();
   const words = text.split(" ").length;
   if (decide.test(text) && sensitive.test(text)) return { kind: "refused", level: 4 };
+  if (briefing.test(text)) return { kind: "plan" };
   if (action.test(text) && event.test(text)) return { kind: "event" };
   if (words > 12 || action.test(text)) return { kind: "interpret" };
   const matches = patterns.filter(entry => allowed.includes(entry.capability) && entry.pattern.test(text));

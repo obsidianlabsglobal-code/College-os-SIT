@@ -7,6 +7,7 @@ import { admissionLimits as limits, capabilitiesFor, findCapability, type Capabi
 import { auraModelConfig, costMicros, micros, modelGate, type AuraModelConfig } from "./config";
 import { anthropicProvider, type ModelProvider, type ModelUsage } from "./provider";
 import { routeMessage } from "./router";
+import { checkPlan, executePlan, plans, type StepOutcome } from "./orchestrator";
 
 // AURA request orchestration. The state machine is
 //   created -> executing -> succeeded | failed                                  (direct read, zero model calls)
@@ -93,6 +94,24 @@ async function runRead(scope: ActorScope, id: string, name: string, from: string
   } catch {
     await transition(scope, id, ["executing"], "failed", { toolCalls: 1, failure: "The records could not be read. Try again." });
   }
+  return id;
+}
+
+async function runPlan(scope: ActorScope, id: string) {
+  const plan = plans[scope.role];
+  const refused = checkPlan(plan.steps, scope.role);
+  if (refused) {
+    await transition(scope, id, ["created"], "failed", { route: "direct", failure: refused, result: { kind: "unsupported", suggestions: suggestions(scope) } });
+    return id;
+  }
+  await transition(scope, id, ["created"], "executing", { route: "direct", capability: plan.name });
+  const { outcomes, toolCalls } = await executePlan(scope, plan.steps);
+  const ok = outcomes.some(step => step.status === "succeeded");
+  // Only step metadata is stored; records are read again through current grants when shown.
+  await transition(scope, id, ["executing"], ok ? "succeeded" : "failed", {
+    toolCalls, failure: ok ? undefined : "None of the records could be read. Try again.",
+    result: { kind: "plan", label: plan.label, steps: outcomes },
+  });
   return id;
 }
 
@@ -241,6 +260,7 @@ export async function askAura(scope: Scope, raw: unknown, deps: AuraDeps = {}) {
       result: { kind: "unsupported", humanOnly: true, suggestions: suggestions(scope) } });
     return id;
   }
+  if (route.kind === "plan") return runPlan(scope, id);
   if (route.kind === "direct") return runRead(scope, id, route.capability, "created", { route: "direct" });
 
   const config = auraModelConfig(deps.env);
@@ -336,6 +356,16 @@ export async function auraRequests(scope: Scope) {
   const query=new URLSearchParams({institution:scope.institution,role:scope.role}).toString();
   const reads=new Map<string,Promise<import("./capabilities").CapabilityResult>>();
   await Promise.all(rows.map(async row=>{
+    if (row.result?.kind==="plan") {
+      const steps=row.result.steps as StepOutcome[];
+      row.result={...row.result,steps:await Promise.all(steps.map(async step=>{
+        const capability=step.status==="succeeded" ? findCapability(step.tool,scope.role) : null;
+        if (!capability || !("run" in capability)) return {...step,status:step.status==="succeeded" ? "unavailable" : step.status};
+        if (!reads.has(capability.name)) reads.set(capability.name,capability.run(scope,query));
+        return {...step,...await reads.get(capability.name)!};
+      }))};
+      return;
+    }
     if (row.result?.kind!=="read") return;
     const capability=findCapability(row.capability ?? "",scope.role);
     row.result=null;
