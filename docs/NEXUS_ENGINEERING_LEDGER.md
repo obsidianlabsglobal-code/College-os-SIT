@@ -1041,3 +1041,5 @@ Claimed by codex: CR-028 (private learning credential records with evidence and 
 Claimed by codex: CR-029 (filter eligible research openings and see the published mentor and room context).
 
 Claimed by codex: CR-030 (research-team invitations to opted-in students, with explicit acceptance and capacity checks).
+
+- Codex verified CR-011, CR-012, CR-028, CR-029 and CR-030 at source `bab488a` from audit `fc796fd`. Migrations 095–098, fresh migrate twice, fictional seed, lint, types, build and dependency audit passed. PostgreSQL/unit 214, focused Chromium 4, full Chromium 90 with 11 configuration skips, and tutor Chromium 1. [Evidence at 390 px and 1366 × 768](evidence/careers-research-20261129/README.md).
