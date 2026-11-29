@@ -1033,3 +1033,5 @@ Claimed by cc: ID-011 (campuses, short name, academic year)
 Claimed by cc: ID-013 (institution adoption and onboarding)
 
 Claimed by codex: CR-011 (private evidenced skills and goal comparison).
+
+Claimed by codex: CR-012 (paths from a selected skill goal to current courses, research openings and verified listings).
