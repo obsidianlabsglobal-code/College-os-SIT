@@ -1,10 +1,13 @@
 import type { CatalogAgent } from "./types";
 import { studentAgents } from "./student";
+import { studentLearningAgents } from "./student-learning";
+import { studentCampusAgents } from "./student-campus";
 import { facultyAgents } from "./faculty";
 import { departmentAgents } from "./department";
 
-// Every catalog agent, in registry order. Each area file exports its own list; add new areas here.
-export const catalog: CatalogAgent[] = [...studentAgents, ...facultyAgents, ...departmentAgents];
+// Every catalog agent, sorted by registry ID. Each area file exports its own list; add new areas to `areas`.
+const areas: CatalogAgent[][] = [studentAgents, studentLearningAgents, studentCampusAgents, facultyAgents, departmentAgents];
+export const catalog: CatalogAgent[] = areas.flat().sort((a, b) => a.id.localeCompare(b.id));
 
 const ids = new Set<string>(), keys = new Set<string>();
 for (const agent of catalog) {
