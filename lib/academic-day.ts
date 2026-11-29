@@ -15,7 +15,7 @@ const command = z.discriminatedUnion("operation",[
   z.object({operation:z.literal("draft"),offering:id,faculty:z.string().min(1).max(100),room:id,start:wallTime,end:wallTime,weeks:z.number().int().min(1).max(16),batch:id.optional()}),
   z.object({operation:z.literal("publish"),session:id,revision}),
   z.object({operation:z.literal("cancel"),session:id,revision,reason}),
-  z.object({operation:z.literal("move"),session:id,revision,reason,start:wallTime,end:wallTime}),
+  z.object({operation:z.literal("move"),session:id,revision,reason,start:wallTime,end:wallTime,proposal:id.optional()}),
   z.object({operation:z.literal("move-room"),session:id,revision,reason,room:id}),
   z.object({operation:z.literal("attendance"),session:id,revision,reason:z.string().trim().max(500),
     marks:z.array(z.object({student:z.string().min(1).max(100),status})).min(1).max(500)}),
@@ -335,6 +335,17 @@ export async function changeClass(scope:Scope,raw:unknown) {
 
       if (input.operation==="move") {
         await lockFaculty(client,institution,session.offering_id,session.faculty_id);
+        if (input.proposal) {
+          const approved = await client.query(`UPDATE class_change_proposal p SET status='approved',decided_at=clock_timestamp(),decided_by=$3,decision_reason=$6
+            WHERE p.institution_id=$1 AND p.id=$2 AND p.session_id=$4 AND p.session_revision=$5 AND p.faculty_id=$7
+              AND p.status='pending' AND p.starts_at=$8::timestamp AND p.ends_at=$9::timestamp
+              AND EXISTS (SELECT 1 FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+                JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id) AND d.active
+                WHERE o.institution_id=$1 AND o.id=$10) RETURNING p.id`,
+            [institution,input.proposal,scope.account,session.id,session.revision,input.reason,session.faculty_id,input.start,input.end,session.offering_id]);
+          if (!approved.rowCount) throw new WorkflowError("This proposal changed or is unavailable. Refresh before approving.");
+          await audit(client,scope,input.proposal,"class.change_approved",session.revision+1);
+        }
         const [slot] = await scheduleSlots(client,institution,input.start,input.end,1);
         const booking = await client.query(`SELECT 1 FROM class_session s WHERE s.institution_id=$1 AND s.id=$4
           AND ${confirmedUse("$2::uuid","$3::tstzrange")}`,[institution,session.room_id,slot,session.id]);
