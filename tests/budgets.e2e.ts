@@ -51,7 +51,7 @@ test("the office drafts a budget, the principal approves it, spending is recorde
     await page.goto(`/budgets?institution=${f.institution}&role=admin`);
     const budget = page.getByRole("region", { name: `${title} · ${fy}` });
     await budget.getByText("Record spending under a head").click();
-    await budget.getByLabel("Budget head", { exact: true }).last().selectOption({ label: `Test laboratory consumables · ${department}` });
+    await budget.getByRole("combobox", { name: /^Budget head\b/ }).last().selectOption({ label: `Test laboratory consumables · ${department}` });
     await budget.getByLabel("Amount in rupees").fill("2500.50");
     await budget.getByLabel("Date spent").fill(date(1));
     await budget.getByLabel("Voucher or invoice reference").fill("INV-TEST-1");

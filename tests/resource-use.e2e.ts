@@ -34,7 +34,7 @@ test("the office records a month's electricity with its source and corrects it; 
     await record.getByLabel("Month").fill(month);
     await record.getByLabel("Resource").selectOption("electricity");
     await record.getByLabel("Figure").fill("1200.5");
-    await record.getByLabel("Source", { exact: true }).selectOption("meter");
+    await record.getByRole("combobox", { name: /^Source\b/ }).selectOption("meter");
     await record.getByLabel("Meter number or bill reference").fill(meter);
     await record.getByLabel("Reading or bill date").fill(`${month}-05`);
     await record.getByRole("button", { name: "Record figure" }).click();

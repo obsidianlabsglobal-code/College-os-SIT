@@ -35,13 +35,13 @@ test("the office routes examination requests to a staffed desk; only that desk's
     await page.goto(at("admin"));
     const desks = page.getByRole("region", { name: "Service desks" });
     await desks.getByText("Put someone on a desk").click();
-    await desks.getByLabel("Desk", { exact: true }).last().selectOption({ label: "Examinations desk" });
+    await desks.getByRole("combobox", { name: /^Desk\b/ }).last().selectOption({ label: "Examinations desk" });
     await desks.getByLabel("Office staff member").selectOption({ label: "Rohan Roy" });
     await desks.getByRole("button", { name: "Add to desk" }).click();
     await expect(desks.getByRole("group", { name: "Examinations desk" })).toContainText("Rohan Roy");
     await desks.getByText("Change who handles a kind of request").click();
     await desks.getByLabel("Kind of request").selectOption({ label: "Examinations" });
-    await desks.getByLabel("Desk", { exact: true }).first().selectOption({ label: "Examinations desk" });
+    await desks.getByRole("combobox", { name: /^Desk\b/ }).first().selectOption({ label: "Examinations desk" });
     await desks.getByRole("button", { name: "Save routing" }).click();
     await expect(desks.getByRole("table", { name: "Request routing" }).getByRole("row", { name: /^Examinations/ })).toContainText("Examinations desk");
     await fits(page, "service-desks-office", info, [[390, 844], [1366, 768], [1920, 1080]]);

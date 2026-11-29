@@ -61,7 +61,7 @@ test("the office approves a lab request into a lab that seats everyone, and cann
 
     const use = page.getByRole("region", { name: "Room use · next 7 days" });
     await use.getByText("Record a room’s seats and type").click();
-    await use.getByLabel("Room", { exact: true }).selectOption({ label: `Small lab ${tag}` });
+    await use.getByRole("combobox", { name: /^Room\b/ }).selectOption({ label: `Small lab ${tag}` });
     await use.getByLabel("Seats").fill("16");
     await use.getByLabel("Type").selectOption({ label: "Lab" });
     await use.getByRole("button", { name: "Save room details" }).click();

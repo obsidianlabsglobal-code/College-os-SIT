@@ -33,7 +33,7 @@ test("the principal compares moving a section's classes to a smaller room an hou
     const form = page.getByRole("form", { name: "Timetable scenario" });
     await form.getByLabel("Course and section").selectOption({ label: "Introduction to Programming · Section A · Term 1" });
     await form.getByLabel("Move to room").selectOption(small);
-    await form.getByLabel("Time", { exact: true }).selectOption("60");
+    await form.getByRole("combobox", { name: /^Time\b/ }).selectOption("60");
     await form.getByRole("button", { name: "Compare" }).click();
     const results = page.getByRole("region", { name: "Timetable scenario results" });
     await expect(results).toContainText("Seat shortfall");
