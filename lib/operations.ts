@@ -291,6 +291,38 @@ export async function equipmentStatus(scope: Scope) {
     ORDER BY r.name`, [scope.institution, scope.account, scope.role])).rows;
 }
 
+/** OP-005: the office records where a piece of equipment now lives, with a reason; the old place stays in the history. */
+export function moveEquipment(scope: Scope, raw: unknown) {
+  const input = z.object({ item: z.uuid(), location: z.string().trim().min(1).max(120), reason: z.string().trim().min(1).max(300) }).parse(raw);
+  return transaction(async client => {
+    await requireAdmin(client, scope);
+    const { rows: [r] } = await client.query<{ location: string }>("SELECT location FROM campus_resource WHERE institution_id=$1 AND id=$2 AND kind='equipment' FOR UPDATE",
+      [scope.institution, input.item]);
+    if (!r) throw unavailable();
+    if (r.location === input.location) throw new WorkflowError("It is already there.");
+    try {
+      await client.query("UPDATE campus_resource SET location=$3 WHERE institution_id=$1 AND id=$2", [scope.institution, input.item, input.location]);
+    } catch (error) {
+      if ((error as { code?: string }).code === "23505") throw new WorkflowError("Equipment with this name is already at that location.");
+      throw error;
+    }
+    const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO equipment_move (institution_id,resource_id,from_location,to_location,reason,moved_by)
+      VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`, [scope.institution, input.item, r.location, input.location, input.reason, scope.account]);
+    await audit(client, scope, input.item, "equipment.moved");
+    return row.id;
+  });
+}
+
+export type EquipmentMove = { id: string; item: string; from_location: string; to_location: string; reason: string; moved_by: string; moved_at: Date };
+/** OP-005: the office reads the 30 most recent equipment moves. */
+export async function equipmentMoves(scope: Scope) {
+  if (scope.role !== "admin") return [];
+  return (await db.query<EquipmentMove>(`SELECT m.id,r.name AS item,m.from_location,m.to_location,m.reason,u.name AS moved_by,m.moved_at
+    FROM equipment_move m JOIN campus_resource r ON (r.institution_id,r.id)=(m.institution_id,m.resource_id) JOIN "user" u ON u.id=m.moved_by
+    WHERE m.institution_id=$1 AND EXISTS (SELECT 1 FROM membership x WHERE x.institution_id=$1 AND x.account_id=$2 AND x.role='admin' AND x.role=$3 AND x.ended_at IS NULL)
+    ORDER BY m.moved_at DESC LIMIT 30`, [scope.institution, scope.account, scope.role])).rows;
+}
+
 export type BusyTime = { starts_at: Date; ends_at: Date; kind: "class" | "booked" };
 /** SP-012 / OP-002: when a room is taken on a college-local date (published classes and approved bookings), for any current
  * member planning a request. Times only: never who booked it, why, or which class. */

@@ -3,13 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
-import { addHolding, cancelBooking, cancelHold, decideBooking, issueLoan, placeHold, renewLoan, requestBooking, returnLoan } from "../../lib/operations";
+import { addHolding, moveEquipment, cancelBooking, cancelHold, decideBooking, issueLoan, placeHold, renewLoan, requestBooking, returnLoan } from "../../lib/operations";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
 
 const messages: Record<string, string> = { book: "Booking requested from the office.", decide: "Decision recorded.", cancel: "Booking cancelled.",
   holding: "Added to the library.", issue: "Loan issued.", return: "Return recorded.",
-  hold: "You are on the waiting list.", unhold: "Hold cancelled.", renew: "Loan renewed for 14 days." };
+  hold: "You are on the waiting list.", unhold: "Hold cancelled.", renew: "Loan renewed for 14 days.", move: "New location recorded." };
 
 export async function operationsAction(_state: ActionState, form: FormData): Promise<ActionState> {
   const current = await scope(form.get("institution"), form.get("role"));
@@ -25,6 +25,7 @@ export async function operationsAction(_state: ActionState, form: FormData): Pro
     else if (operation === "hold") await placeHold(current, value("book"));
     else if (operation === "unhold") await cancelHold(current, value("hold"));
     else if (operation === "renew") await renewLoan(current, value("loan"));
+    else if (operation === "move") await moveEquipment(current, { item: value("item"), location: value("location"), reason: value("reason") });
     else return { error: "This action is unavailable." };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
