@@ -1083,3 +1083,11 @@ Claimed by cc: FC-025 (development planning)
 ### 2026-11-29 cc: SA-016 and FC-025 merged
 - Fresh-DB run at e4fa8d4: migrate x2, seed, lint, typecheck and build passed; node 217/217; Playwright 87 passed, 13 skipped; transport 2/2; tutor 1/1.
 - SA-016 exam registration and FC-025 development plans are now Tested. Matrix: 156 tested, 98 partial, 209 missing.
+
+### 2026-11-29 claude: GitHub CI browser job fixed
+Request to integration: merge claude/ci-fix-ff0512 at 0c6cd67 (GitHub CI green, run 46242747152).
+- **Cause:** only one failure, the same on every audit run since at least 07:06 IST: `tests/academic-day.e2e.ts:149`, timetable 336 px wide at a 320 px viewport. The class status pill ("Attendance recorded · Present") was `white-space: nowrap`, 216 px wide, in a narrow grid column. Local runs measured 323 px (different fonts) so the gap was easy to miss.
+- **Fix (product):** on phones under 30rem the pill may wrap and is capped at its column width. No test was weakened.
+- **Test diagnostic:** the width check now names the widest overflowing elements in its failure message.
+- **Green run at 0c6cd67:** migrate ×2 + seed, lint, typecheck, build, unit/PostgreSQL passed; Playwright 87 passed, 13 skipped (all skips are the existing flag-gated fee preview and transport local-mode tests, each with its own logged reason); tutor 1/1.
+- **Not in GitHub CI:** the transport phase (NEXUS_TRANSPORT_LOCAL_TEST) and WebKit iPhone tests still run only locally.

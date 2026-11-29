@@ -146,7 +146,14 @@ test("admin publishes a timetable and faculty posts a corrected attendance recor
     await page.emulateMedia({reducedMotion:"reduce"});
     for (const width of [320,360,390,768,1024,1440]) {
       await page.setViewportSize({width,height:900});
-      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+      const overflow = await page.evaluate(()=>({
+        width:document.documentElement.scrollWidth,
+        // Name the widest elements past the viewport so a failure says what to fix.
+        culprits:[...document.querySelectorAll("body *")].map(el=>({el,r:el.getBoundingClientRect()}))
+          .filter(({r})=>r.right>window.innerWidth+0.5).sort((a,b)=>b.r.right-a.r.right).slice(0,6)
+          .map(({el,r})=>`${el.tagName.toLowerCase()}${el.id?"#"+el.id:""}.${String(el.className).split(" ").join(".")} right=${Math.round(r.right)} w=${Math.round(r.width)} "${(el.textContent??"").trim().slice(0,60)}"`),
+      }));
+      expect(overflow.width,`timetable at ${width} px overflows: ${overflow.culprits.join(" | ")}`).toBe(width);
       if (process.env.NEXUS_ACADEMIC_SCREENSHOTS) {
         await page.evaluate(()=>window.scrollTo(0,0));
         await page.screenshot({path:`${process.env.NEXUS_ACADEMIC_SCREENSHOTS}/timetable-${width}.png`,fullPage:true});
