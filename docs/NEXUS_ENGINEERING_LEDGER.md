@@ -1464,3 +1464,15 @@ Request to integration: test-merge claude/aura-catalog-b-isn9ws at its head and 
 - **Matrix (498 rows) against audit b697117:** functionally tested 245 → 253 (AD-013, AD-016, AD-019, AD-025, AD-026, AD-027, AD-028, AD-030); AI-015 and AI-018 Missing → Partially implemented. Totals: 253 tested, 143 partial, 83 missing, 6 unverified, 13 blocked.
 - **Not run:** Chromium. New e2e files without `// covers:`: finance, placement-employers, research-admin, name-corrections, approval-rules, lab-library-desk, aura-platform.
 Request to integration: test-merge claude/aura-catalog-b-isn9ws at its head into audit/nexus-engineering-audit (it contains b697117) and run the Chromium phases including the e2e files above.
+
+Claimed by Dot (dot/sports, batch 1): SP-001 (eligible team discovery), SP-002 (player-controlled profile), SP-015 (competition eligibility evidence), SP-017 (consented achievements), SP-018 (published season calendar). Migration 170.
+
+Sports batch 1 evidence (local, source a8daa51): SP-001, SP-002, SP-015, SP-017, SP-018. Fresh migrations twice, fictional seed, lint, typecheck, build, all 218 PostgreSQL/unit tests and both focused Chromium journeys passed. Discovery and profile rendered at 390×844 and 1366×768; screenshots in docs/evidence/sports-batch-1. Full unfiltered Chromium still required before any push. No publishing or outside services.
+
+Claimed by Dot (dot/sports, batch 2): SP-008 (knockout tournaments), SP-009 (academic, venue, team and official scheduling conflicts), SP-012 (sports-ground availability), SP-024 (verified bracket progression). Migration 171.
+
+Sports batch 2 (local): SP-008, SP-009, SP-012, SP-024. Fresh focused PostgreSQL 7/7 at the original boundary, and combined Chromium proved the draw rejection, official score, and venue view at 390×844 and 1366×768. The active-staff follow-up blocks official results or participation from non-staff/inactive roles; reran focused PostgreSQL successfully with denial and valid progression. The existing general form clears the two score inputs on a rejected save; re-enter both. Full unfiltered gate still required before this boundary can be published.
+
+Claimed by Dot (dot/sports, batch 3): SP-013 (reserve and return equipment), SP-014 (authorized competition travel), SP-021 (bilateral intercollege result sharing), SP-022 (read-only planning drafts). Migrations 172–173.
+
+Sports batch 3 (local): SP-013, SP-014, SP-021, SP-022. Existing custody protects checkout, travel is office approval only, sharing is single-use opt-in and score-only, and fixture suggestions are read-only. Combined pre-authority-fix run verified fresh migrations twice, seed, lint, typecheck, build, 222 PostgreSQL/unit and 4/4 affected Chromium with evidence at both widths. Focused PostgreSQL after the authority fix passed 10/10. Full fresh gate on the new source is still required. No outside-service-only rows were skipped.
