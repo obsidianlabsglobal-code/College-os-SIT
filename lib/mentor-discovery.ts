@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
+import { attainedDepartments, attainedWords, labReaderAllowed, linkCountsQuery, mentions, toLinkCounts, type LinkCounts } from "./outcomes";
 import type { Scope } from "./scope";
+import { interestWords } from "./student-life";
 
 const accountId = z.string().min(1).max(100);
 const inputSchema = z.discriminatedUnion("operation", [
@@ -78,4 +80,40 @@ export async function mentorDiscovery(scope: Scope, page = 1) {
   ]);
   return { listings:listings.rows.slice(0,pageSize), requests:requests.rows.slice(0,pageSize),
     more:listings.rows.length>pageSize || requests.rows.length>pageSize };
+}
+
+// ---- INV-001 / INV-014: aggregate mentor links for opted-in students (counts only) ----
+/** Authorized mentoring between a faculty member and a student: a current office-assigned mentor (FC-016) or an accepted
+ * contact request (CR-017), with both memberships current. SQL fragment over $1 institution. */
+export const mentoringLink = (faculty: string, student: string) => `(EXISTS (SELECT 1 FROM membership mlf WHERE mlf.institution_id=$1
+    AND mlf.account_id=${faculty} AND mlf.role='faculty' AND mlf.ended_at IS NULL)
+  AND (EXISTS (SELECT 1 FROM mentor_assignment mla WHERE mla.institution_id=$1 AND mla.mentor_id=${faculty} AND mla.student_id=${student} AND mla.ended_at IS NULL)
+    OR EXISTS (SELECT 1 FROM mentor_contact_request mlr WHERE mlr.institution_id=$1 AND mlr.faculty_id=${faculty} AND mlr.student_id=${student} AND mlr.state='accepted')))`;
+const teachesStudent = (faculty: string, student: string) => `EXISTS (SELECT 1 FROM roster tf JOIN roster ts ON (ts.institution_id,ts.offering_id)=(tf.institution_id,tf.offering_id)
+  WHERE tf.institution_id=$1 AND tf.account_id=${faculty} AND tf.role='faculty' AND tf.ended_at IS NULL
+    AND ts.account_id=${student} AND ts.role='student' AND ts.ended_at IS NULL)`;
+const teachesIn = (faculty: string, departments: string) => `EXISTS (SELECT 1 FROM roster tr JOIN offering tro ON (tro.institution_id,tro.id)=(tr.institution_id,tr.offering_id)
+  JOIN course trc ON (trc.institution_id,trc.id)=(tro.institution_id,tro.course_id)
+  WHERE tr.institution_id=$1 AND tr.account_id=${faculty} AND tr.role='faculty' AND tr.ended_at IS NULL AND trc.department_id IN (${departments}))`;
+const leadsIn = (faculty: string, departments: string) => `EXISTS (SELECT 1 FROM research_project lp WHERE lp.institution_id=$1 AND lp.lead_id=${faculty}
+  AND lp.state='approved' AND lp.department_id IN (${departments}))`;
+
+/** Per opted-in student and published mentor: keyword (profile interests in the expertise), graph (teaches the student's
+ * course, or leads approved research where the student attained an outcome), chain (office-assigned mentor, or leads a
+ * research team the student is on), directory (every published mentor), relevant (expertise shares a word with an attained
+ * outcome) and verified (accepted contact request). For an active admin or principal, or the department's head. */
+export async function mentorLinks(scope: Scope, students: string[], department: string | null = null): Promise<LinkCounts | null> {
+  if (!(await labReaderAllowed(scope, department))) return null;
+  const { rows: [row] } = await db.query(linkCountsQuery(`SELECT s.student,l.faculty_id,
+      ${mentions(interestWords("s.student"), "l.expertise")} AS keyword,
+      (${teachesStudent("l.faculty_id", "s.student")} OR ${leadsIn("l.faculty_id", attainedDepartments("s.student"))}) AS graph,
+      (EXISTS (SELECT 1 FROM mentor_assignment ca WHERE ca.institution_id=$1 AND ca.mentor_id=l.faculty_id AND ca.student_id=s.student AND ca.ended_at IS NULL)
+        OR EXISTS (SELECT 1 FROM research_project cp JOIN research_team_member cm ON (cm.institution_id,cm.project_id)=(cp.institution_id,cp.id)
+          WHERE cp.institution_id=$1 AND cp.lead_id=l.faculty_id AND cp.state='approved' AND cm.student_id=s.student AND cm.ended_at IS NULL)) AS chain,
+      true AS directory,
+      (${mentions(attainedWords("s.student"), "l.expertise")} OR ${teachesIn("l.faculty_id", attainedDepartments("s.student"))}) AS relevant,
+      EXISTS (SELECT 1 FROM mentor_contact_request vr WHERE vr.institution_id=$1 AND vr.faculty_id=l.faculty_id AND vr.student_id=s.student AND vr.state='accepted') AS verified
+    FROM students s JOIN mentor_listing l ON l.institution_id=$1 AND l.state='published' AND l.faculty_id<>s.student
+    WHERE EXISTS (${active("l.faculty_id", "'faculty'")})`), [scope.institution, scope.account, scope.role, department, students]);
+  return toLinkCounts(row);
 }
