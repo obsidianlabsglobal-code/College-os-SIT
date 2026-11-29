@@ -1079,3 +1079,11 @@ Claimed by cc: ID-010 (retention clean-up)
 Claimed by cc: ID-008 (evidence), ID-009 (scheduled end of access)
 Claimed by cc: SA-016 (external exam registration status)
 Claimed by cc: FC-025 (development planning)
+
+## 2026-11-29 — aura-b: AURA catalog agents for leadership, administration, community and campus operations
+
+Shared runtime on the existing AURA pattern (no new framework): each agent is a versioned registry entry in `lib/aura/agents/`, its tools wrap existing access-checked domain readers and are logged per call, read-only agents are answered at once, and any write waits for the run owner's confirmation in the same workspace, rechecks access and runs the domain service in the same transaction as the approval and audit (`joinTransaction` in lib/db.ts, opt-in only). Migration 190. Page `/aura/agents`.
+Claimed by aura-b: AGEX-001, AGEX-002, AGEX-003, AGEX-004, AGEX-005, AGEX-006, AGEX-007
+Claimed by aura-b: AGOF-001, AGOF-002, AGOF-003, AGOF-004, AGOF-005, AGOF-006, AGOF-007, AGOF-008, AGOF-009, AGOF-010
+Claimed by aura-b: AGCM-001, AGCM-002, AGCM-003, AGCM-004, AGCM-005, AGCM-006, AGCM-007, AGCM-008, AGCM-009, AGCM-010, AGCM-011, AGCM-012, AGCM-013, AGCM-014, AGCM-015
+Claimed by aura-b: AGCP-001, AGCP-002, AGCP-003, AGCP-004, AGCP-005, AGCP-006, AGCP-007, AGCP-008, AGCP-009, AGCP-010
