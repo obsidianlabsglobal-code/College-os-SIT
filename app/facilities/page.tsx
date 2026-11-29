@@ -7,6 +7,8 @@ import { allocationOptions, bookings, busyTimes, equipmentMoves, equipmentStatus
 import { maintenanceSchedule } from "../../lib/equipment-maintenance";
 import { MaintenanceSchedule } from "./maintenance";
 import { EquipmentRegister, EquipmentRequests } from "./equipment";
+import { RecordHistory } from "../record-history";
+import { recordHistories } from "../../lib/record-history";
 import { equipmentLifecycle, equipmentRequests, requestableEquipment } from "../../lib/equipment";
 
 const stateLabel: Record<string, string> = { requested: "Requested", approved: "Approved", declined: "Declined", cancelled: "Cancelled" };
@@ -22,6 +24,10 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
   const maintenance = await maintenanceSchedule(current);
   const [requestable, equipmentAsks, register, fitting] = await Promise.all([requestableEquipment(current), equipmentRequests(current), equipmentLifecycle(current),
     allocationOptions(current)]);
+  // OP-016: the recorded steps of each booking, loan, equipment request and item the viewer may read.
+  const [bookingSteps, loanSteps, requestSteps, itemSteps] = await Promise.all([recordHistories(current, "booking", booked.map(b => b.id)),
+    recordHistories(current, "loan", myLoans.map(l => l.id)), recordHistories(current, "equipment_request", equipmentAsks.map(r => r.id)),
+    recordHistories(current, "equipment", register.map(e => e.id))]);
   const check = params.room && params.date ? { room: params.room, date: params.date } : null;
   const busy = check ? await busyTimes(current, check).catch(() => null) : null;
   const time = new Intl.DateTimeFormat("en-IN", { timeStyle: "short", timeZone: "Asia/Kolkata" });
@@ -82,6 +88,7 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
         })()}
         {b.mine && (b.state === "requested" || b.state === "approved") && b.starts_at > new Date() &&
           <ActionForm action={operationsAction} context={current} operation="cancel" label="Cancel booking" secondary><input type="hidden" name="booking" value={b.id} /></ActionForm>}
+        <RecordHistory steps={bookingSteps.get(b.id)} />
       </article></li>)}</ul> : <p>No bookings.</p>}
     </section>
 
@@ -121,6 +128,7 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
           <input type="hidden" name="loan" value={l.id} />
           <label>Condition<select name="condition" defaultValue="good"><option value="good">Good</option><option value="damaged">Damaged</option><option value="lost">Lost</option></select></label>
         </ActionForm>}
+        <RecordHistory steps={loanSteps.get(l.id)} />
       </article></li>)}</ul> : <p>No loans.</p>}
     </section>
 
@@ -138,8 +146,8 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
         <ul className="items">{moves.map(m => <li key={m.id}><strong>{m.item}</strong> · {m.from_location} → {m.to_location}
           <p className="meta">{when.format(m.moved_at)} · {m.moved_by} · {m.reason}</p></li>)}</ul></div>}
     </section>}
-    <EquipmentRequests current={current} items={requestable} requests={equipmentAsks} teachers={choices.teachers} />
-    <EquipmentRegister current={current} items={register} />
+    <EquipmentRequests current={current} items={requestable} requests={equipmentAsks} teachers={choices.teachers} steps={requestSteps} />
+    <EquipmentRegister current={current} items={register} steps={itemSteps} />
     <MaintenanceSchedule rows={maintenance} current={current} />
     {use.length > 0 && <section className="panel stack" aria-labelledby="use-title">
       <h2 id="use-title">Room use · next 7 days</h2>

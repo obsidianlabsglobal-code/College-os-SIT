@@ -2,6 +2,8 @@ import { ActionForm } from "../forms";
 import { equipmentAction } from "../actions/equipment";
 import type { EquipmentRequest, LifecycleItem, Lifecycle, RequestableItem } from "../../lib/equipment";
 import type { Scope } from "../../lib/scope";
+import type { HistoryStep } from "../../lib/record-history";
+import { RecordHistory } from "../record-history";
 
 const requestState: Record<EquipmentRequest["state"], string> = { requested: "Requested", approved: "Approved", declined: "Declined", cancelled: "Cancelled",
   issued: "Handed over", returned: "Returned" };
@@ -12,8 +14,8 @@ const changeLabel: Record<Lifecycle, string> = { in_service: "Return to service"
 
 /** OP-003: members ask for equipment for dates and a purpose; a supervising teacher endorses a student's request; the office
  * decides and hands it over, which opens the loan. */
-export function EquipmentRequests({ current, items, requests, teachers }: { current: Scope; items: RequestableItem[]; requests: EquipmentRequest[];
-  teachers: { id: string; name: string }[] }) {
+export function EquipmentRequests({ current, items, requests, teachers, steps }: { current: Scope; items: RequestableItem[]; requests: EquipmentRequest[];
+  teachers: { id: string; name: string }[]; steps: Map<string, HistoryStep[]> }) {
   const admin = current.role === "admin";
   return <section className="panel stack" aria-labelledby="equipment-requests-title">
     <h2 id="equipment-requests-title">{admin ? "Equipment requests" : "Borrow equipment"}</h2>
@@ -47,20 +49,22 @@ export function EquipmentRequests({ current, items, requests, teachers }: { curr
       {admin && r.state === "issued" && <p className="meta">Record the return and its condition under Loans and custody.</p>}
       {r.mine && (r.state === "requested" || r.state === "approved") && <ActionForm action={equipmentAction} context={current} operation="cancel" label="Cancel request" secondary>
         <input type="hidden" name="request" value={r.id} /></ActionForm>}
+      <RecordHistory steps={steps.get(r.id)} />
     </article></li>)}</ul> : <p>No equipment requests.</p>}
   </section>;
 }
 
 /** OP-005: every item's lifecycle state, custodian and history. The office records changes; the principal decides disposals. */
-export function EquipmentRegister({ current, items }: { current: Scope; items: LifecycleItem[] }) {
+export function EquipmentRegister({ current, items, steps }: { current: Scope; items: LifecycleItem[]; steps: Map<string, HistoryStep[]> }) {
   if (!items.length) return null;
   const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   const proposals = items.filter(e => e.proposal);
   const changeable = items.filter(e => changeOptions[e.lifecycle].length > 0 && !e.proposal);
   const custody = (e: LifecycleItem) => e.custodian ? `With ${e.custodian} until ${e.due_on}` : "In the store";
-  const history = (e: LifecycleItem) => e.history.length > 0 && <details><summary className="touch">History of {e.name}</summary><ol className="items">{e.history.map((h, n) => <li key={n} className="meta">
+  const history = (e: LifecycleItem) => <>{e.history.length > 0 && <details><summary className="touch">State changes of {e.name}</summary><ol className="items">{e.history.map((h, n) => <li key={n} className="meta">
     {when.format(new Date(h.at))} · {lifecycleLabel[h.from_state]} to {lifecycleLabel[h.to_state]}{h.state === "proposed" ? " (waiting for the principal)" : h.state === "declined" ? " (declined)" : ""} · {h.by}: {h.reason}
-    {h.decider && ` · ${h.decider}: ${h.decision_reason}`}</li>)}</ol></details>;
+    {h.decider && ` · ${h.decider}: ${h.decision_reason}`}</li>)}</ol></details>}
+    <RecordHistory steps={steps.get(e.id)} label={`Loans, moves and services of ${e.name}`} /></>;
   return <section className="panel stack" aria-labelledby="register-title">
     <h2 id="register-title">Equipment register</h2>
     <p className="meta">Where each item is, who holds it, and its state from service to disposal.</p>
@@ -71,8 +75,8 @@ export function EquipmentRegister({ current, items }: { current: Scope; items: L
       <thead><tr><th scope="col">Equipment</th><th scope="col">Location</th><th scope="col">Custody</th><th scope="col">State</th><th scope="col">History</th></tr></thead>
       <tbody>{items.map(e => <tr key={e.id}><th scope="row">{e.name}</th><td>{e.location}</td><td>{custody(e)}</td>
         <td><span className={e.lifecycle === "in_service" ? "tag" : "tag tag-attention"}>{lifecycleLabel[e.lifecycle]}</span></td>
-        <td>{e.history.length ? `${e.history.length} ${e.history.length === 1 ? "change" : "changes"}` : "—"}</td></tr>)}</tbody>
-    </table>{items.some(e => e.history.length) && <div className="stack">{items.map(e => <div key={e.id}>{history(e)}</div>)}</div>}</div>
+        <td>{(steps.get(e.id)?.length ?? 0) + e.history.length ? `${(steps.get(e.id)?.length ?? 0)} recorded ${(steps.get(e.id)?.length ?? 0) === 1 ? "step" : "steps"}` : "—"}</td></tr>)}</tbody>
+    </table>{items.some(e => e.history.length || steps.get(e.id)?.length) && <div className="stack">{items.map(e => <div key={e.id}>{history(e)}</div>)}</div>}</div>
     {proposals.length > 0 && <div className="stack" role="group" aria-label="Disposals waiting for the principal"><h3>Disposals waiting for the principal</h3>
       <ul className="items">{proposals.map(e => <li key={e.id}><article aria-label={`Disposal of ${e.name}`} className="stack">
         <p><strong>{e.name}</strong> · {e.location}</p><p className="meta">Proposed by {e.proposal!.proposer}: {e.proposal!.reason}</p>

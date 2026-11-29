@@ -5,6 +5,8 @@ import Link from "next/link";
 import { desks, requestCategories, requests, requestStaff, serviceDesks, type Desk, type QueueView, type RequestCategory } from "../../lib/connected";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
+import { RecordHistory } from "../record-history";
+import { recordHistories } from "../../lib/record-history";
 import { connected } from "../actions/connected";
 
 const statuses: Record<string,string> = { submitted: "Submitted", in_progress: "In progress", resolved: "Resolved", declined: "Declined" };
@@ -21,6 +23,7 @@ export default async function Requests({ searchParams }: { searchParams: Promise
   if (current.role !== "admin" && current.role !== "student") notFound();
   const view: QueueView = selection.view === "mine" || selection.view === "unassigned" || selection.view === "desk" ? selection.view : "all";
   const [records, staff, board] = await Promise.all([requests(current, view), requestStaff(current), serviceDesks(current)]);
+  const steps = await recordHistories(current, "service_request", records.map(r => r.id));  // OP-016
   const eligible = (desk: Desk) => staff.filter(person => desk === "general" || person.desks.includes(desk));
   const query = workspaceQuery(current);
   return <Chrome user={user} current={current} section="/requests">
@@ -60,6 +63,7 @@ export default async function Requests({ searchParams }: { searchParams: Promise
             <label>Decision<select name="status"><option value="resolved">Resolve</option><option value="declined">Decline</option></select></label>
             <label>Outcome<textarea name="outcome" maxLength={4000} required /></label>
           </ActionForm>}
+          <RecordHistory steps={steps.get(record.id)} />
         </article>)}
       </section>
       {current.role === "student" && <section className="panel">
