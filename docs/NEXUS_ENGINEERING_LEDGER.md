@@ -1109,3 +1109,19 @@ Skipped, with reasons:
 - DH-026: depends on INV-009, which is not built.
 - LE-006: no authorized finance source.
 - DH-013, DH-018, DH-021, LE-003 and LE-018: lower pilot value in the time available.
+Claimed by cc (helper c): OP-004 (library holds and renewals)
+Claimed by cc (helper c): OP-005 (equipment location changes with history)
+Claimed by cc (helper c): AD-008 (course and section retirement and restore with history)
+Claimed by cc (helper c): AD-033 (sports travel approvals)
+Claimed by cc (helper c): OP-014 (two-step approval for student lab bookings: supervisor, then office, with reasons and revision)
+
+## 2026-11-29 — Claude Code (helper c): office and campus operations batch
+
+- **OP-004 (Tested):** library holds and renewals. A member waits for a title with no free copy; a freed copy can only be issued to the earliest holder, which fulfils the hold. A borrower renews a book once by 14 days if it is not overdue and nobody else is waiting. Migration 118.
+- **OP-005 (Tested, partial):** the office moves equipment to a new location with a reason; each move keeps the old and new place. Still no retirement or disposal. Migration 119.
+- **AD-008 (Tested):** the office retires a course or section that no current roster uses, or restores it, with a reason and history. Retired records keep offerings and history, leave the setup choices and cannot get new offerings. New section on Academic setup (app/admin/page.tsx, additive). Migration 120.
+- **AD-033 (Tested):** sports travel approvals. A coach asks to take the selected squad to a tournament the team is entered in; the office approves or declines with a reason; the coach can withdraw while it waits; travelling players see it. Migration 121.
+- **OP-014 (Tested):** a student's room or lab request needs the named supervising teacher to endorse or decline it with a reason before the office can approve; each step raises the booking revision on the audit event. Staff requests keep the single office step. Migration 122. tests/campus-operations.test.ts and tests/campus-operations.e2e.ts gained the endorsement step, and the facilities decision line now reads "Decision:" because a supervisor can also decline.
+- **Observed:** local PostgreSQL, migrate + seed, `tsx --test tests/*.test.ts`: 221/222. The one failure, tests/transport-parked.test.ts, does not import scripts/environment, so it has no database URL when the shell has not exported .env. With .env exported it passes (1/1). Typecheck and eslint on the changed files passed.
+- **Not run here:** Playwright and the build (port 3000 is shared). New e2e files: tests/library-holds.e2e.ts, tests/equipment-moves.e2e.ts, tests/catalog-retirement.e2e.ts, tests/sports-travel.e2e.ts, tests/booking-approvals.e2e.ts (390 and 1366 px). Nothing is demonstrated or user-validated.
+- **Skipped:** AD-013 and AD-030 (fees and finance: real reconciliation needs an approved fee system), AD-014 (scholarship administration: a new module, too large for this batch), AD-028 (employer records would change opportunity listings, which sit in codex's careers area), OP-007 (photo evidence needs image uploads; the store only takes PDF and text), AD-016, AD-019, AD-020, AD-026 and OP-017 (larger policy or role design), AD-023 (needs an outside email or WhatsApp provider), AD-025 (needs an external library system), AD-034 (transport).

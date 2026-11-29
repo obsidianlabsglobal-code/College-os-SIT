@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { db } from "../lib/db";
 import { WorkflowError } from "../lib/assignments";
-import { addHolding, bookings, cancelBooking, decideBooking, busyTimes, equipmentStatus, holdings, issueLoan, loans, requestBooking, returnLoan, roomUse } from "../lib/operations";
+import { addHolding, bookings, cancelBooking, decideBooking, endorseBooking, busyTimes, equipmentStatus, holdings, issueLoan, loans, requestBooking, returnLoan, roomUse } from "../lib/operations";
 import { fixtures, demoEmail, personas } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
 
@@ -56,6 +56,7 @@ test("lab bookings need a supervising teacher for students and an office decisio
   assert.ok(!(await bookings(as.get("outsider")!)).some(b => b.id === mine), "other students do not");
   await rejects(() => decideBooking(faculty, { booking: mine, decision: "approved", reason: "x" }));
   await rejects(() => decideBooking(admin, { booking: clash, decision: "approved", reason: "x" }), /class is scheduled/);
+  await endorseBooking(faculty, { booking: mine, decision: "endorsed", reason: "I will be present" });
   await decideBooking(admin, { booking: mine, decision: "approved", reason: "Lab assistant on duty" });
   await rejects(() => decideBooking(admin, { booking: theirs, decision: "approved", reason: "x" }), /already holds/);
   await decideBooking(admin, { booking: theirs, decision: "declined", reason: "Slot already approved for a student project" });
