@@ -112,7 +112,7 @@ Students need a single route from discovery to action. From a student workspace 
 | SL-014 | Mentor and study groups | Request mentorship or join opt-in study groups. | Tested (opt-in study groups; mentorship is assigned by the office, not requested) | lib/student-life.ts, app/groups; tests/delegation-certificates.test.ts, tests/delegation-certificates.e2e.ts |
 | SL-015 | Support service discovery | Find approved accessibility and support services. | Tested | db/030, lib/support-services.ts, app/support; tests/letters-preferences.test.ts, tests/letters-preferences.e2e.ts |
 | SL-016 | Student representation | Raise and track representative issues under institution policy. | Tested (raise, support and office outcome; no elected representatives) | db/029, lib/cases.ts, app/cases; tests/meetings-portfolio.test.ts, tests/meetings-portfolio.e2e.ts |
-| SL-017 | Community discussions | Participate in scoped and moderated discussions. | Proposed | F |
+| SL-017 | Community discussions | Participate in scoped and moderated discussions. | Tested (course discussions on the active roster with teacher hiding and a kept reason; no club or campus-wide discussions, no reporting by students) | db/125, lib/discussions.ts, app/courses/[id]/discussion; tests/discussions.test.ts, tests/discussions.e2e.ts |
 
 ## Faculty Intelligence OS
 
@@ -497,14 +497,14 @@ Authenticated user and accountable tool owners. Route task from session → scop
 | ID | Capability | Functional workflow or acceptance outcome | Status | Evidence |
 | --- | --- | --- | --- | --- |
 | AI-001 | Agent gateway | Resolve user, tenant, active role and current club grant per tool. | Tested | A |
-| AI-002 | Agent registry | Declare planner and read tool versions, scopes, domain services, limits and confirmation boundaries. | Implemented | A; lib/aura/capabilities.ts |
+| AI-002 | Agent registry | Declare planner and read tool versions, scopes, domain services, limits and confirmation boundaries. | Tested | A; lib/aura/capabilities.ts, lib/aura/registry.ts; tests/aura-registry-limits.test.ts |
 | AI-003 | Typed tool contracts | Validate event planning contracts and scoped read results, including timetable and pending work. | Tested | A; tests/aura-runtime.test.ts and tests/academic-day.e2e.ts |
 | AI-004 | Provider interface | Invoke a deterministic provider behind a bounded interface. | Tested | A |
 | AI-005 | Model-powered event suggestions | Generate grounded, editable suggestions with approved model, evaluation and spend caps. | In development | Structured event proposals exercised with a test provider. Live pilot pending. See AURA_ARCHITECTURE.md |
 | AI-006 | Agent activity center | Inspect own event plan states, tools and saved draft references. | Tested | A |
 | AI-007 | Explicit approvals | Confirm or cancel an expiring owned proposal and recheck grants. | Tested | A |
 | AI-008 | Execution evidence | Return one private persisted draft on replay-safe confirmation. | Tested | A |
-| AI-009 | Rate limits | Bound preview admission by account and institution. | Implemented | A |
+| AI-009 | Rate limits | Bound preview admission by account and institution. | Tested | A; event previews 20 per account and 200 per institution, requests 20 and 300, per rolling hour; lib/aura/registry.ts limits, lib/aura/tasks.ts, lib/aura/assistant.ts; tests/aura-registry-limits.test.ts |
 | AI-010 | Cost management | Reserve and reconcile provider usage and spend per institution and feature. | In development | Tutor reservations and token estimates tested with injected transport. Billing reconciliation pending. See AURA_ARCHITECTURE.md |
 | AI-011 | Context and knowledge | Retrieve only approved versions with document-level access and citations. | Tested (approved policy versions by audience, quoted with version citations; keyword matching, no model) | lib/aura/ask.ts, app/aura/ask; tests/ask-aura.test.ts, tests/ask-aura.e2e.ts |
 | AI-012 | Agent orchestration | Bound planning and dependent tools with failure handling. | Proposed | F |
@@ -514,8 +514,8 @@ Authenticated user and accountable tool owners. Route task from session → scop
 | AI-016 | Authority levels L0–L4 | Enforce read, draft, confirmation, pre-authorized low-risk action and human-only sensitive decisions. | Proposed | F |
 | AI-017 | Institutional Knowledge Assistant | Explain enrollment-letter process from approved source and offer scoped next action. | Tested (local, no model) | lib/aura/ask.ts, app/aura/ask; tests/ask-aura.test.ts, tests/ask-aura.e2e.ts |
 | AI-018 | Faculty Workflow Assistant | Prepare editable course assignment draft under current faculty authority. | Proposed | F |
-| AI-019 | Policy and prompt versioning | Pin tool, prompt, model and source policy versions per run. | Proposed | F |
-| AI-020 | Approval activity and retry | Inspect failed and pending work, with safe cancellation and retry where supported. | Proposed | F |
+| AI-019 | Policy and prompt versioning | Pin tool, prompt, model and source policy versions per run. | Tested (tool versions per request, prompt version and model per model call, planner version per event preview; Ask AURA answers cite policy versions but are not stored as runs) | db/126, lib/aura/assistant.ts promptVersion and pins, app/aura; tests/aura-runtime.test.ts, tests/aura.e2e.ts |
+| AI-020 | Approval activity and retry | Inspect failed and pending work, with safe cancellation and retry where supported. | Tested (attention summary of open, closed and failed work; cancel and one-time retry of expired or cancelled event previews; failed chat requests are retried by asking again) | db/124, lib/aura/tasks.ts retryEventPlan and auraAttention, app/aura; tests/aura-retry.test.ts, tests/aura-retry.e2e.ts |
 
 ## AURA catalog · student and personal
 

@@ -52,6 +52,7 @@ export default async function CourseWorkspace({params, searchParams}: {
   return <Chrome user={user} current={actor}>
     <PageHeader title={course.course} context={`${course.section} · ${course.term} · ${course.scheme}`}
       parent={{href:`/?${query}`,label:"My courses"}} />
+    <p><Link className="button secondary" href={`/courses/${id}/discussion?${query}`}>Course discussion</Link></p>
     <section className="panel">
       <div className="row spread"><h2>Course assignments</h2>
         {progress && <Link href={href("/grading", query, { status: "all", offering: id })}>Evaluation queue for this course</Link>}</div>

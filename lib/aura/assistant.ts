@@ -120,8 +120,8 @@ async function reserveSpend(scope: ActorScope, id: string, config: AuraModelConf
     if (Number(spend.today) + reserve > micros(config.dailyInstitutionCapUsd)) return "Today's model spending limit for this institution has been reached.";
     if (Number(spend.total) + reserve > micros(config.totalCapUsd)) return "The approved experimental model budget has been used.";
     await client.query(
-      `INSERT INTO aura_model_call (institution_id,request_id,sequence,provider,model,purpose,reserved_micros) VALUES ($1,$2,$3,'anthropic',$4,$5,$6)`,
-      [scope.institution, id, spend.calls + 1, model, purpose, reserve],
+      `INSERT INTO aura_model_call (institution_id,request_id,sequence,provider,model,purpose,reserved_micros,prompt_version) VALUES ($1,$2,$3,'anthropic',$4,$5,$6,$7)`,
+      [scope.institution, id, spend.calls + 1, model, purpose, reserve, promptVersion],
     );
     return spend.calls + 1;
   });
@@ -142,6 +142,9 @@ async function settleSpend(scope: Scope, id: string, sequence: number, config: A
       outcome.usage?.cacheRead ?? null, outcome.usage?.cacheWrite ?? null, outcome.stopReason ?? null, outcome.latencyMs, outcome.failure ?? null],
   );
 }
+
+// Bump whenever the system prompt text or rules below change; each model call records it (AI-019).
+export const promptVersion = 1;
 
 function systemPrompt(scope: ActorScope, clubs: { name: string }[], timezone: string, today: string) {
   const catalog = capabilitiesFor(scope.role).map(item => `- ${item.name}: ${item.description}`).join("\n");
@@ -222,8 +225,9 @@ export async function askAura(scope: Scope, raw: unknown, deps: AuraDeps = {}) {
       throw new WorkflowError("You have reached the AURA request limit for this hour.");
     }
     const { rows: [row] } = await client.query<{ id: string }>(
-      "INSERT INTO aura_request (institution_id,actor_id,actor_role,nonce,message) VALUES ($1,$2,$3,$4,$5) RETURNING id",
-      [scope.institution, scope.account, scope.role, input.nonce, input.message],
+      "INSERT INTO aura_request (institution_id,actor_id,actor_role,nonce,message,pins) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
+      [scope.institution, scope.account, scope.role, input.nonce, input.message,
+        { tools: Object.fromEntries(capabilitiesFor(scope.role).map(item => [item.name, item.version])) }],
     );
     return { id: row.id, duplicate: false };
   });
@@ -306,17 +310,17 @@ export async function askAura(scope: Scope, raw: unknown, deps: AuraDeps = {}) {
 export type AuraRequest = {
   id: string; message: string; route: string | null; capability: string | null; state: string; failure: string | null;
   result: Record<string, unknown> | null; model_calls: number; tool_calls: number; task_id: string | null; created_at: Date;
-  task_state: string | null; event_id: string | null; club_id: string | null;
-  usage: { model: string; status: string; input_tokens: number | null; output_tokens: number | null; cost_micros: string | null; provider_request_id: string | null; latency_ms: number | null }[];
+  task_state: string | null; event_id: string | null; club_id: string | null; pins: { tools: Record<string, number> } | null;
+  usage: { prompt_version: number | null; model: string; status: string; input_tokens: number | null; output_tokens: number | null; cost_micros: string | null; provider_request_id: string | null; latency_ms: number | null }[];
 };
 
 export async function auraRequests(scope: Scope) {
   requireActor(scope);
   const rows = (await db.query<AuraRequest>(
-    `SELECT r.id,r.message,r.route,r.capability,r.state,r.failure,r.result,r.model_calls,r.tool_calls,r.task_id,r.created_at,
+    `SELECT r.id,r.message,r.route,r.capability,r.state,r.failure,r.result,r.model_calls,r.tool_calls,r.task_id,r.created_at,r.pins,
        t.state AS task_state,t.event_id,t.club_id,
        COALESCE((SELECT json_agg(json_build_object('model',c.model,'status',c.status,'input_tokens',c.input_tokens,'output_tokens',c.output_tokens,
-         'cost_micros',c.cost_micros,'provider_request_id',c.provider_request_id,'latency_ms',c.latency_ms) ORDER BY c.sequence)
+         'cost_micros',c.cost_micros,'provider_request_id',c.provider_request_id,'latency_ms',c.latency_ms,'prompt_version',c.prompt_version) ORDER BY c.sequence)
          FROM aura_model_call c WHERE (c.institution_id,c.request_id)=(r.institution_id,r.id)),'[]') AS usage
      FROM aura_request r LEFT JOIN aura_task t ON (t.institution_id,t.id)=(r.institution_id,r.task_id)
      WHERE (r.institution_id,r.actor_id,r.actor_role)=($1,$2,$3)
