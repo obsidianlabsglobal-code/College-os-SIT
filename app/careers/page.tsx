@@ -1,3 +1,4 @@
+import { SkillGoals } from "./skill-goals";
 import { ResearchOpenings } from "./research-openings";
 import { StudentResearchTeams } from "./research-teams";
 import { notFound } from "next/navigation";
@@ -20,6 +21,7 @@ export default async function Careers({ searchParams }: { searchParams: Promise<
       context={current.role === "student" ? "Track listings you saved from Opportunities. For outside listings, apply at the official source; placement drives are decided by the office."
         : "Placement-drive applicants and recorded outcomes. Only offers the office records are counted."} />
 
+    {current.role === "student" && <SkillGoals actor={current} />}
     {current.role === "student" && <ResearchOpenings actor={current} selected={params.researchPage}/> }
     {current.role === "student" && <StudentResearchTeams actor={current} selected={params.teamPage}/>}
     {current.role === "student" && <section className="panel stack" aria-labelledby="apps-title">

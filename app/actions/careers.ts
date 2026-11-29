@@ -4,11 +4,12 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
 import { recordOutcome, saveApplication, trackListing, withdrawApplication } from "../../lib/careers";
+import { changeSkillTarget } from "../../lib/career-skills";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
 
 const messages: Record<string, string> = { track: "Saved to My applications.", draft: "Draft saved.", submit: "Application marked as submitted.",
-  withdraw: "Application withdrawn.", outcome: "Outcome recorded." };
+  withdraw: "Application withdrawn.", outcome: "Outcome recorded.", "skill-add": "Skill added.", "skill-remove": "Skill removed.", "skill-link": "Evidence linked." };
 
 export async function careersAction(_state: ActionState, form: FormData): Promise<ActionState> {
   const current = await scope(form.get("institution"), form.get("role"));
@@ -19,7 +20,11 @@ export async function careersAction(_state: ActionState, form: FormData): Promis
     else if (operation === "draft" || operation === "submit") await saveApplication(current, { listing: value("listing"), statement: String(form.get("statement") ?? ""), submit: operation === "submit" });
     else if (operation === "withdraw") await withdrawApplication(current, value("listing"));
     else if (operation === "outcome") await recordOutcome(current, { listing: value("listing"), student: value("student"), outcome: value("outcome"), note: value("note") });
-    else return { error: "This action is unavailable." };
+    else if (operation === "skill-add" || operation === "skill-remove") await changeSkillTarget(current, { operation, skill: value("skill"), target: value("target") });
+    else if (operation === "skill-link") {
+      const [source, sourceId] = String(value("evidence") ?? "").split("|");
+      await changeSkillTarget(current, { operation, target: value("target"), source, sourceId });
+    } else return { error: "This action is unavailable." };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
     if (error instanceof z.ZodError) return { error: "Check the required fields." };
