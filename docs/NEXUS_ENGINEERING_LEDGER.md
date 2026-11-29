@@ -1049,3 +1049,5 @@ Claimed by codex: CR-013 (an editable, private résumé draft sourced from the l
 Claimed by codex: CR-014 (share a curated portfolio with current teachers or classmates, with revocable links using the existing profile policy).
 
 Claimed by codex: CR-015 (private materials checklist per saved application, alongside the existing draft statement).
+
+Claimed by codex: CR-020 (configure lab safety induction and check validity at request and approval).
