@@ -191,6 +191,8 @@ test("lab staff run only their own lab's inventory, maintenance, bookings and eq
   assert.deepEqual(view.requests.map(r => r.id), [inA], "own requests and other labs' requests are not offered");
   await rejects(() => decideBooking(staff, { booking: inB, decision: "approved", reason: "Other lab" }), /unavailable/);
   await rejects(() => decideBooking(staff, { booking: ownRequest, decision: "approved", reason: "Own" }), /unavailable/);
+  // Only the office assigns another room (OP-009); lab staff cannot move a request out of their lab.
+  await rejects(() => decideBooking(staff, { booking: inA, decision: "approved", reason: "Move it", room: labB }), /unavailable/);
   // Lab staff keep the product's rules: the supervising teacher's endorsement, then a valid lab induction where required.
   await rejects(() => decideBooking(staff, { booking: inA, decision: "approved", reason: "Too early" }), /not endorsed this request yet/);
   await endorseBooking(teacher, { booking: inA, decision: "endorsed", reason: "I will supervise" });

@@ -26,7 +26,7 @@ test("an agreement is recorded, approved and given an owned commitment that its 
     await page.getByLabel("Partner").fill(partner);
     await page.getByLabel("Purpose and terms").fill("Summer internships for EEE students");
     await page.getByLabel("Starts").fill(day(0));
-    await page.getByLabel("Ends").fill(day(365));
+    await page.getByLabel("Ends", { exact: true }).fill(day(365));
     await page.getByRole("button", { name: "Send to the principal" }).click();
     await expect(page.getByRole("article", { name: partner })).toContainText("Awaiting the principal");
 

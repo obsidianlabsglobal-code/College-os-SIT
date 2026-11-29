@@ -1,12 +1,13 @@
 import type { Pool } from "pg";
 import { db } from "./db";
 import { runRetention } from "./retention";
-import { runScheduledEnds } from "./lifecycle";
+import { runScheduledEnds, runSuspensionLifts } from "./lifecycle";
 
 type Handler = (pool: Pool) => Promise<number>;
 export const scheduleHandlers: Record<string, Handler> = {
   retention: async pool => Object.values(await runRetention(pool)).reduce((sum, count) => sum + count, 0),
-  "scheduled-ends": runScheduledEnds,
+  // ID-009: the same hourly run ends scheduled access and lifts suspensions whose end date has come.
+  "scheduled-ends": async pool => await runScheduledEnds(pool) + await runSuspensionLifts(pool),
 };
 
 /** AI-013: run each due recurring schedule once. The claim moves next_run_at forward in the same statement, so a

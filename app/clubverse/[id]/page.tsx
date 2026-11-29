@@ -22,7 +22,7 @@ import { ClubEventOperations } from "../event-operations";
 import { eventExtras } from "../../../lib/club-events";
 import { clubNotices } from "../../../lib/club-notices";
 import { clubTasks } from "../../../lib/club-tasks";
-import { clubDepartment } from "../../../lib/club-departments";
+import { clubDepartment, clubDepartmentRecords } from "../../../lib/club-departments";
 import { departmentSwitches } from "../../../lib/active-departments";
 import { ActionForm } from "../../forms";
 import { clubEventAction } from "../../actions/club-events";
@@ -55,12 +55,13 @@ export default async function ClubHome({ params,searchParams }: {
   const active = club.club_state === "active";
   const date = new Intl.DateTimeFormat("en-IN",{ dateStyle:"medium",timeStyle:"short",timeZone:club.timezone });
   const query = workspaceQuery(current);
-  const [extras,notices,tasks,linked,departments,analytics,operations,elections,governance,recognition,finance,projects,partners,records] = await Promise.all([eventExtras(current,id,events.map(event => event.id),officer),clubNotices(current,id),clubTasks(current,id),
+  const [extras,notices,tasks,linked,departments,analytics,operations,elections,governance,recognition,finance,projects,partners,records,departmentRecords] = await Promise.all([eventExtras(current,id,events.map(event => event.id),officer),clubNotices(current,id),clubTasks(current,id),
     clubDepartment(current,id),admin ? departmentSwitches(current) : Promise.resolve([]),
     admin || officer ? clubEventAnalytics(current,id) : Promise.resolve(null), eventOperations(current,id,events.map(e=>e.id)), clubElections(current,id), governanceRecord(current,id),
     lead ? recognitionView(current) : Promise.resolve(null), admin || officer ? clubFinance(current,id) : Promise.resolve([]),
     clubProjects(current,id),officer ? clubs(current,"","").then(view=>view.recognized.filter(peer=>peer.id!==id)) : Promise.resolve([]),
-    member || admin ? clubRecords(current,id) : Promise.resolve({meetings:[],archive:[],achievements:[],sources:[]})]);
+    member || admin ? clubRecords(current,id) : Promise.resolve({meetings:[],archive:[],achievements:[],sources:[]}),
+    clubDepartmentRecords(current,id,events.map(event => event.id))]);
   return <Chrome user={user} current={current} section="/clubverse">
     <ExperienceHeading title={club.name} context={club.template ? `${club.category} · ${club.template}` : club.category} parent={{ href:`/clubverse?${query}`,label:"CLUBVERSE" }} />
     <div className="grid">
@@ -76,7 +77,7 @@ export default async function ClubHome({ params,searchParams }: {
             <ClubForm current={current} operation="join" label={club.member_state === "invited" ? "Accept invitation" : club.joining === "open" ? "Join club" : "Request membership"} values={key} />}
           {member && !lead && <ClubForm current={current} operation="membership" label="Leave club" values={{ ...key,person:current.account,next:"ended" }} />}
           {advisors.length > 0 && <p>Faculty advisors: {advisors.map(advisor => advisor.name).join(", ")}</p>}
-          {linked && <p className="meta">Departmental association · {linked.name}</p>}
+          {linked && <p className="meta">Departmental association · {linked.name}{linked.coordinator && ` · Faculty coordinator: ${linked.coordinator}`}</p>}
           {admin && <ActionForm action={clubEventAction} context={current} operation="department" label="Save department link" secondary>
             <input type="hidden" name="club" value={id} />
             <label>Department<select name="department" defaultValue={linked?.id ?? ""}><option value="">Not a departmental club</option>
@@ -86,6 +87,13 @@ export default async function ClubHome({ params,searchParams }: {
             <label>Club status<select name="next"><option value={active ? "suspended" : "active"}>{active ? "Suspend" : "Reactivate"}</option><option value="archived">Archive permanently</option></select></label>
           </ClubForm>}
         </section>
+        {departmentRecords && departmentRecords.notes.length > 0 && <section className="panel stack" aria-labelledby="department-notes">
+          <h2 id="department-notes">From the department</h2>
+          <p className="meta">Notes and requests from the head of {linked?.name ?? "the linked department"} to the club leads.</p>
+          <ul className="items">{departmentRecords.notes.map(note => <li key={note.id}>
+            <strong>{note.kind === "request" ? "Request" : "Note"}</strong> <span className="meta">{note.author} · {date.format(note.created_at)}</span>
+            <p className="prose-text">{note.body}</p></li>)}</ul>
+        </section>}
         {(notices.length > 0 || (officer && active)) && <section className="panel stack" aria-labelledby="club-notices">
           <h2 id="club-notices">Notices</h2>
           {!notices.length && <p>No current notices.</p>}
@@ -146,6 +154,9 @@ export default async function ClubHome({ params,searchParams }: {
               {event.activity_kind !== "general" && <p className="meta">{clubActivityLabels[event.activity_kind]}</p>}
               <p>{event.location} · {date.format(event.starts_at)} – {date.format(event.ends_at)}</p>
               <p className="meta">Capacity {event.capacity} · {event.audience === "club" ? "Members only" : "Eligible students"}</p>
+              {(() => { const position = departmentRecords?.endorsements.get(event.id); return position && <p><span className={position.decision === "returned" ? "tag tag-attention" : "tag"}>
+                {position.decision === "endorsed" ? "Endorsed by the department" : "Returned by the department"}</span>{" "}
+                <span className="meta">{position.decided_by} · {date.format(new Date(position.decided_at))}{position.reason && ` · ${position.reason}`}</span></p>; })()}
               <p className="prose-text">{event.requirements}</p>
               {officer && active && ["published","registration_open","registration_closed"].includes(event.state) &&
                 event.starts_at>new Date() && <PreparedMessage title="Event announcement" buttonLabel="Copy event announcement"

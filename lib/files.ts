@@ -31,3 +31,35 @@ export async function saveFile(client: PoolClient, institution: string, owner: {
     [institution, owner.assignment, owner.submission, upload.filename, upload.mime, upload.bytes],
   );
 }
+
+// OP-007 / OP-015: photo (JPEG or PNG) and, where allowed, PDF evidence. The type comes from the file's own bytes; the name's
+// extension and the browser's stated type must agree with it. Anything else, SVG included, is refused.
+const evidenceTypes = {
+  "image/jpeg": { extension: /\.jpe?g$/i, stated: ["image/jpeg", "image/jpg", "image/pjpeg"] },
+  "image/png": { extension: /\.png$/i, stated: ["image/png"] },
+  "application/pdf": { extension: /\.pdf$/i, stated: ["application/pdf"] },
+} as const;
+export type EvidenceMime = keyof typeof evidenceTypes;
+const pngEnd = Buffer.from([0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82]);
+
+/** The evidence type the bytes themselves show, or null. */
+export function sniffEvidence(bytes: Buffer): EvidenceMime | null {
+  if (bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff && bytes.subarray(-64).includes(Buffer.from([0xff, 0xd9]))) return "image/jpeg";
+  if (bytes.length >= 33 && bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) &&
+      bytes.subarray(12, 16).toString("latin1") === "IHDR" && bytes.subarray(-8).equals(pngEnd)) return "image/png";
+  if (bytes.subarray(0, 5).toString("latin1") === "%PDF-" && bytes.subarray(-1024).toString("latin1").trimEnd().endsWith("%%EOF")) return "application/pdf";
+  return null;
+}
+
+export async function parseEvidence(entry: FormDataEntryValue | null, allowPdf: boolean): Promise<Upload | null> {
+  if (!(entry instanceof File) || (entry.size === 0 && (entry.type === "application/octet-stream" || entry.type === ""))) return null;
+  const refusal = allowPdf ? "Attach a JPEG or PNG photo, or a PDF, of up to 4 MiB." : "Attach a JPEG or PNG photo of up to 4 MiB.";
+  if (!entry.size || entry.size > maxFileBytes) throw new Error(refusal);
+  const bytes = Buffer.from(await entry.arrayBuffer());
+  const filename = entry.name.replace(/[\x00-\x1f\x7f/\\]/g, "_").slice(0, 150).toWellFormed();
+  const mime = sniffEvidence(bytes);
+  if (!mime || (mime === "application/pdf" && !allowPdf)) throw new Error(refusal);
+  const rule = evidenceTypes[mime];
+  if (!rule.extension.test(filename) || (entry.type && !(rule.stated as readonly string[]).includes(entry.type.toLowerCase()))) throw new Error(refusal);
+  return { filename, mime, bytes };
+}

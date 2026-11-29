@@ -13,8 +13,8 @@ import type { Scope } from "../lib/scope";
 const owner = new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL });
 const as = new Map<string, Scope>();
 const i = fixtures.institution;
-const [verified, pending, research] = [randomUUID(), randomUUID(), randomUUID()];
-const criterion = `Test criterion ${verified.slice(0, 6)}`;
+const [verified, pending, research, criterion] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+const criterionLabel = `Test framework T${verified.slice(0, 6)} · Test criterion`;
 const rejects = (run: () => Promise<unknown>, pattern?: RegExp) =>
   assert.rejects(async () => run(), (e: unknown) => (e instanceof WorkflowError || (e as Error).name === "ZodError") && (!pattern || pattern.test((e as Error).message)));
 
@@ -30,12 +30,17 @@ before(async () => {
            ($1,$3,$4,$5,'Test pending workshop',current_date-5,6,'Certificate on file','submitted',NULL,NULL,NULL)`, [i, verified, pending, faculty, fixtures.department, hod]);
   await owner.query(`INSERT INTO research_project (institution_id,id,department_id,lead_id,title,summary,state,decided_by,decision_reason)
     VALUES ($1,$2,$3,$4,'Test other department project','Fictional summary','approved',$4,'Approved')`, [i, research, fixtures.otherDepartment, hod]);
+  // LE-017: evidence cites an approved department-level criterion of the catalogue.
+  await owner.query(`INSERT INTO accreditation_criterion (institution_id,id,framework,code,title,description,applicability,state,proposed_by,decided_by,decided_at)
+    VALUES ($1,$2,'Test framework',$3,'Test criterion','Fictional description','department','approved',$4,$5,now())`,
+  [i, criterion, `T${verified.slice(0, 6)}`, as.get("admin")!.account, as.get("principal")!.account]);
 });
 after(async () => {
   await owner.query("DELETE FROM audit_event WHERE entity_id IN (SELECT id FROM accreditation_evidence WHERE source_id=ANY($1))", [[verified, pending, research]]);
   await owner.query("DELETE FROM accreditation_evidence WHERE source_id=ANY($1)", [[verified, pending, research]]);
   await owner.query("DELETE FROM development_record WHERE id=ANY($1)", [[verified, pending]]);
   await owner.query("DELETE FROM research_project WHERE id=$1", [research]);
+  await owner.query("DELETE FROM accreditation_criterion WHERE id=$1", [criterion]);
   await owner.end(); await db.end();
 });
 
@@ -56,7 +61,7 @@ test("department heads cite approved department records; the principal approves;
   await rejects(() => submitEvidence(hod, { ...cite("development_record", verified), criterion: " " }));
 
   const mine = await submitEvidence(hod, cite("development_record", verified));
-  await rejects(() => submitEvidence(hod, { ...cite("development_record", verified), criterion: criterion.toUpperCase() }), /already cited/);
+  await rejects(() => submitEvidence(hod, cite("development_record", verified)), /already cited/);
   const office = await submitEvidence(admin, cite("research_project", research, "Funded departmental project"));
 
   // Readers: HOD sees their department only; principal and office see all; teachers and other colleges see none.
@@ -67,6 +72,7 @@ test("department heads cite approved department records; the principal approves;
   assert.deepEqual(await accreditationEvidence({ ...principal, institution: fixtures.otherInstitution }), []);
   const row = hodView.find(e => e.id === mine)!;
   assert.deepEqual([row.source, row.source_valid, row.verifier, row.state, row.mine], ["Riya Rao · Test power systems workshop", true, "Dev Iyer", "submitted", true]);
+  assert.deepEqual([row.criterion, row.criterion_id, row.criterion_state], [criterionLabel, criterion, "approved"]);
 
   await rejects(() => decideEvidence(hod, { evidence: mine, decision: "approve", reason: "Own" }));
   await rejects(() => decideEvidence(admin, { evidence: office, decision: "approve", reason: "Office" }));

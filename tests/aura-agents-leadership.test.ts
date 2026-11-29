@@ -1,4 +1,4 @@
-// covers: AGEX-001, AGEX-002, AGEX-003, AGEX-004, AGEX-005, AGEX-006, AGEX-007
+// covers: AGEX-001, AGEX-002, AGEX-003, AGEX-004, AGEX-005, AGEX-006, AGEX-007, LE-020
 import "../scripts/environment";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";

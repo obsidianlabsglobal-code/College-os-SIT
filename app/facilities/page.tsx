@@ -5,12 +5,17 @@ import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { operationsAction } from "../actions/operations";
 import { account, scope, workspaceQuery } from "../../lib/scope";
-import { bookings, busyTimes, equipmentMoves, equipmentStatus, holdings, holds, loans, operationChoices, roomUse } from "../../lib/operations";
+import { allocationOptions, bookings, busyTimes, equipmentMoves, equipmentStatus, holdings, holds, loans, operationChoices, roomUse } from "../../lib/operations";
 import { hasDuty, myLabs } from "../../lib/delegation";
 import { maintenanceSchedule } from "../../lib/equipment-maintenance";
 import { MaintenanceSchedule } from "./maintenance";
+import { EquipmentRegister, EquipmentRequests } from "./equipment";
+import { RecordHistory } from "../record-history";
+import { recordHistories } from "../../lib/record-history";
+import { equipmentLifecycle, equipmentRequests, requestableEquipment } from "../../lib/equipment";
 
 const stateLabel: Record<string, string> = { requested: "Requested", approved: "Approved", declined: "Declined", cancelled: "Cancelled" };
+const roomTypeLabel: Record<string, string> = { classroom: "Classroom", lab: "Lab", seminar_hall: "Seminar hall", auditorium: "Auditorium" };
 
 export default async function Facilities({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
@@ -20,6 +25,12 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
     operationChoices(current), equipmentStatus(current), holds(current), hasDuty(current, "library"), current.role === "faculty" || current.role === "hod" ? myLabs(current) : []]);
   const moves = admin ? await equipmentMoves(current) : [];
   const maintenance = await maintenanceSchedule(current);
+  const [requestable, equipmentAsks, register, fitting] = await Promise.all([requestableEquipment(current), equipmentRequests(current), equipmentLifecycle(current),
+    allocationOptions(current)]);
+  // OP-016: the recorded steps of each booking, loan, equipment request and item the viewer may read.
+  const [bookingSteps, loanSteps, requestSteps, itemSteps] = await Promise.all([recordHistories(current, "booking", booked.map(b => b.id)),
+    recordHistories(current, "loan", myLoans.map(l => l.id)), recordHistories(current, "equipment_request", equipmentAsks.map(r => r.id)),
+    recordHistories(current, "equipment", register.map(e => e.id))]);
   const check = params.room && params.date ? { room: params.room, date: params.date } : null;
   const busy = check ? await busyTimes(current, check).catch(() => null) : null;
   const time = new Intl.DateTimeFormat("en-IN", { timeStyle: "short", timeZone: "Asia/Kolkata" });
@@ -45,6 +56,7 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
       <ActionForm action={operationsAction} context={current} operation="book" label="Request booking">
         <label>Room or lab<select name="room" required>{choices.rooms.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
         <label>Purpose<input name="purpose" required maxLength={300} /></label>
+        <label>People expected<input type="number" name="attendance" min={1} max={5000} required /></label>
         {current.role === "student" && <label>Supervising teacher<select name="supervisor" required defaultValue=""><option value="" disabled>Choose</option>
           {choices.teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
         <label>Starts<input type="datetime-local" name="start" required /></label>
@@ -56,9 +68,12 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
 
     <section className="panel stack" aria-labelledby="bookings-title">
       <h2 id="bookings-title">{admin ? "Booking requests" : "My bookings"}</h2>
+      {(admin || current.role === "hod") && <p><Link href={`/facilities/labs?${query}`}>{admin ? "Department labs and lab allocation requests" : "Department laboratories"}</Link></p>}
       {booked.length ? <ul className="items">{booked.map(b => <li key={b.id}><article aria-label={`${b.room} · ${b.purpose}`} className="stack">
         <div className="row spread"><h3>{b.room}</h3><span className={b.state === "requested" ? "tag tag-attention" : "tag"}>{stateLabel[b.state]}</span></div>
-        <p className="meta">{when.format(b.starts_at)} · {b.purpose} · {b.requester}{b.supervisor ? ` · supervised by ${b.supervisor}` : ""}</p>
+        <p className="meta">{when.format(b.starts_at)} · {b.purpose} · {b.requester}{b.supervisor ? ` · supervised by ${b.supervisor}` : ""}
+          {b.expected_attendance ? ` · ${b.expected_attendance} expected` : ""}</p>
+        {b.requested_room && <p className="meta">Assigned by the office; you asked for {b.requested_room}.</p>}
         {b.endorse_reason && <p className="meta">Supervisor: {b.endorse_reason}</p>}
         {b.state === "requested" && b.awaiting_supervisor && <p className="meta">Waiting for the supervising teacher, then the office.</p>}
         {b.reason && <p className="meta">Decision: {b.reason}</p>}
@@ -66,12 +81,21 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
           <input type="hidden" name="booking" value={b.id} />
           <label>Your decision<select name="decision" defaultValue="endorsed"><option value="endorsed">Endorse</option><option value="declined">Decline</option></select></label>
           <label>Reason<input name="reason" required maxLength={500} /></label></ActionForm>}
-        {admin && b.state === "requested" && <ActionForm action={operationsAction} context={current} operation="decide" label="Record decision">
+        {admin && b.state === "requested" && (() => {
+          // OP-009: rooms that satisfy the policy for this request; the office approves into one of them.
+          const rooms = fitting.filter(r => r.booking === b.id);
+          return <ActionForm action={operationsAction} context={current} operation="decide" label="Record decision">
           <input type="hidden" name="booking" value={b.id} />
-          <label>Decision<select name="decision" defaultValue="approved"><option value="approved">Approve</option><option value="declined">Decline</option></select></label>
-          <label>Reason<input name="reason" required maxLength={500} /></label></ActionForm>}
+          <label>Decision<select name="decision" defaultValue={rooms.length ? "approved" : "declined"}><option value="approved">Approve</option><option value="declined">Decline</option></select></label>
+          {rooms.length ? <label>Room<select name="room" defaultValue={rooms[0].id}>{rooms.map(r => <option key={r.id} value={r.id}>
+            {r.name}{r.capacity ? ` · ${r.capacity} seats` : ""}{r.room_type ? ` · ${roomTypeLabel[r.room_type]}` : ""}{r.requested ? " · requested" : ""}</option>)}</select></label>
+            : <p className="meta">No room of the right type is free with enough recorded seats at this time.</p>}
+          {rooms.length > 0 && !rooms[0].requested && <p className="meta">The room asked for does not fit; these rooms do.</p>}
+          <label>Reason<input name="reason" required maxLength={500} /></label></ActionForm>;
+        })()}
         {b.mine && (b.state === "requested" || b.state === "approved") && b.starts_at > new Date() &&
           <ActionForm action={operationsAction} context={current} operation="cancel" label="Cancel booking" secondary><input type="hidden" name="booking" value={b.id} /></ActionForm>}
+        <RecordHistory steps={bookingSteps.get(b.id)} />
       </article></li>)}</ul> : <p>No bookings.</p>}
     </section>
 
@@ -111,27 +135,39 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
           <input type="hidden" name="loan" value={l.id} />
           <label>Condition<select name="condition" defaultValue="good"><option value="good">Good</option><option value="damaged">Damaged</option><option value="lost">Lost</option></select></label>
         </ActionForm>}
+        <RecordHistory steps={loanSteps.get(l.id)} />
       </article></li>)}</ul> : <p>No loans.</p>}
     </section>
 
     {equipment.length > 0 && <section className="panel stack" aria-labelledby="equipment-title">
       <h2 id="equipment-title">Equipment status</h2>
       <ul className="items">{equipment.map(e => <li key={e.id} className="row spread"><span><strong>{e.name}</strong> · {e.location}{e.last_condition ? ` · last returned ${e.last_condition}` : ""}</span>
-        <span className={e.state === "overdue" ? "tag tag-attention" : "tag"}>{e.state === "available" ? "Available" : e.state === "overdue" ? `Overdue since ${e.due_on}` : `On loan until ${e.due_on}`}</span></li>)}</ul>
+        <span className={e.state === "available" || e.state === "on loan" ? "tag" : "tag tag-attention"}>{e.state === "available" ? "Available" : e.state === "overdue" ? `Overdue since ${e.due_on}`
+          : e.state === "on loan" ? `On loan until ${e.due_on}` : e.state === "under repair" ? "Under repair" : e.state === "retired" ? "Retired" : "Disposed"}</span></li>)}</ul>
       {admin && <details><summary>Move equipment</summary>
         <ActionForm action={operationsAction} context={current} operation="move" label="Record new location">
-          <label>Equipment<select name="item" required>{equipment.map(e => <option key={e.id} value={e.id}>{e.name} · {e.location}</option>)}</select></label>
+          <label>Equipment<select name="item" required>{equipment.filter(e => e.state !== "retired" && e.state !== "disposed").map(e => <option key={e.id} value={e.id}>{e.name} · {e.location}</option>)}</select></label>
           <label>New location<input name="location" required maxLength={120} /></label>
           <label>Reason<input name="reason" required maxLength={300} /></label></ActionForm></details>}
       {moves.length > 0 && <div className="stack" role="group" aria-label="Recent moves"><h3>Recent moves</h3>
         <ul className="items">{moves.map(m => <li key={m.id}><strong>{m.item}</strong> · {m.from_location} → {m.to_location}
           <p className="meta">{when.format(m.moved_at)} · {m.moved_by} · {m.reason}</p></li>)}</ul></div>}
     </section>}
+    <EquipmentRequests current={current} items={requestable} requests={equipmentAsks} teachers={choices.teachers} steps={requestSteps} />
+    <EquipmentRegister current={current} items={register} steps={itemSteps} />
     <MaintenanceSchedule rows={maintenance} current={current} />
     {use.length > 0 && <section className="panel stack" aria-labelledby="use-title">
       <h2 id="use-title">Room use · next 7 days</h2>
-      <table className="standings"><thead><tr><th scope="col">Room</th><th scope="col">Class h</th><th scope="col">Booked h</th><th scope="col">Waiting</th></tr></thead>
-        <tbody>{use.map(u => <tr key={u.room}><th scope="row">{u.room}</th><td>{u.class_hours}</td><td>{u.booking_hours}</td><td>{u.requested}</td></tr>)}</tbody></table>
+      <div className="table-scroll"><table className="standings"><thead><tr><th scope="col">Room</th><th scope="col">Seats</th><th scope="col">Type</th><th scope="col">Class h</th><th scope="col">Booked h</th><th scope="col">Waiting</th></tr></thead>
+        <tbody>{use.map(u => <tr key={u.room}><th scope="row">{u.room}</th><td>{u.seats ?? "—"}</td><td>{u.room_type ? roomTypeLabel[u.room_type] : "—"}</td>
+          <td>{u.class_hours}</td><td>{u.booking_hours}</td><td>{u.requested}</td></tr>)}</tbody></table></div>
+      {admin && <details><summary className="touch">Record a room’s seats and type</summary>
+        <ActionForm action={operationsAction} context={current} operation="room-details" label="Save room details">
+          <label>Room<select name="room" required defaultValue=""><option value="" disabled>Choose</option>{choices.rooms.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+          <label>Seats<input type="number" name="capacity" min={1} max={5000} required /></label>
+          <label>Type<select name="type" required defaultValue=""><option value="" disabled>Choose</option>
+            {Object.entries(roomTypeLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        </ActionForm></details>}
     </section>}
   </Chrome>;
 }

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { advanceRequest, assignRequest, createRequest, draftNotice, publishNotice } from "../../lib/connected";
+import { addDeskMember, advanceRequest, assignRequest, createRequest, draftNotice, publishNotice, removeDeskMember, requestCategories, rerouteRequest, setRequestRoute } from "../../lib/connected";
 import { WorkflowError } from "../../lib/assignments";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
@@ -22,7 +22,21 @@ export async function connected(_state: ActionState, form: FormData): Promise<Ac
         await publishNotice(current,z.uuid().parse(form.get("id")));
         break;
       case "create-request":
-        await createRequest(current,z.string().trim().min(1).max(4000).parse(form.get("description")));
+        await createRequest(current,z.string().trim().min(1).max(4000).parse(form.get("description")),
+          z.enum(requestCategories).parse(form.get("category") || "enrollment_letter"));
+        break;
+      // OP-012: desks, routing and moving a request to another desk.
+      case "desk-add":
+        await addDeskMember(current,{ desk: form.get("desk"), account: form.get("account") });
+        break;
+      case "desk-remove":
+        await removeDeskMember(current,form.get("id"));
+        break;
+      case "desk-route":
+        await setRequestRoute(current,{ category: form.get("category"), desk: form.get("desk") });
+        break;
+      case "reroute-request":
+        await rerouteRequest(current,{ id: form.get("id"), desk: form.get("desk") });
         break;
       case "advance-request":
         await advanceRequest(current,z.uuid().parse(form.get("id")),

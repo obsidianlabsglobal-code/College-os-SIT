@@ -131,6 +131,11 @@ export async function upcomingRoomChanges(scope:Scope,session?:string){
 }
 
 type RoomAlternative={id:string;name:string;location:string;capacity:number;affected:number};
+/** OP-001: a room is in confirmed use when a confirmed event booking or an approved room or lab booking overlaps the slot. */
+const confirmedUse=(room:string,slot:string)=>`(EXISTS (SELECT 1 FROM resource_booking cb WHERE cb.institution_id=s.institution_id AND cb.resource_id=${room}
+      AND cb.state='confirmed' AND cb.slot && ${slot})
+    OR EXISTS (SELECT 1 FROM facility_booking fb WHERE fb.institution_id=s.institution_id AND fb.resource_id=${room}
+      AND fb.state='approved' AND fb.slot && ${slot}))`;
 const roomAlternativesQuery=`
   WITH active_roster AS (
     SELECT count(DISTINCT r.account_id)::int AS affected
@@ -148,8 +153,7 @@ const roomAlternativesQuery=`
     AND ($5::uuid IS NULL OR room.id=$5)
     AND NOT EXISTS (SELECT 1 FROM class_session other WHERE other.institution_id=s.institution_id AND other.room_id=room.id
       AND other.state IN ('published','conducted') AND other.slot && s.slot)
-    AND NOT EXISTS (SELECT 1 FROM resource_booking b WHERE b.institution_id=s.institution_id AND b.resource_id=room.id
-      AND b.state='confirmed' AND b.slot && s.slot)
+    AND NOT ${confirmedUse("room.id","s.slot")}
   ORDER BY room.capacity,room.name,room.id LIMIT 3`;
 
 export async function campusChangeAlternatives(scope:Scope,session:string){
@@ -301,9 +305,9 @@ export async function changeClass(scope:Scope,raw:unknown) {
       if (input.operation==="publish") {
         if (session.state!=="draft") throw unavailable();
         await lockFaculty(client,institution,session.offering_id,session.faculty_id);
-        const booking = await client.query(`SELECT 1 FROM class_session s JOIN resource_booking b
-          ON (b.institution_id,b.resource_id)=(s.institution_id,s.room_id) AND b.slot && s.slot
-          WHERE s.institution_id=$1 AND s.series_id=$2 AND b.state='confirmed' LIMIT 1`,[institution,session.series_id]);
+        // OP-001: confirmed use is a confirmed event booking or an approved room or lab booking.
+        const booking = await client.query(`SELECT 1 FROM class_session s WHERE s.institution_id=$1 AND s.series_id=$2 AND s.state='draft'
+          AND ${confirmedUse("s.room_id","s.slot")} LIMIT 1`,[institution,session.series_id]);
         if (booking.rowCount) throw new WorkflowError("A confirmed booking overlaps the proposed class time.");
         const {rows} = await client.query<{id:string}>(`UPDATE class_session SET state='published',published_at=now(),revision=revision+1
           WHERE institution_id=$1 AND series_id=$2 AND state='draft' RETURNING id`,[institution,session.series_id]);
@@ -332,8 +336,8 @@ export async function changeClass(scope:Scope,raw:unknown) {
       if (input.operation==="move") {
         await lockFaculty(client,institution,session.offering_id,session.faculty_id);
         const [slot] = await scheduleSlots(client,institution,input.start,input.end,1);
-        const booking = await client.query(`SELECT 1 FROM resource_booking WHERE institution_id=$1
-          AND resource_id=$2 AND state='confirmed' AND slot && $3::tstzrange LIMIT 1`,[institution,session.room_id,slot]);
+        const booking = await client.query(`SELECT 1 FROM class_session s WHERE s.institution_id=$1 AND s.id=$4
+          AND ${confirmedUse("$2::uuid","$3::tstzrange")}`,[institution,session.room_id,slot,session.id]);
         if (booking.rowCount) throw new WorkflowError("A confirmed booking overlaps the proposed class time.");
         const moved = await client.query(`UPDATE class_session SET slot=$3,change_reason=$4,revision=revision+1
           WHERE institution_id=$1 AND id=$2 AND lower($3::tstzrange)>now()`,[institution,session.id,slot,input.reason]);

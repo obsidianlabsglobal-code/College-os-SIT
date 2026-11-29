@@ -4,12 +4,14 @@ import { PageHeader } from "../../page-header";
 import { Chrome, roleLabels } from "../../chrome";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { pilotHealth } from "../../../lib/pilot-health";
-import { lastRetention, retentionRules } from "../../../lib/retention";
+import { lastRetention, retentionPeriods } from "../../../lib/retention";
+import { ActionForm } from "../../forms";
+import { planningAction } from "../../actions/planning";
 
 export default async function PilotHealth({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
-  const [health, retention] = await Promise.all([pilotHealth(current), lastRetention(current)]);
+  const [health, retention, periods] = await Promise.all([pilotHealth(current), lastRetention(current), retentionPeriods(current)]);
   if (!health) notFound();
   const query = workspaceQuery(current);
   const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
@@ -57,8 +59,23 @@ export default async function PilotHealth({ searchParams }: { searchParams: Prom
     <section className="panel stack" aria-labelledby="retention-title">
       <h2 id="retention-title">Data clean-up</h2>
       <p className="meta">The background worker deletes short-lived personal data about once an hour. Academic records, consent and the audit log are kept.</p>
-      <ul className="items">{retentionRules.map(r => <li key={r.table}>{r.label} · kept {r.keep}{retention?.ran_at ? ` · ${retention.deleted[r.table] ?? 0} removed last run` : ""}</li>)}</ul>
       <p className="meta">{retention?.ran_at ? `Last clean-up ${when.format(retention.ran_at)}.` : "The clean-up has not run yet. It runs while the background worker is on."}</p>
+      <ul className="items">{(periods ?? []).map(p => <li key={p.table} className="stack">
+        <span><strong>{p.label}</strong> · kept {p.days} {p.days === 1 ? "day" : "days"}{p.perCollege ? (p.setBy ? " (set by this college)" : " (default)") : " (same for every college)"}
+          {retention?.ran_at ? ` · ${retention.deleted[p.table] ?? 0} removed last run` : ""}</span>
+        {p.setBy && p.setAt && <span className="meta">Set by {p.setBy} on {when.format(p.setAt)} · {p.reason}</span>}
+        {!p.perCollege && <span className="meta">Not tied to one college, so its period cannot change here.</span>}
+      </li>)}</ul>
+      {periods?.some(p => p.perCollege) && <details><summary>Change how long this college keeps a record</summary>
+        <ActionForm action={planningAction} context={current} operation="retention-period" label="Save keep period">
+          <label>Record<select name="recordClass" required defaultValue="">
+            <option value="" disabled>Choose a record</option>
+            {periods.filter(p => p.perCollege).map(p => <option key={p.table} value={p.table}>{p.label} · {p.floor} to {p.ceiling} days (default {p.defaultDays})</option>)}
+          </select></label>
+          <label>Keep for (days)<input name="days" type="number" inputMode="numeric" min={1} max={180} required /></label>
+          <label>Reason<input name="reason" required maxLength={300} /></label>
+        </ActionForm></details>}
+      <p className="meta">Backups are not covered here: no hosted deployment or backup exists yet.</p>
     </section>
     <section className="panel stack" aria-labelledby="notice-title">
       <h2 id="notice-title">Privacy notice</h2>

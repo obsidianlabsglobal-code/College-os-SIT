@@ -1,6 +1,6 @@
 import { attendanceExceptions } from "../../lib/attendance-exceptions";
 import Link from "next/link";
-import { cohortProgress, sectionCompliance, departmentComparison, departmentFaculty, departmentSections, escalatedRequests } from "../../lib/department";
+import { sectionCompliance, departmentComparison, departmentFaculty, departmentSections, escalatedRequests } from "../../lib/department";
 import { adminRequestSummary, campusOperations, departmentSummary, institutionSummary, latestDigest, operationsReport, qualityIndicators, resourcePlanning, type Digest } from "../../lib/reporting";
 import { notifications } from "../../lib/automation";
 import { coursePlan, departmentDelivery } from "../../lib/course-delivery";
@@ -15,6 +15,7 @@ import { SegmentedBar } from "../experience/segmented-bar";
 import { Inbox } from "../experience/inbox";
 import { plural } from "../faculty/format";
 import styles from "./boards.module.css";
+import { cohortIndicators, indicatorDirection } from "../../lib/indicators";
 
 const rate = (part: number, whole: number) => whole ? `${(100 * part / whole).toFixed(1)}%` : "—";
 const statusLabel: Record<string, string> = { submitted: "Awaiting review", in_progress: "In review", resolved: "Resolved", declined: "Declined" };
@@ -61,11 +62,15 @@ export async function HodBoard({ current }: { current: Scope }) {
         <div><dt>Classes without attendance (7 days)</dt><dd>{unrecorded}</dd></div>
       </dl>
       <p><Link href={`/attendance-exceptions?${workspaceQuery(current)}`}>{exceptions ? `${plural(exceptions, "attendance exception")} to decide` : "Attendance exceptions"}</Link></p>
-      <p className="row"><Link href={`/aura/agents?${workspaceQuery(current)}`}>AURA agents</Link><Link href={`/innovation?${workspaceQuery(current)}`}>Innovation lab</Link></p>
+      <p className="row"><Link href={`/aura/agents/department-briefing?${workspaceQuery(current)}`}>Ask for a department briefing</Link>
+        <Link href={`/department/dependencies?${workspaceQuery(current)}`}>Waiting on other offices</Link>
+        <Link href={`/facilities/labs?${workspaceQuery(current)}`}>Department laboratories</Link></p>
+      <p className="row"><Link href={`/aura/agents?${workspaceQuery(current)}`}>AURA agents</Link><Link href={`/innovation?${workspaceQuery(current)}`}>Innovation lab</Link>
+        <Link href={`/sports/department?${workspaceQuery(current)}`}>Department sports</Link></p>
     </section>
 
-    <section className="panel">
-      <h2>Department activity</h2>
+    <section className="panel" aria-labelledby="activity-title">
+      <h2 id="activity-title">Department activity</h2>
       <p className="meta">All recorded activity in your assigned departments. Turnaround measures the average time from submission to first publication.</p>
       {summary.length ? <div className="table-scroll department-report" role="region" aria-label="Department reports" tabIndex={0}><table>
         <thead><tr><th scope="col">Department</th><th scope="col">Published assignments</th><th scope="col">Submissions</th><th scope="col">Published results</th><th scope="col">Average turnaround</th><th scope="col">Results progress</th></tr></thead>
@@ -78,13 +83,15 @@ export async function HodBoard({ current }: { current: Scope }) {
       <h2 id="department-clubs">Department clubs</h2>
       <p className="meta">Clubs the office has linked to your department. Members and upcoming published events only.</p>
       <ul className="items">{clubs.map(club => <li key={club.id}><strong>{club.name}</strong>
-        <span className="meta"> · {club.department} · {club.state} · {club.members} active members · {club.upcoming} upcoming events</span></li>)}</ul>
+        <span className="meta"> · {club.department} · {club.state} · {club.members} active members · {club.upcoming} upcoming events
+          {club.coordinator ? ` · coordinator ${club.coordinator}` : " · no coordinator named"}</span></li>)}</ul>
+      <p><Link href={`/department-clubs?${workspaceQuery(current)}`}>Coordinate department clubs</Link></p>
     </section>}
 
     <section className="panel" aria-labelledby="delivery-title">
       <h2 id="delivery-title">Course plans and delivery</h2>
       <p className="meta">Coverage counts approved plan topics with at least one logged class. Logged classes are recorded classes with a delivery record.</p>
-      {awaitingPlans.map(({ row, plan }) => <details key={row.offering} open>
+      {awaitingPlans.map(({ row, plan }) => <details key={row.offering} id={`plan-${row.offering}`} open>
         <summary>{row.course} · {row.section} — plan awaiting your decision{row.submitted_by && ` (from ${row.submitted_by})`}</summary>
         <ol className="items">{plan?.items.map(item => <li key={item.id}>{item.topic}</li>)}</ol>
         <ActionForm action={courseAction} context={current} operation="plan-decide" label="Record plan decision">
@@ -131,7 +138,7 @@ export async function HodBoard({ current }: { current: Scope }) {
       <section className="panel" aria-labelledby="faculty-title">
         <h2 id="faculty-title">Faculty responsibilities</h2>
         <p className="meta">Current teaching assignments. Evaluation counts cover published assignments; classes cover the next and last seven days.</p>
-        {faculty.length ? <ul className={styles.people}>{faculty.map(row => <li key={row.account}>
+        {faculty.length ? <ul className={styles.people}>{faculty.map(row => <li key={row.account} id={`faculty-${row.account}`}>
           <h3>{row.name}</h3>
           <p className="meta">{row.offerings.join(" · ")}</p>
           <dl className={styles.chips}>
@@ -147,7 +154,7 @@ export async function HodBoard({ current }: { current: Scope }) {
       <section className="panel" aria-labelledby="sections-title">
         <h2 id="sections-title">Sections and attendance</h2>
         <p className="meta">Verified attendance from recorded classes. Planning targets are shown as recorded; they are not eligibility decisions.</p>
-        {sections.length ? <ul className={styles.people}>{sections.map(row => <li key={row.offering}>
+        {sections.length ? <ul className={styles.people}>{sections.map(row => <li key={row.offering} id={`section-${row.offering}`}>
           <div className={styles.head}><h3>{row.course} · {row.section}</h3>
             {row.target !== null && row.marked > 0 && 100 * row.present / row.marked < row.target && <span className="tag tag-attention">Below planning target</span>}</div>
           <p className="meta">{row.term} · {row.faculty.join(", ") || "No faculty assigned"} · {row.classes} recorded classes · {rate(row.present, row.marked)} present
@@ -168,7 +175,7 @@ export async function HodBoard({ current }: { current: Scope }) {
 /** Principal board: escalations and decisions first, then institution totals, then a like-for-like department comparison. */
 export async function PrincipalBoard({ current, timezone }: { current: Scope; timezone: string }) {
   const [overview, departments, escalations, inbox, digest, cohorts, quality, estate, rooms] = await Promise.all([institutionSummary(current), departmentComparison(current),
-    escalatedRequests(current), notifications(current), latestDigest(current), cohortProgress(current), qualityIndicators(current),
+    escalatedRequests(current), notifications(current), latestDigest(current), cohortIndicators(current), qualityIndicators(current),
     campusOperations(current), resourcePlanning(current)]);
   const grievances = (await cases(current, "grievance")).filter(g => g.escalated);
   const query = workspaceQuery(current);
@@ -235,12 +242,19 @@ export async function PrincipalBoard({ current, timezone }: { current: Scope; ti
 
     <section className="panel" aria-labelledby="cohort-title">
       <h2 id="cohort-title">Academic progress by cohort</h2>
-      <p className="meta">Per term and section. Average score is the mean percentage of each submission’s latest published result; attendance uses each class’s latest record.</p>
-      {cohorts.length ? <div className={`table-scroll ${styles.compare}`} role="region" aria-label="Cohort progress" tabIndex={0}><table>
-        <thead><tr><th scope="col">Term · section</th><th scope="col">Students</th><th scope="col">Results published</th><th scope="col">Average score</th><th scope="col">Attendance</th></tr></thead>
-        <tbody>{cohorts.map(row => <tr key={`${row.term}|${row.section}`}><th scope="row">{row.term} · {row.section}</th><td>{row.students}</td>
-          <td>{rate(row.results, row.submissions)}</td><td>{row.score === null ? "—" : `${row.score}%`}</td><td>{rate(row.present, row.marked)}</td></tr>)}</tbody>
+      {/* LE-003: only the indicators the principal approved, each against its approved target. */}
+      <p className="meta">{cohorts.set ? `Per term and section, the approved indicators (version ${cohorts.set.version}, approved by ${cohorts.set.decider}) against their targets, computed from current records.`
+        : "No cohort indicators are approved yet. The office proposes indicators and targets; the principal approves them under Cohort indicators. Until then only enrolment is shown."}</p>
+      {cohorts.rows.length ? <div className={`table-scroll ${styles.compare}`} role="region" aria-label="Cohort progress" tabIndex={0}><table>
+        <thead><tr><th scope="col">Term · section</th><th scope="col">Students</th>{cohorts.set?.indicators.map(i =>
+          <th scope="col" key={i.indicator}>{i.label} (target {indicatorDirection[i.direction]} {i.target}%)</th>)}</tr></thead>
+        <tbody>{cohorts.rows.map(row => <tr key={`${row.term}|${row.section}`}><th scope="row">{row.term} · {row.section}</th><td>{row.students}</td>
+          {cohorts.set?.indicators.map(i => { const v = row.values[i.indicator];
+            return <td key={i.indicator}>{!v || v.value === null ? "No records yet" : <>{v.value}% <span className={v.meets ? "tag" : "tag tag-attention"}>{v.meets ? "Meets target" : "Misses target"}</span></>}</td>; })}</tr>)}</tbody>
       </table></div> : <p>No cohorts yet.</p>}
+      {cohorts.set && <dl className="stack" aria-label="Indicator definitions">{cohorts.set.indicators.map(i => <div key={i.indicator}><dt><strong>{i.label}</strong></dt>
+        <dd className="meta">{i.definition} Target: {indicatorDirection[i.direction]} {i.target}%.</dd></div>)}</dl>}
+      <Link href={`/indicators?${query}`}>Cohort indicators and their versions</Link>
     </section>
     <div className={styles.columns}>
       {estate && <section className="panel" aria-labelledby="estate-title">

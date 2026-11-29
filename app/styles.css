@@ -341,6 +341,26 @@ summary.touch { min-height: 44px; padding-block: .6rem; cursor: pointer; }
 .agent-list > li { padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface); }
 .agent-list h3 { font-size: 1.1rem; }
 .agent-list a { display: inline-flex; align-items: center; min-height: 44px; }
+/* OP-007 / OP-015: evidence thumbnails on repair and safety reports. */
+.evidence-list { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; padding: 0; margin: 0; }
+.evidence-list a { display: inline-flex; align-items: center; min-height: 44px; }
+.evidence-list img { display: block; width: 160px; max-width: 100%; height: 120px; object-fit: cover; border-radius: .5rem; border: 1px solid var(--border); }
+.items .evidence-list li { border-top: 0; padding: 0; }
 /* Innovation lab comparison: cards on phones, the table on laptops. */
 .experiment-cards { list-style: none; margin: 0; padding: 0; }
 @media (min-width: 55rem) { .experiment-cards { display: none; } }
+/* ID-015 queue/detail: phones show the list, then the chosen item on its own with a way back; at 1100 px and wider the
+   list and the chosen item sit side by side. The choice is kept in the address (?item=). */
+.queue-detail { display: grid; gap: var(--space-4); align-items: start; min-width: 0; }
+.queue-detail-list { display: none; }
+.queue-detail-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.queue-detail-link { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); min-height: 44px; padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
+.queue-detail-link:hover { background: var(--lilac); }
+.queue-detail-link[aria-current="true"] { background: var(--lilac); color: var(--accent-text); font-weight: 700; }
+.queue-detail-back { display: inline-flex; align-items: center; min-height: 44px; }
+.queue-open { display: inline-flex; align-items: center; min-height: 44px; }
+@media (min-width: 68.75rem) {
+  .queue-detail { grid-template-columns: minmax(16rem, 1fr) minmax(0, 2fr); }
+  .queue-detail-list { display: grid; max-height: calc(100vh - 8rem); overflow-y: auto; }
+  .queue-detail-back { display: none; }
+}

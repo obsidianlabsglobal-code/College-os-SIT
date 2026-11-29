@@ -3,6 +3,7 @@ import { audit, offerings, WorkflowError } from "./assignments";
 import { batchVisible } from "./lab-batches";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { z } from "zod";
 
 async function lockMembership(client: PoolClient, current: Scope, department?: string) {
   const result = await client.query(
@@ -129,29 +130,43 @@ export function publishNotice(current: Scope, id: string) {
   });
 }
 
-export type QueueView = "mine" | "unassigned" | "all";
+export type QueueView = "mine" | "unassigned" | "all" | "desk";
+// OP-012: the desks a request can be routed to, and the kinds of request a student can make.
+export const desks = ["general", "examinations", "accounts", "library", "transport"] as const;
+export type Desk = typeof desks[number];
+export const requestCategories = ["enrollment_letter", "examinations", "fees", "library", "transport", "other"] as const;
+export type RequestCategory = typeof requestCategories[number];
+/** OP-012 / OP-013: `account` may own and act on a request on `desk` while a current office member and, for any desk but the
+ * general office, a current member of that desk. */
+const deskStaff = (desk: string, account: string) => `(EXISTS (SELECT 1 FROM membership dm WHERE dm.institution_id=$1 AND dm.account_id=${account}
+    AND dm.role='admin' AND dm.ended_at IS NULL) AND (${desk}='general' OR EXISTS (SELECT 1 FROM service_desk_member dk WHERE dk.institution_id=$1
+    AND dk.desk=${desk} AND dk.account_id=${account} AND dk.removed_at IS NULL)))`;
+const myDesk = (desk: string) => `EXISTS (SELECT 1 FROM service_desk_member md WHERE md.institution_id=$1 AND md.desk=${desk} AND md.account_id=$2 AND md.removed_at IS NULL)`;
 
 export async function requests(current: Scope, view: QueueView = "all") {
   if (current.role !== "admin" && current.role !== "student") return [];
   return (await db.query<{ id: string; student: string; description: string; status: string; outcome: string | null; handler: string | null;
-    assigned_to: string | null; assignee: string | null; created_at: Date }>(
-    `SELECT r.id,s.name AS student,r.description,r.status,r.outcome,h.name AS handler,r.assigned_to,a.name AS assignee,r.created_at
+    assigned_to: string | null; assignee: string | null; created_at: Date; category: RequestCategory; desk: Desk; my_desk: boolean; can_act: boolean }>(
+    `SELECT r.id,s.name AS student,r.description,r.status,r.outcome,h.name AS handler,r.assigned_to,a.name AS assignee,r.created_at,r.category,r.desk,
+       ($3='admin' AND ${myDesk("r.desk")}) AS my_desk,($3='admin' AND ${deskStaff("r.desk", "$2")}) AS can_act
      FROM service_request r JOIN "user" s ON s.id=r.student_id LEFT JOIN "user" h ON h.id=r.handled_by LEFT JOIN "user" a ON a.id=r.assigned_to
      WHERE r.institution_id=$1 AND ($3='admin' OR r.student_id=$2)
-     AND ($4='all' OR $3<>'admin' OR ($4='mine' AND r.assigned_to=$2) OR ($4='unassigned' AND r.assigned_to IS NULL AND r.status IN ('submitted','in_progress')))
+     AND ($4='all' OR $3<>'admin' OR ($4='mine' AND r.assigned_to=$2) OR ($4='unassigned' AND r.assigned_to IS NULL AND r.status IN ('submitted','in_progress'))
+       OR ($4='desk' AND ${myDesk("r.desk")}))
      AND EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL)
-     ORDER BY r.created_at DESC,r.id`, [current.institution,current.account,current.role,view],
+     ORDER BY ($3='admin' AND ${myDesk("r.desk")}) DESC,r.created_at DESC,r.id`, [current.institution,current.account,current.role,view],
   )).rows;
 }
 
-/** Active administrative staff who can own a request. */
+/** Active administrative staff who can own a request, with the desks each is on (OP-012). */
 export async function requestStaff(current: Scope) {
   if (current.role !== "admin") return [];
-  return (await db.query<{ id: string; name: string }>(
-    `SELECT u.id,u.name FROM membership m JOIN "user" u ON u.id=m.account_id
+  return (await db.query<{ id: string; name: string; desks: Desk[] }>(
+    `SELECT u.id,u.name,array_remove(array_agg(DISTINCT k.desk),NULL) AS desks FROM membership m JOIN "user" u ON u.id=m.account_id
+     LEFT JOIN service_desk_member k ON k.institution_id=m.institution_id AND k.account_id=m.account_id AND k.removed_at IS NULL
      WHERE m.institution_id=$1 AND m.role='admin' AND m.ended_at IS NULL
      AND EXISTS (SELECT 1 FROM membership c WHERE c.institution_id=$1 AND c.account_id=$2 AND c.role='admin' AND c.ended_at IS NULL)
-     ORDER BY u.name`, [current.institution,current.account])).rows;
+     GROUP BY u.id,u.name ORDER BY u.name`, [current.institution,current.account])).rows;
 }
 
 /** Assign an open request to an active admin. Reassignment is allowed; the change is audited and notifies the assignee. */
@@ -162,6 +177,10 @@ export async function assignRequest(current: Scope, id: string, assignee: string
     const staff = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL FOR SHARE",
       [current.institution,assignee]);
     if (!staff.rowCount) throw new WorkflowError("Choose an active administrative staff member.");
+    // OP-012 / OP-013: a request on a desk goes only to that desk's current members.
+    const { rows: [onDesk] } = await client.query<{ ok: boolean }>(`SELECT ${deskStaff("r.desk", "$3")} AS ok FROM service_request r
+      WHERE r.institution_id=$1 AND r.id=$2`, [current.institution,id,assignee]);
+    if (onDesk && !onDesk.ok) throw new WorkflowError("Choose a current member of the desk that handles this request.");
     const result = await client.query(
       `UPDATE service_request SET assigned_to=$3,assigned_at=clock_timestamp()
        WHERE institution_id=$1 AND id=$2 AND status IN ('submitted','in_progress') AND assigned_to IS DISTINCT FROM $3`,
@@ -171,13 +190,19 @@ export async function assignRequest(current: Scope, id: string, assignee: string
   });
 }
 
-export async function createRequest(current: Scope, description: string) {
+export async function createRequest(current: Scope, description: string, category: RequestCategory = "enrollment_letter") {
   if (current.role !== "student") throw new WorkflowError("This action is unavailable.");
+  const kind = z.enum(requestCategories).parse(category);
   return transaction(async client => {
     await lockMembership(client,current);
+    // OP-012: the kind's desk when it has a current member, otherwise the general office.
     const { rows: [request] } = await client.query<{ id: string }>(
-      "INSERT INTO service_request (institution_id,student_id,description) VALUES ($1,$2,$3) RETURNING id",
-      [current.institution,current.account,description],
+      `INSERT INTO service_request (institution_id,student_id,description,category,desk)
+       SELECT $1,$2,$3,$4,coalesce((SELECT rt.desk FROM service_request_route rt WHERE rt.institution_id=$1 AND rt.category=$4
+         AND (rt.desk='general' OR EXISTS (SELECT 1 FROM service_desk_member k JOIN membership m ON m.institution_id=k.institution_id AND m.account_id=k.account_id
+           AND m.role='admin' AND m.ended_at IS NULL WHERE k.institution_id=$1 AND k.desk=rt.desk AND k.removed_at IS NULL))),'general')
+       RETURNING id`,
+      [current.institution,current.account,description,kind],
     );
     await audit(client,current,request.id,"service_request.submitted");
     return request.id;
@@ -193,12 +218,90 @@ export async function advanceRequest(current: Scope, id: string, next: "in_progr
       `UPDATE service_request SET status=$3, handled_by=$4, outcome=$5,
           closed_at=CASE WHEN $3='in_progress' THEN NULL ELSE clock_timestamp() END,
           assigned_to=coalesce(assigned_to,$4), assigned_at=coalesce(assigned_at,clock_timestamp())
-       WHERE institution_id=$1 AND id=$2 AND (assigned_to IS NULL OR assigned_to=$4) AND (
+       WHERE institution_id=$1 AND id=$2 AND (assigned_to=$4 OR (assigned_to IS NULL AND ${deskStaff("service_request.desk", "$4")})) AND (
          ($3='in_progress' AND status='submitted') OR
          ($3 IN ('resolved','declined') AND status='in_progress'))`,
       [current.institution,id,next,current.account,next === "in_progress" ? null : outcome],
     );
     if (!result.rowCount) throw new WorkflowError("This request is unavailable, assigned to someone else, or has already changed.");
     await audit(client,current,id,`service_request.${next}`);
+  });
+}
+
+export type DeskBoard = { desks: { desk: Desk; members: { id: string; account: string; name: string }[] }[]; routes: { category: RequestCategory; desk: Desk }[] };
+/** OP-012: who is on each desk and which desk handles each kind of request, for the office. Kinds without a rule go to the general office. */
+export async function serviceDesks(current: Scope): Promise<DeskBoard | null> {
+  if (current.role !== "admin") return null;
+  const office = "EXISTS (SELECT 1 FROM membership c WHERE c.institution_id=$1 AND c.account_id=$2 AND c.role='admin' AND c.ended_at IS NULL)";
+  const [members, routes] = await Promise.all([
+    db.query<{ desk: Desk; id: string; account: string; name: string }>(`SELECT k.desk,k.id,k.account_id AS account,u.name FROM service_desk_member k
+      JOIN "user" u ON u.id=k.account_id JOIN membership m ON m.institution_id=k.institution_id AND m.account_id=k.account_id AND m.role='admin' AND m.ended_at IS NULL
+      WHERE k.institution_id=$1 AND k.removed_at IS NULL AND ${office} ORDER BY k.desk,u.name`, [current.institution,current.account]),
+    db.query<{ category: RequestCategory; desk: Desk }>(`SELECT category,desk FROM service_request_route WHERE institution_id=$1 AND ${office}`, [current.institution,current.account]),
+  ]);
+  const routed = new Map(routes.rows.map(r => [r.category, r.desk]));
+  return { desks: desks.filter(d => d !== "general").map(desk => ({ desk, members: members.rows.filter(m => m.desk === desk) })),
+    routes: requestCategories.map(category => ({ category, desk: routed.get(category) ?? "general" })) };
+}
+
+const staffedDesk = z.enum(["examinations", "accounts", "library", "transport"]);
+/** OP-012: the office puts a current office staff member on a desk. */
+export async function addDeskMember(current: Scope, raw: unknown) {
+  const input = z.object({ desk: staffedDesk, account: z.string().trim().min(1).max(200) }).parse(raw);
+  if (current.role !== "admin") throw new WorkflowError("This action is unavailable.");
+  return transaction(async client => {
+    await lockMembership(client,current);
+    if (!(await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL FOR SHARE",
+      [current.institution,input.account])).rowCount) throw new WorkflowError("Choose a current member of the office staff.");
+    try {
+      const { rows: [row] } = await client.query<{ id: string }>("INSERT INTO service_desk_member (institution_id,desk,account_id,added_by) VALUES ($1,$2,$3,$4) RETURNING id",
+        [current.institution,input.desk,input.account,current.account]);
+      await audit(client,current,row.id,"service_desk.member_added",undefined,input.account);
+      return row.id;
+    } catch (error) {
+      if ((error as { code?: string }).code === "23505") throw new WorkflowError("This person is already on that desk.");
+      throw error;
+    }
+  });
+}
+
+/** OP-012: the office takes someone off a desk. Requests they own stay with them until reassigned. */
+export async function removeDeskMember(current: Scope, raw: unknown) {
+  const id = z.uuid().parse(raw);
+  if (current.role !== "admin") throw new WorkflowError("This action is unavailable.");
+  return transaction(async client => {
+    await lockMembership(client,current);
+    const { rows: [row] } = await client.query<{ account_id: string }>(`UPDATE service_desk_member SET removed_at=clock_timestamp(),removed_by=$3
+      WHERE institution_id=$1 AND id=$2 AND removed_at IS NULL RETURNING account_id`, [current.institution,id,current.account]);
+    if (!row) throw new WorkflowError("This desk place is unavailable or already removed.");
+    await audit(client,current,id,"service_desk.member_removed",undefined,row.account_id);
+  });
+}
+
+/** OP-012: the office decides which desk handles a kind of request. */
+export async function setRequestRoute(current: Scope, raw: unknown) {
+  const input = z.object({ category: z.enum(requestCategories), desk: z.enum(desks) }).parse(raw);
+  if (current.role !== "admin") throw new WorkflowError("This action is unavailable.");
+  return transaction(async client => {
+    await lockMembership(client,current);
+    await client.query(`INSERT INTO service_request_route (institution_id,category,desk,updated_by) VALUES ($1,$2,$3,$4)
+      ON CONFLICT (institution_id,category) DO UPDATE SET desk=EXCLUDED.desk,updated_by=EXCLUDED.updated_by,updated_at=clock_timestamp()`,
+    [current.institution,input.category,input.desk,current.account]);
+    await audit(client,current,current.institution,"service_desk.route_set");
+  });
+}
+
+/** OP-012: the office moves an open request to another desk. An owner who is not on the new desk is released. */
+export async function rerouteRequest(current: Scope, raw: unknown) {
+  const input = z.object({ id: z.uuid(), desk: z.enum(desks) }).parse(raw);
+  if (current.role !== "admin") throw new WorkflowError("This action is unavailable.");
+  return transaction(async client => {
+    await lockMembership(client,current);
+    const { rowCount } = await client.query(`UPDATE service_request r SET desk=$3,
+        assigned_to=CASE WHEN r.assigned_to IS NOT NULL AND ${deskStaff("$3::text", "r.assigned_to")} THEN r.assigned_to END,
+        assigned_at=CASE WHEN r.assigned_to IS NOT NULL AND ${deskStaff("$3::text", "r.assigned_to")} THEN r.assigned_at END
+      WHERE r.institution_id=$1 AND r.id=$2 AND r.status IN ('submitted','in_progress') AND r.desk<>$3`, [current.institution,input.id,input.desk]);
+    if (!rowCount) throw new WorkflowError("This request is closed or already on that desk.");
+    await audit(client,current,input.id,"service_request.rerouted");
   });
 }

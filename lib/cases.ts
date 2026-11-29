@@ -3,6 +3,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import type { Upload } from "./files";
 
 // AD-020 slice: one case engine with shared ownership, transitions and audit. Each kind declares who may open,
 // assign and read; the transitions (assign → start → resolve/decline, notes) are common.
@@ -59,7 +60,12 @@ END`;
 export type CaseRow = { id: string; kind: CaseKind; title: string; body: string; state: "open" | "in_progress" | "resolved" | "declined";
   subject: string; opener: string; opened_by: string; assignee: string | null; assigned_to: string | null; outcome: string | null; department: string | null; department_id: string | null;
   created_at: Date; closed_at: Date | null; confirmed_at: Date | null; owner_current: boolean; escalated: boolean; reopened: number; supporters: number; supported: boolean; policy: string | null; assignment: string | null; notes: { author: string; body: string; created_at: string }[];
-  history: { action: string; actor: string | null; at: string }[] };
+  history: { action: string; actor: string | null; at: string }[];
+  evidence: { id: string; stage: "report" | "resolution"; filename: string; mime: string; created_at: string }[] };
+
+/** OP-007 / OP-015: kinds that take photo evidence from the reporter and resolution evidence from the owner. */
+export const evidenceKinds: CaseKind[] = ["facility", "safety"];
+const MAX_REPORT_PHOTOS = 3;
 
 export async function cases(scope: Scope, kind: CaseKind) {
   return (await db.query<CaseRow>(`SELECT k.id,k.kind,k.title,k.body,k.state,su.name AS subject,ou.name AS opener,k.opened_by,au.name AS assignee,k.assigned_to,
@@ -79,6 +85,9 @@ export async function cases(scope: Scope, kind: CaseKind) {
           'actor',CASE WHEN $3<>'student' OR e.actor_id=$2 THEN eu.name END,'at',e.occurred_at) ORDER BY e.occurred_at,e.id)
         FROM audit_event e JOIN "user" eu ON eu.id=e.actor_id WHERE e.institution_id=k.institution_id AND e.entity_id=k.id AND e.action LIKE 'case.%'
           AND (e.action<>'case.noted' OR $3 NOT IN ('student','principal'))),'[]') ELSE '[]'::json END AS history,
+      CASE WHEN k.kind IN ('facility','safety') THEN coalesce((SELECT json_agg(json_build_object('id',ev.id,'stage',ev.stage,'filename',ev.filename,
+          'mime',ev.mime,'created_at',ev.created_at) ORDER BY ev.created_at,ev.id)
+        FROM case_evidence ev WHERE (ev.institution_id,ev.case_id)=(k.institution_id,k.id)),'[]') ELSE '[]'::json END AS evidence,
       CASE WHEN $3 IN ('student','principal') THEN '[]'::json ELSE coalesce((SELECT json_agg(json_build_object('author',nu.name,'body',n.body,'created_at',n.created_at) ORDER BY n.created_at)
         FROM case_note n JOIN "user" nu ON nu.id=n.author_id WHERE (n.institution_id,n.case_id)=(k.institution_id,k.id)),'[]') END AS notes
     FROM case_record k JOIN "user" su ON su.id=k.subject_id JOIN "user" ou ON ou.id=k.opened_by
@@ -169,8 +178,11 @@ export async function integrityPolicy(scope: Scope) {
     ORDER BY v.decided_at DESC LIMIT 1`, [scope.institution])).rows[0] ?? null;
 }
 
-export function openCase(scope: Scope, raw: unknown) {
+export function openCase(scope: Scope, raw: unknown, photos: Upload[] = []) {
   const input = openInput.parse(raw);
+  if (photos.length && !evidenceKinds.includes(input.kind)) throw new WorkflowError("Photos can be added to repair and safety reports only.");
+  if (photos.length > MAX_REPORT_PHOTOS) throw new WorkflowError(`Attach up to ${MAX_REPORT_PHOTOS} photos.`);
+  if (photos.some(photo => photo.mime !== "image/jpeg" && photo.mime !== "image/png")) throw new WorkflowError("Attach JPEG or PNG photos only.");
   return transaction(async client => {
     let subject = scope.account, department: string | null = null, assignee: string | null = null;
     let policy: { id: string; version: number } | null = null, assignment: string | null = null;
@@ -209,6 +221,7 @@ export function openCase(scope: Scope, raw: unknown) {
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::text,CASE WHEN $8::text IS NULL THEN NULL ELSE clock_timestamp() END,$9,$10,$11) RETURNING id`,
     [scope.institution, input.kind, subject, department, scope.account, input.title, input.body, assignee, policy?.id ?? null, policy?.version ?? null, assignment]);
     await audit(client, scope, row.id, "case.opened", 1);
+    for (const photo of photos) await addEvidence(client, scope, row.id, "report", photo, 1);
     return row.id;
   });
 }
@@ -263,15 +276,32 @@ export function addCaseNote(scope: Scope, raw: unknown) {
 }
 
 const closeInput = z.object({ case: z.uuid(), outcome: z.enum(["resolved", "declined"]), reason: text(1000) });
-export function closeCase(scope: Scope, raw: unknown) {
+/** The owner records the outcome. On a resolved repair or safety report they may attach one photo or PDF as resolution evidence (OP-015). */
+export function closeCase(scope: Scope, raw: unknown, evidence: Upload | null = null) {
   const input = closeInput.parse(raw);
   return transaction(async client => {
     const row = await lockCase(client, scope, input.case);
     if (row.assigned_to !== scope.account || !["open", "in_progress"].includes(row.state)) throw unavailable();
+    if (evidence && (!evidenceKinds.includes(row.kind) || input.outcome !== "resolved")) throw new WorkflowError("Evidence can be attached only when a repair or safety report is resolved.");
     await client.query(`UPDATE case_record SET state=$3,outcome=$4,closed_at=clock_timestamp(),revision=revision+1 WHERE institution_id=$1 AND id=$2`,
       [scope.institution, input.case, input.outcome, input.reason]);
     await audit(client, scope, input.case, "case.closed", row.revision + 1);
+    if (evidence) await addEvidence(client, scope, input.case, "resolution", evidence, row.revision + 1);
   });
+}
+
+async function addEvidence(client: PoolClient, scope: Scope, caseId: string, stage: "report" | "resolution", file: Upload, revision: number) {
+  await client.query(`INSERT INTO case_evidence (institution_id,case_id,stage,filename,mime,bytes,uploaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+    [scope.institution, caseId, stage, file.filename, file.mime, file.bytes, scope.account]);
+  await audit(client, scope, caseId, `case.evidence_${stage}`, revision);
+}
+
+/** OP-007 / OP-015: one evidence file, only for someone who can read its report right now. */
+export async function caseEvidenceFile(scope: Scope, id: string) {
+  if (!z.uuid().safeParse(id).success) return null;
+  return (await db.query<{ filename: string; mime: string; bytes: Buffer }>(`SELECT e.filename,e.mime,e.bytes FROM case_evidence e
+    JOIN case_record k ON (k.institution_id,k.id)=(e.institution_id,e.case_id)
+    WHERE e.institution_id=$1 AND e.id=$4 AND k.kind IN ('facility','safety') AND ${readable}`, [scope.institution, scope.account, scope.role, id])).rows[0] ?? null;
 }
 
 /** AD-032: the person who reported a repair may reopen it within 14 days of closure, with a reason; the owner keeps it. */

@@ -31,7 +31,7 @@ export async function leadershipAction(_state: ActionState, form: FormData): Pro
       await submitEvidence(current, { criterion: value("criterion"), claim: value("claim"), kind, source });
     } else if (operation === "evidence-decide") await decideEvidence(current, { evidence: value("evidence"), decision: value("decision"), reason: value("reason") });
     else if (operation === "agreement-record") await recordAgreement(current, { partner: value("partner"), purpose: value("purpose"), department: value("department"),
-      starts: value("starts"), ends: value("ends") });
+      starts: value("starts"), ends: value("ends"), remind_days: value("remind_days") });
     else if (operation === "agreement-decide") await decideAgreement(current, { agreement: value("agreement"), decision: value("decision"), reason: value("reason") });
     else if (operation === "responsibility-assign") await assignResponsibility(current, { agreement: value("agreement"), task: value("task"), owner: value("owner"), due: value("due") });
     else if (operation === "responsibility-done") await completeResponsibility(current, value("responsibility"));

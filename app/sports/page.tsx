@@ -9,6 +9,8 @@ import { sportsTravelAction } from "../actions/sports-travel";
 import { portfolioCandidates } from "../../lib/student-life";
 import { SportsOperations, SportsPlanner } from "./operations";
 import styles from "./sports.module.css";
+import { departmentReviews } from "../../lib/sport-oversight";
+import Link from "next/link";
 
 const levelLabel: Record<string, string> = { intramural: "Intramural", interdepartmental: "Interdepartmental", intercollege: "Intercollege" };
 const venueLabel: Record<string, string> = { field: "Playing field", court: "Sports court", track: "Running track" };
@@ -24,6 +26,8 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
     student ? portfolioCandidates(current) : [], brackets(current), sportVenueAvailability(current, { venue: params.venue, day: params.day }),
     travelRequests(current),
   ]);
+  const reviews = await departmentReviews(current, [...fixtures.map(f => f.id), ...teams.flatMap(t => t.training.map(x => x.id))]);
+  const reviewText = (id: string) => (reviews.get(id) ?? []).map(r => `${r.department}: ${r.decision === "concern" ? `concern · ${r.reason}` : "reviewed"}`).join(" · ");
   const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   const timeOnly = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
   const admin = current.role === "admin";
@@ -40,6 +44,7 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
   return <Chrome user={user} current={current} section="/sports">
     <PageHeader title="Sports" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }}
       context="Teams, trials, fixtures and standings. Standings count completed results only; who played is verified by the match official." />
+    {current.role === "hod" && <p><Link href={`/sports/department?${workspaceQuery(current)}`}>Review your department&apos;s fixtures and see who is away</Link></p>}
 
     {admin && <section className="panel stack" aria-labelledby="sports-office">
       <h2 id="sports-office">Sports office</h2>
@@ -129,7 +134,7 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
               <label>Reason<input name="reason" required maxLength={500} /></label></ActionForm></details>)}
         </>}
         {t.requests.some(r => r.state === "selected") && <p className="meta">Squad: {t.requests.filter(r => r.state === "selected").map(r => r.name).join(", ")}</p>}
-        {t.training.length > 0 && <ul className="items">{t.training.map(x => <li key={x.id} className="meta">Training · {when.format(new Date(x.starts_at))} · {x.venue}</li>)}</ul>}
+        {t.training.length > 0 && <ul className="items">{t.training.map(x => <li key={x.id} className="meta">Training · {when.format(new Date(x.starts_at))} · {x.venue}{reviews.has(x.id) && ` · Department review: ${reviewText(x.id)}`}</li>)}</ul>}
         {t.announcements.length > 0 && <ul className="items">{t.announcements.map((a, i) => <li key={i}><p>{a.body}</p><p className="meta">{a.author} · {when.format(new Date(a.created_at))}</p></li>)}</ul>}
       </article></li>)}</ul> : <p>{internal.length ? "No teams match these filters." : "No teams yet."}</p>}
     </section>
@@ -255,6 +260,7 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
       {fixtures.length ? <ul className="items">{fixtures.map(f => <li key={f.id}><article aria-label={`${f.home} v ${f.away}`} className="stack">
         <div className="row spread"><h3>{f.home} v {f.away}</h3><span className="tag">{f.state === "completed" ? `${f.home_score}–${f.away_score}` : "Scheduled"}</span></div>
         <p className="meta">{f.tournament} · {when.format(f.starts_at)} · {f.venue} · Official {f.official}{f.revision > 1 ? ` · revised: ${f.result_reason}` : ""}</p>
+        {reviews.has(f.id) && <p className="meta">Department review · {reviewText(f.id)}</p>}
         {f.participants.length > 0 && <p className="meta">Played: {f.participants.map(p => p.name).join(", ")}</p>}
         {f.official_id === current.account && canOfficiate(current.role) && <details><summary>{f.state === "completed" ? "Revise result or verify players" : "Record result"}</summary>
           <ActionForm action={sportsAction} context={current} operation="result" label={f.state === "completed" ? "Revise result" : "Record result"}>

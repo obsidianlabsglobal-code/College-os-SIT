@@ -4,7 +4,9 @@ import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { outcomesAction } from "../actions/outcomes";
-import { account, scope, workspaceQuery } from "../../lib/scope";
+import { account, scope, workspaceQuery, workspaces } from "../../lib/scope";
+import { courseConcepts, myConceptEvidence, taggableQuestions } from "../../lib/concepts";
+import { MyConcepts, StaffConcepts } from "./concepts";
 import { ATTAIN_PERCENT, correctiveActions, correctiveOwners, courseOutcomes, myOutcomeEvidence, offeringAttainment, outcomeChoices, programmeAttainment, programmeOutcomes } from "../../lib/outcomes";
 
 const rule = `A student attains an outcome when their published marks on its tagged assessments reach ${ATTAIN_PERCENT}% of the available marks. Level 3 when at least 70% of assessed students attain it, 2 at 60%, 1 at 50%, otherwise 0. Programme outcome levels are mapping-weighted means. Unpublished marks never count.`;
@@ -14,7 +16,8 @@ export default async function Outcomes({ searchParams }: { searchParams: Promise
   const current = await scope(params.institution, params.role);
   const query = workspaceQuery(current);
   if (current.role === "student") {
-    const mine = await myOutcomeEvidence(current);
+    const [mine, concepts, places] = await Promise.all([myOutcomeEvidence(current), myConceptEvidence(current), workspaces(user.id)]);
+    const timezone = places.find(w => w.id === current.institution && w.role === current.role)?.timezone ?? "UTC";
     return <Chrome user={user} current={current} section="/outcomes">
       <PageHeader title="Learning outcomes" parent={{ href: `/?${query}`, label: "Workspace" }} context={rule} />
       <section className="panel stack" aria-labelledby="mine-title">
@@ -23,9 +26,11 @@ export default async function Outcomes({ searchParams }: { searchParams: Promise
         {mine.length ? <ul className="items">{mine.map(e => <li key={`${e.course}:${e.code}`} className="row spread"><span><strong>{e.course} · {e.code}</strong> · {e.statement}</span>
           <span className={e.attained ? "tag" : "tag tag-attention"}>{e.percent}% · {e.attained ? "attained" : "not yet"}</span></li>)}</ul> : <p>No tagged evidence yet.</p>}
       </section>
+      <MyConcepts rows={concepts} timezone={timezone} />
     </Chrome>;
   }
-  const [outcomes, pos, choices] = await Promise.all([courseOutcomes(current), programmeOutcomes(current), outcomeChoices(current)]);
+  const [outcomes, pos, choices, concepts, questions] = await Promise.all([courseOutcomes(current), programmeOutcomes(current), outcomeChoices(current),
+    courseConcepts(current), taggableQuestions(current)]);
   const chosen = choices.offerings.find(o => o.id === params.offering) ?? choices.offerings[0];
   const [attainment, poLevels, corrective, owners] = chosen ? await Promise.all([offeringAttainment(current, chosen.id), programmeAttainment(current, chosen.id),
     correctiveActions(current, chosen.id), correctiveOwners(current, chosen.id)]) : [null, null, null, []];
@@ -79,6 +84,8 @@ export default async function Outcomes({ searchParams }: { searchParams: Promise
         })}</div>
       </article></li>)}</ul>
     </section>}
+
+    {current.role !== "admin" && <StaffConcepts current={current} concepts={concepts} outcomes={outcomes} questions={questions} />}
 
     {current.role !== "admin" && chosen && <section className="panel stack" aria-labelledby="attain-title">
       <h2 id="attain-title">Attainment · {chosen.label}</h2>

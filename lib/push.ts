@@ -2,6 +2,7 @@ import { createPrivateKey, createPublicKey, sign, verify } from "node:crypto";
 import { z } from "zod";
 import { WorkflowError } from "./assignments";
 import { db } from "./db";
+import { notSuspendedSql } from "./suspension-sql";
 import type { Scope } from "./scope";
 
 // Phone notifications without a dependency and without sending content to push services: NEXUS stores the message,
@@ -100,6 +101,6 @@ export async function takePushMessages(scope: Scope) {
 export async function takeAllPushMessages(account: string) {
   return (await db.query<PushNote & { id: string }>(`UPDATE push_message p SET fetched_at=clock_timestamp()
     WHERE p.account_id=$1 AND p.fetched_at IS NULL AND p.created_at > clock_timestamp()-interval '1 day'
-      AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=p.institution_id AND m.account_id=$1 AND m.ended_at IS NULL)
+      AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=p.institution_id AND m.account_id=$1 AND m.ended_at IS NULL AND ${notSuspendedSql("m.institution_id", "m.account_id")})
     RETURNING p.id,p.title,p.body,p.url`, [account])).rows;
 }
