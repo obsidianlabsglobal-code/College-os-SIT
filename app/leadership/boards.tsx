@@ -61,7 +61,8 @@ export async function HodBoard({ current }: { current: Scope }) {
         <div><dt>Classes without attendance (7 days)</dt><dd>{unrecorded}</dd></div>
       </dl>
       <p><Link href={`/attendance-exceptions?${workspaceQuery(current)}`}>{exceptions ? `${plural(exceptions, "attendance exception")} to decide` : "Attendance exceptions"}</Link></p>
-      <p className="row"><Link href={`/aura/agents?${workspaceQuery(current)}`}>AURA agents</Link><Link href={`/innovation?${workspaceQuery(current)}`}>Innovation lab</Link></p>
+      <p className="row"><Link href={`/aura/agents?${workspaceQuery(current)}`}>AURA agents</Link><Link href={`/innovation?${workspaceQuery(current)}`}>Innovation lab</Link>
+        <Link href={`/sports/department?${workspaceQuery(current)}`}>Department sports</Link></p>
     </section>
 
     <section className="panel">
@@ -78,7 +79,9 @@ export async function HodBoard({ current }: { current: Scope }) {
       <h2 id="department-clubs">Department clubs</h2>
       <p className="meta">Clubs the office has linked to your department. Members and upcoming published events only.</p>
       <ul className="items">{clubs.map(club => <li key={club.id}><strong>{club.name}</strong>
-        <span className="meta"> · {club.department} · {club.state} · {club.members} active members · {club.upcoming} upcoming events</span></li>)}</ul>
+        <span className="meta"> · {club.department} · {club.state} · {club.members} active members · {club.upcoming} upcoming events
+          {club.coordinator ? ` · coordinator ${club.coordinator}` : " · no coordinator named"}</span></li>)}</ul>
+      <p><Link href={`/department-clubs?${workspaceQuery(current)}`}>Coordinate department clubs</Link></p>
     </section>}
 
     <section className="panel" aria-labelledby="delivery-title">
