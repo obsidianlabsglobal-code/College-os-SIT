@@ -1061,3 +1061,18 @@ Claimed by cc: ID-013 (institution adoption and onboarding)
   - a campus-name selector that matched three elements;
   - an assertion that the web role cannot delete failed sign-ins, which it can, and long has. It now asserts the same for phone alerts, which only the worker may delete.
 Claimed by cc: ID-010 (retention clean-up)
+
+## 2026-11-29 — Claude Code: ID-008, ID-009, ID-014 merged into audit
+
+- **ID-008:** evidence only. All four post types already exist and are tested: class coordinator (the section mentor who approves the section's students, tests/pilot-access.test.ts), academic mentor (FC-016), specialist office duties by delegation, and resource custodian with an end date (tests/resource-booking.test.ts). Those tests now carry ID-008.
+- **ID-009:**
+  - The office schedules the day a person's access ends (never for administrators or themselves). On that day the worker ends their posts, rosters and mentoring, like an office offboard. Migration 103.
+  - Scheduling is audited as the admin. The worker records `done_at` and never writes the audit log, keeping the existing least-privilege test true. An earlier run of this branch broke that test by granting the worker audit inserts; that grant was removed.
+  - No temporary suspension yet.
+- **ID-014:** published bus routes appear in search by code, name or stop, for students in switched-on departments and the transport office, through the transport catalog's own access rule.
+- **Observed:** fresh local PostgreSQL in CI order at f732985:
+  - migrate ×2 + seed, lint, typecheck and build passed;
+  - 216/216 PostgreSQL;
+  - Chromium phase A: 87 passed, 13 skipped;
+  - transport phase: 2/2;
+  - tutor: 1/1.
