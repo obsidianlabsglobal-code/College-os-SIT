@@ -10,7 +10,8 @@ import { PushToggle } from "../experience/push-toggle";
 import { signOutEverywhere } from "../actions/session";
 
 const kindLabel: Record<string, string> = { assignment: "New assignments", reminder: "Due-date reminders", result: "Published results", class: "Class changes",
-  correction: "Attendance corrections", case: "Cases and requests", attendance: "Attendance to record", request: "Service requests", followup: "Request follow-ups", escalation: "Escalations", sport: "Team selection decisions" };
+  correction: "Attendance corrections", case: "Cases and requests", attendance: "Attendance to record", request: "Service requests", followup: "Request follow-ups", escalation: "Escalations", sport: "Team selection decisions",
+  partnership: "Agreement renewals" };
 
 export default async function Settings({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
