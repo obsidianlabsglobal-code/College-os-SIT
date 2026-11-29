@@ -1,11 +1,11 @@
-// covers: ID-004, AI-001, AI-003, AI-007, AI-008, AI-014, CL-043
+// covers: ID-004, AI-001, AI-003, AI-007, AI-008, AI-014, AI-019, CL-043
 import "../scripts/environment";
 import assert from "node:assert/strict";
 import { after, afterEach, before, test } from "node:test";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import type { z } from "zod";
-import { askAura, auraRequest } from "../lib/aura/assistant";
+import { askAura, auraRequest, auraRequests, promptVersion } from "../lib/aura/assistant";
 import { decideEventPlan, prepareEventPlan } from "../lib/aura/tasks";
 import { routeMessage } from "../lib/aura/router";
 import { capabilitiesFor } from "../lib/aura/capabilities";
@@ -298,4 +298,24 @@ test("pending work is a scoped direct read and omits submitted assignments",asyn
   await submitAssignment(student,assignment,randomUUID(),"Completed the exercise.",null);
   assert.ok(!(await output()).includes(assignment));
   assert.equal(routeMessage("What work is pending?",capabilitiesFor("faculty").map(item=>item.name)).kind,"interpret");
+});
+
+test("each request pins the caller's tool versions and each model call pins its prompt version", async () => {
+  const direct = await ask(student, "my attendance");
+  const tools = Object.fromEntries(capabilitiesFor("student").map(item => [item.name, item.version]));
+  assert.deepEqual((await row(direct)).pins, { tools });
+  assert.equal("list_pending_evaluations" in tools, false, "only tools the caller's role may use are pinned");
+  assert.deepEqual((await row(await ask(faculty, "pending grading"))).pins.tools,
+    Object.fromEntries(capabilitiesFor("faculty").map(item => [item.name, item.version])));
+
+  const fake = double(() => ok(plan({ capability: "list_my_assignments", reply: "Here are your assignments." })));
+  const interpreted = await ask(student, "Could you check what coursework I still owe this week?", { provider: fake.provider, env: env() });
+  const [call] = await calls(interpreted);
+  assert.equal(call.prompt_version, promptVersion);
+  assert.equal(call.model, "claude-haiku-5-5");
+  const shown = (await auraRequests(student)).find(item => item.id === interpreted)!;
+  assert.equal(shown.pins?.tools.list_my_assignments, tools.list_my_assignments);
+  assert.equal(shown.usage[0].prompt_version, promptVersion);
+  // Another account never sees these pins.
+  assert.equal((await auraRequests(faculty)).some(item => item.id === interpreted), false);
 });

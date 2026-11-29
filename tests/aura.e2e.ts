@@ -1,4 +1,4 @@
-// covers: AI-001, AI-003
+// covers: AI-001, AI-003, AI-019
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { demoEmail, demoPassword, fixtures } from "../scripts/fixtures";
@@ -57,6 +57,7 @@ test("a student asks AURA from a phone keyboard and gets a direct database answe
   await expect(card.getByRole("list", { name: "Task progress" }).getByRole("listitem")).toHaveText(["Understood", "Checked records", "Answered"]);
   await expect(card.getByText("I checked the database")).toBeVisible();
   await expect(card.getByText("Model calls 0 · Tool operations 1")).toBeVisible();
+  await expect(card.getByText("Used: My assignments · version 1")).toBeVisible();
   await expect(card.getByText(/^Source: Assignments in your active course rosters/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 

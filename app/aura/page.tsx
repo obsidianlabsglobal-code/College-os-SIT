@@ -48,10 +48,11 @@ function Evidence({ request }: { request: AuraRequest }) {
   const result = request.result ?? {};
   return <div className={styles.evidence}>
     {typeof result.source === "string" && <span>Source: {result.source}{typeof result.checkedAt === "string" ? ` · checked ${time(result.checkedAt)}` : ""}</span>}
-    {request.capability && <span>Used: {capabilities.find(item => item.name === request.capability)?.label ?? "AURA tool"}</span>}
+    {request.capability && <span>Used: {capabilities.find(item => item.name === request.capability)?.label ?? "AURA tool"}
+      {request.pins?.tools[request.capability] ? ` · version ${request.pins.tools[request.capability]}` : ""}</span>}
     <span>Model calls {request.model_calls} · Tool operations {request.tool_calls}</span>
     {request.usage.map((call, index) => <span key={index}>
-      {call.model} · {call.status}{call.input_tokens !== null ? ` · ${call.input_tokens} input / ${call.output_tokens} output tokens` : ""}
+      {call.model}{call.prompt_version ? ` · instructions version ${call.prompt_version}` : ""} · {call.status}{call.input_tokens !== null ? ` · ${call.input_tokens} input / ${call.output_tokens} output tokens` : ""}
       {call.cost_micros !== null ? ` · ${dollars(Number(call.cost_micros))}${call.status === "indeterminate" ? " reserved (outcome unknown)" : ""}` : ""}
       {call.provider_request_id && <> · <code>{call.provider_request_id}</code></>}
     </span>)}
