@@ -35,22 +35,33 @@ export async function recordPickupAlerts(c:PoolClient,tenant:string,trip:string,
   const {rows:[data]}=await c.query<{departure:Date;stops:RoutePoint[]}>(`SELECT scheduled_departure_at AS departure,
     COALESCE((SELECT jsonb_agg(jsonb_build_object('id',r.stop_id,'label',r.label,'lat',r.lat,'lon',r.lon,'offset',r.arrival_offset_min) ORDER BY r.stop_order)
       FROM transport_route_stop r WHERE (r.institution_id,r.route_id,r.revision)=(t.institution_id,t.route_id,t.revision)),'[]') AS stops
-    FROM transport_trip t WHERE institution_id=$1 AND id=$2 AND state='active'`,[tenant,trip]);
+    FROM transport_trip t WHERE institution_id=$1 AND id=$2 AND state='active'
+      AND NOT EXISTS (SELECT 1 FROM transport_disruption d WHERE (d.institution_id,d.trip_id)=(t.institution_id,t.id)
+        AND d.state='open' AND d.kind IN ('breakdown','puncture','accident_injury','accident_no_injuries','route_diverted'))`,[tenant,trip]);
   if(!data)return [];
   const view=computeTransportEta({departure:data.departure.toISOString(),stops:data.stops,pickup:"",now,
     fix:{lat:fix.lat,lon:fix.lon,observedAt:fix.observedAt,receivedAt:now.toISOString()}});
   if(view.state!=="fresh")return [];
   const eligible=view.timeline.filter(s=>!s.passed && s.expected && Date.parse(s.expected)>now.getTime()
-    && Date.parse(s.expected)-now.getTime()<=300_000).map(s=>s.id);
+    && Date.parse(s.expected)-now.getTime()<=300_000);
+  // Match only prospective forecasts, never a prediction recorded after a confirmed arrival.
+  if(eligible.length)await c.query(`INSERT INTO transport_stop_forecast
+    (institution_id,trip_id,route_id,revision,stop_id,forecast_at,expected_at)
+    SELECT t.institution_id,t.id,t.route_id,t.revision,s.stop_id,$5,s.expected_at
+    FROM transport_trip t CROSS JOIN unnest($3::uuid[],$4::timestamptz[]) AS s(stop_id,expected_at)
+    WHERE t.institution_id=$1 AND t.id=$2 AND NOT EXISTS (
+      SELECT 1 FROM transport_stop_event e WHERE (e.institution_id,e.trip_id,e.stop_id)=(t.institution_id,t.id,s.stop_id))
+    ON CONFLICT DO NOTHING`,[tenant,trip,eligible.map(s=>s.id),eligible.map(s=>s.expected),now]);
   if(!eligible.length)return [];
   return (await c.query<PendingPhoneAlert>(`WITH inserted AS (
       INSERT INTO transport_pickup_alert(institution_id,trip_id,student_id)
       SELECT r.institution_id,r.trip_id,r.student_id FROM transport_trip_rider r
       WHERE r.institution_id=$1 AND r.trip_id=$2 AND r.stop_id=ANY($3::uuid[]) AND r.released_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM transport_stop_event e WHERE (e.institution_id,e.trip_id,e.stop_id)=(r.institution_id,r.trip_id,r.stop_id))
         AND EXISTS (${transportMemberSql("r.student_id","'student'")}) AND ${accountInActiveDepartmentSql("r.student_id")}
       ON CONFLICT DO NOTHING RETURNING institution_id,student_id)
     SELECT i.student_id AS account,p.notice_language AS locale FROM inserted i JOIN transport_rider_preference p
-    ON (p.institution_id,p.student_id)=(i.institution_id,i.student_id) WHERE p.phone_alerts`,[tenant,trip,eligible])).rows;
+    ON (p.institution_id,p.student_id)=(i.institution_id,i.student_id) WHERE p.phone_alerts`,[tenant,trip,eligible.map(s=>s.id)])).rows;
 }
 export async function wakePickupPhones(tenant:string,trip:string,wake:PendingPhoneAlert[]){
   if(process.env.NEXUS_TRANSPORT_PUSH_ENABLED!=="true"||!wake.length)return;
@@ -59,7 +70,11 @@ export async function wakePickupPhones(tenant:string,trip:string,wake:PendingPho
     JOIN transport_trip t ON (t.institution_id,t.id)=(r.institution_id,r.trip_id) JOIN transport_rider_preference p
     ON (p.institution_id,p.student_id)=(r.institution_id,r.student_id)
     WHERE r.institution_id=$1 AND r.trip_id=$2 AND r.student_id=ANY($3::text[]) AND r.released_at IS NULL AND p.phone_alerts
-    AND t.state='active' AND t.mode='live' AND EXISTS (${transportMemberSql("r.student_id","'student'")})
+    AND t.state='active' AND t.mode='live'
+    AND NOT EXISTS (SELECT 1 FROM transport_stop_event e WHERE (e.institution_id,e.trip_id,e.stop_id)=(r.institution_id,r.trip_id,r.stop_id))
+    AND NOT EXISTS (SELECT 1 FROM transport_disruption d WHERE (d.institution_id,d.trip_id)=(t.institution_id,t.id)
+      AND d.state='open' AND d.kind IN ('breakdown','puncture','accident_injury','accident_no_injuries','route_diverted'))
+    AND EXISTS (${transportMemberSql("r.student_id","'student'")})
     AND ${accountInActiveDepartmentSql("r.student_id")}`,[tenant,trip,wake.map(x=>x.account)])).rows;
   for(const lang of ["en","kn"] as const) {
     const ids=scope.filter(t=>t.locale===lang).map(t=>t.account);

@@ -4,12 +4,13 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { batchVisible } from "./lab-batches";
+import { applyBusDelayExcuses, hasBusExcuse } from "./bus-delay-excuse";
 
 const id = z.uuid();
 const wallTime = z.iso.datetime({ local:true, precision:-1 }).refine(value=>!value.endsWith("Z"),"Use institutional local time.");
 const revision = z.number().int().min(0).max(2147483646);
 const reason = z.string().trim().min(1,"Enter a reason.").max(500);
-const status = z.enum(["present","absent"]);
+const status = z.enum(["present","absent","late","late-manual"]);
 const command = z.discriminatedUnion("operation",[
   z.object({operation:z.literal("draft"),offering:id,faculty:z.string().min(1).max(100),room:id,start:wallTime,end:wallTime,weeks:z.number().int().min(1).max(16),batch:id.optional()}),
   z.object({operation:z.literal("publish"),session:id,revision}),
@@ -32,12 +33,12 @@ const readable = `${membership("s")} AND ($3='admin' OR (s.state<>'draft' AND (
 type Session = {
   id:string; offering_id:string; section_id:string; room_id:string; faculty_id:string;
   state:"draft"|"published"|"cancelled"|"conducted"; revision:number; series_id:string; change_reason:string|null;
-  start:Date; finish:Date; course:string; section:string; room:string; teacher:string; attendance:"present"|"absent"|null;
+  start:Date; finish:Date; course:string; section:string; room:string; teacher:string; attendance:"present"|"absent"|"late"|"bus delay excuse"|null;
 };
 
 const sessionSelect = `SELECT s.id,s.offering_id,s.section_id,s.room_id,s.faculty_id,s.state,s.revision,s.series_id,s.change_reason,
   lower(s.slot) AS start,upper(s.slot) AS finish,c.name AS course,sec.name||coalesce(' · '||lb.name,'') AS section,room.name AS room,u.name AS teacher,
-  mark.status AS attendance
+  mark.effective AS attendance
   FROM class_session s JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id)
   JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
   JOIN section sec ON (sec.institution_id,sec.id)=(s.institution_id,s.section_id)
@@ -45,8 +46,10 @@ const sessionSelect = `SELECT s.id,s.offering_id,s.section_id,s.room_id,s.facult
   JOIN campus_resource room ON (room.institution_id,room.id)=(s.institution_id,s.room_id)
   JOIN "user" u ON u.id=s.faculty_id
   LEFT JOIN LATERAL (
-    SELECT status FROM class_attendance_mark WHERE (institution_id,session_id)=(s.institution_id,s.id)
-      AND student_id=$2 AND $3='student' ORDER BY revision DESC LIMIT 1
+    SELECT CASE WHEN m.observed_late THEN CASE WHEN NOT m.teacher_counts_late AND ${hasBusExcuse("m")}
+          THEN 'bus delay excuse' ELSE 'late' END ELSE m.status END AS effective
+    FROM class_attendance_mark m WHERE (m.institution_id,m.session_id)=(s.institution_id,s.id)
+      AND m.student_id=$2 AND $3='student' ORDER BY m.revision DESC LIMIT 1
   ) mark ON true`;
 
 export async function timetable(scope:Scope, day:string, days:1|7) {
@@ -154,18 +157,19 @@ export async function campusChangeAlternatives(scope:Scope,session:string){
   return (await db.query<RoomAlternative>(roomAlternativesQuery,[scope.institution,scope.account,scope.role,session,null])).rows;
 }
 
-type Learner = {student:string;name:string;status:"present"|"absent"|null};
+type Learner = {student:string;name:string;status:z.infer<typeof status>|null;bus_excused:boolean|null};
 async function roll(client:Pick<PoolClient,"query">,scope:Scope,session:string,offering:string,lock=false) {
   // Current grant must also hold when reading names after resolving the session.
   const faculty = `EXISTS (SELECT 1 FROM roster f JOIN membership fm USING (institution_id,account_id,role)
     WHERE f.institution_id=$1 AND f.offering_id=$4 AND f.account_id=$3 AND f.role='faculty'
       AND f.ended_at IS NULL AND fm.ended_at IS NULL)`;
   const {rows} = await client.query<Learner>(`
-    SELECT u.id AS student,u.name,mark.status
+    SELECT u.id AS student,u.name,mark.status,mark.bus_excused
     FROM roster r JOIN membership m USING (institution_id,account_id,role)
     JOIN "user" u ON u.id=r.account_id
-    LEFT JOIN LATERAL (SELECT status FROM class_attendance_mark
-      WHERE institution_id=$1 AND session_id=$2 AND student_id=u.id ORDER BY revision DESC LIMIT 1) mark ON true
+    LEFT JOIN LATERAL (SELECT CASE WHEN m.observed_late THEN CASE WHEN m.teacher_counts_late THEN 'late-manual' ELSE 'late' END ELSE m.status END AS status,
+        m.observed_late AND NOT m.teacher_counts_late AND ${hasBusExcuse("m")} AS bus_excused
+      FROM class_attendance_mark m WHERE m.institution_id=$1 AND m.session_id=$2 AND m.student_id=u.id ORDER BY m.revision DESC LIMIT 1) mark ON true
     WHERE r.institution_id=$1 AND r.offering_id=$4 AND r.role='student' AND ${faculty}
       AND ((r.ended_at IS NULL AND m.ended_at IS NULL) OR mark.status IS NOT NULL)
       AND (mark.status IS NOT NULL OR NOT EXISTS (SELECT 1 FROM class_attendance_revision WHERE institution_id=$1 AND session_id=$2))
@@ -281,10 +285,12 @@ export async function changeClass(scope:Scope,raw:unknown) {
           SELECT $1,$2,coalesce(max(revision),0)+1,$3,$4 FROM class_attendance_revision
           WHERE institution_id=$1 AND session_id=$2 RETURNING revision`,
           [institution,session.id,scope.account,input.reason || null]);
-        await client.query(`INSERT INTO class_attendance_mark (institution_id,session_id,revision,student_id,status)
-          SELECT $1,$2,$3,m.student,m.status FROM jsonb_to_recordset($4::jsonb) AS m(student text,status text)`,
+        await client.query(`INSERT INTO class_attendance_mark (institution_id,session_id,revision,student_id,status,observed_late,teacher_counts_late)
+          SELECT $1,$2,$3,m.student,CASE WHEN m.status IN ('late','late-manual') THEN 'present' ELSE m.status END,
+            m.status IN ('late','late-manual'),m.status='late-manual' FROM jsonb_to_recordset($4::jsonb) AS m(student text,status text)`,
           [institution,session.id,saved.revision,JSON.stringify(input.marks)]);
         await client.query("UPDATE class_session SET state='conducted',revision=revision+1 WHERE institution_id=$1 AND id=$2",[institution,session.id]);
+        await applyBusDelayExcuses(client, scope, { session: session.id });
         await audit(client,scope,session.id,saved.revision===1 ? "attendance.recorded" : "attendance.corrected",saved.revision);
         return session.id;
       }

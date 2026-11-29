@@ -8,8 +8,8 @@ import type { Scope } from "../../lib/scope";
 import styles from "./attendance-form.module.css";
 
 const initials = (name:string) => name.trim().split(/\s+/).slice(0,2).map(part=>part[0]?.toUpperCase() ?? "").join("");
-type Mark = "present"|"absent"|"";
-type Learner = {student:string;name:string;status:Exclude<Mark,"">|null};
+type Mark = "present"|"absent"|"late"|"late-manual"|"";
+type Learner = {student:string;name:string;status:Exclude<Mark,"">|null;bus_excused:boolean|null};
 type Edit = {marks:Record<string,Mark>;beforeBulk:Record<string,Mark>|null};
 
 export function AttendanceForm({current,session,revision,learners,correction}:{
@@ -29,7 +29,7 @@ export function AttendanceForm({current,session,revision,learners,correction}:{
     (roll.current?.querySelector<HTMLButtonElement>("button") ?? filter.current)?.focus();
   },[edit]);
   const {marks,beforeBulk} = edit;
-  const present = learners.filter(learner=>marks[learner.student]==="present").length;
+  const present = learners.filter(learner=>["present","late","late-manual"].includes(marks[learner.student])).length;
   const absent = learners.filter(learner=>marks[learner.student]==="absent").length;
   const unmarked = learners.length-present-absent;
   const visible = learners.filter(learner=>
@@ -86,13 +86,22 @@ export function AttendanceForm({current,session,revision,learners,correction}:{
       <p className="meta">{visible.length} of {learners.length} students shown</p>
       {visible.length ? <ul ref={roll} className={styles.roll}>{visible.map(learner=><li key={learner.student}>
         <span className={styles.avatar} aria-hidden="true">{initials(learner.name)}</span>
-        <span className={styles.student}>{learner.name}</span>
+        <span className={styles.student}>{learner.name}
+          {learner.bus_excused && marks[learner.student]==="late" && <small className="meta"> · Bus delay excuse</small>}
+        </span>
         <div className={styles.marks} role="group" aria-label={learner.name}>
           <button type="button" aria-pressed={marks[learner.student]==="present"} data-status="present"
             onClick={()=>setMark(learner.student,"present")}><span aria-hidden="true">P</span><span className="sr-only">Present</span></button>
           <button type="button" aria-pressed={marks[learner.student]==="absent"} data-status="absent"
             onClick={()=>setMark(learner.student,"absent")}><span aria-hidden="true">A</span><span className="sr-only">Absent</span></button>
+          <button type="button" aria-pressed={["late","late-manual"].includes(marks[learner.student])} data-status="late"
+            onClick={()=>setMark(learner.student,"late")}><span aria-hidden="true">L</span><span className="sr-only">Arrived late</span></button>
         </div>
+        {["late","late-manual"].includes(marks[learner.student]) && <label className={styles.override}>
+          <input type="checkbox" checked={marks[learner.student]==="late-manual"}
+            onChange={event=>setMark(learner.student,event.target.checked?"late-manual":"late")}/>
+          Count as late even with a bus delay
+        </label>}
       </li>)}</ul> : <p className="meta">{onlyUnmarked && !unmarked ? "Everyone has been marked." : "No students match this filter."}</p>}
       <div className={styles.review} id={review} tabIndex={-1}>
         <h4>Review class record</h4>

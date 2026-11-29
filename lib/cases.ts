@@ -289,13 +289,14 @@ export function reopenCase(scope: Scope, raw: unknown) {
   });
 }
 
-/** OP-015: the person who reported a repair confirms it is fixed. A confirmed repair is closed for good. */
+/** OP-015 / TO-012: the reporter verifies a resolved repair or transport incident independently. */
 export function confirmCase(scope: Scope, id: unknown) {
   const caseId = z.uuid().parse(id);
   return transaction(async client => {
     if (!(await locked(client, scope, scope.role))) throw unavailable();
     const { rows: [row] } = await client.query<{ revision: number }>(`SELECT k.revision FROM case_record k
-      WHERE k.institution_id=$1 AND k.id=$4 AND ${readable} AND k.kind='facility' AND k.opened_by=$2 AND k.state='resolved' AND k.confirmed_at IS NULL
+      WHERE k.institution_id=$1 AND k.id=$4 AND ${readable} AND k.kind IN ('facility','transport_incident') AND k.opened_by=$2 AND k.state='resolved' AND k.confirmed_at IS NULL
+        AND (k.kind='facility' OR k.assigned_to IS DISTINCT FROM $2)
       FOR UPDATE`, [scope.institution, scope.account, scope.role, caseId]);
     if (!row) throw unavailable();
     await client.query("UPDATE case_record SET confirmed_at=clock_timestamp(),revision=revision+1 WHERE institution_id=$1 AND id=$2", [scope.institution, caseId]);

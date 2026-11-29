@@ -55,10 +55,11 @@ export async function transportDevices(s:Scope) {
 type BoundTrip={id:string;vehicle_id:string;started_at:Date};
 type Result="accepted"|"quarantined"|"duplicate-or-old"|"no-trip"|"unauthorized"|"invalid-time"|"rate-limited";
 const seven=7*86400_000;
+const liveIngestMs=120_000;
 
 async function writePosition(c:PoolClient,tenant:string,trip:BoundTrip,source:"live"|"simulated",device:string|null,fix:Observation,now:Date):Promise<Result>{
   const t=Date.parse(fix.observedAt),n=now.getTime();
-  if(!Number.isFinite(t) || t>n+30_000 || t<n-seven || t<trip.started_at.getTime())return "invalid-time";
+  if(!Number.isFinite(t) || t>n+30_000 || t<n-(source==="live"?liveIngestMs:seven) || t<trip.started_at.getTime())return "invalid-time";
   const {rows:[old]}=await c.query<{latitude:number;longitude:number;observed_at:Date;accuracy_m:number|null}>(`
     SELECT p.latitude,p.longitude,p.observed_at,p.accuracy_m FROM transport_latest_position l
     JOIN transport_position p ON (p.institution_id,p.id)=(l.institution_id,l.position_id) WHERE l.institution_id=$1 AND l.trip_id=$2`,[tenant,trip.id]);

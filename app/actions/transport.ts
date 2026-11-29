@@ -1,7 +1,12 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import {recordStopEvent} from "../../lib/transport/stop-events";
+import {changeTransportPass} from "../../lib/transport/passes";
+import {changeOccupancy} from "../../lib/transport/occupancy";
+import {changeLostItem} from "../../lib/transport/lost-items";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
+import { fleetImport, type FleetPreview } from "../../lib/transport/fleet-import";
 import { scope } from "../../lib/scope";
 import { changeTransportCatalog } from "../../lib/transport/catalog";
 import { changeMaintenance } from "../../lib/transport/maintenance";
@@ -27,6 +32,21 @@ export async function transportAction(_prior:ActionState,form:FormData):Promise<
   const s=await scope(form.get("institution"),form.get("role"));
   const operation=form.get("operation");
   try {
+    if(operation==="cancel-trip")return {error:"Publish a cancellation notice so affected riders are told before the trip closes."};
+    if(operation==="issue-pass"||operation==="revoke-pass"){
+      await changeTransportPass(s,Object.fromEntries(form));revalidatePath("/transport");return {message:operation==="issue-pass"?"Transport pass issued.":"Transport pass revoked."};
+    }
+    if(operation==="record-count"||operation==="correct-count"){
+      await changeOccupancy(s,{...Object.fromEntries(form),count:number(form.get("count"))});
+      revalidatePath("/transport");return {message:operation==="correct-count"?"Count corrected without removing the original.":"Passenger count recorded."};
+    }
+    if(operation==="report-lost-item"||operation==="record-found-item"||operation==="resolve-lost-item"){
+      await changeLostItem(s,Object.fromEntries(form));revalidatePath("/transport");
+      return {message:operation==="resolve-lost-item"?"Verified return recorded.":"Private item report saved."};
+    }
+    if(operation==="record-stop-event"){
+      await recordStopEvent(s,Object.fromEntries(form));revalidatePath("/transport");return {message:"Confirmed stop event recorded."};
+    }
     if(operation==="driver-send-message"||operation==="driver-document-expiry"||operation==="driver-decide-leave"){
       await driverOfficeAction(s,Object.fromEntries(form));revalidatePath("/transport");return {message:"Driver office record saved."};
     }
@@ -44,7 +64,7 @@ export async function transportAction(_prior:ActionState,form:FormData):Promise<
     }
     if(operation==="replacement-trip"){
       const [trip,stop]=String(form.get("replacement")??"").split(":");
-      await linkReplacement(s,{incident:form.get("incident"),trip,stop});revalidatePath("/transport");
+      await linkReplacement(s,{incident:form.get("incident"),trip,stop,officeConfirmed:form.get("officeConfirmed")==="on"});revalidatePath("/transport");
       return {message:"Replacement trip and meeting stop saved. Publish a follow-up to explain the new arrangement."};
     }
     if(operation==="fee-status"||operation==="speed-policy"){
@@ -94,7 +114,7 @@ export async function transportAction(_prior:ActionState,form:FormData):Promise<
       await saveTransportPreferences(s,{phoneAlerts:form.get("phoneAlerts")==="on",locale:form.get("locale")});
       revalidatePath("/transport");return {message:"Transport preferences saved."};
     }
-    if (operation==="create-trip" || operation==="start-trip" || operation==="complete-trip" || operation==="cancel-trip") {
+    if (operation==="create-trip" || operation==="start-trip" || operation==="complete-trip"){
       await changeTransportTrip(s,{...Object.fromEntries(form),driver:form.get("driver")||undefined});
       revalidatePath("/transport");
       return {message:"Trip saved."};
@@ -135,5 +155,23 @@ export async function transportAction(_prior:ActionState,form:FormData):Promise<
     if(e instanceof z.ZodError) return {error:"Check the required fields and enter valid numbers or times."};
     console.error("Transport write failed",{code:(e as {code?:string}).code??"unknown"});
     return {error:"Could not confirm this change. Refresh and check the current record."};
+  }
+}
+
+export type FleetImportState = { preview?:FleetPreview; message?:string; error?:string };
+export async function importFleetAction(_prior:FleetImportState, form:FormData):Promise<FleetImportState> {
+  const s=await scope(form.get("institution"),"transport");
+  const intent=form.get("intent");
+  try{
+    if(intent!=="preview"&&intent!=="confirm")return {error:"Choose preview or confirm."};
+    const result=await fleetImport(s,form.get("csv"),intent==="confirm"?(form.get("token")??""):null);
+    if("token" in result)return {preview:result};
+    revalidatePath("/transport");revalidatePath("/transport/gps-check");
+    return {message:`Imported ${result.buses} ${result.buses===1?"bus":"buses"} and scheduled ${result.trips} ${result.trips===1?"trip":"trips"}. No trip was started.`};
+  }catch(e){
+    if(e instanceof WorkflowError)return {error:e.message};
+    if(e instanceof z.ZodError)return {error:"Check the CSV and review a fresh preview before confirming."};
+    console.error("Transport import failed",{code:(e as {code?:string}).code??"unknown"});
+    return {error:"The import could not be confirmed. Refresh and review the current fleet."};
   }
 }

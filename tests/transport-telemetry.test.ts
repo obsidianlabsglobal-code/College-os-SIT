@@ -1,12 +1,14 @@
 // covers: TR-008, TO-005, TR-010 (local adapter and retention only)
 import "../scripts/environment";
+import {fleetGps} from "../lib/transport/gps-check";
+import {studentTimeline} from "../lib/transport/student-timeline";
 import assert from "node:assert/strict";
 import { after,before,test } from "node:test";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { db } from "../lib/db";
 import { fixtures as f,demoEmail } from "../scripts/fixtures";
-import { changeTransportCatalog } from "../lib/transport/catalog";
+import { changeTransportCatalog,transportCatalog } from "../lib/transport/catalog";
 import { fictionalTransportRoutes } from "../lib/transport/demo-fixtures";
 import { changeTransportTrip } from "../lib/transport/trips";
 import { acceptOsmAnd,acceptStockOsmAnd,issueTransportDevice,purgeTransportHistory,revokeTransportDevice,transportDevices } from "../lib/transport/telemetry";
@@ -33,6 +35,7 @@ after(async()=>{
   if(priorLive===undefined) delete process.env.NEXUS_TRANSPORT_LIVE_ENABLED; else process.env.NEXUS_TRANSPORT_LIVE_ENABLED=priorLive;
   try{
     if(trip){
+      await owner.query("DELETE FROM transport_pickup_alert WHERE institution_id=$1 AND trip_id=$2",[f.institution,trip]);
       await owner.query("DELETE FROM transport_position WHERE institution_id=$1 AND trip_id=$2",[f.institution,trip]);
       await owner.query("DELETE FROM transport_trip_rider WHERE institution_id=$1 AND trip_id=$2",[f.institution,trip]);
       await owner.query("DELETE FROM transport_trip WHERE institution_id=$1 AND id=$2",[f.institution,trip]);
@@ -55,6 +58,8 @@ test("OsmAnd form accepts documented timestamp and coordinate formats and conver
 test("device token, trip, ordering, revocation, plausibility, limit and seven-day retention", async()=>{
   const route=await changeTransportCatalog(office,{operation:"create-route",code,title,direction:"inbound"});
   await changeTransportCatalog(office,{operation:"publish-stops",route,expected:0,stops:fictionalTransportRoutes[0].stops});
+  const pickup=(await transportCatalog(rider))!.routes.find(x=>x.id===route)!.stops[1];
+  await changeTransportCatalog(rider,{operation:"student-choice",route,stop:pickup.id});
   vehicle=await changeTransportCatalog(office,{operation:"create-vehicle",title,seats:36,capacity:40});
   const primaryId="fixture-main-"+marker, backupId="fixture-backup-"+marker;
   const d=await issueTransportDevice(office,{vehicle,label:"Lab fixture primary",clientId:primaryId});
@@ -74,9 +79,16 @@ test("device token, trip, ordering, revocation, plausibility, limit and seven-da
   const schedule=await changeTransportCatalog(office,{operation:"create-schedule",route,vehicle,weekday,departure:"07:20"});
   trip=await changeTransportTrip(office,{operation:"create-trip",schedule,day:today,mode:"live",driver});
   await changeTransportTrip(office,{operation:"start-trip",trip});
-  await owner.query("UPDATE transport_trip SET started_at=clock_timestamp()-interval '2 minutes' WHERE institution_id=$1 AND id=$2",[f.institution,trip]);
+  await owner.query("UPDATE transport_trip SET started_at=clock_timestamp()-interval '3 minutes' WHERE institution_id=$1 AND id=$2",[f.institution,trip]);
+  assert.equal((await fleetGps(office)).find(b=>b.id===vehicle)?.status,"waiting");
+  // covers: TR-008, TR-010, TO-005
+  assert.equal(await acceptOsmAnd(d.token,primaryId,fix(125)),"invalid-time","a delayed upload must not become the first active fix");
+  assert.equal((await studentTimeline(rider))?.state,"no-signal");
+  assert.equal(await studentTimeline({...rider,institution:f.otherInstitution}),null);
   const initial=fix(60);
   assert.equal(await acceptOsmAnd(d.token,primaryId,initial),"accepted");
+  assert.equal((await studentTimeline(rider))?.state,"recent");
+  assert.ok((await studentTimeline(rider))?.position);
   assert.equal(await acceptOsmAnd(d.token,primaryId,initial),"duplicate-or-old");
   assert.equal(await acceptOsmAnd(d.token,primaryId,fix(70)),"duplicate-or-old");
   assert.equal(await acceptOsmAnd(d.token,primaryId,fix(50,22,83)),"quarantined");
@@ -85,6 +97,21 @@ test("device token, trip, ordering, revocation, plausibility, limit and seven-da
   const latest=await owner.query<{latitude:number}>(`SELECT p.latitude FROM transport_latest_position l JOIN transport_position p
     ON (l.institution_id,l.position_id)=(p.institution_id,p.id) WHERE l.institution_id=$1 AND l.trip_id=$2`,[f.institution,trip]);
   assert.equal(latest.rows[0].latitude,12.2505);
+  const ping=(await fleetGps(office)).find(b=>b.id===vehicle);
+  assert.equal(ping?.status,"receiving");
+  assert.equal(ping?.devices,3);
+  assert.ok(ping?.last_ping instanceof Date);
+  assert.equal(Object.hasOwn(ping!,"latitude"),false);
+  const stockFix=fix(1,12.2506);
+  assert.equal(await acceptStockOsmAnd(stock.token,stockFix),"accepted");
+  assert.equal((await studentTimeline(rider))?.state,"fresh");
+  const last=(await owner.query<{position_id:string}>(`SELECT position_id FROM transport_latest_position
+    WHERE institution_id=$1 AND trip_id=$2`,[f.institution,trip])).rows[0].position_id;
+  await owner.query("UPDATE transport_position SET observed_at=clock_timestamp()-interval '100 seconds' WHERE institution_id=$1 AND id=$2",[f.institution,last]);
+  const stale=await studentTimeline(rider);
+  assert.equal(stale?.state,"no-signal");
+  assert.equal(stale?.position,null,"a stale bus fix cannot place a marker or drive a prediction");
+  await owner.query("UPDATE transport_position SET observed_at=$3 WHERE institution_id=$1 AND id=$2",[f.institution,last,stockFix.observedAt]);
   await revokeTransportDevice(office,stock.id);
   assert.equal(await acceptStockOsmAnd(stock.token,fix(15)),"unauthorized");
   await revokeTransportDevice(office,d.id);
@@ -103,6 +130,8 @@ test("device token, trip, ordering, revocation, plausibility, limit and seven-da
   assert.equal((await owner.query("SELECT 1 FROM transport_latest_position WHERE institution_id=$1 AND trip_id=$2",[f.institution,trip])).rowCount,1);
   assert.equal((await owner.query("SELECT 1 FROM transport_position WHERE institution_id=$1 AND id=$2",[f.institution,aged.rows[0].id])).rowCount,0);
   await changeTransportTrip(office,{operation:"complete-trip",trip});
+  assert.equal((await fleetGps(office)).find(v=>v.id===vehicle)?.status,"off duty");
+  assert.equal(await studentTimeline(rider),null,"completed trip coordinates disappear from rider feed");
   await owner.query("UPDATE transport_device SET rate_count=0 WHERE institution_id=$1 AND id=$2",[f.institution,b.id]);
   assert.equal(await acceptOsmAnd(b.token,backupId,fix(1)),"no-trip");
 });

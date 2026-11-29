@@ -1398,6 +1398,70 @@ Request to integration: test-merge claude/aura-catalog-b-isn9ws at its head and 
 - Rows moved (registry): SA-007, SA-009, FC-003, FC-008, FC-021, DH-009, DH-013, DH-016, DH-019, DH-024, LE-010, LE-011, LE-013, LE-017, LE-018, OP-004, OP-005, OP-006, OP-010, OP-011, OP-013, OP-014, OP-015, OP-016, AD-008, AD-014, AD-015, AD-033, AI-002, AI-009, AI-012, AI-013, AI-016, AI-019, AI-020, SL-017, plus codex PL-006 (goal-linked revision).
 - Integration fixes: browser-test selectors for labels that wrap selects; checks of results that stay on screen instead of form messages that close; tests/aura-retry.e2e.ts no longer ends the shared lib/db pool, which broke later tests in the worker.
 - Matrix: 172 functionally tested, 95 partial, 198 missing, 6 implemented but unverified, 13 blocked.
+### 2026-11-28 — Dot transport follow-through, based on audit b432fa3
+
+- TR-004/TR-005: after PR #18 merged, added a fictional trip-bound bus pass. No active simulated trip means it is not valid. No real boarding or payment authority.
+- ID-013/TO-005/TR-006: case-by-case production/pilot startup test denies all three test-only settings, even empty. The executable start checks before binding; Next also stops direct invocations with leaked settings. Use `NEXUS_TRANSPORT_LIVE_BOARDING_SECRET` only on authorized live infrastructure.
+- ID-014/TO-001/TO-002: `searchableRoutes(scope)` returns active, published route/stop names only, with current role and switched-on department checks. No driver details, coordinates or devices. Route cards have deep-link anchors.
+- ID-010/TO-001–TO-006/TR-008: seven-bus CSV dry run, signed confirmation, all-or-nothing creation of buses, published routes/stops, weekly schedules and the first dated driver assignments. The office GPS check shows accepted live ping and fix times without locations. Fictional sample and bilingual Traccar driver guide included. No migrations changed or added.
+- Runtime/test commit: `873233414e03594162a0f58a64fe4848a59cadf3`. Fresh PostgreSQL: 70 migrations, no-op replay, seed, lint, build and typecheck passed; 204/204 Node/PostgreSQL. Six WebKit checks passed at 390 × 844 (including join, consent, banner, the in-app alert and persisted QR boarding); two opt-in Chromium boarding/driver checks passed at phone and laptop widths. No physical iPhone, actual GPS, hosted push or actual installation claimed.
+
+Request to integration: Use `searchableRoutes(scope)` in shared Search and link each result to `/transport#route-<id>` using the existing tenant/role link builder. Leave transport index results off for roles without the reader's access. The reader is verified independently; global Search is not wired by Dot.
+
+Request to integration: Update the shared Dec 2 runbook command to `NEXUS_TRANSPORT_SIMULATION_ENABLED=true npm run dev -- --hostname 127.0.0.1` for a local demo; production and pilot now reject the flag. In early approved-student onboarding preserve consent then redirect eligible students with a selectable route but no valid stop directly to the picker. Confirm the case of older approvals and the return to Home after a stop is saved; audit still uses the Home link path.
+
+Request to integration: The active trip delay note is not the requested teacher-overrideable excuse and does not notify current mentors. Connect the remaining effects only after confirming the central attendance model and role boundaries. Hosted transport retention, promised-update warning cadence, reminders and device-level alert checks still need an approved host.
+
+Ready for integration once the required full suite is green: runtime/test commit `8732334`. Do not promote to hosted or user-validated. Audit base b432fa3 already fails timetable at 320 px and Facilities at 390 px in GitHub Actions #180; the requested gate prohibits pushing a red suite. No main, force-push, deployment or real records.
+
+Full local browser results, same runtime/test commit and a fresh database: Chromium 76 passed, 13 fixture skips, 1 failed. The only local failure was the inherited timetable test (323 px measured at 320 px). Facilities passed on this local browser, but is still red in audit CI #180. The separate tutor fixture passed 1/1. WebKit passed 6/6; explicit local boarding/driver passed 2/2. Evidence: `docs/evidence/transport-webkit-2026-11-28/` and `docs/evidence/transport-fleet-2026-11-28/`. No push: neither the full local suite nor the audit branch's GitHub run is entirely green.
+
+Claimed by dot: TR-002 (assigned vehicle shown for the current rider trip)
+
+Claimed by dot: TR-007 (dated stop and campus schedule), TR-012 (campus ETA with uncertainty), TR-013 (ordered stop forecasts), TR-015 (passed-stop display), TR-016 (count source and freshness), TR-017 (seat and permitted-capacity distinction).
+
+- 2026-11-29 transport rider schedule: My Bus displays the service date, scheduled destination time or uncertainty-labelled ETA, passed-stop suppression, separate seating/legal capacity and dated boarding-check-in source. Fresh PostgreSQL migrated twice then seeded; 3/3 ETA unit tests and the fictional-state Chromium journey passed at 390 × 844 and 1366 × 768. TR-007 and TR-016 remain partial: this does not deliver a pre-trip dated schedule or a live occupant count.
+
+Claimed by dot: TR-014 (transport office records actual stop arrivals and departures against the dated route revision).
+
+- TR-014: migration 130 adds append-only office-confirmed stop events with exact institution/trip/route-revision foreign keys. The stop selector disallows repeats and backward transitions; the rider timeline identifies recorded times separately from GPS estimates. Fresh migrate twice + seed and one Chromium journey covering both widths, wrong role, other college, departure before arrival and duplicate arrival passed on fictional data.
+
+Claimed by dot: TR-019 (transactional cancellation notice and removal of rider ETA), SL-006 (rider access to eligible routes, named stops, and service status).
+
+Claimed by dot: TR-004 (private route entitlement), TR-005 (dated validity and revocation), TO-008 (audited transport-office issuance and revocation).
+
+- TR-007, TR-019, SL-006: the assigned rider sees a dated pickup and destination schedule; cancellation through the office publishes a bilingual, trip-scoped notice, invalidates the active ETA and replaces scheduled times with a cancellation state. Fictional fresh migrate ×2 and seed, then Chromium at 390 × 844 and 1366 × 768 passed (including other-college and wrong-role denials). No SMS, device notifications or live dispatch tested.
+
+Claimed by dot: TO-007 (seated vs permitted capacity controls), TO-010 (append-only authorized occupancy counts, timestamp, source and correction).
+
+- TR-004/TR-005/TO-008: migration 131, office-issued route and date entitlement with private rider display and audited revocation. The active dated pass, duplicate prevention, expired status, revocation, cross-institution and role denials passed on fictional fresh PostgreSQL and Chromium at both requested widths. The office-controlled entitlement does not redefine QR boarding or collect money.
+
+Claimed by dot: TO-014 (separate observed service and freshness aggregations; label ETA feedback quality), TO-016 (office command centre), LE-016 (principal aggregate read-only oversight).
+
+- TR-016/TO-007/TO-010: migration 132 retains append-only manual counts and correction reasons, with an optimistic check and unchanged original observation time. Vehicle capacity and actual count are distinct from check-in counts. Fresh fixtures proved role/tenant denials, limits, preserved correction history and rider visibility at both required viewport sizes. No camera, passenger sensor or background location service was used.
+
+Claimed by dot: TR-018 (ride-specific delay and stale-notice state), TO-011 (office publishes scoped notices with update deadline), TR-022 (authorized five-minute receipt and optional phone delivery), TO-017 (simulation isolation), TO-018 (private polling and reconnect), TO-020 (stopped-only driver safety evidence).
+
+Claimed by dot: TO-015 (read-only route comparison with explicit demand, cost and capacity assumptions).
+
+- TO-014/TO-016/LE-016: a tenant-scoped service command centre separates live and fictional data, marks fresh/missing/stale accepted positions, and groups active service, overdue notices, outcomes and rider-rated ETA. Leadership sees only aggregates; office sees named buses. Fresh browser workflow passed with 390 × 844 and 1366 × 768, including current-principal, forged role and other-college service reads. TO-014 remains partial until prediction error is measured against independent arrival evidence.
+Request to integration: please expose the principal’s read-only `/transport?institution=<active institution>&role=principal` from the principal workspace through the shared navigation owner. No shared file was changed here.
+
+Claimed by dot: TR-024 (private rider report, office found-item inventory and verified matching on the recorded trip).
+
+Claimed by dot: TO-019 (operator-visible dated trip progress, preparing check, and delayed or paused operating states), AD-034 (dated operator and scoped faculty responsibilities).
+
+Claimed by dot: TR-023 (confirmed ride alternatives; protect capacity, assigned rider scope and actual release).
+
+- Additional local acceptance, 2026-11-29: two fresh fictional runs verified My Bus offline/reconnect with private cache headers, bilingual stale disruption notices and cancellation, route-comparison capacity/cost, confirmed private lost-item return, deduplicated in-app pickup, and Driver parked/unknown-state lock at phone and laptop widths. TR-023 additionally passed fresh service/database checks for declining a full replacement, explicit office confirmation, unpublished state, intended-recipient delivery and stale withdrawal. Physical or hosted phone notifications, measured ETA error, test-merges, GitHub CI and pilot are not claimed.
+- Integration release blocker unchanged: audit `bc3c56d` CI #244 inherits a timetable width of 336 px on a 320 px viewport. No green release or push has occurred. Keep the transport/clubverse/sports snapshots private until the shared fix lands and all requested ordered fresh lanes pass.
+
+Ready for integration review, not merge or push: local transport candidate `6b7504d` over `bc3c56d` (fictional data; migrations 130–134). Fresh migrate ×2, seed, lint, typecheck and build were verified; the ordered release gate remains red because integration owns the shared 320 px timetable fix. Once resolved, rerun all required stages on the exact tested branches before non-force publication. Retain the gate for uncertain browser replay, hosted phone notices and real pilot activation.
+
+### 2026-11-29 dot/transport — remaining operational evidence
+- Existing claims: TR-023 confirmed replacement; TO-014 measured ETA error; TO-019 trip progression; AD-034 transport responsibility. TR-023's fictional 390 × 844 and 1366 × 768 browser journey passed at 370dcab, including the office-confirmed replacement and withdrawal text. No hosted service was used.
+- Migration 135 captures the first short-horizon forecast per trip/stop without location or rider data. Only a separately recorded office arrival after that forecast contributes to measured error. The service summary reports the sample count and mean absolute difference, keeps simulated and live samples separate, and distinguishes rider ratings. Fresh PostgreSQL tests passed for positive and denied reads, and for current route-teacher assignment replacing prior access. The release gate remains separate.
+- Request to integration: In the shared service worker, cover a rejected pickup-notice fetch with one neutral visible push notification. Keep the detailed note private and test the rejected network fetch without sending an actual notification. This does not change the existing in-app receipt; physical/hosted push remains unverified.
 
 ### 2026-11-29 cc: ci-fix and AURA catalog (e254213) merged
 - Fresh-DB run at d7e25f5: migrate x2, seed, lint, typecheck, build passed; node 351/351; Playwright 119 passed, 13 skipped; transport 2/2; tutor 1/1.
@@ -1511,3 +1575,27 @@ Clubverse batch 6 release (CL-005/016/032/037): pushed to `dot/clubverse` as `0f
 Clubverse integration handoff: Batches 1–6 are published to the feature branch; earlier “not pushed” entries describe the specific historical test attempt, not the current publication state. This B7 candidate adds CL-014/015/039/042/047 and is not yet published or accepted. Staff and alumni circles were exercised with fictional institution-verified affiliations. Real activation requires an authorized office owner and independently verified staff or alumni affiliation records; no self-declared affiliation grants access. No deployment or real institutional access is implied.
 
 Clubverse integration compatibility (CL-025): the officer list, direct club reader, and collaboration's existing “current officer opted in” rule now share the same valid-from/until window. Future or expired officer terms that have not been manually revoked do not establish current authority. The collaboration reports only its existing counts; no INV-011 outputs or workflow changed. Existing lead grant-management records remain visible for scheduling and revocation. The focused test exercises future, active and expired fictional terms in all three readers.
+## 2026-11-29 — Dot Transport scoped integration
+
+- Claim (explicit follow-up authorization; preserve existing Claude Code work): ID-014 scoped Transport search integration; FC-030 first-period bus-delay excuse policy and assigned-teacher control; TO-011 disruption impact evidence integration. No ownership of unrelated search or attendance functionality.
+- ID-014: universal search uses the current-member published route/stop read. It returns readable route/stop labels and links directly to an existing item rendered by the same scoped Transport catalog, without live data, coordinates or driver details.
+- FC-030 / TO-011: an assigned teacher records an observed late arrival separately from presence; a published positive delay plus an aboard receipt on exactly that inbound trip and India-local service date can excuse only the first eligible period. Scheduled campus arrival must have been due by class start; a staff-recorded final-stop arrival takes priority over a provisional ETA, and either must be later than class start. A corrected authoritative early arrival changes the effective label, without deleting the original excuse receipt. Either write order reconciles. The original mark and decision history are preserved; the teacher can still count lateness. No external messages, real GPS or paid services.
+- Local targeted verification: fresh PostgreSQL, migrations twice, fictional seed, and four targeted tests passed (search, existing private reader, first-period and race-order policy with manual/stale/duplicate/wrong-role/tenant/boarding/date checks). Width-specific browser journeys staged; full release gate pending. No hosting or deployment claim.
+
+## 2026-11-29 — Dot transport package A: QR and telemetry
+
+- Claimed by Dot: TR-006, TR-008, TR-010, TO-005 and TO-009, from audit b697117 and scoped Transport follow-up 0c82c53. Fictional local QR/telemetry and browser evidence only; no hardware or live operation claims.
+- QR: current and previous 30-second interval only; proofs carry the exact issuing door device and are invalid once it is revoked, even when a spare display stays active. Existing printed stickers still rotate independently; one rider/trip booking is persisted once. Device/tablet and driver displays refresh the proof through the existing polling readers.
+- Telemetry: live-adapter ingestion rejects a position delayed more than two minutes, in addition to invalid, duplicate, implausible and wrong-device/trip packets. The rider feed uses only accepted positions of that active trip, vehicle and transport mode, not stale, quarantined or pre-start rows. No physical sender or outbound service used.
+
+Claimed by dot/transport package B: TR-009 (accessible route geometry), TR-026 (approved emergency information), TO-004 (dated trip crews), TO-012 (assigned, actioned and verified transport incident response), TO-013 (fault, actual service and clearance before operation). Migration slot 137 only. Keep existing maintenance and response records; no real GPS, contact details, or external notifications.
+
+Transport package B candidate (TR-009/026, TO-004/012/013): uses saved route-stop geometry, not live tracking or road directions; office-written instructions are never shown as approved until a different principal publishes. No real numbers or external channels are connected. Trip crew assignment is office-only; crew records are not visible to riders. A current driver and optional distinct current conductor are assigned per dated trip; no shift-optimization or between-trip conflict engine is included. Responder owns the action; the original reporter independently verifies an outcome in the existing case history. Existing fault history is retained, and office and driver starts share the open-fault check; recording an actual service date and clearing text is the office’s responsibility. Browser journeys are prepared at 390 and 1366 px; no release or new institutional permissions assumed.
+
+Package B local verification: combined candidate application source `478b89e` passed fresh PostgreSQL migrations twice, fictional seed and 16/16 scoped tests. The 390 px and 1366 px browser journeys are prepared and have not yet run. These five rows are Implemented, not yet claimed fully Tested or released.
+
+### 2026-11-29 — cc/dot integration of dot/sports, dot/clubverse, dot/transport
+
+- Merged in order on cc/m1: sports d93539b, clubverse 50ffa29, transport fa68d75. Ledger union-resolved; traceability matrix and test-run evidence kept from the base (generated).
+- Sports: `app/sports/page.tsx` keeps the AD-033 "Team travel" section (tournament travel of the selected squad, `lib/sports-travel.ts`, `sport_travel`) and Dot's per-fixture "Competition travel" (SP-014, `lib/sports-operations.ts`, `sport_travel_request`). Separate tables, actions and headings.
+- Transport gaps stay open: ID-014 (global search still opens the generic Transport page) and FC-030 (bus-delay attendance is advisory only) are recorded as Partial in the registry, not done.

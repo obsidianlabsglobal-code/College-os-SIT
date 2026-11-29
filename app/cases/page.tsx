@@ -85,7 +85,7 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
       <h2 id="cases-title">{kindLabel[kind]}</h2>
       {rows.length ? <ul className="items">{rows.map(row => <li key={row.id}>
         <article aria-label={row.title} className="stack">
-          <div className="row spread"><h3>{row.title}</h3><span className={row.state === "open" ? "tag tag-attention" : "tag"}>{stateLabel[row.state]}{row.escalated && " · escalated"}{row.reopened > 0 && ` · reopened ×${row.reopened}`}{row.confirmed_at && " · confirmed fixed"}</span></div>
+          <div className="row spread"><h3>{row.title}</h3><span className={row.state === "open" ? "tag tag-attention" : "tag"}>{stateLabel[row.state]}{row.escalated && " · escalated"}{row.reopened > 0 && ` · reopened ×${row.reopened}`}{row.confirmed_at && (kind === "transport_incident" ? " · verified by reporter" : " · confirmed fixed")}</span></div>
           {current.role !== "student" && !row.owner_current && (row.state === "open" || row.state === "in_progress") && <p className="tag tag-attention">The owner is no longer on the staff. Reassign this case.</p>}
           <p className="meta">{current.role !== "student" && row.opened_by !== current.account && row.opener !== row.subject ? `${row.subject} · ` : ""}{current.role !== "student" ? `Opened by ${row.opener} · ` : ""}{row.department && `${row.department} · `}Opened {when.format(row.created_at)}
             {current.role !== "student" && ` · ${row.assignee ? `Owner ${row.assignee}` : "No owner"}`}</p>
@@ -112,13 +112,13 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
               <label>Outcome<select name="outcome" required defaultValue="resolved"><option value="resolved">Resolved</option><option value="declined">Declined</option></select></label>
               <label>Reason<textarea name="reason" required maxLength={1000} /></label>
             </ActionForm></details>}
-          {kind === "facility" && row.state === "resolved" && row.opened_by === current.account && !row.confirmed_at &&
-            <ActionForm action={caseAction} context={current} operation="confirm" label="Confirm it is fixed"><input type="hidden" name="case" value={row.id} /></ActionForm>}
+          {(kind === "facility" || (kind === "transport_incident" && row.assigned_to !== current.account)) && row.state === "resolved" && row.opened_by === current.account && !row.confirmed_at &&
+            <ActionForm action={caseAction} context={current} operation="confirm" label={kind === "transport_incident" ? "Verify this resolution" : "Confirm it is fixed"}><input type="hidden" name="case" value={row.id} /></ActionForm>}
           {kind === "facility" && row.state === "resolved" && row.opened_by === current.account && !row.confirmed_at && <details><summary>Not fixed? Reopen</summary>
             <ActionForm action={caseAction} context={current} operation="reopen" label="Reopen repair">
               <input type="hidden" name="case" value={row.id} /><label>What is still wrong<textarea name="reason" required maxLength={2000} /></label></ActionForm></details>}
           {row.history.length > 0 && <details><summary>History</summary><ol className="items">{row.history.map((h, n) => <li key={n} className="meta">
-            {when.format(new Date(h.at))} · {stepLabel[h.action] ?? "Updated"}{h.actor ? ` · ${h.actor}` : ""}</li>)}</ol></details>}
+            {when.format(new Date(h.at))} · {kind === "transport_incident" && h.action === "case.confirmed" ? "Reporter verified resolution" : stepLabel[h.action] ?? "Updated"}{h.actor ? ` · ${h.actor}` : ""}</li>)}</ol></details>}
         </article>
       </li>)}</ul> : <p>No cases.</p>}
     </section>

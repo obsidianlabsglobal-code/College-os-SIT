@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { transportCatalog } from "./transport/catalog";
+import { searchableRoutes } from "./transport/search";
 import { upcomingEvents } from "./club-views";
 import { db, transaction } from "./db";
 import { assignments, audit, offerings, WorkflowError } from "./assignments";
@@ -13,7 +13,7 @@ import type { Scope } from "./scope";
 // ID-014: one search box. Each kind is read through its existing reader, so membership, roster, section and audience rules
 // are the same as on that kind's own page. This module only scores those already-allowed rows against what was typed:
 // whole-word prefixes, related words (built-in list plus the office's own), and pg_trgm for typos in longer words.
-export type SearchKind = "Go to" | "Notice" | "College date" | "Club event" | "Opportunity" | "Policy" | "Support service" | "Course" | "Assignment" | "Person" | "Case" | "Bus route";
+export type SearchKind = "Go to" | "Notice" | "College date" | "Club event" | "Opportunity" | "Policy" | "Support service" | "Course" | "Assignment" | "Person" | "Case" | "Bus route" | "Bus stop";
 export type SearchHit = { kind: SearchKind; title: string; detail: string; path: string; score?: number };
 
 /** Built-in related words, English and common Kannada transliterations; the office adds its own on the search page. */
@@ -91,7 +91,7 @@ export async function search(scope: Scope, raw: unknown, extra: Intent[] = []): 
     Promise.all(caseKinds[scope.role].map(kind => cases(scope, kind))).then(r => r.flat()),
     relatedGroups(scope),
     // Bus routes through the transport catalog's own access rule (students in switched-on departments, the transport office).
-    scope.role === "student" || scope.role === "transport" ? transportCatalog(scope) : Promise.resolve(null),
+    searchableRoutes(scope),
   ]);
   const candidates: (SearchHit & { text: string })[] = [];
   const add = (hit: SearchHit, ...fields: (string | null | undefined)[]) => candidates.push({ ...hit, text: norm(fields.join(" ")) });
@@ -104,9 +104,14 @@ export async function search(scope: Scope, raw: unknown, extra: Intent[] = []): 
   for (const c of courses) add({ kind: "Course", title: c.course, detail: `${c.section} · ${c.term}`, path: `/courses/${c.id}` }, c.course, c.section, c.term);
   for (const a of work) add({ kind: "Assignment", title: a.title, detail: `${a.course} · ${a.section}`, path: `/assignments/${a.id}` }, a.title, a.course, a.description);
   for (const p of people) add({ kind: "Person", title: p.name, detail: p.detail, path: p.path }, p.name, p.detail);
-  for (const r of transport?.routes ?? [])
-    add({ kind: "Bus route", title: `${r.code} · ${r.label}`, detail: r.stops.length ? `${r.stops.length} stops · ${r.stops[0].label} to ${r.stops[r.stops.length - 1].label}` : "No stops published yet",
-      path: "/transport" }, r.code, r.label, "bus route transport", ...r.stops.map(t => t.label));
+  for (const r of transport) {
+    const direction = r.direction === "inbound" ? "To campus" : "From campus";
+    add({ kind: "Bus route", title: r.label, detail: `${direction} · ${r.stops.length} stops`,
+      path: `/transport#route-${r.id}` }, r.code, r.label, "bus route transport");
+    for (const stop of r.stops)
+      add({ kind: "Bus stop", title: stop.label, detail: `${r.label} · ${direction}`,
+        path: `/transport#stop-${r.id}-${stop.id}` }, stop.label, r.label, "bus stop");
+  }
   for (const k of caseRows) add({ kind: "Case", title: k.title, detail: `${k.kind.replace(/_/g, " ")} · ${k.state.replace("_", " ")}`, path: `/cases?kind=${k.kind}` }, k.title, k.kind.replace(/_/g, " "));
   for (const it of [...INTENTS.filter(i => !i.roles || i.roles.includes(scope.role)), ...extra])
     add({ kind: "Go to", title: it.title, detail: "Open the page", path: it.path }, it.title, ...it.words);

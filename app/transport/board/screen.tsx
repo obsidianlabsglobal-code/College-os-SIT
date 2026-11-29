@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useState} from "react";
+import {useEffect,useState,useSyncExternalStore} from "react";
 import {BoardingQr} from "./qr";
 type Data={vehicle:string;simulated:boolean;code:string|null;canReport:boolean};
 const reports=[
@@ -8,7 +8,12 @@ const reports=[
  ["heavy_traffic","Heavy traffic"],["weather_flooding","Weather or flooding"],["fuel","Fuel issue"],
  ["driver_delayed","Departure delayed"],["route_diverted","Route diverted"],["trip_cancelled","Trip cancelled"]
 ];
+// Do not let the server-rendered form take a credential before React can handle it.
+const subscribeToHydration=()=>()=>{};
+const clientReady=()=>true;
+const serverReady=()=>false;
 export function BoardScreen(){
+  const ready=useSyncExternalStore(subscribeToHydration,clientReady,serverReady);
   const [text,setText]=useState(""),[key,setKey]=useState(""),[data,setData]=useState<Data|null>(null),[status,setStatus]=useState(""),[report,setReport]=useState(""),[sending,setSending]=useState(false);
   useEffect(()=>{
     if(!key)return;
@@ -41,9 +46,10 @@ export function BoardScreen(){
     }catch{setReport("Not sent. No connection.");}finally{setSending(false);}
   };
   return <div className="stack">
-    {!key && <form className="form" onSubmit={e=>{e.preventDefault();setKey(text.trim());setText("");}}>
+    {!key && <form className="form" method="post" onSubmit={e=>{e.preventDefault();if(!ready)return;setKey(text.trim());setText("");}}>
+      <fieldset disabled={!ready} className="stack">
       <label>Boarding device credential<input type="password" autoComplete="off" value={text} required pattern="[A-Za-z0-9_\-]{43}"
-        onChange={e=>setText(e.target.value)} /></label><button className="button">Connect this screen</button>
+        onChange={e=>setText(e.target.value)} /></label><button className="button">Connect this screen</button></fieldset>
     </form>}
     {key && <button className="button secondary" onClick={()=>{setKey("");setData(null);setStatus("");}}>Disconnect screen</button>}
     <p role="status">{status||(!data&&key?"Checking device…":data?.vehicle??"")}</p>

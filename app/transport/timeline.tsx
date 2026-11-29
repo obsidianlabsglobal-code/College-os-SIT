@@ -1,21 +1,24 @@
 "use client";
+import {useRouter} from "next/navigation";
 import {BackupSignal} from "./backup";
 import {transportMapLayout} from "../../lib/transport/map-layout";
-import {useEffect,useState} from "react";
+import {useEffect,useRef,useState} from "react";
+import {riderPresentation} from "../../lib/transport/rider-presentation";
+import styles from "./timeline.module.css";
 import type {StudentTimeline} from "../../lib/transport/student-timeline";
 const fmt=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 const time=(v:string)=>fmt.format(new Date(v));
+const serviceDate=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",day:"numeric",month:"long",year:"numeric"});
 
-function Schematic({data,tiles}:{data:StudentTimeline;tiles:string|null}){
+function Schematic({data,tiles,state}:{data:StudentTimeline;tiles:string|null;state:string}){
   const layout=tiles?transportMapLayout(data.timeline):null;
   const lats=data.timeline.map(t=>t.lat),lons=data.timeline.map(t=>t.lon);
   const minLa=Math.min(...lats),maxLa=Math.max(...lats),minLo=Math.min(...lons),maxLo=Math.max(...lons);
   const pt=(p:{lat:number;lon:number})=>layout?.trans(p)??[32+(p.lon-minLo)/Math.max(.001,maxLo-minLo)*256,206-(p.lat-minLa)/Math.max(.001,maxLa-minLa)*172];
   const path=data.timeline.map(p=>pt(p).join(",")).join(" ");
   const bus=data.position?pt(data.position):null;
-  return <div className="stack">
-    <p>{layout?"Bus route map. Use official instructions for changes.":"Route schematic, not street navigation."}</p>
-    <div style={{width:"100%",maxWidth:"320px",overflow:"hidden",borderRadius:"20px",aspectRatio:"4 / 3",position:"relative",background:"#eee9fc"}}>
+  return <div className={styles.mapContent} data-state={state}>
+    <div className={styles.mapFigure}>
       {layout && tiles && layout.tiles.map(t=>{
         const src=tiles.replace("{z}",String(t.z)).replace("{x}",String(t.x)).replace("{y}",String(t.y));
         // Tiles are public imagery; no tenant, student or device identifiers go in the referrer or URL.
@@ -23,21 +26,24 @@ function Schematic({data,tiles}:{data:StudentTimeline;tiles:string|null}){
         return <img key={src} src={src} alt="" referrerPolicy="origin" width={256} height={256}
           style={{position:"absolute",left:`${t.left/320*100}%`,top:`${t.top/240*100}%`,width:"80%",height:"auto",maxWidth:"none"}}/>;
       })}
-      <svg role="img" aria-label={data.next?`Bus before ${data.next.name}`:"Ordered route stops"} viewBox="0 0 320 240"
-        style={{width:"100%",height:"100%",position:"relative",display:"block"}}>
-        <polyline points={path} fill="none" stroke="#6547b5" strokeWidth="5" strokeLinejoin="round"/>
-        {data.timeline.map((p,i)=>{const [x,y]=pt(p);return <g key={p.id}><title>{p.label}</title><circle cx={x} cy={y} r="10" fill={p.pickup?"#20212b":"#6547b5"}/>
-          <text x={x} y={y+4} fontSize="9" textAnchor="middle" fill="white">{i+1}</text></g>;})}
-        {bus && <circle cx={bus[0]} cy={bus[1]} r="8" fill="#00836e" stroke="white" strokeWidth="2"/>}
+      <svg role="img" aria-label={data.next?`Bus before ${data.next.name}`:"Ordered route stops"} viewBox="0 0 320 240" className={styles.schematic}>
+        <polyline className={styles.routeCasing} points={path} fill="none" strokeWidth="11" strokeLinejoin="round" strokeLinecap="round"/>
+        <polyline className={styles.routeLine} points={path} fill="none" strokeWidth="6" strokeLinejoin="round" strokeLinecap="round"/>
+        {data.timeline.map((p)=>{const [x,y]=pt(p);return <g key={p.id}><title>{p.label}</title>
+          <circle className={styles.mapStop} cx={x} cy={y} r={p.pickup?9:4} strokeWidth={p.pickup?4:2}/></g>;})}
+        {bus && <g className={styles.marker} transform={`translate(${bus[0]} ${bus[1]})`}>
+          <circle r="17" stroke="var(--surface)" strokeWidth="3"/>
+          {state==="delayed"?<path d="M0-8a8 8 0 1 0 .01 0 M0-5v5l4 2"/>:state==="breakdown"?<path d="m-6 6 8-8m-6-6a5 5 0 0 0 6 6 5 5 0 0 0 6-6L4-4 0-8z"/>:<path d="M-8 4V-5q0-3 3-3H5q3 0 3 3v9zM-8 0H8M-5 4v3m10-3v3"/>}
+        </g>}
       </svg>
     </div>
-    {layout && <p className="meta"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></p>}
-    <ol className="items">{data.timeline.map(t=><li key={t.id}>{t.label}{t.pickup?" · Your pickup":""}</li>)}</ol>
+    <p className={styles.mapCaption}>{layout? <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>:"Route schematic · Not street navigation"}</p>
   </div>;
 }
 export function BusTimeline({initial,institution,tiles,backupOpted}:{initial:StudentTimeline;institution:string;tiles:string|null;backupOpted:boolean}){
+  const router=useRouter();
   const [data,setData]=useState<StudentTimeline|null>(initial);
-  const [tab,setTab]=useState<"stops"|"map">("stops");
+  const mapHeading=useRef<HTMLHeadingElement>(null), stopsHeading=useRef<HTMLHeadingElement>(null);
   const [offline,setOffline]=useState(false);
   useEffect(()=>{
     let timer:number|undefined, controller:AbortController|undefined, ended=false, disposed=false, wait=15000;
@@ -51,6 +57,7 @@ export function BusTimeline({initial,institution,tiles,backupOpted}:{initial:Stu
         const payload=await r.json() as StudentTimeline|null;
         if(disposed)return;
         setData(payload);setOffline(false);wait=15000;ended=payload===null;
+        if(ended)router.refresh();
       }catch(e){
         if(disposed || e instanceof DOMException && e.name==="AbortError")return;
         setOffline(true);wait=Math.min(60_000,wait*2);
@@ -61,30 +68,85 @@ export function BusTimeline({initial,institution,tiles,backupOpted}:{initial:Stu
     document.addEventListener("visibilitychange",visibility);
     if(document.visibilityState==="visible")timer=window.setTimeout(poll,15000);
     return ()=>{disposed=true;clear();document.removeEventListener("visibilitychange",visibility);};
-  },[institution,initial.trip]);
+  },[institution,initial.trip,router]);
   if(!data)return <p className="panel">Your trip ended or is no longer available. Refresh to check another trip.</p>;
   const signal=offline?"No connection":data.usedBackup?"Approximate rider backup · bus signal unavailable":data.state==="no-signal"?"No signal":data.state==="recent"?"Recently updated":data.mode==="simulated"?"Simulated signal":"Live signal";
-  return <section className="panel stack" aria-label="Active bus trip">
-    <h2>{data.vehicle} · {data.route}</h2>
-    {data.mode==="simulated" && <p><strong>Simulated</strong> · Fictional trip, not real bus tracking.</p>}
-    <p>{data.boarded&&data.seats?(data.boarded>data.seats?`About ${data.boarded} riders checked in; ${data.seats} seats.`:`About ${data.boarded} of ${data.seats} seats taken, based on boarding check-ins.`):"Seat count is unknown."}</p>
-    <p role="status"><strong>{signal}</strong>{data.observedAt?` · Last updated ${time(data.observedAt)} IST`:" · Waiting for a position"}</p>
-    {backupOpted&&<BackupSignal institution={institution} trip={data.trip} ready={!offline&&(data.state==="no-signal"||data.usedBackup)}/>}
-    {data.next&&!offline && <p>{data.next.km.toFixed(1)} km to {data.next.name}</p>}
-    {data.closeToPickup&&!offline ? <p className="tag"><strong>Your bus is estimated about 5 minutes away.</strong></p> :
-      data.alertedAt && <p className="meta">Pickup proximity alert issued at {time(data.alertedAt)} IST. Check the current signal above.</p>}
-    <div className="row" aria-label="Route view">
-      <button type="button" className="button secondary" aria-pressed={tab==="stops"} onClick={()=>setTab("stops")}>Stops</button>
-      <button type="button" className="button secondary" aria-pressed={tab==="map"} onClick={()=>setTab("map")}>Map</button>
+  const {status,minutes,pickup}=riderPresentation(data,offline);
+  const label={breakdown:"Breakdown",delayed:"Delayed","on-time":"On time",passed:"Pickup passed",schedule:"Schedule only",offline:"Offline"}[status];
+  const busIndex=data.next?data.timeline.findIndex(t=>t.label===data.next?.name)-1:-1;
+  const replacement=status==="breakdown"?data.replacement:null;
+  const terminus=data.timeline.at(-1);
+  const terminusEstimate=!offline&&status!=="breakdown"&&data.state!=="no-signal"&&!terminus?.passed?terminus?.expected:null;
+  const etaCopy=status==="breakdown"?(replacement?`${replacement.vehicle} is coming for you`:"Waiting for an update"):minutes===null?"No live ETA":minutes===0?"Due now":null;
+  return <section className={styles.workspace} aria-label="Active bus trip">
+    <div className={styles.map} aria-labelledby="bus-map-heading">
+      <h2 id="bus-map-heading" className={styles.mapTitle} aria-label="Route map" tabIndex={-1} ref={mapHeading}>
+        <span aria-hidden="true">◈</span> {data.vehicle} · {data.route}
+      </h2>
+      <a className={styles.bell} href="#bus-notices" aria-label="Bus notices"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M18 8a6 6 0 0 0-12 0c0 7-2 7-2 9h16c0-2-2-2-2-9m-8 12a2 2 0 0 0 4 0" strokeLinecap="round" strokeLinejoin="round"/></svg>
+        {data.notice&&status!=="offline"&&<span className={styles.noticeDot} aria-hidden="true"/>}</a>
+      <Schematic state={status} data={offline?{...data,next:null,position:null}:data} tiles={offline||data.mode==="simulated"?null:tiles}/>
     </div>
-    {tab==="map" ? <Schematic data={offline?{...data,position:null,next:null}:data} tiles={offline||data.mode==="simulated"?null:tiles}/> :
-      <ol className="items" style={{borderInlineStart:"3px solid #8061cb",paddingInlineStart:"1rem"}}>
-        {data.timeline.map((t,index)=><li key={t.id}>
-          {data.next&&!offline && data.timeline[index+1]?.label===data.next.name && <p className="meta">Bus between this stop and {data.next.name}</p>}
-          <p><strong>{t.label}</strong>{t.pickup?" · Your pickup":""}{t.passed?" · Passed":""}</p>
-          <p>Scheduled {time(t.scheduled)} IST · {t.expected&&!offline?`Expected ${time(t.expected)} IST`:"No current estimate"}</p>
-          {t.delay!==null&&t.delay>0&&!offline&&<p style={{color:"#a3272c"}}>Delayed by about {t.delay} min</p>}
-        </li>)}
-      </ol>}
+    <div className={styles.sheet}>
+      <div className={styles.handle} aria-hidden="true"/>
+      <header className={styles.hero}>
+        <span className={styles.badge} data-state={status}><span aria-hidden="true"/>{label}</span>
+        {status==="delayed"&&(pickup?.delay??0)>0&&<span className={styles.muted}>{pickup?.delay} min late</span>}
+        {data.mode==="simulated"&&<span className={styles.muted}>Simulated</span>}
+      </header>
+      <div className={styles.eta} data-state={status}>
+        <p className={etaCopy?styles.etaTitle:styles.etaValue}>{etaCopy??<>{minutes} <span>min</span></>}</p>
+        {replacement?<p>{replacement.simulated?"Simulated pickup":"Pickup"} at {replacement.stop}{replacement.expected&&<> at <strong>{time(replacement.expected)} IST</strong></>}</p>
+          :pickup&&(pickup.passed?<p>The bus has passed this stop.</p>
+          :pickup.expected&&minutes!==null?<p>{status==="delayed"?"Now arriving at ":"Arrives at "}{pickup.label} at <strong>{time(pickup.expected)} IST</strong>
+            {status==="delayed"&&pickup.delay!==null&&pickup.delay>0&&<> · was <s>{time(pickup.scheduled)} IST</s></>}</p>
+          :<p>{pickup.label} · Scheduled {time(pickup.scheduled)} IST</p>)}
+      </div>
+      {(status==="delayed"||status==="breakdown")&&<aside className={styles.incident} data-state={status} aria-label="Current disruption">
+        <span aria-hidden="true">!</span><div><strong>{status==="breakdown"?"Bus service interrupted":"Bus running late"}</strong>
+        {data.notice?<p lang={data.notice.locale}>{data.notice.body}</p>:<p>Check the current estimate before leaving your stop.</p>}</div>
+      </aside>}
+      <p className={styles.muted}>Service date: <time dateTime={data.serviceDay}>{serviceDate.format(new Date(data.serviceDay))}</time></p>
+      {terminus&&<div aria-label="Final stop arrival">
+        <strong>{data.direction==="inbound"?"Campus arrival":"Final stop"} · {terminus.label}</strong>
+        <p className={styles.muted}>{terminus.arrival
+          ? <>Arrived <time dateTime={terminus.arrival}>{time(terminus.arrival)} IST</time> · recorded by transport staff.</>
+          :terminusEstimate
+          ? <>Estimated <time dateTime={terminusEstimate}>{time(terminusEstimate)} IST</time> · {data.usedBackup?"approximate rider signal":data.state==="recent"?"bus position is not recent":"may change with traffic"}.</>
+          : <>Scheduled <time dateTime={terminus.scheduled}>{time(terminus.scheduled)} IST</time> · {terminus.passed?"already passed":"no current estimate"}.</>}</p>
+      </div>}
+      <h3 id="bus-stops-heading" tabIndex={-1} ref={stopsHeading}>Stop timeline</h3>
+      <ol className={styles.stops} aria-labelledby="bus-stops-heading">{data.timeline.map((t,index)=><li key={t.id} data-pickup={t.pickup} data-passed={t.passed} data-bus={index===busIndex&&status!=="offline"&&status!=="breakdown"}>
+        <span className={styles.rail} aria-hidden="true"><span>{index===busIndex&&status!=="offline"&&status!=="breakdown"&&!t.pickup&&
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M5 17V7a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v10H5zm0-5h14M8 17v3m8-3v3"/>
+          </svg>}</span></span>
+        <div className={styles.stopContent}>
+        <div className={styles.stopHeading}><strong>{t.label}</strong>{t.pickup&&<span className={styles.pickup}>Your pickup</span>}</div>
+        <p className={styles.muted}>{t.departure?<>Departed <time dateTime={t.departure}>{time(t.departure)} IST</time> · recorded by transport staff</>
+          :t.arrival?<>Arrived <time dateTime={t.arrival}>{time(t.arrival)} IST</time> · recorded by transport staff</>:t.passed?"Passed":t.expected&&!offline&&status!=="breakdown"?
+          <><time dateTime={t.expected}>{time(t.expected)} IST</time> estimated</>:<>Scheduled <time dateTime={t.scheduled}>{time(t.scheduled)} IST</time></>}</p>
+        {t.delay!==null&&t.delay>0&&!offline&&status!=="breakdown"&&<p className={styles.delay}>Delayed by about {t.delay} min</p>}
+        </div>
+      </li>)}</ol>
+      {status==="breakdown"?<a className={styles.sheetAction} href="#bus-notices">Read bus notices</a>
+        :<><a className={styles.sheetAction} href="#bus-boarding">Scan to board</a><p className={styles.boardHint}>Scan only when you step onto your bus.</p></>}
+      {data.closeToPickup&&!offline&&status!=="breakdown" ? <p className="tag"><strong>Your bus is estimated about 5 minutes away.</strong></p> :
+        data.alertedAt && <p className="meta">Pickup proximity alert issued at {time(data.alertedAt)} IST. Check the current signal above.</p>}
+      {data.mode==="simulated"&&<p className={styles.muted}>Fictional trip, not real bus tracking.</p>}
+      <p role="status" className={styles.muted}><strong>{signal}</strong>{data.observedAt?` · Last updated ${time(data.observedAt)} IST`:" · Waiting for a position"}</p>
+      {backupOpted&&<BackupSignal institution={institution} trip={data.trip} ready={!offline&&(data.state==="no-signal"||data.usedBackup)}/>}
+      <div aria-label="Vehicle capacity">
+        <p className={styles.muted}>{data.seats===null?"Seating capacity was not recorded for this trip.":`${data.seats} seats.`} {data.capacity} riders permitted.</p>
+        {data.occupancy&&<p className={styles.muted}>{data.occupancy.count} riders in the last staff count at <time dateTime={data.occupancy.at}>{time(data.occupancy.at)} IST</time>{data.occupancy.corrected?" (corrected)":""}. Not a live count.</p>}
+        <p className={styles.muted}>{data.boardedAt
+          ? <>{data.boarded} boarding check-ins as of <time dateTime={data.boardedAt}>{time(data.boardedAt)} IST</time>. This is not a live passenger count.</>
+          : "No boarding check-ins yet."} Available seats are unknown.</p>
+      </div>
+      <nav className={styles.viewControls} aria-label="Route view">
+        <button type="button" className="button secondary" onClick={()=>stopsHeading.current?.focus()}>Stops</button>
+        <button type="button" className="button secondary" onClick={()=>mapHeading.current?.focus()}>Map</button>
+      </nav>
+    </div>
   </section>;
 }

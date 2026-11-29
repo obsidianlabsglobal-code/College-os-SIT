@@ -1,4 +1,4 @@
-// covers: TO-004, TO-005, TO-006, TR-008, TR-025, TR-026 (driver workspace core)
+// covers: TO-004, TO-005, TO-006, TO-013, TR-008, TR-025, TR-026 (driver workspace core)
 import "../scripts/environment";
 import {test,after} from "node:test";
 import assert from "node:assert/strict";
@@ -9,6 +9,7 @@ import {demoEmail,fixtures as f} from "../scripts/fixtures";
 import type {Scope} from "../lib/scope";
 import {changeTransportCatalog} from "../lib/transport/catalog";
 import {changeTransportTrip} from "../lib/transport/trips";
+import {changeMaintenance} from "../lib/transport/maintenance";
 import {fictionalTransportRoutes} from "../lib/transport/demo-fixtures";
 import {configureDriverPhone,enrollDriverPhone,unlockDriverPhone} from "../lib/transport/driver-phone";
 import {applyDriverCommand,checklist,driverToday} from "../lib/transport/driver-workspace";
@@ -110,6 +111,9 @@ test("bound phone, role and bus isolation, checklist, active telemetry boundary,
   const fix=(seconds:number,speedKmh:number)=>({observedAt:new Date(Date.now()-seconds*1000).toISOString(),lat:12.25,lon:76.62,speedKmh,accuracy:10});
   assert.equal(await acceptStockOsmAnd(device.token,fix(1,0)),"no-trip");
   const start=x("start");
+  await assert.rejects(()=>applyDriverCommand(phone,session,start),/open maintenance record/);
+  const fault=(await owner.query<{id:string}>("SELECT id FROM transport_maintenance WHERE institution_id=$1 AND vehicle_id=$2",[f.institution,assigned.vehicle])).rows[0].id;
+  await changeMaintenance(office,{operation:"maintenance-clear",maintenance:fault,day,note:"Fictional tyre inspected and cleared."});
   await applyDriverCommand(phone,session,start);
   assert.deepEqual(await applyDriverCommand(phone,session,start),{duplicate:true});
   await assert.rejects(()=>applyDriverCommand(phone,session,x("start")));

@@ -1,7 +1,9 @@
 import type {PoolClient} from "pg";
+import {confirmedReplacement} from "./confirmed-alternative";
 import {z} from "zod";
 import {audit,WorkflowError} from "../assignments";
 import {db,transaction} from "../db";
+import {applyBusDelayExcuses} from "../bus-delay-excuse";
 import type {Scope} from "../scope";
 import {accountInActiveDepartmentSql} from "../active-departments";
 import {holdRiderDepartment,holdTransportMember,transportMemberSql} from "./catalog";
@@ -89,17 +91,13 @@ async function writeDisruption(c:PoolClient,s:Scope,i:z.infer<typeof input>,driv
     let act:NoticeDraft["action"]={kind:"await_staff"};
     if(i.action==="wait_at_stop")act={kind:"wait_at_stop"};
     else if(i.action==="resume")act={kind:"resume"};
-    else if(i.action==="take_route"){
-      const {rows:[r]}=await c.query<{code:string}>("SELECT code FROM transport_route WHERE institution_id=$1 AND id=$2 AND active AND published_revision IS NOT NULL",
-        [tenant,i.alternative??null]);
-      if(!r)throw new WorkflowError("Choose an active alternative route.");
-      act={kind:"take_route",route:r.code};
-    }else if(i.action==="replacement"){
-      const {rows:[meeting]}=await c.query<{label:string}>(`SELECT s.label FROM transport_replacement r JOIN transport_route_stop s ON
-        (s.institution_id,s.route_id,s.revision,s.stop_id)=(r.institution_id,r.route_id,r.revision,r.stop_id)
-        WHERE r.institution_id=$1 AND r.disruption_id=$2`,[tenant,id]);
-      if(!meeting)throw new WorkflowError("Assign an active replacement trip and meeting stop before publishing replacement instructions.");
-      act={kind:"replacement",stop:meeting.label};
+    else if(i.action==="take_route"||i.action==="replacement"){
+      const replacement=await confirmedReplacement(c,tenant,id,mode);
+      if(!replacement || (i.action==="take_route"&&replacement.route_id!==i.alternative))
+        throw new WorkflowError("Confirm an active replacement with pickup and seats before publishing those instructions.");
+      // Use the confirmed pickup stop for both audiences; a bare route name does not tell them where to board.
+      act={kind:"replacement",stop:replacement.stop};
+      await c.query("UPDATE transport_replacement SET announced_at=clock_timestamp(),announced_sequence=$3 WHERE institution_id=$1 AND disruption_id=$2",[tenant,id,seq]);
     }
     const aboard=act.kind==="wait_at_stop"?{kind:"await_staff"} as const:act;
     // Any nonliteral invalid combination raises and rolls back the incident and case together.
@@ -114,8 +112,10 @@ async function writeDisruption(c:PoolClient,s:Scope,i:z.infer<typeof input>,driv
     };
     const en=variant("en","waiting"),kn=variant("kn","waiting"),enA=variant("en","aboard"),knA=variant("kn","aboard");
     const deadline=i.clock==="update"?i.when:null;
-    await c.query(`INSERT INTO transport_disruption_notice(institution_id,disruption_id,sequence,stage,body_en,body_kn,aboard_en,aboard_kn,published_by,update_by)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,[tenant,id,seq,stage,en,kn,enA,knA,s.account,deadline]);
+    const confirmedEstimate=timing.kind==="eta" && timing.delayMinutes ? timing : null;
+    await c.query(`INSERT INTO transport_disruption_notice(institution_id,disruption_id,sequence,stage,body_en,body_kn,aboard_en,aboard_kn,published_by,update_by,delay_minutes,delayed_eta)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+      [tenant,id,seq,stage,en,kn,enA,knA,s.account,deadline,confirmedEstimate?.delayMinutes??null,confirmedEstimate?.expectedAt??null]);
     if(stage==="all_clear"){
       await c.query(`INSERT INTO transport_disruption_receipt(institution_id,disruption_id,notice_sequence,student_id,locale,audience)
         SELECT DISTINCT ON (p.student_id) p.institution_id,p.disruption_id,$3,p.student_id,p.locale,p.audience FROM transport_disruption_receipt p
@@ -142,6 +142,9 @@ async function writeDisruption(c:PoolClient,s:Scope,i:z.infer<typeof input>,driv
       await c.query("DELETE FROM transport_backup_fix WHERE institution_id=$1 AND trip_id=$2",[tenant,tripId]);
       await audit(c,s,tripId,"transport.trip_cancelled");
     }
+    if (stage!=="all_clear" && timing.kind==="eta" && timing.delayMinutes && kind!=="trip_cancelled") {
+      await applyBusDelayExcuses(c,s,{incident:id});
+    }
     await audit(c,s,id,`transport.disruption_${stage}`,seq);
     if(stage==="initial" && s.role==="driver"){
       await c.query(`INSERT INTO push_message(institution_id,account_id,title,body,url)
@@ -159,11 +162,14 @@ export function writeStoppedDriverReport(c:PoolClient,s:Scope,raw:unknown) {
 }
 export async function riderDisruptions(s:Scope){
   if(s.role!=="student")return [];
-  return (await db.query<{id:string;seq:number;locale:"en"|"kn";body:string;read:boolean;stage:string;check_in:boolean}>(`
+  return (await db.query<{id:string;seq:number;locale:"en"|"kn";body:string;read:boolean;stage:string;check_in:boolean;stale:boolean;alternative_recheck:boolean}>(`
     SELECT n.disruption_id AS id,n.sequence AS seq,r.locale,
       CASE WHEN r.audience='aboard' THEN CASE WHEN r.locale='kn' THEN n.aboard_kn ELSE n.aboard_en END
       ELSE CASE WHEN r.locale='kn' THEN n.body_kn ELSE n.body_en END END AS body,
-      r.read_at IS NOT NULL AS read,n.stage,(r.audience='aboard' AND d.kind IN ('accident_no_injuries','accident_injury')
+      r.read_at IS NOT NULL AS read,n.stage,
+      (d.state='open' AND d.latest_sequence=n.sequence AND COALESCE(n.update_by<=clock_timestamp(),false)) AS stale,
+      EXISTS (SELECT 1 FROM transport_replacement a WHERE (a.institution_id,a.disruption_id,a.announced_sequence)=(d.institution_id,d.id,n.sequence)
+        AND d.state='open' AND d.latest_sequence=n.sequence) AS alternative_recheck,(r.audience='aboard' AND d.kind IN ('accident_no_injuries','accident_injury')
         AND n.published_at>clock_timestamp()-interval '24 hours' AND d.state='open') AS check_in FROM transport_disruption_receipt r JOIN transport_disruption_notice n
       ON (n.institution_id,n.disruption_id,n.sequence)=(r.institution_id,r.disruption_id,r.notice_sequence)
     JOIN transport_disruption d ON (d.institution_id,d.id)=(n.institution_id,n.disruption_id)

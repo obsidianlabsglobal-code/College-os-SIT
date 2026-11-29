@@ -23,15 +23,19 @@ test("search finds a published bus route by name or stop, only for riders and th
   const faculty: Scope = { institution: f.institution, role: "faculty", account: await id("faculty") };
   try {
     const route = await changeTransportCatalog(office, { operation: "create-route", code, title, direction: "inbound" });
+    assert.equal((await search(office, `searchline ${tag}`)).hits.some(h => h.kind === "Bus route"), false, "unpublished routes are not searchable");
     await changeTransportCatalog(office, { operation: "publish-stops", route, expected: 0,
       stops: [{ label: `Quarrytown ${tag}`, lat: 12.25, lon: 76.6, offset: 0 }, { label: `Fictional College Gate ${tag}`, lat: 12.26, lon: 76.61, offset: 10 }] });
     const byName = (await search(student, `searchline ${tag}`)).hits.find(h => h.kind === "Bus route");
-    assert.equal(byName?.title, `${code} · ${title}`);
-    assert.equal(byName?.detail, `2 stops · Quarrytown ${tag} to Fictional College Gate ${tag}`);
-    assert.equal(byName?.path, "/transport");
-    assert.ok((await search(student, `quarrytown ${tag}`)).hits.some(h => h.kind === "Bus route" && h.title.startsWith(code)), "a stop name finds the route");
+    assert.equal(byName?.title, title);
+    assert.equal(byName?.detail, "To campus · 2 stops");
+    assert.equal(byName?.path, `/transport#route-${route}`);
+    const byStop = (await search(student, `quarrytown ${tag}`)).hits.find(h => h.kind === "Bus stop");
+    assert.equal(byStop?.title, `Quarrytown ${tag}`);
+    assert.match(byStop?.path ?? "", new RegExp(`^/transport#stop-${route}-[0-9a-f-]{36}$`));
     assert.ok((await search(office, `searchline ${tag}`)).hits.some(h => h.kind === "Bus route"));
-    assert.equal((await search(faculty, `searchline ${tag}`)).hits.some(h => h.kind === "Bus route"), false, "roles outside transport see no routes");
+    assert.equal((await search(faculty, `searchline ${tag}`)).hits.some(h => h.kind === "Bus route" || h.kind === "Bus stop"), false);
+    assert.equal((await search({ ...student, institution: randomUUID() }, `quarrytown ${tag}`)).hits.some(h => h.kind === "Bus stop"), false);
   } finally {
     await clearTransportFixture(owner, [code], [], gate);
   }

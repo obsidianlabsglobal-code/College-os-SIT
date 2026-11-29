@@ -1,3 +1,4 @@
+import { transportBoardingSecret } from "./test-environment";
 import {createHash} from "node:crypto";
 import {z} from "zod";
 import type {PoolClient} from "pg";
@@ -57,13 +58,13 @@ export async function driverToday(phone:unknown,session:unknown) {
         WHERE (x.institution_id,x.id)=(d.institution_id,d.ref_id) AND x.expiry=(d.due_at AT TIME ZONE 'Asia/Kolkata')::date))
     ORDER BY d.due_at LIMIT 10`,[b.institution_id,b.vehicle_id,b.session_driver])).rows;
   const {rows:[trip]}=await db.query<{id:string;vehicle:string;route:string;route_id:string;revision:number;departure:Date;
-    started_at:Date|null;now:Date;state:string;mode:string;seats:number|null;boarded:number;checked:boolean;contact:string|null;door:boolean}>(`
+    started_at:Date|null;now:Date;state:string;mode:string;seats:number|null;boarded:number;checked:boolean;contact:string|null;door:string|null}>(`
     SELECT t.id,v.label AS vehicle,r.label AS route,t.route_id,t.revision,t.scheduled_departure_at AS departure,t.started_at,
       statement_timestamp() AS now,t.state,t.mode,t.seats_at_start AS seats,
       (SELECT count(*)::int FROM transport_boarding b WHERE (b.institution_id,b.trip_id)=(t.institution_id,t.id)) AS boarded,
       EXISTS(SELECT 1 FROM transport_driver_check b WHERE (b.institution_id,b.trip_id,b.driver_id)=(t.institution_id,t.id,$3)) AS checked,
       (SELECT phone FROM transport_driver_contact WHERE institution_id=$1) AS contact,
-      EXISTS(SELECT 1 FROM transport_boarding_device d WHERE d.institution_id=t.institution_id AND d.vehicle_id=t.vehicle_id AND d.revoked_at IS NULL) AS door
+      (SELECT d.id FROM transport_boarding_device d WHERE d.institution_id=t.institution_id AND d.vehicle_id=t.vehicle_id AND d.revoked_at IS NULL ORDER BY d.id LIMIT 1) AS door
     FROM transport_trip t JOIN transport_vehicle v ON (v.institution_id,v.id)=(t.institution_id,t.vehicle_id)
     JOIN transport_route r ON (r.institution_id,r.id)=(t.institution_id,t.route_id)
     WHERE t.institution_id=$1 AND t.vehicle_id=$2 AND v.active AND
@@ -86,8 +87,8 @@ export async function driverToday(phone:unknown,session:unknown) {
   const f=fixes[0];
   const timing=computeTransportEta({departure:trip.departure.toISOString(),stops:stopRows,pickup:"",now:trip.now,
     fix:f?{lat:f.latitude,lon:f.longitude,observedAt:f.observed_at.toISOString(),receivedAt:f.received_at.toISOString()}:null});
-  const qrCode=trip.state==="active"&&stopped&&trip.door&&trip.started_at&&(process.env.NEXUS_TRANSPORT_BOARDING_SECRET?.length??0)>=32
-    ?screenCode(trip.id,b.vehicle_id,trip.started_at):null;
+  const qrCode=trip.state==="active"&&stopped&&trip.door&&trip.started_at&&transportBoardingSecret()
+    ?screenCode(trip.id,trip.door,trip.started_at):null;
   const messages=(await db.query<{id:string;body_en:string;body_kn:string;read:boolean}>(`SELECT id,body_en,body_kn,read_at IS NOT NULL AS read
     FROM transport_driver_message WHERE institution_id=$1 AND trip_id=$2 ORDER BY issued_at DESC LIMIT 6`,[b.institution_id,trip.id])).rows;
   return {reminders,queueTag,trip:{id:trip.id,vehicle:trip.vehicle,route:trip.route,departure:trip.departure.toISOString(),state:trip.state,
@@ -136,6 +137,8 @@ export function applyDriverCommand(phone:unknown,session:unknown,raw:unknown) {
       if(!rowCount)throw unavailable();
       const problems=checklist.filter(x=>!i.results[x]);
       if(problems.length) {
+        // Serialize new faults with trip activation on this same vehicle.
+        await c.query("SELECT 1 FROM transport_vehicle WHERE institution_id=$1 AND id=$2 FOR UPDATE",[tenant,b.vehicle_id]);
         await c.query(`INSERT INTO transport_maintenance(institution_id,vehicle_id,opened_by,summary) VALUES($1,$2,$3,$4)`,
           [tenant,b.vehicle_id,s.account,"Driver pre-trip check: "+problems.join(", ")]);
         await c.query(`INSERT INTO case_record(institution_id,kind,subject_id,opened_by,title,body)
