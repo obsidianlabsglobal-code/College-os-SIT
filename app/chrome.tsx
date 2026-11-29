@@ -30,7 +30,7 @@ export const roleLabels = {
   driver: "Driver",
 } satisfies Record<Scope["role"], string>;
 
-type Destination = "/aura/agents" | "/learning" | "/search" | "/approvals/students" | "/transport" | "/outcomes" | "/facilities" | "/careers" | "/sports" | "/settings" | "/support" | "/meetings" | "/decisions" | "/certificates" | "/groups" | "/profile" | "/work" | "/growth" | "/policies" | "/questions" | "/exams" | "/improvement" | "/accreditation" | "/partnerships" | "/cases" | "/mentoring" | "/calendar" | "/catalog" | "/history" | "/audit" | "/automation" | "/fees" | "/letters" | "/opportunities" | "/" | "/grading" | "/notices" | "/requests" | "/admin" | "/clubverse" | "/aura" | "/timetable" | "/scholarships" | "/procurement" | "/finance";
+type Destination = "/aura/agents" | "/learning" | "/search" | "/approvals/students" | "/transport" | "/outcomes" | "/facilities" | "/careers" | "/sports" | "/settings" | "/support" | "/meetings" | "/decisions" | "/certificates" | "/groups" | "/profile" | "/work" | "/growth" | "/policies" | "/questions" | "/exams" | "/improvement" | "/accreditation" | "/partnerships" | "/cases" | "/mentoring" | "/calendar" | "/catalog" | "/history" | "/audit" | "/automation" | "/fees" | "/letters" | "/opportunities" | "/" | "/grading" | "/notices" | "/requests" | "/admin" | "/clubverse" | "/aura" | "/timetable" | "/scholarships" | "/procurement" | "/finance" | "/volunteering";
 const labels: Record<Destination, string> = {
   "/fees": "Fees & dues", "/finance": "Finance",
   "/opportunities": "Opportunities",
@@ -76,13 +76,14 @@ const labels: Record<Destination, string> = {
   "/admin": "Academic setup and roles",
   "/scholarships": "Scholarships",
   "/procurement": "Purchase requests",
+  "/volunteering": "Volunteering",
 };
 
 const icons: Record<Destination, ComponentProps<typeof Icon>["name"]> = {
   "/fees": "service", "/finance": "service",
   "/opportunities": "service",
   "/": "home", "/timetable": "calendar", "/grading": "check", "/notices": "notice", "/clubverse": "people",
-  "/aura": "spark", "/aura/agents": "spark", "/automation": "spark", "/audit": "book", "/history": "check", "/calendar": "calendar", "/mentoring": "people", "/cases": "service", "/exams": "calendar", "/policies": "book", "/growth": "spark", "/work": "check", "/certificates": "book", "/meetings": "people", "/settings": "check", "/sports": "people", "/careers": "service", "/facilities": "book", "/outcomes": "check", "/transport": "calendar", "/approvals/students": "check", "/search": "book", "/learning": "spark", "/support": "service", "/decisions": "spark", "/groups": "people", "/profile": "people", "/questions": "book", "/improvement": "check", "/accreditation": "check", "/partnerships": "service", "/catalog": "book", "/requests": "service", "/admin": "book", "/letters": "notice", "/scholarships": "service", "/procurement": "service",
+  "/aura": "spark", "/aura/agents": "spark", "/automation": "spark", "/audit": "book", "/history": "check", "/calendar": "calendar", "/mentoring": "people", "/cases": "service", "/exams": "calendar", "/policies": "book", "/growth": "spark", "/work": "check", "/certificates": "book", "/meetings": "people", "/settings": "check", "/sports": "people", "/careers": "service", "/facilities": "book", "/outcomes": "check", "/transport": "calendar", "/approvals/students": "check", "/search": "book", "/learning": "spark", "/support": "service", "/decisions": "spark", "/groups": "people", "/profile": "people", "/questions": "book", "/improvement": "check", "/accreditation": "check", "/partnerships": "service", "/catalog": "book", "/requests": "service", "/admin": "book", "/letters": "notice", "/scholarships": "service", "/procurement": "service", "/volunteering": "people",
 };
 
 // The transport module (codex/transport) owns app/transport; show its link once that page exists, so no build links to a 404.
@@ -138,6 +139,7 @@ export async function Chrome({ user, current, section = "/", children, skipConse
   if (current && ["faculty", "hod", "admin", "principal"].includes(current.role)) destinations.push("/procurement");
 
   if (current && current.role !== "principal") destinations.push("/sports");
+  if (current && ["student", "faculty", "admin"].includes(current.role)) destinations.push("/volunteering");
   if (current && ["student", "admin", "principal"].includes(current.role)) destinations.push("/careers");
   if (current && current.role !== "principal") destinations.push("/facilities");
   if (current) destinations.push("/outcomes");
