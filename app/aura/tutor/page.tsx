@@ -117,8 +117,9 @@ export default async function CourseTutor({ searchParams }: { searchParams: Prom
         <p className="prose-text">{n.explanation}</p>
         <p className="meta">By {n.author} · revision {n.revision}{n.sources.length > 0 && ` · Linked: ${n.sources.map(s => s.title).join(", ")}`}</p>
         {teacher && !n.withdrawn_at && <>
-          {!n.published_at && <ActionForm action={tutorAction} context={context} operation="note-publish" label={`Publish ${n.concept}`}>{hidden("note", n.id)}</ActionForm>}
-          {n.published_at && <ActionForm action={tutorAction} context={context} operation="note-withdraw" label={`Withdraw ${n.concept}`} secondary>{hidden("note", n.id)}</ActionForm>}
+          {/* One form in one place, so its confirmation stays on screen when publishing turns it into the withdraw control. */}
+          <ActionForm action={tutorAction} context={context} operation={n.published_at ? "note-withdraw" : "note-publish"}
+            label={n.published_at ? `Withdraw ${n.concept}` : `Publish ${n.concept}`} secondary={!!n.published_at}>{hidden("note", n.id)}</ActionForm>
           <details><summary>Revise this explanation</summary>
             <ActionForm action={tutorAction} context={context} operation="note-edit" label="Save revision">
               {hidden("note", n.id)}

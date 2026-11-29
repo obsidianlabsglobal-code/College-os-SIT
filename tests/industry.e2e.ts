@@ -2,22 +2,10 @@
 // so it carries no coverage marker; the PostgreSQL tests in tests/industry-challenges.test.ts, tests/alumni.test.ts and
 // tests/industry-collaboration.test.ts are the evidence until this file is run.
 import "../scripts/environment";
-import { expect, test, type Page, type Locator } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
-
-// A form that changes a record's state can leave the page with its confirmation. Wait for the request to finish, then accept
-// the confirmation or, if its form has gone, the absence of any error; later steps check the saved state itself.
-async function settled(message: Locator) {
-  const page = message.page();
-  await page.waitForLoadState("networkidle");
-  await expect(async () => {
-    if (await message.isVisible()) return;
-    const errors = (await page.locator("p.error, [role=alert]").allTextContents()).map(text => text.trim()).filter(text => text && !/^NEXUS/.test(text));
-    expect(errors, "no error is shown").toEqual([]);
-  }).toPass({ timeout: 8000 });
-}
 
 async function signIn(page: Page, person: string) {
   if (await page.getByRole("button", { name: "Sign out", exact: true }).isVisible()) await page.getByRole("button", { name: "Sign out", exact: true }).click();
@@ -54,15 +42,15 @@ test("industry briefs, alumni pairings and a consented collaboration from phone 
     await office.getByText("Record a partner").click();
     await office.getByLabel("Partner name").fill(partner);
     await office.getByRole("button", { name: "Record partner" }).click();
-    await settled(office.getByText("Partner recorded."));
+    await expect(office.getByText("Partner recorded.")).toBeVisible();
     await page.reload();
     await office.getByText("Add a problem brief").click();
-    await office.getByRole("combobox", { name: new RegExp(`^Partner`) }).selectOption({ label: partner });
+    await office.locator("select[name=partner]").selectOption({ label: partner });
     await office.getByLabel("Title").fill(brief);
     await office.getByLabel("Problem brief").fill("Detect tampering in a fictional meter box.");
     await office.getByLabel("Closes on").fill(soon(7));
     await office.getByRole("button", { name: "Save brief as draft" }).click();
-    await settled(office.getByText("Brief saved as a draft."));
+    await expect(office.getByText("Brief saved as a draft.")).toBeVisible();
     await page.reload();
     const draft = office.getByRole("article", { name: `Brief ${brief}` });
     await expect(draft.locator(".tag")).toHaveText("Draft, not visible to students");
@@ -81,14 +69,14 @@ test("industry briefs, alumni pairings and a consented collaboration from phone 
     await alumni.getByLabel("They agreed to share their email with students they are paired with").check();
     await alumni.getByLabel("Date consent was given").fill(soon(0));
     await alumni.getByRole("button", { name: "Record alum" }).click();
-    await settled(alumni.getByText("Alum recorded."));
+    await expect(alumni.getByText("Alum recorded.")).toBeVisible();
     await page.reload();
     await alumni.getByText("Add a mentoring or project offer").click();
-    await alumni.getByRole("combobox", { name: new RegExp(`^Alum`) }).selectOption({ label: `${alum} (2016)` });
+    await alumni.locator("select[name=alumni]").selectOption({ label: `${alum} (2016)` });
     await alumni.getByLabel("Title").fill(offer);
     await alumni.getByLabel("What it involves").fill("Monthly calls about first jobs.");
     await alumni.getByRole("button", { name: "Save offer as draft" }).click();
-    await settled(alumni.getByText("Offer saved as a draft."));
+    await expect(alumni.getByText("Offer saved as a draft.")).toBeVisible();
     await page.reload();
     await alumni.getByRole("button", { name: `Approve the offer ${offer}` }).click();
     await expect(alumni.getByRole("article", { name: `Alum ${alum}` })).toContainText("Approved");
@@ -96,14 +84,14 @@ test("industry briefs, alumni pairings and a consented collaboration from phone 
     // CR-027: the office proposes a collaboration; protected kinds are not offered.
     const collabs = page.getByRole("region", { name: "Industry collaborations" });
     await collabs.getByText("Propose a collaboration", { exact: true }).click();
-    await collabs.getByRole("combobox", { name: new RegExp(`^Partner`) }).selectOption({ label: partner });
+    await collabs.locator("select[name=partner]").selectOption({ label: partner });
     await collabs.getByLabel("Title").fill(collab);
     await collabs.getByLabel("Scope").fill("Students test fictional meter alarms on campus.");
     await collabs.getByLabel("Participant name and department").check();
     await expect(collabs.getByLabel("Marks")).toHaveCount(0);
     await collabs.getByLabel("Ends on").fill(soon(30));
     await collabs.getByRole("button", { name: "Send to the principal" }).click();
-    await settled(collabs.getByText("Collaboration sent to the principal."));
+    await expect(collabs.getByText("Collaboration sent to the principal.")).toBeVisible();
     await fits(page, "industry-office", info);
 
     await signIn(page, "principal");
@@ -120,7 +108,7 @@ test("industry briefs, alumni pairings and a consented collaboration from phone 
     await approved.getByText("Invite a student").click();
     await approved.getByLabel("Student’s college email").fill(demoEmail("student"));
     await approved.getByRole("button", { name: "Record invitation" }).click();
-    await settled(approved.getByText("Invitation recorded."));
+    await expect(approved.getByText("Invitation recorded.", { exact: false })).toBeVisible();
 
     // The student proposes, asks for a pairing and consents.
     await signIn(page, "student");
@@ -129,9 +117,11 @@ test("industry briefs, alumni pairings and a consented collaboration from phone 
     await open.getByText("Start a proposal").click();
     await open.getByLabel("Working title").fill(`Tamper alarm ${tag}`);
     await open.getByRole("button", { name: "Start proposal" }).click();
-    await settled(open.getByText("Proposal started."));
-    await page.reload();
+    // Starting a proposal replaces the start form with the student's own proposal, so the proposal itself is checked.
     const mine = page.getByRole("article", { name: `Proposal Tamper alarm ${tag}` });
+    await expect(mine).toBeVisible();
+    await expect(open.getByText("Start a proposal")).toHaveCount(0);
+    await page.reload();
     await expect(mine).toContainText("Join code for teammates:");
     await mine.getByText("Submit to the office").click();
     await mine.getByLabel("Final proposed solution").fill("A light sensor inside the meter box raises an alarm.");
@@ -166,7 +156,7 @@ test("industry briefs, alumni pairings and a consented collaboration from phone 
     await sharing.getByLabel("About which participant").selectOption({ label: "Asha Sen" });
     await sharing.getByLabel("Describe exactly what you shared").fill("Name and department for the pilot roster.");
     await sharing.getByRole("button", { name: "Check and record" }).click();
-    await settled(sharing.getByText("Disclosure recorded in the log."));
+    await expect(sharing.getByText("Disclosure recorded in the log.")).toBeVisible();
 
     await signIn(page, "student");
     await page.goto(careers("student"));
@@ -181,7 +171,7 @@ test("industry briefs, alumni pairings and a consented collaboration from phone 
     for (const { id } of rows) {
       const collabsOf = "SELECT id FROM industry_collaboration WHERE institution_id=$1 AND partner_id=$2";
       const challengesOf = "SELECT id FROM industry_challenge WHERE institution_id=$1 AND partner_id=$2";
-      await db.query(`DELETE FROM collaboration_share WHERE institution_id=$1 AND collaboration_id IN (${collabsOf})`, [f.institution, id]);
+      await db.query(`DELETE FROM industry_collaboration_share WHERE institution_id=$1 AND collaboration_id IN (${collabsOf})`, [f.institution, id]);
       await db.query(`DELETE FROM collaboration_participant WHERE institution_id=$1 AND collaboration_id IN (${collabsOf})`, [f.institution, id]);
       await db.query("DELETE FROM industry_collaboration WHERE institution_id=$1 AND partner_id=$2", [f.institution, id]);
       await db.query(`DELETE FROM challenge_proposal_member WHERE institution_id=$1 AND challenge_id IN (${challengesOf})`, [f.institution, id]);

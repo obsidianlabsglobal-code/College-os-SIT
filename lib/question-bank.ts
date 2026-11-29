@@ -98,3 +98,22 @@ export async function composeAssessment(scope: Scope, raw: unknown) {
   return createAssignment(scope, { offering: input.offering, title: input.title, description, deadline: input.deadline,
     marks: chosen.reduce((sum, q) => sum + q!.marks, 0), file: null, outcomes: [...new Set(chosen.flatMap(q => own(q!).map(o => o.id)))] });
 }
+
+export type LadderQuestion = { id: string; department_id: string; topic: string; version: number; prompt: string; marks: number };
+/**
+ * Invention lab (INV-004): current versions of bank questions released for use. Faculty see what bankQuestions shows them
+ * (their own and their departments' shared questions); a head of department sees the shared questions of departments
+ * they head; the office and principal see every shared question. Authors are not returned.
+ */
+export async function bankLadderQuestions(scope: Scope) {
+  if (!["faculty", "hod", "admin", "principal"].includes(scope.role)) return [];
+  return (await db.query<LadderQuestion>(`SELECT q.id,q.department_id,q.topic,v.version,v.prompt,v.marks FROM bank_question q
+    JOIN LATERAL (SELECT version,prompt,marks FROM bank_question_version x WHERE (x.institution_id,x.question_id)=(q.institution_id,q.id) ORDER BY version DESC LIMIT 1) v ON true
+    JOIN membership me ON me.institution_id=q.institution_id AND me.account_id=$2 AND me.role=$3 AND me.ended_at IS NULL
+    WHERE q.institution_id=$1 AND (
+      ($3='faculty' AND q.department_id IN (${teachesIn}) AND (q.owner_id=$2 OR q.visibility='department'))
+      OR ($3='hod' AND q.visibility='department' AND q.department_id=me.department_id)
+      OR ($3 IN ('admin','principal') AND q.visibility='department'))
+    GROUP BY q.id,q.department_id,q.topic,v.version,v.prompt,v.marks
+    ORDER BY q.department_id,q.topic,v.marks,q.id`, [scope.institution, scope.account, scope.role])).rows;
+}

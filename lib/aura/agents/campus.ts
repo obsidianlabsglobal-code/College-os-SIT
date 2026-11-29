@@ -119,7 +119,7 @@ export const laboratoryResource = defineAgent<LabInput>({
   input: labInput,
   fields: [
     { name: "date", label: "Date", type: "date", required: true },
-    { name: "minutes", label: "Length in minutes", type: "number", required: true, min: 15, max: 600, placeholder: "60" },
+    { name: "minutes", label: "Length in minutes", type: "number", required: true, min: 15, max: 600, placeholder: "60", example: "60" },
     { name: "purpose", label: "Purpose", type: "text", required: true, max: 300, hint: "Shown to the office with the request." },
     { name: "capacity", label: "Seats needed", type: "number", min: 1, max: 100000 },
     { name: "room", label: "Only this room or lab", type: "select",

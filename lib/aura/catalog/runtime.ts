@@ -135,10 +135,10 @@ export async function runAgent(scope: Scope, key: string, raw: unknown, deps: Ca
 type RunRow = {
   id: string; agent: string; agent_version: number; mode: string; state: string; input: Record<string, unknown>;
   preview: AgentPreview | null; draft: AgentDraft | null; tool_calls: number; model_calls: number; entity_id: string | null;
-  result_href: string | null; created_at: Date; expires_at: Date; decided_at: Date | null; fresh: boolean; tools: string[];
+  result_href: string | null; result_message: string | null; created_at: Date; expires_at: Date; decided_at: Date | null; fresh: boolean; tools: string[];
 };
 
-const runColumns = `r.id,r.agent,r.agent_version,r.mode,r.state,r.input,r.preview,r.draft,r.tool_calls,r.model_calls,r.entity_id,r.result_href,
+const runColumns = `r.id,r.agent,r.agent_version,r.mode,r.state,r.input,r.preview,r.draft,r.tool_calls,r.model_calls,r.entity_id,r.result_href,r.result_message,
   r.created_at,r.expires_at,r.decided_at,clock_timestamp() < r.expires_at AS fresh,
   ARRAY(SELECT c.tool FROM aura_agent_tool_call c WHERE (c.institution_id,c.run_id)=(r.institution_id,r.id) ORDER BY c.sequence) AS tools`;
 const ownRun = `(r.institution_id,r.actor_id,r.actor_role)=($1,$2,$3)
@@ -181,7 +181,7 @@ export async function decideAgentRun(scope: Scope, id: string, decision: "confir
     if (!run) throw unavailable();
     const agent = catalog.find(item => item.id === run.agent);
     if (!agent || !(agent.roles as readonly string[]).includes(scope.role)) throw unavailable();
-    if (run.state === "confirmed" && decision === "confirmed") return { replay: { entity: run.entity_id!, href: run.result_href! } };
+    if (run.state === "confirmed" && decision === "confirmed") return { replay: { entity: run.entity_id!, href: run.result_href!, message: run.result_message ?? "Saved." } };
     if (run.state === "confirming") throw new WorkflowError("This draft is already being saved. Refresh to see the result.");
     if (run.state !== "awaiting_confirmation" || !run.draft) throw new WorkflowError("This preview is no longer waiting for a decision.");
     if (decision === "cancelled") {
@@ -207,9 +207,53 @@ export async function decideAgentRun(scope: Scope, id: string, decision: "confir
     throw error;
   }
   await transaction(async client => {
-    await client.query(`UPDATE aura_agent_run SET state='confirmed',entity_id=$3,result_href=$4,decided_at=clock_timestamp()
-      WHERE (institution_id,id)=($1,$2) AND state='confirming'`, [scope.institution, runId, saved.entity, saved.href]);
+    await client.query(`UPDATE aura_agent_run SET state='confirmed',entity_id=$3,result_href=$4,result_message=$5,decided_at=clock_timestamp()
+      WHERE (institution_id,id)=($1,$2) AND state='confirming'`, [scope.institution, runId, saved.entity, saved.href, saved.message.trim().slice(0, 300) || null]);
     await audit(client, scope, runId, "aura.agent_draft_confirmed", undefined, undefined);
   });
   return { entity: saved.entity, href: saved.href, message: saved.message };
+}
+
+// INV-015: AURA catalog runs measured for the office and the principal. Counts and durations only: never who ran an
+// agent, what they asked or what a preview held. `sequences` lists, for each run of drafts by one person in one role
+// with gaps of at most `gap` minutes, the ordered outcomes of those drafts (no person, no time, no content).
+const runWindow = z.object({ from: z.iso.date(), to: z.iso.date(), gap: z.number().int().min(5).max(240) }).strict()
+  .refine(w => w.from <= w.to && (Date.parse(w.to) - Date.parse(w.from)) / 86400000 <= 366, "Choose a period of at most one year.");
+export type AgentRunSummary = {
+  totals: { runs: number; answered: number; drafts: number; confirmed: number; cancelled: number; expired: number; waiting: number; confirming: number;
+    confirmed_unrecorded: number; tool_calls: number; tool_rows: number; max_tool_calls: number; median_tool_calls: number | null;
+    over_limit: number; model_calls: number };
+  agents: { agent: string; runs: number; drafts: number; confirmed: number; cancelled: number; expired: number }[];
+  sequences: string[][];
+};
+export async function agentRunSummary(scope: Scope, raw: unknown): Promise<AgentRunSummary | null> {
+  if (scope.role !== "admin" && scope.role !== "principal") return null;
+  const window = runWindow.parse(raw);
+  const args = [scope.institution, scope.account, scope.role, window.from, window.to];
+  const runs = `WITH win AS (SELECT ($4::date)::timestamp AT TIME ZONE i.timezone AS lo,($5::date+1)::timestamp AT TIME ZONE i.timezone AS hi
+      FROM institution i WHERE i.id=$1 AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3
+        AND m.role IN ('admin','principal') AND m.ended_at IS NULL)),
+    run AS (SELECT r.*,CASE WHEN r.state='awaiting_confirmation' AND r.expires_at <= clock_timestamp() THEN 'expired'
+        WHEN r.state='awaiting_confirmation' THEN 'waiting' ELSE r.state END AS outcome
+      FROM aura_agent_run r,win WHERE r.institution_id=$1 AND r.created_at >= win.lo AND r.created_at < win.hi)`;
+  const outcomes = `count(*) FILTER (WHERE draft IS NOT NULL)::int AS drafts,count(*) FILTER (WHERE outcome='confirmed')::int AS confirmed,
+    count(*) FILTER (WHERE outcome='cancelled')::int AS cancelled,count(*) FILTER (WHERE outcome='expired')::int AS expired`;
+  const [totals, agents, sequences] = await Promise.all([
+    db.query<AgentRunSummary["totals"]>(`${runs} SELECT count(*)::int AS runs,count(*) FILTER (WHERE outcome='answered')::int AS answered,${outcomes},
+        count(*) FILTER (WHERE outcome='waiting')::int AS waiting,count(*) FILTER (WHERE outcome='confirming')::int AS confirming,
+        count(*) FILTER (WHERE outcome='confirmed' AND (entity_id IS NULL OR result_href IS NULL))::int AS confirmed_unrecorded,
+        coalesce(sum(tool_calls),0)::int AS tool_calls,
+        (SELECT count(*)::int FROM aura_agent_tool_call c JOIN run x ON (x.institution_id,x.id)=(c.institution_id,c.run_id)) AS tool_rows,
+        coalesce(max(tool_calls),0)::int AS max_tool_calls,
+        round((percentile_cont(0.5) WITHIN GROUP (ORDER BY tool_calls))::numeric,1)::float8 AS median_tool_calls,
+        count(*) FILTER (WHERE tool_calls > $6)::int AS over_limit,coalesce(sum(model_calls),0)::int AS model_calls FROM run`, [...args, catalogLimits.maxToolCalls]),
+    db.query<AgentRunSummary["agents"][number]>(`${runs} SELECT agent,count(*)::int AS runs,${outcomes} FROM run GROUP BY agent ORDER BY agent`, args),
+    db.query<{ outcomes: string[] }>(`${runs}, drafted AS (SELECT id,actor_id,actor_role,created_at,outcome,
+          CASE WHEN created_at - lag(created_at) OVER (PARTITION BY actor_id,actor_role ORDER BY created_at,id) <= make_interval(mins=>$6::int)
+            THEN 0 ELSE 1 END AS starts
+        FROM run WHERE draft IS NOT NULL),
+      numbered AS (SELECT *,sum(starts) OVER (PARTITION BY actor_id,actor_role ORDER BY created_at,id ROWS UNBOUNDED PRECEDING) AS chain FROM drafted)
+      SELECT array_agg(outcome ORDER BY created_at,id) AS outcomes FROM numbered GROUP BY actor_id,actor_role,chain
+      ORDER BY min(created_at) LIMIT 1000`, [...args, window.gap])]);
+  return { totals: totals.rows[0], agents: agents.rows, sequences: sequences.rows.map(row => row.outcomes) };
 }

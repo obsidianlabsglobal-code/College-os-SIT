@@ -293,3 +293,103 @@ export async function departmentResourceDemand(scope: Scope, days: number) {
     HAVING count(*) FILTER (WHERE u.demand IN ('department','planned')) > 0
     ORDER BY 6 DESC,7 DESC,r.name LIMIT 50`, [scope.institution, scope.account, days])).rows;
 }
+
+// INV-007 / INV-008 / INV-009: how records move through the college's workflows (service requests, letters, the case
+// engine's kinds, attendance corrections), measured from their own timestamps. Counts, rates and durations only: never
+// names, ids or text. Office and principal see the whole institution; a head of department sees only their department's
+// cases and the attendance corrections of their department's courses. Medians are withheld for groups under three records.
+export type FlowWorkflow = "request" | "letter" | "office_case" | "department_case" | "transport_case" | "correction";
+const flowWindow = z.object({ from: z.iso.date(), to: z.iso.date(), split: z.iso.date().optional() }).strict()
+  .refine(w => w.from <= w.to, "The end date must be on or after the start date.")
+  .refine(w => (Date.parse(w.to) - Date.parse(w.from)) / 86400000 <= 366, "Choose a period of at most one year.")
+  .refine(w => !w.split || (w.split > w.from && w.split <= w.to), "The change date must fall inside the period.");
+const hours = (expression: string) => `extract(epoch FROM ${expression})/3600`;
+const median = (expression: string) =>
+  `CASE WHEN count(${expression}) >= 3 THEN round((percentile_cont(0.5) WITHIN GROUP (ORDER BY ${expression}))::numeric,1)::float8 END`;
+const officeCase = `('grievance','facility','representation','letter','safety')`, transportCase = `('transport_incident','lost_and_found')`;
+const flowRecords = `WITH me AS (SELECT m.role,m.department_id FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3
+    AND m.role IN ('admin','principal','hod') AND m.ended_at IS NULL LIMIT 1),
+  win AS (SELECT ($4::date)::timestamp AT TIME ZONE i.timezone AS lo,($5::date+1)::timestamp AT TIME ZONE i.timezone AS hi,
+    ($6::date)::timestamp AT TIME ZONE i.timezone AS cut FROM institution i WHERE i.id=$1),
+  rec AS (
+    SELECT 'request'::text AS workflow,r.id,'Students'::text AS requester,'Office'::text AS router,'Office'::text AS decider,
+      r.created_at,r.assigned_at AS acted_at,r.closed_at,r.status AS state,(r.outcome IS NOT NULL) AS evidenced,0 AS reopened,
+      EXISTS (SELECT 1 FROM service_request p WHERE p.institution_id=r.institution_id AND p.student_id=r.student_id AND p.id<>r.id
+        AND p.status='declined' AND p.closed_at <= r.created_at AND p.closed_at > r.created_at-interval '14 days') AS resubmitted,
+      NULL::uuid AS department_id
+    FROM service_request r WHERE r.institution_id=$1
+    UNION ALL
+    SELECT CASE WHEN k.kind='letter' THEN 'letter' WHEN k.kind IN ('support','department','integrity') THEN 'department_case'
+        WHEN k.kind IN ${transportCase} THEN 'transport_case' ELSE 'office_case' END,k.id,
+      CASE WHEN k.kind='support' THEN 'Department staff'
+        WHEN EXISTS (SELECT 1 FROM membership s WHERE s.institution_id=k.institution_id AND s.account_id=k.opened_by AND s.role='student') THEN 'Students' ELSE 'Staff' END,
+      CASE WHEN k.kind IN ${transportCase} THEN 'Transport office' WHEN k.kind IN ${officeCase} THEN 'Office' ELSE 'Head of department' END,
+      CASE WHEN k.kind IN ${transportCase} THEN 'Transport office' WHEN k.kind IN ${officeCase} THEN 'Office'
+        WHEN EXISTS (SELECT 1 FROM membership h WHERE h.institution_id=k.institution_id AND h.account_id=k.assigned_to AND h.role='hod'
+          AND h.department_id=k.department_id) THEN 'Head of department' ELSE 'Faculty' END,
+      k.created_at,k.assigned_at,k.closed_at,k.state,(k.outcome IS NOT NULL),k.reopened,
+      EXISTS (SELECT 1 FROM case_record p WHERE p.institution_id=k.institution_id AND p.kind=k.kind AND p.opened_by=k.opened_by AND p.id<>k.id
+        AND p.state='declined' AND p.closed_at <= k.created_at AND p.closed_at > k.created_at-interval '14 days'),
+      k.department_id
+    FROM case_record k WHERE k.institution_id=$1
+    UNION ALL
+    SELECT 'correction',a.id,'Students','Faculty',NULL,a.created_at,a.decided_at,a.decided_at,a.status,(a.decision_reason IS NOT NULL),0,
+      EXISTS (SELECT 1 FROM attendance_correction p WHERE (p.institution_id,p.session_id,p.student_id)=(a.institution_id,a.session_id,a.student_id)
+        AND p.id<>a.id AND p.status='declined' AND p.decided_at <= a.created_at AND p.decided_at > a.created_at-interval '14 days'),
+      c.department_id
+    FROM attendance_correction a JOIN class_session s ON (s.institution_id,s.id)=(a.institution_id,a.session_id)
+    JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+    WHERE a.institution_id=$1),
+  scoped AS (SELECT rec.*,CASE WHEN rec.created_at < win.cut THEN 'before' ELSE 'after' END AS period,
+      (SELECT count(*)::int FROM audit_event e JOIN job j ON (j.institution_id,j.event_id)=(e.institution_id,e.id) AND j.status='succeeded'
+        WHERE e.institution_id=$1 AND e.entity_id=rec.id) AS automated
+    FROM rec,win,me WHERE rec.created_at >= win.lo AND rec.created_at < win.hi
+      AND (me.role<>'hod' OR (rec.department_id=me.department_id AND rec.workflow IN ('department_case','correction'))))`;
+const flowArgs = (scope: Scope, raw: unknown) => {
+  const window = flowWindow.parse(raw);
+  const after = new Date(Date.parse(window.to) + 86400000).toISOString().slice(0, 10);
+  return [scope.institution, scope.account, scope.role, window.from, window.to, window.split ?? after];
+};
+const flowRoles = (scope: Scope) => scope.role === "admin" || scope.role === "principal" || scope.role === "hod";
+
+export type FlowRow = { workflow: FlowWorkflow | "all"; period: "before" | "after"; submitted: number; acted: number; closed: number; resolved: number;
+  declined: number; reopened: number; resubmitted: number; unevidenced: number; first_action_hours: number | null; close_hours: number | null;
+  manual_steps: number; automated_steps: number };
+/** Per workflow and period (before or after an optional change date), plus an "all" row per period. */
+export async function workflowFlow(scope: Scope, raw: unknown): Promise<FlowRow[]> {
+  if (!flowRoles(scope)) return [];
+  const first = hours("coalesce(acted_at,closed_at)-created_at"), close = hours("closed_at-created_at");
+  return (await db.query<FlowRow>(`${flowRecords}
+    SELECT coalesce(workflow,'all') AS workflow,period,count(*)::int AS submitted,count(coalesce(acted_at,closed_at))::int AS acted,
+      count(closed_at)::int AS closed,count(*) FILTER (WHERE state IN ('resolved','accepted'))::int AS resolved,
+      count(*) FILTER (WHERE state='declined')::int AS declined,count(*) FILTER (WHERE reopened>0)::int AS reopened,
+      count(*) FILTER (WHERE resubmitted)::int AS resubmitted,count(*) FILTER (WHERE closed_at IS NOT NULL AND NOT evidenced)::int AS unevidenced,
+      ${median(first)} AS first_action_hours,${median(close)} AS close_hours,
+      sum(1+(acted_at IS NOT NULL AND workflow<>'correction')::int+(closed_at IS NOT NULL)::int)::int AS manual_steps,
+      sum(automated)::int AS automated_steps
+    FROM scoped GROUP BY GROUPING SETS ((workflow,period),(period)) ORDER BY 1,2`, flowArgs(scope, raw))).rows;
+}
+
+export type FlowEdge = { workflow: FlowWorkflow; from_unit: string; to_unit: string; step: "first action" | "decision"; records: number; waiting: number;
+  median_hours: number | null; closed_hours: number; open_hours: number };
+export type FlowTotal = { workflow: FlowWorkflow; closed: number; open: number; closed_hours: number; open_hours: number };
+/** Which unit's step waits on which, with the waiting time attributed to each edge from the records' own timestamps. */
+export async function workflowDependencies(scope: Scope, raw: unknown): Promise<{ edges: FlowEdge[]; totals: FlowTotal[] } | null> {
+  if (!flowRoles(scope)) return null;
+  const args = flowArgs(scope, raw);
+  const sum = (expression: string, filter = "true") => `round((coalesce(sum(${hours(expression)}) FILTER (WHERE ${filter}),0))::numeric,1)::float8`;
+  const [edges, totals] = await Promise.all([
+    db.query<FlowEdge>(`${flowRecords}, edge AS (
+        SELECT workflow,requester AS from_unit,router AS to_unit,'first action' AS step,created_at AS start_at,coalesce(acted_at,closed_at) AS end_at FROM scoped
+        UNION ALL
+        SELECT workflow,router,decider,'decision',acted_at,closed_at FROM scoped WHERE decider IS NOT NULL AND acted_at IS NOT NULL)
+      SELECT workflow,from_unit,to_unit,step,count(*)::int AS records,count(*) FILTER (WHERE end_at IS NULL)::int AS waiting,
+        ${median(hours("end_at-start_at"))} AS median_hours,${sum("end_at-start_at", "end_at IS NOT NULL")} AS closed_hours,
+        ${sum("clock_timestamp()-start_at", "end_at IS NULL")} AS open_hours
+      FROM edge GROUP BY 1,2,3,4 ORDER BY 1,2,3,4`, args),
+    db.query<FlowTotal>(`${flowRecords}
+      SELECT workflow,count(closed_at)::int AS closed,count(*) FILTER (WHERE closed_at IS NULL)::int AS open,
+        ${sum("closed_at-created_at", "closed_at IS NOT NULL")} AS closed_hours,${sum("clock_timestamp()-created_at", "closed_at IS NULL")} AS open_hours
+      FROM scoped GROUP BY workflow ORDER BY workflow`, args)]);
+  return { edges: edges.rows.sort((a, b) => b.closed_hours + b.open_hours - (a.closed_hours + a.open_hours)), totals: totals.rows };
+}

@@ -17,17 +17,19 @@ async function open(browser: Browser, baseURL: string | undefined, alias: string
   await page.goto(`/ventures?institution=${f.institution}&role=${role}`);
   return page;
 }
-// Each form keeps its own "Saved." status, so wait on the status of the form that holds the button.
+// Each form keeps its own "Saved." status, so wait on the status of the form that holds the button. A step that moves
+// the record on (start a review, record a decision, file) removes its own form; then the state the later steps check is
+// the result, and an error would have kept the form on the page with its message.
 const form = (scope: Locator, button: string) => scope.locator("form").filter({ has: scope.page().getByRole("button", { name: button, exact: true }) });
 async function save(scope: Locator, button: string, confirm?: string) {
   const target = form(scope, button);
   await target.getByRole("button", { name: button, exact: true }).click();
   if (confirm) await scope.page().getByRole("dialog").getByRole("button", { name: confirm, exact: true }).click();
-  // A form that changes the record's state can leave the page with its message; then the form being gone is the signal,
-  // and the state checks that follow in each test confirm what was saved.
   await expect(async () => {
-    expect((await target.count()) === 0 || (await target.getByRole("status").textContent()) === "Saved.").toBe(true);
-  }).toPass({ timeout: 8000 });
+    if (await target.count() === 0) return;
+    await expect(target.getByRole("alert")).toHaveCount(0, { timeout: 250 });
+    await expect(target.getByRole("status")).toHaveText("Saved.", { timeout: 250 });
+  }).toPass({ timeout: 8_000 });
 }
 async function noOverflow(page: Page) {
   for (const width of [390, 1366]) {
@@ -56,7 +58,7 @@ test("founders record a private idea, apply for incubation, and an inventor file
     await create.getByLabel("Summary").fill("A fictional low-cost soil sensor.");
     await create.getByRole("button", { name: "Save idea privately" }).click();
     const card = ideas.getByRole("article", { name: title });
-    await expect(card.getByText("Private to the founders").first()).toBeVisible();
+    await expect(card.getByText("Private to the founders", { exact: true })).toBeVisible();
     await expect(card.getByRole("list", { name: "Still needed" })).toBeVisible();
     await card.getByText("Edit the idea and ownership declaration").click();
     await card.getByLabel("Were college labs, equipment or other college resources used?").selectOption("no");
@@ -100,7 +102,7 @@ test("founders record a private idea, apply for incubation, and an inventor file
     await save(cell, "Start review");
     await admin.reload();
     await cell.getByText("Record a decision").click();
-    await cell.getByRole("combobox", { name: /^Decision/ }).selectOption("accepted");
+    await cell.locator("select[name=decision]").selectOption("accepted");
     await cell.getByLabel("Reason", { exact: true }).fill("Clear need and a tested prototype.");
     await save(cell, "Record decision", "Record");
     await admin.reload();
@@ -143,7 +145,7 @@ test("founders record a private idea, apply for incubation, and an inventor file
     await principal.reload();
     const review = principal.getByRole("region", { name: "Invention disclosures to review" }).getByRole("article", { name: invention });
     await review.getByText("Record assessment and decision").click();
-    await review.getByRole("combobox", { name: /^Decision/ }).selectOption("protect");
+    await review.locator("select[name=decision]").selectOption("protect");
     await review.getByLabel("Assessment").fill("The tuning method appears novel.");
     await save(review, "Record decision", "Record");
     await student.reload();

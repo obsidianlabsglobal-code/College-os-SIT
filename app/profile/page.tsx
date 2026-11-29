@@ -56,6 +56,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         {own && e.source !== "contribution" && <ActionForm action={planningAction} context={current} operation={e.included ? "portfolio-remove" : "portfolio-add"} label={e.included ? "Remove" : "Include"} secondary>
           <input type="hidden" name="source" value={e.source} /><input type="hidden" name="id" value={e.source_id} /></ActionForm>}
       </div></li>)}</ul> : <p>{own ? "No verified records yet." : "Nothing shared yet."}</p>}
+      {own && <p className="meta"><Link href={`/passport?${query}`}>Share verified records outside the college with an achievement passport</Link></p>}
     </section>
   </Chrome>;
 }

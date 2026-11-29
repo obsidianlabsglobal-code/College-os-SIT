@@ -1,21 +1,9 @@
 // Exercises PL-001, PL-002 and PL-003 in Chromium (course tutor and guided questions pages). Not run on the build computer.
 import "../scripts/environment";
-import { expect, test, type Page, type Locator } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
-
-// A form that changes a record's state can leave the page with its confirmation. Wait for the request to finish, then accept
-// the confirmation or, if its form has gone, the absence of any error; later steps check the saved state itself.
-async function settled(message: Locator) {
-  const page = message.page();
-  await page.waitForLoadState("networkidle");
-  await expect(async () => {
-    if (await message.isVisible()) return;
-    const errors = (await page.locator("p.error, [role=alert]").allTextContents()).map(text => text.trim()).filter(text => text && !/^NEXUS/.test(text));
-    expect(errors, "no error is shown").toEqual([]);
-  }).toPass({ timeout: 8000 });
-}
 
 async function signIn(page: Page, alias: string) {
   await page.setExtraHTTPHeaders({ "x-forwarded-for": `198.18.${Math.floor(Math.random() * 250) + 1}.${Math.floor(Math.random() * 250) + 1}` });
@@ -56,7 +44,7 @@ test("a student asks about course materials, reads the teacher's explanation and
     const query = `institution=${f.institution}&role=student`;
     await page.goto(`/aura?${query}`);
     await page.getByRole("link", { name: "Course tutor" }).click();
-    await page.getByRole("textbox", { name: "Question", exact: true }).fill("What happens with a null pointer?");
+    await page.getByLabel("Question", { exact: true }).fill("What happens with a null pointer?");
     await page.getByRole("button", { name: "Search my materials" }).click();
     const answer = page.getByRole("region", { name: "Passages that answer your question" }).or(page.locator("#answer"));
     await expect(answer.getByText("dereferencing it crashes the program")).toBeVisible();
@@ -64,7 +52,7 @@ test("a student asks about course materials, reads the teacher's explanation and
     await expect(answer.getByText("No AI model approved")).toBeVisible();
     await noOverflow(page, info, "tutor-answer");
     await answer.getByRole("button", { name: "Keep this question" }).click();
-    await settled(answer.getByText("Kept in your questions."));
+    await expect(answer.getByText("Kept in your questions.")).toBeVisible();
     await page.reload();
     await expect(page.getByRole("region", { name: "Your kept questions" }).getByText("What happens with a null pointer?")).toBeVisible();
 
@@ -107,10 +95,10 @@ test("a teacher writes a draft explanation and publishes it from a laptop", asyn
     await page.getByLabel("Concept", { exact: true }).last().fill(concept);
     await page.getByLabel("Explanation", { exact: true }).last().fill("Plain words about the concept.");
     await page.getByRole("button", { name: "Save draft explanation" }).click();
-    await settled(page.getByText("Draft explanation saved."));
+    await expect(page.getByText("Draft explanation saved.")).toBeVisible();
     await page.reload();
     await page.getByRole("button", { name: `Publish ${concept}` }).click();
-    await expect(page.getByText("Published", { exact: true }).first()).toBeVisible();  // the publish button leaves with its message
+    await expect(page.getByText("Explanation published to the course.")).toBeVisible();
     await noOverflow(page, info, "tutor-teacher");
   } finally {
     await db.query("DELETE FROM concept_note_source WHERE institution_id=$1 AND note_id IN (SELECT id FROM concept_note WHERE institution_id=$1 AND concept=$2)", [f.institution, concept]);

@@ -7,6 +7,7 @@ import { decideAgentAction, runAgentAction } from "../../../actions/aura-agents"
 import { agentRun, agentRuns, findAgent } from "../../../../lib/aura/catalog/runtime";
 import type { AgentField, FieldOption } from "../../../../lib/aura/catalog/types";
 import { account, scope, workspaceQuery } from "../../../../lib/scope";
+import { DoneNotice } from "../../../done-notice";
 
 const states: Record<string, string> = { answered: "Answered", awaiting_confirmation: "Waiting for your confirmation", confirming: "Saving",
   confirmed: "Saved", cancelled: "Discarded" };
@@ -21,7 +22,7 @@ function Field({ field, options, value }: { field: AgentField; options: FieldOpt
   return <label>{field.label}
     {field.kind === "select" ? <select {...common}>{!field.required && <option value="">Any</option>}{options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
       : field.kind === "textarea" ? <textarea {...common} maxLength={field.max ?? 1000} />
-      : <input {...common} type={field.kind === "number" ? "number" : field.kind === "date" ? "date" : "text"} maxLength={field.kind === "text" ? field.max ?? 200 : undefined} />}
+      : <input {...common} type={field.kind === "number" ? "number" : field.kind === "date" ? "date" : field.kind === "datetime" ? "datetime-local" : "text"} maxLength={field.kind === "text" ? field.max ?? 200 : undefined} />}
     {field.help && <span className="meta">{field.help}</span>}
   </label>;
 }
@@ -55,6 +56,7 @@ export default async function AgentPage({ params, searchParams }: { params: Prom
         <h2 id="result-title">Result</h2>
         <p><span className="tag">{states[run.state] ?? run.state}</span> <span className="meta">Checked {time(run.created_at)} · {run.tool_calls} record lookups · {run.model_calls ? `${run.model_calls} AI model call` : "No AI model used"}</span></p>
         {run.preview ? <p className="work-count">{run.preview.summary}</p> : <p>This result is older than 30 minutes, so its records are no longer shown. Run the agent again for current records.</p>}
+        <DoneNotice done={search.done} messages={{ confirmed: run.state === "confirmed" ? run.result_message ?? "Saved." : "", cancelled: run.state === "cancelled" ? "Draft discarded. Nothing was saved." : "" }} />
         {run.state === "confirmed" && run.result_href && <p><Link className="button secondary" href={link(run.result_href, query)}>Open what was saved</Link></p>}
       </div>
       {run.preview?.needsModel && <div className="panel"><p><span className="tag tag-attention">Needs an approved AI model</span></p><p>{run.preview.needsModel}</p></div>}
@@ -76,7 +78,7 @@ export default async function AgentPage({ params, searchParams }: { params: Prom
         <p className="meta">{run.draft.target}. Nothing is saved until you confirm.</p>
         <ActionForm action={decideAgentAction} context={context} operation="confirm" label="Confirm and save"
           confirmation={`Save this ${run.draft.label.toLowerCase()}? ${run.draft.target}.`} confirmationTitle="Save this draft" confirmationLabel="Save">
-          <input type="hidden" name="run" value={run.id} />
+          <input type="hidden" name="run" value={run.id} /><input type="hidden" name="agent" value={agent.key} />
           {Object.entries(run.draft.fields).map(([name, value]) => run.draft!.fixed?.[name] !== undefined
             ? <p key={name}><strong>{run.draft!.fieldLabels?.[name] ?? name}:</strong> {run.draft!.fixed[name]}</p>
             : typeof value === "string"
@@ -84,7 +86,7 @@ export default async function AgentPage({ params, searchParams }: { params: Prom
             : <p key={name}><strong>{run.draft!.fieldLabels?.[name] ?? name}:</strong> {String(value ?? "None")}</p>)}
         </ActionForm>
         <ActionForm action={decideAgentAction} context={context} operation="cancel" label="Discard draft" secondary>
-          <input type="hidden" name="run" value={run.id} />
+          <input type="hidden" name="run" value={run.id} /><input type="hidden" name="agent" value={agent.key} />
         </ActionForm>
       </div>}
     </section>}

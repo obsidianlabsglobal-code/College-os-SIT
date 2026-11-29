@@ -1,7 +1,10 @@
 import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
+import { mentoringLink } from "./mentor-discovery";
+import { attainedDepartments, attainedWords, courseDepartments, labReaderAllowed, linkCountsQuery, mentions, toLinkCounts, type LinkCounts } from "./outcomes";
 import type { Scope } from "./scope";
+import { interestWords } from "./student-life";
 
 const project = z.uuid();
 const input = z.discriminatedUnion("operation", [
@@ -175,4 +178,32 @@ export async function researchInviteInbox(scope:Scope) {
       ORDER BY i.created_at DESC,p.id LIMIT 50`,key),
   ]);
   return {enabled:!!enabled.rowCount,invitations:inbox.rows};
+}
+
+// ---- INV-001 / INV-014: aggregate research links for opted-in students (counts only) ----
+/** Per opted-in student and approved project with a team or a published opening (current lead): keyword (profile interests in
+ * the public opening or team title), graph (the lead teaches the student's course, or the project's department is one where the
+ * student attained an outcome), chain (the lead mentors the student: assigned mentor or accepted contact), directory (listed to
+ * the student today: an open opening or open team in a department of their courses), relevant (shared outcome department or
+ * outcome word) and verified (current team member). For an active admin or principal, or the department's head. */
+export async function researchLinks(scope: Scope, students: string[], department: string | null = null): Promise<LinkCounts | null> {
+  if (!(await labReaderAllowed(scope, department))) return null;
+  const visible = "coalesce(o.public_title||' '||o.public_summary,'')||' '||coalesce(t.title,'')";
+  const { rows: [row] } = await db.query(linkCountsQuery(`SELECT s.student,p.id,
+      ${mentions(interestWords("s.student"), visible)} AS keyword,
+      (EXISTS (SELECT 1 FROM roster tf JOIN roster ts ON (ts.institution_id,ts.offering_id)=(tf.institution_id,tf.offering_id)
+          WHERE tf.institution_id=$1 AND tf.account_id=p.lead_id AND tf.role='faculty' AND tf.ended_at IS NULL
+            AND ts.account_id=s.student AND ts.role='student' AND ts.ended_at IS NULL)
+        OR p.department_id IN (${attainedDepartments("s.student")})) AS graph,
+      ${mentoringLink("p.lead_id", "s.student")} AS chain,
+      (p.department_id IN (${courseDepartments("s.student")}) AND ((o.project_id IS NOT NULL AND o.withdrawn_at IS NULL
+        AND o.deadline >= (clock_timestamp() AT TIME ZONE i.timezone)::date) OR (t.project_id IS NOT NULL AND t.closed_at IS NULL))) AS directory,
+      (p.department_id IN (${attainedDepartments("s.student")}) OR ${mentions(attainedWords("s.student"), visible)}) AS relevant,
+      EXISTS (SELECT 1 FROM research_team_member vm WHERE vm.institution_id=$1 AND vm.project_id=p.id AND vm.student_id=s.student AND vm.ended_at IS NULL) AS verified
+    FROM students s CROSS JOIN research_project p JOIN institution i ON i.id=p.institution_id
+    LEFT JOIN research_team t ON (t.institution_id,t.project_id)=(p.institution_id,p.id)
+    LEFT JOIN research_opening o ON (o.institution_id,o.project_id)=(p.institution_id,p.id)
+    WHERE p.institution_id=$1 AND p.state='approved' AND (t.project_id IS NOT NULL OR o.project_id IS NOT NULL)
+      AND EXISTS (${active("p.lead_id", "'faculty'")})`), [scope.institution, scope.account, scope.role, department, students]);
+  return toLinkCounts(row);
 }

@@ -38,21 +38,23 @@ export async function runAgentAction(_state: ActionState, form: FormData): Promi
 export async function decideAgentAction(_state: ActionState, form: FormData): Promise<ActionState> {
   const actor = await scope(form.get("institution"), form.get("role"));
   const operation = form.get("operation");
-  let message: string;
+  let run: string, done: "confirmed" | "cancelled";
   try {
-    const run = z.uuid().parse(form.get("run"));
+    run = z.uuid().parse(form.get("run"));
     if (operation === "confirm") {
       const edits = Object.fromEntries([...form].filter(([name, value]) => /^draft\.[A-Za-z][A-Za-z0-9]*$/.test(name) && typeof value === "string")
         .map(([name, value]) => [name.slice(6), String(value)]));
-      const saved = await decideAgentRun(actor, run, "confirmed", edits);
-      message = saved && "message" in saved ? String(saved.message) : "Saved.";
+      await decideAgentRun(actor, run, "confirmed", edits);
+      done = "confirmed";
     } else if (operation === "cancel") {
       await decideAgentRun(actor, run, "cancelled");
-      message = "Draft discarded. Nothing was saved.";
+      done = "cancelled";
     } else return { error: "This AURA operation is unavailable." };
   } catch (error) {
     return failure(error, "Check the draft before saving.");
   }
   revalidatePath("/aura/agents", "layout");
-  return { message };
+  // The draft form disappears once the run is decided, so the result is shown by the page, not the form.
+  const key = String(form.get("agent") ?? "");
+  redirect(`/aura/agents/${encodeURIComponent(/^[a-z0-9-]{3,60}$/.test(key) ? key : "")}?${workspaceQuery(actor)}&run=${run}&done=${done}#result`);
 }

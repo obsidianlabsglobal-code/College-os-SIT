@@ -128,7 +128,7 @@ export function changeCollaboration(scope: Scope, raw: unknown) {
       if (row.missing) throw new WorkflowError("Every member of this proposal must consent to take part before it is shared.");
       proposal = input.proposal;
     } else if (input.student || input.proposal) throw new WorkflowError("A project summary cannot name a student or a proposal.");
-    const { rows: [share] } = await client.query<{ id: string }>(`INSERT INTO collaboration_share (institution_id,collaboration_id,kind,student_id,proposal_id,summary,shared_by)
+    const { rows: [share] } = await client.query<{ id: string }>(`INSERT INTO industry_collaboration_share (institution_id,collaboration_id,kind,student_id,proposal_id,summary,shared_by)
       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`, [...key, input.kind, student, proposal, input.summary, account]);
     await audit(client, scope, share.id, `collaboration.shared_${input.kind}`, undefined, student ?? undefined);
     return share.id;
@@ -142,7 +142,7 @@ export type Collaboration = { id: string; partner: string; partner_id: string; t
 
 const shareRows = (filter: string) => `COALESCE((SELECT json_agg(json_build_object('id',s.id,'kind',s.kind,'summary',s.summary,
     'about',COALESCE(su.name,sp.title),'shared_by',sb.name,'shared_at',to_char(s.shared_at AT TIME ZONE i.timezone,'YYYY-MM-DD HH24:MI')) ORDER BY s.shared_at DESC,s.id)
-  FROM collaboration_share s JOIN "user" sb ON sb.id=s.shared_by LEFT JOIN "user" su ON su.id=s.student_id
+  FROM industry_collaboration_share s JOIN "user" sb ON sb.id=s.shared_by LEFT JOIN "user" su ON su.id=s.student_id
   LEFT JOIN challenge_proposal sp ON (sp.institution_id,sp.id)=(s.institution_id,s.proposal_id)
   WHERE s.institution_id=c.institution_id AND s.collaboration_id=c.id ${filter}),'[]'::json)`;
 
