@@ -19,6 +19,7 @@ Branch `claude/student-affairs` (local; not pushed). Migrations 190–193.
 ## Test results (observed)
 - Per-row suites run twice on the dev database: cie 4/4, concepts 2/2, indicators 3/3, timetable-scenario 2/2, resource-use 3/3; neighbouring suites exams-improvement 5/5, outcomes + quizzes 4/4, cases 5/5.
 - Fresh-database CI after SA-019 (3c87254): migrate ×2, seed, lint, typecheck, build passed; node 357/357.
+- Fresh-database CI after all five rows (4642bd0): migrate ×2, seed, lint, typecheck, build passed; node 365/365.
 - Playwright e2e files were written and typecheck but were not run (no Chromium in this sandbox).
 
 ## Skipped rows
