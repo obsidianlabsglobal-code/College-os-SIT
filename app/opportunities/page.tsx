@@ -39,6 +39,9 @@ export default async function Directory({searchParams}:{searchParams:Promise<Rec
           {courseProviders.map(provider=><option key={provider} value={provider}>{courseProviderLabel[provider]}</option>)}
         </select></label>
         <label>Eligibility and requirements<textarea name="eligibility" maxLength={1500} required/></label>
+        <label>Minimum team size (hackathons)<input name="teamMin" type="number" min={1} max={50} /></label>
+        <label>Maximum team size (hackathons)<input name="teamMax" type="number" min={1} max={50} /></label>
+        <label>Funding terms (fellowships)<textarea name="funding" maxLength={400} /></label>
         <label>Only for students taking a course in<select name="department" defaultValue=""><option value="">Any department</option>{departments.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
         <label>Official source URL<input type="url" name="source" maxLength={2048} required/></label>
         <label>Last application day ({zone})<input type="date" name="deadline" required/></label>
@@ -58,6 +61,8 @@ export default async function Directory({searchParams}:{searchParams:Promise<Rec
       {!rows.length && <p>No listings match this page.</p>}
       <div className="record-cards listing-grid">{rows.map(row=><article key={row.id} className="listing-card stack">
         <p className="row spread"><span className="meta">{row.course_provider ? `Course · ${courseProviderLabel[row.course_provider]}` : row.kind} · {row.sponsor}</span><span className="tag">{row.status}</span></p><h3>{row.title}</h3><p className="prose-text">{row.course_provider && <strong>Prerequisites: </strong>}{row.eligibility}</p>
+        {row.kind==="hackathon" && <p>{row.team_min===null ? "Team size: check the official rules." : `Team size: ${row.team_min}–${row.team_max} people.`}</p>}
+        {row.kind==="fellowship" && <p><strong>Funding:</strong> {row.funding_terms ?? "Check the official listing for funding terms."}</p>}
         <p>Apply by {row.deadline} · {zone}</p>
         <p className="meta">Source checked {date.format(row.verified_at)}</p>
         <a href={row.source_url} rel="noreferrer">Official source · {new URL(row.source_url).hostname}</a>

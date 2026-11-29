@@ -12,10 +12,11 @@ const unavailable = () => new WorkflowError("This action is unavailable.");
 const open = `l.withdrawn_at IS NULL AND l.deadline >= (now() AT TIME ZONE i.timezone)::date`;
 
 export type Application = { listing_id: string; title: string; kind: string; sponsor: string; deadline: string; state: string; statement: string;
-  outcome_note: string | null; open: boolean; eligible: boolean; department: string | null };
+  outcome_note: string | null; open: boolean; eligible: boolean; department: string | null;
+  team_min:number|null; team_max:number|null; declared_team_size:number|null };
 export async function myApplications(scope: Scope) {
   if (scope.role !== "student") return [];
-  return (await db.query<Application>(`SELECT a.listing_id,l.title,l.kind,l.sponsor,to_char(l.deadline,'YYYY-MM-DD') AS deadline,a.state,a.statement,a.outcome_note,
+  return (await db.query<Application>(`SELECT a.listing_id,l.title,l.kind,l.sponsor,to_char(l.deadline,'YYYY-MM-DD') AS deadline,a.state,a.statement,a.outcome_note,l.team_min,l.team_max,a.declared_team_size,
       (${open}) AS open,${listingEligible("l", "$2")} AS eligible,d.name AS department
     FROM opportunity_application a JOIN opportunity_listing l ON (l.institution_id,l.id)=(a.institution_id,a.listing_id)
     JOIN institution i ON i.id=l.institution_id LEFT JOIN department d ON (d.institution_id,d.id)=(l.institution_id,l.department_id)
@@ -25,6 +26,7 @@ export async function myApplications(scope: Scope) {
 
 /** CR-010: whether the student meets a listing's structured requirement, and what to correct if not. */
 export async function eligibility(scope: Scope, listing: string) {
+  if (scope.role !== "student") return null;
   const { rows: [row] } = await db.query<{ eligible: boolean; department: string | null }>(`SELECT ${listingEligible("l", "$2")} AS eligible,d.name AS department
     FROM opportunity_listing l LEFT JOIN department d ON (d.institution_id,d.id)=(l.institution_id,l.department_id) WHERE l.institution_id=$1 AND l.id=$3`,
   [scope.institution, scope.account, listing]);
@@ -48,23 +50,29 @@ export function trackListing(scope: Scope, id: unknown) {
   });
 }
 
-const draftInput = z.object({ listing: z.uuid(), statement: z.string().trim().max(3000), submit: z.boolean() });
+const draftInput = z.object({ listing: z.uuid(), statement: z.string().trim().max(3000), submit: z.boolean(), teamSize:z.coerce.number().int().min(1).max(50).optional() });
 /** CR-015 / CR-016: save the draft statement; submitting needs eligibility, an open listing and a statement. */
 export function saveApplication(scope: Scope, raw: unknown) {
   const input = draftInput.parse(raw);
   if (scope.role !== "student") throw unavailable();
   return transaction(async client => {
-    const { rows: [a] } = await client.query<{ state: string; open: boolean; eligible: boolean }>(`SELECT a.state,(${open}) AS open,${listingEligible("l", "$3")} AS eligible
+    if (!(await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL FOR SHARE",
+      [scope.institution,scope.account])).rowCount) throw unavailable();
+    const { rows: [a] } = await client.query<{ state: string; open: boolean; eligible: boolean; team_min:number|null; team_max:number|null }>(`SELECT a.state,(${open}) AS open,${listingEligible("l", "$3")} AS eligible,l.team_min,l.team_max
       FROM opportunity_application a JOIN opportunity_listing l ON (l.institution_id,l.id)=(a.institution_id,a.listing_id) JOIN institution i ON i.id=l.institution_id
       WHERE a.institution_id=$1 AND a.listing_id=$2 AND a.student_id=$3 FOR UPDATE OF a`, [scope.institution, input.listing, scope.account]);
     if (!a || a.state !== "saved") throw new WorkflowError("Only a saved application can be edited.");
     if (input.submit) {
       if (!a.open) throw new WorkflowError("The deadline has passed or the listing was withdrawn.");
       if (!a.eligible) throw new WorkflowError("You do not meet this listing's requirement.");
+      if (a.team_min !== null && a.team_max !== null &&
+          (input.teamSize === undefined || input.teamSize < a.team_min || input.teamSize > a.team_max))
+        throw new WorkflowError(`This hackathon needs a team of ${a.team_min}–${a.team_max} people. Check your declared team size.`);
       if (!input.statement) throw new WorkflowError("Write a statement before submitting.");
     }
-    await client.query(`UPDATE opportunity_application SET statement=$4,state=$5,submitted_at=CASE WHEN $5='submitted' THEN clock_timestamp() END,updated_at=clock_timestamp()
-      WHERE institution_id=$1 AND listing_id=$2 AND student_id=$3`, [scope.institution, input.listing, scope.account, input.statement, input.submit ? "submitted" : "saved"]);
+    await client.query(`UPDATE opportunity_application SET statement=$4,state=$5,submitted_at=CASE WHEN $5='submitted' THEN clock_timestamp() END,updated_at=clock_timestamp(),declared_team_size=$6
+      WHERE institution_id=$1 AND listing_id=$2 AND student_id=$3`, [scope.institution,input.listing,scope.account,input.statement,
+      input.submit ? "submitted" : "saved",a.team_min===null ? null : input.teamSize??null]);
     await audit(client, scope, input.listing, input.submit ? "application.submitted" : "application.drafted");
   });
 }

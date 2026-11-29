@@ -31,14 +31,18 @@ export default async function Careers({ searchParams }: { searchParams: Promise<
       {mine.length ? <ul className="items">{mine.map(a => <li key={a.listing_id}><article aria-label={a.title} className="stack">
         <div className="row spread"><h3>{a.title}</h3><span className="tag">{stateLabel[a.state]}</span></div>
         <p className="meta">{a.kind} · {a.sponsor} · Apply by {a.deadline}{a.department ? ` · ${a.department} students` : ""}</p>
+        {a.team_min!==null && <p className="meta">Team requirement: {a.team_min}–{a.team_max} people.
+          {a.declared_team_size ? ` You declared ${a.declared_team_size}.` : " No team size declared yet."} Verify the rules with the organizer.</p>}
         {!a.eligible && <p className="meta">You do not meet this listing’s requirement: it needs a current {a.department} course. Ask the office if your enrolment is missing.</p>}
         {a.outcome_note && <p><strong>Office note:</strong> {a.outcome_note}</p>}
         {a.state === "saved" && <ActionForm action={careersAction} context={current} operation="draft" label="Save draft" secondary>
           <input type="hidden" name="listing" value={a.listing_id} />
+          {a.team_min!==null && <label>Declared team size<input name="teamSize" type="number" min={1} max={50} defaultValue={a.declared_team_size??""} /></label>}
           <label>Statement<textarea name="statement" maxLength={3000} defaultValue={a.statement} /></label></ActionForm>}
         {a.state === "saved" && a.open && a.eligible && <details><summary>Mark as submitted</summary>
           <ActionForm action={careersAction} context={current} operation="submit" label="Submit application">
             <input type="hidden" name="listing" value={a.listing_id} />
+            {a.team_min!==null && <label>Confirm team size<input name="teamSize" type="number" required min={1} max={50} defaultValue={a.declared_team_size??""} /></label>}
             <label>Final statement<textarea name="statement" required maxLength={3000} defaultValue={a.statement} /></label></ActionForm></details>}
         {a.state !== "saved" && a.statement && <p className="meta" style={{ whiteSpace: "pre-wrap" }}>{a.statement}</p>}
         {["saved", "submitted", "shortlisted"].includes(a.state) && <ActionForm action={careersAction} context={current} operation="withdraw" label="Withdraw" secondary>
