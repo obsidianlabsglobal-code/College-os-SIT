@@ -217,7 +217,7 @@ export const clubProposal = defineAgent<ProposalInput>({
     };
   },
   write: {
-    action: "draft_club_proposal", label: "Save club proposal draft", domainService: "changeClub",
+    action: "draft_club_proposal", label: "Save club proposal draft", domainService: "changeClub", resultHref: ref => `/clubverse/${ref}`,
     effect: "Saves one private club proposal draft in your name; submitting it and the college's recognition decision stay with people.",
     async run(scope, input) {
       const ref = await changeClub(scope, { operation: "draft", name: input.name, purpose: input.purpose, rules: proposalRules(input),
@@ -297,7 +297,7 @@ export const clubAdministration = defineAgent<AdminInput>({
     };
   },
   write: {
-    action: "save_club_task", label: "Save club task", domainService: "addClubTask",
+    action: "save_club_task", label: "Save club task", domainService: "addClubTask", resultHref: (_ref, input) => `/clubverse/${input.club}`,
     effect: "Adds one task with this owner and due date to the club's task list; the owner decides when it is done.",
     async run(scope, input, preview) {
       const [view, tasks] = await Promise.all([clubView(scope, input.club), clubTasks(scope, input.club)]);
@@ -378,7 +378,7 @@ export const eventPlanning = defineAgent<PlanInput>({
     return preview;
   },
   write: {
-    action: "save_event_draft", label: "Save private event draft", domainService: "saveEventDraft",
+    action: "save_event_draft", label: "Save private event draft", domainService: "saveEventDraft", resultHref: (ref, input) => `/clubverse/${input.club}#event-${ref}`,
     effect: "Saves one private event draft with the reviewed text; approval, venue booking and publication stay with the organizer and the college.",
     async run(scope, input, preview) {
       const ref = await changeClub(scope, { operation: "event-draft", club: input.club, title: input.title, location: input.location,

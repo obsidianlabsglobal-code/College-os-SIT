@@ -303,7 +303,7 @@ export const examinationPlanning = defineAgent({
     };
   },
   write: {
-    action: "draft_exam_sitting", label: "Save as draft sitting", domainService: "draftExam",
+    action: "draft_exam_sitting", label: "Save as draft sitting", domainService: "draftExam", resultHref: () => "/exams",
     effect: "Saves this sitting as a draft with the proposed room and chief invigilator; checking clashes again and publishing it stay with the exam cell.",
     async run(scope, input, preview) {
       const plan = planSitting(await readExamFacts(input, directReads(scope)), input);
@@ -556,7 +556,7 @@ export const workflowDesign = defineAgent({
     };
   },
   write: {
-    action: "draft_workflow_policy", label: "Save as draft policy", domainService: "draftPolicy",
+    action: "draft_workflow_policy", label: "Save as draft policy", domainService: "draftPolicy", resultHref: () => "/policies",
     effect: "Saves this workflow as a draft policy version; the principal decides whether to approve it, and nothing changes until then.",
     async run(scope, input) {
       const design = designWorkflow(input);

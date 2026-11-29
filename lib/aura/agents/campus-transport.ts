@@ -530,7 +530,7 @@ export const maintenanceCoordinationAgent = defineAgent<z.infer<typeof maintenan
     };
   },
   write: {
-    action: "maintenance_request", label: "Save as open maintenance record",
+    action: "maintenance_request", label: "Save as open maintenance record", resultHref: () => "/transport",
     effect: "Saves one open maintenance record for this bus in the transport office's history; inspecting, repairing and clearing the bus stay with transport staff.",
     domainService: "changeMaintenance",
     async run(scope, input, preview) {

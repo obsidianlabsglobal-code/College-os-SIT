@@ -60,7 +60,7 @@ function inputFields(agent: SourceAgent, input: Record<string, string | number |
 
 function draftOf(agent: SourceAgent, input: Record<string, string | number | boolean>, preview: SourcePreview): AgentDraft {
   const write = agent.write!;
-  const noun = write.label.replace(/^(save|submit|create|record|prepare|add|open|start|keep)\s+(it\s+)?(as\s+)?(a\s+|an\s+|the\s+)?/i, "").replace(/^draft\s+/i, "");
+  const noun = write.label.replace(/^(save|send|submit|create|record|prepare|add|open|start|keep)\s+(it\s+)?(as\s+)?(a\s+|an\s+|the\s+)?/i, "").replace(/^draft\s+/i, "");
   const labels = Object.fromEntries(agent.fields.map(field => [field.name, field.label]));
   return {
     label: noun.charAt(0).toUpperCase() + noun.slice(1), target: write.effect.replace(/\.\s*$/, ""),

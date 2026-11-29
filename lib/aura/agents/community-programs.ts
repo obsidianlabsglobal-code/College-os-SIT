@@ -776,7 +776,7 @@ export const crossClubCollaboration = defineAgent({
     };
   },
   write: {
-    action: "save_shared_event_draft", label: "Save as private event draft",
+    action: "save_shared_event_draft", label: "Save as private event draft", resultHref: (ref, input) => `/clubverse/${String(input.club)}#event-${ref}`,
     effect: "Saves one private event draft in your club with this proposal; agreeing with the partner club, approval and publishing stay with people.",
     domainService: "changeClub (event draft)",
     async run(scope, input, preview) {

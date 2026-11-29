@@ -113,7 +113,7 @@ export const documentPreparation = defineAgent({
     };
   },
   write: {
-    action: "draft_certificate", label: "Save as draft certificate", domainService: "draftCertificate",
+    action: "draft_certificate", label: "Save as draft certificate", domainService: "draftCertificate", resultHref: () => "/certificates",
     effect: "Saves one draft certificate built from the student's current records; checking, issuing and any revocation stay with the office.",
     async run(scope, input, preview) {
       const now = await certificatePreview(scope, { student: input.student, kind: input.kind });
@@ -320,7 +320,7 @@ export const requestRouting = defineAgent({
     };
   },
   write: {
-    action: "assign_item", label: "Save assignment to this person", domainService: "assignRequest / assignCase",
+    action: "assign_item", label: "Save assignment to this person", domainService: "assignRequest / assignCase", resultHref: () => "/requests",
     effect: "Assigns the one chosen request or case to the named office staff member; it can be reassigned later, and resolving or declining it stays with that person.",
     async run(scope, input, preview) {
       const data = await loadQueue(scope);

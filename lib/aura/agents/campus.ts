@@ -167,7 +167,7 @@ export const laboratoryResource = defineAgent<LabInput>({
     });
   },
   write: {
-    action: "room_request", label: "Send as room request",
+    action: "room_request", label: "Send as room request", resultHref: () => "/facilities",
     effect: "Saves one room or lab request for the slot shown; the office still approves or declines it, and nothing is booked before that.",
     domainService: "requestBooking",
     async run(scope, input, preview) {
