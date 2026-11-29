@@ -7,6 +7,7 @@ import { studentAssignmentSummaries, pendingStudentAssignments, assignments } fr
 import { evaluationTotals } from "../faculty";
 import { notices, requests } from "../connected";
 import { clubs } from "../club-views";
+import { eventPlanner } from "./registry";
 import type { Scope } from "../scope";
 
 // The typed catalog of what AURA can actually do. Every entry wraps an existing role- and tenant-scoped domain
@@ -177,7 +178,7 @@ export const capabilities = definitions.map(tool=>({
   input:tool.risk==="read" ? none : eventInput.strict(),
   output:tool.risk==="read" ? readOutput : z.uuid(),
   approval:tool.risk==="read" ? "none" : "owner confirmation before saving private event draft",
-  modelCallsForToolExecution:0,rateLimits:admissionLimits,sqlStatementTimeoutMs:5000,
+  modelCallsForToolExecution:0,rateLimits:tool.risk==="read" ? admissionLimits : {...admissionLimits,...eventPlanner.limits},sqlStatementTimeoutMs:5000,
   verification:tool.risk==="read" ? "Return current domain records and source links" : "Return committed draft ID",
 }));
 export const capabilityNames = capabilities.map(item => item.name) as [CapabilityName, ...CapabilityName[]];

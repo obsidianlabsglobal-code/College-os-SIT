@@ -497,14 +497,14 @@ Authenticated user and accountable tool owners. Route task from session → scop
 | ID | Capability | Functional workflow or acceptance outcome | Status | Evidence |
 | --- | --- | --- | --- | --- |
 | AI-001 | Agent gateway | Resolve user, tenant, active role and current club grant per tool. | Tested | A |
-| AI-002 | Agent registry | Declare planner and read tool versions, scopes, domain services, limits and confirmation boundaries. | Implemented | A; lib/aura/capabilities.ts |
+| AI-002 | Agent registry | Declare planner and read tool versions, scopes, domain services, limits and confirmation boundaries. | Tested | A; lib/aura/capabilities.ts, lib/aura/registry.ts; tests/aura-registry-limits.test.ts |
 | AI-003 | Typed tool contracts | Validate event planning contracts and scoped read results, including timetable and pending work. | Tested | A; tests/aura-runtime.test.ts and tests/academic-day.e2e.ts |
 | AI-004 | Provider interface | Invoke a deterministic provider behind a bounded interface. | Tested | A |
 | AI-005 | Model-powered event suggestions | Generate grounded, editable suggestions with approved model, evaluation and spend caps. | In development | Structured event proposals exercised with a test provider. Live pilot pending. See AURA_ARCHITECTURE.md |
 | AI-006 | Agent activity center | Inspect own event plan states, tools and saved draft references. | Tested | A |
 | AI-007 | Explicit approvals | Confirm or cancel an expiring owned proposal and recheck grants. | Tested | A |
 | AI-008 | Execution evidence | Return one private persisted draft on replay-safe confirmation. | Tested | A |
-| AI-009 | Rate limits | Bound preview admission by account and institution. | Implemented | A |
+| AI-009 | Rate limits | Bound preview admission by account and institution. | Tested (event previews 20 per account and 200 per institution per rolling hour; requests 20 per account and 300 per institution) | A; lib/aura/registry.ts limits, lib/aura/tasks.ts, lib/aura/assistant.ts; tests/aura-registry-limits.test.ts |
 | AI-010 | Cost management | Reserve and reconcile provider usage and spend per institution and feature. | In development | Tutor reservations and token estimates tested with injected transport. Billing reconciliation pending. See AURA_ARCHITECTURE.md |
 | AI-011 | Context and knowledge | Retrieve only approved versions with document-level access and citations. | Tested (approved policy versions by audience, quoted with version citations; keyword matching, no model) | lib/aura/ask.ts, app/aura/ask; tests/ask-aura.test.ts, tests/ask-aura.e2e.ts |
 | AI-012 | Agent orchestration | Bound planning and dependent tools with failure handling. | Proposed | F |

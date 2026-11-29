@@ -30,7 +30,7 @@ export async function prepareEventPlan(scope: Scope, raw: unknown, request?:stri
       `SELECT count(*)::int AS total,count(*) FILTER (WHERE actor_id=$2)::int AS personal
        FROM aura_task WHERE institution_id=$1 AND created_at > clock_timestamp()-interval '1 hour'`,[scope.institution,scope.account],
     );
-    if (budget.total >= 200 || budget.personal >= 20) throw new WorkflowError("The event planning limit has been reached for this hour.");
+    if (budget.total >= eventPlanner.limits.institutionPerHour || budget.personal >= eventPlanner.limits.actorPerHour) throw new WorkflowError("The event planning limit has been reached for this hour.");
     const started = performance.now();
     const plan = eventPlanner.output.parse(await eventPlanner.provider.prepare(input,AbortSignal.timeout(eventPlanner.timeoutMs)));
     if (plan.club !== input.club) throw unavailable();
