@@ -1212,3 +1212,10 @@ Request to integration: this tested merge is pushed to claude/aura-catalog-b-isn
 - **GitHub CI at 15a42cc (Chromium, 119 tests): 97 passed, 9 failed, 13 skipped.** Left: the shared agent journey for student, faculty and HOD (aura-b agents offered choices that were then refused, and one example missing), course tutor, industry, research records and ventures locators, leadership (an exam-planning test left a section that sorted first on the HOD board), and faculty-communities (aura-a: the peer does not see "Released as version 1" after reload).
 - **aura-b fixes at e31c762:** refused choices are no longer offered (audiences that include the organizer, clubs the caller leads, fixtures only for the sports office or a coach; event agents list clubs with upcoming events first), examples for budget items, locator fixes, ventures' save step accepts a form a successful step removes, and the exam-planning test removes its section. A node emulation of the shared journey (each role, each aura-b agent, the values the journey fills) now prepares every offered agent without an error. Fresh local run at e31c762: all steps passed, 353/353.
 - **GitHub CI at 9a2097c (Chromium, 119 tests): 104 passed, 2 failed, 13 skipped.** Left: ventures (the Decision label also matched the confirmation dialog's title; fixed by selecting the field by name, e2e-only change, lint and typecheck passed) and faculty-communities (aura-a's: the peer does not see "Released as version 1" after reload).
+
+## 2026-11-29 — aura-b: administration and AURA platform rows
+
+Base: claude/aura-catalog-b-isn9ws at bcc96d3 (audit 544a8af plus the tested merge of the CI fix, aura-a and aura-b). Migrations 230–239 (220–228 are already used by aura-b's careers and learning rows). Rows claimed by cc (AD-008, AD-014, AD-015, AD-033, AI-002, AI-009, AI-012, AI-013, AI-016, AI-019, AI-020) and Dot's AD-034 are left alone.
+Claimed by aura-b: AD-013, AD-027, AD-028, AD-030
+Claimed by aura-b: AD-005, AD-016, AD-019, AD-025, AD-026
+Claimed by aura-b: AI-010, AI-011, AI-015, AI-017, AI-018, AI-005
