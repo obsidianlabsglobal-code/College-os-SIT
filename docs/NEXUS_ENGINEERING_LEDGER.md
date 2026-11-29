@@ -1187,3 +1187,19 @@ Request to integration: test-merge claude/aura-catalog-b-isn9ws at its head and 
 - **Observed:** fresh local PostgreSQL in CI order at f409744: migrate ×2 + seed, lint, typecheck and build passed; 335/335 PostgreSQL and unit tests. Migration 229 unused.
 - **Not run:** Chromium (download blocked here). tests/research-records.e2e.ts, tests/research-grants.e2e.ts, tests/learning-tools.e2e.ts, tests/course-tutor.e2e.ts and tests/credential-verification.e2e.ts are written without `// covers:` and have not run; the new pages /research/[id], /learning/concepts, /learning/hub, /learning/suggestions, /learning/recovery, /aura/tutor, /aura/studio and /certificates/verification have only been typechecked, linted and built.
 Request to integration: test-merge claude/aura-catalog-b-isn9ws at its head and run the Chromium phases, including the five e2e files above, plain-language.e2e.ts and layout-sweep.e2e.ts.
+
+## 2026-11-29 — Integrated by builder 2 while Claude Code paused
+
+Integrated by builder 2 while Claude Code paused. Base: audit/nexus-engineering-audit at bc3c56d. One normal merge commit per branch, each followed by a full fresh-database run in CI order (migrate ×2, seed, lint, typecheck, build, PostgreSQL and unit tests). cc/* branches were not touched.
+
+1. **claude/ci-fix-ff0512 at 392dc9e** (timetable pill wraps at 320 px; width check names overflowing elements): merged as ac9f792, no conflicts. Run: all steps passed, 217/217.
+2. **claude/aura-catalog-a-8qzyw1 at 06e247d** (catalog student, faculty and department agents; innovation lab INV-001..015; FC-022, 023, 024, 029; e2e locator fix): merged as 6b44da8. Only conflict: this ledger, both sides kept. Run: all steps passed, 276/276.
+3. **claude/aura-catalog-b-isn9ws** (office, leadership, community and campus agents; CR-021..027, 034..037; PL-001..003, 009, 010, 012, 013, 016): merged as 25e065e.
+   - Conflicts resolved: app/growth/page.tsx (kept the faculty collaboration links and the ventures link; collaboration links hidden from admin and principal, since /collaboration is for faculty and HOD only), lib/outcomes.ts (kept both additions), matrix and test-run (regenerated below), ledger (both kept).
+   - The first run stopped at migrate: db/203 (faculty collaboration) and db/212 (industry collaboration) both created `collaboration_share`. db/212 had never been integrated, so on claude/aura-catalog-b-isn9ws (96e4b02) its table became `industry_collaboration_share`; no test was changed beyond the table name. Merged again as cf3c634.
+   - Run at cf3c634: all steps passed, 353/353.
+- **Left out:** nothing.
+- **Matrix at cf3c634:** 229 functionally tested, 141 partially implemented, 93 missing, 8 implemented but unverified, 13 blocked (484 rows).
+- **Not run here:** Chromium (download blocked in this sandbox). Browser entries in docs/evidence/test-run.json are carried from earlier commits and marked `carried_from`; they are not results for cf3c634. The last GitHub browser run on aura-a (4ee7a3b) had 6 failures, which 06e247d addresses; GitHub's run on this merge is the real check.
+- **Overlap to review:** PL-013 learning recovery (db/225) and INV-003 learning recovery experiment (db/200) are separate features with similar names; both stay.
+Request to integration: this tested merge is pushed to claude/aura-catalog-b-isn9ws; audit/nexus-engineering-audit can be fast-forwarded to it once GitHub's browser run passes.

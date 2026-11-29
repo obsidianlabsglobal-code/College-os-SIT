@@ -1,7 +1,7 @@
 {
- "commit": "f409744cc053ad8b04d075b7ad8a8810876165e8",
+ "commit": "cf3c634e547ef5e0396114d83418585f889252a9",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-11-29T13:13:44+00:00",
+ "recorded_at": "2026-11-29T14:16:40+00:00",
  "environment": "local fresh PostgreSQL, fictional data; PostgreSQL and unit tests at this commit, browser results carried from e4fa8d4 (Chromium not available in this sandbox)",
  "browser_results_from": "e4fa8d4817b18b55374b1bf6b9f5e24e2a40af50",
  "files": {
@@ -271,6 +271,14 @@
    "passed": 5,
    "failed": 0
   },
+  "tests/faculty-collaboration.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/faculty-communities.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
   "tests/faculty.e2e.ts": {
    "passed": 3,
    "failed": 0,
@@ -327,6 +335,18 @@
   },
   "tests/industry-collaboration.test.ts": {
    "passed": 1,
+   "failed": 0
+  },
+  "tests/innovation-graphs.test.ts": {
+   "passed": 5,
+   "failed": 0
+  },
+  "tests/innovation-learning.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/innovation-operations.test.ts": {
+   "passed": 6,
    "failed": 0
   },
   "tests/install.e2e.ts": {
@@ -462,6 +482,10 @@
    "passed": 3,
    "failed": 0
   },
+  "tests/passport.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
   "tests/pilot-access.e2e.ts": {
    "passed": 1,
    "failed": 0,
@@ -507,6 +531,10 @@
    "passed": 1,
    "failed": 0,
    "carried_from": "e4fa8d4"
+  },
+  "tests/publications.test.ts": {
+   "passed": 2,
+   "failed": 0
   },
   "tests/push.test.ts": {
    "passed": 3,
