@@ -82,15 +82,69 @@ export async function changeDevelopmentPlan(scope: Scope, raw: unknown) {
   });
 }
 
-export type DevPlan = { id: string; faculty: string; department: string; title: string; target_on: string; hours: number; state: "planned" | "done" | "dropped" };
+// DH-016: the HOD nominates current teachers of one of their departments for a training activity, as plans on their behalf.
+const nominateInput = z.object({ department: z.uuid(), title: z.string().trim().min(1).max(160), target: z.iso.date(),
+  hours: z.coerce.number().positive().max(500), faculty: z.array(z.string().min(1).max(100)).min(1).max(60) });
+export function nominateTraining(scope: Scope, raw: unknown) {
+  const input = nominateInput.parse(raw);
+  if (scope.role !== "hod") throw unavailable();
+  const faculty = [...new Set(input.faculty)];
+  return transaction(async client => {
+    const { rowCount } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='hod' AND department_id=$3 AND ended_at IS NULL FOR SHARE",
+      [scope.institution, scope.account, input.department]);
+    if (!rowCount) throw unavailable();
+    const { rows } = await client.query<{ id: string; faculty_id: string }>(`INSERT INTO development_plan (institution_id,faculty_id,department_id,title,target_on,hours,nominated_by)
+      SELECT $1,f.id,$3,$4,$5,$6,$2 FROM unnest($7::text[]) AS f(id) JOIN institution i ON i.id=$1
+      WHERE $5::date > (clock_timestamp() AT TIME ZONE i.timezone)::date
+        AND EXISTS (SELECT 1 FROM roster r JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id)
+          JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+          JOIN membership m ON m.institution_id=r.institution_id AND m.account_id=r.account_id AND m.role='faculty' AND m.ended_at IS NULL
+          WHERE r.institution_id=$1 AND r.account_id=f.id AND r.role='faculty' AND r.ended_at IS NULL AND c.department_id=$3)
+      RETURNING id,faculty_id`, [scope.institution, scope.account, input.department, input.title, input.target, input.hours, faculty]);
+    if (rows.length !== faculty.length) throw new WorkflowError("Choose a future date and teachers who currently teach in this department.");
+    for (const row of rows) await audit(client, scope, row.id, "development.nominated", undefined, row.faculty_id);
+    return rows.map(r => r.id);
+  });
+}
+
+/** Teachers an HOD may nominate, per department they head. */
+export async function nominationChoices(scope: Scope) {
+  if (scope.role !== "hod") return [];
+  return (await db.query<{ department_id: string; department: string; id: string; name: string }>(`SELECT DISTINCT d.id AS department_id,d.name AS department,u.id,u.name
+    FROM membership h JOIN department d ON (d.institution_id,d.id)=(h.institution_id,h.department_id)
+    JOIN course c ON (c.institution_id,c.department_id)=(d.institution_id,d.id) JOIN offering o ON (o.institution_id,o.course_id)=(c.institution_id,c.id)
+    JOIN roster r ON (r.institution_id,r.offering_id)=(o.institution_id,o.id) AND r.role='faculty' AND r.ended_at IS NULL
+    JOIN membership m ON m.institution_id=r.institution_id AND m.account_id=r.account_id AND m.role='faculty' AND m.ended_at IS NULL
+    JOIN "user" u ON u.id=r.account_id
+    WHERE h.institution_id=$1 AND h.account_id=$2 AND h.role='hod' AND h.ended_at IS NULL ORDER BY d.name,u.name`, [scope.institution, scope.account])).rows;
+}
+
+export type Training = { title: string; department: string; target_on: string; nominated: number; planned: number; awaiting: number; verified: number;
+  returned: number; dropped: number };
+/** DH-016: each nominated training in the HOD's departments, with where its nominees are: planned, record awaiting verification, verified, returned, dropped. */
+export async function trainingCoordination(scope: Scope) {
+  if (scope.role !== "hod") return [];
+  return (await db.query<Training>(`SELECT p.title,d.name AS department,to_char(min(p.target_on),'YYYY-MM-DD') AS target_on,count(*)::int AS nominated,
+      count(*) FILTER (WHERE p.record_id IS NULL AND p.dropped_at IS NULL)::int AS planned,
+      count(*) FILTER (WHERE r.state='submitted')::int AS awaiting,count(*) FILTER (WHERE r.state='verified')::int AS verified,
+      count(*) FILTER (WHERE r.state='returned')::int AS returned,count(*) FILTER (WHERE p.dropped_at IS NOT NULL)::int AS dropped
+    FROM development_plan p JOIN department d ON (d.institution_id,d.id)=(p.institution_id,p.department_id)
+    LEFT JOIN development_record r ON (r.institution_id,r.id)=(p.institution_id,p.record_id)
+    WHERE p.institution_id=$1 AND p.nominated_by IS NOT NULL AND p.department_id IN (${hodDepartments})
+    GROUP BY p.department_id,d.name,p.title ORDER BY min(p.target_on),p.title LIMIT 100`, [scope.institution, scope.account])).rows;
+}
+
+export type DevPlan = { id: string; faculty: string; department: string; title: string; target_on: string; hours: number; state: "planned" | "done" | "dropped";
+  nominated_by: string | null };
 /** A teacher's own plans, or an HOD's department plans. */
 export async function developmentPlans(scope: Scope) {
   const where = scope.role === "faculty" ? "p.faculty_id=$2 AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='faculty' AND m.ended_at IS NULL)"
     : scope.role === "hod" ? `p.department_id IN (${hodDepartments})` : null;
   if (!where) return [];
   return (await db.query<DevPlan>(`SELECT p.id,u.name AS faculty,d.name AS department,p.title,to_char(p.target_on,'YYYY-MM-DD') AS target_on,p.hours::float8 AS hours,
-      CASE WHEN p.record_id IS NOT NULL THEN 'done' WHEN p.dropped_at IS NOT NULL THEN 'dropped' ELSE 'planned' END AS state
+      CASE WHEN p.record_id IS NOT NULL THEN 'done' WHEN p.dropped_at IS NOT NULL THEN 'dropped' ELSE 'planned' END AS state,nu.name AS nominated_by
     FROM development_plan p JOIN "user" u ON u.id=p.faculty_id JOIN department d ON (d.institution_id,d.id)=(p.institution_id,p.department_id)
+    LEFT JOIN "user" nu ON nu.id=p.nominated_by
     WHERE p.institution_id=$1 AND ${where} ORDER BY (p.record_id IS NULL AND p.dropped_at IS NULL) DESC,p.target_on LIMIT 200`, [scope.institution, scope.account])).rows;
 }
 
