@@ -140,10 +140,6 @@ Faculty need to organize teaching and evaluation by assigned offering. Select as
 | FC-019 | Faculty workload | Inspect teaching, assessment and mentoring commitments. | Tested | lib/department.ts facultyWorkload; tests/department.test.ts, tests/exams-improvement.test.ts, tests/leadership.e2e.ts |
 | FC-020 | Teaching resources | Organize authorized learning materials and versions. | Tested | db/021, lib/course-delivery.ts, app/courses/[id]; tests/course-delivery.test.ts, tests/course-delivery.e2e.ts |
 | FC-021 | Research support | Track research activity and relevant opportunities. | Tested (departmental project tracking, and opportunities the department head shares with its teachers, who note plans to apply; no external opportunity feeds) | db/026, lib/faculty-records.ts, app/growth; tests/growth-operations.test.ts, tests/growth-operations.e2e.ts; opportunities: db/109, lib/research-calls.ts, app/growth/research-calls.tsx; tests/research-calls.test.ts, tests/research-calls.e2e.ts |
-| FC-022 | Literature search | Find and cite accessible publications with provenance. | Proposed | F |
-| FC-023 | Faculty collaboration | Share selected work with approved collaborators. | Proposed | F |
-| FC-024 | Faculty communities | Collaborate in restricted groups and review draft releases. | Designed | S |
-| FC-021 | Research support | Track research activity and relevant opportunities. | Tested (departmental project tracking only; no opportunity discovery) | db/026, lib/faculty-records.ts, app/growth; tests/growth-operations.test.ts, tests/growth-operations.e2e.ts |
 | FC-022 | Literature search | Find and cite accessible publications with provenance. | Tested (department publication library with provenance, literal keyword, author and year search, IEEE and APA citations; searches only the college's own library, no external indexes; browser journey written, not yet run) | db/202, lib/publications.ts, app/publications; tests/publications.test.ts, tests/publications.e2e.ts |
 | FC-023 | Faculty collaboration | Share selected work with approved collaborators. | Tested (share a led research project, own course material or one bank question with a named colleague; head of department approves shares outside the item's department; revocable at once; browser journey written, not yet run) | db/203, lib/faculty-collaboration.ts, app/collaboration; tests/faculty-collaboration.test.ts, tests/faculty-collaboration.e2e.ts |
 | FC-024 | Faculty communities | Collaborate in restricted groups and review draft releases. | Tested (restricted groups by invitation, posts, draft revisions with review and owner release of immutable numbered versions; private attachments, abstract-only release and review-turnaround metrics not built; browser journey written, not yet run) | db/204, db/205, lib/faculty-communities.ts, app/communities; tests/faculty-communities.test.ts, tests/faculty-communities.e2e.ts |
@@ -451,13 +447,6 @@ Students, placement and research offices, opted-in mentors, approved alumni and 
 | CR-018 | Faculty research projects | Publish approved projects and scoped openings. | Tested | db/091, lib/research-openings.ts, tests/research-openings.test.ts, tests/research-openings.e2e.ts |
 | CR-019 | Student research teams | Form opt-in teams and manage role-specific access. | Tested | db/092, lib/research-teams.ts, tests/research-teams.test.ts, tests/research-teams.e2e.ts |
 | CR-020 | Laboratory access requests | Request facility access under safety and supervision rules. | Tested (students must name a current teacher as supervisor and the office decides; no safety-induction record) | lib/operations.ts, app/facilities; tests/campus-operations.test.ts, tests/campus-operations.e2e.ts |
-| CR-021 | Industry challenges | Receive approved problem briefs and propose solutions. | Proposed | F |
-| CR-022 | Startup ideas | Capture ideas and validate ownership and disclosure choices. | Proposed | F |
-| CR-023 | Incubation | Track applications, reviews and milestones. | Proposed | F |
-| CR-024 | Research milestones | Review authorized project and experiment outputs. | Proposed | F |
-| CR-025 | Credential verification | Check authorized evidence and issuer provenance. | Proposed | F |
-| CR-026 | Alumni collaboration | Coordinate approved alumni mentoring and projects. | Proposed | F |
-| CR-027 | Industry collaboration | Manage approved participation without disclosing protected records. | Proposed | F |
 | CR-028 | Certifications | Track learning credentials and verification status. | Tested (external credentials with manual office verification) | lib, app/careers; docs/evidence/careers-research-20261129 |
 | CR-029 | Project discovery | Find eligible projects, mentors and resources. | Tested (eligible projects with published mentor and room details) | lib, app/careers; docs/evidence/careers-research-20261129 |
 | CR-030 | Team formation | Invite opted-in collaborators and track membership. | Tested (opt-in research-team invitations) | lib, app/careers; docs/evidence/careers-research-20261129 |
@@ -468,9 +457,6 @@ Students, placement and research offices, opted-in mentors, approved alumni and 
 | CR-025 | Credential verification | Check authorized evidence and issuer provenance. | Tested | db/228, lib/credential-verification.ts, lib/certificates.ts, app/certificates, app/certificates/verification; tests/credential-verification.test.ts |
 | CR-026 | Alumni collaboration | Coordinate approved alumni mentoring and projects. | Tested | db/211, lib/alumni.ts, app/careers; tests/alumni.test.ts |
 | CR-027 | Industry collaboration | Manage approved participation without disclosing protected records. | Tested | db/212, lib/industry-collaboration.ts, app/careers; tests/industry-collaboration.test.ts |
-| CR-028 | Certifications | Track learning credentials and verification status. | Proposed | F |
-| CR-029 | Project discovery | Find eligible projects, mentors and resources. | Proposed | F |
-| CR-030 | Team formation | Invite opted-in collaborators and track membership. | Proposed | F |
 | CR-031 | Opportunity tracking | Save relevant opportunities and track decisions. | Tested | db/032, lib/careers.ts, lib/opportunities.ts, app/careers, app/opportunities; tests/careers.test.ts, tests/careers.e2e.ts |
 | CR-032 | Placement drives | Register eligible students and track authorized outcomes. | Tested | db/032, lib/careers.ts, lib/opportunities.ts, app/careers, app/opportunities; tests/careers.test.ts, tests/careers.e2e.ts |
 | CR-033 | Graduate outcomes | Aggregate verified outcomes with appropriate definitions. | Tested (office-recorded placement offers per department) | db/032, lib/careers.ts, lib/opportunities.ts, app/careers, app/opportunities; tests/careers.test.ts, tests/careers.e2e.ts |
