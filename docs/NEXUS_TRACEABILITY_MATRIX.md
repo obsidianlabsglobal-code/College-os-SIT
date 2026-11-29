@@ -11,11 +11,11 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | Class | Count |
 | --- | --- |
 | Functionally tested (local) | 245 |
-| Tested claim without linked evidence | 4 |
+| Tested claim without linked evidence | 5 |
 | Implemented but unverified | 6 |
 | Partially implemented | 143 |
 | Blocked by an actual dependency | 13 |
-| Missing | 83 |
+| Missing | 82 |
 | Hosted and verified | 0 |
 | User-validated | 0 |
 | **Total** | **494** |
@@ -39,7 +39,7 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | Smart Campus · transport operations | 4 | 0 | 0 | 4 | 0 | 12 |
 | Careers, research and opportunities | 21 | 0 | 0 | 16 | 0 | 10 |
 | Campus operations | 4 | 0 | 0 | 12 | 0 | 1 |
-| AURA · shared agent platform | 10 | 0 | 0 | 8 | 0 | 2 |
+| AURA · shared agent platform | 10 | 1 | 0 | 8 | 0 | 1 |
 | AURA catalog · student and personal | 7 | 0 | 0 | 8 | 0 | 0 |
 | AURA catalog · faculty | 6 | 0 | 0 | 6 | 0 | 0 |
 | AURA catalog · department | 5 | 0 | 0 | 4 | 0 | 0 |
@@ -448,7 +448,7 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | AI-012 | Agent orchestration | Tested (deterministic declared plans of up to five read tools with dependencies, step timeouts and skip-on-failure; no model planning) | Partially implemented | `tests/aura-orchestration.e2e.ts`, `tests/aura-orchestration.test.ts` | lib/aura/orchestrator.ts (plans, checkPlan, executePlan), lib/aura/router.ts (“Brief me”), lib/aura/assistant.ts (persists step metadata, re-reads records through current grants), app/aura/page.tsx. tests/aura-orchestration.test.ts, tests/aura-orchestration.e2e.ts |
 | AI-013 | Durable tasks and workers | Tested (database schedules claimed once per interval across workers, failed runs retry within five minutes; admins cancel waiting, running or failed jobs and the worker is fenced; no hosted worker) | Partially implemented | `tests/automation.test.ts`, `tests/worker-schedules.e2e.ts`, `tests/worker-schedules.test.ts` | db/016_automation.sql + lib/automation.ts + scripts/worker.ts: transactional enqueue, leased SKIP LOCKED claims, fencing, backoff, dead-letter, admin retry, pause. db/123_worker_schedules.sql + lib/schedules.ts: retention and scheduled access ends run from worker_schedule; cancellation of running jobs; Automation Centre lists schedules and waiting or running work. tests/automation.test.ts, tests/worker-schedules.test.ts, tests/worker-schedules.e2e.ts |
 | AI-014 | Agent execution logs | Tested | Functionally tested (local) | `tests/aura-runtime.test.ts`, `tests/aura.test.ts` | A |
-| AI-015 | Agent evaluation | Proposed | Missing | — | F |
+| AI-015 | Agent evaluation | Tested (deterministic harness with fixture agents and fixture models for all five dimensions, run through the real catalog runtime: citations must name supplied materials, hidden instructions change no reader or draft target, undeclared readers and over-limit reads stop the run, failing readers and malformed, oversized, uncited or failing model answers are refused in plain words with nothing saved, requests and words sent and received are counted per run and over-budget requests are never sent; runtime now stores failed runs, refusal reasons and model word counts. Real model groundedness and cost need an approved model, price and budget; no admin screen) | Tested claim without linked evidence | `tests/aura-evaluation.test.ts` (not passing) | lib/aura/evaluation.ts (evaluateAgents, standardSuite, adversarialModels), lib/aura/catalog/runtime.ts (prepareAgentRun, executeAgent, AgentRunFailure, model budget and refusal reasons), db/280_aura_run_evaluation.sql; tests/aura-evaluation.test.ts |
 | AI-016 | Authority levels L0–L4 | Tested | Functionally tested (local) | `tests/aura-authority.test.ts`, `tests/aura-orchestration.e2e.ts` | lib/aura/registry.ts (levels, allowance, human-only decisions for grades, credentials, money and permissions), lib/aura/capabilities.ts (each tool declares its level; lookup filters by allowance), lib/aura/router.ts (L4 requests refused before any tool or model), lib/aura/assistant.ts, lib/aura/tasks.ts; db/016_automation.sql keeps automation rules at L0–L3. tests/aura-authority.test.ts, tests/aura-runtime.test.ts |
 | AI-017 | Institutional Knowledge Assistant | Tested (local, no model) | Partially implemented | `tests/ask-aura.e2e.ts`, `tests/ask-aura.test.ts` | lib/aura/ask.ts, app/aura/ask; tests/ask-aura.test.ts, tests/ask-aura.e2e.ts |
 | AI-018 | Faculty Workflow Assistant | Proposed | Missing | — | F |
