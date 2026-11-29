@@ -1145,3 +1145,24 @@ Claimed by cc (helper d): AI-019 (tool and prompt versions pinned per AURA reque
 ### 2026-11-29 cc: SA-016 and FC-025 merged
 - Fresh-DB run at e4fa8d4: migrate x2, seed, lint, typecheck and build passed; node 217/217; Playwright 87 passed, 13 skipped; transport 2/2; tutor 1/1.
 - SA-016 exam registration and FC-025 development plans are now Tested. Matrix: 156 tested, 98 partial, 209 missing.
+Claimed by cc (helper a): SA-007 (scheme-specific attendance minimums)
+Claimed by cc (helper a): FC-008 (questions aligned to approved course outcomes)
+Claimed by cc (helper a): SA-009 (lab batch scheduling)
+Claimed by cc (helper a): FC-021 (research opportunities shared by the department head)
+
+## 2026-11-29 — Claude Code helper a: SA-007, FC-008, SA-009, FC-021 (branch cc/batch-a)
+
+- **SA-007 → Tested.** An attendance policy version can set a minimum per academic scheme (migration 106). The principal approves the version and its scheme minimums together. Eligibility uses the course's scheme minimum when the version has one, otherwise the general minimum, and the timetable and exams pages name the scheme. Another college's scheme is refused.
+- **FC-008 → Tested (outcome-level).** Each question version names the approved course outcomes it assesses, limited to courses the author teaches in the question's department (migration 107). A composed draft cites each question's outcomes, states marks per outcome, and is tagged with its course's outcomes in the same transaction, so FC-014 attainment counts it. There is no concept list finer than course outcomes.
+- **SA-009 → Tested.** The office numbers a section's lab batches and places students (migration 108). A class can be drafted for one batch. Parallel batches are allowed; a whole-section class still excludes them (generated `section_span` in the section exclusion constraint). Batch classes reach only that batch in the timetable, next-class card, calendar, class notifications and first roll; the HOD clash preview follows the same rule. A moved student keeps the classes already marked for them. Gap: bus-delay notes on the roll sheet are not limited to the batch. Decision: batches belong to the section, not the course, so one split serves every lab course of the section.
+- **FC-021 → Tested (department-shared opportunities).** The HOD shares funding calls, conferences and collaborations with teachers in the department (migration 109). Teachers see open ones, note plans to apply, and can name one of their own projects. Only the HOD sees who plans to apply. There are no external opportunity feeds.
+- **Observed (local PostgreSQL, fictional seed):**
+  - migrations 106–109 applied to a fresh database, then a second run applied nothing;
+  - typecheck and eslint on the changed files passed;
+  - `tsx --test --test-concurrency=1 tests/*.test.ts`: 219/220. The failure was tests/transport-parked.test.ts, which does not load `.env`. With `.env` exported it passes 1/1, and it is unrelated to this batch.
+  - New suites: attendance-scheme-rules 1/1, question-outcomes 1/1, lab-batches 1/1, research-calls 1/1.
+- **Not run here:** Playwright and the build (port 3000 is shared; the integrator runs them). New e2e files: tests/attendance-scheme-rules.e2e.ts, tests/question-outcomes.e2e.ts, tests/lab-batches.e2e.ts, tests/research-calls.e2e.ts, all at 390 and 1366 px.
+- **Skipped:**
+  - FC-004 (needs an atomic proposal-to-move path through `changeClass`);
+  - FC-014 item-level concepts and SA-019 concept-level evidence (both need per-question marks, which do not exist yet).
+- The traceability matrix was not regenerated, to avoid conflicts. Run scripts/traceability.py after merge.

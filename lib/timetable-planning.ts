@@ -8,11 +8,12 @@ export type PlanningDraft = { id: string; course: string; section: string; teach
 
 export async function departmentDrafts(scope: Scope): Promise<PlanningDraft[]> {
   if (scope.role !== "hod") return [];
-  const busy = (column: string) => `EXISTS (SELECT 1 FROM class_session o WHERE o.institution_id=s.institution_id AND o.${column}=s.${column}
-    AND o.id<>s.id AND o.state IN ('published','conducted') AND o.slot && s.slot)`;
+  // SA-009: parallel lab batches of one section do not clash; a whole-section class spans every batch.
+  const busy = (column: string, extra = "") => `EXISTS (SELECT 1 FROM class_session o WHERE o.institution_id=s.institution_id AND o.${column}=s.${column}
+    AND o.id<>s.id AND o.state IN ('published','conducted') AND o.slot && s.slot${extra})`;
   return (await db.query<PlanningDraft>(`SELECT s.id,c.name AS course,sec.name AS section,u.name AS teacher,r.name AS room,
       lower(s.slot) AS starts_at,upper(s.slot) AS ends_at,
-      ${busy("section_id")} AS section_clash,${busy("faculty_id")} AS teacher_clash,${busy("room_id")} AS room_clash,
+      ${busy("section_id", " AND o.section_span && s.section_span")} AS section_clash,${busy("faculty_id")} AS teacher_clash,${busy("room_id")} AS room_clash,
       EXISTS (SELECT 1 FROM resource_booking b WHERE b.institution_id=s.institution_id AND b.resource_id=s.room_id AND b.state='confirmed' AND b.slot && s.slot) AS booking_clash
     FROM class_session s
     JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id)

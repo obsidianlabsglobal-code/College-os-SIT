@@ -1,4 +1,6 @@
 import { departmentOpenings } from "../../lib/research-openings";
+import { callDepartments, researchCalls } from "../../lib/research-calls";
+import { ResearchCalls } from "./research-calls";
 import { ResearchOpening } from "./research-opening";
 import { LeadResearchTeam } from "../careers/research-teams";
 import { researchTeams } from "../../lib/research-teams";
@@ -17,7 +19,8 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
   if (!["faculty", "hod", "principal"].includes(current.role)) notFound();
-  const [records, projects, departments, plans] = await Promise.all([developmentRecords(current), researchProjects(current), teachingDepartments(current), developmentPlans(current)]);
+  const [records, projects, departments, plans, calls, headed] = await Promise.all([developmentRecords(current), researchProjects(current), teachingDepartments(current),
+    developmentPlans(current), researchCalls(current), callDepartments(current)]);
   const open = plans.filter(p => p.state === "planned");
   const query = workspaceQuery(current);
   const verifiedHours = records.filter(r => r.state === "verified").reduce((n, r) => n + r.hours, 0);
@@ -96,5 +99,7 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
           <label>Reason<input name="reason" required maxLength={500} /></label></ActionForm>}
       </article></li>)}</ul> : <p>No research projects.</p>}
     </section>
+    {current.role !== "principal" && <ResearchCalls current={current} calls={calls} departments={headed}
+      projects={projects.filter(p => p.lead_id === current.account && (p.state === "proposed" || p.state === "approved"))} />}
   </Chrome>;
 }
