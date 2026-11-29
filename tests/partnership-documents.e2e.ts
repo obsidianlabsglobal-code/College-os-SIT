@@ -27,7 +27,7 @@ test("the office uploads the signed agreement, readers download it privately, an
     await record.getByLabel("Partner").fill(partner);
     await record.getByLabel("Purpose and terms").fill("Final-year projects with an industry mentor");
     await record.getByLabel("Starts").fill(day(-200));
-    await record.getByLabel("Ends").fill(day(20));
+    await record.getByLabel("Ends", { exact: true }).fill(day(20));
     await record.getByLabel("Remind the office and the principal this many days before it ends").fill("30");
     await record.getByRole("button", { name: "Send to the principal" }).click();
     await expect(page.getByRole("article", { name: partner })).toContainText("Awaiting the principal");

@@ -36,7 +36,7 @@ test("a student borrows equipment through their teacher and the office, and the 
     await page.goto(at("student"));
     const borrow = page.getByRole("region", { name: "Borrow equipment" });
     await borrow.getByText("Ask for equipment").click();
-    await borrow.getByLabel("Equipment").selectOption({ label: `${name} · Fictional store` });
+    await borrow.getByRole("combobox", { name: /^Equipment/ }).selectOption({ label: `${name} · Fictional store` });
     await borrow.getByLabel("Purpose").fill("Digital electronics mini project");
     await borrow.getByLabel("From").fill(day(1));
     await borrow.getByLabel("Return by").fill(day(0));
@@ -44,7 +44,7 @@ test("a student borrows equipment through their teacher and the office, and the 
     await borrow.getByRole("button", { name: "Send request" }).click();
     await expect(borrow.getByRole("alert")).toHaveText("The return date must be on or after the start.");
     // The form may clear after a refused submission, so every field is filled again.
-    await borrow.getByLabel("Equipment").selectOption({ label: `${name} · Fictional store` });
+    await borrow.getByRole("combobox", { name: /^Equipment/ }).selectOption({ label: `${name} · Fictional store` });
     await borrow.getByLabel("Purpose").fill("Digital electronics mini project");
     await borrow.getByLabel("From").fill(day(0));
     await borrow.getByLabel("Return by").fill(day(1));
@@ -78,7 +78,7 @@ test("a student borrows equipment through their teacher and the office, and the 
 
     const register = page.getByRole("region", { name: "Equipment register" });
     await register.getByText("Change an item’s state").click();
-    await register.getByLabel("Equipment").selectOption({ label: `${retired} · In service` });
+    await register.getByRole("combobox", { name: /^Equipment/ }).selectOption({ label: `${retired} · In service` });
     await register.getByLabel("Change").selectOption({ label: "Retire" });
     await register.getByLabel("Reason").fill("Display no longer works");
     await register.getByRole("button", { name: "Record change" }).click();
@@ -86,7 +86,7 @@ test("a student borrows equipment through their teacher and the office, and the 
     await page.reload();
     const again = page.getByRole("region", { name: "Equipment register" });
     await again.getByText("Change an item’s state").click();
-    await again.getByLabel("Equipment").selectOption({ label: `${retired} · Retired` });
+    await again.getByRole("combobox", { name: /^Equipment/ }).selectOption({ label: `${retired} · Retired` });
     await again.getByLabel("Change").selectOption({ label: "Propose disposal to the principal" });
     await again.getByLabel("Reason").fill("Send to the e-waste recycler");
     await again.getByRole("button", { name: "Record change" }).click();

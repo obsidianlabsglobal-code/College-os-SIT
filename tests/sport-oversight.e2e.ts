@@ -36,7 +36,7 @@ test("the HOD checks the away list for a match day and flags a concern on the fi
 
     await signIn(page, "hod");
     await page.goto(`/sports/department?institution=${f.institution}&role=hod`);
-    await page.getByLabel("Day").fill(day);
+    await page.getByRole("textbox", { name: "Day", exact: true }).fill(day);
     await page.getByRole("button", { name: "Show this day" }).click();
     await expect(page.getByRole("region", { name: "Students away for sports" })).toContainText(`Asha Sen`);
     await expect(page.getByRole("region", { name: "Students away for sports" })).toContainText(`ECE ${tag} v Rival ${tag}`);

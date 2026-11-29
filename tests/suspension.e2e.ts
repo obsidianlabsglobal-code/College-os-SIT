@@ -36,7 +36,8 @@ test("the office suspends and reinstates a teacher's access", async ({ page }, t
     await signIn(page, "replacement");
     await expect(page.getByRole("heading", { name: "No workspace yet" })).toBeVisible();
     await expect(page.getByText(/is suspended/)).toBeVisible();
-    expect((await page.goto(`/?institution=${f.institution}&role=faculty`))?.status()).toBe(404);
+    // The home page shows "No workspace yet" to anyone without one; a page that resolves the workspace refuses it.
+    expect((await page.goto(`/timetable?institution=${f.institution}&role=faculty`))?.status()).toBe(404);
 
     await signIn(page, "admin");
     await page.goto(`/admin?institution=${f.institution}&role=admin#suspension-title`);
