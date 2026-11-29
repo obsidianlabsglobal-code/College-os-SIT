@@ -169,7 +169,7 @@ test("industry briefs, alumni pairings and a consented collaboration from phone 
     for (const { id } of rows) {
       const collabsOf = "SELECT id FROM industry_collaboration WHERE institution_id=$1 AND partner_id=$2";
       const challengesOf = "SELECT id FROM industry_challenge WHERE institution_id=$1 AND partner_id=$2";
-      await db.query(`DELETE FROM collaboration_share WHERE institution_id=$1 AND collaboration_id IN (${collabsOf})`, [f.institution, id]);
+      await db.query(`DELETE FROM industry_collaboration_share WHERE institution_id=$1 AND collaboration_id IN (${collabsOf})`, [f.institution, id]);
       await db.query(`DELETE FROM collaboration_participant WHERE institution_id=$1 AND collaboration_id IN (${collabsOf})`, [f.institution, id]);
       await db.query("DELETE FROM industry_collaboration WHERE institution_id=$1 AND partner_id=$2", [f.institution, id]);
       await db.query(`DELETE FROM challenge_proposal_member WHERE institution_id=$1 AND challenge_id IN (${challengesOf})`, [f.institution, id]);
