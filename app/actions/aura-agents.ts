@@ -22,16 +22,11 @@ export async function runAgentAction(_state: ActionState, form: FormData): Promi
   const key = String(form.get("agent") ?? "");
   let run: string;
   try {
-<<<<<<< HEAD
     const agent = findAgent(key, actor.role);
     if (!agent) return { error: "This AURA agent is unavailable in this workspace." };
     // Only the agent's declared fields are passed on; framework fields (such as React's $ACTION_ inputs) never reach its strict input.
     const declared = new Set(agent.fields.map(field => field.name));
     const fields = Object.fromEntries([...form].filter(([name, value]) => declared.has(name) && !reserved.has(name) && typeof value === "string"));
-=======
-    if (!findAgent(key, actor.role)) return { error: "This AURA agent is unavailable in this workspace." };
-    const fields = Object.fromEntries([...form].filter(([name, value]) => !reserved.has(name) && !name.startsWith("$ACTION") && typeof value === "string"));
->>>>>>> cc/int-aura
     run = await runAgent(actor, key, fields);
   } catch (error) {
     return failure(error, "Check the details you entered.");

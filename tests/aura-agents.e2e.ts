@@ -57,19 +57,6 @@ for (const role of ["student", "faculty", "hod"] as const) {
           else if (type === "number") await control.fill("1");
           else await control.fill("Fictional test topic");
         }
-<<<<<<< HEAD
-        const run = page.getByRole("button", { name: agent.commit ? "Prepare" : "Check now" });
-        if (await page.getByRole("note").filter({ hasText: "Nothing to choose yet" }).count()) {
-          // A required choice has no options in the fictional seed; the page says so and keeps the button off.
-          await expect(run).toBeDisabled();
-          await noOverflow(page, 390);
-          continue;
-        }
-        await run.click();
-        await expect(page.getByRole("heading", { name: "Result", exact: true }).or(page.getByRole("alert")), `${agent.id} answers`).toBeVisible();
-        expect(await page.getByRole("alert").allTextContents(), `${agent.id} shows no error`).toEqual([]);
-        await expect(page.getByText(agent.mode === "model" ? /No AI model used|AI model call/ : "No AI model used")).toBeVisible();
-=======
         // An agent whose required choice has nothing to offer this person (for example no team they coach) cannot be submitted;
         // record it and still check the page layout.
         if (!(await form.evaluate(node => (node as HTMLFormElement).checkValidity()))) {
@@ -85,7 +72,6 @@ for (const role of ["student", "faculty", "hod"] as const) {
         await expect(result.or(refusal).first(), `${agent.key} responds`).toBeVisible();
         if (await result.isVisible()) await expect(page.getByText(/No AI model used|AI model call/).first()).toBeVisible();
         else expect(await refusal.first().textContent(), `${agent.key} refusal`).not.toMatch(/Unrecognized|\$ACTION|undefined|could not finish/);
->>>>>>> cc/int-aura
         await noOverflow(page, 390);
         await page.screenshot({ path: `${evidence}/${agent.key}-390.png`, fullPage: true });
         await noOverflow(page, 1366);
@@ -107,14 +93,8 @@ test("a student confirms a prepared service request and can open it", async ({ b
     await page.getByLabel("What is it about").selectOption("records");
     await page.getByLabel("Describe what you need").fill(marker);
     await page.getByRole("button", { name: "Prepare" }).click();
-<<<<<<< HEAD
-    await expect(page.getByText("Waiting for your confirmation").or(page.getByRole("alert"))).toBeVisible();
-    expect(await page.getByRole("alert").allTextContents()).toEqual([]);
-    const draft = page.getByLabel("Request");
-=======
     await expect(page.getByText("Waiting for your confirmation", { exact: true })).toBeVisible();
     const draft = page.getByRole("textbox", { name: "Request", exact: true });
->>>>>>> cc/int-aura
     await expect(draft).toHaveValue(`Academic records: ${marker}`);
     await draft.fill(`Academic records: ${marker}, sealed`);
     await page.getByRole("button", { name: "Confirm and save" }).click();
