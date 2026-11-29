@@ -134,10 +134,10 @@ export async function runAgent(scope: Scope, key: string, raw: unknown, deps: Ca
 type RunRow = {
   id: string; agent: string; agent_version: number; mode: string; state: string; input: Record<string, unknown>;
   preview: AgentPreview | null; draft: AgentDraft | null; tool_calls: number; model_calls: number; entity_id: string | null;
-  result_href: string | null; created_at: Date; expires_at: Date; decided_at: Date | null; fresh: boolean; tools: string[];
+  result_href: string | null; result_message: string | null; created_at: Date; expires_at: Date; decided_at: Date | null; fresh: boolean; tools: string[];
 };
 
-const runColumns = `r.id,r.agent,r.agent_version,r.mode,r.state,r.input,r.preview,r.draft,r.tool_calls,r.model_calls,r.entity_id,r.result_href,
+const runColumns = `r.id,r.agent,r.agent_version,r.mode,r.state,r.input,r.preview,r.draft,r.tool_calls,r.model_calls,r.entity_id,r.result_href,r.result_message,
   r.created_at,r.expires_at,r.decided_at,clock_timestamp() < r.expires_at AS fresh,
   ARRAY(SELECT c.tool FROM aura_agent_tool_call c WHERE (c.institution_id,c.run_id)=(r.institution_id,r.id) ORDER BY c.sequence) AS tools`;
 const ownRun = `(r.institution_id,r.actor_id,r.actor_role)=($1,$2,$3)
@@ -180,7 +180,7 @@ export async function decideAgentRun(scope: Scope, id: string, decision: "confir
     if (!run) throw unavailable();
     const agent = catalog.find(item => item.id === run.agent);
     if (!agent || !(agent.roles as readonly string[]).includes(scope.role)) throw unavailable();
-    if (run.state === "confirmed" && decision === "confirmed") return { replay: { entity: run.entity_id!, href: run.result_href! } };
+    if (run.state === "confirmed" && decision === "confirmed") return { replay: { entity: run.entity_id!, href: run.result_href!, message: run.result_message ?? "Saved." } };
     if (run.state === "confirming") throw new WorkflowError("This draft is already being saved. Refresh to see the result.");
     if (run.state !== "awaiting_confirmation" || !run.draft) throw new WorkflowError("This preview is no longer waiting for a decision.");
     if (decision === "cancelled") {
@@ -206,8 +206,8 @@ export async function decideAgentRun(scope: Scope, id: string, decision: "confir
     throw error;
   }
   await transaction(async client => {
-    await client.query(`UPDATE aura_agent_run SET state='confirmed',entity_id=$3,result_href=$4,decided_at=clock_timestamp()
-      WHERE (institution_id,id)=($1,$2) AND state='confirming'`, [scope.institution, runId, saved.entity, saved.href]);
+    await client.query(`UPDATE aura_agent_run SET state='confirmed',entity_id=$3,result_href=$4,result_message=$5,decided_at=clock_timestamp()
+      WHERE (institution_id,id)=($1,$2) AND state='confirming'`, [scope.institution, runId, saved.entity, saved.href, saved.message.trim().slice(0, 300) || null]);
     await audit(client, scope, runId, "aura.agent_draft_confirmed", undefined, undefined);
   });
   return { entity: saved.entity, href: saved.href, message: saved.message };

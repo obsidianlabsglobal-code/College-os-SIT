@@ -51,7 +51,9 @@ for (const role of ["student", "faculty", "hod"] as const) {
           if (field.kind === "select") {
             const values = await control.locator("option").evaluateAll(options => options.map(option => (option as HTMLOptionElement).value).filter(Boolean));
             if (values.length) await control.selectOption(values[0]);
-          } else if (field.kind === "date") await control.fill(new Date().toISOString().slice(0, 10));
+          } else if (field.example !== undefined) await control.fill(field.example);
+          // A date two weeks ahead suits planning fields that refuse past or same-day dates.
+          else if (field.kind === "date") await control.fill(new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10));
           else if (field.kind === "number") await control.fill("1");
           else await control.fill("Fictional test topic");
         }

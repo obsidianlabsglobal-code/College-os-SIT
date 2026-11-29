@@ -8,6 +8,7 @@ import { deciders, findExperiment, measurement, measurements, participation } fr
 import type { AgentField, FieldOption } from "../../../lib/aura/catalog/types";
 import type { Metric } from "../../../lib/innovation/types";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
+import { DoneNotice } from "../../done-notice";
 
 const time = (value: Date) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(value);
 const show = (metric: Metric) => metric.value === null ? "Not measurable yet" : `${Number.isInteger(metric.value) ? metric.value : metric.value.toFixed(1)}${metric.unit ? ` ${metric.unit}` : ""}`;
@@ -78,7 +79,7 @@ export default async function ExperimentPage({ params, searchParams }: { params:
         {section.items.length ? <ul className="items">{section.items.map((row, rowIndex) => <li key={rowIndex}><strong>{row.href ? <Link href={link(row.href, query)}>{row.title}</Link> : row.title}</strong><div>{row.detail}</div><div className="meta">Source: {row.source}</div></li>)}</ul>
           : <p className="meta">{section.empty ?? "Nothing to show."}</p>}</div>)}
       {result.limits.length > 0 && <div className="panel stack"><h3>What this cannot show</h3><ul className="items">{result.limits.map((line, index) => <li key={index}>{line}</li>)}</ul></div>}
-      {shown.decision ? <div className="panel"><p><span className="tag">{decisions[shown.decision as keyof typeof decisions]}</span> {shown.reason}</p></div>
+      {shown.decision ? <div className="panel"><DoneNotice done={search.done} messages={{ decided: "Decision recorded." }} /><p><span className="tag">{decisions[shown.decision as keyof typeof decisions]}</span> {shown.reason}</p></div>
         : deciders.includes(current.role) && <div className="panel stack" aria-labelledby="decide-title"><h3 id="decide-title">Decide on this idea</h3>
           <ActionForm action={innovationAction} context={context} operation="decide" label="Record decision" confirmation="Record this decision for the measurement? It cannot be changed afterwards." confirmationTitle="Record decision" confirmationLabel="Record">
             <input type="hidden" name="experiment" value={experiment.key} /><input type="hidden" name="measurement" value={shown.id} />

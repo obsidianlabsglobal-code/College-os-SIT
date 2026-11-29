@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "../page-header";
+import { DoneNotice } from "../done-notice";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { passportAction } from "../actions/passport";
@@ -21,6 +22,7 @@ export default async function PassportPage({ searchParams }: { searchParams: Pro
   return <Chrome user={user} current={current} section="/profile">
     <PageHeader title="Achievement passport" parent={{ href: `/profile?${query}`, label: "My profile" }}
       context="Share records the college has already verified through one link. Anyone with the link can check it without signing in until it expires or you revoke it." />
+    <DoneNotice done={params.done} messages={{ revoked: "Passport revoked. The link now shows no records." }} />
     <section className="panel stack" aria-labelledby="build-title">
       <h2 id="build-title">Build a passport</h2>
       {candidates.length ? <ActionForm action={passportAction} context={current} operation="issue" label="Issue passport"

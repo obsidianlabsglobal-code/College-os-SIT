@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "../page-header";
+import { DoneNotice } from "../done-notice";
+import { groupMessages } from "./messages";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { facultyGroupAction } from "../actions/faculty-communities";
@@ -15,6 +17,9 @@ export default async function Communities({ searchParams }: { searchParams: Prom
   if (!["faculty", "hod", "admin"].includes(current.role)) notFound();
   const query = workspaceQuery(current);
   const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+  const version = /^[1-9][0-9]{0,4}$/.test(params.version ?? "") ? params.version : null;
+  const done = <DoneNotice done={params.done} messages={{ ...groupMessages, existing: "Already invited or a member.", saved: "Saved.",
+    ...(version ? { release: `Released as version ${version}.`, already_released: `Already released as version ${version}.` } : {}) }} />;
   const parent = current.role === "admin" ? { href: `/?${query}`, label: "Workspace" } : { href: `/growth?${query}`, label: "Development and research" };
   if (current.role !== "faculty") {
     const groups = await groupDirectory(current);
@@ -33,6 +38,7 @@ export default async function Communities({ searchParams }: { searchParams: Prom
     if (!group) notFound();
     return <Chrome user={user} current={current} section="/growth">
       <PageHeader title={group.name} parent={{ href: `/communities?${query}`, label: "Faculty communities" }} context={group.purpose} />
+      {done}
       <FacultyGroup current={current} group={group} options={options} />
     </Chrome>;
   }
@@ -42,6 +48,7 @@ export default async function Communities({ searchParams }: { searchParams: Prom
   return <Chrome user={user} current={current} section="/growth">
     <PageHeader title="Faculty communities" parent={parent}
       context="Private groups for colleagues you invite. Members discuss, review drafts and release approved versions." />
+    {done}
     {invitations.length > 0 && <section className="panel stack" aria-labelledby="invitations-title">
       <h2 id="invitations-title">Invitations</h2>
       <ul className="items">{invitations.map(group => <li key={group.id}><article aria-label={group.name} className="stack">
