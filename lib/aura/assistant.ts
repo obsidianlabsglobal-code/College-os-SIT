@@ -236,6 +236,11 @@ export async function askAura(scope: Scope, raw: unknown, deps: AuraDeps = {}) {
   const allowed = capabilitiesFor(scope.role).map(item => item.name);
   const route = routeMessage(input.message, allowed);
 
+  if (route.kind === "refused") {
+    await transition(scope, id, ["created"], "failed", { route: "unsupported", failure: "AURA cannot make grade, credential, payment or access decisions. A person with that authority must do it.",
+      result: { kind: "unsupported", humanOnly: true, suggestions: suggestions(scope) } });
+    return id;
+  }
   if (route.kind === "direct") return runRead(scope, id, route.capability, "created", { route: "direct" });
 
   const config = auraModelConfig(deps.env);

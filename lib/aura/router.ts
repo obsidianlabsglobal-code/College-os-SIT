@@ -19,7 +19,13 @@ const patterns: { capability: CapabilityName; pattern: RegExp }[] = [
 const action = /\b(plan|organi[sz]e|create|book|reserve|schedule|write|draft|explain|why|how|help|compare|summari[sz]e|publish|delete|change|update|submit|cancel|approve)\b/;
 const event = /\b(event|workshop|meetup|session|hackathon|seminar|talk)\b/;
 
+// AI-016: requests to make a grade, credential, money or permission decision are L4 (people only). They are refused
+// here, before any tool or model sees them, whatever the caller's role.
+const decide = /\b(change|update|edit|set|raise|increase|lower|publish|approve|award|issue|revoke|waive|refund|pay|charge|grant|remove|assign|promote|make)\b/;
+const sensitive = /\b(grades?|marks|results?|scores?|cgpa|gpa|certificates?|credentials?|degrees?|transcripts?|fees?|fines?|payments?|refunds?|money|scholarships?|roles?|permissions?|access|admin)\b/;
+
 export type Route =
+  | { kind: "refused"; level: 4 }
   | { kind: "direct"; capability: CapabilityName }
   | { kind: "event" }
   | { kind: "interpret" };
@@ -27,6 +33,7 @@ export type Route =
 export function routeMessage(message: string, allowed: readonly string[]): Route {
   const text = message.toLowerCase().replace(/\s+/g, " ").trim();
   const words = text.split(" ").length;
+  if (decide.test(text) && sensitive.test(text)) return { kind: "refused", level: 4 };
   if (action.test(text) && event.test(text)) return { kind: "event" };
   if (words > 12 || action.test(text)) return { kind: "interpret" };
   const matches = patterns.filter(entry => allowed.includes(entry.capability) && entry.pattern.test(text));

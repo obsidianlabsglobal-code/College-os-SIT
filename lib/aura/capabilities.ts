@@ -7,7 +7,7 @@ import { studentAssignmentSummaries, pendingStudentAssignments, assignments } fr
 import { evaluationTotals } from "../faculty";
 import { notices, requests } from "../connected";
 import { clubs } from "../club-views";
-import { eventPlanner } from "./registry";
+import { eventPlanner, withinAuthority, type AuthorityLevel } from "./registry";
 import type { Scope } from "../scope";
 
 // The typed catalog of what AURA can actually do. Every entry wraps an existing role- and tenant-scoped domain
@@ -174,7 +174,7 @@ const authority = {
   prepare_event_draft:["prepareEventPlan / decideEventPlan","Active club officer and owner of preview"],
 } satisfies Record<CapabilityName,[string,string]>;
 export const capabilities = definitions.map(tool=>({
-  ...tool,version:1,domainService:authority[tool.name][0],permission:authority[tool.name][1],
+  ...tool,version:1,level:(tool.risk==="read" ? 0 : 2) as AuthorityLevel,domainService:authority[tool.name][0],permission:authority[tool.name][1],
   input:tool.risk==="read" ? none : eventInput.strict(),
   output:tool.risk==="read" ? readOutput : z.uuid(),
   approval:tool.risk==="read" ? "none" : "owner confirmation before saving private event draft",
@@ -184,7 +184,7 @@ export const capabilities = definitions.map(tool=>({
 export const capabilityNames = capabilities.map(item => item.name) as [CapabilityName, ...CapabilityName[]];
 
 export function capabilitiesFor(role: Scope["role"]) {
-  return capabilities.filter(item => (item.roles as readonly string[]).includes(role));
+  return capabilities.filter(item => (item.roles as readonly string[]).includes(role) && withinAuthority(item.level, role));
 }
 
 export function findCapability(name: string, role: Scope["role"]) {

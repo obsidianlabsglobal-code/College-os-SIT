@@ -1168,3 +1168,4 @@ Claimed by cc (helper a): FC-021 (research opportunities shared by the departmen
 - The traceability matrix was not regenerated, to avoid conflicts. Run scripts/traceability.py after merge.
 
 Claimed by cc (helper g): AI-013 (worker schedules and job cancellation)
+Claimed by cc (helper g): AI-016 (AURA authority levels L0–L4)

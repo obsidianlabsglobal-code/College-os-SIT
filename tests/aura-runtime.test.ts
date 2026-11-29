@@ -80,7 +80,7 @@ test("deterministic routing answers unambiguous reads without a model and never 
   assert.deepEqual(routeMessage("pending grading", facultyCaps), { kind: "direct", capability: "list_pending_evaluations" });
   assert.deepEqual(routeMessage("latest notices", studentCaps), { kind: "direct", capability: "list_notices" });
   assert.equal(routeMessage("pending grading", studentCaps).kind, "interpret");
-  assert.equal(routeMessage("publish my grades", studentCaps).kind, "interpret");
+  assert.equal(routeMessage("publish my grades", studentCaps).kind, "refused");  // AI-016: L4, people only
   assert.equal(routeMessage("notices and clubs", studentCaps).kind, "interpret");
   assert.deepEqual(routeMessage("Help me plan a robotics workshop next Friday", studentCaps), { kind: "event" });
 });
