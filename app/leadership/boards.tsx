@@ -1,6 +1,6 @@
 import { attendanceExceptions } from "../../lib/attendance-exceptions";
 import Link from "next/link";
-import { cohortProgress, sectionCompliance, departmentComparison, departmentFaculty, departmentSections, escalatedRequests } from "../../lib/department";
+import { sectionCompliance, departmentComparison, departmentFaculty, departmentSections, escalatedRequests } from "../../lib/department";
 import { adminRequestSummary, campusOperations, departmentSummary, institutionSummary, latestDigest, operationsReport, qualityIndicators, resourcePlanning, type Digest } from "../../lib/reporting";
 import { notifications } from "../../lib/automation";
 import { coursePlan, departmentDelivery } from "../../lib/course-delivery";
@@ -15,6 +15,7 @@ import { SegmentedBar } from "../experience/segmented-bar";
 import { Inbox } from "../experience/inbox";
 import { plural } from "../faculty/format";
 import styles from "./boards.module.css";
+import { cohortIndicators, indicatorDirection } from "../../lib/indicators";
 
 const rate = (part: number, whole: number) => whole ? `${(100 * part / whole).toFixed(1)}%` : "—";
 const statusLabel: Record<string, string> = { submitted: "Awaiting review", in_progress: "In review", resolved: "Resolved", declined: "Declined" };
@@ -168,7 +169,7 @@ export async function HodBoard({ current }: { current: Scope }) {
 /** Principal board: escalations and decisions first, then institution totals, then a like-for-like department comparison. */
 export async function PrincipalBoard({ current, timezone }: { current: Scope; timezone: string }) {
   const [overview, departments, escalations, inbox, digest, cohorts, quality, estate, rooms] = await Promise.all([institutionSummary(current), departmentComparison(current),
-    escalatedRequests(current), notifications(current), latestDigest(current), cohortProgress(current), qualityIndicators(current),
+    escalatedRequests(current), notifications(current), latestDigest(current), cohortIndicators(current), qualityIndicators(current),
     campusOperations(current), resourcePlanning(current)]);
   const grievances = (await cases(current, "grievance")).filter(g => g.escalated);
   const query = workspaceQuery(current);
@@ -234,12 +235,19 @@ export async function PrincipalBoard({ current, timezone }: { current: Scope; ti
 
     <section className="panel" aria-labelledby="cohort-title">
       <h2 id="cohort-title">Academic progress by cohort</h2>
-      <p className="meta">Per term and section. Average score is the mean percentage of each submission’s latest published result; attendance uses each class’s latest record.</p>
-      {cohorts.length ? <div className={`table-scroll ${styles.compare}`} role="region" aria-label="Cohort progress" tabIndex={0}><table>
-        <thead><tr><th scope="col">Term · section</th><th scope="col">Students</th><th scope="col">Results published</th><th scope="col">Average score</th><th scope="col">Attendance</th></tr></thead>
-        <tbody>{cohorts.map(row => <tr key={`${row.term}|${row.section}`}><th scope="row">{row.term} · {row.section}</th><td>{row.students}</td>
-          <td>{rate(row.results, row.submissions)}</td><td>{row.score === null ? "—" : `${row.score}%`}</td><td>{rate(row.present, row.marked)}</td></tr>)}</tbody>
+      {/* LE-003: only the indicators the principal approved, each against its approved target. */}
+      <p className="meta">{cohorts.set ? `Per term and section, the approved indicators (version ${cohorts.set.version}, approved by ${cohorts.set.decider}) against their targets, computed from current records.`
+        : "No cohort indicators are approved yet. The office proposes indicators and targets; the principal approves them under Cohort indicators. Until then only enrolment is shown."}</p>
+      {cohorts.rows.length ? <div className={`table-scroll ${styles.compare}`} role="region" aria-label="Cohort progress" tabIndex={0}><table>
+        <thead><tr><th scope="col">Term · section</th><th scope="col">Students</th>{cohorts.set?.indicators.map(i =>
+          <th scope="col" key={i.indicator}>{i.label} (target {indicatorDirection[i.direction]} {i.target}%)</th>)}</tr></thead>
+        <tbody>{cohorts.rows.map(row => <tr key={`${row.term}|${row.section}`}><th scope="row">{row.term} · {row.section}</th><td>{row.students}</td>
+          {cohorts.set?.indicators.map(i => { const v = row.values[i.indicator];
+            return <td key={i.indicator}>{!v || v.value === null ? "No records yet" : <>{v.value}% <span className={v.meets ? "tag" : "tag tag-attention"}>{v.meets ? "Meets target" : "Misses target"}</span></>}</td>; })}</tr>)}</tbody>
       </table></div> : <p>No cohorts yet.</p>}
+      {cohorts.set && <dl className="stack" aria-label="Indicator definitions">{cohorts.set.indicators.map(i => <div key={i.indicator}><dt><strong>{i.label}</strong></dt>
+        <dd className="meta">{i.definition} Target: {indicatorDirection[i.direction]} {i.target}%.</dd></div>)}</dl>}
+      <Link href={`/indicators?${query}`}>Cohort indicators and their versions</Link>
     </section>
     <div className={styles.columns}>
       {estate && <section className="panel" aria-labelledby="estate-title">

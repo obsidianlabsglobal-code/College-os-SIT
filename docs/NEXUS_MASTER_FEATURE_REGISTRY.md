@@ -193,7 +193,7 @@ Principal and authorized leaders need defensible institution-level decisions. Re
 | --- | --- | --- | --- | --- |
 | LE-001 | Institution dashboard | See stored counts of published assignments, submissions, published results and open requests. | Tested | R |
 | LE-002 | Department information | Review department profiles and defined comparisons. | Tested | lib/department.ts departmentComparison; tests/department.test.ts, tests/leadership.e2e.ts |
-| LE-003 | Academic progress | Track approved academic indicators by cohort. | Tested (results, average score and attendance per term and section) | lib/department.ts cohortProgress, app/leadership/boards.tsx; tests/cases.test.ts, tests/cases.e2e.ts |
+| LE-003 | Academic progress | Track approved academic indicators by cohort. | Tested | db/192, lib/indicators.ts, lib/department.ts cohortProgress, app/indicators, app/actions/indicators.ts, app/leadership/boards.tsx; tests/indicators.test.ts, tests/indicators.e2e.ts, tests/cases.test.ts, tests/cases.e2e.ts |
 | LE-004 | Quality indicators | Inspect defined quality measures and limitations. | Tested | lib/reporting.ts qualityIndicators, app/leadership/boards.tsx; tests/allocation-teams.test.ts, tests/allocation-teams.e2e.ts |
 | LE-005 | Resource planning | Compare available resources to documented demand. | Tested | lib/reporting.ts resourcePlanning, app/leadership/boards.tsx; tests/growth-operations.test.ts, tests/growth-operations.e2e.ts |
 | LE-006 | Financial oversight | Inspect explicitly authorized budget and expenditure reports. | Proposed | F |
