@@ -58,7 +58,7 @@ Students locate authoritative course work and deadlines for their enrollment. St
 | SA-013 | Grades | Read own published score and authorized corrections. | Tested | R |
 | SA-014 | Feedback | Read own published feedback while draft grades remain private. | Tested | R |
 | SA-015 | Internal examinations | Find CIE dates, components, eligibility and approved information. | Tested (published internal sittings with room and invigilator, and the student's attendance standing against the approved policy beside each; no assessment components) | db/023, lib/exams.ts, app/exams; tests/exams-improvement.test.ts, tests/exams-improvement.e2e.ts |
-| SA-016 | External examinations | Find authorized SEE schedule, registration and official sources. | Tested (published external sittings citing the official source; no registration) | db/023, lib/exams.ts, app/exams; tests/exams-improvement.test.ts, tests/exams-improvement.e2e.ts |
+| SA-016 | External examinations | Find authorized SEE schedule, registration and official sources. | Tested | db/023, lib/exams.ts, app/exams; tests/exams-improvement.test.ts, tests/exams-improvement.e2e.ts, db/104 registration recorded by the exam cell and shown to the student |
 | SA-017 | Assessment history | Inspect a chronological cross-course assessment record. | Tested | lib/assignments.ts assessmentHistory, app/history; tests/history.test.ts, tests/operations.e2e.ts |
 | SA-018 | Course resources | Retrieve current authorized course material and versions. | Tested | db/021, lib/course-delivery.ts, app/resources; tests/course-delivery.test.ts, tests/course-delivery.e2e.ts |
 | SA-019 | Learning progress | Inspect concept-level evidence and its limitations. | Tested (the student's own per-outcome evidence with its limits stated) | db/034, lib/outcomes.ts, app/outcomes; tests/outcomes.test.ts, tests/outcomes.e2e.ts |
@@ -144,7 +144,7 @@ Faculty need to organize teaching and evaluation by assigned offering. Select as
 | FC-022 | Literature search | Find and cite accessible publications with provenance. | Proposed | F |
 | FC-023 | Faculty collaboration | Share selected work with approved collaborators. | Proposed | F |
 | FC-024 | Faculty communities | Collaborate in restricted groups and review draft releases. | Designed | S |
-| FC-025 | Professional development | Plan and record authorized development activities. | Tested (record activities with evidence for HOD verification; no planning) | db/026, lib/faculty-records.ts, app/growth; tests/growth-operations.test.ts, tests/growth-operations.e2e.ts |
+| FC-025 | Professional development | Plan and record authorized development activities. | Tested | db/026, lib/faculty-records.ts, app/growth; tests/growth-operations.test.ts, tests/growth-operations.e2e.ts, db/105 plans with target dates, recorded as done or dropped, seen by the HOD (tests/development-plan.test.ts) |
 | FC-026 | Faculty notices | Publish notices to assigned academic audiences. | Tested | R |
 | FC-027 | Meetings | Coordinate participants, schedules and follow-up actions. | Tested | db/029, lib/meetings.ts, app/meetings; tests/meetings-portfolio.test.ts, tests/meetings-portfolio.e2e.ts |
 | FC-028 | Faculty reports | Produce scoped teaching and workload reports from records. | Tested | lib/exports.ts facultyReport, app/records/export; tests/learning-records.test.ts, tests/learning-records.e2e.ts, tests/work-closing.test.ts, tests/work-closing.e2e.ts |
