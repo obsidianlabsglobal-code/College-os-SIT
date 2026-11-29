@@ -3,7 +3,7 @@ import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { operationsAction } from "../actions/operations";
 import { account, scope, workspaceQuery } from "../../lib/scope";
-import { bookings, busyTimes, equipmentStatus, holdings, loans, operationChoices, roomUse } from "../../lib/operations";
+import { bookings, busyTimes, equipmentStatus, holdings, holds, loans, operationChoices, roomUse } from "../../lib/operations";
 
 const stateLabel: Record<string, string> = { requested: "Requested", approved: "Approved", declined: "Declined", cancelled: "Cancelled" };
 
@@ -11,8 +11,8 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
   const admin = current.role === "admin";
-  const [booked, books, myLoans, use, choices, equipment] = await Promise.all([bookings(current), holdings(current, params.q ?? ""), loans(current), roomUse(current),
-    operationChoices(current), equipmentStatus(current)]);
+  const [booked, books, myLoans, use, choices, equipment, waiting] = await Promise.all([bookings(current), holdings(current, params.q ?? ""), loans(current), roomUse(current),
+    operationChoices(current), equipmentStatus(current), holds(current)]);
   const check = params.room && params.date ? { room: params.room, date: params.date } : null;
   const busy = check ? await busyTimes(current, check).catch(() => null) : null;
   const time = new Intl.DateTimeFormat("en-IN", { timeStyle: "short", timeZone: "Asia/Kolkata" });
@@ -63,8 +63,15 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
       <h2 id="library-title">Library</h2>
       <form method="get" className="row"><input type="hidden" name="institution" value={current.institution} /><input type="hidden" name="role" value={current.role} />
         <label>Search title or author<input type="search" name="q" maxLength={120} defaultValue={params.q ?? ""} /></label><button className="button secondary">Search</button></form>
-      {books.length ? <ul className="items">{books.map(b => <li key={b.id} className="row spread"><span><strong>{b.title}</strong> · {b.author}</span>
-        <span className="tag">{b.available} of {b.copies} available</span></li>)}</ul> : <p>No holdings match.</p>}
+      {books.length ? <ul className="items">{books.map(b => <li key={b.id}><article aria-label={b.title} className="stack">
+        <div className="row spread"><span><strong>{b.title}</strong> · {b.author}</span>
+          <span className="tag">{b.available} of {b.copies} available{b.waiting ? ` · ${b.waiting} waiting` : ""}</span></div>
+        {!admin && (b.my_hold ? <ActionForm action={operationsAction} context={current} operation="unhold" label="Cancel hold" secondary><input type="hidden" name="hold" value={b.my_hold} /></ActionForm>
+          : b.available <= b.waiting && !b.on_loan && <ActionForm action={operationsAction} context={current} operation="hold" label="Place hold" secondary><input type="hidden" name="book" value={b.id} /></ActionForm>)}
+      </article></li>)}</ul> : <p>No holdings match.</p>}
+      {waiting.length > 0 && <div className="stack" role="group" aria-label={admin ? "Holds waiting" : "My holds"}><h3>{admin ? "Holds waiting" : "My holds"}</h3>
+        <ul className="items">{waiting.map(h => <li key={h.id} className="row spread"><span><strong>{h.title}</strong>{admin ? ` · ${h.member}` : ""}</span>
+          <span className="tag">{h.position === 1 ? "Next in line" : `Number ${h.position} in line`}</span></li>)}</ul></div>}
       {admin && <details><summary>Add a holding</summary>
         <ActionForm action={operationsAction} context={current} operation="holding" label="Add to library">
           <label>Title<input name="title" required maxLength={200} /></label><label>Author<input name="author" required maxLength={160} /></label>
@@ -83,6 +90,7 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
       {myLoans.length ? <ul className="items">{myLoans.map(l => <li key={l.id}><article aria-label={`${l.item} · ${l.borrower}`} className="stack">
         <div className="row spread"><h3>{l.item}</h3><span className={l.overdue ? "tag tag-attention" : "tag"}>{l.returned_at ? `Returned · ${l.condition}` : l.overdue ? "Overdue" : `Due ${l.due_on}`}</span></div>
         <p className="meta">{l.kind === "book" ? "Book" : "Equipment"} · {l.borrower}</p>
+        {l.renewable && <ActionForm action={operationsAction} context={current} operation="renew" label="Renew for 14 days" secondary><input type="hidden" name="loan" value={l.id} /></ActionForm>}
         {admin && !l.returned_at && <ActionForm action={operationsAction} context={current} operation="return" label="Record return" secondary>
           <input type="hidden" name="loan" value={l.id} />
           <label>Condition<select name="condition" defaultValue="good"><option value="good">Good</option><option value="damaged">Damaged</option><option value="lost">Lost</option></select></label>

@@ -14,6 +14,9 @@ async function requireAdmin(client: PoolClient, scope: Scope) {
     [scope.institution, scope.account]);
   if (scope.role !== "admin" || !rowCount) throw unavailable();
 }
+/** Locks the actor's active membership for the write. */
+const activeMember = (client: PoolClient, scope: Scope) => client.query(
+  "SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL FOR SHARE", [scope.institution, scope.account, scope.role]).then(r => !!r.rowCount);
 const slotInput = { start: z.iso.datetime({ local: true }), minutes: z.coerce.number().int().min(15).max(600) };
 const range = (start: string, minutes: number) => `[${start}+05:30,${new Date(new Date(`${start}+05:30`).getTime() + minutes * 60000).toISOString()})`;
 
@@ -86,11 +89,14 @@ export function cancelBooking(scope: Scope, id: unknown) {
   });
 }
 
-export type Holding = { id: string; title: string; author: string; copies: number; available: number };
+export type Holding = { id: string; title: string; author: string; copies: number; available: number; waiting: number; my_hold: string | null; on_loan: boolean };
 /** OP-004: every current member can search the holdings. */
 export async function holdings(scope: Scope, query = "") {
   return (await db.query<Holding>(`SELECT b.id,b.title,b.author,b.copies,
-      b.copies-(SELECT count(*)::int FROM custody_loan l WHERE (l.institution_id,l.book_id)=(b.institution_id,b.id) AND l.returned_at IS NULL) AS available
+      b.copies-(SELECT count(*)::int FROM custody_loan l WHERE (l.institution_id,l.book_id)=(b.institution_id,b.id) AND l.returned_at IS NULL) AS available,
+      (SELECT count(*)::int FROM library_hold h WHERE (h.institution_id,h.book_id)=(b.institution_id,b.id) AND h.ended_at IS NULL) AS waiting,
+      (SELECT h.id FROM library_hold h WHERE (h.institution_id,h.book_id)=(b.institution_id,b.id) AND h.member_id=$2 AND h.ended_at IS NULL) AS my_hold,
+      EXISTS (SELECT 1 FROM custody_loan l WHERE (l.institution_id,l.book_id)=(b.institution_id,b.id) AND l.borrower_id=$2 AND l.returned_at IS NULL) AS on_loan
     FROM library_item b WHERE b.institution_id=$1 AND strpos(lower(b.title||' '||b.author),lower($4))>0
       AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)
     ORDER BY b.title LIMIT 50`, [scope.institution, scope.account, scope.role, query.trim().slice(0, 120)])).rows;
@@ -123,6 +129,11 @@ export function issueLoan(scope: Scope, raw: unknown) {
       const { rows: [{ out }] } = await client.query<{ out: number }>("SELECT count(*)::int AS out FROM custody_loan WHERE institution_id=$1 AND book_id=$2 AND returned_at IS NULL",
         [scope.institution, input.item]);
       if (out >= b.copies) throw new WorkflowError("No copy is available.");
+      // OP-004: free copies go to holders in the order they asked; the borrower may take one only if fewer people are ahead.
+      const { rows: [{ ahead }] } = await client.query<{ ahead: number }>(`SELECT count(*)::int AS ahead FROM library_hold h WHERE h.institution_id=$1 AND h.book_id=$2
+        AND h.ended_at IS NULL AND h.member_id<>$3 AND h.created_at < coalesce((SELECT created_at FROM library_hold WHERE institution_id=$1 AND book_id=$2 AND member_id=$3
+        AND ended_at IS NULL),'infinity')`, [scope.institution, input.item, input.borrower]);
+      if (ahead >= b.copies - out) throw new WorkflowError("This copy is held for a member who asked earlier.");
     } else {
       const { rowCount } = await client.query("SELECT 1 FROM campus_resource WHERE institution_id=$1 AND id=$2 AND kind='equipment'", [scope.institution, input.item]);
       if (!rowCount) throw unavailable();
@@ -132,6 +143,11 @@ export function issueLoan(scope: Scope, raw: unknown) {
         VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`, [scope.institution, input.kind === "book" ? input.item : null, input.kind === "equipment" ? input.item : null,
         input.borrower, input.due, scope.account]);
       await audit(client, scope, row.id, `loan.issued_${input.kind}`, undefined, input.borrower);
+      if (input.kind === "book") {
+        const { rows: [hold] } = await client.query<{ id: string }>(`UPDATE library_hold SET ended_at=clock_timestamp(),outcome='fulfilled'
+          WHERE institution_id=$1 AND book_id=$2 AND member_id=$3 AND ended_at IS NULL RETURNING id`, [scope.institution, input.item, input.borrower]);
+        if (hold) await audit(client, scope, hold.id, "library.hold_fulfilled", undefined, input.borrower);
+      }
       return row.id;
     } catch (error) {
       if ((error as { code?: string }).code === "23505") throw new WorkflowError("This equipment is already out.");
@@ -152,11 +168,80 @@ export function returnLoan(scope: Scope, raw: unknown) {
   });
 }
 
-export type Loan = { id: string; item: string; kind: "book" | "equipment"; borrower: string; due_on: string; overdue: boolean; returned_at: Date | null; condition: string | null };
+/** OP-004: a member asks for the next free copy of a title that has none on the shelf for them. */
+export function placeHold(scope: Scope, raw: unknown) {
+  const book = z.uuid().parse(raw);
+  if (scope.role === "admin") throw unavailable();
+  return transaction(async client => {
+    if (!(await activeMember(client, scope))) throw unavailable();
+    const { rows: [b] } = await client.query<{ free: number; mine: boolean }>(`SELECT b.copies
+        -(SELECT count(*)::int FROM custody_loan l WHERE (l.institution_id,l.book_id)=(b.institution_id,b.id) AND l.returned_at IS NULL)
+        -(SELECT count(*)::int FROM library_hold h WHERE (h.institution_id,h.book_id)=(b.institution_id,b.id) AND h.ended_at IS NULL) AS free,
+        EXISTS (SELECT 1 FROM custody_loan l WHERE (l.institution_id,l.book_id)=(b.institution_id,b.id) AND l.borrower_id=$3 AND l.returned_at IS NULL) AS mine
+      FROM library_item b WHERE b.institution_id=$1 AND b.id=$2 FOR UPDATE`, [scope.institution, book, scope.account]);
+    if (!b) throw unavailable();
+    if (b.mine) throw new WorkflowError("You already have this book.");
+    if (b.free > 0) throw new WorkflowError("A copy is on the shelf. Ask at the library desk.");
+    try {
+      const { rows: [row] } = await client.query<{ id: string }>("INSERT INTO library_hold (institution_id,book_id,member_id) VALUES ($1,$2,$3) RETURNING id",
+        [scope.institution, book, scope.account]);
+      await audit(client, scope, row.id, "library.hold_placed");
+      return row.id;
+    } catch (error) {
+      if ((error as { code?: string }).code === "23505") throw new WorkflowError("You are already waiting for this title.");
+      throw error;
+    }
+  });
+}
+
+export function cancelHold(scope: Scope, raw: unknown) {
+  const hold = z.uuid().parse(raw);
+  return transaction(async client => {
+    if (!(await activeMember(client, scope))) throw unavailable();
+    const { rowCount } = await client.query(`UPDATE library_hold SET ended_at=clock_timestamp(),outcome='cancelled'
+      WHERE institution_id=$1 AND id=$2 AND member_id=$3 AND ended_at IS NULL`, [scope.institution, hold, scope.account]);
+    if (!rowCount) throw new WorkflowError("This hold is unavailable or already closed.");
+    await audit(client, scope, hold, "library.hold_cancelled");
+  });
+}
+
+/** OP-004: the borrower renews a book loan once by 14 days, if it is not overdue and nobody else is waiting for the title. */
+export function renewLoan(scope: Scope, raw: unknown) {
+  const loan = z.uuid().parse(raw);
+  return transaction(async client => {
+    if (!(await activeMember(client, scope))) throw unavailable();
+    const { rows: [l] } = await client.query<{ book_id: string; renewals: number; overdue: boolean }>(`SELECT book_id,renewals,
+        due_on < (now() AT TIME ZONE 'Asia/Kolkata')::date AS overdue FROM custody_loan
+      WHERE institution_id=$1 AND id=$2 AND borrower_id=$3 AND returned_at IS NULL AND book_id IS NOT NULL FOR UPDATE`, [scope.institution, loan, scope.account]);
+    if (!l) throw unavailable();
+    if (l.overdue) throw new WorkflowError("This book is overdue. Return it at the library desk.");
+    if (l.renewals >= 1) throw new WorkflowError("This loan has already been renewed once.");
+    const { rowCount: waiting } = await client.query("SELECT 1 FROM library_hold WHERE institution_id=$1 AND book_id=$2 AND ended_at IS NULL AND member_id<>$3",
+      [scope.institution, l.book_id, scope.account]);
+    if (waiting) throw new WorkflowError("Another member is waiting for this title.");
+    await client.query("UPDATE custody_loan SET due_on=due_on+14,renewals=renewals+1 WHERE institution_id=$1 AND id=$2", [scope.institution, loan]);
+    await audit(client, scope, loan, "loan.renewed");
+  });
+}
+
+export type Hold = { id: string; title: string; member: string; created_at: Date; position: number };
+/** A member sees their own open holds; the office sees the whole queue in the order copies will be given out. */
+export async function holds(scope: Scope) {
+  return (await db.query<Hold>(`SELECT id,title,member,created_at,position FROM (SELECT h.id,b.title,u.name AS member,h.created_at,h.member_id,
+      (row_number() OVER (PARTITION BY h.book_id ORDER BY h.created_at))::int AS position
+    FROM library_hold h JOIN library_item b ON (b.institution_id,b.id)=(h.institution_id,h.book_id) JOIN "user" u ON u.id=h.member_id
+    WHERE h.institution_id=$1 AND h.ended_at IS NULL
+      AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)) q
+    WHERE q.member_id=$2 OR $3='admin' ORDER BY title,position LIMIT 100`, [scope.institution, scope.account, scope.role])).rows;
+}
+
+export type Loan = { id: string; item: string; kind: "book" | "equipment"; borrower: string; due_on: string; overdue: boolean; returned_at: Date | null; condition: string | null; renewable: boolean };
 /** A member sees their own loans; the office sees every open loan and the last 50 returns (OP-005 custody history). */
 export async function loans(scope: Scope) {
   return (await db.query<Loan>(`SELECT l.id,coalesce(b.title,r.name) AS item,CASE WHEN l.book_id IS NULL THEN 'equipment' ELSE 'book' END AS kind,u.name AS borrower,
-      to_char(l.due_on,'YYYY-MM-DD') AS due_on,(l.returned_at IS NULL AND l.due_on < (now() AT TIME ZONE 'Asia/Kolkata')::date) AS overdue,l.returned_at,l.condition
+      to_char(l.due_on,'YYYY-MM-DD') AS due_on,(l.returned_at IS NULL AND l.due_on < (now() AT TIME ZONE 'Asia/Kolkata')::date) AS overdue,l.returned_at,l.condition,
+      (l.borrower_id=$2 AND l.book_id IS NOT NULL AND l.returned_at IS NULL AND l.renewals=0 AND l.due_on >= (now() AT TIME ZONE 'Asia/Kolkata')::date
+        AND NOT EXISTS (SELECT 1 FROM library_hold h WHERE (h.institution_id,h.book_id)=(l.institution_id,l.book_id) AND h.ended_at IS NULL AND h.member_id<>$2)) AS renewable
     FROM custody_loan l JOIN "user" u ON u.id=l.borrower_id
     LEFT JOIN library_item b ON (b.institution_id,b.id)=(l.institution_id,l.book_id) LEFT JOIN campus_resource r ON (r.institution_id,r.id)=(l.institution_id,l.resource_id)
     WHERE l.institution_id=$1 AND (l.borrower_id=$2 OR $3='admin')
