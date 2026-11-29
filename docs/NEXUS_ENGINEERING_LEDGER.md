@@ -1350,3 +1350,14 @@ Claimed by claude-builder-3: OP-012 (routing requests to the responsible office 
 Claimed by claude-builder-3: OP-016 (per-record history for more record types)
 Claimed by claude-builder-3: OP-017 (resource use with documented provenance)
 Not claimed: LE-016 (claimed by dot on dot/transport); OP-011 (its remaining gap is phone or SMS paging, which needs an outside provider).
+
+### 2026-11-29 claude-builder-3 batch 1 (builder A, local branch claude/student-affairs, migrations 190–193)
+Details per row: [docs/handoff/claude-builder-3-a.md](handoff/claude-builder-3-a.md).
+- **SA-015 → Tested.** CIE components per offering (db/190): a current teacher proposes the set (weights total 100, optional linked published sitting), the course's HOD approves or returns with a reason; approved sets are immutable and revised by new versions; students see only the approved set beside each sitting on /exams.
+- **SA-019 → Tested.** Concepts under approved course outcomes, tagged on practice-quiz questions (db/191). Students see per-concept evidence from their own practice attempts with the limits on screen (practice only, not a grade, small samples flagged). Graded work has no per-question marks anywhere, so it is not used.
+- **LE-003 → Tested.** Principal-approved, versioned cohort indicator set with targets and definitions (db/192, /indicators); the principal's cohort board shows only approved indicators against target.
+- **LE-018 → Tested (fees not modelled: no approved fee source).** Third scenario: move a section's upcoming classes to another room or time, with clashes, seat shortfall and students affected, assumptions stated.
+- **OP-017 → Tested.** Resource use per building and month (electricity, water, fuel, waste) with source kind, reference, date and recorder; corrections are new versions (db/193, /sustainability). No supporting PDF: the private file store is tied to assignments.
+- Shared files: app/chrome.tsx (two nav entries), app/leadership/boards.tsx (principal cohort section), app/actions/outcomes.ts, app/exams/page.tsx, app/outcomes/page.tsx, app/decisions/page.tsx.
+- Fresh-DB run at 905fbf1 (integration branch claude/project-thread-qroj9z): migrate x2, seed, lint, typecheck, build passed; node 365/365 (baseline on audit 2846b07 was 351/351).
+- Not run here: Chromium (no browser download in this sandbox). New e2e files tests/cie.e2e.ts, tests/concepts.e2e.ts, tests/indicators.e2e.ts, tests/timetable-scenario.e2e.ts, tests/resource-use.e2e.ts run in GitHub CI on push. The matrix and docs/evidence/test-run.json were not regenerated; the integrator's recorded run will move these rows.
