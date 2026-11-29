@@ -67,9 +67,14 @@ export function decideBooking(scope: Scope, raw: unknown) {
     if (input.decision === "approved") {
       if (b.awaiting) throw new WorkflowError("The supervising teacher has not endorsed this request yet.");
       if (!b.future) throw new WorkflowError("This slot has already started.");
+      // OP-001: the same lock class publication takes, so a class and a booking cannot both claim the room.
+      await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`booking:${scope.institution}:${b.resource_id}`]);
       const { rowCount } = await client.query(`SELECT 1 FROM class_session WHERE institution_id=$1 AND room_id=$2 AND state IN ('published','conducted') AND slot && $3::tstzrange`,
         [scope.institution, b.resource_id, b.slot]);
       if (rowCount) throw new WorkflowError("A class is scheduled in this room at that time.");
+      const { rowCount: event } = await client.query(`SELECT 1 FROM resource_booking WHERE institution_id=$1 AND resource_id=$2 AND state='confirmed' AND slot && $3::tstzrange`,
+        [scope.institution, b.resource_id, b.slot]);
+      if (event) throw new WorkflowError("A confirmed event already holds this room at that time.");
     }
     try {
       await client.query("UPDATE facility_booking SET state=$3,decided_by=$4,reason=$5,revision=revision+1 WHERE institution_id=$1 AND id=$2",
