@@ -1,5 +1,6 @@
 import { ResearchOpenings } from "./research-openings";
 import { StudentResearchTeams } from "./research-teams";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
@@ -19,6 +20,7 @@ export default async function Careers({ searchParams }: { searchParams: Promise<
     <PageHeader title="Careers" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }}
       context={current.role === "student" ? "Track listings you saved from Opportunities. For outside listings, apply at the official source; placement drives are decided by the office."
         : "Placement-drive applicants and recorded outcomes. Only offers the office records are counted."} />
+    <p><Link href={`/ventures?${workspaceQuery(current)}`}>{current.role === "student" ? "Startup ideas, incubation and invention disclosures" : "Incubation cell and invention disclosures"}</Link></p>
 
     {current.role === "student" && <ResearchOpenings actor={current} selected={params.researchPage}/> }
     {current.role === "student" && <StudentResearchTeams actor={current} selected={params.teamPage}/>}
