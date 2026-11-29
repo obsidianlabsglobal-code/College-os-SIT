@@ -10,10 +10,10 @@ No row is Hosted and verified, Visually accepted or User-validated.
 
 | Class | Count |
 | --- | --- |
-| Functionally tested (local) | 152 |
+| Functionally tested (local) | 153 |
 | Tested claim without linked evidence | 0 |
 | Implemented but unverified | 8 |
-| Partially implemented | 102 |
+| Partially implemented | 101 |
 | Blocked by an actual dependency | 13 |
 | Missing | 209 |
 | Hosted and verified | 0 |
@@ -24,7 +24,7 @@ No row is Hosted and verified, Visually accepted or User-validated.
 
 | Domain | Functionally tested (local) | Tested claim without linked evidence | Implemented but unverified | Partially implemented | Blocked by an actual dependency | Missing |
 | --- | --- | --- | --- | --- | --- | --- |
-| Identity, delivery and trust | 6 | 0 | 0 | 9 | 1 | 0 |
+| Identity, delivery and trust | 7 | 0 | 0 | 8 | 1 | 0 |
 | Student Life · academics | 18 | 0 | 0 | 5 | 0 | 0 |
 | Student Life · personal learning | 2 | 0 | 0 | 5 | 0 | 9 |
 | Student Life · campus and growth | 5 | 0 | 0 | 8 | 0 | 4 |
@@ -60,7 +60,7 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | ID-005 | Accessible navigation | Tested | Functionally tested (local) | `tests/app-shell.e2e.ts`, `tests/atmosphere.e2e.ts`, `tests/learning-records.e2e.ts`, `tests/pilot-mobile.e2e.ts`, `tests/release.e2e.ts` | X |
 | ID-006 | Transactional audit | Tested | Functionally tested (local) | `tests/allocation-teams.test.ts`, `tests/ask-aura.test.ts`, `tests/campus-operations.test.ts`, `tests/careers.test.ts`, `tests/cases.test.ts`, `tests/clubverse.test.ts`, `tests/course-delivery.test.ts`, `tests/delegation-certificates.test.ts`, `tests/exams-improvement.test.ts`, `tests/growth-operations.test.ts`, `tests/learning-records.test.ts`, `tests/letters-preferences.test.ts`, `tests/meetings-portfolio.test.ts`, `tests/operations.test.ts`, `tests/outcomes.test.ts`, `tests/pilot-access.test.ts`, `tests/pilot-foundation.test.ts`, `tests/pilot-health.test.ts`, `tests/policies-cases.test.ts`, `tests/push.test.ts`, `tests/resource-booking.test.ts`, `tests/rubrics.test.ts`, `tests/search.test.ts`, `tests/sports.test.ts`, `tests/student-records.test.ts`, `tests/work-closing.test.ts`, `tests/workflow.test.ts` | R/C/A |
 | ID-007 | Hosted staging acceptance | Blocked | Blocked by an actual dependency | — | DEPLOYMENT.md; provider access missing |
-| ID-008 | Scoped specialist posts | Tested (specialist office duties via delegation; mentors via FC-016; no class coordinator or custodian posts) | Partially implemented | `tests/delegation-certificates.test.ts` | lib/delegation.ts; tests/delegation-certificates.test.ts, tests/delegation-certificates.e2e.ts |
+| ID-008 | Scoped specialist posts | Tested | Functionally tested (local) | `tests/delegation-certificates.test.ts`, `tests/pilot-access.test.ts`, `tests/resource-booking.test.ts` | lib/delegation.ts; tests/delegation-certificates.test.ts, tests/delegation-certificates.e2e.ts; posts: class coordinator = section mentor who approves the section's students (lib/student-admission.ts, tests/pilot-access.test.ts), academic mentor (FC-016), specialist office duties by delegation (lib/delegation.ts), resource custodian with an end date (lib/resource-booking.ts, tests/resource-booking.test.ts) |
 | ID-009 | Account lifecycle | Tested (import, approval, office revoke that ends rosters and membership; no scheduled expiry) | Partially implemented | `tests/allocation-teams.e2e.ts`, `tests/allocation-teams.test.ts`, `tests/pilot-access.e2e.ts`, `tests/pilot-access.test.ts`, `tests/pilot-health.test.ts`, `tests/student-import.e2e.ts` | db/070, lib/roster-import.ts, lib/student-admission.ts, lib/auth.ts, lib/email, lib/consent.ts, app/admin/roster-import, app/join/student, app/approvals/students, app/login/code, app/consent; tests/pilot-access.test.ts, tests/pilot-access.e2e.ts |
 | ID-010 | Privacy and retention | Tested (versioned privacy notice an institution can require, with acceptance records; hourly worker clean-up of short-lived personal data with periods in docs/PRIVACY_RETENTION.md; no backups or per-college periods) | Partially implemented | `tests/pilot-access.test.ts`, `tests/retention.test.ts` | db/070, lib/roster-import.ts, lib/student-admission.ts, lib/auth.ts, lib/email, lib/consent.ts, app/admin/roster-import, app/join/student, app/approvals/students, app/login/code, app/consent; tests/pilot-access.test.ts, tests/pilot-access.e2e.ts, db/102, lib/retention.ts, tests/retention.test.ts |
 | ID-011 | Institution and campus configuration | Tested (campuses, short name and academic year by the office, alongside the existing departments, schemes and terms; English only; no logo) | Partially implemented | `tests/institution-profile.e2e.ts`, `tests/institution-profile.test.ts` | db/101, lib/institution-profile.ts, app/admin; tests/institution-profile.test.ts, tests/institution-profile.e2e.ts |
