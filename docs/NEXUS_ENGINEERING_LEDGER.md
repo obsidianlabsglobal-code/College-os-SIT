@@ -1095,3 +1095,21 @@ Claimed by aura-b: AGEX-001, AGEX-002, AGEX-003, AGEX-004, AGEX-005, AGEX-006, A
 Claimed by aura-b: AGOF-001, AGOF-002, AGOF-003, AGOF-004, AGOF-005, AGOF-006, AGOF-007, AGOF-008, AGOF-009, AGOF-010
 Claimed by aura-b: AGCM-001, AGCM-002, AGCM-003, AGCM-004, AGCM-005, AGCM-006, AGCM-007, AGCM-008, AGCM-009, AGCM-010, AGCM-011, AGCM-012, AGCM-013, AGCM-014, AGCM-015
 Claimed by aura-b: AGCP-001, AGCP-002, AGCP-003, AGCP-004, AGCP-005, AGCP-006, AGCP-007, AGCP-008, AGCP-009, AGCP-010
+
+## 2026-11-29 — aura-b: 42 AURA catalog agents (leadership, office, community, campus operations)
+
+- **Rows:** AGEX-001..007, AGOF-001..010, AGCM-001..015 and AGCP-001..010. 41 are Tested; AGCM-003 (event planning) is In development because its wording needs an approved model. It is tested with a fixture model only, and without one it shows its schedule, clash, capacity and checklist results and says so.
+- **One runtime:** the agents run on aura-a's shared catalog runtime (lib/aura/catalog, migration 180, /aura/agents) through the adapter lib/aura/catalog/catalog-b.ts. aura-b's own runtime draft and migration 190 were dropped before integration.
+- **Two additive shared changes:**
+  - `AgentDraft.hidden`: context for the save step, never shown or edited, agreed with aura-a.
+  - `joinTransaction` in lib/db.ts: opt-in, so a confirmed write and its domain service commit together.
+- **Writes:** every write is a draft, request, assignment, task or open record created through an existing domain service after the owner confirms. Nothing is sent, published, booked, paid, approved or decided.
+- **New access-checked readers** are listed in docs/AURA_TOOL_CATALOG.md. Transport `changeMaintenance` now returns the id it creates.
+- **Observed:** fresh local PostgreSQL in CI order at fd2870e:
+  - migrate ×2 + seed, lint, typecheck and build passed;
+  - 266/266 PostgreSQL and unit tests.
+- **Not run here:** Chromium. Its download host is blocked in this sandbox, so tests/aura-agents-staff.e2e.ts (principal journey at 390 and 1366 px) and the transport phase did not run locally.
+  - docs/evidence/test-run.json records this commit's PostgreSQL results.
+  - Browser entries are carried from f732985 and marked `carried_from`.
+- **Note on GitHub CI:** the e2e step also fails on the audit branch head, so a red GitHub run here is not by itself a regression.
+Request to integration: test-merge claude/aura-catalog-b-isn9ws at fd2870e, after or together with claude/aura-catalog-a-8qzyw1 (it contains aura-a's 07ab588). Please run the Chromium phases, including tests/aura-agents-staff.e2e.ts, plain-language.e2e.ts and layout-sweep.e2e.ts, because the agent screens are new pages for principal, admin and transport.
