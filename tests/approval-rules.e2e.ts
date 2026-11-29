@@ -35,7 +35,8 @@ test("the principal lends policy decisions to a department head, who approves a 
     await page.setViewportSize({ width: 390, height: 844 });
     await signIn(page, "principal");
     await page.goto(at("principal", "/approvals/delegated"));
-    const lend = page.getByRole("region", { name: "Lend policy decisions" });
+    const lend = page.getByRole("region", { name: "Lend decisions" });
+    await lend.locator("select[name=kind]").selectOption("policy");
     await lend.locator("select[name=delegate]").selectOption({ label: "Dev Iyer" });
     await lend.locator("input[name=days]").fill("7");
     await lend.locator("input[name=reason]").fill(`Covering while on leave ${tag}`);

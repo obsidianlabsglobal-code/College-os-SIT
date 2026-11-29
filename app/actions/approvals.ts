@@ -13,7 +13,7 @@ export async function approvalRuleAction(_state: ActionState, form: FormData): P
   const operation = String(form.get("operation"));
   const value = (name: string) => form.get(name) || undefined;
   try {
-    if (operation === "rule-grant") await grantApprovalRule(current, { delegate: value("delegate"), days: value("days"), reason: value("reason"), department: value("department") });
+    if (operation === "rule-grant") await grantApprovalRule(current, { kind: value("kind"), delegate: value("delegate"), days: value("days"), reason: value("reason"), department: value("department") });
     else if (operation === "rule-revoke") await revokeApprovalRule(current, value("rule"));
     else return { error: "This action is unavailable." };
   } catch (error) {

@@ -9,6 +9,8 @@ import { WorkflowError } from "../lib/assignments";
 import { approvalKindLabel, approvalRules, delegatedQueue, grantApprovalRule, revokeApprovalRule, ruleOptions } from "../lib/approval-rules";
 import { coursePlan, decidePlan, savePlan, submitPlan } from "../lib/course-delivery";
 import { decidePolicy, draftPolicy, publishedPolicies } from "../lib/policies";
+import { advanceRequest, purchaseRequests, recordProposal, requestPurchase } from "../lib/procurement";
+import { advanceApplication, applyForScholarship, changeScheme, scholarshipApplications } from "../lib/scholarships";
 import { fixtures, demoEmail, personas } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
 
@@ -34,9 +36,18 @@ before(async () => {
   await owner.query("INSERT INTO roster (institution_id,offering_id,account_id,role) VALUES ($1,$2,$3,'faculty')", [i, offering, as.get("faculty")!.account]);
 });
 after(async () => {
+  const schemes = (await owner.query("SELECT id FROM scholarship_scheme WHERE institution_id=$1 AND name LIKE $2", [i, `% ${tag}`])).rows.map(r => r.id);
+  const apps = (await owner.query("SELECT id FROM scholarship_application WHERE institution_id=$1 AND scheme_id=ANY($2)", [i, schemes])).rows.map(r => r.id);
+  const requests = (await owner.query("SELECT id FROM procurement_request WHERE institution_id=$1 AND item LIKE $2", [i, `% ${tag}`])).rows.map(r => r.id);
+  await owner.query("DELETE FROM job WHERE institution_id=$1 AND event_id IN (SELECT id FROM audit_event WHERE institution_id=$1 AND entity_id=ANY($2))", [i, [...schemes, ...apps, ...requests]]);
   const rules = (await owner.query("SELECT id FROM approval_rule WHERE institution_id=$1 AND reason LIKE $2", [i, `% ${tag}`])).rows.map(r => r.id);
   await owner.query("DELETE FROM delegated_decision WHERE institution_id=$1 AND rule_id=ANY($2)", [i, rules]);
   await owner.query("DELETE FROM approval_rule WHERE institution_id=$1 AND id=ANY($2)", [i, rules]);
+  await owner.query("DELETE FROM scholarship_application WHERE institution_id=$1 AND id=ANY($2)", [i, apps]);
+  await owner.query("DELETE FROM scholarship_scheme WHERE institution_id=$1 AND id=ANY($2)", [i, schemes]);
+  await owner.query("UPDATE procurement_request SET chosen_proposal=NULL,state='declined' WHERE institution_id=$1 AND id=ANY($2) AND chosen_proposal IS NOT NULL", [i, requests]);
+  await owner.query("DELETE FROM procurement_proposal WHERE institution_id=$1 AND request_id=ANY($2)", [i, requests]);
+  await owner.query("DELETE FROM procurement_request WHERE institution_id=$1 AND id=ANY($2)", [i, requests]);
   const policies = (await owner.query("SELECT id FROM policy WHERE institution_id=$1 AND title LIKE $2", [i, `% ${tag}`])).rows.map(r => r.id);
   await owner.query("DELETE FROM policy_version WHERE institution_id=$1 AND policy_id=ANY($2)", [i, policies]);
   await owner.query("DELETE FROM policy WHERE institution_id=$1 AND id=ANY($2)", [i, policies]);
@@ -56,7 +67,7 @@ test("the principal lends policy decisions to a named head for a period; decisio
   assert.deepEqual(await delegatedQueue(hod), []);
 
   // Validation and authority.
-  assert.equal((await ruleOptions(principal))!.kind, "policy");
+  assert.deepEqual((await ruleOptions(principal))!.kinds, ["policy", "scholarship", "procurement"]);
   assert.ok((await ruleOptions(principal))!.people.some(p => p.id === hod.account));
   assert.equal(await ruleOptions(faculty), null);
   await rejects(() => grantApprovalRule(principal, { delegate: as.get("student")!.account, days: 7, reason: `x ${tag}` }), /department head or faculty member/);
@@ -129,7 +140,7 @@ test("a department head lends course-plan decisions for their department; the de
   await rejects(() => decidePlan(deputy, { offering, decision: "approve", reason: "No rule" }), /unavailable/);
 
   const options = (await ruleOptions(hod))!;
-  assert.equal(options.kind, "course_plan");
+  assert.deepEqual(options.kinds, ["course_plan"]);
   assert.deepEqual(options.departments.map(d => d.id), [fixtures.department]);
   assert.equal(options.people.some(p => p.id === hod.account), false);
   await rejects(() => grantApprovalRule(hod, { delegate: principal.account, days: 5, reason: `x ${tag}` }), /current faculty member/);
@@ -186,4 +197,70 @@ test("a rule stops when the approver who lent it leaves that role", async () => 
     await owner.query("DELETE FROM membership WHERE institution_id=$1 AND account_id=$2", [i, head]);
     await owner.query('DELETE FROM "user" WHERE id=$1', [head]);
   }
+});
+
+test("the principal lends scholarship and purchase decisions; a delegate never decides their own item or one they routed or sent", async () => {
+  const principal = as.get("principal")!, admin = as.get("admin")!, hod = as.get("hod")!, faculty = as.get("faculty")!, student = as.get("student")!;
+  const date = (days: number) => new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(Date.now() + days * 86400000));
+  await rejects(() => grantApprovalRule(principal, { kind: "course_plan", delegate: hod.account, days: 5, reason: `x ${tag}` }), /unavailable/);
+  await rejects(() => grantApprovalRule(hod, { kind: "scholarship", delegate: faculty.account, days: 5, reason: `x ${tag}` }), /unavailable/);
+  await rejects(() => grantApprovalRule(principal, { kind: "scholarship", delegate: student.account, days: 5, reason: `x ${tag}` }), /office member/);
+  await rejects(() => grantApprovalRule(principal, { kind: "grants", delegate: hod.account, days: 5, reason: `x ${tag}` }));
+  await rejects(() => grantApprovalRule(principal, { kind: "policy", delegate: admin.account, days: 5, reason: `x ${tag}` }), /department head or faculty member/);
+
+  // Scholarships: the office routes two applications; the office member who routed them cannot decide them even under a rule.
+  const scheme = await changeScheme(admin, { operation: "post", name: `Merit support ${tag}`, sponsor: "Fictional Education Trust", summary: "Tuition support.",
+    min_semester: 1, max_semester: 10, closes_on: date(20) }) as string;
+  const application = await applyForScholarship(student, { scheme, statement: "First in my class." }) as string;
+  await advanceApplication(admin, { operation: "route", application, note: "Record checked" });
+  await rejects(() => advanceApplication(hod, { operation: "decide", application, decision: "awarded", reason: "No rule" }), /unavailable/);
+  const officeRule = await grantApprovalRule(principal, { kind: "scholarship", delegate: admin.account, days: 5, reason: `Office cover ${tag}` });
+  assert.equal((await delegatedQueue(admin)).some(q => q.subject === application), false, "the person who routed it is not offered it");
+  await rejects(() => advanceApplication(admin, { operation: "decide", application, decision: "awarded", reason: "Routed it myself" }), /unavailable/);
+  const hodRule = await grantApprovalRule(principal, { kind: "scholarship", delegate: hod.account, days: 5, reason: `Scholarship cover ${tag}` });
+  const offered = (await delegatedQueue(hod)).find(q => q.subject === application)!;
+  assert.equal(offered.kind, "scholarship");
+  assert.equal(offered.title, `Merit support ${tag} · ${personas.student[0]}`);
+  assert.match(offered.detail, /Statement: First in my class\./);
+  await rejects(() => advanceApplication(hod, { operation: "decide", application, decision: "maybe", reason: "x" }));
+  await advanceApplication(hod, { operation: "decide", application, decision: "awarded", reason: "Strong record" });
+  assert.equal((await scholarshipApplications(student)).find(a => a.id === application)!.state, "awarded");
+  const { rows: awarded } = await owner.query("SELECT rule_id,decision,decided_by FROM delegated_decision WHERE institution_id=$1 AND subject_id=$2", [i, application]);
+  assert.deepEqual(awarded, [{ rule_id: hodRule, decision: "awarded", decided_by: hod.account }]);
+  await rejects(() => advanceApplication(hod, { operation: "decide", application, decision: "declined", reason: "Twice" }), /already moved on/);
+  assert.deepEqual((await approvalRules(principal)).find(r => r.id === hodRule)!.decisions.map(d => [d.subject, d.decision]),
+    [[`Merit support ${tag} · ${personas.student[0]}`, "awarded"]]);
+  await revokeApprovalRule(principal, hodRule);
+  await revokeApprovalRule(principal, officeRule);
+
+  // Purchases: a head never decides their own request, and the office member who sent a request never decides it.
+  const ask = { department: fixtures.department, item: `Bench supplies ${tag}`, quantity: 4, purpose: "Lab benches.", needed_by: date(30) };
+  const fromTeacher = await requestPurchase(faculty, ask) as string, fromHead = await requestPurchase(hod, { ...ask, item: `Head's printer ${tag}` }) as string;
+  const proposals: Record<string, string> = {};
+  for (const request of [fromTeacher, fromHead]) {
+    proposals[request] = await recordProposal(admin, { request, vendor: "Fictional Supply", amount: "1200.00", delivery_days: 7 }) as string;
+    await recordProposal(admin, { request, vendor: "Fictional Traders", amount: "1350.00", delivery_days: 3 });
+    await advanceRequest(admin, { operation: "submit", request, recommendation: "Cheaper and on time" });
+  }
+  const buyRule = await grantApprovalRule(principal, { kind: "procurement", delegate: hod.account, days: 5, reason: `Purchase cover ${tag}` });
+  const buyQueue = await delegatedQueue(hod);
+  assert.equal(buyQueue.some(q => q.subject === fromHead), false, "a head is not offered their own request");
+  const teacherItem = buyQueue.find(q => q.subject === fromTeacher)!;
+  assert.deepEqual(teacherItem.choices.map(c => c.label), ["Fictional Supply · Rs 1200.00 · 7 days", "Fictional Traders · Rs 1350.00 · 3 days"]);
+  await rejects(() => advanceRequest(hod, { operation: "authorize", request: fromHead, proposal: proposals[fromHead], reason: "My own" }), /unavailable/);
+  await rejects(() => advanceRequest(faculty, { operation: "authorize", request: fromTeacher, proposal: proposals[fromTeacher], reason: "No rule" }), /unavailable/);
+  await advanceRequest(hod, { operation: "authorize", request: fromTeacher, proposal: proposals[fromTeacher], reason: "Lowest price" });
+  assert.equal((await purchaseRequests(faculty)).find(r => r.id === fromTeacher)!.state, "authorized");
+  const { rows: bought } = await owner.query("SELECT rule_id,decision FROM delegated_decision WHERE institution_id=$1 AND subject_id=$2", [i, fromTeacher]);
+  assert.deepEqual(bought, [{ rule_id: buyRule, decision: "authorized" }]);
+  const officeBuy = await grantApprovalRule(principal, { kind: "procurement", delegate: admin.account, days: 5, reason: `Office purchase cover ${tag}` });
+  await rejects(() => advanceRequest(admin, { operation: "decline", request: fromHead, reason: "Sent it myself" }), /unavailable/);
+  await revokeApprovalRule(principal, officeBuy);
+
+  // Expiry stops it; the principal still decides directly, with no rule recorded.
+  await owner.query("UPDATE approval_rule SET starts_at=now()-interval '6 days',expires_at=now()-interval '1 second' WHERE institution_id=$1 AND id=$2", [i, buyRule]);
+  await rejects(() => advanceRequest(hod, { operation: "decline", request: fromHead, reason: "After expiry" }), /unavailable/);
+  assert.equal((await delegatedQueue(hod)).some(q => q.kind === "procurement"), false);
+  await advanceRequest(principal, { operation: "decline", request: fromHead, reason: "Not this year" });
+  assert.equal(Number((await owner.query("SELECT count(*) FROM delegated_decision WHERE institution_id=$1 AND subject_id=$2", [i, fromHead])).rows[0].count), 0);
 });

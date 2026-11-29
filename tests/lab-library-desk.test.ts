@@ -9,7 +9,8 @@ import { WorkflowError } from "../lib/assignments";
 import { delegations, grantDelegation, hasDuty, myLabs, revokeDelegation } from "../lib/delegation";
 import { addLabItem, closeMaintenance, deskBorrowers, equipmentPlacement, labDesk, libraryDeskLoans, placeEquipment, recordMaintenance } from "../lib/lab-desk";
 import { applyImport, catalogueImports, discardImport, parseCatalogue, reviewImportRow, stageCatalogue } from "../lib/library-import";
-import { addHolding, decideBooking, holdings, issueLoan, requestBooking, returnLoan } from "../lib/operations";
+import { addHolding, decideBooking, endorseBooking, holdings, issueLoan, requestBooking, returnLoan } from "../lib/operations";
+import { changeLabInduction } from "../lib/lab-induction";
 import { fixtures, demoEmail, personas } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
 
@@ -41,6 +42,8 @@ after(async () => {
   const books = (await owner.query("SELECT id FROM library_item WHERE institution_id=$1 AND title LIKE $2", [i, `% ${tag}`])).rows.map(r => r.id);
   await owner.query("DELETE FROM custody_loan WHERE institution_id=$1 AND (resource_id=ANY($2) OR book_id=ANY($3))", [i, resources, books]);
   await owner.query("DELETE FROM facility_booking WHERE institution_id=$1 AND resource_id=ANY($2)", [i, resources]);
+  await owner.query("DELETE FROM lab_induction WHERE institution_id=$1 AND room_id=ANY($2)", [i, [labA, labB]]);
+  await owner.query("DELETE FROM lab_induction_policy WHERE institution_id=$1 AND room_id=ANY($2)", [i, [labA, labB]]);
   await owner.query("DELETE FROM lab_maintenance WHERE institution_id=$1 AND lab_id=ANY($2)", [i, [labA, labB]]);
   await owner.query("DELETE FROM lab_equipment WHERE institution_id=$1 AND (lab_id=ANY($2) OR equipment_id=ANY($2))", [i, resources]);
   await owner.query("DELETE FROM delegation WHERE institution_id=$1 AND reason LIKE $2", [i, `% ${tag}`]);
@@ -188,6 +191,12 @@ test("lab staff run only their own lab's inventory, maintenance, bookings and eq
   assert.deepEqual(view.requests.map(r => r.id), [inA], "own requests and other labs' requests are not offered");
   await rejects(() => decideBooking(staff, { booking: inB, decision: "approved", reason: "Other lab" }), /unavailable/);
   await rejects(() => decideBooking(staff, { booking: ownRequest, decision: "approved", reason: "Own" }), /unavailable/);
+  // Lab staff keep the product's rules: the supervising teacher's endorsement, then a valid lab induction where required.
+  await rejects(() => decideBooking(staff, { booking: inA, decision: "approved", reason: "Too early" }), /not endorsed this request yet/);
+  await endorseBooking(teacher, { booking: inA, decision: "endorsed", reason: "I will supervise" });
+  await changeLabInduction(admin, { operation: "lab-policy", room: labA, department: fixtures.department });
+  await rejects(() => decideBooking(staff, { booking: inA, decision: "approved", reason: "No induction" }), /lab safety induction is required/);
+  await changeLabInduction(admin, { operation: "lab-verify", room: labA, student: student.account, validThrough: day(offset + 30) });
   await decideBooking(staff, { booking: inA, decision: "approved", reason: "Bench 3 is free" });
   await rejects(() => decideBooking(staff, { booking: inA, decision: "declined", reason: "Again" }), /already decided/);
   assert.equal((await owner.query("SELECT state,decided_by FROM facility_booking WHERE institution_id=$1 AND id=$2", [i, inA])).rows[0].decided_by, staff.account);

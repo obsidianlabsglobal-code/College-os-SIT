@@ -84,9 +84,11 @@ export default async function Desk({ searchParams }: { searchParams: Promise<Rec
       {lab.requests.length ? <ul className="items">{lab.requests.map(b => <li key={b.id}><article aria-label={`${lab.name} request · ${b.purpose}`} className="stack">
         <p><strong>{when.format(b.starts_at)}</strong> · {b.purpose}</p>
         <p className="meta">{b.requester}{b.supervisor ? ` · supervised by ${b.supervisor}` : ""}</p>
+        {b.awaiting_supervisor && <p className="meta">Waiting for the supervising teacher to endorse it before it can be approved.</p>}
         <ActionForm action={operationsAction} context={current} operation="decide" label="Record decision">
           <input type="hidden" name="booking" value={b.id} />
-          <label>Decision<select name="decision" defaultValue="approved"><option value="approved">Approve</option><option value="declined">Decline</option></select></label>
+          <label>Decision<select name="decision" defaultValue={b.awaiting_supervisor ? "declined" : "approved"}>
+            {!b.awaiting_supervisor && <option value="approved">Approve</option>}<option value="declined">Decline</option></select></label>
           <label>Reason<input name="reason" required maxLength={500} /></label></ActionForm>
       </article></li>)}</ul> : <p>No requests waiting.</p>}
     </section>)}

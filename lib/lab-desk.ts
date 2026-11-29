@@ -21,7 +21,7 @@ export type LabItem = { id: string; name: string; state: "available" | "on loan"
   borrower: string | null; loan_id: string | null; last_condition: string | null };
 export type Maintenance = { id: string; equipment: string; kind: "service" | "calibration" | "fault"; note: string; out_of_service: boolean;
   state: "open" | "done"; recorded_by: string; recorded_at: Date; outcome: string | null };
-export type LabRequest = { id: string; requester: string; supervisor: string | null; purpose: string; starts_at: Date; ends_at: Date };
+export type LabRequest = { id: string; requester: string; supervisor: string | null; purpose: string; starts_at: Date; ends_at: Date; awaiting_supervisor: boolean };
 export type LabView = { id: string; name: string; location: string; items: LabItem[]; maintenance: Maintenance[]; requests: LabRequest[]; staff: string[] };
 
 /** Each lab the caller runs, with its inventory and status, maintenance records and waiting booking requests. */
@@ -43,7 +43,8 @@ export async function labDesk(scope: Scope): Promise<LabView[]> {
         row_number() OVER (PARTITION BY m.lab_id,m.state ORDER BY m.recorded_at DESC) AS n
       FROM lab_maintenance m JOIN campus_resource r ON (r.institution_id,r.id)=(m.institution_id,m.equipment_id) JOIN "user" u ON u.id=m.recorded_by
       WHERE m.institution_id=$1 AND m.lab_id=ANY($2::uuid[])) x WHERE x.state='open' OR x.n <= 10 ORDER BY (x.state='open') DESC,x.recorded_at DESC`, [scope.institution, ids]),
-    db.query<LabRequest & { lab_id: string }>(`SELECT b.resource_id AS lab_id,b.id,ru.name AS requester,su.name AS supervisor,b.purpose,lower(b.slot) AS starts_at,upper(b.slot) AS ends_at
+    db.query<LabRequest & { lab_id: string }>(`SELECT b.resource_id AS lab_id,b.id,ru.name AS requester,su.name AS supervisor,b.purpose,lower(b.slot) AS starts_at,upper(b.slot) AS ends_at,
+        (b.supervisor_id IS NOT NULL AND b.endorsed_by IS NULL) AS awaiting_supervisor
       FROM facility_booking b JOIN "user" ru ON ru.id=b.requester_id LEFT JOIN "user" su ON su.id=b.supervisor_id
       WHERE b.institution_id=$1 AND b.resource_id=ANY($2::uuid[]) AND b.state='requested' AND b.requester_id<>$3 ORDER BY lower(b.slot) LIMIT 100`,
     [scope.institution, ids, scope.account]),

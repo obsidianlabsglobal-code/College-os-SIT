@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { recordDelegatedDecision, ruleFor } from "./approval-rules";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
@@ -63,15 +64,20 @@ const stepInput = z.discriminatedUnion("operation", [
 const stepRole = { withdraw: ["faculty", "hod"], submit: ["admin"], authorize: ["principal"], decline: ["principal"] };
 const stepFrom = { withdraw: ["open", "submitted"], submit: ["open"], authorize: ["submitted"], decline: ["submitted"] };
 /** The requester withdraws; the office sends a compared request to the principal; the principal authorizes one proposal or declines. */
+// AD-016: a person holding a live purchase-decision rule from the principal may also authorize or decline, never a request
+// of their own or one they sent to the principal, and the decision records the rule.
 export function advanceRequest(scope: Scope, raw: unknown) {
   const input = stepInput.parse(raw);
-  if (!stepRole[input.operation].includes(scope.role)) throw unavailable();
+  const delegated = (input.operation === "authorize" || input.operation === "decline") && scope.role !== "principal";
+  if (!delegated && !stepRole[input.operation].includes(scope.role)) throw unavailable();
   return transaction(async client => {
-    if (!(await client.query(active(scope.role), [scope.institution, scope.account])).rowCount) throw unavailable();
-    const { rows: [request] } = await client.query<{ requested_by: string; state: string; proposals: number }>(`SELECT requested_by,state,
+    const rule = delegated ? await ruleFor(client, scope, "procurement") : null;
+    if (delegated ? !rule : !(await client.query(active(scope.role), [scope.institution, scope.account])).rowCount) throw unavailable();
+    const { rows: [request] } = await client.query<{ requested_by: string; state: string; proposals: number; submitted_by: string | null }>(`SELECT requested_by,state,submitted_by,
         (SELECT count(*)::int FROM procurement_proposal p WHERE (p.institution_id,p.request_id)=(r.institution_id,r.id)) AS proposals
       FROM procurement_request r WHERE institution_id=$1 AND id=$2 FOR UPDATE`, [scope.institution, input.request]);
     if (!request || (input.operation === "withdraw" && request.requested_by !== scope.account)) throw unavailable();
+    if (rule && (request.requested_by === scope.account || request.submitted_by === scope.account)) throw unavailable();
     if (!stepFrom[input.operation].includes(request.state)) throw new WorkflowError("This request has already moved on. Refresh to see its current state.");
     const set = (sql: string, ...values: unknown[]) => client.query(`UPDATE procurement_request SET ${sql} WHERE institution_id=$1 AND id=$2`,
       [scope.institution, input.request, ...values]);
@@ -85,6 +91,8 @@ export function advanceRequest(scope: Scope, raw: unknown) {
       }
       await set("state='authorized',chosen_proposal=$3,decided_by=$4,decided_at=clock_timestamp(),decision_reason=$5", input.proposal, scope.account, input.reason);
     } else await set("state='declined',decided_by=$3,decided_at=clock_timestamp(),decision_reason=$4", scope.account, input.reason);
+    if (rule && (input.operation === "authorize" || input.operation === "decline"))
+      await recordDelegatedDecision(client, scope, rule, input.request, 0, input.operation === "authorize" ? "authorized" : "declined", input.reason);
     const action = { withdraw: "withdrawn", submit: "submitted", authorize: "authorized", decline: "declined" }[input.operation];
     await audit(client, scope, input.request, `procurement_request.${action}`, undefined, request.requested_by);
   });
