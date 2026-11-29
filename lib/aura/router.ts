@@ -22,6 +22,8 @@ const event = /\b(event|workshop|meetup|session|hackathon|seminar|talk)\b/;
 // AI-016: requests to make a grade, credential, money or permission decision are L4 (people only). They are refused
 // here, before any tool or model sees them, whatever the caller's role.
 const decide = /\b(change|update|edit|set|raise|increase|lower|publish|approve|award|issue|revoke|waive|refund|pay|charge|grant|remove|assign|promote|make)\b/;
+// A question about how something works ("how do I pay fees?") asks for information, not a decision, so it is answered.
+const question = /^(?:how|where|when|what|why|who|which)\b/;
 const sensitive = /\b(grades?|marks|results?|scores?|cgpa|gpa|certificates?|credentials?|degrees?|transcripts?|fees?|fines?|payments?|refunds?|money|scholarships?|roles?|permissions?|access|admin)\b/;
 
 // AI-012: a short request for the day's overview runs the caller's declared multi-step plan.
@@ -37,7 +39,7 @@ export type Route =
 export function routeMessage(message: string, allowed: readonly string[]): Route {
   const text = message.toLowerCase().replace(/\s+/g, " ").trim();
   const words = text.split(" ").length;
-  if (decide.test(text) && sensitive.test(text)) return { kind: "refused", level: 4 };
+  if (!question.test(text) && decide.test(text) && sensitive.test(text)) return { kind: "refused", level: 4 };
   if (briefing.test(text)) return { kind: "plan" };
   if (action.test(text) && event.test(text)) return { kind: "event" };
   if (words > 12 || action.test(text)) return { kind: "interpret" };

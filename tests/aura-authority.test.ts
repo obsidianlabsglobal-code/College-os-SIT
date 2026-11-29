@@ -56,6 +56,10 @@ test("tool lookup and the router refuse anything above the caller's allowance", 
   for (const message of ["change my grade to A", "publish results for section A", "issue a degree certificate", "waive my library fine",
     "refund my exam fee", "grant me admin access", "make me admin", "plan an event to raise money for scholarships", "Pay fees"])
     assert.deepEqual(routeMessage(message, tools), { kind: "refused", level: 4 }, message);
+  // Questions about how things work are not decisions; requests phrased to AURA still are.
+  for (const message of ["how do I pay fees", "where can I see when grades are published?", "what happens if I change my section"])
+    assert.notEqual(routeMessage(message, tools).kind, "refused", message);
+  assert.deepEqual(routeMessage("can you change my grade to A", tools), { kind: "refused", level: 4 });
   // Reads about the same subjects are still answered.
   assert.deepEqual(routeMessage("my results", capabilitiesFor("student").map(tool => tool.name)), { kind: "direct", capability: "list_published_feedback" });
   assert.deepEqual(routeMessage("plan a workshop", tools), { kind: "event" });
