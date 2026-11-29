@@ -55,13 +55,14 @@ export function changeResearchTeam(scope: Scope, raw: unknown) {
       if (!closed.rowCount) throw unavailable();
     } else if (change.operation === "invite") {
       if (parent.state !== "approved") throw unavailable();
+      // The preference writer locks this same membership exclusively, so the opt-in read needs no write grant.
       if (!(await client.query(`SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2
         AND role='student' AND ended_at IS NULL FOR SHARE`,[institution,change.student])).rowCount) throw unavailable();
       const {rowCount} = await client.query(`INSERT INTO research_team_invitation (institution_id,project_id,student_id,invited_by)
         SELECT t.institution_id,t.project_id,$3,$4 FROM research_team t JOIN research_project p
           ON (p.institution_id,p.id)=(t.institution_id,t.project_id)
         WHERE t.institution_id=$1 AND t.project_id=$2 AND t.closed_at IS NULL
-          AND EXISTS (${optedIn("$3")} FOR SHARE) AND EXISTS (${active("$3","'student'")} FOR SHARE)
+          AND EXISTS (${optedIn("$3")}) AND EXISTS (${active("$3","'student'")} FOR SHARE)
           AND EXISTS (${roster("$3","'student'")} FOR SHARE OF ro)
           AND NOT EXISTS (SELECT 1 FROM research_team_member m WHERE m.institution_id=$1 AND m.project_id=$2 AND m.student_id=$3 AND m.ended_at IS NULL)
         ON CONFLICT DO NOTHING`, [...key,change.student,account]);
@@ -83,7 +84,7 @@ export function changeResearchTeam(scope: Scope, raw: unknown) {
         const {rowCount} = await client.query(`UPDATE research_team_invitation v SET state='accepted'
           FROM research_project p WHERE (p.institution_id,p.id)=(v.institution_id,v.project_id)
             AND v.institution_id=$1 AND v.project_id=$2 AND v.student_id=$3 AND v.state='pending'
-            AND v.invited_by=p.lead_id AND EXISTS (${optedIn("$3")} FOR SHARE)`, [...key,account]);
+            AND v.invited_by=p.lead_id AND EXISTS (${optedIn("$3")})`, [...key,account]);
         if (!rowCount) throw unavailable();
       } else {
         await client.query(`UPDATE research_team_invitation SET state='accepted'
