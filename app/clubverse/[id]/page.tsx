@@ -46,12 +46,13 @@ export default async function ClubHome({ params,searchParams }: {
   const [extras,notices,tasks,linked,departments] = await Promise.all([eventExtras(current,id,events.map(event => event.id),officer),clubNotices(current,id),clubTasks(current,id),
     clubDepartment(current,id),admin ? departmentSwitches(current) : Promise.resolve([])]);
   return <Chrome user={user} current={current} section="/clubverse">
-    <ExperienceHeading title={club.name} context={club.category} parent={{ href:`/clubverse?${query}`,label:"CLUBVERSE" }} />
+    <ExperienceHeading title={club.name} context={club.template ? `${club.category} · ${club.template}` : club.category} parent={{ href:`/clubverse?${query}`,label:"CLUBVERSE" }} />
     <div className="grid">
       <div className="stack">
         <section className="panel stack">
           <div className="row"><h2>About this club</h2><span className="tag">{club.club_state}</span></div>
           <p className="prose-text">{club.purpose}</p>
+          {club.affiliation && <p>Recognized professional affiliation: {club.affiliation}</p>}
           <div><h3>Membership and activities</h3><p className="prose-text">{club.rules}</p>
             <p className="meta">{club.audience === "campus" ? "Students and faculty" : club.audience} · {stateText(club.joining)}</p></div>
           {club.member_state && !admin && <p role="status">Membership · {stateText(club.member_state)}</p>}

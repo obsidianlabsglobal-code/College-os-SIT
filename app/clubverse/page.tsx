@@ -39,7 +39,7 @@ export default async function Clubverse({ searchParams }: { searchParams: Promis
         {!recognized.length && <p>No recognized clubs match this view.</p>}
         <ul className="record-cards">{recognized.map(club => <li key={club.id}>
           <div className="row"><Link href={`/clubverse/${club.id}?${query}`}>{club.name}</Link><span className="tag">{club.club_state}</span></div>
-          <p className="meta">{club.category}</p><p className="prose-text">{club.purpose}</p>
+          <p className="meta">{club.category}{club.template && ` · ${club.template}`}</p><p className="prose-text">{club.purpose}</p>
         </li>)}</ul>
       </section>
       <div className="stack">
@@ -54,6 +54,8 @@ export default async function Clubverse({ searchParams }: { searchParams: Promis
             return <article className="stack" key={proposal.id}>
               <div><h3>{proposal.name}</h3><span className="tag">{stateText(proposal.state)}</span></div>
               <p className="prose-text">{proposal.purpose}</p>
+              {proposal.template && <p className="meta">{proposal.template}</p>}
+              {proposal.affiliation && <p>Professional organization for review: {proposal.affiliation}</p>}
               <p className="prose-text">{proposal.rules}</p>
               {proposal.review_note && <p>Review note · {proposal.review_note}</p>}
               {editable && <><details><summary>Edit draft</summary><ClubForm current={current} operation="revise" values={values} label="Update draft">

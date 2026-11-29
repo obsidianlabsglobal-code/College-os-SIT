@@ -21,8 +21,8 @@ const stamp = (offset: number) => new Intl.DateTimeFormat("sv-SE",{
 }).format(new Date(Date.now()+offset)).replace(" ","T");
 const future = () => ({ starts:stamp(3600000),ends:stamp(7200000) });
 const proposal = () => ({
-  operation:"draft" as const, name:`Workshop club ${randomUUID()}`, purpose:"Build projects together.",
-  rules:"Monthly workshops.", category:"technical", joining:"approval" as const, audience:"campus" as const,
+  operation:"draft" as const, template:undefined as string | undefined, name:`Workshop club ${randomUUID()}`, purpose:"Build projects together.",
+  rules:"Monthly workshops.", category:"technical", joining:"approval" as const, audience:"campus" as Extract<ClubInput, { operation:"draft" }>["audience"],
 });
 
 before(async () => {
@@ -165,4 +165,35 @@ test("audit failure rolls back a club proposal",async()=>{
   }
   const result=await owner.query("SELECT 1 FROM club_proposal WHERE institution_id=$1 AND name=$2",[founder.institution,input.name]);
   assert.equal(result.rowCount,0);
+});
+
+// covers: CL-002, CL-003, CL-004, CL-006, CL-007, CL-020
+test("community templates classify recognized clubs; faculty and professional affiliation rules are enforced", async () => {
+  const faculty = viewer("faculty","faculty");
+  const student = viewer("student","student");
+  const admin = viewer("admin","admin");
+  const technical = await recognize(faculty,{ category:"technical", template:"technical-society" });
+  const academic = await recognize(faculty,{ category:"academic", template:"academic-community" });
+  const enterprise = await recognize(faculty,{ category:"enterprise", template:"entrepreneurship-cell" });
+  assert.equal((await clubs(student,"","technical")).recognized.find(c=>c.id===technical)?.template,"Technical society");
+  assert.equal((await clubs(student,"","academic")).recognized.find(c=>c.id===academic)?.template,"Academic community");
+  assert.equal((await clubView(student,enterprise))?.club.template,"Entrepreneurship cell");
+  await assert.rejects(changeClub(faculty,{...proposal(),category:"academic",template:"technical-society"}),/selected category/);
+  await assert.rejects(changeClub(faculty,{...proposal(),category:"faculty",template:"faculty-club"}),/only to faculty/);
+  await assert.rejects(changeClub(student,{...proposal(),category:"faculty",template:"faculty-club",audience:"faculty"}),/unavailable/);
+  const facultyClub = await recognize(faculty,{ category:"faculty", template:"faculty-club", audience:"faculty" });
+  assert.equal((await clubView(faculty,facultyClub))?.club.template,"Faculty club");
+  assert.equal(await clubView(student,facultyClub),null);
+  await assert.rejects(changeClub(student,{operation:"join",club:facultyClub}),/unavailable/);
+  const chapter = { ...proposal(), category:"enterprise", template:"professional-chapter" };
+  await assert.rejects(changeClub(faculty,chapter),/professional organization/);
+  const id = await changeClub(faculty,{ ...chapter, affiliation:"Fictional Society of Engineering Practice" });
+  assert.equal(await clubView(student,id),null);
+  await changeClub(faculty,{operation:"proposal",id,revision:0,next:"submitted"});
+  assert.equal((await clubs(admin,"","")).proposals.find(c=>c.id===id)?.affiliation,"Fictional Society of Engineering Practice");
+  await assert.rejects(changeClub(student,{operation:"proposal",id,revision:1,next:"under_review"}),/unavailable/);
+  await changeClub(admin,{operation:"proposal",id,revision:1,next:"under_review"});
+  await changeClub(admin,{operation:"proposal",id,revision:2,next:"approved"});
+  assert.equal((await clubView(student,id))?.club.affiliation,"Fictional Society of Engineering Practice");
+  assert.equal(await clubView(viewer("tenant","student",fixtures.otherInstitution),id),null);
 });

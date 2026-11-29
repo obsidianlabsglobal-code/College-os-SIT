@@ -280,12 +280,12 @@ Founders, eligible members, officers, faculty advisors and independent instituti
 | ID | Capability | Functional workflow or acceptance outcome | Status | Evidence |
 | --- | --- | --- | --- | --- |
 | CL-001 | Student clubs | Create and recognize a campus or student-audience organization. | Tested | C |
-| CL-002 | Technical societies | Classify a technical community and use a technical-society template. | Implemented | C |
-| CL-003 | Faculty clubs | Limit organization eligibility to faculty. | Implemented | C |
-| CL-004 | Academic communities | Classify a subject society as academic and research. | Implemented | C |
+| CL-002 | Technical societies | Classify a technical community and use a technical-society template. | Tested (focused local PostgreSQL and Chromium) | db/160, Clubverse proposal/category UI and services; tests/clubverse.test.ts, tests/club-catalog.e2e.ts |
+| CL-003 | Faculty clubs | Limit organization eligibility to faculty. | Tested (focused local PostgreSQL and Chromium) | db/160, Clubverse proposal/category UI and services; tests/clubverse.test.ts, tests/club-catalog.e2e.ts |
+| CL-004 | Academic communities | Classify a subject society as academic and research. | Tested (focused local PostgreSQL and Chromium) | db/160, Clubverse proposal/category UI and services; tests/clubverse.test.ts, tests/club-catalog.e2e.ts |
 | CL-005 | Research circles | Use restricted groups with confidential manuscript review. | Designed | S |
-| CL-006 | Entrepreneurship cells | Support enterprise and incubation communities. | Proposed | F |
-| CL-007 | Professional chapters | Represent approved professional affiliations. | Proposed | F |
+| CL-006 | Entrepreneurship cells | Support enterprise and incubation communities. | Tested (focused local PostgreSQL and Chromium) | db/160, Clubverse proposal/category UI and services; tests/clubverse.test.ts, tests/club-catalog.e2e.ts |
+| CL-007 | Professional chapters | Represent approved professional affiliations. | Tested (focused local PostgreSQL and Chromium) | db/160, Clubverse proposal/category UI and services; tests/clubverse.test.ts, tests/club-catalog.e2e.ts |
 | CL-008 | Sports clubs | Represent a sports category or team template. | Implemented | C |
 | CL-009 | Cultural societies | Represent cultural organizations and performance activity. | Proposed | F |
 | CL-010 | Creative clubs | Support creative collaboration and productions. | Proposed | F |
@@ -298,7 +298,7 @@ Founders, eligible members, officers, faculty advisors and independent instituti
 | CL-017 | Club discovery | Search and filter recognized eligible clubs. | Tested | C |
 | CL-018 | Club proposals | Draft, submit and revise a recognition request. | Tested | C |
 | CL-019 | Institutional recognition | Independent reviewer approves, rejects or requests changes. | Tested | C |
-| CL-020 | Community templates | Select seeded category-compatible templates during proposal creation. | Implemented | C |
+| CL-020 | Community templates | Select seeded category-compatible templates during proposal creation. | Tested (focused local PostgreSQL and Chromium) | db/160, Clubverse proposal/category UI and services; tests/clubverse.test.ts, tests/club-catalog.e2e.ts |
 | CL-021 | Member applications | Request, invite or approve joining under club policy. | Tested | C |
 | CL-022 | Membership management | Maintain current membership and restrict member-only activities. | Tested | C |
 | CL-023 | Officer assignments | Grant and revoke club-scoped authority. | Tested | C |

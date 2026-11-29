@@ -3,10 +3,10 @@ import { eligible } from "./clubverse";
 import type { Scope } from "./scope";
 
 export type Proposal = {
-  id: string; founder_id: string; category_id: string; template_id: string | null; category: string;
+  id: string; founder_id: string; category_id: string; template_id: string | null; category: string; template: string | null; affiliation: string | null;
   name: string; purpose: string; rules: string; joining: string; audience: string; state: string; revision: number; review_note: string | null;
 };
-const projection = "p.*, cat.label AS category";
+const projection = "p.*, cat.label AS category, (SELECT t.label FROM club_template t WHERE t.id=p.template_id) AS template";
 const activeScope = `EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL)`;
 const activeAudience = `(($3='student' AND p.audience<>'faculty') OR ($3='faculty' AND p.audience<>'students'))`;
 

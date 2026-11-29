@@ -50,7 +50,10 @@ async function proposalValues(client: PoolClient, input: Extract<ClubInput, { op
   if (input.template && !(await client.query("SELECT 1 FROM club_template WHERE id=$1 AND category_id=$2", [input.template, input.category])).rowCount) {
     throw new WorkflowError("Choose a template from the selected category.");
   }
-  return [input.category, input.template || null, input.name, input.purpose, input.rules, input.joining, input.audience];
+  if (input.template === "faculty-club" && input.audience !== "faculty") throw new WorkflowError("Faculty clubs are open only to faculty.");
+  const affiliation = input.template === "professional-chapter" ? input.affiliation?.trim() : null;
+  if (input.template === "professional-chapter" && !affiliation) throw new WorkflowError("Name the professional organization for review.");
+  return [input.category, input.template || null, input.name, input.purpose, input.rules, input.joining, input.audience, affiliation ?? null];
 }
 
 async function proposals(client: PoolClient, scope: Scope, input: Extract<ClubInput, { operation: "draft" | "revise" | "proposal" }>) {
@@ -58,8 +61,8 @@ async function proposals(client: PoolClient, scope: Scope, input: Extract<ClubIn
   if (input.operation === "draft") {
     if (!eligible(input.audience, scope.role)) denied();
     const { rows: [record] } = await client.query<{ id: string }>(
-      `INSERT INTO club_proposal (institution_id,founder_id,category_id,template_id,name,purpose,rules,joining,audience)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+      `INSERT INTO club_proposal (institution_id,founder_id,category_id,template_id,name,purpose,rules,joining,audience,affiliation)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
       [tenant, scope.account, ...await proposalValues(client, input)],
     );
     await audit(client, scope, record.id, "club.proposal_drafted");
@@ -78,7 +81,7 @@ async function proposals(client: PoolClient, scope: Scope, input: Extract<ClubIn
   if (input.operation === "revise") {
     if (!founder || !eligible(input.audience, scope.role) || !["draft", "changes_requested"].includes(record.state)) denied();
     await client.query(
-      `UPDATE club_proposal SET category_id=$3,template_id=$4,name=$5,purpose=$6,rules=$7,joining=$8,audience=$9,revision=$10
+      `UPDATE club_proposal SET category_id=$3,template_id=$4,name=$5,purpose=$6,rules=$7,joining=$8,audience=$9,affiliation=$10,revision=$11
        WHERE institution_id=$1 AND id=$2`, [tenant,input.id,...await proposalValues(client,input),revision],
     );
     await audit(client,scope,input.id,"club.proposal_revised",revision);

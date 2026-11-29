@@ -1083,3 +1083,6 @@ Claimed by cc: FC-025 (development planning)
 ### 2026-11-29 cc: SA-016 and FC-025 merged
 - Fresh-DB run at e4fa8d4: migrate x2, seed, lint, typecheck and build passed; node 217/217; Playwright 87 passed, 13 skipped; transport 2/2; tutor 1/1.
 - SA-016 exam registration and FC-025 development plans are now Tested. Matrix: 156 tested, 98 partial, 209 missing.
+Claimed by dot/clubverse: CL-002, CL-003, CL-004, CL-006, CL-007 and CL-020 (community categories, faculty eligibility, and category-specific templates; batch 1).
+
+Clubverse batch 1 evidence (CL-002/003/004/006/007/020): local production build, lint and typecheck; clean database migrations x2 plus fictional seed; 4/4 focused PostgreSQL and 2/2 Chromium catalog journeys (390x844, 1366x768). Captures: docs/evidence/clubverse-batch1. Full gate not green; not pushed.

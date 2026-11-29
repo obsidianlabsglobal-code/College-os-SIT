@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ProposalCategory } from "./proposal-category";
 import { ActionForm } from "../forms";
 import { clubAction } from "../actions/clubverse";
 import type { Scope } from "../../lib/scope";
@@ -18,16 +19,11 @@ export function ProposalFields({ options, draft }: {
 }) {
   return <>
     <label>Club name<input name="name" defaultValue={draft?.name} maxLength={120} required /></label>
-    <label>Category<select name="category" defaultValue={draft?.category_id}>{options.categories.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
-    <label>Template (optional)<select name="template" defaultValue={draft?.template_id ?? ""}><option value="">None</option>
-      {options.templates.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
+    <ProposalCategory options={options} draft={draft} />
     <label>Purpose<textarea name="purpose" defaultValue={draft?.purpose} maxLength={4000} required /></label>
     <label>Membership rules and planned activities<textarea name="rules" defaultValue={draft?.rules} maxLength={4000} required /></label>
     <label>Membership policy<select name="joining" defaultValue={draft?.joining ?? "approval"}>
       <option value="approval">Officer approval</option><option value="open">Open joining</option><option value="invitation">Invitation only</option>
-    </select></label>
-    <label>Audience<select name="audience" defaultValue={draft?.audience ?? "campus"}>
-      <option value="campus">Students and faculty</option><option value="students">Students</option><option value="faculty">Faculty</option>
     </select></label>
   </>;
 }

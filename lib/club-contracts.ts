@@ -14,7 +14,7 @@ export type EventInput = z.infer<typeof eventInput>;
 
 const proposal = {
   name: text(120), purpose: text(4000), rules: text(4000), category: text(40),
-  template: z.string().max(40).optional(),
+  template: z.string().max(40).optional(), affiliation: z.string().trim().max(160).optional(),
   joining: z.enum(["open", "approval", "invitation"]),
   audience: z.enum(["students", "faculty", "campus"]),
 };
