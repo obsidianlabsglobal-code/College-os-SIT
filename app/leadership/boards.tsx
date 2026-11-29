@@ -61,12 +61,15 @@ export async function HodBoard({ current }: { current: Scope }) {
         <div><dt>Classes without attendance (7 days)</dt><dd>{unrecorded}</dd></div>
       </dl>
       <p><Link href={`/attendance-exceptions?${workspaceQuery(current)}`}>{exceptions ? `${plural(exceptions, "attendance exception")} to decide` : "Attendance exceptions"}</Link></p>
+      <p className="row"><Link href={`/aura/agents/department-briefing?${workspaceQuery(current)}`}>Ask for a department briefing</Link>
+        <Link href={`/department/dependencies?${workspaceQuery(current)}`}>Waiting on other offices</Link>
+        <Link href={`/facilities/labs?${workspaceQuery(current)}`}>Department laboratories</Link></p>
       <p className="row"><Link href={`/aura/agents?${workspaceQuery(current)}`}>AURA agents</Link><Link href={`/innovation?${workspaceQuery(current)}`}>Innovation lab</Link>
         <Link href={`/sports/department?${workspaceQuery(current)}`}>Department sports</Link></p>
     </section>
 
-    <section className="panel">
-      <h2>Department activity</h2>
+    <section className="panel" aria-labelledby="activity-title">
+      <h2 id="activity-title">Department activity</h2>
       <p className="meta">All recorded activity in your assigned departments. Turnaround measures the average time from submission to first publication.</p>
       {summary.length ? <div className="table-scroll department-report" role="region" aria-label="Department reports" tabIndex={0}><table>
         <thead><tr><th scope="col">Department</th><th scope="col">Published assignments</th><th scope="col">Submissions</th><th scope="col">Published results</th><th scope="col">Average turnaround</th><th scope="col">Results progress</th></tr></thead>
@@ -87,7 +90,7 @@ export async function HodBoard({ current }: { current: Scope }) {
     <section className="panel" aria-labelledby="delivery-title">
       <h2 id="delivery-title">Course plans and delivery</h2>
       <p className="meta">Coverage counts approved plan topics with at least one logged class. Logged classes are recorded classes with a delivery record.</p>
-      {awaitingPlans.map(({ row, plan }) => <details key={row.offering} open>
+      {awaitingPlans.map(({ row, plan }) => <details key={row.offering} id={`plan-${row.offering}`} open>
         <summary>{row.course} · {row.section} — plan awaiting your decision{row.submitted_by && ` (from ${row.submitted_by})`}</summary>
         <ol className="items">{plan?.items.map(item => <li key={item.id}>{item.topic}</li>)}</ol>
         <ActionForm action={courseAction} context={current} operation="plan-decide" label="Record plan decision">
@@ -134,7 +137,7 @@ export async function HodBoard({ current }: { current: Scope }) {
       <section className="panel" aria-labelledby="faculty-title">
         <h2 id="faculty-title">Faculty responsibilities</h2>
         <p className="meta">Current teaching assignments. Evaluation counts cover published assignments; classes cover the next and last seven days.</p>
-        {faculty.length ? <ul className={styles.people}>{faculty.map(row => <li key={row.account}>
+        {faculty.length ? <ul className={styles.people}>{faculty.map(row => <li key={row.account} id={`faculty-${row.account}`}>
           <h3>{row.name}</h3>
           <p className="meta">{row.offerings.join(" · ")}</p>
           <dl className={styles.chips}>
@@ -150,7 +153,7 @@ export async function HodBoard({ current }: { current: Scope }) {
       <section className="panel" aria-labelledby="sections-title">
         <h2 id="sections-title">Sections and attendance</h2>
         <p className="meta">Verified attendance from recorded classes. Planning targets are shown as recorded; they are not eligibility decisions.</p>
-        {sections.length ? <ul className={styles.people}>{sections.map(row => <li key={row.offering}>
+        {sections.length ? <ul className={styles.people}>{sections.map(row => <li key={row.offering} id={`section-${row.offering}`}>
           <div className={styles.head}><h3>{row.course} · {row.section}</h3>
             {row.target !== null && row.marked > 0 && 100 * row.present / row.marked < row.target && <span className="tag tag-attention">Below planning target</span>}</div>
           <p className="meta">{row.term} · {row.faculty.join(", ") || "No faculty assigned"} · {row.classes} recorded classes · {rate(row.present, row.marked)} present

@@ -61,27 +61,27 @@ const briefing = defineAgent({
 
     const results: AgentItem[] = [];
     for (const row of faculty) {
-      if (row.pending) results.push({ title: `${row.name}: ${plural(row.pending, "submission")} awaiting evaluation`, detail: `Across ${plural(row.offerings.length, "offering")} in your department.`, href: "/#faculty-title", source: "Submissions and grades" });
-      if (row.awaiting) results.push({ title: `${row.name}: ${plural(row.awaiting, "result")} drafted but not published`, detail: "Students see results only after the teacher publishes them.", href: "/#faculty-title", source: "Draft grades" });
+      if (row.pending) results.push({ title: `${row.name}: ${plural(row.pending, "submission")} awaiting evaluation`, detail: `Across ${plural(row.offerings.length, "offering")} in your department.`, href: `/#faculty-${row.account}`, source: "Submissions and grades" });
+      if (row.awaiting) results.push({ title: `${row.name}: ${plural(row.awaiting, "result")} drafted but not published`, detail: "Students see results only after the teacher publishes them.", href: `/#faculty-${row.account}`, source: "Draft grades" });
     }
     const attendance: AgentItem[] = [];
-    for (const row of faculty) if (row.unrecorded) attendance.push({ title: `${row.name}: ${plural(row.unrecorded, "class", "classes")} without attendance`, detail: "Published classes that ended in the last 7 days with no attendance record.", href: "/#faculty-title", source: "Class attendance records" });
+    for (const row of faculty) if (row.unrecorded) attendance.push({ title: `${row.name}: ${plural(row.unrecorded, "class", "classes")} without attendance`, detail: "Published classes that ended in the last 7 days with no attendance record.", href: `/#faculty-${row.account}`, source: "Class attendance records" });
     for (const row of sections) if (row.target !== null && row.marked > 0 && percent(row.present, row.marked) < row.target)
-      attendance.push({ title: `${row.course} · ${row.section}: attendance below target`, detail: `${percent(row.present, row.marked)}% present against a planning target of ${row.target}%.`, href: "/#sections-title", source: "Latest attendance revisions and planning targets" });
+      attendance.push({ title: `${row.course} · ${row.section}: attendance below target`, detail: `${percent(row.present, row.marked)}% present against a planning target of ${row.target}%.`, href: `/#section-${row.offering}`, source: "Latest attendance revisions and planning targets" });
     for (const row of compliance) if (row.below)
-      attendance.push({ title: `${label.get(row.offering) ?? "A department section"}: ${plural(row.below, "student")} below the attendance minimum`, detail: `${row.below} of ${row.measured} measured students are under ${row.threshold}% (${row.policy}, version ${row.version}).`, href: "/#sections-title", source: "Approved attendance policy" });
+      attendance.push({ title: `${label.get(row.offering) ?? "A department section"}: ${plural(row.below, "student")} below the attendance minimum`, detail: `${row.below} of ${row.measured} measured students are under ${row.threshold}% (${row.policy}, version ${row.version}).`, href: `/#section-${row.offering}`, source: "Approved attendance policy" });
     const decisions: AgentItem[] = [
-      ...exceptions.map(row => ({ title: `${exceptionKinds[row.kind]} request`, detail: `${day(row.starts_on, timezone)} to ${day(row.ends_on, timezone)} · ${waited(row.created_at)}`, href: "/attendance-exceptions", source: "Attendance exception requests" })),
-      ...plans.map(row => ({ title: `${row.course} · ${row.section}: course plan awaiting your decision`, detail: row.submitted_by ? `Submitted by ${row.submitted_by}.` : "Submitted for approval.", href: "/#delivery-title", source: "Course plans" })),
+      ...exceptions.map(row => ({ title: `${exceptionKinds[row.kind]} request`, detail: `${day(row.starts_on, timezone)} to ${day(row.ends_on, timezone)} · ${waited(row.created_at)}`, href: `/attendance-exceptions#exception-${row.id}`, source: "Attendance exception requests" })),
+      ...plans.map(row => ({ title: `${row.course} · ${row.section}: course plan awaiting your decision`, detail: row.submitted_by ? `Submitted by ${row.submitted_by}.` : "Submitted for approval.", href: `/#plan-${row.offering}`, source: "Course plans" })),
     ];
     const unowned = (rows: CaseRow[], kind: string, source: string) => rows.filter(row => row.state === "open" && !row.assigned_to)
-      .map(row => ({ title: clip(row.title, 140), detail: `Not yet assigned · opened ${day(row.created_at, timezone)}`, href: `/cases?kind=${kind}`, source }));
+      .map(row => ({ title: clip(row.title, 140), detail: `Not yet assigned · opened ${day(row.created_at, timezone)}`, href: `/cases?kind=${kind}#case-${row.id}`, source }));
     const openCases = [...unowned(support, "support", "Student support cases"), ...unowned(routed, "department", "Department requests")];
     const attention = results.length + attendance.length + decisions.length + openCases.length;
     const totals: AgentItem[] = summary.map(row => ({ title: row.name,
       detail: `${plural(row.assignments, "published assignment")} · ${plural(row.submissions, "submission")} · ${plural(row.results, "published result")}${row.hours === null ? "" : ` · average turnaround ${hoursText(row.hours)}`}`,
-      href: "/#hod-focus", source: "Department activity records" }));
-    totals.push({ title: "Teaching", detail: `${plural(faculty.length, "teacher")} on ${plural(sections.length, "section")} · ${plural(support.filter(row => row.state === "open" || row.state === "in_progress").length, "open support case")}`, source: "Rosters and cases" });
+      href: "/#activity-title", source: "Department activity records" }));
+    totals.push({ title: "Teaching", detail: `${plural(faculty.length, "teacher")} on ${plural(sections.length, "section")} · ${plural(support.filter(row => row.state === "open" || row.state === "in_progress").length, "open support case")}`, href: "/#faculty-title", source: "Rosters and cases" });
     return {
       summary: attention ? `${plural(attention, "item")} need${attention === 1 ? "s" : ""} your attention across ${plural(summary.length || 1, "department")}.` : "Department records are up to date. Nothing needs your attention right now.",
       sections: [
