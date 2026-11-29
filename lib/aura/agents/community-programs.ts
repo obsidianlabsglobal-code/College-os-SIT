@@ -261,7 +261,7 @@ export const tournamentPlanner = defineAgent({
   fields: [
     { name: "tournament", label: "Tournament", type: "select", hint: "Uses the teams entered in it.", options: async scope =>
       (await sportsOverview(scope)).tournaments.map(t => ({ value: t.id, label: `${t.name} (${t.sport})` })) },
-    { name: "teams", label: "Or type the teams", type: "textarea", max: 1200, hint: "One team per line, 2 to 20 teams." },
+    { name: "teams", label: "Or type the teams", type: "textarea", max: 1200, hint: "One team per line, 2 to 20 teams.", example: "Team A\nTeam B\nTeam C\nTeam D" },
     { name: "legs", label: "Each pair meets", type: "select", options: [{ value: "1", label: "Once" }, { value: "2", label: "Twice (home and away)" }] },
     { name: "start", label: "First round on", type: "date", hint: "Optional. Spaces the rounds from this date." },
     { name: "gap", label: "Days between rounds", type: "number", min: 1, max: 14 },
@@ -382,7 +382,7 @@ export const trainingPlanner = defineAgent({
       (await sportsOverview(scope)).teams.filter(t => t.coach_id === scope.account).map(t => ({ value: t.id, label: `${t.name} (${t.sport})` })) },
     { name: "level", label: "Squad level", type: "select", options: [{ value: "beginner", label: "Beginner" }, { value: "intermediate", label: "Intermediate" }, { value: "advanced", label: "Advanced" }] },
     { name: "days", label: "Training days", type: "text", required: true, max: 60, placeholder: "Mon, Wed, Fri" },
-    { name: "time", label: "Start time", type: "text", required: true, placeholder: "16:30" },
+    { name: "time", label: "Start time", type: "text", required: true, placeholder: "16:30", example: "16:30" },
     { name: "minutes", label: "Minutes per session", type: "number", min: 30, max: 180 },
     { name: "week", label: "Week starting", type: "date", required: true },
   ],
@@ -696,8 +696,8 @@ export const crossClubCollaboration = defineAgent({
       ["student", "faculty"].includes(scope.role) ? (await clubs(scope, "", "")).recognized.filter(c => c.club_state === "active").map(c => ({ value: c.id, label: c.name })) : [] },
     { name: "title", label: "Shared event title", type: "text", required: true, max: 140 },
     { name: "location", label: "Location", type: "text", required: true, max: 180 },
-    { name: "starts", label: "Starts", type: "datetime", required: true },
-    { name: "ends", label: "Ends", type: "datetime", required: true },
+    { name: "starts", label: "Starts", type: "datetime", required: true, example: "2027-03-10T10:00" },
+    { name: "ends", label: "Ends", type: "datetime", required: true, example: "2027-03-10T12:00" },
     { name: "capacity", label: "Capacity", type: "number", required: true, min: 1, max: 10000 },
     { name: "window", label: "Look for published events within (days)", type: "number", min: 1, max: 30 }],
   tools: [readClub, readClubs, readDepartments, readUpcoming], maxToolCalls: 6,

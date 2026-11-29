@@ -45,7 +45,7 @@ for (const role of ["student", "faculty", "hod"] as const) {
         await page.setViewportSize({ width: 1366, height: 768 });
         await page.goto(`/aura/agents/${agent.key}?${query}`);
         await expect(page.getByRole("heading", { level: 1, name: agent.label })).toBeVisible();
-        for (const field of agent.fields.filter(item => item.required)) {
+        for (const field of agent.fields.filter(item => item.required || item.example !== undefined)) {
           // Labels can carry help text, so the control is found by its field name.
           const control = page.locator(`form [name="${field.name}"]`);
           if (field.kind === "select") {

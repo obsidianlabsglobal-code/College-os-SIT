@@ -91,6 +91,7 @@ export function adapt(agent: SourceAgent): CatalogAgent {
     name: field.name, label: field.label, required: field.required, max: field.max,
     kind: field.type,
     help: field.hint ?? field.placeholder,
+    ...(field.example !== undefined ? { example: field.example } : {}),
     ...(Array.isArray(field.options) ? { options: field.options } : typeof field.options === "function" ? { optionsFrom: field.name } : {}),
   }));
   return {
