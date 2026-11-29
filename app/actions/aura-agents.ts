@@ -23,7 +23,7 @@ export async function runAgentAction(_state: ActionState, form: FormData): Promi
   let run: string;
   try {
     if (!findAgent(key, actor.role)) return { error: "This AURA agent is unavailable in this workspace." };
-    const fields = Object.fromEntries([...form].filter(([name, value]) => !reserved.has(name) && typeof value === "string"));
+    const fields = Object.fromEntries([...form].filter(([name, value]) => !reserved.has(name) && !name.startsWith("$ACTION") && typeof value === "string"));
     run = await runAgent(actor, key, fields);
   } catch (error) {
     return failure(error, "Check the details you entered.");
