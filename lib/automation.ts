@@ -153,6 +153,16 @@ const handlers: Record<string, (client: PoolClient, job: Job) => Promise<Result>
   },
   async "sport-selected-notify"(client, job) { return sportDecision(client, job, "selected", "You were selected for "); },
   async "sport-declined-notify"(client, job) { return sportDecision(client, job, "declined", "Trial decision: not selected for "); },
+  /** SP-019: the team's currently selected players, except the author; the entity is the team so the inbox re-check applies. */
+  async "sport-announcement-notify"(client, job) {
+    return notify(client,
+      `INSERT INTO notification (institution_id,recipient_id,event_id,kind,entity_id,title)
+       SELECT t.institution_id,p.student_id,$3,'sport',t.id,left('New announcement for '||t.name,300)
+       FROM team_announcement a JOIN sport_team t ON (t.institution_id,t.id)=(a.institution_id,a.team_id)
+       JOIN team_player p ON (p.institution_id,p.team_id)=(t.institution_id,t.id) AND p.state='selected' AND p.student_id<>a.author_id
+       JOIN membership m ON m.institution_id=p.institution_id AND m.account_id=p.student_id AND m.role='student' AND m.ended_at IS NULL
+       WHERE a.institution_id=$1 AND a.id=$2 ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, job.event_id]);
+  },
   async "case-closed-notify"(client, job) {
     // Titles carry no case contents; the reader opens the case under its own access rules.
     return notify(client,

@@ -16,6 +16,7 @@ import { planningAction } from "../../actions/planning";
 import { learningAction } from "../../actions/learning";
 import { savedResources } from "../../../lib/learning";
 import { courseQuizzes } from "../../../lib/quizzes";
+import { classRoster } from "../../../lib/class-roster";
 import { quizAction } from "../../actions/quizzes";
 import { QuizBuilder } from "./quiz-builder";
 
@@ -36,7 +37,11 @@ export default async function CourseWorkspace({params, searchParams}: {
   const projects = await projectTeams(actor, id);
   const saved = await savedResources(actor, materials.map(m => m.id));
   const available = await unteamedStudents(actor, id);
-  const quizzes = await courseQuizzes(actor, id);
+  const [quizzes, roster] = await Promise.all([courseQuizzes(actor, id), classRoster(actor, id)]);
+  const rate = (m: { present: number; recorded: number }) => m.recorded ? Math.round(1000 * m.present / m.recorded) / 10 : null;
+  const below = (m: { present: number; recorded: number }) => roster?.target != null && m.recorded > 0 && rate(m)! < roster.target;
+  const members = roster ? [...roster.members].sort((a, b) => Number(below(b)) - Number(below(a)) || a.name.localeCompare(b.name)) : [];
+  const day = new Intl.DateTimeFormat("en-IN", { timeZone: course.timezone, dateStyle: "medium" });
   const reviewLabel = { pending: "Awaiting review", accepted: "Accepted", changes_requested: "Changes requested" } as Record<string, string>;
   const teacher = actor.role === "faculty";
   const planState = { none: "No plan yet", draft: "Draft", submitted: "Awaiting department approval", approved: "Approved", returned: "Returned for changes" };
@@ -63,6 +68,24 @@ export default async function CourseWorkspace({params, searchParams}: {
       </li>)}</ul> : <p>No assignments are available for this course.</p>}
       {progress?.truncated && <p className="meta">Evaluation progress is shown for the first {progress.rows.length} assignments. Use the evaluation queue for the rest.</p>}
     </section>
+
+    {roster && <section className="panel stack" aria-labelledby="class-title">
+      <h2 id="class-title">Class list</h2>
+      <p className="meta">{members.length} student{members.length === 1 ? "" : "s"} · {roster.activity.conducted} class{roster.activity.conducted === 1 ? "" : "es"} recorded · {roster.activity.upcoming} upcoming
+        {roster.activity.unrecorded > 0 && <> · <strong>{roster.activity.unrecorded} ended without attendance</strong></>}{roster.activity.cancelled > 0 && ` · ${roster.activity.cancelled} cancelled`}.
+        {roster.target != null ? ` Students below the ${roster.target}% planning target are listed first.` : " Attendance uses each class's latest record."}</p>
+      {members.length ? <>
+        <ul className="items only-phone">{members.map(m => <li key={m.id} className="row spread">
+          <span><strong>{m.name}</strong>{m.usn && <span className="meta"> · {m.usn}</span>}<br /><span className="meta">{m.recorded ? `${m.present} of ${m.recorded} · ${rate(m)}%` : "No recorded classes"}</span></span>
+          {below(m) && <span className="tag tag-attention">Below target</span>}
+        </li>)}</ul>
+        <div className="table-scroll only-laptop"><table aria-label="Class list with attendance">
+          <thead><tr><th scope="col">Student</th><th scope="col">USN</th><th scope="col">Attended</th><th scope="col">Rate</th><th scope="col">Last attended</th></tr></thead>
+          <tbody>{members.map(m => <tr key={m.id}><td>{m.name}{below(m) && <> <span className="tag tag-attention">Below target</span></>}</td><td>{m.usn ?? "—"}</td>
+            <td>{m.present} of {m.recorded}</td><td>{rate(m) === null ? "—" : `${rate(m)}%`}</td><td>{m.last_present ? day.format(m.last_present) : "—"}</td></tr>)}</tbody>
+        </table></div>
+      </> : <p>No students on this course yet.</p>}
+    </section>}
 
     <section className="panel stack" aria-labelledby="materials-title">
       <h2 id="materials-title">Course materials</h2>

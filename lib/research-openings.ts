@@ -1,0 +1,76 @@
+import { z } from "zod";
+import { audit, WorkflowError } from "./assignments";
+import { db, transaction } from "./db";
+import type { Scope } from "./scope";
+
+const project = z.uuid();
+const expected = z.number().int().nonnegative();
+const schema = z.discriminatedUnion("operation", [
+  z.object({operation:z.literal("publish"),project,expected,
+    title:z.string().trim().min(1).max(160),summary:z.string().trim().min(1).max(1200),deadline:z.iso.date()}),
+  z.object({operation:z.literal("withdraw"),project,expected}),
+]);
+
+export function changeOpening(scope: Scope, raw: unknown) {
+  const input = schema.parse(raw);
+  const denied = () => new WorkflowError("This approved project or opening is unavailable in your department.");
+  if (scope.role !== "hod") throw denied();
+  return transaction(async client => {
+    const values = [scope.institution,scope.account,input.project];
+    const eligible = await client.query(`SELECT 1 FROM research_project p JOIN membership m
+      ON (m.institution_id,m.department_id)=(p.institution_id,p.department_id)
+      WHERE p.institution_id=$1 AND m.account_id=$2 AND p.id=$3 AND m.role='hod'
+      AND m.ended_at IS NULL AND ($4='withdraw' OR p.state='approved') FOR UPDATE OF p FOR SHARE OF m`,[...values,input.operation]);
+    if (!eligible.rowCount) throw denied();
+    const { rows:[current] } = await client.query<{revision:number;withdrawn_at:Date|null}>(`SELECT revision,withdrawn_at FROM research_opening
+      WHERE institution_id=$1 AND project_id=$2 FOR UPDATE`,[scope.institution,input.project]);
+    if ((current?.revision ?? 0) !== input.expected) throw new WorkflowError("This opening changed. Refresh before trying again.");
+    const revision = input.expected+1;
+    if (input.operation === "withdraw") {
+      if (!current || current.withdrawn_at) throw denied();
+      await client.query(`UPDATE research_opening SET revision=$3,withdrawn_at=clock_timestamp()
+        WHERE institution_id=$1 AND project_id=$2`,[scope.institution,input.project,revision]);
+    } else {
+      const saved = await client.query(`INSERT INTO research_opening(institution_id,project_id,public_title,public_summary,deadline,revision,published_by)
+        SELECT id,$2,$3,$4,$5,$6,$7 FROM institution
+        WHERE id=$1 AND $5::date >= (clock_timestamp() AT TIME ZONE timezone)::date
+        ON CONFLICT (institution_id,project_id) DO UPDATE SET public_title=EXCLUDED.public_title,
+          public_summary=EXCLUDED.public_summary,deadline=EXCLUDED.deadline,revision=EXCLUDED.revision,
+          published_by=EXCLUDED.published_by,published_at=clock_timestamp(),withdrawn_at=NULL`,
+        [scope.institution,input.project,input.title,input.summary,input.deadline,revision,scope.account]);
+      if (!saved.rowCount) throw new WorkflowError("Choose a closing date that has not passed.");
+    }
+    await audit(client,scope,input.project,`research.opening_${input.operation}`,revision);
+  });
+}
+
+export async function departmentOpenings(scope: Scope, projectIds: string[]) {
+  if (scope.role !== "hod" || !projectIds.length) return [];
+  return (await db.query<{project_id:string;title:string;summary:string;deadline:string;revision:number;withdrawn:boolean}>(`
+    SELECT r.project_id,r.public_title AS title,r.public_summary AS summary,to_char(r.deadline,'YYYY-MM-DD') AS deadline,
+      r.revision,r.withdrawn_at IS NOT NULL AS withdrawn
+    FROM research_opening r JOIN research_project p ON (p.institution_id,p.id)=(r.institution_id,r.project_id)
+    WHERE r.institution_id=$1 AND r.project_id=ANY($3::uuid[]) AND EXISTS (
+      SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='hod'
+      AND m.department_id=p.department_id AND m.ended_at IS NULL)`,[scope.institution,scope.account,projectIds])).rows;
+}
+
+export async function studentOpenings(scope: Scope,page: number) {
+  if (scope.role !== "student" || !Number.isSafeInteger(page) || page < 1 || page > 10000) return [];
+  return (await db.query<{id:string;title:string;summary:string;deadline:string;lead:string;department:string}>(`
+    SELECT r.project_id AS id,r.public_title AS title,r.public_summary AS summary,to_char(r.deadline,'YYYY-MM-DD') AS deadline,
+      u.name AS lead,d.name AS department
+    FROM research_opening r JOIN research_project p ON (p.institution_id,p.id)=(r.institution_id,r.project_id)
+    JOIN institution i ON i.id=r.institution_id
+    JOIN department d ON (d.institution_id,d.id)=(p.institution_id,p.department_id)
+    JOIN "user" u ON u.id=p.lead_id
+    WHERE r.institution_id=$1 AND r.withdrawn_at IS NULL AND p.state='approved'
+      AND r.deadline >= (clock_timestamp() AT TIME ZONE i.timezone)::date
+      AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=p.lead_id AND m.role='faculty' AND m.ended_at IS NULL)
+      AND EXISTS (SELECT 1 FROM membership m JOIN roster ro USING (institution_id,account_id,role)
+        JOIN offering o ON (o.institution_id,o.id)=(ro.institution_id,ro.offering_id)
+        JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+        WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='student' AND m.ended_at IS NULL AND ro.ended_at IS NULL
+        AND c.department_id=p.department_id)
+    ORDER BY r.deadline,r.project_id LIMIT 13 OFFSET $3`,[scope.institution,scope.account,(page-1)*12])).rows;
+}

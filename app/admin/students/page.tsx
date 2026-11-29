@@ -20,6 +20,12 @@ export default async function StudentRecords({ searchParams }: { searchParams: P
   return <Chrome user={user} current={current} section="/admin">
     <PageHeader title="Student records" parent={{ href: `/admin?${query}`, label: "Academic setup" }}
       context="Find a student by name, email or USN. Corrections need a reason and keep the previous value." />
+    <section className="panel stack" aria-labelledby="export-title">
+      <h2 id="export-title">Download for other college systems</h2>
+      <p className="meta">Spreadsheet files (CSV) of active students. Each download is recorded in the audit log. Keep the files on college systems only.</p>
+      <div className="row"><a className="button secondary" href={`/records/export?${query}&kind=students`} download>Download student list</a>
+        <a className="button secondary" href={`/records/export?${query}&kind=attendance`} download>Download attendance by student</a></div>
+    </section>
     <section className="panel stack" aria-labelledby="find-title">
       <h2 id="find-title" className="sr-only">Find a student</h2>
       <form method="get" className="row"><input type="hidden" name="institution" value={current.institution} /><input type="hidden" name="role" value={current.role} />

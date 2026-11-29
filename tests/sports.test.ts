@@ -115,6 +115,8 @@ test("a coach runs trials for an eligible student, then training and announcemen
   for (let n = 0; n < 50 && Object.values(await runJobs({ worker: "sports-test" })).some(Boolean); n++);
   const inbox = (await notifications(student)).filter(x => x.kind === "sport");
   assert.ok(inbox.some(x => x.entity_id === team.ece && x.title === `You were selected for ECE ${tag}`));
+  // SP-019: the coach's announcement reaches the selected player's inbox too, and nobody outside the squad.
+  assert.ok(inbox.some(x => x.entity_id === team.ece && x.title === `New announcement for ECE ${tag}`));
   assert.ok(!(await notifications(as.get("outsider")!)).some(x => x.entity_id === team.ece));
 });
 

@@ -57,6 +57,8 @@ test("the office drafts and publishes a sitting; only rostered students, the inv
   await rejects(() => publishExam(as.get("admin")!, { exam: id, revision: 2 }), /changed/);
   await publishExam(as.get("admin")!, { exam: id, revision: 1 });
   assert.equal((await find("student", id))?.state, "published");
+  // SA-015: the sitting names its course offering, so the exams page can show the student's attendance standing for it.
+  assert.equal((await find("student", id))?.offering_id, fixtures.offering);
   assert.equal((await find("faculty", id))?.invigilator, "Riya Rao");
   assert.ok(await find("hod", id) && await find("principal", id));
   for (const alias of ["outsider", "replacement", "tenant"]) assert.equal(await find(alias, id), undefined);

@@ -4,6 +4,7 @@ import { ActionForm } from "../forms";
 import { planningAction } from "../actions/planning";
 import { account, scope, workspaceQuery, workspaces } from "../../lib/scope";
 import { activeFaculty, examIssues, examOptions, exams } from "../../lib/exams";
+import { attendanceEligibility } from "../../lib/policies";
 
 const stateLabel = { draft: "Draft", published: "Published", cancelled: "Cancelled" };
 
@@ -11,7 +12,7 @@ export default async function Exams({ searchParams }: { searchParams: Promise<Re
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
   const timezone = (await workspaces(user.id)).find(w => w.id === current.institution && w.role === current.role)?.timezone ?? "UTC";
-  const [rows, options, active] = await Promise.all([exams(current), examOptions(current), activeFaculty(current)]);
+  const [rows, options, active, eligibility] = await Promise.all([exams(current), examOptions(current), activeFaculty(current), attendanceEligibility(current)]);
   const issues = current.role === "admin" || current.role === "principal" ? examIssues(rows, active) : [];
   const query = workspaceQuery(current);
   const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
@@ -45,6 +46,12 @@ export default async function Exams({ searchParams }: { searchParams: Promise<Re
         <div className="row spread"><h3>{e.course} · {e.title}</h3><span className={e.state === "draft" ? "tag tag-attention" : "tag"}>{e.kind === "external" ? "External" : "Internal"} · {stateLabel[e.state]}</span></div>
         <p className="meta">{when.format(e.start)} – {time.format(e.finish)} · {e.room} · {e.section} · Invigilator {e.invigilator}
           {e.invigilator_id === current.account && " (your duty)"}</p>
+        {e.kind === "internal" && e.state === "published" && eligibility && (() => {
+          // SA-015: attendance standing for this course under the approved policy; the college makes the final decision.
+          const row = eligibility.rows.find(r => r.offering_id === e.offering_id);
+          return <p className={row && !row.eligible ? "tag tag-attention" : "meta"}>{!row ? "No attendance recorded for this course yet."
+            : `Attendance ${row.percent ?? "—"}%${row.excused ? ` (${row.excused} excused)` : ""}: ${row.eligible ? "meets" : "below"} the ${eligibility.policy.threshold}% minimum in ${eligibility.policy.title}. The college confirms final eligibility.`}</p>;
+        })()}
         {e.source && <p className="meta">Source: {e.source}</p>}
         {e.change_reason && <p className="meta">Cancelled: {e.change_reason}</p>}
         {options && e.state === "draft" && <ActionForm action={planningAction} context={current} operation="exam-publish" label="Publish sitting">

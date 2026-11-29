@@ -6,6 +6,10 @@ import type { Scope } from "./scope";
 // SL-014: opt-in study groups inside an offering, open to its current students. SL-009: a student's own profile
 // fields with a visibility choice (private, teachers, classmates); teachers include the current mentor.
 const unavailable = () => new WorkflowError("This action is unavailable.");
+// A listed group member must still be a student here and still on the group's course (security review, 28 Nov).
+const currentMember = `EXISTS (SELECT 1 FROM membership cm JOIN roster cr ON cr.institution_id=cm.institution_id AND cr.account_id=cm.account_id
+  AND cr.role='student' AND cr.ended_at IS NULL WHERE cm.institution_id=x.institution_id AND cm.account_id=x.student_id AND cm.role='student'
+  AND cm.ended_at IS NULL AND cr.offering_id=g.offering_id)`;
 const enrolled = (offering: string) => `EXISTS (SELECT 1 FROM roster r JOIN membership m ON m.institution_id=r.institution_id AND m.account_id=r.account_id
   AND m.role='student' AND m.ended_at IS NULL WHERE r.institution_id=$1 AND r.offering_id=${offering} AND r.account_id=$2 AND r.role='student' AND r.ended_at IS NULL)`;
 
@@ -16,7 +20,7 @@ export async function studyGroups(scope: Scope) {
       coalesce((SELECT json_agg(json_build_object('id',CASE WHEN v.shown THEN u.id END,'name',CASE WHEN v.shown THEN u.name ELSE 'A classmate' END) ORDER BY NOT v.shown,u.name)
         FROM study_group_member x JOIN "user" u ON u.id=x.student_id
         CROSS JOIN LATERAL (SELECT x.student_id=$2 OR coalesce((SELECT p.discoverable FROM account_preference p WHERE p.institution_id=x.institution_id AND p.account_id=x.student_id),true) AS shown) v
-        WHERE (x.institution_id,x.group_id)=(g.institution_id,g.id)),'[]') AS members,
+        WHERE (x.institution_id,x.group_id)=(g.institution_id,g.id) AND ${currentMember}),'[]') AS members,
       EXISTS (SELECT 1 FROM study_group_member x WHERE (x.institution_id,x.group_id)=(g.institution_id,g.id) AND x.student_id=$2) AS joined
     FROM study_group g JOIN offering o ON (o.institution_id,o.id)=(g.institution_id,g.offering_id)
     JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
@@ -49,7 +53,8 @@ export function joinStudyGroup(scope: Scope, id: unknown) {
     const { rows: [g] } = await client.query<{ offering_id: string; capacity: number }>(
       "SELECT offering_id,capacity FROM study_group WHERE institution_id=$1 AND id=$2 FOR UPDATE", [scope.institution, group]);
     if (!g || !(await client.query(`SELECT ${enrolled("$3")} AS ok`, [scope.institution, scope.account, g.offering_id])).rows[0].ok) throw unavailable();
-    const { rows: [n] } = await client.query<{ n: number }>("SELECT count(*)::int AS n FROM study_group_member WHERE institution_id=$1 AND group_id=$2", [scope.institution, group]);
+    const { rows: [n] } = await client.query<{ n: number }>(`SELECT count(*)::int AS n FROM study_group_member x JOIN study_group g ON (g.institution_id,g.id)=(x.institution_id,x.group_id)
+      WHERE x.institution_id=$1 AND x.group_id=$2 AND ${currentMember}`, [scope.institution, group]);
     if (n.n >= g.capacity) throw new WorkflowError("This group is full.");
     const added = await client.query("INSERT INTO study_group_member (institution_id,group_id,student_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING",
       [scope.institution, group, scope.account]);
@@ -68,15 +73,19 @@ export function leaveStudyGroup(scope: Scope, id: unknown) {
 }
 
 export type Profile = { student_id: string; name: string; bio: string; interests: string; visibility: "private" | "teachers" | "classmates" };
+// A shared course: both on its current roster, in a switched-on department, and the subject still an active student.
 const shares = `EXISTS (SELECT 1 FROM roster a JOIN roster b ON (b.institution_id,b.offering_id)=(a.institution_id,a.offering_id)
+  JOIN offering o ON (o.institution_id,o.id)=(a.institution_id,a.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+  JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id) AND d.active
   WHERE a.institution_id=p.institution_id AND a.account_id=p.student_id AND a.role='student' AND a.ended_at IS NULL
     AND b.account_id=$2 AND b.role=$3 AND b.ended_at IS NULL)`;
+const subjectActive = `EXISTS (SELECT 1 FROM membership sm WHERE sm.institution_id=p.institution_id AND sm.account_id=p.student_id AND sm.role='student' AND sm.ended_at IS NULL)`;
 /** Self; a current teacher of a shared course or the current mentor when shared with teachers or classmates;
  * a classmate in a shared course when shared with classmates. */
 export async function readProfile(scope: Scope, student: string) {
   return (await db.query<Profile>(`SELECT p.student_id,u.name,p.bio,p.interests,p.visibility FROM student_profile p JOIN "user" u ON u.id=p.student_id
     JOIN membership me ON me.institution_id=p.institution_id AND me.account_id=$2 AND me.role=$3 AND me.ended_at IS NULL
-    WHERE p.institution_id=$1 AND p.student_id=$4 AND (p.student_id=$2
+    WHERE p.institution_id=$1 AND p.student_id=$4 AND ${subjectActive} AND (p.student_id=$2
       OR ($3='faculty' AND p.visibility IN ('teachers','classmates') AND (${shares} OR EXISTS (SELECT 1 FROM mentor_assignment ma
         WHERE ma.institution_id=p.institution_id AND ma.student_id=p.student_id AND ma.mentor_id=$2 AND ma.ended_at IS NULL)))
       OR ($3='student' AND p.visibility='classmates' AND ${shares}))`, [scope.institution, scope.account, scope.role, student])).rows[0] ?? null;

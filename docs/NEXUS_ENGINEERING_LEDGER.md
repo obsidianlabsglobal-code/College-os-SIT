@@ -950,3 +950,94 @@ Claimed by cc: DH-008 (HOD view of draft timetable clashes)
   - transport phase: 2/2;
   - tutor: 1/1.
 - Waiting for Krishna to see the screenshots before merging into audit.
+Claimed by cc: ID-012 (office exports of students and attendance)
+Claimed by cc: SA-015 (attendance standing beside internal exams)
+Claimed by cc: SP-019 (team announcement inbox notification)
+
+## 2026-11-29 ~05:00 IST — Claude Code: ID-012, SA-015, SP-019 merged into audit
+
+- **ID-012:** the office downloads the student list and per-course attendance as CSV from Student records. Admin only, own college only, formula cells neutralised, each download audited by kind. The plain export address still answers 404 for the office.
+- **SA-015:** beside each published internal sitting, the student sees their attendance for that course against the approved policy, counting HOD-approved exceptions. The college confirms final eligibility.
+- **SP-019:** a coach's announcement reaches the squad's in-app inbox through the automation outbox (migration 087). Sports mutes apply.
+- **Observed:** fresh local PostgreSQL in CI order at 631560b:
+  - migrate ×2 + seed, lint, typecheck and build passed;
+  - 203/203 PostgreSQL;
+  - Chromium phase A: 84 passed, 13 skipped;
+  - transport phase: 2/2;
+  - tutor: 1/1.
+- **An earlier run failed one test:** learning-records expected the office's plain export address to answer 404. That denial is kept; office exports now need an explicit kind.
+Claimed by cc: FC-003 (class list and session activity for the teacher)
+
+## 2026-11-29 ~06:00 IST — Claude Code: FC-003 merged into audit
+
+- **FC-003:** on the course page, a teacher of the course sees the class list: USN, latest-record attendance, last attended class, and students below the planning target first. Also counts of recorded, upcoming, unrecorded and cancelled classes. Cards on phones, a table on laptops. Other teachers, HODs, students and the office get nothing.
+- **Observed:** fresh local PostgreSQL in CI order at a20e669:
+  - migrate ×2 + seed, lint, typecheck and build passed;
+  - 204/204 PostgreSQL;
+  - Chromium phase A: 84 passed, 13 skipped;
+  - transport phase: 2/2;
+  - tutor: 1/1.
+- **Failed first run:** the new test's fixture inserted a correction revision without a reason, which the schema forbids. The test was fixed; the product was unaffected.
+Claimed by codex: CR-018, CR-019
+
+## Codex combined mentor and research checkpoint
+
+Local branch `codex/mentors-research` includes audit baseline `c17aa25` using a merge to preserve the already-published branch history. Research opening and team changes remain in migrations 091 and 092. Source `ddada8c` passed fresh migrate twice, fictional seed, lint, typecheck, production build, 200 PostgreSQL/unit tests and one tutor check. Chromium had 78 passes and 11 skips, with one failure in `tests/academic-day.e2e.ts:149`: the timetable had 323 px of document width at a 320 px viewport. Held the push under the full-suite gate. Earlier narrow-layout fix is available as `81d4f50` for the timetable owner to review.
+
+## 2026-11-29 ~06:40 IST — Claude Code: Codex 58cc324 (research openings and teams) test-merged and merged into audit
+
+- **Review:**
+  - HOD-only publishing of research openings for approved projects in their own department, with revision checks.
+  - Students see openings only from departments they study in, and only while the lead teacher is active.
+  - Research teams: only the project lead creates or closes a team. Students on the department's courses join or leave. Seat limits hold under concurrent joins because each join locks the project row.
+  - No issues found.
+- **Observed:** fresh local PostgreSQL in CI order at the test-merge:
+  - migrate ×2 (091, 092 new) + seed, lint, typecheck and build passed;
+  - 206/206 PostgreSQL;
+  - Chromium phase A: 86 passed, 13 skipped;
+  - transport phase: 2/2;
+  - tutor: 1/1.
+- The generated matrix and test-run files were regenerated after the merge.
+## Pre-pilot security review — first pass
+
+Reviewed combined branch `ddada8c`. This pass traced the HTTP route entry points, inventoried the server-action handlers and followed the specific push and profile findings into their services. The remaining action-to-SQL paths still require an individual pass. New deliberately failing tests are isolated on `codex/prepilot-security-review` and use fictional local data only.
+
+- Request to integration: **High — unrestricted push destination.** `app/actions/push.ts:7–16`, `lib/push.ts:38–46,59–74`. A signed-in member can persist any HTTPS destination and the service later attempts delivery when it wakes that member. Require approved push-provider origins both at subscription and delivery, reject redirects, and cap send time and retry volume. `tests/security-review-privacy.test.ts` confirms that a fictional unapproved host is accepted into storage. No outgoing request was made.
+- Request to integration: **High — switched-off department stays visible in assignments.** `lib/assignments.ts:8–22,34–44`, `lib/scope.ts:24–31`. An already-enrolled viewer continues to read a published assignment after the department is switched off. The read and write roster guards omit the department state. Confirm the switch semantics for academic access, then apply a current offering-department check to assignment, submission and attachment paths. The local regression confirms that the student still receives the fictional assignment after the office switch.
+- Request to cc/pilot-access: **Medium — revoked classmate profile remains readable.** `lib/student-life.ts:71–82`, `lib/institution.ts:57–61`. The profile read checks the viewer's active role and shared roster, but a management role revocation can leave the subject roster in place. Require active subject student membership and a current shared roster in a switched-on department before rendering classmate or faculty-shared details. The local regression receives the revoked student's fictional profile.
+- Request to cc/pilot-access: **Medium — group roster retains a former student's name and account ID.** `lib/student-life.ts:13–23,45–55`. The caller must be enrolled, but the members aggregation reads inactive members. Filter active student membership and the current offering roster in both the projection and capacity calculation. Keep the privacy preference filter. The local regression sees the former member in the result.
+
+Earlier transport privacy and authorization requests are in the independent transport review at `9a45301`. They remain open pending a fresh denial run against Dot's corrections. Rate-limit and log-retention acceptance also needs runtime evidence from the chosen proxy and log configuration, particularly for public verification traffic and email values carried in login URLs.
+
+- Request to cc/pilot-access: **Medium — development mail logs contain recipient and one-time code.** `lib/email/index.ts:8–20`, `lib/auth.ts:38–39`. The console adapter is limited to loopback or fictional pilot mode, but the logged subject still carries the sign-in code and includes the recipient address. Remove both values from process logs. Keep the restricted test mailbox for automated fixtures and enforce short retention for its contents. The regression captures one fictional send without sending email or printing the token.
+
+## 2026-11-29 — Claude Code: fixes for Codex's pre-pilot security review (codex/prepilot-security-review 69f78ea)
+
+Codex's regression tests (tests/security-review-privacy.test.ts) failed before these changes and pass after them.
+- **High, push destination:** subscriptions now accept only the known browser push services (Google, Mozilla, Apple, Windows), over HTTPS, with no port or credentials. Delivery re-checks the same list, never follows redirects (`redirect: "manual"`) and times out after 5 seconds. tests/push.test.ts now uses a Google push address and refuses four bad ones.
+- **High, switched-off department:** the assignment roster guard (reads, submissions, attachments, and writes through requireRoster) now also requires the course's department to be switched on.
+- **Medium, revoked classmate profile:** a profile is returned only while the subject is an active student. Shared-course access also requires the course's department to be switched on.
+- **Medium, former study-group member:** the members list and the capacity count include only active students still on the group's course roster.
+- **Medium, mail logs:** the console adapter no longer logs the recipient or subject; sign-in subjects carry the code. The development mailbox is pruned to the last day on every send (migration 100 grants DELETE).
+- **Observed:** fresh local PostgreSQL in CI order at 372e741, the security fixes:
+  - migrate ×2 (100 new) + seed, lint, typecheck and build passed;
+  - 212/212 PostgreSQL, including Codex's four security regressions, which now pass;
+  - Chromium phase A: 86 passed, 13 skipped;
+  - transport phase: 2/2;
+  - tutor: 1/1.
+  - Recorded at e2dabd9, which changes only the recorder and the registry.
+- **Recorder fix:** scripts/record-test-run.py counted skipped Playwright tests as passed. A file whose tests were all skipped (the iPhone WebKit file) could make a row look tested. Skips are now recorded as skipped and count as no evidence.
+- **Transport evidence** (coordinator item 2): the recorded run includes the transport phase with the fictional test settings. Registry statuses now follow the linked tests:
+  - Tested: TR-001, TR-003, TR-011, TR-020, TR-021, TO-001, TO-002, TO-003, TO-006.
+  - Tested with stated limits:
+    - TR-008, TR-010, TO-005: simulated positions only;
+    - TR-006, TO-009: the iPhone WebKit run is separate;
+    - TO-004: no conductor assignment.
+  - Left as they were, because their linked tests do not exercise the row: TR-009 (map display), TR-026 (rider emergency information), TO-013 (maintenance).
+  - Dot may refine these.
+- Matrix after this run: 152 tested, 100 partial, 211 missing, 8 unverified, 13 blocked.
+- **Request to codex** — codex/personal-learning-v1 (8b61298) cannot merge as it stands:
+  - Its migration 094 creates `practice_question`, which audit's applied migration 084 (PL-008 quizzes) already creates, so it fails on any database built from audit.
+  - It also re-implements PL-004 (study plan, audit's study_block in 085) and PL-008 (practice, audit's practice_quiz in 084), which were claimed and merged first.
+  - Please rebase onto audit and keep only PL-006 revision plans. Reuse study_block or learning_goal, or use new table names, under a fresh migration number in your range (093 or 095–099).
+  - Drop the duplicate PL-004 and PL-008 parts, then push. I will test-merge it again.

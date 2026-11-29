@@ -1,5 +1,6 @@
 import { assessmentHistory } from "./assignments";
-import { db } from "./db";
+import { audit } from "./assignments";
+import { db, transaction } from "./db";
 import { departmentComparison, facultyWorkload } from "./department";
 import { operationsReport } from "./reporting";
 import type { Scope } from "./scope";
@@ -115,4 +116,50 @@ export async function executiveReport(scope: Scope, window?: { from: string; to:
       ["window", "corrections", "attendance corrections", windowed.attendance, label, "Attendance revisions after the first, recorded in the window", "class_attendance_revision"],
       ["window", "corrections", "result corrections", windowed.results, label, "Published grade revisions after the first, in the window", "grade"],
     ] : [])]);
+}
+
+/**
+ * ID-012: office exports. "students" lists active students with USN, semester and sections; "attendance" gives each
+ * student's latest-record attendance per course. Admin only; each download is audited (the kind only, never the rows).
+ */
+export async function officeExport(scope: Scope, kind: "students" | "attendance") {
+  if (scope.role !== "admin") return null;
+  return transaction(async client => {
+    const { rowCount } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL FOR SHARE",
+      [scope.institution, scope.account]);
+    if (!rowCount) return null;
+    let body: string;
+    if (kind === "students") {
+      const { rows } = await client.query<{ name: string; email: string; usn: string | null; semester: number | null; sections: string | null }>(`
+        SELECT u.name,u.email,p.usn,p.semester,string_agg(DISTINCT sec.name,'; ' ORDER BY sec.name) AS sections
+        FROM membership m JOIN "user" u ON u.id=m.account_id
+        LEFT JOIN person_detail p ON (p.institution_id,p.account_id)=(m.institution_id,m.account_id)
+        LEFT JOIN roster r ON r.institution_id=m.institution_id AND r.account_id=m.account_id AND r.role='student' AND r.ended_at IS NULL
+        LEFT JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id)
+        LEFT JOIN section sec ON (sec.institution_id,sec.id)=(o.institution_id,o.section_id)
+        WHERE m.institution_id=$1 AND m.role='student' AND m.ended_at IS NULL
+        GROUP BY u.id,u.name,u.email,p.usn,p.semester ORDER BY u.name,u.email`, [scope.institution]);
+      body = csv([["Name", "Email", "USN", "Semester", "Sections"], ...rows.map(r => [r.name, r.email, r.usn, r.semester, r.sections])]);
+    } else {
+      const { rows } = await client.query<{ name: string; usn: string | null; course: string; section: string; term: string; present: number; recorded: number }>(`
+        SELECT u.name,p.usn,c.name AS course,sec.name AS section,t.name AS term,
+          count(*) FILTER (WHERE mk.status='present')::int AS present,count(*)::int AS recorded
+        FROM class_attendance_mark mk
+        JOIN class_session s ON (s.institution_id,s.id)=(mk.institution_id,mk.session_id) AND s.state='conducted'
+          AND mk.revision=(SELECT max(v.revision) FROM class_attendance_revision v WHERE (v.institution_id,v.session_id)=(s.institution_id,s.id))
+        JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id)
+        JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+        JOIN section sec ON (sec.institution_id,sec.id)=(o.institution_id,o.section_id)
+        JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id)
+        JOIN "user" u ON u.id=mk.student_id
+        JOIN membership m ON m.institution_id=mk.institution_id AND m.account_id=mk.student_id AND m.role='student' AND m.ended_at IS NULL
+        LEFT JOIN person_detail p ON (p.institution_id,p.account_id)=(mk.institution_id,mk.student_id)
+        WHERE mk.institution_id=$1
+        GROUP BY u.id,u.name,p.usn,c.name,sec.name,t.name ORDER BY u.name,c.name,sec.name`, [scope.institution]);
+      body = csv([["Name", "USN", "Course", "Section", "Term", "Present", "Recorded classes", "Percent"],
+        ...rows.map(r => [r.name, r.usn, r.course, r.section, r.term, r.present, r.recorded, r.recorded ? (100 * r.present / r.recorded).toFixed(1) : null])]);
+    }
+    await audit(client, scope, scope.institution, `export.${kind}`);
+    return body;
+  });
 }

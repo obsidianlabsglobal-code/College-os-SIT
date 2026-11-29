@@ -31,7 +31,7 @@ Domain: shared foundation. Users: all institutional participants and authorized 
 | ID-009 | Account lifecycle | Provision, suspend and offboard accounts with traceable effects on grants. | Tested (import, approval, office revoke that ends rosters and membership; no scheduled expiry) | db/070, lib/roster-import.ts, lib/student-admission.ts, lib/auth.ts, lib/email, lib/consent.ts, app/admin/roster-import, app/join/student, app/approvals/students, app/login/code, app/consent; tests/pilot-access.test.ts, tests/pilot-access.e2e.ts |
 | ID-010 | Privacy and retention | Define access, deletion, backups and retention per record class and institution. | Tested (versioned privacy notice an institution can require, with acceptance records; no retention jobs) | db/070, lib/roster-import.ts, lib/student-admission.ts, lib/auth.ts, lib/email, lib/consent.ts, app/admin/roster-import, app/join/student, app/approvals/students, app/login/code, app/consent; tests/pilot-access.test.ts, tests/pilot-access.e2e.ts |
 | ID-011 | Institution and campus configuration | Configure campuses, departments, branding, program, scheme, locale and academic year per tenant. | Proposed | F |
-| ID-012 | Approved imports and exports | Validate source authority, preview changes and reconcile batch outcomes across systems. | Tested (teacher and student CSV imports with a stored dry run and per-row errors; no exports) | db/070, lib/roster-import.ts, lib/student-admission.ts, lib/auth.ts, lib/email, lib/consent.ts, app/admin/roster-import, app/join/student, app/approvals/students, app/login/code, app/consent; tests/pilot-access.test.ts, tests/pilot-access.e2e.ts |
+| ID-012 | Approved imports and exports | Validate source authority, preview changes and reconcile batch outcomes across systems. | Tested (teacher and student CSV imports with a stored dry run and per-row errors; audited office exports of students and attendance; no reconciliation with outside systems) | db/070, lib/roster-import.ts, lib/student-admission.ts, lib/auth.ts, lib/email, lib/consent.ts, app/admin/roster-import, app/join/student, app/approvals/students, app/login/code, app/consent; tests/pilot-access.test.ts, tests/pilot-access.e2e.ts, lib/exports.ts officeExport, tests/office-export.test.ts, tests/office-export.e2e.ts |
 | ID-013 | Institution adoption and onboarding | Assess replacement, integration and overlay options with institutional owners; train and support staff. | Proposed | F |
 | ID-014 | Universal search | One search bar on every page, with typo tolerance, an office-editable synonym list, intent shortcuts, grouped results, "Did you mean" and recent searches; every result re-checked by its access rule (founder ask via coordinator, 2026-11-28). | Tested (header bar and \"/\" shortcut; pg_trgm typos, built-in and office related words, intent shortcuts, grouped results, Did you mean, recent searches; courses, assignments, people, cases added; no transport routes until dot/transport exposes a read) | db/082, lib/search.ts, app/search, app/experience/global-search.tsx; tests/search.test.ts, tests/search.e2e.ts |
 | ID-015 | Phone and laptop layouts | Mobile-first and laptop first-class: 390 px and 1366×768 (1920 for office and HOD dashboards) without overflow, cards on phones, tables, side navigation and visible focus on laptops, 44 px touch targets (founder rule via coordinator, 2026-11-28). | Tested (no sideways scroll and every page answers for each role's main pages at 390 px and 1366×768, office and HOD also at 1920; side navigation and full-width header on laptop; two-column queue/detail views not built yet) | app/styles.css; tests/layout-sweep.e2e.ts, tests/search.e2e.ts, tests/install.e2e.ts |
@@ -57,7 +57,7 @@ Students locate authoritative course work and deadlines for their enrollment. St
 | SA-012 | Submissions | Submit on time once, with an allowed private attachment or text. | Tested | R |
 | SA-013 | Grades | Read own published score and authorized corrections. | Tested | R |
 | SA-014 | Feedback | Read own published feedback while draft grades remain private. | Tested | R |
-| SA-015 | Internal examinations | Find CIE dates, components, eligibility and approved information. | Tested (published internal sittings with room and invigilator; no components or eligibility) | db/023, lib/exams.ts, app/exams; tests/exams-improvement.test.ts, tests/exams-improvement.e2e.ts |
+| SA-015 | Internal examinations | Find CIE dates, components, eligibility and approved information. | Tested (published internal sittings with room and invigilator, and the student's attendance standing against the approved policy beside each; no assessment components) | db/023, lib/exams.ts, app/exams; tests/exams-improvement.test.ts, tests/exams-improvement.e2e.ts |
 | SA-016 | External examinations | Find authorized SEE schedule, registration and official sources. | Tested (published external sittings citing the official source; no registration) | db/023, lib/exams.ts, app/exams; tests/exams-improvement.test.ts, tests/exams-improvement.e2e.ts |
 | SA-017 | Assessment history | Inspect a chronological cross-course assessment record. | Tested | lib/assignments.ts assessmentHistory, app/history; tests/history.test.ts, tests/operations.e2e.ts |
 | SA-018 | Course resources | Retrieve current authorized course material and versions. | Tested | db/021, lib/course-delivery.ts, app/resources; tests/course-delivery.test.ts, tests/course-delivery.e2e.ts |
@@ -122,7 +122,7 @@ Faculty need to organize teaching and evaluation by assigned offering. Select as
 | --- | --- | --- | --- | --- |
 | FC-001 | Faculty mission control | Find assigned courses, deadlines, evaluation queue and unpublished feedback. | Tested | FQ; no faculty user validation |
 | FC-002 | Assigned courses | Choose an authorized offering for assignment creation. | Tested | R |
-| FC-003 | Class management | Organize classes, sections and session activity. | Proposed | F |
+| FC-003 | Class management | Organize classes, sections and session activity. | Tested (per-course class list with latest-record attendance, below-target students first, and session counts; no subgroup editing) | lib/class-roster.ts, app/courses/[id]; tests/class-roster.test.ts, tests/layout-sweep.e2e.ts |
 | FC-004 | Faculty timetable | See assigned classes. Faculty change proposals remain planned. | Tested (assigned schedule) | [Academic day](ACADEMIC_DAY.md) |
 | FC-005 | Attendance recording | Record present or absent in bulk for an ended assigned session and save a reasoned revision. | Tested | [Academic day](ACADEMIC_DAY.md) |
 | FC-006 | Teaching records | Log class delivery and coverage against the curriculum. | Tested | lib/course-delivery.ts, app/courses/[id], app/leadership/boards.tsx; tests/course-delivery.test.ts, tests/course-delivery.e2e.ts |
@@ -355,7 +355,7 @@ Players, coaches, officials, sports coordinators and venue custodians need relia
 | SP-016 | Participation verification | Verify who competed separately from roster membership. | Tested | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
 | SP-017 | Sporting achievements | Attach verified results to consented portfolios. | Tested (portfolio entry from verified participation) | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
 | SP-018 | Sports calendars | Publish authorized season dates. | Tested (fixtures and training listed; no season calendar entries) | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
-| SP-019 | Team announcements | Deliver relevant updates to team members. | Tested (on the Sports page; no inbox notification) | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
+| SP-019 | Team announcements | Deliver relevant updates to team members. | Tested | db/031, db/087, lib/sports.ts, lib/automation.ts (in-app inbox), app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
 | SP-020 | Interdepartmental competitions | Schedule department teams under approved rules. | Tested | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
 | SP-021 | Intercollege competitions | Validate external opponents and cross-institution sharing. | Tested (office-validated external opponents; no cross-institution sharing) | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
 | SP-022 | Sports planning agents | Draft fixtures and plans for human review. | Proposed | F |
@@ -368,17 +368,17 @@ Eligible riders need trustworthy journey information. Open assigned trip → sel
 
 | ID | Capability | Functional workflow or acceptance outcome | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| TR-001 | Assigned route | Resolve eligible route and direction. | Designed | T |
+| TR-001 | Assigned route | Resolve eligible route and direction. | Tested | T |
 | TR-002 | Bus identifier | Identify the vehicle assigned to the current trip. | Designed | T |
-| TR-003 | Boarding stop | Select a stop on the eligible route. | Designed | T |
+| TR-003 | Boarding stop | Select a stop on the eligible route. | Tested | T |
 | TR-004 | Bus pass | Issue and present a scoped boarding entitlement. | Proposed | F |
 | TR-005 | Pass validity | Check current dates, status and revocation. | Proposed | F |
-| TR-006 | QR boarding | Verify a short-lived boarding credential with replay protection. | Proposed | F |
+| TR-006 | QR boarding | Verify a short-lived boarding credential with replay protection. | Tested (Chromium; the iPhone WebKit run is separate) | F |
 | TR-007 | Trip schedule | Show scheduled stop and campus arrival with service date. | Designed | T |
-| TR-008 | Live GPS | Show only authorized active-trip telemetry with freshness. | Designed | T |
+| TR-008 | Live GPS | Show only authorized active-trip telemetry with freshness. | Tested (simulated fictional positions; no live device in a hosted run) | T |
 | TR-009 | Route map | Display geometry, ordered stops and an accessible text equivalent. | Designed | T |
-| TR-010 | Current bus position | Distinguish recent, stale and unavailable position. | Designed | T |
-| TR-011 | Pickup ETA | Estimate time to the selected upcoming stop. | Designed | T |
+| TR-010 | Current bus position | Distinguish recent, stale and unavailable position. | Tested (simulated fictional positions; no live device in a hosted run) | T |
+| TR-011 | Pickup ETA | Estimate time to the selected upcoming stop. | Tested | T |
 | TR-012 | College ETA | Estimate arrival at campus with uncertainty. | Designed | T |
 | TR-013 | Stop arrival predictions | Compute central estimates over ordered upcoming stops. | Designed | T |
 | TR-014 | Actual stop events | Record authorized arrivals and departures. | Designed | T |
@@ -387,8 +387,8 @@ Eligible riders need trustworthy journey information. Open assigned trip → sel
 | TR-017 | Available capacity | Distinguish permitted capacity, seat availability and unknown counts. | Designed | T |
 | TR-018 | Delay alerts | Issue effective and expiring route-specific delay updates. | Designed | T |
 | TR-019 | Cancellation alerts | Communicate cancellation and remove active estimates. | Designed | T |
-| TR-020 | Diversion notices | Communicate confirmed route diversions. | Designed | T |
-| TR-021 | Replacement vehicle notices | Identify a verified replacement and its capacity. | Designed | T |
+| TR-020 | Diversion notices | Communicate confirmed route diversions. | Tested | T |
+| TR-021 | Replacement vehicle notices | Identify a verified replacement and its capacity. | Tested | T |
 | TR-022 | Arrival reminders | Opt in to timely, scoped notifications. | Designed | T |
 | TR-023 | Alternative services | Show alternatives only when eligibility and availability are confirmed. | Proposed | F |
 | TR-024 | Lost and found | Submit, privately match and resolve an item report. | Tested (private report resolved by the transport office; no item matching) | db/036, lib/cases.ts, app/cases; tests/pilot-foundation.test.ts, tests/pilot-foundation.e2e.ts |
@@ -401,15 +401,15 @@ Dispatchers, transport managers, assigned conductors and stationary operators co
 
 | ID | Capability | Functional workflow or acceptance outcome | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| TO-001 | Route management | Version routes, directions and geometry. | Designed | T |
-| TO-002 | Stop management | Maintain ordered stops and coordinates. | Designed | T |
-| TO-003 | Vehicle management | Record vehicle identity and permitted capacity. | Designed | T |
-| TO-004 | Operator assignments | Assign drivers and conductors to specific trips. | Designed | T |
-| TO-005 | Device integration | Authenticate trip-bound devices, reject replay, invalid coordinates and stale updates. | Designed | T |
-| TO-006 | Service schedules | Create trip instances and enforce lifecycle transitions. | Designed | T |
+| TO-001 | Route management | Version routes, directions and geometry. | Tested | T |
+| TO-002 | Stop management | Maintain ordered stops and coordinates. | Tested | T |
+| TO-003 | Vehicle management | Record vehicle identity and permitted capacity. | Tested | T |
+| TO-004 | Operator assignments | Assign drivers and conductors to specific trips. | Tested (a driver bound to an assigned bus; no conductor assignment) | T |
+| TO-005 | Device integration | Authenticate trip-bound devices, reject replay, invalid coordinates and stale updates. | Tested (simulated fictional positions and the bound driver phone; no live device in a hosted run) | T |
+| TO-006 | Service schedules | Create trip instances and enforce lifecycle transitions. | Tested | T |
 | TO-007 | Capacity management | Differentiate seated and total permitted capacity. | Designed | T |
 | TO-008 | Pass administration | Issue, revoke and audit student transport passes. | Proposed | F |
-| TO-009 | QR boarding verification | Reject duplicate, expired and revoked boarding proofs. | Proposed | F |
+| TO-009 | QR boarding verification | Reject duplicate, expired and revoked boarding proofs. | Tested (Chromium; the iPhone WebKit run is separate) | F |
 | TO-010 | Authorized counts | Record count, source, correction and observation time. | Designed | T |
 | TO-011 | Disruption management | Publish scoped alerts with effective and expiry times. | Designed | T |
 | TO-012 | Incident response | Assign responders, record action and verify resolution. | Tested (assign, record outcome; the reporter reads the outcome, no reporter confirmation step) | db/036, lib/cases.ts, app/cases; tests/pilot-foundation.test.ts, tests/pilot-foundation.e2e.ts |
@@ -445,8 +445,8 @@ Students, placement and research offices, opted-in mentors, approved alumni and 
 | CR-015 | Application drafts | Prepare required materials for applicant review. | Tested (statement draft) | db/032, lib/careers.ts, lib/opportunities.ts, app/careers, app/opportunities; tests/careers.test.ts, tests/careers.e2e.ts |
 | CR-016 | Application tracking | Track submission, status, deadlines and verified outcome. | Tested | db/032, lib/careers.ts, lib/opportunities.ts, app/careers, app/opportunities; tests/careers.test.ts, tests/careers.e2e.ts |
 | CR-017 | Mentor discovery | Find available mentors by approved expertise and request contact. | Tested | db/090, lib/mentor-discovery.ts, app/mentoring; tests/mentor-discovery.test.ts, tests/mentor-discovery.e2e.ts |
-| CR-018 | Faculty research projects | Publish approved projects and scoped openings. | Proposed | F |
-| CR-019 | Student research teams | Form opt-in teams and manage role-specific access. | Proposed | F |
+| CR-018 | Faculty research projects | Publish approved projects and scoped openings. | Tested | db/091, lib/research-openings.ts, tests/research-openings.test.ts, tests/research-openings.e2e.ts |
+| CR-019 | Student research teams | Form opt-in teams and manage role-specific access. | Tested | db/092, lib/research-teams.ts, tests/research-teams.test.ts, tests/research-teams.e2e.ts |
 | CR-020 | Laboratory access requests | Request facility access under safety and supervision rules. | Tested (students must name a current teacher as supervisor and the office decides; no safety-induction record) | lib/operations.ts, app/facilities; tests/campus-operations.test.ts, tests/campus-operations.e2e.ts |
 | CR-021 | Industry challenges | Receive approved problem briefs and propose solutions. | Proposed | F |
 | CR-022 | Startup ideas | Capture ideas and validate ownership and disclosure choices. | Proposed | F |

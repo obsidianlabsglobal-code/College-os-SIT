@@ -1,3 +1,7 @@
+import { departmentOpenings } from "../../lib/research-openings";
+import { ResearchOpening } from "./research-opening";
+import { LeadResearchTeam } from "../careers/research-teams";
+import { researchTeams } from "../../lib/research-teams";
 import { notFound } from "next/navigation";
 import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
@@ -16,6 +20,8 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
   const [records, projects, departments] = await Promise.all([developmentRecords(current), researchProjects(current), teachingDepartments(current)]);
   const query = workspaceQuery(current);
   const verifiedHours = records.filter(r => r.state === "verified").reduce((n, r) => n + r.hours, 0);
+  const openings = new Map((await departmentOpenings(current,projects.map(p=>p.id))).map(row=>[row.project_id,row]));
+  const teams = new Map((await researchTeams(current,1,projects.map(project=>project.id))).map(team=>[team.project_id,team]));
   return <Chrome user={user} current={current} section="/growth">
     <PageHeader title="Development and research" parent={{ href: `/?${query}`, label: "Workspace" }}
       context={current.role === "principal" ? "Approved research projects that departments have disclosed to the institution."
@@ -52,6 +58,7 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
         <div className="row spread"><h3>{p.title}</h3><span className={p.state === "proposed" ? "tag tag-attention" : "tag"}>{projectState[p.state]}</span></div>
         <p className="meta">{p.department} · Lead {p.lead}{p.disclosure === "institution" && " · Disclosed to the institution"}{p.decision_reason && ` · ${p.decision_reason}`}</p>
         {current.role !== "principal" && <p>{p.summary}</p>}
+        {current.role === "faculty" && p.lead_id === current.account && <LeadResearchTeam actor={current} project={p.id} team={teams.get(p.id)} approved={p.state==="approved"}/>}
         {p.milestones.length > 0 && <ul className="items">{p.milestones.map(m => <li key={m.id}>
           <p>{m.title} · due {m.due_on} · {m.done_at ? `done — ${m.evidence}` : "open"}</p>
           {p.lead_id === current.account && !m.done_at && p.state === "approved" && <ActionForm action={planningAction} context={current} operation="research-done" label="Mark milestone done" secondary>
@@ -61,6 +68,8 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
           <ActionForm action={planningAction} context={current} operation="research-milestone" label="Add milestone">
             <input type="hidden" name="project" value={p.id} />
             <label>Milestone<input name="title" required maxLength={160} /></label><label>Due<input name="due" type="date" required /></label></ActionForm></details>}
+        {current.role === "hod" && (p.state === "approved" || openings.has(p.id)) &&
+          <ResearchOpening actor={current} project={p.id} approved={p.state === "approved"} opening={openings.get(p.id)} />}
         {current.role === "hod" && p.state === "proposed" && <ActionForm action={planningAction} context={current} operation="research-decide" label="Record project decision">
           <input type="hidden" name="project" value={p.id} />
           <label>Decision<select name="decision" required defaultValue=""><option value="" disabled>Choose</option><option value="approve">Approve</option><option value="return">Return</option></select></label>

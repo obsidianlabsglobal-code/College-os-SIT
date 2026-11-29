@@ -16,8 +16,13 @@ for case in ET.parse(sys.argv[1]).getroot().iter("testcase"):
 def walk(suite, path):
     path = suite.get("file", path)
     for spec in suite.get("specs", []):
-        ok = spec.get("ok") and all(r.get("status") in ("passed", "skipped") for t in spec.get("tests", []) for r in t.get("results", []))
-        files["tests/" + path.split("tests/")[-1]]["passed" if ok else "failed"] += 1
+        statuses = [r.get("status") for t in spec.get("tests", []) for r in t.get("results", [])]
+        entry = files["tests/" + path.split("tests/")[-1]]
+        if statuses and all(s == "skipped" for s in statuses):
+            entry["skipped"] = entry.get("skipped", 0) + 1  # a skipped test is not evidence either way
+            continue
+        ok = spec.get("ok") and all(s in ("passed", "skipped") for s in statuses)
+        entry["passed" if ok else "failed"] += 1
     for child in suite.get("suites", []):
         walk(child, path)
 for report in sys.argv[2:]:
