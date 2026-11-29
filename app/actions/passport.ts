@@ -4,14 +4,15 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
 import { issuePassport, revokePassport } from "../../lib/passport";
-import { scope } from "../../lib/scope";
+import { redirect } from "next/navigation";
+import { scope, workspaceQuery } from "../../lib/scope";
 import type { ActionState } from "./workflow";
 
 // INV-012: the student issues or revokes a passport. The link is shown once in the confirmation message; only its
 // fingerprint is stored.
 export async function passportAction(_state: ActionState, form: FormData): Promise<ActionState> {
   const current = await scope(form.get("institution"), form.get("role"));
-  let message = "Saved.";
+  let message = "Saved.", revoked = false;
   try {
     if (form.get("operation") === "issue") {
       const issued = await issuePassport(current, {
@@ -22,7 +23,7 @@ export async function passportAction(_state: ActionState, form: FormData): Promi
       message = `Passport issued. Copy this link now; it is shown only once: ${origin}/passport/${issued.token}`;
     } else if (form.get("operation") === "revoke") {
       await revokePassport(current, { passport: form.get("passport") });
-      message = "Passport revoked. The link now shows no records.";
+      revoked = true;
     } else return { error: "This action is unavailable." };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
@@ -34,5 +35,7 @@ export async function passportAction(_state: ActionState, form: FormData): Promi
     return { error: "Could not confirm the change. Refresh to check the current state." };
   }
   revalidatePath("/passport");
+  // The revoke button leaves with the active passport, so the page shows the confirmation.
+  if (revoked) redirect(`/passport?${workspaceQuery(current)}&done=revoked`);
   return { message };
 }

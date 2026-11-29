@@ -1,5 +1,8 @@
 import { notFound } from "next/navigation";
 import { PageHeader } from "../page-header";
+import { DoneNotice } from "../done-notice";
+
+const doneMessages = { existing: "Already shared with this colleague.", approved: "Approved. Your colleague can now read it.", declined: "Not approved.", awaiting_approval: "Sent to the department head for approval.", active: "Shared.", revoked: "Access revoked." };
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { collaborationAction } from "../actions/faculty-collaboration";
@@ -20,6 +23,7 @@ export default async function Collaboration({ searchParams }: { searchParams: Pr
     return <Chrome user={user} current={current} section="/growth">
       <PageHeader title="Shared work" parent={parent}
         context="Teachers in your departments asking to share an item with a colleague outside the department. You see the title, not the content." />
+      <DoneNotice done={params.done} messages={doneMessages} />
       <section className="panel stack" aria-labelledby="approvals-title">
         <h2 id="approvals-title">Awaiting your approval</h2>
         {pending.length ? <ul className="items">{pending.map(share => <li key={share.id}><article aria-label={share.title} className="stack">
@@ -41,6 +45,7 @@ export default async function Collaboration({ searchParams }: { searchParams: Pr
   return <Chrome user={user} current={current} section="/growth">
     <PageHeader title="Shared work" parent={parent}
       context="Share one of your research projects, course materials or questions with a named colleague. Colleagues outside the item's department need the department head's approval first." />
+    <DoneNotice done={params.done} messages={doneMessages} />
     <section className="panel stack" aria-labelledby="shared-with-me">
       <h2 id="shared-with-me">Shared with me</h2>
       {incoming.length ? <ul className="items">{incoming.map((share, n) => {

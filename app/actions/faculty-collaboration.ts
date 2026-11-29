@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
 import { changeCollaboration } from "../../lib/faculty-collaboration";
-import { scope } from "../../lib/scope";
+import { redirect } from "next/navigation";
+import { scope, workspaceQuery } from "../../lib/scope";
 import type { ActionState } from "./workflow";
 
 const text = (form: FormData, name: string) => {
@@ -29,7 +30,7 @@ export async function collaborationAction(_state: ActionState, form: FormData): 
     return { error: "Could not confirm the change. Refresh to check the current state." };
   }
   revalidatePath("/collaboration");
-  if (result.existing) return { message: "Already shared with this colleague." };
-  if (text(form, "operation") === "decide") return { message: result.state === "active" ? "Approved. Your colleague can now read it." : "Not approved." };
-  return { message: { awaiting_approval: "Sent to the department head for approval.", active: "Shared.", declined: "Not approved.", revoked: "Access revoked." }[result.state] };
+  // Decided and revoked shares leave the page, taking their form with them, so the page shows the confirmation.
+  const done = result.existing ? "existing" : text(form, "operation") === "decide" ? (result.state === "active" ? "approved" : "declined") : result.state;
+  redirect(`/collaboration?${workspaceQuery(current)}&done=${encodeURIComponent(done)}`);
 }

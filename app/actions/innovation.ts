@@ -21,14 +21,14 @@ export async function innovationAction(_state: ActionState, form: FormData): Pro
   const operation = form.get("operation");
   const experiment = findExperiment(key);
   if (!experiment) return { error: "This experiment is unavailable in this workspace." };
-  let measured: string | null = null, message = "Saved.";
+  let measured: string | null = null, decided: string | null = null, message = "Saved.";
   try {
     if (operation === "measure") {
       const declared = new Set(experiment.fields.map(field => field.name));
       measured = await runExperiment(actor, experiment.key, Object.fromEntries([...form].filter(([name, value]) => declared.has(name) && typeof value === "string")));
     } else if (operation === "decide") {
-      await decideExperiment(actor, String(form.get("measurement") ?? ""), { decision: form.get("decision"), reason: form.get("reason") });
-      message = "Decision recorded.";
+      decided = z.uuid().parse(form.get("measurement"));
+      await decideExperiment(actor, decided, { decision: form.get("decision"), reason: form.get("reason") });
     } else if (operation === "join" || operation === "withdraw") {
       await setParticipation(actor, experiment.key, operation === "join");
       message = operation === "join" ? "You have joined this pilot. You can withdraw at any time." : "You have withdrawn. Your records are no longer included.";
@@ -38,5 +38,7 @@ export async function innovationAction(_state: ActionState, form: FormData): Pro
   }
   revalidatePath("/innovation", "layout");
   if (measured) redirect(`/innovation/${experiment.key}?${workspaceQuery(actor)}&measurement=${measured}#result`);
+  // The decision form is replaced by the recorded decision, so the page shows the confirmation.
+  if (decided) redirect(`/innovation/${experiment.key}?${workspaceQuery(actor)}&measurement=${decided}&done=decided#result`);
   return { message };
 }
