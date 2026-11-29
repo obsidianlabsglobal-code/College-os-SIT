@@ -255,3 +255,41 @@ export async function allocationConflicts(scope: Scope, raw: unknown = {}): Prom
   ]);
   return { overlaps: overlaps.rows, over_capacity: crowded.rows, pending_clashes: pending.rows };
 }
+
+export type ResourceDemand = { id: string; name: string; kind: string; location: string; capacity: number | null; department_hours: number;
+  planned_hours: number; other_hours: number; requested_hours: number; largest_section: number | null; sessions: number };
+
+/** HOD (AGHD-007): rooms and labs that the HOD's department uses over the next `days` days. Department hours are its
+ * published or held classes and published exams; planned hours are office drafts; other hours are other departments'
+ * classes and exams plus confirmed bookings; requested hours are bookings still awaiting a custodian. Hours are clipped
+ * to the window. `largest_section` is the largest current student roster among the department's scheduled classes there. */
+export async function departmentResourceDemand(scope: Scope, days: number) {
+  if (scope.role !== "hod" || !Number.isInteger(days) || days < 1 || days > 60) return [];
+  const hours = (demand: string) => `round((coalesce(sum(extract(epoch FROM upper(u.slot)-lower(u.slot))) FILTER (WHERE u.demand='${demand}'),0)/3600)::numeric,1)::float8`;
+  return (await db.query<ResourceDemand>(`WITH win AS (SELECT tstzrange(clock_timestamp(),clock_timestamp()+make_interval(days=>$3::int)) AS w),
+    dept AS (SELECT department_id FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='hod' AND ended_at IS NULL),
+    demand_rows AS (
+      SELECT cs.room_id AS resource_id,cs.slot * (SELECT w FROM win) AS slot,
+        CASE WHEN c.department_id IN (SELECT department_id FROM dept) THEN CASE WHEN cs.state='draft' THEN 'planned' ELSE 'department' END ELSE 'other' END AS demand,
+        CASE WHEN c.department_id IN (SELECT department_id FROM dept) AND cs.state<>'draft' THEN (SELECT count(*)::int FROM roster ro
+          WHERE (ro.institution_id,ro.offering_id)=(cs.institution_id,cs.offering_id) AND ro.role='student' AND ro.ended_at IS NULL) END AS students
+      FROM class_session cs JOIN offering o ON (o.institution_id,o.id)=(cs.institution_id,cs.offering_id)
+      JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+      WHERE cs.institution_id=$1 AND cs.state IN ('draft','published','conducted') AND cs.slot && (SELECT w FROM win)
+      UNION ALL
+      SELECT e.room_id,e.slot * (SELECT w FROM win),CASE WHEN c.department_id IN (SELECT department_id FROM dept) THEN 'department' ELSE 'other' END,NULL
+      FROM exam_sitting e JOIN offering o ON (o.institution_id,o.id)=(e.institution_id,e.offering_id)
+      JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+      WHERE e.institution_id=$1 AND e.state='published' AND e.slot && (SELECT w FROM win)
+      UNION ALL
+      SELECT b.resource_id,b.slot * (SELECT w FROM win),CASE WHEN b.state='confirmed' THEN 'other' ELSE 'requested' END,NULL
+      FROM resource_booking b WHERE b.institution_id=$1 AND b.state IN ('requested','confirmed') AND b.slot && (SELECT w FROM win))
+    SELECT r.id,r.name,r.kind,r.location,r.capacity,${hours("department")} AS department_hours,${hours("planned")} AS planned_hours,
+      ${hours("other")} AS other_hours,${hours("requested")} AS requested_hours,max(u.students) AS largest_section,
+      count(*) FILTER (WHERE u.demand IN ('department','planned'))::int AS sessions
+    FROM campus_resource r JOIN demand_rows u ON u.resource_id=r.id
+    WHERE r.institution_id=$1
+    GROUP BY r.id,r.name,r.kind,r.location,r.capacity
+    HAVING count(*) FILTER (WHERE u.demand IN ('department','planned')) > 0
+    ORDER BY 6 DESC,7 DESC,r.name LIMIT 50`, [scope.institution, scope.account, days])).rows;
+}

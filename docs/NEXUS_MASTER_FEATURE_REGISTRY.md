@@ -523,21 +523,21 @@ Domain: AURA / student and personal. Intended users: authorized student and pers
 
 | ID | Capability | Functional workflow or acceptance outcome | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| AGST-001 | Daily planner | organize current tasks and deadlines | Proposed | F |
-| AGST-002 | Learning assistant | explain concepts from approved materials | Proposed | F |
-| AGST-003 | Assignment preparation | clarify instructions and review drafts | Proposed | F |
-| AGST-004 | Exam preparation | prepare revision plans and practice | Proposed | F |
-| AGST-005 | Course discovery | compare courses against goals | Proposed | F |
-| AGST-006 | Internship discovery | compare verified openings | Proposed | F |
-| AGST-007 | Career pathway | map goals to evidence | Proposed | F |
-| AGST-008 | Application preparation | prepare an applicant-reviewed packet | Proposed | F |
-| AGST-009 | Opportunity radar | find competitions and hackathons | Proposed | F |
-| AGST-010 | Scholarship assistant | check scholarship requirements | Proposed | F |
-| AGST-011 | Project discovery | find opt-in teams and mentors | Proposed | F |
-| AGST-012 | Student services | prepare and track service requests | Proposed | F |
-| AGST-013 | Campus transport | read assigned service status | Proposed | F |
-| AGST-014 | Club discovery | find recognized communities | Proposed | F |
-| AGST-015 | Personal portfolio | organize verified achievements | Proposed | F |
+| AGST-001 | Daily planner | organize current tasks and deadlines | Tested | lib/aura/catalog/student.ts, /aura/agents/daily-planner; tests/aura-catalog-runtime.test.ts |
+| AGST-002 | Learning assistant | explain concepts from approved materials | Tested (approved course materials and approved course topics found and listed for the student's own course; explanations need an approved AI model) | lib/aura/catalog/student-learning.ts, /aura/agents/learning-assistant; tests/aura-catalog-student-learning.test.ts |
+| AGST-003 | Assignment preparation | clarify instructions and review drafts | Tested (checklist from instructions, rubric criteria, deadline, submission rules, own submission state and a keyword check of a pasted draft; draft reviews need an approved AI model; never submits) | lib/aura/catalog/student-learning.ts, /aura/agents/assignment-preparation; tests/aura-catalog-student-learning.test.ts |
+| AGST-004 | Exam preparation | prepare revision plans and practice | Tested (revision plan from published exams, approved course topics, practice quizzes, flashcards, attendance and open work; first session saved to the study plan on confirmation; question banks are teacher-only and not used) | lib/aura/catalog/student-learning.ts, /aura/agents/exam-preparation; tests/aura-catalog-student-learning.test.ts |
+| AGST-005 | Course discovery | compare courses against goals | Tested (ranks catalog courses by fit with a typed goal or learning goals, with department, term, sections and teachers; credits and prerequisites are not recorded in the catalog) | lib/aura/catalog/student-learning.ts, /aura/agents/course-discovery; tests/aura-catalog-student-learning.test.ts |
+| AGST-006 | Internship discovery | compare verified openings | Tested | lib/aura/catalog/student-learning.ts, /aura/agents/internship-discovery; tests/aura-catalog-student-learning.test.ts |
+| AGST-007 | Career pathway | map goals to evidence | Tested | lib/aura/catalog/student-learning.ts, /aura/agents/career-pathway; tests/aura-catalog-student-learning.test.ts |
+| AGST-008 | Application preparation | prepare an applicant-reviewed packet | Tested | lib/aura/catalog/student-learning.ts, /aura/agents/application-preparation; tests/aura-catalog-student-learning.test.ts |
+| AGST-009 | Opportunity radar | find competitions and hackathons | Tested | lib/aura/catalog/student-campus.ts, /aura/agents/opportunity-radar; tests/aura-catalog-student-campus.test.ts |
+| AGST-010 | Scholarship assistant | check scholarship requirements | Tested (checks enrolment, attendance, year or semester, seat number and bonafide certificate against own records for open scholarship listings, falling back to approved policies; marks, income, category and residence criteria are shown as cannot be checked, because NEXUS holds no such data) | lib/aura/catalog/student-campus.ts, /aura/agents/scholarship-assistant; tests/aura-catalog-student-campus.test.ts |
+| AGST-011 | Project discovery | find opt-in teams and mentors | Tested (research openings, open research teams and published mentor listings, ranked by interest; read-only, no join or mentor request from the agent; course project teams are formed by teachers, not opt-in, so not listed) | lib/aura/catalog/student-campus.ts, /aura/agents/project-discovery; tests/aura-catalog-student-campus.test.ts |
+| AGST-012 | Student services | prepare and track service requests | Tested | lib/aura/catalog/student.ts, /aura/agents/student-services, lib/connected.ts createRequest; tests/aura-catalog-runtime.test.ts |
+| AGST-013 | Campus transport | read assigned service status | Tested (own route and stop, today's departures, active trip with ETA and signal, delay notices from the last 7 days and replacement buses, through rider-scoped readers) | lib/aura/catalog/student-campus.ts, /aura/agents/campus-transport; tests/aura-catalog-student-campus.test.ts |
+| AGST-014 | Club discovery | find recognized communities | Tested | lib/aura/catalog/student-campus.ts, /aura/agents/club-discovery, lib/club-views.ts ownClubMemberships, lib/club-departments.ts visibleClubDepartments; tests/aura-catalog-student-campus.test.ts |
+| AGST-015 | Personal portfolio | organize verified achievements | Tested (groups verified certificates, accepted milestones, published results, sports fixtures and attained course outcomes; adds one record to the portfolio after confirmation; portfolio order is not saved, portfolio_item has no order column) | lib/aura/catalog/student-campus.ts, /aura/agents/personal-portfolio; tests/aura-catalog-student-campus.test.ts |
 
 ## AURA catalog · faculty
 
@@ -545,18 +545,18 @@ Domain: AURA / faculty. Intended users: authorized faculty participants in the m
 
 | ID | Capability | Functional workflow or acceptance outcome | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| AGFT-001 | Teaching preparation | draft lesson plans | Proposed | F |
-| AGFT-002 | Assessment creation | prepare aligned questions | Proposed | F |
-| AGFT-003 | Rubric assistant | propose rubric-based evaluation | Proposed | F |
-| AGFT-004 | Feedback drafting | draft editable feedback | Proposed | F |
-| AGFT-005 | Classroom understanding | analyze concept-level evidence | Proposed | F |
-| AGFT-006 | Academic intervention | propose support activities | Proposed | F |
-| AGFT-007 | Faculty scheduling | propose changes to commitments | Proposed | F |
-| AGFT-008 | Student mentorship | coordinate follow-ups | Proposed | F |
-| AGFT-009 | Project supervision | review milestones | Proposed | F |
-| AGFT-010 | Faculty research | synthesize accessible literature | Proposed | F |
-| AGFT-011 | Faculty reporting | prepare course reports | Proposed | F |
-| AGFT-012 | Faculty communication | draft scoped notices | Proposed | F |
+| AGFT-001 | Teaching preparation | draft lesson plans | Tested (lesson outline from the next classes, course plan, materials and coming assessments; plan topics saved as the draft course plan on confirmation; the written teaching narrative needs an approved AI model) | lib/aura/catalog/faculty.ts, /aura/agents/teaching-preparation; tests/aura-catalog-faculty.test.ts |
+| AGFT-002 | Assessment creation | prepare aligned questions | Tested (bank questions picked by topic and marks, saved as an unpublished assignment on confirmation; the bank records no difficulty, so marks are used; writing new questions needs an approved AI model) | lib/aura/catalog/faculty.ts, /aura/agents/assessment-creation; tests/aura-catalog-faculty.test.ts |
+| AGFT-003 | Rubric assistant | propose rubric-based evaluation | Tested (rubric criteria and a scoring sheet with saved scores; never saves a grade; judging the work against the rubric needs an approved AI model) | lib/aura/catalog/faculty.ts, /aura/agents/rubric-assistant; tests/aura-catalog-faculty.test.ts |
+| AGFT-004 | Feedback drafting | draft editable feedback | Tested | lib/aura/catalog/faculty.ts, /aura/agents/feedback-drafting; tests/aura-catalog-faculty.test.ts |
+| AGFT-005 | Classroom understanding | analyze concept-level evidence | Tested (first-try correct counts per practice-quiz question, course outcome attainment and attendance per class, weakest concepts flagged; question-bank topics are not linked to quiz results) | lib/aura/catalog/faculty.ts, /aura/agents/classroom-understanding; tests/aura-catalog-faculty.test.ts, lib/quizzes.ts quizQuestionResults, lib/class-roster.ts sessionAttendance |
+| AGFT-006 | Academic intervention | propose support activities | Tested | lib/aura/catalog/faculty.ts, /aura/agents/academic-intervention; tests/aura-catalog-faculty.test.ts, lib/faculty.ts missingWork, lib/cases.ts openCase |
+| AGFT-007 | Faculty scheduling | propose changes to commitments | Tested (read-only: clashes and free weekday slots between 9 AM and 5 PM; no service creates a change request, since class changes are office-only and meetings invite people) | lib/aura/catalog/faculty.ts, /aura/agents/faculty-scheduling; tests/aura-catalog-faculty.test.ts |
+| AGFT-008 | Student mentorship | coordinate follow-ups | Tested | lib/aura/catalog/faculty.ts, /aura/agents/student-mentorship; tests/aura-catalog-faculty.test.ts |
+| AGFT-009 | Project supervision | review milestones | Tested | lib/aura/catalog/faculty.ts, /aura/agents/project-supervision; tests/aura-catalog-faculty.test.ts |
+| AGFT-010 | Faculty research | synthesize accessible literature | Tested (readable research projects with their milestone evidence; no reference list is stored and faculty have no reader for research openings; the written synthesis needs an approved AI model) | lib/aura/catalog/faculty.ts, /aura/agents/faculty-research; tests/aura-catalog-faculty.test.ts |
+| AGFT-011 | Faculty reporting | prepare course reports | Tested | lib/aura/catalog/faculty.ts, /aura/agents/faculty-reporting; tests/aura-catalog-faculty.test.ts |
+| AGFT-012 | Faculty communication | draft scoped notices | Tested | lib/aura/catalog/faculty.ts, /aura/agents/faculty-communication; tests/aura-catalog-faculty.test.ts, lib/connected.ts draftNotice |
 
 ## AURA catalog · department
 
@@ -564,15 +564,15 @@ Domain: AURA / department. Intended users: authorized department participants in
 
 | ID | Capability | Functional workflow or acceptance outcome | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| AGHD-001 | Department briefing | summarize department records | Proposed | F |
-| AGHD-002 | Workload planning | propose teaching allocations | Proposed | F |
-| AGHD-003 | Timetable optimization | compare feasible timetables | Proposed | F |
-| AGHD-004 | Academic quality | organize verified evidence | Proposed | F |
-| AGHD-005 | Department workflow | identify approvals and bottlenecks | Proposed | F |
-| AGHD-006 | Research coordination | summarize approved projects | Proposed | F |
-| AGHD-007 | Resource planning | compare lab and room demand | Proposed | F |
-| AGHD-008 | Department communication | draft department updates | Proposed | F |
-| AGHD-009 | Department improvement | track improvement actions | Proposed | F |
+| AGHD-001 | Department briefing | summarize department records | Tested | lib/aura/catalog/department.ts, /aura/agents/department-briefing; tests/aura-catalog-department.test.ts |
+| AGHD-002 | Workload planning | propose teaching allocations | Tested (current load, balanced proposal for offerings without a teacher, sent to the office as an allocation proposal after confirmation; no teaching-hour limit is recorded, so load compares offerings and scheduled classes with the department average) | lib/aura/catalog/department.ts, /aura/agents/workload-planning; tests/aura-catalog-department.test.ts |
+| AGHD-003 | Timetable optimization | compare feasible timetables | Tested (compares the office's draft timetable week by week, with clashes, room use and teacher hours; does not generate alternative timetables, the office publishes) | lib/aura/catalog/department.ts, /aura/agents/timetable-optimization; tests/aura-catalog-department.test.ts |
+| AGHD-004 | Academic quality | organize verified evidence | Tested | lib/aura/catalog/department.ts, /aura/agents/academic-quality; tests/aura-catalog-department.test.ts |
+| AGHD-005 | Department workflow | identify approvals and bottlenecks | Tested (exceptions, outcome, research, development, plan and allocation approvals, cases and correction counts, oldest first, with bottlenecks; student sign-up approvals are decided by teachers and not visible to the HOD) | lib/aura/catalog/department.ts, /aura/agents/department-workflow, lib/corrections.ts departmentCorrections; tests/aura-catalog-department.test.ts |
+| AGHD-006 | Research coordination | summarize approved projects | Tested (approved and completed projects, milestones, overdue work, openings and proposals; research team membership is not readable by the HOD) | lib/aura/catalog/department.ts, /aura/agents/research-coordination; tests/aura-catalog-department.test.ts |
+| AGHD-007 | Resource planning | compare lab and room demand | Tested | lib/aura/catalog/department.ts, /aura/agents/resource-planning, lib/reporting.ts departmentResourceDemand; tests/aura-catalog-department.test.ts |
+| AGHD-008 | Department communication | draft department updates | Tested | lib/aura/catalog/department.ts, /aura/agents/department-communication, lib/connected.ts draftNotice; tests/aura-catalog-department.test.ts |
+| AGHD-009 | Department improvement | track improvement actions | Tested | lib/aura/catalog/department.ts, /aura/agents/department-improvement; tests/aura-catalog-department.test.ts |
 
 ## AURA catalog · leadership
 

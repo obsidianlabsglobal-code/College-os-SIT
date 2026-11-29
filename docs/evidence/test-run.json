@@ -104,6 +104,26 @@
    "passed": 4,
    "failed": 0
   },
+  "tests/aura-catalog-department.test.ts": {
+   "passed": 10,
+   "failed": 0
+  },
+  "tests/aura-catalog-faculty.test.ts": {
+   "passed": 12,
+   "failed": 0
+  },
+  "tests/aura-catalog-runtime.test.ts": {
+   "passed": 4,
+   "failed": 0
+  },
+  "tests/aura-catalog-student-campus.test.ts": {
+   "passed": 7,
+   "failed": 0
+  },
+  "tests/aura-catalog-student-learning.test.ts": {
+   "passed": 8,
+   "failed": 0
+  },
   "tests/aura-runtime.test.ts": {
    "passed": 12,
    "failed": 0
@@ -636,5 +656,19 @@
    "passed": 5,
    "failed": 0
   }
- }
+ },
+ "supplements": [
+  {
+   "commit": "513f839483e98c3ce7ed1136610cd79c252eced0",
+   "recorded_at": "2026-11-29T08:29:49+00:00",
+   "environment": "local fresh PostgreSQL, fictional data; full PostgreSQL suite 257/257 passed at this commit; per-file counts from separate runs of these files; no Chromium in this sandbox",
+   "files": [
+    "tests/aura-catalog-department.test.ts",
+    "tests/aura-catalog-faculty.test.ts",
+    "tests/aura-catalog-runtime.test.ts",
+    "tests/aura-catalog-student-campus.test.ts",
+    "tests/aura-catalog-student-learning.test.ts"
+   ]
+  }
+ ]
 }

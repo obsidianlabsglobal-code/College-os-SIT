@@ -17,6 +17,8 @@ export type AgentDraft = {
   fieldLabels?: Record<string, string>;
   // Context the save step needs that the owner neither sees nor edits (for example the preview it must match).
   hidden?: Record<string, string>;
+  // Fields the owner cannot edit, with the plain text shown in place of the stored value (e.g. a record's title for its ID).
+  fixed?: Record<string, string>;
 };
 
 // A model-generated passage. Only produced through ModelPort with a validated schema; citations must name

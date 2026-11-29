@@ -124,7 +124,7 @@ export async function officerClubs(scope: Scope) {
 
 // SL-003 (partial) and search: published club events the caller may see, soonest first (same visibility as the club page).
 export async function upcomingEvents(scope: Scope, limit = 20) {
-  return (await db.query<{ id: string; club_id: string; title: string; location: string; club: string; starts: string }>(`SELECT e.id,e.club_id,e.title,e.location,cp.name AS club,
+  return (await db.query<{ id: string; club_id: string; title: string; location: string; club: string; starts: string; starts_at: Date }>(`SELECT e.id,e.club_id,e.title,e.location,cp.name AS club,e.starts_at,
         to_char(e.starts_at AT TIME ZONE 'Asia/Kolkata','DD Mon YYYY, HH12:MI AM') AS starts FROM club_event e JOIN club c ON (c.institution_id,c.id)=(e.institution_id,e.club_id)
         JOIN club_proposal cp ON (cp.institution_id,cp.id)=(c.institution_id,c.id)
       WHERE e.institution_id=$1 AND c.state='active' AND e.published_at IS NOT NULL
@@ -145,4 +145,14 @@ export async function officerClub(scope: Scope, club: string) {
      AND EXISTS (SELECT 1 FROM club_grant g WHERE (g.institution_id,g.club_id,g.account_id)=(c.institution_id,c.id,$2)
        AND g.kind IN ('lead','officer') AND g.ended_at IS NULL)`,[scope.institution,scope.account,scope.role,club],
   )).rows[0] ?? null;
+}
+
+// AGST-014: the caller's own membership state in clubs they can see (same visibility as clubs()). Read-only, capped.
+export async function ownClubMemberships(scope: Scope) {
+  return (await db.query<{ club_id: string; state: string }>(
+    `SELECT m.club_id,m.state FROM club_member m JOIN club c ON (c.institution_id,c.id)=(m.institution_id,m.club_id)
+     JOIN club_proposal p ON (p.institution_id,p.id)=(c.institution_id,c.id)
+     WHERE m.institution_id=$1 AND m.account_id=$2 AND ${activeScope} AND ($3='admin' OR (c.state='active' AND ${activeAudience}))
+     ORDER BY m.club_id LIMIT 100`,[scope.institution,scope.account,scope.role],
+  )).rows;
 }

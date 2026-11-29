@@ -20,13 +20,13 @@ export async function teachingDepartments(scope: Scope) {
 }
 
 export type DevRecord = { id: string; faculty: string; department: string; title: string; completed_on: string; hours: number; evidence: string;
-  state: "submitted" | "verified" | "returned"; decision_reason: string | null };
+  state: "submitted" | "verified" | "returned"; decision_reason: string | null; created_at: Date };
 export async function developmentRecords(scope: Scope) {
   const where = scope.role === "faculty" ? "r.faculty_id=$2 AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='faculty' AND m.ended_at IS NULL)"
     : scope.role === "hod" ? `r.department_id IN (${hodDepartments})` : null;
   if (!where) return [];
   return (await db.query<DevRecord>(`SELECT r.id,u.name AS faculty,d.name AS department,r.title,to_char(r.completed_on,'YYYY-MM-DD') AS completed_on,
-      r.hours::float8 AS hours,r.evidence,r.state,r.decision_reason
+      r.hours::float8 AS hours,r.evidence,r.state,r.decision_reason,r.created_at
     FROM development_record r JOIN "user" u ON u.id=r.faculty_id JOIN department d ON (d.institution_id,d.id)=(r.institution_id,r.department_id)
     WHERE r.institution_id=$1 AND ${where} ORDER BY (r.state='submitted') DESC,r.completed_on DESC LIMIT 200`, [scope.institution, scope.account])).rows;
 }
@@ -61,7 +61,7 @@ export function decideDevelopmentRecord(scope: Scope, raw: unknown) {
 }
 
 export type Project = { id: string; title: string; summary: string; department: string; lead: string; lead_id: string;
-  state: "proposed" | "approved" | "returned" | "completed"; disclosure: "department" | "institution"; decision_reason: string | null;
+  state: "proposed" | "approved" | "returned" | "completed"; disclosure: "department" | "institution"; decision_reason: string | null; created_at: Date;
   milestones: { id: string; title: string; due_on: string; done_at: string | null; evidence: string | null }[] };
 /** Lead: own projects. Department teachers: approved projects in their departments. HOD: all in their departments.
  * Principal: approved or completed projects disclosed to the institution (LE-012). */
@@ -72,7 +72,7 @@ export async function researchProjects(scope: Scope) {
     principal: `p.state IN ('approved','completed') AND p.disclosure='institution' AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='principal' AND m.ended_at IS NULL)`,
   }[scope.role as "faculty" | "hod" | "principal"];
   if (!visible) return [];
-  return (await db.query<Project>(`SELECT p.id,p.title,p.summary,d.name AS department,u.name AS lead,p.lead_id,p.state,p.disclosure,p.decision_reason,
+  return (await db.query<Project>(`SELECT p.id,p.title,p.summary,d.name AS department,u.name AS lead,p.lead_id,p.state,p.disclosure,p.decision_reason,p.created_at,
       coalesce((SELECT json_agg(json_build_object('id',m.id,'title',m.title,'due_on',to_char(m.due_on,'YYYY-MM-DD'),'done_at',m.done_at,'evidence',m.evidence) ORDER BY m.due_on)
         FROM research_milestone m WHERE (m.institution_id,m.project_id)=(p.institution_id,p.id)),'[]') AS milestones
     FROM research_project p JOIN "user" u ON u.id=p.lead_id JOIN department d ON (d.institution_id,d.id)=(p.institution_id,p.department_id)

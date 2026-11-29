@@ -74,7 +74,9 @@ export default async function AgentPage({ params, searchParams }: { params: Prom
         <ActionForm action={decideAgentAction} context={context} operation="confirm" label="Confirm and save"
           confirmation={`Save this ${run.draft.label.toLowerCase()}? ${run.draft.target}.`} confirmationTitle="Save this draft" confirmationLabel="Save">
           <input type="hidden" name="run" value={run.id} />
-          {Object.entries(run.draft.fields).map(([name, value]) => typeof value === "string"
+          {Object.entries(run.draft.fields).map(([name, value]) => run.draft!.fixed?.[name] !== undefined
+            ? <p key={name}><strong>{run.draft!.fieldLabels?.[name] ?? name}:</strong> {run.draft!.fixed[name]}</p>
+            : typeof value === "string"
             ? <label key={name}>{run.draft!.fieldLabels?.[name] ?? name}<textarea name={`draft.${name}`} defaultValue={value} maxLength={8000} rows={Math.min(12, Math.max(3, Math.ceil(value.length / 70)))} /></label>
             : <p key={name}><strong>{run.draft!.fieldLabels?.[name] ?? name}:</strong> {String(value ?? "None")}</p>)}
         </ActionForm>
