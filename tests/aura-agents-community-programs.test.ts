@@ -59,7 +59,6 @@ before(async () => {
 });
 after(async () => {
   await owner.query("DELETE FROM aura_agent_tool_call WHERE institution_id=$1 AND run_id=ANY($2)", [i, runs]);
-  await owner.query("DELETE FROM aura_agent_approval WHERE institution_id=$1 AND run_id=ANY($2)", [i, runs]);
   await owner.query("DELETE FROM aura_agent_run WHERE institution_id=$1 AND id=ANY($2)", [i, runs]);
   for (const id of listings) await changeOpportunity(admin, { operation: "withdraw", id, reason: "Fictional test listing" }).catch(() => undefined);
   const teams = (await owner.query("SELECT id FROM sport_team WHERE institution_id=$1 AND sport=$2", [i, sports.sport])).rows.map(r => r.id);

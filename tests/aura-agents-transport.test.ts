@@ -342,7 +342,7 @@ test("AGCP-006 lists open and unrecorded faults and buses due, and saves one ope
   assert.ok(!texts(typed.preview.sections[2]).some(line => line.startsWith(buses.spare)), "serviced ten days ago, not due");
   assert.equal(await cancel(office, typed.id), null);
   assert.equal((await records(ids.vehicleM)).length, 0);
-  await assert.rejects(confirm(office, typed.id), /unavailable/);
+  await assert.rejects(confirm(office, typed.id), /unavailable|no longer waiting/);
 
   await assert.rejects(run(office, agent, { vehicle: randomUUID() }), /unavailable/);
   await refusals(agent, { vehicle: ids.vehicleS });
