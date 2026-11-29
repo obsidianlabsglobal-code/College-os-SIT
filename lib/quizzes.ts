@@ -1,7 +1,9 @@
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
+import { measurableOffering } from "./course-delivery";
 import { db, transaction } from "./db";
+import { outcomeAttainmentWindows, type WindowAttainment } from "./outcomes";
 import type { Scope } from "./scope";
 
 // PL-008: practice quizzes. Teachers on the course write and publish them; students on the course attempt them.
@@ -143,4 +145,103 @@ export async function quizQuestionResults(scope: Scope, offering: string): Promi
         WHERE r.institution_id=q.institution_id AND r.offering_id=q.offering_id AND r.account_id=$2 AND r.role=$3 AND r.ended_at IS NULL AND m.ended_at IS NULL)
     ORDER BY q.created_at DESC,q.id,p.position`, [scope.institution, scope.account, scope.role, offering]);
   return rows;
+}
+
+// ---- Aggregate readers for the invention lab (INV-003, INV-004, INV-013) ----
+// Published practice quizzes in offerings the caller may measure (see measurableOffering). Expects $1..$3 and $4 = offering or null.
+const measurableQuizzes = `SELECT q.institution_id,q.id,q.offering_id,q.title,q.created_at FROM practice_quiz q
+  JOIN offering o ON (o.institution_id,o.id)=(q.institution_id,q.offering_id)
+  WHERE q.institution_id=$1 AND q.published_at IS NOT NULL AND ($4::uuid IS NULL OR q.offering_id=$4) AND ${measurableOffering("o")}`;
+const accounts = z.array(z.string().min(1).max(100)).max(5000);
+
+export type FirstTryQuestion = { offering_id: string; quiz_id: string; title: string; position: number; prompt: string; attempted: number; correct: number };
+/**
+ * For each question of published practice quizzes the caller may measure: how many students answered it on their first
+ * attempt and how many of those were right. Optionally only the given students (an opt-in list). Counts only.
+ */
+export async function firstTryQuestions(scope: Scope, raw: { offering?: string; students?: string[] } = {}): Promise<FirstTryQuestion[]> {
+  const offering = z.uuid().optional().parse(raw.offering), students = raw.students === undefined ? null : accounts.parse(raw.students);
+  return (await db.query<FirstTryQuestion>(`WITH q AS (${measurableQuizzes}),
+    first AS (SELECT DISTINCT ON (a.quiz_id,a.student_id) a.quiz_id,a.answers FROM quiz_attempt a JOIN q ON (q.institution_id,q.id)=(a.institution_id,a.quiz_id)
+      WHERE ($5::text[] IS NULL OR a.student_id=ANY($5)) ORDER BY a.quiz_id,a.student_id,a.created_at,a.id)
+    SELECT q.offering_id,q.id AS quiz_id,q.title,p.position,p.prompt,
+      (SELECT count(*)::int FROM first f WHERE f.quiz_id=q.id AND cardinality(f.answers)>=p.position) AS attempted,
+      (SELECT count(*)::int FROM first f WHERE f.quiz_id=q.id AND f.answers[p.position]=p.answer) AS correct
+    FROM q JOIN practice_question p ON (p.institution_id,p.quiz_id)=(q.institution_id,q.id)
+    ORDER BY q.offering_id,q.created_at,q.id,p.position`, [scope.institution, scope.account, scope.role, offering ?? null, students])).rows;
+}
+
+const recoveryInput = z.object({ offering: z.uuid().optional(), threshold: z.number().int().min(1).max(100), students: accounts }).strict();
+export type RecoveryGroup = { pairs: number; students: number; outcome: Omit<WindowAttainment, "group"> };
+export type PracticeRecovery = {
+  quizzes: number; firstTries: number; excludedFirstTries: number; below: number;
+  practised: RecoveryGroup & { recovered: number; missed: number; missedNowCorrect: number; gainPoints: number };
+  usual: RecoveryGroup;
+};
+/**
+ * INV-003: among the given (opted-in) students' first tries of published practice quizzes the caller may measure, those
+ * below the threshold percentage, split into students who then tried the same questions again (targeted practice and
+ * reassessment, judged on their latest try) and those who did not. Attainment of the course's approved outcomes on graded
+ * work due after the low first try is counted for both groups under the outcome rule. Counts only; no one is named.
+ */
+export async function practiceRecovery(scope: Scope, raw: unknown): Promise<PracticeRecovery> {
+  const input = recoveryInput.parse(raw);
+  const { rows } = await db.query<{ offering_id: string; student_id: string; participant: boolean; total: number; first_score: number; first_at: Date;
+    first_answers: number[]; last_answers: number[] | null; last_score: number | null; key: number[] }>(`WITH q AS (${measurableQuizzes}),
+    t AS (SELECT a.quiz_id,a.student_id,a.answers,a.score,a.total,a.created_at,row_number() OVER w AS n,count(*) OVER (PARTITION BY a.quiz_id,a.student_id) AS tries
+      FROM quiz_attempt a JOIN q ON (q.institution_id,q.id)=(a.institution_id,a.quiz_id) WINDOW w AS (PARTITION BY a.quiz_id,a.student_id ORDER BY a.created_at,a.id))
+    SELECT q.offering_id,f.student_id,f.student_id=ANY($5) AS participant,f.total,f.score AS first_score,f.created_at AS first_at,f.answers AS first_answers,
+      l.answers AS last_answers,l.score AS last_score,
+      (SELECT array_agg(p.answer ORDER BY p.position) FROM practice_question p WHERE (p.institution_id,p.quiz_id)=(q.institution_id,q.id)) AS key
+    FROM t f JOIN q ON q.id=f.quiz_id
+    LEFT JOIN t l ON l.quiz_id=f.quiz_id AND l.student_id=f.student_id AND l.tries>1 AND l.n=l.tries
+    WHERE f.n=1`, [scope.institution, scope.account, scope.role, input.offering ?? null, input.students]);
+  const quizzes = (await db.query<{ n: number }>(`WITH q AS (${measurableQuizzes}) SELECT count(*)::int AS n FROM q`,
+    [scope.institution, scope.account, scope.role, input.offering ?? null])).rows[0].n;
+  const result: PracticeRecovery = { quizzes, firstTries: 0, excludedFirstTries: 0, below: 0,
+    practised: { pairs: 0, students: 0, recovered: 0, missed: 0, missedNowCorrect: 0, gainPoints: 0, outcome: { assessed: 0, attained: 0, students: 0 } },
+    usual: { pairs: 0, students: 0, outcome: { assessed: 0, attained: 0, students: 0 } } };
+  const people = new Map<string, { offering: string; student: string; since: Date; practised: boolean }>();
+  for (const row of rows) {
+    if (!row.participant) { result.excludedFirstTries++; continue; }
+    result.firstTries++;
+    if (100 * row.first_score / row.total >= input.threshold) continue;
+    result.below++;
+    const practised = row.last_answers !== null && row.last_score !== null;
+    if (practised) {
+      const missed = Array.from(row.key.keys()).filter(i => row.first_answers[i] !== row.key[i]);
+      result.practised.pairs++;
+      result.practised.missed += missed.length;
+      result.practised.missedNowCorrect += missed.filter(i => row.last_answers![i] === row.key[i]).length;
+      result.practised.gainPoints += 100 * (row.last_score! - row.first_score) / row.total;
+      if (100 * row.last_score! / row.total >= input.threshold) result.practised.recovered++;
+    } else result.usual.pairs++;
+    const key = `${row.offering_id}|${row.student_id}`, seen = people.get(key);
+    if (!seen) people.set(key, { offering: row.offering_id, student: row.student_id, since: row.first_at, practised });
+    else { seen.practised ||= practised; if (row.first_at < seen.since) seen.since = row.first_at; }
+  }
+  const groups = [...people.values()];
+  result.practised.students = groups.filter(g => g.practised).length;
+  result.usual.students = groups.length - result.practised.students;
+  for (const row of await outcomeAttainmentWindows(scope, groups.map(g => ({ group: g.practised ? "practised" : "usual", offering: g.offering, student: g.student, from: g.since, until: null })))) {
+    const { group, ...counts } = row;
+    if (group === "practised" || group === "usual") result[group].outcome = counts;
+  }
+  return result;
+}
+
+const rateWindows = z.array(z.object({ group: z.string().min(1).max(40), offering: z.uuid(), from: z.date().nullable(), until: z.date().nullable() }).strict()).max(2000);
+export type FirstTryRate = { group: string; tries: number; answers: number; correct: number };
+/** INV-013: first tries of published practice quizzes per group of windows (an offering the caller may measure, first try in [from, until)). Counts only. */
+export async function firstTryRates(scope: Scope, raw: unknown): Promise<FirstTryRate[]> {
+  const windows = rateWindows.parse(raw);
+  if (!windows.length) return [];
+  return (await db.query<FirstTryRate>(`WITH q AS (${measurableQuizzes}),
+    first AS (SELECT DISTINCT ON (a.quiz_id,a.student_id) q.offering_id,a.score,a.total,a.created_at FROM quiz_attempt a JOIN q ON (q.institution_id,q.id)=(a.institution_id,a.quiz_id)
+      ORDER BY a.quiz_id,a.student_id,a.created_at,a.id),
+    w AS (SELECT * FROM unnest($5::text[],$6::uuid[],$7::timestamptz[],$8::timestamptz[]) AS w(grp,offering,since,until))
+    SELECT w.grp AS "group",count(f.*)::int AS tries,coalesce(sum(f.total),0)::int AS answers,coalesce(sum(f.score),0)::int AS correct
+    FROM w LEFT JOIN first f ON f.offering_id=w.offering AND (w.since IS NULL OR f.created_at >= w.since) AND (w.until IS NULL OR f.created_at < w.until)
+    GROUP BY w.grp ORDER BY w.grp`, [scope.institution, scope.account, scope.role, null, windows.map(w => w.group), windows.map(w => w.offering),
+    windows.map(w => w.from), windows.map(w => w.until)])).rows;
 }
