@@ -81,6 +81,7 @@ test("approved research teams are opt-in, private and bounded under concurrency"
     await owner.query("DELETE FROM research_project WHERE institution_id=$1 AND id=$2",key);
     await owner.query("DELETE FROM roster WHERE institution_id=$1 AND account_id=$2",[f.institution,tempAccount]);
     await owner.query("DELETE FROM membership WHERE institution_id=$1 AND account_id=$2",[f.institution,tempAccount]);
+    await owner.query("DELETE FROM audit_event WHERE institution_id=$1 AND actor_id=$2",[f.institution,tempAccount]);
     await owner.query('DELETE FROM "user" WHERE id=$1',[tempAccount]);
   }
 });
