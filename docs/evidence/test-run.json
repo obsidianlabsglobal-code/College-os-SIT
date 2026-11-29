@@ -1,7 +1,7 @@
 {
- "commit": "cf3c634e547ef5e0396114d83418585f889252a9",
+ "commit": "e49d4d1e45a30712f215e4f62e31941e39329c72",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-11-29T14:16:40+00:00",
+ "recorded_at": "2026-11-29T14:28:32+00:00",
  "environment": "local fresh PostgreSQL, fictional data; PostgreSQL and unit tests at this commit, browser results carried from e4fa8d4 (Chromium not available in this sandbox)",
  "browser_results_from": "e4fa8d4817b18b55374b1bf6b9f5e24e2a40af50",
  "files": {
