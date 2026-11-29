@@ -254,56 +254,56 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | AD-034 | Transport administration | Designed | Missing | — | T |
 | AD-035 | Controlled announcements | Tested | Functionally tested (local) | `tests/notices.test.ts` | R; tests/notices.test.ts |
 | CL-001 | Student clubs | Tested | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/release.e2e.ts` | C |
-| CL-002 | Technical societies | Implemented | Implemented but unverified | — | C |
-| CL-003 | Faculty clubs | Implemented | Implemented but unverified | — | C |
-| CL-004 | Academic communities | Implemented | Implemented but unverified | — | C |
-| CL-005 | Research circles | Designed | Missing | — | S |
-| CL-006 | Entrepreneurship cells | Proposed | Missing | — | F |
-| CL-007 | Professional chapters | Proposed | Missing | — | F |
-| CL-008 | Sports clubs | Implemented | Implemented but unverified | — | C |
-| CL-009 | Cultural societies | Proposed | Missing | — | F |
-| CL-010 | Creative clubs | Proposed | Missing | — | F |
-| CL-011 | Volunteering organizations | Proposed | Missing | — | F |
-| CL-012 | Leadership organizations | Proposed | Missing | — | F |
-| CL-013 | Department associations | Proposed | Missing | — | F |
-| CL-014 | Staff communities | Proposed | Missing | — | F |
-| CL-015 | Alumni communities | Proposed | Missing | — | F |
-| CL-016 | Temporary project and event teams | Proposed | Missing | — | F |
+| CL-002 | Technical societies | Tested (focused local PostgreSQL and Chromium) | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/club-catalog.e2e.ts` | db/160, proposal/category UI and Clubverse services; docs/evidence/clubverse-batch1 |
+| CL-003 | Faculty clubs | Tested (focused local PostgreSQL and Chromium) | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/club-catalog.e2e.ts` | db/160, proposal/category UI and Clubverse services; docs/evidence/clubverse-batch1 |
+| CL-004 | Academic communities | Tested (focused local PostgreSQL and Chromium) | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/club-catalog.e2e.ts` | db/160, proposal/category UI and Clubverse services; docs/evidence/clubverse-batch1 |
+| CL-005 | Research circles | Tested (fixture PostgreSQL and Chromium at 390 and 1366 px) | Functionally tested (local) | `tests/club-projects.test.ts` | db/165, project teams, scoped collaborations, and private manuscript review; Chromium in tests/clubverse-operations.e2e.ts; docs/evidence/clubverse-batches-2-7 |
+| CL-006 | Entrepreneurship cells | Tested (focused local PostgreSQL and Chromium) | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/club-catalog.e2e.ts` | db/160, proposal/category UI and Clubverse services; docs/evidence/clubverse-batch1 |
+| CL-007 | Professional chapters | Tested (focused local PostgreSQL and Chromium) | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/club-catalog.e2e.ts` | db/160, proposal/category UI and Clubverse services; docs/evidence/clubverse-batch1 |
+| CL-008 | Sports clubs | Tested (fixture PostgreSQL and Chromium at 390 and 1366 px) | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/club-departments.test.ts` | db/161, community activity, office-department and advisor workflows; Chromium in tests/club-activity.e2e.ts; docs/evidence/clubverse-batches-2-7 |
+| CL-009 | Cultural societies | Tested (fixture PostgreSQL and Chromium at 390 and 1366 px) | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/club-departments.test.ts` | db/161, community activity, office-department and advisor workflows; Chromium in tests/club-activity.e2e.ts; docs/evidence/clubverse-batches-2-7 |
+| CL-010 | Creative clubs | Tested (fixture PostgreSQL and Chromium at 390 and 1366 px) | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/club-departments.test.ts` | db/161, community activity, office-department and advisor workflows; Chromium in tests/club-activity.e2e.ts; docs/evidence/clubverse-batches-2-7 |
+| CL-011 | Volunteering organizations | Tested (fixture PostgreSQL and Chromium at 390 and 1366 px) | Functionally tested (local) | `tests/club-event-operations.test.ts` | db/162, verified event operations, private shifts, outcomes and approved promotion; Chromium in tests/clubverse-operations.e2e.ts; docs/evidence/clubverse-batches-2-7 |
+| CL-012 | Leadership organizations | Tested (fixture PostgreSQL and Chromium at 390 and 1366 px) | Functionally tested (local) | `tests/club-governance.test.ts` | db/163, recognition, eligible co-founders, expired grants, and office-reviewed elections; Chromium in tests/clubverse-operations.e2e.ts; docs/evidence/clubverse-batches-2-7 |
+| CL-013 | Department associations | Tested (fixture PostgreSQL and Chromium at 390 and 1366 px) | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/club-departments.test.ts` | db/161, community activity, office-department and advisor workflows; Chromium in tests/club-activity.e2e.ts; docs/evidence/clubverse-batches-2-7 |
+| CL-014 | Staff communities | Tested (fixture PostgreSQL and Chromium at 390 and 1366 px) | Functionally tested (local) | `tests/club-records-affiliates.test.ts` | db/166, independently verified affiliates, approved archive, achievement, and meeting minutes; Chromium in tests/clubverse-operations.e2e.ts; docs/evidence/clubverse-batches-2-7 |
+| CL-015 | Alumni communities | Tested (fixture PostgreSQL and Chromium at 390 and 1366 px) | Functionally tested (local) | `tests/club-records-affiliates.test.ts` | db/166, independently verified affiliates, approved archive, achievement, and meeting minutes; Chromium in tests/clubverse-operations.e2e.ts; docs/evidence/clubverse-batches-2-7 |
+| CL-016 | Temporary project and event teams | Tested (fixture PostgreSQL and Chromium at 390 and 1366 px) | Functionally tested (local) | `tests/club-projects.test.ts` | db/165, project teams, scoped collaborations, and private manuscript review; Chromium in tests/clubverse-operations.e2e.ts; docs/evidence/clubverse-batches-2-7 |
 | CL-017 | Club discovery | Tested | Functionally tested (local) | `tests/release.e2e.ts` | C |
 | CL-018 | Club proposals | Tested | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/release.e2e.ts` | C |
 | CL-019 | Institutional recognition | Tested | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/release.e2e.ts` | C |
-| CL-020 | Community templates | Implemented | Implemented but unverified | — | C |
+| CL-020 | Community templates | Tested (focused local PostgreSQL and Chromium) | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/club-catalog.e2e.ts` | db/160, proposal/category UI and Clubverse services; docs/evidence/clubverse-batch1 |
 | CL-021 | Member applications | Tested | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/release.e2e.ts` | C |
 | CL-022 | Membership management | Tested | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/release.e2e.ts` | C |
 | CL-023 | Officer assignments | Tested | Functionally tested (local) | `tests/clubverse.test.ts` | C |
-| CL-024 | Faculty advisorship | Implemented | Implemented but unverified | — | C |
-| CL-025 | Officer terms | Designed | Missing | — | S |
-| CL-026 | Club elections | Proposed | Missing | — | F |
-| CL-027 | Governance records | Proposed | Missing | — | F |
+| CL-024 | Faculty advisorship | Tested (fixture PostgreSQL and Chromium at 390 and 1366 px) | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/club-departments.test.ts` | db/161, community activity, office-department and advisor workflows; Chromium in tests/club-activity.e2e.ts; docs/evidence/clubverse-batches-2-7 |
+| CL-025 | Officer terms | Tested (fixture PostgreSQL and Chromium at 390 and 1366 px) | Functionally tested (local) | `tests/club-governance.test.ts` | db/163, recognition, eligible co-founders, expired grants, and office-reviewed elections; Chromium in tests/clubverse-operations.e2e.ts; docs/evidence/clubverse-batches-2-7 |
+| CL-026 | Club elections | Tested (fixture PostgreSQL and Chromium at 390 and 1366 px) | Functionally tested (local) | `tests/club-governance.test.ts` | db/163, recognition, eligible co-founders, expired grants, and office-reviewed elections; Chromium in tests/clubverse-operations.e2e.ts; docs/evidence/clubverse-batches-2-7 |
+| CL-027 | Governance records | Tested (fixture PostgreSQL and Chromium at 390 and 1366 px) | Functionally tested (local) | `tests/club-governance.test.ts` | db/163, recognition, eligible co-founders, expired grants, and office-reviewed elections; Chromium in tests/clubverse-operations.e2e.ts; docs/evidence/clubverse-batches-2-7 |
 | CL-028 | Club notices | Tested | Functionally tested (local) | `tests/club-events.e2e.ts`, `tests/club-notices.test.ts` | db/077, lib/club-notices.ts, app/clubverse/[id]; tests/club-notices.test.ts, tests/club-events.e2e.ts |
 | CL-029 | Club event lifecycle | Tested | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/release.e2e.ts` | C |
 | CL-030 | Registrations | Tested | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/release.e2e.ts` | C |
 | CL-031 | Attendance verification | Tested | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/release.e2e.ts` | C |
-| CL-032 | Club projects | Designed | Missing | — | S |
-| CL-033 | Club budgets | Proposed | Missing | — | F |
-| CL-034 | Sponsorship proposals | Proposed | Missing | — | F |
+| CL-032 | Club projects | Tested (fixture PostgreSQL and Chromium at 390 and 1366 px) | Functionally tested (local) | `tests/club-projects.test.ts` | db/165, project teams, scoped collaborations, and private manuscript review; Chromium in tests/clubverse-operations.e2e.ts; docs/evidence/clubverse-batches-2-7 |
+| CL-033 | Club budgets | Tested (fixture PostgreSQL and Chromium at 390 and 1366 px) | Functionally tested (local) | `tests/club-finance-equipment.test.ts` | db/164, budget and sponsorship decisions, expenditure evidence, and custodian equipment workflow; Chromium in tests/clubverse-operations.e2e.ts; docs/evidence/clubverse-batches-2-7 |
+| CL-034 | Sponsorship proposals | Tested (fixture PostgreSQL and Chromium at 390 and 1366 px) | Functionally tested (local) | `tests/club-finance-equipment.test.ts` | db/164, budget and sponsorship decisions, expenditure evidence, and custodian equipment workflow; Chromium in tests/clubverse-operations.e2e.ts; docs/evidence/clubverse-batches-2-7 |
 | CL-035 | Venue booking | Tested | Functionally tested (local) | `tests/resource-booking.e2e.ts`, `tests/resource-booking.test.ts` | B |
-| CL-036 | Equipment requests | Proposed | Missing | — | F |
-| CL-037 | Club collaboration | Designed | Missing | — | S |
+| CL-036 | Equipment requests | Tested (fixture PostgreSQL and Chromium at 390 and 1366 px) | Functionally tested (local) | `tests/club-finance-equipment.test.ts` | db/164, budget and sponsorship decisions, expenditure evidence, and custodian equipment workflow; Chromium in tests/clubverse-operations.e2e.ts; docs/evidence/clubverse-batches-2-7 |
+| CL-037 | Club collaboration | Tested (fixture PostgreSQL and Chromium at 390 and 1366 px) | Functionally tested (local) | `tests/club-projects.test.ts` | db/165, project teams, scoped collaborations, and private manuscript review; Chromium in tests/clubverse-operations.e2e.ts; docs/evidence/clubverse-batches-2-7 |
 | CL-038 | Participation evidence | Tested | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/release.e2e.ts` | C |
-| CL-039 | Verified achievements | Designed | Missing | — | S |
-| CL-040 | Club analytics | Proposed | Missing | — | F |
+| CL-039 | Verified achievements | Tested (fixture PostgreSQL and Chromium at 390 and 1366 px) | Functionally tested (local) | `tests/club-records-affiliates.test.ts` | db/166, independently verified affiliates, approved archive, achievement, and meeting minutes; Chromium in tests/clubverse-operations.e2e.ts; docs/evidence/clubverse-batches-2-7 |
+| CL-040 | Club analytics | Tested (fixture PostgreSQL and Chromium at 390 and 1366 px) | Functionally tested (local) | `tests/club-event-operations.test.ts` | db/162, verified event operations, private shifts, outcomes and approved promotion; Chromium in tests/clubverse-operations.e2e.ts; docs/evidence/clubverse-batches-2-7 |
 | CL-041 | Leadership handover | Tested | Functionally tested (local) | `tests/clubverse.test.ts`, `tests/release.e2e.ts` | C |
-| CL-042 | Community archives | Proposed | Missing | — | F |
+| CL-042 | Community archives | Tested (fixture PostgreSQL and Chromium at 390 and 1366 px) | Functionally tested (local) | `tests/club-records-affiliates.test.ts` | db/166, independently verified affiliates, approved archive, achievement, and meeting minutes; Chromium in tests/clubverse-operations.e2e.ts; docs/evidence/clubverse-batches-2-7 |
 | CL-043 | AURA club agents | Tested | Functionally tested (local) | `tests/aura-runtime.test.ts`, `tests/aura.test.ts`, `tests/release.e2e.ts` | A |
 | CL-044 | Event waitlist | Tested | Functionally tested (local) | `tests/club-events.e2e.ts`, `tests/club-events.test.ts` | db/076, lib/club-events.ts, app/clubverse/[id]; tests/club-events.test.ts, tests/club-events.e2e.ts |
-| CL-045 | Event volunteers | Proposed | Missing | — | F |
-| CL-046 | Event feedback and outcomes | Tested (one rating and comment per registered student; anonymous summary for officers; no published outcome report) | Partially implemented | `tests/club-events.e2e.ts`, `tests/club-events.test.ts` | db/076, lib/club-events.ts, app/clubverse/[id]; tests/club-events.test.ts |
-| CL-047 | Club meetings and tasks | Tested (decisions recorded as tasks with an owner and due date; no meeting scheduling or minutes for clubs) | Partially implemented | `tests/club-events.e2e.ts`, `tests/club-tasks.test.ts` | db/079, lib/club-tasks.ts, app/clubverse/[id]; tests/club-tasks.test.ts, tests/club-events.e2e.ts |
-| CL-048 | Configurable recognition rules | Proposed | Missing | — | F |
-| CL-049 | Founding members | Proposed | Missing | — | F |
-| CL-050 | Approved expenditures | Proposed | Missing | — | F |
-| CL-051 | Event schedules and marketing | Designed | Missing | — | S |
+| CL-045 | Event volunteers | Tested (fixture PostgreSQL and Chromium at 390 and 1366 px) | Functionally tested (local) | `tests/club-event-operations.test.ts` | db/162, verified event operations, private shifts, outcomes and approved promotion; Chromium in tests/clubverse-operations.e2e.ts; docs/evidence/clubverse-batches-2-7 |
+| CL-046 | Event feedback and outcomes | Tested (fixture PostgreSQL and Chromium at 390 and 1366 px) | Functionally tested (local) | `tests/club-event-operations.test.ts` | db/162, verified event operations, private shifts, outcomes and approved promotion; Chromium in tests/clubverse-operations.e2e.ts; docs/evidence/clubverse-batches-2-7 |
+| CL-047 | Club meetings and tasks | Tested (fixture PostgreSQL and Chromium at 390 and 1366 px) | Functionally tested (local) | `tests/club-records-affiliates.test.ts` | db/166, independently verified affiliates, approved archive, achievement, and meeting minutes; Chromium in tests/clubverse-operations.e2e.ts; docs/evidence/clubverse-batches-2-7 |
+| CL-048 | Configurable recognition rules | Tested (fixture PostgreSQL and Chromium at 390 and 1366 px) | Functionally tested (local) | `tests/club-governance.test.ts` | db/163, recognition, eligible co-founders, expired grants, and office-reviewed elections; Chromium in tests/clubverse-operations.e2e.ts; docs/evidence/clubverse-batches-2-7 |
+| CL-049 | Founding members | Tested (fixture PostgreSQL and Chromium at 390 and 1366 px) | Functionally tested (local) | `tests/club-governance.test.ts` | db/163, recognition, eligible co-founders, expired grants, and office-reviewed elections; Chromium in tests/clubverse-operations.e2e.ts; docs/evidence/clubverse-batches-2-7 |
+| CL-050 | Approved expenditures | Tested (fixture PostgreSQL and Chromium at 390 and 1366 px) | Functionally tested (local) | `tests/club-finance-equipment.test.ts` | db/164, budget and sponsorship decisions, expenditure evidence, and custodian equipment workflow; Chromium in tests/clubverse-operations.e2e.ts; docs/evidence/clubverse-batches-2-7 |
+| CL-051 | Event schedules and marketing | Tested (fixture PostgreSQL and Chromium at 390 and 1366 px) | Functionally tested (local) | `tests/club-event-operations.test.ts` | db/162, verified event operations, private shifts, outcomes and approved promotion; Chromium in tests/clubverse-operations.e2e.ts; docs/evidence/clubverse-batches-2-7 |
 | SP-001 | Sports discovery | Tested (teams with trial status and the student's eligibility) | Partially implemented | `tests/sports.test.ts` | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |
 | SP-002 | Player profiles | Proposed | Missing | — | F |
 | SP-003 | Teams | Tested | Functionally tested (local) | `tests/sports.e2e.ts`, `tests/sports.test.ts` | db/031, lib/sports.ts, app/sports; tests/sports.test.ts, tests/sports.e2e.ts |

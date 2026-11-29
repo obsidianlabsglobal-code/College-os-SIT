@@ -6,7 +6,19 @@ import { PreparedMessage } from "../../experience/prepared-message";
 import { clubEventMessage } from "../../../lib/prepared-message";
 import { ExperienceHeading } from "../../experience/heading";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
-import { clubView } from "../../../lib/club-views";
+import { clubActivityLabels } from "../../../lib/club-activity";
+import { clubRecords } from "../../../lib/club-records";
+import { ClubRecords } from "../records";
+import { clubProjects } from "../../../lib/club-projects";
+import { ClubProjects } from "../projects";
+import { clubs, clubView } from "../../../lib/club-views";
+import { clubFinance } from "../../../lib/club-finance";
+import { ClubFinancePanel } from "../finance";
+import { clubElections } from "../../../lib/club-elections";
+import { governanceRecord, recognitionView } from "../../../lib/club-recognition";
+import { ClubGovernance } from "../governance";
+import { clubEventAnalytics, eventOperations } from "../../../lib/club-event-operations";
+import { ClubEventOperations } from "../event-operations";
 import { eventExtras } from "../../../lib/club-events";
 import { clubNotices } from "../../../lib/club-notices";
 import { clubTasks } from "../../../lib/club-tasks";
@@ -37,27 +49,33 @@ export default async function ClubHome({ params,searchParams }: {
   const selectedPage = z.coerce.number().int().min(0).max(200).safeParse(selection.page ?? 0);
   const view = await clubView(current,id,selectedEvent.success ? { event:selectedEvent.data,page:selectedPage.success ? selectedPage.data : 0 } : undefined);
   if (!view) notFound();
-  const { club,member,lead,officer,events,people,grants,candidates,registrations,handovers } = view;
+  const { club,member,lead,officer,events,people,grants,candidates,registrations,handovers,advisors } = view;
   const key = { club:id };
   const admin = current.role === "admin";
   const active = club.club_state === "active";
   const date = new Intl.DateTimeFormat("en-IN",{ dateStyle:"medium",timeStyle:"short",timeZone:club.timezone });
   const query = workspaceQuery(current);
-  const [extras,notices,tasks,linked,departments] = await Promise.all([eventExtras(current,id,events.map(event => event.id),officer),clubNotices(current,id),clubTasks(current,id),
-    clubDepartment(current,id),admin ? departmentSwitches(current) : Promise.resolve([])]);
+  const [extras,notices,tasks,linked,departments,analytics,operations,elections,governance,recognition,finance,projects,partners,records] = await Promise.all([eventExtras(current,id,events.map(event => event.id),officer),clubNotices(current,id),clubTasks(current,id),
+    clubDepartment(current,id),admin ? departmentSwitches(current) : Promise.resolve([]),
+    admin || officer ? clubEventAnalytics(current,id) : Promise.resolve(null), eventOperations(current,id,events.map(e=>e.id)), clubElections(current,id), governanceRecord(current,id),
+    lead ? recognitionView(current) : Promise.resolve(null), admin || officer ? clubFinance(current,id) : Promise.resolve([]),
+    clubProjects(current,id),officer ? clubs(current,"","").then(view=>view.recognized.filter(peer=>peer.id!==id)) : Promise.resolve([]),
+    member || admin ? clubRecords(current,id) : Promise.resolve({meetings:[],archive:[],achievements:[],sources:[]})]);
   return <Chrome user={user} current={current} section="/clubverse">
-    <ExperienceHeading title={club.name} context={club.category} parent={{ href:`/clubverse?${query}`,label:"CLUBVERSE" }} />
+    <ExperienceHeading title={club.name} context={club.template ? `${club.category} · ${club.template}` : club.category} parent={{ href:`/clubverse?${query}`,label:"CLUBVERSE" }} />
     <div className="grid">
       <div className="stack">
         <section className="panel stack">
           <div className="row"><h2>About this club</h2><span className="tag">{club.club_state}</span></div>
           <p className="prose-text">{club.purpose}</p>
+          {club.affiliation && <p>Recognized professional affiliation: {club.affiliation}</p>}
           <div><h3>Membership and activities</h3><p className="prose-text">{club.rules}</p>
             <p className="meta">{club.audience === "campus" ? "Students and faculty" : club.audience} · {stateText(club.joining)}</p></div>
           {club.member_state && !admin && <p role="status">Membership · {stateText(club.member_state)}</p>}
           {!admin && active && !member && club.member_state !== "requested" && (club.joining !== "invitation" || club.member_state === "invited") &&
             <ClubForm current={current} operation="join" label={club.member_state === "invited" ? "Accept invitation" : club.joining === "open" ? "Join club" : "Request membership"} values={key} />}
           {member && !lead && <ClubForm current={current} operation="membership" label="Leave club" values={{ ...key,person:current.account,next:"ended" }} />}
+          {advisors.length > 0 && <p>Faculty advisors: {advisors.map(advisor => advisor.name).join(", ")}</p>}
           {linked && <p className="meta">Departmental association · {linked.name}</p>}
           {admin && <ActionForm action={clubEventAction} context={current} operation="department" label="Save department link" secondary>
             <input type="hidden" name="club" value={id} />
@@ -91,7 +109,7 @@ export default async function ClubHome({ params,searchParams }: {
           <h2 id="club-tasks">Meeting decisions and tasks</h2>
           {!tasks.length && <p>No open tasks.</p>}
           <ul className="items">{tasks.map(task => <li key={task.id}>
-            <strong>{task.decision}</strong> <span className="meta">{task.owner} · due {task.due_on}{task.overdue ? " · overdue" : ""}{task.done ? " · done" : ""} · decided {task.decided_on}</span>
+            <strong>{task.decision}</strong> <span className="meta">{task.owner} · due {task.due_on}{task.overdue ? " · overdue" : ""}{task.done ? " · done" : ""} · decided {task.decided_on}{task.meeting&&` · ${task.meeting}`}</span>
             {!task.done && task.owner_id === current.account && <ActionForm action={clubEventAction} context={current} operation="task-done" label="Mark done" secondary>
               <input type="hidden" name="club" value={id} /><input type="hidden" name="task" value={task.id} /></ActionForm>}
           </li>)}</ul>
@@ -99,6 +117,9 @@ export default async function ClubHome({ params,searchParams }: {
             <ActionForm action={clubEventAction} context={current} operation="task" label="Add task">
               <input type="hidden" name="club" value={id} />
               <label>Meeting date<input type="date" name="decided" required /></label>
+              {records.meetings.some(m=>m.minutes) && <label>Link to recorded minutes (optional)<select name="meeting">
+                <option value="">No meeting record</option>{records.meetings.filter(m=>m.minutes).map(m=><option key={m.id} value={m.id}>{m.title} · {m.day}</option>)}
+              </select></label>}
               <label>Decision<input name="decision" required maxLength={500} /></label>
               <label>Owner<select name="owner" required>{people.filter(p => p.state === "active").map(p => <option key={p.account_id} value={p.account_id}>{p.name}</option>)}</select></label>
               <label>Due<input type="date" name="due" required /></label>
@@ -107,6 +128,12 @@ export default async function ClubHome({ params,searchParams }: {
         </section>}
         <section className="panel stack">
           <h2>Events</h2>
+          {analytics && <details><summary>Club event outcomes</summary><dl className="items">
+            <dt>Completed events</dt><dd>{analytics.completed}</dd>
+            <dt>Verified attendance</dt><dd>{analytics.verified} of {analytics.registered} registrations</dd>
+            <dt>Completed community service events</dt><dd>{analytics.service}</dd>
+            <dt>Published outcome reports</dt><dd>{analytics.reports}</dd>
+          </dl></details>}
           {!events.length && <p>No events are available in this view.</p>}
           {events.map(event => {
             const values = { ...key,id:event.id,revision:event.revision };
@@ -116,6 +143,7 @@ export default async function ClubHome({ params,searchParams }: {
             return <article key={event.id} id={`event-${event.id}`} className="club-record stack">
               <div><h3>{event.title}</h3><span className="tag">{stateText(event.state)}</span></div>
               {officer && <Link href={`/clubverse/booking?${query}&event=${event.id}`}>Manage booking</Link>}
+              {event.activity_kind !== "general" && <p className="meta">{clubActivityLabels[event.activity_kind]}</p>}
               <p>{event.location} · {date.format(event.starts_at)} – {date.format(event.ends_at)}</p>
               <p className="meta">Capacity {event.capacity} · {event.audience === "club" ? "Members only" : "Eligible students"}</p>
               <p className="prose-text">{event.requirements}</p>
@@ -153,6 +181,8 @@ export default async function ClubHome({ params,searchParams }: {
                   </section>}
                 </>;
               })()}
+              <ClubEventOperations current={current} club={id} event={event.id} state={event.state} timezone={club.timezone}
+                officer={officer} people={people} data={operations}/>
               {available.length > 0 && <ClubForm current={current} operation="event-state" label="Update event status" values={values}>
                 <label>Next event status<select name="next">{available.map(next=><option key={next} value={next}>{eventLabels[next]}</option>)}</select></label>
               </ClubForm>}
@@ -179,9 +209,14 @@ export default async function ClubHome({ params,searchParams }: {
         {member && <section className="panel"><h2>Member area</h2><p>Member events appear in Events. Registration and attendance are tracked separately.</p></section>}
         {officer && <section className="panel stack"><h2>Organizer console</h2><Link href={`/aura?${query}&club=${id}`}>Plan an event with AURA</Link>
           <ClubForm current={current} operation="event-draft" label="Save event draft" values={key}>
-            <EventFields timezone={club.timezone} />
+            <EventFields timezone={club.timezone} category={club.category_id} />
           </ClubForm>
         </section>}
+        <ClubRecords current={current} club={id} officer={officer} member={member} data={records} timezone={club.timezone}/>
+        <ClubProjects current={current} club={id} category={club.category_id} officer={officer} data={projects} partners={partners}/>
+        <ClubFinancePanel current={current} club={id} officer={officer} records={finance}/>
+        <ClubGovernance current={current} club={id} timezone={club.timezone} record={governance} data={elections}
+          lead={lead} policyAllowsElections={recognition?.policy?.elections_allowed??false} people={people}/>
         {officer && <section className="panel stack"><h2>Membership management</h2>
           {candidates.length > 0 && <ClubForm current={current} operation="membership" label="Invite member" values={{ ...key,next:"invited" }}>
             <label>Invite person<select name="person">{candidates.map(person => <option key={person.account_id} value={person.account_id}>{person.name}</option>)}</select></label>
@@ -201,8 +236,11 @@ export default async function ClubHome({ params,searchParams }: {
               <label>Active member<select name="person">{people.filter(person => person.state === "active" && person.account_id !== current.account)
                 .map(person => <option key={person.account_id} value={person.account_id}>{person.name}</option>)}</select></label>
               <label>Club role<select name="kind"><option value="officer">Officer</option><option value="advisor">Faculty advisor</option></select></label>
+              <label>Officer term starts (optional)<input name="starts" type="date"/></label>
+              <label>Officer term ends (optional)<input name="ends" type="date"/></label>
             </ClubForm>}
-          {grants.map(grant => <div key={grant.id}><p>{grant.name} · {grant.kind}</p>
+          {grants.map(grant => <div key={grant.id}><p>{grant.name} · {grant.kind === "advisor" ? "Faculty advisor" : "Officer"}</p>
+            {grant.valid_until && <p>{date.format(grant.valid_from)} – {date.format(grant.valid_until)} · {grant.valid_until<=new Date()?"Expired":grant.valid_from>new Date()?"Scheduled":"Current term"}</p>}
             <ClubForm current={current} operation="revoke" label="End club grant" values={{ ...key,grant:grant.id }} />
           </div>)}
         </section>}

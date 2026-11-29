@@ -1,0 +1,4 @@
+.hint {
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
