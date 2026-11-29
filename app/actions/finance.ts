@@ -39,7 +39,7 @@ export async function financeAction(_state: ActionState, form: FormData): Promis
       record: value("record") || undefined, reason: value("reason") });
     else if (operation.startsWith("invoice-")) await changeInvoice(current, { operation: operation.slice(8), invoice: value("invoice"), expected: value("expected"),
       vendor: value("vendor"), number: value("number"), description: value("description"), amount: value("amount"), invoiceDate: value("invoiceDate"),
-      due: value("due"), note: value("note"), payment: value("payment"), paidOn: value("paidOn"), statement: value("statement") });
+      due: value("due"), note: value("note"), payment: value("payment"), paidOn: value("paidOn"), statement: value("statement"), purchase: value("purchase") });
     else return { error: "This action is unavailable." };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
