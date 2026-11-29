@@ -50,7 +50,7 @@ export default async function Exams({ searchParams }: { searchParams: Promise<Re
           // SA-015: attendance standing for this course under the approved policy; the college makes the final decision.
           const row = eligibility.rows.find(r => r.offering_id === e.offering_id);
           return <p className={row && !row.eligible ? "tag tag-attention" : "meta"}>{!row ? "No attendance recorded for this course yet."
-            : `Attendance ${row.percent ?? "—"}%${row.excused ? ` (${row.excused} excused)` : ""}: ${row.eligible ? "meets" : "below"} the ${eligibility.policy.threshold}% minimum in ${eligibility.policy.title}. The college confirms final eligibility.`}</p>;
+            : `Attendance ${row.percent ?? "—"}%${row.excused ? ` (${row.excused} excused)` : ""}: ${row.eligible ? "meets" : "below"} the ${row.threshold}% minimum${row.scheme_rule ? ` for the ${row.scheme}` : ""} in ${eligibility.policy.title}. The college confirms final eligibility.`}</p>;
         })()}
         {e.source && <p className="meta">Source: {e.source}</p>}
         {e.change_reason && <p className="meta">Cancelled: {e.change_reason}</p>}

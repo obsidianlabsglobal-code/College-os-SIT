@@ -158,7 +158,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
             <p>{row.present} of {row.recorded} recorded classes attended · {attendancePercentage(row.present,row.recorded)}%</p>
             {row.target != null && <p className="meta">Planning target {row.target}%</p>}
             {eligibility && (() => { const e = eligibility.rows.find(r => r.course === row.course && r.term === row.term); return e && <p className="meta">
-              {e.eligible ? "Meets" : <strong>Below</strong>} the {eligibility.policy.threshold}% minimum in {eligibility.policy.title} (version {eligibility.policy.version}) on recorded classes so far
+              {e.eligible ? "Meets" : <strong>Below</strong>} the {e.threshold}% minimum{e.scheme_rule && ` for the ${e.scheme}`} in {eligibility.policy.title} (version {eligibility.policy.version}) on recorded classes so far
               {e.excused > 0 && <>, with {e.excused} absence{e.excused === 1 ? "" : "s"} excused by an approved exception ({e.percent ?? "no counted classes"}{e.percent ? "%" : ""})</>}</p>; })()}</div>
         </div>
         <AttendanceForecast present={row.present} recorded={row.recorded} target={row.target} source={row.source} />
