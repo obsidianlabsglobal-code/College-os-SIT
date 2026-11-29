@@ -1169,3 +1169,19 @@ Claimed by cc (helper a): FC-021 (research opportunities shared by the departmen
 
 Claimed by cc (helper f): AD-014 (scholarship schemes, eligibility check, office routing and principal decision)
 Claimed by cc (helper f): AD-015 (purchase requests, compared proposals and principal authorization)
+
+### cc helper f: office administration (migrations 116–117)
+- **AD-014 → Tested (scoped).** Office-posted scholarship schemes with a semester range; a current student applies with a statement; NEXUS records three checks against the college record at submission and re-runs them when the office routes the application to the principal with a note; only the principal awards or declines, with a reason. Decision: a failed check is recorded and shown, not used to refuse, so a person always decides. Gaps: no income, category or marks criteria, no disbursement.
+- **AD-015 → Tested (scoped).** A teacher (for a department they teach in) or HOD (their department) requests goods; the office records vendor proposals while the request is open and needs at least two to send it, with a recommendation, to the principal; the principal authorizes one of that request's proposals (enforced by a foreign key) or declines, with a reason. Gaps: no orders, payments or budget checks.
+- **AD-016:** evidence extended with the two new routed decisions; the "no general delegation rules" gap stays.
+- **Observed (local PostgreSQL, fictional seed):**
+  - migrations 116 and 117 applied, then a second run applied nothing;
+  - typecheck and eslint on the changed files passed;
+  - `tsx --test --test-concurrency=1 tests/*.test.ts` (with `.env` exported): 244/244;
+  - new suites: scholarships 2/2, procurement 1/1.
+- **Not run here:** Playwright and the build (port 3000 is shared). New e2e files: tests/scholarships.e2e.ts, tests/procurement.e2e.ts, at 390 and 1366 px.
+- **Skipped:**
+  - AD-027 research grants (needs a new table; this batch had only two migration numbers);
+  - AD-016 general delegation rules and principal-decision delegation (needs a schema change to the delegation duty list);
+  - AD-019 and AD-005 (no gap is stated in their scope notes).
+- Shared file edited: app/chrome.tsx (two nav entries: Scholarships for student, office and principal; Purchase requests for faculty, HOD, office and principal).
