@@ -1094,3 +1094,5 @@ Claimed by codex: CR-015 (private materials checklist per saved application, alo
 Claimed by codex: CR-020 (configure lab safety induction and check validity at request and approval).
 
 - Codex verified CR-013, CR-014, CR-015 and CR-020 from source `23d269b` with migrations 141–143. Fresh DB passed migrate twice, seed, lint, typecheck, build, 220 database/unit, 95 Chromium including transport, 11 configured skips, and tutor 1. [Evidence](evidence/career-preparation-20261129/README.md).
+
+Request to integration: test-merge codex/careers-learning at c7cdfc2613e84d21c2b5285af6135f7feb125639
