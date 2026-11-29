@@ -56,6 +56,12 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
       </section>
       <div className={styles.timeline}><ClassTimeline current={current} timezone={timezone} /></div>
     </div>
+    <nav className="stat-tiles" aria-label="Teaching overview">
+      <Link className="stat-tile" data-tone={totals.pending ? "warning" : "success"} href={href("/grading", query, { status: "pending" })}><Icon name="check" /><strong>{totals.pending}</strong><span>Pending evaluations</span></Link>
+      <Link className="stat-tile" href={href("/grading", query, { status: "awaiting" })}><Icon name="book" /><strong>{totals.awaiting}</strong><span>Private feedback drafts</span></Link>
+      <a className="stat-tile" data-tone={waiting.length ? "warning" : "success"} href="#attendance-workbench"><Icon name="calendar" /><strong>{waiting.length}</strong><span>Classes to record attendance</span></a>
+      <a className="stat-tile" href="#my-courses"><Icon name="people" /><strong>{courses.length}</strong><span>Active teaching assignments</span></a>
+    </nav>
     <section className={`panel ${styles.attendanceWork}`} id="attendance-workbench" tabIndex={-1} aria-labelledby="attendance-work-title">
       <div><p className="app-kicker">Class records</p><h2 id="attendance-work-title">Attendance queue</h2>
         <p className="meta">Your eligible classes that ended today or on the preceding six calendar days.</p></div>
@@ -69,12 +75,6 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
           aria-label={`Open roll sheet for ${item.course}, ${item.section}, ${formatDate(item.start,timezone)}`}>Open roll sheet</a>
       </li>)}</ul> : <p>No eligible classes waiting for attendance.</p>}
     </section>
-    <nav className={styles.summary} aria-label="Teaching overview">
-      <Link href={href("/grading", query, { status: "pending" })}><Icon name="check" /><span>Pending evaluations</span><strong>{totals.pending}</strong></Link>
-      <Link href={href("/grading", query, { status: "awaiting" })}><Icon name="book" /><span>Private feedback drafts</span><strong>{totals.awaiting}</strong></Link>
-      <a href="#next-work"><Icon name="notice" /><span>Unpublished assignments</span><strong>{unpublished.total}</strong></a>
-      <a href="#my-courses"><Icon name="people" /><span>Active teaching assignments</span><strong>{courses.length}</strong></a>
-    </nav>
     <div className={styles.columns}>
     <div className="stack">
       <section className={`panel ${styles.priority}`} aria-labelledby="next-work">

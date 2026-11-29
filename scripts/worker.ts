@@ -9,6 +9,7 @@ process.env.NEXUS_DB_ROLE ??= "worker";
 const { databaseConnection } = await import("../lib/database-target");
 const { runJobs } = await import("../lib/automation");
 const { db } = await import("../lib/db");
+const { runRetention } = await import("../lib/retention");
 
 const worker = `${hostname()}:${process.pid}`;
 const [minMs, maxMs] = [Number(process.env.NEXUS_WORKER_MIN_MS ?? 1000), Number(process.env.NEXUS_WORKER_MAX_MS ?? 30000)];
@@ -30,7 +31,13 @@ if (process.env.NEXUS_WORKER_LISTEN !== "false" && !process.argv.includes("--onc
   }
 }
 
+let retainedAt = 0;  // ID-010: clean up short-lived personal data about once an hour
 while (running) {
+  if (Date.now() - retainedAt > 3_600_000) {
+    retainedAt = Date.now();
+    await runRetention().then(deleted => console.log(new Date().toISOString(), "retention", deleted))
+      .catch(error => console.error("Retention failed", { code: error.code ?? "unknown" }));
+  }
   const summary = await runJobs({ worker }).catch(error => { console.error("Worker poll failed", { code: error.code ?? "unknown" }); return null; });
   const busy = summary !== null && Object.values(summary).some(Boolean);
   if (busy) console.log(new Date().toISOString(), summary);

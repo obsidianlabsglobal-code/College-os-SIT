@@ -592,6 +592,6 @@ test("student home shows a loading state and recovers after a database timeout",
   } finally {
     await lock.query("ROLLBACK").finally(()=>lock.end());
   }
-  await page.getByRole("button",{name:"Retry"}).click();
+  await page.getByRole("button",{name:"Try again"}).click();
   await expect(home).toBeVisible();
 });

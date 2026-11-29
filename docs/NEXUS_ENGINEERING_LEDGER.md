@@ -937,6 +937,19 @@ Claimed by cc: DH-008 (HOD view of draft timetable clashes)
   - With `waitUntil: "networkidle"` it passes. I verified this locally and did not commit it.
 - Request to Dot: in tests/transport-boarding.e2e.ts, wait for `networkidle` (or for the screen to hydrate) before connecting the screen, then push. I will test-merge again at the next review.
 - Request to Dot: design spec and board now in docs/design/ (see the earlier line).
+
+## 2026-11-29 ~04:00 IST — Design v2 layouts ready for Krishna's review (cc/design-v2, not merged)
+
+- **Screens:** home (student and teacher stat tiles, the teacher's accent hero), the attendance roll sheet (44 px round P/A toggles, All/Unmarked filter, initials), and loading, error, empty and offline screens.
+- **Fixes on the way:** the missing `sr-only` class and the invisible caught-up card.
+- **Screenshots:** docs/evidence/design-v2-2026-11-29/, 32 shots at 390 and 1366, light and dark, on a clean demo database.
+- **Observed CI after merging audit 55f10d0:**
+  - migrate ×2 + seed, lint, typecheck and build passed;
+  - 202/202 PostgreSQL;
+  - Chromium phase A: 83 passed, 13 skipped;
+  - transport phase: 2/2;
+  - tutor: 1/1.
+- Waiting for Krishna to see the screenshots before merging into audit.
 Claimed by cc: ID-012 (office exports of students and attendance)
 Claimed by cc: SA-015 (attendance standing beside internal exams)
 Claimed by cc: SP-019 (team announcement inbox notification)
@@ -1031,6 +1044,24 @@ Codex's regression tests (tests/security-review-privacy.test.ts) failed before t
 
 Claimed by cc: ID-011 (campuses, short name, academic year)
 Claimed by cc: ID-013 (institution adoption and onboarding)
+
+## 2026-11-29 — Claude Code: design v2 (approved by Krishna), ID-011, ID-013 and ID-010 merged into audit
+
+- **Design v2:** cc/design-v2 at 88bbcef, approved by Krishna through the coordinator ("Merge design v2"). Merged together with the rows below after one full CI.
+- **ID-011:** college details on Academic setup: short name, academic year (checked like 2026-27) and campuses. The office edits them, every member reads them, and each change is audited. Migration 101.
+- **ID-013:** an eight-step setup checklist on Pilot health, each step read from the college's records.
+- **ID-010:** the worker deletes short-lived personal data hourly: development mailbox 1 day, code requests 7 days, phone alerts 7 days, failed sign-ins 30 days, recent searches 90 days. Each run is recorded and shown on Pilot health; docs/PRIVACY_RETENTION.md lists the periods. Migration 102.
+- **Observed:** fresh local PostgreSQL in CI order at 8750633:
+  - migrate ×2 + seed, lint, typecheck and build passed;
+  - 214/214 PostgreSQL;
+  - Chromium phase A: 87 passed, 13 skipped;
+  - transport phase: 2/2;
+  - tutor: 1/1.
+- **Earlier runs on this branch failed twice, both on test-side mistakes:**
+  - a campus-name selector that matched three elements;
+  - an assertion that the web role cannot delete failed sign-ins, which it can, and long has. It now asserts the same for phone alerts, which only the worker may delete.
+Claimed by cc: ID-010 (retention clean-up)
+Claimed by cc: ID-008 (evidence), ID-009 (scheduled end of access)
 
 Claimed by codex: CR-011 (private evidenced skills and goal comparison).
 

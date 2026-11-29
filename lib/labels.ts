@@ -15,7 +15,7 @@ export function actionLabel(key: string) {
 
 /** Areas for the audit filter: value is the stored key prefix, label is what people read. */
 export const auditAreas = ["account", "allocation", "application", "assignment", "attendance", "attendance_correction", "aura", "booking", "calendar",
-  "case", "certificate", "class", "club", "consent", "course_plan", "course_resource", "delegation", "development", "exam", "export", "grade", "improvement",
+  "case", "certificate", "class", "club", "consent", "course_plan", "course_resource", "delegation", "development", "exam", "export", "institution", "grade", "improvement",
   "learning", "library", "loan", "meeting", "mentoring", "outcome", "policy", "preferences", "profile", "question", "quiz", "research",
   "roster_import", "search", "service_request", "signup", "sport", "student_record", "study_group", "submission", "support_service", "team", "transport"]
   .map(value => ({ value: `${value}.`, label: actionLabel(value) })).sort((a, b) => a.label.localeCompare(b.label));

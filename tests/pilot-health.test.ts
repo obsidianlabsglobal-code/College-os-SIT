@@ -1,4 +1,4 @@
-// covers: ID-009, ID-004, ID-006
+// covers: ID-009, ID-004, ID-006, ID-013
 import "../scripts/environment";
 import assert from "node:assert/strict";
 import { test, before, after } from "node:test";
@@ -34,6 +34,9 @@ test("the office sees pilot health for its own college only", async () => {
   assert.ok(!health.failures.some(f => f.email === stranger), "emails unrelated to this college are not shown");
   assert.ok(health.departments.some(d => d.name === "Electronics and Communication Engineering" && d.active));
   assert.equal(typeof health.phones.phones, "number");
+  // ID-013: the setup checklist is read from records. The seed has teachers, students and a switched-on department.
+  assert.deepEqual([health.setup.departments, health.setup.teachers, health.setup.students], [true, true, true]);
+  assert.deepEqual(Object.keys(health.setup).sort(), ["attendance", "college", "courses", "departments", "privacy", "students", "teachers", "timetable"]);
   for (const alias of ["student", "faculty", "hod", "principal"]) assert.equal(await pilotHealth(as.get(alias)!), null);
   const other = await pilotHealth({ ...as.get("tenant")!, role: "admin" });
   assert.equal(other, null, "a tenant without an admin membership sees nothing");
