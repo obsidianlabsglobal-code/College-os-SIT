@@ -1432,3 +1432,11 @@ Request to integration: this tested merge is pushed to claude/aura-catalog-b-isn
 - **Fix for faculty communities on the combined browser run (head bcc96d3): the other teacher did not see "Released as version 1" after reloading.** Cause: the review, revise and release forms inside a group did not send the group, so after saving a review the reviewer was sent back to the list of groups instead of the group page, and their reload showed the list, where releases are not shown. Fix in the app: those three forms now carry the group like every other form in a group (`app/communities/group.tsx`), so every action inside a group returns to that group. The group page still checks membership before showing anything. Test unchanged.
 - **Observed on fresh local PostgreSQL:** migrate x2 + seed, lint, typecheck, build passed; 276/276 PostgreSQL. Chromium not available here; the browser run is for integration.
 - Request to integration: test-merge claude/aura-catalog-a-8qzyw1 at c5ab47c (or this branch head, which only edits this ledger) and rerun Chromium, including tests/faculty-communities.e2e.ts.
+
+### 2026-11-29 cc: careers, research, learning and innovation lab merged
+- Fresh-DB run at ba26e1a: migrate x2, seed, lint, typecheck, build passed; node 406/406; Playwright 139 passed, 13 skipped (Chromium at 390 and 1366); transport 2/2; tutor 1/1.
+- Merged: codex/careers-learning (de001ff), the coordinator's tested merge of aura-catalog-a and aura-catalog-b at bcc96d3 (careers, research, learning tools, course tutor, credential checks, innovation lab, skill passport, publications, faculty collaboration and communities; includes the in-app confirmations at 866331a), and the faculty communities fix c5ab47c (via 96c90a0).
+- My earlier relaxed message checks were dropped: the tests check the real confirmation messages again, which the pages now show after the form leaves.
+- tests/campus-operations.test.ts: codex's lab-induction test now has the supervising teacher endorse before the office approves (OP-014); induction checks unchanged.
+- No migration already on audit is edited; db/180 unchanged.
+- Matrix (498 rows): 245 functionally tested, 146 partial, 88 missing, 6 implemented but unverified, 13 blocked.
