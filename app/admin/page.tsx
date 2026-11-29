@@ -16,6 +16,7 @@ import { calendarEntries } from "../../lib/calendar";
 import { delegateOptions, delegations, dutyLabel } from "../../lib/delegation";
 import { departmentSwitches } from "../../lib/active-departments";
 import { institutionProfile } from "../../lib/institution-profile";
+import { scheduledEnds } from "../../lib/lifecycle";
 import { consentStatus } from "../../lib/consent";
 import { consentRequiredAction } from "../actions/onboarding";
 import Link from "next/link";
@@ -32,9 +33,9 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const current = await scope(selection.institution,selection.role);
   if (current.role !== "admin") notFound();
   const preview = onboardingPreviewEnabled();
-  const [data, setup, admissions, history, dates, lent, delegates, switches, consent, college] = await Promise.all([
+  const [data, setup, admissions, history, dates, lent, delegates, switches, consent, college, ends] = await Promise.all([
     adminCatalog(current), institutionCatalog(current), preview ? studentAdmissions(current) : [], catalogHistory(current), calendarEntries(current),
-    delegations(current), delegateOptions(current), departmentSwitches(current), consentStatus(current), institutionProfile(current),
+    delegations(current), delegateOptions(current), departmentSwitches(current), consentStatus(current), institutionProfile(current), scheduledEnds(current),
   ]);
   return <Chrome user={user} current={current} section="/admin">
     <PageHeader title="Academic setup" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }} />
@@ -187,6 +188,20 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           confirmationTitle="Confirm offboarding" confirmationLabel="End all access"
           confirmation="All current posts, course rosters and mentoring pairings for the selected person in this institution will end now. This cannot be undone from this screen; access can be granted again later.">
           <Choices label="Person to offboard" field="account" options={Array.from(new Map(setup.grants.filter(grant => !grant.ended_at && grant.role !== "admin").map(grant => [grant.account_id,{ id: grant.account_id, name: grant.account_name }])).values())} />
+        </ActionForm>
+      </section>
+      <section className="panel stack" aria-labelledby="schedule-end-title">
+        <h2 id="schedule-end-title">Scheduled end of access</h2>
+        <p className="meta">Set the day a person&apos;s access ends, such as the end of a contract or a course. On that day the background worker ends their posts, course rosters and mentoring, the same as Offboard a person, and records it under your name.</p>
+        {ends.length > 0 && <ul className="items">{ends.map(e => <li key={e.account_id} className="row spread">
+          <span><strong>{e.name}</strong> · {e.done ? "Ended" : "Ends"} {e.ends_on} · {e.reason}</span>
+          {!e.done && <ActionForm action={planningAction} context={current} operation="access-cancel" label={`Cancel the end date for ${e.name}`} secondary>
+            <input type="hidden" name="account" value={e.account_id} /></ActionForm>}
+        </li>)}</ul>}
+        <ActionForm action={planningAction} context={current} operation="access-schedule" label="Schedule end of access">
+          <Choices label="Person" field="account" options={Array.from(new Map(setup.grants.filter(grant => !grant.ended_at && grant.role !== "admin").map(grant => [grant.account_id,{ id: grant.account_id, name: grant.account_name }])).values())} />
+          <label>Last day of access ends at midnight on<input name="endsOn" type="date" required /></label>
+          <label>Reason<input name="reason" required maxLength={300} /></label>
         </ActionForm>
       </section>
       {preview && <section className="panel stack">
