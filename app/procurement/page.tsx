@@ -49,7 +49,7 @@ export default async function Procurement({ searchParams }: { searchParams: Prom
 
     <section className="panel stack" aria-labelledby="requests-title">
       <h2 id="requests-title">{current.role === "principal" ? "Requests sent for authorization" : "Requests"}</h2>
-      {requests.length ? <ul className="items">{requests.map(r => <li key={r.id}><article className="stack" aria-label={r.item}>
+      {requests.length ? <ul className="items">{requests.map(r => <li key={r.id} id={`purchase-${r.id}`}><article className="stack" aria-label={r.item}>
         <div className="row spread"><h3>{r.item} × {r.quantity}</h3>
           <span className={r.state === "submitted" || r.state === "open" ? "tag tag-attention" : "tag"}>{stateLabel[r.state]}</span></div>
         <p>{r.purpose}</p>

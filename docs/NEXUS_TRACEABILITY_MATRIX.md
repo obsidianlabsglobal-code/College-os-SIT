@@ -11,11 +11,11 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | Class | Count |
 | --- | --- |
 | Functionally tested (local) | 231 |
-| Tested claim without linked evidence | 18 |
+| Tested claim without linked evidence | 21 |
 | Implemented but unverified | 6 |
-| Partially implemented | 115 |
+| Partially implemented | 114 |
 | Blocked by an actual dependency | 13 |
-| Missing | 101 |
+| Missing | 99 |
 | Hosted and verified | 0 |
 | User-validated | 0 |
 | **Total** | **484** |
@@ -29,7 +29,7 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | Student Life · personal learning | 2 | 0 | 0 | 6 | 0 | 8 |
 | Student Life · campus and growth | 5 | 0 | 0 | 9 | 0 | 3 |
 | Faculty Intelligence OS | 21 | 3 | 0 | 6 | 0 | 0 |
-| Department OS | 22 | 0 | 0 | 3 | 0 | 2 |
+| Department OS | 22 | 3 | 0 | 2 | 0 | 0 |
 | Institutional Leadership OS | 12 | 0 | 0 | 5 | 0 | 3 |
 | Guardian experience | 0 | 0 | 0 | 0 | 12 | 0 |
 | Administration and specialist staff | 20 | 0 | 0 | 11 | 0 | 4 |
@@ -172,7 +172,7 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | DH-015 | Department notices | Tested | Functionally tested (local) | `tests/notices.test.ts` | R; tests/notices.test.ts |
 | DH-016 | Faculty development | Tested | Functionally tested (local) | `tests/growth-operations.e2e.ts`, `tests/growth-operations.test.ts`, `tests/training-coordination.e2e.ts`, `tests/training-coordination.test.ts` | db/026, lib/faculty-records.ts, app/growth; tests/growth-operations.test.ts, tests/growth-operations.e2e.ts; training coordination: db/128, the HOD nominates current department teachers for a training activity (as development plans on their behalf), and follows each training from not yet done to awaiting verification, verified, returned or dropped (lib/faculty-records.ts nominateTraining, trainingCoordination, app/actions/training.ts; tests/training-coordination.test.ts, tests/training-coordination.e2e.ts) |
 | DH-017 | Research projects | Tested | Functionally tested (local) | `tests/growth-operations.e2e.ts`, `tests/growth-operations.test.ts` | db/026, lib/faculty-records.ts, app/growth; tests/growth-operations.test.ts, tests/growth-operations.e2e.ts |
-| DH-018 | Laboratory resources | Tested (room-use totals on /facilities; requests use the facility booking flow) | Partially implemented | `tests/campus-operations.test.ts` | lib/operations.ts, app/facilities; tests/campus-operations.test.ts |
+| DH-018 | Laboratory resources | Tested | Tested claim without linked evidence | `tests/campus-operations.test.ts`, `tests/department-labs.test.ts` (not passing) | db/210_department_labs.sql, lib/department-labs.ts, lib/operations.ts decideOne, app/facilities/labs, app/actions/department-labs.ts; tests/department-labs.test.ts, tests/department-labs.e2e.ts, tests/campus-operations.test.ts |
 | DH-019 | Equipment status | Tested | Functionally tested (local) | `tests/campus-operations.test.ts`, `tests/equipment-maintenance.e2e.ts`, `tests/equipment-maintenance.test.ts` | lib/operations.ts, app/facilities (state, due date and last condition; no borrower names); db/113, lib/equipment-maintenance.ts, app/facilities/maintenance.tsx (office schedules one open service per item and records its result; HOD reads the schedule, overdue services flagged); tests/campus-operations.test.ts, tests/equipment-maintenance.test.ts, tests/equipment-maintenance.e2e.ts |
 | DH-020 | Department clubs | Tested (office links a club to a department; its HOD sees state, active members and upcoming events; no HOD actions) | Partially implemented | `tests/club-departments.test.ts`, `tests/club-events.e2e.ts` | db/081, lib/club-departments.ts, app/clubverse/[id], app/leadership/boards.tsx; tests/club-departments.test.ts, tests/club-events.e2e.ts |
 | DH-021 | Sports and activity oversight | Tested (read-only overview of the department's teams) | Partially implemented | `tests/sports.test.ts` | lib/sports.ts, app/sports; tests/sports.test.ts |
@@ -180,8 +180,8 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | DH-023 | Department service requests | Tested | Functionally tested (local) | `tests/policies-cases.test.ts` | db/025, lib/cases.ts, app/cases; tests/policies-cases.test.ts, tests/policies-cases.e2e.ts |
 | DH-024 | Accreditation evidence | Tested | Functionally tested (local) | `tests/accreditation.e2e.ts`, `tests/accreditation.test.ts` | db/114, lib/accreditation.ts, app/accreditation, app/actions/leadership.ts (HOD cites one approved course outcome, verified development record, approved research project or completed improvement action of their department; the principal approves or returns with a reason; the cited record, its verifier and whether it is still approved are re-read on every view); tests/accreditation.test.ts, tests/accreditation.e2e.ts |
 | DH-025 | Improvement tracking | Tested | Functionally tested (local) | `tests/exams-improvement.e2e.ts`, `tests/exams-improvement.test.ts` | db/023, lib/improvement.ts, app/improvement; tests/exams-improvement.test.ts, tests/exams-improvement.e2e.ts |
-| DH-026 | Institutional Dependency Graph | Proposed | Missing | — | F |
-| DH-027 | HOD AURA assistant | Proposed | Missing | — | F |
+| DH-026 | Institutional Dependency Graph | Tested | Tested claim without linked evidence | `tests/department-dependencies.test.ts` (not passing) | lib/department-dependencies.ts, app/department/dependencies, app/leadership/boards.tsx; tests/department-dependencies.test.ts, tests/department-dependencies.e2e.ts |
+| DH-027 | HOD AURA assistant | Tested | Tested claim without linked evidence | `tests/department-briefing.test.ts` (not passing) | lib/aura/catalog/department.ts (AGHD-001 record links), /aura/agents/department-briefing, app/leadership/boards.tsx; tests/department-briefing.test.ts, tests/department-briefing.e2e.ts, tests/aura-catalog-department.test.ts |
 | LE-001 | Institution dashboard | Tested | Functionally tested (local) | `tests/release.e2e.ts`, `tests/workflow.test.ts` | R |
 | LE-002 | Department information | Tested | Functionally tested (local) | `tests/department.test.ts`, `tests/leadership.e2e.ts` | lib/department.ts departmentComparison; tests/department.test.ts, tests/leadership.e2e.ts |
 | LE-003 | Academic progress | Tested (results, average score and attendance per term and section) | Partially implemented | `tests/cases.e2e.ts`, `tests/cases.test.ts` | lib/department.ts cohortProgress, app/leadership/boards.tsx; tests/cases.test.ts, tests/cases.e2e.ts |

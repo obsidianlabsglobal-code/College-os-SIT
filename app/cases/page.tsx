@@ -83,7 +83,7 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
     </section>}
     <section className="panel stack" aria-labelledby="cases-title">
       <h2 id="cases-title">{kindLabel[kind]}</h2>
-      {rows.length ? <ul className="items">{rows.map(row => <li key={row.id}>
+      {rows.length ? <ul className="items">{rows.map(row => <li key={row.id} id={`case-${row.id}`}>
         <article aria-label={row.title} className="stack">
           <div className="row spread"><h3>{row.title}</h3><span className={row.state === "open" ? "tag tag-attention" : "tag"}>{stateLabel[row.state]}{row.escalated && " · escalated"}{row.reopened > 0 && ` · reopened ×${row.reopened}`}{row.confirmed_at && " · confirmed fixed"}</span></div>
           {current.role !== "student" && !row.owner_current && (row.state === "open" || row.state === "in_progress") && <p className="tag tag-attention">The owner is no longer on the staff. Reassign this case.</p>}

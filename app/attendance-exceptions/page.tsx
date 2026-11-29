@@ -38,7 +38,7 @@ export default async function AttendanceExceptions({ searchParams }: { searchPar
 
     <section className="panel stack" aria-labelledby="list-title">
       <h2 id="list-title">{student ? "Your requests" : "Requests from students"}</h2>
-      {rows.length ? <ul className="items">{rows.map(r => <li key={r.id} className="stack">
+      {rows.length ? <ul className="items">{rows.map(r => <li key={r.id} id={`exception-${r.id}`} className="stack">
         <div className="row spread"><h3>{student ? exceptionKinds[r.kind] : `${r.student} · ${exceptionKinds[r.kind]}`}</h3>
           <span className={r.state === "requested" ? "tag tag-attention" : "tag"}>{stateLabel[r.state]}</span></div>
         <p className="meta">{r.starts_on === r.ends_on ? shown(r.starts_on) : `${shown(r.starts_on)} to ${shown(r.ends_on)}`}</p>
