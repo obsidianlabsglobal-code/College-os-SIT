@@ -50,7 +50,9 @@ export async function planningAction(_state: ActionState, form: FormData): Promi
     else if (operation === "exam-cancel") await cancelExam(current, { exam: value("exam"), reason: value("reason") });
     else if (operation === "action-create") {
       const [owner, department] = String(value("owner") ?? "").split("|");
-      await createAction(current, { title: value("title"), measure: value("measure"), owner, department: department || undefined, due: value("due") });
+      const [plan, goal] = String(value("goal") ?? "").split("|");
+      await createAction(current, { title: value("title"), measure: value("measure"), owner, department: department || undefined, due: value("due"),
+        plan: plan || undefined, goal: goal || undefined });
     } else if (operation === "action-update") await updateAction(current, { action: value("action"), progress: value("progress"), note: value("note"), close: value("close") });
     else if (operation === "allocation-propose") await proposeAllocation(current, { offering: value("offering"), faculty: value("faculty"), reason: value("reason") });
     else if (operation === "allocation-decide") await decideAllocation(current, { proposal: value("proposal"), decision: value("decision"), reason: value("reason") });

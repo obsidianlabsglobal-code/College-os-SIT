@@ -205,6 +205,26 @@ const handlers: Record<string, (client: PoolClient, job: Job) => Promise<Result>
        FROM membership m WHERE m.institution_id=$1 AND m.role IN ('admin','principal') AND m.ended_at IS NULL ON CONFLICT DO NOTHING`,
       [job.institution_id, job.entity_id, job.event_id]);
   },
+  async "partnership-renewal-remind"(client, job) {
+    // LE-013: re-read the agreement and its notice period every run, so a changed notice period moves the reminder and a
+    // returned or ended agreement sends nothing. One alert per agreement and recipient, whichever job gets there first.
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`partnership-renewal:${job.entity_id}`]);
+    const { rows: [a] } = await client.query<{ state: string; due: Date; ends: Date; now: Date }>(`SELECT a.state,
+        ((a.ends_on-a.remind_days)::timestamp+interval '9 hours') AT TIME ZONE i.timezone AS due,
+        (a.ends_on+1)::timestamp AT TIME ZONE i.timezone AS ends,clock_timestamp() AS now
+      FROM partnership_agreement a JOIN institution i ON i.id=a.institution_id WHERE a.institution_id=$1 AND a.id=$2`, [job.institution_id, job.entity_id]);
+    if (!a || a.state !== "approved") return { skip: "state_changed" };
+    if (a.now >= a.ends) return { skip: "ended" };
+    if (a.now < a.due) return { defer: a.due };
+    return notify(client,
+      `INSERT INTO notification (institution_id,recipient_id,event_id,kind,entity_id,title)
+       SELECT m.institution_id,m.account_id,$3::bigint,'partnership',a.id,
+         left('Agreement with '||a.partner||' ends on '||to_char(a.ends_on,'DD Mon YYYY')||': decide on renewal',300)
+       FROM partnership_agreement a JOIN membership m ON m.institution_id=a.institution_id AND m.role IN ('admin','principal') AND m.ended_at IS NULL
+       WHERE a.institution_id=$1 AND a.id=$2 AND a.state='approved'
+         AND NOT EXISTS (SELECT 1 FROM notification n WHERE n.institution_id=a.institution_id AND n.recipient_id=m.account_id AND n.kind='partnership' AND n.entity_id=a.id)
+       ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, job.event_id]);
+  },
 };
 
 // Stored errors are categories, never raw messages (which can carry record contents).
@@ -283,7 +303,7 @@ export async function runJobs({ worker = "local", limit = 20, leaseSeconds = 60 
 
 export const roleKinds: Record<Scope["role"], string[]> = {
   student: ["assignment", "reminder", "result", "class", "correction", "case", "sport"], faculty: ["attendance", "correction", "case"],
-  admin: ["request", "followup", "case"], principal: ["escalation", "case"], hod: ["case"], transport: ["case"], driver: ["case"],
+  admin: ["request", "followup", "case", "partnership"], principal: ["escalation", "case", "partnership"], hod: ["case"], transport: ["case"], driver: ["case"],
 };
 
 /** Inbox read model. Access is re-checked at read time, so a revoked roster, grant or withdrawn record hides the item. */
@@ -316,6 +336,8 @@ export async function notifications(current: Scope) {
          WHEN n.kind='case' THEN EXISTS (
            SELECT 1 FROM case_record k WHERE k.institution_id=n.institution_id AND k.id=n.entity_id
              AND (k.assigned_to=n.recipient_id OR k.opened_by=n.recipient_id OR (k.kind='safety' AND $3 IN ('admin','principal'))))
+         WHEN n.kind='partnership' THEN $3 IN ('admin','principal') AND EXISTS (
+           SELECT 1 FROM partnership_agreement a WHERE a.institution_id=n.institution_id AND a.id=n.entity_id AND a.state='approved')
          ELSE EXISTS (SELECT 1 FROM service_request q WHERE q.institution_id=n.institution_id AND q.id=n.entity_id)
        END
      ORDER BY n.created_at DESC LIMIT 20`,
