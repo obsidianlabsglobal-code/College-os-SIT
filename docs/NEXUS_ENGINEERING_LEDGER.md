@@ -1479,3 +1479,9 @@ Request to integration: merge claude/aura-catalog-b-isn9ws at its head and run t
 - Registry: duplicate rows removed for CR-021..030, FC-021 and FC-024 (each ID keeps its one real row); 484 unique IDs.
 - Included 0bf6a45 (weekly digest and "in 1 day" tests correct at every hour). Browser tests made independent of other tests' data: the knowledge assistant creates its own approved policy; the phone correction and lab equipment checks no longer match a second form or the duplicate phone/laptop card.
 - Matrix (484 rows): 253 functionally tested, 142 partial, 70 missing, 6 implemented but unverified, 13 blocked.
+
+## 2026-11-30 — aura-b: refused forms keep typed values
+- **Fix:** app/forms.tsx (ActionForm, used by every workflow form) dispatched through `<form action>`, so React reset all fields after each action, including a refused one. It now dispatches from onSubmit inside a transition (the submit button's value is kept) and resets the form only after a submission that was not refused, as before.
+- **Test:** tests/form-refusal.e2e.ts submits an AI spending statement with a wrong first line and checks the refusal shows and all five fields keep their values. Not run here (no Chromium).
+- **Observed run** at c24f83a (audit dc056df + SL-005 + this fix): fresh database, migrate twice, seed, lint, typecheck, build, node 431/431.
+Request to integration: merge claude/aura-catalog-b-isn9ws at its head and run the Chromium phases, including tests/form-refusal.e2e.ts and tests/volunteering.e2e.ts.

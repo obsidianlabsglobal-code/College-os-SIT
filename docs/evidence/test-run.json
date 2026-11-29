@@ -1,8 +1,9 @@
 {
- "commit": "247c34133e12649329b5540c1bdd6f855113a6d8",
+ "commit": "c24f83a197d6149fe0d0671d0bbd691917bd2033",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-11-29T19:28:54+00:00",
- "environment": "local fresh PostgreSQL, fictional data, headless Chromium",
+ "recorded_at": "2026-11-29T20:17:14+00:00",
+ "environment": "local fresh PostgreSQL, fictional data; PostgreSQL and unit tests at this commit, browser results carried from 247c341 (Chromium not available in this sandbox)",
+ "browser_results_from": "247c34133e12649329b5540c1bdd6f855113a6d8",
  "files": {
   "tests/academic-assistant.test.ts": {
    "passed": 2,
@@ -10,7 +11,8 @@
   },
   "tests/academic-day.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/academic-day.test.ts": {
    "passed": 5,
@@ -18,7 +20,8 @@
   },
   "tests/accreditation.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/accreditation.test.ts": {
    "passed": 1,
@@ -30,7 +33,8 @@
   },
   "tests/allocation-teams.e2e.ts": {
    "passed": 2,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/allocation-teams.test.ts": {
    "passed": 4,
@@ -42,11 +46,13 @@
   },
   "tests/app-shell.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/approval-rules.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/approval-rules.test.ts": {
    "passed": 4,
@@ -54,7 +60,8 @@
   },
   "tests/ask-aura.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/ask-aura.test.ts": {
    "passed": 3,
@@ -62,11 +69,13 @@
   },
   "tests/atmosphere.e2e.ts": {
    "passed": 2,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/attendance-exceptions.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/attendance-exceptions.test.ts": {
    "passed": 1,
@@ -82,7 +91,8 @@
   },
   "tests/attendance-reporting.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/attendance-reporting.test.ts": {
    "passed": 2,
@@ -90,7 +100,8 @@
   },
   "tests/attendance-scheme-rules.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/attendance-scheme-rules.test.ts": {
    "passed": 1,
@@ -98,7 +109,8 @@
   },
   "tests/attendance-workbench.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/aura-agents-adapter.test.ts": {
    "passed": 2,
@@ -130,7 +142,8 @@
   },
   "tests/aura-agents-staff.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/aura-agents-transport.test.ts": {
    "passed": 6,
@@ -138,7 +151,8 @@
   },
   "tests/aura-agents.e2e.ts": {
    "passed": 4,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/aura-authority.test.ts": {
    "passed": 4,
@@ -166,7 +180,8 @@
   },
   "tests/aura-orchestration.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/aura-orchestration.test.ts": {
    "passed": 3,
@@ -174,7 +189,8 @@
   },
   "tests/aura-platform.e2e.ts": {
    "passed": 3,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/aura-platform.test.ts": {
    "passed": 10,
@@ -186,7 +202,8 @@
   },
   "tests/aura-retry.e2e.ts": {
    "passed": 2,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/aura-retry.test.ts": {
    "passed": 3,
@@ -198,7 +215,8 @@
   },
   "tests/aura.e2e.ts": {
    "passed": 3,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/aura.test.ts": {
    "passed": 2,
@@ -206,7 +224,8 @@
   },
   "tests/automation.e2e.ts": {
    "passed": 2,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/automation.test.ts": {
    "passed": 10,
@@ -214,7 +233,8 @@
   },
   "tests/booking-approvals.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/booking-approvals.test.ts": {
    "passed": 1,
@@ -222,7 +242,8 @@
   },
   "tests/building-notices.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/building-notices.test.ts": {
    "passed": 1,
@@ -230,7 +251,8 @@
   },
   "tests/bus-delay.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/bus-delay.test.ts": {
    "passed": 1,
@@ -238,11 +260,13 @@
   },
   "tests/campus-change-brief.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/campus-operations.e2e.ts": {
    "passed": 2,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/campus-operations.test.ts": {
    "passed": 5,
@@ -250,7 +274,8 @@
   },
   "tests/career-drafts.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/career-drafts.test.ts": {
    "passed": 1,
@@ -258,7 +283,8 @@
   },
   "tests/career-skills.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/career-skills.test.ts": {
    "passed": 1,
@@ -266,7 +292,8 @@
   },
   "tests/careers.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/careers.test.ts": {
    "passed": 5,
@@ -274,7 +301,8 @@
   },
   "tests/cases.e2e.ts": {
    "passed": 2,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/cases.test.ts": {
    "passed": 5,
@@ -282,7 +310,8 @@
   },
   "tests/catalog-retirement.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/catalog-retirement.test.ts": {
    "passed": 1,
@@ -290,7 +319,8 @@
   },
   "tests/class-batches.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/class-batches.test.ts": {
    "passed": 1,
@@ -306,7 +336,8 @@
   },
   "tests/club-events.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/club-events.test.ts": {
    "passed": 1,
@@ -330,7 +361,8 @@
   },
   "tests/course-delivery.e2e.ts": {
    "passed": 2,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/course-delivery.test.ts": {
    "passed": 4,
@@ -338,7 +370,8 @@
   },
   "tests/course-discovery.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/course-discovery.test.ts": {
    "passed": 1,
@@ -346,7 +379,8 @@
   },
   "tests/course-tutor.e2e.ts": {
    "passed": 2,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/course-tutor.test.ts": {
    "passed": 6,
@@ -354,7 +388,8 @@
   },
   "tests/credential-verification.e2e.ts": {
    "passed": 2,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/credential-verification.test.ts": {
    "passed": 5,
@@ -366,7 +401,8 @@
   },
   "tests/delegation-certificates.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/delegation-certificates.test.ts": {
    "passed": 5,
@@ -382,7 +418,8 @@
   },
   "tests/discussions.e2e.ts": {
    "passed": 2,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/discussions.test.ts": {
    "passed": 2,
@@ -390,7 +427,8 @@
   },
   "tests/equipment-maintenance.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/equipment-maintenance.test.ts": {
    "passed": 1,
@@ -398,7 +436,8 @@
   },
   "tests/equipment-moves.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/equipment-moves.test.ts": {
    "passed": 1,
@@ -406,7 +445,8 @@
   },
   "tests/exams-improvement.e2e.ts": {
    "passed": 2,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/exams-improvement.test.ts": {
    "passed": 5,
@@ -414,7 +454,8 @@
   },
   "tests/facility-service.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/facility-service.test.ts": {
    "passed": 4,
@@ -422,7 +463,8 @@
   },
   "tests/faculty-collaboration.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/faculty-collaboration.test.ts": {
    "passed": 1,
@@ -430,7 +472,8 @@
   },
   "tests/faculty-communities.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/faculty-communities.test.ts": {
    "passed": 1,
@@ -438,7 +481,8 @@
   },
   "tests/faculty.e2e.ts": {
    "passed": 3,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/faculty.test.ts": {
    "passed": 7,
@@ -463,12 +507,14 @@
   "tests/fee-review-record.e2e.ts": {
    "passed": 0,
    "failed": 0,
-   "skipped": 1
+   "skipped": 1,
+   "carried_from": "247c341"
   },
   "tests/fees-preview.e2e.ts": {
    "passed": 1,
    "failed": 0,
-   "skipped": 9
+   "skipped": 9,
+   "carried_from": "247c341"
   },
   "tests/finance-invoices.test.ts": {
    "passed": 2,
@@ -476,11 +522,13 @@
   },
   "tests/finance.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/growth-operations.e2e.ts": {
    "passed": 2,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/growth-operations.test.ts": {
    "passed": 4,
@@ -496,7 +544,8 @@
   },
   "tests/improvement-milestones.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/improvement-milestones.test.ts": {
    "passed": 1,
@@ -512,7 +561,8 @@
   },
   "tests/industry.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/innovation-graphs.test.ts": {
    "passed": 5,
@@ -520,7 +570,8 @@
   },
   "tests/innovation-lab.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/innovation-learning.test.ts": {
    "passed": 1,
@@ -532,7 +583,8 @@
   },
   "tests/install.e2e.ts": {
    "passed": 2,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/install.test.ts": {
    "passed": 1,
@@ -540,7 +592,8 @@
   },
   "tests/institution-profile.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/institution-profile.test.ts": {
    "passed": 1,
@@ -556,7 +609,8 @@
   },
   "tests/lab-batches.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/lab-batches.test.ts": {
    "passed": 1,
@@ -564,7 +618,8 @@
   },
   "tests/lab-library-desk.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/lab-library-desk.test.ts": {
    "passed": 2,
@@ -572,15 +627,18 @@
   },
   "tests/layout-sweep.e2e.ts": {
    "passed": 4,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/leadership.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/learning-credentials.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/learning-credentials.test.ts": {
    "passed": 1,
@@ -592,7 +650,8 @@
   },
   "tests/learning-records.e2e.ts": {
    "passed": 2,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/learning-records.test.ts": {
    "passed": 5,
@@ -604,11 +663,13 @@
   },
   "tests/learning-tools.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/learning.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/learning.test.ts": {
    "passed": 1,
@@ -616,7 +677,8 @@
   },
   "tests/letters-preferences.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/letters-preferences.test.ts": {
    "passed": 4,
@@ -624,7 +686,8 @@
   },
   "tests/library-holds.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/library-holds.test.ts": {
    "passed": 2,
@@ -636,7 +699,8 @@
   },
   "tests/listing-terms.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/listing-terms.test.ts": {
    "passed": 1,
@@ -644,7 +708,8 @@
   },
   "tests/meetings-portfolio.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/meetings-portfolio.test.ts": {
    "passed": 4,
@@ -652,7 +717,8 @@
   },
   "tests/mentor-discovery.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/mentor-discovery.test.ts": {
    "passed": 1,
@@ -660,7 +726,8 @@
   },
   "tests/name-corrections.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/name-corrections.test.ts": {
    "passed": 1,
@@ -672,7 +739,8 @@
   },
   "tests/office-export.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/office-export.test.ts": {
    "passed": 1,
@@ -680,7 +748,8 @@
   },
   "tests/operations.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/operations.test.ts": {
    "passed": 4,
@@ -688,7 +757,8 @@
   },
   "tests/opportunities.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/opportunities.test.ts": {
    "passed": 2,
@@ -696,7 +766,8 @@
   },
   "tests/outcome-corrective-actions.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/outcome-corrective-actions.test.ts": {
    "passed": 1,
@@ -704,7 +775,8 @@
   },
   "tests/outcomes.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/outcomes.test.ts": {
    "passed": 3,
@@ -712,7 +784,8 @@
   },
   "tests/partnerships.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/partnerships.test.ts": {
    "passed": 1,
@@ -720,7 +793,8 @@
   },
   "tests/passport.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/passport.test.ts": {
    "passed": 2,
@@ -728,7 +802,8 @@
   },
   "tests/pilot-access.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/pilot-access.test.ts": {
    "passed": 5,
@@ -736,7 +811,8 @@
   },
   "tests/pilot-foundation.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/pilot-foundation.test.ts": {
    "passed": 2,
@@ -748,11 +824,13 @@
   },
   "tests/pilot-mobile.e2e.ts": {
    "passed": 2,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/placement-employers.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/placement-employers.test.ts": {
    "passed": 1,
@@ -760,11 +838,13 @@
   },
   "tests/plain-language.e2e.ts": {
    "passed": 5,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/policies-cases.e2e.ts": {
    "passed": 2,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/policies-cases.test.ts": {
    "passed": 6,
@@ -772,11 +852,13 @@
   },
   "tests/prepared-messages.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/procurement.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/procurement.test.ts": {
    "passed": 1,
@@ -784,7 +866,8 @@
   },
   "tests/publications.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/publications.test.ts": {
    "passed": 2,
@@ -796,7 +879,8 @@
   },
   "tests/question-outcomes.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/question-outcomes.test.ts": {
    "passed": 1,
@@ -804,7 +888,8 @@
   },
   "tests/quizzes.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/quizzes.test.ts": {
    "passed": 1,
@@ -816,7 +901,8 @@
   },
   "tests/release.e2e.ts": {
    "passed": 12,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/render-pilot.test.ts": {
    "passed": 3,
@@ -824,7 +910,8 @@
   },
   "tests/research-admin.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/research-admin.test.ts": {
    "passed": 1,
@@ -832,7 +919,8 @@
   },
   "tests/research-calls.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/research-calls.test.ts": {
    "passed": 1,
@@ -840,7 +928,8 @@
   },
   "tests/research-grants.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/research-grants.test.ts": {
    "passed": 1,
@@ -848,7 +937,8 @@
   },
   "tests/research-openings.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/research-openings.test.ts": {
    "passed": 1,
@@ -856,7 +946,8 @@
   },
   "tests/research-records.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/research-records.test.ts": {
    "passed": 5,
@@ -864,7 +955,8 @@
   },
   "tests/research-teams.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/research-teams.test.ts": {
    "passed": 1,
@@ -872,7 +964,8 @@
   },
   "tests/resource-booking.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/resource-booking.test.ts": {
    "passed": 1,
@@ -884,7 +977,8 @@
   },
   "tests/rubrics.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/rubrics.test.ts": {
    "passed": 2,
@@ -892,7 +986,8 @@
   },
   "tests/scholarships.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/scholarships.test.ts": {
    "passed": 2,
@@ -904,7 +999,8 @@
   },
   "tests/search.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/search.test.ts": {
    "passed": 3,
@@ -920,11 +1016,13 @@
   },
   "tests/shared-controls.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/sports-travel.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/sports-travel.test.ts": {
    "passed": 1,
@@ -932,7 +1030,8 @@
   },
   "tests/sports.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/sports.test.ts": {
    "passed": 4,
@@ -940,7 +1039,8 @@
   },
   "tests/student-admission.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/student-admission.test.ts": {
    "passed": 4,
@@ -948,11 +1048,13 @@
   },
   "tests/student-import.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/student-records.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/student-records.test.ts": {
    "passed": 1,
@@ -964,7 +1066,8 @@
   },
   "tests/training-coordination.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/training-coordination.test.ts": {
    "passed": 1,
@@ -973,7 +1076,8 @@
   "tests/transport-boarding.e2e.ts": {
    "passed": 1,
    "failed": 0,
-   "skipped": 1
+   "skipped": 1,
+   "carried_from": "247c341"
   },
   "tests/transport-boarding.test.ts": {
    "passed": 1,
@@ -981,7 +1085,8 @@
   },
   "tests/transport-catalog.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/transport-catalog.test.ts": {
    "passed": 2,
@@ -1002,7 +1107,8 @@
   "tests/transport-driver.e2e.ts": {
    "passed": 1,
    "failed": 0,
-   "skipped": 1
+   "skipped": 1,
+   "carried_from": "247c341"
   },
   "tests/transport-eta.test.ts": {
    "passed": 3,
@@ -1011,7 +1117,8 @@
   "tests/transport-iphone.e2e.ts": {
    "passed": 0,
    "failed": 0,
-   "skipped": 1
+   "skipped": 1,
+   "carried_from": "247c341"
   },
   "tests/transport-parked.test.ts": {
    "passed": 1,
@@ -1021,21 +1128,23 @@
    "passed": 2,
    "failed": 0
   },
-  "tests/tutor.spec.ts": {
-   "passed": 1,
-   "failed": 0
-  },
   "tests/ventures.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/ventures.test.ts": {
    "passed": 2,
    "failed": 0
   },
+  "tests/volunteering.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
   "tests/work-closing.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/work-closing.test.ts": {
    "passed": 5,
@@ -1043,7 +1152,8 @@
   },
   "tests/worker-schedules.e2e.ts": {
    "passed": 1,
-   "failed": 0
+   "failed": 0,
+   "carried_from": "247c341"
   },
   "tests/worker-schedules.test.ts": {
    "passed": 3,
