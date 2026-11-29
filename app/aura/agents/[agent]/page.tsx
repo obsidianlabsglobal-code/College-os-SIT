@@ -35,7 +35,7 @@ export default async function AgentPage({ params, searchParams }: { params: Prom
   const [options, run, history] = await Promise.all([agent.options?.(current) ?? {}, search.run ? agentRun(current, search.run) : null, agentRuns(current, agent.id, 5)]);
   const context = { institution: current.institution, role: current.role };
   const input = (run?.input ?? {}) as Record<string, unknown>;
-  return <Chrome user={user} current={current} section="/aura">
+  return <Chrome user={user} current={current} section={current.role === "student" || current.role === "faculty" ? "/aura" : "/aura/agents"}>
     <PageHeader title={agent.label} parent={{ href: `/aura/agents?${query}`, label: "AURA agents" }} context={agent.purpose} />
     <section className="panel stack" aria-labelledby="agent-form">
       <h2 id="agent-form">{agent.fields.length ? "What should it look at" : "Run this agent"}</h2>

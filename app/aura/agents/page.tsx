@@ -13,7 +13,7 @@ export default async function Agents({ searchParams }: { searchParams: Promise<R
   const query = workspaceQuery(current);
   const agents = catalogFor(current.role);
   const groups = [...new Set(agents.map(agent => agent.area))];
-  return <Chrome user={user} current={current} section="/aura">
+  return <Chrome user={user} current={current} section={current.role === "student" || current.role === "faculty" ? "/aura" : "/aura/agents"}>
     <PageHeader title="AURA agents" parent={current.role === "student" || current.role === "faculty" ? { href: `/aura?${query}`, label: "AURA" } : undefined}
       context="Each agent reads only records you can already open, shows where every line came from, and saves nothing until you confirm." />
     {!agents.length && <section className="panel"><p>No AURA agents are available in this workspace.</p></section>}
