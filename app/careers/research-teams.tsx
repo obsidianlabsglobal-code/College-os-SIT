@@ -58,6 +58,7 @@ export async function StudentResearchTeams({actor,selected}: {actor:Scope;select
     </div>}
     {teams.length ? <ul className="items">{teams.slice(0,12).map(team=><li key={team.project_id}>
       <h3>{team.title}</h3><TeamDetails team={team}/>
+      {team.joined && <p><Link href={`/research/${team.project_id}?${workspaceQuery(actor)}`}>Open the project workspace for {team.title}</Link></p>}
       {team.joined ? <TeamAction actor={actor} project={team.project_id} operation="leave" label="Leave team"/>
         : !team.closed && team.size<team.capacity && <TeamAction actor={actor} project={team.project_id} operation="join" label="Join team"/>}
     </li>)}</ul> : <p>{page===1 ? "No research teams are available yet." : "No research teams on this page."}</p>}

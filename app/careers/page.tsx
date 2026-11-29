@@ -7,6 +7,10 @@ import { Credentials } from "./credentials";
 import { SkillGoals } from "./skill-goals";
 import { ResearchOpenings } from "./research-openings";
 import { StudentResearchTeams } from "./research-teams";
+import Link from "next/link";
+import { OfficeChallenges, StudentChallenges } from "./industry-challenges";
+import { OfficeAlumni, StudentAlumni } from "./alumni";
+import { OfficeCollaborations, StudentCollaborations } from "./industry-collaboration";
 import { notFound } from "next/navigation";
 import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
@@ -26,11 +30,15 @@ export default async function Careers({ searchParams }: { searchParams: Promise<
     <PageHeader title="Careers" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }}
       context={current.role === "student" ? "Track listings you saved from Opportunities. For outside listings, apply at the official source; placement drives are decided by the office."
         : "Placement-drive applicants and recorded outcomes. Only offers the office records are counted."} />
+    <p><Link href={`/ventures?${workspaceQuery(current)}`}>{current.role === "student" ? "Startup ideas, incubation and invention disclosures" : "Incubation cell and invention disclosures"}</Link></p>
 
     {current.role === "student" && <SkillGoals actor={current} selected={params.pathway} />}
     {(current.role === "student" || current.role === "admin") && <Credentials actor={current} />}
     {current.role === "student" && <ResearchOpenings actor={current} selected={params.researchPage} query={params.researchQuery} /> }
     {current.role === "student" && <StudentResearchTeams actor={current} selected={params.teamPage}/>}
+    {current.role === "student" && <StudentChallenges actor={current}/>}
+    {current.role === "student" && <StudentAlumni actor={current}/>}
+    {current.role === "student" && <StudentCollaborations actor={current}/>}
     {current.role === "student" && <section className="panel stack" aria-labelledby="apps-title">
       <h2 id="apps-title">My applications</h2>
       {mine.length ? <ul className="items">{mine.map(a => <li key={a.listing_id}><article aria-label={a.title} className="stack">
@@ -79,5 +87,8 @@ export default async function Careers({ searchParams }: { searchParams: Promise<
       {outcomes.length ? <table className="standings"><thead><tr><th scope="col">Department</th><th scope="col">Applied</th><th scope="col">Offers</th></tr></thead>
         <tbody>{outcomes.map(o => <tr key={o.department}><th scope="row">{o.department}</th><td>{o.applicants}</td><td>{o.students_offered}</td></tr>)}</tbody></table> : <p>No placement applications yet.</p>}
     </section>}
+    {current.role === "admin" && <OfficeChallenges actor={current}/>}
+    {current.role === "admin" && <OfficeAlumni actor={current}/>}
+    {(current.role === "admin" || current.role === "principal") && <OfficeCollaborations actor={current}/>}
   </Chrome>;
 }

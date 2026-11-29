@@ -1276,6 +1276,7 @@ Claimed by aura-a: AGHD-001, AGHD-002, AGHD-003, AGHD-004, AGHD-005, AGHD-006, A
 - **Not run here:** Chromium. This sandbox blocks browser downloads (Krishna approved installing; the environment's download host is disabled). `tests/aura-agents.e2e.ts` opens and runs every catalog agent for student, faculty and HOD at 390 px and 1366x768 and confirms one service request end to end; it carries no covers line until a recorded Chromium run passes. Screenshots go to docs/evidence/aura-catalog-2026-11-29/.
 - **Pre-existing:** tests/transport-parked.test.ts fails unless the database URLs are exported (it does not load scripts/environment); it passes in CI order with them exported.
 - Request to integration: test-merge claude/aura-catalog-a-8qzyw1 at 6f80ef2 (code as tested at 513f839; 6f80ef2 adds docs only) and run the Chromium phase including tests/aura-agents.e2e.ts. aura-b (claude/aura-catalog-b) will add its leadership/office/community/campus agents to `lib/aura/catalog/index.ts` on top of this runtime.
+- **GitHub CI at e1eca74 (Chromium):** tests/aura-agents.e2e.ts failed: after "Check now" no result appeared. Cause: the run action passed React's hidden `$ACTION_*` form inputs into the agents' strict inputs, which rejected them. Fixed: only an agent's declared fields are passed. A required choice with no options now shows "Nothing to choose yet" and keeps the button off instead of failing. Locally (no browser), all 35 agents with seed data ran through runAgent and their result pages rendered (HTTP 200, Result shown) on the production build; application preparation has no open listing in the seed. academic-day.e2e.ts (16 px overflow at 320 px) fails on the audit base too.
 
 
 ## 2026-11-29 — aura-b: AURA catalog agents for leadership, administration, community and campus operations
@@ -1348,3 +1349,30 @@ Claimed by codex: CR-020 (configure lab safety induction and check validity at r
 - Codex verified CR-013, CR-014, CR-015 and CR-020 from source `23d269b` with migrations 141–143. Fresh DB passed migrate twice, seed, lint, typecheck, build, 220 database/unit, 95 Chromium including transport, 11 configured skips, and tutor 1. [Evidence](evidence/career-preparation-20261129/README.md).
 
 Request to integration: test-merge codex/careers-learning at c7cdfc2613e84d21c2b5285af6135f7feb125639
+## 2026-11-29 — aura-b: careers, research and personal learning rows
+
+Rows Codex claimed or pushed today on codex/careers-learning (CR-003, 004, 007–012, 028–030) and PL-006 are left to Codex. Migrations 210–229. Same branch as the catalog agents (claude/aura-catalog-b-isn9ws), stacked on them.
+Claimed by aura-b: CR-021, CR-022, CR-023, CR-024, CR-025, CR-026, CR-027, CR-034, CR-035, CR-036, CR-037
+Claimed by aura-b: PL-001, PL-002, PL-003, PL-009, PL-010, PL-012, PL-013, PL-016
+- aura-b: merged aura-a 9b17569 (agents receive only declared form fields; empty required choices disable Prepare). Fresh local PostgreSQL in CI order at 16b45cb: migrate ×2 + seed, lint, typecheck and build passed; 304/304 PostgreSQL and unit tests.
+
+### Batch 1: industry, alumni, startup ideas, incubation, invention disclosures
+
+- **Rows to Tested:** CR-021 industry challenges, CR-026 alumni collaboration, CR-027 industry collaboration (db/210–212, app/careers), CR-022 startup ideas, CR-023 incubation, CR-035 invention disclosures (db/214–216, app/ventures).
+- **Who decides:** the placement office publishes challenge briefs and manages alumni and industry partner records (no outside accounts, nothing sent outside NEXUS); the office or principal acts as the incubation cell; the principal reviews invention disclosures and every reviewer read is audited. Students' ideas and disclosures stay private to them until they submit.
+- **Observed:** fresh local PostgreSQL in CI order at e45fafe: migrate ×2 + seed, lint, typecheck and build passed; 310/310 PostgreSQL and unit tests.
+- **Not run:** Chromium (download blocked here). tests/ventures.e2e.ts and tests/industry.e2e.ts are written without `// covers:` and have not run; browser entries in docs/evidence/test-run.json are carried and marked.
+Request to integration: test-merge claude/aura-catalog-b-isn9ws at its head and run the Chromium phases, including tests/ventures.e2e.ts, tests/industry.e2e.ts, plain-language.e2e.ts and layout-sweep.e2e.ts (new pages /ventures and new careers sections).
+
+### Batch 2: research records, grants, learning tools, course tutor, credential checks
+
+- **Rows to Tested:** CR-024 research milestones, CR-036 research data, CR-037 publications (db/218–220, app/research/[id]), CR-034 research grants (db/221, app/growth), CR-025 credential verification (db/228, app/certificates/verification), PL-009 concept maps (db/222), PL-012 learning suggestions (db/224), PL-013 learning recovery (db/225).
+- **Partially implemented, honestly:**
+  - PL-001 course questions and PL-002 explanations (db/226): cited passages from materials the asker can open now, and teacher-written explanations, work without a model; written answers need an approved model and are tested with a fixture model only.
+  - PL-003 guided questions (db/227): Tested with a qualifier, because key points are checked by phrase matching, not meaning.
+  - PL-010 knowledge hub (db/223): Tested with a qualifier; the prior prototype was not evaluated.
+  - PL-016 agent studio: a read-only view for the office and principal. A per-college switch needs an enforced check in lib/aura/catalog/runtime.ts (runAgent/catalogFor); not built.
+- **Who decides:** supervising teachers sign off research milestones; the office records grant decisions from funders and credential-check outcomes ("authentic" is refused while any check is flagged); certificate fingerprints are written by a database trigger at issue and the app role can only read them.
+- **Observed:** fresh local PostgreSQL in CI order at f409744: migrate ×2 + seed, lint, typecheck and build passed; 335/335 PostgreSQL and unit tests. Migration 229 unused.
+- **Not run:** Chromium (download blocked here). tests/research-records.e2e.ts, tests/research-grants.e2e.ts, tests/learning-tools.e2e.ts, tests/course-tutor.e2e.ts and tests/credential-verification.e2e.ts are written without `// covers:` and have not run; the new pages /research/[id], /learning/concepts, /learning/hub, /learning/suggestions, /learning/recovery, /aura/tutor, /aura/studio and /certificates/verification have only been typechecked, linted and built.
+Request to integration: test-merge claude/aura-catalog-b-isn9ws at its head and run the Chromium phases, including the five e2e files above, plain-language.e2e.ts and layout-sweep.e2e.ts.

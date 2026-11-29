@@ -9,6 +9,12 @@ import type { Scope } from "./scope";
 // outcomes, and an outcome summary that counts only office-recorded placement offers.
 const unavailable = () => new WorkflowError("This action is unavailable.");
 
+/** A current student, and for a department listing a current course in that department. */
+export const eligible = (listing: string, student: string) => `(EXISTS (SELECT 1 FROM membership em WHERE em.institution_id=${listing}.institution_id
+    AND em.account_id=${student} AND em.role='student' AND em.ended_at IS NULL)
+  AND (${listing}.department_id IS NULL OR EXISTS (SELECT 1 FROM roster er JOIN offering eo ON (eo.institution_id,eo.id)=(er.institution_id,er.offering_id)
+    JOIN course ec ON (ec.institution_id,ec.id)=(eo.institution_id,eo.course_id)
+    WHERE er.institution_id=${listing}.institution_id AND er.account_id=${student} AND er.role='student' AND er.ended_at IS NULL AND ec.department_id=${listing}.department_id)))`;
 const open = `l.withdrawn_at IS NULL AND l.deadline >= (now() AT TIME ZONE i.timezone)::date`;
 
 export type Application = { listing_id: string; title: string; kind: string; sponsor: string; deadline: string; state: string; statement: string;
