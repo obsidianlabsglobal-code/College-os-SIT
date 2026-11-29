@@ -60,8 +60,12 @@ test("a teacher waits for a borrowed book, and the borrower can renew once nobod
     await signIn(page, "student");
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(at("student", tag));
-    await page.getByRole("article", { name: `Machines ${tag} · Asha Sen` }).getByRole("button", { name: "Renew for 14 days" }).click();
-    await expect(page.getByRole("region", { name: "My loans" }).getByRole("status")).toHaveText("Loan renewed for 14 days.");
+    const renewing = page.getByRole("article", { name: `Machines ${tag} · Asha Sen` });
+    const due = await renewing.getByText(/^Due /).textContent();
+    await renewing.getByRole("button", { name: "Renew for 14 days" }).click();
+    // A loan renews once, so the button (and its form's message) goes away and the new due date is the confirmation.
+    await expect(renewing.getByRole("button", { name: "Renew for 14 days" })).toHaveCount(0);
+    await expect(renewing.getByText(/^Due /)).not.toHaveText(due!);
     await page.getByRole("region", { name: "My loans" }).screenshot({ path: info.outputPath("library-renew-390.png") });
   } finally {
     await db.query("DELETE FROM library_hold WHERE institution_id=$1 AND book_id=$2", [f.institution, book]);

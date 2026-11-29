@@ -472,10 +472,11 @@ test("AURA event planning confirms a private persisted draft", async ({ page }) 
     await page.getByLabel("Capacity",{ exact:true }).fill("80");
     await page.getByLabel("Requirements and event plan").fill("Reserve tables and check safety equipment.");
     await page.getByRole("button",{ name:"Review event plan" }).click();
-    await expect(page.getByText("Awaiting your confirmation",{ exact:true })).toBeVisible();
-    expect((await connection.query("SELECT 1 FROM club_event WHERE institution_id=$1 AND club_id=$2",[fixtures.institution,club])).rowCount).toBe(0);
-    await page.getByRole("button",{ name:"Confirm and save event draft" }).click();
+    // Other open previews can be listed on the same page, so act on this plan's card only.
     const plan=page.getByRole("article").filter({has:page.getByRole("heading",{name:title,exact:true})}).first();
+    await expect(plan.getByText("Awaiting your confirmation",{ exact:true })).toBeVisible();
+    expect((await connection.query("SELECT 1 FROM club_event WHERE institution_id=$1 AND club_id=$2",[fixtures.institution,club])).rowCount).toBe(0);
+    await plan.getByRole("button",{ name:"Confirm and save event draft" }).click();
     const link=plan.getByRole("link",{ name:"Open saved event draft",exact:true });
     await expect(link).toBeVisible();
     await link.click();

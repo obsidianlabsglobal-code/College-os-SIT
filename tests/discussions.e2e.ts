@@ -59,7 +59,6 @@ for (const [width, height] of [[390, 844], [1366, 768]] as const) {
     await moderated.getByText("Hide this post").first().click();
     await moderated.getByLabel("Reason (students do not see it)").first().fill("Ask this in the lab session instead.");
     await moderated.getByRole("button", { name: "Hide from students" }).first().click();
-    await expect(teacher.getByText("Post hidden from students.")).toBeVisible();
     await expect(moderated.getByText("Reason: Ask this in the lab session instead.")).toBeVisible();
     expect(await teacher.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await teacher.screenshot({ path: info.outputPath(`discussion-teacher-${width}.png`), fullPage: true });

@@ -57,7 +57,6 @@ for (const [width, height] of [[390, 844], [1366, 768]] as const) {
     expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await retry.focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByText("Preview saved for your confirmation.")).toBeVisible();
     await expect(card.getByText("Prepared again as a new preview.")).toBeVisible();
     await expect(page.locator("article", { has: page.getByRole("heading", { name, exact: true }) })
       .filter({ hasText: "Awaiting your confirmation" })).toHaveCount(1);

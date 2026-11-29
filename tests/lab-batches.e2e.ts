@@ -32,7 +32,7 @@ test("the office creates a lab batch, places a student and schedules a batch cla
     await section.getByRole("button", { name: "Add batch" }).click();
     await expect(section).toContainText(`${batch}: 0 students`);
     await section.getByLabel("Student").selectOption({ label: "Asha Sen · No batch" });
-    await section.getByLabel("Batch", { exact: true }).selectOption({ label: batch });
+    await section.getByRole("combobox", { name: /^Batch/ }).selectOption({ label: batch });
     await section.getByRole("button", { name: "Place student" }).click();
     await expect(section).toContainText(`${batch}: 1 student`);
     for (const [width, height] of [[390, 844], [1366, 768]]) {

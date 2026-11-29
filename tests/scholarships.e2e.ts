@@ -41,7 +41,7 @@ test("the office posts a scheme, a student applies, the office routes it and the
     await signIn(page, "student");
     await page.goto(at("student"));
     const scheme = page.getByRole("article", { name });
-    await scheme.getByText("Apply").click();
+    await scheme.getByText("Apply", { exact: true }).click();
     await scheme.getByLabel("Why you are applying").fill("First in my class last semester.");
     await scheme.getByRole("button", { name: "Send application" }).click();
     await expect(scheme).toContainText("You have applied.");

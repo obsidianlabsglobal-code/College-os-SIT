@@ -27,7 +27,7 @@ test("the department head cites a verified record and the principal approves it 
     await page.goto(`/accreditation?institution=${f.institution}&role=hod`);
     await page.getByLabel("Criterion").fill(criterion);
     await page.getByLabel("What this record shows").fill("Faculty trained in electric drives");
-    await page.getByLabel("Record").selectOption({ label: `Verified development record · Riya Rao · ${title} · ${(await db.query("SELECT name FROM department WHERE id=$1", [f.department])).rows[0].name}` });
+    await page.getByRole("combobox", { name: "Record" }).selectOption({ label: `Verified development record · Riya Rao · ${title} · ${(await db.query("SELECT name FROM department WHERE id=$1", [f.department])).rows[0].name}` });
     await page.getByRole("button", { name: "Submit evidence" }).click();
     await expect(page.getByRole("heading", { name: criterion })).toBeVisible();
 

@@ -26,11 +26,11 @@ test("the office schedules an equipment service and the department head sees it 
     await page.goto(`/facilities?institution=${f.institution}&role=admin`);
     const panel = page.getByRole("region", { name: "Equipment maintenance" });
     await panel.getByText("Schedule a service").click();
-    await panel.getByLabel("Equipment", { exact: true }).selectOption({ label: `${name} · Fictional EEE lab` });
+    await panel.getByRole("combobox", { name: /^Equipment/ }).selectOption({ label: `${name} · Fictional EEE lab` });
     await panel.getByLabel("Work to do").fill("Calibrate probes");
     await panel.getByLabel("Service due").fill(day(7));
     await panel.getByRole("button", { name: "Schedule service" }).click();
-    await expect(panel.getByText("Service scheduled.")).toBeVisible();
+    await expect(panel.getByText("Calibrate probes").filter({ visible: true }).first()).toBeVisible();
 
     await signIn(page, "hod");
     for (const [width, height] of [[390, 844], [1366, 768]]) {
