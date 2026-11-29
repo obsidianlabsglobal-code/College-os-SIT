@@ -54,8 +54,16 @@ for (const role of ["student", "faculty", "hod"] as const) {
           else if (field.kind === "number") await control.fill("1");
           else await control.fill("Fictional test topic");
         }
-        await page.getByRole("button", { name: agent.commit ? "Prepare" : "Check now" }).click();
-        await expect(page.getByRole("heading", { name: "Result", exact: true }), `${agent.id} shows a result`).toBeVisible();
+        const run = page.getByRole("button", { name: agent.commit ? "Prepare" : "Check now" });
+        if (await page.getByRole("note").filter({ hasText: "Nothing to choose yet" }).count()) {
+          // A required choice has no options in the fictional seed; the page says so and keeps the button off.
+          await expect(run).toBeDisabled();
+          await noOverflow(page, 390);
+          continue;
+        }
+        await run.click();
+        await expect(page.getByRole("heading", { name: "Result", exact: true }).or(page.getByRole("alert")), `${agent.id} answers`).toBeVisible();
+        expect(await page.getByRole("alert").allTextContents(), `${agent.id} shows no error`).toEqual([]);
         await expect(page.getByText(agent.mode === "model" ? /No AI model used|AI model call/ : "No AI model used")).toBeVisible();
         await noOverflow(page, 390);
         await page.screenshot({ path: `${evidence}/${agent.id}-390.png`, fullPage: true });
@@ -78,7 +86,8 @@ test("a student confirms a prepared service request and can open it", async ({ b
     await page.getByLabel("What is it about").selectOption("records");
     await page.getByLabel("Describe what you need").fill(marker);
     await page.getByRole("button", { name: "Prepare" }).click();
-    await expect(page.getByText("Waiting for your confirmation")).toBeVisible();
+    await expect(page.getByText("Waiting for your confirmation").or(page.getByRole("alert"))).toBeVisible();
+    expect(await page.getByRole("alert").allTextContents()).toEqual([]);
     const draft = page.getByLabel("Request");
     await expect(draft).toHaveValue(`Academic records: ${marker}`);
     await draft.fill(`Academic records: ${marker}, sealed`);
