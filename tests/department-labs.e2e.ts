@@ -36,7 +36,7 @@ test("an HOD requests a department lab for a section and sees the office's appro
     await page.goto(at("hod", "/"));
     await page.getByRole("link", { name: "Department laboratories" }).click();
     await page.getByLabel("From").fill(date(3));
-    await page.getByLabel("Show", { exact: true }).selectOption("week");
+    await page.getByRole("combobox", { name: "Show", exact: true }).selectOption("week");
     await page.getByRole("button", { name: "Show availability" }).click();
     await expect(page.getByRole("group", { name: `Signals lab ${tag}` }).getByText("Free 8:00", { exact: false }).first()).toBeVisible();
     const form = page.getByRole("region", { name: "Request a lab allocation" });

@@ -46,7 +46,7 @@ test("the office publishes a service activity, a student logs hours, the coordin
     await publish.getByRole("button", { name: "Publish activity", exact: true }).click();
     await expect(publish.getByText("Activity published. Students can now find it.")).toBeVisible();
     await expect(office.getByRole("region", { name: "All service activities" }).getByText(title).first()).toBeVisible();
-    await noOverflow(office, "volunteering-office", info.outputPath);
+    await noOverflow(office, "volunteering-office", (name: string) => info.outputPath(name));
 
     // A student logs hours.
     const student = await (await browser.newContext()).newPage();
@@ -62,7 +62,7 @@ test("the office publishes a service activity, a student logs hours, the coordin
     await expect(card.getByText("Hours sent to the coordinator.")).toBeVisible();
     const mine = student.getByRole("region", { name: "My hours" });
     await expect(mine.getByText("Waiting for review").first()).toBeVisible();
-    await noOverflow(student, "volunteering-student", info.outputPath);
+    await noOverflow(student, "volunteering-student", (name: string) => info.outputPath(name));
 
     // The coordinator verifies them, on a laptop.
     const teacher = await (await browser.newContext()).newPage();
@@ -73,14 +73,14 @@ test("the office publishes a service activity, a student logs hours, the coordin
     await activity.locator("select[name=decision]").first().selectOption("verify");
     await activity.getByRole("button", { name: "Record review", exact: true }).first().click();
     await expect(activity.getByText("Verified", { exact: true }).first()).toBeVisible();
-    await noOverflow(teacher, "volunteering-coordinator", info.outputPath);
+    await noOverflow(teacher, "volunteering-coordinator", (name: string) => info.outputPath(name));
 
     // The verified hours are on the student's own profile.
     await student.goto(`/profile?institution=${f.institution}&role=student`);
     const service = student.getByRole("region", { name: "Verified volunteering" });
     await expect(service.getByText(`Volunteering: ${title}`)).toBeVisible();
     await expect(service.getByText(/2\.5 hours on .* verified by Riya Rao/)).toBeVisible();
-    await noOverflow(student, "volunteering-profile", info.outputPath);
+    await noOverflow(student, "volunteering-profile", (name: string) => info.outputPath(name));
   } finally {
     const { rows } = await db.query<{ id: string }>("SELECT id FROM service_activity WHERE institution_id=$1 AND title=$2", [f.institution, title]);
     const ids = rows.map(r => r.id);
