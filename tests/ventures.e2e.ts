@@ -102,7 +102,7 @@ test("founders record a private idea, apply for incubation, and an inventor file
     await save(cell, "Start review");
     await admin.reload();
     await cell.getByText("Record a decision").click();
-    await cell.getByLabel("Decision").selectOption("accepted");
+    await cell.locator("select[name=decision]").selectOption("accepted");
     await cell.getByLabel("Reason", { exact: true }).fill("Clear need and a tested prototype.");
     await save(cell, "Record decision", "Record");
     await admin.reload();
@@ -145,7 +145,7 @@ test("founders record a private idea, apply for incubation, and an inventor file
     await principal.reload();
     const review = principal.getByRole("region", { name: "Invention disclosures to review" }).getByRole("article", { name: invention });
     await review.getByText("Record assessment and decision").click();
-    await review.getByLabel("Decision").selectOption("protect");
+    await review.locator("select[name=decision]").selectOption("protect");
     await review.getByLabel("Assessment").fill("The tuning method appears novel.");
     await save(review, "Record decision", "Record");
     await student.reload();
