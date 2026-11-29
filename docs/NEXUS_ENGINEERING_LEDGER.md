@@ -1041,3 +1041,6 @@ Claimed by codex: CR-028 (private learning credential records with evidence and 
 Claimed by codex: CR-029 (filter eligible research openings and see the published mentor and room context).
 
 Claimed by codex: CR-030 (research-team invitations to opted-in students, with explicit acceptance and capacity checks).
+
+Claimed by codex: CR-003 (course discovery through the verified opportunity directory).
+Claimed by codex: CR-004 (manual NPTEL and SWAYAM verification through official provider links).
