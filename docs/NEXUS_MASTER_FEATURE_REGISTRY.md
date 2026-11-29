@@ -112,7 +112,7 @@ Students need a single route from discovery to action. From a student workspace 
 | SL-014 | Mentor and study groups | Request mentorship or join opt-in study groups. | Tested (opt-in study groups; mentorship is assigned by the office, not requested) | lib/student-life.ts, app/groups; tests/delegation-certificates.test.ts, tests/delegation-certificates.e2e.ts |
 | SL-015 | Support service discovery | Find approved accessibility and support services. | Tested | db/030, lib/support-services.ts, app/support; tests/letters-preferences.test.ts, tests/letters-preferences.e2e.ts |
 | SL-016 | Student representation | Raise and track representative issues under institution policy. | Tested (raise, support and office outcome; no elected representatives) | db/029, lib/cases.ts, app/cases; tests/meetings-portfolio.test.ts, tests/meetings-portfolio.e2e.ts |
-| SL-017 | Community discussions | Participate in scoped and moderated discussions. | Proposed | F |
+| SL-017 | Community discussions | Participate in scoped and moderated discussions. | Tested (course discussions on the active roster with teacher hiding and a kept reason; no club or campus-wide discussions, no reporting by students) | db/125, lib/discussions.ts, app/courses/[id]/discussion; tests/discussions.test.ts, tests/discussions.e2e.ts |
 
 ## Faculty Intelligence OS
 
