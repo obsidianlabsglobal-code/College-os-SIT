@@ -34,6 +34,7 @@ before(async () => {
   for (const [n, id] of rooms.entries()) await owner.query("INSERT INTO campus_resource (institution_id,id,name,kind,location,capacity) VALUES ($1,$2,$3,'room','Fictional exam block',60)", [i, id, `Exam hall ${id.slice(0, 6)} ${n}`]);
 });
 after(async () => {
+  await owner.query("DELETE FROM exam_registration WHERE institution_id=$1 AND sitting_id IN (SELECT id FROM exam_sitting WHERE institution_id=$1 AND room_id=ANY($2))", [i, rooms]);
   await owner.query("DELETE FROM exam_sitting WHERE institution_id=$1 AND room_id=ANY($2)", [i, rooms]);
   await owner.query("DELETE FROM class_session WHERE institution_id=$1 AND room_id=ANY($2)", [i, rooms]);
   await owner.query("DELETE FROM campus_resource WHERE institution_id=$1 AND id=ANY($2)", [i, rooms]);
