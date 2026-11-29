@@ -24,7 +24,7 @@ test("the office adds a campus and sets the academic year from a phone, and read
     await college.getByText("Add a campus").click();
     await college.getByLabel("Campus name").fill(name);
     await college.getByRole("button", { name: "Add campus" }).click();
-    await expect(college.getByText(name)).toBeVisible();
+    await expect(college.getByText(name, { exact: true })).toBeVisible();
     for (const [width, height] of [[390, 844], [1366, 768]]) {
       await page.setViewportSize({ width, height });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
