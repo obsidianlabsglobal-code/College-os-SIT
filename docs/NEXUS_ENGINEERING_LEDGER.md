@@ -1454,6 +1454,39 @@ Request to integration: this tested merge is pushed to claude/aura-catalog-b-isn
 - tests/campus-operations.test.ts: codex's lab-induction test now has the supervising teacher endorse before the office approves (OP-014); induction checks unchanged.
 - No migration already on audit is edited; db/180 unchanged.
 - Matrix (498 rows): 245 functionally tested, 146 partial, 88 missing, 6 implemented but unverified, 13 blocked.
+
+
+## 2026-11-29 — aura-b: administration and AURA platform rows
+
+Base: claude/aura-catalog-b-isn9ws at bcc96d3 (audit 544a8af plus the tested merge of the CI fix, aura-a and aura-b). Migrations 230–239 (220–228 are already used by aura-b's careers and learning rows). Rows claimed by cc (AD-008, AD-014, AD-015, AD-033, AI-002, AI-009, AI-012, AI-013, AI-016, AI-019, AI-020) and Dot's AD-034 are left alone.
+Claimed by aura-b: AD-013, AD-027, AD-028, AD-030
+Claimed by aura-b: AD-005, AD-016, AD-019, AD-025, AD-026
+Claimed by aura-b: AI-010, AI-011, AI-015, AI-017, AI-018, AI-005
+
+### Batch A: fees, finance office, research administration, employers (04253b6)
+- **Rows:** AD-013 fee reconciliation (db/230, /finance: office records fees, principal approves, the office imports a fictional fee-system file, flagged lines are applied or excluded with a reason, each student sees only their own status), AD-030 finance office (db/231: invoices with principal approval, payment reference and reconciliation; no money moves; Tested with the qualifier that there is no link to purchase requests because AD-015 procurement is not on this base), AD-027 research administration (read-only over grants, disclosure counts and milestones, each role reading what it already could), AD-028 employer records (db/232: office-only contacts, drives linked to employers, outcome counts per employer).
+- **Observed:** fresh local PostgreSQL in CI order at 04253b6: migrate ×2 + seed, lint, typecheck, build passed; 358/358.
+- **Not run:** Chromium. tests/finance.e2e.ts, tests/placement-employers.e2e.ts and tests/research-admin.e2e.ts have no `// covers:` and have not run.
+Request to integration: test-merge claude/aura-catalog-b-isn9ws at its head and run the Chromium phases including the three e2e files above.
+
+### Batch B and C, on audit b697117 (bd128c4)
+- **Merged** audit/nexus-engineering-audit at b697117 into claude/aura-catalog-b-isn9ws (42a334c). Conflicts resolved: lib/operations.ts (kept the lab-induction and endorsement checks and the lab-staff path: lab staff decide only their own lab's requests, never their own, after the same endorsement and induction checks), app/facilities/page.tsx (both sets of readers), app/chrome.tsx (finance, scholarships and procurement destinations), registry, matrix and test-run taken from audit and the aura-b rows re-applied, ledger both kept.
+- **AD-030** now links an invoice to an authorized purchase request (db/233): same college, authorized only, vendor and amount must match the chosen proposal, one live invoice per request; the principal sees the request and its authorization reason. Qualifier removed.
+- **Batch B (admin operations, db/234–236, db/239):** AD-016 approval rules (principal lends policy, scholarship or purchase decisions, an HOD lends course-plan decisions, for a period; each decision records its rule; expiry, revocation or the approver leaving stops it; a delegate never decides their own or one they routed), AD-019 library-desk and lab-staff duties, AD-025 fictional external catalogue import reviewed by the office, AD-026 lab staff through a bounded duty (no new role), AD-005 name corrections approved by a second office member or the principal (Tested with the qualifier that the shared sign-in account's name is not changed).
+- **Batch C (AURA platform, db/237–238):** AI-010 spend limits and provider statement reconciliation, AI-011 retrieval over approved policies, published notices and current course materials, AI-015 deterministic evaluation suite, AI-017 enrollment-letter assistant with a confirmed letter request, AI-018 assignment drafting saved unpublished after confirmation; each Tested with its stated limit (no approved model, billing feed or embedding model). AI-005 Partially implemented (needs approved model).
+- **Observed:** fresh local PostgreSQL in CI order at bd128c4: migrate ×2 + seed, lint, typecheck, build passed; 429/429.
+- **Matrix (498 rows) against audit b697117:** functionally tested 245 → 253 (AD-013, AD-016, AD-019, AD-025, AD-026, AD-027, AD-028, AD-030); AI-015 and AI-018 Missing → Partially implemented. Totals: 253 tested, 143 partial, 83 missing, 6 unverified, 13 blocked.
+- **Not run:** Chromium. New e2e files without `// covers:`: finance, placement-employers, research-admin, name-corrections, approval-rules, lab-library-desk, aura-platform.
+Request to integration: test-merge claude/aura-catalog-b-isn9ws at its head into audit/nexus-engineering-audit (it contains b697117) and run the Chromium phases including the e2e files above.
+
+## 2026-11-29 — aura-b: open-row lane on audit b697117
+- **Registry fix:** audit b697117's registry held 14 duplicate rows (CR-021–030, FC-021–024: an older Proposed or Designed copy beside the tested one), so the matrix counted 498 rows. The older copies are removed, keeping the most advanced row (for FC-021, the one that also covers shared opportunities). The matrix is back to 484 rows: 253 functionally tested, 142 partial, 70 missing, 6 unverified, 13 blocked. No status was raised.
+- **Open rows:** only SL-004 and SL-005 are missing or unverified with no claim; every other missing row is claimed (Dot: transport, clubverse, sports; aura-a: DH-026, DH-027; claude-builder-3: LE-006, LE-020, OP-017; codex: none open). SL-004 goes to aura-a, SL-005 here. Migration 290.
+Claimed by aura-b: SL-005
+- **Not taken, needs an outside service:** AGCM-003, PL-001, PL-002, AI-005 (approved AI model); AI-010 (provider billing feed); AD-002, AD-023 (email provider); AD-005 (changing the shared sign-in account's name needs an auth admin capability that is not installed).
+- **SL-005 done (Tested):** migration 290 (service_activity, service_contribution); lib/volunteering.ts; /volunteering for students, teachers and the office; "Verified volunteering" on the student profile. tests/volunteering.test.ts (`// covers: SL-005`) passes on a fresh database. tests/volunteering.e2e.ts is written but not run here (no Chromium).
+- **Observed run:** fresh database, migrate twice, seed, lint, typecheck, build, node tests: 430 test cases, 430 passing after taking claude-builder-3's 0bf6a45 (two clock-only tests that failed between Monday 00:00 and 08:00 IST; same change as on claude/project-thread-qroj9z, so it merges cleanly). Matrix: 484 rows, 254 functionally tested, 142 partial, 69 missing, 6 unverified, 13 blocked.
+Request to integration: merge claude/aura-catalog-b-isn9ws at its head and run the Chromium phases including tests/volunteering.e2e.ts.
 ## aura-a: ID and DH rows not yet functionally tested (2026-11-29, migrations 210-219)
 Claimed by aura-a: DH-018, DH-020, DH-021, DH-026, DH-027
 Claimed by aura-a (remaining scope only; cc's earlier parts untouched): ID-009 (temporary suspension and reinstatement), ID-010 (per-college retention periods), ID-015 (two-column queue and detail on laptop)

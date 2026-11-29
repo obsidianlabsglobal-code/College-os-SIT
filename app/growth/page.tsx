@@ -7,6 +7,7 @@ import { researchTeams } from "../../lib/research-teams";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { GrantApplications } from "./grants";
+import { ResearchAdministration } from "./research-admin";
 import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
@@ -139,5 +140,6 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
     {!["principal", "admin"].includes(current.role) && <ResearchCalls current={current} calls={calls} departments={headed}
       projects={projects.filter(p => p.lead_id === current.account && (p.state === "proposed" || p.state === "approved"))} />}
     <GrantApplications actor={current} departments={departments} />
+    <ResearchAdministration actor={current} />
   </Chrome>;
 }

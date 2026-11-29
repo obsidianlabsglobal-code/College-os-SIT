@@ -1,5 +1,6 @@
 import type { PoolClient } from "pg";
 import { z } from "zod";
+import { recordDelegatedDecision, ruleFor } from "./approval-rules";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Upload } from "./files";
@@ -149,20 +150,32 @@ export function submitPlan(scope: Scope, offering: string) {
 }
 
 const decisionInput = z.object({ offering: z.uuid(), decision: z.enum(["approve", "return"]), reason: text(500) });
+/** The department head decides; AD-016: so may a faculty member holding a live course-plan rule from a head of that
+ * department, for courses they do not teach, and the decision records the rule. */
 export function decidePlan(scope: Scope, raw: unknown) {
   const input = decisionInput.parse(raw);
-  if (scope.role !== "hod") throw unavailable();
+  if (scope.role !== "hod" && scope.role !== "faculty") throw unavailable();
   return transaction(async client => {
-    const { rowCount } = await client.query(`SELECT 1 FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
-      JOIN membership h ON h.institution_id=c.institution_id AND h.department_id=c.department_id AND h.account_id=$3 AND h.role='hod' AND h.ended_at IS NULL
-      WHERE o.institution_id=$1 AND o.id=$2 FOR SHARE OF h`, [scope.institution, input.offering, scope.account]);
-    if (!rowCount) throw unavailable();
+    let rule: string | null = null;
+    if (scope.role === "hod") {
+      const { rowCount } = await client.query(`SELECT 1 FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+        JOIN membership h ON h.institution_id=c.institution_id AND h.department_id=c.department_id AND h.account_id=$3 AND h.role='hod' AND h.ended_at IS NULL
+        WHERE o.institution_id=$1 AND o.id=$2 FOR SHARE OF h`, [scope.institution, input.offering, scope.account]);
+      if (!rowCount) throw unavailable();
+    } else {
+      const { rows: [course] } = await client.query<{ department_id: string; teaches: boolean }>(`SELECT c.department_id,
+          EXISTS (SELECT 1 FROM roster t WHERE t.institution_id=o.institution_id AND t.offering_id=o.id AND t.account_id=$3 AND t.role='faculty' AND t.ended_at IS NULL) AS teaches
+        FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) WHERE o.institution_id=$1 AND o.id=$2`,
+      [scope.institution, input.offering, scope.account]);
+      if (!course || course.teaches || !(rule = await ruleFor(client, scope, "course_plan", course.department_id))) throw unavailable();
+    }
     const { rows: [plan] } = await client.query<{ state: string; revision: number }>(
       "SELECT state,revision FROM course_plan WHERE institution_id=$1 AND offering_id=$2 FOR UPDATE", [scope.institution, input.offering]);
     if (plan?.state !== "submitted") throw new WorkflowError("This plan is not awaiting a decision.");
     await client.query(`UPDATE course_plan SET state=$3,decided_by=$4,decided_at=clock_timestamp(),decision_reason=$5,
       revision=revision+CASE WHEN $3='returned' THEN 1 ELSE 0 END WHERE institution_id=$1 AND offering_id=$2`,
     [scope.institution, input.offering, input.decision === "approve" ? "approved" : "returned", scope.account, input.reason]);
+    if (rule) await recordDelegatedDecision(client, scope, rule, input.offering, plan.revision, input.decision === "approve" ? "approved" : "returned", input.reason);
     await audit(client, scope, input.offering, "course_plan.decided", plan.revision);
   });
 }

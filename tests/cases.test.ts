@@ -42,19 +42,20 @@ const open = async (scope: Scope, input: Record<string, unknown>) => { const id 
 
 test("the worker writes one weekly digest per institution from the previous local week", async () => {
   await owner.query("DELETE FROM operations_digest");
-  // Digests are delivered from Monday 08:00 college time (lib/automation.ts); before that in a new week the worker writes nothing.
-  const { rows: [{ due }] } = await owner.query<{ due: boolean }>(`SELECT bool_and(now() AT TIME ZONE timezone >= date_trunc('week',now() AT TIME ZONE timezone) + interval '8 hours') AS due
-    FROM institution WHERE id = ANY($1)`, [[fixtures.institution, fixtures.otherInstitution]]);
-  if (!due) {
-    await promisify(execFile)(process.execPath, ["--import", "tsx", "scripts/worker.ts", "--once"], { env: { ...process.env, NEXUS_DB_ROLE: "worker" } });
-    assert.equal((await owner.query("SELECT 1 FROM operations_digest")).rowCount, 0, "nothing is delivered before Monday 08:00 college time");
-    return;
-  }
   const { stdout } = await promisify(execFile)(process.execPath, ["--import", "tsx", "scripts/worker.ts", "--once"], { env: { ...process.env, NEXUS_DB_ROLE: "worker" } });
   assert.ok(typeof stdout === "string");
   const { rows } = await owner.query<{ institution_id: string; period_start: string; resolved: number }>(
     "SELECT institution_id,to_char(period_start,'YYYY-MM-DD') AS period_start,(metrics->>'resolved')::int AS resolved FROM operations_digest ORDER BY 1");
-  assert.deepEqual(rows.map(r => r.institution_id), [fixtures.institution, fixtures.otherInstitution], "written by the least-privilege worker role");
+  // The digest for the previous week is written only after Monday 08:00 institution time, so between local Monday
+  // 00:00 and 08:00 the worker correctly writes nothing for the new week yet.
+  const { rows: due } = await owner.query<{ id: string }>(`SELECT id FROM institution
+    WHERE id=ANY($1) AND clock_timestamp() AT TIME ZONE timezone >= date_trunc('week',clock_timestamp() AT TIME ZONE timezone) + interval '8 hours' ORDER BY 1`,
+  [[fixtures.institution, fixtures.otherInstitution]]);
+  assert.deepEqual(rows.map(r => r.institution_id), due.map(r => r.id), "written by the least-privilege worker role, once the weekly boundary has passed");
+  if (!due.some(r => r.id === fixtures.institution)) {
+    assert.equal(await deliverDigests(), 0, "nothing is written before Monday 08:00 institution time");
+    return;
+  }
   const { rows: [expected] } = await owner.query<{ week: string; resolved: number }>(`SELECT to_char(w-7,'YYYY-MM-DD') AS week,
       (SELECT count(*)::int FROM service_request r WHERE r.institution_id=i.id AND r.status='resolved'
         AND r.closed_at>=(w-7)::timestamp AT TIME ZONE i.timezone AND r.closed_at<w::timestamp AT TIME ZONE i.timezone) AS resolved

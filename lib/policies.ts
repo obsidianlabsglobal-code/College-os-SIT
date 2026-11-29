@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { attendancePercentage, attendanceSummary } from "./academic-day";
 import { excusedAbsences } from "./attendance-exceptions";
+import { recordDelegatedDecision, ruleFor } from "./approval-rules";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
@@ -88,17 +89,23 @@ export function draftPolicy(scope: Scope, raw: unknown) {
 }
 
 const decideInput = z.object({ policy: z.uuid(), version: z.coerce.number().int().min(1), decision: z.enum(["approve", "reject"]), reason: z.string().trim().min(1).max(500) });
+/** The principal decides; AD-016: so may a department head or faculty member holding a live policy-decision rule from the
+ * principal, for versions they did not draft, and the decision records the rule. */
 export function decidePolicy(scope: Scope, raw: unknown) {
   const input = decideInput.parse(raw);
-  if (scope.role !== "principal") throw unavailable();
+  if (scope.role !== "principal" && scope.role !== "hod" && scope.role !== "faculty") throw unavailable();
   return transaction(async client => {
-    const { rowCount } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='principal' AND ended_at IS NULL FOR SHARE",
-      [scope.institution, scope.account]);
-    if (!rowCount) throw unavailable();
+    let rule: string | null = null;
+    if (scope.role === "principal") {
+      const { rowCount } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='principal' AND ended_at IS NULL FOR SHARE",
+        [scope.institution, scope.account]);
+      if (!rowCount) throw unavailable();
+    } else if (!(rule = await ruleFor(client, scope, "policy"))) throw unavailable();
     const { rowCount: changed } = await client.query(`UPDATE policy_version SET state=$4,decided_by=$5,decided_at=clock_timestamp(),decision_reason=$6
-      WHERE institution_id=$1 AND policy_id=$2 AND version=$3 AND state='draft'`,
-    [scope.institution, input.policy, input.version, input.decision === "approve" ? "approved" : "rejected", scope.account, input.reason]);
+      WHERE institution_id=$1 AND policy_id=$2 AND version=$3 AND state='draft' AND ($7::boolean OR drafted_by<>$5)`,
+    [scope.institution, input.policy, input.version, input.decision === "approve" ? "approved" : "rejected", scope.account, input.reason, rule === null]);
     if (!changed) throw new WorkflowError("This version is not awaiting a decision.");
+    if (rule) await recordDelegatedDecision(client, scope, rule, input.policy, input.version, input.decision === "approve" ? "approved" : "rejected", input.reason);
     await audit(client, scope, input.policy, input.decision === "approve" ? "policy.approved" : "policy.rejected", input.version);
   });
 }

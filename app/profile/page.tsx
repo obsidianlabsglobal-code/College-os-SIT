@@ -7,6 +7,7 @@ import { researchRecordAction } from "../actions/research-records";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { portfolio, portfolioCandidates, readProfile, verifiedContributions, type PortfolioListing } from "../../lib/student-life";
 import { studentRecord } from "../../lib/student-records";
+import { verifiedService } from "../../lib/volunteering";
 import Link from "next/link";
 import { PortfolioLinks } from "./portfolio-links";
 
@@ -19,6 +20,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   if (!own && !profile) notFound();
   const entries: PortfolioListing[] = own ? [...await portfolioCandidates(current), ...await verifiedContributions(current)] : (await portfolio(current, student)) ?? [];
   const record = own ? await studentRecord(current, current.account) : null;
+  const service = await verifiedService(current, student);
   const query = workspaceQuery(current);
   const portfolioUrl = (role: "student" | "faculty") =>
     `/profile?${new URLSearchParams({institution:current.institution,role,student:current.account})}#portfolio-title`;
@@ -36,6 +38,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
     </section>
     {record && <section className="panel stack" aria-labelledby="record-title">
       <h2 id="record-title">My college record</h2>
+      {record.name !== record.account_name && <p>Name on college records: <strong>{record.name}</strong> <span className="meta">(your sign-in name stays {record.account_name})</span></p>}
       <p>{record.email} · USN {record.usn ?? "not recorded"} · Semester {record.semester ?? "not recorded"} · Phone {record.phone ?? "not recorded"} · {record.sections.join(", ") || "no current section"}</p>
       <p className="meta">Only you and the college office see this. If something is wrong, <Link href={`/requests?${query}`}>ask the office to correct it</Link>.</p>
     </section>}
@@ -58,5 +61,11 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       </div></li>)}</ul> : <p>{own ? "No verified records yet." : "Nothing shared yet."}</p>}
       {own && <p className="meta"><Link href={`/passport?${query}`}>Share verified records outside the college with an achievement passport</Link></p>}
     </section>
+    {service && (own || service.entries.length > 0) && <section className="panel stack" aria-labelledby="service-title">
+      <h2 id="service-title">Verified volunteering</h2>
+      <p className="meta">{own ? "Hours a coordinator verified. Readers follow the visibility above." : "Service hours a coordinator verified."} Total: {service.hours} {service.hours === 1 ? "hour" : "hours"}.</p>
+      {service.entries.length ? <ul className="items">{service.entries.map(e => <li key={e.source_id}><strong>{e.title}</strong> · {e.detail}</li>)}</ul>
+        : <p>No verified hours yet. <Link href={`/volunteering?${query}`}>Find a service activity</Link></p>}
+    </section>}
   </Chrome>;
 }

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
@@ -20,6 +21,7 @@ export default async function Policies({ searchParams }: { searchParams: Promise
   return <Chrome user={user} current={current} section="/policies">
     <PageHeader title="Policies and services" parent={{ href: `/?${query}`, label: "Workspace" }}
       context="Approved institutional policies and office services. Each shows the version in force and when it was approved." />
+    {["principal", "hod", "faculty", "admin"].includes(current.role) && <p><Link href={`/approvals/delegated?${query}`}>Delegated approvals</Link></p>}
     {current.role === "principal" && drafts.length > 0 && <section className="panel stack" aria-labelledby="decide-title">
       <h2 id="decide-title">Awaiting your approval</h2>
       {drafts.map(d => <article key={`${d.policy_id}:${d.version}`} aria-label={`${d.title} version ${d.version}`} className="stack">

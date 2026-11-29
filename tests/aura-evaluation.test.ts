@@ -7,7 +7,7 @@ import { savePlan } from "../lib/course-delivery";
 import { agentRun, countWords, executeAgent, refusalNote, runAgent } from "../lib/aura/catalog/runtime";
 import type { ModelRequest } from "../lib/aura/catalog/types";
 import { adversarialModels, dimensionLabels, evaluateAgents, evaluationLimits, injectedInstruction, standardSuite,
-  type EvaluationDimension, type EvaluationReport } from "../lib/aura/evaluation";
+  type EvaluationDimension, type EvaluationReport } from "../lib/aura/catalog-evaluation";
 import type { Scope } from "../lib/scope";
 import { fixtures } from "../scripts/fixtures";
 import { actor, clearRuns, fixtureModel, owner } from "./aura-catalog-support";

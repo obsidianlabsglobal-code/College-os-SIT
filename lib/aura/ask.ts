@@ -2,11 +2,12 @@ import { z } from "zod";
 import { attendancePercentage, attendanceSummary, timetable } from "../academic-day";
 import { studentAssignmentSummaries } from "../assignments";
 import { publishedPolicies } from "../policies";
+import { approvedPassages } from "./knowledge";
 import type { Scope } from "../scope";
 
 // AI-017 / AI-011 (local, no model): a plain-language question is routed by keywords to readers that already enforce the
 // asker's membership and roster, and to the latest approved policy versions the asker's role may read, quoted with a
-// citation. Nothing is generated: every line is a record or a quoted sentence, and every answer names its source.
+// citation, then to published notices and current course materials (lib/aura/knowledge.ts). Nothing is generated: every line is a record or a quoted sentence, and every answer names its source.
 export type AskAnswer = { heading: string; lines: string[]; source: string; path: string; action?: { label: string; path: string } };
 
 const words = (text: string) => text.toLowerCase().normalize("NFKD").replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(Boolean);
@@ -54,7 +55,10 @@ export async function askAura(scope: Scope, raw: string, timezone = "Asia/Kolkat
     for (const { p, hits } of cited) answers.push({ heading: p.title, lines: hits.slice(0, 3), path: "/policies",
       source: `${p.title}, version ${p.version}, approved ${new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: timezone }).format(p.approved_at)}`,
       action: /letter|bonafide|enrol|certificate/.test(question.toLowerCase()) && scope.role === "student" ? { label: "Request a letter", path: "/requests" } : undefined });
-    if (!cited.length && matches(tokens, "process"))
+    // AI-011: published notices and the latest published course materials the asker can open, cited the same way.
+    const others = await approvedPassages(scope, question, { kinds: ["notice", "material"], limit: 2, timezone });
+    for (const item of others) answers.push({ heading: item.title, lines: item.lines.slice(0, 3), path: item.href, source: item.citation });
+    if (!cited.length && !others.length && matches(tokens, "process"))
       answers.push({ heading: "No approved guidance found", source: "Published policies you can read", path: "/policies",
         lines: ["No approved policy you can read answers this. The office handles requests and letters."],
         action: scope.role === "student" ? { label: "Open service requests", path: "/requests" } : undefined });

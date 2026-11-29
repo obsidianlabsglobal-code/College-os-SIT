@@ -2,6 +2,7 @@ import type { PoolClient } from "pg";
 import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
+import { holdsDuty, holdsLabDuty } from "./delegation";
 import { checkLabInduction } from "./lab-induction";
 import type { Scope } from "./scope";
 
@@ -15,6 +16,16 @@ async function requireAdmin(client: PoolClient, scope: Scope) {
     [scope.institution, scope.account]);
   if (scope.role !== "admin" || !rowCount) throw unavailable();
 }
+/** AD-019 / AD-025 / AD-026: the office, or a staff member holding the library-desk duty or the duty for this lab. */
+async function requireDesk(client: PoolClient, scope: Scope, desk: { library: true } | { lab: string | null }) {
+  if (scope.role === "admin") return requireAdmin(client, scope);
+  if ("lab" in desk && !desk.lab) throw unavailable();
+  const { rows: [{ ok }] } = await client.query<{ ok: boolean }>(`SELECT ${"library" in desk ? holdsDuty("library") : holdsLabDuty("$4::uuid")} AS ok`,
+    "library" in desk ? [scope.institution, scope.account, scope.role] : [scope.institution, scope.account, scope.role, desk.lab]);
+  if (!ok) throw unavailable();
+}
+const labOf = (client: PoolClient, scope: Scope, equipment: string) => client.query<{ lab_id: string }>(
+  "SELECT lab_id FROM lab_equipment WHERE institution_id=$1 AND equipment_id=$2", [scope.institution, equipment]).then(r => r.rows[0]?.lab_id ?? null);
 /** Locks the actor's active membership for the write. */
 const activeMember = (client: PoolClient, scope: Scope) => client.query(
   "SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL FOR SHARE", [scope.institution, scope.account, scope.role]).then(r => !!r.rowCount);
@@ -61,7 +72,14 @@ export function requestBooking(scope: Scope, raw: unknown) {
 export function decideBooking(scope: Scope, raw: unknown) {
   const input = z.object({ booking: z.uuid(), decision: z.enum(["approved", "declined"]), reason: z.string().trim().min(1).max(500) }).parse(raw);
   return transaction(async client => {
-    await requireAdmin(client, scope);
+    if (scope.role === "admin") await requireAdmin(client, scope);
+    else {
+      // AD-026: lab staff decide requests for their own lab only, and never their own request.
+      const { rows: [b] } = await client.query<{ resource_id: string; requester_id: string }>(
+        "SELECT resource_id,requester_id FROM facility_booking WHERE institution_id=$1 AND id=$2 FOR UPDATE", [scope.institution, input.booking]);
+      if (!b || b.requester_id === scope.account) throw unavailable();
+      await requireDesk(client, scope, { lab: b.resource_id });
+    }
     await decideOne(client, scope, input);
   });
 }
@@ -134,7 +152,7 @@ export async function holdings(scope: Scope, query = "") {
 export function addHolding(scope: Scope, raw: unknown) {
   const input = z.object({ title: z.string().trim().min(1).max(200), author: z.string().trim().min(1).max(160), copies: z.coerce.number().int().min(1).max(500) }).parse(raw);
   return transaction(async client => {
-    await requireAdmin(client, scope);
+    await requireDesk(client, scope, { library: true });
     const { rows: [row] } = await client.query<{ id: string }>("INSERT INTO library_item (institution_id,title,author,copies,created_by) VALUES ($1,$2,$3,$4,$5) RETURNING id",
       [scope.institution, input.title, input.author, input.copies, scope.account]);
     await audit(client, scope, row.id, "library.item_added");
@@ -147,7 +165,12 @@ const issueInput = z.object({ item: z.uuid(), kind: z.enum(["book", "equipment"]
 export function issueLoan(scope: Scope, raw: unknown) {
   const input = issueInput.parse(raw);
   return transaction(async client => {
-    await requireAdmin(client, scope);
+    // AD-025 / AD-026: the library desk issues books; lab staff issue their own lab's equipment, never to themselves.
+    if (scope.role === "admin") await requireAdmin(client, scope);
+    else {
+      if (input.borrower === scope.account) throw unavailable();
+      await requireDesk(client, scope, input.kind === "book" ? { library: true } : { lab: await labOf(client, scope, input.item) });
+    }
     const { rowCount: current } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND ended_at IS NULL", [scope.institution, input.borrower]);
     if (!current) throw new WorkflowError("Choose a current member.");
     const { rows: [{ ok }] } = await client.query<{ ok: boolean }>("SELECT $1::date >= (now() AT TIME ZONE 'Asia/Kolkata')::date AS ok", [input.due]);
@@ -166,6 +189,9 @@ export function issueLoan(scope: Scope, raw: unknown) {
     } else {
       const { rowCount } = await client.query("SELECT 1 FROM campus_resource WHERE institution_id=$1 AND id=$2 AND kind='equipment'", [scope.institution, input.item]);
       if (!rowCount) throw unavailable();
+      const { rowCount: down } = await client.query("SELECT 1 FROM lab_maintenance WHERE institution_id=$1 AND equipment_id=$2 AND state='open' AND out_of_service",
+        [scope.institution, input.item]);
+      if (down) throw new WorkflowError("This equipment is out of service until its maintenance is closed.");
     }
     try {
       const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO custody_loan (institution_id,book_id,resource_id,borrower_id,due_on,issued_by)
@@ -189,7 +215,13 @@ export function issueLoan(scope: Scope, raw: unknown) {
 export function returnLoan(scope: Scope, raw: unknown) {
   const input = z.object({ loan: z.uuid(), condition: z.enum(["good", "damaged", "lost"]) }).parse(raw);
   return transaction(async client => {
-    await requireAdmin(client, scope);
+    if (scope.role === "admin") await requireAdmin(client, scope);
+    else {
+      const { rows: [loan] } = await client.query<{ resource_id: string | null; borrower_id: string }>(
+        "SELECT resource_id,borrower_id FROM custody_loan WHERE institution_id=$1 AND id=$2", [scope.institution, input.loan]);
+      if (!loan || loan.borrower_id === scope.account) throw unavailable();
+      await requireDesk(client, scope, loan.resource_id ? { lab: await labOf(client, scope, loan.resource_id) } : { library: true });
+    }
     const { rowCount } = await client.query(`UPDATE custody_loan SET returned_at=clock_timestamp(),received_by=$3,condition=$4
       WHERE institution_id=$1 AND id=$2 AND returned_at IS NULL`, [scope.institution, input.loan, scope.account, input.condition]);
     if (!rowCount) throw new WorkflowError("This loan is unavailable or already returned.");

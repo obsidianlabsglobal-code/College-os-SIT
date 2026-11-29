@@ -88,7 +88,7 @@ export async function planningAction(_state: ActionState, form: FormData): Promi
     else if (operation === "calendar-add") await addCalendarEntry(current, { title: value("title"), kind: value("kind"), from: value("from"), to: value("to") });
     else if (operation === "calendar-withdraw") await withdrawCalendarEntry(current, value("entry"));
     else if (operation === "catalog-show" || operation === "catalog-hide") await setCatalogVisibility(current, String(value("offering") ?? ""), operation === "catalog-show");
-    else if (operation === "delegation-grant") await grantDelegation(current, { duty: value("duty"), delegate: value("delegate"), days: value("days"), reason: value("reason") });
+    else if (operation === "delegation-grant") await grantDelegation(current, { duty: value("duty"), delegate: value("delegate"), days: value("days"), reason: value("reason"), lab: value("lab") });
     else if (operation === "delegation-revoke") await revokeDelegation(current, value("delegation"));
     else if (operation === "certificate-draft") await draftCertificate(current, { student: value("student"), kind: value("kind") });
     else if (operation === "certificate-issue") {

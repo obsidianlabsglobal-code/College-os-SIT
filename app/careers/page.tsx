@@ -11,6 +11,7 @@ import Link from "next/link";
 import { OfficeChallenges, StudentChallenges } from "./industry-challenges";
 import { OfficeAlumni, StudentAlumni } from "./alumni";
 import { OfficeCollaborations, StudentCollaborations } from "./industry-collaboration";
+import { PlacementEmployers } from "./employers";
 import { notFound } from "next/navigation";
 import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
@@ -87,6 +88,7 @@ export default async function Careers({ searchParams }: { searchParams: Promise<
       {outcomes.length ? <table className="standings"><thead><tr><th scope="col">Department</th><th scope="col">Applied</th><th scope="col">Offers</th></tr></thead>
         <tbody>{outcomes.map(o => <tr key={o.department}><th scope="row">{o.department}</th><td>{o.applicants}</td><td>{o.students_offered}</td></tr>)}</tbody></table> : <p>No placement applications yet.</p>}
     </section>}
+    {(current.role === "admin" || current.role === "principal") && <PlacementEmployers actor={current}/>}
     {current.role === "admin" && <OfficeChallenges actor={current}/>}
     {current.role === "admin" && <OfficeAlumni actor={current}/>}
     {(current.role === "admin" || current.role === "principal") && <OfficeCollaborations actor={current}/>}
