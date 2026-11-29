@@ -36,7 +36,7 @@ test("a student submits an external credential and sees the office decision",asy
     const queue = admin.getByRole("region",{name:"Learning credentials to review"});
     const row = queue.getByRole("listitem").filter({hasText:name});
     await row.getByText("Record a verification decision",{exact:true}).click();
-    await row.getByLabel("Decision",{exact:true}).selectOption("verified");
+    await row.getByRole("combobox",{name:/Decision/}).selectOption("verified");
     await row.getByLabel("Reason").fill("The fictional issuer record matches.");
     await row.getByRole("button",{name:"Save decision"}).click();
     await expect(row).toHaveCount(0);
