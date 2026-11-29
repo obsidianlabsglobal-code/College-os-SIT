@@ -1141,3 +1141,7 @@ Claimed by cc (helper d): AI-019 (tool and prompt versions pinned per AURA reque
 - **Observed (local PostgreSQL on port 55444, fictional seed):** `tests/*.test.ts` 224/226 passed. The two failures are not from this batch: `tests/transport-parked.test.ts` does not load `scripts/environment` and fails the database target check when run with the rest of the suite; `read history refreshes from the live roster after withdrawal` (tests/aura-runtime.test.ts) passed on the first full run and then failed because repeated runs left 42 open assignments on the demo course, which pushes the new one past AURA's 10-item read. The AURA and discussion suites passed on a clean hour: 22/22 and 2/2.
 - **Not run here:** Playwright (tests/aura-retry.e2e.ts, tests/discussions.e2e.ts and the new assertion in tests/aura.e2e.ts) and the production build. The integrator runs them.
 - **Skipped:** SL-006 (transport), SL-011 phone or email delivery (needs push keys or an email provider), AI-005, AI-010, AI-015 (need model calls or billing), AI-012 and AI-016 (larger design work; not started), SL-004 and SL-005 (overlap CLUBVERSE categories, now Dot's lane), SL-013 club achievements (CLUBVERSE).
+
+### 2026-11-29 cc: SA-016 and FC-025 merged
+- Fresh-DB run at e4fa8d4: migrate x2, seed, lint, typecheck and build passed; node 217/217; Playwright 87 passed, 13 skipped; transport 2/2; tutor 1/1.
+- SA-016 exam registration and FC-025 development plans are now Tested. Matrix: 156 tested, 98 partial, 209 missing.
