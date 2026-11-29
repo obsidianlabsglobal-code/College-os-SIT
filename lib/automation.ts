@@ -178,6 +178,20 @@ const handlers: Record<string, (client: PoolClient, job: Job) => Promise<Result>
        FROM case_record k WHERE k.institution_id=$1 AND k.id=$2 AND k.state IN ('resolved','declined') AND k.opened_by<>
          (SELECT actor_id FROM audit_event WHERE id=$3) ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, job.event_id]);
   },
+  async "safety-escalate"(client, job) {
+    // OP-011: re-read the report and the approved window each run, so a later assignment or a changed window wins.
+    const { rows: [k] } = await client.query<{ kind: string; open: boolean; due: Date; now: Date }>(`SELECT k.kind,(k.state='open' AND k.assigned_to IS NULL) AS open,
+        k.created_at+make_interval(hours=>coalesce((SELECT p.escalate_hours FROM incident_response_policy p WHERE p.institution_id=k.institution_id),24)) AS due,
+        clock_timestamp() AS now FROM case_record k WHERE k.institution_id=$1 AND k.id=$2`, [job.institution_id, job.entity_id]);
+    if (!k || k.kind !== "safety") return { skip: "not_safety" };
+    if (!k.open) return { skip: "handled" };
+    if (k.now < k.due) return { defer: k.due };
+    return notify(client,
+      `INSERT INTO notification (institution_id,recipient_id,event_id,kind,entity_id,title)
+       SELECT m.institution_id,m.account_id,$3::bigint,'case',$2::uuid,'A safety report has no owner past the response window'
+       FROM membership m WHERE m.institution_id=$1 AND m.role IN ('admin','principal') AND m.ended_at IS NULL ON CONFLICT DO NOTHING`,
+      [job.institution_id, job.entity_id, job.event_id]);
+  },
   async "request-sla-escalate"(client, job) {
     const { rows: [r] } = await client.query<{ status: string; created_at: Date; now: Date }>(
       "SELECT status,created_at,clock_timestamp() AS now FROM service_request WHERE institution_id=$1 AND id=$2", [job.institution_id, job.entity_id]);
@@ -269,7 +283,7 @@ export async function runJobs({ worker = "local", limit = 20, leaseSeconds = 60 
 
 export const roleKinds: Record<Scope["role"], string[]> = {
   student: ["assignment", "reminder", "result", "class", "correction", "case", "sport"], faculty: ["attendance", "correction", "case"],
-  admin: ["request", "followup", "case"], principal: ["escalation"], hod: ["case"], transport: ["case"], driver: ["case"],
+  admin: ["request", "followup", "case"], principal: ["escalation", "case"], hod: ["case"], transport: ["case"], driver: ["case"],
 };
 
 /** Inbox read model. Access is re-checked at read time, so a revoked roster, grant or withdrawn record hides the item. */
@@ -301,7 +315,7 @@ export async function notifications(current: Scope) {
            SELECT 1 FROM team_player p WHERE p.institution_id=n.institution_id AND p.team_id=n.entity_id AND p.student_id=n.recipient_id AND p.state<>'requested')
          WHEN n.kind='case' THEN EXISTS (
            SELECT 1 FROM case_record k WHERE k.institution_id=n.institution_id AND k.id=n.entity_id
-             AND (k.assigned_to=n.recipient_id OR k.opened_by=n.recipient_id))
+             AND (k.assigned_to=n.recipient_id OR k.opened_by=n.recipient_id OR (k.kind='safety' AND $3 IN ('admin','principal'))))
          ELSE EXISTS (SELECT 1 FROM service_request q WHERE q.institution_id=n.institution_id AND q.id=n.entity_id)
        END
      ORDER BY n.created_at DESC LIMIT 20`,

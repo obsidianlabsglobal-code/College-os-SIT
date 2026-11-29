@@ -3,11 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
-import { addCaseNote, assignCase, closeCase, openCase, reopenCase, startCase, supportCase } from "../../lib/cases";
+import { addCaseNote, assignCase, closeCase, confirmCase, decideResponseWindow, openCase, proposeResponseWindow, reopenCase, startCase, supportCase } from "../../lib/cases";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
 
-const messages: Record<string, string> = { support: "Your support is recorded.", reopen: "Reopened and returned to its owner.", open: "Case opened.", assign: "Case assigned.", start: "Case started.", note: "Note added.", close: "Case closed." };
+const messages: Record<string, string> = { support: "Your support is recorded.", reopen: "Reopened and returned to its owner.", open: "Case opened.", assign: "Case assigned.", start: "Case started.", note: "Note added.", close: "Case closed.",
+  confirm: "Thank you. The repair is confirmed as fixed.", "propose-window": "Proposal sent to the principal.", "decide-window": "Decision recorded." };
 
 export async function caseAction(_state: ActionState, form: FormData): Promise<ActionState> {
   const current = await scope(form.get("institution"), form.get("role"));
@@ -21,6 +22,9 @@ export async function caseAction(_state: ActionState, form: FormData): Promise<A
     } else if (operation === "assign") await assignCase(current, { case: value("case"), assignee: value("assignee") });
     else if (operation === "support") await supportCase(current, value("case"));
     else if (operation === "reopen") await reopenCase(current, { case: value("case"), reason: value("reason") });
+    else if (operation === "confirm") await confirmCase(current, value("case"));
+    else if (operation === "propose-window") await proposeResponseWindow(current, { hours: value("hours"), reason: value("reason") });
+    else if (operation === "decide-window") await decideResponseWindow(current, { decision: value("decision"), revision: value("revision") });
     else if (operation === "start") await startCase(current, value("case"));
     else if (operation === "note") await addCaseNote(current, { case: value("case"), body: value("body") });
     else if (operation === "close") await closeCase(current, { case: value("case"), outcome: value("outcome"), reason: value("reason") });

@@ -1166,3 +1166,9 @@ Claimed by cc (helper a): FC-021 (research opportunities shared by the departmen
   - FC-004 (needs an atomic proposal-to-move path through `changeClass`);
   - FC-014 item-level concepts and SA-019 concept-level evidence (both need per-question marks, which do not exist yet).
 - The traceability matrix was not regenerated, to avoid conflicts. Run scripts/traceability.py after merge.
+Claimed by cc (helper e): OP-006 (repairs verified by their reporter)
+Claimed by cc (helper e): OP-015 (reporter confirms or reopens a resolved repair)
+Claimed by cc (helper e): OP-013 (owner who left the staff is flagged for reassignment)
+Claimed by cc (helper e): OP-011 (safety response window approved by the principal, with in-app alerts)
+Claimed by cc (helper e): OP-016 (step history on repair and safety reports)
+Claimed by cc (helper e): OP-010 (building-level operational notices)
