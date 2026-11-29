@@ -92,7 +92,7 @@ test("a student confirms a prepared service request and can open it", async ({ b
     const failed = page.locator("form p.error");
     await expect(page.getByText("Waiting for your confirmation", { exact: true }).or(failed)).toBeVisible();
     expect(await failed.allTextContents()).toEqual([]);
-    const draft = page.getByLabel("Request");
+    const draft = page.getByRole("textbox", { name: "Request", exact: true });
     await expect(draft).toHaveValue(`Academic records: ${marker}`);
     await draft.fill(`Academic records: ${marker}, sealed`);
     await page.getByRole("button", { name: "Confirm and save" }).click();

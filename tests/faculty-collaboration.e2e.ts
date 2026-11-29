@@ -36,7 +36,7 @@ test("a teacher shares a question across departments after head approval, then r
   try {
     await openSharing(lead, "faculty");
     await lead.getByLabel("Item").selectOption({ label: `Question: ${topic} (Electronics and Communication Engineering)` });
-    await lead.getByLabel("Colleague").selectOption({ label: "Rohan Roy" });
+    await lead.locator('select[name="collaborator"]').selectOption({ label: "Rohan Roy" });
     await lead.getByLabel("Note for your colleague (optional)").fill("Fictional question for the joint lab.");
     await lead.getByRole("button", { name: "Share with colleague" }).click();
     await expect(lead.getByText("Sent to the department head for approval.")).toBeVisible();
