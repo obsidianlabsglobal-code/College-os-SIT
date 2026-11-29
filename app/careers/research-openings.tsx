@@ -9,10 +9,11 @@ export async function ResearchOpenings({actor,selected,query}: {actor:Scope;sele
   const href = (n:number) => `/careers?${workspaceQuery(actor)}&researchQuery=${encodeURIComponent(search)}&researchPage=${n}#research-openings`;
   return <section className="panel stack" aria-labelledby="research-openings">
     <h2 id="research-openings">Research openings</h2>
+    <Link href={`/opportunities?${workspaceQuery(actor)}&kind=research`}>Browse verified external research programs</Link>
     <form action="/careers#research-openings" className="row">
       <input type="hidden" name="institution" value={actor.institution} /><input type="hidden" name="role" value={actor.role} />
       <label>Find a research project<input name="researchQuery" type="search" maxLength={100} defaultValue={search} /></label>
-      <button type="submit">Search projects</button>
+      <button type="submit" className="button secondary">Search projects</button>
     </form>
     {rows.length ? <ul className="items">{rows.slice(0,12).map(row=><li key={row.id}>
       <h3>{row.title}</h3><p>{row.department} · Lead {row.lead}</p>

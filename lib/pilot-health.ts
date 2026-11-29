@@ -10,7 +10,7 @@ export async function pilotHealth(scope: Scope) {
   const admin = `EXISTS (SELECT 1 FROM membership a WHERE a.institution_id=$1 AND a.account_id=$2 AND a.role='admin' AND a.ended_at IS NULL)`;
   const ours = `(SELECT lower(u.email) FROM "user" u WHERE u.id IN (SELECT account_id FROM membership WHERE institution_id=$1
       UNION SELECT account_id FROM signup_request WHERE institution_id=$1))`;
-  const [people, pending, consent, failures, phones, departments] = await Promise.all([
+  const [people, pending, consent, failures, phones, departments, setup] = await Promise.all([
     db.query<{ role: string; n: number }>(`SELECT m.role,count(DISTINCT m.account_id)::int AS n FROM membership m WHERE m.institution_id=$1 AND m.ended_at IS NULL AND ${admin}
       GROUP BY m.role ORDER BY m.role`, params),
     db.query<{ section: string; waiting: number; oldest_hours: number }>(`SELECT s.name AS section,count(*)::int AS waiting,
@@ -28,7 +28,23 @@ export async function pilotHealth(scope: Scope) {
     db.query<{ phones: number; people: number }>(`SELECT count(*)::int AS phones,count(DISTINCT account_id)::int AS people FROM push_subscription
       WHERE institution_id=$1 AND ${admin}`, params),
     db.query<{ name: string; active: boolean }>(`SELECT name,active FROM department WHERE institution_id=$1 AND ${admin} ORDER BY name`, params),
+    // ID-013: setup steps a college completes before its pilot, each read from the records that prove it.
+    db.query<Record<string, boolean>>(`SELECT
+        EXISTS (SELECT 1 FROM institution_profile p WHERE p.institution_id=$1 AND p.academic_year IS NOT NULL) AS college,
+        EXISTS (SELECT 1 FROM department WHERE institution_id=$1 AND active) AS departments,
+        EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND role='faculty' AND ended_at IS NULL) AS teachers,
+        NOT EXISTS (SELECT 1 FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+          JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id) AND d.active
+          WHERE o.institution_id=$1 AND NOT EXISTS (SELECT 1 FROM roster r WHERE (r.institution_id,r.offering_id)=(o.institution_id,o.id) AND r.role='faculty' AND r.ended_at IS NULL))
+          AND EXISTS (SELECT 1 FROM offering WHERE institution_id=$1) AS courses,
+        EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND role='student' AND ended_at IS NULL) AS students,
+        EXISTS (SELECT 1 FROM class_session WHERE institution_id=$1 AND state IN ('published','conducted')) AS timetable,
+        EXISTS (SELECT 1 FROM policy p JOIN policy_version v ON (v.institution_id,v.policy_id)=(p.institution_id,p.id) AND v.state='approved'
+          WHERE p.institution_id=$1 AND p.kind='attendance') AS attendance,
+        (SELECT consent_required FROM institution WHERE id=$1) AS privacy
+      WHERE ${admin}`, params),
   ]);
   if (!consent.rows[0]) return null;
-  return { people: people.rows, pending: pending.rows, consent: consent.rows[0], failures: failures.rows, phones: phones.rows[0], departments: departments.rows };
+  return { people: people.rows, pending: pending.rows, consent: consent.rows[0], failures: failures.rows, phones: phones.rows[0], departments: departments.rows,
+    setup: setup.rows[0] as Record<"college" | "departments" | "teachers" | "courses" | "students" | "timetable" | "attendance" | "privacy", boolean> };
 }

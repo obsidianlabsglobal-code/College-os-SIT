@@ -2,6 +2,7 @@ import { ApplicationMaterials } from "./application-materials";
 import { myApplicationMaterials } from "../../lib/application-materials";
 import { ResumeEditor } from "./resume-editor";
 import { savedResumeDraft } from "../../lib/resume-draft";
+import { ApplicationFields } from "./application-fields";
 import { Credentials } from "./credentials";
 import { SkillGoals } from "./skill-goals";
 import { ResearchOpenings } from "./research-openings";
@@ -35,16 +36,20 @@ export default async function Careers({ searchParams }: { searchParams: Promise<
       {mine.length ? <ul className="items">{mine.map(a => <li key={a.listing_id}><article aria-label={a.title} className="stack">
         <div className="row spread"><h3>{a.title}</h3><span className="tag">{stateLabel[a.state]}</span></div>
         <p className="meta">{a.kind} · {a.sponsor} · Apply by {a.deadline}{a.department ? ` · ${a.department} students` : ""}</p>
+        {a.team_min!==null && <p className="meta">Team requirement: {a.team_min}–{a.team_max} people.
+          {a.declared_team_size ? ` You declared ${a.declared_team_size}.` : " No team size declared yet."} Verify the rules with the organizer.</p>}
         {!a.eligible && <p className="meta">You do not meet this listing’s requirement: it needs a current {a.department} course. Ask the office if your enrolment is missing.</p>}
         {a.outcome_note && <p><strong>Office note:</strong> {a.outcome_note}</p>}
         {a.state === "saved" && <ActionForm action={careersAction} context={current} operation="draft" label="Save draft" secondary>
           <input type="hidden" name="listing" value={a.listing_id} />
-          <label>Statement<textarea name="statement" maxLength={3000} defaultValue={a.statement} /></label></ActionForm>}
+          <ApplicationFields key={a.statement + (a.declared_team_size ?? "")} final={false} teamRequired={a.team_min!==null}
+            statement={a.statement} teamSize={a.declared_team_size} /></ActionForm>}
         <ApplicationMaterials actor={current} listing={a.listing_id} items={materials.filter(item=>item.listing_id===a.listing_id)} editable={a.state==="saved"} />
         {a.state === "saved" && a.open && a.eligible && <details><summary>Mark as submitted</summary>
           <ActionForm action={careersAction} context={current} operation="submit" label="Submit application">
             <input type="hidden" name="listing" value={a.listing_id} />
-            <label>Final statement<textarea name="statement" required maxLength={3000} defaultValue={a.statement} /></label></ActionForm></details>}
+            <ApplicationFields key={a.statement + (a.declared_team_size ?? "")} final teamRequired={a.team_min!==null}
+              statement={a.statement} teamSize={a.declared_team_size} /></ActionForm></details>}
         {a.state !== "saved" && a.statement && <p className="meta" style={{ whiteSpace: "pre-wrap" }}>{a.statement}</p>}
         {["saved", "submitted", "shortlisted"].includes(a.state) && <ActionForm action={careersAction} context={current} operation="withdraw" label="Withdraw" secondary>
           <input type="hidden" name="listing" value={a.listing_id} /></ActionForm>}

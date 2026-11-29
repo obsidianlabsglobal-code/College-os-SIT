@@ -1,6 +1,6 @@
 // NEXUS app shell service worker. It only shows a static offline page when a page cannot load. It never stores
 // responses from the app, so no private record is ever kept on the device by this worker.
-const CACHE = "nexus-shell-v1";
+const CACHE = "nexus-shell-v2";
 const OFFLINE = "/offline.html";
 
 self.addEventListener("install", event => {

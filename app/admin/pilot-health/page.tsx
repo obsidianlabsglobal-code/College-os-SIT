@@ -4,15 +4,21 @@ import { PageHeader } from "../../page-header";
 import { Chrome, roleLabels } from "../../chrome";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { pilotHealth } from "../../../lib/pilot-health";
+import { lastRetention, retentionRules } from "../../../lib/retention";
 
 export default async function PilotHealth({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
-  const health = await pilotHealth(current);
+  const [health, retention] = await Promise.all([pilotHealth(current), lastRetention(current)]);
   if (!health) notFound();
   const query = workspaceQuery(current);
   const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   const waiting = health.pending.reduce((n, p) => n + p.waiting, 0);
+  const steps: [keyof typeof health.setup, string, string][] = [
+    ["college", "Set the academic year and campuses", "/admin"], ["departments", "Switch on the pilot departments", "/admin"],
+    ["privacy", "Require the approved privacy notice", "/admin"], ["teachers", "Import the teachers", "/admin/roster-import"],
+    ["courses", "Give every course a teacher", "/admin"], ["students", "Share the join link so students join", "/admin"],
+    ["timetable", "Publish the timetable", "/timetable"], ["attendance", "Get the attendance policy approved", "/policies"]];
   return <Chrome user={user} current={current} section="/admin">
     <PageHeader title="Pilot health" parent={{ href: `/admin?${query}`, label: "Academic setup" }}
       context="Who is waiting, who has not accepted the privacy notice, who cannot sign in, and how many phones get bus alerts." />
@@ -23,6 +29,14 @@ export default async function PilotHealth({ searchParams }: { searchParams: Prom
         <div><dt>Failed sign-ins · 24 h</dt><dd>{health.failures.reduce((n, f) => n + f.failures, 0)}</dd></div>
         <div><dt>Phones with bus alerts</dt><dd>{health.phones.phones}</dd></div>
       </dl>
+    </section>
+    <section className="panel stack" aria-labelledby="setup-title">
+      <h2 id="setup-title">Setup checklist</h2>
+      <p className="meta">{steps.filter(([key]) => health.setup[key]).length} of {steps.length} done. Each step is read from the college&apos;s records, so it ticks itself when the work is done.</p>
+      <ol className="items">{steps.map(([key, label, href]) => <li key={key} className="row spread">
+        <span>{label}</span>
+        {health.setup[key] ? <span className="tag">Done</span> : <Link href={`${href}${href.includes("?") ? "&" : "?"}${query}`}>Do this</Link>}
+      </li>)}</ol>
     </section>
     <section className="panel stack" aria-labelledby="people-title">
       <h2 id="people-title">People</h2>
@@ -39,6 +53,12 @@ export default async function PilotHealth({ searchParams }: { searchParams: Prom
       <p className="meta">Emails of this college’s members and applicants with failed sign-ins. Repeated failures usually mean a mistyped email or an expired code.</p>
       {health.failures.length ? <ul className="items">{health.failures.map(f => <li key={f.email}>{f.email} · {f.failures} {f.failures === 1 ? "failure" : "failures"} · last {when.format(f.last)}</li>)}</ul>
         : <p>No failed sign-ins.</p>}
+    </section>
+    <section className="panel stack" aria-labelledby="retention-title">
+      <h2 id="retention-title">Data clean-up</h2>
+      <p className="meta">The background worker deletes short-lived personal data about once an hour. Academic records, consent and the audit log are kept.</p>
+      <ul className="items">{retentionRules.map(r => <li key={r.table}>{r.label} · kept {r.keep}{retention?.ran_at ? ` · ${retention.deleted[r.table] ?? 0} removed last run` : ""}</li>)}</ul>
+      <p className="meta">{retention?.ran_at ? `Last clean-up ${when.format(retention.ran_at)}.` : "The clean-up has not run yet. It runs while the background worker is on."}</p>
     </section>
     <section className="panel stack" aria-labelledby="notice-title">
       <h2 id="notice-title">Privacy notice</h2>

@@ -22,7 +22,7 @@ export async function careersAction(_state: ActionState, form: FormData): Promis
   const value = (name: string) => form.get(name) || undefined;
   try {
     if (operation === "track") await trackListing(current, value("listing"));
-    else if (operation === "draft" || operation === "submit") await saveApplication(current, { listing: value("listing"), statement: String(form.get("statement") ?? ""), submit: operation === "submit" });
+    else if (operation === "draft" || operation === "submit") await saveApplication(current, { listing: value("listing"), statement: String(form.get("statement") ?? ""), submit: operation === "submit", teamSize:value("teamSize") });
     else if (operation === "withdraw") await withdrawApplication(current, value("listing"));
     else if (operation === "outcome") await recordOutcome(current, { listing: value("listing"), student: value("student"), outcome: value("outcome"), note: value("note") });
     else if (operation === "skill-add" || operation === "skill-remove") await changeSkillTarget(current, { operation, skill: value("skill"), target: value("target") });
