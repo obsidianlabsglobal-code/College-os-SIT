@@ -3,8 +3,9 @@ import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { planningAction } from "../actions/planning";
+import { researchRecordAction } from "../actions/research-records";
 import { account, scope, workspaceQuery } from "../../lib/scope";
-import { portfolio, portfolioCandidates, readProfile } from "../../lib/student-life";
+import { portfolio, portfolioCandidates, readProfile, verifiedContributions, type PortfolioListing } from "../../lib/student-life";
 import { studentRecord } from "../../lib/student-records";
 import Link from "next/link";
 
@@ -15,7 +16,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const own = current.role === "student" && student === current.account;
   const profile = student ? await readProfile(current, student) : null;
   if (!own && !profile) notFound();
-  const entries = own ? await portfolioCandidates(current) : (await portfolio(current, student)) ?? [];
+  const entries: PortfolioListing[] = own ? [...await portfolioCandidates(current), ...await verifiedContributions(current)] : (await portfolio(current, student)) ?? [];
   const record = own ? await studentRecord(current, current.account) : null;
   const query = workspaceQuery(current);
   return <Chrome user={user} current={current} section="/profile">
@@ -37,10 +38,13 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
     </section>}
     <section className="panel stack" aria-labelledby="portfolio-title">
       <h2 id="portfolio-title">{own ? "Portfolio" : "Portfolio highlights"}</h2>
-      <p className="meta">{own ? "Choose verified records to include. Only issued certificates, accepted project milestones and published results can be added; readers follow the visibility above." : "Verified records the student chose to share."}</p>
+      <p className="meta">{own ? "Choose verified records to include. Only issued certificates, accepted project milestones and published results can be added; research contributions a reviewer verified appear while you consent. Readers follow the visibility above." : "Verified records the student chose to share."}</p>
       {entries.length ? <ul className="items">{entries.map(e => <li key={`${e.source}:${e.source_id}`}><div className="row spread">
         <span><strong>{e.title}</strong> · {e.detail}</span>
-        {own && <ActionForm action={planningAction} context={current} operation={e.included ? "portfolio-remove" : "portfolio-add"} label={e.included ? "Remove" : "Include"} secondary>
+        {own && e.source === "contribution" && <ActionForm action={researchRecordAction} context={current} operation="contribution-withdraw" label="Withdraw consent" secondary
+          confirmation="The contribution leaves your portfolio and the reviewer can no longer read it. This cannot be undone." confirmationTitle="Withdraw consent" confirmationLabel="Withdraw consent">
+          <input type="hidden" name="contribution" value={e.source_id} /></ActionForm>}
+        {own && e.source !== "contribution" && <ActionForm action={planningAction} context={current} operation={e.included ? "portfolio-remove" : "portfolio-add"} label={e.included ? "Remove" : "Include"} secondary>
           <input type="hidden" name="source" value={e.source} /><input type="hidden" name="id" value={e.source_id} /></ActionForm>}
       </div></li>)}</ul> : <p>{own ? "No verified records yet." : "Nothing shared yet."}</p>}
     </section>
