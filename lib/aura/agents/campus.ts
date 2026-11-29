@@ -360,7 +360,7 @@ const projectState: Record<Project["state"], string> = { proposed: "awaiting dep
 const closes = (date: string) => formatDate(`${date}T12:00:00+05:30`, zone);
 
 export const industryCollaboration = defineAgent<z.infer<typeof collaborationInput>>({
-  id: "aura.campus.research-coordination", registryId: "AGCP-010", area: "campus", version: 1,
+  id: "aura.campus.research-partnerships", registryId: "AGCP-010", area: "campus", version: 1,
   label: "Research and partner coordination",
   description: "Match a topic to the research projects, student openings, teams and external listings you can see, and lay out who to involve and what is still open.",
   roles: ["faculty", "hod", "principal", "admin"], generation: "deterministic",

@@ -258,7 +258,7 @@ test("AGCP-010 prepares a scoped coordination plan from the research records eac
     eligibility: "Fictional eligibility.", source: "https://example.org/fictional", deadline: day(10), verified: "on" });
   const input = { topic: `photonic ${tag}`, partner: "Fictional Optics Ltd" };
 
-  const asHod = await run(hod, "aura.campus.research-coordination", input);
+  const asHod = await run(hod, "aura.campus.research-partnerships", input);
   assert.equal(asHod.state, "answered");
   assert.deepEqual(asHod.tools, ["read_research_projects", "read_research_openings"]);
   assert.deepEqual(asHod.preview.sections.map(s => s.heading), ["Matching research projects", "Who to involve", "Student openings and teams", "Open questions"]);
@@ -277,13 +277,13 @@ test("AGCP-010 prepares a scoped coordination plan from the research records eac
   assert.ok(asHod.preview.assumptions?.some(line => line === `Matched on the words: photonic, ${tag}.`));
   plain(asHod.preview);
 
-  const asFaculty = await run(faculty, "aura.campus.research-coordination", input);
+  const asFaculty = await run(faculty, "aura.campus.research-partnerships", input);
   assert.deepEqual(asFaculty.tools, ["read_research_projects", "read_research_teams"]);
   const team = section(asFaculty.preview, "Student openings and teams").items;
   assert.deepEqual(team.map(item => [item.title, item.detail]), [[`Photonics team ${tag}`, `Team for ${approvedTitle} · 0 of 2 places taken`]]);
   plain(asFaculty.preview);
 
-  const asAdmin = await run(admin, "aura.campus.research-coordination", input);
+  const asAdmin = await run(admin, "aura.campus.research-partnerships", input);
   assert.deepEqual(asAdmin.tools, ["read_external_listings", "read_external_listings", "read_external_listings"]);
   assert.deepEqual(section(asAdmin.preview, "Matching research projects").items, []);
   const listing = section(asAdmin.preview, "Open external listings").items.find(item => item.title === `Photonic imaging fellowship ${tag}`);
@@ -293,12 +293,12 @@ test("AGCP-010 prepares a scoped coordination plan from the research records eac
   plain(asAdmin.preview);
 
   // The principal sees only projects disclosed to the institution; this one stays within its department.
-  const asPrincipal = await run(principal, "aura.campus.research-coordination", input);
+  const asPrincipal = await run(principal, "aura.campus.research-partnerships", input);
   assert.deepEqual(asPrincipal.tools, ["read_research_projects"]);
   assert.ok(!visible(asPrincipal.preview).includes(approvedTitle));
 
-  await assert.rejects(run(student, "aura.campus.research-coordination", input), /unavailable/);
-  await assert.rejects(run({ ...hod, institution: fixtures.otherInstitution }, "aura.campus.research-coordination", input), /unavailable/);
-  await assert.rejects(run(hod, "aura.campus.research-coordination", { ...input, contact: "someone" }), /Unrecognized/);
-  await assert.rejects(run(hod, "aura.campus.research-coordination", { topic: "the research and industry" }), /key word/);
+  await assert.rejects(run(student, "aura.campus.research-partnerships", input), /unavailable/);
+  await assert.rejects(run({ ...hod, institution: fixtures.otherInstitution }, "aura.campus.research-partnerships", input), /unavailable/);
+  await assert.rejects(run(hod, "aura.campus.research-partnerships", { ...input, contact: "someone" }), /Unrecognized/);
+  await assert.rejects(run(hod, "aura.campus.research-partnerships", { topic: "the research and industry" }), /key word/);
 });
