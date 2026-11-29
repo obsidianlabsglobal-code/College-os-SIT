@@ -1061,3 +1061,4 @@ Claimed by cc: ID-013 (institution adoption and onboarding)
   - a campus-name selector that matched three elements;
   - an assertion that the web role cannot delete failed sign-ins, which it can, and long has. It now asserts the same for phone alerts, which only the worker may delete.
 Claimed by cc: ID-010 (retention clean-up)
+Claimed by cc: ID-008 (evidence), ID-009 (scheduled end of access)
