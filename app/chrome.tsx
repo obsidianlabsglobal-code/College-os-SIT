@@ -119,7 +119,7 @@ export async function Chrome({ user, current, section = "/", children, skipConse
   if (current && ["hod", "admin", "principal"].includes(current.role)) destinations.push("/accreditation");
   if (current && current.role !== "student") destinations.push("/partnerships");
   if (current?.role === "faculty") destinations.push("/questions", "/approvals/students");
-  if (current && ["faculty", "hod", "principal"].includes(current.role)) destinations.push("/growth");
+  if (current && ["faculty", "hod", "principal", "admin"].includes(current.role)) destinations.push("/growth");
   if (current) destinations.push("/policies");
   if (current?.role === "student" || current?.role === "faculty") destinations.push("/aura");
   if (current && ["student", "faculty", "admin", "principal"].includes(current.role)) destinations.push("/aura/agents");

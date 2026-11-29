@@ -1263,6 +1263,7 @@ Request to integration: merge claude/ci-fix-ff0512 at 0c6cd67 (GitHub CI green, 
 - **Green run at 0c6cd67:** migrate ×2 + seed, lint, typecheck, build, unit/PostgreSQL passed; Playwright 87 passed, 13 skipped (all skips are the existing flag-gated fee preview and transport local-mode tests, each with its own logged reason); tutor 1/1.
 - **Not in GitHub CI:** the transport phase (NEXUS_TRANSPORT_LOCAL_TEST) and WebKit iPhone tests still run only locally.
 
+
 ## 2026-11-29 — aura-a: AURA catalog runtime (student, faculty, department agents)
 Claimed by aura-a: AGST-001, AGST-002, AGST-003, AGST-004, AGST-005, AGST-006, AGST-007, AGST-008, AGST-009, AGST-010, AGST-011, AGST-012, AGST-013, AGST-014, AGST-015
 Claimed by aura-a: AGFT-001, AGFT-002, AGFT-003, AGFT-004, AGFT-005, AGFT-006, AGFT-007, AGFT-008, AGFT-009, AGFT-010, AGFT-011, AGFT-012
@@ -1276,6 +1277,23 @@ Claimed by aura-a: AGHD-001, AGHD-002, AGHD-003, AGHD-004, AGHD-005, AGHD-006, A
 - **Not run here:** Chromium. This sandbox blocks browser downloads (Krishna approved installing; the environment's download host is disabled). `tests/aura-agents.e2e.ts` opens and runs every catalog agent for student, faculty and HOD at 390 px and 1366x768 and confirms one service request end to end; it carries no covers line until a recorded Chromium run passes. Screenshots go to docs/evidence/aura-catalog-2026-11-29/.
 - **Pre-existing:** tests/transport-parked.test.ts fails unless the database URLs are exported (it does not load scripts/environment); it passes in CI order with them exported.
 - Request to integration: test-merge claude/aura-catalog-a-8qzyw1 at 6f80ef2 (code as tested at 513f839; 6f80ef2 adds docs only) and run the Chromium phase including tests/aura-agents.e2e.ts. aura-b (claude/aura-catalog-b) will add its leadership/office/community/campus agents to `lib/aura/catalog/index.ts` on top of this runtime.
+- **GitHub CI at e1eca74 (Chromium):** tests/aura-agents.e2e.ts failed: after "Check now" no result appeared. Cause: the run action passed React's hidden `$ACTION_*` form inputs into the agents' strict inputs, which rejected them. Fixed: only an agent's declared fields are passed. A required choice with no options now shows "Nothing to choose yet" and keeps the button off instead of failing. Locally (no browser), all 35 agents with seed data ran through runAgent and their result pages rendered (HTTP 200, Result shown) on the production build; application preparation has no open listing in the seed. academic-day.e2e.ts (16 px overflow at 320 px) fails on the audit base too.
+
+
+## 2026-11-29 — aura-a: research and invention portfolio, faculty research and collaboration
+Claimed by aura-a: INV-001, INV-002, INV-003, INV-004, INV-005, INV-006, INV-007, INV-008, INV-009, INV-010, INV-011, INV-012, INV-013, INV-014, INV-015
+Claimed by aura-a: FC-022, FC-023, FC-024, FC-029
+- Same branch `claude/aura-catalog-a-8qzyw1` (the session may push only there), merged with audit bc3c56d. Migrations 200-209.
+- **Batch 2 (19 rows):** INV-001..015, FC-022, FC-023, FC-024, FC-029, all "Tested (...)" with the limit in each row (matrix: Partially implemented). Each experiment builds its prototype and measures it against today's baseline from records; none claims a hypothesis is proven, and each names the pilot it needs.
+- **Innovation lab:** `lib/innovation/` (types, runtime, graphs, learning, operations, passport), migration 200 (measurement, decision, opt-in participation), screens `/innovation` and `/innovation/<key>`, links on the principal, office and HOD boards. Results hold counts, rates and durations only; groups under 5 (3 for medians) are withheld. The office and principal see every measurement; anyone else sees only their own. Only the office or principal records a retain, revise or stop decision, once per measurement.
+- **New features:** skill passport (migration 201; revocable expiring links, sha256 of a 32-byte token stored, public `/passport/<token>` re-checks each record with its issuer), publication library with IEEE and APA citations (202), faculty sharing with HOD approval across departments (203), faculty communities with reviewed, immutable releases (204, 205).
+- **New counts-only readers:** reporting workflowFlow and workflowDependencies, timetable-planning timetableRooms and timetableSnapshot, catalog agentRunSummary, tasks eventPlanSummary, outcomes link and window helpers, careers explainEligibility (pulled out of eligibility), opportunityLinks, opportunityReach, mentor-discovery mentorLinks, research-teams researchLinks, student-life verifiedOutcomeCounts, club-views clubCollaboration, course-delivery and quizzes readers for INV-003/004/005/013, question-bank bankLadderQuestions.
+- **Observed at fde4f94, fresh local PostgreSQL in CI order:** migrate x2 + seed, lint, typecheck, build passed; 276/276 PostgreSQL. All 15 experiment pages, the lab list, passport, publications, collaboration, communities, growth and profile pages rendered (HTTP 200, result shown) on the production build as the principal, student and faculty. Chromium not available here; tests/innovation-lab.e2e.ts, passport, publications, faculty-collaboration and faculty-communities e2e files are written, not yet run.
+- **GitHub CI on 182eed3:** AURA agent screens passed for student and faculty; HOD timed out on a field located by its label (labels carry help text) and the confirm test matched its waiting text twice. Both fixed in the test (ceca280). academic-day.e2e.ts 320 px overflow also fails on audit.
+- Request to integration: test-merge claude/aura-catalog-a-8qzyw1 at 4783cac (or this branch head, which only edits this ledger) and run Chromium, including tests/aura-agents.e2e.ts, tests/innovation-lab.e2e.ts, tests/passport.e2e.ts, tests/publications.e2e.ts, tests/faculty-collaboration.e2e.ts and tests/faculty-communities.e2e.ts.
+- **GitHub CI at 4ee7a3b (Chromium, 109 tests): 90 passed, 6 failed, 13 skipped.** Passed (inferred from the progress line): AURA agent screens for student, faculty and HOD (every agent opened and run at 390 px and 1366x768), and publications. Failed: academic-day 320 px overflow (also on audit); two test locators that matched several elements (aura-agents confirm test, faculty-collaboration colleague select), fixed in the next commit; and three journeys whose success message did not appear after the action: innovation-lab decision, passport revoke, faculty-communities accept invitation. Those three are not diagnosed yet (no browser here); their rows stay "Tested (...)" on PostgreSQL evidence and the e2e files carry no passing run.
+- **Fix for the combined browser run (aura-b merge): success messages that never appeared.** Cause: each failing action's form leaves the page when the action's revalidation re-renders it (a confirmed AURA draft, a recorded lab decision, a revoked passport, a decided or revoked share, an accepted invitation), so the form's own success line was never shown. Fix in the app: these actions now redirect with `done=<key>` and the page shows a fixed message for known keys (`app/done-notice.tsx`; unknown keys show nothing). AURA confirmations show the agent's own save message, kept in a new `aura_agent_run.result_message` column (migration 181). Tests unchanged except: the agent screen test fills required dates two weeks ahead, and `AgentField.example` (optional) gives agents a valid sample value for browser checks.
+- **Observed on fresh local PostgreSQL:** migrate x2 + seed, lint, typecheck, build passed; 276/276 PostgreSQL. On the production build, /passport, /collaboration and /communities show their confirmation for known `done` keys and nothing for an unknown key. Chromium still not available here. The local database moved to /var/tmp/nexusdb after /tmp/claude-0 permissions were reset under it.
 
 
 ## 2026-11-29 — aura-b: AURA catalog agents for leadership, administration, community and campus operations
@@ -1314,6 +1332,67 @@ Request to integration: test-merge claude/aura-catalog-b-isn9ws at 661f0c4 (fd28
   - 303/303 PostgreSQL and unit tests.
 - **Not run:** Chromium, still unavailable here.
 Request to integration: test-merge claude/aura-catalog-b-isn9ws at its head (contains claude/aura-catalog-a-8qzyw1 9f55c87) with the Chromium phases.
+
+Claimed by codex: CR-011 (private evidenced skills and goal comparison).
+
+Claimed by codex: CR-012 (paths from a selected skill goal to current courses, research openings and verified listings).
+
+Claimed by codex: CR-028 (private learning credential records with evidence and office verification status).
+
+Claimed by codex: CR-029 (filter eligible research openings and see the published mentor and room context).
+
+Claimed by codex: CR-030 (research-team invitations to opted-in students, with explicit acceptance and capacity checks).
+
+Claimed by codex: CR-003 (course discovery through the verified opportunity directory).
+Claimed by codex: CR-004 (manual NPTEL and SWAYAM verification through official provider links).
+
+Claimed by codex: CR-007 (verified hackathon listings with structured team size rules).
+Claimed by codex: CR-008 (eligible project openings and directory links to published external research programs).
+Claimed by codex: CR-009 (verified fellowship funding terms in the existing directory).
+Claimed by codex: CR-010 (explain current enrollment and published team size requirements before marking an application submitted).
+
+- Codex verified CR-011, CR-012, CR-028, CR-029 and CR-030 at source `bab488a` from audit `fc796fd`. Migrations 095–098, fresh migrate twice, fictional seed, lint, types, build and dependency audit passed. PostgreSQL/unit 214, focused Chromium 4, full Chromium 90 with 11 configuration skips, and tutor Chromium 1. [Evidence at 390 px and 1366 × 768](evidence/careers-research-20261129/README.md).
+
+- Codex verified CR-003, CR-004 and CR-007–CR-010 on source `0abdaeb`, based on audit `5777258` and Design v2. New migrations 099 and 140. Fresh migrate twice, fictional seed, lint, types, build and dependency audit passed. PostgreSQL/unit 218, Chromium 93 with 11 configuration skips, tutor 1. [Evidence at 390 px and 1366 × 768](evidence/career-opportunities-20261129/README.md).
+
+Claimed by codex: CR-013 (an editable, private résumé draft sourced from the learner’s own curated evidence).
+
+Claimed by codex: CR-014 (share a curated portfolio with current teachers or classmates, with revocable links using the existing profile policy).
+
+Claimed by codex: CR-015 (private materials checklist per saved application, alongside the existing draft statement).
+
+Claimed by codex: CR-020 (configure lab safety induction and check validity at request and approval).
+
+- Codex verified CR-013, CR-014, CR-015 and CR-020 from source `23d269b` with migrations 141–143. Fresh DB passed migrate twice, seed, lint, typecheck, build, 220 database/unit, 95 Chromium including transport, 11 configured skips, and tutor 1. [Evidence](evidence/career-preparation-20261129/README.md).
+
+Request to integration: test-merge codex/careers-learning at c7cdfc2613e84d21c2b5285af6135f7feb125639
+## 2026-11-29 — aura-b: careers, research and personal learning rows
+
+Rows Codex claimed or pushed today on codex/careers-learning (CR-003, 004, 007–012, 028–030) and PL-006 are left to Codex. Migrations 210–229. Same branch as the catalog agents (claude/aura-catalog-b-isn9ws), stacked on them.
+Claimed by aura-b: CR-021, CR-022, CR-023, CR-024, CR-025, CR-026, CR-027, CR-034, CR-035, CR-036, CR-037
+Claimed by aura-b: PL-001, PL-002, PL-003, PL-009, PL-010, PL-012, PL-013, PL-016
+- aura-b: merged aura-a 9b17569 (agents receive only declared form fields; empty required choices disable Prepare). Fresh local PostgreSQL in CI order at 16b45cb: migrate ×2 + seed, lint, typecheck and build passed; 304/304 PostgreSQL and unit tests.
+
+### Batch 1: industry, alumni, startup ideas, incubation, invention disclosures
+
+- **Rows to Tested:** CR-021 industry challenges, CR-026 alumni collaboration, CR-027 industry collaboration (db/210–212, app/careers), CR-022 startup ideas, CR-023 incubation, CR-035 invention disclosures (db/214–216, app/ventures).
+- **Who decides:** the placement office publishes challenge briefs and manages alumni and industry partner records (no outside accounts, nothing sent outside NEXUS); the office or principal acts as the incubation cell; the principal reviews invention disclosures and every reviewer read is audited. Students' ideas and disclosures stay private to them until they submit.
+- **Observed:** fresh local PostgreSQL in CI order at e45fafe: migrate ×2 + seed, lint, typecheck and build passed; 310/310 PostgreSQL and unit tests.
+- **Not run:** Chromium (download blocked here). tests/ventures.e2e.ts and tests/industry.e2e.ts are written without `// covers:` and have not run; browser entries in docs/evidence/test-run.json are carried and marked.
+Request to integration: test-merge claude/aura-catalog-b-isn9ws at its head and run the Chromium phases, including tests/ventures.e2e.ts, tests/industry.e2e.ts, plain-language.e2e.ts and layout-sweep.e2e.ts (new pages /ventures and new careers sections).
+
+### Batch 2: research records, grants, learning tools, course tutor, credential checks
+
+- **Rows to Tested:** CR-024 research milestones, CR-036 research data, CR-037 publications (db/218–220, app/research/[id]), CR-034 research grants (db/221, app/growth), CR-025 credential verification (db/228, app/certificates/verification), PL-009 concept maps (db/222), PL-012 learning suggestions (db/224), PL-013 learning recovery (db/225).
+- **Partially implemented, honestly:**
+  - PL-001 course questions and PL-002 explanations (db/226): cited passages from materials the asker can open now, and teacher-written explanations, work without a model; written answers need an approved model and are tested with a fixture model only.
+  - PL-003 guided questions (db/227): Tested with a qualifier, because key points are checked by phrase matching, not meaning.
+  - PL-010 knowledge hub (db/223): Tested with a qualifier; the prior prototype was not evaluated.
+  - PL-016 agent studio: a read-only view for the office and principal. A per-college switch needs an enforced check in lib/aura/catalog/runtime.ts (runAgent/catalogFor); not built.
+- **Who decides:** supervising teachers sign off research milestones; the office records grant decisions from funders and credential-check outcomes ("authentic" is refused while any check is flagged); certificate fingerprints are written by a database trigger at issue and the app role can only read them.
+- **Observed:** fresh local PostgreSQL in CI order at f409744: migrate ×2 + seed, lint, typecheck and build passed; 335/335 PostgreSQL and unit tests. Migration 229 unused.
+- **Not run:** Chromium (download blocked here). tests/research-records.e2e.ts, tests/research-grants.e2e.ts, tests/learning-tools.e2e.ts, tests/course-tutor.e2e.ts and tests/credential-verification.e2e.ts are written without `// covers:` and have not run; the new pages /research/[id], /learning/concepts, /learning/hub, /learning/suggestions, /learning/recovery, /aura/tutor, /aura/studio and /certificates/verification have only been typechecked, linted and built.
+Request to integration: test-merge claude/aura-catalog-b-isn9ws at its head and run the Chromium phases, including the five e2e files above, plain-language.e2e.ts and layout-sweep.e2e.ts.
 ### 2026-11-29 cc: helper batches A–H and codex PL-006 merged
 - Fresh-DB run at b158979: migrate x2, seed, lint, typecheck, build passed; node 264/264; Playwright 114 passed, 13 skipped; transport boarding and driver 2/2 (with the fictional local test settings); tutor 1/1.
 - Rows moved (registry): SA-007, SA-009, FC-003, FC-008, FC-021, DH-009, DH-013, DH-016, DH-019, DH-024, LE-010, LE-011, LE-013, LE-017, LE-018, OP-004, OP-005, OP-006, OP-010, OP-011, OP-013, OP-014, OP-015, OP-016, AD-008, AD-014, AD-015, AD-033, AI-002, AI-009, AI-012, AI-013, AI-016, AI-019, AI-020, SL-017, plus codex PL-006 (goal-linked revision).
@@ -1350,3 +1429,36 @@ Claimed by claude-builder-3: OP-012 (routing requests to the responsible office 
 Claimed by claude-builder-3: OP-016 (per-record history for more record types)
 Claimed by claude-builder-3: OP-017 (resource use with documented provenance)
 Not claimed: LE-016 (claimed by dot on dot/transport); OP-011 (its remaining gap is phone or SMS paging, which needs an outside provider).
+## 2026-11-29 — Integrated by builder 2 while Claude Code paused
+
+Integrated by builder 2 while Claude Code paused. Base: audit/nexus-engineering-audit at bc3c56d. One normal merge commit per branch, each followed by a full fresh-database run in CI order (migrate ×2, seed, lint, typecheck, build, PostgreSQL and unit tests). cc/* branches were not touched.
+
+1. **claude/ci-fix-ff0512 at 392dc9e** (timetable pill wraps at 320 px; width check names overflowing elements): merged as ac9f792, no conflicts. Run: all steps passed, 217/217.
+2. **claude/aura-catalog-a-8qzyw1 at 06e247d** (catalog student, faculty and department agents; innovation lab INV-001..015; FC-022, 023, 024, 029; e2e locator fix): merged as 6b44da8. Only conflict: this ledger, both sides kept. Run: all steps passed, 276/276.
+3. **claude/aura-catalog-b-isn9ws** (office, leadership, community and campus agents; CR-021..027, 034..037; PL-001..003, 009, 010, 012, 013, 016): merged as 25e065e.
+   - Conflicts resolved: app/growth/page.tsx (kept the faculty collaboration links and the ventures link; collaboration links hidden from admin and principal, since /collaboration is for faculty and HOD only), lib/outcomes.ts (kept both additions), matrix and test-run (regenerated below), ledger (both kept).
+   - The first run stopped at migrate: db/203 (faculty collaboration) and db/212 (industry collaboration) both created `collaboration_share`. db/212 had never been integrated, so on claude/aura-catalog-b-isn9ws (96e4b02) its table became `industry_collaboration_share`; no test was changed beyond the table name. Merged again as cf3c634.
+   - Run at cf3c634: all steps passed, 353/353.
+- **Left out:** nothing.
+- **Matrix at cf3c634:** 229 functionally tested, 141 partially implemented, 93 missing, 8 implemented but unverified, 13 blocked (484 rows).
+- **Not run here:** Chromium (download blocked in this sandbox). Browser entries in docs/evidence/test-run.json are carried from earlier commits and marked `carried_from`; they are not results for cf3c634. The last GitHub browser run on aura-a (4ee7a3b) had 6 failures, which 06e247d addresses; GitHub's run on this merge is the real check.
+- **Overlap to review:** PL-013 learning recovery (db/225) and INV-003 learning recovery experiment (db/200) are separate features with similar names; both stay.
+Request to integration: this tested merge is pushed to claude/aura-catalog-b-isn9ws; audit/nexus-engineering-audit can be fast-forwarded to it once GitHub's browser run passes.
+- **GitHub CI at 0528e06:** migrate, lint, typecheck, build and PostgreSQL tests passed; the browser step stopped before any test ran because Playwright could not load lib/scope.ts (it imports next/headers), which lib/aura/catalog/catalog-b.ts pulled in through a value import of workspaceQuery. Fixed on claude/aura-catalog-b-isn9ws (9a72133, query string built in place); merged as e49d4d1. `npx playwright test --list` now loads 119 tests in 72 files. Fresh local run at e49d4d1: all steps passed, 353/353.
+- **GitHub CI at 5901099 (Chromium, 119 tests): 90 passed, 16 failed, 13 skipped.** All tests already on audit passed except tests/leadership.e2e.ts, whose first roster on the HOD board was an empty section (most likely left by a failed cross-department journey). aura-a's five failures were fixed by aura-a at 866331a (confirmations that survive a form leaving the page, sample field values, dates two weeks ahead); merged here.
+- **aura-b fixes (d10b027, 81d474d):** date-and-time agent fields render as native date-and-time inputs; course-tutor publish keeps one form in place; exact locators (question box, private-idea tag, Authentic option, partner and alum choices by name, the visible amount at each width); forms that close after their step (send an output, review, lock, send or approve a grant, start a proposal) are checked by the saved state they leave; every aura-b agent field the shared journey fills now has a valid example, and the journey also fills optional fields that carry one (AGCM-010 needs teams or a tournament).
+- **Fresh local run at 81d474d:** migrate ×2 + seed, lint, typecheck, build passed; 353/353 PostgreSQL and unit tests.
+- **GitHub CI at 15a42cc (Chromium, 119 tests): 97 passed, 9 failed, 13 skipped.** Left: the shared agent journey for student, faculty and HOD (aura-b agents offered choices that were then refused, and one example missing), course tutor, industry, research records and ventures locators, leadership (an exam-planning test left a section that sorted first on the HOD board), and faculty-communities (aura-a: the peer does not see "Released as version 1" after reload).
+- **aura-b fixes at e31c762:** refused choices are no longer offered (audiences that include the organizer, clubs the caller leads, fixtures only for the sports office or a coach; event agents list clubs with upcoming events first), examples for budget items, locator fixes, ventures' save step accepts a form a successful step removes, and the exam-planning test removes its section. A node emulation of the shared journey (each role, each aura-b agent, the values the journey fills) now prepares every offered agent without an error. Fresh local run at e31c762: all steps passed, 353/353.
+- **GitHub CI at 9a2097c (Chromium, 119 tests): 104 passed, 2 failed, 13 skipped.** Left: ventures (the Decision label also matched the confirmation dialog's title; fixed by selecting the field by name, e2e-only change, lint and typecheck passed) and faculty-communities (aura-a's: the peer does not see "Released as version 1" after reload).
+- **Fix for faculty communities on the combined browser run (head bcc96d3): the other teacher did not see "Released as version 1" after reloading.** Cause: the review, revise and release forms inside a group did not send the group, so after saving a review the reviewer was sent back to the list of groups instead of the group page, and their reload showed the list, where releases are not shown. Fix in the app: those three forms now carry the group like every other form in a group (`app/communities/group.tsx`), so every action inside a group returns to that group. The group page still checks membership before showing anything. Test unchanged.
+- **Observed on fresh local PostgreSQL:** migrate x2 + seed, lint, typecheck, build passed; 276/276 PostgreSQL. Chromium not available here; the browser run is for integration.
+- Request to integration: test-merge claude/aura-catalog-a-8qzyw1 at c5ab47c (or this branch head, which only edits this ledger) and rerun Chromium, including tests/faculty-communities.e2e.ts.
+
+### 2026-11-29 cc: careers, research, learning and innovation lab merged
+- Fresh-DB run at ba26e1a: migrate x2, seed, lint, typecheck, build passed; node 406/406; Playwright 139 passed, 13 skipped (Chromium at 390 and 1366); transport 2/2; tutor 1/1.
+- Merged: codex/careers-learning (de001ff), the coordinator's tested merge of aura-catalog-a and aura-catalog-b at bcc96d3 (careers, research, learning tools, course tutor, credential checks, innovation lab, skill passport, publications, faculty collaboration and communities; includes the in-app confirmations at 866331a), and the faculty communities fix c5ab47c (via 96c90a0).
+- My earlier relaxed message checks were dropped: the tests check the real confirmation messages again, which the pages now show after the form leaves.
+- tests/campus-operations.test.ts: codex's lab-induction test now has the supervising teacher endorse before the office approves (OP-014); induction checks unchanged.
+- No migration already on audit is edited; db/180 unchanged.
+- Matrix (498 rows): 245 functionally tested, 146 partial, 88 missing, 6 implemented but unverified, 13 blocked.

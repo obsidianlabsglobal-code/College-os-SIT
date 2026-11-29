@@ -1,6 +1,8 @@
+import type { PoolClient } from "pg";
 import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
+import { labReaderAllowed, participantStudents } from "./outcomes";
 import type { Scope } from "./scope";
 
 // SL-014: opt-in study groups inside an offering, open to its current students. SL-009: a student's own profile
@@ -121,8 +123,8 @@ export function saveProfile(scope: Scope, raw: unknown) {
 // SL-013: portfolio entries are references to verified records the student owns — issued certificates, accepted team
 // milestone evidence and published results. Readers follow the profile visibility (readProfile).
 export type PortfolioEntry = { source: "certificate" | "milestone" | "result" | "participation"; source_id: string; title: string; detail: string; included: boolean };
-export async function portfolioCandidates(scope: Scope, student = scope.account) {
-  const { rows } = await db.query<PortfolioEntry>(`WITH items AS (
+export async function portfolioCandidates(scope: Scope, student = scope.account, reader: typeof db | PoolClient = db) {
+  const { rows } = await reader.query<PortfolioEntry>(`WITH items AS (
       SELECT 'certificate'::text AS source,k.id AS source_id,'Certificate: '||k.kind AS title,'Issued '||to_char(k.issued_at,'DD Mon YYYY') AS detail
         FROM certificate k WHERE k.institution_id=$1 AND k.student_id=$2 AND k.state='issued'
       UNION ALL SELECT 'milestone',e.id,'Project milestone: '||m.title,'Accepted · '||t.name
@@ -144,11 +146,23 @@ export async function portfolioCandidates(scope: Scope, student = scope.account)
   return rows;
 }
 
+// CR-037: research contributions the named reviewer verified, while the student's consent stands (lib/research-records.ts).
+// They are always shown; withdrawing consent removes them at once. Kept apart from portfolioCandidates so its callers are unchanged.
+export type PortfolioListing = Omit<PortfolioEntry, "source"> & { source: PortfolioEntry["source"] | "contribution" };
+export async function verifiedContributions(scope: Scope, student = scope.account) {
+  return (await db.query<PortfolioListing>(`SELECT 'contribution' AS source,c.id AS source_id,'Research contribution: '||c.title AS title,
+      'Verified by '||r.name||' · '||to_char(c.reviewed_at,'DD Mon YYYY') AS detail,true AS included
+    FROM research_contribution c JOIN "user" r ON r.id=c.reviewer_id
+    WHERE c.institution_id=$1 AND c.student_id=$2 AND c.state='verified' AND c.withdrawn_at IS NULL ORDER BY c.reviewed_at DESC,c.id`,
+  [scope.institution, student])).rows;
+}
+
 /** The student's own curation, or another reader's view when the profile is visible to them. */
-export async function portfolio(scope: Scope, student: string) {
+export async function portfolio(scope: Scope, student: string): Promise<PortfolioListing[] | null> {
   if (student !== scope.account && !(await readProfile(scope, student))) return null;
   if (scope.role !== "student" && student === scope.account) return null;
-  return (await portfolioCandidates(scope, student)).filter(e => e.included);
+  const [chosen, contributions] = await Promise.all([portfolioCandidates(scope, student), verifiedContributions(scope, student)]);
+  return [...chosen.filter(e => e.included), ...contributions];
 }
 
 export function setPortfolioItem(scope: Scope, raw: unknown) {
@@ -162,4 +176,27 @@ export function setPortfolioItem(scope: Scope, raw: unknown) {
     else await client.query("DELETE FROM portfolio_item WHERE institution_id=$1 AND student_id=$2 AND source=$3 AND source_id=$4", [scope.institution, scope.account, input.source, input.id]);
     await audit(client, scope, input.id, input.include ? "portfolio.added" : "portfolio.removed");
   });
+}
+
+/** INV-001 / INV-014: words (three letters or more) from a student's own profile interests, for the keyword baseline of
+ * opt-in lab measurements. SQL fragment over $1 institution; used only inside aggregate count readers. */
+export const interestWords = (student: string) => `SELECT DISTINCT iw FROM student_profile ip,
+  regexp_split_to_table(lower(ip.interests),'[^[:alnum:]]+') iw
+  WHERE ip.institution_id=$1 AND ip.student_id=${student} AND length(iw) >= 3 AND iw NOT IN ('and','the','for','with','from','into')`;
+
+/** INV-001: verified outcomes of opted-in students — issued certificates, accepted team milestone evidence and accepted
+ * (offered) applications. Counts only, for an active admin or principal, or the head of the filtered department. */
+export async function verifiedOutcomeCounts(scope: Scope, students: string[], department: string | null = null) {
+  if (!(await labReaderAllowed(scope, department))) return null;
+  const { rows: [row] } = await db.query<{ participants: number; certificates: number; milestones: number; offers: number; with_any: number }>(
+    `WITH students AS (${participantStudents}), per AS (SELECT s.student,
+      (SELECT count(*) FROM certificate k WHERE k.institution_id=$1 AND k.student_id=s.student AND k.state='issued')::int AS certificates,
+      (SELECT count(DISTINCT e.id) FROM milestone_evidence e JOIN team_member tm ON (tm.institution_id,tm.team_id)=(e.institution_id,e.team_id)
+        WHERE e.institution_id=$1 AND tm.student_id=s.student AND e.review='accepted')::int AS milestones,
+      (SELECT count(*) FROM opportunity_application a WHERE a.institution_id=$1 AND a.student_id=s.student AND a.state='offered')::int AS offers
+      FROM students s)
+    SELECT count(*)::int AS participants,coalesce(sum(certificates),0)::int AS certificates,coalesce(sum(milestones),0)::int AS milestones,
+      coalesce(sum(offers),0)::int AS offers,count(*) FILTER (WHERE certificates+milestones+offers>0)::int AS with_any FROM per`,
+  [scope.institution, scope.account, scope.role, department, students]);
+  return row;
 }
