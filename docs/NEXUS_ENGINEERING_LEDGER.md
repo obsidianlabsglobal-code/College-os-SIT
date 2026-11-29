@@ -1346,3 +1346,9 @@ Claimed by aura-a: FC-022, FC-023, FC-024, FC-029
 - **Fix for faculty communities on the combined browser run (head bcc96d3): the other teacher did not see "Released as version 1" after reloading.** Cause: the review, revise and release forms inside a group did not send the group, so after saving a review the reviewer was sent back to the list of groups instead of the group page, and their reload showed the list, where releases are not shown. Fix in the app: those three forms now carry the group like every other form in a group (`app/communities/group.tsx`), so every action inside a group returns to that group. The group page still checks membership before showing anything. Test unchanged.
 - **Observed on fresh local PostgreSQL:** migrate x2 + seed, lint, typecheck, build passed; 276/276 PostgreSQL. Chromium not available here; the browser run is for integration.
 - Request to integration: test-merge claude/aura-catalog-a-8qzyw1 at c5ab47c (or this branch head, which only edits this ledger) and rerun Chromium, including tests/faculty-communities.e2e.ts.
+
+## aura-a: ID and DH rows not yet functionally tested (2026-11-29, migrations 210-219)
+Claimed by aura-a: DH-018, DH-020, DH-021, DH-026, DH-027
+Claimed by aura-a (remaining scope only; cc's earlier parts untouched): ID-009 (temporary suspension and reinstatement), ID-010 (per-college retention periods), ID-015 (two-column queue and detail on laptop)
+Not taken: ID-007 (blocked by a real dependency), ID-011 logo, ID-012 outside-system reconciliation, ID-013 (adoption and training are human work), ID-016 APK build (needs signing keys).
+- Base: claude/aura-catalog-a-8qzyw1 at 8029bcf (origin/audit/nexus-engineering-audit at 544a8af merged in, with the faculty communities fix c5ab47c).
