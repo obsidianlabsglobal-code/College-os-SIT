@@ -7,6 +7,7 @@ import { account, scope, workspaceQuery } from "../../lib/scope";
 import { portfolio, portfolioCandidates, readProfile } from "../../lib/student-life";
 import { studentRecord } from "../../lib/student-records";
 import Link from "next/link";
+import { PortfolioLinks } from "./portfolio-links";
 
 export default async function ProfilePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
@@ -18,6 +19,8 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const entries = own ? await portfolioCandidates(current) : (await portfolio(current, student)) ?? [];
   const record = own ? await studentRecord(current, current.account) : null;
   const query = workspaceQuery(current);
+  const portfolioUrl = (role: "student" | "faculty") =>
+    `/profile?${new URLSearchParams({institution:current.institution,role,student:current.account})}#portfolio-title`;
   return <Chrome user={user} current={current} section="/profile">
     <PageHeader title={own ? "My profile" : `${profile!.name}’s profile`} parent={{ href: `/?${query}`, label: "Workspace" }}
       context={own ? "Choose who can read this. Teachers include your current teachers and mentor; classmates are students in your current courses." : undefined} />
@@ -38,7 +41,13 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
     <section className="panel stack" aria-labelledby="portfolio-title">
       <h2 id="portfolio-title">{own ? "Portfolio" : "Portfolio highlights"}</h2>
       <p className="meta">{own ? "Choose verified records to include. Only issued certificates, accepted project milestones and published results can be added; readers follow the visibility above." : "Verified records the student chose to share."}</p>
-      {entries.length ? <ul className="items">{entries.map(e => <li key={`${e.source}:${e.source_id}`}><div className="row spread">
+      {own && <div className="row">
+      <span>Sharing: {profile?.visibility === "classmates" ? "Current teachers and classmates" : profile?.visibility === "teachers" ? "Current teachers and mentor" : "Only me"}</span>
+      <a href="#profile-title">Change sharing</a>
+    </div>}
+    {own && profile && profile.visibility!=="private" && <PortfolioLinks teacher={portfolioUrl("faculty")}
+      classmate={profile.visibility==="classmates" ? portfolioUrl("student") : undefined} />}
+    {entries.length ? <ul className="items">{entries.map(e => <li key={`${e.source}:${e.source_id}`}><div className="row spread">
         <span><strong>{e.title}</strong> · {e.detail}</span>
         {own && <ActionForm action={planningAction} context={current} operation={e.included ? "portfolio-remove" : "portfolio-add"} label={e.included ? "Remove" : "Include"} secondary>
           <input type="hidden" name="source" value={e.source} /><input type="hidden" name="id" value={e.source_id} /></ActionForm>}

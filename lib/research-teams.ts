@@ -9,6 +9,9 @@ const input = z.discriminatedUnion("operation", [
   z.object({operation:z.literal("close"),project}),
   z.object({operation:z.literal("join"),project}),
   z.object({operation:z.literal("leave"),project}),
+  z.object({operation:z.literal("invite"),project,student:z.string().min(1).max(100)}),
+  z.object({operation:z.literal("accept"),project}),
+  z.object({operation:z.literal("decline"),project}),
 ]);
 
 // The roster role is explicit. A faculty roster or an ended student roster cannot confer student access.
@@ -16,15 +19,18 @@ const roster = (account: string, role: string) => `SELECT 1 FROM roster ro
   JOIN offering o ON (o.institution_id,o.id)=(ro.institution_id,ro.offering_id)
   JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
   WHERE ro.institution_id=p.institution_id AND ro.account_id=${account} AND ro.role=${role}
-    AND ro.ended_at IS NULL AND c.department_id=p.department_id`;
+    AND ro.ended_at IS NULL AND c.department_id=p.department_id
+    AND EXISTS (SELECT 1 FROM department d WHERE (d.institution_id,d.id)=(p.institution_id,p.department_id) AND d.active)`;
 const active = (account: string, role: string) => `SELECT 1 FROM membership WHERE institution_id=p.institution_id
   AND account_id=${account} AND role=${role} AND ended_at IS NULL`;
 const manager = (lock = "") => `p.lead_id=$2 AND EXISTS (${roster("$2","'faculty'")}${lock})`;
+const optedIn = (account: string) => `SELECT 1 FROM research_team_opt_in x
+  WHERE x.institution_id=p.institution_id AND x.student_id=${account}`;
 const unavailable = () => new WorkflowError("This research team action is unavailable.");
 
 export function changeResearchTeam(scope: Scope, raw: unknown) {
   const change = input.parse(raw);
-  const asLead = change.operation === "create" || change.operation === "close";
+  const asLead = change.operation === "create" || change.operation === "close" || change.operation === "invite";
   if (scope.role !== (asLead ? "faculty" : "student")) throw unavailable();
 
   return transaction(async client => {
@@ -34,7 +40,7 @@ export function changeResearchTeam(scope: Scope, raw: unknown) {
 
     const {rows:[parent]} = await client.query<{state:string}>(`SELECT p.state FROM research_project p
       WHERE p.institution_id=$1 AND p.id=$3
-      AND ($4='leave' OR CASE WHEN $5='faculty' THEN ${manager(" FOR SHARE OF ro")} ELSE
+      AND ($4 IN ('leave','decline') OR CASE WHEN $5='faculty' THEN ${manager(" FOR SHARE OF ro")} ELSE
         EXISTS (${roster("$2","'student'")} FOR SHARE OF ro) AND EXISTS (${active("p.lead_id","'faculty'")} FOR SHARE) END)
       FOR UPDATE OF p`,[institution,account,change.project,change.operation,role]);
     if (!parent) throw unavailable();
@@ -47,7 +53,24 @@ export function changeResearchTeam(scope: Scope, raw: unknown) {
     } else if (change.operation === "close") {
       const closed = await client.query("UPDATE research_team SET closed_at=clock_timestamp() WHERE institution_id=$1 AND project_id=$2 AND closed_at IS NULL",key);
       if (!closed.rowCount) throw unavailable();
-    } else if (change.operation === "join") {
+    } else if (change.operation === "invite") {
+      if (parent.state !== "approved") throw unavailable();
+      // The preference writer locks this same membership exclusively, so the opt-in read needs no write grant.
+      if (!(await client.query(`SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2
+        AND role='student' AND ended_at IS NULL FOR SHARE`,[institution,change.student])).rowCount) throw unavailable();
+      const {rowCount} = await client.query(`INSERT INTO research_team_invitation (institution_id,project_id,student_id,invited_by)
+        SELECT t.institution_id,t.project_id,$3,$4 FROM research_team t JOIN research_project p
+          ON (p.institution_id,p.id)=(t.institution_id,t.project_id)
+        WHERE t.institution_id=$1 AND t.project_id=$2 AND t.closed_at IS NULL
+          AND EXISTS (${optedIn("$3")}) AND EXISTS (${active("$3","'student'")} FOR SHARE)
+          AND EXISTS (${roster("$3","'student'")} FOR SHARE OF ro)
+          AND NOT EXISTS (SELECT 1 FROM research_team_member m WHERE m.institution_id=$1 AND m.project_id=$2 AND m.student_id=$3 AND m.ended_at IS NULL)
+        ON CONFLICT DO NOTHING`, [...key,change.student,account]);
+      if (!rowCount) throw new WorkflowError("This student is unavailable or already invited.");
+    } else if (change.operation === "decline") {
+      if (!(await client.query(`UPDATE research_team_invitation SET state='declined'
+        WHERE institution_id=$1 AND project_id=$2 AND student_id=$3 AND state='pending'`, [...key,account])).rowCount) throw unavailable();
+    } else if (change.operation === "join" || change.operation === "accept") {
       if (parent.state !== "approved") throw unavailable();
       const {rows:[team]} = await client.query<{seats:boolean;already:boolean}>(`SELECT t.capacity >
           (SELECT count(*) FROM research_team_member m WHERE (m.institution_id,m.project_id)=(t.institution_id,t.project_id) AND m.ended_at IS NULL) AS seats,
@@ -57,6 +80,16 @@ export function changeResearchTeam(scope: Scope, raw: unknown) {
       if (!team) throw unavailable();
       if (team.already) throw new WorkflowError("You already joined this team.");
       if (!team.seats) throw new WorkflowError("This team is full.");
+      if (change.operation === "accept") {
+        const {rowCount} = await client.query(`UPDATE research_team_invitation v SET state='accepted'
+          FROM research_project p WHERE (p.institution_id,p.id)=(v.institution_id,v.project_id)
+            AND v.institution_id=$1 AND v.project_id=$2 AND v.student_id=$3 AND v.state='pending'
+            AND v.invited_by=p.lead_id AND EXISTS (${optedIn("$3")})`, [...key,account]);
+        if (!rowCount) throw unavailable();
+      } else {
+        await client.query(`UPDATE research_team_invitation SET state='accepted'
+          WHERE institution_id=$1 AND project_id=$2 AND student_id=$3 AND state='pending'`, [...key,account]);
+      }
       await client.query(`INSERT INTO research_team_member(institution_id,project_id,student_id) VALUES($1,$2,$3)
         ON CONFLICT(institution_id,project_id,student_id) DO UPDATE SET joined_at=clock_timestamp(),ended_at=NULL`,[...key,account]);
     } else {
@@ -93,4 +126,53 @@ export async function researchTeams(scope: Scope, page = 1, projects: string[] |
     ORDER BY t.created_at DESC,t.project_id LIMIT $5 OFFSET $6`,
   [scope.institution,scope.account,scope.role,projects,projects?.length ?? 13,(page-1)*12]);
   return rows.rows;
+}
+
+export function setResearchInvitePreference(scope:Scope, enabled:boolean) {
+  if (scope.role !== "student") throw unavailable();
+  return transaction(async client => {
+    const key = [scope.institution,scope.account];
+    const live = await client.query(`SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2
+      AND m.role='student' AND m.ended_at IS NULL FOR UPDATE`,key);
+    if (!live.rowCount) throw unavailable();
+    const result = enabled ? await client.query(`INSERT INTO research_team_opt_in (institution_id,student_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`,key)
+      : await client.query(`DELETE FROM research_team_opt_in WHERE institution_id=$1 AND student_id=$2`,key);
+    if (result.rowCount) {
+      if (!enabled) await client.query(`UPDATE research_team_invitation SET state='declined'
+        WHERE institution_id=$1 AND student_id=$2 AND state='pending'`,key);
+      await audit(client,scope,scope.institution,enabled ? "research.invites_enabled" : "research.invites_disabled");
+    }
+  });
+}
+
+export async function researchInviteOptions(scope:Scope, projectId:string) {
+  if (scope.role !== "faculty") return [];
+  return (await db.query<{id:string;name:string}>(`SELECT choice.student_id AS id,u.name FROM research_project p
+    JOIN research_team t ON (t.institution_id,t.project_id)=(p.institution_id,p.id)
+    JOIN research_team_opt_in choice ON choice.institution_id=p.institution_id JOIN "user" u ON u.id=choice.student_id
+    WHERE p.institution_id=$1 AND p.id=$3 AND p.state='approved' AND t.closed_at IS NULL
+      AND ${manager()} AND EXISTS (${active("$2","'faculty'")})
+      AND EXISTS (${active("choice.student_id","'student'")}) AND EXISTS (${roster("choice.student_id","'student'")})
+      AND NOT EXISTS (SELECT 1 FROM research_team_invitation i WHERE (i.institution_id,i.project_id,i.student_id)=(p.institution_id,p.id,choice.student_id))
+      AND NOT EXISTS (SELECT 1 FROM research_team_member m WHERE (m.institution_id,m.project_id,m.student_id)=(p.institution_id,p.id,choice.student_id) AND m.ended_at IS NULL)
+    ORDER BY u.name,u.id LIMIT 100`,[scope.institution,scope.account,projectId])).rows;
+}
+
+export async function researchInviteInbox(scope:Scope) {
+  if (scope.role !== "student") return null;
+  const key = [scope.institution,scope.account];
+  const allowed = await db.query(`SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL`,key);
+  if (!allowed.rowCount) return null;
+  const [enabled,inbox] = await Promise.all([
+    db.query("SELECT 1 FROM research_team_opt_in WHERE institution_id=$1 AND student_id=$2",key),
+    db.query<{project:string;title:string;lead:string}>(`SELECT p.id AS project,t.title,u.name AS lead FROM research_team_invitation i
+      JOIN research_team t ON (t.institution_id,t.project_id)=(i.institution_id,i.project_id)
+      JOIN research_project p ON (p.institution_id,p.id)=(i.institution_id,i.project_id)
+      JOIN "user" u ON u.id=p.lead_id
+      WHERE i.institution_id=$1 AND i.student_id=$2 AND i.state='pending' AND p.lead_id=i.invited_by
+        AND p.state='approved' AND t.closed_at IS NULL AND EXISTS (${optedIn("$2")})
+        AND EXISTS (${active("$2","'student'")}) AND EXISTS (${roster("$2","'student'")}) AND EXISTS (${active("p.lead_id","'faculty'")})
+      ORDER BY i.created_at DESC,p.id LIMIT 50`,key),
+  ]);
+  return {enabled:!!enabled.rowCount,invitations:inbox.rows};
 }

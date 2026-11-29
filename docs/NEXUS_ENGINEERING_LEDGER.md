@@ -1314,3 +1314,37 @@ Request to integration: test-merge claude/aura-catalog-b-isn9ws at 661f0c4 (fd28
   - 303/303 PostgreSQL and unit tests.
 - **Not run:** Chromium, still unavailable here.
 Request to integration: test-merge claude/aura-catalog-b-isn9ws at its head (contains claude/aura-catalog-a-8qzyw1 9f55c87) with the Chromium phases.
+
+Claimed by codex: CR-011 (private evidenced skills and goal comparison).
+
+Claimed by codex: CR-012 (paths from a selected skill goal to current courses, research openings and verified listings).
+
+Claimed by codex: CR-028 (private learning credential records with evidence and office verification status).
+
+Claimed by codex: CR-029 (filter eligible research openings and see the published mentor and room context).
+
+Claimed by codex: CR-030 (research-team invitations to opted-in students, with explicit acceptance and capacity checks).
+
+Claimed by codex: CR-003 (course discovery through the verified opportunity directory).
+Claimed by codex: CR-004 (manual NPTEL and SWAYAM verification through official provider links).
+
+Claimed by codex: CR-007 (verified hackathon listings with structured team size rules).
+Claimed by codex: CR-008 (eligible project openings and directory links to published external research programs).
+Claimed by codex: CR-009 (verified fellowship funding terms in the existing directory).
+Claimed by codex: CR-010 (explain current enrollment and published team size requirements before marking an application submitted).
+
+- Codex verified CR-011, CR-012, CR-028, CR-029 and CR-030 at source `bab488a` from audit `fc796fd`. Migrations 095–098, fresh migrate twice, fictional seed, lint, types, build and dependency audit passed. PostgreSQL/unit 214, focused Chromium 4, full Chromium 90 with 11 configuration skips, and tutor Chromium 1. [Evidence at 390 px and 1366 × 768](evidence/careers-research-20261129/README.md).
+
+- Codex verified CR-003, CR-004 and CR-007–CR-010 on source `0abdaeb`, based on audit `5777258` and Design v2. New migrations 099 and 140. Fresh migrate twice, fictional seed, lint, types, build and dependency audit passed. PostgreSQL/unit 218, Chromium 93 with 11 configuration skips, tutor 1. [Evidence at 390 px and 1366 × 768](evidence/career-opportunities-20261129/README.md).
+
+Claimed by codex: CR-013 (an editable, private résumé draft sourced from the learner’s own curated evidence).
+
+Claimed by codex: CR-014 (share a curated portfolio with current teachers or classmates, with revocable links using the existing profile policy).
+
+Claimed by codex: CR-015 (private materials checklist per saved application, alongside the existing draft statement).
+
+Claimed by codex: CR-020 (configure lab safety induction and check validity at request and approval).
+
+- Codex verified CR-013, CR-014, CR-015 and CR-020 from source `23d269b` with migrations 141–143. Fresh DB passed migrate twice, seed, lint, typecheck, build, 220 database/unit, 95 Chromium including transport, 11 configured skips, and tutor 1. [Evidence](evidence/career-preparation-20261129/README.md).
+
+Request to integration: test-merge codex/careers-learning at c7cdfc2613e84d21c2b5285af6135f7feb125639
