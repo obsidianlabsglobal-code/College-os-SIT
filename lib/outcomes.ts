@@ -273,6 +273,7 @@ export const linkCountsQuery = (pairs: string) => `WITH students AS (${participa
 export function toLinkCounts(row: Record<string, number>): LinkCounts {
   const reach = (way: string) => ({ reached: row[`${way}_reached`], relevant: row[`${way}_relevant`], verified: row[`${way}_verified`] });
   return { participants: row.participants, verified: row.verified, keyword: reach("keyword"), graph: reach("graph"), chain: reach("chain"), directory: reach("directory") };
+}
 
 // DH-013: corrective actions on outcomes that need support (level below 2). The course's HOD raises one as a department
 // improvement action owned by a current teacher of the offering or the HOD; the owner reports progress and closes it on /improvement.
