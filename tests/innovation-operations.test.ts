@@ -228,7 +228,8 @@ test("INV-008 compares wait and rework before and after a change date", async ()
   assert.equal(guard(own, "Enough records on both sides of the change"), false);
   assert.deepEqual(compare(own, "Median hours to close"), [null, null]);
   for (const scope of [faculty, tenant]) await assert.rejects(() => runExperiment(scope, "INV-008", { ...march, split: "2024-03-11" }), unavailable);
-  await assert.rejects(() => runExperiment(admin, "INV-008", march));  // the change date is required
+  // Without a change date the middle of the period is used.
+  assert.ok(await runExperiment(admin, "INV-008", march));
   await assert.rejects(() => runExperiment(admin, "INV-008", { ...march, split: "2024-04-02" }), /inside the period/);
 });
 

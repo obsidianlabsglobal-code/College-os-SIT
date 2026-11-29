@@ -25,15 +25,17 @@ const today = (timezone: string) => new Intl.DateTimeFormat("en-CA", { timeZone:
 const date = z.iso.date({ error: "Enter a date." });
 const whole = (min: number, max: number, fallback: number) => z.coerce.number({ error: "Enter a whole number." }).int("Enter a whole number.")
   .min(min, `Enter at least ${min}.`).max(max, `Enter at most ${max}.`).default(fallback);
-const period = { from: date, to: date.optional() };
+const period = { from: date.optional(), to: date.optional() };
 const periodFields = [
-  { name: "from", label: "From", kind: "date", required: true, help: "Records submitted on or after this date." },
+  { name: "from", label: "From", kind: "date", help: "Records submitted on or after this date. Leave empty for the last 90 days." },
   { name: "to", label: "To", kind: "date", help: "Records submitted on or before this date. Leave empty for today." },
 ] as const;
-function resolvePeriod(input: { from: string; to?: string }, timezone: string) {
+const shiftDays = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+function resolvePeriod(input: { from?: string; to?: string }, timezone: string) {
   const to = input.to ?? today(timezone);
-  if (to < input.from) throw new WorkflowError("The end date must be on or after the start date.");
-  return { from: input.from, to };
+  const from = input.from ?? shiftDays(to, -90);
+  if (to < from) throw new WorkflowError("The end date must be on or after the start date.");
+  return { from, to };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -129,7 +131,7 @@ const execution = defineExperiment<z.infer<typeof executionInput>>({
 });
 
 // ---------------------------------------------------------------------------------------------------------------
-const frictionInput = z.object({ ...period, split: date }).strict();
+const frictionInput = z.object({ ...period, split: date.optional() }).strict();
 const empty: FlowRow = { workflow: "all", period: "before", submitted: 0, acted: 0, closed: 0, resolved: 0, declined: 0, reopened: 0, resubmitted: 0,
   unevidenced: 0, first_action_hours: null, close_hours: null, manual_steps: 0, automated_steps: 0 };
 const friction = defineExperiment<z.infer<typeof frictionInput>>({
@@ -139,11 +141,12 @@ const friction = defineExperiment<z.infer<typeof frictionInput>>({
   prototype: "The same measures for records submitted on or after the change date, side by side per workflow, so the effect of a simplification can be read.",
   failureCondition: "Waiting time stays the same, or rework or missing outcomes rise after the change.",
   roles: departmentView, version: 1, mode: "deterministic", tools: ["workflow_flow"], input: frictionInput,
-  fields: [...periodFields, { name: "split", label: "Change date", kind: "date", required: true, help: "The day the simplified workflow started." }],
+  fields: [...periodFields, { name: "split", label: "Change date", kind: "date", help: "The day the simplified workflow started. Leave empty for the middle of the period." }],
   async measure(context, raw) {
     const window = resolvePeriod(raw, context.timezone);
-    if (raw.split <= window.from || raw.split > window.to) throw new WorkflowError("The change date must fall inside the period.");
-    const rows = await context.call("workflow_flow", () => workflowFlow(context.scope, { ...window, split: raw.split }));
+    const split = raw.split ?? shiftDays(window.from, Math.max(1, Math.round((Date.parse(window.to) - Date.parse(window.from)) / 172_800_000)));
+    if (split <= window.from || split > window.to) throw new WorkflowError("The change date must fall inside the period.");
+    const rows = await context.call("workflow_flow", () => workflowFlow(context.scope, { ...window, split }));
     const find = (key: FlowWorkflow | "all", side: "before" | "after") => rows.find(item => item.workflow === key && item.period === side);
     const before = find("all", "before") ?? empty, after = find("all", "after") ?? { ...empty, period: "after" };
     const side = (row: FlowRow, word: string) => `${word} the change: ${row.submitted} submitted, ${row.closed} closed.`;
