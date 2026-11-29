@@ -1,9 +1,13 @@
 import { notFound } from "next/navigation";
 import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
-import { account, scope, workspaceQuery } from "../../lib/scope";
+import { account, scope, workspaceQuery, workspaces } from "../../lib/scope";
 import { supportCutoffScenario, thresholdScenario } from "../../lib/department";
 import { ATTAIN_PERCENT } from "../../lib/outcomes";
+import { timetableAssumptions, timetableScenario, timetableScenarioOptions, type TimetableScenario } from "../../lib/timetable-scenario";
+
+const shifts: [number, string][] = [[-1440, "One day earlier"], [-120, "2 hours earlier"], [-60, "1 hour earlier"], [-30, "30 minutes earlier"], [0, "Same time"],
+  [30, "30 minutes later"], [60, "1 hour later"], [120, "2 hours later"], [1440, "One day later"]];
 
 export default async function Decisions({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
@@ -13,6 +17,18 @@ export default async function Decisions({ searchParams }: { searchParams: Promis
   const cutoff = Number(params.cutoff ?? 50);
   const [rows, support] = await Promise.all([thresholdScenario(current, proposed).then(r => r ?? []), supportCutoffScenario(current, cutoff).then(r => r ?? [])]);
   const query = workspaceQuery(current);
+  // LE-018: the timetable scenario runs once a course and section is chosen; an invalid choice shows a plain message.
+  const options = await timetableScenarioOptions(current);
+  const move = { offering: params.tt_offering, room: params.tt_room || undefined, shift: Number(params.tt_shift ?? 0) };
+  let timetable: TimetableScenario | null = null, timetableError: string | null = null;
+  if (move.offering) {
+    try { timetable = await timetableScenario(current, move); if (!timetable) timetableError = "Choose a course and section and a room from the lists."; }
+    catch { timetableError = "Choose a different room, a time shift in 15-minute steps, or both."; }
+  }
+  const timezone = (await workspaces(user.id)).find(w => w.id === current.institution && w.role === current.role)?.timezone ?? "UTC";
+  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
+  const clash = (r: TimetableScenario["classes"][number]) => [r.room_clash, r.section_clash && "the section has another class or sitting",
+    r.teacher_clash && "the teacher is busy", r.students_clashing > 0 && `${r.students_clashing} student${r.students_clashing === 1 ? " has" : "s have"} another class`].filter(Boolean).join("; ") || "No clash";
   const current_ = rows[0]?.current ?? null;
   return <Chrome user={user} current={current} section="/decisions">
     <PageHeader title="Decision simulation" parent={{ href: `/?${query}`, label: "Workspace" }}
@@ -50,6 +66,39 @@ export default async function Decisions({ searchParams }: { searchParams: Promis
         <tbody>{support.map(r => <tr key={`${r.course}|${r.section}`}><th scope="row">{r.course} · {r.section}</th><td>{r.assessed}</td>
           <td>{r.below_line}</td><td>{r.below_proposed}</td></tr>)}</tbody>
       </table></div></> : <p>No results have been published yet.</p>}
+    </section>
+    <section className="panel stack" aria-labelledby="timetable-title">
+      <h2 id="timetable-title">Room or time change scenario</h2>
+      <p className="meta">Compare moving one course section&apos;s upcoming classes to another room or time before asking the office to change the timetable.</p>
+      <ul className="meta">{timetableAssumptions.map(a => <li key={a}>{a}</li>)}</ul>
+      <form method="get" className="stack" aria-label="Timetable scenario">
+        {[...new URLSearchParams(query)].map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+        <input type="hidden" name="threshold" value={proposed} /><input type="hidden" name="cutoff" value={cutoff} />
+        <label>Course and section<select name="tt_offering" required defaultValue={move.offering ?? ""}><option value="" disabled>Choose</option>
+          {options.offerings.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}</select></label>
+        <label>Move to room<select name="tt_room" defaultValue={move.room ?? ""}><option value="">Keep the current rooms</option>
+          {options.rooms.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}</select></label>
+        <label>Time<select name="tt_shift" defaultValue={String(move.shift)}>{shifts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+        <div><button className="button secondary">Compare</button></div>
+      </form>
+      {timetableError && <p className="error" role="alert">{timetableError}</p>}
+      {timetable && <div className="stack" role="region" aria-label="Timetable scenario results">
+        <dl className="metrics">
+          <div><dt>Upcoming classes moved</dt><dd>{timetable.classes.length}</dd></div>
+          <div><dt>Classes with a clash</dt><dd>{timetable.clashing_classes}</dd></div>
+          <div><dt>Students whose classes move</dt><dd>{timetable.students_affected}</dd></div>
+          <div><dt>Seat shortfall</dt><dd>{timetable.room === null ? "Rooms unchanged" : timetable.capacity === null ? "Seats unknown" : timetable.shortfall}</dd></div>
+        </dl>
+        <p className="meta">{timetable.course} · {timetable.section} · {timetable.enrolled} enrolled{timetable.room ? ` · ${timetable.room}${timetable.capacity === null ? " (no recorded seats)" : ` seats ${timetable.capacity}`}` : ""}</p>
+        {timetable.classes.length ? <>
+          <ul className="items only-phone">{timetable.classes.map(r => <li key={r.id} className="stack"><strong>{when.format(r.start)} → {when.format(r.new_start)}</strong>
+            <span className="meta">{r.room} → {r.new_room}</span><span className={clash(r) === "No clash" ? "tag" : "tag tag-attention"}>{clash(r)}</span></li>)}</ul>
+          <div className="table-scroll only-laptop"><table aria-label="Moved classes">
+            <thead><tr><th scope="col">Now</th><th scope="col">Proposed</th><th scope="col">Room now</th><th scope="col">Proposed room</th><th scope="col">Clashes</th></tr></thead>
+            <tbody>{timetable.classes.map(r => <tr key={r.id}><td>{when.format(r.start)}</td><td>{when.format(r.new_start)}</td><td>{r.room}</td><td>{r.new_room}</td><td>{clash(r)}</td></tr>)}</tbody>
+          </table></div>
+        </> : <p>This course section has no upcoming published classes to move.</p>}
+      </div>}
     </section>
   </Chrome>;
 }
