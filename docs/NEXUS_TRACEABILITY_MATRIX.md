@@ -13,9 +13,9 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | Functionally tested (local) | 174 |
 | Tested claim without linked evidence | 0 |
 | Implemented but unverified | 8 |
-| Partially implemented | 116 |
+| Partially implemented | 135 |
 | Blocked by an actual dependency | 13 |
-| Missing | 173 |
+| Missing | 154 |
 | Hosted and verified | 0 |
 | User-validated | 0 |
 | **Total** | **484** |
@@ -28,7 +28,7 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | Student Life · academics | 19 | 0 | 0 | 4 | 0 | 0 |
 | Student Life · personal learning | 2 | 0 | 0 | 5 | 0 | 9 |
 | Student Life · campus and growth | 5 | 0 | 0 | 8 | 0 | 4 |
-| Faculty Intelligence OS | 20 | 0 | 0 | 6 | 0 | 4 |
+| Faculty Intelligence OS | 20 | 0 | 0 | 10 | 0 | 0 |
 | Department OS | 17 | 0 | 0 | 7 | 0 | 3 |
 | Institutional Leadership OS | 11 | 0 | 0 | 4 | 0 | 5 |
 | Guardian experience | 0 | 0 | 0 | 0 | 12 | 0 |
@@ -47,7 +47,7 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | AURA catalog · administration | 0 | 0 | 0 | 0 | 0 | 10 |
 | AURA catalog · community | 0 | 0 | 0 | 0 | 0 | 15 |
 | AURA catalog · campus operations | 0 | 0 | 0 | 0 | 0 | 10 |
-| Research and invention portfolio | 0 | 0 | 0 | 0 | 0 | 15 |
+| Research and invention portfolio | 0 | 0 | 0 | 15 | 0 | 0 |
 
 ## Every registry ID
 
@@ -146,14 +146,14 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | FC-019 | Faculty workload | Tested | Functionally tested (local) | `tests/department.test.ts`, `tests/exams-improvement.test.ts` | lib/department.ts facultyWorkload; tests/department.test.ts, tests/exams-improvement.test.ts, tests/leadership.e2e.ts |
 | FC-020 | Teaching resources | Tested | Functionally tested (local) | `tests/course-delivery.e2e.ts`, `tests/course-delivery.test.ts` | db/021, lib/course-delivery.ts, app/courses/[id]; tests/course-delivery.test.ts, tests/course-delivery.e2e.ts |
 | FC-021 | Research support | Tested (departmental project tracking only; no opportunity discovery) | Partially implemented | `tests/growth-operations.test.ts` | db/026, lib/faculty-records.ts, app/growth; tests/growth-operations.test.ts, tests/growth-operations.e2e.ts |
-| FC-022 | Literature search | Proposed | Missing | — | F |
-| FC-023 | Faculty collaboration | Proposed | Missing | — | F |
-| FC-024 | Faculty communities | Designed | Missing | — | S |
+| FC-022 | Literature search | Tested (department publication library with provenance, literal keyword, author and year search, IEEE and APA citations; searches only the college's own library, no external indexes; browser journey written, not yet run) | Partially implemented | `tests/publications.e2e.ts` (not passing), `tests/publications.test.ts` | db/202, lib/publications.ts, app/publications; tests/publications.test.ts, tests/publications.e2e.ts |
+| FC-023 | Faculty collaboration | Tested (share a led research project, own course material or one bank question with a named colleague; head of department approves shares outside the item's department; revocable at once; browser journey written, not yet run) | Partially implemented | `tests/faculty-collaboration.e2e.ts` (not passing), `tests/faculty-collaboration.test.ts` | db/203, lib/faculty-collaboration.ts, app/collaboration; tests/faculty-collaboration.test.ts, tests/faculty-collaboration.e2e.ts |
+| FC-024 | Faculty communities | Tested (restricted groups by invitation, posts, draft revisions with review and owner release of immutable numbered versions; private attachments, abstract-only release and review-turnaround metrics not built; browser journey written, not yet run) | Partially implemented | `tests/faculty-communities.e2e.ts` (not passing), `tests/faculty-communities.test.ts` | db/204, db/205, lib/faculty-communities.ts, app/communities; tests/faculty-communities.test.ts, tests/faculty-communities.e2e.ts |
 | FC-025 | Professional development | Tested | Functionally tested (local) | `tests/development-plan.test.ts`, `tests/growth-operations.e2e.ts`, `tests/growth-operations.test.ts` | db/026, lib/faculty-records.ts, app/growth; tests/growth-operations.test.ts, tests/growth-operations.e2e.ts, db/105 plans with target dates, recorded as done or dropped, seen by the HOD (tests/development-plan.test.ts) |
 | FC-026 | Faculty notices | Tested | Functionally tested (local) | `tests/release.e2e.ts`, `tests/workflow.test.ts` | R |
 | FC-027 | Meetings | Tested | Functionally tested (local) | `tests/meetings-portfolio.e2e.ts`, `tests/meetings-portfolio.test.ts` | db/029, lib/meetings.ts, app/meetings; tests/meetings-portfolio.test.ts, tests/meetings-portfolio.e2e.ts |
 | FC-028 | Faculty reports | Tested | Functionally tested (local) | `tests/learning-records.e2e.ts`, `tests/learning-records.test.ts`, `tests/work-closing.test.ts` | lib/exports.ts facultyReport, app/records/export; tests/learning-records.test.ts, tests/learning-records.e2e.ts, tests/work-closing.test.ts, tests/work-closing.e2e.ts |
-| FC-029 | Faculty AURA assistants | Proposed | Missing | — | F |
+| FC-029 | Faculty AURA assistants | Tested (preparation, assessment, feedback, intervention, scheduling, mentoring, supervision, research, reporting and notice agents for faculty in the AURA catalog; generated writing needs an approved AI model) | Partially implemented | `tests/aura-catalog-faculty.test.ts` | lib/aura/catalog/faculty.ts, /aura/agents; tests/aura-catalog-faculty.test.ts |
 | FC-030 | Bus-delay attendance context | Tested (computed note on the class's attendance view, and the bus-delayed days of the last two weeks on the mentor's page; no late status) | Partially implemented | `tests/bus-delay.e2e.ts`, `tests/bus-delay.test.ts` | lib/bus-delay.ts, app/timetable; tests/bus-delay.test.ts, tests/bus-delay.e2e.ts |
 | DH-001 | Department dashboard | Tested | Functionally tested (local) | `tests/release.e2e.ts`, `tests/workflow.test.ts` | R |
 | DH-002 | Department faculty | Tested | Functionally tested (local) | `tests/department.test.ts`, `tests/leadership.e2e.ts` | lib/department.ts departmentFaculty, app/leadership/boards.tsx; tests/department.test.ts, tests/leadership.e2e.ts |
@@ -522,18 +522,18 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | AGCP-008 | Campus resource | Proposed | Missing | — | F |
 | AGCP-009 | Facilities reporting | Proposed | Missing | — | F |
 | AGCP-010 | Industry collaboration | Proposed | Missing | — | F |
-| INV-001 | Institutional Outcome Graph | Proposed | Missing | — | F |
-| INV-002 | Institutional Knowledge Graph | Proposed | Missing | — | F |
-| INV-003 | Learning Recovery Engine | Proposed | Missing | — | F |
-| INV-004 | Socratic Blind-Spot Navigator | Proposed | Missing | — | F |
-| INV-005 | Knowledge Compression and Learning Studio | Proposed | Missing | — | F |
-| INV-006 | Opportunity Equity Engine | Proposed | Missing | — | F |
-| INV-007 | Campus Execution Engine | Proposed | Missing | — | F |
-| INV-008 | Institutional Friction Map | Proposed | Missing | — | F |
-| INV-009 | Institutional Dependency Graph | Proposed | Missing | — | F |
-| INV-010 | Campus Decision Simulator | Proposed | Missing | — | F |
-| INV-011 | Club Collaboration Graph | Proposed | Missing | — | F |
-| INV-012 | Verified Skill and Achievement Passport | Proposed | Missing | — | F |
-| INV-013 | Faculty Teaching Improvement Loop | Proposed | Missing | — | F |
-| INV-014 | Student-to-Research-to-Industry Network | Proposed | Missing | — | F |
-| INV-015 | Governed Agent Execution Network | Proposed | Missing | — | F |
+| INV-001 | Institutional Outcome Graph | Tested (prototype and baseline measurement from records; the hypothesis needs an opt-in student pilot that rates suggestions to evaluate) | Partially implemented | `tests/innovation-graphs.test.ts` | lib/innovation/graphs.ts, /innovation/outcome-graph; tests/innovation-graphs.test.ts |
+| INV-002 | Institutional Knowledge Graph | Tested (prototype and baseline measurement from records; result relevance needs a pilot where people rate linked sources; course materials are linked by title and note only) | Partially implemented | `tests/innovation-graphs.test.ts` | lib/innovation/graphs.ts, /innovation/knowledge-graph; tests/innovation-graphs.test.ts |
+| INV-003 | Learning Recovery Engine | Tested (prototype and baseline measurement from records; targeted re-practice of missed questions and later outcome attainment compared for opted-in students; the hypothesis needs an opt-in pilot with at least 5 students per group to evaluate learning gains) | Partially implemented | `tests/innovation-learning.test.ts` | lib/innovation/learning.ts, /innovation/learning-recovery; tests/innovation-learning.test.ts |
+| INV-004 | Socratic Blind-Spot Navigator | Tested (prototype and baseline measurement from records; topic-grouped weak spots and question ladders from approved outcomes and released bank questions; the guided Socratic dialogue needs an approved AI model, and whether it corrects gaps needs an opt-in pilot) | Partially implemented | `tests/innovation-learning.test.ts` | lib/innovation/learning.ts, /innovation/blind-spot-navigator; tests/innovation-learning.test.ts |
+| INV-005 | Knowledge Compression and Learning Studio | Tested (prototype and baseline measurement from records; extractive outlines of current text materials with word counts and coverage of outcome terms and plan topics as a fidelity check; generated summaries need an approved AI model, PDFs are not read, and comprehension needs an opt-in pilot) | Partially implemented | `tests/innovation-learning.test.ts` | lib/innovation/learning.ts, /innovation/knowledge-compression; tests/innovation-learning.test.ts |
+| INV-006 | Opportunity Equity Engine | Tested (prototype and baseline measurement from records; the effect on applications and on the gap between groups needs a pilot that sends the targeted list) | Partially implemented | `tests/innovation-graphs.test.ts` | lib/innovation/graphs.ts, /innovation/opportunity-equity; tests/innovation-graphs.test.ts |
+| INV-007 | Campus Execution Engine | Tested (prototype and baseline measurement from records; the rule-routing share is projected, so the hypothesis needs a pilot that routes by rule to evaluate) | Partially implemented | `tests/innovation-operations.test.ts` | lib/innovation/operations.ts, /innovation/campus-execution-engine; tests/innovation-operations.test.ts |
+| INV-008 | Institutional Friction Map | Tested (prototype and baseline measurement from records; before and after is not causal and accessibility needs user feedback, so the hypothesis needs a recorded simplification in a pilot) | Partially implemented | `tests/innovation-operations.test.ts` | lib/innovation/operations.ts, /innovation/institutional-friction-map; tests/innovation-operations.test.ts |
+| INV-009 | Institutional Dependency Graph | Tested (prototype and baseline measurement from records; links show where time passed, not why, so the hypothesis needs a pilot investigation of real delays) | Partially implemented | `tests/innovation-operations.test.ts` | lib/innovation/operations.ts, /innovation/institutional-dependency-graph; tests/innovation-operations.test.ts |
+| INV-010 | Campus Decision Simulator | Tested (prototype and baseline measurement from records; placement is greedy and ignores teacher preferences, so the hypothesis needs office review of simulated alternatives in a pilot) | Partially implemented | `tests/innovation-operations.test.ts` | lib/innovation/operations.ts, /innovation/campus-decision-simulator; tests/innovation-operations.test.ts |
+| INV-011 | Club Collaboration Graph | Tested (prototype and baseline measurement from records; whether links produce useful shared projects needs a pilot with club officers) | Partially implemented | `tests/innovation-graphs.test.ts` | lib/innovation/graphs.ts, /innovation/club-collaboration; tests/innovation-graphs.test.ts |
+| INV-012 | Verified Skill and Achievement Passport | Tested (students issue revocable, expiring passport links of chosen verified records; a public page re-checks each record with its issuer; the experiment compares passports with office letter requests; the hypothesis needs an opt-in pilot with employers; browser journey written, not yet run) | Partially implemented | `tests/passport.e2e.ts` (not passing), `tests/passport.test.ts` | db/201, lib/passport.ts, lib/innovation/passport.ts, app/passport, app/passport/[token], /innovation/skill-passport; tests/passport.test.ts, tests/passport.e2e.ts |
+| INV-013 | Faculty Teaching Improvement Loop | Tested (prototype and baseline measurement from records; source-linked material versions, approved plan revisions and rubric changes with first-try practice and outcome attainment before and after each course's first change; the hypothesis needs a multi-term pilot) | Partially implemented | `tests/innovation-learning.test.ts` | lib/innovation/learning.ts, /innovation/teaching-improvement; tests/innovation-learning.test.ts |
+| INV-014 | Student-to-Research-to-Industry Network | Tested (prototype and baseline measurement from records; the comparison is associative and needs an opt-in pilot offering linked suggestions to evaluate) | Partially implemented | `tests/innovation-graphs.test.ts` | lib/innovation/graphs.ts, /innovation/research-industry-network; tests/innovation-graphs.test.ts |
+| INV-015 | Governed Agent Execution Network | Tested (prototype and baseline measurement from records; chains are replayed over drafts made one after another, so the hypothesis needs an opt-in pilot in which chains actually run) | Partially implemented | `tests/innovation-operations.test.ts` | lib/innovation/operations.ts, /innovation/governed-agent-execution; tests/innovation-operations.test.ts |
