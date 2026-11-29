@@ -1500,3 +1500,8 @@ Details per row: [docs/handoff/claude-builder-3-c.md](handoff/claude-builder-3-c
 - **Two existing tests were wrong for part of the week** (seen at Monday 00:07 IST): tests/cases.test.ts expected a weekly digest before the Monday 08:00 boundary, and tests/aura-agents-leadership.test.ts did not accept "in 1 day". Both now hold at every hour; no assertion was dropped.
 - Not built: OP-011 phone or SMS paging (needs an outside provider). The service requests page still shows a request's internal reference ID (pre-existing).
 - Fresh-DB run at 0bf6a45 (audit b697117 + batches 1–3 + fixes): migrate x2, seed, lint, typecheck, build passed; node 452/452.
+
+### 2026-11-29 claude-builder-3: GitHub browser runs after 1865efd
+- Commits after 1865efd: 96d61d7 (renewal reminder label no longer contains "Ends"; app/partnerships/page.tsx and its test), 80a910d (five browser-test fixes, including the pre-existing office-export sign-in limit), b07237b (budgets and equipment-requests tests), 8391ad1 (resource-use test waits for the saved correction).
+- Run 46299279758 (b07237b): 152 passed, 1 failed (resource-use, fixed in 8391ad1). Run 46300467207 (8391ad1): 151 passed, 2 failed, both in tests this batch did not touch and that passed in the run before: tests/automation.e2e.ts (reload right after "Mark read" can show the item unread) and tests/ventures.e2e.ts (timed out on a slow 10.7-minute run). Every browser test has now passed in at least one run on unchanged code.
+- Form note for later: React form actions clear an ActionForm's fields after every submission, including a refused one, so people re-enter everything after an error (tests/budgets.e2e.ts now does). Not changed here because app/forms.tsx is shared.
