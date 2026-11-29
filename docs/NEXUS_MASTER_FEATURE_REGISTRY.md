@@ -368,17 +368,17 @@ Eligible riders need trustworthy journey information. Open assigned trip → sel
 
 | ID | Capability | Functional workflow or acceptance outcome | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| TR-001 | Assigned route | Resolve eligible route and direction. | Designed | T |
+| TR-001 | Assigned route | Resolve eligible route and direction. | Tested | T |
 | TR-002 | Bus identifier | Identify the vehicle assigned to the current trip. | Designed | T |
-| TR-003 | Boarding stop | Select a stop on the eligible route. | Designed | T |
+| TR-003 | Boarding stop | Select a stop on the eligible route. | Tested | T |
 | TR-004 | Bus pass | Issue and present a scoped boarding entitlement. | Proposed | F |
 | TR-005 | Pass validity | Check current dates, status and revocation. | Proposed | F |
-| TR-006 | QR boarding | Verify a short-lived boarding credential with replay protection. | Proposed | F |
+| TR-006 | QR boarding | Verify a short-lived boarding credential with replay protection. | Tested (Chromium; the iPhone WebKit run is separate) | F |
 | TR-007 | Trip schedule | Show scheduled stop and campus arrival with service date. | Designed | T |
-| TR-008 | Live GPS | Show only authorized active-trip telemetry with freshness. | Designed | T |
+| TR-008 | Live GPS | Show only authorized active-trip telemetry with freshness. | Tested (simulated fictional positions; no live device in a hosted run) | T |
 | TR-009 | Route map | Display geometry, ordered stops and an accessible text equivalent. | Designed | T |
-| TR-010 | Current bus position | Distinguish recent, stale and unavailable position. | Designed | T |
-| TR-011 | Pickup ETA | Estimate time to the selected upcoming stop. | Designed | T |
+| TR-010 | Current bus position | Distinguish recent, stale and unavailable position. | Tested (simulated fictional positions; no live device in a hosted run) | T |
+| TR-011 | Pickup ETA | Estimate time to the selected upcoming stop. | Tested | T |
 | TR-012 | College ETA | Estimate arrival at campus with uncertainty. | Designed | T |
 | TR-013 | Stop arrival predictions | Compute central estimates over ordered upcoming stops. | Designed | T |
 | TR-014 | Actual stop events | Record authorized arrivals and departures. | Designed | T |
@@ -387,8 +387,8 @@ Eligible riders need trustworthy journey information. Open assigned trip → sel
 | TR-017 | Available capacity | Distinguish permitted capacity, seat availability and unknown counts. | Designed | T |
 | TR-018 | Delay alerts | Issue effective and expiring route-specific delay updates. | Designed | T |
 | TR-019 | Cancellation alerts | Communicate cancellation and remove active estimates. | Designed | T |
-| TR-020 | Diversion notices | Communicate confirmed route diversions. | Designed | T |
-| TR-021 | Replacement vehicle notices | Identify a verified replacement and its capacity. | Designed | T |
+| TR-020 | Diversion notices | Communicate confirmed route diversions. | Tested | T |
+| TR-021 | Replacement vehicle notices | Identify a verified replacement and its capacity. | Tested | T |
 | TR-022 | Arrival reminders | Opt in to timely, scoped notifications. | Designed | T |
 | TR-023 | Alternative services | Show alternatives only when eligibility and availability are confirmed. | Proposed | F |
 | TR-024 | Lost and found | Submit, privately match and resolve an item report. | Tested (private report resolved by the transport office; no item matching) | db/036, lib/cases.ts, app/cases; tests/pilot-foundation.test.ts, tests/pilot-foundation.e2e.ts |
@@ -401,15 +401,15 @@ Dispatchers, transport managers, assigned conductors and stationary operators co
 
 | ID | Capability | Functional workflow or acceptance outcome | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| TO-001 | Route management | Version routes, directions and geometry. | Designed | T |
-| TO-002 | Stop management | Maintain ordered stops and coordinates. | Designed | T |
-| TO-003 | Vehicle management | Record vehicle identity and permitted capacity. | Designed | T |
-| TO-004 | Operator assignments | Assign drivers and conductors to specific trips. | Designed | T |
-| TO-005 | Device integration | Authenticate trip-bound devices, reject replay, invalid coordinates and stale updates. | Designed | T |
-| TO-006 | Service schedules | Create trip instances and enforce lifecycle transitions. | Designed | T |
+| TO-001 | Route management | Version routes, directions and geometry. | Tested | T |
+| TO-002 | Stop management | Maintain ordered stops and coordinates. | Tested | T |
+| TO-003 | Vehicle management | Record vehicle identity and permitted capacity. | Tested | T |
+| TO-004 | Operator assignments | Assign drivers and conductors to specific trips. | Tested (a driver bound to an assigned bus; no conductor assignment) | T |
+| TO-005 | Device integration | Authenticate trip-bound devices, reject replay, invalid coordinates and stale updates. | Tested (simulated fictional positions and the bound driver phone; no live device in a hosted run) | T |
+| TO-006 | Service schedules | Create trip instances and enforce lifecycle transitions. | Tested | T |
 | TO-007 | Capacity management | Differentiate seated and total permitted capacity. | Designed | T |
 | TO-008 | Pass administration | Issue, revoke and audit student transport passes. | Proposed | F |
-| TO-009 | QR boarding verification | Reject duplicate, expired and revoked boarding proofs. | Proposed | F |
+| TO-009 | QR boarding verification | Reject duplicate, expired and revoked boarding proofs. | Tested (Chromium; the iPhone WebKit run is separate) | F |
 | TO-010 | Authorized counts | Record count, source, correction and observation time. | Designed | T |
 | TO-011 | Disruption management | Publish scoped alerts with effective and expiry times. | Designed | T |
 | TO-012 | Incident response | Assign responders, record action and verify resolution. | Tested (assign, record outcome; the reporter reads the outcome, no reporter confirmation step) | db/036, lib/cases.ts, app/cases; tests/pilot-foundation.test.ts, tests/pilot-foundation.e2e.ts |
