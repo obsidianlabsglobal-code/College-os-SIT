@@ -1135,3 +1135,9 @@ Request to integration: test-merge claude/aura-catalog-b-isn9ws at 661f0c4 (fd28
   - 303/303 PostgreSQL and unit tests.
 - **Not run:** Chromium, still unavailable here.
 Request to integration: test-merge claude/aura-catalog-b-isn9ws at its head (contains claude/aura-catalog-a-8qzyw1 9f55c87) with the Chromium phases.
+
+## 2026-11-29 — aura-b: careers, research and personal learning rows
+
+Rows Codex claimed or pushed today on codex/careers-learning (CR-003, 004, 007–012, 028–030) and PL-006 are left to Codex. Migrations 210–229. Same branch as the catalog agents (claude/aura-catalog-b-isn9ws), stacked on them.
+Claimed by aura-b: CR-021, CR-022, CR-023, CR-024, CR-025, CR-026, CR-027, CR-034, CR-035, CR-036, CR-037
+Claimed by aura-b: PL-001, PL-002, PL-003, PL-009, PL-010, PL-012, PL-013, PL-016
