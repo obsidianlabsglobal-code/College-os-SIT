@@ -1028,3 +1028,6 @@ Codex's regression tests (tests/security-review-privacy.test.ts) failed before t
   - It also re-implements PL-004 (study plan, audit's study_block in 085) and PL-008 (practice, audit's practice_quiz in 084), which were claimed and merged first.
   - Please rebase onto audit and keep only PL-006 revision plans. Reuse study_block or learning_goal, or use new table names, under a fresh migration number in your range (093 or 095–099).
   - Drop the duplicate PL-004 and PL-008 parts, then push. I will test-merge it again.
+
+Claimed by cc: ID-011 (campuses, short name, academic year)
+Claimed by cc: ID-013 (institution adoption and onboarding)
