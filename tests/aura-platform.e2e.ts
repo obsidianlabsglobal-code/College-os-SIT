@@ -98,6 +98,18 @@ test("the office runs the agent evaluation and the principal reads the stored re
 });
 
 test("a student asks the knowledge assistant about an enrollment letter and sees cited sources and a draft request", async ({ page }, info) => {
+  // Its own approved source, so the answer does not depend on what other tests left in the database.
+  const owner = new Client({ connectionString: process.env.MIGRATION_DATABASE_URL });
+  await owner.connect();
+  const policy = randomUUID();
+  const person = async (alias: string) => (await owner.query<{ id: string }>('SELECT id FROM "user" WHERE email=$1', [demoEmail(alias)])).rows[0].id;
+  const [admin, principal] = [await person("admin"), await person("principal")];
+  await owner.query("INSERT INTO policy (institution_id,id,kind,title,audience,created_by) VALUES ($1,$2,'service',$3,'students',$4)",
+    [f.institution, policy, `Enrollment letter requests ${policy.slice(0, 6)}`, admin]);
+  await owner.query(`INSERT INTO policy_version (institution_id,policy_id,version,body,state,drafted_by,decided_by,decided_at,decision_reason)
+    VALUES ($1,$2,1,'To get an enrollment letter, send a service request to the academic office; the letter is ready in two working days.','approved',$3,$4,now(),'Approved')`,
+    [f.institution, policy, admin, principal]);
+  try {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, "student");
   await page.goto(`/aura/agents/knowledge-assistant?institution=${f.institution}&role=student`);
@@ -107,7 +119,7 @@ test("a student asks the knowledge assistant about an enrollment letter and sees
   await page.getByRole("button", { name: "Prepare", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Result", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "What the approved sources say" })).toBeVisible();
-  await expect(page.getByText("Needs an approved AI model")).toBeVisible();
+  await expect(page.getByText("Needs an approved AI model", { exact: true })).toBeVisible();
   // A draft is offered only when an approved source answers and no letter request is open; it is discarded here.
   const discard = page.getByRole("button", { name: "Discard draft", exact: true });
   if (await discard.count()) {
@@ -120,4 +132,9 @@ test("a student asks the knowledge assistant about an enrollment letter and sees
   await page.goto(`/aura/ask?institution=${f.institution}&role=student&q=${encodeURIComponent("enrollment letter")}`);
   await expect(page.getByText(/No embedding model is approved/)).toBeVisible();
   await noOverflow(page);
+  } finally {
+    await owner.query("DELETE FROM policy_version WHERE institution_id=$1 AND policy_id=$2", [f.institution, policy]);
+    await owner.query("DELETE FROM policy WHERE institution_id=$1 AND id=$2", [f.institution, policy]);
+    await owner.end();
+  }
 });

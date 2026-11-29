@@ -29,7 +29,7 @@ test("the office corrects a student's phone with a reason and the student sees i
     await page.getByText("Correct a detail").click();
     await page.getByLabel("Detail").selectOption("phone");
     await page.getByLabel("Correct value").fill("+91 98450 22222");
-    await page.getByLabel("Reason").fill("Student gave a new number");
+    await page.getByPlaceholder("e.g. USN typed wrongly at sign-up").fill("Student gave a new number");  // the name-correction form also has a Reason
     await page.getByRole("button", { name: "Save correction" }).click();
     await expect(page.getByRole("region", { name: "Asha Sen" })).toContainText("+91 98450 22222");
     await expect(page.getByRole("region", { name: "Asha Sen" })).toContainText("Student gave a new number");
