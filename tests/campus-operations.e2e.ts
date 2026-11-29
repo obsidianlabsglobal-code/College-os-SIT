@@ -57,10 +57,12 @@ test("a student requests a supervised lab slot the office approves, and borrows 
     await expect(page.getByRole("region", { name: "Library" }).getByRole("status")).toHaveText("Added to the library.");
     await page.goto(at("admin", "/facilities") + `&q=${tag}`);
     await page.getByText("Issue a book or equipment").click();
-    await page.getByLabel("Item").selectOption({ label: `Book · Microelectronics ${tag}` });
-    await page.getByLabel("Borrower").selectOption({ label: "Asha Sen" });
-    await page.getByLabel("Due", { exact: true }).fill(nextWeek);
-    await page.getByRole("button", { name: "Issue loan" }).click();
+    // Scope to the issue form: library records and other forms on the page can also mention "item" or "due".
+    const issue = page.locator("details").filter({ has: page.getByText("Issue a book or equipment") }).locator("form");
+    await issue.locator('select[name="item"]').selectOption({ label: `Book · Microelectronics ${tag}` });
+    await issue.getByLabel("Borrower").selectOption({ label: "Asha Sen" });
+    await issue.getByLabel("Due", { exact: true }).fill(nextWeek);
+    await issue.getByRole("button", { name: "Issue loan" }).click();
     await expect(page.getByRole("article", { name: `Microelectronics ${tag} · Asha Sen` })).toContainText(`Due ${nextWeek}`);
 
     await signIn(page, "student");
