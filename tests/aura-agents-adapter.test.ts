@@ -49,7 +49,7 @@ before(async () => { assertLocal(); catalog.push(adapted); [principal, admin] = 
 after(async () => { catalog.splice(catalog.indexOf(adapted), 1); await Promise.all([owner.end(), db.end()]); });
 
 test("an adapted write shows its draft, links without the workspace query, and saves the owner's edits only on confirmation", async () => {
-  const title = `Adapter follow-up ${randomUUID()}`;
+  const title = `Adapter follow-up ${randomUUID().slice(0, 8)}`;
   const id = await runAgent(principal, adapted.key, { title, due: due() });
   const { rows: [run] } = await owner.query("SELECT state,preview,draft FROM aura_agent_run WHERE institution_id=$1 AND id=$2", [principal.institution, id]);
   assert.equal(run.state, "awaiting_confirmation");
@@ -66,7 +66,7 @@ test("an adapted write shows its draft, links without the workspace query, and s
 });
 
 test("an adapted write that fails saves nothing and stays waiting; strict inputs and other roles are refused", async () => {
-  const title = `Adapter rollback ${randomUUID()}`;
+  const title = `Adapter rollback ${randomUUID().slice(0, 8)}`;
   const id = await runAgent(principal, adapted.key, { title, due: "2020-01-01" });
   await assert.rejects(decideAgentRun(principal, id, "confirmed"), /due date/);
   assert.deepEqual(await actions(title), []);
