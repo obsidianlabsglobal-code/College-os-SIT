@@ -195,3 +195,63 @@ export async function resourcePlanning(scope: Scope) {
       ORDER BY students DESC`, [scope.institution])]);
   return { rooms: rooms.rows, oversized: oversized.rows };
 }
+
+export type RoomUseKind = "class" | "exam" | "booking" | "event";
+export type AllocationConflicts = {
+  overlaps: { room: string; first_kind: RoomUseKind; first_label: string; second_kind: RoomUseKind; second_label: string; starts_at: Date; ends_at: Date }[];
+  over_capacity: { room: string; capacity: number; kind: "class" | "exam"; label: string; students: number; sittings: number; next_at: Date }[];
+  pending_clashes: { room: string; starts_at: Date; ends_at: Date; clashes_with: RoomUseKind[] }[];
+};
+/** AGCP-008: over the next `days` days, the same room held by two different kinds of record at once (published classes,
+ * published exam sittings, approved room bookings, confirmed club event bookings), classes and sittings with more enrolled
+ * students than the room seats, and room requests still awaiting the office that overlap something already scheduled.
+ * Office and principal only (as `resourcePlanning`); room bookings are labelled without their requester or purpose. */
+export async function allocationConflicts(scope: Scope, raw: unknown = {}): Promise<AllocationConflicts | null> {
+  const { days } = z.object({ days: z.number().int().min(1).max(60).default(14) }).parse(raw);
+  if (scope.role !== "principal" && scope.role !== "admin") return null;
+  const values = [scope.institution, scope.account, scope.role, days];
+  const allowed = "EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.role IN ('admin','principal') AND m.ended_at IS NULL)";
+  const { rows: [ok] } = await db.query<{ ok: boolean }>(`SELECT ${allowed} AS ok`, values.slice(0, 3));
+  if (!ok.ok) return null;
+  const window = "tstzrange(clock_timestamp(),clock_timestamp()+make_interval(days=>$4))";
+  const occupied = `SELECT 'class' AS kind,s.id,s.room_id,s.slot,c.name||' · '||sec.name AS label FROM class_session s
+      JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+      JOIN section sec ON (sec.institution_id,sec.id)=(s.institution_id,s.section_id)
+      WHERE s.institution_id=$1 AND s.state IN ('published','conducted') AND s.slot && ${window}
+    UNION ALL SELECT 'exam',e.id,e.room_id,e.slot,e.title FROM exam_sitting e WHERE e.institution_id=$1 AND e.state='published' AND e.slot && ${window}
+    UNION ALL SELECT 'booking',b.id,b.resource_id,b.slot,'Approved room booking' FROM facility_booking b
+      WHERE b.institution_id=$1 AND b.state='approved' AND b.slot && ${window}
+    UNION ALL SELECT 'event',b.id,b.resource_id,b.slot,'Club event: '||ev.title FROM resource_booking b
+      JOIN club_event ev ON (ev.institution_id,ev.id)=(b.institution_id,b.event_id) WHERE b.institution_id=$1 AND b.state='confirmed' AND b.slot && ${window}`;
+  const [overlaps, crowded, pending] = await Promise.all([
+    db.query<AllocationConflicts["overlaps"][number]>(`WITH occ AS (${occupied})
+      SELECT r.name AS room,a.kind AS first_kind,a.label AS first_label,b.kind AS second_kind,b.label AS second_label,
+        lower(a.slot*b.slot) AS starts_at,upper(a.slot*b.slot) AS ends_at
+      FROM occ a JOIN occ b ON a.room_id=b.room_id AND a.slot && b.slot AND (a.kind,a.id::text) < (b.kind,b.id::text)
+      JOIN campus_resource r ON r.institution_id=$1 AND r.id=a.room_id
+      WHERE ${allowed} ORDER BY 6,1 LIMIT 40`, values),
+    db.query<AllocationConflicts["over_capacity"][number]>(`SELECT * FROM (
+        SELECT r.name AS room,r.capacity,'class' AS kind,c.name||' · '||sec.name AS label,
+          (SELECT count(*)::int FROM roster ro WHERE (ro.institution_id,ro.offering_id)=(s.institution_id,s.offering_id) AND ro.role='student' AND ro.ended_at IS NULL) AS students,
+          count(*)::int AS sittings,min(lower(s.slot)) AS next_at
+        FROM class_session s JOIN campus_resource r ON (r.institution_id,r.id)=(s.institution_id,s.room_id)
+        JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+        JOIN section sec ON (sec.institution_id,sec.id)=(s.institution_id,s.section_id)
+        WHERE s.institution_id=$1 AND s.state='published' AND s.slot && ${window} AND r.capacity IS NOT NULL
+        GROUP BY r.id,r.name,r.capacity,s.institution_id,s.offering_id,c.name,sec.name
+        UNION ALL
+        SELECT r.name,r.capacity,'exam',e.title,
+          (SELECT count(*)::int FROM roster ro WHERE (ro.institution_id,ro.offering_id)=(e.institution_id,e.offering_id) AND ro.role='student' AND ro.ended_at IS NULL),
+          1,lower(e.slot)
+        FROM exam_sitting e JOIN campus_resource r ON (r.institution_id,r.id)=(e.institution_id,e.room_id)
+        WHERE e.institution_id=$1 AND e.state='published' AND e.slot && ${window} AND r.capacity IS NOT NULL) x
+      WHERE students > capacity AND ${allowed} ORDER BY students-capacity DESC,next_at,room LIMIT 40`, values),
+    db.query<AllocationConflicts["pending_clashes"][number]>(`WITH occ AS (${occupied})
+      SELECT r.name AS room,lower(b.slot) AS starts_at,upper(b.slot) AS ends_at,array_agg(DISTINCT o.kind ORDER BY o.kind) AS clashes_with
+      FROM facility_booking b JOIN campus_resource r ON (r.institution_id,r.id)=(b.institution_id,b.resource_id)
+      JOIN occ o ON o.room_id=b.resource_id AND o.slot && b.slot
+      WHERE b.institution_id=$1 AND b.state='requested' AND b.slot && ${window} AND ${allowed}
+      GROUP BY b.id,r.name,b.slot ORDER BY 2,1 LIMIT 40`, values),
+  ]);
+  return { overlaps: overlaps.rows, over_capacity: crowded.rows, pending_clashes: pending.rows };
+}
