@@ -25,6 +25,16 @@ export default async function MyLearning({ searchParams }: { searchParams: Promi
     <PageHeader title="My learning" parent={{ href: `/?${query}`, label: "Workspace" }}
       context="Your own goals, study plan, saved materials, flashcards, focus sessions and reflections. Only you see them; a reflection reaches your mentor only if you share it." />
 
+    <nav className="panel stack" aria-labelledby="tools-title">
+      <h2 id="tools-title">Learning tools</h2>
+      <ul className="items">
+        <li><Link href={`/learning/suggestions?${query}`}>Suggestions</Link> <span className="meta">· what to do next, and why</span></li>
+        <li><Link href={`/learning/recovery?${query}`}>Recovery practice</Link> <span className="meta">· practise an outcome you found hard</span></li>
+        <li><Link href={`/learning/concepts?${query}`}>Concept map</Link> <span className="meta">· link ideas, materials and goals</span></li>
+        <li><Link href={`/learning/hub?${query}`}>Knowledge hub</Link> <span className="meta">· collect and search your references</span></li>
+      </ul>
+    </nav>
+
     <section className="panel stack" aria-labelledby="goals-title">
       <h2 id="goals-title">Goals</h2>
       {data.goals.length ? <ul className="items">{data.goals.map(g => <li key={g.id} className="row spread">

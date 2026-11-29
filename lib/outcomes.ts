@@ -191,3 +191,15 @@ export async function outcomeChoices(scope: Scope) {
     WHERE a.institution_id=$1 ORDER BY a.deadline DESC LIMIT 60`, [scope.institution, scope.account])).rows;
   return { offerings, assessments };
 }
+
+/** PL-012 / PL-013: the same evidence as myOutcomeEvidence, with the offering and outcome it belongs to. */
+export async function myOutcomeEvidenceDetail(scope: Scope) {
+  if (scope.role !== "student") return [];
+  return (await db.query<{ offering_id: string; outcome_id: string; course: string; code: string; statement: string; percent: number; attained: boolean }>(`SELECT
+      e.offering_id,e.outcome_id,c.name AS course,e.code,e.statement,round(100*e.marks/e.available)::int AS percent,(e.marks >= e.available*${ATTAIN_PERCENT}/100.0) AS attained
+    FROM roster r JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+    CROSS JOIN LATERAL (${evidence("r.offering_id")}) e
+    WHERE r.institution_id=$1 AND r.account_id=$2 AND r.role='student' AND r.ended_at IS NULL AND e.student_id=$2
+      AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='student' AND m.ended_at IS NULL)
+    ORDER BY c.name,e.code`, [scope.institution, scope.account])).rows;
+}
