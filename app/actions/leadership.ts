@@ -4,11 +4,13 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
 import { addActionMilestone, completeActionMilestone } from "../../lib/improvement";
+import { completeMaintenance, scheduleMaintenance } from "../../lib/equipment-maintenance";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
 
 // HOD and leadership writes (LE-010 milestones and the rows that follow). Each call goes through its domain service.
-const messages: Record<string, string> = { "milestone-add": "Milestone added.", "milestone-done": "Milestone marked done." };
+const messages: Record<string, string> = { "milestone-add": "Milestone added.", "milestone-done": "Milestone marked done.",
+  "maintenance-schedule": "Service scheduled.", "maintenance-complete": "Service recorded." };
 
 export async function leadershipAction(_state: ActionState, form: FormData): Promise<ActionState> {
   const current = await scope(form.get("institution"), form.get("role"));
@@ -17,6 +19,8 @@ export async function leadershipAction(_state: ActionState, form: FormData): Pro
   try {
     if (operation === "milestone-add") await addActionMilestone(current, { action: value("action"), title: value("title"), due: value("due") });
     else if (operation === "milestone-done") await completeActionMilestone(current, value("milestone"));
+    else if (operation === "maintenance-schedule") await scheduleMaintenance(current, { item: value("item"), task: value("task"), due: value("due") });
+    else if (operation === "maintenance-complete") await completeMaintenance(current, { service: value("service"), outcome: value("outcome"), note: value("note") });
     else return { error: "This action is unavailable." };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
