@@ -184,6 +184,12 @@ test("AGOF-007 proposes the closest free room and a duty rotation that skips the
   await assert.rejects(run(admin, EXAMS, { ...input, kind: "external" }), /official source/);
   await assert.rejects(run(admin, EXAMS, { ...input, room: big }), /Unrecognized/);
   for (const denied of [faculty, hod, principal, student, other(admin)]) await assert.rejects(run(denied, EXAMS, input), /unavailable/);
+
+  // Remove the planning section so the department boards in later suites show only the seeded sections.
+  await owner.query("DELETE FROM exam_sitting WHERE institution_id=$1 AND offering_id=$2", [i, off.id]);
+  await owner.query("DELETE FROM roster WHERE institution_id=$1 AND offering_id=$2", [i, off.id]);
+  await owner.query("DELETE FROM offering WHERE institution_id=$1 AND id=$2", [i, off.id]);
+  await owner.query("DELETE FROM section WHERE institution_id=$1 AND id=$2", [i, sec.id]);
 });
 
 test("AGOF-008 quotes the best passages from the latest approved policies the asker may read, with citations, and says so when nothing matches", async () => {

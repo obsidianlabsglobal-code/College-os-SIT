@@ -341,3 +341,6 @@ summary.touch { min-height: 44px; padding-block: .6rem; cursor: pointer; }
 .agent-list > li { padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface); }
 .agent-list h3 { font-size: 1.1rem; }
 .agent-list a { display: inline-flex; align-items: center; min-height: 44px; }
+/* Innovation lab comparison: cards on phones, the table on laptops. */
+.experiment-cards { list-style: none; margin: 0; padding: 0; }
+@media (min-width: 55rem) { .experiment-cards { display: none; } }

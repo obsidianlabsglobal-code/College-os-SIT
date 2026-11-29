@@ -222,3 +222,72 @@ export async function departmentDelivery(scope: Scope) {
     LEFT JOIN "user" u ON u.id=p.submitted_by
     WHERE o.institution_id=$1 ORDER BY (p.state='submitted') DESC NULLS LAST,c.name,s.name`, [scope.institution, scope.account])).rows;
 }
+
+// ---- Aggregate readers for the invention lab (INV-004, INV-005, INV-013) ----
+// Offerings the caller may measure: courses they currently teach (faculty), courses of a department they currently head
+// (HOD), or every offering of the institution (admin, principal). Expects $1 institution, $2 account, $3 role.
+export const measurableOffering = (o: string) => `EXISTS (SELECT 1 FROM membership me
+  WHERE me.institution_id=$1 AND me.institution_id=${o}.institution_id AND me.account_id=$2 AND me.role=$3 AND me.ended_at IS NULL
+    AND (me.role IN ('admin','principal')
+      OR (me.role='faculty' AND EXISTS (SELECT 1 FROM roster mr WHERE (mr.institution_id,mr.offering_id)=(${o}.institution_id,${o}.id)
+        AND mr.account_id=$2 AND mr.role='faculty' AND mr.ended_at IS NULL))
+      OR (me.role='hod' AND EXISTS (SELECT 1 FROM course mc WHERE (mc.institution_id,mc.id)=(${o}.institution_id,${o}.course_id) AND mc.department_id=me.department_id))))`;
+const scopeArgs = (scope: Scope) => [scope.institution, scope.account, scope.role];
+const optionalOffering = z.uuid().optional();
+
+export type MeasurableOffering = { id: string; label: string; course_id: string; department_id: string };
+/** Offerings the caller may measure (see measurableOffering). No people are listed. */
+export async function measurableOfferings(scope: Scope) {
+  return (await db.query<MeasurableOffering>(`SELECT o.id,c.name||' · '||s.name AS label,o.course_id,c.department_id FROM offering o
+    JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
+    WHERE o.institution_id=$1 AND ${measurableOffering("o")} ORDER BY 2,1`, scopeArgs(scope))).rows;
+}
+
+export type PlanTopic = { offering_id: string; course_id: string; sequence: number; topic: string };
+/** Topics of department-approved course plans in offerings the caller may measure. */
+export async function approvedPlanTopics(scope: Scope, offering?: string) {
+  const id = optionalOffering.parse(offering);
+  return (await db.query<PlanTopic>(`SELECT o.id AS offering_id,o.course_id,i.sequence,i.topic FROM offering o
+    JOIN course_plan p ON (p.institution_id,p.offering_id)=(o.institution_id,o.id) AND p.state='approved'
+    JOIN course_plan_item i ON (i.institution_id,i.offering_id)=(o.institution_id,o.id)
+    WHERE o.institution_id=$1 AND ($4::uuid IS NULL OR o.id=$4) AND ${measurableOffering("o")} ORDER BY o.id,i.sequence`, [...scopeArgs(scope), id ?? null])).rows;
+}
+
+export type MaterialText = { offering_id: string; course_id: string; resource_id: string; title: string; version: number; mime: string; text: string | null };
+const textLimit = 200_000;
+/** Current version of each live course material in offerings the caller may measure; text materials include their text. */
+export async function materialTexts(scope: Scope, offering?: string): Promise<MaterialText[]> {
+  const id = optionalOffering.parse(offering);
+  const { rows } = await db.query<Omit<MaterialText, "text"> & { bytes: Buffer | null }>(`SELECT o.id AS offering_id,o.course_id,cr.id AS resource_id,cr.title,v.version,v.mime,
+      CASE WHEN v.mime='text/plain' THEN substring(v.bytes FROM 1 FOR ${textLimit}) END AS bytes
+    FROM offering o JOIN course_resource cr ON (cr.institution_id,cr.offering_id)=(o.institution_id,o.id) AND cr.withdrawn_at IS NULL
+    JOIN LATERAL (SELECT version,mime,bytes FROM course_resource_version x WHERE (x.institution_id,x.resource_id)=(cr.institution_id,cr.id)
+      ORDER BY version DESC LIMIT 1) v ON true
+    WHERE o.institution_id=$1 AND ($4::uuid IS NULL OR o.id=$4) AND ${measurableOffering("o")} ORDER BY o.id,cr.title,cr.id`, [...scopeArgs(scope), id ?? null]);
+  const decoder = new TextDecoder("utf-8");
+  return rows.map(({ bytes, ...row }) => ({ ...row, text: bytes ? decoder.decode(bytes) : null }));
+}
+
+export type InstructionalChange = { offering_id: string; kind: "material" | "plan" | "rubric"; at: Date; source_id: string; title: string;
+  version: number | null; note: string | null };
+/**
+ * Dated instructional changes in offerings the caller may measure, each tied to its source record: a new version of a course
+ * material (with its change note), a course plan approved after the department returned it, or a rubric set or removed on
+ * an assignment. Who made the change is not returned.
+ */
+export async function instructionalChanges(scope: Scope, offering?: string) {
+  const id = optionalOffering.parse(offering);
+  return (await db.query<InstructionalChange>(`WITH o AS (SELECT o.institution_id,o.id FROM offering o
+      WHERE o.institution_id=$1 AND ($4::uuid IS NULL OR o.id=$4) AND ${measurableOffering("o")})
+    SELECT o.id AS offering_id,'material' AS kind,v.uploaded_at AS at,cr.id AS source_id,cr.title,v.version,v.note FROM o
+      JOIN course_resource cr ON (cr.institution_id,cr.offering_id)=(o.institution_id,o.id) AND cr.withdrawn_at IS NULL
+      JOIN course_resource_version v ON (v.institution_id,v.resource_id)=(cr.institution_id,cr.id) AND v.version > 1
+    UNION ALL
+    SELECT o.id,'plan',p.decided_at,o.id,'Course plan',p.revision,NULL FROM o
+      JOIN course_plan p ON (p.institution_id,p.offering_id)=(o.institution_id,o.id) AND p.state='approved' AND p.revision > 1
+    UNION ALL
+    SELECT o.id,'rubric',e.occurred_at,a.id,a.title,NULL,CASE WHEN e.action='rubric.removed' THEN 'Rubric removed' ELSE 'Rubric set' END FROM o
+      JOIN assignment a ON (a.institution_id,a.offering_id)=(o.institution_id,o.id)
+      JOIN audit_event e ON e.institution_id=a.institution_id AND e.entity_id=a.id AND e.action IN ('rubric.set','rubric.removed')
+    ORDER BY 3,1,4`, [...scopeArgs(scope), id ?? null])).rows;
+}

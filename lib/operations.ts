@@ -2,6 +2,7 @@ import type { PoolClient } from "pg";
 import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
+import { checkLabInduction } from "./lab-induction";
 import type { Scope } from "./scope";
 
 // OP-002 / OP-003 / OP-004 / OP-005 / OP-009 / OP-014: room and lab bookings approved by the office, custody of equipment and
@@ -48,6 +49,7 @@ export function requestBooking(scope: Scope, raw: unknown) {
     }
     const { rowCount } = await client.query("SELECT 1 FROM campus_resource WHERE institution_id=$1 AND id=$2 AND kind='room'", [scope.institution, input.room]);
     if (!rowCount) throw new WorkflowError("Choose a room or lab.");
+    if (scope.role === "student") await checkLabInduction(client,scope.institution,input.room,scope.account,input.supervisor!,slot);
     const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO facility_booking (institution_id,resource_id,requester_id,supervisor_id,purpose,slot)
       VALUES ($1,$2,$3,$4,$5,$6::tstzrange) RETURNING id`, [scope.institution, input.room, scope.account, scope.role === "student" ? input.supervisor : null, input.purpose, slot]);
     await audit(client, scope, row.id, "booking.requested");
@@ -60,13 +62,14 @@ export function decideBooking(scope: Scope, raw: unknown) {
   const input = z.object({ booking: z.uuid(), decision: z.enum(["approved", "declined"]), reason: z.string().trim().min(1).max(500) }).parse(raw);
   return transaction(async client => {
     await requireAdmin(client, scope);
-    const { rows: [b] } = await client.query<{ state: string; resource_id: string; slot: string; future: boolean; awaiting: boolean; revision: number }>(
-      `SELECT state,resource_id,slot::text,lower(slot)>clock_timestamp() AS future,(supervisor_id IS NOT NULL AND endorsed_by IS NULL) AS awaiting,revision
+    const { rows: [b] } = await client.query<{ state: string; resource_id: string; slot: string; future: boolean; awaiting: boolean; revision: number; requester_id: string; supervisor_id: string | null }>(
+      `SELECT state,resource_id,requester_id,supervisor_id,slot::text,lower(slot)>clock_timestamp() AS future,(supervisor_id IS NOT NULL AND endorsed_by IS NULL) AS awaiting,revision
        FROM facility_booking WHERE institution_id=$1 AND id=$2 FOR UPDATE`, [scope.institution, input.booking]);
     if (!b || b.state !== "requested") throw new WorkflowError("This request is unavailable or already decided.");
     if (input.decision === "approved") {
       if (b.awaiting) throw new WorkflowError("The supervising teacher has not endorsed this request yet.");
       if (!b.future) throw new WorkflowError("This slot has already started.");
+      if (b.supervisor_id) await checkLabInduction(client,scope.institution,b.resource_id,b.requester_id,b.supervisor_id,b.slot);
       const { rowCount } = await client.query(`SELECT 1 FROM class_session WHERE institution_id=$1 AND room_id=$2 AND state IN ('published','conducted') AND slot && $3::tstzrange`,
         [scope.institution, b.resource_id, b.slot]);
       if (rowCount) throw new WorkflowError("A class is scheduled in this room at that time.");

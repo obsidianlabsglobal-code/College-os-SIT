@@ -1,10 +1,12 @@
-import { departmentOpenings } from "../../lib/research-openings";
+import { departmentOpenings, researchRoomChoices } from "../../lib/research-openings";
 import { callDepartments, researchCalls } from "../../lib/research-calls";
 import { ResearchCalls } from "./research-calls";
 import { ResearchOpening } from "./research-opening";
 import { LeadResearchTeam } from "../careers/research-teams";
 import { researchTeams } from "../../lib/research-teams";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { GrantApplications } from "./grants";
 import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
@@ -19,7 +21,7 @@ const projectState = { proposed: "Awaiting approval", approved: "Approved", retu
 export default async function Growth({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
-  if (!["faculty", "hod", "principal"].includes(current.role)) notFound();
+  if (!["faculty", "hod", "principal", "admin"].includes(current.role)) notFound();
   const [records, projects, departments, plans, calls, headed] = await Promise.all([developmentRecords(current), researchProjects(current), teachingDepartments(current),
     developmentPlans(current), researchCalls(current), callDepartments(current)]);
   const [nominees, trainings] = await Promise.all([nominationChoices(current), trainingCoordination(current)]);
@@ -27,13 +29,20 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
   const open = plans.filter(p => p.state === "planned");
   const query = workspaceQuery(current);
   const verifiedHours = records.filter(r => r.state === "verified").reduce((n, r) => n + r.hours, 0);
+  const researchRooms = await researchRoomChoices(current);
   const openings = new Map((await departmentOpenings(current,projects.map(p=>p.id))).map(row=>[row.project_id,row]));
   const teams = new Map((await researchTeams(current,1,projects.map(project=>project.id))).map(team=>[team.project_id,team]));
   return <Chrome user={user} current={current} section="/growth">
     <PageHeader title="Development and research" parent={{ href: `/?${query}`, label: "Workspace" }}
-      context={current.role === "principal" ? "Approved research projects that departments have disclosed to the institution."
+      context={current.role === "admin" ? "Funding calls and grant applications approved inside the college. Record each funder's decision here."
+        : current.role === "principal" ? "Approved research projects that departments have disclosed to the institution."
         : "Professional development records verified by the department head, and departmental research projects with milestones."} />
-    {current.role !== "principal" && <section className="panel stack" aria-labelledby="dev-title">
+    {!["principal", "admin"].includes(current.role) && <nav className="section-jumps" aria-label="Faculty collaboration">
+      <Link href={`/collaboration?${query}`}>Shared work</Link>
+      <Link href={`/communities?${query}`}>Faculty communities</Link>
+    </nav>}
+    {current.role !== "hod" && <p><Link href={`/ventures?${query}`}>{current.role === "principal" ? "Incubation cell and invention disclosures" : current.role === "admin" ? "Incubation cell" : "Startup ideas, incubation and invention disclosures"}</Link></p>}
+    {!["principal", "admin"].includes(current.role) && <section className="panel stack" aria-labelledby="dev-title">
       <h2 id="dev-title">Professional development</h2>
       <p className="meta">{current.role === "hod" ? "Records from teachers in your departments." : "Your records."} Verified hours: {verifiedHours}</p>
       {current.role === "faculty" && departments.length > 0 && <details><summary>Record an activity</summary>
@@ -93,8 +102,9 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
           <label>Reason<input name="reason" required maxLength={500} /></label></ActionForm>}
       </article></li>)}</ul> : <p>No development records.</p>}
     </section>}
-    <section className="panel stack" aria-labelledby="research-title">
+    {current.role !== "admin" && <section className="panel stack" aria-labelledby="research-title">
       <h2 id="research-title">Research projects</h2>
+      <p className="meta"><Link href={`/publications?${query}`}>Search and cite the department publication library</Link></p>
       {current.role === "faculty" && departments.length > 0 && <details><summary>Propose a project</summary>
         <ActionForm action={planningAction} context={current} operation="research-propose" label="Send proposal">
           <label>Department<select name="department" required defaultValue={departments[0].id}>{departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
@@ -105,6 +115,8 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
         <div className="row spread"><h3>{p.title}</h3><span className={p.state === "proposed" ? "tag tag-attention" : "tag"}>{projectState[p.state]}</span></div>
         <p className="meta">{p.department} · Lead {p.lead}{p.disclosure === "institution" && " · Disclosed to the institution"}{p.decision_reason && ` · ${p.decision_reason}`}</p>
         {current.role !== "principal" && <p>{p.summary}</p>}
+        {(p.state === "approved" || p.state === "completed") && (current.role === "hod" || p.lead_id === current.account) &&
+          <p><Link href={`/research/${p.id}?${query}`}>Open the project workspace for {p.title}</Link></p>}
         {current.role === "faculty" && p.lead_id === current.account && <LeadResearchTeam actor={current} project={p.id} team={teams.get(p.id)} approved={p.state==="approved"}/>}
         {p.milestones.length > 0 && <ul className="items">{p.milestones.map(m => <li key={m.id}>
           <p>{m.title} · due {m.due_on} · {m.done_at ? `done — ${m.evidence}` : "open"}</p>
@@ -116,15 +128,16 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
             <input type="hidden" name="project" value={p.id} />
             <label>Milestone<input name="title" required maxLength={160} /></label><label>Due<input name="due" type="date" required /></label></ActionForm></details>}
         {current.role === "hod" && (p.state === "approved" || openings.has(p.id)) &&
-          <ResearchOpening actor={current} project={p.id} approved={p.state === "approved"} opening={openings.get(p.id)} />}
+          <ResearchOpening actor={current} project={p.id} approved={p.state === "approved"} opening={openings.get(p.id)} rooms={researchRooms} />}
         {current.role === "hod" && p.state === "proposed" && <ActionForm action={planningAction} context={current} operation="research-decide" label="Record project decision">
           <input type="hidden" name="project" value={p.id} />
           <label>Decision<select name="decision" required defaultValue=""><option value="" disabled>Choose</option><option value="approve">Approve</option><option value="return">Return</option></select></label>
           <label>Disclosure<select name="disclosure" defaultValue="department"><option value="department">Department only</option><option value="institution">Disclose to the institution</option></select></label>
           <label>Reason<input name="reason" required maxLength={500} /></label></ActionForm>}
       </article></li>)}</ul> : <p>No research projects.</p>}
-    </section>
-    {current.role !== "principal" && <ResearchCalls current={current} calls={calls} departments={headed}
+    </section>}
+    {!["principal", "admin"].includes(current.role) && <ResearchCalls current={current} calls={calls} departments={headed}
       projects={projects.filter(p => p.lead_id === current.account && (p.state === "proposed" || p.state === "approved"))} />}
+    <GrantApplications actor={current} departments={departments} />
   </Chrome>;
 }

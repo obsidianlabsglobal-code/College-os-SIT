@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { PoolClient } from "pg";
 import { eventPlanner, eventPlannerLevels, withinAuthority } from "./registry";
 import { audit, WorkflowError } from "../assignments";
@@ -157,4 +158,32 @@ export async function eventPlans(scope: Scope) {
      AND EXISTS (SELECT 1 FROM membership m WHERE (m.institution_id,m.account_id,m.role)=($1,$2,$3) AND m.ended_at IS NULL)
      ORDER BY t.created_at DESC LIMIT 30`,[scope.institution,scope.account,scope.role,eventPlanner.id],
   )).rows;
+}
+
+// INV-015: the event planner's approval-gated tasks and AURA chat requests, measured for the office and the principal.
+// Counts only: never who asked, which club or what was planned.
+const taskWindow = z.object({ from: z.iso.date(), to: z.iso.date() }).strict()
+  .refine(w => w.from <= w.to && (Date.parse(w.to) - Date.parse(w.from)) / 86400000 <= 366, "Choose a period of at most one year.");
+export type EventPlanSummary = { tasks: number; succeeded: number; cancelled: number; expired: number; waiting: number; approvals: number;
+  invocations: number; max_invocations: number; requests: number; refused: number; refused_with_task: number };
+export async function eventPlanSummary(scope: Scope, raw: unknown): Promise<EventPlanSummary | null> {
+  if (scope.role !== "admin" && scope.role !== "principal") return null;
+  const window = taskWindow.parse(raw);
+  const { rows: [row] } = await db.query<EventPlanSummary>(`WITH win AS (SELECT ($4::date)::timestamp AT TIME ZONE i.timezone AS lo,
+        ($5::date+1)::timestamp AT TIME ZONE i.timezone AS hi FROM institution i WHERE i.id=$1
+        AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.role IN ('admin','principal') AND m.ended_at IS NULL)),
+      task AS (SELECT t.*,(SELECT count(*)::int FROM aura_invocation v WHERE (v.institution_id,v.task_id)=(t.institution_id,t.id)) AS calls
+        FROM aura_task t,win WHERE t.institution_id=$1 AND t.created_at >= win.lo AND t.created_at < win.hi),
+      request AS (SELECT q.* FROM aura_request q,win WHERE q.institution_id=$1 AND q.created_at >= win.lo AND q.created_at < win.hi)
+    SELECT (SELECT count(*)::int FROM task) AS tasks,(SELECT count(*)::int FROM task WHERE state='succeeded') AS succeeded,
+      (SELECT count(*)::int FROM task WHERE state='cancelled') AS cancelled,
+      (SELECT count(*)::int FROM task WHERE state='awaiting_approval' AND expires_at <= clock_timestamp()) AS expired,
+      (SELECT count(*)::int FROM task WHERE state='awaiting_approval' AND expires_at > clock_timestamp()) AS waiting,
+      (SELECT count(*)::int FROM aura_approval a JOIN task ON (task.institution_id,task.id)=(a.institution_id,a.task_id)) AS approvals,
+      (SELECT coalesce(sum(calls),0)::int FROM task) AS invocations,(SELECT coalesce(max(calls),0)::int FROM task) AS max_invocations,
+      (SELECT count(*)::int FROM request) AS requests,
+      (SELECT count(*)::int FROM request WHERE route IN ('unsupported','unavailable') OR state='failed') AS refused,
+      (SELECT count(*)::int FROM request WHERE (route IN ('unsupported','unavailable') OR state='failed') AND task_id IS NOT NULL) AS refused_with_task
+    FROM win`, [scope.institution, scope.account, scope.role, window.from, window.to]);
+  return row ?? null;
 }

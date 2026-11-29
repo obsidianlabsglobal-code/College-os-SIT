@@ -32,6 +32,8 @@ export type AgentField = {
   name: string; label: string;
   type: "text" | "textarea" | "number" | "date" | "datetime" | "select";
   required?: boolean; max?: number; min?: number; hint?: string; placeholder?: string;
+  /** A valid fictional value; browser checks fill the field with it. */
+  example?: string;
   /** Static options, or options read for the caller (their clubs, routes, labs). */
   options?: FieldOption[] | ((scope: Scope) => Promise<FieldOption[]>);
 };

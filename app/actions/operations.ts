@@ -4,12 +4,14 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
 import { addHolding, endorseBooking, moveEquipment, cancelBooking, cancelHold, decideBooking, issueLoan, placeHold, renewLoan, requestBooking, returnLoan } from "../../lib/operations";
+import { changeLabInduction } from "../../lib/lab-induction";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
 
 const messages: Record<string, string> = { book: "Booking requested from the office.", decide: "Decision recorded.", cancel: "Booking cancelled.",
   holding: "Added to the library.", issue: "Loan issued.", return: "Return recorded.",
-  hold: "You are on the waiting list.", unhold: "Hold cancelled.", renew: "Loan renewed for 14 days.", move: "New location recorded.", endorse: "Recorded for the office." };
+  hold: "You are on the waiting list.", unhold: "Hold cancelled.", renew: "Loan renewed for 14 days.", move: "New location recorded.", endorse: "Recorded for the office.",
+  "lab-policy":"Lab requirement saved.", "lab-clear-policy":"Lab requirement removed.", "lab-verify":"Induction recorded.", "lab-revoke":"Induction revoked." };
 
 export async function operationsAction(_state: ActionState, form: FormData): Promise<ActionState> {
   const current = await scope(form.get("institution"), form.get("role"));
@@ -27,6 +29,8 @@ export async function operationsAction(_state: ActionState, form: FormData): Pro
     else if (operation === "renew") await renewLoan(current, value("loan"));
     else if (operation === "move") await moveEquipment(current, { item: value("item"), location: value("location"), reason: value("reason") });
     else if (operation === "endorse") await endorseBooking(current, { booking: value("booking"), decision: value("decision"), reason: value("reason") });
+    else if (operation==="lab-policy" || operation==="lab-clear-policy" || operation==="lab-verify" || operation==="lab-revoke")
+      await changeLabInduction(current,{operation,room:value("room"),department:value("department"),student:value("student"),validThrough:value("validThrough")});
     else return { error: "This action is unavailable." };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
