@@ -1,4 +1,4 @@
-// covers: DH-020
+// covers: DH-020, CL-013
 import "../scripts/environment";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
@@ -23,7 +23,7 @@ after(async () => { await Promise.all([db.end(), owner.end()]); });
 test("only the office links a club to a department; that department's HOD sees it, others do not", async () => {
   const founder = as.get("faculty")!, admin = as.get("admin")!, hod = as.get("hod")!;
   const name = `EEE Association ${randomUUID()}`;
-  const club = await changeClub(founder, { operation: "draft", name, purpose: "Talks.", rules: "Monthly.", category: "technical", joining: "open", audience: "campus" });
+  const club = await changeClub(founder, { operation: "draft", name, purpose: "Talks.", rules: "Monthly.", category: "academic", template: "department-association", joining: "open", audience: "campus" });
   for (const [revision, next, who] of [[0, "submitted", founder], [1, "under_review", admin], [2, "approved", admin]] as const)
     await changeClub(who, { operation: "proposal", id: club, revision, next });
   await changeClub(as.get("student")!, { operation: "join", club });
@@ -33,6 +33,8 @@ test("only the office links a club to a department; that department's HOD sees i
   await assert.rejects(linkClubDepartment(admin, { club, department: randomUUID() }), /department of this college/);
   await linkClubDepartment(admin, { club, department: fixtures.department });
   assert.equal((await clubDepartment(admin, club))?.id, fixtures.department);
+  assert.equal((await clubDepartment(as.get("student")!,club))?.id,fixtures.department);
+  assert.equal(await clubDepartment(as.get("tenant")!,club),null);
 
   const row = (await departmentClubs(hod)).find(c => c.id === club);
   assert.deepEqual([row?.name, row?.members, row?.state], [name, 2, "active"], "founder and one student are active members");

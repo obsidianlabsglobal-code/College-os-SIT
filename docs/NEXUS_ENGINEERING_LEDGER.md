@@ -1476,3 +1476,38 @@ Sports batch 2 (local): SP-008, SP-009, SP-012, SP-024. Fresh focused PostgreSQL
 Claimed by Dot (dot/sports, batch 3): SP-013 (reserve and return equipment), SP-014 (authorized competition travel), SP-021 (bilateral intercollege result sharing), SP-022 (read-only planning drafts). Migrations 172–173.
 
 Sports batch 3 (local): SP-013, SP-014, SP-021, SP-022. Existing custody protects checkout, travel is office approval only, sharing is single-use opt-in and score-only, and fixture suggestions are read-only. Combined pre-authority-fix run verified fresh migrations twice, seed, lint, typecheck, build, 222 PostgreSQL/unit and 4/4 affected Chromium with evidence at both widths. Focused PostgreSQL after the authority fix passed 10/10. Full fresh gate on the new source is still required. No outside-service-only rows were skipped.
+Claimed by dot/clubverse: CL-002, CL-003, CL-004, CL-006, CL-007 and CL-020 (community categories, faculty eligibility, and category-specific templates; batch 1).
+
+Clubverse batch 1 evidence (CL-002/003/004/006/007/020): local production build, lint and typecheck; clean database migrations x2 plus fictional seed; 4/4 focused PostgreSQL and 2/2 Chromium catalog journeys (390x844, 1366x768). Captures: docs/evidence/clubverse-batch1. Full gate not green; not pushed.
+Claimed by dot/clubverse: CL-008, CL-009, CL-010, CL-013 and CL-024 (sports, cultural and creative communities, department scope and faculty advisorship; batch 2).
+
+Claimed by dot/clubverse: CL-011, CL-040, CL-045, CL-046 and CL-051 (verified service events, club analytics, volunteer shifts, event outcomes and approved schedules/promotional materials; batch 3).
+
+Claimed by dot/clubverse: CL-012, CL-025, CL-026, CL-027, CL-048 and CL-049 (student leadership, officer terms and succession, governed elections, recognition and founding records; batch 4).
+
+Claimed by dot/clubverse: CL-033, CL-034, CL-036 and CL-050 (budgets, sponsorship review, equipment custody and approved expenditure evidence; batch 5).
+
+Clubverse batch 5 release (CL-033/034/036/050): pushed to `dot/clubverse` as `32b7ec6` on audit `544a8af`. Exact release tree passed fresh migrations twice, fictional seed, lint, typecheck, production build, PostgreSQL 359/359, Chromium 123 passed with 13 optional skips, and tutor 1/1. Equipment fixtures were isolated without changing campus operations code or tests. This does not imply a merge, deployment or institutional use.
+Claimed by dot/clubverse: CL-005, CL-016, CL-032 and CL-037 (private manuscript review, temporary teams, projects and scoped club collaboration; batch 6).
+
+Claimed by dot/clubverse: CL-014, CL-015, CL-039, CL-042 and CL-047 (verified staff and alumni circles, achievements, approved archives and meeting minutes; batch 7).
+
+### Clubverse — staged seven-batch implementation, no remote publication
+
+- All 35 assigned Clubverse rows were checked and claimed locally before implementation, in seven independent batches. Migrations 160–166; no new dependency, external messages, payments, or real records. Rebased on audit baseline bc3c56d.
+- Focused fictional PostgreSQL evidence: batch 1: 4/4; batch 2: 8/8 including shared Clubverse service tests; batch 3: 1/1; batch 4: 9/9 including shared Clubverse service tests; batch 5: 2/2; batch 6: 2/2; batch 7: 3/3. Counts overlap where existing tests reran; do not add them together. Isolated batch 1 Chromium: 2/2 at 390×844 and 1366×768.
+- Later batches' rows are not marked functionally tested until browser evidence passes. Full fresh-database release validation is still required before pushing any batch. The earlier combined run reached both migrations and seed but halted at a React lint finding; Equipment Custody now uses the database clock via its read model. A fresh rerun is pending.
+- Staff and alumni use independently attested, expiring office eligibility tied to a verified account, with only Clubverse affiliate membership allowed. Real activation needs the college to designate its authorized staff/graduate record and office verifier; no external directory connector is necessary for the fictional workflow.
+
+### Clubverse exact local evidence on b16ec43 and 10869d0
+
+- Fresh fictional PostgreSQL migrations ×2, seed, lint, typecheck and production build passed on both. All 229 Node/PostgreSQL tests passed in both runs.
+- Unfiltered original-config Chromium at b16ec43: 92 passed, 13 skipped, three failed. Existing audit timetable overflow reproduced (336 px at 320 px, also hosted audit CI #244). The legacy Clubverse and resource booking browser tests hit an unscoped selector because two new browser fixtures left a draft visible to the same fictional faculty account.
+- Changed only the Clubverse fixture and meeting labels in 10869d0. Exact institution/ID-scoped cleanup in finally removes the draft and its founding invitation. Fresh local regression Chromium: 10/10, including the two legacy flows plus all eight new Clubverse journeys at 390×844 and 1366×768. See screenshots in docs/evidence/clubverse-batch1 and docs/evidence/clubverse-batches-2-7. All 35 assigned rows are functionally tested locally. A fully green unfiltered run is still required on each candidate before any push.
+- Nothing pushed, merged or deployed. Shared timetable and main untouched.
+
+Clubverse batch 6 release (CL-005/016/032/037): pushed to `dot/clubverse` as `0f8a1c9` on audit `544a8af`. Exact tree passed fresh migrations twice, fictional seed, lint, typecheck, production build, PostgreSQL 361/361, Chromium 123 passed with 13 optional skips, and tutor 1/1.
+
+Clubverse integration handoff: Batches 1–6 are published to the feature branch; earlier “not pushed” entries describe the specific historical test attempt, not the current publication state. This B7 candidate adds CL-014/015/039/042/047 and is not yet published or accepted. Staff and alumni circles were exercised with fictional institution-verified affiliations. Real activation requires an authorized office owner and independently verified staff or alumni affiliation records; no self-declared affiliation grants access. No deployment or real institutional access is implied.
+
+Clubverse integration compatibility (CL-025): the officer list, direct club reader, and collaboration's existing “current officer opted in” rule now share the same valid-from/until window. Future or expired officer terms that have not been manually revoked do not establish current authority. The collaboration reports only its existing counts; no INV-011 outputs or workflow changed. Existing lead grant-management records remain visible for scheduling and revocation. The focused test exercises future, active and expired fictional terms in all three readers.

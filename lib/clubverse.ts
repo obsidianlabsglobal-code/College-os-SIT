@@ -1,6 +1,8 @@
 import type { PoolClient } from "pg";
 import { audit, WorkflowError } from "./assignments";
 import { transaction } from "./db";
+import { assertRecognition, latestRecognitionRevision } from "./club-recognition";
+import { activitiesForCategory } from "./club-activity";
 import type { ClubInput, EventInput } from "./club-contracts";
 import type { Scope } from "./scope";
 
@@ -22,14 +24,14 @@ export function eligible(audience: string, role: Scope["role"]) {
 }
 
 export async function clubAccess(client: PoolClient, scope: Scope, club: string) {
-  const { rows: [record] } = await client.query<{ state: string; audience: string }>(
-    `SELECT c.state,p.audience FROM club c JOIN club_proposal p USING (institution_id,id)
+  const { rows: [record] } = await client.query<{ state: string; audience: string; category_id: string }>(
+    `SELECT c.state,p.audience,p.category_id FROM club c JOIN club_proposal p USING (institution_id,id)
      WHERE c.institution_id=$1 AND c.id=$2 FOR UPDATE OF c`, [scope.institution, club],
   );
   if (!record) denied();
   const [membership, grants] = await Promise.all([
     client.query<{ state: string }>("SELECT state FROM club_member WHERE institution_id=$1 AND club_id=$2 AND account_id=$3", [scope.institution, club, scope.account]),
-    client.query<{ kind: string }>("SELECT kind FROM club_grant WHERE institution_id=$1 AND club_id=$2 AND account_id=$3 AND ended_at IS NULL", [scope.institution, club, scope.account]),
+    client.query<{ kind: string }>("SELECT kind FROM club_grant WHERE institution_id=$1 AND club_id=$2 AND account_id=$3 AND ended_at IS NULL AND valid_from<=clock_timestamp() AND (valid_until IS NULL OR valid_until>clock_timestamp())", [scope.institution, club, scope.account]),
   ]);
   const state = membership.rows[0]?.state;
   const kinds = state === "active" && eligible(record.audience,scope.role) ? grants.rows.map(grant => grant.kind) : [];
@@ -50,7 +52,10 @@ async function proposalValues(client: PoolClient, input: Extract<ClubInput, { op
   if (input.template && !(await client.query("SELECT 1 FROM club_template WHERE id=$1 AND category_id=$2", [input.template, input.category])).rowCount) {
     throw new WorkflowError("Choose a template from the selected category.");
   }
-  return [input.category, input.template || null, input.name, input.purpose, input.rules, input.joining, input.audience];
+  if (input.template === "faculty-club" && input.audience !== "faculty") throw new WorkflowError("Faculty clubs are open only to faculty.");
+  const affiliation = input.template === "professional-chapter" ? input.affiliation?.trim() : null;
+  if (input.template === "professional-chapter" && !affiliation) throw new WorkflowError("Name the professional organization for review.");
+  return [input.category, input.template || null, input.name, input.purpose, input.rules, input.joining, input.audience, affiliation ?? null];
 }
 
 async function proposals(client: PoolClient, scope: Scope, input: Extract<ClubInput, { operation: "draft" | "revise" | "proposal" }>) {
@@ -58,16 +63,16 @@ async function proposals(client: PoolClient, scope: Scope, input: Extract<ClubIn
   if (input.operation === "draft") {
     if (!eligible(input.audience, scope.role)) denied();
     const { rows: [record] } = await client.query<{ id: string }>(
-      `INSERT INTO club_proposal (institution_id,founder_id,category_id,template_id,name,purpose,rules,joining,audience)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+      `INSERT INTO club_proposal (institution_id,founder_id,category_id,template_id,name,purpose,rules,joining,audience,affiliation)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
       [tenant, scope.account, ...await proposalValues(client, input)],
     );
     await audit(client, scope, record.id, "club.proposal_drafted");
     return record.id;
   }
 
-  const { rows: [record] } = await client.query<{ founder_id: string; state: string; revision: number; audience: string }>(
-    "SELECT founder_id,state,revision,audience FROM club_proposal WHERE institution_id=$1 AND id=$2 FOR UPDATE", [tenant,input.id],
+  const { rows: [record] } = await client.query<{ founder_id: string; state: string; revision: number; audience: string; policy_revision: number|null }>(
+    "SELECT founder_id,state,revision,audience,policy_revision FROM club_proposal WHERE institution_id=$1 AND id=$2 FOR UPDATE", [tenant,input.id],
   );
   if (!record) denied();
   const founder = record.founder_id === scope.account && eligible(record.audience, scope.role);
@@ -78,7 +83,7 @@ async function proposals(client: PoolClient, scope: Scope, input: Extract<ClubIn
   if (input.operation === "revise") {
     if (!founder || !eligible(input.audience, scope.role) || !["draft", "changes_requested"].includes(record.state)) denied();
     await client.query(
-      `UPDATE club_proposal SET category_id=$3,template_id=$4,name=$5,purpose=$6,rules=$7,joining=$8,audience=$9,revision=$10
+      `UPDATE club_proposal SET category_id=$3,template_id=$4,name=$5,purpose=$6,rules=$7,joining=$8,audience=$9,affiliation=$10,revision=$11
        WHERE institution_id=$1 AND id=$2`, [tenant,input.id,...await proposalValues(client,input),revision],
     );
     await audit(client,scope,input.id,"club.proposal_revised",revision);
@@ -87,13 +92,22 @@ async function proposals(client: PoolClient, scope: Scope, input: Extract<ClubIn
   if (!(proposalTransitions[record.state] ?? []).includes(input.next)) throw new WorkflowError("This proposal cannot move to that status.");
   if (input.next === "submitted" ? !founder : !reviewer) denied();
   if (["rejected", "changes_requested"].includes(input.next) && !input.note) throw new WorkflowError("Record a reason for this decision.");
-  await client.query("UPDATE club_proposal SET state=$3,revision=$4,review_note=$5 WHERE institution_id=$1 AND id=$2",
-    [tenant,input.id,input.next,revision,input.note || null]);
+  const policyRevision=input.next==="submitted" ? await latestRecognitionRevision(client,tenant) : record.policy_revision;
+  const founders=input.next==="submitted" || input.next==="approved" ? await assertRecognition(client,tenant,input.id,policyRevision) : [];
+  await client.query("UPDATE club_proposal SET state=$3,revision=$4,review_note=$5,policy_revision=$6 WHERE institution_id=$1 AND id=$2",
+    [tenant,input.id,input.next,revision,input.note || null,policyRevision]);
   if (input.next === "approved") {
     await candidate(client,scope,record.founder_id,record.audience);
     await client.query("INSERT INTO club (institution_id,id) VALUES ($1,$2)", [tenant,input.id]);
     await client.query("INSERT INTO club_member (institution_id,club_id,account_id,state) VALUES ($1,$2,$3,'active')", [tenant,input.id,record.founder_id]);
     await client.query("INSERT INTO club_grant (institution_id,club_id,account_id,kind) VALUES ($1,$2,$3,'lead')", [tenant,input.id,record.founder_id]);
+    for (const person of founders) {
+      await candidate(client,scope,person.account_id,record.audience);
+      await client.query("INSERT INTO club_member (institution_id,club_id,account_id,state) VALUES ($1,$2,$3,'active')",[tenant,input.id,person.account_id]);
+      if (person.initial_officer) await client.query("INSERT INTO club_grant (institution_id,club_id,account_id,kind) VALUES ($1,$2,$3,'officer')",[tenant,input.id,person.account_id]);
+    }
+    await client.query(`INSERT INTO club_governance_record (institution_id,club_id,reviewer_id,founding_lead_id,policy_revision,effective_rules,review_note)
+      SELECT institution_id,id,$3,founder_id,policy_revision,rules,review_note FROM club_proposal WHERE (institution_id,id)=($1,$2)`,[tenant,input.id,scope.account]);
   }
   await audit(client,scope,input.id,`club.proposal_${input.next}`,revision);
   return input.id;
@@ -124,11 +138,13 @@ export async function saveEventDraft(client: PoolClient, scope: Scope, input: Ev
   await lockClubActor(client,scope);
   const access = await clubAccess(client,scope,input.club);
   if (!access.officer || access.state !== "active") denied();
+  const activity = input.activity ?? "general";
+  if (!activitiesForCategory(access.category_id).includes(activity)) throw new WorkflowError("Choose an activity that fits this club.");
   const schedule = await eventSchedule(client,scope.institution,input);
   const { rows: [record] } = await client.query<{ id: string }>(
-    `INSERT INTO club_event (institution_id,club_id,author_id,title,location,requirements,starts_at,ends_at,capacity,audience)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
-    [scope.institution,input.club,scope.account,input.title,input.location,input.requirements,schedule.starts,schedule.ends,input.capacity,input.audience],
+    `INSERT INTO club_event (institution_id,club_id,author_id,title,location,requirements,starts_at,ends_at,capacity,audience,activity_kind)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+    [scope.institution,input.club,scope.account,input.title,input.location,input.requirements,schedule.starts,schedule.ends,input.capacity,input.audience,activity],
   );
   await audit(client,scope,record.id,"club.event_drafted");
   return record.id;
@@ -235,10 +251,18 @@ export function changeClub(scope: Scope, input: ClubInput) {
       if (input.operation === "grant") {
         const roles = await candidate(client,scope,input.person,access.audience);
         if (input.kind === "advisor" && !roles.some(row => row.role === "faculty")) denied();
+        const scheduled=!!input.starts || !!input.ends;
+        const term=scheduled ? (await client.query<{starts:Date; ends:Date}>(`
+          SELECT $2::date::timestamp AT TIME ZONE timezone AS starts, ($3::date+1)::timestamp AT TIME ZONE timezone AS ends
+          FROM institution WHERE id=$1`,[scope.institution,input.starts||null,input.ends||null])).rows[0] : null;
+        if (scheduled && (input.kind!=="officer" || !term?.starts || !term.ends || term.ends<=term.starts || term.ends<=new Date()))
+          throw new WorkflowError("Choose valid start and end dates for an officer term.");
+        await client.query(`UPDATE club_grant SET ended_at=clock_timestamp()
+          WHERE (institution_id,club_id,account_id,kind)=($1,$2,$3,$4) AND ended_at IS NULL AND valid_until<=clock_timestamp()`,[...key,input.person,input.kind]);
         const result = await client.query(
-          `INSERT INTO club_grant (institution_id,club_id,account_id,kind) SELECT $1,$2,$3,$4
+          `INSERT INTO club_grant (institution_id,club_id,account_id,kind,valid_from,valid_until) SELECT $1,$2,$3,$4,COALESCE($5,now()),$6
            FROM club_member WHERE (institution_id,club_id,account_id)=($1,$2,$3) AND state='active' ON CONFLICT DO NOTHING RETURNING id`,
-          [...key,input.person,input.kind],
+          [...key,input.person,input.kind,term?.starts??null,term?.ends??null],
         );
         if (!result.rowCount) denied();
         await audit(client,scope,result.rows[0].id,"club.grant_created");
