@@ -19,7 +19,7 @@ CREATE TABLE lab_induction (
   recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   revoked_at timestamptz,
   PRIMARY KEY (institution_id,room_id,student_id),
-  FOREIGN KEY (institution_id,room_id,department_id) REFERENCES lab_induction_policy
+  FOREIGN KEY (institution_id,room_id,department_id) REFERENCES lab_induction_policy (institution_id,room_id,department_id)
 );
 CREATE INDEX lab_induction_student ON lab_induction (institution_id,student_id,room_id);
 GRANT SELECT, INSERT ON lab_induction_policy TO nexus_app;
