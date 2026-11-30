@@ -1,7 +1,7 @@
 {
- "commit": "c91e9db57c66fa9928bc02318aa8de09c2f6daf4",
+ "commit": "1ba1b98aa5a02b371b3a030076a965f7104778a2",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-11-30T09:45:18+00:00",
+ "recorded_at": "2026-11-30T12:52:23+00:00",
  "environment": "local fresh PostgreSQL, fictional data, headless Chromium",
  "files": {
   "tests/academic-assistant.test.ts": {
@@ -350,6 +350,14 @@
   },
   "tests/career-drafts.test.ts": {
    "passed": 1,
+   "failed": 0
+  },
+  "tests/career-readiness.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/career-readiness.test.ts": {
+   "passed": 5,
    "failed": 0
   },
   "tests/career-skills.e2e.ts": {
@@ -715,6 +723,14 @@
    "failed": 0
   },
   "tests/growth-operations.test.ts": {
+   "passed": 4,
+   "failed": 0
+  },
+  "tests/guide.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/guide.test.ts": {
    "passed": 4,
    "failed": 0
   },
@@ -1335,7 +1351,23 @@
    "passed": 1,
    "failed": 0
   },
+  "tests/sports-competitions.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/sports-competitions.test.ts": {
+   "passed": 4,
+   "failed": 0
+  },
   "tests/sports-operations.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/sports-people-ops.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/sports-people-ops.test.ts": {
    "passed": 3,
    "failed": 0
   },
