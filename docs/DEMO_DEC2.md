@@ -54,10 +54,10 @@ Then load the fictional EEE buses, routes and stops (simulated only):
 NEXUS_TRANSPORT_DEMO_SEED=1 npx tsx lib/transport/seed-demo.ts
 ```
 
-Start the app with simulation on (never set this for the real pilot):
+Start the fictional demonstration in development mode. Production startup rejects simulation settings. Use an unused local port if another application is running. The loopback-only LOCAL_TEST flag permits the fictional driver rehearsal over HTTP. An authorized real driver deployment requires HTTPS. Production startup rejects these fixture flags. Keep them disabled for the real pilot:
 
 ```bash
-npm run build && NEXUS_TRANSPORT_SIMULATION_ENABLED=true npm run start
+NEXUS_TRANSPORT_SIMULATION_ENABLED=true NEXUS_TRANSPORT_LOCAL_TEST=1 npm run dev -- --webpack
 ```
 
 In a third terminal, start the automation worker so inbox notices arrive (result published, correction decided, team selection):
@@ -66,10 +66,10 @@ In a third terminal, start the automation worker so inbox notices arrive (result
 npm run worker
 ```
 
-To rehearse the whole script automatically on a freshly loaded demo database (it changes the demo data, so reload afterwards):
+To rehearse every step at 390 × 844 and 1366 × 768, configure local runtime, migration and worker database URLs, then run the command below. It creates one separate fictional database for each viewport, applies migrations twice and all three documented seeds, starts the worker, and starts its own development server. Stop any other server on the chosen port first. These databases are kept for inspection, and are separate from the normal integration-test database:
 
 ```bash
-npx playwright test -c playwright.demo.config.ts
+NEXUS_DEMO_SEED=1 NEXUS_DEMO_PORT=3042 node --import tsx scripts/rehearse-demo.ts
 ```
 
 Sign in at http://localhost:3000/login. Accounts use `<alias>@nexus.example.invalid` with the local-only password in `scripts/fixtures.ts`.
@@ -166,8 +166,13 @@ Open a second browser profile or private window for the public verification page
 **14. Isolation (tenant)**
 - Sign in as `tenant` (Westhaven College). Show that none of Northfield's students, outcomes, sports or applications appear.
 
+**0b. Driver phone (stationary demonstration only)**
+- In Transport office, open **Set up a NEXUS Driver phone**, select Fictional Bus 1 and its assigned Fictional Demo driver, and issue a one-time enrollment code with a fictional four-digit PIN.
+- On the separate driver device at `/driver`, select English, bind the phone with the code and unlock with the PIN. Show the assigned active bus and route. Keep enrollment codes and PINs off presentation screenshots.
+- This is a fictional enrollment and simulated trip, and provides no evidence of live GPS operation.
+
 ## What to say about status
-- The whole script, transport opening included, was rehearsed automatically on a clean demo database (`tests/demo/dec2.rehearsal.ts`, passed on 28 Nov at about 11:17 UTC).
+- The historical rehearsal was recorded on 28 November. The current step-by-step tests, including driver enrollment, require a new clean run before making a current verification claim. See the demo-proof evidence report for executed results.
 - Transport is simulated: no phone has reported a real bus position, and live tracking, push alerts and map tiles are off until approved. Everything shown is also functionally tested on a fresh local PostgreSQL database. The latest run is recorded in `docs/NEXUS_ENGINEERING_LEDGER.md` and `docs/evidence/test-run.json`.
 - It is not hosted, not connected to SIT systems, and not validated with SIT staff or students.
 - AURA answers from records; no live AI model is connected until a key with a spending cap is approved.
