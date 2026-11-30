@@ -1,5 +1,6 @@
+import Link from "next/link";
 import { mentorOptions } from "../../lib/mentoring";
-import type { Scope } from "../../lib/scope";
+import { workspaceQuery, type Scope } from "../../lib/scope";
 import { representativeDepartments, representatives } from "../../lib/student-representatives";
 import { studentLifeAction } from "../actions/student-life";
 import { ActionForm } from "../forms";
@@ -15,7 +16,7 @@ export async function Representatives({ current }: { current: Scope }) {
     </ActionForm></details>;
   return <section className="panel stack" aria-labelledby="representatives-title">
     <h2 id="representatives-title">Student representatives</h2>
-    <p className="meta">Students the office has recorded as representatives, and on what basis. Raise an issue with them below.</p>
+    <p className="meta">Students the office has recorded as representatives, and on what basis. Raise an issue with them below, or talk it over in the <Link href={`/discussions?${workspaceQuery(current)}`}>campus discussions</Link>.</p>
     {rows.length ? <>
       <ul className="items only-phone">{rows.map(r => <li key={r.id}><article aria-label={`${r.position}: ${r.student}`} className="stack">
         <div className="row spread"><strong>{r.student}</strong><span className="tag">{r.ended_at ? "Term ended" : r.basis === "elected" ? "Elected" : "Appointed"}</span></div>

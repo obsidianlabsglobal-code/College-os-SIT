@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { offerings } from "../../../../lib/assignments";
@@ -7,6 +8,7 @@ import { Chrome } from "../../../chrome";
 import { PageHeader } from "../../../page-header";
 import { ActionForm } from "../../../forms";
 import { discussionAction } from "../../../actions/discussions";
+import { ReportPost, ReportQueue } from "../../../discussions/moderation";
 
 const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
 
@@ -15,6 +17,7 @@ function Post({ post, current, teacher, when }: { post: DiscussionPost; current:
     <p className="meta">{post.author}{post.author_role === "faculty" ? " · Teacher" : ""}{post.mine ? " · You" : ""} · {when(post.created_at)}</p>
     {post.hidden && <p><span className="tag">Removed by the course teacher</span>{teacher && post.hidden_reason ? ` Reason: ${post.hidden_reason}` : ""}</p>}
     {post.body !== null && <p className="prose-text">{post.body}</p>}
+    {current.role === "student" && !post.mine && !post.hidden && <ReportPost current={current} kind="course" post={post.id} />}
     {teacher && !post.hidden && <details><summary>Hide this post</summary>
       <ActionForm action={discussionAction} context={current} operation="hide" label="Hide from students" secondary>
         {hidden("post", post.id)}
@@ -42,6 +45,8 @@ export default async function CourseDiscussion({ params, searchParams }: {
     <PageHeader title="Course discussion" parent={{ href: `/courses/${id}?${query}`, label: course.course }}
       context={`${course.section} · Visible only to students and teachers on this course.${teacher ? " You can hide posts that break course rules." : " Teachers may remove posts that break course rules."}`} />
 
+    {teacher && <ReportQueue current={current} only={`/courses/${id}/discussion`} />}
+    <p><Link href={`/discussions?${query}`}>Campus and club discussions</Link></p>
     <section className="panel stack" aria-labelledby="new-thread">
       <h2 id="new-thread">Start a thread</h2>
       <ActionForm action={discussionAction} context={current} operation="start" label="Post thread">
