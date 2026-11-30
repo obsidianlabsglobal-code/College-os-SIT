@@ -1753,3 +1753,6 @@ Request to integration: merge claude/aura-catalog-b-isn9ws at its head and run t
 - Where project-thread and integration had both fixed the same six browser tests, the builder's versions were taken (they match its relabelled renewal reminder field).
 - Forms now keep what someone typed when the server refuses it (shared form component), closing the usability gap recorded in the previous entry.
 - Matrix (484 rows): 276 functionally tested, 159 partial, 30 missing, 5 implemented but unverified, 1 tested claim without linked evidence (TR-011), 13 blocked. No row moved: these commits fix tests and form behaviour, not rows.
+
+### 2026-11-30 cc (helper ag): AURA catalog data gaps
+Claimed by cc (helper ag): AGST-005 (office records course credits and prerequisites; course discovery uses them)
