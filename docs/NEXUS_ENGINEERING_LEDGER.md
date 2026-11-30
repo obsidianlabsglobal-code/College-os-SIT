@@ -1861,3 +1861,16 @@ Claimed by cc (helper hd): AGHD-003 (deterministic alternative slots for clashin
 - Integration fix: club achievements (SL-013) now take part in the saved portfolio order (AGST-015); before, an included club achievement made every reorder fail.
 - First run had one failure (class-change test matched a hidden phone/laptop duplicate); fixed and the full rerun above is clean.
 - Matrix (484 rows): 290 functionally tested, 148 partial, 28 missing (Dot's claimed transport rows), 5 implemented but unverified, 13 blocked; no tested claim without linked evidence.
+
+### 2026-11-30 claude (rows-agents-sl): AGST, AGFT, AGHD, SL and LE open rows
+Branch claude/project-thread-6g7n5z from audit e948d8e; migrations 570–579.
+Claimed by claude (rows-agents-sl): AGST-005 (seats per section tracked; course discovery shows seats left)
+Claimed by claude (rows-agents-sl): AGHD-003 (whole-week conflict-free placement of the clashing draft classes, checked together)
+Claimed by claude (rows-agents-sl): AGST-004 (teacher-released question-bank questions used as practice in exam preparation)
+Claimed by claude (rows-agents-sl): AGFT-007 (room changes and meeting moves proposed alongside class times)
+Claimed by claude (rows-agents-sl): SL-002 (sports specialization visible from sports participation)
+Claimed by claude (rows-agents-sl): SL-003 (cultural productions with rehearsals and participation sign-up)
+Claimed by claude (rows-agents-sl): SL-010 (locale setting for dates, times and numbers)
+Claimed by claude (rows-agents-sl): SL-011 (notification delivery history and per-channel subscriptions)
+Not claimed, needs an outside service: AGST-002, AGST-003, AGFT-001, AGFT-002, AGFT-003, AGFT-010 (approved AI model); AGST-010 (marks, income, category and residence need college data NEXUS does not hold); LE-018 (approved fee source).
+Not claimed, Dot's transport lane: SL-006, LE-016 (claimed by dot), AGST-013.
