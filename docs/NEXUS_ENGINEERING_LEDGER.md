@@ -1746,3 +1746,10 @@ Claimed by aura-a: AI-015 (deterministic evaluation harness; real model cost nee
 - **Test:** tests/form-refusal.e2e.ts submits an AI spending statement with a wrong first line and checks the refusal shows and all five fields keep their values. Not run here (no Chromium).
 - **Observed run** at c24f83a (audit dc056df + SL-005 + this fix): fresh database, migrate twice, seed, lint, typecheck, build, node 431/431.
 Request to integration: merge claude/aura-catalog-b-isn9ws at its head and run the Chromium phases, including tests/form-refusal.e2e.ts and tests/volunteering.e2e.ts.
+
+### 2026-11-30 cc: project-thread browser fixes (to e368b84) and the form-refusal fix (6b6e369) merged
+- Fresh-DB run at d5cf885: migrate x2, seed, lint, typecheck, build passed; node 532/532; Playwright 189 passed, 16 skipped (Chromium 390 and 1366); transport fixture tests 4/4; tutor 1/1.
+- The first run had one failure, tests/ventures.e2e.ts timing out while waiting for the disclosure's "File for review" form; it passed alone on the same data and the full rerun above is clean. Recorded as a timing flake to watch.
+- Where project-thread and integration had both fixed the same six browser tests, the builder's versions were taken (they match its relabelled renewal reminder field).
+- Forms now keep what someone typed when the server refuses it (shared form component), closing the usability gap recorded in the previous entry.
+- Matrix (484 rows): 276 functionally tested, 159 partial, 30 missing, 5 implemented but unverified, 1 tested claim without linked evidence (TR-011), 13 blocked. No row moved: these commits fix tests and form behaviour, not rows.

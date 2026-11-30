@@ -1,7 +1,7 @@
 {
- "commit": "2190f21cab63bbd843e2503f1a3ad46bac6553d4",
+ "commit": "d5cf8851cb12a068aa2791084d692e7a3a40b426",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-11-29T20:30:09+00:00",
+ "recorded_at": "2026-11-30T04:56:00+00:00",
  "environment": "local fresh PostgreSQL, fictional data, headless Chromium",
  "files": {
   "tests/academic-assistant.test.ts": {
@@ -595,6 +595,10 @@
    "failed": 0
   },
   "tests/finance.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/form-refusal.e2e.ts": {
    "passed": 1,
    "failed": 0
   },
