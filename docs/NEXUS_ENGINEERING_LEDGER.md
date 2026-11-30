@@ -1949,3 +1949,23 @@ Not claimed, Dot's transport lane: SL-006, LE-016 (claimed by dot), AGST-013.
 Branch claude/project-thread-to5ai5 from audit 7f693ef; migrations 610–619 only. Dot (dot/sports) and Codex (codex/careers-learning, codex/mentors-research) have no unmerged commits for these rows.
 Claimed by claude (rows-sp-cr): SP-001, SP-002, SP-008, SP-009, SP-012, SP-013, SP-014, SP-015, SP-017, SP-018, SP-021, SP-022, SP-024
 Claimed by claude (rows-sp-cr): CR-003, CR-004, CR-007, CR-008, CR-009, CR-010, CR-011, CR-012, CR-013, CR-014, CR-015, CR-020, CR-028, CR-029, CR-030, CR-033
+- **Built (registry Tested), 15 rows:**
+  - SP-002 (db/614, lib/sport-profiles.ts): players choose the audience (team-mates and coach, or the college), whether their position shows and which verified results appear; readers get only those choices.
+  - SP-008 (db/610): any 2 to 32 entrants, optional office seeds, standard seeded draw with byes that advance without a match.
+  - SP-009, SP-012: published exams now count as player, official and venue conflicts and as busy venue time (only start and end shown).
+  - SP-013: equipment requests and approvals refuse a window overlapping a held reservation, a confirmed campus booking or an out-of-service item.
+  - SP-014 (db/615 sport_trip_vehicle): the office approves travel only by assigning an active college vehicle with enough seats and no overlapping approved sports trip; coach and squad see it. Reads transport_vehicle; writes no transport table.
+  - SP-021 (db/612): office-verified external opponents not on NEXUS (contact role only); unverified ones cannot be scheduled or drafted.
+  - SP-022: read-only knockout draw preview and team training-plan draft, beside the league fixture draft.
+  - SP-024 (db/611): per-knockout tie-break rule; the assigned official records the decisive tie-break score; only that winner advances.
+  - CR-003, CR-009: side-by-side comparison of 2 or 3 visible listings with eligibility, funding terms, materials, deadline and official source.
+  - CR-010, CR-015 (db/617): office-required materials per listing, copied into the private checklist, required before submission; each requirement shown met or missing with its fix.
+  - CR-011: evidenced-versus-missing skill summary. CR-012 (db/618, lib/career-skill-map.ts): office skill map to courses, research openings and listings.
+  - CR-013 (db/618, lib/resume-review.ts): a current mentor reviews one saved résumé revision; the student reads the comment.
+  - CR-033 (db/619, lib/graduate-outcomes.ts): verified employment, higher studies and own-venture outcomes per graduating year with definitions; principal sees totals only.
+- **Already met, scope note moved to the evidence column (14 rows):** SP-001, SP-015, SP-017, SP-018, CR-004, CR-007, CR-008, CR-014, CR-020 (Codex's induction check, lib/lab-induction.ts), CR-028, CR-029, CR-030; the registry text for CR-014 and CR-020 was stale.
+- **Skipped:** none. Not built on purpose: a live NPTEL/SWAYAM feed (outside service), tie-break replays (need a second fixture).
+- **Observed run at 5648c65 on a fresh local PostgreSQL (port 55620):** migrate x2 (second applied nothing), fictional seed, typecheck, lint, build passed; node tests/*.test.ts 619/619. `playwright test --list` loads 239 tests in 164 files.
+- **Not run here:** Chromium (download blocked in this environment). New browser files for the integrator: tests/sports-competitions.e2e.ts, tests/sports-people-ops.e2e.ts, tests/career-readiness.e2e.ts; changed: tests/sports.e2e.ts (vehicle on approval, new profile checkbox label), tests/sport-specialization.e2e.ts (same label). Matrix and test-run.json not regenerated, so these rows show as Tested claims without linked evidence until the integrator records a full run.
+- **Shared files touched:** lib/sports.ts, lib/sports-operations.ts, app/actions/sports.ts, app/sports/page.tsx, app/sports/operations.tsx, app/sports/specialization.tsx, lib/opportunities.ts, lib/careers.ts, lib/application-materials.ts, lib/career-pathways.ts, app/actions/careers.ts, app/careers/*, app/opportunities/page.tsx, app/mentoring/page.tsx (one line). Existing tests adapted (one setup line each, no assertion loosened): sports.test.ts, sports-operations.test.ts, sports-travel-coexist.test.ts.
+- **Cross-lane gap:** club equipment bookings write resource_booking without checking sports kit reservations (sports now checks the other direction).
