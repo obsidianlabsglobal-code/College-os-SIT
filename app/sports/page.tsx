@@ -5,9 +5,11 @@ import { sportsAction } from "../actions/sports";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { brackets, canOfficiate, eligibilityReason, sportCalendar, sportProfiles, sportsChoices, sportsOverview, sportVenueAvailability, venues } from "../../lib/sports";
 import { travelRequests } from "../../lib/sports-travel";
+import { verifiedSportResults } from "../../lib/sport-profiles";
 import { sportsTravelAction } from "../actions/sports-travel";
 import { portfolioCandidates } from "../../lib/student-life";
 import { SportsOperations, SportsPlanner } from "./operations";
+import { squadSportTrips } from "../../lib/sports-operations";
 import { SportSpecialization } from "./specialization";
 import { specializationFor } from "../../lib/sport-specialization";
 import styles from "./sports.module.css";
@@ -24,10 +26,10 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
   const student = current.role === "student";
-  const [{ teams, tournaments, fixtures, standings }, choices, rooms, profiles, dates, portfolio, knockout, availability, travel] = await Promise.all([
+  const [{ teams, tournaments, fixtures, standings }, choices, rooms, profiles, dates, portfolio, knockout, availability, travel, verifiedResults, squadTrips] = await Promise.all([
     sportsOverview(current), sportsChoices(current), venues(current), sportProfiles(current), sportCalendar(current),
     student ? portfolioCandidates(current) : [], brackets(current), sportVenueAvailability(current, { venue: params.venue, day: params.day }),
-    travelRequests(current),
+    travelRequests(current), verifiedSportResults(current), squadSportTrips(current),
   ]);
   const reviews = await departmentReviews(current, [...fixtures.map(f => f.id), ...teams.flatMap(t => t.training.map(x => x.id))]);
   const reviewText = (id: string) => (reviews.get(id) ?? []).map(r => `${r.department}: ${r.decision === "concern" ? `concern · ${r.reason}` : "reviewed"}`).join(" · ");
@@ -100,7 +102,7 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
     <SportsPlanner current={current} params={params} tournaments={tournaments.filter(t=>t.format==="league")}
       teams={teams} venues={choices.venues} staff={choices.staff} />
 
-    {specialization && <SportSpecialization current={current} specialization={specialization} />}
+    {specialization && <SportSpecialization current={current} specialization={specialization} audience={myProfile?.audience ?? null} />}
 
     <section className="panel stack" aria-labelledby="teams-title">
       <h2 id="teams-title">Teams</h2>
@@ -150,12 +152,23 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
       {student && <details><summary>Edit my sporting profile</summary>
         <ActionForm action={sportsAction} context={current} operation="profile" label="Save sporting profile">
           <label>My sport<input name="sport" required maxLength={60} defaultValue={myProfile?.sport} /></label>
-          <label>Position or event<input name="position" required maxLength={100} defaultValue={myProfile?.position} /></label>
-          <label><input type="checkbox" name="visible" defaultChecked={myProfile?.visible} /> Share my name, sport and position within my college</label>
-          <p className="meta">Leave sharing off to keep your profile private.</p>
+          <label>Position or event<input name="position" required maxLength={100} defaultValue={myProfile?.position ?? ""} /></label>
+          <label><input type="checkbox" name="visible" defaultChecked={myProfile?.visible} /> Share my sporting profile</label>
+          <label>Who can see it<select name="audience" defaultValue={myProfile?.audience ?? "college"}>
+            <option value="team">Only my team-mates and coach</option><option value="college">Everyone at my college</option></select></label>
+          <label><input type="checkbox" name="show_position" defaultChecked={myProfile?.show_position ?? true} /> Show my position or event</label>
+          {verifiedResults.length > 0 ? <fieldset><legend>Verified results to show</legend>
+            {verifiedResults.map(r => <label key={r.fixture_id}><input type="checkbox" name="results" value={r.fixture_id}
+              defaultChecked={myProfile?.results.some(x => x.fixture_id === r.fixture_id)} /> {r.label} · {r.score}</label>)}</fieldset>
+            : <p className="meta">Results appear here once a match official verifies that you played.</p>}
+          <p className="meta">Your name and sport are shown with whatever you choose. Leave sharing off to keep your profile private.</p>
         </ActionForm></details>}
+      {myProfile && <p className="meta">{!myProfile.visible ? "Your profile is private to you."
+        : myProfile.audience === "team" ? "Your profile is shared with your team-mates and coach." : "Your profile is shared with everyone at your college."}</p>}
       {profiles.some(p => p.visible) ? <ul className="items">{profiles.filter(p => p.visible).map(p =>
-        <li key={p.student_id}><strong>{p.name}</strong><p className="meta">{p.sport} · {p.position}</p></li>)}</ul> : <p>No shared player profiles yet.</p>}
+        <li key={p.student_id}><strong>{p.name}</strong><p className="meta">{[p.sport, p.position].filter(Boolean).join(" · ")}</p>
+          {p.results.length > 0 && <ul className="items">{p.results.map(r => <li key={r.fixture_id} className="meta">Verified result: {r.label} · {r.score}</li>)}</ul>}
+        </li>)}</ul> : <p>No shared player profiles yet.</p>}
     </section>
 
     {student && <section className="panel stack" aria-labelledby="sport-achievement-title">
@@ -284,6 +297,11 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
       </article></li>)}</ul> : <p>No fixtures yet.</p>}
     </section>
 
+    {student && squadTrips.length > 0 && <section className="panel stack" aria-labelledby="squad-trips-title">
+      <h2 id="squad-trips-title">My team trips</h2>
+      <ul className="items">{squadTrips.map(t => <li key={t.id}><h3>{t.fixture}</h3>
+        <p>{t.team} · {t.destination}</p><p>{when.format(t.depart_at)} to {when.format(t.return_at)}</p><p>College vehicle: {t.vehicle}</p></li>)}</ul>
+    </section>}
     <SportsOperations current={current} teams={teams} fixtures={fixtures} />
     <section className="panel stack" aria-labelledby="standings-title">
       <h2 id="standings-title">Tournaments and standings</h2>

@@ -27,7 +27,10 @@ export async function SportsOperations({ current, teams, fixtures }: { current: 
           <label>Equipment<select name="resource" required>{ops.equipment.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
           <label>Needed from<input name="start" type="datetime-local" required /></label>
           <label>Return by<input name="end" type="datetime-local" required /></label>
+          <p className="meta">Requests that overlap a time below are refused. Pick a free time.</p>
         </ActionForm></details> : <p>The office has not listed equipment for reservation.</p>)}
+      {ops.held.length>0 && <details><summary>Times when equipment is already taken</summary><ul className="items">{ops.held.map((h,n)=>
+        <li key={n} className="meta">{h.item} · taken {when.format(h.starts)} to {when.format(h.ends)}</li>)}</ul></details>}
       {ops.kit.length ? <ul className="items">{ops.kit.map(k=><li key={k.id}><h3>{k.item}</h3><p>{k.team} · {labels[k.state]}</p>
         <p>{when.format(k.starts)} to {when.format(k.ends)}</p>{k.note && <p>{k.note}</p>}
         {admin && ["requested","approved","issued"].includes(k.state) && <ActionForm action={sportsAction} operation="kitmove" context={current} label="Save equipment status" secondary>
@@ -50,12 +53,15 @@ export async function SportsOperations({ current, teams, fixtures }: { current: 
           <label>Seats<input type="number" name="seats" min="1" max="100" required /></label>
           <label>Depart at<input type="datetime-local" name="start" required /></label>
           <label>Return at<input type="datetime-local" name="end" required /></label>
-          <p className="meta">The sports office reviews your request. No tickets or vehicles are booked here.</p>
+          <p className="meta">The sports office reviews your request and, if it approves, assigns one of the college&apos;s own vehicles. Nothing is booked with outside companies.</p>
         </ActionForm></details>}
       {ops.travel.length ? <ul className="items">{ops.travel.map(t=><li key={t.id}><h3>{t.destination}</h3>
-        <p>{t.team} · {t.seats} seats · {labels[t.state]}</p><p>{when.format(t.depart_at)} to {when.format(t.return_at)}</p>{t.note && <p>{t.note}</p>}
+        <p>{t.team} · {t.seats} seats · {labels[t.state]}</p><p>{when.format(t.depart_at)} to {when.format(t.return_at)}</p>
+        {t.vehicle && <p>College vehicle: {t.vehicle}</p>}{t.note && <p>{t.note}</p>}
         {admin && t.state==="requested" && <ActionForm action={sportsAction} operation="traveldecide" context={current} label="Record travel decision" secondary>
           <input type="hidden" name="id" value={t.id} /><label>Decision<select name="state"><option value="approved">Approve trip</option><option value="declined">Decline request</option></select></label>
+          <label>College vehicle (needed to approve)<select name="vehicle" defaultValue=""><option value="">Choose a vehicle</option>
+            {ops.vehicles.filter(x=>x.seats>=t.seats).map(x=><option key={x.id} value={x.id}>{x.label} · {x.seats} seats</option>)}</select></label>
           <label>Reason<input name="note" required maxLength={200} /></label>
         </ActionForm>}
       </li>)}</ul> : <p>No travel requests.</p>}

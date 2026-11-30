@@ -25,27 +25,56 @@ async function requireTeamCoach(c: PoolClient, scope: Scope, id: string) {
     [scope.institution,id, scope.account])).rowCount) throw unavailable();
 }
 
+// SP-013: equipment is free for a window when it is in service and no approved or checked-out team reservation, and no
+// confirmed campus booking, overlaps it. Callers hold the per-item lock so two approvals cannot both pass.
+const lockKitItem = (c: PoolClient, resource: string) => c.query("SELECT pg_advisory_xact_lock(hashtextextended('nexus-sports-kit:'||$1,0))",[resource]);
+async function requireKitFree(c: PoolClient, scope: Scope, resource: string, slot: string, except: string | null) {
+  const {rows:[r]}=await c.query<{in_service:boolean;reserved:boolean;booked:boolean}>(`SELECT r.lifecycle='in_service' AS in_service,
+    EXISTS (SELECT 1 FROM sport_kit_reservation k WHERE k.institution_id=$1 AND k.resource_id=$2 AND k.state IN ('approved','issued')
+      AND k.slot && $3::tstzrange AND k.id IS DISTINCT FROM $4::uuid) AS reserved,
+    EXISTS (SELECT 1 FROM resource_booking b WHERE b.institution_id=$1 AND b.resource_id=$2 AND b.state='confirmed' AND b.slot && $3::tstzrange) AS booked
+    FROM campus_resource r WHERE r.institution_id=$1 AND r.id=$2 AND r.kind='equipment'`,[scope.institution,resource,slot,except]);
+  if(!r) throw new WorkflowError("Choose equipment from this college and a future time.");
+  if(!r.in_service) throw new WorkflowError("That equipment is out of service.");
+  if(r.reserved) throw new WorkflowError("An approved reservation already holds this equipment for part of that time. Choose another time.");
+  if(r.booked) throw new WorkflowError("A confirmed campus booking already holds this equipment for part of that time. Choose another time.");
+}
+
+export type SportTrip = { id:string; team:string; destination:string; seats:number; depart_at:Date; return_at:Date; state:string; note:string|null; vehicle:string|null };
 export async function sportOperations(scope: Scope) {
-  if (!["admin","faculty","hod"].includes(scope.role)) return { kit: [], travel: [], equipment: [] };
+  if (!["admin","faculty","hod"].includes(scope.role)) return { kit: [], travel: [], equipment: [], held: [], vehicles: [] };
   const params = dbParams(scope);
   const kit = db.query<{ id:string; team:string; item:string; starts:Date; ends:Date; state:string; note:string|null }>(`SELECT k.id,t.name AS team,r.name AS item,lower(k.slot) AS starts,upper(k.slot) AS ends,CASE WHEN k.state='issued' AND l.returned_at IS NOT NULL THEN 'returned' ELSE k.state END AS state,k.note
     FROM sport_kit_reservation k JOIN sport_team t ON (t.institution_id,t.id)=(k.institution_id,k.team_id)
     JOIN campus_resource r ON (r.institution_id,r.id)=(k.institution_id,k.resource_id)
     LEFT JOIN custody_loan l ON (l.institution_id,l.id)=(k.institution_id,k.loan_id)
     WHERE k.institution_id=$1 AND ($3='admin' OR ${owner}) AND ${active} ORDER BY lower(k.slot) DESC LIMIT 100`,params);
-  const travel = db.query<{ id:string; team:string; destination:string; seats:number; depart_at:Date; return_at:Date; state:string; note:string|null }>(`SELECT v.id,t.name AS team,v.destination,v.seats,v.depart_at,v.return_at,v.state,v.note FROM sport_travel_request v
+  const travel = db.query<SportTrip>(`SELECT v.id,t.name AS team,v.destination,v.seats,v.depart_at,v.return_at,v.state,v.note,tv.label AS vehicle FROM sport_travel_request v
     JOIN sport_team t ON (t.institution_id,t.id)=(v.institution_id,v.team_id)
+    LEFT JOIN sport_trip_vehicle a ON (a.institution_id,a.travel_id)=(v.institution_id,v.id)
+    LEFT JOIN transport_vehicle tv ON (tv.institution_id,tv.id)=(a.institution_id,a.vehicle_id)
     WHERE v.institution_id=$1 AND ($3='admin' OR ${owner}) AND ${active} ORDER BY v.depart_at DESC LIMIT 100`,params);
-  const equipment = db.query<{ id:string; name:string }>(`SELECT id,name FROM campus_resource WHERE institution_id=$1 AND kind='equipment'
+  const equipment = db.query<{ id:string; name:string }>(`SELECT id,name FROM campus_resource WHERE institution_id=$1 AND kind='equipment' AND lifecycle='in_service'
     AND ${active} ORDER BY name`,params);
-  const [a,b,c] = await Promise.all([kit,travel,equipment]);
-  return { kit:a.rows, travel:b.rows, equipment:c.rows };
+  // Times already taken, so a coach can pick a free window before asking. Only the item and the times are shown.
+  const held = db.query<{ item:string; starts:Date; ends:Date }>(`SELECT r.name AS item,lower(h.slot) AS starts,upper(h.slot) AS ends FROM (
+      SELECT institution_id,resource_id,slot FROM sport_kit_reservation WHERE institution_id=$1 AND state IN ('approved','issued')
+      UNION ALL SELECT institution_id,resource_id,slot FROM resource_booking WHERE institution_id=$1 AND state='confirmed') h
+    JOIN campus_resource r ON (r.institution_id,r.id)=(h.institution_id,h.resource_id) AND r.kind='equipment'
+    WHERE upper(h.slot)>clock_timestamp() AND ${active} ORDER BY r.name,lower(h.slot) LIMIT 100`,params);
+  // SP-014: the office assigns one of the college's own active vehicles; vehicles are read from the transport fleet.
+  const vehicles = db.query<{ id:string; label:string; seats:number }>(`SELECT id,label,seat_capacity AS seats FROM transport_vehicle
+    WHERE institution_id=$1 AND active AND $3='admin' AND ${active} ORDER BY label`,params);
+  const [a,b,c,d,e] = await Promise.all([kit,travel,equipment,held,vehicles]);
+  return { kit:a.rows, travel:b.rows, equipment:c.rows, held:d.rows, vehicles:e.rows };
 }
 
 export function requestKit(scope: Scope, raw: unknown) {
   const v=z.object({team:z.uuid(), resource:z.uuid(), start:localTime, end:localTime}).refine(x=>x.start<x.end).parse(raw);
   return transaction(async c=>{
     await requireTeamCoach(c,scope,v.team);
+    await lockKitItem(c,v.resource);
+    await requireKitFree(c,scope,v.resource,localRange(v.start,v.end),null);
     const {rows:[r]}=await c.query<{id:string}>(`INSERT INTO sport_kit_reservation(institution_id,team_id,resource_id,slot,requester_id)
       SELECT $1,$2,id,$4::tstzrange,$5 FROM campus_resource WHERE institution_id=$1 AND id=$3 AND kind='equipment'
         AND lower($4::tstzrange)>clock_timestamp() RETURNING id`,[scope.institution,v.team,v.resource,localRange(v.start,v.end),scope.account]);
@@ -58,14 +87,15 @@ export function moveKit(scope: Scope,raw:unknown) {
   const v=z.object({id:z.uuid(),state:z.enum(["approved","declined","issued","returned"]),note:text(200),condition:z.enum(["good","damaged","lost"]).optional()}).parse(raw);
   return transaction(async c=>{
     await requireSportsMember(c,scope,true);
-    const {rows:[r]}=await c.query<{ state:string; resource_id:string; issued_now:boolean; still_future:boolean; requester_id:string; loan_id:string|null; due:string }>(`SELECT state,resource_id,requester_id,loan_id,(upper(slot) AT TIME ZONE 'Asia/Kolkata')::date::text AS due,slot @> clock_timestamp() AS issued_now,
+    const {rows:[r]}=await c.query<{ state:string; resource_id:string; slot:string; issued_now:boolean; still_future:boolean; requester_id:string; loan_id:string|null; due:string }>(`SELECT state,resource_id,slot::text,requester_id,loan_id,(upper(slot) AT TIME ZONE 'Asia/Kolkata')::date::text AS due,slot @> clock_timestamp() AS issued_now,
       lower(slot)>clock_timestamp() AS still_future FROM sport_kit_reservation WHERE institution_id=$1 AND id=$2 FOR UPDATE`,[scope.institution,v.id]);
     const next: Record<string,string[]>={ requested:["approved","declined"], approved:["issued","declined"], issued:["returned"] };
     if(!r || !next[r.state]?.includes(v.state)) throw unavailable();
     if(v.state==="approved" && !r.still_future) throw new WorkflowError("The requested time has already started.");
     if(v.state==="issued" && !r.issued_now) throw new WorkflowError("Issue this equipment during the approved time.");
     if(v.state==="approved" || v.state==="issued") {
-      await c.query("SELECT pg_advisory_xact_lock(hashtextextended('nexus-sports-kit:'||$1,0))",[r.resource_id]);
+      await lockKitItem(c,r.resource_id);
+      if(v.state==="approved") await requireKitFree(c,scope,r.resource_id,r.slot,v.id);
       if((await c.query("SELECT 1 FROM custody_loan WHERE institution_id=$1 AND resource_id=$2 AND returned_at IS NULL",
         [scope.institution,r.resource_id])).rowCount) throw new WorkflowError("That equipment is already checked out.");
     }
@@ -106,16 +136,47 @@ export function requestSportTravel(scope:Scope,raw:unknown){
     return r.id;
   });
 }
+/** SP-014: the office approves with one of the college's own vehicles, or declines. No outside transport is booked. */
 export function decideSportTravel(scope:Scope,raw:unknown){
-  const v=z.object({id:z.uuid(),state:z.enum(["approved","declined"]),note:text(200)}).parse(raw);
+  const v=z.object({id:z.uuid(),state:z.enum(["approved","declined"]),note:text(200),vehicle:z.uuid().optional()}).parse(raw);
   return transaction(async c=>{
     await requireSportsMember(c,scope,true);
-    const r=await c.query(`UPDATE sport_travel_request v SET state=$3,note=$4 WHERE institution_id=$1 AND id=$2 AND state='requested'
-      AND ($3='declined' OR (depart_at>clock_timestamp() AND EXISTS (SELECT 1 FROM sport_fixture f WHERE (f.institution_id,f.id)=(v.institution_id,v.fixture_id) AND f.state='scheduled')))`,
+    const {rows:[r]}=await c.query<{seats:number;journey:string}>(`UPDATE sport_travel_request v SET state=$3,note=$4 WHERE institution_id=$1 AND id=$2 AND state='requested'
+      AND ($3='declined' OR (depart_at>clock_timestamp() AND EXISTS (SELECT 1 FROM sport_fixture f WHERE (f.institution_id,f.id)=(v.institution_id,v.fixture_id) AND f.state='scheduled')))
+      RETURNING seats,tstzrange(depart_at,return_at)::text AS journey`,
     [scope.institution,v.id,v.state,v.note]);
-    if(!r.rowCount) throw unavailable();
+    if(!r) throw unavailable();
+    if(v.state==="approved"){
+      if(!v.vehicle) throw new WorkflowError("Choose a college vehicle for this trip.");
+      const {rows:[bus]}=await c.query<{seats:number}>("SELECT seat_capacity AS seats FROM transport_vehicle WHERE institution_id=$1 AND id=$2 AND active FOR SHARE",
+        [scope.institution,v.vehicle]);
+      if(!bus) throw new WorkflowError("Choose an active vehicle from this college's fleet.");
+      if(bus.seats<r.seats) throw new WorkflowError("That vehicle has fewer seats than the trip needs.");
+      try {
+        await c.query(`INSERT INTO sport_trip_vehicle(institution_id,travel_id,vehicle_id,journey,assigned_by) VALUES ($1,$2,$3,$4::tstzrange,$5)`,
+          [scope.institution,v.id,v.vehicle,r.journey,scope.account]);
+      } catch(error){
+        if((error as {code?:string}).code==="23P01") throw new WorkflowError("That vehicle is already assigned to another approved sports trip at that time.");
+        throw error;
+      }
+    }
     await audit(c,scope,v.id,`sport.travel_${v.state}`);
   });
+}
+
+/** SP-014: a selected player sees their team's approved trips and the assigned college vehicle. */
+export async function squadSportTrips(scope:Scope){
+  if(scope.role!=="student") return [];
+  return (await db.query<{id:string;team:string;fixture:string;destination:string;depart_at:Date;return_at:Date;vehicle:string}>(`SELECT v.id,t.name AS team,
+      h.name||' v '||a.name AS fixture,v.destination,v.depart_at,v.return_at,tv.label AS vehicle
+    FROM sport_travel_request v JOIN sport_team t ON (t.institution_id,t.id)=(v.institution_id,v.team_id)
+    JOIN sport_fixture f ON (f.institution_id,f.id)=(v.institution_id,v.fixture_id)
+    JOIN sport_team h ON (h.institution_id,h.id)=(f.institution_id,f.home_team_id) JOIN sport_team a ON (a.institution_id,a.id)=(f.institution_id,f.away_team_id)
+    JOIN sport_trip_vehicle sv ON (sv.institution_id,sv.travel_id)=(v.institution_id,v.id)
+    JOIN transport_vehicle tv ON (tv.institution_id,tv.id)=(sv.institution_id,sv.vehicle_id)
+    WHERE v.institution_id=$1 AND v.state='approved' AND v.return_at>clock_timestamp()
+      AND EXISTS (SELECT 1 FROM team_player p WHERE (p.institution_id,p.team_id)=(v.institution_id,v.team_id) AND p.student_id=$2 AND p.state='selected')
+      AND ${active} ORDER BY v.depart_at LIMIT 30`,dbParams(scope))).rows;
 }
 
 const digest = (v:string)=>createHash("sha256").update(v).digest();
