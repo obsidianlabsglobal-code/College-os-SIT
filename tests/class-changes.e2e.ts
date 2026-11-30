@@ -31,7 +31,7 @@ test("the office approves a teacher's class-change request and records a teachin
       await page.setViewportSize({ width, height });
       await page.goto(`/timetable?institution=${i}&role=admin`);
       const panel = page.getByRole("region", { name: "Class-change requests" });
-      await expect(panel.getByText(reason).first()).toBeVisible();
+      await expect(panel.getByText(reason).filter({ visible: true }).first()).toBeVisible();
       await expect(page.getByRole("region", { name: "Teaching-hour limits" })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       if (width === 390) await expect(panel.getByRole("table")).toBeHidden();
