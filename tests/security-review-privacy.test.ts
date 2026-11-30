@@ -4,14 +4,9 @@ import { after,test } from "node:test";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { db } from "../lib/db";
-<<<<<<< HEAD
-import { savePushSubscription } from "../lib/push";
-import { sendMail } from "../lib/email";
-=======
 import { savePushSubscription,takeAllPushMessages } from "../lib/push";
 import { sendMail } from "../lib/email";
 import { composeAssessment,saveQuestion } from "../lib/question-bank";
->>>>>>> origin/codex/prepilot-security-v1
 import { assignments,createAssignment,publishAssignment } from "../lib/assignments";
 import { createStudyGroup,readProfile,saveProfile,studyGroups } from "../lib/student-life";
 import { fixtures as f,demoEmail } from "../scripts/fixtures";
@@ -108,8 +103,6 @@ test("the development mail adapter keeps recipient addresses and sign-in codes o
     await owner.query("DELETE FROM dev_mailbox WHERE to_email=$1",[address]);
   }
 });
-<<<<<<< HEAD
-=======
 
 test("a queued staff receipt is withheld after that role is revoked",async()=>{
   const actor=await student();
@@ -163,4 +156,3 @@ test("department-shared bank questions cannot be distributed through an unrelate
     if(inserted.length)await owner.query("DELETE FROM roster WHERE institution_id=$1 AND account_id=$2 AND role='faculty' AND offering_id=ANY($3)",[f.institution,teacher.account,inserted]);
   }
 });
->>>>>>> origin/codex/prepilot-security-v1
