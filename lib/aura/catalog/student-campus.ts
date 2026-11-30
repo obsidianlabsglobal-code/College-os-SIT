@@ -10,7 +10,7 @@ import { attendanceEligibility, publishedPolicies } from "../../policies";
 import { studentOpenings } from "../../research-openings";
 import { researchTeams } from "../../research-teams";
 import type { Scope } from "../../scope";
-import { portfolioCandidates, setPortfolioItem, type PortfolioEntry } from "../../student-life";
+import { inSavedOrder, orderPortfolio, portfolioCandidates, setPortfolioItem, type PortfolioEntry } from "../../student-life";
 import { studentRecord } from "../../student-records";
 import { transportCatalog } from "../../transport/catalog";
 import { riderDisruptions } from "../../transport/disruptions";
@@ -18,7 +18,7 @@ import { riderReplacements } from "../../transport/incident-responses";
 import { studentTimeline } from "../../transport/student-timeline";
 import { studentActiveTrip } from "../../transport/trips";
 import { clip, isoDay, plural, when } from "./format";
-import { defineAgent, type AgentItem, type AgentSection, type CatalogAgent } from "./types";
+import { defineAgent, type AgentItem, type AgentPreview, type AgentSection, type CatalogAgent } from "./types";
 
 // AGST-009..011, AGST-013..015 student opportunity and campus agents. Every read goes through the student's own
 // access-checked domain readers; nothing here queries tables, publishes, joins, messages or changes access.
@@ -413,9 +413,12 @@ const portfolioKinds: Record<PortfolioEntry["source"], { heading: string; source
   participation: { heading: "Sports", source: "Completed fixture you played in" },
 };
 const recordValue = z.string().trim().regex(/^(certificate|milestone|result|participation):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+// AGST-015: the orders the agent can propose. "kind" leads with what the office or a teacher issued.
+const kindOrder: PortfolioEntry["source"][] = ["certificate", "result", "milestone", "participation"];
+const orderings = { kind: "Certificates first, then results, milestones and sports", title: "Alphabetical by title" } as const;
 
 const personalPortfolio = defineAgent({
-  id: "AGST-015", key: "personal-portfolio", area: "student", version: 1, mode: "deterministic", roles: ["student"],
+  id: "AGST-015", key: "personal-portfolio", area: "student", version: 2, mode: "deterministic", roles: ["student"],
   label: "Personal portfolio", purpose: "Groups your verified achievements by kind and prepares one to add to your portfolio for you to confirm.",
   tools: [
     { name: "list_verified_records", domainService: "portfolioCandidates", permission: "Own issued certificates, accepted milestones, published results and completed fixtures" },
@@ -423,13 +426,15 @@ const personalPortfolio = defineAgent({
     { name: "list_outcome_evidence", domainService: "myOutcomeEvidence", permission: "Own evidence from published grades on current courses" },
   ],
   maxToolCalls: 3,
-  fields: [{ name: "add", label: "Add to your portfolio", kind: "select", optionsFrom: "records", help: "Leave empty to only review your achievements." }],
-  input: z.object({ add: recordValue.optional() }).strict(),
+  fields: [{ name: "add", label: "Add to your portfolio", kind: "select", optionsFrom: "records", help: "Leave empty to only review your achievements." },
+    { name: "order", label: "Reorder your portfolio", kind: "select", options: Object.entries(orderings).map(([value, label]) => ({ value, label })),
+      help: "Leave empty to keep the saved order. Choose either an entry to add or a new order." }],
+  input: z.object({ add: recordValue.optional(), order: z.enum(["kind", "title"]).optional() }).strict(),
   async options(scope: Scope) {
     if (scope.role !== "student") return { records: [] };
     return { records: (await portfolioCandidates(scope)).filter(row => !row.included).map(row => ({ value: `${row.source}:${row.source_id}`, label: clip(row.title, 80) })) };
   },
-  async plan(context, input) {
+  async plan(context, input): Promise<AgentPreview> {
     const { scope, timezone } = context;
     const records = await context.call("list_verified_records", () => portfolioCandidates(scope));
     const issued = new Map((await context.call("list_own_certificates", () => certificates(scope))).filter(row => row.state === "issued").map(row => [row.id, row]));
@@ -448,7 +453,24 @@ const personalPortfolio = defineAgent({
     sections.push({ heading: "Course outcomes you have attained", empty: "No attained course outcomes yet.",
       items: outcomes.slice(0, 20).map(row => ({ title: `${row.code} · ${row.course}`, detail: `${row.percent}% · ${clip(row.statement, 200)}`,
         href: "/outcomes", source: "Your published grades, mapped to course outcomes" })) });
-    const included = records.filter(row => row.included).length;
+    const saved = inSavedOrder(records);
+    sections.unshift({ heading: "Your portfolio in its saved order", empty: "Nothing in your portfolio yet.",
+      items: saved.slice(0, 30).map((row, index) => ({ title: `${index + 1}. ${row.title}`, detail: row.detail, href: "/profile", source: portfolioKinds[row.source].source })) });
+    const included = saved.length;
+    if (input.add && input.order) return { summary: "Choose either an entry to add or a new order, not both.", sections };
+    if (input.order) {
+      const proposed = [...saved].sort((a, b) => input.order === "title" ? a.title.localeCompare(b.title)
+        : kindOrder.indexOf(a.source) - kindOrder.indexOf(b.source) || a.place! - b.place!);
+      const unchanged = proposed.every((row, index) => row === saved[index]);
+      return {
+        summary: included < 2 ? "Your portfolio needs at least two entries to reorder." : unchanged ? "Your portfolio is already in this order."
+          : `A new order for your ${included} portfolio entries is ready for you to confirm.`,
+        sections: [{ heading: "Proposed order", items: proposed.slice(0, 30).map((row, index) => ({ title: `${index + 1}. ${row.title}`, detail: row.detail, href: "/profile", source: portfolioKinds[row.source].source })) }, ...sections],
+        draft: included >= 2 && !unchanged ? { label: "Portfolio order", target: `Your portfolio on your profile, ${orderings[input.order].toLowerCase()}`,
+          fields: { order: proposed.map(row => `${row.source}:${row.source_id}`).join(",") }, fieldLabels: { order: "New order" },
+          fixed: { order: clip(proposed.map((row, index) => `${index + 1}. ${row.title}`).join("; "), 300) } } : undefined,
+      };
+    }
     const chosen = input.add ? records.find(row => `${row.source}:${row.source_id}` === input.add) ?? null : null;
     return {
       summary: input.add && !chosen ? "That record is not one of your verified records. Choose another."
@@ -461,6 +483,13 @@ const personalPortfolio = defineAgent({
     };
   },
   async commit(scope, draft) {
+    if ("order" in draft.fields) {
+      // The service re-checks that the order lists exactly the caller's current portfolio entries.
+      // shortcut: the draft field holds at most 8000 characters (about 160 entries); page the order if portfolios grow past that.
+      const order = z.string().max(8000).parse(draft.fields.order).split(",").map(key => recordValue.parse(key));
+      await orderPortfolio(scope, { order });
+      return { entity: order[0].split(":")[1], href: "/profile", message: "Portfolio order saved." };
+    }
     const [source, id] = recordValue.parse(draft.fields.record).split(":");
     // The service re-checks that the record is the caller's own verified record before saving.
     await setPortfolioItem(scope, { source, id, include: true });
