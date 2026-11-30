@@ -1,7 +1,7 @@
 {
- "commit": "1ba1b98aa5a02b371b3a030076a965f7104778a2",
+ "commit": "6f497347ee8a62e5776440f299da90f9a2968238",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-11-30T12:52:23+00:00",
+ "recorded_at": "2026-11-30T19:41:53+00:00",
  "environment": "local fresh PostgreSQL, fictional data, headless Chromium",
  "files": {
   "tests/academic-assistant.test.ts": {
@@ -724,6 +724,10 @@
   },
   "tests/growth-operations.test.ts": {
    "passed": 4,
+   "failed": 0
+  },
+  "tests/guide-tours.e2e.ts": {
+   "passed": 7,
    "failed": 0
   },
   "tests/guide.e2e.ts": {
@@ -1507,7 +1511,15 @@
    "failed": 0,
    "skipped": 2
   },
+  "tests/transport-notice-expiry.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
   "tests/transport-parked.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/transport-passes.test.ts": {
    "passed": 1,
    "failed": 0
   },
@@ -1531,6 +1543,14 @@
   },
   "tests/transport-safety-office.test.ts": {
    "passed": 3,
+   "failed": 0
+  },
+  "tests/transport-seat-availability.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/transport-service-evidence.test.ts": {
+   "passed": 1,
    "failed": 0
   },
   "tests/transport-startup.test.ts": {
