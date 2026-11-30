@@ -1,5 +1,5 @@
 import {transportLabel} from "../../lib/transport/display-labels";
-import {RefreshOnNoticeExpiry} from "./refresh-on-notice-expiry";
+import {NoticeFreshness,RefreshNoticesOnReconnect} from "./refresh-on-notice-expiry";
 import {OfficeWarningPoll} from "./office-warning-poll";
 import type {Scope} from "../../lib/scope";
 import { disruptionKinds } from "../../lib/transport/disruption-copy";
@@ -77,21 +77,23 @@ export function DisruptionOffice({current,data,routes,responses}:{current:Scope;
     </section>)}
   </section>;
 }
-export function DisruptionRider({current,notices,trip,replacements}:{current:Scope;notices:Awaited<ReturnType<typeof riderDisruptions>>;trip?:string;
-  replacements:Awaited<ReturnType<typeof riderReplacements>>}){
+export function DisruptionRider({current,notices,trip,replacements,fallbackExpiries}:{current:Scope;notices:Awaited<ReturnType<typeof riderDisruptions>>;trip?:string;
+  replacements:Awaited<ReturnType<typeof riderReplacements>>;fallbackExpiries:number[]}){
   if(!notices.length&&!trip)return null;
-  const expiry=notices.filter(n=>!n.expired&&n.expires_at).map(n=>n.expires_at!.toISOString()).sort()[0]??null;
+  const expiry=(notice:typeof notices[number]|undefined)=>notice?.expires_at?.toISOString()??null;
   return <section className="panel stack" id="bus-notices" aria-label="Bus notices">
-    <RefreshOnNoticeExpiry expiry={expiry}/>
+    <RefreshNoticesOnReconnect expiries={fallbackExpiries}/>
     <h2>Bus notices</h2>
-    {replacements.map(r=><section className="panel stack" key={r.incident}><h3>{r.mode==="simulated"?"Simulated replacement":"Replacement bus"}: {r.vehicle}</h3>
+    {replacements.map(r=><NoticeFreshness key={r.incident} expiry={expiry(notices.find(n=>n.id===r.incident))}><section className="panel stack"><h3>{r.mode==="simulated"?"Simulated replacement":"Replacement bus"}: {r.vehicle}</h3>
       <p>Meeting stop: {r.stop} · {r.expected?`Estimated ${time.format(new Date(r.expected))} IST`:"No live estimate"}</p>
       {r.updated&&<p className="meta">Last position update {time.format(new Date(r.updated))} IST</p>}
-    </section>)}
+    </section></NoticeFreshness>)}
     {notices.map(n=><div className="stack" key={`${n.id}:${n.seq}`}>
+      <NoticeFreshness expiry={n.expired?null:expiry(n)} locale={n.locale}>
       <p lang={n.locale}>{n.body}</p>
       {n.alternative_recheck&&!replacements.some(r=>r.incident===n.id)&&<p role="status" lang={n.locale}>{n.locale==="kn"?"ಬದಲಿ ಬಸ್ ಈಗ ಖಚಿತವಾಗಿಲ್ಲ. ಹೊರಡುವ ಮೊದಲು ಸಾರಿಗೆ ಕಚೇರಿಯಿಂದ ಮಾಹಿತಿ ಪಡೆಯಿರಿ.":"The replacement is no longer confirmed. Check with the transport office before leaving."}</p>}
       {n.stale&&<p role="status" lang={n.locale}>{n.locale==="kn"?"ಹೊಸ ಸೂಚನೆ ತಡವಾಗಿದೆ. ಹೊರಡುವ ಮೊದಲು ಸಾರಿಗೆ ಕಚೇರಿಯಿಂದ ಮಾಹಿತಿ ಪಡೆಯಿರಿ.":"The promised update is overdue. Confirm with the transport office before changing your plans."}</p>}
+      </NoticeFreshness>
       {n.check_in && !notices.some(o=>o.id===n.id&&o.seq>n.seq) && <div className="row" style={{flexWrap:"wrap"}}>
         <ActionForm action={transportAction} context={current} operation="accident-response" label={n.locale==="kn"?"ನಾನು ಸುರಕ್ಷಿತವಾಗಿದ್ದೇನೆ":"I’m safe"} secondary>
           {hidden("incident",n.id)}{hidden("response","safe")}</ActionForm>

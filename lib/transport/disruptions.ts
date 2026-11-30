@@ -10,11 +10,10 @@ import {holdRiderDepartment,holdTransportMember,transportMemberSql} from "./cata
 import {stoppedIncidentTarget} from "./driver-disruptions";
 import {disruptionKinds,renderDisruption,type NoticeDraft} from "./disruption-copy";
 
+import {expiredDisruptionCopy} from "./expired-notice";
+
 const roleProblem=()=>new WorkflowError("This transport incident is not available to this workspace.");
 const text=(n:number)=>z.string().trim().min(1).max(n);
-export const expiredDisruptionCopy=(locale:"en"|"kn")=>locale==="kn"
-  ?"ಈ ಸೂಚನೆಯ ಅವಧಿ ಮುಗಿದಿದೆ. ಪ್ರಯಾಣದ ನಿರ್ಧಾರ ಮಾಡುವ ಮೊದಲು ಸಾರಿಗೆ ಕಚೇರಿಯಿಂದ ಮಾಹಿತಿ ಪಡೆಯಿರಿ."
-  :"This notice has expired. Check with the transport office before changing your plans.";
 const detail=z.object({expiresAt:z.iso.datetime({offset:true}).optional(),clock:z.enum(["eta","update","actual"]),when:z.iso.datetime({offset:true}),delay:z.number().int().min(0).max(240).optional(),
   action:z.enum(["wait_at_stop","await_staff","take_route","replacement","resume"]),alternative:z.uuid().optional(),stop:z.uuid().optional(),
   noteEn:z.string().trim().max(160).optional(),noteKn:z.string().trim().max(160).optional()});

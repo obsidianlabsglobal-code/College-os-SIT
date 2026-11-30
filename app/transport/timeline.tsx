@@ -3,6 +3,7 @@ import {useRouter} from "next/navigation";
 import {BackupSignal} from "./backup";
 import {transportMapLayout} from "../../lib/transport/map-layout";
 import {useEffect,useRef,useState} from "react";
+import {NoticeFreshness,useNoticeExpired} from "./refresh-on-notice-expiry";
 import {SeatAvailability} from "./seat-availability";
 import {riderPresentation} from "../../lib/transport/rider-presentation";
 import styles from "./timeline.module.css";
@@ -41,13 +42,14 @@ function Schematic({data,tiles,state}:{data:StudentTimeline;tiles:string|null;st
     <p className={styles.mapCaption}>{layout? <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>:"Route schematic · Not street navigation"}</p>
   </div>;
 }
-export function BusTimeline({initial,institution,tiles,backupOpted}:{initial:StudentTimeline;institution:string;tiles:string|null;backupOpted:boolean}){
+export function BusTimeline({initial,institution,tiles,backupOpted,noticeExpiries}:{initial:StudentTimeline;institution:string;tiles:string|null;backupOpted:boolean;noticeExpiries:number[]}){
   const router=useRouter();
   const [data,setData]=useState<StudentTimeline|null>(initial);
   const mapHeading=useRef<HTMLHeadingElement>(null), stopsHeading=useRef<HTMLHeadingElement>(null);
   const [offline,setOffline]=useState(false);
   useEffect(()=>{
     let timer:number|undefined, controller:AbortController|undefined, ended=false, disposed=false, wait=15000;
+    let offlineSince=navigator.onLine?null:Date.now(), refreshNotices=false;
     const clear=()=>{if(timer!==undefined)window.clearTimeout(timer);timer=undefined;controller?.abort();controller=undefined;};
     const poll=async()=>{
       if(disposed||ended||document.visibilityState!=="visible"||!navigator.onLine)return;
@@ -59,7 +61,9 @@ export function BusTimeline({initial,institution,tiles,backupOpted}:{initial:Stu
         const payload=await r.json() as StudentTimeline|null;
         if(disposed||request.signal.aborted)return;
         setData(payload);setOffline(false);wait=15000;ended=payload===null;
-        if(ended)router.refresh();
+        // Refresh the server-rendered notices only after the reconnect poll succeeds.
+        // Otherwise an RSC refresh can replace this tree while recovery is in flight.
+        if(ended||refreshNotices){refreshNotices=false;router.refresh();}
       }catch{
         if(disposed||request.signal.aborted)return;
         setOffline(true);wait=Math.min(60_000,wait*2);
@@ -67,25 +71,32 @@ export function BusTimeline({initial,institution,tiles,backupOpted}:{initial:Stu
       if(!disposed&&!ended&&document.visibilityState==="visible")timer=window.setTimeout(poll,wait);
     };
     const resume=()=>{clear();void poll();};
-    const loseConnection=()=>{clear();if(!ended)setOffline(true);};
+    const reconnect=()=>{
+      const since=offlineSince,now=Date.now();
+      offlineSince=null;
+      refreshNotices ||= since!==null&&noticeExpiries.some(at=>since<=at&&at<=now);
+      resume();
+    };
+    const loseConnection=()=>{offlineSince??=Date.now();clear();if(!ended)setOffline(true);};
     document.addEventListener("visibilitychange",resume);
-    window.addEventListener("online",resume);
+    window.addEventListener("online",reconnect);
     window.addEventListener("offline",loseConnection);
     if(!navigator.onLine)loseConnection();
     else if(document.visibilityState==="visible")timer=window.setTimeout(poll,15000);
     return ()=>{
       disposed=true;clear();
       document.removeEventListener("visibilitychange",resume);
-      window.removeEventListener("online",resume);
+      window.removeEventListener("online",reconnect);
       window.removeEventListener("offline",loseConnection);
     };
-  },[institution,initial.trip,router]);
+  },[institution,initial.trip,noticeExpiries,router]);
+  const noticeExpired=useNoticeExpired(data?.notice?.expiresAt??null);
   if(!data)return <p className="panel">Your trip ended or is no longer available. Refresh to check another trip.</p>;
   const signal=offline?"No connection":data.usedBackup?"Approximate rider backup · bus signal unavailable":data.state==="no-signal"?"No signal":data.state==="recent"?"Recently updated":data.mode==="simulated"?"Simulated signal":"Live signal";
   const {status,minutes,pickup}=riderPresentation(data,offline);
   const label={breakdown:"Breakdown",delayed:"Delayed","on-time":"On time",passed:"Pickup passed",schedule:"Schedule only",offline:"Offline"}[status];
   const busIndex=data.next?data.timeline.findIndex(t=>t.label===data.next?.name)-1:-1;
-  const replacement=status==="breakdown"?data.replacement:null;
+  const replacement=status==="breakdown"&&!noticeExpired?data.replacement:null;
   const terminus=data.timeline.at(-1);
   const terminusEstimate=!offline&&status!=="breakdown"&&data.state!=="no-signal"&&!terminus?.passed?terminus?.expected:null;
   const etaCopy=status==="breakdown"?(replacement?`${replacement.vehicle} is coming for you`:"Waiting for an update"):minutes===null?"No live ETA":minutes===0?"Due now":null;
@@ -115,7 +126,7 @@ export function BusTimeline({initial,institution,tiles,backupOpted}:{initial:Stu
       </div>
       {(status==="delayed"||status==="breakdown")&&<aside className={styles.incident} data-state={status} aria-label="Current disruption">
         <span aria-hidden="true">!</span><div><strong>{status==="breakdown"?"Bus service interrupted":"Bus running late"}</strong>
-        {data.notice?<p lang={data.notice.locale}>{data.notice.body}</p>:<p>Check the current estimate before leaving your stop.</p>}</div>
+        {data.notice?<NoticeFreshness expiry={data.notice.expiresAt} locale={data.notice.locale}><p lang={data.notice.locale}>{data.notice.body}</p></NoticeFreshness>:<p>Check the current estimate before leaving your stop.</p>}</div>
       </aside>}
       <p className={styles.muted}>Service date: <time dateTime={data.serviceDay}>{serviceDate.format(new Date(data.serviceDay))}</time></p>
       {terminus&&<div aria-label="Final stop arrival">

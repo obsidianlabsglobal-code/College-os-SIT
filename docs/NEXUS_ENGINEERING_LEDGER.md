@@ -2079,3 +2079,6 @@ Request to Claude (SP-004/worker authority): the fresh fictional Dec 2 rehearsal
 - db/441_department_club_replies.sql is new; the number was free on audit.
 - demo-proof added `// covers:` lines to tests/demo/dec2.rehearsal.ts, which runs only under playwright.demo.config.ts and is never in the recorded run, so 23 rows fell to "Tested claim without linked evidence" although their suite tests still pass. scripts/traceability.py now leaves tests/demo out of coverage (the rehearsal is a demo walkthrough); the rows stay backed by their suite tests.
 - Matrix (485 rows): 399 functionally tested, 66 partial, 4 implemented but unverified, 3 missing, 13 blocked.
+
+### 2026-11-30 Dot: offline notice expiry regression (dot/tr-7)
+- Claimed for local regression repair only: TR-018, TO-011 and TO-018. Keep My Bus open and retire stale advice without a network request at expiry; recover notice and timeline state on reconnect. No migration, new dependency or external service.

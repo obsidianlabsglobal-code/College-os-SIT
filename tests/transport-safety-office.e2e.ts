@@ -12,12 +12,18 @@ import {assignCase,closeCase,openCase} from "../lib/cases";
 import {clearTransportFixture,grantFakeTransportOffice} from "./transport-fixture";
 
 async function visit(page:Page,alias:string,role:Scope["role"],path:string){
-  if(await page.getByRole("button",{name:"Sign out"}).isVisible())await page.getByRole("button",{name:"Sign out"}).click();
-  await page.goto("/login");
+  const signOut=page.getByRole("button",{name:"Sign out"});
+  if(await signOut.isVisible()){
+    // The sign-out action clears the session and redirects; don't navigate in parallel.
+    await Promise.all([page.waitForURL(url=>url.pathname==="/login"),signOut.click()]);
+  }else{
+    await page.goto("/login",{waitUntil:"networkidle"});
+  }
+  await expect(signOut).toHaveCount(0);
   await page.getByLabel("Email").fill(demoEmail(alias));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button",{name:"Sign in"}).click();
-  await expect(page.getByRole("button",{name:"Sign out"})).toBeVisible();
+  await expect(signOut).toBeVisible();
   const join=path.includes("?")?"&":"?";
   await page.goto(`${path}${join}institution=${f.institution}&role=${role}`,{waitUntil:"networkidle"});
 }

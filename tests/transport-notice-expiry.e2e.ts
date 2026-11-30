@@ -11,8 +11,14 @@ import type {Scope} from "../lib/scope";
 
 async function visit(page:Page,alias:string,role:Scope["role"]){
   const signOut=page.getByRole("button",{name:"Sign out"});
-  if(await signOut.isVisible())await signOut.click();
-  await page.goto("/login",{waitUntil:"networkidle"});
+  if(await signOut.isVisible()){
+    // Sign out is a server action that clears the cookie and redirects to /login.
+    // A separate navigation here could race the cookie change and next sign-in.
+    await Promise.all([page.waitForURL(url=>url.pathname==="/login"),signOut.click()]);
+  }else{
+    await page.goto("/login",{waitUntil:"networkidle"});
+  }
+  await expect(signOut).toHaveCount(0);
   await page.getByLabel("Email").fill(demoEmail(alias));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button",{name:"Sign in"}).click();
