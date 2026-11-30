@@ -12,6 +12,7 @@ import {changeTransportTrip} from "../lib/transport/trips";
 import {changeDisruption,officeDisruptions,riderDisruptions} from "../lib/transport/disruptions";
 import {changeOccupancy} from "../lib/transport/occupancy";
 import {linkReplacement,riderReplacements} from "../lib/transport/incident-responses";
+import {studentTimeline} from "../lib/transport/student-timeline";
 import {saveTransportPreferences} from "../lib/transport/pickup-alerts";
 import {fictionalTransportRoutes} from "../lib/transport/demo-fixtures";
 import {clearTransportFixture,grantFakeTransportOffice,scheduledTransportTestPool} from "./transport-fixture";
@@ -70,6 +71,10 @@ test("office posts English and Kannada trip-scoped messages, counts reads, warns
   await changeTransportTrip(office,{operation:"start-trip",trip});
   await assert.rejects(()=>changeDisruption(en,input));
   await assert.rejects(()=>changeDisruption({...office,institution:f.otherInstitution},input));
+  // covers: TR-018, TO-011 office expiry is bounded and independently authorized.
+  await assert.rejects(()=>changeDisruption(office,{...input,expiresAt:new Date(Date.now()-1_000).toISOString()}),/after publication/);
+  await assert.rejects(()=>changeDisruption(office,{...input,expiresAt:new Date(Date.now()+8*86_400_000).toISOString()}),/within seven days/);
+  await assert.rejects(()=>changeDisruption(office,{...input,expiresAt:new Date(Date.now()+60_000).toISOString()}),/before the promised update/);
   incident=await changeDisruption(office,input);
   const enNotice=(await riderDisruptions(en))[0],knNotice=(await riderDisruptions(kn))[0];
   assert.equal(enNotice.stale,false);
@@ -106,15 +111,53 @@ test("office posts English and Kannada trip-scoped messages, counts reads, warns
   await changeOccupancy(office,{operation:"record-count",trip:backupTrip,count:0});
   await linkReplacement(office,alternative);
   assert.deepEqual(await riderReplacements(en),[]);
+  const expiresAt=new Date(Date.now()+180_000).toISOString();
   await changeDisruption(office,{operation:"publish-disruption",incident,expected:1,stage:"update",clock:"update",
-    when:new Date(Date.now()+60_000).toISOString(),action:"replacement"});
+    when:new Date(Date.now()+60_000).toISOString(),expiresAt,action:"replacement"});
   assert.equal((await riderReplacements(en))[0]?.vehicle,title+" Relief");
   assert.equal((await riderReplacements(kn))[0]?.vehicle,title+" Relief");
   assert.deepEqual(await riderReplacements(tenant),[]);
+  assert.equal((await riderDisruptions(en))[0].expires_at?.toISOString(),expiresAt);
+  assert.match((await studentTimeline(en))?.notice?.body??"",/Relief|replacement/i);
+  // Rebase all three fixture timestamps on a clock in the past without weakening the production constraint.
+  const beforeExpiry=(await owner.query<{published_at:Date;update_by:Date;expires_at:Date;body_en:string}>(`SELECT published_at,update_by,expires_at,body_en
+    FROM transport_disruption_notice WHERE institution_id=$1 AND disruption_id=$2 AND sequence=2`,[f.institution,incident])).rows[0];
+  await owner.query(`UPDATE transport_disruption_notice
+    SET published_at=published_at-interval '4 minutes',update_by=update_by-interval '4 minutes',expires_at=expires_at-interval '4 minutes'
+    WHERE institution_id=$1 AND disruption_id=$2 AND sequence=2`,[f.institution,incident]);
+  assert.deepEqual(await riderReplacements(en),[]);
+  assert.match((await riderDisruptions(en)).find(n=>n.seq===2)!.body,/expired/);
+  assert.match((await riderDisruptions(kn)).find(n=>n.seq===2)!.body,/ಅವಧಿ ಮುಗಿದಿದೆ/);
+  assert.equal((await riderDisruptions(en)).find(n=>n.seq===2)!.alternative_recheck,false);
+  assert.equal((await studentTimeline(en))?.disruption,"breakdown");
+  assert.match((await studentTimeline(en))?.notice?.body??"",/expired/);
+  assert.equal((await officeDisruptions(office)).events.find(e=>e.id===incident)?.state,"open");
+  const preserved=await owner.query(`SELECT body_en FROM transport_disruption_notice WHERE institution_id=$1 AND disruption_id=$2 AND sequence=2`,[f.institution,incident]);
+  assert.equal(preserved.rows[0]?.body_en,beforeExpiry.body_en);
+  await owner.query(`UPDATE transport_disruption_notice SET published_at=$3,update_by=$4,expires_at=$5
+    WHERE institution_id=$1 AND disruption_id=$2 AND sequence=2`,[f.institution,incident,beforeExpiry.published_at,beforeExpiry.update_by,beforeExpiry.expires_at]);
   await changeTransportTrip(office,{operation:"complete-trip",trip:backupTrip});
   assert.deepEqual(await riderReplacements(en),[]);
   assert.equal((await riderDisruptions(en))[0].alternative_recheck,true);
-  const resolve={operation:"publish-disruption",incident,expected:2,stage:"all_clear",clock:"actual",when:new Date(Date.now()-1000).toISOString(),action:"resume"};
+  await owner.query(`UPDATE transport_disruption_notice
+    SET published_at=published_at-interval '4 minutes',update_by=update_by-interval '4 minutes',expires_at=expires_at-interval '4 minutes'
+    WHERE institution_id=$1 AND disruption_id=$2 AND sequence=2`,[f.institution,incident]);
+  const renewed={operation:"publish-disruption",incident,expected:2,stage:"update",clock:"update",
+    when:new Date(Date.now()+60_000).toISOString(),expiresAt:new Date(Date.now()+120_000).toISOString(),action:"wait_at_stop"};
+  await assert.rejects(()=>changeDisruption({...office,institution:f.otherInstitution},renewed));
+  await changeDisruption(office,renewed);
+  assert.equal((await riderDisruptions(en))[0].seq,3);
+  assert.equal((await riderDisruptions(en))[0].expired,false);
+  assert.equal((await riderDisruptions(en)).find(n=>n.seq===2)?.expired,true);
+  assert.match((await studentTimeline(en))?.notice?.body??"",/wait at your stop/i);
+  assert.equal((await studentTimeline(en))?.mode,"simulated");
+  assert.equal((await studentTimeline(tenant)),null);
+  assert.equal(await sweep(),1,"the missed second promise is still delivered once even after expiry");
+  assert.deepEqual((await owner.query<{notice_sequence:number}>(
+    "SELECT notice_sequence FROM transport_update_warning WHERE institution_id=$1 AND disruption_id=$2 ORDER BY notice_sequence",
+    [f.institution,incident],
+  )).rows.map(r=>r.notice_sequence),[1,2]);
+  const resolve={operation:"publish-disruption",incident,expected:3,stage:"all_clear",clock:"actual",when:new Date(Date.now()-1000).toISOString(),action:"resume"};
   await changeDisruption(office,resolve);
   await assert.rejects(()=>changeDisruption(office,resolve));
   assert.equal((await riderDisruptions(en))[0].stage,"all_clear");

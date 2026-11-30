@@ -102,10 +102,13 @@ export async function transportAction(_prior:ActionState,form:FormData):Promise<
       revalidatePath("/transport");return {message:"Your ETA feedback was saved."};
     }
     if (["open-disruption","publish-disruption","report-bus","read-disruption"].includes(String(operation))) {
-      const entered=String(form.get("when")??"");
-      const when=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(entered)?entered+":00+05:30":undefined;
+      const ist=(value:FormDataEntryValue|null)=> {
+        const entered=String(value??"");
+        return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(entered)?entered+":00+05:30":entered?null:undefined;
+      };
+      const when=ist(form.get("when")),expiresAt=ist(form.get("expiresAt"));
       const stop=String(form.get("stop")??"");
-      await changeDisruption(s,{...Object.fromEntries(form),when,stop:stop||undefined,
+      await changeDisruption(s,{...Object.fromEntries(form),when,expiresAt,stop:stop||undefined,
         delay:form.get("delay")?number(form.get("delay")):undefined,expected:number(form.get("expected")),
         sequence:number(form.get("sequence")),alternative:form.get("alternative")||undefined});
       revalidatePath("/transport"); return {message:"Transport notice updated."};

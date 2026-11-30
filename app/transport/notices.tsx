@@ -1,4 +1,5 @@
 import {transportLabel} from "../../lib/transport/display-labels";
+import {RefreshOnNoticeExpiry} from "./refresh-on-notice-expiry";
 import {OfficeWarningPoll} from "./office-warning-poll";
 import type {Scope} from "../../lib/scope";
 import { disruptionKinds } from "../../lib/transport/disruption-copy";
@@ -18,6 +19,8 @@ function Timing({routes}:{routes:TransportRoute[]}){
   return <>
     <label>Timing<select name="clock"><option value="update">Promise an update</option><option value="eta">Estimated arrival</option><option value="actual">Recorded arrival for all-clear</option></select></label>
     <label>Date and time (IST)<input type="datetime-local" name="when" required /></label>
+    <label>Notice expires at (IST, optional)<input type="datetime-local" name="expiresAt" /></label>
+    <p className="meta">Notices are effective when posted. Use expiry to retire travel instructions without closing the incident or changing the promised update.</p>
     <label>Minutes late (optional, estimate only)<input name="delay" type="number" min={0} max={240}/></label>
     <label>What riders should do<select name="action">
       <option value="await_staff">Follow transport staff directions</option><option value="wait_at_stop">Wait at their stop</option>
@@ -52,7 +55,8 @@ export function DisruptionOffice({current,data,routes,responses}:{current:Scope;
       <p>{e.location} · {transportLabel(e.state)} · {e.age} minutes {e.state==="resolved"?"to resolve":"since reporting"}</p>
       {e.photo && <p><a href={`/api/transport/driver/photo?institution=${current.institution}&incident=${e.id}`}>Open private driver photo</a></p>}
       {e.overdue && <p className="error" role="status">The promised update is overdue.</p>}
-      <ol className="items">{e.history.map(n=><li key={n.sequence}>{time.format(new Date(n.at))} IST · {transportLabel(n.stage)} · {n.read} of {n.receipts} read
+      <ol className="items">{e.history.map(n=><li key={n.sequence}>Effective {time.format(new Date(n.at))} IST · {transportLabel(n.stage)} · {n.read} of {n.receipts} read
+        {n.expiresAt&&<> · {new Date(n.expiresAt).getTime()<=Date.now()?"Expired":"Expires"} {time.format(new Date(n.expiresAt))} IST</>}
         {n.readers.length>0&&<details><summary>Read by</summary><p>{n.readers.join(", ")}</p></details>}</li>)}</ol>
       {responses.filter(r=>r.incident===e.id).map((r,i)=><p key={i}>{r.name}: {r.response==="safe"?"Safe":"Needs help"} · {time.format(r.at)} IST</p>)}
       {e.state==="open" && data.trips.some(t=>t.state==="active") && <details><summary>Assign replacement trip</summary>
@@ -76,7 +80,9 @@ export function DisruptionOffice({current,data,routes,responses}:{current:Scope;
 export function DisruptionRider({current,notices,trip,replacements}:{current:Scope;notices:Awaited<ReturnType<typeof riderDisruptions>>;trip?:string;
   replacements:Awaited<ReturnType<typeof riderReplacements>>}){
   if(!notices.length&&!trip)return null;
+  const expiry=notices.filter(n=>!n.expired&&n.expires_at).map(n=>n.expires_at!.toISOString()).sort()[0]??null;
   return <section className="panel stack" id="bus-notices" aria-label="Bus notices">
+    <RefreshOnNoticeExpiry expiry={expiry}/>
     <h2>Bus notices</h2>
     {replacements.map(r=><section className="panel stack" key={r.incident}><h3>{r.mode==="simulated"?"Simulated replacement":"Replacement bus"}: {r.vehicle}</h3>
       <p>Meeting stop: {r.stop} · {r.expected?`Estimated ${time.format(new Date(r.expected))} IST`:"No live estimate"}</p>
