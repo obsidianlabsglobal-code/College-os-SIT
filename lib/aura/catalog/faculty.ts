@@ -8,11 +8,12 @@ import { coursePlan, courseResources, savePlan } from "../../course-delivery";
 import { exams } from "../../exams";
 import { assignmentProgress, evaluationLabels, evaluationQueue, evaluationState, evaluationTotals, missingWork } from "../../faculty";
 import { researchProjects } from "../../faculty-records";
+import { facultyOpenings } from "../../research-openings";
 import { meetings } from "../../meetings";
 import { addMentoringRecord, mentorships } from "../../mentoring";
 import { offeringAttainment } from "../../outcomes";
 import { publishedPolicies } from "../../policies";
-import { bankQuestions, composeAssessment } from "../../question-bank";
+import { bankQuestions, composeAssessment, type BankQuestion } from "../../question-bank";
 import { quizQuestionResults } from "../../quizzes";
 import { researchTeams } from "../../research-teams";
 import { rubric, rubricScores, scoreByRubric } from "../../rubrics";
@@ -160,21 +161,25 @@ const teachingPreparation = defineAgent({
 
 const weights = { any: [1, 100], light: [1, 3], medium: [4, 7], heavy: [8, 100] } as const;
 const weightLabels = { any: "Any marks", light: "Short (1 to 3 marks)", medium: "Medium (4 to 7 marks)", heavy: "Long (8 marks or more)" } as const;
+const levelLabels = { any: "Any difficulty", mix: "A mix of easy, medium and hard", easy: "Easy", medium: "Medium", hard: "Hard" } as const;
+const levelRank = { easy: 0, medium: 1, hard: 2 } as const;
+const levelText = (item: BankQuestion) => item.difficulty ? levelLabels[item.difficulty].toLowerCase() : "difficulty not set";
 
 const assessmentCreation = defineAgent({
-  id: "AGFT-002", key: "assessment-creation", area: "faculty", version: 1, mode: "model", roles: ["faculty"],
+  id: "AGFT-002", key: "assessment-creation", area: "faculty", version: 2, mode: "model", roles: ["faculty"],
   label: "Assessment creation", purpose: "Picks questions from your question bank by topic and size and drafts an unpublished assignment from them.",
   tools: [offeringTool, { name: "list_question_bank", domainService: "bankQuestions", permission: "Your questions and your department's shared questions" }],
   maxToolCalls: 2,
   fields: [courseField(true),
     { name: "topic", label: "Topic", kind: "select", optionsFrom: "topics" },
-    { name: "weight", label: "Question size", kind: "select", options: Object.entries(weightLabels).map(([value, label]) => ({ value, label })),
-      help: "The bank does not record difficulty, so marks are used as the guide." },
+    { name: "weight", label: "Question size", kind: "select", options: Object.entries(weightLabels).map(([value, label]) => ({ value, label })) },
+    { name: "level", label: "Difficulty", kind: "select", options: Object.entries(levelLabels).map(([value, label]) => ({ value, label })),
+      help: "Uses the difficulty you recorded on each question. Questions without one are left out unless you choose any difficulty." },
     { name: "count", label: "Number of questions", kind: "number", help: "Between 1 and 20. Default 5." },
     { name: "title", label: "Assignment title", kind: "text", max: 160 },
     { name: "deadline", label: "Due date", kind: "date" }],
   input: z.object({ offering: z.uuid(), topic: z.string().trim().max(120).optional(), weight: z.enum(["any", "light", "medium", "heavy"]).default("any"),
-    count: z.coerce.number().int().min(1).max(20).default(5), title: z.string().trim().max(160).optional(), deadline: z.iso.date().optional() }).strict(),
+    level: z.enum(["any", "mix", "easy", "medium", "hard"]).default("any"), count: z.coerce.number().int().min(1).max(20).default(5), title: z.string().trim().max(160).optional(), deadline: z.iso.date().optional() }).strict(),
   async options(scope) {
     const [courses, bank] = await Promise.all([courseOptions(scope), bankQuestions(scope)]);
     return { offerings: courses, topics: [...new Set(bank.map(item => item.topic))].sort().map(topic => ({ value: topic, label: topic })) };
@@ -183,9 +188,16 @@ const assessmentCreation = defineAgent({
     const chosen = await course(context, input.offering);
     const bank = await context.call("list_question_bank", () => bankQuestions(context.scope));
     const [low, high] = weights[input.weight];
-    const matching = bank.filter(item => (!input.topic || item.topic.toLowerCase() === input.topic.toLowerCase()) && item.marks >= low && item.marks <= high)
+    const sized = bank.filter(item => (!input.topic || item.topic.toLowerCase() === input.topic.toLowerCase()) && item.marks >= low && item.marks <= high);
+    const matching = sized.filter(item => input.level === "any" || (input.level === "mix" ? item.difficulty : item.difficulty === input.level))
       .sort((a, b) => Number(b.mine) - Number(a.mine) || a.topic.localeCompare(b.topic) || a.marks - b.marks);
-    const picked = matching.slice(0, input.count);
+    const unrated = sized.filter(item => !item.difficulty).length;
+    // A mix takes easy, medium and hard in turn, so the draft rises in difficulty and no level crowds out the others.
+    const byLevel = (["easy", "medium", "hard"] as const).map(level => matching.filter(item => item.difficulty === level));
+    const picked = input.level !== "mix" ? matching.slice(0, input.count)
+      : Array.from({ length: input.count }, (_, turn) => byLevel.map(list => list[turn]).filter(Boolean)).flat().slice(0, input.count)
+        .sort((a, b) => levelRank[a.difficulty!] - levelRank[b.difficulty!]);
+    const rest = matching.filter(item => !picked.includes(item));
     const total = picked.reduce((sum, item) => sum + item.marks, 0);
     const source = (mine: boolean) => mine ? "Your question bank" : "Question bank shared in your department";
     const deadline = input.deadline ?? addDays(isoDay(new Date(), context.timezone), 7);
@@ -194,18 +206,20 @@ const assessmentCreation = defineAgent({
       instruction: "Write two new questions on the same topics and at a similar level as the supplied questions, each with suggested marks. Do not copy them." }) : null;
     return {
       summary: picked.length ? `${plural(picked.length, "question")} worth ${total} marks selected for ${chosen.label}, out of ${plural(matching.length, "matching question")}.`
-        : "No questions in your bank match this topic and size.",
+        : "No questions in your bank match this topic, size and difficulty.",
       sections: [
         { heading: "Selected questions", empty: "Nothing matched. Add questions on the Questions page or widen the topic or size.",
-          items: picked.map((item, index) => ({ title: `${index + 1}. ${item.topic} · ${plural(item.marks, "mark")}`, detail: clip(item.prompt, 400), href: "/questions", source: `${source(item.mine)}, version ${item.version}` })) },
+          items: picked.map((item, index) => ({ title: `${index + 1}. ${item.topic} · ${plural(item.marks, "mark")} · ${levelText(item)}`, detail: clip(item.prompt, 400), href: "/questions", source: `${source(item.mine)}, version ${item.version}` })) },
+        ...(input.level !== "any" && unrated ? [{ heading: "Difficulty not recorded", items: [{ title: `${plural(unrated, "question")} left out`,
+          detail: "These questions match the topic and size but have no difficulty recorded. Set one on the Questions page to include them.", href: "/questions", source: "Your question bank" }] }] : []),
         { heading: "Other matching questions", empty: "No other matching questions.",
-          items: matching.slice(input.count, input.count + 15).map(item => ({ title: `${item.topic} · ${plural(item.marks, "mark")}`, detail: clip(item.prompt, 300), href: "/questions", source: source(item.mine) })) },
+          items: rest.slice(0, 15).map(item => ({ title: `${item.topic} · ${plural(item.marks, "mark")} · ${levelText(item)}`, detail: clip(item.prompt, 300), href: "/questions", source: source(item.mine) })) },
       ],
       generated: generated ?? undefined,
       needsModel: generated || !picked.length ? undefined : "Writing new questions needs an approved AI model. The draft uses only questions already in your bank.",
       draft: picked.length ? { label: "Assignment draft", target: `Saved as an unpublished assignment in ${chosen.label}. Students see it only after you publish it from the assignment page`,
         fields: { offering: input.offering, title: input.title || `${input.topic ?? "Mixed topics"} assessment`, deadline: `${deadline} 17:00`,
-          questions: picked.map(item => `${item.id} · ${item.topic} · ${item.marks} marks · ${clip(item.prompt, 80)}`).join("\n") },
+          questions: picked.map(item => `${item.id} · ${item.topic} · ${item.marks} marks · ${levelText(item)} · ${clip(item.prompt, 80)}`).join("\n") },
         fieldLabels: { offering: "Course", title: "Title", deadline: "Due (date and 24-hour time)", questions: "Questions (remove a line to leave a question out)" }, fixed: { offering: chosen.label } } : undefined,
     };
   },
@@ -342,13 +356,14 @@ const feedbackDrafting = defineAgent({
 // ---- AGFT-005 Classroom understanding ----
 
 const classroomUnderstanding = defineAgent({
-  id: "AGFT-005", key: "classroom-understanding", area: "faculty", version: 1, mode: "deterministic", roles: ["faculty"],
+  id: "AGFT-005", key: "classroom-understanding", area: "faculty", version: 2, mode: "deterministic", roles: ["faculty"],
   label: "Classroom understanding", purpose: "Shows which questions and course outcomes your class finds hardest, and attendance class by class, as counts only.",
   tools: [offeringTool,
     { name: "list_quiz_results", domainService: "quizQuestionResults", permission: "Teacher of the course; counts only" },
     { name: "read_outcome_attainment", domainService: "offeringAttainment", permission: "Teacher of the course; counts only" },
-    { name: "list_class_attendance", domainService: "sessionAttendance", permission: "Teacher of the course; counts only" }],
-  maxToolCalls: 4,
+    { name: "list_class_attendance", domainService: "sessionAttendance", permission: "Teacher of the course; counts only" },
+    { name: "list_question_bank", domainService: "bankQuestions", permission: "Your questions and your department's shared questions" }],
+  maxToolCalls: 5,
   fields: [courseField(true)],
   input: z.object({ offering: z.uuid() }).strict(),
   async options(scope) { return { offerings: await courseOptions(scope) }; },
@@ -359,7 +374,17 @@ const classroomUnderstanding = defineAgent({
     const outcomes = (await context.call("read_outcome_attainment", () => offeringAttainment(scope, input.offering))) ?? [];
     const classes = await context.call("list_class_attendance", () => sessionAttendance(scope, input.offering));
     const asked = questions.filter(item => item.attempted > 0).map(item => ({ ...item, share: percent(item.correct, item.attempted)! }));
-    const concepts = [
+    // AGFT-005: first-try answers summed over the quiz questions linked to each question-bank topic, with follow-up questions in the bank.
+    const bank = asked.some(item => item.topic) ? await context.call("list_question_bank", () => bankQuestions(scope)) : [];
+    const topics = [...Map.groupBy(asked.filter(item => item.topic), item => item.topic!.toLowerCase()).values()].map(list => {
+      const correct = list.reduce((sum, item) => sum + item.correct, 0), attempted = list.reduce((sum, item) => sum + item.attempted, 0);
+      const followUp = bank.filter(item => item.topic.toLowerCase() === list[0].topic!.toLowerCase()).length;
+      return { share: percent(correct, attempted)!, item: { title: `Topic: ${list[0].topic}`,
+        detail: `${correct} of ${attempted} first-try answers correct (${percent(correct, attempted)}%) over ${plural(list.length, "quiz question")} · ${plural(followUp, "question")} on this topic in your bank for follow-up`,
+        href: "/questions", source: "Practice quiz results by question-bank topic" } };
+    }).sort((a, b) => a.share - b.share);
+    const unlinked = asked.filter(item => !item.topic).length;
+    const concepts = [...topics,
       ...asked.map(item => ({ share: item.share, item: { title: `${item.title} · question ${item.position}`,
         detail: `${item.correct} of ${item.attempted} correct on first try (${item.share}%) · ${clip(item.prompt, 160)}`,
         href: `/courses/${input.offering}/quizzes/${item.quiz_id}`, source: "Practice quiz results" } })),
@@ -374,8 +399,12 @@ const classroomUnderstanding = defineAgent({
         : `No quiz or outcome results yet for ${chosen.label}. ${attendance}`,
       sections: [
         { heading: "Weakest concepts", empty: "Nothing is below 60% yet.", items: weakest.map(item => item.item) },
+        { heading: "Results by question-bank topic", items: topics.map(item => item.item),
+          empty: asked.length ? "No attempted quiz question is linked to a question-bank topic yet. Link them from each quiz's answer key." : "No practice quiz has been attempted yet." },
+        ...(topics.length && unlinked ? [{ heading: "Not linked to a topic", items: [{ title: `${plural(unlinked, "attempted quiz question")} without a topic`,
+          detail: "Link them to a question-bank topic from each quiz's answer key to include them above.", href: `/courses/${input.offering}`, source: "Practice quiz results" }] }] : []),
         { heading: "Practice quiz questions", empty: "No practice quiz has been attempted yet.",
-          items: asked.slice(0, 40).map(item => ({ title: `${item.title} · question ${item.position}`, detail: `${item.correct} of ${item.attempted} correct (${item.share}%)`,
+          items: asked.slice(0, 40).map(item => ({ title: `${item.title} · question ${item.position}`, detail: `${item.correct} of ${item.attempted} correct (${item.share}%)${item.topic ? ` · Topic: ${item.topic}` : ""}`,
             href: `/courses/${input.offering}/quizzes/${item.quiz_id}`, source: "Practice quiz results" })) },
         { heading: "Course outcomes", empty: "No approved outcome has published results yet.",
           items: outcomes.map(item => ({ title: item.code, detail: `${item.attained} of ${item.assessed} attained (${item.percent}%) · level ${item.level}`, href: "/outcomes", source: "Course outcome attainment" })) },
@@ -659,11 +688,12 @@ const projectSupervision = defineAgent({
 // ---- AGFT-010 Faculty research ----
 
 const facultyResearch = defineAgent({
-  id: "AGFT-010", key: "faculty-research", area: "faculty", version: 1, mode: "model", roles: ["faculty"],
+  id: "AGFT-010", key: "faculty-research", area: "faculty", version: 2, mode: "model", roles: ["faculty"],
   label: "Faculty research", purpose: "Gathers the research projects you can read, with their summaries and milestone evidence, for a written synthesis.",
   tools: [{ name: "list_research_projects", domainService: "researchProjects", permission: "Your projects and approved projects in departments you teach in" },
-    { name: "list_research_teams", domainService: "researchTeams", permission: "Teams on research projects you lead" }],
-  maxToolCalls: 2,
+    { name: "list_research_teams", domainService: "researchTeams", permission: "Teams on research projects you lead" },
+    { name: "list_research_openings", domainService: "facultyOpenings", permission: "Current openings in departments you teach in" }],
+  maxToolCalls: 3,
   fields: [{ name: "project", label: "Project", kind: "select", optionsFrom: "projects", help: "Leave empty to use every project you can read." },
     { name: "question", label: "What should the synthesis answer", kind: "textarea", max: 500 }],
   input: z.object({ project: z.uuid().optional(), question: z.string().trim().max(500).optional() }).strict(),
@@ -674,15 +704,18 @@ const facultyResearch = defineAgent({
     if (input.project && !projects.length) throw new WorkflowError("Choose a research project you can read.");
     const own = projects.filter(item => item.lead_id === context.scope.account);
     const teams = own.length ? await context.call("list_research_teams", () => researchTeams(context.scope, 1, own.map(item => item.id))) : [];
+    const openings = await context.call("list_research_openings", () => facultyOpenings(context.scope));
     const evidence = projects.flatMap(project => project.milestones.filter(item => item.evidence).map(item => ({ project, item })));
+    const references = projects.flatMap(project => project.references.map(item => ({ project, item })));
     const materials: ModelMaterial[] = [
       ...projects.map(item => ({ id: `project-${item.id}`, title: item.title, text: item.summary })),
       ...evidence.map(({ project, item }) => ({ id: `milestone-${item.id}`, title: `${project.title}: ${item.title}`, text: item.evidence! })),
+      ...references.slice(0, 40).map(({ project, item }) => ({ id: `reference-${item.id}`, title: `${project.title}: reference`, text: item.citation })),
     ];
     const generated = await context.generate({ maxWords: 350, materials,
-      instruction: `Write a short synthesis of the supplied research project summaries and milestone evidence${input.question ? `, answering: ${input.question}` : ""}. Say where the sources agree, where they differ and what is not yet shown. Use only the supplied sources.` });
+      instruction: `Write a short synthesis of the supplied research project summaries, milestone evidence and recorded references${input.question ? `, answering: ${input.question}` : ""}. Say where the sources agree, where they differ and what is not yet shown. Use only the supplied sources.` });
     return {
-      summary: `${plural(projects.length, "research project")} and ${plural(evidence.length, "piece")} of recorded evidence you can read.`,
+      summary: `${plural(projects.length, "research project")}, ${plural(evidence.length, "piece")} of recorded evidence, ${plural(references.length, "reference")} and ${plural(openings.length, "current research opening")} you can read.`,
       sections: [
         { heading: "Research projects", empty: "No research project is visible to you.",
           items: projects.map(item => {
@@ -692,10 +725,15 @@ const facultyResearch = defineAgent({
           }) },
         { heading: "Milestone evidence", empty: "No milestone evidence is recorded yet.",
           items: evidence.slice(0, 40).map(({ project, item }) => ({ title: `${project.title} · ${item.title}`, detail: clip(item.evidence!, 400), href: "/growth", source: "Research milestone evidence" })) },
-        { heading: "Reference list", empty: "No reference list is recorded for these projects, so the project summaries and milestone evidence above are the sources.", items: [] },
+        { heading: "Reference list", empty: "No reference is recorded for these projects yet. The project lead adds them on Development and research.",
+          items: references.slice(0, 40).map(({ project, item }) => ({ title: clip(item.citation, 300), detail: `${project.title}${item.link ? ` · ${clip(item.link, 200)}` : ""}`,
+            href: "/growth", source: "Reference list kept by the project lead" })) },
+        { heading: "Research openings in your departments", empty: "No research opening is open in the departments you teach in.",
+          items: openings.slice(0, 20).map(item => ({ title: item.title, detail: `${item.department} · Lead ${item.lead} · Closes ${item.deadline} · ${clip(item.summary, 300)}`,
+            href: "/growth", source: "Research opening published by the department head" })) },
       ],
       generated: generated ?? undefined,
-      needsModel: generated ? undefined : "A written synthesis needs an approved AI model. Here are the project summaries and evidence it would use.",
+      needsModel: generated ? undefined : "A written synthesis needs an approved AI model. Here are the project summaries, evidence and references it would use.",
     };
   },
 });

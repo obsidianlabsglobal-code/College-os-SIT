@@ -124,7 +124,8 @@ export function saveProfile(scope: Scope, raw: unknown) {
 
 // SL-013: portfolio entries are references to verified records the student owns — issued certificates, accepted team
 // milestone evidence and published results. Readers follow the profile visibility (readProfile).
-export type PortfolioEntry = { source: "certificate" | "milestone" | "result" | "participation"; source_id: string; title: string; detail: string; included: boolean };
+// `place` (AGST-015) is the entry's position in the student's saved order, null when not included.
+export type PortfolioEntry = { source: "certificate" | "milestone" | "result" | "participation"; source_id: string; title: string; detail: string; included: boolean; place: number | null };
 export async function portfolioCandidates(scope: Scope, student = scope.account, reader: typeof db | PoolClient = db) {
   const { rows } = await reader.query<PortfolioEntry>(`WITH items AS (
       SELECT 'certificate'::text AS source,k.id AS source_id,'Certificate: '||k.kind AS title,'Issued '||to_char(k.issued_at,'DD Mon YYYY') AS detail
@@ -142,9 +143,11 @@ export async function portfolioCandidates(scope: Scope, student = scope.account,
         FROM fixture_participant p JOIN sport_fixture f ON (f.institution_id,f.id)=(p.institution_id,p.fixture_id) AND f.state='completed'
         JOIN sport_team h ON (h.institution_id,h.id)=(f.institution_id,f.home_team_id) JOIN sport_team a ON (a.institution_id,a.id)=(f.institution_id,f.away_team_id)
         JOIN sport_tournament st ON (st.institution_id,st.id)=(f.institution_id,f.tournament_id)
-        WHERE p.institution_id=$1 AND p.student_id=$2)
-    SELECT i.*,EXISTS (SELECT 1 FROM portfolio_item p WHERE p.institution_id=$1 AND p.student_id=$2 AND p.source=i.source AND p.source_id=i.source_id) AS included
-    FROM items i ORDER BY i.source,i.title`, [scope.institution, student]);
+        WHERE p.institution_id=$1 AND p.student_id=$2),
+    chosen AS (SELECT source,source_id,row_number() OVER (ORDER BY position NULLS LAST,added_at,source,source_id)::int AS place
+      FROM portfolio_item WHERE institution_id=$1 AND student_id=$2)
+    SELECT i.*,c.place IS NOT NULL AS included,c.place FROM items i LEFT JOIN chosen c ON c.source=i.source AND c.source_id=i.source_id
+    ORDER BY i.source,i.title`, [scope.institution, student]);
   return rows;
 }
 
@@ -167,11 +170,11 @@ export async function clubAchievementCandidates(scope: Scope, student = scope.ac
   const achievements = (await Promise.all(clubs.map(c => clubRecords(self, c.club_id))))
     .flatMap(r => r.achievements.filter(a => a.mine && a.decision === "verified"));
   if (!achievements.length) return [];
-  const { rows } = await db.query<{ source_id: string }>("SELECT source_id FROM portfolio_item WHERE institution_id=$1 AND student_id=$2 AND source='club'",
+  const { rows } = await db.query<{ source_id: string; position: number | null }>("SELECT source_id,position FROM portfolio_item WHERE institution_id=$1 AND student_id=$2 AND source='club'",
     [scope.institution, student]);
-  const included = new Set(rows.map(r => r.source_id));
+  const included = new Map(rows.map(r => [r.source_id, r.position]));
   return achievements.map(a => ({ source: "club", source_id: a.id, title: `Club achievement: ${a.title}`, detail: `Verified by the club · ${a.source}`,
-    included: included.has(a.id) }));
+    included: included.has(a.id), place: included.get(a.id) ?? null }));
 }
 
 // SL-013: skills the student lists (CR career goals) that are linked to a record included in the portfolio.
@@ -181,7 +184,7 @@ async function evidencedSkills(scope: Scope, student: string, shown: PortfolioLi
     WHERE t.institution_id=$1 AND t.student_id=$2 ORDER BY lower(t.skill),t.id LIMIT 30`, [scope.institution, student]);
   return rows.flatMap(row => {
     const evidence = shown.find(e => e.included && e.source === row.source && e.source_id === row.source_id);
-    return evidence ? [{ source: "skill" as const, source_id: row.id, title: `Skill: ${row.skill}`, detail: `Shown by ${evidence.title}`, included: true }] : [];
+    return evidence ? [{ source: "skill" as const, source_id: row.id, title: `Skill: ${row.skill}`, detail: `Shown by ${evidence.title}`, included: true, place: null }] : [];
   });
 }
 
@@ -200,7 +203,29 @@ export async function portfolio(scope: Scope, student: string): Promise<Portfoli
   if (student !== scope.account && !(await readProfile(scope, student))) return null;
   if (scope.role !== "student" && student === scope.account) return null;
   const [chosen, contributions] = await Promise.all([portfolioCandidates(scope, student), verifiedContributions(scope, student)]);
-  return [...chosen.filter(e => e.included), ...contributions];
+  return [...inSavedOrder(chosen), ...contributions];
+}
+
+/** AGST-015: the included entries in the student's saved order. */
+export const inSavedOrder = <T extends { included: boolean; place: number | null }>(entries: T[]) =>
+  entries.filter(e => e.included).sort((a, b) => a.place! - b.place!);
+
+/** AGST-015: saves the order of the student's own portfolio. `order` must list exactly the entries now included. */
+export async function orderPortfolio(scope: Scope, raw: unknown) {
+  const input = z.object({ order: z.array(z.string().regex(/^(certificate|milestone|result|participation|club):[0-9a-f-]{36}$/)).min(1).max(200) }).strict().parse(raw);
+  if (scope.role !== "student") throw unavailable();
+  return transaction(async client => {
+    const { rowCount: member } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL FOR SHARE", [scope.institution, scope.account]);
+    if (!member) throw unavailable();
+    const { rows } = await client.query<{ key: string }>("SELECT source||':'||source_id AS key FROM portfolio_item WHERE institution_id=$1 AND student_id=$2 FOR UPDATE", [scope.institution, scope.account]);
+    const current = new Set(rows.map(row => row.key));
+    if (new Set(input.order).size !== input.order.length || input.order.length !== current.size || input.order.some(key => !current.has(key)))
+      throw new WorkflowError("Your portfolio changed since this order was prepared. Refresh and try again.");
+    await client.query(`UPDATE portfolio_item p SET position=o.place FROM unnest($3::text[]) WITH ORDINALITY o(key,place)
+      WHERE p.institution_id=$1 AND p.student_id=$2 AND p.source||':'||p.source_id=o.key`, [scope.institution, scope.account, input.order]);
+    // The first entry stands for the reorder; the actor is the owner. Metadata only.
+    await audit(client, scope, input.order[0].split(":")[1], "portfolio.ordered");
+  });
 }
 
 export async function setPortfolioItem(scope: Scope, raw: unknown) {

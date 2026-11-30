@@ -1829,3 +1829,15 @@ Claimed by cc (helper sl): SL-004 (academic societies discovery on the existing 
 - **Not run here:** Playwright (shared port 3000) and the build. tests/student-life-rows.e2e.ts (3 tests, 390 and 1366 screenshots) loads in `playwright test --list`; the integrator should run it with tests/discussions.e2e.ts, tests/meetings-portfolio.e2e.ts, tests/mentor-discovery.e2e.ts, tests/policies-cases.e2e.ts and tests/plain-language.e2e.ts.
 - **Shared files edited (small, additive):** app/policies/page.tsx, app/cases/page.tsx (one component line), app/groups/page.tsx, app/mentoring/page.tsx, app/profile/page.tsx, app/courses/[id]/discussion/page.tsx, lib/student-life.ts (setPortfolioItem now async and locks the student membership).
 - **Skipped:** none of the six; no row here needed an outside service.
+
+### 2026-11-30 cc (helper ag): AURA catalog data gaps
+Claimed by cc (helper ag): AGST-005 (office records course credits and prerequisites; course discovery uses them)
+Claimed by cc (helper ag): AGST-015 (saved portfolio order, proposed by the agent and set from the profile)
+Claimed by cc (helper ag): AGFT-002 (question difficulty recorded in the bank and used to pick questions)
+Claimed by cc (helper ag): AGFT-005 (practice-quiz questions linked to question-bank topics; results read by topic)
+Claimed by cc (helper ag): AGFT-010 (reference lists on research projects; faculty reader for research openings)
+Claimed by cc (helper ag): AGST-011 (join a team or send a mentor request from project discovery after confirmation)
+- **Rows done (cc helper ag, branch cc/rows-ag, migrations 320–324):** AGST-005 Tested (credits and prerequisites recorded by the office; seats not tracked), AGST-015 Tested, AGFT-002 Tested (new questions need an approved AI model), AGFT-005 Tested, AGFT-010 Tested (written synthesis needs an approved AI model), AGST-011 Tested. Agent versions bumped: AGST-011, AGST-015, AGFT-002, AGFT-005, AGFT-010 to 2.
+- **Observed run (local PostgreSQL, fresh migrate and seed):** typecheck and eslint on changed files clean; full node suite `tests/*.test.ts` 545/545 passed, including new tests aura-course-credits (2), aura-portfolio-order (2), aura-question-difficulty (2), aura-quiz-topics (2), aura-research-references (3), aura-project-requests (2). `playwright test --list` loads all 211 tests.
+- **Not run here:** Playwright and build (shared port 3000). New browser tests for the integrator: tests/course-credits.e2e.ts, tests/portfolio-order.e2e.ts, tests/question-difficulty.e2e.ts, tests/quiz-topics.e2e.ts, tests/research-references.e2e.ts, tests/aura-project-requests.e2e.ts. Until they pass, the matrix will list these rows as Tested claims without linked evidence.
+- **Shared files touched (small, additive):** app/actions/planning.ts (question-save passes difficulty), app/catalog/page.tsx, app/profile/page.tsx, app/growth/page.tsx, quiz page. Existing tests changed only where output changed on purpose: aura-catalog-student-learning (credits text), aura-catalog-student-campus (versions, new first section), aura-catalog-faculty (difficulty in titles, openings tool).

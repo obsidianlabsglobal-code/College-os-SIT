@@ -97,3 +97,10 @@ Student life (cc helper sl, migrations 300–304):
 - **Representatives and the office directory (SL-016, SL-007):** recorded, ended, published and withdrawn by the office (admin) only, each with a reason or details; everyone current reads them.
 - **Discussion moderation (SL-017):** campus posts are moderated by the office; club posts by current club leads and officers (CLUBVERSE grants, read through `clubAccess` and `clubView`) or the office; course posts stay with teachers on the roster. A student report is resolved only by that post's moderator.
 - **Portfolio and societies (SL-013, SL-004):** club achievements and academic societies are read through the CLUBVERSE readers (`clubRecords`, `ownClubMemberships`, `clubs`) and joining uses `changeClub`; no CLUBVERSE file changed.
+
+AURA catalog data gaps (cc/rows-ag, migrations 320–324):
+- **Course credits and prerequisites (AGST-005):** only the office records a course's credits and prerequisite courses (same college, not itself). Course discovery shows them and counts a prerequisite as on the student's record only while they are on a current roster of it.
+- **Portfolio order (AGST-015):** only the student orders their own portfolio. An order must list exactly the entries now included, so a draft prepared before the portfolio changed is refused.
+- **Question difficulty and quiz topics (AGFT-002, AGFT-005):** the question's author records difficulty per version. A current teacher of the quiz's course links each practice question to a bank topic they can read; results by topic stay counts only.
+- **Research references and openings (AGFT-010):** the project lead keeps the reference list (https links only) while the project is not returned; anyone who can read the project reads it. Teachers read current openings in departments they teach in.
+- **Project discovery requests (AGST-011):** the agent's join and mentor-request drafts are saved only through changeResearchTeam and changeMentorDiscovery after confirmation, which re-check roster, team state and the mentor's published listing.

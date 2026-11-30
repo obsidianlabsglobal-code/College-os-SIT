@@ -279,7 +279,7 @@ test("course discovery ranks catalog courses against a goal without hidden or ot
   assert.deepEqual(run?.tools, ["list_course_catalog"]);
   const best = items(run?.preview, "Best matches for your goal");
   assert.equal(best[0].title, `Signal Processing ${tag}`);
-  assert.match(best[0].detail, /Electronics and Communication Engineering · Term 1 · Fictional Engineering Scheme · Sections Section A · Matches: signal, processing/);
+  assert.match(best[0].detail, /Electronics and Communication Engineering · Credits not recorded · Term 1 · Fictional Engineering Scheme · Sections Section A · No prerequisites recorded · Matches: signal, processing/);
   assert.equal(best[0].href, "/catalog");
   assert.ok(!everything(run?.preview).includes(`Hidden Signal Lab ${tag}`), "an offering the office hides is not listed");
   assert.ok(!everything(run?.preview).includes(`Westhaven Signal Systems ${tag}`), "another college's catalog is not listed");

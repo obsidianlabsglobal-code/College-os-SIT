@@ -51,7 +51,7 @@ test("the six campus agents are registered for students only, with plain labels"
     const agent = catalog.find(item => item.id === id);
     assert.ok(agent, id);
     assert.deepEqual([...agent.roles], ["student"]);
-    assert.equal(agent.version, 1);
+    assert.equal(agent.version, ["AGST-011", "AGST-015"].includes(id) ? 2 : 1, `${id} version`);
     assert.equal(agent.mode, "deterministic");
     assert.ok(catalogFor("student").includes(agent));
     for (const role of ["faculty", "hod", "admin", "principal", "transport"] as const) assert.ok(!catalogFor(role).includes(agent), `${id} hidden from ${role}`);
@@ -375,7 +375,7 @@ test("personal portfolio groups verified records and adds one only after the own
     assert.deepEqual(certificates.map(item => item.title).sort(), ["Attendance certificate", "Bonafide (enrollment) certificate"]);
     assert.ok(certificates.every(item => item.detail.startsWith("Not in your portfolio yet · Issued")));
     assert.ok(!review.text.includes("Published results certificate"), "drafts and another student's certificates are not shown");
-    assert.deepEqual(review.preview.sections.map(item => item.heading), ["Certificates", "Project milestones", "Published results", "Sports", "Course outcomes you have attained"]);
+    assert.deepEqual(review.preview.sections.map(item => item.heading), ["Your portfolio in its saved order", "Certificates", "Project milestones", "Published results", "Sports", "Course outcomes you have attained"]);
 
     const notMine = await preview(student, "personal-portfolio", { add: `certificate:${certs.theirs}` });
     assert.equal(notMine.run.state, "answered");

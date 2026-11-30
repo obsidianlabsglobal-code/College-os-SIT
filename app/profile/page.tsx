@@ -5,7 +5,8 @@ import { ActionForm } from "../forms";
 import { planningAction } from "../actions/planning";
 import { researchRecordAction } from "../actions/research-records";
 import { account, scope, workspaceQuery } from "../../lib/scope";
-import { portfolioView, readProfile } from "../../lib/student-life";
+import { portfolioView, readProfile, type PortfolioListing } from "../../lib/student-life";
+import { portfolioOrderAction } from "../actions/portfolio-order";
 import { studentRecord } from "../../lib/student-records";
 import { verifiedService } from "../../lib/volunteering";
 import Link from "next/link";
@@ -18,7 +19,14 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const own = current.role === "student" && student === current.account;
   const profile = student ? await readProfile(current, student) : null;
   if (!own && !profile) notFound();
-  const entries = (await portfolioView(current, student)) ?? [];
+  const view: PortfolioListing[] = (await portfolioView(current, student)) ?? [];
+  // AGST-015 with SL-013: the included records (club achievements too) first, in the saved order, then what could be added.
+  const orderable = (e: PortfolioListing) => e.included && e.source !== "contribution" && e.source !== "skill";
+  // Records never reordered have no saved place and follow the ordered ones.
+  const saved = own ? view.filter(orderable).sort((a, b) => (a.place ?? Infinity) - (b.place ?? Infinity)) : [];
+  const entries = own ? [...saved, ...view.filter(e => !saved.includes(e))] : view;
+  const keys = saved.map(e => `${e.source}:${e.source_id}`);
+  const moved = (index: number, by: number) => { const order = [...keys]; [order[index], order[index + by]] = [order[index + by], order[index]]; return order; };
   const record = own ? await studentRecord(current, current.account) : null;
   const service = await verifiedService(current, student);
   const query = workspaceQuery(current);
@@ -56,6 +64,12 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         {own && e.source === "contribution" && <ActionForm action={researchRecordAction} context={current} operation="contribution-withdraw" label="Withdraw consent" secondary
           confirmation="The contribution leaves your portfolio and the reviewer can no longer read it. This cannot be undone." confirmationTitle="Withdraw consent" confirmationLabel="Withdraw consent">
           <input type="hidden" name="contribution" value={e.source_id} /></ActionForm>}
+        {own && e.source !== "contribution" && e.source !== "skill" && e.included && keys.length > 1 && (() => {
+          const index = keys.indexOf(`${e.source}:${e.source_id}`);
+          return <>{[[-1, "Move up"], [1, "Move down"]].filter(([by]) => keys[index + Number(by)]).map(([by, label]) =>
+            <ActionForm key={label} action={portfolioOrderAction} context={current} label={String(label)} secondary>
+              {moved(index, Number(by)).map(key => <input key={key} type="hidden" name="order" value={key} />)}</ActionForm>)}</>;
+        })()}
         {own && e.source !== "contribution" && e.source !== "skill" && <ActionForm action={planningAction} context={current} operation={e.included ? "portfolio-remove" : "portfolio-add"} label={e.included ? "Remove" : "Include"} secondary>
           <input type="hidden" name="source" value={e.source} /><input type="hidden" name="id" value={e.source_id} /></ActionForm>}
       </div></li>)}</ul> : <p>{own ? "No verified records yet." : "Nothing shared yet."}</p>}

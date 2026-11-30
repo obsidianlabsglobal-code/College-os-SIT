@@ -8,6 +8,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { GrantApplications } from "./grants";
 import { ResearchAdministration } from "./research-admin";
+import { researchReferenceAction } from "../actions/research-references";
 import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
@@ -124,6 +125,19 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
           {p.lead_id === current.account && !m.done_at && p.state === "approved" && <ActionForm action={planningAction} context={current} operation="research-done" label="Mark milestone done" secondary>
             <input type="hidden" name="milestone" value={m.id} /><label>Evidence<input name="evidence" required maxLength={1000} /></label></ActionForm>}
         </li>)}</ul>}
+        {(p.references.length > 0 || (p.lead_id === current.account && p.state !== "returned")) && <section className="stack" aria-label={`References for ${p.title}`}>
+          <h4>References</h4>
+          {p.references.length ? <ul className="items">{p.references.map(r => <li key={r.id} className="row spread">
+            <span style={{ overflowWrap: "anywhere" }}>{r.citation}{r.link && <> · <a href={r.link} rel="noreferrer noopener" target="_blank">{r.link}</a></>}</span>
+            {p.lead_id === current.account && <ActionForm action={researchReferenceAction} context={current} operation="remove" label="Remove reference" secondary>
+              <input type="hidden" name="reference" value={r.id} /></ActionForm>}
+          </li>)}</ul> : <p className="meta">No references yet.</p>}
+          {p.lead_id === current.account && p.state !== "returned" && <details><summary>Add a reference</summary>
+            <ActionForm action={researchReferenceAction} context={current} operation="add" label="Add reference">
+              <input type="hidden" name="project" value={p.id} />
+              <label>Citation<input name="citation" required maxLength={500} /></label>
+              <label>Web address (optional)<input name="link" type="url" maxLength={500} placeholder="https://" /></label></ActionForm></details>}
+        </section>}
         {p.lead_id === current.account && p.state === "approved" && <details><summary>Add a milestone</summary>
           <ActionForm action={planningAction} context={current} operation="research-milestone" label="Add milestone">
             <input type="hidden" name="project" value={p.id} />

@@ -9,6 +9,8 @@ import { ActionForm } from "../../../../forms";
 import { quizAction } from "../../../../actions/quizzes";
 import { recoveryAction } from "../../../../actions/learning-tools";
 import { quizOutcomeTags } from "../../../../../lib/learning-recovery";
+import { bankQuestions, quizTopics } from "../../../../../lib/question-bank";
+import { quizTopicAction } from "../../../../actions/quiz-topics";
 
 const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
 
@@ -25,6 +27,9 @@ export default async function QuizPage({ params, searchParams }: {
   const query = workspaceQuery(current);
   const outcomeTags = await quizOutcomeTags(current, quiz);
   const teacher = current.role === "faculty";
+  // AGFT-005: teachers link each question to a question-bank topic so AURA can read results by topic.
+  const [linked, bankTopics] = teacher ? await Promise.all([quizTopics(current, quiz), bankQuestions(current).then(list => [...new Set(list.map(q => q.topic))].sort())])
+    : [new Map<number, string>(), [] as string[]];
   const state = data.withdrawn_at ? "Withdrawn" : data.published_at ? "Published" : "Draft";
   return <Chrome user={user} current={current}>
     <PageHeader title={data.title} parent={{ href: `/courses/${id}?${query}`, label: data.course }}
@@ -61,6 +66,11 @@ export default async function QuizPage({ params, searchParams }: {
         </li>)}</ul>
         {!teacher && <p className="meta">{q.chosen === q.answer ? "You got this one." : "Not this time."}</p>}
         <p className="prose-text">{q.explanation}</p>
+        {teacher && (bankTopics.length ? <ActionForm action={quizTopicAction} context={current} label={`Save topic for question ${q.position}`} secondary>
+          {hidden("quiz", quiz)}{hidden("position", String(q.position))}
+          <label>Question-bank topic<select name="topic" defaultValue={linked.get(q.position) ?? ""}><option value="">Not linked</option>
+            {[...new Set([...bankTopics, ...(linked.has(q.position) ? [linked.get(q.position)!] : [])])].map(topic => <option key={topic} value={topic}>{topic}</option>)}</select></label>
+        </ActionForm> : <p className="meta">Add questions to your question bank to link this question to a topic.</p>)}
       </li>)}</ol>
       {!teacher && <Link className="button secondary" href={`/courses/${id}/quizzes/${quiz}?${query}`}>Try again</Link>}
     </section> : <section className="panel stack" aria-labelledby="take-title">
