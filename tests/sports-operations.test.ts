@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { db } from "../lib/db";
 import { assignCoach, createTeam, createTournament, draftSportPlan, enterTeam, recordResult, scheduleFixture } from "../lib/sports";
-import { decideSportTravel, makeSportShareInvitation, moveKit, requestKit, requestSportTravel, revokeSportResult, sendSportResult, sportOperations, sportSharedResults } from "../lib/sports-operations";
+import { decideSportTravel, verifyExternalOpponent, makeSportShareInvitation, moveKit, requestKit, requestSportTravel, revokeSportResult, sendSportResult, sportOperations, sportSharedResults } from "../lib/sports-operations";
 import { fixtures, demoEmail } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
 
@@ -33,6 +33,7 @@ before(async()=>{
   event=await createTournament(admin,{name:`Cup ${tag}`,sport,level:"intercollege",starts_on:date(-480).slice(0,10),ends_on:date(480).slice(0,10)});
   team=await createTeam(admin,{name:`Home ${tag}`,sport,external:false});
   rival=await createTeam(admin,{name:`Away ${tag}`,sport,external:true});
+  await verifyExternalOpponent(admin,{team:rival,institution:`Away College ${tag}`,contactRole:"Sports Officer",method:"official_email"});
   await assignCoach(admin,{team,coach:coach.account});
   for(const t of [team,rival]) await enterTeam(admin,{tournament:event,team:t});
   const base={tournament:event,home:team,away:rival,venue:room,official:coach.account,minutes:60};

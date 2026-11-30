@@ -234,3 +234,41 @@ export async function eligibleResultShares(scope:Scope){
     JOIN sport_team a ON (a.institution_id,a.id)=(f.institution_id,f.away_team_id)
     WHERE f.institution_id=$1 AND f.state='completed' AND h.external<>a.external AND ${active} ORDER BY lower(f.slot) DESC LIMIT 100`,dbParams(scope))).rows;
 }
+
+/** SP-021: how the sports office confirmed an external opponent that is not on NEXUS, in plain words. */
+export const opponentCheckLabel = {
+  official_letter: "Letter on the college’s letterhead",
+  official_email: "Email from the college’s official address",
+  federation_listing: "Listed by the sports federation or university",
+  office_call: "Call to the college’s sports office",
+} as const;
+type OpponentCheck = keyof typeof opponentCheckLabel;
+const opponentCheck = z.enum(Object.keys(opponentCheckLabel) as [OpponentCheck, ...OpponentCheck[]]);
+// Only an official role is kept, so a personal email address or phone number is refused.
+const officialRole = text(120).refine(v => !/@|\d{6,}/.test(v.replace(/[\s()+-]/g, "")),
+  { message: "Enter the contact’s role, such as Physical Education Director, not a personal email or phone number." });
+
+/** SP-021: the sports office records who an external opponent is and how it was verified; only then can it be scheduled. */
+export function verifyExternalOpponent(scope: Scope, raw: unknown) {
+  const v = z.object({ team: z.uuid(), institution: text(200), contactRole: officialRole, method: opponentCheck }).parse(raw);
+  return transaction(async c => {
+    await requireSportsMember(c, scope, true);
+    const { rows: [team] } = await c.query<{ external: boolean }>("SELECT external FROM sport_team WHERE institution_id=$1 AND id=$2 FOR UPDATE", [scope.institution, v.team]);
+    if (!team) throw unavailable();
+    if (!team.external) throw new WorkflowError("Only external opponents need this check.");
+    const { rowCount } = await c.query(`INSERT INTO sport_external_opponent(institution_id,team_id,institution_name,contact_role,method,verified_by)
+      VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`, [scope.institution, v.team, v.institution, v.contactRole, v.method, scope.account]);
+    if (!rowCount) throw new WorkflowError("This opponent is already verified.");
+    await audit(c, scope, v.team, "sport.opponent_verified");
+  });
+}
+
+export type ExternalOpponent = { id: string; name: string; sport: string; institution_name: string | null; contact_role: string | null;
+  method: OpponentCheck | null; verified_by: string | null; verified_at: Date | null };
+/** SP-021: verification records stay with this college's sports office. */
+export async function externalOpponents(scope: Scope) {
+  if (scope.role !== "admin") return [];
+  return (await db.query<ExternalOpponent>(`SELECT t.id,t.name,t.sport,o.institution_name,o.contact_role,o.method,u.name AS verified_by,o.verified_at
+    FROM sport_team t LEFT JOIN sport_external_opponent o ON (o.institution_id,o.team_id)=(t.institution_id,t.id) LEFT JOIN "user" u ON u.id=o.verified_by
+    WHERE t.institution_id=$1 AND t.external AND ${active} ORDER BY t.sport,t.name`, dbParams(scope))).rows;
+}
