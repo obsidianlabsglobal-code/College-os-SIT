@@ -32,8 +32,8 @@ test("SL-002: a student sees their sports specialization with the matching teams
     await page.goto(at("student", "/sports"));
     const profile = page.getByRole("region", { name: "Sporting profiles" });
     await profile.getByText("Edit my sporting profile").click();
-    await profile.getByLabel("My sport").fill(sport.toLowerCase());
-    await profile.getByLabel("Position or event").fill("Chaser");
+    await profile.getByLabel("My sport", { exact: true }).fill(sport.toLowerCase());
+    await profile.getByLabel("Position or event", { exact: true }).fill("Chaser");
     await profile.getByLabel("Share my sporting profile").uncheck();
     await profile.getByRole("button", { name: "Save sporting profile" }).click();
     await page.waitForLoadState("networkidle");  // let the profile save before reloading

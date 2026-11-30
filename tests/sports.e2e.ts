@@ -159,8 +159,8 @@ test("sports discovery applies course rules and shows the approved calendar; pla
 
     const profile = page.getByRole("region", { name: "Sporting profiles" });
     await profile.getByText("Edit my sporting profile").click();
-    await profile.getByLabel("My sport").fill(sporting);
-    await profile.getByLabel("Position or event").fill("Goalkeeper");
+    await profile.getByLabel("My sport", { exact: true }).fill(sporting);
+    await profile.getByLabel("Position or event", { exact: true }).fill("Goalkeeper");
     await profile.getByLabel("Share my sporting profile").check();
     await profile.getByRole("button", { name: "Save sporting profile" }).click();
     await expect(profile.getByText(`${sporting} · Goalkeeper`)).toBeVisible();

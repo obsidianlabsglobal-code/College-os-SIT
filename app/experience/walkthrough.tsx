@@ -8,12 +8,14 @@ import type { TourStep } from "../../lib/guide-content";
 // when that section is shown. Finishing, skipping or "Don't show again" is saved for the member before it closes.
 export function Walkthrough({ steps, institution, role }: { steps: TourStep[]; institution: string; role: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const primary = useRef<HTMLButtonElement>(null);
   const [index, setIndex] = useState(0);
   const [off, setOff] = useState(false);
   const [saving, setSaving] = useState(false);
   const step = steps[index], last = index === steps.length - 1;
 
-  useEffect(() => { if (!dialog.current?.open) dialog.current?.showModal(); }, []);
+  // showModal focuses the first control (the "Don't show again" box); start on the main button instead.
+  useEffect(() => { if (!dialog.current?.open) dialog.current?.showModal(); primary.current?.focus(); }, []);
   useEffect(() => {
     const target = step.target ? document.querySelector<HTMLElement>(step.target) : null;
     if (!target?.getClientRects().length) return;
@@ -39,7 +41,7 @@ export function Walkthrough({ steps, institution, role }: { steps: TourStep[]; i
     else if (!event.shiftKey && document.activeElement === end) { event.preventDefault(); first.focus(); }
   }
 
-  return <dialog ref={dialog} className="workspace-sheet guide-tour stack" aria-labelledby="guide-title" aria-describedby="guide-text"
+  return <dialog ref={dialog} className="workspace-sheet guide-tour" aria-labelledby="guide-title" aria-describedby="guide-text"
     onKeyDown={trap} onCancel={event => { event.preventDefault(); void close("skipped"); }}>
     <p className="meta" aria-live="polite">Step {index + 1} of {steps.length}</p>
     <h2 id="guide-title">{step.title}</h2>
@@ -48,7 +50,7 @@ export function Walkthrough({ steps, institution, role }: { steps: TourStep[]; i
     <div className="row guide-tour-controls">
       {index > 0 && <button type="button" className="button secondary" onClick={() => setIndex(index - 1)}>Back</button>}
       {!last && <button type="button" className="button secondary" disabled={saving} onClick={() => close("skipped")}>Skip</button>}
-      <button type="button" className="button" autoFocus disabled={saving} onClick={() => last ? close("finished") : setIndex(index + 1)}>{last ? "Done" : "Next"}</button>
+      <button ref={primary} type="button" className="button" disabled={saving} onClick={() => last ? close("finished") : setIndex(index + 1)}>{last ? "Done" : "Next"}</button>
     </div>
   </dialog>;
 }

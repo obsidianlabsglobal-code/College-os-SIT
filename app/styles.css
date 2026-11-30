@@ -368,6 +368,7 @@ summary.touch { min-height: 44px; padding-block: .6rem; cursor: pointer; }
 .notification-choices label { min-height: 44px; }
 .delivery-history a { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
 /* ID-017: the first sign-in walkthrough reuses the bottom sheet; its section of the page is outlined while the step is shown. */
+.guide-tour[open] { display: grid; gap: 1rem; }
 .guide-tour h2 { margin: 0; }
 .guide-tour label:has(> input[type=checkbox]) { min-height: 44px; font-weight: 500; }
 .guide-tour-controls { flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }

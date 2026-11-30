@@ -45,8 +45,8 @@ test("a player shares a team-only profile with a verified result, and the squad 
     await page.goto(at("student", "/sports"));
     const profile = page.getByRole("region", { name: "Sporting profiles" });
     await profile.getByText("Edit my sporting profile").click();
-    await profile.getByLabel("My sport").fill(sport);
-    await profile.getByLabel("Position or event").fill("Goal attack");
+    await profile.getByLabel("My sport", { exact: true }).fill(sport);
+    await profile.getByLabel("Position or event", { exact: true }).fill("Goal attack");
     await profile.getByLabel("Share my sporting profile").check();
     await profile.getByLabel("Who can see it").selectOption("team");
     await profile.getByLabel("Show my position or event").check();

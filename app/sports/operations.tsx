@@ -120,7 +120,7 @@ export async function ExternalOpponents({ current }: { current: Scope }) {
       {o.method ? <p className="meta">Verified: {o.institution_name} · {o.contact_role} · {opponentCheckLabel[o.method]} · by {o.verified_by} · {when.format(o.verified_at!)}</p>
         : <ActionForm action={sportsAction} operation="opponent" context={current} label="Record verification" secondary>
           <input type="hidden" name="team" value={o.id} />
-          <label>College name<input name="institution" required maxLength={200} /></label>
+          <label>College name<input name="opponent_college" required maxLength={200} /></label>
           <label>Contact’s role at that college<input name="contact_role" required maxLength={120} placeholder="Physical Education Director" /></label>
           <label>How the college confirmed this team<select name="method" required>{Object.entries(opponentCheckLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         </ActionForm>}

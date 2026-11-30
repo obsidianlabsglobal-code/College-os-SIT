@@ -49,7 +49,7 @@ export async function sportsAction(_state: ActionState, form: FormData): Promise
     else if (operation === "revoke") await revokeSportResult(current, value("id"));
     else if (operation === "seed") await setEntrySeed(current, { tournament: value("tournament"), team: value("team"), seed: value("seed") });
     else if (operation === "tiebreak") await setTiebreakRule(current, { tournament: value("tournament"), rule: value("rule") });
-    else if (operation === "opponent") await verifyExternalOpponent(current, { team: value("team"), institution: value("institution"), contactRole: value("contact_role"), method: value("method") });
+    else if (operation === "opponent") await verifyExternalOpponent(current, { team: value("team"), institution: value("opponent_college"), contactRole: value("contact_role"), method: value("method") });
     else return { error: "This action is unavailable." };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
