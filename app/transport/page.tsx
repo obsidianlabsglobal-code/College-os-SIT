@@ -71,6 +71,7 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
   const [backup,oversight,sos,teachers,accidents,replacements,maintenance,geometries]=await Promise.all([timeline?backupView(s,timeline.trip):null,
     transportOversight(s),busSosDesk(s),availableRouteTeachers(s),officeAccidentResponses(s),riderReplacements(s),maintenanceDesk(s),transportStoredGeometry(s,catalog?.routes.map(r=>r.id)??[])]);
   const firstRun=!office && Boolean(catalog) && !stop;
+  const noticeExpiries=notices.flatMap(n=>!n.expired&&n.expires_at?[n.expires_at.getTime()]:[]);
   return <Chrome user={user} current={s} section="/transport">
     <PageHeader title={office?"Transport office":firstRun?"Choose your bus and stop":"My bus"} parent={timeline&&!firstRun?undefined:{href:`/?${workspaceQuery(s)}`,label:"Workspace"}}
       context={office?"Configure routes, ordered stops, vehicles and weekly service.":firstRun
@@ -105,7 +106,7 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
       <p>Review the routes below, choose the stop you use, then save. A full route isn’t open to new riders.</p>
       <p className="meta">If none of these routes is yours, contact the transport office before choosing one.</p>
     </section>}
-    {timeline && !firstRun && <BusTimeline key={`${timeline.trip}:${timeline.boarded}:${backup?.opted??false}`} initial={timeline} institution={s.institution} tiles={tiles} backupOpted={Boolean(backup?.opted)} />}
+    {timeline && !firstRun && <BusTimeline key={`${timeline.trip}:${timeline.boarded}:${backup?.opted??false}`} initial={timeline} institution={s.institution} tiles={tiles} backupOpted={Boolean(backup?.opted)} noticeExpiries={noticeExpiries} />}
     {catalog && !office && !firstRun && <section className="panel stack" aria-label="Next trip preference">
       <h2>Your next trip preference</h2>
       {selected && stop ? <p>{routeName(selected)} · {stop.label}</p> : <p>No bus or stop selected.</p>}
@@ -120,7 +121,7 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
       <p className="meta">Demonstration only. Not a real travel pass, payment receipt or boarding code.</p>
     </section>}
     {catalog && !office && !firstRun && <RiderPass scope={s}/>}
-    {catalog && !office && !firstRun && <DisruptionRider current={s} notices={notices} trip={active?.id} replacements={replacements} />}
+    {catalog && !office && !firstRun && <DisruptionRider current={s} notices={notices} trip={active?.id} replacements={replacements} fallbackExpiries={timeline?[]:noticeExpiries} />}
     {riderPrefs && !firstRun && <section className="panel stack"><h2>Bus alerts</h2>
       <ActionForm action={transportAction} context={s} operation="save-transport-prefs" label="Save bus alert preferences">
         <label>Notice language<select name="locale" defaultValue={riderPrefs.notice_language}><option value="en">English</option><option value="kn">ಕನ್ನಡ</option></select></label>
