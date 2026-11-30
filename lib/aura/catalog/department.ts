@@ -13,7 +13,7 @@ import { ATTAIN_PERCENT, courseOutcomes, offeringAttainment, outcomeChoices, pro
 import { departmentResourceDemand, departmentSummary } from "../../reporting";
 import { departmentOpenings } from "../../research-openings";
 import { departmentResearchTeams } from "../../research-teams";
-import { departmentDrafts, draftAlternatives, type PlanningDraft } from "../../timetable-planning";
+import { departmentDrafts, draftAlternatives, draftWeekPlan, type PlanningDraft } from "../../timetable-planning";
 import { clip, day, isoDay, plural, when } from "./format";
 import { defineAgent, type AgentDraft, type AgentItem, type CatalogAgent } from "./types";
 
@@ -210,11 +210,12 @@ const clashNames = (row: PlanningDraft) => [row.section_clash && "the section's 
 const draftHours = (row: PlanningDraft) => (new Date(row.ends_at).getTime() - new Date(row.starts_at).getTime()) / 3_600_000;
 
 const timetable = defineAgent({
-  id: "AGHD-003", key: "timetable-optimization", area: "department", version: 1, mode: "deterministic", roles: ["hod"],
-  label: "Timetable optimization", purpose: "Compares the office's draft timetable week by week, shows which clashes block publication and suggests free alternative times for clashing classes.",
+  id: "AGHD-003", key: "timetable-optimization", area: "department", version: 2, mode: "deterministic", roles: ["hod"],
+  label: "Timetable optimization", purpose: "Compares the office's draft timetable week by week, shows which clashes block publication, suggests free alternative times for clashing classes and one clash-free plan that moves them all together.",
   tools: [hodTool("draft_timetable", "departmentDrafts", "Office draft classes for your department's courses"),
-    hodTool("draft_alternatives", "draftAlternatives", "Free times for your department's clashing draft classes")],
-  maxToolCalls: 2,
+    hodTool("draft_alternatives", "draftAlternatives", "Free times for your department's clashing draft classes"),
+    hodTool("draft_week_plan", "draftWeekPlan", "One free time per clashing draft class, chosen together")],
+  maxToolCalls: 3,
   fields: [{ name: "days", label: "Look ahead", kind: "select", options: [{ value: "14", label: "Two weeks" }, { value: "28", label: "Four weeks" }, { value: "56", label: "Eight weeks" }] }],
   input: z.object({ days: z.enum(["14", "28", "56"]).default("28") }).strict(),
   async plan(context, input) {
@@ -231,6 +232,8 @@ const timetable = defineAgent({
     for (const row of drafts) weeks.set(weekOf(row.starts_at), [...(weeks.get(weekOf(row.starts_at)) ?? []), row]);
     const clashing = drafts.filter(row => clashNames(row).length);
     const alternatives = clashing.length ? await context.call("draft_alternatives", () => draftAlternatives(scope, clashing.slice(0, 40).map(row => row.id))) : [];
+    const plan = clashing.length ? await context.call("draft_week_plan", () => draftWeekPlan(scope, clashing.slice(0, 40).map(row => row.id)), value => value.placed.length) : { placed: [], unplaced: [] };
+    const named = new Map(clashing.map(row => [row.id, row]));
     const tally = (key: (row: PlanningDraft) => string) => {
       const map = new Map<string, { drafts: number; hours: number; clashes: number }>();
       for (const row of drafts) {
@@ -261,8 +264,15 @@ const timetable = defineAgent({
               detail: options.length ? `Free: ${options.map(item => when(item.starts_at, timezone)).join("; ")}. Section, teacher and room are free and the room has no booking. The office moves and publishes the class.`
                 : "No free time of the same length on weekdays between 9 AM and 5 PM in the following 7 days." };
           }) },
+        { heading: "Clash-free plan for all clashing classes", empty: clashing.length ? "No free time was found for any clashing class." : "No draft class clashes, so no plan is needed.",
+          items: [...plan.placed.map(item => { const row = named.get(item.draft)!;
+            return { title: `${row.course} · ${row.section}: move to ${when(item.starts_at, timezone)}`, href: "/timetable#planning", source: "Published timetable, office drafts and room bookings",
+              detail: `Now ${when(row.starts_at, timezone)} · ${row.room} · ${row.teacher}. Free of every other move in this plan as well. The office moves and publishes the class.` }; }),
+          ...plan.unplaced.map(id => { const row = named.get(id)!;
+            return { title: `${row.course} · ${row.section}: no time fits this plan`, href: "/timetable#planning", source: "Published timetable, office drafts and room bookings",
+              detail: `Now ${when(row.starts_at, timezone)}. No free time of the same length fits alongside the other moves; the office needs to change the room, teacher or week.` }; })] },
         { heading: "How alternatives are found", items: [{ title: "Same length, weekdays, 9 AM to 5 PM", source: "Stated assumption",
-          detail: "For each clashing draft, the first three free starts every 30 minutes from its own day for 7 days. Each is checked against published, held and draft classes of the section, teacher and room, and confirmed or approved room bookings. Alternatives for different classes are checked separately and may overlap each other." }] },
+          detail: "For each clashing draft, free starts every 30 minutes from its own day for 7 days. Each is checked against published, held and draft classes of the section, teacher and room, and confirmed or approved room bookings. The three alternatives per class are checked separately; the clash-free plan chooses one time per class so that no two moved classes share a section, teacher or room at the same time, and places as many classes as it can." }] },
         { heading: "Room use in the drafts", empty: "No rooms in the drafts.", items: tally(row => row.room).slice(0, 40).map(([name, t]) => usage(name, t)) },
         { heading: "Teacher hours in the drafts", empty: "No teachers in the drafts.", items: tally(row => row.teacher).slice(0, 40).map(([name, t]) => usage(name, t)) },
       ],
