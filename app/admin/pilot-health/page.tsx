@@ -40,6 +40,12 @@ export default async function PilotHealth({ searchParams }: { searchParams: Prom
         {health.setup[key] ? <span className="tag">Done</span> : <Link href={`${href}${href.includes("?") ? "&" : "?"}${query}`}>Do this</Link>}
       </li>)}</ol>
     </section>
+    <section className="panel stack" aria-labelledby="rollout-title">
+      <h2 id="rollout-title">NEXUS rollout</h2>
+      <p>{health.adoption.decided} of {health.adoption.areas} areas decided · {health.adoption.confirmed} confirmed by their owner</p>
+      <p>{health.adoption.trained} of {health.adoption.staff} staff trained{health.adoption.waiting ? ` · ${health.adoption.waiting} help ${health.adoption.waiting === 1 ? "request" : "requests"} waiting` : ""}</p>
+      <p className="meta"><Link href={`/admin/adoption?${query}`}>Record decisions, training and replies</Link></p>
+    </section>
     <section className="panel stack" aria-labelledby="people-title">
       <h2 id="people-title">People</h2>
       {health.people.length ? <p>{health.people.map(p => `${roleLabels[p.role as keyof typeof roleLabels] ?? p.role}: ${p.n}`).join(" · ")}</p> : <p>No members yet.</p>}
