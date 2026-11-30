@@ -13,7 +13,7 @@ import {changeTransportPass,officeTransportPasses,riderTransportPass} from "../l
 import {changeOccupancy,officeOccupancy} from "../lib/transport/occupancy";
 import {transportCommandCentre} from "../lib/transport/command-centre";
 import {changeLostItem,transportLostItems} from "../lib/transport/lost-items";
-import {recordPickupAlerts} from "../lib/transport/pickup-alerts";
+import {recordPickupAlerts,riderTransportPreferences,saveTransportPreferences} from "../lib/transport/pickup-alerts";
 import {transaction} from "../lib/db";
 import {linkReplacement,riderReplacements} from "../lib/transport/incident-responses";
 import {changeDisruption} from "../lib/transport/disruptions";
@@ -27,10 +27,15 @@ test("My Bus shows on-time, delayed and breakdown states at phone and laptop wid
   const grant=await grantFakeTransportOffice(owner);
   const office={institution:f.institution,account:grant.account,role:"transport"} as const;
   const code="INT-"+randomUUID().slice(0,8),title="Northfield Shuttle";
-  let trip="",incident="",cancellation="",delay="",alternateTrip="";
+  let trip="",incident="",cancellation="",delay="",alternateTrip="",studentAccount="";
+  let savedPreference:{phone_alerts:boolean;arrival_reminders:boolean;notice_language:string}|undefined;
   try {
     const {rows:[row]}=await owner.query<{id:string}>('SELECT id FROM "user" WHERE email=$1',[demoEmail("student")]);
     const student={institution:f.institution,account:row.id,role:"student"} as const;
+    studentAccount=student.account;
+    const saved=await owner.query<NonNullable<typeof savedPreference>>("SELECT phone_alerts,arrival_reminders,notice_language FROM transport_rider_preference WHERE institution_id=$1 AND student_id=$2",[f.institution,studentAccount]);
+    savedPreference=saved.rows[0];
+    await saveTransportPreferences(student,{locale:"en",phoneAlerts:false,arrivalReminders:false});
     const points=[{label:"West Gate",lat:12.310,lon:76.600,offset:0},{label:"Fern Square",lat:12.316,lon:76.609,offset:5},{label:"Northfield Campus",lat:12.322,lon:76.612,offset:15}];
     const route=await changeTransportCatalog(office,{operation:"create-route",code,title,direction:"inbound"});
     await changeTransportCatalog(office,{operation:"publish-stops",route,expected:0,stops:points});
@@ -54,6 +59,17 @@ test("My Bus shows on-time, delayed and breakdown states at phone and laptop wid
       await expect(scheduled).toContainText(dayLabel);
       await expect(scheduled).toContainText("Fern Square at 07:25 IST · Campus arrival: Northfield Campus at 07:35 IST");
     }
+    // covers: TR-022
+    const inApp=page.getByRole("checkbox",{name:"Show a pickup reminder in My Bus"});
+    const phone=page.getByRole("checkbox",{name:"Also request phone alerts when available"});
+    await expect(inApp).not.toBeChecked();
+    await inApp.check();
+    await phone.uncheck();
+    await page.getByRole("button",{name:"Save bus alert preferences"}).click();
+    await expect.poll(async()=> (await riderTransportPreferences(student))?.arrival_reminders).toBe(true);
+    await page.reload();
+    await expect(inApp).toBeChecked();
+    await expect(phone).not.toBeChecked();
     const dateFromIndia=(delta:number)=>{
       const date=new Date(new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",dateStyle:"short"}).format(new Date())+"T00:00:00Z");
       date.setUTCDate(date.getUTCDate()+delta);
@@ -125,13 +141,25 @@ test("My Bus shows on-time, delayed and breakdown states at phone and laptop wid
     await bus.getByRole("button",{name:"Map"}).click();
     await expect(bus.getByRole("heading",{name:"Route map"})).toBeFocused();
     await capture("on-time","On time");
+    await expect(bus.getByText(/Pickup reminder recorded in My Bus/)).toBeVisible();
+    await saveTransportPreferences(student,{locale:"en",phoneAlerts:false,arrivalReminders:false});
+    await page.reload();
+    await expect(bus.getByText(/Pickup reminder recorded in My Bus/)).toHaveCount(0);
+    // Initial labels render on the server; prove the reloaded client's click handlers are active before polling.
+    await bus.getByRole("button",{name:"Stops"}).click();
+    await expect(bus.getByRole("heading",{name:"Stop timeline"})).toBeFocused();
+    const pollPattern="**/api/transport/timeline?*";
+    const visibilityPoll=()=>Promise.all([
+      page.waitForRequest(req=>new URL(req.url()).pathname==="/api/transport/timeline"),
+      page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange"))),
+    ]);
     for(const width of [390,1366]) {
       await page.setViewportSize({width,height:width===390?844:768});
       // covers: TO-018 · failed polling, stale ETA and a real browser reconnect.
-      const pollPattern="**/api/transport/timeline?*";
+      const blocked=page.waitForEvent("requestfailed",req=>new URL(req.url()).pathname==="/api/transport/timeline");
       await page.route(pollPattern,r=>r.abort());
       try {
-        await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+        await Promise.all([visibilityPoll(),blocked]);
         await expect(bus.getByText("No connection")).toBeVisible();
         await expect(bus.getByText("No live ETA")).toBeVisible();
       } finally { await page.unroute(pollPattern); }
@@ -182,7 +210,8 @@ test("My Bus shows on-time, delayed and breakdown states at phone and laptop wid
     const alternateSchedule=await changeTransportCatalog(office,{operation:"create-schedule",route:alternateRoute,vehicle:reliefBus,weekday:3,departure:"07:40"});
     alternateTrip=await changeTransportTrip(office,{operation:"create-trip",schedule:alternateSchedule,day,mode:"simulated"});
     await changeTransportTrip(office,{operation:"start-trip",trip:alternateTrip});
-    const alternateStop=(await transportCatalog(office))!.routes.find(r=>r.id===alternateRoute)!.stops[0].id;
+    const alternateStops=(await transportCatalog(office))!.routes.find(r=>r.id===alternateRoute)!.stops;
+    const alternateStop=alternateStops[0].id;
     const confirmedRelief={incident,trip:alternateTrip,stop:alternateStop,officeConfirmed:true};
     await expect(Promise.resolve().then(()=>linkReplacement(office,{...confirmedRelief,officeConfirmed:false}))).rejects.toThrow();
     await expect(linkReplacement({...office,institution:f.otherInstitution},confirmedRelief)).rejects.toThrow();
@@ -200,6 +229,8 @@ test("My Bus shows on-time, delayed and breakdown states at phone and laptop wid
       await page.setViewportSize({width,height:width===390?844:768});
       await expect(bus).toContainText("Campus Relief Bus is coming for you");
     }
+    // covers: TO-014
+    await recordStopEvent(office,{trip:alternateTrip,stop:alternateStops.at(-1)!.id,kind:"arrival"});
     await changeTransportTrip(office,{operation:"complete-trip",trip:alternateTrip});
     await page.reload();
     await expect(bus.getByText("Waiting for an update")).toBeVisible();
@@ -327,10 +358,16 @@ test("My Bus shows on-time, delayed and breakdown states at phone and laptop wid
         await expect(health.getByRole("heading",{name:"Fictional rehearsal"})).toBeVisible();
         await expect(health.getByText("Campus Bus 4")).toHaveCount(0);
         await expect(health.getByLabel("Measured ETA error")).toContainText(/staff-confirmed arrivals by [0-9]+ seconds on average/);
+        await expect(health.getByLabel("Final stop punctuality")).toContainText(/of [1-9][0-9]* completed trips reached their final stop/);
         expect(await desk.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
       }
     } finally {await leadership.close();}
   } finally {
+    if(studentAccount){
+      if(savedPreference)await owner.query("UPDATE transport_rider_preference SET phone_alerts=$3,arrival_reminders=$4,notice_language=$5 WHERE institution_id=$1 AND student_id=$2",
+        [f.institution,studentAccount,savedPreference.phone_alerts,savedPreference.arrival_reminders,savedPreference.notice_language]);
+      else await owner.query("DELETE FROM transport_rider_preference WHERE institution_id=$1 AND student_id=$2",[f.institution,studentAccount]);
+    }
     for(const id of [incident,cancellation,delay].filter(Boolean)){
       const {rows:[r]}=await owner.query<{case_id:string}>("SELECT case_id FROM transport_disruption WHERE institution_id=$1 AND id=$2",[f.institution,id]);
       await owner.query("DELETE FROM transport_replacement WHERE institution_id=$1 AND disruption_id=$2",[f.institution,id]);

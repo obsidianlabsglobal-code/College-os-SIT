@@ -54,13 +54,13 @@ test("a student searches once across notices, college dates and opportunities", 
 });
 
 // covers: ID-014
-for (const width of [390, 1366]) test(`a transport search opens the exact published stop at ${width}px`, async ({ page }, testInfo) => {
+for (const width of [390, 1366]) test(`a transport search opens the exact published route and stop at ${width}px`, async ({ page }, testInfo) => {
   const owner = new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL });
-  const tag = randomUUID().slice(0, 6).toUpperCase(), code = `S${tag}`, stopLabel = `Fictional Riverside ${tag}`;
+  const tag = randomUUID().slice(0, 6).toUpperCase(), code = `S${tag}`, stopLabel = `Fictional Riverside ${tag}`, routeLabel = `Fictional Circular ${tag}`;
   const gate = await grantFakeTransportOffice(owner);
   try {
     const office = { institution: f.institution, role: "transport" as const, account: gate.account };
-    const route = await changeTransportCatalog(office, { operation: "create-route", code, title: `Fictional Circular ${tag}`, direction: "inbound" });
+    const route = await changeTransportCatalog(office, { operation: "create-route", code, title: routeLabel, direction: "inbound" });
     await changeTransportCatalog(office, { operation: "publish-stops", route, expected: 0,
       stops: [{ label: stopLabel, lat: 12.25, lon: 76.6, offset: 0 }, { label: "Fictional Main Gate", lat: 12.26, lon: 76.61, offset: 10 }] });
     const { rows: [first] } = await owner.query<{ stop_id: string }>("SELECT stop_id FROM transport_route_stop WHERE institution_id=$1 AND route_id=$2 AND label=$3", [f.institution, route, stopLabel]);
@@ -71,6 +71,13 @@ for (const width of [390, 1366]) test(`a transport search opens the exact publis
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await page.goto(`/search?institution=${f.institution}&role=student&q=${encodeURIComponent(routeLabel)}`, { waitUntil: "networkidle" });
+    const match = page.getByRole("region", { name: "Bus route", exact: true }).getByRole("link", { name: routeLabel, exact: true });
+    await expect(match).toHaveAttribute("href", new RegExp(`#route-${route}$`));
+    await match.click();
+    await expect(page).toHaveURL(new RegExp(`#route-${route}$`));
+    await expect(page.locator(":target").getByRole("heading", { name: routeLabel, exact: true })).toBeInViewport();
+    await page.screenshot({ path: testInfo.outputPath(`transport-route-search-${width}.png`), fullPage: true });
     await page.goto(`/search?institution=${f.institution}&role=student&q=${encodeURIComponent(stopLabel)}`, { waitUntil: "networkidle" });
     const stop = page.getByRole("region", { name: "Bus stop", exact: true }).getByRole("link", { name: stopLabel, exact: true });
     await expect(stop).toHaveAttribute("href", new RegExp(`#stop-${route}-${first.stop_id}$`));

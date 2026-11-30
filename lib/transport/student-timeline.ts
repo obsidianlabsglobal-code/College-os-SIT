@@ -29,7 +29,9 @@ export async function studentTimeline(s:Scope){
         (n.institution_id,n.disruption_id,n.sequence)=(receipt.institution_id,receipt.disruption_id,receipt.notice_sequence)
       WHERE (d.institution_id,d.trip_id)=(t.institution_id,t.id) AND d.state='open' AND receipt.student_id=p.student_id
       ORDER BY (d.kind IN ('breakdown','puncture')) DESC,n.published_at DESC,d.id LIMIT 1) AS notice,
-    (SELECT alerted_at FROM transport_pickup_alert n WHERE (n.institution_id,n.trip_id,n.student_id)=(p.institution_id,p.trip_id,p.student_id)) AS alerted_at,
+    (SELECT n.alerted_at FROM transport_pickup_alert n
+      JOIN transport_rider_preference pref ON (pref.institution_id,pref.student_id)=(n.institution_id,n.student_id)
+      WHERE (n.institution_id,n.trip_id,n.student_id)=(p.institution_id,p.trip_id,p.student_id) AND pref.arrival_reminders) AS alerted_at,
     COALESCE((SELECT jsonb_agg(jsonb_build_object('id',rs.stop_id,'label',rs.label,'lat',rs.lat,'lon',rs.lon,'offset',rs.arrival_offset_min,'arrival',arr.recorded_at,'departure',dep.recorded_at) ORDER BY rs.stop_order)
       FROM transport_route_stop rs
       LEFT JOIN transport_stop_event arr ON (arr.institution_id,arr.trip_id,arr.stop_id,arr.event_kind)=(t.institution_id,t.id,rs.stop_id,'arrival')

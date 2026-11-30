@@ -142,8 +142,10 @@ export function BusTimeline({initial,institution,tiles,backupOpted}:{initial:Stu
       </li>)}</ol>
       {status==="breakdown"?<a className={styles.sheetAction} href="#bus-notices">Read bus notices</a>
         :<><a className={styles.sheetAction} href="#bus-boarding">Scan to board</a><p className={styles.boardHint}>Scan only when you step onto your bus.</p></>}
-      {data.closeToPickup&&!offline&&status!=="breakdown" ? <p className="tag"><strong>Your bus is estimated about 5 minutes away.</strong></p> :
-        data.alertedAt && <p className="meta">Pickup proximity alert issued at {time(data.alertedAt)} IST. Check the current signal above.</p>}
+      {data.alertedAt&&<>
+        {data.closeToPickup&&!offline&&status!=="breakdown"&&<p className="tag"><strong>Your bus is estimated about 5 minutes away.</strong></p>}
+        <p className="meta">Pickup reminder recorded in My Bus at {time(data.alertedAt)} IST. Check the current signal above.</p>
+      </>}
       {data.mode==="simulated"&&<p className={styles.muted}>Fictional trip, not real bus tracking.</p>}
       <p role="status" className={styles.muted}><strong>{signal}</strong>{data.observedAt?` · Last updated ${time(data.observedAt)} IST`:" · Waiting for a position"}</p>
       {backupOpted&&<BackupSignal institution={institution} trip={data.trip} ready={!offline&&(data.state==="no-signal"||data.usedBackup)}/>}

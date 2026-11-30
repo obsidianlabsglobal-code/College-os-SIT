@@ -3,7 +3,18 @@ import type {PoolClient} from "pg";
 // The caller locks the replacement trip first. Consider its seats (not standing limit) and reserve a seat
 // for each intended rider even if they have not checked in yet.
 export function replacementAvailableSql(trip:string, stop:string, incident:string){
-  return `(t.seats_at_start IS NOT NULL AND t.seats_at_start >=
+  return `(EXISTS (
+      SELECT 1 FROM transport_disruption source
+      JOIN transport_trip original ON (original.institution_id,original.id)=(source.institution_id,source.trip_id)
+      JOIN transport_route from_route ON (from_route.institution_id,from_route.id)=(original.institution_id,original.route_id)
+      JOIN transport_route to_route ON (to_route.institution_id,to_route.id)=(t.institution_id,t.route_id)
+      WHERE source.institution_id=t.institution_id AND source.id=${incident}
+        AND original.service_on=t.service_on AND original.mode=t.mode AND from_route.direction=to_route.direction
+    )
+    AND NOT EXISTS (SELECT 1 FROM transport_disruption substitute
+      WHERE (substitute.institution_id,substitute.trip_id)=(t.institution_id,t.id) AND substitute.state='open'
+        AND substitute.kind IN ('breakdown','puncture','accident_injury','accident_no_injuries','route_diverted','trip_cancelled'))
+    AND t.seats_at_start IS NOT NULL AND t.seats_at_start >=
     GREATEST(
       (SELECT count(*) FROM transport_trip_rider p WHERE (p.institution_id,p.trip_id)=(t.institution_id,t.id) AND p.released_at IS NULL),
       COALESCE((SELECT o.rider_count FROM transport_occupancy o WHERE (o.institution_id,o.trip_id)=(t.institution_id,t.id)

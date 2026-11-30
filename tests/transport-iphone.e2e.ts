@@ -1,4 +1,4 @@
-// covers: TR-006, TR-010, TR-011, TO-009 (WebKit software QR decode using a deterministic camera frame)
+// covers: TR-006, TR-010, TR-011, TR-022, TO-009 (WebKit software QR decode using a deterministic camera frame)
 import "../scripts/environment";
 import {test,expect,type Page,type TestInfo} from "@playwright/test";
 import {randomUUID} from "node:crypto";
@@ -9,6 +9,7 @@ import {changeTransportCatalog,transportCatalog} from "../lib/transport/catalog"
 import {changeTransportTrip} from "../lib/transport/trips";
 import {boardDisplay,issueBoardCredential} from "../lib/transport/boarding";
 import {publishFictionalTransportPosition} from "../lib/transport/telemetry";
+import {saveTransportPreferences} from "../lib/transport/pickup-alerts";
 import {fictionalTransportRoutes} from "../lib/transport/demo-fixtures";
 import qrcodegen from "../lib/transport/vendor/qrcodegen";
 
@@ -18,6 +19,7 @@ async function softwareQrJourney(page: Page, info: TestInfo, engine: "webkit"|"c
   const office={institution:f.institution,account:gate.account,role:"transport"} as const;
   const student={institution:f.institution,role:"student",account:(await owner.query('SELECT id FROM "user" WHERE email=$1',[demoEmail("student")])).rows[0].id} as const;
   const tag=randomUUID().slice(0,7),routeCode="IPH"+tag,title="Fictional iPhone bus "+tag;
+  const {rows:[savedPreference]}=await owner.query<{phone_alerts:boolean;arrival_reminders:boolean;notice_language:string}>("SELECT phone_alerts,arrival_reminders,notice_language FROM transport_rider_preference WHERE institution_id=$1 AND student_id=$2",[f.institution,student.account]);
   let trip="",vehicle="";
   try{
     const route=await changeTransportCatalog(office,{operation:"create-route",code:routeCode,title,direction:"inbound"});
@@ -65,11 +67,13 @@ async function softwareQrJourney(page: Page, info: TestInfo, engine: "webkit"|"c
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button",{name:"Sign in"}).click();
     await expect(page.getByRole("button",{name:"Sign out"})).toBeVisible();
+    await saveTransportPreferences(student,{locale:"en",phoneAlerts:false,arrivalReminders:true});
     const approach=fictionalTransportRoutes[0].stops[0];
     await publishFictionalTransportPosition(office,{trip,fix:{observedAt:new Date().toISOString(),lat:approach.lat,lon:approach.lon,accuracy:8,speedKmh:0}});
     await page.goto(`/transport?institution=${f.institution}&role=student`);
     await expect(page.getByRole("heading",{name:"My bus",exact:true})).toBeVisible();
     await expect(page.getByText("Your bus is estimated about 5 minutes away.")).toBeVisible();
+    await expect(page.getByText(/Pickup reminder recorded in My Bus/)).toBeVisible();
     await expect(page.getByText("Simulated signal",{exact:true})).toBeVisible();
     await expect(page.getByText("Valid for this simulated trip")).toBeVisible();
     await page.screenshot({path:info.outputPath(engine==="webkit"?"iphone-my-bus-and-alert-390.png":"chromium-my-bus-and-alert-390.png"),fullPage:true,scale:"css"});
@@ -104,6 +108,9 @@ async function softwareQrJourney(page: Page, info: TestInfo, engine: "webkit"|"c
     await expect(page.getByText("Not valid: no active simulated trip")).toBeVisible();
     await page.screenshot({path:info.outputPath("demo-pass-expired-1366.png"),scale:"css"});
   }finally{
+    if(savedPreference)await owner.query("UPDATE transport_rider_preference SET phone_alerts=$3,arrival_reminders=$4,notice_language=$5 WHERE institution_id=$1 AND student_id=$2",
+      [f.institution,student.account,savedPreference.phone_alerts,savedPreference.arrival_reminders,savedPreference.notice_language]);
+    else await owner.query("DELETE FROM transport_rider_preference WHERE institution_id=$1 AND student_id=$2",[f.institution,student.account]);
     if(trip){
       for(const t of ["transport_pickup_alert","transport_boarding","transport_position","transport_trip_rider"])
         await owner.query(`DELETE FROM ${t} WHERE institution_id=$1 AND trip_id=$2`,[f.institution,trip]);

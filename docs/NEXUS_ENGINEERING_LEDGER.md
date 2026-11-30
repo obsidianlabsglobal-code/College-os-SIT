@@ -2033,3 +2033,9 @@ Claimed by dot/tr-5: TR-018, continuing Dot's prior scoped ride-notice ownership
 - Registry conflicts on TR-012..019, TO-010..013 and TO-015..018: each row kept the side further along (Tested over Implemented over Designed); rows matched by ID before choosing.
 - Integration note: these three branches were pushed before the branch watch started and were found by a sweep of unmerged branches; the watch now runs with a sweep on each restart.
 - Matrix (485 rows): 399 functionally tested, 66 partial, 7 missing, 13 blocked.
+
+## Dot package C morning reconstruction
+
+- Retain Dot-owned TR-022, TR-023, TO-014 and TO-019 on actual audit d0c81e0. Restore the previously staged functionality from recorded diffs; no hosted or hardware claim.
+
+Package C candidate (TR-022/TR-023/TO-014/TO-019) on published d0c81e0, which contains verified package B fa68d754: explicit rider opt-in with a separate, live-only phone option; a single private reminder per trip, no wake for fictional telemetry, and no physical delivery assumption. Replacement alternatives match service date/direction, held seats, passenger scope and active availability. Trips share one typed status classification across the operator list and command centre, which distinguishes signal freshness, staff-confirmed final-stop punctuality, prospective estimate error and rider ratings. Browser fixtures verify consent persistence and revocation, network interception and recovery, phone-sized fallback QR and exact route/stop navigation. This is a reconstruction of staged work from recorded changes, not the old commit object; combined verification is pending on this tree. No host, pilot or attendance aggregate policy changes.
