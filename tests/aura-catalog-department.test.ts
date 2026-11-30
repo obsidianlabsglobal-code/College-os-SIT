@@ -160,7 +160,7 @@ test("timetable optimization compares the office's draft weeks and names each cl
     sessions.push(await session(id, f.offering, faculty.account, "draft", "17 days 2 hours", "17 days 4 hours"));
     sessions.push(await session(id, f.otherDepartmentOffering, replacement.account, "draft", "17 days 2 hours", "17 days 3 hours"));
     const run = await answered(hod, "timetable-optimization", { days: "28" });
-    assert.deepEqual((await agentRun(hod, run.id))?.tools, ["draft_timetable"]);
+    assert.deepEqual((await agentRun(hod, run.id))?.tools, ["draft_timetable", "draft_alternatives"]);
     const clash = section(run.preview, "Clashes to resolve before publication").items.find(item => item.detail.includes(name));
     assert.ok(clash, "the clashing draft is listed");
     assert.match(clash.detail, /a published class in the room/);
@@ -252,7 +252,7 @@ test("department workflow lists approvals oldest first and flags bottlenecks", a
     const run = await agentRun(hod, id);
     assert.equal(run?.state, "answered");
     assert.deepEqual(run?.tools, ["attendance_exceptions", "course_outcome_proposals", "research_proposals", "development_records", "course_plans",
-      "allocation_proposals", "support_cases", "department_requests", "attendance_corrections"]);
+      "allocation_proposals", "support_cases", "department_requests", "attendance_corrections", "student_signups"]);
     wellFormed(run?.preview);
     const mine = section(run?.preview, "Waiting for you, oldest first").items;
     const at = (match: (detail: string, title: string) => boolean) => mine.findIndex(item => match(item.detail, item.title));
@@ -295,7 +295,7 @@ test("research coordination summarizes approved department projects, overdue mil
     await owner.query(`INSERT INTO research_opening (institution_id,project_id,public_title,public_summary,deadline,revision,published_by)
       VALUES ($1,$2,'Fictional opening','Fictional',current_date+30,1,$3)`, [i, ids.approved, hod.account]);
     const run = await answered(hod, "research-coordination");
-    assert.deepEqual((await agentRun(hod, run.id))?.tools, ["research_projects", "research_openings"]);
+    assert.deepEqual((await agentRun(hod, run.id))?.tools, ["research_projects", "research_openings", "research_teams"]);
     const project = section(run.preview, "Approved projects").items.find(item => item.title === `Signal lab ${tag}`);
     assert.match(project!.detail, /lead Riya Rao · approved · 1 of 3 milestones done · next due .* · student opening closes /);
     assert.ok(titles(run.preview, "Overdue milestones").includes(`Overdue survey ${tag}`));

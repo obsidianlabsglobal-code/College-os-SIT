@@ -207,3 +207,18 @@ export async function researchLinks(scope: Scope, students: string[], department
       AND EXISTS (${active("p.lead_id", "'faculty'")})`), [scope.institution, scope.account, scope.role, department, students]);
   return toLinkCounts(row);
 }
+
+export type DepartmentResearchTeam = { project_id: string; title: string; capacity: number; lead: string; members: string[] };
+/** AGHD-006: research teams on projects in the HOD's departments. Names and roles only (the project lead and current
+ * student members); no contact details, interests or invitations. */
+export async function departmentResearchTeams(scope: Scope, projects: string[]) {
+  if (scope.role !== "hod" || !projects.length) return [];
+  return (await db.query<DepartmentResearchTeam>(`SELECT t.project_id,t.title,t.capacity,lu.name AS lead,
+      ARRAY(SELECT u.name FROM research_team_member m JOIN "user" u ON u.id=m.student_id
+        WHERE (m.institution_id,m.project_id)=(t.institution_id,t.project_id) AND m.ended_at IS NULL AND EXISTS (${active("m.student_id","'student'")})
+        ORDER BY u.name,u.id) AS members
+    FROM research_team t JOIN research_project p ON (p.institution_id,p.id)=(t.institution_id,t.project_id) JOIN "user" lu ON lu.id=p.lead_id
+    WHERE t.institution_id=$1 AND p.id=ANY($3::uuid[])
+      AND p.department_id IN (SELECT department_id FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='hod' AND ended_at IS NULL)
+    ORDER BY t.created_at,t.project_id LIMIT 100`, [scope.institution, scope.account, projects.slice(0, 100)])).rows;
+}

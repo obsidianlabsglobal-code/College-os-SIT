@@ -6,13 +6,14 @@ import { cases, type CaseRow } from "../../cases";
 import { draftNotice, notices, noticeTargets } from "../../connected";
 import { departmentCorrections } from "../../corrections";
 import { departmentDelivery } from "../../course-delivery";
-import { departmentFaculty, departmentSections, sectionCompliance } from "../../department";
+import { departmentFaculty, departmentSections, departmentSignupApprovals, sectionCompliance } from "../../department";
 import { developmentRecords, researchProjects } from "../../faculty-records";
 import { actionMeasures, improvementActions, type Action } from "../../improvement";
 import { ATTAIN_PERCENT, courseOutcomes, offeringAttainment, outcomeChoices, programmeAttainment } from "../../outcomes";
 import { departmentResourceDemand, departmentSummary } from "../../reporting";
 import { departmentOpenings } from "../../research-openings";
-import { departmentDrafts, type PlanningDraft } from "../../timetable-planning";
+import { departmentResearchTeams } from "../../research-teams";
+import { departmentDrafts, draftAlternatives, type PlanningDraft } from "../../timetable-planning";
 import { clip, day, isoDay, plural, when } from "./format";
 import { defineAgent, type AgentDraft, type AgentItem, type CatalogAgent } from "./types";
 
@@ -97,8 +98,12 @@ const briefing = defineAgent({
 
 // ---- AGHD-002 Workload planning ----
 
-type Load = { id: string; name: string; offerings: number; upcoming: number; pending: number; mentees: number };
-const byLoad = (a: Load, b: Load) => a.offerings - b.offerings || a.upcoming - b.upcoming || a.name.localeCompare(b.name);
+type Load = { id: string; name: string; offerings: number; upcoming: number; pending: number; mentees: number; hours: number; limit: number | null };
+// A teacher at or over the office's recorded weekly limit is suggested last.
+const atLimit = (row: Load) => row.limit !== null && row.hours >= row.limit;
+const byLoad = (a: Load, b: Load) => Number(atLimit(a)) - Number(atLimit(b)) || a.offerings - b.offerings || a.upcoming - b.upcoming || a.name.localeCompare(b.name);
+const limitText = (row: Load) => row.limit === null ? "no teaching-hour limit recorded"
+  : `${hoursText(row.hours)} of a ${hoursText(row.limit)} weekly limit${row.hours > row.limit ? `, ${hoursText(row.hours - row.limit)} over` : row.hours === row.limit ? ", at the limit" : ""}`;
 
 const workload = defineAgent({
   id: "AGHD-002", key: "workload-planning", area: "department", version: 1, mode: "deterministic", roles: ["hod"],
@@ -130,10 +135,11 @@ const workload = defineAgent({
     const teachers = new Map(sections.map(row => [row.offering, row.faculty]));
     const pending = proposals.filter(row => row.state === "proposed");
     const proposed = new Set(pending.map(row => row.offering_id));
-    const loads: Load[] = faculty.map(row => ({ id: row.account, name: row.name, offerings: row.offerings.length, upcoming: row.upcoming, pending: row.pending, mentees: row.mentees }));
+    const loads: Load[] = faculty.map(row => ({ id: row.account, name: row.name, offerings: row.offerings.length, upcoming: row.upcoming, pending: row.pending, mentees: row.mentees,
+      hours: row.upcoming_hours, limit: row.hour_limit }));
     const mean = loads.length ? loads.reduce((sum, row) => sum + row.offerings, 0) / loads.length : 0;
     // Department teachers first; when the department has none yet, any current teacher, starting from zero.
-    const pool: Load[] = (loads.length ? loads : options.faculty.map(row => ({ id: row.id, name: row.name, offerings: 0, upcoming: 0, pending: 0, mentees: 0 }))).map(row => ({ ...row }));
+    const pool: Load[] = (loads.length ? loads : options.faculty.map(row => ({ id: row.id, name: row.name, offerings: 0, upcoming: 0, pending: 0, mentees: 0, hours: 0, limit: null }))).map(row => ({ ...row }));
     const unallocated = options.offerings.filter(row => !(teachers.get(row.id)?.length));
     const plan: { offering: { id: string; label: string }; teacher: Load }[] = [];
     for (const offering of unallocated) {
@@ -142,7 +148,7 @@ const workload = defineAgent({
       plan.push({ offering, teacher: { ...teacher } });
       teacher.offerings += 1;
     }
-    const reasonFor = (teacher: Load) => clip(`Balances department teaching load: ${teacher.name} currently teaches ${plural(teacher.offerings, "department offering")} (department average ${Math.round(mean * 10) / 10}) with ${plural(teacher.upcoming, "class", "classes")} in the next 7 days.`, 500);
+    const reasonFor = (teacher: Load) => clip(`Balances department teaching load: ${teacher.name} currently teaches ${plural(teacher.offerings, "department offering")} (department average ${Math.round(mean * 10) / 10}) with ${plural(teacher.upcoming, "class", "classes")} in the next 7 days (${limitText(teacher)}).`, 500);
 
     let draft: AgentDraft | undefined;
     if (input.offering) {
@@ -153,7 +159,7 @@ const workload = defineAgent({
       if (input.faculty) {
         const chosen = options.faculty.find(row => row.id === input.faculty);
         if (!chosen) throw new WorkflowError("Choose a current teacher.");
-        teacher = loads.find(row => row.id === chosen.id) ?? { id: chosen.id, name: chosen.name, offerings: 0, upcoming: 0, pending: 0, mentees: 0 };
+        teacher = loads.find(row => row.id === chosen.id) ?? { id: chosen.id, name: chosen.name, offerings: 0, upcoming: 0, pending: 0, mentees: 0, hours: 0, limit: null };
       } else {
         teacher = plan.find(row => row.offering.id === offering.id)?.teacher ?? [...loads].sort(byLoad).find(row => !current.includes(row.name));
       }
@@ -169,14 +175,17 @@ const workload = defineAgent({
       sections: [
         { heading: "Current teaching load", empty: "No teachers are on your department's rosters yet.",
           items: [...loads].sort((a, b) => b.offerings - a.offerings || a.name.localeCompare(b.name)).slice(0, 40).map(row => ({ title: row.name,
-            detail: `${plural(row.offerings, "offering")} · ${plural(row.upcoming, "class", "classes")} in the next 7 days · ${plural(row.pending, "submission")} to evaluate · ${plural(row.mentees, "mentee")}${row.offerings > mean + 1 ? " · above the department average" : ""}`,
-            href: "/#faculty-title", source: "Rosters, classes and submissions" })) },
+            detail: `${plural(row.offerings, "offering")} · ${plural(row.upcoming, "class", "classes")} in the next 7 days · ${limitText(row)} · ${plural(row.pending, "submission")} to evaluate · ${plural(row.mentees, "mentee")}${row.offerings > mean + 1 ? " · above the department average" : ""}`,
+            href: "/#faculty-title", source: "Rosters, classes, submissions and the office's teaching-hour limits" })) },
+        { heading: "At or over the teaching-hour limit", empty: loads.some(row => row.limit !== null) ? "No teacher is at or over their weekly limit." : "The office has not recorded a teaching-hour limit for any of your teachers.",
+          items: loads.filter(atLimit).sort((a, b) => (b.hours - b.limit!) - (a.hours - a.limit!) || a.name.localeCompare(b.name)).slice(0, 40)
+            .map(row => ({ title: row.name, detail: `${limitText(row)} in published classes over the next 7 days.`, href: "/#faculty-title", source: "Published timetable and the office's teaching-hour limits" })) },
         { heading: "Balanced proposal for offerings without a teacher", empty: unallocated.length ? "Every offering without a teacher already has a proposal waiting for the office." : "Every offering in your department has a teacher.",
-          items: plan.slice(0, 40).map(row => ({ title: row.offering.label, detail: `Suggested: ${row.teacher.name}, who would go from ${plural(row.teacher.offerings, "offering")} to ${row.teacher.offerings + 1}.`, source: "Least-loaded department teacher" })) },
+          items: plan.slice(0, 40).map(row => ({ title: row.offering.label, detail: `Suggested: ${row.teacher.name}, who would go from ${plural(row.teacher.offerings, "offering")} to ${row.teacher.offerings + 1} (${limitText(row.teacher)}).`, source: "Least-loaded department teacher" })) },
         { heading: "Proposals waiting for the office", empty: "No allocation proposals are waiting.",
           items: pending.slice(0, 40).map(row => ({ title: row.offering, detail: `${row.faculty} · proposed by ${row.proposed_by} · ${waited(row.created_at)}`, href: "/#allocation-title", source: "Allocation proposals" })) },
-        { heading: "How the load is measured", items: [{ title: "Offerings and scheduled classes",
-          detail: "No approved teaching-hour limit is recorded, so load is the number of department offerings, then published classes in the next 7 days, compared with the department average.", source: "Department rosters and published timetable" }] },
+        { heading: "How the load is measured", items: [{ title: "Offerings, scheduled hours and the weekly limit",
+          detail: "Load is the number of department offerings, then published classes in the next 7 days, compared with the department average. Scheduled hours are compared with the weekly teaching-hour limit the office records for each teacher; a teacher at or over it is suggested last.", source: "Department rosters, published timetable and teaching-hour limits" }] },
       ],
       draft,
     };
@@ -202,9 +211,10 @@ const draftHours = (row: PlanningDraft) => (new Date(row.ends_at).getTime() - ne
 
 const timetable = defineAgent({
   id: "AGHD-003", key: "timetable-optimization", area: "department", version: 1, mode: "deterministic", roles: ["hod"],
-  label: "Timetable optimization", purpose: "Compares the office's draft timetable week by week and shows which weeks can be published and which clashes block the rest.",
-  tools: [hodTool("draft_timetable", "departmentDrafts", "Office draft classes for your department's courses")],
-  maxToolCalls: 1,
+  label: "Timetable optimization", purpose: "Compares the office's draft timetable week by week, shows which clashes block publication and suggests free alternative times for clashing classes.",
+  tools: [hodTool("draft_timetable", "departmentDrafts", "Office draft classes for your department's courses"),
+    hodTool("draft_alternatives", "draftAlternatives", "Free times for your department's clashing draft classes")],
+  maxToolCalls: 2,
   fields: [{ name: "days", label: "Look ahead", kind: "select", options: [{ value: "14", label: "Two weeks" }, { value: "28", label: "Four weeks" }, { value: "56", label: "Eight weeks" }] }],
   input: z.object({ days: z.enum(["14", "28", "56"]).default("28") }).strict(),
   async plan(context, input) {
@@ -220,6 +230,7 @@ const timetable = defineAgent({
     const weeks = new Map<string, PlanningDraft[]>();
     for (const row of drafts) weeks.set(weekOf(row.starts_at), [...(weeks.get(weekOf(row.starts_at)) ?? []), row]);
     const clashing = drafts.filter(row => clashNames(row).length);
+    const alternatives = clashing.length ? await context.call("draft_alternatives", () => draftAlternatives(scope, clashing.slice(0, 40).map(row => row.id))) : [];
     const tally = (key: (row: PlanningDraft) => string) => {
       const map = new Map<string, { drafts: number; hours: number; clashes: number }>();
       for (const row of drafts) {
@@ -243,6 +254,15 @@ const timetable = defineAgent({
         { heading: "Clashes to resolve before publication", empty: "No draft class clashes with the published timetable or a confirmed booking.",
           items: clashing.slice(0, 40).map(row => ({ title: `${row.course} · ${row.section}`, href: "/timetable#planning", source: "Office draft timetable",
             detail: `${when(row.starts_at, timezone)} · ${row.room} · ${row.teacher} · overlaps ${clashNames(row).join(", ")}` })) },
+        { heading: "Alternative times for clashing classes", empty: clashing.length ? "No free time of the same length was found on weekdays in the following 7 days." : "No draft class clashes, so no alternatives are needed.",
+          items: clashing.slice(0, 40).map(row => {
+            const options = alternatives.filter(item => item.draft === row.id);
+            return { title: `${row.course} · ${row.section}, now ${when(row.starts_at, timezone)}`, href: "/timetable#planning", source: "Published timetable, office drafts and room bookings",
+              detail: options.length ? `Free: ${options.map(item => when(item.starts_at, timezone)).join("; ")}. Section, teacher and room are free and the room has no booking. The office moves and publishes the class.`
+                : "No free time of the same length on weekdays between 9 AM and 5 PM in the following 7 days." };
+          }) },
+        { heading: "How alternatives are found", items: [{ title: "Same length, weekdays, 9 AM to 5 PM", source: "Stated assumption",
+          detail: "For each clashing draft, the first three free starts every 30 minutes from its own day for 7 days. Each is checked against published, held and draft classes of the section, teacher and room, and confirmed or approved room bookings. Alternatives for different classes are checked separately and may overlap each other." }] },
         { heading: "Room use in the drafts", empty: "No rooms in the drafts.", items: tally(row => row.room).slice(0, 40).map(([name, t]) => usage(name, t)) },
         { heading: "Teacher hours in the drafts", empty: "No teachers in the drafts.", items: tally(row => row.teacher).slice(0, 40).map(([name, t]) => usage(name, t)) },
       ],
@@ -329,8 +349,9 @@ const workflow = defineAgent({
     hodTool("support_cases", "cases", "Student support cases in your department"),
     hodTool("department_requests", "cases", "Student requests routed to your department"),
     hodTool("attendance_corrections", "departmentCorrections", "Open correction counts for your department's classes"),
+    hodTool("student_signups", "departmentSignupApprovals", "Counts of student sign-up requests for sections your department teaches"),
   ],
-  maxToolCalls: 9,
+  maxToolCalls: 10,
   fields: [],
   input: z.object({}).strict(),
   async plan(context) {
@@ -344,6 +365,7 @@ const workflow = defineAgent({
     const support = await context.call("support_cases", () => cases(scope, "support"));
     const routed = await context.call("department_requests", () => cases(scope, "department"));
     const corrections = await context.call("attendance_corrections", () => departmentCorrections(scope));
+    const signups = await context.call("student_signups", () => departmentSignupApprovals(scope));
     const at = (value: Date | string) => new Date(value);
     const age = (since: Date | null) => since ? `${waited(since)} (since ${day(since, timezone)})` : "submission time not recorded";
     const openCases = [...support.map(row => ({ row, kind: "support", name: "Student support" })), ...routed.map(row => ({ row, kind: "department", name: "Department requests" }))]
@@ -359,6 +381,8 @@ const workflow = defineAgent({
     ];
     const others: Waiting[] = [
       ...allocations.map(row => ({ workflow: "Allocation proposals with the office", since: at(row.created_at), title: row.offering, detail: `${row.faculty} · the office decides`, href: "/#allocation-title", source: "Allocation proposals" })),
+      ...signups.filter(row => row.pending).map(row => ({ workflow: "Student sign-ups with teachers", since: row.oldest, title: `${row.section}: ${plural(row.pending, "sign-up request")}`,
+        detail: `Decided by the section's teachers or class mentor${row.decided ? ` · ${row.decided} decided in the last 30 days` : ""}`, href: "/#sections-title", source: "Student sign-up requests (counts only)" })),
       ...corrections.map(row => ({ workflow: "Attendance corrections with teachers", since: at(row.oldest), title: `${row.course} · ${row.section}: ${plural(row.open, "correction request")}`, detail: `Decided by ${row.teachers.join(", ")}`, href: "/#sections-title", source: "Attendance correction requests" })),
       ...openCases.filter(({ row }) => row.assigned_to).map(({ row, kind, name }) => ({ workflow: `${name} in progress`, since: at(row.created_at), title: clip(row.title, 160), detail: `With ${row.assignee ?? "an assigned teacher"} · ${row.state === "open" ? "not started" : "in progress"}`, href: `/cases?kind=${kind}`, source: name })),
     ];
@@ -392,8 +416,9 @@ const research = defineAgent({
   tools: [
     hodTool("research_projects", "researchProjects", "Research projects in your department"),
     hodTool("research_openings", "departmentOpenings", "Student openings on your department's projects"),
+    hodTool("research_teams", "departmentResearchTeams", "Team names and roles on your department's projects"),
   ],
-  maxToolCalls: 2,
+  maxToolCalls: 3,
   fields: [{ name: "show", label: "Projects", kind: "select", options: [{ value: "active", label: "Approved projects" }, { value: "all", label: "Approved and completed projects" }] }],
   input: z.object({ show: z.enum(["active", "all"]).default("active") }).strict(),
   async plan(context, input) {
@@ -401,6 +426,8 @@ const research = defineAgent({
     const all = await context.call("research_projects", () => researchProjects(scope));
     const projects = all.filter(row => row.state === "approved" || (input.show === "all" && row.state === "completed"));
     const openings = await context.call("research_openings", () => departmentOpenings(scope, projects.map(row => row.id)));
+    const teams = await context.call("research_teams", () => departmentResearchTeams(scope, projects.map(row => row.id)));
+    const project = new Map(projects.map(row => [row.id, row]));
     const today = isoDay(new Date(), timezone);
     const opening = new Map(openings.map(row => [row.project_id, row]));
     const overdue = projects.flatMap(row => row.milestones.filter(m => !m.done_at && m.due_on < today).map(m => ({ project: row, milestone: m })));
@@ -416,6 +443,9 @@ const research = defineAgent({
             return { title: clip(row.title, 160), href: "/growth", source: "Approved research projects",
               detail: `${row.department} · lead ${row.lead} · ${row.state} · ${done} of ${plural(row.milestones.length, "milestone")} done${next ? ` · next due ${day(next.due_on, timezone)}` : ""} · ${open ? open.withdrawn ? "student opening withdrawn" : `student opening closes ${day(open.deadline, timezone)}` : "no student opening"} · visible to ${row.disclosure === "institution" ? "the institution" : "the department"}` };
           }) },
+        { heading: "Research teams", empty: "No research team has been formed on these projects.",
+          items: teams.slice(0, 40).map(row => ({ title: clip(row.title, 160), href: "/growth", source: "Research teams (names and roles only)",
+            detail: `${clip(project.get(row.project_id)?.title ?? "", 120)} · ${row.lead} (lead) · ${row.members.length ? `${row.members.join(", ")} (student ${row.members.length === 1 ? "member" : "members"})` : "no student members yet"} · ${row.members.length} of ${row.capacity} places taken` })) },
         { heading: "Overdue milestones", empty: "No milestone is past its due date.",
           items: overdue.slice(0, 40).map(({ project, milestone }) => ({ title: clip(milestone.title, 160), detail: `${clip(project.title, 120)} · ${project.lead} · due ${day(milestone.due_on, timezone)}`, href: "/growth", source: "Research milestones" })) },
         { heading: "Proposals waiting for your decision", empty: "No research proposals are waiting.",

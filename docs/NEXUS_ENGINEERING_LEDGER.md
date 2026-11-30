@@ -1841,3 +1841,15 @@ Claimed by cc (helper ag): AGST-011 (join a team or send a mentor request from p
 - **Observed run (local PostgreSQL, fresh migrate and seed):** typecheck and eslint on changed files clean; full node suite `tests/*.test.ts` 545/545 passed, including new tests aura-course-credits (2), aura-portfolio-order (2), aura-question-difficulty (2), aura-quiz-topics (2), aura-research-references (3), aura-project-requests (2). `playwright test --list` loads all 211 tests.
 - **Not run here:** Playwright and build (shared port 3000). New browser tests for the integrator: tests/course-credits.e2e.ts, tests/portfolio-order.e2e.ts, tests/question-difficulty.e2e.ts, tests/quiz-topics.e2e.ts, tests/research-references.e2e.ts, tests/aura-project-requests.e2e.ts. Until they pass, the matrix will list these rows as Tested claims without linked evidence.
 - **Shared files touched (small, additive):** app/actions/planning.ts (question-save passes difficulty), app/catalog/page.tsx, app/profile/page.tsx, app/growth/page.tsx, quiz page. Existing tests changed only where output changed on purpose: aura-catalog-student-learning (credits text), aura-catalog-student-campus (versions, new first section), aura-catalog-faculty (difficulty in titles, openings tool).
+
+### 2026-11-30 cc (helper hd): department and faculty agent gaps
+Claimed by cc (helper hd): AGHD-002 (office-set teaching-hour limit per teacher, load compared against it)
+Claimed by cc (helper hd): AGHD-005 (HOD reads counts and age of student sign-up approvals decided by the department's teachers)
+Claimed by cc (helper hd): AGHD-006 (HOD reads research team membership, names and roles only)
+Claimed by cc (helper hd): AGFT-007 (teacher sends a class-change request to the office after confirmation; the office decides)
+Claimed by cc (helper hd): AGHD-003 (deterministic alternative slots for clashing draft classes; the office still publishes)
+- **Done:** AGHD-002 Tested; AGHD-005 Tested; AGHD-006 Tested; AGFT-007 Tested (class times only; rooms, invigilation and meetings not covered); AGHD-003 Tested (per-class deterministic alternatives; no whole-week conflict-free solver, the office still publishes). Migrations 330 (teaching_hour_limit) and 331 (class_change_request).
+- **Observed runs** on a fresh local database (migrate, seed, migrate again): typecheck and lint on changed files clean; node 79/79 across the 23 affected files (academic day, department, research teams, timetable planning and scenario, lab batches, AURA catalog department, faculty and campus, new tests/aura-department-gaps, tests/class-change-requests, tests/teaching-limits), AURA platform set 48/48, final rerun 57/57.
+- **Not run here:** Playwright and the build (shared port). tests/class-changes.e2e.ts (office decides a request and records a limit at 390, 1366 and 1920) loads in `playwright test --list`.
+- **Skipped:** none of the five. AGHD-003 was built because the alternatives are deterministic; a whole-timetable optimizer was not.
+- **Shared file edited:** app/timetable/page.tsx (two additive lines rendering the new office sections); lib/department.ts workload query gained two columns.
