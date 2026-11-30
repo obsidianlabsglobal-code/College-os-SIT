@@ -324,7 +324,7 @@ test.describe.serial("Dec 2 fictional campus day", () => {
   });
 
   // covers: AD-011, AD-012
-  test("10. Certificate and public verification", async () => {
+  test("10. Certificate and public verification", async ({}, info) => {
     // 10. Certificate and public verification
     await page.goto(at("admin", "/certificates"));
     await page.locator("select[name=student]").selectOption({ label: "Asha Sen" });
@@ -333,9 +333,19 @@ test.describe.serial("Dec 2 fictional campus day", () => {
     await cert.getByRole("button", { name: "Issue certificate" }).click();
     await page.getByRole("dialog", { name: "Issue certificate" }).getByRole("button", { name: "Issue" }).click();
     const code = (await cert.getByText(/Verification code/).textContent())!.match(/[0-9A-F]{12}/)![0];
-    const visitor = await (await browser.newContext({ baseURL: demoBaseURL })).newPage();
-    await visitor.goto(`/verify?code=${code}`);
-    await expect(visitor.getByText("A. S.")).toBeVisible();
+    const publicContext = await browser.newContext({ baseURL: demoBaseURL, viewport: page.viewportSize()! });
+    try {
+      const visitor = await publicContext.newPage();
+      await visitor.goto(`/verify?code=${code}`);
+      const result = visitor.getByRole("region", { name: "Verification result" });
+      await expect(result.getByRole("heading", { name: "Valid certificate" })).toBeVisible();
+      await expect(result).toContainText("Bonafide (enrollment) certificate issued by Northfield Institute · Fictional demo");
+      await expect(result).toContainText("A. S.");
+      await expect(result).toContainText(/on \d{2} [A-Z][a-z]{2} \d{4} to/);
+      await expect(visitor.getByText("Asha Sen", { exact: false })).toHaveCount(0);
+      expect(await visitor.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
+      await visitor.screenshot({ path: info.outputPath("public-certificate-verification.png"), fullPage: true });
+    } finally { await publicContext.close(); }
 
 
   });
@@ -374,7 +384,12 @@ test.describe.serial("Dec 2 fictional campus day", () => {
     // 13. Principal
     await signIn(page, "principal");
     await page.goto(at("principal", "/"));
-    await expect(page.getByRole("heading", { name: "Quality indicators" })).toBeVisible();
+    for (const heading of ["Departments compared", "Academic progress by cohort", "Campus operations", "Room use · next 7 days", "Quality indicators"]) {
+      await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+    }
+    const quality = page.getByRole("region", { name: "Quality indicator table" });
+    await expect(quality.getByRole("columnheader", { name: "Definition", exact: true })).toBeVisible();
+    await expect(quality.getByRole("columnheader", { name: "Limitation", exact: true })).toBeVisible();
     await shot("13-principal");
     await page.goto(at("principal", "/decisions"));
     await expect(page.getByRole("heading", { name: "Decision simulation" })).toBeVisible();
