@@ -385,14 +385,14 @@ Eligible riders need trustworthy journey information. Open assigned trip → sel
 | TR-016 | Bus occupancy | Show aggregate manual or approved sensor observation and source. | Designed | T |
 | TR-017 | Available capacity | Distinguish permitted capacity, seat availability and unknown counts. | Designed | T |
 | TR-018 | Delay alerts | Issue effective and expiring route-specific delay updates. | Designed | T |
-| TR-019 | Cancellation alerts | Communicate cancellation and remove active estimates. | Designed | T |
+| TR-019 | Cancellation alerts | Communicate cancellation and remove active estimates. | Tested | lib/transport/disruptions.ts, lib/transport/student-timeline.ts, app/transport; a fictional office cancellation clears the active ETA, publishes a trip notice and replaces the dated arrival estimate. tests/transport-design-v2.e2e.ts (390 px and 1366 px; wrong role and other institution denied). |
 | TR-020 | Diversion notices | Communicate confirmed route diversions. | Tested | T |
 | TR-021 | Replacement vehicle notices | Identify a verified replacement and its capacity. | Tested | T |
 | TR-022 | Arrival reminders | Opt in to timely, scoped notifications. | Designed | T |
 | TR-023 | Alternative services | Show alternatives only when eligibility and availability are confirmed. | Proposed | F |
-| TR-024 | Lost and found | Submit, privately match and resolve an item report. | Tested (private report resolved by the transport office; no item matching) | db/036, lib/cases.ts, app/cases; tests/pilot-foundation.test.ts, tests/pilot-foundation.e2e.ts |
+| TR-024 | Lost and found | Submit, privately match and resolve an item report. | Tested | db/133, lib/transport/lost-items.ts, app/transport; rider report, private office inventory, same-trip category match and recorded return. tests/transport-design-v2.e2e.ts (390 px and 1366 px; wrong category, role, institution or repeated resolution refused; private inventory stays hidden); tests/pilot-foundation.test.ts covers the original case workflow. |
 | TR-025 | Transport incidents | Report an issue to an authorized responder. | Tested | db/036, lib/cases.ts, app/cases; tests/pilot-foundation.test.ts, tests/pilot-foundation.e2e.ts |
-| TR-026 | Emergency information | Show institution-approved emergency procedures and channels. | Implemented | db/137, lib/transport/safety-office.ts, app/transport/safety; office draft and independent principal publication, no real emergency contact verified; tests/transport-safety-office.test.ts (local PostgreSQL); tests/transport-safety-office.e2e.ts (prepared, full browser verification pending) |
+| TR-026 | Emergency information | Show institution-approved emergency procedures and channels. | Tested (approved fictional guidance; real contacts unverified) | db/137, lib/transport/safety-office.ts, app/transport/safety; office proposes, independent principal approves, and rider sees the approved procedure and help channel. tests/transport-safety-office.test.ts and tests/transport-safety-office.e2e.ts (390 px and 1366 px). Live contacts and response service require institution verification. |
 
 ## Smart Campus · transport operations
 
