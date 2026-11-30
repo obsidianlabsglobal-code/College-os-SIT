@@ -262,6 +262,12 @@ test.describe.serial("Dec 2 fictional campus day", () => {
     const lab2 = page.getByRole("article", { name: "Lab 2 · Sorting algorithms" });
     await lab2.getByRole("button", { name: "Tag CO1" }).click();
     await expect(lab2.getByRole("button", { name: "Untag CO1" })).toBeVisible();
+    await page.goto(at("faculty", "/facilities"));
+    const labBooking = page.getByRole("article", { name: "ECE Lab 2 · Robot build" });
+    await labBooking.getByLabel("Your decision").selectOption("endorsed");
+    await labBooking.getByLabel("Reason").fill("I will supervise the fictional robot build");
+    await labBooking.getByRole("button", { name: "Send to the office" }).click();
+    await expect(labBooking).toContainText("Supervisor: I will supervise the fictional robot build");
 
 
   });

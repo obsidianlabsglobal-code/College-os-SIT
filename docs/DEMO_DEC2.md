@@ -132,6 +132,7 @@ Open a second browser profile or private window for the public verification page
 - **Timetable → Attendance correction requests:** accept Asha's request with the reason "Register signature verified". It leaves the queue.
 - **Sports:** on ECE XI, open **Decide trial: Asha Sen**, keep **Select**, reason "Quick and composed", then **Record decision**.
 - **Outcomes:** CO1 is approved; CO2 waits for the HOD. Under "Tag assessments", tag Lab 2 with CO1.
+- **Rooms, labs and library:** find the "Robot build" request you supervise. Keep **Endorse**, give the reason "I will supervise the fictional robot build", and choose **Send to the office**. The office can approve only after the supervisor endorses.
 
 **7. Department head (hod)**
 - Sign in as `hod`. Open **Outcomes**. Approve CO2 with the reason "Measurable".
