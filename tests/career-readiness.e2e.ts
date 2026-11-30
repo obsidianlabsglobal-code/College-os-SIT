@@ -52,7 +52,10 @@ test("a student compares listings, sees what an application still needs, and get
     expect(await student.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
     await student.screenshot({ path: info.outputPath("compare-listings-390.png"), fullPage: true });
 
-    await student.locator(".listing-card").filter({ hasText: `Fellowship ${tag}` }).getByRole("button", { name: "Track" }).click();
+    const listing = student.locator(".listing-card").filter({ hasText: `Fellowship ${tag}` });
+    await listing.getByRole("button", { name: "Track" }).click();
+    // Wait for the save before leaving, or /careers can load (and later refresh) without the application.
+    await expect(listing.getByRole("status")).toHaveText("Saved to My applications.");
     await student.goto(at("student", "/careers"));
     const app = student.getByRole("article", { name: `Fellowship ${tag}` });
     const needs = app.getByRole("region", { name: "What this application needs" });
