@@ -1,7 +1,7 @@
 {
- "commit": "6ca0d34b022d59c5984a192b53dcdfee6918607a",
+ "commit": "342b194363c10d1d548a2d3edfaadb560bf0d406",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-11-30T20:06:42+00:00",
+ "recorded_at": "2026-11-30T22:14:44+00:00",
  "environment": "local fresh PostgreSQL, fictional data, headless Chromium",
  "files": {
   "tests/academic-assistant.test.ts": {
@@ -1535,6 +1535,11 @@
    "passed": 1,
    "failed": 0,
    "skipped": 1
+  },
+  "tests/transport-real-clock-local.e2e.ts": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 2
   },
   "tests/transport-route-comparison.e2e.ts": {
    "passed": 1,
