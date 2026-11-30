@@ -127,8 +127,9 @@ export function purgeTransportHistory(s:Scope) {
   return transaction(async c=>{
     await holdTransportMember(c,s,"transport");
     const {rowCount}=await c.query("DELETE FROM transport_position WHERE institution_id=$1 AND observed_at < clock_timestamp()-interval '168 hours'",[s.institution]);
+    const expiredBackup=await c.query("DELETE FROM transport_backup_fix WHERE institution_id=$1 AND sampled_at < statement_timestamp()-interval '30 seconds'",[s.institution]);
     await audit(c,s,s.institution,"transport.position_retention_applied");
-    return Number(rowCount??0);
+    return (rowCount??0)+(expiredBackup.rowCount??0);
   });
 }
 

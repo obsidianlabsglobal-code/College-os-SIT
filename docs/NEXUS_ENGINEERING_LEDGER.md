@@ -1861,3 +1861,7 @@ Claimed by cc (helper hd): AGHD-003 (deterministic alternative slots for clashin
 - Integration fix: club achievements (SL-013) now take part in the saved portfolio order (AGST-015); before, an included club achievement made every reorder fail.
 - First run had one failure (class-change test matched a hidden phone/laptop duplicate); fixed and the full rerun above is clean.
 - Matrix (484 rows): 290 functionally tested, 148 partial, 28 missing (Dot's claimed transport rows), 5 implemented but unverified, 13 blocked; no tested claim without linked evidence.
+
+## Dot transport defensive corrections
+
+- Claimed by dot/sec-transport: defensive-only TR-008/TR-010 (rider timeline and short-lived phone fallback), TR-025 (SOS incident audit), TO-005 (location retention), 460–469 reserved. Prior feature-lane ownership is unchanged. No external services or institutional records.

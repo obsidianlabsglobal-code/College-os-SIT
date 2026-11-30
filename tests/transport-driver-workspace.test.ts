@@ -125,9 +125,13 @@ test("bound phone, role and bus isolation, checklist, active telemetry boundary,
   await driverOfficeAction(office,{operation:"driver-send-message",trip:assigned.trip,kind:"diversion",bodyEn:"Fictional stop moved.",bodyKn:"ಕಲ್ಪಿತ ನಿಲ್ದಾಣ ಬದಲಾಗಿದೆ."});
   const message=(await driverToday(phone,session))!.trip!.messages[0].id;
   await assert.rejects(()=>applyDriverCommand(phone,session,{...x("ack"),message}));
+  // covers: TR-025 (one audit entry for the same driver SOS event)
   const signal=x("sos");await applyDriverCommand(phone,session,signal);await applyDriverCommand(phone,session,x("sos"));
   assert.deepEqual(await applyDriverCommand(phone,session,signal),{duplicate:true});
   assert.equal((await owner.query("SELECT 1 FROM transport_driver_sos WHERE institution_id=$1 AND trip_id=$2",[f.institution,assigned.trip])).rowCount,1);
+  assert.equal((await owner.query(
+    "SELECT 1 FROM audit_event WHERE institution_id=$1 AND entity_id=$2 AND action='transport.driver_sos'",
+    [f.institution,assigned.trip])).rowCount,1);
   assert.equal(await acceptStockOsmAnd(device.token,fix(10,0)),"accepted");
   assert.equal(await acceptStockOsmAnd(device.token,fix(4,0)),"accepted");
   await applyDriverCommand(phone,session,{...x("ack"),message});

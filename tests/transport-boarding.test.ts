@@ -19,8 +19,9 @@ import { recordStopEvent } from "../lib/transport/stop-events";
 import { transportCommandCentre } from "../lib/transport/command-centre";
 import { changeTransportOversight,transportOversight } from "../lib/transport/oversight";
 import {fictionalTransportRoutes} from "../lib/transport/demo-fixtures";
-import {clearTransportFixture,grantFakeTransportOffice} from "./transport-fixture";
+import {clearTransportFixture,grantFakeTransportOffice,scheduledTransportTestPool} from "./transport-fixture";
 const owner=new Pool({connectionString:process.env.MIGRATION_DATABASE_URL});
+const worker=scheduledTransportTestPool();
 const tag=randomUUID().slice(0,8),code="BOARD-"+tag,title="Fixture bus boarding "+tag;
 let gate:Awaited<ReturnType<typeof grantFakeTransportOffice>>,office:Scope,student:Scope,unboarded:Scope,tenant:Scope,faculty:Scope,trip="",vehicle="",routeId="";
 const env=["NEXUS_TRANSPORT_SIMULATION_ENABLED","NEXUS_TRANSPORT_BOARDING_SECRET","NEXUS_TRANSPORT_RIDER_BACKUP_ENABLED"] as const;
@@ -54,7 +55,7 @@ after(async()=>{
     if(vehicle)for(const table of ["transport_boarding_device","transport_sticker"])
       await owner.query(`DELETE FROM ${table} WHERE institution_id=$1 AND vehicle_id=$2`,[f.institution,vehicle]);
     if(gate)await clearTransportFixture(owner,[code],[title],gate);
-  }finally{await Promise.all([owner.end(),db.end()]);}
+  }finally{await Promise.all([owner.end(),db.end(),worker.end()]);}
 });
 test("boarding screen, rotated sticker, own route/stop and daily log use the bus position only",async()=>{
   const route=await changeTransportCatalog(office,{operation:"create-route",code,title,direction:"inbound"});
@@ -111,9 +112,13 @@ test("boarding screen, rotated sticker, own route/stop and daily log use the bus
   await assert.rejects(()=>submitEtaFeedback(unboarded,{trip,accurate:false}));
   await assert.rejects(()=>submitEtaFeedback(student,{trip,accurate:true}));
   await assignRouteTeacher(office,{route,faculty:faculty.account});
+  // covers: TR-025 (one audit entry for the same SOS event)
   const sos=await signalBusSos(student,{trip,confirmed:true});
   assert.equal((await signalBusSos(student,{trip,confirmed:true})).id,sos.id);
   assert.equal((await busSosDesk(office)).find(x=>x.id===sos.id)?.repeats,2);
+  assert.deepEqual((await owner.query(
+    "SELECT action FROM audit_event WHERE institution_id=$1 AND entity_id=$2 AND action LIKE 'transport.sos_signal_%'",
+    [f.institution,sos.id])).rows,[{action:"transport.sos_signal_recorded"}]);
   assert.ok((await busSosDesk(faculty)).some(x=>x.id===sos.id));
   assert.deepEqual(await busSosDesk(unboarded),[]);
   assert.equal((await owner.query("SELECT 1 FROM push_message WHERE institution_id=$1 AND title='Bus SOS' AND body LIKE $2",[f.institution,"%"+title+"%"])).rowCount,2);
@@ -140,7 +145,24 @@ test("boarding screen, rotated sticker, own route/stop and daily log use the bus
   assert.equal(await submitBackupFix(student,backup),"bus-signal-available");
   await owner.query("UPDATE transport_position SET observed_at=observed_at-interval '2 minutes' WHERE institution_id=$1 AND trip_id=$2",[f.institution,trip]);
   assert.equal(await submitBackupFix(student,backup),"saved");
-  assert.ok((await studentTimeline(student))?.usedBackup);
+  // covers: TR-008, TR-010 (rider fallback provides an estimate without returning a phone position)
+  const view=await studentTimeline(student);
+  assert.ok(view?.usedBackup);
+  assert.equal(view.position,null);
+  assert.equal(view.next,null);
+  assert.equal(view.observedAt,null);
+  assert.ok(view.timeline.every(stop=>stop.expected===null&&stop.delay===null));
+  // covers: TO-005 (worker enforces the same 30-second freshness cutoff as the reader)
+  await worker.query("SELECT * FROM public.transport_scheduled_maintenance()");
+  assert.equal((await owner.query(
+    "SELECT 1 FROM transport_backup_fix WHERE institution_id=$1 AND trip_id=$2",
+    [f.institution,trip])).rowCount,1);
+  await owner.query("UPDATE transport_backup_fix SET sampled_at=statement_timestamp()-interval '1 minute' WHERE institution_id=$1 AND trip_id=$2",[f.institution,trip]);
+  await worker.query("SELECT * FROM public.transport_scheduled_maintenance()");
+  assert.equal((await owner.query(
+    "SELECT 1 FROM transport_backup_fix WHERE institution_id=$1 AND trip_id=$2",
+    [f.institution,trip])).rowCount,0);
+  assert.equal((await studentTimeline(student))?.usedBackup,false);
   // covers: TO-014 (prospective stop forecast compared with separately recorded arrival)
   const beforeMeasure=(await transportCommandCentre(office))!.counts.find(x=>x.mode==="simulated")!.forecast_samples;
   await recordStopEvent(office,{trip,stop:stop.id,kind:"arrival"});

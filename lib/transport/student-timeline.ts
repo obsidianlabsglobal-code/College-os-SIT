@@ -53,7 +53,13 @@ export async function studentTimeline(s:Scope){
   const context={departure:row.departure.toISOString(),stops:row.stops,pickup:row.pickup,now:new Date()};
   const main=computeTransportEta({...context,fix:row.fix});
   const usedBackup=Boolean(main.state==="no-signal"&&row.backup);
-  const projection=usedBackup ? {...computeTransportEta({...context,fix:row.backup}),closeToPickup:false}:main;
+  const projection=usedBackup
+    // A single rider fix can inform coarse progress, not a coordinate, timestamp,
+    // distance or precise ETA in the shared response.
+    ? {...main,observedAt:null,timeline:computeTransportEta({...context,fix:row.backup}).timeline.map((stop,i)=>({
+        ...main.timeline[i],passed:stop.passed,
+      }))}
+    : main;
   const replacement=row.notice?.kind==="breakdown"
     ? (await riderReplacements(s)).find(r=>r.incident===row.notice?.id)??null : null;
   const timeline=projection.timeline.map((stop,i)=>{

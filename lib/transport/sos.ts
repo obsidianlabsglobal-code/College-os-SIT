@@ -59,7 +59,7 @@ export function signalBusSos(s:Scope,raw:unknown) {
           AND EXISTS (${transportMemberSql("t.faculty_id","'faculty'")})
         ) agent`,[tenant,trip.route_id,body]);
     }
-    await audit(c,s,id,existing?"transport.sos_signal_refreshed":"transport.sos_signal_recorded",undefined,s.account);
+    if(!existing)await audit(c,s,id,"transport.sos_signal_recorded",undefined,s.account);
     return {id,updated:Boolean(existing)};
   });
 }

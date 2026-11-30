@@ -192,6 +192,7 @@ export function applyDriverCommand(phone:unknown,session:unknown,raw:unknown) {
           VALUES($1,'transport_incident',$2,$2,'Driver SOS','A bus driver requested urgent assistance. Check the active bus trip.') RETURNING id`,[tenant,s.account]);
         await c.query("INSERT INTO transport_driver_sos(institution_id,trip_id,case_id) VALUES($1,$2,$3)",[tenant,t.id,record.id]);
       }
+      if(!last)await audit(c,s,t.id,"transport.driver_sos");
       if(!last||last.quiet)await c.query(`INSERT INTO push_message(institution_id,account_id,title,body,url)
         SELECT $1,x.account_id,'Driver SOS',$3, '/transport?institution='||$1::text||'&role='||x.role FROM (
           SELECT DISTINCT account_id,'transport' AS role FROM membership WHERE institution_id=$1 AND role='transport' AND ended_at IS NULL
@@ -199,7 +200,7 @@ export function applyDriverCommand(phone:unknown,session:unknown,raw:unknown) {
             AND EXISTS (${transportMemberSql("rt.faculty_id","'faculty'")})
         ) x`,[tenant,t.route_id,alert]);
     }
-    await audit(c,s,t.id,`transport.driver_${i.operation}`);
+    if(i.operation!=="sos")await audit(c,s,t.id,`transport.driver_${i.operation}`);
     return {duplicate:false};
   });
 }
