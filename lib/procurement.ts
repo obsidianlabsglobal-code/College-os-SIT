@@ -5,10 +5,14 @@ import { recordDelegatedDecision, ruleFor } from "./approval-rules";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import type { invoiceStateLabels } from "./finance-invoices";
+import { recordTransition, requireRole } from "./workflow-rules";
 
 // AD-015: a teacher or department head requests goods for a department; the office records vendor proposals, compares
 // them and sends the request, with a recommendation, to the principal, who authorizes one proposal or declines with a
-// reason. NEXUS records the request, the comparison and the human authorization; it places no order and moves no money.
+// reason. NEXUS records the request, the comparison and the human authorization. The office then records the purchase
+// order it issued to the authorized vendor, the requester or the office records the goods' receipt, and payment is recorded
+// on the finance invoice that bills the request (lib/finance-invoices.ts). NEXUS sends nothing to vendors and moves no money.
 const unavailable = () => new WorkflowError("This action is unavailable.");
 const today = `(clock_timestamp() AT TIME ZONE (SELECT timezone FROM institution WHERE id=$1))::date`;
 const active = (role: string) => `SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='${role}' AND ended_at IS NULL FOR SHARE`;
@@ -141,12 +145,57 @@ export function advanceRequest(scope: Scope, raw: unknown) {
   });
 }
 
+const orderInput = z.object({ request: z.uuid(), reference: z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9/_-]{1,39}$/, "Use letters, digits, hyphens or slashes for the order reference."),
+  ordered_on: z.iso.date() });
+/** The office records the purchase order it issued to the authorized vendor: its order reference and the date it was issued. */
+export function recordOrder(scope: Scope, raw: unknown) {
+  const input = orderInput.parse(raw);
+  return transaction(async client => {
+    await requireRole(client, scope, "admin");
+    const { rows: [r] } = await client.query<{ state: string; ordered_at: Date | null; requested_by: string; decided_on: string }>(`SELECT state,ordered_at,requested_by,
+        (decided_at AT TIME ZONE (SELECT timezone FROM institution WHERE id=$1))::date::text AS decided_on
+      FROM procurement_request WHERE institution_id=$1 AND id=$2 FOR UPDATE`, [scope.institution, input.request]);
+    if (!r || r.state !== "authorized") throw new WorkflowError("An order can be recorded only for an authorized request.");
+    if (r.ordered_at) throw new WorkflowError("The order for this request is already recorded.");
+    if (input.ordered_on < r.decided_on) throw new WorkflowError("The order date cannot be before the authorization.");
+    const { rowCount } = await client.query(`UPDATE procurement_request SET order_reference=$3,ordered_on=$4,ordered_by=$5,ordered_at=clock_timestamp()
+      WHERE institution_id=$1 AND id=$2 AND $4::date <= ${today}`, [scope.institution, input.request, input.reference, input.ordered_on, scope.account])
+      .catch((e: { code?: string }) => { if (e.code === "23505") throw new WorkflowError("That order reference is already used for another request."); throw e; });
+    if (!rowCount) throw new WorkflowError("The order date cannot be in the future.");
+    await recordTransition(client, scope, input.request, "procurement_request.ordered", undefined, r.requested_by);
+  });
+}
+
+const receiptInput = z.object({ request: z.uuid(), received_on: z.iso.date(), note: z.string().trim().min(1).max(500) });
+/** The requester or the office records that the ordered goods arrived, with the date and a short note. */
+export function recordReceipt(scope: Scope, raw: unknown) {
+  const input = receiptInput.parse(raw);
+  if (!["faculty", "hod", "admin"].includes(scope.role)) throw unavailable();
+  return transaction(async client => {
+    await requireRole(client, scope);
+    const { rows: [r] } = await client.query<{ requested_by: string; ordered_on: string | null; received_at: Date | null }>(`SELECT requested_by,ordered_on::text,received_at
+      FROM procurement_request WHERE institution_id=$1 AND id=$2 AND state='authorized' FOR UPDATE`, [scope.institution, input.request]);
+    if (!r || (scope.role !== "admin" && r.requested_by !== scope.account)) throw unavailable();
+    if (!r.ordered_on) throw new WorkflowError("Record the order before the receipt.");
+    if (r.received_at) throw new WorkflowError("The receipt for this request is already recorded.");
+    if (input.received_on < r.ordered_on) throw new WorkflowError("The goods cannot arrive before the order date.");
+    const { rowCount } = await client.query(`UPDATE procurement_request SET received_on=$3,received_note=$4,received_by=$5,received_at=clock_timestamp()
+      WHERE institution_id=$1 AND id=$2 AND $3::date <= ${today}`, [scope.institution, input.request, input.received_on, input.note, scope.account]);
+    if (!rowCount) throw new WorkflowError("The receipt date cannot be in the future.");
+    await recordTransition(client, scope, input.request, "procurement_request.received", undefined, r.requested_by);
+  });
+}
+
 export type Proposal = { id: string; vendor: string; amount: string; delivery_days: number; note: string | null; lowest: boolean; chosen: boolean };
 export type PurchaseRequest = { id: string; department: string; requester: string; mine: boolean; item: string; quantity: number; purpose: string;
   needed_by: string; state: "open" | "submitted" | "authorized" | "declined" | "withdrawn"; recommendation: string | null; submitted_by: string | null;
   decided_by: string | null; decision_reason: string | null; proposals: Proposal[];
   /** The authorization's recorded budget check, and for a request waiting on the principal, the current balance (principal and office only). */
-  budget_check: "within" | "no_budget" | null; budget_available_paise: string | null; balance?: BudgetBalance };
+  budget_check: "within" | "no_budget" | null; budget_available_paise: string | null; balance?: BudgetBalance;
+  /** The purchase order the office issued and the goods' receipt, once authorized. */
+  order_reference: string | null; ordered_on: string | null; ordered_by: string | null; received_on: string | null; received_note: string | null; received_by: string | null;
+  /** The live finance invoice billing this request (office and principal only). */
+  invoice: { state: keyof typeof invoiceStateLabels; invoice_number: string } | null };
 
 /** Faculty: their own requests. HOD: their own and their departments'. Office: all. Principal: those sent for authorization. */
 export async function purchaseRequests(scope: Scope): Promise<PurchaseRequest[]> {
@@ -159,6 +208,10 @@ export async function purchaseRequests(scope: Scope): Promise<PurchaseRequest[]>
   if (!visible) return [];
   const rows = (await db.query<PurchaseRequest & { department_id: string }>(`SELECT r.id,r.department_id,r.budget_check,r.budget_available_paise::text,d.name AS department,u.name AS requester,r.requested_by=$2 AS mine,r.item,r.quantity,r.purpose,
       to_char(r.needed_by,'YYYY-MM-DD') AS needed_by,r.state,r.recommendation,s.name AS submitted_by,x.name AS decided_by,r.decision_reason,
+      r.order_reference,to_char(r.ordered_on,'YYYY-MM-DD') AS ordered_on,(SELECT name FROM "user" WHERE id=r.ordered_by) AS ordered_by,
+      to_char(r.received_on,'YYYY-MM-DD') AS received_on,r.received_note,(SELECT name FROM "user" WHERE id=r.received_by) AS received_by,
+      CASE WHEN $3 IN ('admin','principal') THEN (SELECT json_build_object('state',v.state,'invoice_number',v.invoice_number) FROM finance_invoice v
+        WHERE (v.institution_id,v.purchase_request_id)=(r.institution_id,r.id) AND v.state<>'cancelled' LIMIT 1) END AS invoice,
       coalesce((SELECT json_agg(json_build_object('id',p.id,'vendor',p.vendor,'amount',p.amount::text,'delivery_days',p.delivery_days,'note',p.note,
           'lowest',p.amount=(SELECT min(q.amount) FROM procurement_proposal q WHERE (q.institution_id,q.request_id)=(p.institution_id,p.request_id)),'chosen',p.id IS NOT DISTINCT FROM r.chosen_proposal) ORDER BY p.amount,p.recorded_at)
         FROM procurement_proposal p WHERE (p.institution_id,p.request_id)=(r.institution_id,r.id)),'[]') AS proposals
