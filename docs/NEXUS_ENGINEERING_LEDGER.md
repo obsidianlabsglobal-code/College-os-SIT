@@ -1759,3 +1759,4 @@ Claimed by cc (helper ag): AGST-005 (office records course credits and prerequis
 Claimed by cc (helper ag): AGST-015 (saved portfolio order, proposed by the agent and set from the profile)
 Claimed by cc (helper ag): AGFT-002 (question difficulty recorded in the bank and used to pick questions)
 Claimed by cc (helper ag): AGFT-005 (practice-quiz questions linked to question-bank topics; results read by topic)
+Claimed by cc (helper ag): AGFT-010 (reference lists on research projects; faculty reader for research openings)

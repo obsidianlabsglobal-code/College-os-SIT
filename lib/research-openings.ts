@@ -106,3 +106,22 @@ export async function institutionOpenings(scope: Scope) {
       AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='principal' AND m.ended_at IS NULL)
     ORDER BY r.deadline,r.project_id LIMIT 50`,[scope.institution,scope.account])).rows;
 }
+
+/** AGFT-010: current openings on approved projects in departments the teacher teaches in, soonest deadline first. */
+export async function facultyOpenings(scope: Scope) {
+  if (scope.role !== "faculty") return [];
+  return (await db.query<{project_id:string;title:string;summary:string;deadline:string;lead:string;department:string}>(`
+    SELECT r.project_id,r.public_title AS title,r.public_summary AS summary,to_char(r.deadline,'YYYY-MM-DD') AS deadline,
+      u.name AS lead,d.name AS department
+    FROM research_opening r JOIN research_project p ON (p.institution_id,p.id)=(r.institution_id,r.project_id)
+    JOIN institution i ON i.id=r.institution_id
+    JOIN department d ON (d.institution_id,d.id)=(p.institution_id,p.department_id)
+    JOIN "user" u ON u.id=p.lead_id
+    WHERE r.institution_id=$1 AND r.withdrawn_at IS NULL AND p.state='approved' AND d.active
+      AND r.deadline >= (clock_timestamp() AT TIME ZONE i.timezone)::date
+      AND p.department_id IN (SELECT c.department_id FROM roster ro JOIN offering o ON (o.institution_id,o.id)=(ro.institution_id,ro.offering_id)
+        JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+        JOIN membership m ON m.institution_id=ro.institution_id AND m.account_id=ro.account_id AND m.role='faculty' AND m.ended_at IS NULL
+        WHERE ro.institution_id=$1 AND ro.account_id=$2 AND ro.role='faculty' AND ro.ended_at IS NULL)
+    ORDER BY r.deadline,r.project_id LIMIT 50`,[scope.institution,scope.account])).rows;
+}

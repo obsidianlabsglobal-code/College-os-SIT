@@ -591,7 +591,7 @@ test("faculty research gathers readable projects and their evidence; synthesis n
     assert.equal(run.state, "answered");
     assert.equal(run.model_calls, 0);
     assert.match(run.preview!.needsModel!, /synthesis needs an approved AI model/);
-    assert.deepEqual(run.tools, ["list_research_projects", "list_research_teams"]);
+    assert.deepEqual(run.tools, ["list_research_projects", "list_research_teams", "list_research_openings"]);
     assert.deepEqual(section(run.preview, "Milestone evidence")!.items.map(item => item.title), ["AURA fictional antenna study · AURA bench measurements"]);
     const all = await prepared(faculty, "faculty-research", {});
     assert.ok(text(all.preview).includes("AURA fictional antenna study"));

@@ -8,6 +8,7 @@ import { coursePlan, courseResources, savePlan } from "../../course-delivery";
 import { exams } from "../../exams";
 import { assignmentProgress, evaluationLabels, evaluationQueue, evaluationState, evaluationTotals, missingWork } from "../../faculty";
 import { researchProjects } from "../../faculty-records";
+import { facultyOpenings } from "../../research-openings";
 import { meetings } from "../../meetings";
 import { addMentoringRecord, mentorships } from "../../mentoring";
 import { offeringAttainment } from "../../outcomes";
@@ -687,11 +688,12 @@ const projectSupervision = defineAgent({
 // ---- AGFT-010 Faculty research ----
 
 const facultyResearch = defineAgent({
-  id: "AGFT-010", key: "faculty-research", area: "faculty", version: 1, mode: "model", roles: ["faculty"],
+  id: "AGFT-010", key: "faculty-research", area: "faculty", version: 2, mode: "model", roles: ["faculty"],
   label: "Faculty research", purpose: "Gathers the research projects you can read, with their summaries and milestone evidence, for a written synthesis.",
   tools: [{ name: "list_research_projects", domainService: "researchProjects", permission: "Your projects and approved projects in departments you teach in" },
-    { name: "list_research_teams", domainService: "researchTeams", permission: "Teams on research projects you lead" }],
-  maxToolCalls: 2,
+    { name: "list_research_teams", domainService: "researchTeams", permission: "Teams on research projects you lead" },
+    { name: "list_research_openings", domainService: "facultyOpenings", permission: "Current openings in departments you teach in" }],
+  maxToolCalls: 3,
   fields: [{ name: "project", label: "Project", kind: "select", optionsFrom: "projects", help: "Leave empty to use every project you can read." },
     { name: "question", label: "What should the synthesis answer", kind: "textarea", max: 500 }],
   input: z.object({ project: z.uuid().optional(), question: z.string().trim().max(500).optional() }).strict(),
@@ -702,15 +704,18 @@ const facultyResearch = defineAgent({
     if (input.project && !projects.length) throw new WorkflowError("Choose a research project you can read.");
     const own = projects.filter(item => item.lead_id === context.scope.account);
     const teams = own.length ? await context.call("list_research_teams", () => researchTeams(context.scope, 1, own.map(item => item.id))) : [];
+    const openings = await context.call("list_research_openings", () => facultyOpenings(context.scope));
     const evidence = projects.flatMap(project => project.milestones.filter(item => item.evidence).map(item => ({ project, item })));
+    const references = projects.flatMap(project => project.references.map(item => ({ project, item })));
     const materials: ModelMaterial[] = [
       ...projects.map(item => ({ id: `project-${item.id}`, title: item.title, text: item.summary })),
       ...evidence.map(({ project, item }) => ({ id: `milestone-${item.id}`, title: `${project.title}: ${item.title}`, text: item.evidence! })),
+      ...references.slice(0, 40).map(({ project, item }) => ({ id: `reference-${item.id}`, title: `${project.title}: reference`, text: item.citation })),
     ];
     const generated = await context.generate({ maxWords: 350, materials,
-      instruction: `Write a short synthesis of the supplied research project summaries and milestone evidence${input.question ? `, answering: ${input.question}` : ""}. Say where the sources agree, where they differ and what is not yet shown. Use only the supplied sources.` });
+      instruction: `Write a short synthesis of the supplied research project summaries, milestone evidence and recorded references${input.question ? `, answering: ${input.question}` : ""}. Say where the sources agree, where they differ and what is not yet shown. Use only the supplied sources.` });
     return {
-      summary: `${plural(projects.length, "research project")} and ${plural(evidence.length, "piece")} of recorded evidence you can read.`,
+      summary: `${plural(projects.length, "research project")}, ${plural(evidence.length, "piece")} of recorded evidence, ${plural(references.length, "reference")} and ${plural(openings.length, "current research opening")} you can read.`,
       sections: [
         { heading: "Research projects", empty: "No research project is visible to you.",
           items: projects.map(item => {
@@ -720,10 +725,15 @@ const facultyResearch = defineAgent({
           }) },
         { heading: "Milestone evidence", empty: "No milestone evidence is recorded yet.",
           items: evidence.slice(0, 40).map(({ project, item }) => ({ title: `${project.title} · ${item.title}`, detail: clip(item.evidence!, 400), href: "/growth", source: "Research milestone evidence" })) },
-        { heading: "Reference list", empty: "No reference list is recorded for these projects, so the project summaries and milestone evidence above are the sources.", items: [] },
+        { heading: "Reference list", empty: "No reference is recorded for these projects yet. The project lead adds them on Development and research.",
+          items: references.slice(0, 40).map(({ project, item }) => ({ title: clip(item.citation, 300), detail: `${project.title}${item.link ? ` · ${clip(item.link, 200)}` : ""}`,
+            href: "/growth", source: "Reference list kept by the project lead" })) },
+        { heading: "Research openings in your departments", empty: "No research opening is open in the departments you teach in.",
+          items: openings.slice(0, 20).map(item => ({ title: item.title, detail: `${item.department} · Lead ${item.lead} · Closes ${item.deadline} · ${clip(item.summary, 300)}`,
+            href: "/growth", source: "Research opening published by the department head" })) },
       ],
       generated: generated ?? undefined,
-      needsModel: generated ? undefined : "A written synthesis needs an approved AI model. Here are the project summaries and evidence it would use.",
+      needsModel: generated ? undefined : "A written synthesis needs an approved AI model. Here are the project summaries, evidence and references it would use.",
     };
   },
 });

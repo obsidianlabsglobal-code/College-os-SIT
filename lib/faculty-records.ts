@@ -163,7 +163,8 @@ export function decideDevelopmentRecord(scope: Scope, raw: unknown) {
 
 export type Project = { id: string; title: string; summary: string; department: string; lead: string; lead_id: string;
   state: "proposed" | "approved" | "returned" | "completed"; disclosure: "department" | "institution"; decision_reason: string | null; created_at: Date;
-  milestones: { id: string; title: string; due_on: string; done_at: string | null; evidence: string | null }[] };
+  milestones: { id: string; title: string; due_on: string; done_at: string | null; evidence: string | null }[];
+  references: { id: string; citation: string; link: string | null }[] };
 /** Lead: own projects. Department teachers: approved projects in their departments. HOD: all in their departments.
  * Principal: approved or completed projects disclosed to the institution (LE-012). */
 export async function researchProjects(scope: Scope) {
@@ -175,7 +176,9 @@ export async function researchProjects(scope: Scope) {
   if (!visible) return [];
   return (await db.query<Project>(`SELECT p.id,p.title,p.summary,d.name AS department,u.name AS lead,p.lead_id,p.state,p.disclosure,p.decision_reason,p.created_at,
       coalesce((SELECT json_agg(json_build_object('id',m.id,'title',m.title,'due_on',to_char(m.due_on,'YYYY-MM-DD'),'done_at',m.done_at,'evidence',m.evidence) ORDER BY m.due_on)
-        FROM research_milestone m WHERE (m.institution_id,m.project_id)=(p.institution_id,p.id)),'[]') AS milestones
+        FROM research_milestone m WHERE (m.institution_id,m.project_id)=(p.institution_id,p.id)),'[]') AS milestones,
+      coalesce((SELECT json_agg(json_build_object('id',x.id,'citation',x.citation,'link',x.link) ORDER BY x.added_at,x.id)
+        FROM research_reference x WHERE (x.institution_id,x.project_id)=(p.institution_id,p.id)),'[]') AS references
     FROM research_project p JOIN "user" u ON u.id=p.lead_id JOIN department d ON (d.institution_id,d.id)=(p.institution_id,p.department_id)
     WHERE p.institution_id=$1 AND ${visible} ORDER BY (p.state='proposed') DESC,p.created_at DESC LIMIT 100`, [scope.institution, scope.account])).rows;
 }
@@ -234,5 +237,37 @@ export function completeResearchMilestone(scope: Scope, raw: unknown) {
       [scope.institution, m.project_id]);
     if (left.n === 0) await client.query("UPDATE research_project SET state='completed' WHERE institution_id=$1 AND id=$2", [scope.institution, m.project_id]);
     await audit(client, scope, m.project_id, left.n === 0 ? "research.completed" : "research.milestone_done");
+  });
+}
+
+// AGFT-010: the lead keeps the project's reference list while the project is not returned. Metadata-only audit.
+const referenceInput = z.discriminatedUnion("operation", [
+  z.object({ operation: z.literal("add"), project: z.uuid(), citation: z.string().trim().min(1).max(500),
+    link: z.union([z.literal("").transform(() => undefined), z.url({ protocol: /^https$/ }).max(500)]).optional() }).strict(),
+  z.object({ operation: z.literal("remove"), reference: z.uuid() }).strict(),
+]);
+export async function changeResearchReference(scope: Scope, raw: unknown) {
+  const input = referenceInput.parse(raw);
+  if (scope.role !== "faculty") throw unavailable();
+  return transaction(async client => {
+    const project = input.operation === "add" ? input.project : (await client.query<{ project_id: string }>(
+      "SELECT project_id FROM research_reference WHERE institution_id=$1 AND id=$2", [scope.institution, input.reference])).rows[0]?.project_id;
+    if (!project) throw unavailable();
+    const { rowCount: member } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='faculty' AND ended_at IS NULL FOR SHARE", [scope.institution, scope.account]);
+    if (!member) throw unavailable();
+    const { rowCount } = await client.query(`SELECT 1 FROM research_project p WHERE p.institution_id=$1 AND p.id=$3 AND p.lead_id=$2
+      AND p.state<>'returned' AND p.department_id IN (${teachesIn}) FOR UPDATE`, [scope.institution, scope.account, project]);
+    if (!rowCount) throw unavailable();
+    if (input.operation === "add") {
+      const { rows: [count] } = await client.query<{ n: number }>("SELECT count(*)::int AS n FROM research_reference WHERE institution_id=$1 AND project_id=$2", [scope.institution, project]);
+      if (count.n >= 100) throw new WorkflowError("A project keeps at most 100 references. Remove one first.");
+      const { rows: [row] } = await client.query<{ id: string }>("INSERT INTO research_reference (institution_id,project_id,citation,link,added_by) VALUES ($1,$2,$3,$4,$5) RETURNING id",
+        [scope.institution, project, input.citation, input.link ?? null, scope.account]);
+      await audit(client, scope, project, "research.reference_added");
+      return row.id;
+    }
+    await client.query("DELETE FROM research_reference WHERE institution_id=$1 AND id=$2", [scope.institution, input.reference]);
+    await audit(client, scope, project, "research.reference_removed");
+    return input.reference;
   });
 }
