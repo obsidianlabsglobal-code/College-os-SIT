@@ -11,13 +11,13 @@ function status(t: SpecializationTeam) {
   return t.eligible ? "Trials open · you can request one below" : `Trials open · ${eligibilityReason(t.department, t.needs_enrolment)}`;
 }
 
-export function SportSpecialization({ current, specialization }: { current: Scope; specialization: Specialization }) {
+export function SportSpecialization({ current, specialization, audience = null }: { current: Scope; specialization: Specialization; audience?: "team" | "college" | null }) {
   const { profile, teams } = specialization;
   const query = new URLSearchParams({ institution: current.institution, role: current.role });
   return <section className="panel stack" aria-labelledby="specialization-title">
     <h2 id="specialization-title">My sports specialization</h2>
     {!profile ? <p>You have not added your sport yet. Add your sport and position under Sporting profiles below to see the teams that match it.</p> : <>
-      <p><strong>{profile.sport}</strong> · {profile.position} · <span className="tag">{profile.visible ? "Shared within my college" : "Private to me"}</span></p>
+      <p><strong>{profile.sport}</strong> · {profile.position} · <span className="tag">{!profile.visible ? "Private to me" : audience === "team" ? "Shared with my team-mates and coach" : "Shared within my college"}</span></p>
       {teams.length ? <>
         <ul className="items only-phone">{teams.map(t => <li key={t.id} className="stack">
           <h3>{t.name}</h3>

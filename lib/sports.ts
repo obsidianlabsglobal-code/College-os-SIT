@@ -468,27 +468,8 @@ export function setSportsEligibility(scope: Scope, raw: unknown) {
   });
 }
 
-/** SP-002: the student publishes only the chosen sport and position, or keeps them private. */
-export function saveSportProfile(scope: Scope, raw: unknown) {
-  const input = z.object({ sport: text(60), position: text(100), visible: z.boolean() }).parse(raw);
-  return transaction(async client => {
-    if (!(await holds(client, scope, "student"))) throw unavailable();
-    await client.query(`INSERT INTO sport_player_profile (institution_id,student_id,sport,position,visible) VALUES ($1,$2,$3,$4,$5)
-      ON CONFLICT(institution_id,student_id) DO UPDATE SET sport=excluded.sport,position=excluded.position,
-      visible=excluded.visible,updated_at=clock_timestamp()`, [scope.institution, scope.account, input.sport, input.position, input.visible]);
-    await audit(client, scope, scope.institution, input.visible ? "sport.profile_shared" : "sport.profile_private");
-  });
-}
-
-export type SportProfile = { student_id: string; name: string; sport: string; position: string; visible: boolean };
-export async function sportProfiles(scope: Scope) {
-  return (await db.query<SportProfile>(`SELECT p.student_id,u.name,p.sport,p.position,p.visible
-    FROM sport_player_profile p JOIN "user" u ON u.id=p.student_id
-    WHERE p.institution_id=$1 AND (p.visible OR ($2=p.student_id AND $3='student'))
-      AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=p.institution_id AND m.account_id=p.student_id AND m.role='student' AND m.ended_at IS NULL)
-      AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)
-    ORDER BY u.name,p.student_id`, [scope.institution, scope.account, scope.role])).rows;
-}
+// SP-002: player-controlled profiles live in sport-profiles.ts (audience, position and verified results are the player's choice).
+export { saveSportProfile, sportProfiles, type SportProfile } from "./sport-profiles";
 
 export function publishSportDate(scope: Scope, raw: unknown) {
   const input = z.object({ tournament: z.uuid(), title: text(120), day: z.iso.date() }).parse(raw);
