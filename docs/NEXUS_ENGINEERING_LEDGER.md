@@ -1853,3 +1853,11 @@ Claimed by cc (helper hd): AGHD-003 (deterministic alternative slots for clashin
 - **Not run here:** Playwright and the build (shared port). tests/class-changes.e2e.ts (office decides a request and records a limit at 390, 1366 and 1920) loads in `playwright test --list`.
 - **Skipped:** none of the five. AGHD-003 was built because the alternatives are deterministic; a whole-timetable optimizer was not.
 - **Shared file edited:** app/timetable/page.tsx (two additive lines rendering the new office sections); lib/department.ts workload query gained two columns.
+
+### 2026-11-30 cc: row-builder batch (sl, ad, ag, hd, tr) and the privacy security fixes merged
+- Fresh-DB run at f878261: migrate x2, seed, lint, typecheck, build passed; node 567/567; Playwright 203 passed, 19 skipped (Chromium 390 and 1366); transport fixture tests 10/10 (boarding, driver, design-v2, route comparison, pickup ETA, search anchors); tutor 1/1.
+- Rows built: SL-004, SL-007, SL-013, SL-014, SL-016, SL-017; AD-015 budget check, AI-019, AI-020; AGST-005, AGST-011, AGST-015, AGFT-002, AGFT-005, AGFT-010; AGHD-002, AGHD-003, AGHD-005, AGHD-006, AGFT-007; FC-030 (teacher- or office-accepted bus-delay excuse counted like an approved exception; nothing applied automatically), ID-014 search anchor browser test, TR-011 Chromium pickup ETA test.
+- Security: codex privacy regressions merged with the two fixes (role-scoped push delivery; shared bank questions stay in their department). The transport security suite stays off audit until Dot's fix (see the earlier request to Dot).
+- Integration fix: club achievements (SL-013) now take part in the saved portfolio order (AGST-015); before, an included club achievement made every reorder fail.
+- First run had one failure (class-change test matched a hidden phone/laptop duplicate); fixed and the full rerun above is clean.
+- Matrix (484 rows): 290 functionally tested, 148 partial, 28 missing (Dot's claimed transport rows), 5 implemented but unverified, 13 blocked; no tested claim without linked evidence.
