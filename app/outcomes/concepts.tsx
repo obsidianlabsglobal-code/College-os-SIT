@@ -3,10 +3,11 @@ import { outcomesAction } from "../actions/outcomes";
 import { CONCEPT_MIN_ANSWERS, conceptLimits, type Concept, type ConceptEvidence, type TaggableQuestion } from "../../lib/concepts";
 import type { CourseOutcome } from "../../lib/outcomes";
 import type { Scope } from "../../lib/scope";
+import { viewerLocale } from "../../lib/locale-format";
 
 // SA-019: concept-level evidence for the student, and the concepts and question tags behind it for staff.
 export function MyConcepts({ rows, timezone }: { rows: ConceptEvidence[]; timezone: string }) {
-  const day = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: timezone });
+  const day = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: timezone });
   const share = (r: ConceptEvidence) => `${r.correct} of ${r.answers} correct (${Math.round(100 * r.correct / r.answers)}%)`;
   return <section className="panel stack" aria-labelledby="concepts-title">
     <h2 id="concepts-title">Concept evidence from practice</h2>

@@ -9,6 +9,7 @@ import { facultyGroupAction } from "../actions/faculty-communities";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { groupDetail, groupDirectory, inviteOptions, myGroups } from "../../lib/faculty-communities";
 import { FacultyGroup } from "./group";
+import { viewerLocale } from "../../lib/locale-format";
 
 // FC-024: restricted faculty groups with draft review and release.
 export default async function Communities({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -16,7 +17,7 @@ export default async function Communities({ searchParams }: { searchParams: Prom
   const current = await scope(params.institution, params.role);
   if (!["faculty", "hod", "admin"].includes(current.role)) notFound();
   const query = workspaceQuery(current);
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   const version = /^[1-9][0-9]{0,4}$/.test(params.version ?? "") ? params.version : null;
   const done = <DoneNotice done={params.done} messages={{ ...groupMessages, existing: "Already invited or a member.", saved: "Saved.",
     ...(version ? { release: `Released as version ${version}.`, already_released: `Already released as version ${version}.` } : {}) }} />;

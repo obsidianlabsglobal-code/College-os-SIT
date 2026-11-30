@@ -8,6 +8,7 @@ import { policyVersions, publishedPolicies, type SchemeRule } from "../../lib/po
 import { institutionCatalog } from "../../lib/institution";
 import { officeChannels, officeDirectory } from "../../lib/office-directory";
 import { studentLifeAction } from "../actions/student-life";
+import { viewerLocale } from "../../lib/locale-format";
 
 const schemeText = (rules: SchemeRule[]) => rules.map(r => ` · ${r.scheme} ${r.threshold}%`).join("");
 const channelLabel: Record<(typeof officeChannels)[number], string> = { counter: "At the counter", phone: "By phone", email: "By email", request: "Through a NEXUS request" };
@@ -19,7 +20,7 @@ export default async function Policies({ searchParams }: { searchParams: Promise
   const [published, versions, catalog, offices] = await Promise.all([publishedPolicies(current), policyVersions(current),
     current.role === "admin" ? institutionCatalog(current) : null, officeDirectory(current)]);
   const query = workspaceQuery(current);
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   const drafts = versions.filter(v => v.state === "draft");
   return <Chrome user={user} current={current} section="/policies">
     <PageHeader title="Policies and services" parent={{ href: `/?${query}`, label: "Workspace" }}

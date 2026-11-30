@@ -3,13 +3,14 @@ import { Chrome } from "../../chrome";
 import { ActionForm } from "../../forms";
 import { productionAction } from "../../actions/productions";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
+import { localeDateFormat } from "../../../lib/locale-format";
 import { productionsView, type Part, type Production, type Request } from "../../../lib/cultural-productions";
 
 // SL-003: upcoming cultural productions with rehearsals and parts; club officers record them and decide requests.
 const kindLabel: Record<Part["kind"], string> = { cast: "Cast", crew: "Crew" };
 const stateLabel: Record<Request["state"], string> = { requested: "Waiting for the club", accepted: "Accepted", declined: "Declined" };
-const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
-const time = new Intl.DateTimeFormat("en-IN", { timeStyle: "short", timeZone: "Asia/Kolkata" });
+const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+const time = localeDateFormat({ timeStyle: "short", timeZone: "Asia/Kolkata" });
 const left = (p: Part) => Math.max(0, p.places - p.taken);
 const mine = (p: Part) => p.my_state ? `${stateLabel[p.my_state]}${p.my_reason ? ` · ${p.my_reason}` : ""}` : left(p) ? "Not asked" : "Full";
 

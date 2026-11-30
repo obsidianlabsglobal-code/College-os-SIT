@@ -6,9 +6,10 @@ import { ActionForm } from "../../forms";
 import { suggestionAction } from "../../actions/learning-tools";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { learningSuggestions, suggestionSource, type Suggestion } from "../../../lib/learning-recommendations";
+import { localeDateFormat } from "../../../lib/locale-format";
 
 const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
-const date = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+const date = localeDateFormat({ dateStyle: "medium", timeZone: "Asia/Kolkata" });
 
 // PL-012: suggestions with their reasons; the student corrects the inputs behind them.
 export default async function SuggestionsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

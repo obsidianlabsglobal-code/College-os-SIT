@@ -5,6 +5,7 @@ import { ActionForm } from "../../forms";
 import { decideJoinAction } from "../../actions/onboarding";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { sectionRequests } from "../../../lib/student-admission";
+import { viewerLocale } from "../../../lib/locale-format";
 
 export default async function StudentApprovals({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
@@ -12,7 +13,7 @@ export default async function StudentApprovals({ searchParams }: { searchParams:
   if (current.role !== "faculty") notFound();
   const requests = await sectionRequests(current);
   const pending = requests.filter(r => r.state === "pending");
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   return <Chrome user={user} current={current} section="/approvals/students">
     <PageHeader title="Student approvals" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }}
       context="Students who asked to join the sections you teach or mentor. Check each name and USN against your class list before approving." />

@@ -73,12 +73,12 @@ test("a student submits a letter the office decides, sets larger text, and finds
     await page.goto(at("student", "/settings"));
     await expect(page.locator(".app-shell")).not.toHaveAttribute("data-text", "large");
     await page.getByLabel("Larger text").check();
-    await page.getByLabel("Cases and requests").check();
     await page.getByRole("button", { name: "Save preferences" }).click();
     await expect(page.getByRole("status")).toHaveText("Preferences saved.");
     await page.reload();
     await expect(page.locator(".app-shell")).toHaveAttribute("data-text", "large");
-    await expect(page.getByLabel("Cases and requests")).toBeChecked();
+    // Notification mutes moved to the Notifications page (SL-011); tests/notification-delivery.e2e.ts checks them there.
+    await expect(page.getByRole("link", { name: "Notifications and delivery history" })).toBeVisible();
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe("18px");
     await page.screenshot({ path: testInfo.outputPath("settings-large-text.png"), fullPage: true });
   } finally {

@@ -364,3 +364,6 @@ summary.touch { min-height: 44px; padding-block: .6rem; cursor: pointer; }
   .queue-detail-list { display: grid; max-height: calc(100vh - 8rem); overflow-y: auto; }
   .queue-detail-back { display: none; }
 }
+/* SL-011: notification choices and delivery history keep 44 px targets and wrap long titles on phones. */
+.notification-choices label { min-height: 44px; }
+.delivery-history a { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }

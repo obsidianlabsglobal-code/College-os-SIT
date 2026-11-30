@@ -9,6 +9,7 @@ import { Chrome, roleLabels, transportBuilt } from "./chrome";
 import Link from "next/link";
 import { myJoinRequests, recentlyApproved } from "../lib/student-admission";
 import { mySuspensions } from "../lib/lifecycle";
+import { viewerLocale } from "../lib/locale-format";
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string }> }) {
   const user = await account();
@@ -34,7 +35,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
 
   if (!current) {
     const [requests, held] = await Promise.all([myJoinRequests(user), mySuspensions(user.id)]);
-    const day = (iso: string) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+    const day = (iso: string) => new Intl.DateTimeFormat(viewerLocale(), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
     return <Chrome user={user} current={null}>
       <section className="panel stack" aria-labelledby="no-workspace">
         <h1 id="no-workspace">No workspace yet</h1>

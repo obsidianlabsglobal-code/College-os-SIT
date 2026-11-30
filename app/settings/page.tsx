@@ -2,26 +2,27 @@ import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { planningAction } from "../actions/planning";
-import { account, scope, workspaceQuery } from "../../lib/scope";
+import { account, scope, workspaceQuery, workspaces } from "../../lib/scope";
 import { preferences } from "../../lib/preferences";
-import { roleKinds } from "../../lib/automation";
+import { readProfile } from "../../lib/student-life";
+import { formatLocales, formats, localeLabels } from "../../lib/locale-format";
+import Link from "next/link";
 import { pushPublicKey } from "../../lib/push";
 import { PushToggle } from "../experience/push-toggle";
 import { signOutEverywhere } from "../actions/session";
 
-const kindLabel: Record<string, string> = { assignment: "New assignments", reminder: "Due-date reminders", result: "Published results", class: "Class changes",
-  correction: "Attendance corrections", case: "Cases and requests", attendance: "Attendance to record", request: "Service requests", followup: "Request follow-ups", escalation: "Escalations", sport: "Team selection decisions",
-  partnership: "Agreement renewals", meeting: "Meetings moved by the organizer" };
-
 export default async function Settings({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
-  const saved = await preferences(current);
+  const [saved, profile, places] = await Promise.all([preferences(current), current.role === "student" ? readProfile(current, current.account) : null, workspaces(user.id)]);
+  const timezone = places.find(w => w.id === current.institution && w.role === current.role)?.timezone ?? "UTC";
+  // A fixed moment and amount, so each choice shows how it looks.
+  const example = (locale: string) => { const f = formats(locale, timezone); return `${f.dateTime(new Date("2026-11-30T10:15:00Z"))} · ${f.number(123456.5)}`; };
   return <Chrome user={user} current={current} section="/settings">
     <PageHeader title="Settings" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }}
       context="Your own choices for this institution. They change what you see, never what others can do." />
     <section className="panel stack" aria-labelledby="settings-title">
-      <h2 id="settings-title">Display, discovery and notifications</h2>
+      <h2 id="settings-title">Display, format and discovery</h2>
       <ActionForm action={planningAction} context={current} operation="preferences-save" label="Save preferences">
         <fieldset><legend>Display</legend>
           <label><input type="checkbox" name="large_text" defaultChecked={saved.large_text} /> Larger text</label>
@@ -31,12 +32,21 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <label><input type="checkbox" name="discoverable" defaultChecked={saved.discoverable} /> Show my name to classmates in study groups</label>
         </fieldset>}
         {current.role !== "student" && <input type="hidden" name="discoverable" value={saved.discoverable ? "on" : ""} />}
-        <fieldset><legend>Mute in-app notifications</legend>
-          {roleKinds[current.role].map(kind => <label key={kind}><input type="checkbox" name="muted" value={kind} defaultChecked={saved.muted_kinds.includes(kind)} /> {kindLabel[kind] ?? kind}</label>)}
-        </fieldset>
+        <label>Date and number format
+          <select name="locale" defaultValue={saved.locale} aria-describedby="locale-hint">
+            {formatLocales.map(l => <option key={l} value={l}>{localeLabels[l]}: {example(l)}</option>)}
+          </select></label>
+        <p id="locale-hint" className="meta">Changes how dates, times and numbers are written for you. Words on screen stay in English.</p>
       </ActionForm>
-      <p className="meta">Muted notifications are hidden from your inbox; the records themselves are unchanged. Email and text messages are not sent by NEXUS yet.</p>
+      <p><Link className="button secondary" href={`/notifications?${workspaceQuery(current)}`}>Notifications and delivery history</Link></p>
     </section>
+    {current.role === "student" && <section className="panel stack" aria-labelledby="interests-title">
+      <h2 id="interests-title">Interests</h2>
+      <p className="meta">Saved on your profile. Suggestions for projects, mentors and openings use them; who can read them follows your profile visibility.</p>
+      <ActionForm action={planningAction} context={current} operation="interests-save" label="Save interests">
+        <label>Your interests<input name="interests" maxLength={300} defaultValue={profile?.interests ?? ""} placeholder="For example: robotics, embedded systems, debating" /></label>
+      </ActionForm>
+    </section>}
     <section className="panel stack" aria-labelledby="devices-title">
       <h2 id="devices-title">Shared or lost phone</h2>
       <p className="meta">Sessions end by themselves after 3 days. If you signed in on a shared or lost phone, end every session now; you will sign in again with an email code.</p>

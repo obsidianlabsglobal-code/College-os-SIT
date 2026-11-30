@@ -11,6 +11,7 @@ import { scholarshipAction } from "../../actions/scholarships";
 import { approvalKindLabel, approvalRules, delegatedQueue, ruleOptions } from "../../../lib/approval-rules";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { pendingNameCorrections } from "../../../lib/student-records";
+import { viewerLocale } from "../../../lib/locale-format";
 
 const decisionLabel: Record<string, string> = { approved: "Approved", rejected: "Rejected", returned: "Returned for changes", awarded: "Awarded",
   declined: "Declined", authorized: "Authorized" };
@@ -28,7 +29,7 @@ export default async function DelegatedApprovals({ searchParams }: { searchParam
   if (!["principal", "hod", "faculty", "admin"].includes(current.role)) notFound();
   const [rules, options, queue, names] = await Promise.all([approvalRules(current), ruleOptions(current), delegatedQueue(current), pendingNameCorrections(current)]);
   const query = workspaceQuery(current);
-  const day = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+  const day = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   const lent = rules.filter(r => !r.mine), received = rules.filter(r => r.mine);
   const status = (r: typeof rules[number]) => r.active ? `active until ${day.format(r.expires_at)}` : r.revoked_at ? "revoked" : r.expires_at < new Date() ? "expired" : "stopped";
   return <Chrome user={user} current={current} section="/policies">

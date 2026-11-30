@@ -3,11 +3,12 @@ import { classChangeAction } from "../actions/class-changes";
 import type { ClassChangeRequest, DutyChangeRequest } from "../../lib/class-change-requests";
 import type { TeachingLimit } from "../../lib/teaching-limits";
 import type { Scope } from "../../lib/scope";
+import { viewerLocale } from "../../lib/locale-format";
 
 const status = { pending: "Waiting for the office", approved: "Approved, class moved", rejected: "Not approved" } as const;
 const dutyStatus = { pending: "Waiting for the exam cell", approved: "Approved, duty changed", rejected: "Not approved" } as const;
-const wall = (value: string) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(`${value}:00Z`));
-const clock = (value: string) => new Intl.DateTimeFormat("en-IN", { timeStyle: "short", timeZone: "UTC" }).format(new Date(`${value}:00Z`));
+const wall = (value: string) => new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(`${value}:00Z`));
+const clock = (value: string) => new Intl.DateTimeFormat(viewerLocale(), { timeStyle: "short", timeZone: "UTC" }).format(new Date(`${value}:00Z`));
 const span = (start: string | null, end: string | null) => start && end ? `${wall(start)} to ${clock(end)}` : null;
 // What the teacher asked for, in plain words: a new time, a new room or both.
 const asked = (r: ClassChangeRequest) => [span(r.requested_start, r.requested_end), r.requested_room && `room ${r.requested_room}`].filter(Boolean).join(" in ")
@@ -16,7 +17,7 @@ const dutyAsked = (r: DutyChangeRequest) => r.kind === "swap" ? `Swap with ${r.s
 
 // AGFT-007: the office decides teachers' class-change requests; a teacher sees their own. Nothing moves until approval.
 export function ClassChanges({ requests, current, timezone }: { requests: ClassChangeRequest[]; current: Scope; timezone: string }) {
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
   const office = current.role === "admin";
   const decide = (r: ClassChangeRequest) => office && r.state === "pending" && <ActionForm action={classChangeAction} context={current} operation="class-change" label="Record decision">
     <input type="hidden" name="request" value={r.id} />
@@ -49,7 +50,7 @@ export function ClassChanges({ requests, current, timezone }: { requests: ClassC
 
 // AGFT-007: the exam cell decides invigilators' swap or reschedule requests; a teacher sees their own. Nothing changes until approval.
 export function DutyChanges({ requests, current, timezone, office }: { requests: DutyChangeRequest[]; current: Scope; timezone: string; office: boolean }) {
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
   const decide = (r: DutyChangeRequest) => office && r.state === "pending" && <ActionForm action={classChangeAction} context={current} operation="duty-change" label="Record duty decision">
     <input type="hidden" name="request" value={r.id} />
     <label>Decision<select name="decision" required defaultValue=""><option value="" disabled>Choose</option>

@@ -6,8 +6,9 @@ import { ActionForm } from "../forms";
 import { exceptionAction } from "../actions/attendance-exceptions";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { attendanceExceptions, exceptionKinds } from "../../lib/attendance-exceptions";
+import { localeDateFormat } from "../../lib/locale-format";
 
-const day = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+const day = localeDateFormat({ dateStyle: "medium", timeZone: "Asia/Kolkata" });
 const shown = (iso: string) => day.format(new Date(`${iso}T00:00:00+05:30`));
 const stateLabel = { requested: "Awaiting the HOD", approved: "Approved", declined: "Declined" } as const;
 

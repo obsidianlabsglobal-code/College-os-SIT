@@ -22,6 +22,7 @@ import { DoneNotice } from "../done-notice";
 import { consentStatus } from "../../lib/consent";
 import { consentRequiredAction } from "../actions/onboarding";
 import Link from "next/link";
+import { viewerLocale } from "../../lib/locale-format";
 
 type Option = { id: string; name: string };
 
@@ -40,7 +41,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
     delegations(current), delegateOptions(current), departmentSwitches(current), consentStatus(current), institutionProfile(current), scheduledEnds(current), labOptions(current),
   ]);
   const [retirements, suspended] = await Promise.all([catalogRetirements(current), suspensions(current)]);
-  const day = (iso: string) => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+  const day = (iso: string) => new Intl.DateTimeFormat(viewerLocale(), { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
   const suspendedNow = new Set(suspended.filter(s => !s.lifted_at).map(s => s.account_id));
   return <Chrome user={user} current={current} section="/admin">
     <PageHeader title="Academic setup" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }} />

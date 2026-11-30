@@ -335,10 +335,19 @@ export const roleKinds: Record<Scope["role"], string[]> = {
 
 /** Inbox read model. Access is re-checked at read time, so a revoked roster, grant or withdrawn record hides the item. */
 export async function notifications(current: Scope) {
-  return (await db.query<{ id: string; kind: string; entity_id: string; title: string; created_at: Date; read_at: Date | null }>(
-    `SELECT n.id,n.kind,n.entity_id,n.title,n.created_at,n.read_at FROM notification n
+  return (await notificationRows(current, false, 20)).map(row => ({ id: row.id, kind: row.kind, entity_id: row.entity_id, title: row.title, created_at: row.created_at, read_at: row.read_at }));
+}
+
+/** SL-011: the member's own in-app delivery history under the same access checks, muted kinds included and marked. */
+export const inAppHistory = (current: Scope, limit = 50) => notificationRows(current, true, limit);
+
+async function notificationRows(current: Scope, includeMuted: boolean, limit: number) {
+  return (await db.query<{ id: string; kind: string; entity_id: string; title: string; created_at: Date; read_at: Date | null; muted: boolean }>(
+    `SELECT n.id,n.kind,n.entity_id,n.title,n.created_at,n.read_at,
+       EXISTS (SELECT 1 FROM account_preference p WHERE p.institution_id=n.institution_id AND p.account_id=n.recipient_id AND n.kind = ANY(p.muted_kinds)) AS muted
+     FROM notification n
      WHERE n.institution_id=$1 AND n.recipient_id=$2 AND n.kind = ANY($4)
-       AND NOT EXISTS (SELECT 1 FROM account_preference p WHERE p.institution_id=n.institution_id AND p.account_id=n.recipient_id AND n.kind = ANY(p.muted_kinds))
+       AND ($5 OR NOT EXISTS (SELECT 1 FROM account_preference p WHERE p.institution_id=n.institution_id AND p.account_id=n.recipient_id AND n.kind = ANY(p.muted_kinds)))
        AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=n.institution_id AND m.account_id=n.recipient_id AND m.role=$3 AND m.ended_at IS NULL)
        AND CASE
          WHEN n.kind IN ('assignment','reminder','result') THEN EXISTS (
@@ -369,8 +378,8 @@ export async function notifications(current: Scope) {
            SELECT 1 FROM partnership_agreement a WHERE a.institution_id=n.institution_id AND a.id=n.entity_id AND a.state='approved')
          ELSE EXISTS (SELECT 1 FROM service_request q WHERE q.institution_id=n.institution_id AND q.id=n.entity_id)
        END
-     ORDER BY n.created_at DESC LIMIT 20`,
-    [current.institution, current.account, current.role, roleKinds[current.role]],
+     ORDER BY n.created_at DESC LIMIT $6`,
+    [current.institution, current.account, current.role, roleKinds[current.role], includeMuted, limit],
   )).rows;
 }
 

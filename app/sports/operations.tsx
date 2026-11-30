@@ -4,8 +4,9 @@ import { draftSportPlan, type Fixture, type Team } from "../../lib/sports";
 import { eligibleResultShares, sportOperations, sportSharedResults } from "../../lib/sports-operations";
 import type { Scope } from "../../lib/scope";
 import styles from "./sports.module.css";
+import { localeDateFormat } from "../../lib/locale-format";
 
-const when = new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"});
+const when = localeDateFormat({dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"});
 const labels: Record<string,string> = { requested:"Awaiting a decision", approved:"Approved",declined:"Declined",issued:"Checked out",returned:"Returned" };
 
 export async function SportsOperations({ current, teams, fixtures }: { current: Scope; teams: Team[]; fixtures: Fixture[] }) {

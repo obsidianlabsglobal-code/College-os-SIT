@@ -8,6 +8,7 @@ import { hasDuty } from "../../lib/delegation";
 import { ActionForm } from "../forms";
 import { planningAction } from "../actions/planning";
 import { offerings } from "../../lib/assignments";
+import { viewerLocale } from "../../lib/locale-format";
 
 const kindLabel = { deadline: "Deadline", class: "Class", event: "Campus event", exam: "Examination", institution: "Institution" } as const;
 const stateLabel: Record<string, string> = { cancelled: "Cancelled", conducted: "Attendance recorded", completed: "Completed", term: "Term dates", holiday: "Holiday" };
@@ -22,15 +23,17 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
   const selection = parseCalendarFilter(params, today.slice(0, 7));
   if (!selection) notFound();
   const [items, courses, dates] = await Promise.all([calendar(current, selection), offerings(current), manages ? calendarEntries(current) : []]);
+  // SL-010: scope() recorded the viewer's saved format for this request.
+  const locale = viewerLocale();
   const query = workspaceQuery(current);
   const day = new Intl.DateTimeFormat("sv-SE", { timeZone: timezone, dateStyle: "short" });
-  const dayLabel = new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: timezone });
-  const time = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: timezone });
+  const dayLabel = new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short", timeZone: timezone });
+  const time = new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit", timeZone: timezone });
   const [year, month] = selection.month.split("-").map(Number);
   const shift = (n: number) => { const d = new Date(Date.UTC(year, month - 1 + n, 1)); return d.toISOString().slice(0, 7); };
   const link = (m: string) => `/calendar?${new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(query)), month: m,
     ...(selection.offering ? { offering: selection.offering } : {}), ...(selection.kind ? { kind: selection.kind } : {}) })}`;
-  const title = new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(year, month - 1, 1)));
+  const title = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(year, month - 1, 1)));
   const href = (item: (typeof items)[number]) => item.kind === "deadline" ? `/assignments/${item.id}?${query}`
       : item.kind === "exam" ? `/exams?${query}`
     : item.kind === "class" ? `/timetable?${query}&day=${day.format(item.at)}&view=day&session=${item.id}#class-details` : null;

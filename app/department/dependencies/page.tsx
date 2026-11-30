@@ -6,12 +6,13 @@ import { Chrome } from "../../chrome";
 import { WorkflowError } from "../../../lib/assignments";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { departmentDependencies, dependencyLabels, type DependencyLink } from "../../../lib/department-dependencies";
+import { localeDateFormat } from "../../../lib/locale-format";
 
 // DH-026: where the department's requests wait on other offices, and where other people's requests wait on the
 // department, from the records' own timestamps. Counts and times only; a link shows where time passed, not why.
 const duration = (hours: number | null) => hours === null ? "—" : hours < 48 ? `${Math.round(hours * 10) / 10} h` : `${Math.round(hours / 24)} days`;
 const units: Record<string, string> = { "Your department": "your department", Office: "the office", Principal: "the principal" };
-const since = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+const since = localeDateFormat({ dateStyle: "medium", timeZone: "Asia/Kolkata" });
 
 function Links({ rows, label, empty }: { rows: DependencyLink[]; label: string; empty: string }) {
   if (!rows.length) return <p>{empty}</p>;

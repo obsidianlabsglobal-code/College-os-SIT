@@ -13,6 +13,7 @@ import { specializationFor } from "../../lib/sport-specialization";
 import styles from "./sports.module.css";
 import { departmentReviews } from "../../lib/sport-oversight";
 import Link from "next/link";
+import { viewerLocale } from "../../lib/locale-format";
 
 const levelLabel: Record<string, string> = { intramural: "Intramural", interdepartmental: "Interdepartmental", intercollege: "Intercollege" };
 const venueLabel: Record<string, string> = { field: "Playing field", court: "Sports court", track: "Running track" };
@@ -30,8 +31,8 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
   ]);
   const reviews = await departmentReviews(current, [...fixtures.map(f => f.id), ...teams.flatMap(t => t.training.map(x => x.id))]);
   const reviewText = (id: string) => (reviews.get(id) ?? []).map(r => `${r.department}: ${r.decision === "concern" ? `concern · ${r.reason}` : "reviewed"}`).join(" · ");
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
-  const timeOnly = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+  const timeOnly = new Intl.DateTimeFormat(viewerLocale(), { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
   const admin = current.role === "admin";
   const coached = teams.filter(t => t.coach_id === current.account);
   const internal = teams.filter(t => !t.external);
@@ -43,7 +44,7 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
   const myProfile = student ? profiles.find(p => p.student_id === current.account) : undefined;
   const specialization = specializationFor(current, profiles, teams);
   const achievements = portfolio.filter(p => p.source === "participation");
-  const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" });
+  const dateFormat = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "UTC" });
   return <Chrome user={user} current={current} section="/sports">
     <PageHeader title="Sports" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }}
       context="Teams, trials, fixtures and standings. Standings count completed results only; who played is verified by the match official." />

@@ -8,6 +8,7 @@ import { caseKinds, coordinatorRole, evidenceKinds, caseStaff, cases, caseSummar
 import { assessmentHistory } from "../../lib/assignments";
 import { selectedItem } from "../../lib/queue-detail";
 import { Representatives } from "./representatives";
+import { viewerLocale } from "../../lib/locale-format";
 
 // OP-016: plain-language names for the recorded steps on a repair or safety report.
 const stepLabel: Record<string, string> = { "case.opened": "Reported", "case.assigned": "Owner assigned", "case.started": "Work started", "case.noted": "Note added",
@@ -37,7 +38,7 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
     caseStaff(current, kind), supportStudents(current), studentDepartments(current), integrityPolicy(current), assessmentHistory(current),
     kind === "safety" ? responsePolicy(current) : null]);
   const query = workspaceQuery(current);
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   const coordinator = current.role === coordinatorRole(kind);
   const canOpen = kind === "letter" ? false : kind === "facility" || kind === "safety" || kind === "transport_incident" || kind === "lost_and_found" ? current.role !== "principal" : kind === "support" ? (current.role === "hod" || current.role === "faculty") && students.length > 0
     : current.role === "student" && (kind !== "integrity" || !!policy) && (kind !== "department" || departments.length > 0);

@@ -5,6 +5,7 @@ import { noticeBuildings, notices, noticeTargets } from "../../lib/connected";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { connected } from "../actions/connected";
+import { viewerLocale } from "../../lib/locale-format";
 
 export default async function Notices({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string; filter?: string }> }) {
   const [selection,user] = await Promise.all([searchParams,account()]);
@@ -26,7 +27,7 @@ export default async function Notices({ searchParams }: { searchParams: Promise<
         {!records.length && <p>No notices match this view.</p>}
         {records.map(record => <article className="stack" id={`notice-${record.id}`} key={record.id}>
           <div><h2>{record.title}</h2>{record.kind === "operational" && <span className="tag">Maintenance or closure</span>}<p className="meta">{record.expires_on ? `Until ${record.expires_on} · ` : ""}{record.author} · {record.audience} · {record.published_at
-            ? new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(record.published_at) : "Draft"}</p></div>
+            ? new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(record.published_at) : "Draft"}</p></div>
           <p className="prose-text">{record.body}</p>
           {!record.published_at && <ActionForm action={connected} context={current} label="Publish notice" operation="publish-notice" secondary>
             <input type="hidden" name="id" value={record.id} />

@@ -6,9 +6,10 @@ import { ActionForm } from "../../forms";
 import { recoveryAction } from "../../actions/learning-tools";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { myRecoveries, RECOVERY_LINE, recoveryGaps } from "../../../lib/learning-recovery";
+import { localeDateFormat } from "../../../lib/locale-format";
 
 const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
-const date = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+const date = localeDateFormat({ dateStyle: "medium", timeZone: "Asia/Kolkata" });
 const stateLabel = { practising: "Practising", reassessing: "Ready to reassess", completed: "Completed", stopped: "Stopped" } as const;
 const sourceLabel = { assessment: "published marks", quiz: "practice quizzes" } as const;
 
