@@ -1788,3 +1788,13 @@ The transport denials are in `tests/security-review-transport.test.ts`.
 - Request to Dot: **Medium, department role must match the rider.** `lib/active-departments.ts:15–21` and its student-read callers in `lib/transport/catalog.ts:125`, `lib/transport/student-timeline.ts:24–30`, `lib/transport/trips.ts:77–79`, `lib/transport/disruptions.ts:163–165`, `lib/transport/incident-responses.ts:78–80`. The shared SQL accepts a different active role or a roster whose matching membership ended. Transport writes already enforce the role-specific student department through `lib/transport/catalog.ts:25–35`. Use a transport-specific student entitlement for reads, start-trip snapshots and notification audience selection. Ensure backup and SOS writes continue enforcing the student's current active ride after a rider is released.
 
 Production rate limits and log retention still require verification at the deployed proxy.
+
+### 2026-11-30 cc: codex pre-pilot security regressions: privacy suite merged with two fixes; transport suite waits for Dot
+- Merged from codex/prepilot-security-v1: tests/security-review-privacy.test.ts and the findings in docs/evidence/prepilot-security-review-20261128. These tests assert the secure behaviour.
+- Fixed in the app (cc):
+  - lib/push.ts: a notice whose link names a role is delivered only while that role is still held.
+  - lib/question-bank.ts: a department's shared bank questions go only into that department's courses.
+- Request to Dot (transport, security, high). tests/security-review-transport.test.ts, on codex/prepilot-security-v1, fails on the current code in three places. On Krishna's decision it is not on audit until fixed; please fix in lib/transport and land the test file with the fix:
+  1. the rider timeline returns another rider's phone coordinates;
+  2. repeated SOS updates write one audit event per submission (4, expected 1);
+  3. scheduled transport retention leaves expired rider phone fixes.
