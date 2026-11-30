@@ -85,3 +85,41 @@ for (const width of [390, 1366]) test(`a transport search opens the exact publis
     try { await clearTransportFixture(owner, [code], [], gate); } finally { await owner.end(); }
   }
 });
+
+// covers: ID-014
+for (const width of [390, 1366]) test(`a transport search opens the exact published route and stop anchors at ${width}px`, async ({ page }, testInfo) => {
+  test.skip(process.env.NEXUS_TRANSPORT_LOCAL_TEST !== "1", "Explicit fictional transport browser fixture.");
+  const owner = new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL });
+  const tag = randomUUID().slice(0, 6).toUpperCase(), code = `R${tag}`, title = `Fictional Lakeside ${tag}`, stopLabel = `Fictional Hillview ${tag}`;
+  const gate = await grantFakeTransportOffice(owner);
+  try {
+    const office = { institution: f.institution, role: "transport" as const, account: gate.account };
+    const route = await changeTransportCatalog(office, { operation: "create-route", code, title, direction: "inbound" });
+    await changeTransportCatalog(office, { operation: "publish-stops", route, expected: 0,
+      stops: [{ label: stopLabel, lat: 12.27, lon: 76.62, offset: 0 }, { label: "Fictional North Gate", lat: 12.28, lon: 76.63, offset: 12 }] });
+    const { rows: [first] } = await owner.query<{ stop_id: string }>("SELECT stop_id FROM transport_route_stop WHERE institution_id=$1 AND route_id=$2 AND label=$3", [f.institution, route, stopLabel]);
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 768 });
+    await page.setExtraHTTPHeaders({ "x-forwarded-for": `198.18.${Math.floor(Math.random() * 250) + 1}.${Math.floor(Math.random() * 250) + 1}` });
+    await page.goto("/login");
+    await page.getByLabel("Email").fill(demoEmail("student"));
+    await page.getByLabel("Password").fill(demoPassword);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+    for (const [kind, name, anchor] of [["Bus route", title, `route-${route}`], ["Bus stop", stopLabel, `stop-${route}-${first.stop_id}`]] as const) {
+      await page.goto(`/search?institution=${f.institution}&role=student&q=${encodeURIComponent(name)}`, { waitUntil: "networkidle" });
+      const hit = page.getByRole("region", { name: kind, exact: true }).getByRole("link", { name, exact: true });
+      await expect(hit).toHaveAttribute("href", new RegExp(`/transport\\?.*#${anchor}$`));
+      await hit.click();
+      await expect(page).toHaveURL(new RegExp(`/transport\\?.*#${anchor}$`));
+      const destination = page.locator(":target");
+      await expect(destination).toHaveAttribute("id", anchor);
+      await expect(destination).toContainText(name);
+      await expect(destination).toBeVisible();
+      await expect(destination).toBeInViewport();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await page.screenshot({ path: testInfo.outputPath(`transport-search-${kind === "Bus route" ? "route" : "stop"}-${width}.png`), fullPage: true });
+    }
+  } finally {
+    try { await clearTransportFixture(owner, [code], [], gate); } finally { await owner.end(); }
+  }
+});
