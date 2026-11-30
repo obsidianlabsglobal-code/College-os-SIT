@@ -17,13 +17,16 @@ const fail = (error: unknown, fallback = "Check the required fields."): ActionSt
   return { error: "Could not confirm the change. Refresh to check the current record." };
 };
 
+/** ID-012: where the list came from and who in the college authorized it, as typed on the form. */
+const sourceFields = (form: FormData) => ({ system: String(form.get("source_system") ?? ""), authorizedBy: String(form.get("authorized_by") ?? "") });
+
 /** ID-012: preview a teacher CSV (a file or pasted text); nothing but the preview is stored. */
 export async function previewImportAction(_state: ActionState, form: FormData): Promise<ActionState> {
   const current = await scope(form.get("institution"), form.get("role"));
   const file = form.get("file");
   const text = file instanceof File && file.size ? await file.text() : String(form.get("csv") ?? "");
   let id: string;
-  try { id = (await previewTeacherImport(current, text)).id; } catch (error) { return fail(error, "The file could not be read as CSV."); }
+  try { id = (await previewTeacherImport(current, text, sourceFields(form))).id; } catch (error) { return fail(error, "The file could not be read as CSV."); }
   redirect(`/admin/roster-import?${workspaceQuery(current)}&import=${id}`);
 }
 
@@ -77,7 +80,7 @@ export async function previewStudentImportAction(_state: ActionState, form: Form
   const file = form.get("file");
   const text = file instanceof File && file.size ? await file.text() : String(form.get("csv") ?? "");
   let id: string;
-  try { id = (await previewStudentImport(current, text, form.get("mode"))).id; } catch (error) { return fail(error, "The file could not be read as CSV."); }
+  try { id = (await previewStudentImport(current, text, form.get("mode"), sourceFields(form))).id; } catch (error) { return fail(error, "The file could not be read as CSV."); }
   redirect(`/admin/roster-import?${workspaceQuery(current)}&students=${id}`);
 }
 

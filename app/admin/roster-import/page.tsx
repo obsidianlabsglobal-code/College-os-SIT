@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "../../page-header";
 import { Chrome } from "../../chrome";
@@ -17,16 +18,20 @@ export default async function RosterImport({ searchParams }: { searchParams: Pro
   return <Chrome user={user} current={current} section="/admin">
     <PageHeader title="Import teachers and students" parent={{ href: `/admin?${workspaceQuery(current)}`, label: "Academic setup" }}
       context="Upload the college's sheets as CSV. You see every row checked first; nothing is added until you confirm." />
+    <p><Link href={`/admin/reconcile?${workspaceQuery(current)}`}>Compare an outside student list with NEXUS</Link></p>
     <section className="panel stack" aria-labelledby="upload-title">
       <h2 id="upload-title">Teachers</h2>
       <p className="meta">First line: <code>{TEACHER_COLUMNS.join(",")}</code>. Write classes as <code>Course / Section</code> separated by <code>;</code>, and mentor sections as names separated by <code>;</code>. Only switched-on departments are accepted.</p>
       <ActionForm action={previewImportAction} context={current} label="Check the sheet">
+        <label>Where the teacher list came from<input name="source_system" required minLength={2} maxLength={120} placeholder="For example: College staff register" /></label>
+        <label>Teacher list authorized by (name and post)<input name="authorized_by" required minLength={2} maxLength={120} placeholder="For example: A. Kumar, Registrar" /></label>
         <label>CSV file<input type="file" name="file" accept=".csv,text/csv" /></label>
         <label>Or paste the CSV<textarea name="csv" rows={6} /></label>
       </ActionForm>
     </section>
     {saved && <section className="panel stack" aria-labelledby="preview-title">
       <h2 id="preview-title">{saved.state === "applied" ? "Imported" : errors ? `${errors} of ${saved.rows.length} rows need fixing` : `${saved.rows.length} rows ready`}</h2>
+      <p className="meta">{saved.source_system ? `From ${saved.source_system} · authorized by ${saved.authorized_by}` : "Source not recorded (checked before sources were required)."}</p>
       <div className="table-scroll" role="region" aria-label="Checked rows" tabIndex={0}><table className="standings">
         <thead><tr><th scope="col">Line</th><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Department</th><th scope="col">Classes</th><th scope="col">Mentor of</th><th scope="col">Check</th></tr></thead>
         <tbody>{saved.rows.map(r => <tr key={r.line}><td>{r.line}</td><th scope="row">{r.name}</th><td>{r.email}</td><td>{r.department}</td>
@@ -43,12 +48,15 @@ export default async function RosterImport({ searchParams }: { searchParams: Pro
       <ActionForm action={previewStudentImportAction} context={current} label="Check the student sheet">
         <label>How students are added<select name="mode" defaultValue="pending"><option value="pending">Section teachers approve each student</option>
           <option value="approved">Admit now on the office’s authority</option></select></label>
+        <label>Where the student list came from<input name="source_system" required minLength={2} maxLength={120} placeholder="For example: VTU student list" /></label>
+        <label>Student list authorized by (name and post)<input name="authorized_by" required minLength={2} maxLength={120} placeholder="For example: A. Kumar, Registrar" /></label>
         <label>Student CSV file<input type="file" name="file" accept=".csv,text/csv" /></label>
         <label>Or paste the student CSV<textarea name="csv" rows={6} /></label>
       </ActionForm>
     </section>
     {students && <section className="panel stack" aria-labelledby="student-preview">
       <h2 id="student-preview">{students.state === "applied" ? "Students imported" : studentErrors ? `${studentErrors} of ${students.rows.length} student rows need fixing` : `${students.rows.length} student rows ready`}</h2>
+      <p className="meta">{students.source_system ? `From ${students.source_system} · authorized by ${students.authorized_by}` : "Source not recorded (checked before sources were required)."}</p>
       <p className="meta">{students.mode === "pending" ? "These become sign-up requests for their section teachers." : "These students are admitted on the office’s authority."}</p>
       <div className="table-scroll" role="region" aria-label="Checked student rows" tabIndex={0}><table className="standings">
         <thead><tr><th scope="col">Line</th><th scope="col">Name</th><th scope="col">Email</th><th scope="col">USN</th><th scope="col">Section</th><th scope="col">Check</th></tr></thead>

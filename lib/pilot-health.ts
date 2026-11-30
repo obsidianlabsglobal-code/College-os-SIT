@@ -1,6 +1,7 @@
 import { db } from "./db";
 import { NOTICE } from "./consent";
 import type { Scope } from "./scope";
+import { adoptionAreas } from "./adoption";
 
 // Office view of how the pilot is going: who is waiting, who has not accepted the notice, who cannot sign in, and how
 // many phones get bus alerts. Failed sign-ins are shown only for emails that belong to this college's members or requests.
@@ -10,7 +11,7 @@ export async function pilotHealth(scope: Scope) {
   const admin = `EXISTS (SELECT 1 FROM membership a WHERE a.institution_id=$1 AND a.account_id=$2 AND a.role='admin' AND a.ended_at IS NULL)`;
   const ours = `(SELECT lower(u.email) FROM "user" u WHERE u.id IN (SELECT account_id FROM membership WHERE institution_id=$1
       UNION SELECT account_id FROM signup_request WHERE institution_id=$1))`;
-  const [people, pending, consent, failures, phones, departments, setup] = await Promise.all([
+  const [people, pending, consent, failures, phones, departments, setup, adoption] = await Promise.all([
     db.query<{ role: string; n: number }>(`SELECT m.role,count(DISTINCT m.account_id)::int AS n FROM membership m WHERE m.institution_id=$1 AND m.ended_at IS NULL AND ${admin}
       GROUP BY m.role ORDER BY m.role`, params),
     db.query<{ section: string; waiting: number; oldest_hours: number }>(`SELECT s.name AS section,count(*)::int AS waiting,
@@ -43,8 +44,20 @@ export async function pilotHealth(scope: Scope) {
           WHERE p.institution_id=$1 AND p.kind='attendance') AS attendance,
         (SELECT consent_required FROM institution WHERE id=$1) AS privacy
       WHERE ${admin}`, params),
+    // ID-013: adoption progress. Areas with a decision in force, how many of those its owner confirmed, current staff,
+    // current staff who attended at least one training session, and help requests still waiting for an answer.
+    db.query<{ decided: number; confirmed: number; staff: number; trained: number; waiting: number }>(`WITH current AS (
+        SELECT DISTINCT ON (area) area,confirmed_at FROM adoption_decision WHERE institution_id=$1 ORDER BY area,version DESC),
+      staff AS (SELECT DISTINCT account_id FROM membership WHERE institution_id=$1 AND role IN ('faculty','hod','principal','admin') AND ended_at IS NULL)
+      SELECT (SELECT count(*)::int FROM current) AS decided,(SELECT count(*)::int FROM current WHERE confirmed_at IS NOT NULL) AS confirmed,
+        (SELECT count(*)::int FROM staff) AS staff,
+        (SELECT count(DISTINCT t.member_id)::int FROM training_invitation t JOIN staff ON staff.account_id=t.member_id
+          WHERE t.institution_id=$1 AND t.attendance='attended') AS trained,
+        (SELECT count(*)::int FROM staff_support_request WHERE institution_id=$1 AND answer IS NULL) AS waiting
+      WHERE ${admin}`, params),
   ]);
   if (!consent.rows[0]) return null;
   return { people: people.rows, pending: pending.rows, consent: consent.rows[0], failures: failures.rows, phones: phones.rows[0], departments: departments.rows,
-    setup: setup.rows[0] as Record<"college" | "departments" | "teachers" | "courses" | "students" | "timetable" | "attendance" | "privacy", boolean> };
+    setup: setup.rows[0] as Record<"college" | "departments" | "teachers" | "courses" | "students" | "timetable" | "attendance" | "privacy", boolean>,
+    adoption: { areas: adoptionAreas.length, ...adoption.rows[0] } };
 }

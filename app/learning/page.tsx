@@ -53,6 +53,7 @@ export default async function MyLearning({ searchParams }: { searchParams: Promi
     <section className="panel stack" aria-labelledby="plan-title">
       <h2 id="plan-title">Study plan</h2>
       <p className="meta">Plan study time for the next two weeks. Only you see it; change it whenever you like.</p>
+      <p><a href={`/learning/plan.ics?${query}`} download>Download to your calendar</a> <span className="meta">· a calendar file of your plan for your phone or laptop calendar; download it again after changes</span></p>
       {data.plan.length ? [...new Set(data.plan.map(b => b.day))].map(day => <div key={day} className="stack">
         <h3>{dayName.format(new Date(`${day}T00:00:00+05:30`))}</h3>
         <ul className="items">{data.plan.filter(b => b.day === day).map(b => <li key={b.id} className="row spread">
@@ -98,6 +99,27 @@ export default async function MyLearning({ searchParams }: { searchParams: Promi
           </div>
         </details>
       </article></li>)}</ul>}
+      {decks.length > 0 && <details><summary>Edit your decks</summary>
+        {decks.map(deck => <div key={deck} className="stack">
+          <h3>{deck}</h3>
+          <details><summary>Rename {deck}</summary>
+            <ActionForm action={learningAction} context={current} operation="deck-rename" label={`Rename deck ${deck}`}>
+              {hidden("deck", deck)}<label>New deck name<input name="name" required maxLength={60} defaultValue={deck} /></label>
+            </ActionForm>
+          </details>
+          <ul className="items">{data.cards.filter(c => c.deck === deck).map(c => <li key={c.id} className="stack">
+            <details><summary>Edit card: {c.front}</summary>
+              <ActionForm action={learningAction} context={current} operation="card-edit" label={`Save card: ${c.front}`}>
+                {hidden("card", c.id)}
+                <label>Deck<input name="deck" required maxLength={60} defaultValue={c.deck} list="learning-decks" /></label>
+                <label>Front<textarea name="front" required maxLength={300} defaultValue={c.front} /></label>
+                <label>Back<textarea name="back" required maxLength={600} defaultValue={c.back} /></label>
+              </ActionForm>
+              <ActionForm action={learningAction} context={current} operation="card-remove" label={`Remove card: ${c.front}`} secondary>{hidden("card", c.id)}</ActionForm>
+            </details>
+          </li>)}</ul>
+        </div>)}
+      </details>}
       <details><summary>Add a card</summary>
         <ActionForm action={learningAction} context={current} operation="card-add" label="Add card">
           <label>Deck<input name="deck" required maxLength={60} list="learning-decks" /></label>

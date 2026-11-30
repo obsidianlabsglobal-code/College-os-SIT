@@ -39,6 +39,8 @@ test("the office imports a teacher, a new student joins by email code, the teach
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
     await page.goto(at("admin", "/admin/roster-import"));
+    await page.getByLabel("Where the teacher list came from").fill("College staff register");
+    await page.getByLabel("Teacher list authorized by (name and post)").fill("Fictional Principal");
     await page.getByLabel("Or paste the CSV").fill(`name,email,phone,department,teaches,mentor_of\nAnita Rao ${tag},${teacherEmail},+91 98450 00002,Electronics and Communication Engineering,Introduction to Programming / Section B,Section B`);
     await page.getByRole("button", { name: "Check the sheet" }).click();
     await expect(page.getByRole("heading", { name: "1 rows ready" })).toBeVisible();

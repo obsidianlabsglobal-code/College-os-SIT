@@ -47,6 +47,16 @@ test("key points are checked by whole-phrase matching, ignoring case, punctuatio
   assert.deepEqual(checkAnswer("It needs a base case.", [{ point: 1, phrases: ["base case"] }, { point: 2, phrases: ["returns directly"] }]), { covered: [1], missed: [2] });
 });
 
+test("a negated phrase does not count as covering a key point", () => {
+  for (const answer of ["It does not need a base case.", "It doesn't need a base case.", "There is no base case.", "It works without a base case.",
+    "It never reaches a base case.", "It can’t have a base case.", "You cannot use a base case."])
+    assert.ok(!covers(words(answer), "base case"), answer);
+  assert.ok(covers(words("Not every function recurses, but this one needs a base case."), "base case"), "a negation far before the phrase does not count");
+  assert.ok(covers(words("It needs a base case, not a loop."), "base case"), "a negation after the phrase does not count");
+  assert.deepEqual(checkAnswer("It isn't a base case problem; it returns directly.", [{ point: 1, phrases: ["base case"] }, { point: 2, phrases: ["returns directly"] }]),
+    { covered: [2], missed: [1] });
+});
+
 test("a teacher writes guided questions; a student answers step by step and sees the reasoning gaps", async () => {
   const riya = as("faculty", "faculty"), asha = as("student", "student"), neel = as("outsider", "student");
   for (const who of [asha, as("replacement", "faculty"), as("admin", "admin"), as("faculty", "faculty", fixtures.otherInstitution)])
