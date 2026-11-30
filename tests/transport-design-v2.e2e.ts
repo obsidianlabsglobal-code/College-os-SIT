@@ -229,6 +229,27 @@ test("My Bus shows on-time, delayed and breakdown states at phone and laptop wid
       await expect(bus.getByLabel("Vehicle capacity")).toContainText("(corrected). Not a live count.");
       await expect(bus.getByLabel("Vehicle capacity")).not.toContainText(correction.reason);
     }
+    // covers: TR-017: after all-clear, fresh staff counts allow an estimate; an expired count does not.
+    await changeDisruption(office,{operation:"publish-disruption",incident,expected:2,stage:"all_clear",
+      clock:"actual",when:new Date().toISOString(),action:"resume"});
+    await page.clock.install();
+    await page.reload();
+    for (const width of [390,1366]) {
+      await page.setViewportSize({width,height:width===390?844:768});
+      const seats=bus.getByLabel("Vehicle capacity");
+      await expect(seats).toContainText("Estimated spare seats: 36");
+      await seats.scrollIntoViewIfNeeded();
+      await page.screenshot({path:info.outputPath(`my-bus-seat-estimate-${width}.png`),scale:"css",style:"nextjs-portal { visibility: hidden !important; }"});
+    }
+    // The browser stays online, but the poll never returns; the old estimate must still expire.
+    await page.route("**/api/transport/timeline?*",()=>{});
+    await page.clock.fastForward(121_000);
+    await expect(bus.getByLabel("Vehicle capacity")).toContainText("Available seats are unknown.");
+    await page.unroute("**/api/transport/timeline?*");
+    await owner.query("UPDATE transport_occupancy SET observed_at=clock_timestamp()-interval '3 minutes' WHERE institution_id=$1 AND trip_id=$2",[f.institution,trip]);
+    await page.reload();
+    await expect(bus.getByLabel("Vehicle capacity")).toContainText("Available seats are unknown.");
+    await expect(bus.getByLabel("Vehicle capacity")).not.toContainText("Estimated spare seats");
     const missing={operation:"report-lost-item",trip,category:"bag",details:"Fictional navy bag with a square badge"};
     const foundEntry={operation:"record-found-item",trip,category:"bag",details:"Private inventory reference tag F17"};
     await expect(changeLostItem(student,foundEntry)).rejects.toThrow();

@@ -3,6 +3,7 @@ import {useRouter} from "next/navigation";
 import {BackupSignal} from "./backup";
 import {transportMapLayout} from "../../lib/transport/map-layout";
 import {useEffect,useRef,useState} from "react";
+import {SeatAvailability} from "./seat-availability";
 import {riderPresentation} from "../../lib/transport/rider-presentation";
 import styles from "./timeline.module.css";
 import type {StudentTimeline} from "../../lib/transport/student-timeline";
@@ -141,7 +142,8 @@ export function BusTimeline({initial,institution,tiles,backupOpted}:{initial:Stu
         {data.occupancy&&<p className={styles.muted}>{data.occupancy.count} riders in the last staff count at <time dateTime={data.occupancy.at}>{time(data.occupancy.at)} IST</time>{data.occupancy.corrected?" (corrected)":""}. Not a live count.</p>}
         <p className={styles.muted}>{data.boardedAt
           ? <>{data.boarded} boarding check-ins as of <time dateTime={data.boardedAt}>{time(data.boardedAt)} IST</time>. This is not a live passenger count.</>
-          : "No boarding check-ins yet."} Available seats are unknown.</p>
+          : "No boarding check-ins yet."}</p>
+        <SeatAvailability data={data} unavailable={offline||status==="breakdown"}/>
       </div>
       <nav className={styles.viewControls} aria-label="Route view">
         <button type="button" className="button secondary" onClick={()=>stopsHeading.current?.focus()}>Stops</button>
