@@ -1,0 +1,458 @@
+Rehearsing 390px on fresh fictional database nexus_demo_proof_1796062586417_390
+Applied 000_auth.sql
+Applied 001_core.sql
+Applied 002_app_grants.sql
+Applied 003_membership_lock.sql
+Applied 004_release_roles.sql
+Applied 005_connected_workflows.sql
+Applied 006_auth_rate_limit.sql
+Applied 007_clubverse.sql
+Applied 008_clubverse_integrity.sql
+Applied 009_aura_tasks.sql
+Applied 010_resource_booking.sql
+Applied 011_academic_sessions.sql
+Applied 011_aura_runtime.sql
+Applied 012_attendance_planning.sql
+Applied 013_aura_tutor_usage.sql
+Applied 014_opportunity_directory.sql
+Applied 015_student_admission.sql
+Applied 016_automation.sql
+Applied 016_fee_review_rehearsal.sql
+Applied 017_campus_change_brief.sql
+Applied 018_automation_hardening.sql
+Applied 019_request_assignment.sql
+Applied 020_attendance_correction.sql
+Applied 021_course_delivery_and_mentoring.sql
+Applied 022_digest_and_cases.sql
+Applied 023_exams_and_improvement.sql
+Applied 024_allocation_and_teams.sql
+Applied 025_policies_cases_questions.sql
+Applied 026_development_research_catalog.sql
+Applied 027_calendar_entries_catalog.sql
+Applied 028_delegation_certificates_groups.sql
+Applied 029_meetings_portfolio_representation.sql
+Applied 030_letters_preferences_support.sql
+Applied 031_sports.sql
+Applied 032_careers.sql
+Applied 033_campus_operations.sql
+Applied 034_outcomes.sql
+Applied 035_sport_selection_notify.sql
+Applied 036_transport_roles_departments.sql
+Applied 037_push_subscriptions.sql
+Applied 055_transport_catalog.sql
+Applied 056_transport_trips.sql
+Applied 057_transport_telemetry.sql
+Applied 058_transport_pickup_alerts.sql
+Applied 059_transport_disruptions.sql
+Applied 060_transport_feedback.sql
+Applied 061_transport_boarding.sql
+Applied 062_transport_opt_in_backup.sql
+Applied 063_transport_sos.sql
+Applied 064_transport_office_oversight.sql
+Applied 065_transport_incident_responses.sql
+Applied 066_transport_update_warnings.sql
+Applied 067_transport_maintenance.sql
+Applied 068_transport_scheduled_maintenance.sql
+Applied 069_transport_driver_workspace.sql
+Applied 070_pilot_access.sql
+Applied 071_signup_without_bus_stop.sql
+Applied 072_student_import.sql
+Applied 073_sign_in_failures.sql
+Applied 074_rubrics.sql
+Applied 075_student_records.sql
+Applied 076_event_waitlist_feedback.sql
+Applied 077_club_notices.sql
+Applied 078_operational_notices.sql
+Applied 079_club_tasks.sql
+Applied 080_safety_incidents.sql
+Applied 081_department_clubs.sql
+Applied 082_universal_search.sql
+Applied 083_personal_learning.sql
+Applied 084_practice_quizzes.sql
+Applied 085_study_plan.sql
+Applied 086_attendance_exception.sql
+Applied 087_team_announcement_notify.sql
+Applied 090_mentor_discovery.sql
+Applied 091_research_openings.sql
+Applied 092_research_teams.sql
+Applied 093_goal_linked_revision.sql
+Applied 095_career_skill_targets.sql
+Applied 096_learning_credentials.sql
+Applied 097_research_opening_room.sql
+Applied 098_research_team_invitations.sql
+Applied 099_verified_course_discovery.sql
+Applied 100_dev_mailbox_retention.sql
+Applied 101_institution_profile.sql
+Applied 102_retention.sql
+Applied 103_scheduled_offboarding.sql
+Applied 104_exam_registration.sql
+Applied 105_development_plan.sql
+Applied 106_attendance_scheme_rules.sql
+Applied 107_question_outcomes.sql
+Applied 108_lab_batches.sql
+Applied 109_research_calls.sql
+Applied 110_case_confirmation_response.sql
+Applied 111_building_notices.sql
+Applied 112_improvement_milestones.sql
+Applied 113_equipment_maintenance.sql
+Applied 114_accreditation_evidence.sql
+Applied 115_partnerships.sql
+Applied 116_scholarships.sql
+Applied 117_procurement.sql
+Applied 118_library_holds.sql
+Applied 119_equipment_moves.sql
+Applied 120_catalog_retirement.sql
+Applied 121_sport_travel.sql
+Applied 122_booking_endorsement.sql
+Applied 123_worker_schedules.sql
+Applied 124_aura_task_retry.sql
+Applied 125_course_discussions.sql
+Applied 126_aura_version_pins.sql
+Applied 128_training_nominations.sql
+Applied 129_outcome_corrective_actions.sql
+Applied 130_transport_stop_events.sql
+Applied 131_transport_passes.sql
+Applied 132_transport_occupancy.sql
+Applied 133_transport_lost_items.sql
+Applied 134_confirm_transport_replacement.sql
+Applied 135_transport_eta_evidence.sql
+Applied 136_bus_delay_attendance.sql
+Applied 137_transport_safety_and_crew.sql
+Applied 140_listings_terms.sql
+Applied 141_private_resume_draft.sql
+Applied 142_application_materials.sql
+Applied 143_lab_induction.sql
+Applied 160_clubverse_catalog.sql
+Applied 161_clubverse_activity_types.sql
+Applied 162_clubverse_event_operations.sql
+Applied 163_clubverse_governance.sql
+Applied 164_clubverse_finance_equipment.sql
+Applied 165_clubverse_projects.sql
+Applied 166_clubverse_records_affiliations.sql
+Applied 170_sports_participation.sql
+Applied 171_sports_brackets_venues.sql
+Applied 172_sports_operations.sql
+Applied 173_sports_result_sharing.sql
+Applied 180_aura_catalog.sql
+Applied 181_aura_agent_saved_message.sql
+Applied 190_cie_components.sql
+Applied 191_concept_evidence.sql
+Applied 192_cohort_indicators.sql
+Applied 193_resource_use.sql
+Applied 194_improvement_plans.sql
+Applied 195_accreditation_criteria.sql
+Applied 196_partnership_documents_renewals.sql
+Applied 197_budgets.sql
+Applied 198_case_evidence.sql
+Applied 199_equipment_requests.sql
+Applied 200_innovation_lab.sql
+Applied 201_skill_passport.sql
+Applied 202_publication_library.sql
+Applied 203_faculty_collaboration.sql
+Applied 204_faculty_groups.sql
+Applied 205_faculty_group_releases.sql
+Applied 210_department_labs.sql
+Applied 210_industry_challenges.sql
+Applied 211_alumni_collaboration.sql
+Applied 212_department_club_coordination.sql
+Applied 212_industry_collaboration.sql
+Applied 213_sport_department_review.sql
+Applied 214_startup_ideas.sql
+Applied 215_account_suspension.sql
+Applied 215_incubation.sql
+Applied 216_ip_disclosure.sql
+Applied 216_retention_settings.sql
+Applied 218_research_outputs.sql
+Applied 219_experiment_log.sql
+Applied 220_research_contributions.sql
+Applied 221_grant_applications.sql
+Applied 222_concept_maps.sql
+Applied 223_knowledge_hub.sql
+Applied 224_learning_recommendations.sql
+Applied 225_learning_recovery.sql
+Applied 226_course_tutor.sql
+Applied 227_guided_questions.sql
+Applied 228_credential_verification.sql
+Applied 230_fee_reconciliation.sql
+Applied 231_finance_invoices.sql
+Applied 232_placement_employers.sql
+Applied 233_invoice_purchase_link.sql
+Applied 234_library_and_lab_duties.sql
+Applied 235_approval_rules.sql
+Applied 236_name_corrections.sql
+Applied 237_aura_spend_reconciliation.sql
+Applied 238_aura_evaluation.sql
+Applied 239_approval_rules_finance.sql
+Applied 260_equipment_lifecycle.sql
+Applied 261_room_allocation.sql
+Applied 262_service_desks.sql
+Applied 263_record_history_index.sql
+Applied 280_aura_run_evaluation.sql
+Applied 290_volunteering.sql
+Applied 300_office_directory.sql
+Applied 301_portfolio_club_achievements.sql
+Applied 302_mentorship_requests.sql
+Applied 303_student_representatives.sql
+Applied 304_community_discussions.sql
+Applied 310_procurement_budget_check.sql
+Applied 311_aura_request_retry.sql
+Applied 312_aura_ask_run.sql
+Applied 320_course_credits.sql
+Applied 321_portfolio_order.sql
+Applied 322_question_difficulty.sql
+Applied 323_quiz_question_topic.sql
+Applied 324_research_references.sql
+Applied 330_teaching_hour_limit.sql
+Applied 331_class_change_request.sql
+Applied 340_bus_delay_decision.sql
+Applied 440_class_change_proposals.sql
+Applied 460_transport_backup_retention.sql
+Applied 560_procurement_order.sql
+Applied 570_cultural_productions.sql
+Applied 574_preference_locale.sql
+Applied 575_notification_channels.sql
+Applied 577_offering_seats.sql
+Applied 579_faculty_commitment_changes.sql
+Applied 580_import_reconciliation.sql
+Applied 581_adoption_assessment.sql
+Applied 582_staff_training.sql
+Applied 583_flashcard_revise.sql
+Applied 600_class_change_single_queue.sql
+Fictional demo accounts and course rosters are ready.
+Demo data ready for <alias>@nexus.example.invalid accounts.
+Fictional EEE transport staged: 4 routes, 20 timed stops, 4 vehicles, 3 driver records and 10 rider choices. Live tracking off.
+[WebServer] (node:3353) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+[WebServer] (node:3365) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+
+Running 19 tests using 1 worker
+
+(node:3464) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/19] tests/demo/dec2.rehearsal.ts:37:3 › Dec 2 fictional campus day › 0. The bus (headline). Transport office starts the simulated Cedar line trip and publishes one fictional position;
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[2/19] tests/demo/dec2.rehearsal.ts:65:3 › Dec 2 fictional campus day › 0b. Assigned driver enrolls the phone and opens the active fictional bus
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[3/19] tests/demo/dec2.rehearsal.ts:98:3 › Dec 2 fictional campus day › 1. Student morning
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[4/19] tests/demo/dec2.rehearsal.ts:111:3 › Dec 2 fictional campus day › 1b. Ask AURA
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[5/19] tests/demo/dec2.rehearsal.ts:128:3 › Dec 2 fictional campus day › 1c. Search
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[6/19] tests/demo/dec2.rehearsal.ts:139:3 › Dec 2 fictional campus day › 2. Submit work
+[WebServer] (node:4523) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] (node:4560) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] (node:4607) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+[7/19] tests/demo/dec2.rehearsal.ts:160:3 › Dec 2 fictional campus day › 3. Attendance correction
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[8/19] tests/demo/dec2.rehearsal.ts:175:3 › Dec 2 fictional campus day › 3b. Student tries a private attendance scenario
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[9/19] tests/demo/dec2.rehearsal.ts:185:3 › Dec 2 fictional campus day › 4. Campus life
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[10/19] tests/demo/dec2.rehearsal.ts:220:3 › Dec 2 fictional campus day › 5. Teacher grades and publishes Lab 2
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] (node:5234) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] (node:5397) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+[WebServer] (node:5435) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+[11/19] tests/demo/dec2.rehearsal.ts:247:3 › Dec 2 fictional campus day › 6. Teacher decides the correction and the trial, and tags Lab 2 with CO1
+[WebServer] (node:5465) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Uncaught Error: Internal Next.js error: Router action dispatched before initialization.
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[12/19] tests/demo/dec2.rehearsal.ts:270:3 › Dec 2 fictional campus day › 7. HOD approves CO2 and reads attainment
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[13/19] tests/demo/dec2.rehearsal.ts:287:3 › Dec 2 fictional campus day › 8. Student sees the results
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+  1) tests/demo/dec2.rehearsal.ts:287:3 › Dec 2 fictional campus day › 8. Student sees the results ─
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('link', { name: 'You were selected for ECE XI', exact: true })
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('link', { name: 'You were selected for ECE XI', exact: true }) with timeout 5000ms
+      - waiting for getByRole('link', { name: 'You were selected for ECE XI', exact: true })
+
+
+      292 |     await expect(page.getByRole("link", { name: "Result published: Lab 2 · Sorting algorithms", exact: true })).toBeVisible();
+      293 |     await expect(page.getByRole("link", { name: /Attendance correction accepted:/ })).toBeVisible();
+    > 294 |     await expect(page.getByRole("link", { name: "You were selected for ECE XI", exact: true })).toBeVisible();
+          |                                                                                                 ^
+      295 |     await page.goto(at("student", "/assignments/d0000000-0000-4000-8000-000000000021"));
+      296 |     await expect(page.getByText("Correct merge step; explain the stability property.", { exact: true })).toBeVisible();
+      297 |     await page.goto(at("student", "/sports"));
+        at /workspace/demo-proof/tests/demo/dec2.rehearsal.ts:294:97
+
+    Error Context: test-results/demo-proof-1796062586417-390/browser/dec2.rehearsal.ts-Dec-2-fi-c6a06--8-Student-sees-the-results/error-context.md
+
+    Error Context: test-results/demo-proof-1796062586417-390/browser/dec2.rehearsal.ts-Dec-2-fi-c6a06--8-Student-sees-the-results/error-context.md
+
+
+[14/19] tests/demo/dec2.rehearsal.ts:312:3 › Dec 2 fictional campus day › 9. Office queue
+[15/19] tests/demo/dec2.rehearsal.ts:327:3 › Dec 2 fictional campus day › 10. Certificate and public verification
+[16/19] tests/demo/dec2.rehearsal.ts:344:3 › Dec 2 fictional campus day › 11. Placement outcome
+[17/19] tests/demo/dec2.rehearsal.ts:360:3 › Dec 2 fictional campus day › 12. Lab booking approval
+[18/19] tests/demo/dec2.rehearsal.ts:372:3 › Dec 2 fictional campus day › 13. Principal
+[19/19] tests/demo/dec2.rehearsal.ts:393:3 › Dec 2 fictional campus day › 14. Isolation
+  1 failed
+    tests/demo/dec2.rehearsal.ts:287:3 › Dec 2 fictional campus day › 8. Student sees the results ──
+  6 did not run
+  12 passed (2.6m)
+/workspace/demo-proof/scripts/rehearse-demo.ts:31
+  if (status !== 0) throw Error(`Demo command failed with exit ${status}: ${args.join(" ")}`);
+                          ^
+
+Error: Demo command failed with exit 1: node_modules/@playwright/test/cli.js test --config playwright.demo.config.ts --reporter line,json --output /workspace/demo-proof/test-results/demo-proof-1796062586417-390/browser
+    at command (/workspace/demo-proof/scripts/rehearse-demo.ts:31:27)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async <anonymous> (/workspace/demo-proof/scripts/rehearse-demo.ts:53:7)
+
+Node.js v24.22.3

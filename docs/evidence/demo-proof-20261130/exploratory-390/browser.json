@@ -1,0 +1,1102 @@
+{
+  "config": {
+    "argv": [
+      "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/bin/node",
+      "/workspace/demo-proof/node_modules/@playwright/test/cli.js",
+      "test",
+      "--config",
+      "playwright.demo.config.ts",
+      "--reporter",
+      "line,json",
+      "--output",
+      "/workspace/demo-proof/test-results/demo-proof-1796062586417-390/browser"
+    ],
+    "configFile": "/workspace/demo-proof/playwright.demo.config.ts",
+    "rootDir": "/workspace/demo-proof/tests/demo",
+    "failOnFlakyTests": false,
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": null,
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": null,
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 1
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/workspace/demo-proof/test-results/demo-proof-1796062586417-390/browser",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "id": "",
+        "name": "",
+        "testDir": "/workspace/demo-proof/tests/demo",
+        "testIgnore": [],
+        "testMatch": [
+          "*.rehearsal.ts"
+        ],
+        "timeout": 120000
+      }
+    ],
+    "filteredProjects": [
+      {
+        "grep": {},
+        "grepInvert": null,
+        "outputDir": "/workspace/demo-proof/test-results/demo-proof-1796062586417-390/browser",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 1
+        },
+        "name": "",
+        "testDir": "/workspace/demo-proof/tests/demo",
+        "snapshotDir": "/workspace/demo-proof/tests/demo",
+        "testIgnore": [],
+        "testMatch": "*.rehearsal.ts",
+        "timeout": 120000,
+        "use": {
+          "baseURL": "http://127.0.0.1:3042",
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "serviceWorkers": "block",
+          "launchOptions": {
+            "executablePath": "/usr/bin/chromium"
+          }
+        },
+        "dependencies": [],
+        "ignoreSnapshots": false,
+        "__projectId": ""
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "line"
+      ],
+      [
+        "json"
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "default",
+    "updateSourceMethod": "patch",
+    "version": "1.65.1",
+    "workers": 1,
+    "webServer": {
+      "command": "npm run dev -- --webpack --hostname 127.0.0.1 --port 3042",
+      "url": "http://127.0.0.1:3042/api/health",
+      "reuseExistingServer": false,
+      "timeout": 120000
+    }
+  },
+  "suites": [
+    {
+      "title": "dec2.rehearsal.ts",
+      "file": "dec2.rehearsal.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "Dec 2 fictional campus day",
+          "file": "dec2.rehearsal.ts",
+          "line": 21,
+          "column": 15,
+          "specs": [
+            {
+              "title": "0. The bus (headline). Transport office starts the simulated Cedar line trip and publishes one fictional position;",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                        "line": 21,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 36244,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-30T18:16:45.212Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                            "line": 21,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "c9de4383bb11c1949ad5-0f50f3124c9c7e023204",
+              "file": "dec2.rehearsal.ts",
+              "line": 37,
+              "column": 3
+            },
+            {
+              "title": "0b. Assigned driver enrolls the phone and opens the active fictional bus",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                        "line": 21,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 15862,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-30T18:17:23.986Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                            "line": 21,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "c9de4383bb11c1949ad5-4097651cf4b47dd405c2",
+              "file": "dec2.rehearsal.ts",
+              "line": 65,
+              "column": 3
+            },
+            {
+              "title": "1. Student morning",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                        "line": 21,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4285,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-30T18:17:39.872Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                            "line": 21,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "c9de4383bb11c1949ad5-7afb653e35ea5663f131",
+              "file": "dec2.rehearsal.ts",
+              "line": 98,
+              "column": 3
+            },
+            {
+              "title": "1b. Ask AURA",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                        "line": 21,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 6131,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-30T18:17:44.191Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                            "line": 21,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "c9de4383bb11c1949ad5-b359729ff42d4c295eb7",
+              "file": "dec2.rehearsal.ts",
+              "line": 111,
+              "column": 3
+            },
+            {
+              "title": "1c. Search",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                        "line": 21,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 5107,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-30T18:17:50.339Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                            "line": 21,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "c9de4383bb11c1949ad5-eeb25094aae430d3185c",
+              "file": "dec2.rehearsal.ts",
+              "line": 128,
+              "column": 3
+            },
+            {
+              "title": "2. Submit work",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                        "line": 21,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 7207,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-30T18:17:55.460Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                            "line": 21,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "c9de4383bb11c1949ad5-df4c24e3cec5c7df0095",
+              "file": "dec2.rehearsal.ts",
+              "line": 139,
+              "column": 3
+            },
+            {
+              "title": "3. Attendance correction",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                        "line": 21,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 5462,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-30T18:18:02.677Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                            "line": 21,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "c9de4383bb11c1949ad5-d6fdb430d53d462c56ca",
+              "file": "dec2.rehearsal.ts",
+              "line": 160,
+              "column": 3
+            },
+            {
+              "title": "3b. Student tries a private attendance scenario",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                        "line": 21,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 1272,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-30T18:18:08.161Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                            "line": 21,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "c9de4383bb11c1949ad5-cac4fb68f2633d4bd684",
+              "file": "dec2.rehearsal.ts",
+              "line": 175,
+              "column": 3
+            },
+            {
+              "title": "4. Campus life",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                        "line": 21,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 19312,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-30T18:18:09.442Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                            "line": 21,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "c9de4383bb11c1949ad5-22c4239034ccd9f2dc00",
+              "file": "dec2.rehearsal.ts",
+              "line": 185,
+              "column": 3
+            },
+            {
+              "title": "5. Teacher grades and publishes Lab 2",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                        "line": 21,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 16075,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-30T18:18:28.768Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                            "line": 21,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "c9de4383bb11c1949ad5-a3f67a033f95f4141f84",
+              "file": "dec2.rehearsal.ts",
+              "line": 220,
+              "column": 3
+            },
+            {
+              "title": "6. Teacher decides the correction and the trial, and tags Lab 2 with CO1",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                        "line": 21,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 12283,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-30T18:18:44.861Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                            "line": 21,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "c9de4383bb11c1949ad5-b49f1848ea79f8f7315a",
+              "file": "dec2.rehearsal.ts",
+              "line": 247,
+              "column": 3
+            },
+            {
+              "title": "7. HOD approves CO2 and reads attainment",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                        "line": 21,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 4250,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-30T18:18:57.195Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                            "line": 21,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "c9de4383bb11c1949ad5-14bf191a3c12fdc4f303",
+              "file": "dec2.rehearsal.ts",
+              "line": 270,
+              "column": 3
+            },
+            {
+              "title": "8. Student sees the results",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                        "line": 21,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 9182,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('link', { name: 'You were selected for ECE XI', exact: true })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByRole('link', { name: 'You were selected for ECE XI', exact: true }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('link', { name: 'You were selected for ECE XI', exact: true })\u001b[22m\n",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('link', { name: 'You were selected for ECE XI', exact: true })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByRole('link', { name: 'You were selected for ECE XI', exact: true }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('link', { name: 'You were selected for ECE XI', exact: true })\u001b[22m\n\n    at /workspace/demo-proof/tests/demo/dec2.rehearsal.ts:294:97",
+                        "location": {
+                          "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                          "column": 97,
+                          "line": 294
+                        },
+                        "snippet": "  292 |     await expect(page.getByRole(\"link\", { name: \"Result published: Lab 2 · Sorting algorithms\", exact: true })).toBeVisible();\n  293 |     await expect(page.getByRole(\"link\", { name: /Attendance correction accepted:/ })).toBeVisible();\n> 294 |     await expect(page.getByRole(\"link\", { name: \"You were selected for ECE XI\", exact: true })).toBeVisible();\n      |                                                                                                 ^\n  295 |     await page.goto(at(\"student\", \"/assignments/d0000000-0000-4000-8000-000000000021\"));\n  296 |     await expect(page.getByText(\"Correct merge step; explain the stability property.\", { exact: true })).toBeVisible();\n  297 |     await page.goto(at(\"student\", \"/sports\"));"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                            "column": 97,
+                            "line": 294
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mlocator\u001b[39m\u001b[2m).\u001b[22mtoBeVisible\u001b[2m(\u001b[22m\u001b[2m)\u001b[22m failed\n\nLocator: getByRole('link', { name: 'You were selected for ECE XI', exact: true })\nExpected: visible\nTimeout: 5000ms\nError: element(s) not found\n\nCall log:\n\u001b[2m  - Expect \"toBeVisible\" getByRole('link', { name: 'You were selected for ECE XI', exact: true }) with timeout 5000ms\u001b[22m\n\u001b[2m  - waiting for getByRole('link', { name: 'You were selected for ECE XI', exact: true })\u001b[22m\n\n\n  292 |     await expect(page.getByRole(\"link\", { name: \"Result published: Lab 2 · Sorting algorithms\", exact: true })).toBeVisible();\n  293 |     await expect(page.getByRole(\"link\", { name: /Attendance correction accepted:/ })).toBeVisible();\n> 294 |     await expect(page.getByRole(\"link\", { name: \"You were selected for ECE XI\", exact: true })).toBeVisible();\n      |                                                                                                 ^\n  295 |     await page.goto(at(\"student\", \"/assignments/d0000000-0000-4000-8000-000000000021\"));\n  296 |     await expect(page.getByText(\"Correct merge step; explain the stability property.\", { exact: true })).toBeVisible();\n  297 |     await page.goto(at(\"student\", \"/sports\"));\n    at /workspace/demo-proof/tests/demo/dec2.rehearsal.ts:294:97"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-30T18:19:01.455Z",
+                      "annotations": [
+                        {
+                          "type": "serial",
+                          "location": {
+                            "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                            "line": 21,
+                            "column": 15
+                          }
+                        }
+                      ],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/workspace/demo-proof/test-results/demo-proof-1796062586417-390/browser/dec2.rehearsal.ts-Dec-2-fi-c6a06--8-Student-sees-the-results/error-context.md"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/workspace/demo-proof/test-results/demo-proof-1796062586417-390/browser/dec2.rehearsal.ts-Dec-2-fi-c6a06--8-Student-sees-the-results/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                        "column": 97,
+                        "line": 294
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "c9de4383bb11c1949ad5-123de759bc35006a495a",
+              "file": "dec2.rehearsal.ts",
+              "line": 287,
+              "column": 3
+            },
+            {
+              "title": "9. Office queue",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                        "line": 21,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-30T18:19:10.809Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "c9de4383bb11c1949ad5-3d81e591495c7e1ad56f",
+              "file": "dec2.rehearsal.ts",
+              "line": 312,
+              "column": 3
+            },
+            {
+              "title": "10. Certificate and public verification",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                        "line": 21,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-30T18:19:10.809Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "c9de4383bb11c1949ad5-585cd873702cbfddb408",
+              "file": "dec2.rehearsal.ts",
+              "line": 327,
+              "column": 3
+            },
+            {
+              "title": "11. Placement outcome",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                        "line": 21,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-30T18:19:10.809Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "c9de4383bb11c1949ad5-4028df1c4d3abb9389f3",
+              "file": "dec2.rehearsal.ts",
+              "line": 344,
+              "column": 3
+            },
+            {
+              "title": "12. Lab booking approval",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                        "line": 21,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-30T18:19:10.809Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "c9de4383bb11c1949ad5-7c100807ca060f682131",
+              "file": "dec2.rehearsal.ts",
+              "line": 360,
+              "column": 3
+            },
+            {
+              "title": "13. Principal",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                        "line": 21,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-30T18:19:10.809Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "c9de4383bb11c1949ad5-8941f3fe81fad76eccd1",
+              "file": "dec2.rehearsal.ts",
+              "line": 372,
+              "column": 3
+            },
+            {
+              "title": "14. Isolation",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 120000,
+                  "annotations": [
+                    {
+                      "type": "serial",
+                      "location": {
+                        "file": "/workspace/demo-proof/tests/demo/dec2.rehearsal.ts",
+                        "line": 21,
+                        "column": 15
+                      }
+                    }
+                  ],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": -1,
+                      "parallelIndex": -1,
+                      "status": "skipped",
+                      "duration": 0,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-11-30T18:19:10.809Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "skipped"
+                }
+              ],
+              "id": "c9de4383bb11c1949ad5-061a20bd38af7a9fceb8",
+              "file": "dec2.rehearsal.ts",
+              "line": 393,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-11-30T18:16:33.076Z",
+    "duration": 157897.442,
+    "expected": 12,
+    "skipped": 6,
+    "unexpected": 1,
+    "flaky": 0
+  }
+}
