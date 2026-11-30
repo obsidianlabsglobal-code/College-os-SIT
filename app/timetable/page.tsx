@@ -22,8 +22,9 @@ import { corrections } from "../../lib/corrections";
 import { attendanceEligibility } from "../../lib/policies";
 import { sectionBatches } from "../../lib/lab-batches";
 import { LabBatches } from "./lab-batches";
-import { ClassChanges, TeachingLimits } from "./class-changes";
-import { classChangeRequests } from "../../lib/class-change-requests";
+import { ClassChanges, DutyChanges, TeachingLimits } from "./class-changes";
+import { classChangeRequests, dutyChangeRequests } from "../../lib/class-change-requests";
+import { hasDuty } from "../../lib/delegation";
 import { teachingLimits } from "../../lib/teaching-limits";
 
 export default async function Timetable({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}) {
@@ -45,9 +46,9 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
     attendanceSummary(current),timetableOptions(current),selectedID.success ? sessionDetail(current,selectedID.data) : null,planningOptions(current),
     corrections(current),
   ]);
-  const [eligibility,busDelays,drafts,batches,changeRequests,limits] = await Promise.all([attendanceEligibility(current),
+  const [eligibility,busDelays,drafts,batches,changeRequests,limits,dutyRequests,examCell] = await Promise.all([attendanceEligibility(current),
     detail ? busDelayReview(current,detail.row.id) : Promise.resolve([]), departmentDrafts(current), sectionBatches(current),
-    classChangeRequests(current), teachingLimits(current)]);
+    classChangeRequests(current), teachingLimits(current), dutyChangeRequests(current), hasDuty(current,"exam_cell")]);
   if (selectedID.success && !detail) notFound();
   const [alternatives,changes] = detail ? await Promise.all([campusChangeAlternatives(current,detail.row.id),upcomingRoomChanges(current,detail.row.id)]) : [[],[]];
   const query = workspaceQuery(current);
@@ -191,6 +192,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
         </li>)}</ul> : <p>No correction requests.</p>}
       </section>}
       {(current.role==="admin" || changeRequests.length>0) && <ClassChanges requests={changeRequests} current={current} timezone={timezone} />}
+      {(examCell || dutyRequests.length>0) && <DutyChanges requests={dutyRequests} current={current} timezone={timezone} office={examCell} />}
       {current.role==="admin" && <TeachingLimits limits={limits} current={current} />}
       {current.role==="admin" && <LabBatches sections={batches} current={current} />}
       {current.role==="admin" && <section className="panel">

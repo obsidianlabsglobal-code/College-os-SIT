@@ -22,6 +22,7 @@ export default async function Meetings({ searchParams }: { searchParams: Promise
       <ActionForm action={planningAction} context={current} operation="meeting-schedule" label="Schedule meeting">
         <label>Title<input name="title" required maxLength={160} /></label>
         <label>Starts ({timezone})<input name="start" type="datetime-local" required /></label>
+        <label>Length<select name="length" defaultValue="60">{[30, 45, 60, 90, 120].map(m => <option key={m} value={m}>{m < 60 ? `${m} minutes` : m === 60 ? "1 hour" : `${m / 60} hours`}</option>)}</select></label>
         <label>Agenda<textarea name="agenda" required maxLength={4000} /></label>
         <fieldset><legend>Participants</legend>{invitees.map(p => <label key={p.id}><input type="checkbox" name="participants" value={p.id} /> {p.name}</label>)}</fieldset>
       </ActionForm>
@@ -29,7 +30,7 @@ export default async function Meetings({ searchParams }: { searchParams: Promise
     <section className="panel stack" aria-labelledby="meetings-title">
       <h2 id="meetings-title">Your meetings</h2>
       {rows.length ? <ul className="items">{rows.map(m => <li key={m.id}><article aria-label={m.title} className="stack">
-        <div className="row spread"><h3>{m.title}</h3><span className="tag">{when.format(m.starts_at)}</span></div>
+        <div className="row spread"><h3>{m.title}</h3><span className="tag">{when.format(m.starts_at)} · {m.duration_minutes} min</span></div>
         <p className="meta">Organizer {m.organizer} · {m.participants.map(p => p.name).join(", ")}</p>
         <p style={{ whiteSpace: "pre-wrap" }}>{m.agenda}</p>
         {m.minutes && <><h4>Minutes</h4><p style={{ whiteSpace: "pre-wrap" }}>{m.minutes}</p></>}

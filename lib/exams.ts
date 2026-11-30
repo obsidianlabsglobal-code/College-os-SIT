@@ -40,6 +40,28 @@ export function draftExam(scope: Scope, raw: unknown) {
   });
 }
 
+// A published or about-to-publish sitting must not clash with a class (room, invigilator or section) or a confirmed booking.
+async function sittingClash(client: PoolClient, institution: string, exam: string) {
+  const { rows: [clash] } = await client.query<{ what: string }>(`SELECT CASE
+        WHEN cs.room_id=e.room_id THEN 'The room has a class at this time.'
+        WHEN cs.faculty_id=e.invigilator_id THEN 'The invigilator teaches a class at this time.'
+        ELSE 'The section has a class at this time.' END AS what
+      FROM exam_sitting e JOIN class_session cs ON cs.institution_id=e.institution_id AND cs.state IN ('published','conducted') AND cs.slot && e.slot
+        AND (cs.room_id=e.room_id OR cs.faculty_id=e.invigilator_id OR cs.section_id=e.section_id)
+      WHERE e.institution_id=$1 AND e.id=$2
+      UNION ALL SELECT 'A confirmed booking holds the room at this time.' FROM exam_sitting e JOIN resource_booking b
+        ON b.institution_id=e.institution_id AND b.resource_id=e.room_id AND b.state='confirmed' AND b.slot && e.slot WHERE e.institution_id=$1 AND e.id=$2
+      LIMIT 1`, [institution, exam]);
+  return clash?.what ?? null;
+}
+// Published sittings are kept apart by database exclusion constraints; name what clashed.
+function overlap(error: unknown) {
+  const constraint = (error as { code?: string; constraint?: string });
+  if (constraint.code !== "23P01") return error;
+  const subject = { exam_section_overlap: "section", exam_room_overlap: "room", exam_invigilator_overlap: "invigilator" }[constraint.constraint ?? ""] ?? "schedule";
+  return new WorkflowError(`The ${subject} already has a published examination at this time.`);
+}
+
 export function publishExam(scope: Scope, raw: unknown) {
   const input = z.object({ exam: z.uuid(), revision: z.number().int().min(1) }).parse(raw);
   return transaction(async client => {
@@ -49,27 +71,51 @@ export function publishExam(scope: Scope, raw: unknown) {
       "SELECT state,revision,lower(slot)>clock_timestamp() AS future FROM exam_sitting WHERE institution_id=$1 AND id=$2 FOR UPDATE", [scope.institution, input.exam]);
     if (!exam || exam.state !== "draft" || !exam.future) throw unavailable();
     if (exam.revision !== input.revision) throw new WorkflowError("This sitting changed. Refresh before publishing.");
-    const { rows: [clash] } = await client.query<{ what: string }>(`SELECT CASE
-        WHEN cs.room_id=e.room_id THEN 'The room has a class at this time.'
-        WHEN cs.faculty_id=e.invigilator_id THEN 'The invigilator teaches a class at this time.'
-        ELSE 'The section has a class at this time.' END AS what
-      FROM exam_sitting e JOIN class_session cs ON cs.institution_id=e.institution_id AND cs.state IN ('published','conducted') AND cs.slot && e.slot
-        AND (cs.room_id=e.room_id OR cs.faculty_id=e.invigilator_id OR cs.section_id=e.section_id)
-      WHERE e.institution_id=$1 AND e.id=$2
-      UNION ALL SELECT 'A confirmed booking holds the room at this time.' FROM exam_sitting e JOIN resource_booking b
-        ON b.institution_id=e.institution_id AND b.resource_id=e.room_id AND b.state='confirmed' AND b.slot && e.slot WHERE e.institution_id=$1 AND e.id=$2
-      LIMIT 1`, [scope.institution, input.exam]);
-    if (clash) throw new WorkflowError(clash.what);
+    const clash = await sittingClash(client, scope.institution, input.exam);
+    if (clash) throw new WorkflowError(clash);
     try {
       await client.query("UPDATE exam_sitting SET state='published',published_at=clock_timestamp(),revision=revision+1 WHERE institution_id=$1 AND id=$2",
         [scope.institution, input.exam]);
     } catch (error) {
-      const constraint = (error as { code?: string; constraint?: string });
-      if (constraint.code !== "23P01") throw error;
-      const subject = { exam_section_overlap: "section", exam_room_overlap: "room", exam_invigilator_overlap: "invigilator" }[constraint.constraint ?? ""] ?? "schedule";
-      throw new WorkflowError(`The ${subject} already has a published examination at this time.`);
+      throw overlap(error);
     }
     await audit(client, scope, input.exam, "exam.published", exam.revision + 1);
+  });
+}
+
+// AGFT-007: the exam cell changes a published, upcoming sitting's invigilator or time (for example on approving a teacher's
+// swap or reschedule request). The sitting must still be at the revision the caller saw, and the same clash checks as
+// publication apply, so a refused change leaves everything as it was.
+const changeInput = z.object({ exam: z.uuid(), revision: z.number().int().min(1), reason: z.string().trim().min(1).max(500),
+  invigilator: z.string().min(1).max(100).optional(), start: wall.optional(), end: wall.optional() })
+  .refine(v => !!v.invigilator || !!v.start, { message: "Choose a new invigilator or a new time." })
+  .refine(v => !v.start === !v.end && (!v.start || v.end! > v.start), { message: "Choose a start and a later end." });
+export async function changeSitting(scope: Scope, raw: unknown) {
+  const input = changeInput.parse(raw);
+  return transaction(async client => {
+    await requireAdmin(client, scope);
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`exam-schedule:${scope.institution}`]);
+    const { rows: [exam] } = await client.query<{ state: string; revision: number; future: boolean }>(
+      "SELECT state,revision,lower(slot)>clock_timestamp() AS future FROM exam_sitting WHERE institution_id=$1 AND id=$2 FOR UPDATE", [scope.institution, input.exam]);
+    if (!exam || exam.state !== "published" || !exam.future) throw unavailable();
+    if (exam.revision !== input.revision) throw new WorkflowError("This sitting changed. Refresh before saving.");
+    if (input.invigilator && !(await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='faculty' AND ended_at IS NULL FOR SHARE",
+      [scope.institution, input.invigilator])).rowCount) throw new WorkflowError("Choose a current faculty invigilator.");
+    try {
+      const { rowCount } = await client.query(`UPDATE exam_sitting e SET invigilator_id=coalesce($3,e.invigilator_id),
+          slot=CASE WHEN $4::timestamp IS NULL THEN e.slot ELSE tstzrange($4::timestamp AT TIME ZONE i.timezone,$5::timestamp AT TIME ZONE i.timezone,'[)') END,
+          change_reason=$6,revision=e.revision+1
+        FROM institution i WHERE i.id=e.institution_id AND e.institution_id=$1 AND e.id=$2
+          AND ($4::timestamp IS NULL OR $4::timestamp AT TIME ZONE i.timezone > clock_timestamp())`,
+      [scope.institution, input.exam, input.invigilator ?? null, input.start ?? null, input.end ?? null, input.reason]);
+      if (!rowCount) throw new WorkflowError("Choose a future time.");
+    } catch (error) {
+      throw overlap(error);
+    }
+    const clash = await sittingClash(client, scope.institution, input.exam);
+    if (clash) throw new WorkflowError(clash);
+    await audit(client, scope, input.exam, "exam.changed", exam.revision + 1);
+    return exam.revision + 1;
   });
 }
 
