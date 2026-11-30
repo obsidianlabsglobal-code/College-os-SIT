@@ -11,7 +11,7 @@ import { roomChangeMessage } from "../../lib/prepared-message";
 import { PreparedMessage } from "../experience/prepared-message";
 import { AttendanceGroupCopy } from "./attendance-group-copy";
 import { AttendanceForm } from "./attendance-form";
-import { busDelayNotes } from "../../lib/bus-delay";
+import { busDelayReview } from "../../lib/bus-delay-decisions";
 import { departmentDrafts } from "../../lib/timetable-planning";
 import { planningOptions } from "../../lib/attendance-planning";
 import { AttendanceForecast } from "./forecast";
@@ -43,7 +43,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
     corrections(current),
   ]);
   const [eligibility,busDelays,drafts,batches] = await Promise.all([attendanceEligibility(current),
-    detail && current.role==="faculty" ? busDelayNotes(current,detail.row.id) : Promise.resolve([]), departmentDrafts(current), sectionBatches(current)]);
+    detail ? busDelayReview(current,detail.row.id) : Promise.resolve([]), departmentDrafts(current), sectionBatches(current)]);
   if (selectedID.success && !detail) notFound();
   const [alternatives,changes] = detail ? await Promise.all([campusChangeAlternatives(current,detail.row.id),upcomingRoomChanges(current,detail.row.id)]) : [[],[]];
   const query = workspaceQuery(current);
@@ -254,9 +254,21 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
         </details>}
         {busDelays.length>0 && <section aria-label="Bus delays" className="stack">
           <p><strong>Bus delayed this morning</strong> · boarding recorded on a delayed college bus before this, their first class today.</p>
-          <ul className="items">{busDelays.map(note=><li key={note.student_id}>{detail.learners.find(l=>l.student===note.student_id)?.name ?? "A student"}
-            <span className="meta"> · delay reported {new Intl.DateTimeFormat("en-IN",{timeStyle:"short",timeZone:timezone}).format(note.reported_at)}</span></li>)}</ul>
-          <p className="meta">Record what you observed. A confirmed delay can excuse late arrival, never absence. You can still choose to count the arrival as late.</p>
+          <ul className="items">{busDelays.map(note=>{
+            const choice = note.accepted ? null : note.mark==="late" ? "excused_late" : note.mark==="absent" ? "excused_absence" : null;
+            return <li key={note.student_id} className="stack">
+              <span>{note.name}<span className="meta"> · delay reported {new Intl.DateTimeFormat("en-IN",{timeStyle:"short",timeZone:timezone}).format(note.reported_at)}</span></span>
+              <span className={note.accepted ? "tag" : "tag tag-attention"}>{note.accepted==="excused_late" ? "Accepted: excused late" : note.accepted==="excused_absence" ? "Accepted: excused absence"
+                : note.mark===null ? "Attendance not recorded yet" : "Not accepted"}</span>
+              {(choice || note.accepted) && <ActionForm action={timetableAction} context={current} operation="bus-delay" secondary={Boolean(note.accepted)}
+                label={note.accepted ? `Withdraw acceptance for ${note.name}` : choice==="excused_late" ? `Accept as excused late for ${note.name}` : `Accept as excused absence for ${note.name}`}>
+                <input type="hidden" name="session" value={detail.row.id} /><input type="hidden" name="student" value={note.student_id} />
+                <input type="hidden" name="outcome" value={choice ?? "withdrawn"} />
+                <label>Reason for {note.name}<input name="reason" maxLength={500} required /></label>
+              </ActionForm>}
+            </li>;
+          })}</ul>
+          <p className="meta">Record what you observed. Nothing changes until the teacher or the office accepts a delay for a recorded late arrival or absence; an accepted absence is left out of attendance like an approved exception. The original mark is kept.</p>
         </section>}
         {current.role==="faculty" && (detail.row.state==="published" || detail.row.state==="conducted") && detail.row.finish<=new Date() && detail.learners.length>0 &&
           <AttendanceForm key={`${detail.row.id}:${detail.row.revision}`} current={{institution:current.institution,role:current.role}} session={detail.row.id}

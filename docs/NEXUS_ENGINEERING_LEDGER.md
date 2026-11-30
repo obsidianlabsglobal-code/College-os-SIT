@@ -1753,3 +1753,8 @@ Request to integration: merge claude/aura-catalog-b-isn9ws at its head and run t
 - Where project-thread and integration had both fixed the same six browser tests, the builder's versions were taken (they match its relabelled renewal reminder field).
 - Forms now keep what someone typed when the server refuses it (shared form component), closing the usability gap recorded in the previous entry.
 - Matrix (484 rows): 276 functionally tested, 159 partial, 30 missing, 5 implemented but unverified, 1 tested claim without linked evidence (TR-011), 13 blocked. No row moved: these commits fix tests and form behaviour, not rows.
+
+## Helper tr (cc/rows-tr, 2026-11-30)
+- Claimed by cc (helper tr): FC-030 (teacher or office accepts a covered bus delay as excused late or excused absence; counted like an approved exception)
+- Claimed by cc (helper tr): ID-014 (browser test of route and stop search landing on the exact Transport anchor)
+- Claimed by cc (helper tr): TR-011 (Chromium 390 test of the pickup ETA from the fictional fixture)

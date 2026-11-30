@@ -1,6 +1,7 @@
 import { db } from "./db";
 import type { Scope } from "./scope";
 import { attendancePolicyInForce } from "./policies";
+import { busDelayExcusedAbsence } from "./bus-delay-decisions";
 import { ATTAIN_PERCENT } from "./outcomes";
 
 // Department and leadership read models. Every query re-checks the caller's active post in SQL, so a revoked HOD,
@@ -164,10 +165,11 @@ export async function cohortProgress(scope: Scope) {
 }
 
 // DH-009 / LE-018: each active student's rate per course, counted exactly as SA-007 eligibility counts it: conducted classes, each
-// class's latest attendance revision, absences inside an HOD-approved exception left out. NULL when every recorded class is excused.
+// class's latest attendance revision, absences inside an HOD-approved exception or accepted as bus-delay excused left out. NULL when every recorded class is excused.
 const studentRates = `rates AS (SELECT cs.offering_id,m.student_id,count(*) FILTER (WHERE m.status='present') AS present,
       count(*) FILTER (WHERE NOT (m.status='absent' AND EXISTS (SELECT 1 FROM attendance_exception e WHERE e.institution_id=m.institution_id
-        AND e.student_id=m.student_id AND e.state='approved' AND (lower(cs.slot) AT TIME ZONE 'Asia/Kolkata')::date BETWEEN e.starts_on AND e.ends_on))) AS counted
+        AND e.student_id=m.student_id AND e.state='approved' AND (lower(cs.slot) AT TIME ZONE 'Asia/Kolkata')::date BETWEEN e.starts_on AND e.ends_on)
+        OR (m.status='absent' AND ${busDelayExcusedAbsence("m")}))) AS counted
     FROM class_session cs JOIN class_attendance_mark m ON (m.institution_id,m.session_id)=(cs.institution_id,cs.id)
     JOIN roster r ON (r.institution_id,r.offering_id,r.account_id)=(cs.institution_id,cs.offering_id,m.student_id) AND r.role='student' AND r.ended_at IS NULL
     WHERE cs.institution_id=$1 AND cs.state='conducted'
