@@ -8,7 +8,7 @@ import { demoEmail,demoPassword,fixtures as f } from "../scripts/fixtures";
 for (const url of [process.env.DATABASE_URL,process.env.MIGRATION_DATABASE_URL]) {
   if (!url || !["127.0.0.1","localhost"].includes(new URL(url).hostname)) throw new Error("Use a local fictional test database.");
 }
-test("teacher proposes a class move and the office publishes it after confirmation",async({browser,baseURL},info)=>{
+test("teacher proposes a class move and the office approves it in the single class-change queue",async({browser,baseURL},info)=>{
   const owner=new Client({connectionString:process.env.MIGRATION_DATABASE_URL});await owner.connect();
   const room=randomUUID(),session=randomUUID();
   const day=new Date(Date.now()+30*86400000).toISOString().slice(0,10);
@@ -33,17 +33,20 @@ test("teacher proposes a class move and the office publishes it after confirmati
     expect((await owner.query('SELECT revision FROM class_session WHERE institution_id=$1 AND id=$2',[f.institution,session])).rows[0].revision).toBe(1);
     await teacher.screenshot({path:info.outputPath('proposal-390.png'),fullPage:true});
     expect(await teacher.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-    await office.reload();await office.getByLabel('Decision reason').fill('Reviewed teaching and room availability');
-    await office.getByRole('button',{name:'Approve time change',exact:true}).click();
-    await office.getByRole('button',{name:'Confirm change',exact:true}).click();
-    await expect(office.getByText('Approved',{exact:true})).toBeVisible();
+    // The proposal is in the office's single class-change queue; the class page itself has no second office decision form.
+    await office.reload();
+    await expect(office.getByRole('button',{name:'Approve time change',exact:true})).toHaveCount(0);
+    const row=office.getByRole('region',{name:'Class-change requests'}).getByRole('row',{name:/Fictional teaching commitment/});
+    await row.getByRole('combobox',{name:/^Decision/}).selectOption('approved');
+    await row.getByRole('button',{name:'Record decision',exact:true}).click();
+    await expect(office.getByRole('row',{name:/Fictional teaching commitment/}).getByText('Approved, class moved')).toBeVisible();
     await office.screenshot({path:info.outputPath('proposal-1366.png'),fullPage:true});
     expect(await office.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(1366);
     await teacher.reload();await expect(teacher.getByText('Approved',{exact:true})).toBeVisible();
     expect((await owner.query('SELECT revision FROM class_session WHERE institution_id=$1 AND id=$2',[f.institution,session])).rows[0].revision).toBe(2);
   }finally{
     await Promise.all([teacher.close(),office.close()]);
-    await owner.query('DELETE FROM class_change_proposal WHERE institution_id=$1 AND session_id=$2',[f.institution,session]);
+    await owner.query('DELETE FROM class_change_request WHERE institution_id=$1 AND session_id=$2',[f.institution,session]);
     await owner.query('DELETE FROM class_session WHERE institution_id=$1 AND id=$2',[f.institution,session]);
     await owner.query('DELETE FROM campus_resource WHERE institution_id=$1 AND id=$2',[f.institution,room]);await owner.end();
   }

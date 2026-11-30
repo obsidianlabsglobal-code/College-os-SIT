@@ -336,9 +336,10 @@ export async function changeClass(scope:Scope,raw:unknown) {
       if (input.operation==="move") {
         await lockFaculty(client,institution,session.offering_id,session.faculty_id);
         if (input.proposal) {
-          const approved = await client.query(`UPDATE class_change_proposal p SET status='approved',decided_at=clock_timestamp(),decided_by=$3,decision_reason=$6
-            WHERE p.institution_id=$1 AND p.id=$2 AND p.session_id=$4 AND p.session_revision=$5 AND p.faculty_id=$7
-              AND p.status='pending' AND p.starts_at=$8::timestamp AND p.ends_at=$9::timestamp
+          // FC-004 service path onto the single queue (class_change_request); the office page decides through decideClassChange.
+          const approved = await client.query(`UPDATE class_change_request p SET state='approved',decided_at=clock_timestamp(),decided_by=$3,decision_reason=$6
+            WHERE p.institution_id=$1 AND p.id=$2 AND p.session_id=$4 AND p.session_revision=$5 AND p.requested_by=$7 AND p.room_id IS NULL
+              AND p.state='pending' AND p.starts_local=$8::timestamp AND p.ends_local=$9::timestamp
               AND EXISTS (SELECT 1 FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
                 JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id) AND d.active
                 WHERE o.institution_id=$1 AND o.id=$10) RETURNING p.id`,

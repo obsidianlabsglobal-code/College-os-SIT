@@ -70,7 +70,7 @@ test("faculty time proposals remain private, require current grants and release 
     assert.equal((await classProposals(faculty,session))[0].status,"rejected");
   }finally{
     if(conflict)await owner.query("DELETE FROM class_session WHERE institution_id=$1 AND id=$2",[f.institution,conflict]);
-    if(session){await owner.query("DELETE FROM class_change_proposal WHERE institution_id=$1 AND session_id=$2",[f.institution,session]);await owner.query("DELETE FROM class_session WHERE institution_id=$1 AND id=$2",[f.institution,session]);}
+    if(session){await owner.query("DELETE FROM class_change_request WHERE institution_id=$1 AND session_id=$2",[f.institution,session]);await owner.query("DELETE FROM class_session WHERE institution_id=$1 AND id=$2",[f.institution,session]);}
     await owner.query("DELETE FROM campus_resource WHERE institution_id=$1 AND id=$2",[f.institution,room]);
   }
 });
