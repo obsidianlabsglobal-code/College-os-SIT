@@ -1753,3 +1753,8 @@ Request to integration: merge claude/aura-catalog-b-isn9ws at its head and run t
 - Where project-thread and integration had both fixed the same six browser tests, the builder's versions were taken (they match its relabelled renewal reminder field).
 - Forms now keep what someone typed when the server refuses it (shared form component), closing the usability gap recorded in the previous entry.
 - Matrix (484 rows): 276 functionally tested, 159 partial, 30 missing, 5 implemented but unverified, 1 tested claim without linked evidence (TR-011), 13 blocked. No row moved: these commits fix tests and form behaviour, not rows.
+
+### 2026-11-30 cc (helper ad): AD and AI partial rows
+Claimed by cc (helper ad): AD-015 (budget check against the approved department budget at authorization)
+Claimed by cc (helper ad): AI-019 (Ask AURA answers stored as runs with their cited policy versions)
+Claimed by cc (helper ad): AI-020 (one recorded retry of a failed chat request)

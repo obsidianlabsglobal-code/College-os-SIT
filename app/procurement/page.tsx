@@ -5,10 +5,23 @@ import { ActionForm } from "../forms";
 import { procurementAction } from "../actions/procurement";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { MIN_PROPOSALS, purchaseRequests, requestDepartments, type PurchaseRequest } from "../../lib/procurement";
+import { rupees as fromPaise } from "../../lib/budgets";
 
 const stateLabel: Record<PurchaseRequest["state"], string> = { open: "Office collecting proposals", submitted: "With the principal",
   authorized: "Authorized", declined: "Declined", withdrawn: "Withdrawn" };
 const rupees = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
+
+/** AD-015: what the principal sees of the department's approved budget before authorizing, and what was recorded after. */
+function BudgetLine({ r }: { r: PurchaseRequest }) {
+  const b = r.balance;
+  if (b) return <p className="meta">{!b.approved
+    ? "No budget is approved for this financial year. An authorization will be recorded as outside a budget."
+    : b.available_paise === null ? "No head of this year's approved budget covers this department, so no proposal can be authorized."
+      : `Remaining budget balance: ${fromPaise(b.available_paise)} (largest head: ${b.head}). A proposal above this cannot be authorized.`}</p>;
+  if (r.budget_check === "within" && r.budget_available_paise) return <p className="meta">Authorized within the budget balance of {fromPaise(r.budget_available_paise)} at the time.</p>;
+  if (r.budget_check === "no_budget") return <p className="meta">Authorized outside a budget: none was approved for that financial year.</p>;
+  return null;
+}
 
 function Proposals({ r }: { r: PurchaseRequest }) {
   if (!r.proposals.length) return <p className="meta">No proposals recorded yet.</p>;
@@ -55,6 +68,7 @@ export default async function Procurement({ searchParams }: { searchParams: Prom
         <p>{r.purpose}</p>
         <p className="meta">{r.department} · Requested by {r.requester} · Needed by {r.needed_by}</p>
         <Proposals r={r} />
+        <BudgetLine r={r} />
         {r.recommendation && <p className="meta">Office recommendation from {r.submitted_by}: {r.recommendation}</p>}
         {r.decision_reason && <p className="meta">{r.decided_by}: {r.decision_reason}</p>}
         {current.role === "admin" && r.state === "open" && <>
