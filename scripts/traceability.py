@@ -9,7 +9,9 @@ such, not trusted. Qualified rows ("Tested (in-app only)") stay partial. Nothing
 import collections, glob, json, os, re
 
 covers = collections.defaultdict(set)
-for path in sorted(glob.glob("tests/**/*.ts", recursive=True)):
+# The Dec 2 demo rehearsal (tests/demo, its own config) is a walkthrough, not part of the recorded suite; its annotations
+# name demo steps and would otherwise turn every row they mention into an unsupported claim.
+for path in sorted(p for p in glob.glob("tests/**/*.ts", recursive=True) if not p.startswith("tests/demo/")):
     for line in open(path, encoding="utf8"):
         m = re.match(r"\s*//\s*covers:\s*(.+)", line)
         if m:
