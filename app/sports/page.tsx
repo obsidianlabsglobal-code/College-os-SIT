@@ -3,11 +3,13 @@ import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { sportsAction } from "../actions/sports";
 import { account, scope, workspaceQuery } from "../../lib/scope";
-import { brackets, canOfficiate, eligibilityReason, sportCalendar, sportProfiles, sportsChoices, sportsOverview, sportVenueAvailability, venues } from "../../lib/sports";
+import { brackets, canOfficiate, eligibilityReason, sportCalendar, sportProfiles, sportsChoices, sportsOverview, sportVenueAvailability, tiebreakLabel, venues } from "../../lib/sports";
 import { travelRequests } from "../../lib/sports-travel";
+import { verifiedSportResults } from "../../lib/sport-profiles";
 import { sportsTravelAction } from "../actions/sports-travel";
 import { portfolioCandidates } from "../../lib/student-life";
-import { SportsOperations, SportsPlanner } from "./operations";
+import { DrawPreview, ExternalOpponents, SportsOperations, SportsPlanner, TrainingPlanner } from "./operations";
+import { squadSportTrips } from "../../lib/sports-operations";
 import { SportSpecialization } from "./specialization";
 import { specializationFor } from "../../lib/sport-specialization";
 import styles from "./sports.module.css";
@@ -24,10 +26,10 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
   const student = current.role === "student";
-  const [{ teams, tournaments, fixtures, standings }, choices, rooms, profiles, dates, portfolio, knockout, availability, travel] = await Promise.all([
+  const [{ teams, tournaments, fixtures, standings }, choices, rooms, profiles, dates, portfolio, knockout, availability, travel, verifiedResults, squadTrips] = await Promise.all([
     sportsOverview(current), sportsChoices(current), venues(current), sportProfiles(current), sportCalendar(current),
     student ? portfolioCandidates(current) : [], brackets(current), sportVenueAvailability(current, { venue: params.venue, day: params.day }),
-    travelRequests(current),
+    travelRequests(current), verifiedSportResults(current), squadSportTrips(current),
   ]);
   const reviews = await departmentReviews(current, [...fixtures.map(f => f.id), ...teams.flatMap(t => t.training.map(x => x.id))]);
   const reviewText = (id: string) => (reviews.get(id) ?? []).map(r => `${r.department}: ${r.decision === "concern" ? `concern · ${r.reason}` : "reviewed"}`).join(" · ");
@@ -58,6 +60,8 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
           <label>Sport<input name="sport" required maxLength={60} /></label>
           <label>Level<select name="level" defaultValue="interdepartmental">{Object.entries(levelLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
           <label>Format<select name="format"><option value="league">League</option><option value="knockout">Single elimination</option></select></label>
+          <label>Tie-break rule (single elimination only)<select name="tiebreak" defaultValue=""><option value="">None yet</option>
+            {Object.entries(tiebreakLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
           <label>Starts<input type="date" name="starts_on" required /></label><label>Ends<input type="date" name="ends_on" required /></label>
         </ActionForm></details>
       <details><summary>Register a sports venue</summary>
@@ -78,7 +82,9 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
         <ActionForm action={sportsAction} context={current} operation="enter" label="Enter team">
           <label>Tournament<select name="tournament" required>{tournaments.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
           <label>Team<select name="team" required>{teams.map(t => <option key={t.id} value={t.id}>{t.name} · {t.sport}</option>)}</select></label>
+          <label>Seed (single elimination, optional)<input type="number" name="seed" min={1} max={32} /></label>
         </ActionForm></details>}
+      <ExternalOpponents current={current} />
       {tournaments.length > 0 && <details><summary>Publish a season date</summary>
         <ActionForm action={sportsAction} context={current} operation="sportdate" label="Publish season date">
           <label>Season<select name="tournament" required>{tournaments.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
@@ -100,7 +106,9 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
     <SportsPlanner current={current} params={params} tournaments={tournaments.filter(t=>t.format==="league")}
       teams={teams} venues={choices.venues} staff={choices.staff} />
 
-    {specialization && <SportSpecialization current={current} specialization={specialization} />}
+    <TrainingPlanner current={current} params={params} teams={admin ? internal : coached} venues={rooms} />
+
+    {specialization && <SportSpecialization current={current} specialization={specialization} audience={myProfile?.audience ?? null} />}
 
     <section className="panel stack" aria-labelledby="teams-title">
       <h2 id="teams-title">Teams</h2>
@@ -150,12 +158,23 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
       {student && <details><summary>Edit my sporting profile</summary>
         <ActionForm action={sportsAction} context={current} operation="profile" label="Save sporting profile">
           <label>My sport<input name="sport" required maxLength={60} defaultValue={myProfile?.sport} /></label>
-          <label>Position or event<input name="position" required maxLength={100} defaultValue={myProfile?.position} /></label>
-          <label><input type="checkbox" name="visible" defaultChecked={myProfile?.visible} /> Share my name, sport and position within my college</label>
-          <p className="meta">Leave sharing off to keep your profile private.</p>
+          <label>Position or event<input name="position" required maxLength={100} defaultValue={myProfile?.position ?? ""} /></label>
+          <label><input type="checkbox" name="visible" defaultChecked={myProfile?.visible} /> Share my sporting profile</label>
+          <label>Who can see it<select name="audience" defaultValue={myProfile?.audience ?? "college"}>
+            <option value="team">Only my team-mates and coach</option><option value="college">Everyone at my college</option></select></label>
+          <label><input type="checkbox" name="show_position" defaultChecked={myProfile?.show_position ?? true} /> Show my position or event</label>
+          {verifiedResults.length > 0 ? <fieldset><legend>Verified results to show</legend>
+            {verifiedResults.map(r => <label key={r.fixture_id}><input type="checkbox" name="results" value={r.fixture_id}
+              defaultChecked={myProfile?.results.some(x => x.fixture_id === r.fixture_id)} /> {r.label} · {r.score}</label>)}</fieldset>
+            : <p className="meta">Results appear here once a match official verifies that you played.</p>}
+          <p className="meta">Your name and sport are shown with whatever you choose. Leave sharing off to keep your profile private.</p>
         </ActionForm></details>}
+      {myProfile && <p className="meta">{!myProfile.visible ? "Your profile is private to you."
+        : myProfile.audience === "team" ? "Your profile is shared with your team-mates and coach." : "Your profile is shared with everyone at your college."}</p>}
       {profiles.some(p => p.visible) ? <ul className="items">{profiles.filter(p => p.visible).map(p =>
-        <li key={p.student_id}><strong>{p.name}</strong><p className="meta">{p.sport} · {p.position}</p></li>)}</ul> : <p>No shared player profiles yet.</p>}
+        <li key={p.student_id}><strong>{p.name}</strong><p className="meta">{[p.sport, p.position].filter(Boolean).join(" · ")}</p>
+          {p.results.length > 0 && <ul className="items">{p.results.map(r => <li key={r.fixture_id} className="meta">Verified result: {r.label} · {r.score}</li>)}</ul>}
+        </li>)}</ul> : <p>No shared player profiles yet.</p>}
     </section>
 
     {student && <section className="panel stack" aria-labelledby="sport-achievement-title">
@@ -239,14 +258,26 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
         return <div className="stack" key={t.id}>
           <h3>{t.name}</h3>
           {!matches.length && <p>The bracket has not been published.</p>}
+          <p className="meta">Level scores: {t.tiebreak ? `settled by ${tiebreakLabel[t.tiebreak].toLowerCase()}` : "no tie-break rule set yet"}.</p>
+          {admin && <details><summary>Tie-break rule</summary>
+            <ActionForm action={sportsAction} context={current} operation="tiebreak" label="Save tie-break rule" secondary>
+              <input type="hidden" name="tournament" value={t.id} />
+              <label>How a level score is settled<select name="rule" defaultValue={t.tiebreak ?? "penalties"}>{Object.entries(tiebreakLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+            </ActionForm></details>}
+          {admin && !matches.length && t.entries.length > 0 && <details><summary>Seeds</summary>
+            {t.entries.map(e => <ActionForm key={e.id} action={sportsAction} context={current} operation="seed" label={`Save seed for ${e.name}`} secondary>
+              <input type="hidden" name="tournament" value={t.id} /><input type="hidden" name="team" value={e.id} />
+              <label>Seed for {e.name}<input type="number" name="seed" min={1} max={32} defaultValue={e.seed ?? undefined} /></label>
+            </ActionForm>)}</details>}
+          {admin && !matches.length && <DrawPreview current={current} tournament={t.id} />}
           {admin && !matches.length && <ActionForm action={sportsAction} context={current} operation="bracket" label="Publish bracket">
-            <input type="hidden" name="tournament" value={t.id} /><p className="meta">The first round pairs teams alphabetically. Enter 2, 4, 8, 16 or 32 teams.</p>
+            <input type="hidden" name="tournament" value={t.id} /><p className="meta">Enter 2 to 32 teams. Seeds are placed apart and the top seeds get byes when the field is not full. Without seeds, teams are paired alphabetically.</p>
           </ActionForm>}
           <div className={styles.rounds}>{[...new Set(matches.map(m => m.round))].map(round => <section className={styles.discovery} key={round}>
             <h4>{round === last ? "Final" : round === last - 1 ? "Semifinals" : `Round ${round}`}</h4>
             <ul className="items">{matches.filter(m => m.round === round).map(m => <li key={m.position}>
-              <p><strong>{m.home ?? "Awaiting winner"} v {m.away ?? "Awaiting winner"}</strong></p>
-              <p>{m.winner ? `Winner: ${m.winner}` : m.starts_at ? when.format(m.starts_at) : "Not scheduled"}</p>
+              {m.bye ? <p><strong>{m.home} · bye</strong></p> : <p><strong>{m.home ?? "Awaiting winner"} v {m.away ?? "Awaiting winner"}</strong></p>}
+              <p>{m.bye ? `Advances: ${m.winner}` : m.winner ? `Winner: ${m.winner}` : m.starts_at ? when.format(m.starts_at) : "Not scheduled"}</p>
               {admin && m.home && m.away && !m.fixture_id && <details><summary>Schedule this match</summary>
                 <ActionForm action={sportsAction} context={current} operation="bracketfixture" label="Schedule knockout match">
                   <input type="hidden" name="tournament" value={t.id} /><input type="hidden" name="round" value={m.round} /><input type="hidden" name="position" value={m.position} />
@@ -266,6 +297,7 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
       {fixtures.length ? <ul className="items">{fixtures.map(f => <li key={f.id}><article aria-label={`${f.home} v ${f.away}`} className="stack">
         <div className="row spread"><h3>{f.home} v {f.away}</h3><span className="tag">{f.state === "completed" ? `${f.home_score}–${f.away_score}` : "Scheduled"}</span></div>
         <p className="meta">{f.tournament} · {when.format(f.starts_at)} · {f.venue} · Official {f.official}{f.revision > 1 ? ` · revised: ${f.result_reason}` : ""}</p>
+        {f.tiebreak_home !== null && f.tiebreak_rule && <p className="meta">Level after full time · {tiebreakLabel[f.tiebreak_rule]} {f.tiebreak_home}–{f.tiebreak_away}</p>}
         {reviews.has(f.id) && <p className="meta">Department review · {reviewText(f.id)}</p>}
         {f.participants.length > 0 && <p className="meta">Played: {f.participants.map(p => p.name).join(", ")}</p>}
         {f.official_id === current.account && canOfficiate(current.role) && <details><summary>{f.state === "completed" ? "Revise result or verify players" : "Record result"}</summary>
@@ -273,6 +305,10 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
             <input type="hidden" name="fixture" value={f.id} />
             <label>{f.home} score<input type="number" name="home" min={0} required defaultValue={f.home_score ?? undefined} /></label>
             <label>{f.away} score<input type="number" name="away" min={0} required defaultValue={f.away_score ?? undefined} /></label>
+            {f.format === "knockout" && (f.tiebreak_rule ? <fieldset><legend>{tiebreakLabel[f.tiebreak_rule]} (only if the score is level)</legend>
+              <label>{f.home} {tiebreakLabel[f.tiebreak_rule].toLowerCase()} score<input type="number" name="tiebreak_home" min={0} defaultValue={f.tiebreak_home ?? undefined} /></label>
+              <label>{f.away} {tiebreakLabel[f.tiebreak_rule].toLowerCase()} score<input type="number" name="tiebreak_away" min={0} defaultValue={f.tiebreak_away ?? undefined} /></label>
+            </fieldset> : <p className="meta">No tie-break rule is set, so a level score cannot be recorded.</p>)}
             {f.state === "completed" && <label>Reason for revision<input name="reason" required maxLength={500} /></label>}
           </ActionForm>
           {f.state === "completed" && <ActionForm action={sportsAction} context={current} operation="participation" label="Verify players">
@@ -284,6 +320,11 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
       </article></li>)}</ul> : <p>No fixtures yet.</p>}
     </section>
 
+    {student && squadTrips.length > 0 && <section className="panel stack" aria-labelledby="squad-trips-title">
+      <h2 id="squad-trips-title">My team trips</h2>
+      <ul className="items">{squadTrips.map(t => <li key={t.id}><h3>{t.fixture}</h3>
+        <p>{t.team} · {t.destination}</p><p>{when.format(t.depart_at)} to {when.format(t.return_at)}</p><p>College vehicle: {t.vehicle}</p></li>)}</ul>
+    </section>}
     <SportsOperations current={current} teams={teams} fixtures={fixtures} />
     <section className="panel stack" aria-labelledby="standings-title">
       <h2 id="standings-title">Tournaments and standings</h2>

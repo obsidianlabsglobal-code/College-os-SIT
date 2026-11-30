@@ -1,7 +1,7 @@
 import { sportsAction } from "../actions/sports";
 import { ActionForm } from "../forms";
-import { draftSportPlan, type Fixture, type Team } from "../../lib/sports";
-import { eligibleResultShares, sportOperations, sportSharedResults } from "../../lib/sports-operations";
+import { draftKnockoutDraw, draftSportPlan, draftTrainingPlan, type Fixture, type Team } from "../../lib/sports";
+import { eligibleResultShares, externalOpponents, opponentCheckLabel, sportOperations, sportSharedResults } from "../../lib/sports-operations";
 import type { Scope } from "../../lib/scope";
 import styles from "./sports.module.css";
 import { localeDateFormat } from "../../lib/locale-format";
@@ -27,7 +27,10 @@ export async function SportsOperations({ current, teams, fixtures }: { current: 
           <label>Equipment<select name="resource" required>{ops.equipment.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
           <label>Needed from<input name="start" type="datetime-local" required /></label>
           <label>Return by<input name="end" type="datetime-local" required /></label>
+          <p className="meta">Requests that overlap a time below are refused. Pick a free time.</p>
         </ActionForm></details> : <p>The office has not listed equipment for reservation.</p>)}
+      {ops.held.length>0 && <details><summary>Times when equipment is already taken</summary><ul className="items">{ops.held.map((h,n)=>
+        <li key={n} className="meta">{h.item} · taken {when.format(h.starts)} to {when.format(h.ends)}</li>)}</ul></details>}
       {ops.kit.length ? <ul className="items">{ops.kit.map(k=><li key={k.id}><h3>{k.item}</h3><p>{k.team} · {labels[k.state]}</p>
         <p>{when.format(k.starts)} to {when.format(k.ends)}</p>{k.note && <p>{k.note}</p>}
         {admin && ["requested","approved","issued"].includes(k.state) && <ActionForm action={sportsAction} operation="kitmove" context={current} label="Save equipment status" secondary>
@@ -50,12 +53,15 @@ export async function SportsOperations({ current, teams, fixtures }: { current: 
           <label>Seats<input type="number" name="seats" min="1" max="100" required /></label>
           <label>Depart at<input type="datetime-local" name="start" required /></label>
           <label>Return at<input type="datetime-local" name="end" required /></label>
-          <p className="meta">The sports office reviews your request. No tickets or vehicles are booked here.</p>
+          <p className="meta">The sports office reviews your request and, if it approves, assigns one of the college&apos;s own vehicles. Nothing is booked with outside companies.</p>
         </ActionForm></details>}
       {ops.travel.length ? <ul className="items">{ops.travel.map(t=><li key={t.id}><h3>{t.destination}</h3>
-        <p>{t.team} · {t.seats} seats · {labels[t.state]}</p><p>{when.format(t.depart_at)} to {when.format(t.return_at)}</p>{t.note && <p>{t.note}</p>}
+        <p>{t.team} · {t.seats} seats · {labels[t.state]}</p><p>{when.format(t.depart_at)} to {when.format(t.return_at)}</p>
+        {t.vehicle && <p>College vehicle: {t.vehicle}</p>}{t.note && <p>{t.note}</p>}
         {admin && t.state==="requested" && <ActionForm action={sportsAction} operation="traveldecide" context={current} label="Record travel decision" secondary>
           <input type="hidden" name="id" value={t.id} /><label>Decision<select name="state"><option value="approved">Approve trip</option><option value="declined">Decline request</option></select></label>
+          <label>College vehicle (needed to approve)<select name="vehicle" defaultValue=""><option value="">Choose a vehicle</option>
+            {ops.vehicles.filter(x=>x.seats>=t.seats).map(x=><option key={x.id} value={x.id}>{x.label} · {x.seats} seats</option>)}</select></label>
           <label>Reason<input name="note" required maxLength={200} /></label>
         </ActionForm>}
       </li>)}</ul> : <p>No travel requests.</p>}
@@ -99,5 +105,64 @@ export async function SportsPlanner({current, params, tournaments, teams, venues
     </form>
     {params.plan==="draft" && (drafts?.length ? <ul className="items">{drafts.map(d=><li key={d.start.toISOString()}>Draft: {when.format(d.start)} to {when.format(d.end)}</li>)}</ul>
       : <p>No draft slots match. Check that the teams are entered in this league, then try another day or venue.</p>)}
+  </section>;
+}
+
+/** SP-021: the office verifies an external opponent before it can be scheduled; the record stays with this office. */
+export async function ExternalOpponents({ current }: { current: Scope }) {
+  const opponents = await externalOpponents(current);
+  if (!opponents.length) return null;
+  const pending = opponents.filter(o => !o.method);
+  return <details><summary>External opponents ({pending.length} to verify)</summary>
+    <p className="meta">A college that is not on NEXUS can be scheduled only after the sports office records how it confirmed the team. Results against it stay inside this college unless you share one by invitation.</p>
+    <ul className="items">{opponents.map(o => <li key={o.id}><article aria-label={`External opponent ${o.name}`} className="stack">
+      <h3>{o.name}</h3>
+      {o.method ? <p className="meta">Verified: {o.institution_name} · {o.contact_role} · {opponentCheckLabel[o.method]} · by {o.verified_by} · {when.format(o.verified_at!)}</p>
+        : <ActionForm action={sportsAction} operation="opponent" context={current} label="Record verification" secondary>
+          <input type="hidden" name="team" value={o.id} />
+          <label>College name<input name="institution" required maxLength={200} /></label>
+          <label>Contact’s role at that college<input name="contact_role" required maxLength={120} placeholder="Physical Education Director" /></label>
+          <label>How the college confirmed this team<select name="method" required>{Object.entries(opponentCheckLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+        </ActionForm>}
+    </article></li>)}</ul>
+  </details>;
+}
+
+/** SP-022: the office previews the first-round draw, with seeds and byes, before publishing. */
+export async function DrawPreview({ current, tournament }: { current: Scope; tournament: string }) {
+  const draw = await draftKnockoutDraw(current, tournament);
+  if (!draw) return <p className="meta">Enter 2 to 32 teams to see the draft draw.</p>;
+  const name = (e: { name: string; seed: number | null }) => e.seed ? `${e.name} (seed ${e.seed})` : e.name;
+  return <div className="stack"><h4>Draft first round</h4>
+    <p className="meta">A preview only. Publishing the bracket creates these matches.</p>
+    <ul className="items">{draw.pairs.map(p => <li key={p.position}>{p.away ? `${name(p.home)} v ${name(p.away)}` : `${name(p.home)} · bye to the next round`}</li>)}</ul>
+  </div>;
+}
+
+/** SP-022: a read-only training plan for a coach's team (or any team, for the office). Nothing is published here. */
+export async function TrainingPlanner({ current, params, teams, venues }: {
+  current: Scope; params: Record<string, string | undefined>; teams: Pick[]; venues: Pick[];
+}) {
+  if (!teams.length || !venues.length) return null;
+  const drafts = params.tp === "draft" ? await draftTrainingPlan(current, { team: params.tpTeam, venue: params.tpVenue, from: params.tpFrom,
+    days: params.tpDays, minutes: params.tpMinutes, sessions: params.tpSessions }) : null;
+  return <section className="panel stack" aria-labelledby="sports-training-plan-title">
+    <h2 id="sports-training-plan-title">Training plan assistant</h2>
+    <p className="meta">Suggests up to one session a day when the venue is free and the squad has no class, exam, fixture or training. Nothing is published until the coach publishes a session.</p>
+    <form className={styles.filters} method="get" action="/sports" aria-label="Draft a training plan">
+      <input type="hidden" name="institution" value={current.institution} /><input type="hidden" name="role" value={current.role} />
+      <input type="hidden" name="tp" value="draft" />
+      <label>Team to plan<select name="tpTeam" defaultValue={params.tpTeam ?? ""} required><option value="">Choose</option>
+        {teams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+      <label>Training venue<select name="tpVenue" defaultValue={params.tpVenue ?? ""} required><option value="">Choose</option>
+        {venues.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}</select></label>
+      <label>First day<input type="date" name="tpFrom" defaultValue={params.tpFrom} required /></label>
+      <label>Days to cover<input type="number" name="tpDays" min={1} max={14} defaultValue={params.tpDays ?? 7} required /></label>
+      <label>Session length in minutes<input type="number" name="tpMinutes" min={30} max={240} defaultValue={params.tpMinutes ?? 90} required /></label>
+      <label>Sessions wanted<input type="number" name="tpSessions" min={1} max={7} defaultValue={params.tpSessions ?? 3} required /></label>
+      <button type="submit">Draft training plan</button>
+    </form>
+    {params.tp === "draft" && (drafts?.length ? <ul className="items">{drafts.map(d => <li key={d.start.toISOString()}>Draft session: {when.format(d.start)} to {when.format(d.end)}</li>)}</ul>
+      : <p>No free sessions found. Try other days, a shorter session or another venue.</p>)}
   </section>;
 }

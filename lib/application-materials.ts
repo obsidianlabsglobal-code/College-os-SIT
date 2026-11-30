@@ -14,7 +14,8 @@ const unavailable=()=>new WorkflowError("This application or checklist item is u
 
 export async function myApplicationMaterials(scope:Scope) {
   if (scope.role!=="student") return [];
-  return (await db.query<{id:string;listing_id:string;label:string;done:boolean}>(`SELECT id,listing_id,label,done_at IS NOT NULL AS done
+  return (await db.query<{id:string;listing_id:string;label:string;done:boolean;required:boolean}>(`SELECT id,listing_id,label,done_at IS NOT NULL AS done,
+      requirement_id IS NOT NULL AS required
     FROM application_material WHERE institution_id=$1 AND student_id=$2 AND EXISTS (${currentStudent})
     ORDER BY created_at,id`,[scope.institution,scope.account])).rows;
 }
@@ -39,6 +40,9 @@ export function changeApplicationMaterial(scope:Scope,raw:unknown) {
       id=(await client.query<{id:string}>(`UPDATE application_material SET done_at=CASE WHEN $5 THEN clock_timestamp() END
         WHERE institution_id=$1 AND student_id=$2 AND listing_id=$3 AND id=$4 RETURNING id`,[...key,input.id,input.done])).rows[0]?.id;
     }else{
+      const {rows:[item]}=await client.query<{required:boolean}>(`SELECT requirement_id IS NOT NULL AS required FROM application_material
+        WHERE institution_id=$1 AND student_id=$2 AND listing_id=$3 AND id=$4 FOR UPDATE`,[...key,input.id]);
+      if(item?.required) throw new WorkflowError("The listing requires this material, so it stays on your checklist.");
       id=(await client.query<{id:string}>(`DELETE FROM application_material
         WHERE institution_id=$1 AND student_id=$2 AND listing_id=$3 AND id=$4 RETURNING id`,[...key,input.id])).rows[0]?.id;
     }

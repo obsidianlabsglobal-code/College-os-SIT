@@ -18,7 +18,8 @@ import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { careersAction } from "../actions/careers";
 import { account, scope, workspaceQuery } from "../../lib/scope";
-import { myApplications, placementApplicants, placementOutcomes, resumeDraft } from "../../lib/careers";
+import { applicationRequirements, myApplications, placementApplicants, placementOutcomes, resumeDraft } from "../../lib/careers";
+import { GraduateOutcomes, RequirementList, ResumeReviews, SkillMapAdmin } from "./career-records";
 
 const stateLabel: Record<string, string> = { saved: "Saved", submitted: "Submitted", shortlisted: "Shortlisted", offered: "Offer recorded", rejected: "Not selected", withdrawn: "Withdrawn" };
 
@@ -27,6 +28,8 @@ export default async function Careers({ searchParams }: { searchParams: Promise<
   const current = await scope(params.institution, params.role);
   if (!["student", "admin", "principal"].includes(current.role)) notFound();
   const [mine, applicants, outcomes, resume, savedResume, materials] = await Promise.all([myApplications(current), placementApplicants(current), placementOutcomes(current), resumeDraft(current), savedResumeDraft(current), myApplicationMaterials(current)]);
+  const requirements = new Map(await Promise.all(mine.filter(a => a.state === "saved")
+    .map(async a => [a.listing_id, await applicationRequirements(current, a.listing_id)] as const)));
   return <Chrome user={user} current={current} section="/careers">
     <PageHeader title="Careers" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }}
       context={current.role === "student" ? "Track listings you saved from Opportunities. For outside listings, apply at the official source; placement drives are decided by the office."
@@ -49,6 +52,7 @@ export default async function Careers({ searchParams }: { searchParams: Promise<
           {a.declared_team_size ? ` You declared ${a.declared_team_size}.` : " No team size declared yet."} Verify the rules with the organizer.</p>}
         {!a.eligible && <p className="meta">You do not meet this listing’s requirement: it needs a current {a.department} course. Ask the office if your enrolment is missing.</p>}
         {a.outcome_note && <p><strong>Office note:</strong> {a.outcome_note}</p>}
+        {requirements.get(a.listing_id) && <RequirementList actor={current} checks={requirements.get(a.listing_id)!} />}
         {a.state === "saved" && <ActionForm action={careersAction} context={current} operation="draft" label="Save draft" secondary>
           <input type="hidden" name="listing" value={a.listing_id} />
           <ApplicationFields key={a.statement + (a.declared_team_size ?? "")} final={false} teamRequired={a.team_min!==null}
@@ -67,6 +71,7 @@ export default async function Careers({ searchParams }: { searchParams: Promise<
 
     {resume !== null && <ResumeEditor actor={{institution:current.institution,role:current.role}}
       starter={resume} body={savedResume?.body??resume} revision={savedResume?.revision??0} />}
+    {current.role === "student" && <ResumeReviews actor={current} revision={savedResume?.revision ?? 0} />}
 
     {current.role === "admin" && <section className="panel stack" aria-labelledby="placements-title">
       <h2 id="placements-title">Placement-drive applicants</h2>
@@ -88,6 +93,8 @@ export default async function Careers({ searchParams }: { searchParams: Promise<
       {outcomes.length ? <table className="standings"><thead><tr><th scope="col">Department</th><th scope="col">Applied</th><th scope="col">Offers</th></tr></thead>
         <tbody>{outcomes.map(o => <tr key={o.department}><th scope="row">{o.department}</th><td>{o.applicants}</td><td>{o.students_offered}</td></tr>)}</tbody></table> : <p>No placement applications yet.</p>}
     </section>}
+    {(current.role === "admin" || current.role === "principal") && <GraduateOutcomes actor={current}/>}
+    {current.role === "admin" && <SkillMapAdmin actor={current}/>}
     {(current.role === "admin" || current.role === "principal") && <PlacementEmployers actor={current}/>}
     {current.role === "admin" && <OfficeChallenges actor={current}/>}
     {current.role === "admin" && <OfficeAlumni actor={current}/>}

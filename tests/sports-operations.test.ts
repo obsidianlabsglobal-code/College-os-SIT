@@ -6,12 +6,12 @@ import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { db } from "../lib/db";
 import { assignCoach, createTeam, createTournament, draftSportPlan, enterTeam, recordResult, scheduleFixture } from "../lib/sports";
-import { decideSportTravel, makeSportShareInvitation, moveKit, requestKit, requestSportTravel, revokeSportResult, sendSportResult, sportOperations, sportSharedResults } from "../lib/sports-operations";
+import { decideSportTravel, verifyExternalOpponent, makeSportShareInvitation, moveKit, requestKit, requestSportTravel, revokeSportResult, sendSportResult, sportOperations, sportSharedResults } from "../lib/sports-operations";
 import { fixtures, demoEmail } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
 
 const owner=new Pool({connectionString:process.env.MIGRATION_DATABASE_URL}), i=fixtures.institution;
-const tag=randomUUID().slice(0,7), sport=`Fictional sport ${tag}`, room=randomUUID(), kit=randomUUID();
+const tag=randomUUID().slice(0,7), sport=`Fictional sport ${tag}`, room=randomUUID(), kit=randomUUID(), bus=randomUUID();
 let admin:Scope, coach:Scope, student:Scope, recipient:Scope, recipientPeer:Scope, outside:Scope;
 let event:string, team:string, rival:string, played:string, future:string;
 const date=(hours:number)=>new Intl.DateTimeFormat("sv-SE",{dateStyle:"short",timeStyle:"short",timeZone:"Asia/Kolkata"})
@@ -29,9 +29,11 @@ before(async()=>{
   await owner.query("INSERT INTO membership(institution_id,account_id,role) VALUES ($1,$2,'admin'),($1,$3,'student') ON CONFLICT DO NOTHING",[recipient.institution,recipient.account,recipientPeer.account]);
   await owner.query(`INSERT INTO campus_resource(institution_id,id,name,kind,location) VALUES ($1,$2,$3,'room','Fictional campus'),($1,$4,$5,'equipment','Fictional campus')`,
   [i,room,`Venue ${tag}`,kit,`Kit ${tag}`]);
+  await owner.query("INSERT INTO transport_vehicle(institution_id,id,label,seat_capacity,permitted_capacity) VALUES ($1,$2,$3,40,40)",[i,bus,`Team bus ${tag}`]);
   event=await createTournament(admin,{name:`Cup ${tag}`,sport,level:"intercollege",starts_on:date(-480).slice(0,10),ends_on:date(480).slice(0,10)});
   team=await createTeam(admin,{name:`Home ${tag}`,sport,external:false});
   rival=await createTeam(admin,{name:`Away ${tag}`,sport,external:true});
+  await verifyExternalOpponent(admin,{team:rival,institution:`Away College ${tag}`,contactRole:"Sports Officer",method:"official_email"});
   await assignCoach(admin,{team,coach:coach.account});
   for(const t of [team,rival]) await enterTeam(admin,{tournament:event,team:t});
   const base={tournament:event,home:team,away:rival,venue:room,official:coach.account,minutes:60};
@@ -45,7 +47,9 @@ after(async()=>{
     await owner.query("DELETE FROM sport_result_invitation WHERE recipient_id=$1 AND issued_by=$2",[recipient.institution,recipient.account]);
     await owner.query("DELETE FROM sport_kit_reservation WHERE institution_id=$1 AND team_id=$2",[i,team]);
     await owner.query("DELETE FROM custody_loan WHERE institution_id=$1 AND resource_id=$2",[i,kit]);
+    await owner.query("DELETE FROM sport_trip_vehicle WHERE institution_id=$1 AND vehicle_id=$2",[i,bus]);
     await owner.query("DELETE FROM sport_travel_request WHERE institution_id=$1 AND team_id=$2",[i,team]);
+    await owner.query("DELETE FROM transport_vehicle WHERE institution_id=$1 AND id=$2",[i,bus]);
     await owner.query("DELETE FROM sport_fixture WHERE institution_id=$1 AND tournament_id=$2",[i,event]);
     await owner.query("DELETE FROM tournament_entry WHERE institution_id=$1 AND tournament_id=$2",[i,event]);
     await owner.query("DELETE FROM sport_tournament WHERE institution_id=$1 AND id=$2",[i,event]);
@@ -81,7 +85,7 @@ test("coach requests stay private; only the office can approve, issue and receiv
   const travel=await requestSportTravel(coach,trip);
   await assert.rejects(()=>requestSportTravel(coach,trip),/one open request/);
   await assert.rejects(()=>decideSportTravel(coach,{id:travel,state:"approved",note:"No permission"}),/unavailable/);
-  await decideSportTravel(admin,{id:travel,state:"approved",note:"Approved campus van schedule"});
+  await decideSportTravel(admin,{id:travel,state:"approved",note:"Approved campus van schedule",vehicle:bus});
   assert.equal((await sportOperations(coach)).travel.find(x=>x.id===travel)?.state,"approved");
   assert.deepEqual((await sportOperations(recipient)).travel,[]);
 });

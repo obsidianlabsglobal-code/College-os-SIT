@@ -161,7 +161,7 @@ test("sports discovery applies course rules and shows the approved calendar; pla
     await profile.getByText("Edit my sporting profile").click();
     await profile.getByLabel("My sport").fill(sporting);
     await profile.getByLabel("Position or event").fill("Goalkeeper");
-    await profile.getByLabel("Share my name, sport and position within my college").check();
+    await profile.getByLabel("Share my sporting profile").check();
     await profile.getByRole("button", { name: "Save sporting profile" }).click();
     await expect(profile.getByText(`${sporting} · Goalkeeper`)).toBeVisible();
     await page.reload();
@@ -172,7 +172,7 @@ test("sports discovery applies course rules and shows the approved calendar; pla
       await page.screenshot({ path: testInfo.outputPath(`sports-discovery-${width}.png`), fullPage: true });
     }
     await profile.getByText("Edit my sporting profile").click();
-    await profile.getByLabel("Share my name, sport and position within my college").uncheck();
+    await profile.getByLabel("Share my sporting profile").uncheck();
     await profile.getByRole("button", { name: "Save sporting profile" }).click();
     await expect(profile.getByText(`${sporting} · Goalkeeper`)).toHaveCount(0);
   } finally {
@@ -254,7 +254,7 @@ test("sports office publishes a bracket and awards a winner from the assigned of
 test("coaches request kit and travel, the office approves both and previews fixture options without scheduling", async ({ page }, testInfo) => {
   const tag=randomUUID().slice(0,6), owner=new Client({connectionString:process.env.MIGRATION_DATABASE_URL});
   await owner.connect();
-  const i=f.institution, cup=randomUUID(), home=randomUUID(), away=randomUUID(), venue=randomUUID(), kit=randomUUID(), fixture=randomUUID();
+  const i=f.institution, cup=randomUUID(), home=randomUUID(), away=randomUUID(), venue=randomUUID(), kit=randomUUID(), fixture=randomUUID(), bus=randomUUID();
   const admin=(await owner.query('SELECT id FROM "user" WHERE email=$1',[demoEmail("admin")])).rows[0].id;
   const coach=(await owner.query('SELECT id FROM "user" WHERE email=$1',[demoEmail("faculty")])).rows[0].id;
   const local=(hours:number)=>new Intl.DateTimeFormat("sv-SE",{dateStyle:"short",timeStyle:"short",timeZone:"Asia/Kolkata"})
@@ -263,6 +263,7 @@ test("coaches request kit and travel, the office approves both and previews fixt
   try{
     await owner.query(`INSERT INTO campus_resource (institution_id,id,name,kind,location)
       VALUES ($1,$2,$3,'room','Fictional campus'),($1,$4,$5,'equipment','Fictional campus')`,[i,venue,pitch,kit,equipment]);
+    await owner.query("INSERT INTO transport_vehicle (institution_id,id,label,seat_capacity,permitted_capacity) VALUES ($1,$2,$3,30,30)",[i,bus,`Team coach ${tag}`]);
     await owner.query(`INSERT INTO sport_team (institution_id,id,name,sport,created_by,coach_id)
       VALUES ($1,$2,$3,'Hockey',$6,$7),($1,$4,$5,'Hockey',$6,NULL)`,[i,home,first,away,second,admin,coach]);
     await owner.query(`INSERT INTO sport_tournament (institution_id,id,name,sport,level,starts_on,ends_on,created_by)
@@ -298,9 +299,11 @@ test("coaches request kit and travel, the office approves both and previews fixt
     await kitRow.getByRole("button",{name:"Save equipment status"}).click();
     await expect(kitRow).toContainText("Approved");
     const tripRow=travel.getByRole("listitem").filter({hasText:"Fictional sports complex"});
+    await tripRow.getByLabel("College vehicle (needed to approve)").selectOption({label:`Team coach ${tag} · 30 seats`});
     await tripRow.getByLabel("Reason").fill("Approved for the fictional team");
     await tripRow.getByRole("button",{name:"Record travel decision"}).click();
     await expect(tripRow).toContainText("12 seats · Approved");
+    await expect(tripRow).toContainText(`College vehicle: Team coach ${tag}`);
 
     const planner=page.getByRole("form",{name:"Draft fixture times"});
     await planner.getByLabel("League").selectOption({label:name});
@@ -324,7 +327,9 @@ test("coaches request kit and travel, the office approves both and previews fixt
     }
   } finally{
     await owner.query("DELETE FROM sport_kit_reservation WHERE institution_id=$1 AND team_id=$2",[i,home]);
+    await owner.query("DELETE FROM sport_trip_vehicle WHERE institution_id=$1 AND vehicle_id=$2",[i,bus]);
     await owner.query("DELETE FROM sport_travel_request WHERE institution_id=$1 AND team_id=$2",[i,home]);
+    await owner.query("DELETE FROM transport_vehicle WHERE institution_id=$1 AND id=$2",[i,bus]);
     await owner.query("DELETE FROM sport_fixture WHERE institution_id=$1 AND tournament_id=$2",[i,cup]);
     await owner.query("DELETE FROM tournament_entry WHERE institution_id=$1 AND tournament_id=$2",[i,cup]);
     await owner.query("DELETE FROM sport_tournament WHERE institution_id=$1 AND id=$2",[i,cup]);
