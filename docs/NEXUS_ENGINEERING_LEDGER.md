@@ -2059,3 +2059,6 @@ Package C candidate (TR-022/TR-023/TO-014/TO-019) on published d0c81e0, which co
 - Fresh-DB run at 6f49734: migrate x2, seed, lint, typecheck, build passed; node 627/627; Playwright 231 passed, 19 skipped (Chromium 390 and 1366, including the 7 new per-role tour tests); transport fixture tests 10/10; tutor 1/1. Guide screenshots refreshed from this run.
 - Two earlier full runs on this branch each had one unrelated failure, both fixed in tests: search.e2e waited 8 s for /notices, which the development server in the transport phase builds on first visit (twice seen; now 30 s); ventures.e2e reloaded the founder's page before the principal's decision was stored (now reloads until it shows; 4 of 4 repeats pass).
 - Matrix unchanged (ID-017 was already tested): 399 tested, 66 partial, 4 implemented but unverified, 3 missing, 13 blocked.
+
+### 2026-11-30 Dot: offline notice expiry regression (dot/tr-7)
+- Claimed for local regression repair only: TR-018, TO-011 and TO-018. Keep My Bus open and retire stale advice without a network request at expiry; recover notice and timeline state on reconnect. No migration, new dependency or external service.
