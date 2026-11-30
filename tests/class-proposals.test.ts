@@ -9,6 +9,9 @@ import { classProposals, proposeClassChange, rejectClassProposal } from "../lib/
 import { db } from "../lib/db";
 import { demoEmail, fixtures as f } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
+for (const url of [process.env.DATABASE_URL,process.env.MIGRATION_DATABASE_URL]) {
+  if (!url || !["127.0.0.1","localhost"].includes(new URL(url).hostname)) throw new Error("Use a local fictional test database.");
+}
 const owner=new Pool({connectionString:process.env.MIGRATION_DATABASE_URL});
 after(async()=>{await Promise.all([owner.end(),db.end()]);});
 test("faculty time proposals remain private, require current grants and release atomically through office class moves",async()=>{
