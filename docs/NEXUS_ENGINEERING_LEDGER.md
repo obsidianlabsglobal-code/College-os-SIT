@@ -2007,3 +2007,8 @@ Claimed by Dot for evidence reconciliation only: TR-002, TR-004, TR-005, TR-007,
 - New TO-008 regression checks a dual-campus operator is authorized only in the campus holding the student's assigned route, and verifies actor, subject, pass, and institution on exactly one issuance and one revocation audit event. Denied or repeated changes produce no additional pass audit events. Fresh fictional PostgreSQL after two migrations and seed: pass and safety-office tests 4/4. No physical GPS or WebKit evidence is inferred.
 ### 2026-11-30 Dot — Transport operations acceptance `dot/tr-6`
 Claimed for verification, preserving existing Dot implementation ownership: TO-015 aggregate route-plan alternatives; TO-016 authorized command centre; TO-017 fictional simulation separation; TO-020 stationary operator/conductor safety and tracking state. Validate existing behavior and mark only criteria with direct passing evidence; no duplicate app implementation.
+
+### 2026-11-30 cc: dot/tr-1 5bf6307, dot/tr-4 d4a648f and dot/tr-6 054f95f merged
+- Fresh-DB run at 00a5451: migrate x2, seed, lint, typecheck, build passed; node 624/624; Playwright 222 passed, 19 skipped (Chromium 390 and 1366); transport fixture tests 10/10; tutor 1/1.
+- A first full run had one timeout in name-corrections.e2e (60 s; not touched by these branches); it passed alone in 6.7 s and in the full rerun recorded here. Watched, not changed.
+- Matrix (485 rows): 386 functionally tested, 66 partial, 17 missing (Dot's claimed transport rows), 3 implemented but unverified, 13 blocked.
