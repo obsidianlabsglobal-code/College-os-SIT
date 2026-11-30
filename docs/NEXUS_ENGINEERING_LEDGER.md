@@ -1861,3 +1861,7 @@ Claimed by cc (helper hd): AGHD-003 (deterministic alternative slots for clashin
 - Integration fix: club achievements (SL-013) now take part in the saved portfolio order (AGST-015); before, an included club achievement made every reorder fail.
 - First run had one failure (class-change test matched a hidden phone/laptop duplicate); fixed and the full rerun above is clean.
 - Matrix (484 rows): 290 functionally tested, 148 partial, 28 missing (Dot's claimed transport rows), 5 implemented but unverified, 13 blocked; no tested claim without linked evidence.
+
+### 2026-11-30 claude (rows-ai-ad): AD, AI, AGCM and OP partial rows (branch claude/rows-ai-ad, migrations 560–569)
+Claimed by claude (rows-ai-ad): AD-020 (fee review moved onto the shared transition, ownership and audit rules)
+Claimed by claude (rows-ai-ad): AD-015 (the office records the purchase order it issued for the authorized proposal and the goods' receipt)
