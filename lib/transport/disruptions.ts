@@ -12,7 +12,10 @@ import {disruptionKinds,renderDisruption,type NoticeDraft} from "./disruption-co
 
 const roleProblem=()=>new WorkflowError("This transport incident is not available to this workspace.");
 const text=(n:number)=>z.string().trim().min(1).max(n);
-const detail=z.object({clock:z.enum(["eta","update","actual"]),when:z.iso.datetime({offset:true}),delay:z.number().int().min(0).max(240).optional(),
+export const expiredDisruptionCopy=(locale:"en"|"kn")=>locale==="kn"
+  ?"ಈ ಸೂಚನೆಯ ಅವಧಿ ಮುಗಿದಿದೆ. ಪ್ರಯಾಣದ ನಿರ್ಧಾರ ಮಾಡುವ ಮೊದಲು ಸಾರಿಗೆ ಕಚೇರಿಯಿಂದ ಮಾಹಿತಿ ಪಡೆಯಿರಿ."
+  :"This notice has expired. Check with the transport office before changing your plans.";
+const detail=z.object({expiresAt:z.iso.datetime({offset:true}).optional(),clock:z.enum(["eta","update","actual"]),when:z.iso.datetime({offset:true}),delay:z.number().int().min(0).max(240).optional(),
   action:z.enum(["wait_at_stop","await_staff","take_route","replacement","resume"]),alternative:z.uuid().optional(),stop:z.uuid().optional(),
   noteEn:z.string().trim().max(160).optional(),noteKn:z.string().trim().max(160).optional()});
 const input=z.discriminatedUnion("operation",[
@@ -86,6 +89,15 @@ async function writeDisruption(c:PoolClient,s:Scope,i:z.infer<typeof input>,driv
     }
     const stage=i.operation==="open-disruption"?"initial":i.stage;
     const now=new Date().toISOString();
+    const expiresAt=i.expiresAt;
+    if(expiresAt){
+      if(s.role!=="transport")throw roleProblem();
+      const elapsed=Date.parse(expiresAt)-Date.parse(now);
+      if(elapsed<=0||elapsed>7*24*60*60*1000)
+        throw new WorkflowError("Set the notice expiry after publication and within seven days.");
+      if(i.clock==="update"&&Date.parse(expiresAt)<Date.parse(i.when))
+        throw new WorkflowError("The notice cannot expire before the promised update.");
+    }
     const timing:NoticeDraft["clock"]=i.clock==="actual"?{kind:"actual",arrivedAt:i.when}:
       i.clock==="eta"?{kind:"eta",expectedAt:i.when,delayMinutes:i.delay}:{kind:"update",updateBy:i.when};
     let act:NoticeDraft["action"]={kind:"await_staff"};
@@ -113,9 +125,9 @@ async function writeDisruption(c:PoolClient,s:Scope,i:z.infer<typeof input>,driv
     const en=variant("en","waiting"),kn=variant("kn","waiting"),enA=variant("en","aboard"),knA=variant("kn","aboard");
     const deadline=i.clock==="update"?i.when:null;
     const confirmedEstimate=timing.kind==="eta" && timing.delayMinutes ? timing : null;
-    await c.query(`INSERT INTO transport_disruption_notice(institution_id,disruption_id,sequence,stage,body_en,body_kn,aboard_en,aboard_kn,published_by,update_by,delay_minutes,delayed_eta)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
-      [tenant,id,seq,stage,en,kn,enA,knA,s.account,deadline,confirmedEstimate?.delayMinutes??null,confirmedEstimate?.expectedAt??null]);
+    await c.query(`INSERT INTO transport_disruption_notice(institution_id,disruption_id,sequence,stage,body_en,body_kn,aboard_en,aboard_kn,published_by,update_by,delay_minutes,delayed_eta,published_at,expires_at)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+      [tenant,id,seq,stage,en,kn,enA,knA,s.account,deadline,confirmedEstimate?.delayMinutes??null,confirmedEstimate?.expectedAt??null,now,expiresAt??null]);
     if(stage==="all_clear"){
       await c.query(`INSERT INTO transport_disruption_receipt(institution_id,disruption_id,notice_sequence,student_id,locale,audience)
         SELECT DISTINCT ON (p.student_id) p.institution_id,p.disruption_id,$3,p.student_id,p.locale,p.audience FROM transport_disruption_receipt p
@@ -162,14 +174,15 @@ export function writeStoppedDriverReport(c:PoolClient,s:Scope,raw:unknown) {
 }
 export async function riderDisruptions(s:Scope){
   if(s.role!=="student")return [];
-  return (await db.query<{id:string;seq:number;locale:"en"|"kn";body:string;read:boolean;stage:string;check_in:boolean;stale:boolean;alternative_recheck:boolean}>(`
+  return (await db.query<{id:string;seq:number;locale:"en"|"kn";body:string;read:boolean;stage:string;check_in:boolean;stale:boolean;expired:boolean;expires_at:Date|null;alternative_recheck:boolean}>(`
     SELECT n.disruption_id AS id,n.sequence AS seq,r.locale,
       CASE WHEN r.audience='aboard' THEN CASE WHEN r.locale='kn' THEN n.aboard_kn ELSE n.aboard_en END
       ELSE CASE WHEN r.locale='kn' THEN n.body_kn ELSE n.body_en END END AS body,
-      r.read_at IS NOT NULL AS read,n.stage,
+      r.read_at IS NOT NULL AS read,n.stage,n.expires_at,COALESCE(n.expires_at<=clock_timestamp(),false) AS expired,
       (d.state='open' AND d.latest_sequence=n.sequence AND COALESCE(n.update_by<=clock_timestamp(),false)) AS stale,
       EXISTS (SELECT 1 FROM transport_replacement a WHERE (a.institution_id,a.disruption_id,a.announced_sequence)=(d.institution_id,d.id,n.sequence)
-        AND d.state='open' AND d.latest_sequence=n.sequence) AS alternative_recheck,(r.audience='aboard' AND d.kind IN ('accident_no_injuries','accident_injury')
+        AND d.state='open' AND d.latest_sequence=n.sequence
+        AND (n.expires_at IS NULL OR n.expires_at>clock_timestamp())) AS alternative_recheck,(r.audience='aboard' AND d.kind IN ('accident_no_injuries','accident_injury')
         AND n.published_at>clock_timestamp()-interval '24 hours' AND d.state='open') AS check_in FROM transport_disruption_receipt r JOIN transport_disruption_notice n
       ON (n.institution_id,n.disruption_id,n.sequence)=(r.institution_id,r.disruption_id,r.notice_sequence)
     JOIN transport_disruption d ON (d.institution_id,d.id)=(n.institution_id,n.disruption_id)
@@ -177,19 +190,19 @@ export async function riderDisruptions(s:Scope){
     WHERE r.institution_id=$1 AND r.student_id=$2 AND (t.mode='simulated' OR $3::boolean)
       AND n.published_at>clock_timestamp()-interval '7 days'
       AND EXISTS (${transportMemberSql("$2","'student'")}) AND ${accountInActiveDepartmentSql("$2")}
-    ORDER BY n.published_at DESC,n.sequence DESC LIMIT 30`,[s.institution,s.account,process.env.NEXUS_TRANSPORT_LIVE_ENABLED==="true"])).rows;
+    ORDER BY n.published_at DESC,n.sequence DESC LIMIT 30`,[s.institution,s.account,process.env.NEXUS_TRANSPORT_LIVE_ENABLED==="true"])).rows.map(n=>n.expired?{...n,body:expiredDisruptionCopy(n.locale),stale:false}:n);
 }
 export async function officeDisruptions(s:Scope){
   if(s.role!=="transport")return {events:[],trips:[]};
   const args=[s.institution,s.account];
   const [events,trips]=await Promise.all([
-    db.query<{id:string;kind:string;state:string;sequence:number;location:string;vehicle:string;overdue:boolean;age:number;photo:boolean;history:{sequence:number;stage:string;read:number;receipts:number;at:string;readers:string[]}[]}>(`
+    db.query<{id:string;kind:string;state:string;sequence:number;location:string;vehicle:string;overdue:boolean;age:number;photo:boolean;history:{sequence:number;stage:string;read:number;receipts:number;at:string;expiresAt:string|null;readers:string[]}[]}>(`
       SELECT d.id,d.kind,d.state,d.latest_sequence AS sequence,l.label AS location,v.label AS vehicle,
         d.state='open' AND COALESCE(d.update_by<=clock_timestamp(),false) AS overdue,
         EXISTS (SELECT 1 FROM transport_driver_report_photo p
           WHERE (p.institution_id,p.disruption_id)=(d.institution_id,d.id)) AS photo,
         floor(EXTRACT(epoch FROM (COALESCE(d.resolution_at,clock_timestamp())-d.created_at))/60)::int AS age,
-        COALESCE((SELECT jsonb_agg(jsonb_build_object('sequence',n.sequence,'stage',n.stage,'at',n.published_at,
+        COALESCE((SELECT jsonb_agg(jsonb_build_object('sequence',n.sequence,'stage',n.stage,'at',n.published_at,'expiresAt',n.expires_at,
           'read',(SELECT count(*) FROM transport_disruption_receipt r WHERE (r.institution_id,r.disruption_id,r.notice_sequence)=(d.institution_id,d.id,n.sequence) AND r.read_at IS NOT NULL),
           'receipts',(SELECT count(*) FROM transport_disruption_receipt r WHERE (r.institution_id,r.disruption_id,r.notice_sequence)=(d.institution_id,d.id,n.sequence)),
           'readers',(SELECT COALESCE(jsonb_agg(u.name ORDER BY u.name),'[]') FROM transport_disruption_receipt r

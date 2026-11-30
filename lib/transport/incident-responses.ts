@@ -77,9 +77,11 @@ export async function riderReplacements(s:Scope) {
         FROM transport_latest_position l JOIN transport_position p ON (p.institution_id,p.id)=(l.institution_id,l.position_id)
         WHERE l.institution_id=t.institution_id AND l.trip_id=t.id AND p.observed_at>clock_timestamp()-interval '90 seconds') AS fix
     FROM transport_replacement x JOIN transport_disruption d ON (d.institution_id,d.id)=(x.institution_id,x.disruption_id)
+    JOIN transport_disruption_notice n ON (n.institution_id,n.disruption_id,n.sequence)=(x.institution_id,x.disruption_id,x.announced_sequence)
     JOIN transport_trip t ON (t.institution_id,t.id)=(x.institution_id,x.replacement_trip_id)
     JOIN transport_vehicle v ON (v.institution_id,v.id)=(t.institution_id,t.vehicle_id)
     WHERE x.institution_id=$1 AND x.announced_at IS NOT NULL AND x.announced_sequence=d.latest_sequence AND d.state='open' AND t.state='active' AND (t.mode='simulated' OR $3::boolean)
+      AND (n.expires_at IS NULL OR n.expires_at>clock_timestamp())
       AND ${replacementAvailableSql("t.id","x.stop_id","x.disruption_id")}
       AND EXISTS (SELECT 1 FROM transport_disruption_receipt r WHERE (r.institution_id,r.disruption_id)=(x.institution_id,x.disruption_id) AND r.student_id=$2)
       AND EXISTS (${transportMemberSql("$2","'student'")}) AND ${accountInActiveDepartmentSql("$2")} ORDER BY x.changed_at DESC LIMIT 10`,

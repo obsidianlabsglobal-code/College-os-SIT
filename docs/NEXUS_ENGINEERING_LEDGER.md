@@ -1947,5 +1947,7 @@ Not claimed, Dot's transport lane: SL-006, LE-016 (claimed by dot), AGST-013.
 
 ### 2026-11-30 dot/tr-5 — Transport alert expiry and evidence
 Claimed by dot/tr-5: TO-011 expiry only, continuing the existing Dot transport scope. Publish immediately to the existing audience, and let the office select when posted instructions stop applying without closing the incident, altering attendance or deleting notice history. Migration slot 500; no real GPS, contact details, external providers or paid services.
-Reconcile existing fictional test evidence only for TO-012, TO-013, TO-015, TO-016 and TO-017; these are not new implementations. Leave the independently published transport batch and platform- or policy-dependent checks untouched.
+Reconcile existing fictional test evidence only for TO-012 and TO-013; these are not new implementations. Leave the independently published transport batch and platform- or policy-dependent checks untouched.
 Claimed by dot/tr-5: TR-018, continuing Dot's prior scoped ride-notice ownership expressly for the same effective/expiry behavior as TO-011. No new authority, audience, or attendance rule.
+
+- The office may enter an optional expiry in IST when publishing or superseding a notice, independent of the promised update. Driver callers keep their existing contract and cannot set this override. Expiry retires rider travel instructions and replacement advice, not the underlying disruption, safety check-in, attendance evidence, office history or all-clear obligation. No real GPS/device validation is claimed.
