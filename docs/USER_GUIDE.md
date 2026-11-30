@@ -7,17 +7,20 @@ transport office the driver guide; a teacher the student guide.
 
 ## The welcome tour
 
-The first time someone opens NEXUS in a role, a short tour opens on their Today page. It has 4 to 6 steps; each one points
-at a part of that page. Use **Next** and **Back** to move, **Skip** to close it, and **Done** on the last step. Tick
-**Don't show again** to turn it off for every role. Finished, skipped and turned-off choices are saved to the person's
-account, so it does not come back on another phone or browser. Help can show it again at any time.
+The first time someone opens NEXUS in a role, a short tour opens on their Today page. The screen dims and one real button
+or part of the page is lit at a time, with a small card beside it saying what it is and what it does, and a step count
+(for example "Step 3 of 9"). The tour scrolls to each part, and leaves out any step whose part is not on that person's
+screen. On a phone, a page that sits under **More** lights the More button. Use **Next** and **Back** (or the arrow keys) to
+move, **Skip** or Escape to close it, and **Done** on the last step. Tick **Don't show again** to turn it off for every
+role. Finished, skipped and turned-off choices are saved to the person's account, so it does not come back on another phone
+or browser. Help can show it again at any time.
 
 Drivers: the tour opens on the NEXUS web page for drivers. The NEXUS Driver app on the bus phone does not show it; the driver
 guide below covers that app.
 
 ## Student
 
-Welcome tour: Welcome to NEXUS · Your next class · Work that is due · Your attendance · Ask AURA · The menu.
+Welcome tour: Welcome to NEXUS · Your next class · Work that is due · Your attendance · Your bus · Timetable · Notices · Ask AURA · Help is always here.
 
 ### See your classes
 
@@ -56,7 +59,7 @@ Welcome tour: Welcome to NEXUS · Your next class · Work that is due · Your at
 
 ## Teacher
 
-Welcome tour: Welcome to NEXUS · Start here · Take attendance · Your counts · Make an assignment · The menu.
+Welcome tour: Welcome to NEXUS · Start here · Take attendance · Make an assignment · Evaluation queue · Timetable · Notices · Help is always here.
 
 ### Take attendance
 
@@ -96,7 +99,7 @@ Welcome tour: Welcome to NEXUS · Start here · Take attendance · Your counts �
 
 ## Head of department
 
-Welcome tour: Welcome to NEXUS · What needs attention · Department activity · Course plans · Sections and attendance · The menu.
+Welcome tour: Welcome to NEXUS · What needs attention · Department activity · Course plans · Sections and attendance · Timetable · Help is always here.
 
 ### Check your department
 
@@ -127,7 +130,7 @@ Welcome tour: Welcome to NEXUS · What needs attention · Department activity ·
 
 ## College office
 
-Welcome tour: Welcome to NEXUS · Requests waiting · Sent to you · Office shortcuts · Weekly summary · The menu.
+Welcome tour: Welcome to NEXUS · Requests waiting · Sent to you · Office shortcuts · Weekly summary · Notices · Help is always here.
 
 ### Handle requests
 
@@ -159,7 +162,7 @@ Welcome tour: Welcome to NEXUS · Requests waiting · Sent to you · Office shor
 
 ## Principal
 
-Welcome tour: Welcome to NEXUS · College at a glance · Escalated requests · Compare departments · The menu.
+Welcome tour: Welcome to NEXUS · College at a glance · Escalated requests · Compare departments · Notices · Help is always here.
 
 ### See the college at a glance
 
@@ -182,7 +185,7 @@ Welcome tour: Welcome to NEXUS · College at a glance · Escalated requests · C
 
 ## Transport office
 
-Welcome tour: Welcome to NEXUS · Transport · Cases · The menu.
+Welcome tour: Welcome to NEXUS · Transport · Cases · Notices · Help is always here.
 
 ### Run routes and buses
 
@@ -199,7 +202,7 @@ Welcome tour: Welcome to NEXUS · Transport · Cases · The menu.
 
 ## Driver
 
-Welcome tour: Welcome to NEXUS · Transport tools · Notices · The menu.
+Welcome tour: Welcome to NEXUS · Transport tools · Notices · Help is always here.
 
 ### Sign in on the bus phone
 

@@ -367,11 +367,22 @@ summary.touch { min-height: 44px; padding-block: .6rem; cursor: pointer; }
 /* SL-011: notification choices and delivery history keep 44 px targets and wrap long titles on phones. */
 .notification-choices label { min-height: 44px; }
 .delivery-history a { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
-/* ID-017: the first sign-in walkthrough reuses the bottom sheet; its section of the page is outlined while the step is shown. */
-.guide-tour[open] { display: grid; gap: 1rem; }
-.guide-tour h2 { margin: 0; }
-.guide-tour label:has(> input[type=checkbox]) { min-height: 44px; font-weight: 500; }
+/* ID-017: the first sign-in tour. A full-screen transparent dialog holds a spotlight (its shadow dims everything else)
+   and a card placed beside the lit part; with no part to light the whole screen dims and the card sits in the middle. */
+.guide-tour { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; overflow: hidden; color: var(--ink); }
+.guide-tour::backdrop { background: transparent; }
+.guide-tour[open] { display: block; }
+.guide-spotlight { position: fixed; border-radius: var(--radius-control); box-shadow: 0 0 0 200vmax var(--scrim); outline: var(--focus-width) solid var(--focus); outline-offset: 2px; pointer-events: none; }
+.guide-scrim { position: fixed; inset: 0; background: var(--scrim); }
+.guide-card { position: fixed; width: min(22rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; display: grid; gap: var(--space-3); padding: var(--space-5); border-radius: var(--radius-panel); background: var(--surface-elevated); box-shadow: var(--elevation-overlay); }
+.guide-card h2 { margin: 0; }
+.guide-card p { margin: 0; }
+.guide-tour label:has(> input[type=checkbox]) { min-height: 44px; font-weight: 500; display: flex; align-items: center; gap: var(--space-2); }
 .guide-tour-controls { flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
 .guide-tour-controls .button { min-width: 6rem; min-height: 44px; }
-[data-guide-target] { outline: var(--focus-width) solid var(--focus); outline-offset: 4px; border-radius: var(--radius-control); }
+@media (prefers-reduced-motion: no-preference) {
+  .guide-spotlight { transition: top var(--motion-drawer) var(--motion-easing), left var(--motion-drawer) var(--motion-easing), width var(--motion-drawer) var(--motion-easing), height var(--motion-drawer) var(--motion-easing); }
+  .guide-card { transition: top var(--motion-drawer) var(--motion-easing), left var(--motion-drawer) var(--motion-easing); }
+  [data-motion=reduce] .guide-spotlight, [data-motion=reduce] .guide-card { transition: none; }
+}
 .help-guide ol { margin: 0; padding-inline-start: 1.25rem; display: grid; gap: var(--space-2); }

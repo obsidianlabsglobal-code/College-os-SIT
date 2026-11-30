@@ -2,7 +2,9 @@ import type { Role } from "./scope";
 
 // ID-017: the words of the first sign-in walkthrough and the Help page, per role. docs/USER_GUIDE.md repeats the Help
 // sections; tests/guide.test.ts checks every section title is there.
-export type TourStep = { title: string; text: string; target?: string };
+// target: a part of the Today page (first visible match). menu: a menu page; on a phone it may sit under More.
+// A step whose part is not on the screen is skipped.
+export type TourStep = { title: string; text: string; target?: string; menu?: string };
 export type HelpSection = { title: string; steps: string[] };
 
 export const roleNames: Record<Role, string> = {
@@ -10,60 +12,69 @@ export const roleNames: Record<Role, string> = {
   transport: "Transport office", driver: "Driver",
 };
 
-const menu: TourStep = { title: "The menu", text: "The menu opens every page. Find Help there any time to read your guide or see this tour again.", target: "#workspace-navigation" };
+const helpStep: TourStep = { title: "Help is always here", text: "Open Help any time to read your guide or take this tour again.", menu: "/help" };
 
-/** Each step names a real section of the role's Today page; the text still reads on its own when that section is not shown. */
+/** Each step points at a real part of the role's Today page or menu; the text still reads on its own. */
 export const tours: Record<Role, TourStep[]> = {
   student: [
-    { title: "Welcome to NEXUS", text: "This is your Today page. It shows what you need now. This tour takes about a minute." },
-    { title: "Your next class", text: "Here you see your next class, its time and its room. Tap it to open the class.", target: "[aria-label='Next class']" },
-    { title: "Work that is due", text: "Here you see the next assignment and when it is due. Tap it to read it and send your work.", target: "[aria-labelledby='next-coursework']" },
-    { title: "Your attendance", text: "These boxes show your attendance this semester and how many subjects are below the target.", target: "[aria-label='Attendance this semester']" },
+    { title: "Welcome to NEXUS", text: "This is your Today page. It shows what you need now. This short tour points out the main buttons." },
+    { title: "Your next class", text: "Your next class, its time and its room. Tap it to open the class.", target: "[aria-label='Next class']" },
+    { title: "Work that is due", text: "The next assignment and when it is due. Tap it to read it and send your work.", target: "[aria-labelledby='next-coursework']" },
+    { title: "Your attendance", text: "Your attendance this semester and how many subjects are below the target.", target: "[aria-label='Attendance this semester']" },
+    { title: "Your bus", text: "See where your bus is, when it reaches your stop, and scan your pass when you board.", menu: "/transport" },
+    { title: "Timetable", text: "Your whole week of classes and rooms. My attendance there shows each subject.", menu: "/timetable" },
+    { title: "Notices", text: "College news and messages from your teachers and the office.", menu: "/notices" },
     { title: "Ask AURA", text: "Type a question about your timetable, attendance or feedback. Answers come from your college records.", target: "[aria-labelledby='student-aura-title']" },
-    menu,
+    helpStep,
   ],
   faculty: [
-    { title: "Welcome to NEXUS", text: "This is your Today page for teaching. This tour takes about a minute." },
-    { title: "Start here", text: "This box tells you what is waiting. Its buttons open the evaluation queue and today's timetable.", target: "[aria-labelledby='faculty-priority']" },
-    { title: "Take attendance", text: "Classes that still need attendance are listed here. Choose Open roll sheet to mark who came.", target: "#attendance-workbench" },
-    { title: "Your counts", text: "These boxes count work to mark, feedback not yet published and classes to record. Tap one to open the list.", target: "[aria-label='Teaching overview']" },
+    { title: "Welcome to NEXUS", text: "This is your Today page for teaching. This short tour points out the main buttons." },
+    { title: "Start here", text: "What is waiting for you. Its buttons open the evaluation queue and today's timetable.", target: "[aria-labelledby='faculty-priority']" },
+    { title: "Take attendance", text: "Classes that still need attendance. Choose Open roll sheet to mark who came.", target: "#attendance-workbench" },
     { title: "Make an assignment", text: "Fill in this form to make an assignment draft. Students see it only after you publish it.", target: "[aria-labelledby='create-assignment']" },
-    menu,
+    { title: "Evaluation queue", text: "Mark submitted work and publish feedback when it is ready.", menu: "/grading" },
+    { title: "Timetable", text: "Your classes by day or week, with rooms and students.", menu: "/timetable" },
+    { title: "Notices", text: "College news and messages from the office.", menu: "/notices" },
+    helpStep,
   ],
   hod: [
-    { title: "Welcome to NEXUS", text: "This is your department's Today page. This tour takes about a minute." },
-    { title: "What needs attention", text: "This box tells you what to look at first: marking, attendance and sections below target.", target: "[aria-labelledby='hod-focus']" },
-    { title: "Department activity", text: "This table shows assignments, submissions and published results for your department.", target: "[aria-labelledby='activity-title']" },
+    { title: "Welcome to NEXUS", text: "This is your department's Today page. This short tour points out the main parts." },
+    { title: "What needs attention", text: "What to look at first: marking, attendance and sections below target.", target: "[aria-labelledby='hod-focus']" },
+    { title: "Department activity", text: "Assignments, submissions and published results for your department.", target: "[aria-labelledby='activity-title']" },
     { title: "Course plans", text: "Approve course plans here and see how much of each plan has been taught.", target: "[aria-labelledby='delivery-title']" },
     { title: "Sections and attendance", text: "Each section's attendance against its target. A tag marks sections below target.", target: "[aria-labelledby='sections-title']" },
-    menu,
+    { title: "Timetable", text: "Your department's classes by day or week.", menu: "/timetable" },
+    helpStep,
   ],
   admin: [
-    { title: "Welcome to NEXUS", text: "This is the college office Today page. This tour takes about a minute." },
-    { title: "Requests waiting", text: "This box counts open requests and those with no owner. Its button opens the waiting requests.", target: "[aria-labelledby='admin-focus']" },
+    { title: "Welcome to NEXUS", text: "This is the college office Today page. This short tour points out the main parts." },
+    { title: "Requests waiting", text: "Open requests and those with no owner. Its button opens the waiting requests.", target: "[aria-labelledby='admin-focus']" },
     { title: "Sent to you", text: "Items that need the office, newest first. Open one to act on it.", target: "[aria-labelledby='inbox-title']" },
     { title: "Office shortcuts", text: "Set up courses and access, open the request queue, check who changed what, and publish notices.", target: "[aria-labelledby='admin-tools']" },
     { title: "Weekly summary", text: "Every Monday morning a short summary of last week's requests appears here.", target: "[aria-labelledby='digest-title']" },
-    menu,
+    { title: "Notices", text: "Write and publish college notices.", menu: "/notices" },
+    helpStep,
   ],
   principal: [
-    { title: "Welcome to NEXUS", text: "This is your college Today page. This tour takes about a minute." },
-    { title: "College at a glance", text: "This box shows open escalations, departments, students and published results.", target: "[aria-labelledby='principal-focus']" },
+    { title: "Welcome to NEXUS", text: "This is your college Today page. This short tour points out the main parts." },
+    { title: "College at a glance", text: "Open escalations, departments, students and published results.", target: "[aria-labelledby='principal-focus']" },
     { title: "Escalated requests", text: "Requests not reviewed in 48 hours come here so you can follow them. The office still decides.", target: "[aria-labelledby='decisions-title']" },
     { title: "Compare departments", text: "Pick dates to compare departments side by side.", target: "[aria-labelledby='compare-title']" },
-    menu,
+    { title: "Notices", text: "College news and messages from the office.", menu: "/notices" },
+    helpStep,
   ],
   transport: [
-    { title: "Welcome to NEXUS", text: "This is your transport office Today page. This tour takes about a minute." },
-    { title: "Transport", text: "Open Transport to run routes, buses, drivers and reports.", target: "#workspace-navigation a[href^='/transport']" },
-    { title: "Cases", text: "Open Cases to follow reports and problems that need the office.", target: "#workspace-navigation a[href^='/cases']" },
-    menu,
+    { title: "Welcome to NEXUS", text: "This is your transport office Today page. This short tour points out the main buttons." },
+    { title: "Transport", text: "Run routes, buses, drivers and reports.", menu: "/transport" },
+    { title: "Cases", text: "Follow reports and problems that need the office.", menu: "/cases" },
+    { title: "Notices", text: "Messages from the college.", menu: "/notices" },
+    helpStep,
   ],
   driver: [
     { title: "Welcome to NEXUS", text: "This is your NEXUS page on the web. On the bus you use the NEXUS Driver app on the bus phone." },
-    { title: "Transport tools", text: "Open Transport for the bus boarding screen and safety guidance. Use it only when the bus is parked.", target: "#workspace-navigation a[href^='/transport']" },
-    { title: "Notices", text: "Open Notices to read messages from the college.", target: "#workspace-navigation a[href^='/notices']" },
-    menu,
+    { title: "Transport tools", text: "The bus boarding screen and safety guidance. Use it only when the bus is parked.", menu: "/transport" },
+    { title: "Notices", text: "Messages from the college.", menu: "/notices" },
+    helpStep,
   ],
 };
 

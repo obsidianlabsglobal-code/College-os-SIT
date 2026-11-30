@@ -72,11 +72,11 @@ test("only the member's own active role in this college can save or read it", as
   assert.equal((await owner.query("SELECT count(*)::int AS n FROM audit_event WHERE actor_id=$1", [teacher])).rows[0].n, 0);
 });
 
-test("every role has a 4 to 6 step tour and a guide in plain words, repeated in docs/USER_GUIDE.md", () => {
+test("every role has a 4 to 9 step tour and a guide in plain words, repeated in docs/USER_GUIDE.md", () => {
   const doc = readFileSync("docs/USER_GUIDE.md", "utf8");
   const code = /\b(?:PL|CR|FC|SL|ID|DH|LE|AD|SP|OP|SA|TR|CL|TO|INV|AI|AG[A-Z]{2})-\d{3}\b|\b[a-z]+(?:_[a-z0-9]+)+\b/;
   for (const role of Object.keys(tours) as Role[]) {
-    assert.ok(tours[role].length >= 4 && tours[role].length <= 6, `${role} tour length`);
+    assert.ok(tours[role].length >= 4 && tours[role].length <= 9, `${role} tour length`);
     assert.ok(help[role].length > 0, `${role} guide`);
     for (const text of [...tours[role].flatMap(s => [s.title, s.text]), ...help[role].flatMap(s => [s.title, ...s.steps])]) assert.doesNotMatch(text, code);
     for (const section of help[role]) {
