@@ -47,6 +47,8 @@ test("the office records a month's electricity with its source and corrects it; 
     await entry.getByLabel("Figure").fill("1250");
     await entry.getByLabel("Reason for the correction").fill("The first figure was mistyped.");
     await entry.getByRole("button", { name: "Record correction" }).click();
+    // Wait for the saved correction before leaving the page, so the navigation cannot cancel the submission.
+    await expect(page.getByRole("article", { name: `Entry ${meter}` })).toContainText("version 2", { timeout: 15000 });
     await page.goto(at("admin"));
     await expect(page.getByRole("article", { name: `Entry ${meter}` })).toContainText("version 2 · corrected: The first figure was mistyped.");
     await expect(page.getByRole("article", { name: `Entry ${meter}` })).toContainText("Earlier versions (1)");

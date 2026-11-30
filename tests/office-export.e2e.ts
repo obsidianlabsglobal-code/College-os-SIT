@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
 
 test("the office downloads the student list and attendance as spreadsheet files from a phone or a laptop", async ({ page }, info) => {
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": "198.19.203.77" });
   await page.goto("/login");
   await page.getByLabel("Email").fill(demoEmail("admin"));
   await page.getByLabel("Password").fill(demoPassword);
@@ -23,6 +24,7 @@ test("the office downloads the student list and attendance as spreadsheet files 
   expect((await readFile((await download.path())!, "utf8")).split("\r\n")[0]).toBe("Name,Email,USN,Semester,Sections");
   // Not for teachers: the same address answers 404.
   await page.context().clearCookies();
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": "198.19.203.77" });
   await page.goto("/login");
   await page.getByLabel("Email").fill(demoEmail("faculty"));
   await page.getByLabel("Password").fill(demoPassword);

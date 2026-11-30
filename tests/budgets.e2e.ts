@@ -58,14 +58,14 @@ test("the office drafts a budget, the principal approves it, spending is recorde
     await budget.getByLabel("What it was for").fill("Fictional lab glassware");
     await budget.getByRole("button", { name: "Record spending" }).click();
     await expect(budget.getByRole("alert")).toContainText("Spending cannot be dated in the future.");
-    // The form clears after the refusal, so enter the spending again with today's date.
+    // The form clears its fields after each submission (React form actions), so the office enters them again.
     await budget.getByRole("combobox", { name: /^Budget head\b/ }).last().selectOption({ label: `Test laboratory consumables · ${department}` });
     await budget.getByLabel("Amount in rupees").fill("2500.50");
     await budget.getByLabel("Date spent").fill(date(0));
     await budget.getByLabel("Voucher or invoice reference").fill("INV-TEST-1");
     await budget.getByLabel("What it was for").fill("Fictional lab glassware");
     await budget.getByRole("button", { name: "Record spending" }).click();
-    await expect(budget.getByRole("status")).toContainText("Spending recorded.");
+    await expect(budget.getByText(/^INV-TEST-1 · /)).toBeAttached();
 
     await signIn(page, "hod");
     for (const [width, height] of [[390, 844], [1366, 768], [1920, 1080]]) {
