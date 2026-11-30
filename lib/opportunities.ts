@@ -18,11 +18,14 @@ const verifiedSource = z.url({protocol:/^https$/}).max(2048).refine(value=>{
   const url=new URL(value);
   return !url.username && !url.password;
 });
+/** CR-010 / CR-015: required materials, one per line (at most 10, each up to 160 characters, no repeats). */
+const requiredMaterials = z.preprocess(value => typeof value === "string" ? value.split(/\r?\n/).map(line => line.trim()).filter(Boolean) : value ?? [],
+  z.array(z.string().min(1).max(160)).max(10).refine(lines => new Set(lines.map(line => line.toLowerCase())).size === lines.length));
 const optionalTeamSize = z.preprocess(value => value === "" || value == null ? undefined : value,z.coerce.number().int().min(1).max(50).optional());
 const command = z.discriminatedUnion("operation",[
   z.object({operation:z.literal("publish"),id:z.uuid(),kind:kindSchema,title:name,sponsor:name,
     eligibility:z.string().trim().min(1).max(1500),teamMin:optionalTeamSize,teamMax:optionalTeamSize,
-    funding:z.string().trim().max(400).optional(),source:verifiedSource,deadline:z.iso.date(),verified:z.literal("on"),provider:z.preprocess(value => value === "" ? undefined : value,z.enum(courseProviders).optional()),department:z.preprocess(v=>v===""?undefined:v,z.uuid().optional())}),
+    funding:z.string().trim().max(400).optional(),source:verifiedSource,deadline:z.iso.date(),verified:z.literal("on"),provider:z.preprocess(value => value === "" ? undefined : value,z.enum(courseProviders).optional()),department:z.preprocess(v=>v===""?undefined:v,z.uuid().optional()),requirements:requiredMaterials}),
   z.object({operation:z.literal("withdraw"),id:z.uuid(),reason:z.string().trim().min(1).max(300)}),
 ]);
 
@@ -51,6 +54,9 @@ export async function changeOpportunity(scope:Scope,raw:unknown) {
           AND ($10::uuid IS NULL OR EXISTS (SELECT 1 FROM department d WHERE d.institution_id=$1 AND d.id=$10::uuid)) ON CONFLICT DO NOTHING`,
         [scope.institution,input.id,input.kind,input.title,input.sponsor,input.eligibility,input.source,input.deadline,scope.account,input.department??null,provider??null,teamMin??null,teamMax??null,input.funding||null]);
       if (!added.rowCount) throw new WorkflowError("Check that the deadline is current, the department exists and the listing has not already been published.");
+      for (const [index,label] of input.requirements.entries())
+        await client.query("INSERT INTO opportunity_required_material (institution_id,listing_id,position,label) VALUES ($1,$2,$3,$4)",
+          [scope.institution,input.id,index+1,label]);
     } else {
       const result=await client.query(`UPDATE opportunity_listing SET withdrawn_at=clock_timestamp(),withdrawn_by=$3,withdrawal_reason=$4
         WHERE institution_id=$1 AND id=$2 AND withdrawn_at IS NULL`,[scope.institution,input.id,scope.account,input.reason]);
