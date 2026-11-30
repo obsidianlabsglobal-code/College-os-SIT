@@ -8,6 +8,13 @@ import { bankDepartments, bankQuestions } from "../../lib/question-bank";
 import { offerings } from "../../lib/assignments";
 import { courseOutcomes, type CourseOutcome } from "../../lib/outcomes";
 
+const difficultyLabel = { easy: "Easy", medium: "Medium", hard: "Hard" } as const;
+// AGFT-002: the teacher's judged difficulty for this version; AURA assessment creation uses it to pick questions.
+function DifficultyChoice({ value }: { value?: string | null }) {
+  return <label>Difficulty<select name="difficulty" defaultValue={value ?? ""}><option value="">Not set</option>
+    {Object.entries(difficultyLabel).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>;
+}
+
 // FC-008: approved outcomes of courses the teacher teaches; a question version names the ones it assesses.
 function OutcomeChoices({ outcomes, chosen = [] }: { outcomes: CourseOutcome[]; chosen?: string[] }) {
   if (!outcomes.length) return <p className="meta">No approved course outcomes yet, so questions cannot be aligned.</p>;
@@ -34,6 +41,7 @@ export default async function Questions({ searchParams }: { searchParams: Promis
         <label>Topic<input name="topic" required maxLength={120} /></label>
         <label>Question<textarea name="prompt" required maxLength={4000} /></label>
         <label>Marks<input name="marks" type="number" min={1} max={100} required defaultValue={5} /></label>
+        <DifficultyChoice />
         <label>Visibility<select name="visibility" defaultValue="private"><option value="private">Only me</option><option value="department">Share with my department</option></select></label>
         <OutcomeChoices outcomes={outcomes} />
       </ActionForm> : <p>You need a current teaching assignment to keep a question bank.</p>}
@@ -41,7 +49,7 @@ export default async function Questions({ searchParams }: { searchParams: Promis
     <section className="panel stack" aria-labelledby="bank-title">
       <h2 id="bank-title">Questions</h2>
       {questions.length ? <ul className="items">{questions.map(q => <li key={q.id}><article aria-label={`${q.topic} question`} className="stack">
-        <div className="row spread"><h3>{q.topic}</h3><span className="tag">v{q.version} · {q.marks} marks · {q.visibility === "private" ? "Private" : `Shared · ${q.department}`}</span></div>
+        <div className="row spread"><h3>{q.topic}</h3><span className="tag">v{q.version} · {q.marks} marks · {q.difficulty ? difficultyLabel[q.difficulty] : "Difficulty not set"} · {q.visibility === "private" ? "Private" : `Shared · ${q.department}`}</span></div>
         <p>{q.prompt}</p>{!q.mine && <p className="meta">By {q.owner}</p>}
         <p className="meta">{q.outcomes.length ? `Assesses ${q.outcomes.map(o => `${o.course} ${o.code}`).join(", ")}` : "Not aligned to an outcome"}</p>
         {q.mine && <details><summary>New version</summary>
@@ -49,6 +57,7 @@ export default async function Questions({ searchParams }: { searchParams: Promis
             <input type="hidden" name="question" value={q.id} />
             <label>Question<textarea name="prompt" required maxLength={4000} defaultValue={q.prompt} /></label>
             <label>Marks<input name="marks" type="number" min={1} max={100} required defaultValue={q.marks} /></label>
+            <DifficultyChoice value={q.difficulty} />
             <label>Visibility<select name="visibility" defaultValue={q.visibility}><option value="private">Only me</option><option value="department">Share with my department</option></select></label>
             <OutcomeChoices outcomes={outcomes} chosen={q.outcomes.map(o => o.id)} />
           </ActionForm></details>}

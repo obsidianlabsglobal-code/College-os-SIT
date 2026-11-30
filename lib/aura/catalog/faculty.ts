@@ -12,7 +12,7 @@ import { meetings } from "../../meetings";
 import { addMentoringRecord, mentorships } from "../../mentoring";
 import { offeringAttainment } from "../../outcomes";
 import { publishedPolicies } from "../../policies";
-import { bankQuestions, composeAssessment } from "../../question-bank";
+import { bankQuestions, composeAssessment, type BankQuestion } from "../../question-bank";
 import { quizQuestionResults } from "../../quizzes";
 import { researchTeams } from "../../research-teams";
 import { rubric, rubricScores, scoreByRubric } from "../../rubrics";
@@ -160,21 +160,25 @@ const teachingPreparation = defineAgent({
 
 const weights = { any: [1, 100], light: [1, 3], medium: [4, 7], heavy: [8, 100] } as const;
 const weightLabels = { any: "Any marks", light: "Short (1 to 3 marks)", medium: "Medium (4 to 7 marks)", heavy: "Long (8 marks or more)" } as const;
+const levelLabels = { any: "Any difficulty", mix: "A mix of easy, medium and hard", easy: "Easy", medium: "Medium", hard: "Hard" } as const;
+const levelRank = { easy: 0, medium: 1, hard: 2 } as const;
+const levelText = (item: BankQuestion) => item.difficulty ? levelLabels[item.difficulty].toLowerCase() : "difficulty not set";
 
 const assessmentCreation = defineAgent({
-  id: "AGFT-002", key: "assessment-creation", area: "faculty", version: 1, mode: "model", roles: ["faculty"],
+  id: "AGFT-002", key: "assessment-creation", area: "faculty", version: 2, mode: "model", roles: ["faculty"],
   label: "Assessment creation", purpose: "Picks questions from your question bank by topic and size and drafts an unpublished assignment from them.",
   tools: [offeringTool, { name: "list_question_bank", domainService: "bankQuestions", permission: "Your questions and your department's shared questions" }],
   maxToolCalls: 2,
   fields: [courseField(true),
     { name: "topic", label: "Topic", kind: "select", optionsFrom: "topics" },
-    { name: "weight", label: "Question size", kind: "select", options: Object.entries(weightLabels).map(([value, label]) => ({ value, label })),
-      help: "The bank does not record difficulty, so marks are used as the guide." },
+    { name: "weight", label: "Question size", kind: "select", options: Object.entries(weightLabels).map(([value, label]) => ({ value, label })) },
+    { name: "level", label: "Difficulty", kind: "select", options: Object.entries(levelLabels).map(([value, label]) => ({ value, label })),
+      help: "Uses the difficulty you recorded on each question. Questions without one are left out unless you choose any difficulty." },
     { name: "count", label: "Number of questions", kind: "number", help: "Between 1 and 20. Default 5." },
     { name: "title", label: "Assignment title", kind: "text", max: 160 },
     { name: "deadline", label: "Due date", kind: "date" }],
   input: z.object({ offering: z.uuid(), topic: z.string().trim().max(120).optional(), weight: z.enum(["any", "light", "medium", "heavy"]).default("any"),
-    count: z.coerce.number().int().min(1).max(20).default(5), title: z.string().trim().max(160).optional(), deadline: z.iso.date().optional() }).strict(),
+    level: z.enum(["any", "mix", "easy", "medium", "hard"]).default("any"), count: z.coerce.number().int().min(1).max(20).default(5), title: z.string().trim().max(160).optional(), deadline: z.iso.date().optional() }).strict(),
   async options(scope) {
     const [courses, bank] = await Promise.all([courseOptions(scope), bankQuestions(scope)]);
     return { offerings: courses, topics: [...new Set(bank.map(item => item.topic))].sort().map(topic => ({ value: topic, label: topic })) };
@@ -183,9 +187,16 @@ const assessmentCreation = defineAgent({
     const chosen = await course(context, input.offering);
     const bank = await context.call("list_question_bank", () => bankQuestions(context.scope));
     const [low, high] = weights[input.weight];
-    const matching = bank.filter(item => (!input.topic || item.topic.toLowerCase() === input.topic.toLowerCase()) && item.marks >= low && item.marks <= high)
+    const sized = bank.filter(item => (!input.topic || item.topic.toLowerCase() === input.topic.toLowerCase()) && item.marks >= low && item.marks <= high);
+    const matching = sized.filter(item => input.level === "any" || (input.level === "mix" ? item.difficulty : item.difficulty === input.level))
       .sort((a, b) => Number(b.mine) - Number(a.mine) || a.topic.localeCompare(b.topic) || a.marks - b.marks);
-    const picked = matching.slice(0, input.count);
+    const unrated = sized.filter(item => !item.difficulty).length;
+    // A mix takes easy, medium and hard in turn, so the draft rises in difficulty and no level crowds out the others.
+    const byLevel = (["easy", "medium", "hard"] as const).map(level => matching.filter(item => item.difficulty === level));
+    const picked = input.level !== "mix" ? matching.slice(0, input.count)
+      : Array.from({ length: input.count }, (_, turn) => byLevel.map(list => list[turn]).filter(Boolean)).flat().slice(0, input.count)
+        .sort((a, b) => levelRank[a.difficulty!] - levelRank[b.difficulty!]);
+    const rest = matching.filter(item => !picked.includes(item));
     const total = picked.reduce((sum, item) => sum + item.marks, 0);
     const source = (mine: boolean) => mine ? "Your question bank" : "Question bank shared in your department";
     const deadline = input.deadline ?? addDays(isoDay(new Date(), context.timezone), 7);
@@ -194,18 +205,20 @@ const assessmentCreation = defineAgent({
       instruction: "Write two new questions on the same topics and at a similar level as the supplied questions, each with suggested marks. Do not copy them." }) : null;
     return {
       summary: picked.length ? `${plural(picked.length, "question")} worth ${total} marks selected for ${chosen.label}, out of ${plural(matching.length, "matching question")}.`
-        : "No questions in your bank match this topic and size.",
+        : "No questions in your bank match this topic, size and difficulty.",
       sections: [
         { heading: "Selected questions", empty: "Nothing matched. Add questions on the Questions page or widen the topic or size.",
-          items: picked.map((item, index) => ({ title: `${index + 1}. ${item.topic} · ${plural(item.marks, "mark")}`, detail: clip(item.prompt, 400), href: "/questions", source: `${source(item.mine)}, version ${item.version}` })) },
+          items: picked.map((item, index) => ({ title: `${index + 1}. ${item.topic} · ${plural(item.marks, "mark")} · ${levelText(item)}`, detail: clip(item.prompt, 400), href: "/questions", source: `${source(item.mine)}, version ${item.version}` })) },
+        ...(input.level !== "any" && unrated ? [{ heading: "Difficulty not recorded", items: [{ title: `${plural(unrated, "question")} left out`,
+          detail: "These questions match the topic and size but have no difficulty recorded. Set one on the Questions page to include them.", href: "/questions", source: "Your question bank" }] }] : []),
         { heading: "Other matching questions", empty: "No other matching questions.",
-          items: matching.slice(input.count, input.count + 15).map(item => ({ title: `${item.topic} · ${plural(item.marks, "mark")}`, detail: clip(item.prompt, 300), href: "/questions", source: source(item.mine) })) },
+          items: rest.slice(0, 15).map(item => ({ title: `${item.topic} · ${plural(item.marks, "mark")} · ${levelText(item)}`, detail: clip(item.prompt, 300), href: "/questions", source: source(item.mine) })) },
       ],
       generated: generated ?? undefined,
       needsModel: generated || !picked.length ? undefined : "Writing new questions needs an approved AI model. The draft uses only questions already in your bank.",
       draft: picked.length ? { label: "Assignment draft", target: `Saved as an unpublished assignment in ${chosen.label}. Students see it only after you publish it from the assignment page`,
         fields: { offering: input.offering, title: input.title || `${input.topic ?? "Mixed topics"} assessment`, deadline: `${deadline} 17:00`,
-          questions: picked.map(item => `${item.id} · ${item.topic} · ${item.marks} marks · ${clip(item.prompt, 80)}`).join("\n") },
+          questions: picked.map(item => `${item.id} · ${item.topic} · ${item.marks} marks · ${levelText(item)} · ${clip(item.prompt, 80)}`).join("\n") },
         fieldLabels: { offering: "Course", title: "Title", deadline: "Due (date and 24-hour time)", questions: "Questions (remove a line to leave a question out)" }, fixed: { offering: chosen.label } } : undefined,
     };
   },

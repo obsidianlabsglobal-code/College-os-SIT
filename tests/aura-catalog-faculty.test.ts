@@ -193,7 +193,7 @@ test("assessment creation selects bank questions and saves one unpublished assig
     const run = await prepared(faculty, "assessment-creation", { offering, topic, count: "2", title: "AURA loops quiz", deadline: localDay(6) });
     assert.deepEqual(run.tools, ["list_taught_offerings", "list_question_bank"]);
     assert.equal(run.model_calls, 0);
-    assert.deepEqual(section(run.preview, "Selected questions")!.items.map(item => item.title), [`1. ${topic} · 2 marks`, `2. ${topic} · 5 marks`]);
+    assert.deepEqual(section(run.preview, "Selected questions")!.items.map(item => item.title), [`1. ${topic} · 2 marks · difficulty not set`, `2. ${topic} · 5 marks · difficulty not set`]);
     assert.ok(!text(run.preview).includes("Private question of another teacher"), "another teacher's private question stays private");
     assert.match(run.preview!.needsModel!, /new questions/);
     assert.equal(run.draft?.fields.deadline, `${localDay(6)} 17:00`);

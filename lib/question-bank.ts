@@ -14,18 +14,21 @@ const teachesIn = `SELECT DISTINCT c.department_id FROM roster r JOIN offering o
 
 export type QuestionOutcome = { id: string; code: string; course_id: string; course: string };
 export type BankQuestion = { id: string; topic: string; visibility: "private" | "department"; owner: string; mine: boolean; department: string;
-  version: number; prompt: string; marks: number; outcomes: QuestionOutcome[] };
+  version: number; prompt: string; marks: number; difficulty: Difficulty | null; outcomes: QuestionOutcome[] };
+// AGFT-002: the teacher's own judgement of a version's difficulty; null when not recorded.
+export const difficulties = ["easy", "medium", "hard"] as const;
+export type Difficulty = (typeof difficulties)[number];
 
 /** Own questions, and department-shared questions in departments the caller currently teaches in. */
 export async function bankQuestions(scope: Scope) {
   if (scope.role !== "faculty") return [];
-  return (await db.query<BankQuestion>(`SELECT q.id,q.topic,q.visibility,u.name AS owner,q.owner_id=$2 AS mine,d.name AS department,v.version,v.prompt,v.marks,
+  return (await db.query<BankQuestion>(`SELECT q.id,q.topic,q.visibility,u.name AS owner,q.owner_id=$2 AS mine,d.name AS department,v.version,v.prompt,v.marks,v.difficulty,
       (SELECT coalesce(json_agg(json_build_object('id',k.id,'code',k.code,'course_id',k.course_id,'course',c.name) ORDER BY c.name,k.code),'[]')
         FROM bank_question_outcome t JOIN course_outcome k ON (k.institution_id,k.id)=(t.institution_id,t.course_outcome_id)
         JOIN course c ON (c.institution_id,c.id)=(k.institution_id,k.course_id)
         WHERE (t.institution_id,t.question_id,t.version)=(q.institution_id,q.id,v.version)) AS outcomes
     FROM bank_question q JOIN "user" u ON u.id=q.owner_id JOIN department d ON (d.institution_id,d.id)=(q.institution_id,q.department_id)
-    JOIN LATERAL (SELECT version,prompt,marks FROM bank_question_version x WHERE (x.institution_id,x.question_id)=(q.institution_id,q.id) ORDER BY version DESC LIMIT 1) v ON true
+    JOIN LATERAL (SELECT version,prompt,marks,difficulty FROM bank_question_version x WHERE (x.institution_id,x.question_id)=(q.institution_id,q.id) ORDER BY version DESC LIMIT 1) v ON true
     WHERE q.institution_id=$1 AND q.department_id IN (${teachesIn}) AND (q.owner_id=$2 OR q.visibility='department')
     ORDER BY q.topic,q.id`, [scope.institution, scope.account])).rows;
 }
@@ -38,9 +41,10 @@ export async function bankDepartments(scope: Scope) {
 
 const saveInput = z.object({ question: z.uuid().optional(), department: z.uuid().optional(), topic: z.string().trim().min(1).max(120).optional(),
   visibility: z.enum(["private", "department"]).optional(), prompt: z.string().trim().min(1).max(4000), marks: z.coerce.number().int().min(1).max(100),
+  difficulty: z.union([z.literal("").transform(() => undefined), z.enum(difficulties)]).optional(),
   outcomes: z.array(z.uuid()).max(10).default([]) });
 /** Create a question, or add a new version of one you own. Earlier versions stay as they were. */
-export function saveQuestion(scope: Scope, raw: unknown) {
+export async function saveQuestion(scope: Scope, raw: unknown) {
   const input = saveInput.parse(raw);
   if (scope.role !== "faculty") throw unavailable();
   return transaction(async client => {
@@ -58,9 +62,9 @@ export function saveQuestion(scope: Scope, raw: unknown) {
       if (!row) throw new WorkflowError("Choose a department you currently teach in.");
       id = row.id;
     }
-    const { rows: [v] } = await client.query<{ version: number }>(`INSERT INTO bank_question_version (institution_id,question_id,version,prompt,marks)
-      SELECT $1,$2,coalesce(max(version),0)+1,$3,$4 FROM bank_question_version WHERE institution_id=$1 AND question_id=$2 RETURNING version`,
-    [scope.institution, id, input.prompt, input.marks]);
+    const { rows: [v] } = await client.query<{ version: number }>(`INSERT INTO bank_question_version (institution_id,question_id,version,prompt,marks,difficulty)
+      SELECT $1,$2,coalesce(max(version),0)+1,$3,$4,$5 FROM bank_question_version WHERE institution_id=$1 AND question_id=$2 RETURNING version`,
+    [scope.institution, id, input.prompt, input.marks, input.difficulty ?? null]);
     const outcomes = [...new Set(input.outcomes)];
     if (outcomes.length) {
       // Approved outcomes of a course in the question's department that the author currently teaches.
@@ -108,7 +112,7 @@ export type LadderQuestion = { id: string; department_id: string; topic: string;
 export async function bankLadderQuestions(scope: Scope) {
   if (!["faculty", "hod", "admin", "principal"].includes(scope.role)) return [];
   return (await db.query<LadderQuestion>(`SELECT q.id,q.department_id,q.topic,v.version,v.prompt,v.marks FROM bank_question q
-    JOIN LATERAL (SELECT version,prompt,marks FROM bank_question_version x WHERE (x.institution_id,x.question_id)=(q.institution_id,q.id) ORDER BY version DESC LIMIT 1) v ON true
+    JOIN LATERAL (SELECT version,prompt,marks,difficulty FROM bank_question_version x WHERE (x.institution_id,x.question_id)=(q.institution_id,q.id) ORDER BY version DESC LIMIT 1) v ON true
     JOIN membership me ON me.institution_id=q.institution_id AND me.account_id=$2 AND me.role=$3 AND me.ended_at IS NULL
     WHERE q.institution_id=$1 AND (
       ($3='faculty' AND q.department_id IN (${teachesIn}) AND (q.owner_id=$2 OR q.visibility='department'))
