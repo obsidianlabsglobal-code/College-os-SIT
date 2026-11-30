@@ -45,7 +45,7 @@ export default async function DepartmentSports({ searchParams }: { searchParams:
         <caption>Matches and approved travel on {day}</caption>
         <thead><tr><th scope="col">Student and department</th><th scope="col">Team</th><th scope="col">Activity and time</th><th scope="col">Classes in this time</th></tr></thead>
         <tbody>{away.map((row,index)=><tr key={index}>
-          <th scope="row">{row.student}<span className="meta">{row.department}</span></th><td>{row.team}</td>
+          <th scope="row"><p>{row.student}</p><p className="meta">{row.department}</p></th><td>{row.team}</td>
           <td>{row.activity === "match" ? "Match" : "Travel"}: {row.detail}<p className="meta">{when.format(new Date(row.starts_at))} – {when.format(new Date(row.ends_at))}</p></td>
           <td>{row.classes.length ? row.classes.map(c=>`${c.title} at ${time.format(new Date(c.starts_at))}`).join(", ") : "No classes in this time"}</td>
         </tr>)}</tbody>
