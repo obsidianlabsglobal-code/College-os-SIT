@@ -148,8 +148,11 @@ test("founders record a private idea, apply for incubation, and an inventor file
     await review.locator("select[name=decision]").selectOption("protect");
     await review.getByLabel("Assessment").fill("The tuning method appears novel.");
     await save(review, "Record decision", "Record");
-    await student.reload();
-    await expect(draft.getByText("Recommended for protection")).toBeVisible();
+    // The principal's form leaves the page as the decision is saved; reload the student's page until it shows.
+    await expect(async () => {
+      await student.reload();
+      await expect(draft.getByText("Recommended for protection")).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
     await expect(draft.getByText("The tuning method appears novel.")).toBeVisible();
     for (const page of [peer, principal, student]) await noOverflow(page);
   } finally {
