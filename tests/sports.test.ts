@@ -9,6 +9,7 @@ import { WorkflowError } from "../lib/assignments";
 import { addTraining, announce, assignCoach, createTeam, createTournament, decideTrial, enterTeam, recordResult, requestTrial, scheduleFixture, setTrials,
   publishSportDate, saveSportProfile, setSportsEligibility, shareSportResult, sportCalendar, sportProfiles, sportsOverview, unpublishSportDate, verifyParticipation } from "../lib/sports";
 import { portfolioCandidates, setPortfolioItem } from "../lib/student-life";
+import { verifyExternalOpponent } from "../lib/sports-operations";
 import { notifications, runJobs } from "../lib/automation";
 import { fixtures, demoEmail, personas } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
@@ -68,6 +69,7 @@ test("the office creates tournaments and teams; entries follow the tournament le
   team.mech = await createTeam(admin, { sport, name: `Other dept ${tag}`, department: fixtures.otherDepartment, external: false });
   team.open = await createTeam(admin, { sport, name: `College XI ${tag}`, external: false });
   team.rival = await createTeam(admin, { sport, name: `Rival College ${tag}`, external: true });
+  await verifyExternalOpponent(admin, { team: team.rival, institution: `Rival College ${tag}`, contactRole: "Physical Education Director", method: "official_letter" });
   await rejects(() => createTeam(admin, { sport, name: `ECE ${tag}`, external: false }), /already exists/);
   await rejects(() => createTeam(admin, { sport, name: `x ${tag}`, department: fixtures.department, external: true }), /no department/);
   await rejects(() => enterTeam(admin, { tournament: league, team: team.rival }), /intercollege/);

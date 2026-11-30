@@ -40,7 +40,12 @@ export type Team = { id: string; sport: string; name: string; department: string
   training: { id: string; venue: string; starts_at: string; ends_at: string }[] };
 export type Fixture = { id: string; tournament_id: string; tournament: string; home: string; away: string; home_team_id: string; away_team_id: string; venue: string;
   official: string; official_id: string; starts_at: Date; ends_at: Date; state: string; home_score: number | null; away_score: number | null;
-  result_reason: string | null; revision: number; participants: { id: string; name: string }[] };
+  result_reason: string | null; revision: number; participants: { id: string; name: string }[];
+  format: "league" | "knockout"; tiebreak_rule: Tiebreak | null; tiebreak_home: number | null; tiebreak_away: number | null };
+/** SP-024: how a level knockout score is settled, in plain words for forms and results. */
+export const tiebreakLabel = { penalties: "Penalty shootout", extra_time: "Extra time", super_over: "Super over", sudden_death: "Sudden-death decider" } as const;
+export type Tiebreak = keyof typeof tiebreakLabel;
+const tiebreakRule = z.enum(Object.keys(tiebreakLabel) as [Tiebreak, ...Tiebreak[]]);
 export type Standing = { tournament_id: string; team: string; played: number; won: number; drawn: number; lost: number; scored: number; conceded: number; points: number };
 
 export async function sportsOverview(scope: Scope) {
@@ -62,13 +67,15 @@ export async function sportsOverview(scope: Scope) {
       FROM sport_team t LEFT JOIN department d ON (d.institution_id,d.id)=(t.institution_id,t.department_id) LEFT JOIN "user" cu ON cu.id=t.coach_id
       LEFT JOIN team_player mp ON (mp.institution_id,mp.team_id)=(t.institution_id,t.id) AND mp.student_id=$2
       WHERE t.institution_id=$1 AND ${member} ORDER BY t.external,t.sport,t.name`, params),
-    db.query<{ id: string; name: string; sport: string; level: string; format: "league" | "knockout"; starts_on: string; ends_on: string; entries: { id: string; name: string }[] }>(`SELECT s.id,s.name,s.sport,s.level,s.format,
+    db.query<{ id: string; name: string; sport: string; level: string; format: "league" | "knockout"; tiebreak: Tiebreak | null; starts_on: string; ends_on: string;
+        entries: { id: string; name: string; seed: number | null }[] }>(`SELECT s.id,s.name,s.sport,s.level,s.format,s.tiebreak,
         to_char(s.starts_on,'YYYY-MM-DD') AS starts_on,to_char(s.ends_on,'YYYY-MM-DD') AS ends_on,
-        coalesce((SELECT json_agg(json_build_object('id',t.id,'name',t.name) ORDER BY t.name) FROM tournament_entry e JOIN sport_team t ON (t.institution_id,t.id)=(e.institution_id,e.team_id)
+        coalesce((SELECT json_agg(json_build_object('id',t.id,'name',t.name,'seed',e.seed) ORDER BY e.seed NULLS LAST,t.name) FROM tournament_entry e JOIN sport_team t ON (t.institution_id,t.id)=(e.institution_id,e.team_id)
           WHERE (e.institution_id,e.tournament_id)=(s.institution_id,s.id)),'[]') AS entries
       FROM sport_tournament s WHERE s.institution_id=$1 AND ${member} ORDER BY s.starts_on DESC`, params),
     db.query<Fixture>(`SELECT f.id,f.tournament_id,s.name AS tournament,h.name AS home,a.name AS away,f.home_team_id,f.away_team_id,r.name AS venue,ou.name AS official,f.official_id,
         lower(f.slot) AS starts_at,upper(f.slot) AS ends_at,f.state,f.home_score,f.away_score,f.result_reason,f.revision,
+        s.format,s.tiebreak AS tiebreak_rule,f.tiebreak_home,f.tiebreak_away,
         coalesce((SELECT json_agg(json_build_object('id',p.student_id,'name',pu.name) ORDER BY pu.name) FROM fixture_participant p JOIN "user" pu ON pu.id=p.student_id
           WHERE (p.institution_id,p.fixture_id)=(f.institution_id,f.id)),'[]') AS participants
       FROM sport_fixture f JOIN sport_tournament s ON (s.institution_id,s.id)=(f.institution_id,f.tournament_id)
@@ -96,20 +103,39 @@ async function standingsQuery(scope: Scope) {
 }
 
 const tournamentInput = z.object({ name: text(160), sport: text(60), level: z.enum(["intramural", "interdepartmental", "intercollege"]),
-  format: z.enum(["league", "knockout"]).default("league"), starts_on: z.iso.date(), ends_on: z.iso.date() }).refine(v => v.ends_on >= v.starts_on, { message: "The end date cannot be before the start date." });
+  format: z.enum(["league", "knockout"]).default("league"), tiebreak: tiebreakRule.optional(), starts_on: z.iso.date(), ends_on: z.iso.date() })
+  .refine(v => v.ends_on >= v.starts_on, { message: "The end date cannot be before the start date." })
+  .refine(v => !v.tiebreak || v.format === "knockout", { message: "Only knockout tournaments use a tie-break rule." });
 export function createTournament(scope: Scope, raw: unknown) {
   const input = tournamentInput.parse(raw);
   return transaction(async client => {
     await requireAdmin(client, scope);
     try {
-      const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO sport_tournament (institution_id,name,sport,level,starts_on,ends_on,created_by,format)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`, [scope.institution, input.name, input.sport, input.level, input.starts_on, input.ends_on, scope.account, input.format]);
+      const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO sport_tournament (institution_id,name,sport,level,starts_on,ends_on,created_by,format,tiebreak)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`, [scope.institution, input.name, input.sport, input.level, input.starts_on, input.ends_on, scope.account, input.format, input.tiebreak ?? null]);
       await audit(client, scope, row.id, "sport.tournament_created");
       return row.id;
     } catch (error) {
       if ((error as { code?: string }).code === "23505") throw new WorkflowError("A tournament with this name already exists.");
       throw error;
     }
+  });
+}
+
+/** SP-024: the office sets or changes a knockout tournament's tie-break rule until a tie has been settled under it. */
+export function setTiebreakRule(scope: Scope, raw: unknown) {
+  const input = z.object({ tournament: z.uuid(), rule: tiebreakRule }).parse(raw);
+  return transaction(async client => {
+    await requireAdmin(client, scope);
+    await lockSportsSchedule(client, scope);
+    const { rows: [t] } = await client.query<{ format: string }>("SELECT format FROM sport_tournament WHERE institution_id=$1 AND id=$2 FOR UPDATE",
+      [scope.institution, input.tournament]);
+    if (!t) throw unavailable();
+    if (t.format !== "knockout") throw new WorkflowError("Only knockout tournaments use a tie-break rule.");
+    if ((await client.query("SELECT 1 FROM sport_fixture WHERE institution_id=$1 AND tournament_id=$2 AND tiebreak_home IS NOT NULL LIMIT 1",
+      [scope.institution, input.tournament])).rowCount) throw new WorkflowError("A tie has already been settled under the current rule, so it cannot change.");
+    await client.query("UPDATE sport_tournament SET tiebreak=$3 WHERE institution_id=$1 AND id=$2", [scope.institution, input.tournament, input.rule]);
+    await audit(client, scope, input.tournament, "sport.tiebreak_rule_set");
   });
 }
 
@@ -205,13 +231,21 @@ export function decideTrial(scope: Scope, raw: unknown) {
   });
 }
 
-/** SP-008 / SP-020 / SP-021: entries follow the tournament level. */
+const seedInput = z.coerce.number().int().min(1).max(32);
+async function requireFreeSeed(client: PoolClient, scope: Scope, tournament: string, team: string, seed: number | undefined, format: string) {
+  if (seed === undefined) return;
+  if (format !== "knockout") throw new WorkflowError("Seeds apply to knockout tournaments only.");
+  if ((await client.query("SELECT 1 FROM tournament_entry WHERE institution_id=$1 AND tournament_id=$2 AND seed=$3 AND team_id<>$4",
+    [scope.institution, tournament, seed, team])).rowCount) throw new WorkflowError(`Seed ${seed} is already given to another team.`);
+}
+
+/** SP-008 / SP-020 / SP-021: entries follow the tournament level; a knockout entry may carry a seed. */
 export function enterTeam(scope: Scope, raw: unknown) {
-  const input = z.object({ tournament: z.uuid(), team: z.uuid() }).parse(raw);
+  const input = z.object({ tournament: z.uuid(), team: z.uuid(), seed: seedInput.optional() }).parse(raw);
   return transaction(async client => {
     await requireAdmin(client, scope);
     await lockSportsSchedule(client, scope);
-    const { rows: [t] } = await client.query<{ level: string; sport: string }>("SELECT level,sport FROM sport_tournament WHERE institution_id=$1 AND id=$2",
+    const { rows: [t] } = await client.query<{ level: string; sport: string; format: string }>("SELECT level,sport,format FROM sport_tournament WHERE institution_id=$1 AND id=$2",
       [scope.institution, input.tournament]);
     const team = await lockTeam(client, scope, input.team);
     const { rows: [{ sport }] } = await client.query("SELECT sport FROM sport_team WHERE institution_id=$1 AND id=$2", [scope.institution, input.team]);
@@ -220,10 +254,30 @@ export function enterTeam(scope: Scope, raw: unknown) {
     if (sport !== t.sport) throw new WorkflowError("The team plays a different sport.");
     if (team.external && t.level !== "intercollege") throw new WorkflowError("External opponents can only enter intercollege tournaments.");
     if (t.level === "interdepartmental" && !team.department_id) throw new WorkflowError("Interdepartmental tournaments take department teams only.");
-    const added = await client.query("INSERT INTO tournament_entry (institution_id,tournament_id,team_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING",
-      [scope.institution, input.tournament, input.team]);
+    await requireFreeSeed(client, scope, input.tournament, input.team, input.seed, t.format);
+    const added = await client.query("INSERT INTO tournament_entry (institution_id,tournament_id,team_id,seed) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING",
+      [scope.institution, input.tournament, input.team, input.seed ?? null]);
     if (!added.rowCount) throw new WorkflowError("The team is already entered.");
     await audit(client, scope, input.team, "sport.team_entered");
+  });
+}
+
+/** SP-008: the office sets or clears an entrant's seed until the bracket is published. */
+export function setEntrySeed(scope: Scope, raw: unknown) {
+  const input = z.object({ tournament: z.uuid(), team: z.uuid(), seed: seedInput.optional() }).parse(raw);
+  return transaction(async client => {
+    await requireAdmin(client, scope);
+    await lockSportsSchedule(client, scope);
+    const { rows: [t] } = await client.query<{ format: string }>("SELECT format FROM sport_tournament WHERE institution_id=$1 AND id=$2", [scope.institution, input.tournament]);
+    if (!t || !(await client.query("SELECT 1 FROM tournament_entry WHERE institution_id=$1 AND tournament_id=$2 AND team_id=$3 FOR UPDATE",
+      [scope.institution, input.tournament, input.team])).rowCount) throw unavailable();
+    if (t.format !== "knockout") throw new WorkflowError("Seeds apply to knockout tournaments only.");
+    if ((await client.query("SELECT 1 FROM sport_bracket_match WHERE institution_id=$1 AND tournament_id=$2 LIMIT 1", [scope.institution, input.tournament])).rowCount)
+      throw new WorkflowError("Seeds are fixed once the bracket is published.");
+    await requireFreeSeed(client, scope, input.tournament, input.team, input.seed, t.format);
+    await client.query("UPDATE tournament_entry SET seed=$4 WHERE institution_id=$1 AND tournament_id=$2 AND team_id=$3",
+      [scope.institution, input.tournament, input.team, input.seed ?? null]);
+    await audit(client, scope, input.team, "sport.entry_seeded");
   });
 }
 
@@ -239,6 +293,15 @@ async function classClashes(client: PoolClient, scope: Scope, teams: string[], s
   return row.n;
 }
 
+/** Selected players of the given teams who sit a published exam of one of their courses during the slot (SP-009). */
+async function examClashes(client: PoolClient, scope: Scope, teams: string[], slot: string) {
+  const { rows: [row] } = await client.query<{ n: number }>(`SELECT count(DISTINCT p.student_id)::int AS n FROM team_player p
+    JOIN roster r ON r.institution_id=p.institution_id AND r.account_id=p.student_id AND r.role='student' AND r.ended_at IS NULL
+    JOIN exam_sitting e ON (e.institution_id,e.offering_id)=(r.institution_id,r.offering_id) AND e.state='published' AND e.slot && $3::tstzrange
+    WHERE p.institution_id=$1 AND p.team_id=ANY($2) AND p.state='selected'`, [scope.institution, teams, slot]);
+  return row.n;
+}
+
 const lockSportsSchedule = (client: PoolClient, scope: Scope) =>
   client.query("SELECT pg_advisory_xact_lock(hashtextextended('nexus-sports:'||$1::text,0))", [scope.institution]);
 
@@ -247,7 +310,8 @@ const busySources = `
   UNION ALL SELECT slot,'booking' FROM facility_booking WHERE institution_id=$1 AND resource_id=$2 AND state='approved'
   UNION ALL SELECT slot,'booking' FROM resource_booking WHERE institution_id=$1 AND resource_id=$2 AND state='confirmed'
   UNION ALL SELECT slot,'fixture' FROM sport_fixture WHERE institution_id=$1 AND venue_id=$2 AND state<>'cancelled'
-  UNION ALL SELECT slot,'training' FROM team_training WHERE institution_id=$1 AND venue_id=$2`;
+  UNION ALL SELECT slot,'training' FROM team_training WHERE institution_id=$1 AND venue_id=$2
+  UNION ALL SELECT slot,'exam' FROM exam_sitting WHERE institution_id=$1 AND room_id=$2 AND state='published'`;
 
 async function requireFreeVenue(client: PoolClient, scope: Scope, venue: string, slot: string) {
   if (!(await client.query("SELECT 1 FROM campus_resource WHERE institution_id=$1 AND id=$2 AND kind='room'", [scope.institution, venue])).rowCount)
@@ -265,6 +329,9 @@ async function insertFixture(client: PoolClient, scope: Scope, input: FixtureInp
   const { rows: entries } = await client.query("SELECT team_id FROM tournament_entry WHERE institution_id=$1 AND tournament_id=$2 AND team_id IN ($3,$4)",
     [scope.institution, input.tournament, input.home, input.away]);
   if (entries.length !== 2) throw new WorkflowError("Both teams must be entered in the tournament.");
+  if ((await client.query(`SELECT 1 FROM sport_team t WHERE t.institution_id=$1 AND t.id IN ($2,$3) AND t.external
+      AND NOT EXISTS (SELECT 1 FROM sport_external_opponent o WHERE (o.institution_id,o.team_id)=(t.institution_id,t.id))`,
+    [scope.institution, input.home, input.away])).rowCount) throw new WorkflowError("Record how the sports office verified this external opponent before scheduling a fixture.");
   if (!(await isStaff(client, scope, input.official))) throw new WorkflowError("Choose a current staff member as official.");
   const { rowCount: busy } = await client.query(`SELECT 1 FROM sport_fixture WHERE institution_id=$1 AND state<>'cancelled' AND slot && $2::tstzrange
     AND (home_team_id IN ($3,$4) OR away_team_id IN ($3,$4))`, [scope.institution, slot, input.home, input.away]);
@@ -273,12 +340,15 @@ async function insertFixture(client: PoolClient, scope: Scope, input: FixtureInp
     [scope.institution, slot, input.home, input.away]);
   if (training.rowCount) throw new WorkflowError("One of the teams already has training at that time.");
   const officialBusy = await client.query(`SELECT 1 FROM sport_fixture WHERE institution_id=$1 AND official_id=$2 AND state<>'cancelled' AND slot && $3::tstzrange
-    UNION ALL SELECT 1 FROM class_session WHERE institution_id=$1 AND faculty_id=$2 AND state IN ('published','conducted') AND slot && $3::tstzrange`,
+    UNION ALL SELECT 1 FROM class_session WHERE institution_id=$1 AND faculty_id=$2 AND state IN ('published','conducted') AND slot && $3::tstzrange
+    UNION ALL SELECT 1 FROM exam_sitting WHERE institution_id=$1 AND invigilator_id=$2 AND state='published' AND slot && $3::tstzrange`,
     [scope.institution, input.official, slot]);
   const clashes = await classClashes(client, scope, [input.home, input.away], slot);
   if (clashes) throw new WorkflowError(`${clashes} selected ${clashes === 1 ? "player has" : "players have"} a class at that time. Choose another slot.`);
+  const exams = await examClashes(client, scope, [input.home, input.away], slot);
+  if (exams) throw new WorkflowError(`${exams} selected ${exams === 1 ? "player has" : "players have"} an exam at that time. Choose another slot.`);
   await requireFreeVenue(client, scope, input.venue, slot);
-  if (officialBusy.rowCount) throw new WorkflowError("The match official already has a fixture or class at that time.");
+  if (officialBusy.rowCount) throw new WorkflowError("The match official already has a fixture, class or exam duty at that time.");
   const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO sport_fixture (institution_id,tournament_id,home_team_id,away_team_id,venue_id,official_id,slot,created_by)
     VALUES ($1,$2,$3,$4,$5,$6,$7::tstzrange,$8) RETURNING id`, [scope.institution, input.tournament, input.home, input.away, input.venue, input.official, slot, scope.account]);
   await audit(client, scope, row.id, "sport.fixture_scheduled");
@@ -298,6 +368,41 @@ export function scheduleFixture(scope: Scope, raw: unknown) {
   });
 }
 
+export type DrawEntry = { id: string; name: string; seed: number | null };
+export type DrawPair = { position: number; home: DrawEntry; away: DrawEntry | null };
+/**
+ * SP-008: the first round for 2 to 32 entrants, already ranked (seeds first, then alphabetically). The draw fills the
+ * next power-of-two bracket in standard seeding order, so seed 1 meets the lowest rank, the top seeds sit in separate
+ * halves, and the missing places become byes for the top ranks. An unseeded field of 2, 4, 8, 16 or 32 keeps the
+ * alphabetical pairing of neighbours.
+ */
+export function drawFirstRound(ranked: DrawEntry[]): { size: number; pairs: DrawPair[] } | null {
+  const n = ranked.length;
+  if (n < 2 || n > 32) return null;
+  let size = 2;
+  while (size < n) size *= 2;
+  if (size === n && ranked.every(e => e.seed === null))
+    return { size, pairs: Array.from({ length: size / 2 }, (_, p) => ({ position: p + 1, home: ranked[p * 2], away: ranked[p * 2 + 1] })) };
+  let order = [1, 2];
+  while (order.length < size) { const width = order.length * 2; order = order.flatMap(x => [x, width + 1 - x]); }
+  return { size, pairs: Array.from({ length: size / 2 }, (_, p) => ({ position: p + 1, home: ranked[order[p * 2] - 1],
+    away: order[p * 2 + 1] <= n ? ranked[order[p * 2 + 1] - 1] : null })) };
+}
+const rankedEntries = `SELECT t.id,t.name,e.seed FROM tournament_entry e JOIN sport_team t ON (e.institution_id,e.team_id)=(t.institution_id,t.id)
+  WHERE e.institution_id=$1 AND e.tournament_id=$2 ORDER BY e.seed NULLS LAST,lower(t.name),t.id`;
+
+/** SP-022: the office previews the first-round draw (with seeds and byes) before publishing. Read-only. */
+export async function draftKnockoutDraw(scope: Scope, id: unknown) {
+  const tournament = z.uuid().safeParse(id);
+  if (scope.role !== "admin" || !tournament.success) return null;
+  const { rows: [t] } = await db.query(`SELECT 1 FROM sport_tournament s WHERE s.institution_id=$1 AND s.id=$2 AND s.format='knockout'
+    AND NOT EXISTS (SELECT 1 FROM sport_bracket_match b WHERE (b.institution_id,b.tournament_id)=(s.institution_id,s.id))
+    AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$3 AND m.role='admin' AND m.ended_at IS NULL)`,
+  [scope.institution, tournament.data, scope.account]);
+  if (!t) return null;
+  return drawFirstRound((await db.query<DrawEntry>(rankedEntries, [scope.institution, tournament.data])).rows);
+}
+
 export function startBracket(scope: Scope, id: unknown) {
   const tournament = z.uuid().parse(id);
   return transaction(async client => {
@@ -307,12 +412,14 @@ export function startBracket(scope: Scope, id: unknown) {
     if (t?.format !== "knockout") throw unavailable();
     if ((await client.query("SELECT 1 FROM sport_bracket_match WHERE institution_id=$1 AND tournament_id=$2 LIMIT 1", [scope.institution, tournament])).rowCount)
       throw new WorkflowError("This bracket is already published.");
-    const { rows } = await client.query<{ id: string }>(`SELECT t.id FROM tournament_entry e JOIN sport_team t ON (e.institution_id,e.team_id)=(t.institution_id,t.id)
-      WHERE e.institution_id=$1 AND e.tournament_id=$2 ORDER BY lower(t.name),t.id`, [scope.institution, tournament]);
-    if (![2, 4, 8, 16, 32].includes(rows.length)) throw new WorkflowError("Enter 2, 4, 8, 16 or 32 teams before publishing the bracket.");
-    for (let round = 1, count = rows.length / 2; count >= 1; round++, count /= 2) {
-      for (let position = 1; position <= count; position++) await client.query(`INSERT INTO sport_bracket_match (institution_id,tournament_id,round,position,seed_home_id,seed_away_id)
-        VALUES ($1,$2,$3,$4,$5,$6)`, [scope.institution, tournament, round, position, round === 1 ? rows[(position - 1) * 2].id : null, round === 1 ? rows[position * 2 - 1].id : null]);
+    const draw = drawFirstRound((await client.query<DrawEntry>(rankedEntries, [scope.institution, tournament])).rows);
+    if (!draw) throw new WorkflowError("Enter 2 to 32 teams before publishing the bracket.");
+    for (let round = 1, count = draw.size / 2; count >= 1; round++, count /= 2) {
+      for (let position = 1; position <= count; position++) {
+        const pair = round === 1 ? draw.pairs[position - 1] : null;
+        await client.query(`INSERT INTO sport_bracket_match (institution_id,tournament_id,round,position,seed_home_id,seed_away_id)
+          VALUES ($1,$2,$3,$4,$5,$6)`, [scope.institution, tournament, round, position, pair?.home.id ?? null, pair?.away?.id ?? null]);
+      }
     }
     await audit(client, scope, tournament, "sport.bracket_published");
   });
@@ -320,15 +427,20 @@ export function startBracket(scope: Scope, id: unknown) {
 
 export type BracketMatch = {
   tournament: string; round: number; position: number; fixture_id: string | null; home_id: string | null; away_id: string | null;
-  home: string | null; away: string | null; winner: string | null; starts_at: Date | null; ready_after: Date | null;
+  home: string | null; away: string | null; winner: string | null; starts_at: Date | null; ready_after: Date | null; bye: boolean;
 };
+// SP-024: a level score advances the side that won the verified tie-break recorded with the result.
 const winner = (fixture: string) => `CASE WHEN ${fixture}.state='completed' THEN
   CASE WHEN ${fixture}.home_score > ${fixture}.away_score THEN ${fixture}.home_team_id
-    WHEN ${fixture}.away_score > ${fixture}.home_score THEN ${fixture}.away_team_id END END`;
+    WHEN ${fixture}.away_score > ${fixture}.home_score THEN ${fixture}.away_team_id
+    WHEN ${fixture}.tiebreak_home > ${fixture}.tiebreak_away THEN ${fixture}.home_team_id
+    WHEN ${fixture}.tiebreak_away > ${fixture}.tiebreak_home THEN ${fixture}.away_team_id END END`;
+// SP-008: a first-round bye advances its team without a fixture.
+const advanced = (match: string, fixture: string) => `CASE WHEN ${match}.round=1 AND ${match}.seed_away_id IS NULL THEN ${match}.seed_home_id ELSE ${winner(fixture)} END`;
 const bracketSql = `WITH resolved AS (
-    SELECT b.institution_id,b.tournament_id AS tournament,b.round,b.position,b.fixture_id,
-      coalesce(b.seed_home_id,${winner("fl")}) AS home_id,coalesce(b.seed_away_id,${winner("fr")}) AS away_id,
-      lower(f.slot) AS starts_at,greatest(upper(fl.slot),upper(fr.slot)) AS ready_after,${winner("f")} AS winner_id
+    SELECT b.institution_id,b.tournament_id AS tournament,b.round,b.position,b.fixture_id,(b.round=1 AND b.seed_away_id IS NULL) AS bye,
+      coalesce(b.seed_home_id,${advanced("l", "fl")}) AS home_id,coalesce(b.seed_away_id,${advanced("r", "fr")}) AS away_id,
+      lower(f.slot) AS starts_at,greatest(upper(fl.slot),upper(fr.slot)) AS ready_after,${advanced("b", "f")} AS winner_id
     FROM sport_bracket_match b
     LEFT JOIN sport_bracket_match l ON l.institution_id=b.institution_id AND l.tournament_id=b.tournament_id AND l.round=b.round-1 AND l.position=b.position*2-1
     LEFT JOIN sport_bracket_match r ON r.institution_id=b.institution_id AND r.tournament_id=b.tournament_id AND r.round=b.round-1 AND r.position=b.position*2
@@ -355,6 +467,7 @@ export function scheduleBracketMatch(scope: Scope, raw: unknown) {
     await lockSportsSchedule(client, scope);
     const { rows: [b] } = await client.query<BracketMatch>(`${bracketSql} WHERE b.tournament=$2 AND b.round=$3 AND b.position=$4`,
       [scope.institution, input.tournament, input.round, input.position]);
+    if (b?.bye) throw new WorkflowError("This team has a bye and advances without a match.");
     if (!b || b.fixture_id || !b.home_id || !b.away_id) throw new WorkflowError("Wait for both teams to qualify before scheduling this match.");
     if (b.ready_after && new Date(`${input.start}+05:30`) < b.ready_after) throw new WorkflowError("Schedule this match after both earlier matches end.");
     const id = await insertFixture(client, scope, { ...input, home: b.home_id, away: b.away_id }, range(input.start, input.minutes));
@@ -364,14 +477,24 @@ export function scheduleBracketMatch(scope: Scope, raw: unknown) {
   });
 }
 
-/** SP-010 / SP-023: only the assigned official records a result after the start; any revision needs a reason. */
+const winningSide = (home: number, away: number, tiebreakHome: number | null, tiebreakAway: number | null) =>
+  home > away ? "home" : away > home ? "away" : tiebreakHome === null || tiebreakAway === null ? null : tiebreakHome > tiebreakAway ? "home" : "away";
+
+/**
+ * SP-010 / SP-023 / SP-024: only the assigned official records a result after the start; any revision needs a reason.
+ * A level knockout score also needs the decisive score under the tournament's tie-break rule.
+ */
 export function recordResult(scope: Scope, raw: unknown) {
-  const input = z.object({ fixture: z.uuid(), home: z.coerce.number().int().min(0).max(999), away: z.coerce.number().int().min(0).max(999),
+  const score = z.coerce.number().int().min(0).max(999);
+  const input = z.object({ fixture: z.uuid(), home: score, away: score, tiebreakHome: score.optional(), tiebreakAway: score.optional(),
     reason: z.string().trim().max(500).optional() }).parse(raw);
   return transaction(async client => {
     await lockSportsSchedule(client, scope);
-    const { rows: [f] } = await client.query<{ state: string; official_id: string; started: boolean; revision: number; home_score: number | null; away_score: number | null }>(
-      "SELECT state,official_id,lower(slot) <= clock_timestamp() AS started,revision,home_score,away_score FROM sport_fixture WHERE institution_id=$1 AND id=$2 FOR UPDATE",
+    const { rows: [f] } = await client.query<{ state: string; official_id: string; started: boolean; revision: number; home_score: number | null; away_score: number | null;
+      tiebreak_home: number | null; tiebreak_away: number | null; rule: Tiebreak | null }>(
+      `SELECT f.state,f.official_id,lower(f.slot) <= clock_timestamp() AS started,f.revision,f.home_score,f.away_score,f.tiebreak_home,f.tiebreak_away,t.tiebreak AS rule
+       FROM sport_fixture f JOIN sport_tournament t ON (t.institution_id,t.id)=(f.institution_id,f.tournament_id)
+       WHERE f.institution_id=$1 AND f.id=$2 FOR UPDATE OF f`,
       [scope.institution, input.fixture]);
     if (!f || f.official_id !== scope.account || f.state === "cancelled" || !canOfficiate(scope.role) || !(await holds(client, scope, scope.role))) throw unavailable();
     if (!f.started) throw new WorkflowError("Results can be recorded once the match has started.");
@@ -379,12 +502,23 @@ export function recordResult(scope: Scope, raw: unknown) {
     const { rows: [bracket] } = await client.query<{ next_fixture: string | null }>(`SELECT p.fixture_id AS next_fixture
       FROM sport_bracket_match b LEFT JOIN sport_bracket_match p ON (p.institution_id,p.tournament_id,p.round,p.position)=(b.institution_id,b.tournament_id,b.round+1,(b.position+1)/2)
       WHERE b.institution_id=$1 AND b.fixture_id=$2`, [scope.institution, input.fixture]);
-    if (bracket && input.home === input.away) throw new WorkflowError("Knockout scores need a winner. Enter the verified score after the tournament’s tiebreak.");
-    if (bracket?.next_fixture && revising && (input.home > input.away) !== (f.home_score! > f.away_score!))
+    const level = input.home === input.away;
+    const tiebreakGiven = input.tiebreakHome !== undefined || input.tiebreakAway !== undefined;
+    if (!bracket && tiebreakGiven) throw new WorkflowError("Only knockout matches record a tie-break score.");
+    if (bracket && !level && tiebreakGiven) throw new WorkflowError("Enter a tie-break score only when the match ends level.");
+    if (bracket && level) {
+      if (!f.rule) throw new WorkflowError("Knockout scores need a winner. Ask the sports office to set this tournament’s tie-break rule.");
+      if (input.tiebreakHome === undefined || input.tiebreakAway === undefined)
+        throw new WorkflowError(`Knockout scores need a winner. Enter the ${tiebreakLabel[f.rule].toLowerCase()} score as well.`);
+      if (input.tiebreakHome === input.tiebreakAway) throw new WorkflowError(`The ${tiebreakLabel[f.rule].toLowerCase()} score must have a winner.`);
+    }
+    const tiebreak = bracket && level ? [input.tiebreakHome!, input.tiebreakAway!] : [null, null];
+    if (bracket?.next_fixture && revising && winningSide(input.home, input.away, tiebreak[0], tiebreak[1]) !== winningSide(f.home_score!, f.away_score!, f.tiebreak_home, f.tiebreak_away))
       throw new WorkflowError("This winner already has a scheduled next match. Ask the sports office to review the bracket.");
     if (revising && !input.reason) throw new WorkflowError("Give a reason to revise a recorded result.");
-    await client.query(`UPDATE sport_fixture SET state='completed',home_score=$3,away_score=$4,result_reason=$5,result_by=$6,result_at=clock_timestamp(),revision=revision+$7
-      WHERE institution_id=$1 AND id=$2`, [scope.institution, input.fixture, input.home, input.away, revising ? input.reason : null, scope.account, revising ? 1 : 0]);
+    await client.query(`UPDATE sport_fixture SET state='completed',home_score=$3,away_score=$4,result_reason=$5,result_by=$6,result_at=clock_timestamp(),revision=revision+$7,
+      tiebreak_home=$8,tiebreak_away=$9 WHERE institution_id=$1 AND id=$2`,
+    [scope.institution, input.fixture, input.home, input.away, revising ? input.reason : null, scope.account, revising ? 1 : 0, tiebreak[0], tiebreak[1]]);
     await audit(client, scope, input.fixture, revising ? "sport.result_revised" : "sport.result_recorded", f.revision + (revising ? 1 : 0));
   });
 }
@@ -583,6 +717,8 @@ export async function draftSportPlan(scope: Scope, raw: unknown) {
       AND (SELECT count(*) FROM tournament_entry e WHERE (e.institution_id,e.tournament_id)=(t.institution_id,t.id) AND e.team_id IN ($4,$5))=2
       AND EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$6 AND role IN ('admin','faculty','hod') AND ended_at IS NULL)
       AND EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$8 AND role='admin' AND ended_at IS NULL)
+      AND NOT EXISTS (SELECT 1 FROM sport_team x WHERE x.institution_id=$1 AND x.id IN ($4,$5) AND x.external
+        AND NOT EXISTS (SELECT 1 FROM sport_external_opponent o WHERE (o.institution_id,o.team_id)=(x.institution_id,x.id)))
   ), choices AS (
     SELECT lower(ts) AS start,upper(ts) AS "end",ts
     FROM generate_series((($7::date)+time '08:00') AT TIME ZONE 'Asia/Kolkata',(($7::date)+time '16:00') AT TIME ZONE 'Asia/Kolkata',interval '1 hour') x
@@ -598,6 +734,48 @@ export async function draftSportPlan(scope: Scope, raw: unknown) {
       AND (s.faculty_id=$6 OR EXISTS (SELECT 1 FROM team_player p JOIN roster r ON r.institution_id=p.institution_id
         AND r.account_id=p.student_id AND r.role='student' AND r.ended_at IS NULL AND r.offering_id=s.offering_id
         WHERE p.institution_id=$1 AND p.state='selected' AND p.team_id IN ($4,$5))))
+    AND NOT EXISTS (SELECT 1 FROM exam_sitting s WHERE s.institution_id=$1 AND s.state='published' AND s.slot && c.ts
+      AND (s.invigilator_id=$6 OR EXISTS (SELECT 1 FROM team_player p JOIN roster r ON r.institution_id=p.institution_id
+        AND r.account_id=p.student_id AND r.role='student' AND r.ended_at IS NULL AND r.offering_id=s.offering_id
+        WHERE p.institution_id=$1 AND p.state='selected' AND p.team_id IN ($4,$5))))
   ORDER BY start LIMIT 3`,[scope.institution,p.venue,p.tournament,p.home,p.away,p.official,p.day,scope.account]);
   return rows;
+}
+
+/**
+ * SP-022: a read-only training plan for one team: at most one session a day over the coming days, at a free venue,
+ * avoiding the squad's classes and exams, the team's fixtures and training, and the coach's own classes, exam duty
+ * and officiating. The coach publishes any session separately; the office may draft for any team.
+ */
+export async function draftTrainingPlan(scope: Scope, raw: unknown) {
+  const parsed = z.object({ team: z.uuid(), venue: z.uuid(), from: z.iso.date(), days: z.coerce.number().int().min(1).max(14).default(7),
+    minutes: z.coerce.number().int().min(30).max(240).default(90), sessions: z.coerce.number().int().min(1).max(7).default(3) }).safeParse(raw);
+  if (!parsed.success || !["admin", "faculty", "hod"].includes(scope.role)) return null;
+  const p = parsed.data;
+  const { rows: [team] } = await db.query<{ coach_id: string | null }>(`SELECT t.coach_id FROM sport_team t
+    WHERE t.institution_id=$1 AND t.id=$2 AND NOT t.external AND ($4='admin' OR t.coach_id=$3)
+      AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$3 AND m.role=$4 AND m.ended_at IS NULL)
+      AND EXISTS (SELECT 1 FROM campus_resource r WHERE r.institution_id=$1 AND r.id=$5 AND r.kind='room')`,
+  [scope.institution, p.team, scope.account, scope.role, p.venue]);
+  if (!team) return null;
+  const { rows } = await db.query<{ start: Date; end: Date }>(`WITH choices AS (
+      SELECT d::date AS day,x AS start,x+make_interval(mins=>$5::int) AS "end",tstzrange(x,x+make_interval(mins=>$5::int)) AS ts
+      FROM generate_series($3::date::timestamp,($3::date+($4::int-1))::timestamp,interval '1 day') d
+      CROSS JOIN LATERAL generate_series((d::date+time '06:00') AT TIME ZONE 'Asia/Kolkata',(d::date+time '20:00') AT TIME ZONE 'Asia/Kolkata'-make_interval(mins=>$5::int),interval '1 hour') x
+      WHERE x>clock_timestamp()
+    ), venue_busy AS (${busySources}), squad AS (
+      SELECT r.offering_id FROM team_player p JOIN roster r ON r.institution_id=p.institution_id AND r.account_id=p.student_id AND r.role='student' AND r.ended_at IS NULL
+      WHERE p.institution_id=$1 AND p.team_id=$6 AND p.state='selected')
+    SELECT DISTINCT ON (day) day,start,"end" FROM choices c
+    WHERE NOT EXISTS (SELECT 1 FROM venue_busy v WHERE v.slot && c.ts)
+      AND NOT EXISTS (SELECT 1 FROM sport_fixture f WHERE f.institution_id=$1 AND f.state<>'cancelled' AND f.slot && c.ts
+        AND ($6 IN (f.home_team_id,f.away_team_id) OR f.official_id=$7))
+      AND NOT EXISTS (SELECT 1 FROM team_training t WHERE t.institution_id=$1 AND t.team_id=$6 AND t.slot && c.ts)
+      AND NOT EXISTS (SELECT 1 FROM class_session s WHERE s.institution_id=$1 AND s.state IN ('published','conducted') AND s.slot && c.ts
+        AND (s.faculty_id=$7 OR s.offering_id IN (SELECT offering_id FROM squad)))
+      AND NOT EXISTS (SELECT 1 FROM exam_sitting e WHERE e.institution_id=$1 AND e.state='published' AND e.slot && c.ts
+        AND (e.invigilator_id=$7 OR e.offering_id IN (SELECT offering_id FROM squad)))
+    ORDER BY day,start LIMIT $8`,
+  [scope.institution, p.venue, p.from, p.days, p.minutes, p.team, team.coach_id, p.sessions]);
+  return rows.map(r => ({ start: r.start, end: r.end }));
 }

@@ -7,7 +7,7 @@ import { Pool } from "pg";
 import { db } from "../lib/db";
 import { WorkflowError } from "../lib/assignments";
 import { assignCoach, createTeam, createTournament, decideTrial, enterTeam, requestTrial, scheduleFixture, setTrials, sportsOverview } from "../lib/sports";
-import { decideSportTravel, requestSportTravel, sportOperations } from "../lib/sports-operations";
+import { decideSportTravel, requestSportTravel, sportOperations, verifyExternalOpponent } from "../lib/sports-operations";
 import { decideTravel, requestTravel, travelRequests, withdrawTravel } from "../lib/sports-travel";
 import { fixtures, demoEmail } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
@@ -37,6 +37,7 @@ before(async () => {
   event = await createTournament(admin, { name: `Coexist cup ${tag}`, sport, level: "intercollege", starts_on: date(-48).slice(0, 10), ends_on: date(480).slice(0, 10) });
   team = await createTeam(admin, { name: `Coexist home ${tag}`, sport, external: false });
   rival = await createTeam(admin, { name: `Coexist away ${tag}`, sport, external: true });
+  await verifyExternalOpponent(admin, { team: rival, institution: `Coexist College ${tag}`, contactRole: "Sports Officer", method: "federation_listing" });
   await assignCoach(admin, { team, coach: coach.account });
   for (const t of [team, rival]) await enterTeam(admin, { tournament: event, team: t });
   fixture = await scheduleFixture(admin, { tournament: event, home: team, away: rival, venue: room, official: coach.account, minutes: 60, start: evening("22:00") });
