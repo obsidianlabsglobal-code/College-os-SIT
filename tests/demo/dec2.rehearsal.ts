@@ -353,7 +353,7 @@ test.describe.serial("Dec 2 fictional campus day", () => {
       await expect(result).toContainText(/on \d{2} [A-Z][a-z]{2} \d{4} to/);
       await expect(visitor.getByText("Asha Sen", { exact: false })).toHaveCount(0);
       expect(await visitor.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
-      await visitor.screenshot({ path: info.outputPath("public-certificate-verification.png"), fullPage: true });
+      await visitor.screenshot({ path: info.outputPath("public-certificate-verification.png"), fullPage: true, caret: "initial" });
     } finally { await publicContext.close(); }
 
 
