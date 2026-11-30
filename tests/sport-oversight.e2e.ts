@@ -1,3 +1,4 @@
+// covers: DH-021
 import "../scripts/environment";
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
@@ -14,8 +15,9 @@ async function signIn(page: Page, person: string) {
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
 }
 
-test("the HOD checks the away list for a match day and flags a concern on the fixture", async ({ page }) => {
+test("the HOD checks the away list for a match day and flags a concern on the fixture", async ({ page },info) => {
   const tag = randomUUID().slice(0, 6), venue = randomUUID(), tournament = randomUUID(), home = randomUUID(), away = randomUUID(), fixture = randomUUID();
+  const session=randomUUID(),classRoom=randomUUID();
   const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date(Date.now() + 12 * 86400000));
   const db = new Client({ connectionString: process.env.MIGRATION_DATABASE_URL });
   await db.connect();
@@ -32,6 +34,10 @@ test("the HOD checks the away list for a match day and flags a concern on the fi
     await db.query(`INSERT INTO sport_fixture (institution_id,id,tournament_id,home_team_id,away_team_id,venue_id,official_id,slot,created_by)
       VALUES ($1,$2,$3,$4,$5,$6,$7,tstzrange(($8::date + time '10:00') AT TIME ZONE 'Asia/Kolkata',($8::date + time '12:00') AT TIME ZONE 'Asia/Kolkata'),$7)`,
     [f.institution, fixture, tournament, home, away, venue, admin, day]);
+    await db.query("INSERT INTO campus_resource (institution_id,id,name,kind,location) VALUES ($1,$2,'Fictional teaching room','room','Fictional')",[f.institution,classRoom]);
+    await db.query(`INSERT INTO class_session (institution_id,id,series_id,offering_id,section_id,faculty_id,room_id,slot,state,created_by,published_at)
+      SELECT $1,$2,$2,$3,o.section_id,$4,$5,tstzrange(($6::date+time '11:00') AT TIME ZONE 'Asia/Kolkata',($6::date+time '12:00') AT TIME ZONE 'Asia/Kolkata'),'published',$4,now()
+      FROM offering o WHERE o.institution_id=$1 AND o.id=$3`,[f.institution,session,f.offering,coach,classRoom,day]);
     await page.setExtraHTTPHeaders({ "x-forwarded-for": "198.19.204.32" });
 
     await signIn(page, "hod");
@@ -48,7 +54,25 @@ test("the HOD checks the away list for a match day and flags a concern on the fi
     await expect(page.getByRole("status").first()).toContainText("Concern recorded.");
     await expect(page.getByRole("article", { name: `ECE ${tag} v Rival ${tag}` })).toContainText("Concern flagged by Dev Iyer");
     await expect(page).toHaveURL(new RegExp(`day=${day}`));
+    await signIn(page,"faculty");await page.goto(`/sports/department?institution=${f.institution}&role=faculty&day=${day}`);
+    const teaching=page.getByRole("region",{name:"Students away for sports"});
+    await expect(teaching).toContainText("Asha Sen");await expect(teaching).toContainText("Introduction to Programming");
+    await expect(page.getByRole("button",{name:"Save review"})).toHaveCount(0);
+    await page.getByRole("button",{name:"Show this day"}).focus();
+    await Promise.all([page.waitForNavigation({waitUntil:"domcontentloaded"}),page.keyboard.press("Enter")]);
+    await expect(teaching).toContainText("Asha Sen");await expect(teaching).toContainText("Introduction to Programming");
+    for(const [width,height] of [[390,844],[1366,768]]){
+      await page.setViewportSize({width,height});
+      const table=teaching.getByRole("table",{name:"Students away for sports",exact:true});
+      const cards=teaching.getByRole("list",{name:"Students away cards",exact:true});
+      if(width===390){await expect(cards).toBeVisible();await expect(table).toBeHidden();await expect(cards).toContainText("Asha Sen");}
+      else{await expect(table).toBeVisible();await expect(cards).toBeHidden();await expect(table).toContainText("Asha Sen");}
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await teaching.screenshot({path:info.outputPath(`teaching-away-${width}.png`)});
+    }
   } finally {
+    await db.query("DELETE FROM class_session WHERE institution_id=$1 AND id=$2",[f.institution,session]);
+    await db.query("DELETE FROM campus_resource WHERE institution_id=$1 AND id=$2",[f.institution,classRoom]);
     await db.query("DELETE FROM sport_department_review WHERE institution_id=$1 AND fixture_id=$2", [f.institution, fixture]);
     await db.query("DELETE FROM sport_fixture WHERE institution_id=$1 AND id=$2", [f.institution, fixture]);
     await db.query("DELETE FROM team_player WHERE institution_id=$1 AND team_id=$2", [f.institution, home]);

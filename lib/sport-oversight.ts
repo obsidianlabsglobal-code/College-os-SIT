@@ -2,6 +2,8 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { notSuspendedSql } from "./suspension-sql";
+import { batchVisible } from "./lab-batches";
 
 // DH-021: a current HOD reviews sports activity in their department's scope. A team is in scope for department D when it
 // is D's own team, or an open (all-student) team with a selected player who is a current student of D. A student of D is
@@ -9,7 +11,7 @@ import type { Scope } from "./scope";
 const unavailable = () => new WorkflowError("This action is unavailable.");
 
 const studentOf = (student: string, dept: string) => `(EXISTS (SELECT 1 FROM membership dsm WHERE dsm.institution_id=$1 AND dsm.account_id=${student}
-    AND dsm.role='student' AND dsm.ended_at IS NULL)
+    AND dsm.role='student' AND dsm.ended_at IS NULL AND ${notSuspendedSql("$1",student)})
   AND EXISTS (SELECT 1 FROM roster dsr JOIN offering dso ON (dso.institution_id,dso.id)=(dsr.institution_id,dsr.offering_id)
     JOIN course dsc ON (dsc.institution_id,dsc.id)=(dso.institution_id,dso.course_id)
     WHERE dsr.institution_id=$1 AND dsr.account_id=${student} AND dsr.role='student' AND dsr.ended_at IS NULL AND dsc.department_id=${dept}))`;
@@ -18,7 +20,7 @@ const inScope = (team: string, dept: string) => `(NOT ${team}.external AND (${te
     AND ${studentOf("isp.student_id", dept)}))))`;
 /** The HOD's current departments, as `hd(department_id,name)`. */
 const hodDepartments = `(SELECT m.department_id,d.name FROM membership m JOIN department d ON (d.institution_id,d.id)=(m.institution_id,m.department_id)
-  WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='hod' AND m.ended_at IS NULL) hd`;
+  WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='hod' AND m.ended_at IS NULL AND d.active AND ${notSuspendedSql("$1","$2")}) hd`;
 
 /** Classes and published exams that the department's selected players on `teams` have during `slot`. */
 const clashes = (teams: string, slot: string) => `coalesce((SELECT json_agg(json_build_object('student',cu.name,'kind',k.kind,'title',k.title,'starts_at',k.starts_at)
@@ -106,27 +108,38 @@ export type AwayStudent = { student: string; department: string; team: string; a
 /** For a current HOD: their department's students away for an in-scope team's match or approved travel on a college-local day. */
 export async function studentsAwayForSport(scope: Scope, day: unknown) {
   const date = z.iso.date().parse(day);
-  if (scope.role !== "hod") return [];
+  if (!["hod","faculty"].includes(scope.role)) return [];
+  const departments=scope.role==="hod" ? hodDepartments : `(SELECT DISTINCT d.id AS department_id,d.name FROM roster r
+    JOIN membership m USING (institution_id,account_id,role)
+    JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id)
+    JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+    JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id) AND d.active
+    WHERE r.institution_id=$1 AND r.account_id=$2 AND r.role='faculty' AND r.ended_at IS NULL AND m.ended_at IS NULL
+      AND ${notSuspendedSql("$1","$2")}) hd`;
+  const teaching=scope.role==="faculty" ? `AND s.faculty_id=$2
+    AND EXISTS (SELECT 1 FROM roster tr WHERE tr.institution_id=$1 AND tr.offering_id=s.offering_id
+      AND tr.account_id=$2 AND tr.role='faculty' AND tr.ended_at IS NULL)` : "";
   const missed = (range: string) => `coalesce((SELECT json_agg(json_build_object('title',kc.name || ' · ' || ks.name,'starts_at',lower(s.slot)) ORDER BY lower(s.slot))
     FROM roster r JOIN class_session s ON (s.institution_id,s.offering_id)=(r.institution_id,r.offering_id) AND s.state IN ('published','conducted') AND s.slot && ${range}
     JOIN offering ko ON (ko.institution_id,ko.id)=(s.institution_id,s.offering_id) JOIN course kc ON (kc.institution_id,kc.id)=(ko.institution_id,ko.course_id)
     JOIN section ks ON (ks.institution_id,ks.id)=(ko.institution_id,ko.section_id)
-    WHERE r.institution_id=$1 AND r.account_id=u.id AND r.role='student' AND r.ended_at IS NULL),'[]')`;
+    WHERE r.institution_id=$1 AND r.account_id=u.id AND r.role='student' AND r.ended_at IS NULL AND ${batchVisible("s","u.id")} ${teaching}),'[]')`;
+  const relevant=(range:string)=>scope.role==="faculty" ? `AND jsonb_array_length((${missed(range)})::jsonb)>0` : "";
   return (await db.query<AwayStudent>(`WITH w AS (SELECT tstzrange($3::date::timestamp AT TIME ZONE i.timezone,($3::date+1)::timestamp AT TIME ZONE i.timezone) AS day
       FROM institution i WHERE i.id=$1)
     SELECT u.name AS student,hd.name AS department,t.name AS team,'match' AS activity,h.name || ' v ' || a.name AS detail,
-      lower(f.slot) AS starts_at,upper(f.slot) AS ends_at,${missed("f.slot")} AS classes
-    FROM w,${hodDepartments} JOIN sport_fixture f ON f.institution_id=$1 AND f.state<>'cancelled'
+      lower(f.slot) AS starts_at,upper(f.slot) AS ends_at,${missed("(f.slot * w.day)")} AS classes
+    FROM w,${departments} JOIN sport_fixture f ON f.institution_id=$1 AND f.state<>'cancelled'
       JOIN sport_team h ON (h.institution_id,h.id)=(f.institution_id,f.home_team_id) JOIN sport_team a ON (a.institution_id,a.id)=(f.institution_id,f.away_team_id)
       JOIN sport_team t ON (t.institution_id,t.id)=(f.institution_id,f.home_team_id) OR (t.institution_id,t.id)=(f.institution_id,f.away_team_id)
       JOIN team_player p ON (p.institution_id,p.team_id)=(t.institution_id,t.id) AND p.state='selected' JOIN "user" u ON u.id=p.student_id
-    WHERE f.slot && w.day AND ${inScope("t", "hd.department_id")} AND ${studentOf("p.student_id", "hd.department_id")}
+    WHERE f.slot && w.day AND ${inScope("t", "hd.department_id")} AND ${studentOf("p.student_id", "hd.department_id")} ${relevant("(f.slot * w.day)")}
     UNION ALL
     SELECT u.name,hd.name,t.name,'travel',st.destination || ' · ' || tr.name,lower(st.journey),upper(st.journey),${missed("(st.journey * w.day)")}
-    FROM w,${hodDepartments} JOIN sport_travel st ON st.institution_id=$1 AND st.state='approved'
+    FROM w,${departments} JOIN sport_travel st ON st.institution_id=$1 AND st.state='approved'
       JOIN sport_team t ON (t.institution_id,t.id)=(st.institution_id,st.team_id) JOIN sport_tournament tr ON (tr.institution_id,tr.id)=(st.institution_id,st.tournament_id)
       JOIN sport_traveller x ON (x.institution_id,x.travel_id)=(st.institution_id,st.id) JOIN "user" u ON u.id=x.student_id
-    WHERE st.journey && w.day AND ${inScope("t", "hd.department_id")} AND ${studentOf("x.student_id", "hd.department_id")}
+    WHERE st.journey && w.day AND ${inScope("t", "hd.department_id")} AND ${studentOf("x.student_id", "hd.department_id")} ${relevant("(st.journey * w.day)")}
     ORDER BY department,starts_at,student LIMIT 500`, [scope.institution, scope.account, date])).rows;
 }
 

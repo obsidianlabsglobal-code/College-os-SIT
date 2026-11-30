@@ -1,3 +1,5 @@
+import { DepartmentReplies } from "../../department-clubs/replies";
+import { departmentClubAction } from "../../actions/department-oversight";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -22,7 +24,7 @@ import { ClubEventOperations } from "../event-operations";
 import { eventExtras } from "../../../lib/club-events";
 import { clubNotices } from "../../../lib/club-notices";
 import { clubTasks } from "../../../lib/club-tasks";
-import { clubDepartment, clubDepartmentRecords } from "../../../lib/club-departments";
+import { departmentReplyPage, clubDepartment, clubDepartmentRecords } from "../../../lib/club-departments";
 import { departmentSwitches } from "../../../lib/active-departments";
 import { ActionForm } from "../../forms";
 import { clubEventAction } from "../../actions/club-events";
@@ -45,6 +47,7 @@ export default async function ClubHome({ params,searchParams }: {
   const [{ id },selection,user] = await Promise.all([params,searchParams,account()]);
   if (!z.uuid().safeParse(id).success) notFound();
   const current = await scope(selection.institution,selection.role);
+  const replyPage=departmentReplyPage.safeParse({note:selection.note,replyPage:selection.replyPage??1});
   if (!["student","faculty","admin"].includes(current.role)) notFound();
   const selectedEvent = z.uuid().safeParse(selection.participants);
   const selectedPage = z.coerce.number().int().min(0).max(200).safeParse(selection.page ?? 0);
@@ -62,7 +65,7 @@ export default async function ClubHome({ params,searchParams }: {
     lead ? recognitionView(current) : Promise.resolve(null), admin || officer ? clubFinance(current,id) : Promise.resolve([]),
     clubProjects(current,id),officer ? clubs(current,"","").then(view=>view.recognized.filter(peer=>peer.id!==id)) : Promise.resolve([]),
     member || admin ? clubRecords(current,id) : Promise.resolve({meetings:[],archive:[],achievements:[],sources:[]}),
-    clubDepartmentRecords(current,id,events.map(event => event.id))]);
+    clubDepartmentRecords(current,id,events.map(event => event.id),replyPage.success?replyPage.data:{})]);
   return <Chrome user={user} current={current} section="/clubverse">
     <ExperienceHeading title={club.name} context={club.template ? `${club.category} · ${club.template}` : club.category} parent={{ href:`/clubverse?${query}`,label:"CLUBVERSE" }} />
     <div className="grid">
@@ -88,12 +91,22 @@ export default async function ClubHome({ params,searchParams }: {
             <label>Club status<select name="next"><option value={active ? "suspended" : "active"}>{active ? "Suspend" : "Reactivate"}</option><option value="archived">Archive permanently</option></select></label>
           </ClubForm>}
         </section>
-        {departmentRecords && departmentRecords.notes.length > 0 && <section className="panel stack" aria-labelledby="department-notes">
+        {!replyPage.success && <section className="panel"><p className="error" role="alert">Invalid reply page. Choose a page from 1 to 10000.</p><Link href={`/clubverse/${id}?${query}`}>Return to the club</Link></section>}
+        {replyPage.success && replyPage.data.note && !departmentRecords?.notes.some(n=>n.id===replyPage.data.note) && <p role="alert">The requested department note is unavailable.</p>}
+        {replyPage.success && (!replyPage.data.note || departmentRecords?.notes.some(n=>n.id===replyPage.data.note)) && departmentRecords && departmentRecords.notes.length > 0 && <section className="panel stack" aria-labelledby="department-notes">
           <h2 id="department-notes">From the department</h2>
           <p className="meta">Notes and requests from the head of {linked?.name ?? "the linked department"} to the club leads.</p>
-          <ul className="items">{departmentRecords.notes.map(note => <li key={note.id}>
+          <ul className="items">{departmentRecords.notes.map(note => <li key={note.id} id={`department-note-${note.id}`}>
             <strong>{note.kind === "request" ? "Request" : "Note"}</strong> <span className="meta">{note.author} · {date.format(note.created_at)}</span>
-            <p className="prose-text">{note.body}</p></li>)}</ul>
+            <p className="prose-text">{note.body}</p>
+            <DepartmentReplies note={note} current={current} base={`/clubverse/${id}`} page={replyPage.data}/>
+            {officer && active && <details><summary>Reply to the department</summary>
+              <ActionForm action={departmentClubAction} context={current} operation="reply" label="Send reply">
+                <input type="hidden" name="club" value={id}/><input type="hidden" name="note" value={note.id}/>
+                <label>Reply<textarea name="body" maxLength={1000} required/></label>
+              </ActionForm>
+            </details>}
+          </li>)}</ul>
         </section>}
         {(notices.length > 0 || (officer && active)) && <section className="panel stack" aria-labelledby="club-notices">
           <h2 id="club-notices">Notices</h2>

@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { changeClub } from "../lib/clubverse";
 import { clubDepartment, clubDepartmentRecords, decideClubEventEndorsement, departmentClubCoordination, departmentClubs, linkClubDepartment,
-  nameClubCoordinator, sendClubDepartmentNote } from "../lib/club-departments";
+  nameClubCoordinator, replyToDepartmentNote, sendClubDepartmentNote } from "../lib/club-departments";
 import { db } from "../lib/db";
 import type { Scope } from "../lib/scope";
 import { fixtures, demoEmail, personas } from "../scripts/fixtures";
@@ -112,11 +112,36 @@ test("the linked department's HOD names a coordinator, endorses or returns upcom
   for (const who of [member, as.get("replacement")!, hod, { ...as.get("tenant")!, role: "admin" as const }])
     assert.equal(await clubDepartmentRecords(who, club, [event]), null, who.role);
 
+  const request=(await clubDepartmentRecords(lead,club,[event]))!.notes.find(n=>n.kind==="request")!;
+  for(const who of [member,teacher,admin,hod,{...lead,institution:fixtures.otherInstitution}])await assert.rejects(replyToDepartmentNote(who,{club,note:request.id,body:"Fictional reply"}));
+  await replyToDepartmentNote(lead,{club,note:request.id,body:"The hall request is ready for review."});
+  assert.equal((await departmentClubCoordination(hod)).notes.find(n=>n.id===request.id)?.replies[0].body,"The hall request is ready for review.");
+  await owner.query("UPDATE club SET state='archived' WHERE institution_id=$1 AND id=$2",[fixtures.institution,club]);
+  try{await assert.rejects(replyToDepartmentNote(lead,{club,note:request.id,body:"Archived club"}));}finally{await owner.query("UPDATE club SET state='active' WHERE institution_id=$1 AND id=$2",[fixtures.institution,club]);}
+  await owner.query(`CREATE FUNCTION fail_department_reply_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.action='club.department_reply_sent' THEN RAISE EXCEPTION 'Fictional audit failure'; END IF; RETURN NEW; END $$`);
+  await owner.query("CREATE TRIGGER fail_department_reply_audit BEFORE INSERT ON audit_event FOR EACH ROW EXECUTE FUNCTION fail_department_reply_audit()");
+  try{await assert.rejects(replyToDepartmentNote(lead,{club,note:request.id,body:"Unconfirmed reply"}));}finally{await owner.query("DROP TRIGGER fail_department_reply_audit ON audit_event");await owner.query("DROP FUNCTION fail_department_reply_audit()");}
+  assert.equal((await owner.query("SELECT count(*)::int AS n FROM club_department_reply WHERE institution_id=$1 AND note_id=$2",[fixtures.institution,request.id])).rows[0].n,1,"an audit failure leaves no reply record");
+  await owner.query("UPDATE club_grant SET ended_at=now() WHERE institution_id=$1 AND club_id=$2 AND account_id=$3",[fixtures.institution,club,lead.account]);
+  try{await assert.rejects(replyToDepartmentNote(lead,{club,note:request.id,body:"Revoked reply"}));}finally{await owner.query("UPDATE club_grant SET ended_at=NULL WHERE institution_id=$1 AND club_id=$2 AND account_id=$3",[fixtures.institution,club,lead.account]);}
+  await owner.query("UPDATE department SET active=false WHERE institution_id=$1 AND id=$2",[fixtures.institution,fixtures.department]);
+  try{await assert.rejects(replyToDepartmentNote(lead,{club,note:request.id,body:"Disabled department"}));assert.equal(await clubDepartmentRecords(lead,club,[event]),null);}finally{await owner.query("UPDATE department SET active=true WHERE institution_id=$1 AND id=$2",[fixtures.institution,fixtures.department]);}
+
+  for(let n=0;n<11;n++)await replyToDepartmentNote(lead,{club,note:request.id,body:`Fictional follow-up ${n}`});
+  const first=(await clubDepartmentRecords(lead,club,[event],{note:request.id,replyPage:1}))!.notes.find(n=>n.id===request.id)!;
+  const second=(await clubDepartmentRecords(lead,club,[event],{note:request.id,replyPage:2}))!.notes.find(n=>n.id===request.id)!;
+  assert.equal(first.replies.length,11,"bounded page includes one look-ahead reply");
+  assert.equal(second.replies.length,2);assert.ok(second.replies.some(r=>r.body==="The hall request is ready for review."));
+  assert.equal((await clubDepartmentRecords(lead,club,[event],{note:request.id,replyPage:99}))!.notes.find(n=>n.id===request.id)!.replies.length,0);
+  await assert.rejects(clubDepartmentRecords(lead,club,[event],{note:request.id,replyPage:0}));
+  await assert.rejects(departmentClubCoordination(hod,{note:request.id,replyPage:-1}));
+
   // Moving the club to another department ends this HOD's coordination and clears the coordinator.
   await linkClubDepartment(admin, { club, department: fixtures.department });
   assert.equal((await clubDepartment(admin, club))?.coordinator_id, teacher.account, "saving the same department keeps the coordinator");
   await linkClubDepartment(admin, { club, department: fixtures.otherDepartment });
   assert.equal((await clubDepartment(admin, club))?.coordinator, null);
+  await assert.rejects(replyToDepartmentNote(lead,{club,note:request.id,body:"Stale department thread"}));
   await assert.rejects(sendClubDepartmentNote(hod, { club, kind: "note", body: "Still here?" }), /unavailable/);
   assert.equal(await clubDepartmentRecords(teacher, club, [event]), null, "the old coordinator no longer reads department records");
   assert.deepEqual((await clubDepartmentRecords(lead, club, [event]))?.notes, [], "the new department has sent nothing");

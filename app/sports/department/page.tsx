@@ -16,7 +16,7 @@ const today = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" 
 export default async function DepartmentSports({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
-  if (current.role !== "hod") notFound();
+  if (!["hod","faculty"].includes(current.role)) notFound();
   const picked = z.iso.date().safeParse(params.day);
   const day = picked.success ? picked.data : today();
   const [{ teams, activities }, away] = await Promise.all([sportOversight(current), studentsAwayForSport(current, day)]);
@@ -24,8 +24,8 @@ export default async function DepartmentSports({ searchParams }: { searchParams:
   const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   const time = new Intl.DateTimeFormat(viewerLocale(), { timeStyle: "short", timeZone: "Asia/Kolkata" });
   return <Chrome user={user} current={current} section="/sports">
-    <PageHeader title="Department sports" parent={{ href: `/sports?${query}`, label: "Sports" }}
-      context="Teams of your department, and open teams with your department's students selected. Reviews are recorded for the office and coaches; they do not change a fixture." />
+    <PageHeader title={current.role === "faculty" ? "Teaching and sports absences" : "Department sports"} parent={{ href: `/sports?${query}`, label: "Sports" }}
+      context={current.role === "faculty" ? "Only your current learners with a match or approved travel overlapping a class you teach. These notices do not change attendance." : "Teams of your department, and open teams with your department's students selected. Reviews are recorded for the office and coaches; they do not change a fixture."} />
     <DoneNotice done={params.done} messages={messages} />
 
     <section className="panel stack" aria-labelledby="away-title">
@@ -36,13 +36,23 @@ export default async function DepartmentSports({ searchParams }: { searchParams:
         <button className="button secondary">Show this day</button>
       </form>
       <p className="meta">Matches and approved team travel on {day}, with the classes each student would miss, so teaching staff can plan.</p>
-      {away.length ? <ul className="items">{away.map((row, index) => <li key={index}>
+      {away.length ? <><ul className="items only-phone" aria-label="Students away cards">{away.map((row, index) => <li key={index}>
         <strong>{row.student}</strong> <span className="meta">{row.department} · {row.team}</span>
         <p>{row.activity === "match" ? "Match" : "Travel"}: {row.detail} · {when.format(new Date(row.starts_at))} – {when.format(new Date(row.ends_at))}</p>
         <p className="meta">{row.classes.length ? `Classes in this time: ${row.classes.map(c => `${c.title} at ${time.format(new Date(c.starts_at))}`).join(", ")}` : "No classes in this time"}</p>
-      </li>)}</ul> : <p>No students of your department are away for sports on this day.</p>}
+      </li>)}</ul>
+      <div className="table-scroll only-laptop"><table aria-label="Students away for sports">
+        <caption>Matches and approved travel on {day}</caption>
+        <thead><tr><th scope="col">Student and department</th><th scope="col">Team</th><th scope="col">Activity and time</th><th scope="col">Classes in this time</th></tr></thead>
+        <tbody>{away.map((row,index)=><tr key={index}>
+          <th scope="row"><p>{row.student}</p><p className="meta">{row.department}</p></th><td>{row.team}</td>
+          <td>{row.activity === "match" ? "Match" : "Travel"}: {row.detail}<p className="meta">{when.format(new Date(row.starts_at))} – {when.format(new Date(row.ends_at))}</p></td>
+          <td>{row.classes.length ? row.classes.map(c=>`${c.title} at ${time.format(new Date(c.starts_at))}`).join(", ") : "No classes in this time"}</td>
+        </tr>)}</tbody>
+      </table></div></> : <p>No students of your department are away for sports on this day.</p>}
     </section>
 
+    {current.role === "hod" && <>
     <section className="panel stack" aria-labelledby="review-title">
       <h2 id="review-title">Upcoming fixtures and training to review</h2>
       <p className="meta">Clashes list your department&apos;s selected players with a published class or exam at the same time.</p>
@@ -73,5 +83,6 @@ export default async function DepartmentSports({ searchParams }: { searchParams:
         <p className="meta">{team.department} players: {team.members.length ? team.members.join(", ") : "none selected yet"}</p>
       </li>)}</ul> : <p>No teams in your department&apos;s scope.</p>}
     </section>
+    </>}
   </Chrome>;
 }

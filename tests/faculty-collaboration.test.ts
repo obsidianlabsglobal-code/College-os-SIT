@@ -179,3 +179,28 @@ test("a teacher shares one item with approved colleagues, who read only that ite
     await owner.query('DELETE FROM "user" WHERE id=ANY($1)', [temps]);
   }
 });
+
+test("shared material immediately follows department, suspension and source-teaching access",async()=>{
+  const [lead,peer,hod,admin]=await Promise.all([actor("faculty","faculty"),actor("replacement","faculty"),actor("hod","hod"),actor("admin","admin")]);
+  const resource=randomUUID(),suspension=randomUUID();let share="";
+  try{
+    await owner.query("INSERT INTO course_resource (institution_id,id,offering_id,title,created_by) VALUES ($1,$2,$3,'Fictional current access material',$4)",[f.institution,resource,f.offering,lead.account]);
+    await owner.query("INSERT INTO course_resource_version (institution_id,resource_id,version,filename,mime,bytes,uploaded_by) VALUES ($1,$2,1,'fictional.txt','text/plain',$3,$4)",[f.institution,resource,Buffer.from('Fictional research'),lead.account]);
+    const saved=await changeCollaboration(lead,{operation:"share",kind:"material",item:resource,collaborator:peer.account});share=saved.share;
+    if(saved.state==='awaiting_approval')await changeCollaboration(hod,{operation:"decide",share,decision:"approve",reason:"Fictional collaboration"});
+    assert.ok(await sharedMaterialFile(peer,share));
+    await owner.query("INSERT INTO account_suspension (institution_id,id,account_id,reason,suspended_by) VALUES ($1,$2,$3,'Fictional suspension',$4)",[f.institution,suspension,peer.account,admin.account]);
+    assert.equal(await sharedItem(peer,share),null);assert.equal(await sharedMaterialFile(peer,share),null);
+    await owner.query("DELETE FROM account_suspension WHERE institution_id=$1 AND id=$2",[f.institution,suspension]);
+    await owner.query("UPDATE department SET active=false WHERE institution_id=$1 AND id=$2",[f.institution,f.department]);
+    try{assert.equal(await sharedItem(peer,share),null);assert.ok(!(await shareableItems(lead)).some(row=>row.id===resource));assert.ok(!(await sharesByMe(lead)).some(row=>row.id===share));}finally{await owner.query("UPDATE department SET active=true WHERE institution_id=$1 AND id=$2",[f.institution,f.department]);}
+    await owner.query("UPDATE roster SET ended_at=now() WHERE institution_id=$1 AND offering_id=$2 AND account_id=$3 AND role='faculty'",[f.institution,f.offering,lead.account]);
+    try{assert.equal(await sharedMaterialFile(peer,share),null);}finally{await owner.query("UPDATE roster SET ended_at=NULL WHERE institution_id=$1 AND offering_id=$2 AND account_id=$3 AND role='faculty'",[f.institution,f.offering,lead.account]);}
+    assert.ok(await sharedMaterialFile(peer,share));
+  }finally{
+    await owner.query("DELETE FROM account_suspension WHERE institution_id=$1 AND id=$2",[f.institution,suspension]);
+    if(share)await owner.query("DELETE FROM collaboration_share WHERE institution_id=$1 AND id=$2",[f.institution,share]);
+    await owner.query("DELETE FROM course_resource_version WHERE institution_id=$1 AND resource_id=$2",[f.institution,resource]);
+    await owner.query("DELETE FROM course_resource WHERE institution_id=$1 AND id=$2",[f.institution,resource]);
+  }
+});

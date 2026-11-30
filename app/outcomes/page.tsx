@@ -5,8 +5,8 @@ import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { outcomesAction } from "../actions/outcomes";
 import { account, scope, workspaceQuery, workspaces } from "../../lib/scope";
-import { courseConcepts, myConceptEvidence, taggableQuestions } from "../../lib/concepts";
-import { MyConcepts, StaffConcepts } from "./concepts";
+import { classroomConceptEvidence, courseConcepts, myConceptEvidence, taggableQuestions } from "../../lib/concepts";
+import { ClassroomConcepts, MyConcepts, StaffConcepts } from "./concepts";
 import { ATTAIN_PERCENT, correctiveActions, correctiveOwners, courseOutcomes, myOutcomeEvidence, offeringAttainment, outcomeChoices, programmeAttainment, programmeOutcomes } from "../../lib/outcomes";
 
 const rule = `A student attains an outcome when their published marks on its tagged assessments reach ${ATTAIN_PERCENT}% of the available marks. Level 3 when at least 70% of assessed students attain it, 2 at 60%, 1 at 50%, otherwise 0. Programme outcome levels are mapping-weighted means. Unpublished marks never count.`;
@@ -34,6 +34,7 @@ export default async function Outcomes({ searchParams }: { searchParams: Promise
   const chosen = choices.offerings.find(o => o.id === params.offering) ?? choices.offerings[0];
   const [attainment, poLevels, corrective, owners] = chosen ? await Promise.all([offeringAttainment(current, chosen.id), programmeAttainment(current, chosen.id),
     correctiveActions(current, chosen.id), correctiveOwners(current, chosen.id)]) : [null, null, null, []];
+  const classroom = chosen && current.role === "faculty" ? await classroomConceptEvidence(current,chosen.id) : [];
   const actionState = { open: "Open", done: "Done", dropped: "Dropped" };
   if (!["faculty", "hod", "admin", "principal"].includes(current.role)) notFound();
   const courses = [...new Map(choices.offerings.map(o => [o.course_id, o.label.split(" · ")[0]])).entries()];
@@ -86,6 +87,9 @@ export default async function Outcomes({ searchParams }: { searchParams: Promise
     </section>}
 
     {current.role !== "admin" && <StaffConcepts current={current} concepts={concepts} outcomes={outcomes} questions={questions} />}
+
+    {current.role === "faculty" && <p><Link href={`/sports/department?${query}`}>Check sports absences for my classes</Link></p>}
+    {current.role === "faculty" && chosen && <ClassroomConcepts rows={classroom} offering={chosen.label} />}
 
     {current.role !== "admin" && chosen && <section className="panel stack" aria-labelledby="attain-title">
       <h2 id="attain-title">Attainment · {chosen.label}</h2>
