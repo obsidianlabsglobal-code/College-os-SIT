@@ -230,7 +230,7 @@ test("exam preparation plans revision from published exams and saves one study s
   const run = await agentRun(student, id);
   wellFormed(run?.preview);
   assert.equal(run?.state, "awaiting_confirmation");
-  assert.deepEqual(run?.tools, ["list_my_exams", "list_course_topics", "list_practice_quizzes", "list_my_attendance", "list_pending_work", "read_my_study_plan"]);
+  assert.deepEqual(run?.tools, ["list_my_exams", "list_course_topics", "list_practice_quizzes", "list_practice_by_topic", "list_my_attendance", "list_pending_work", "read_my_study_plan"]);
   const exams = titles(run?.preview, "Upcoming exams");
   assert.ok(exams.includes(`Fictional CIE ${tag} · Introduction to Programming`));
   assert.ok(!everything(run?.preview).includes(`Section B CIE ${tag}`), "another section's exam is not shown");
