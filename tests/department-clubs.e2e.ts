@@ -83,7 +83,8 @@ test("the HOD names a coordinator, returns an event with a reason and sends a re
     await page.goto(at("hod","/department-clubs")+`&note=${requestId}&replyPage=99`);
     await expect(panel).toContainText("No replies on this page.");await expect(panel.getByRole("link",{name:"Newer replies"})).toHaveAttribute("href",new RegExp("replyPage=98"));
     await page.goto(at("hod","/department-clubs")+`&note=${requestId}&replyPage=0`);
-    await expect(page.getByRole("alert")).toContainText("Invalid reply page");
+    const invalidPage=page.getByRole("alert").filter({hasText:"Invalid reply page. Choose a page from 1 to 10000."});
+    await expect(invalidPage).toBeVisible();await expect(invalidPage).toHaveText("Invalid reply page. Choose a page from 1 to 10000.");
 
   } finally {
     await db.query("DELETE FROM club_department_reply WHERE institution_id=$1 AND note_id IN (SELECT id FROM club_department_note WHERE institution_id=$1 AND club_id=$2)",[f.institution,club]);

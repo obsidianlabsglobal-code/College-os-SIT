@@ -58,7 +58,9 @@ test("the HOD checks the away list for a match day and flags a concern on the fi
     const teaching=page.getByRole("region",{name:"Students away for sports"});
     await expect(teaching).toContainText("Asha Sen");await expect(teaching).toContainText("Introduction to Programming");
     await expect(page.getByRole("button",{name:"Save review"})).toHaveCount(0);
-    await page.getByRole("button",{name:"Show this day"}).focus();await page.keyboard.press("Enter");
+    await page.getByRole("button",{name:"Show this day"}).focus();
+    await Promise.all([page.waitForNavigation({waitUntil:"domcontentloaded"}),page.keyboard.press("Enter")]);
+    await expect(teaching).toContainText("Asha Sen");await expect(teaching).toContainText("Introduction to Programming");
     for(const [width,height] of [[390,844],[1366,768]]){
       await page.setViewportSize({width,height});expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       await teaching.screenshot({path:info.outputPath(`teaching-away-${width}.png`)});
