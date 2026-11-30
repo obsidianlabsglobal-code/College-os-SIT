@@ -116,14 +116,14 @@ export async function studentsAwayForSport(scope: Scope, day: unknown) {
     JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id) AND d.active
     WHERE r.institution_id=$1 AND r.account_id=$2 AND r.role='faculty' AND r.ended_at IS NULL AND m.ended_at IS NULL
       AND ${notSuspendedSql("$1","$2")}) hd`;
-  const teaching=scope.role==="faculty" ? `AND s.faculty_id=$2 AND ${batchVisible("s","u.id")}
+  const teaching=scope.role==="faculty" ? `AND s.faculty_id=$2
     AND EXISTS (SELECT 1 FROM roster tr WHERE tr.institution_id=$1 AND tr.offering_id=s.offering_id
       AND tr.account_id=$2 AND tr.role='faculty' AND tr.ended_at IS NULL)` : "";
   const missed = (range: string) => `coalesce((SELECT json_agg(json_build_object('title',kc.name || ' · ' || ks.name,'starts_at',lower(s.slot)) ORDER BY lower(s.slot))
     FROM roster r JOIN class_session s ON (s.institution_id,s.offering_id)=(r.institution_id,r.offering_id) AND s.state IN ('published','conducted') AND s.slot && ${range}
     JOIN offering ko ON (ko.institution_id,ko.id)=(s.institution_id,s.offering_id) JOIN course kc ON (kc.institution_id,kc.id)=(ko.institution_id,ko.course_id)
     JOIN section ks ON (ks.institution_id,ks.id)=(ko.institution_id,ko.section_id)
-    WHERE r.institution_id=$1 AND r.account_id=u.id AND r.role='student' AND r.ended_at IS NULL ${teaching}),'[]')`;
+    WHERE r.institution_id=$1 AND r.account_id=u.id AND r.role='student' AND r.ended_at IS NULL AND ${batchVisible("s","u.id")} ${teaching}),'[]')`;
   const relevant=(range:string)=>scope.role==="faculty" ? `AND jsonb_array_length((${missed(range)})::jsonb)>0` : "";
   return (await db.query<AwayStudent>(`WITH w AS (SELECT tstzrange($3::date::timestamp AT TIME ZONE i.timezone,($3::date+1)::timestamp AT TIME ZONE i.timezone) AS day
       FROM institution i WHERE i.id=$1)

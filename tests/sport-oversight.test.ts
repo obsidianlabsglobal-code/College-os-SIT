@@ -157,7 +157,7 @@ test("the HOD lists their department's students away for sports on a chosen day,
     AND r.role='student' AND r.ended_at IS NULL AND c.department_id=$3 AND r.offering_id<>$4`,[i,neel,fixtures.department,fixtures.offering])).rowCount,
     "the excluded learner shares the department but is not in this teacher's affected class");
   assert.ok(!teaching.some(row=>row.student==="Neel Das"));
-  const otherRoom=randomUUID(),otherClass=randomUUID(),asha=as.get("student")!.account,replacement=as.get("replacement")!.account;
+  const otherRoom=randomUUID(),otherClass=randomUUID(),otherBatch=randomUUID(),asha=as.get("student")!.account,replacement=as.get("replacement")!.account;
   const hadStudent=!!(await owner.query("SELECT 1 FROM roster WHERE institution_id=$1 AND offering_id=$2 AND account_id=$3 AND role='student'",[i,fixtures.otherOffering,asha])).rowCount;
   const hadTeacher=!!(await owner.query("SELECT 1 FROM roster WHERE institution_id=$1 AND offering_id=$2 AND account_id=$3 AND role='faculty'",[i,fixtures.otherOffering,replacement])).rowCount;
   try{
@@ -167,8 +167,13 @@ test("the HOD lists their department's students away for sports on a chosen day,
       SELECT $1,$2,$2,o.id,o.section_id,$3,$4,$5::tstzrange,'published',$3,now() FROM offering o WHERE o.institution_id=$1 AND o.id=$6`,
       [i,otherClass,replacement,otherRoom,range(day,"11:00","12:00"),fixtures.otherOffering]);
     assert.deepEqual((await studentsAwayForSport(teacher,day)).find(row=>row.student==="Asha Sen")?.classes.map(row=>row.title),["Introduction to Programming · Section A"],"other teachers' classes remain private");
+    const {rows:[batch]}=await owner.query<{section_id:string;number:number}>(`SELECT o.section_id,n AS number FROM offering o CROSS JOIN generate_series(1,9) n
+      WHERE o.institution_id=$1 AND o.id=$2 AND NOT EXISTS (SELECT 1 FROM lab_batch b WHERE b.institution_id=o.institution_id AND b.section_id=o.section_id AND b.number=n) ORDER BY n LIMIT 1`,[i,fixtures.otherOffering]);
+    await owner.query("INSERT INTO lab_batch (institution_id,id,section_id,number,name,created_by) VALUES ($1,$2,$3,$4,'Fictional private batch',$5)",[i,otherBatch,batch.section_id,batch.number,replacement]);
+    await owner.query("UPDATE class_session SET batch_id=$3,batch_number=$4 WHERE institution_id=$1 AND id=$2",[i,otherClass,otherBatch,batch.number]);
+    assert.deepEqual((await studentsAwayForSport(hod,day)).find(row=>row.student==="Asha Sen")?.classes.map(row=>row.title),["Introduction to Programming · Section A"],"the department report excludes a lab batch the learner does not belong to");
   }finally{
-    await owner.query("DELETE FROM class_session WHERE institution_id=$1 AND id=$2",[i,otherClass]);await owner.query("DELETE FROM campus_resource WHERE institution_id=$1 AND id=$2",[i,otherRoom]);
+    await owner.query("DELETE FROM class_session WHERE institution_id=$1 AND id=$2",[i,otherClass]);await owner.query("DELETE FROM campus_resource WHERE institution_id=$1 AND id=$2",[i,otherRoom]);await owner.query("DELETE FROM lab_batch WHERE institution_id=$1 AND id=$2",[i,otherBatch]);
     if(!hadStudent)await owner.query("DELETE FROM roster WHERE institution_id=$1 AND offering_id=$2 AND account_id=$3 AND role='student'",[i,fixtures.otherOffering,asha]);
     if(!hadTeacher)await owner.query("DELETE FROM roster WHERE institution_id=$1 AND offering_id=$2 AND account_id=$3 AND role='faculty'",[i,fixtures.otherOffering,replacement]);
   }
