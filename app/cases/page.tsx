@@ -7,6 +7,7 @@ import { account, scope, workspaceQuery } from "../../lib/scope";
 import { caseKinds, coordinatorRole, evidenceKinds, caseStaff, cases, caseSummary, integrityPolicy, responsePolicy, studentDepartments, supportStudents, type CaseKind } from "../../lib/cases";
 import { assessmentHistory } from "../../lib/assignments";
 import { selectedItem } from "../../lib/queue-detail";
+import { Representatives } from "./representatives";
 
 // OP-016: plain-language names for the recorded steps on a repair or safety report.
 const stepLabel: Record<string, string> = { "case.opened": "Reported", "case.assigned": "Owner assigned", "case.started": "Work started", "case.noted": "Note added",
@@ -123,6 +124,7 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
           <label>Reason<textarea name="reason" required maxLength={500} /></label>
         </ActionForm></details>}
     </section>}
+    {kind === "representation" && <Representatives current={current} />}
     {canOpen && <section className="panel stack" aria-labelledby="open-title">
       <h2 id="open-title">{{ support: "Open a support case", grievance: "Raise a grievance", facility: "Report a repair", integrity: "Appeal an integrity decision", department: "Request from a department", representation: "Raise an issue for students", letter: "", transport_incident: "Report a transport incident", lost_and_found: "Report a lost or found item", safety: "Report a safety incident" }[kind]}</h2>
       {kind === "integrity" && policy && <p className="meta">Your appeal will cite {policy.title}, version {policy.version}.</p>}
