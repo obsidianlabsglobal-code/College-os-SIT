@@ -28,7 +28,7 @@ for (const [width, height] of [[390, 844], [1366, 768]] as const) test(`a studen
     await open("Plan study time");
     await page.getByLabel("What you will study").fill(`Op-amp circuits ${tag}`);
     await page.getByRole("button", { name: "Add to plan" }).click();
-    await expect(page.getByText(`Op-amp circuits ${tag}`)).toBeVisible();
+    await expect(page.getByRole("button", { name: `Done: Op-amp circuits ${tag}`, exact: false })).toBeVisible();
     const downloading = page.waitForEvent("download");
     await page.getByRole("link", { name: "Download to your calendar" }).click();
     const file = await (await downloading).path();

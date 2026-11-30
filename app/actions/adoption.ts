@@ -1,10 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
 import { changeAdoption } from "../../lib/adoption";
-import { scope } from "../../lib/scope";
+import { scope, workspaceQuery } from "../../lib/scope";
 import type { ActionState } from "./workflow";
 
 // ID-013: adoption decisions, owner confirmation, staff training and staff help requests.
@@ -30,5 +31,7 @@ export async function adoptionAction(_state: ActionState, form: FormData): Promi
   revalidatePath("/admin/adoption");
   revalidatePath("/admin/pilot-health");
   revalidatePath("/adoption");
+  // The confirm button leaves with the decision it confirmed, so the page shows the result from ?done=confirm.
+  if (operation === "confirm") redirect(`/adoption?${workspaceQuery(current)}&done=confirm`);
   return { message: messages[operation] ?? "Saved." };
 }

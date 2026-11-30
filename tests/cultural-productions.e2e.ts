@@ -77,7 +77,7 @@ test("SL-003: a cultural club records a production; a student finds its rehearsa
     await show.getByRole("combobox", { name: "Part" }).selectOption({ label: "Lighting (Crew)" });
     await show.getByLabel("Anything the club should know (optional)").fill("I ran lights for the fictional fest.");
     await show.getByRole("button", { name: "Send request" }).click();
-    await expect(show.getByRole("status").first()).toHaveText("Request sent to the club.");
+    await expect(page.getByRole("status").filter({ hasText: "Request sent to the club." })).toBeVisible();  // shown by the page after the form leaves
 
     // The club accepts; the student sees the decision at phone and laptop sizes.
     await signIn(page, "outsider");
@@ -86,7 +86,7 @@ test("SL-003: a cultural club records a production; a student finds its rehearsa
     await expect(decide.getByRole("table", { name: `Requests for ${title}` })).toContainText("I ran lights for the fictional fest.");
     await decide.getByRole("combobox", { name: "Request" }).selectOption({ label: "Asha Sen · Lighting (2 places left)" });
     await decide.getByRole("button", { name: "Record decision" }).click();
-    await expect(decide.getByRole("status").last()).toHaveText("Decision recorded.");
+    await expect(page.getByRole("status").filter({ hasText: "Decision recorded." })).toBeVisible();  // shown by the page after the form leaves
     await bothSizes(page, info, "productions-club");
 
     await signIn(page, "student");
@@ -96,7 +96,7 @@ test("SL-003: a cultural club records a production; a student finds its rehearsa
     const card = page.getByRole("article", { name: title });
     await expect(card.getByRole("table", { name: `Parts in ${title}` })).toBeHidden();
     await expect(card.getByText("1 of 2 places left · Accepted")).toBeVisible();
-    await expect(card.getByText("Rehearsal hall B")).toBeVisible();
+    await expect(card.getByText("Rehearsal hall B").filter({ visible: true }).first()).toBeVisible();
     await bothSizes(page, info, "productions-student");
   } finally {
     const productions = (await db.query<{ id: string }>("SELECT id FROM cultural_production WHERE institution_id=$1 AND club_id=$2", [f.institution, club])).rows.map(r => r.id);

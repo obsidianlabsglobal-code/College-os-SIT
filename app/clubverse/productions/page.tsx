@@ -1,4 +1,5 @@
 import { PageHeader } from "../../page-header";
+import { DoneNotice } from "../../done-notice";
 import { Chrome } from "../../chrome";
 import { ActionForm } from "../../forms";
 import { productionAction } from "../../actions/productions";
@@ -49,6 +50,7 @@ export default async function Productions({ searchParams }: { searchParams: Prom
     <PageHeader title="Cultural productions" parent={{ href: `/clubverse?${query}`, label: "Clubverse" }}
       context={student ? "Plays, dance and music shows that cultural clubs are preparing. See the rehearsal schedule and ask for a part on stage or in the crew; the club decides."
         : "Productions that cultural clubs are preparing, with their rehearsals and the parts they need."} />
+    <DoneNotice done={params.done} messages={{ request: "Request sent to the club.", decide: "Decision recorded." }} />
 
     <section className="panel stack" aria-labelledby="upcoming-productions">
       <h2 id="upcoming-productions">Upcoming productions</h2>

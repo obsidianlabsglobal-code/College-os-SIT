@@ -74,7 +74,7 @@ test("a member chooses notifications per kind and channel and reads only their o
 
     await signIn(page, "faculty");
     await page.goto(at("faculty", "/notifications"));
-    await expect(page.getByText(`Driver report ${tag}`).first()).toBeVisible();
+    await expect(page.getByText(`Driver report ${tag}`).filter({ visible: true }).first()).toBeVisible();
     await expect(page.getByText(`Letter received ${tag}`)).toHaveCount(0);
     await expect(page.getByText(`Bus approaching ${tag}`)).toHaveCount(0);
   } finally {

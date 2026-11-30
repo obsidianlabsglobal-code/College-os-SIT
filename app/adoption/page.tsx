@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "../page-header";
+import { DoneNotice } from "../done-notice";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { adoptionAction } from "../actions/adoption";
@@ -20,6 +21,7 @@ export default async function MyAdoption({ searchParams }: { searchParams: Promi
   return <Chrome user={user} current={current} section="/work">
     <PageHeader title="NEXUS rollout" parent={{ href: `/work?${query}`, label: "My work" }}
       context="Decisions about NEXUS that name you as the owner, the training you were invited to, and help from the office." />
+    <DoneNotice done={params.done} messages={{ confirm: "Thank you. You confirmed this decision." }} />
     {current.role === "admin" && <p className="meta"><Link href={`/admin/adoption?${query}`}>Open the office rollout page</Link> to record decisions and training.</p>}
 
     <section className="panel stack" aria-labelledby="owned-title">

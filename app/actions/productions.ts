@@ -1,10 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
 import { addRehearsal, addRole, decideRequest, recordProduction, requestRole } from "../../lib/cultural-productions";
-import { scope } from "../../lib/scope";
+import { scope, workspaceQuery } from "../../lib/scope";
 import type { ActionState } from "./workflow";
 
 const messages: Record<string, string> = {
@@ -38,5 +39,7 @@ export async function productionAction(_state: ActionState, form: FormData): Pro
     return { error: "Could not confirm the change. Refresh before retrying." };
   }
   revalidatePath("/clubverse/productions");
+  // A sent request replaces the student's "Ask for a part" form, so the page shows the result from ?done=request.
+  if (operation === "request" || operation === "decide") redirect(`/clubverse/productions?${workspaceQuery(actor)}&done=${operation}`);
   return { message: messages[operation] };
 }

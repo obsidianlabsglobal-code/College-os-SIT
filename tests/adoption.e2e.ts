@@ -69,7 +69,7 @@ for (const [width, height, area] of [[390, 844, "Examinations"], [1366, 768, "Li
       expect((await confirm.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await confirm.focus();
       await page.keyboard.press("Enter");
-      await expect(card.getByRole("status")).toContainText("You confirmed this decision.");
+      await expect(page.getByRole("status").filter({ hasText: "You confirmed this decision." })).toBeVisible();  // shown by the page after the form leaves
       await page.reload();
       await expect(owned.getByRole("article", { name: area })).toContainText("Confirmed");
       await noSidewaysScroll(page, width);
