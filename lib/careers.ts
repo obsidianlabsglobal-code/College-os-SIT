@@ -47,6 +47,67 @@ export function explainEligibility(eligible: boolean, department: string | null)
     : `Requires a current ${department} course. If your enrolment is missing, ask the office to correct it.`;
 }
 
+export type RequirementCheck = { requirement: string; met: boolean; detail: string; fix: string | null; href: string | null };
+/** CR-010: each requirement of a tracked application, whether it is met, and the concrete way to correct it. Only the
+ * student who tracks the listing can read it, while they are a current student of the institution. */
+export async function applicationRequirements(scope: Scope, listing: unknown): Promise<RequirementCheck[] | null> {
+  const id = z.uuid().safeParse(listing);
+  if (scope.role !== "student" || !id.success) return null;
+  const { rows: [a] } = await db.query<{ open: boolean; eligible: boolean; department: string | null; source_url: string; deadline: string;
+    team_min: number | null; team_max: number | null; declared_team_size: number | null; statement: string }>(`SELECT (${open}) AS open,
+      ${listingEligible("l", "$2")} AS eligible,d.name AS department,l.source_url,to_char(l.deadline,'YYYY-MM-DD') AS deadline,
+      l.team_min,l.team_max,a.declared_team_size,a.statement
+    FROM opportunity_application a JOIN opportunity_listing l ON (l.institution_id,l.id)=(a.institution_id,a.listing_id)
+    JOIN institution i ON i.id=l.institution_id LEFT JOIN department d ON (d.institution_id,d.id)=(l.institution_id,l.department_id)
+    WHERE a.institution_id=$1 AND a.student_id=$2 AND a.listing_id=$3
+      AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='student' AND m.ended_at IS NULL)`,
+  [scope.institution, scope.account, id.data]);
+  if (!a) return null;
+  const materials = (await db.query<{ label: string; done: boolean }>(`SELECT r.label,(m.done_at IS NOT NULL) AS done FROM opportunity_required_material r
+    LEFT JOIN application_material m ON (m.institution_id,m.listing_id,m.requirement_id)=(r.institution_id,r.listing_id,r.id) AND m.student_id=$2
+    WHERE r.institution_id=$1 AND r.listing_id=$3 ORDER BY r.position`, [scope.institution, scope.account, id.data])).rows;
+  const checks: RequirementCheck[] = [
+    { requirement: "Open for applications", met: a.open, detail: a.open ? `Apply by ${a.deadline}.` : "The deadline has passed or the office withdrew the listing.",
+      fix: a.open ? null : "This cannot be corrected here. Check the official source for a later round.", href: a.open ? null : a.source_url },
+    { requirement: a.department ? `A current ${a.department} course` : "A current student", met: a.eligible,
+      detail: explainEligibility(a.eligible, a.department),
+      fix: a.eligible ? null : "Ask the office to correct your course enrolment. Support lists how to reach the office.", href: a.eligible ? null : "/support" },
+  ];
+  if (a.team_min !== null && a.team_max !== null) {
+    const declared = a.declared_team_size;
+    const ok = declared !== null && declared >= a.team_min && declared <= a.team_max;
+    checks.push({ requirement: `A team of ${a.team_min}–${a.team_max} people`, met: ok,
+      detail: declared === null ? "No team size declared yet." : `You declared ${declared}.`,
+      fix: ok ? null : "Enter your team size in the draft and save it. The organizer still confirms eligibility.", href: null });
+  }
+  for (const m of materials) checks.push({ requirement: m.label, met: m.done, detail: m.done ? "Marked ready in your checklist." : "Required by the listing; not marked ready yet.",
+    fix: m.done ? null : "Prepare it, then mark it ready in the materials checklist.", href: null });
+  const written = a.statement.trim().length > 0;
+  checks.push({ requirement: "A statement", met: written, detail: written ? "Draft saved." : "No statement saved yet.",
+    fix: written ? null : "Write your statement in the draft and save it.", href: null });
+  return checks;
+}
+
+const compareInput = z.array(z.uuid()).min(2).max(3).refine(ids => new Set(ids).size === ids.length);
+export type ComparedListing = { id: string; kind: string; title: string; sponsor: string; eligibility: string; course_provider: string | null;
+  funding_terms: string | null; team_min: number | null; team_max: number | null; deadline: string; source_url: string; verified_at: Date;
+  department: string | null; eligible: boolean; explanation: string; required: string[] };
+/** CR-003 / CR-009: two or three open listings side by side, with prerequisites or eligibility, what this student meets,
+ * funding terms and the official source. Only listings the student can see in the directory are returned, in the order chosen. */
+export async function compareListings(scope: Scope, raw: unknown): Promise<ComparedListing[] | null> {
+  const ids = compareInput.safeParse(raw);
+  if (scope.role !== "student" || !ids.success) return null;
+  const { rows } = await db.query<Omit<ComparedListing, "explanation">>(`SELECT l.id,l.kind,l.title,l.sponsor,l.eligibility,l.course_provider,l.funding_terms,
+      l.team_min,l.team_max,to_char(l.deadline,'YYYY-MM-DD') AS deadline,l.source_url,l.verified_at,d.name AS department,${listingEligible("l", "$2")} AS eligible,
+      ARRAY(SELECT r.label FROM opportunity_required_material r WHERE r.institution_id=l.institution_id AND r.listing_id=l.id ORDER BY r.position) AS required
+    FROM opportunity_listing l JOIN institution i ON i.id=l.institution_id LEFT JOIN department d ON (d.institution_id,d.id)=(l.institution_id,l.department_id)
+    WHERE l.institution_id=$1 AND l.id=ANY($3::uuid[]) AND ${open}
+      AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='student' AND m.ended_at IS NULL)
+      AND (l.kind<>'course' OR ${listingEligible("l", "$2")}) AND (d.id IS NULL OR d.active)`,
+  [scope.institution, scope.account, ids.data]);
+  return ids.data.flatMap(id => rows.filter(row => row.id === id)).map(row => ({ ...row, explanation: explainEligibility(row.eligible, row.department) }));
+}
+
 export function trackListing(scope: Scope, id: unknown) {
   const listing = z.uuid().parse(id);
   if (scope.role !== "student") throw unavailable();
@@ -58,6 +119,10 @@ export function trackListing(scope: Scope, id: unknown) {
     const added = await client.query("INSERT INTO opportunity_application (institution_id,listing_id,student_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING",
       [scope.institution, listing, scope.account]);
     if (!added.rowCount) throw new WorkflowError("You already track this listing.");
+    // CR-015: the listing's published required materials start the private checklist.
+    await client.query(`INSERT INTO application_material (institution_id,listing_id,student_id,label,requirement_id)
+      SELECT institution_id,listing_id,$3,label,id FROM opportunity_required_material WHERE institution_id=$1 AND listing_id=$2 ORDER BY position`,
+    [scope.institution, listing, scope.account]);
     await audit(client, scope, listing, "application.saved");
   });
 }
@@ -81,6 +146,11 @@ export function saveApplication(scope: Scope, raw: unknown) {
           (input.teamSize === undefined || input.teamSize < a.team_min || input.teamSize > a.team_max))
         throw new WorkflowError(`This hackathon needs a team of ${a.team_min}–${a.team_max} people. Check your declared team size.`);
       if (!input.statement) throw new WorkflowError("Write a statement before submitting.");
+      const { rows: missing } = await client.query<{ label: string }>(`SELECT r.label FROM opportunity_required_material r
+        WHERE r.institution_id=$1 AND r.listing_id=$2 AND NOT EXISTS (SELECT 1 FROM application_material m WHERE m.institution_id=$1
+          AND m.listing_id=$2 AND m.student_id=$3 AND m.requirement_id=r.id AND m.done_at IS NOT NULL) ORDER BY r.position`,
+      [scope.institution, input.listing, scope.account]);
+      if (missing.length) throw new WorkflowError(`Mark each required material ready before submitting: ${missing.map(m => m.label).join(", ")}.`);
     }
     await client.query(`UPDATE opportunity_application SET statement=$4,state=$5,submitted_at=CASE WHEN $5='submitted' THEN clock_timestamp() END,updated_at=clock_timestamp(),declared_team_size=$6
       WHERE institution_id=$1 AND listing_id=$2 AND student_id=$3`, [scope.institution,input.listing,scope.account,input.statement,

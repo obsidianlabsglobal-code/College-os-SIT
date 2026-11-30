@@ -9,17 +9,17 @@ export function ApplicationMaterials({actor,listing,items,editable}: {
   if (!editable && !items.length) return null;
   return <details>
     <summary>Materials checklist ({items.filter(item=>item.done).length} of {items.length} ready)</summary>
-    <p className="meta">Use the official listing to check what to prepare. These reminders stay private. No files are sent.</p>
+    <p className="meta">Items the office marked as required come from the listing and must be ready before you submit. Add your own reminders too. These stay private. No files are sent.</p>
     {items.length ? <ul className="items">{items.map(item=><li key={item.id} className="stack">
-      <span>{item.label} · {item.done ? "Ready" : "To prepare"}</span>
+      <span>{item.label} · {item.done ? "Ready" : "To prepare"}{item.required ? " · Required by the listing" : ""}</span>
       {editable && <div className="row">
         <ActionForm action={careersAction} context={actor} operation="material-mark" label={item.done ? "Mark as to prepare" : "Mark ready"} secondary>
           <input type="hidden" name="listing" value={listing} /><input type="hidden" name="material" value={item.id} />
           <input type="hidden" name="done" value={item.done ? "false" : "true"} />
         </ActionForm>
-        <ActionForm action={careersAction} context={actor} operation="material-remove" label={`Remove ${item.label}`} secondary>
+        {!item.required && <ActionForm action={careersAction} context={actor} operation="material-remove" label={`Remove ${item.label}`} secondary>
           <input type="hidden" name="listing" value={listing} /><input type="hidden" name="material" value={item.id} />
-        </ActionForm>
+        </ActionForm>}
       </div>}
     </li>)}</ul> : <p>Nothing on your checklist yet.</p>}
     {editable && <ActionForm action={careersAction} context={actor} operation="material-add" label="Add checklist item" secondary>

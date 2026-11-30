@@ -1,5 +1,6 @@
 import { MentorDiscovery } from "./discovery";
 import { MentorshipRequests } from "./requests";
+import { ResumeReviewQueue } from "../careers/career-records";
 import { notFound } from "next/navigation";
 import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
@@ -29,6 +30,7 @@ export default async function Mentoring({ searchParams }: { searchParams: Promis
         : "Your mentor’s goals and follow-ups. Mark a goal agreed once you have discussed it."} />
     <MentorDiscovery current={current} selected={params.mentorPage} />
     <MentorshipRequests current={current} />
+    <ResumeReviewQueue actor={current} />
     {options && <section className="panel stack" aria-labelledby="assign-title">
       <h2 id="assign-title">Assign a mentor</h2>
       <ActionForm action={courseAction} context={current} operation="mentor-assign" label="Assign mentor">

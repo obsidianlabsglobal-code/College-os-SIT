@@ -13,6 +13,8 @@ export async function SkillGoals({ actor, selected }: { actor: Scope; selected?:
   return <section className="panel stack" aria-labelledby="skill-goals">
     <h2 id="skill-goals">My skill goals</h2>
     <p className="meta">List skills you want to develop and link records from your portfolio. A link shows the evidence you chose; it does not certify the skill.</p>
+    {data.targets.length > 0 && <p className="meta">Evidence linked for {data.targets.filter(t => t.evidence).length} of {data.targets.length} skills.
+      {data.targets.some(t => !t.evidence) && ` Still without evidence: ${data.targets.filter(t => !t.evidence).map(t => t.skill).join(", ")}.`}</p>}
     {data.targets.length ? <ul className="items">{data.targets.map(target => <li className="stack" key={target.id}>
       <h3>{target.skill}</h3>
       <Link href={`/careers?${query}&pathway=${target.id}#career-pathway`}>Explore a path for {target.skill}</Link>
@@ -31,7 +33,15 @@ export async function SkillGoals({ actor, selected }: { actor: Scope; selected?:
     {selected && <section className="stack" aria-labelledby="career-pathway">
       <h3 id="career-pathway">Your career path</h3>
       {pathway ? <>
-        <p className="meta">These are text matches for your skill in current courses, open research, and eligible verified listings.</p>
+        <p>{pathway.evidence ? `Your evidence for ${pathway.skill}: ${pathway.evidence.title}.` : `You have not linked evidence for ${pathway.skill} yet.`}</p>
+        <h4>Mapped by the office</h4>
+        {pathway.mapped.courses.length + pathway.mapped.research.length + pathway.mapped.listings.length ? <ul className="items">
+          {pathway.mapped.courses.map(c => <li key={c.id}>Course · {c.offering ? <Link href={`/courses/${c.offering}?${query}`}>{c.name}</Link> : c.name}
+            <span className="meta">{c.offering ? " · you take this now" : " · not in your current courses; ask your department when it is next offered"}</span></li>)}
+          {pathway.mapped.research.map(r => <li key={r.id}>Research opening · <strong>{r.title}</strong> · {r.lead} · apply by {r.deadline}</li>)}
+          {pathway.mapped.listings.map(l => <li key={l.id}>Opportunity · <Link href={`/opportunities?${query}&query=${encodeURIComponent(l.title)}`}>{l.title}</Link> · {l.kind} · apply by {l.deadline}</li>)}
+        </ul> : <p>The office has not mapped records you can join to this skill yet.</p>}
+        <p className="meta">Below are text matches for your skill in current courses, open research, and eligible verified listings.</p>
         <h4>Current courses</h4>
         {pathway.courses.length ? <ul className="items">{pathway.courses.map(course => <li key={course.id}><Link href={`/courses/${course.id}?${query}`}>{course.course}</Link></li>)}</ul> : <p>No matching enrolled courses.</p>}
         <h4>Research openings</h4>
