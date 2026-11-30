@@ -15,19 +15,20 @@ import { ProgressRing } from "../experience/progress-ring";
 import { classesNeeded, classesSpare } from "../../lib/attendance-math";
 import { notifications } from "../../lib/automation";
 import { Inbox } from "../experience/inbox";
+import { preferences } from "../../lib/preferences";
+import { formats } from "../../lib/locale-format";
 
 export function StudentHomeLoading() {
   return <div className={styles.home}><PageSkeleton label="Loading your campus overview…" /></div>;
 }
 
 export async function StudentHome({current, name, timezone}:{current:Scope;name:string;timezone:string}) {
-  const [assignments, courses, updates, upcoming, attendance, opportunityCount, inbox, roomChanges] = await Promise.all([
+  const [assignments, courses, updates, upcoming, attendance, opportunityCount, inbox, roomChanges, chosen] = await Promise.all([
     studentAssignmentSummaries(current), offerings(current), notices(current,"published",3), nextClass(current),
-    attendanceSummary(current), openOpportunityCount(current), notifications(current), upcomingRoomChanges(current),
+    attendanceSummary(current), openOpportunityCount(current), notifications(current), upcomingRoomChanges(current), preferences(current),
   ]);
   const query = workspaceQuery(current);
-  const today = new Intl.DateTimeFormat("en-IN",{weekday:"long",day:"numeric",month:"long",timeZone:timezone});
-  const deadline = new Intl.DateTimeFormat("en-IN",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit",timeZone:timezone});
+  const fmt = formats(chosen.locale, timezone);
   const open = assignments.filter(item=>item.accepting && !item.submitted);
   const recorded = attendance.reduce((sum,row) => sum + row.recorded, 0);
   const present = attendance.reduce((sum,row) => sum + row.present, 0);
@@ -46,7 +47,7 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
       <div>
         <Link className={styles.record} href={`/assignments/${item.id}?${query}`}>{item.title}</Link>
         <p>{item.course} · {item.section}</p>
-        <p>Due <time dateTime={item.deadline.toISOString()}>{deadline.format(item.deadline)}</time></p>
+        <p>Due <time dateTime={item.deadline.toISOString()}>{fmt.dayMonth(item.deadline)}</time></p>
       </div>
       <span className={styles.status} data-tone={item.submitted ? "complete" : item.accepting ? "open" : "neutral"}>{status}</span>
     </li>;
@@ -55,14 +56,14 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
   return <StudentHomeFocus timetableHref={`/timetable?${query}`} heading={<>
       <p className="app-kicker">Your campus at a glance</p>
       <h1>{firstName ? `Good to see you, ${firstName}.` : "Welcome back."}</h1>
-      <p className={styles.date}>{today.format(new Date())} · Student workspace</p>
+      <p className={styles.date}>{fmt.weekday(new Date())} · Student workspace</p>
     </>}>
 
     {roomChanges.length>0&&<section className={`${styles.panel} ${styles.roomBrief}`} aria-labelledby="student-room-updates">
       <h2 id="student-room-updates"><Icon name="notice" />Confirmed room changes</h2>
       <ul className={styles.list}>{roomChanges.map(change=><li key={change.id}><div>
         <a className={styles.record} href={classHref(change.id,change.start)}>{change.course}: moved to {change.current_room}</a>
-        <p>{deadline.format(change.start)} · Previously {change.from_room_name} · Published timetable</p>
+        <p>{fmt.dayMonth(change.start)} · Previously {change.from_room_name} · Published timetable</p>
       </div></li>)}</ul>
     </section>}
     <div className={styles.lead}>
@@ -70,14 +71,14 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
         <h2><Icon name="calendar" />{upcoming && upcoming.start <= new Date() ? "Class in progress" : "Next class"}</h2>
         {upcoming ? <>
           <a className={styles.priorityLink} href={classHref(upcoming.id,upcoming.start)}>{upcoming.course}<Icon name="chevron" /></a>
-          <p><time dateTime={upcoming.start.toISOString()}>{deadline.format(upcoming.start)}</time> · <b>{upcoming.room}</b></p>
+          <p><time dateTime={upcoming.start.toISOString()}>{fmt.dayMonth(upcoming.start)}</time> · <b>{upcoming.room}</b></p>
         </> : <><strong>No upcoming classes</strong><p>Check your timetable for published sessions.</p></>}
       </section>
       <section className={`${styles.priority} ${styles.coursework}`} style={coursework ? recordTransition(current,"assignment",coursework.id) : undefined} aria-labelledby="next-coursework">
         <h2 id="next-coursework"><Icon name="book" />{open[0] ? "Due next" : latestFeedback ? "Feedback is ready" : "Assignments"}</h2>
         {coursework ? <>
           <a className={styles.priorityLink} href={`/assignments/${coursework.id}?${query}`}>{coursework.title}<Icon name="chevron" /></a>
-          <p>{coursework.course}{open[0] && <> · Due <time dateTime={open[0].deadline.toISOString()}>{deadline.format(open[0].deadline)}</time></>}</p>
+          <p>{coursework.course}{open[0] && <> · Due <time dateTime={open[0].deadline.toISOString()}>{fmt.dayMonth(open[0].deadline)}</time></>}</p>
         </> : <><strong>You’re caught up</strong><p>No assignments awaiting submission.</p><a className={styles.secondary} href="#student-courses">See my courses</a></>}
       </section>
     </div>

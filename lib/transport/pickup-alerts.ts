@@ -80,6 +80,6 @@ export async function wakePickupPhones(tenant:string,trip:string,wake:PendingPho
     const ids=scope.filter(t=>t.locale===lang).map(t=>t.account);
     const note=lang==="en"?{title:"Your college bus is approaching",body:"Estimated at about five minutes. Check your stop and the latest update."}
       :{title:"ನಿಮ್ಮ ಕಾಲೇಜು ಬಸ್ ಸಮೀಪಿಸುತ್ತಿದೆ",body:"ಸುಮಾರು ಐದು ನಿಮಿಷದಲ್ಲಿ ಬರುವ ನಿರೀಕ್ಷೆಯಿದೆ. ನಿಮ್ಮ ನಿಲ್ದಾಣ ಮತ್ತು ಹೊಸ ಮಾಹಿತಿಯನ್ನು ನೋಡಿ."};
-    await sendPush(tenant,ids,{...note,url:`/transport?institution=${encodeURIComponent(tenant)}&role=student`});
+    await sendPush(tenant,ids,{...note,kind:"bus",url:`/transport?institution=${encodeURIComponent(tenant)}&role=student`});
   }
 }

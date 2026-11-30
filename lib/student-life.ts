@@ -122,6 +122,20 @@ export function saveProfile(scope: Scope, raw: unknown) {
   });
 }
 
+/** SL-010: interests edited from Settings. They are the same profile field, so the description and visibility are kept. */
+export function saveInterests(scope: Scope, raw: unknown) {
+  const { interests } = profileInput.pick({ interests: true }).parse(raw);
+  if (scope.role !== "student") throw unavailable();
+  return transaction(async client => {
+    const { rowCount } = await client.query(`INSERT INTO student_profile (institution_id,student_id,interests)
+      SELECT $1,$2,$3 WHERE EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL)
+      ON CONFLICT (institution_id,student_id) DO UPDATE SET interests=EXCLUDED.interests,updated_at=clock_timestamp()`,
+    [scope.institution, scope.account, interests]);
+    if (!rowCount) throw unavailable();
+    await audit(client, scope, scope.institution, "profile.updated", undefined, scope.account);
+  });
+}
+
 // SL-013: portfolio entries are references to verified records the student owns — issued certificates, accepted team
 // milestone evidence and published results. Readers follow the profile visibility (readProfile).
 // `place` (AGST-015) is the entry's position in the student's saved order, null when not included.

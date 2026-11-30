@@ -85,7 +85,7 @@ test("muting a notification kind hides it from that member only, without touchin
 test("display preferences are per member and per institution, and discovery hides a student's name in study groups", async () => {
   const student = as.get("student")!, classmate = as.get("outsider")!;
   await savePreferences(student, { ...quiet, large_text: true, reduced_motion: true });
-  assert.deepEqual(await preferences(student), { large_text: true, reduced_motion: true, discoverable: true, muted_kinds: [] });
+  assert.deepEqual(await preferences(student), { large_text: true, reduced_motion: true, discoverable: true, muted_kinds: [], locale: "en-IN", muted_push_kinds: [] });
   assert.equal((await preferences(classmate)).large_text, false);
   const group = await createStudyGroup(classmate, { offering: fixtures.offering, name: `Revision ${tag}`, capacity: 4 });
   await joinStudyGroup(student, group);
