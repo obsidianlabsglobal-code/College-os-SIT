@@ -1,4 +1,4 @@
-// covers: TR-004, TR-006, TR-026, TO-009
+// covers: TR-006, TR-026, TO-009
 import "../scripts/environment";
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
