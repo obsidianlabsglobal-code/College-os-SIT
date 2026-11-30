@@ -2,6 +2,7 @@ import { z } from "zod";
 import { timetable } from "../../academic-day";
 import { assignments, offerings, submissions, WorkflowError } from "../../assignments";
 import { openCase, supportStudents } from "../../cases";
+import { classChangeRequests, changeableClasses, requestClassChange } from "../../class-change-requests";
 import { classRoster, sessionAttendance } from "../../class-roster";
 import { draftNotice, notices, noticeTargets } from "../../connected";
 import { coursePlan, courseResources, savePlan } from "../../course-delivery";
@@ -19,7 +20,7 @@ import { rubric, rubricScores, scoreByRubric } from "../../rubrics";
 import type { Scope } from "../../scope";
 import { projectTeams } from "../../teams";
 import { clip, day, isoDay, plural, when } from "./format";
-import { defineAgent, type AgentContext, type AgentItem, type CatalogAgent, type FieldOption, type ModelMaterial } from "./types";
+import { defineAgent, type AgentContext, type AgentDraft, type AgentItem, type CatalogAgent, type FieldOption, type ModelMaterial } from "./types";
 
 // AGFT-001..012 faculty agents. Every read goes through an access-checked domain reader that limits a teacher to the
 // courses they currently teach (active faculty roster and membership). Saves go through the existing domain service,
@@ -485,14 +486,23 @@ type Commitment = { title: string; detail: string; start: Date; end: Date; href:
 
 const facultyScheduling = defineAgent({
   id: "AGFT-007", key: "faculty-scheduling", area: "faculty", version: 1, mode: "deterministic", roles: ["faculty"],
-  label: "Faculty scheduling", purpose: "Puts your classes, invigilation and meetings for a week side by side, finds clashes and suggests free time. It changes nothing.",
+  label: "Faculty scheduling", purpose: "Puts your classes, invigilation and meetings for a week side by side, finds clashes and suggests free time. It can prepare a class-change request for the office; nothing changes until the office approves it.",
   tools: [{ name: "list_week_classes", domainService: "timetable", permission: "Your own published classes" },
     { name: "list_exam_duties", domainService: "exams", permission: "Published exams you invigilate" },
-    { name: "list_meetings", domainService: "meetings", permission: "Meetings you organize or attend" }],
-  maxToolCalls: 3,
+    { name: "list_meetings", domainService: "meetings", permission: "Meetings you organize or attend" },
+    { name: "list_changeable_classes", domainService: "changeableClasses", permission: "Your own scheduled classes in the next 21 days" },
+    { name: "list_change_requests", domainService: "classChangeRequests", permission: "Class-change requests you sent" }],
+  maxToolCalls: 5,
   fields: [{ name: "week", label: "Week", kind: "select", options: [{ value: "this", label: "This week" }, { value: "next", label: "Next week" }] },
-    { name: "length", label: "Free time needed", kind: "select", options: [{ value: "30", label: "30 minutes" }, { value: "60", label: "1 hour" }, { value: "90", label: "90 minutes" }] }],
-  input: z.object({ week: z.enum(["this", "next"]).default("this"), length: z.enum(["30", "60", "90"]).default("60") }).strict(),
+    { name: "length", label: "Free time needed", kind: "select", options: [{ value: "30", label: "30 minutes" }, { value: "60", label: "1 hour" }, { value: "90", label: "90 minutes" }] },
+    { name: "session", label: "Ask the office to move", kind: "select", optionsFrom: "classes", help: "Leave as Any to only review your week." },
+    { name: "start", label: "New start", kind: "datetime", help: "Needed only to prepare a change request." },
+    { name: "end", label: "New end", kind: "datetime" },
+    { name: "reason", label: "Reason the office will see", kind: "text", max: 500 }],
+  input: z.object({ week: z.enum(["this", "next"]).default("this"), length: z.enum(["30", "60", "90"]).default("60"), session: z.uuid().optional(),
+    start: z.iso.datetime({ local: true, precision: -1 }).optional(), end: z.iso.datetime({ local: true, precision: -1 }).optional(),
+    reason: z.string().trim().max(500).optional() }).strict(),
+  async options(scope) { return { classes: (await changeableClasses(scope)).map(item => ({ value: item.id, label: item.label })) }; },
   async plan(context, input) {
     const { scope, timezone } = context;
     const today = isoDay(new Date(), timezone);
@@ -529,19 +539,48 @@ const facultyScheduling = defineAgent({
         if (block.end > cursor) cursor = block.end;
       }
     }
+    const changeable = await context.call("list_changeable_classes", () => changeableClasses(scope));
+    const requests = await context.call("list_change_requests", () => classChangeRequests(scope));
+    let draft: AgentDraft | undefined, note = "";
+    if (input.session) {
+      const chosen = changeable.find(item => item.id === input.session);
+      if (!chosen) throw new WorkflowError("Choose one of your own scheduled classes in the next 21 days.");
+      if (!input.start || !input.end) note = " Add a new start and end to prepare a change request.";
+      else if (input.start.slice(0, 10) !== input.end.slice(0, 10) || input.end <= input.start) throw new WorkflowError("Choose a start and a later end on the same day.");
+      else {
+        const [date, time] = input.start.split("T"), [, endTime] = input.end.split("T");
+        const minutes = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5));
+        const start = wallTime(date, minutes(time), timezone), end = wallTime(date, minutes(endTime), timezone);
+        const overlaps = busy.filter(item => item.href !== `/timetable?session=${chosen.id}` && item.start < end && start < item.end);
+        note = overlaps.length ? ` The new time overlaps ${overlaps.map(item => item.title).join(", ")} in this week's records.` : "";
+        draft = { label: "Class-change request", target: "Sent to the office. The office approves or declines it; your class moves only after approval",
+          fields: { class: chosen.label, start: input.start, end: input.end, reason: input.reason || "" },
+          fieldLabels: { class: "Class", start: "New start", end: "New end", reason: "Reason the office will see" },
+          fixed: { class: chosen.label }, hidden: { session: chosen.id } };
+      }
+    }
     return {
-      summary: `${plural(busy.length, "commitment")} in the week of ${day(from, timezone)}, ${plural(clashes.length, "clash", "clashes")} and ${plural(free.length, "free slot")} of at least ${input.length} minutes on weekdays between 9 AM and 5 PM.`,
+      summary: `${plural(busy.length, "commitment")} in the week of ${day(from, timezone)}, ${plural(clashes.length, "clash", "clashes")} and ${plural(free.length, "free slot")} of at least ${input.length} minutes on weekdays between 9 AM and 5 PM.${draft ? " A class-change request is ready for you to check." : ""}${note}`,
       sections: [
         { heading: "Your commitments", empty: "Nothing recorded for this week.",
           items: busy.slice(0, 40).map(item => ({ title: item.title, detail: `${when(item.start, timezone)} to ${clock(item.end, timezone)} · ${item.detail}`, href: item.href, source: item.source })) },
         { heading: "Clashes", empty: "No overlapping commitments.", items: clashes.slice(0, 40) },
         { heading: "Free time you could offer", empty: "No free slot of that length on weekdays between 9 AM and 5 PM.", items: free.slice(0, 25) },
+        { heading: "Your class-change requests", empty: "You have no class-change requests waiting or decided in the last 30 days.",
+          items: requests.slice(0, 20).map(item => ({ title: `${item.course} · ${item.section}`, href: "/timetable#class-changes", source: "Class-change requests",
+            detail: `${when(item.current_start, timezone)} to ${item.requested_start.replace("T", " ")}–${item.requested_end.slice(11)} · ${{ pending: "waiting for the office", approved: "approved and moved", rejected: `not approved${item.decision_reason ? `: ${clip(item.decision_reason, 160)}` : ""}` }[item.state]}` })) },
         { heading: "How to make a change", items: [
-          { title: "Class times and rooms", detail: "The timetable office moves classes; send them the clash and a free slot from above.", href: "/timetable", source: "Timetable workflow" },
+          { title: "Class times", detail: "Choose a class, a new start and end and a reason above to prepare a request. The office decides; your class stays where it is until then.", href: "/timetable#class-changes", source: "Timetable workflow" },
           { title: "Invigilation", detail: "The exam cell assigns invigilators; ask them for a swap.", href: "/exams", source: "Exam workflow" },
           { title: "Meetings", detail: "Ask the organizer to move the meeting, or schedule your own in a free slot.", href: "/meetings", source: "Meetings" }] },
       ],
+      draft,
     };
+  },
+  async commit(scope, draft) {
+    const fields = z.object({ start: z.string(), end: z.string(), reason: z.string().trim().min(1, "Give a reason the office will see.").max(500) }).parse(draft.fields);
+    const id = await requestClassChange(scope, { session: draft.hidden?.session, start: fields.start, end: fields.end, reason: fields.reason });
+    return { entity: id, href: "/timetable#class-changes", message: "Class-change request sent to the office. Your class stays where it is until the office approves it." };
   },
 });
 

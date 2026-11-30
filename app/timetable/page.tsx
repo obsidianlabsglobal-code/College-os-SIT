@@ -22,6 +22,9 @@ import { corrections } from "../../lib/corrections";
 import { attendanceEligibility } from "../../lib/policies";
 import { sectionBatches } from "../../lib/lab-batches";
 import { LabBatches } from "./lab-batches";
+import { ClassChanges, TeachingLimits } from "./class-changes";
+import { classChangeRequests } from "../../lib/class-change-requests";
+import { teachingLimits } from "../../lib/teaching-limits";
 
 export default async function Timetable({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}) {
   const params = await searchParams;
@@ -42,8 +45,9 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
     attendanceSummary(current),timetableOptions(current),selectedID.success ? sessionDetail(current,selectedID.data) : null,planningOptions(current),
     corrections(current),
   ]);
-  const [eligibility,busDelays,drafts,batches] = await Promise.all([attendanceEligibility(current),
-    detail && current.role==="faculty" ? busDelayNotes(current,detail.row.id) : Promise.resolve([]), departmentDrafts(current), sectionBatches(current)]);
+  const [eligibility,busDelays,drafts,batches,changeRequests,limits] = await Promise.all([attendanceEligibility(current),
+    detail && current.role==="faculty" ? busDelayNotes(current,detail.row.id) : Promise.resolve([]), departmentDrafts(current), sectionBatches(current),
+    classChangeRequests(current), teachingLimits(current)]);
   if (selectedID.success && !detail) notFound();
   const [alternatives,changes] = detail ? await Promise.all([campusChangeAlternatives(current,detail.row.id),upcomingRoomChanges(current,detail.row.id)]) : [[],[]];
   const query = workspaceQuery(current);
@@ -186,6 +190,8 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
           </ActionForm>}
         </li>)}</ul> : <p>No correction requests.</p>}
       </section>}
+      {(current.role==="admin" || changeRequests.length>0) && <ClassChanges requests={changeRequests} current={current} timezone={timezone} />}
+      {current.role==="admin" && <TeachingLimits limits={limits} current={current} />}
       {current.role==="admin" && <LabBatches sections={batches} current={current} />}
       {current.role==="admin" && <section className="panel">
         <h2>Draft a weekly series</h2>

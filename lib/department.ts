@@ -7,7 +7,7 @@ import { ATTAIN_PERCENT } from "./outcomes";
 // principal or faculty membership returns nothing even with a stale session. Counts come from records only.
 
 export type Workload = { account: string; name: string; offerings: string[]; assignments: number; pending: number;
-  awaiting: number; upcoming: number; unrecorded: number; mentees: number };
+  awaiting: number; upcoming: number; unrecorded: number; mentees: number; upcoming_hours: number; hour_limit: number | null };
 
 // Teaching and evaluation commitments per faculty member. `upcoming` = published classes in the next 7 days;
 // `unrecorded` = published classes that ended in the last 7 days without an attendance record.
@@ -19,6 +19,9 @@ const workload = `SELECT u.id AS account,u.name,
       AND g.published_at IS NULL AND g.superseded_at IS NULL))::int AS awaiting,
     (SELECT count(*)::int FROM class_session cs WHERE cs.institution_id=$1 AND cs.faculty_id=u.id AND cs.state='published'
       AND lower(cs.slot) BETWEEN now() AND now()+interval '7 days') AS upcoming,
+    (SELECT coalesce(round(sum(extract(epoch FROM upper(cs.slot)-lower(cs.slot)))/3600.0,1),0)::float FROM class_session cs WHERE cs.institution_id=$1
+      AND cs.faculty_id=u.id AND cs.state='published' AND lower(cs.slot) BETWEEN now() AND now()+interval '7 days') AS upcoming_hours,
+    (SELECT l.weekly_hours::float FROM teaching_hour_limit l WHERE l.institution_id=$1 AND l.account_id=u.id) AS hour_limit,
     (SELECT count(*)::int FROM class_session cs WHERE cs.institution_id=$1 AND cs.faculty_id=u.id AND cs.state='published'
       AND upper(cs.slot) BETWEEN now()-interval '7 days' AND now()
       AND NOT EXISTS (SELECT 1 FROM class_attendance_revision v WHERE (v.institution_id,v.session_id)=(cs.institution_id,cs.id))) AS unrecorded,
@@ -230,4 +233,19 @@ export async function supportCutoffScenario(scope: Scope, proposed: number) {
     JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
     WHERE m.mean IS NOT NULL AND EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='principal' AND ended_at IS NULL)
     GROUP BY c.name,s.name ORDER BY c.name,s.name`, [scope.institution, scope.account, proposed])).rows;
+}
+
+export type SignupApprovals = { section: string; pending: number; oldest: Date | null; decided: number };
+/** AGHD-005: student sign-up requests for sections taught in the HOD's departments, decided by those sections' teachers.
+ * Counts and age only: no student is named. */
+export async function departmentSignupApprovals(scope: Scope) {
+  if (scope.role !== "hod") return [];
+  return (await db.query<SignupApprovals>(`SELECT s.name AS section,count(*) FILTER (WHERE r.state='pending')::int AS pending,
+      min(r.created_at) FILTER (WHERE r.state='pending') AS oldest,
+      count(*) FILTER (WHERE r.state<>'pending' AND r.decided_at > clock_timestamp()-interval '30 days')::int AS decided
+    FROM signup_request r JOIN section s ON (s.institution_id,s.id)=(r.institution_id,r.section_id)
+    WHERE r.institution_id=$1 AND EXISTS (SELECT 1 FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+      WHERE (o.institution_id,o.section_id)=(r.institution_id,r.section_id) AND c.department_id IN (${hodDepartments}))
+      AND (r.state='pending' OR r.decided_at > clock_timestamp()-interval '30 days')
+    GROUP BY s.id,s.name ORDER BY min(r.created_at) FILTER (WHERE r.state='pending') NULLS LAST,s.name LIMIT 100`, [scope.institution, scope.account])).rows;
 }

@@ -456,7 +456,7 @@ test("faculty scheduling finds clashes and free time across classes, invigilatio
     const before = Number((await owner.query("SELECT count(*) FROM class_session WHERE institution_id=$1 AND faculty_id=$2", [i, faculty.account])).rows[0].count);
     const run = await prepared(faculty, "faculty-scheduling", { week: "next", length: "60" });
     assert.equal(run.state, "answered");
-    assert.deepEqual(run.tools, ["list_week_classes", "list_exam_duties", "list_meetings"]);
+    assert.deepEqual(run.tools, ["list_week_classes", "list_exam_duties", "list_meetings", "list_changeable_classes", "list_change_requests"]);
     const commitments = section(run.preview, "Your commitments")!.items.map(item => item.title);
     for (const title of ["Class: Introduction to Programming · Section A", "Invigilation: AURA fictional internal test", "Meeting: AURA fictional department sync"]) assert.ok(commitments.includes(title), title);
     assert.ok(!commitments.some(title => title.includes("another invigilator") || title.includes("without Riya")), "only this teacher's own commitments");
