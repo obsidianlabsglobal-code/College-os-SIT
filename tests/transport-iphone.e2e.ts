@@ -1,4 +1,4 @@
-// covers: TR-004, TR-005, TR-006, TR-010, TR-011, TO-009 (WebKit software QR decode using a deterministic camera frame)
+// covers: TR-006, TR-010, TR-011, TO-009 (WebKit software QR decode using a deterministic camera frame)
 import "../scripts/environment";
 import {test,expect,type Page,type TestInfo} from "@playwright/test";
 import {randomUUID} from "node:crypto";
