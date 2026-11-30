@@ -3,6 +3,8 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { clubAccess, lockClubActor } from "./clubverse";
+import { notSuspendedSql } from "./suspension-sql";
 
 // DH-020: departmental associations. Only the office links or unlinks a club; the department's current HOD sees an overview.
 const unavailable = () => new WorkflowError("This action is unavailable.");
@@ -49,7 +51,7 @@ export async function departmentClubs(scope: Scope) {
     JOIN club_proposal p ON (p.institution_id,p.id)=(c.institution_id,c.id)
     JOIN department d ON (d.institution_id,d.id)=(cd.institution_id,cd.department_id) LEFT JOIN "user" cu ON cu.id=cd.coordinator_id
     JOIN membership m ON m.institution_id=cd.institution_id AND m.account_id=$2 AND m.role='hod' AND m.department_id=cd.department_id AND m.ended_at IS NULL
-    WHERE cd.institution_id=$1 ORDER BY p.name LIMIT 100`, [scope.institution, scope.account])).rows;
+    WHERE cd.institution_id=$1 AND d.active AND ${notSuspendedSql("$1","$2")} ORDER BY p.name LIMIT 100`, [scope.institution, scope.account])).rows;
 }
 
 /** AGST-014: department links for clubs the caller can browse (active club, audience open to their role, active membership). */
@@ -134,15 +136,22 @@ export async function sendClubDepartmentNote(scope: Scope, raw: unknown) {
 export type Endorsement = { decision: "endorsed" | "returned"; reason: string | null; decided_at: string; decided_by: string };
 export type CoordinationEvent = { id: string; club_id: string; title: string; location: string; starts_at: Date; ends_at: Date; state: string;
   endorsement: Endorsement | null };
-export type DepartmentNote = { id: string; club_id: string; kind: "note" | "request"; body: string; author: string; created_at: Date };
+export type DepartmentReply = { id:string; body:string; author:string; created_at:string };
+export type DepartmentNote = { replies:DepartmentReply[]; id: string; club_id: string; kind: "note" | "request"; body: string; author: string; created_at: Date };
 
+export const departmentReplyPage = z.object({note:z.uuid().optional(),replyPage:z.coerce.number().int().min(1).max(10000).default(1)});
+export type DepartmentReplyPage = z.infer<typeof departmentReplyPage>;
+const noteReplies = (note:string,page:string) => `(SELECT coalesce(json_agg(r ORDER BY r.created_at DESC,r.id DESC),'[]') FROM
+  (SELECT r.id,r.body,u.name AS author,r.created_at FROM club_department_reply r JOIN "user" u ON u.id=r.author_id
+   WHERE (r.institution_id,r.note_id)=(n.institution_id,n.id) ORDER BY r.created_at DESC,r.id DESC LIMIT 11 OFFSET CASE WHEN n.id=${note}::uuid THEN (${page}::integer-1)*10 ELSE 0 END) r)`;
 const latestEndorsement = `(SELECT json_build_object('decision',x.decision,'reason',x.reason,'decided_at',x.decided_at,'decided_by',xu.name)
   FROM club_event_endorsement x JOIN "user" xu ON xu.id=x.decided_by
   WHERE (x.institution_id,x.event_id)=(e.institution_id,e.id) AND x.department_id=cd.department_id ORDER BY x.decided_at DESC,x.id LIMIT 1)`;
-const hodLink = `JOIN membership hm ON hm.institution_id=cd.institution_id AND hm.account_id=$2 AND hm.role='hod' AND hm.department_id=cd.department_id AND hm.ended_at IS NULL`;
+const hodLink = `JOIN membership hm ON hm.institution_id=cd.institution_id AND hm.account_id=$2 AND hm.role='hod' AND hm.department_id=cd.department_id AND hm.ended_at IS NULL AND ${notSuspendedSql("$1","$2")} AND EXISTS (SELECT 1 FROM department d WHERE d.institution_id=cd.institution_id AND d.id=cd.department_id AND d.active)`;
 
 /** The HOD's coordination workspace: linked clubs, their upcoming events with the department's position, notes sent and teacher choices. */
-export async function departmentClubCoordination(scope: Scope) {
+export async function departmentClubCoordination(scope: Scope, rawPage:unknown={}) {
+  const page=departmentReplyPage.parse(rawPage);
   const clubs = await departmentClubs(scope);
   if (!clubs.length) return { clubs, events: [] as CoordinationEvent[], notes: [] as DepartmentNote[], teachers: [] as { department_id: string; id: string; name: string }[] };
   const key = [scope.institution, scope.account];
@@ -150,9 +159,9 @@ export async function departmentClubCoordination(scope: Scope) {
     db.query<CoordinationEvent>(`SELECT e.id,e.club_id,e.title,e.location,e.starts_at,e.ends_at,e.state,${latestEndorsement} AS endorsement
       FROM club_event e JOIN club_department cd ON (cd.institution_id,cd.club_id)=(e.institution_id,e.club_id) ${hodLink}
       WHERE e.institution_id=$1 AND e.state=ANY($3) AND e.starts_at > clock_timestamp() ORDER BY e.starts_at,e.id LIMIT 200`, [...key, upcomingStates]),
-    db.query<DepartmentNote>(`SELECT n.id,n.club_id,n.kind,n.body,u.name AS author,n.created_at FROM club_department_note n
+    db.query<DepartmentNote>(`SELECT n.id,n.club_id,n.kind,n.body,u.name AS author,n.created_at,${noteReplies("$3","$4")} AS replies FROM club_department_note n
       JOIN club_department cd ON (cd.institution_id,cd.club_id,cd.department_id)=(n.institution_id,n.club_id,n.department_id) ${hodLink}
-      JOIN "user" u ON u.id=n.author_id WHERE n.institution_id=$1 ORDER BY n.created_at DESC LIMIT 100`, key),
+      JOIN "user" u ON u.id=n.author_id WHERE n.institution_id=$1 ORDER BY n.created_at DESC LIMIT 100`, [...key,page.note??null,page.replyPage]),
     db.query<{ department_id: string; id: string; name: string }>(`SELECT DISTINCT hm.department_id,u.id,u.name FROM membership hm
       JOIN membership fm ON fm.institution_id=hm.institution_id AND fm.role='faculty' AND fm.ended_at IS NULL JOIN "user" u ON u.id=fm.account_id
       WHERE hm.institution_id=$1 AND hm.account_id=$2 AND hm.role='hod' AND hm.ended_at IS NULL AND ${teacherOf("u.id", "hm.department_id")}
@@ -162,24 +171,45 @@ export async function departmentClubCoordination(scope: Scope) {
 }
 
 /** On the club page: the department's notes and event positions, for the club's leads and officers, its coordinator and the office. */
-export async function clubDepartmentRecords(scope: Scope, club: string, eventIds: string[]) {
+export async function clubDepartmentRecords(scope: Scope, club: string, eventIds: string[],rawPage:unknown={}) {
+  const page=departmentReplyPage.parse(rawPage);
   const { rows: [link] } = await db.query<{ department_id: string }>(`SELECT cd.department_id FROM club_department cd
     JOIN club c ON (c.institution_id,c.id)=(cd.institution_id,cd.club_id) JOIN club_proposal p ON (p.institution_id,p.id)=(c.institution_id,c.id)
     JOIN membership m ON m.institution_id=cd.institution_id AND m.account_id=$3 AND m.role=$4 AND m.ended_at IS NULL
-    WHERE cd.institution_id=$1 AND cd.club_id=$2 AND ($4='admin' OR (c.state='active' AND (
-      ($4='faculty' AND cd.coordinator_id=$3)
+    WHERE cd.institution_id=$1 AND cd.club_id=$2 AND ${notSuspendedSql("$1","$3")} AND EXISTS (SELECT 1 FROM department d WHERE d.institution_id=cd.institution_id AND d.id=cd.department_id AND d.active) AND ($4='admin' OR (c.state='active' AND (
+      ($4='faculty' AND cd.coordinator_id=$3 AND ${teacherOf("$3","cd.department_id")})
       OR ((($4='student' AND p.audience<>'faculty') OR ($4='faculty' AND p.audience<>'students'))
         AND EXISTS (SELECT 1 FROM club_member cm JOIN club_grant g ON (g.institution_id,g.club_id,g.account_id)=(cm.institution_id,cm.club_id,cm.account_id)
-          AND g.kind IN ('lead','officer') AND g.ended_at IS NULL
+          AND g.kind IN ('lead','officer') AND g.ended_at IS NULL AND g.valid_from<=clock_timestamp() AND (g.valid_until IS NULL OR g.valid_until>clock_timestamp())
           WHERE (cm.institution_id,cm.club_id,cm.account_id)=(c.institution_id,c.id,$3) AND cm.state='active')))))`,
   [scope.institution, club, scope.account, scope.role]);
   if (!link) return null;
   const [notes, endorsements] = await Promise.all([
-    db.query<DepartmentNote>(`SELECT n.id,n.club_id,n.kind,n.body,u.name AS author,n.created_at FROM club_department_note n JOIN "user" u ON u.id=n.author_id
-      WHERE n.institution_id=$1 AND n.club_id=$2 AND n.department_id=$3 ORDER BY n.created_at DESC LIMIT 20`, [scope.institution, club, link.department_id]),
+    db.query<DepartmentNote>(`SELECT n.id,n.club_id,n.kind,n.body,u.name AS author,n.created_at,${noteReplies("$4","$5")} AS replies FROM club_department_note n JOIN "user" u ON u.id=n.author_id
+      WHERE n.institution_id=$1 AND n.club_id=$2 AND n.department_id=$3 ORDER BY n.created_at DESC LIMIT 20`, [scope.institution, club, link.department_id,page.note??null,page.replyPage]),
     db.query<{ id: string; endorsement: Endorsement | null }>(`SELECT e.id,${latestEndorsement} AS endorsement FROM club_event e
       JOIN club_department cd ON (cd.institution_id,cd.club_id)=(e.institution_id,e.club_id)
       WHERE e.institution_id=$1 AND e.club_id=$2 AND e.id=ANY($3::uuid[])`, [scope.institution, club, eventIds.slice(0, 100)]),
   ]);
   return { notes: notes.rows, endorsements: new Map(endorsements.rows.flatMap(row => row.endorsement ? [[row.id, row.endorsement] as const] : [])) };
+}
+
+/** Club officers reply to their department's current note. Replies never change club or event approval. */
+export async function replyToDepartmentNote(scope:Scope,raw:unknown) {
+  const input=z.object({club:z.uuid(),note:z.uuid(),body:z.string().trim().min(1).max(1000)}).parse(raw);
+  if(!["student","faculty"].includes(scope.role))throw unavailable();
+  return transaction(async client=>{
+    await lockClubActor(client,scope);
+    const club=await clubAccess(client,scope,input.club);
+    if(club.state!=="active"||!club.officer)throw unavailable();
+    const {rows:[note]}=await client.query<{id:string}>(`SELECT n.id FROM club_department_note n
+      JOIN club_department cd ON (cd.institution_id,cd.club_id,cd.department_id)=(n.institution_id,n.club_id,n.department_id)
+      JOIN department d ON (d.institution_id,d.id)=(cd.institution_id,cd.department_id) AND d.active
+      WHERE n.institution_id=$1 AND n.club_id=$2 AND n.id=$3 AND ${notSuspendedSql("$1","$4")} FOR SHARE OF cd,d`,
+      [scope.institution,input.club,input.note,scope.account]);
+    if(!note)throw unavailable();
+    const {rows:[saved]}=await client.query<{id:string}>(`INSERT INTO club_department_reply (institution_id,note_id,author_id,body)
+      VALUES ($1,$2,$3,$4) RETURNING id`,[scope.institution,note.id,scope.account,input.body]);
+    await audit(client,scope,saved.id,"club.department_reply_sent");return saved.id;
+  });
 }

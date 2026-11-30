@@ -3,6 +3,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { notSuspendedSql } from "./suspension-sql";
 
 // SA-019: concept-level evidence. Concepts sit under an approved course outcome and are named by a current teacher of the course,
 // who tags practice-quiz questions with them. The only per-question results in the system are practice-quiz answers (graded work
@@ -119,4 +120,55 @@ export async function myConceptEvidence(scope: Scope): Promise<ConceptEvidence[]
     JOIN course c ON (c.institution_id,c.id)=(co.institution_id,co.course_id)
     GROUP BY k.id,c.name,co.code,k.name ORDER BY c.name,co.code,k.name`, [scope.institution, scope.account])).rows;
   return rows.map(r => ({ ...r, few: r.answers < CONCEPT_MIN_ANSWERS }));
+}
+
+/** Minimum independent participants before class response counts are shown. A privacy guard, never an academic threshold. */
+export const CLASS_CONCEPT_MIN_LEARNERS = 5;
+export type ClassroomConceptEvidence = {
+  concept_id: string; concept: string; course: string; outcome: string;
+  learners: number | null; answers: number | null; correct: number | null;
+  questions: number | null; quizzes: number | null;
+};
+/** Faculty-only formative evidence. Latest attempt per currently eligible learner/quiz; no student identifiers leave this query. */
+export async function classroomConceptEvidence(scope: Scope, offering: string): Promise<ClassroomConceptEvidence[]> {
+  if (scope.role !== "faculty") return [];
+  z.uuid().parse(offering);
+  const { rows } = await db.query<ClassroomConceptEvidence>(`WITH taught AS (
+    SELECT o.id,o.course_id,c.name AS course FROM offering o
+    JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+    JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id) AND d.active
+    WHERE o.institution_id=$1 AND o.id=$3
+      AND EXISTS (SELECT 1 FROM roster r JOIN membership m USING (institution_id,account_id,role)
+        WHERE r.institution_id=$1 AND r.offering_id=o.id AND r.account_id=$2 AND r.role='faculty'
+          AND r.ended_at IS NULL AND m.ended_at IS NULL)
+      AND ${notSuspendedSql("$1", "$2")}
+  ), latest AS (
+    SELECT DISTINCT ON (a.student_id,a.quiz_id) a.student_id,a.quiz_id,a.answers
+    FROM quiz_attempt a JOIN practice_quiz q ON (q.institution_id,q.id)=(a.institution_id,a.quiz_id)
+    JOIN taught o ON o.id=q.offering_id
+    WHERE a.institution_id=$1 AND q.published_at IS NOT NULL AND q.withdrawn_at IS NULL
+      AND EXISTS (SELECT 1 FROM roster r JOIN membership m USING (institution_id,account_id,role)
+        WHERE r.institution_id=$1 AND r.offering_id=q.offering_id AND r.account_id=a.student_id AND r.role='student'
+          AND r.ended_at IS NULL AND m.ended_at IS NULL)
+      AND ${notSuspendedSql("$1", "a.student_id")}
+    ORDER BY a.student_id,a.quiz_id,a.created_at DESC,a.id DESC
+  ), counts AS (
+    SELECT t.concept_id,count(DISTINCT a.student_id)::int AS learners,count(*)::int AS answers,
+      count(*) FILTER (WHERE a.answers[p.position]=p.answer)::int AS correct,
+      count(DISTINCT (p.quiz_id,p.position))::int AS questions,count(DISTINCT p.quiz_id)::int AS quizzes
+    FROM latest a JOIN practice_question p ON p.institution_id=$1 AND p.quiz_id=a.quiz_id AND cardinality(a.answers)>=p.position
+    JOIN practice_question_concept t ON (t.institution_id,t.quiz_id,t.position)=(p.institution_id,p.quiz_id,p.position)
+    GROUP BY t.concept_id
+  ) SELECT k.id AS concept_id,k.name AS concept,o.course,co.code AS outcome,
+    CASE WHEN n.learners >= $4 THEN n.learners END AS learners,
+    CASE WHEN n.learners >= $4 THEN n.answers END AS answers,
+    CASE WHEN n.learners >= $4 THEN n.correct END AS correct,
+    CASE WHEN n.learners >= $4 THEN n.questions END AS questions,
+    CASE WHEN n.learners >= $4 THEN n.quizzes END AS quizzes
+    FROM taught o JOIN course_outcome co ON co.institution_id=$1 AND co.course_id=o.course_id AND co.state='approved'
+    JOIN course_concept k ON (k.institution_id,k.course_outcome_id)=(co.institution_id,co.id)
+    LEFT JOIN counts n ON n.concept_id=k.id
+    ORDER BY CASE WHEN n.learners >= $4 THEN (n.answers-n.correct)::numeric/n.answers END DESC NULLS LAST,k.name,k.id`,
+  [scope.institution, scope.account, offering, CLASS_CONCEPT_MIN_LEARNERS]);
+  return rows;
 }

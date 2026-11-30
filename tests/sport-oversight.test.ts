@@ -146,6 +146,36 @@ test("the HOD lists their department's students away for sports on a chosen day,
   const following = (await studentsAwayForSport(hod, next)).filter(row => row.team.endsWith(tag));
   assert.deepEqual(following.map(row => [row.student, row.activity]), [["Neel Das", "travel"]], "travel spans both days; training is not time away");
   assert.deepEqual((await studentsAwayForSport(hod, isoDay(40))).filter(row => row.team.endsWith(tag)), []);
-  for (const alias of ["faculty", "admin", "principal", "student"]) assert.deepEqual(await studentsAwayForSport(as.get(alias)!, day), [], alias);
+  for (const alias of ["admin", "principal", "student"]) assert.deepEqual(await studentsAwayForSport(as.get(alias)!, day), [], alias);
+  const teacher=as.get("faculty")!;
+  const teaching=(await studentsAwayForSport(teacher,day)).filter(row=>row.team.endsWith(tag));
+  assert.deepEqual(teaching.map(row=>row.student),["Asha Sen"],"only the teacher's own affected learner is listed");
+  assert.deepEqual(teaching[0].classes.map(row=>row.title),["Introduction to Programming · Section A"]);
+  const neel=as.get("outsider")!.account;
+  assert.ok((await owner.query(`SELECT 1 FROM roster r JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id)
+    JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) WHERE r.institution_id=$1 AND r.account_id=$2
+    AND r.role='student' AND r.ended_at IS NULL AND c.department_id=$3 AND r.offering_id<>$4`,[i,neel,fixtures.department,fixtures.offering])).rowCount,
+    "the excluded learner shares the department but is not in this teacher's affected class");
+  assert.ok(!teaching.some(row=>row.student==="Neel Das"));
+  const otherRoom=randomUUID(),otherClass=randomUUID(),asha=as.get("student")!.account,replacement=as.get("replacement")!.account;
+  const hadStudent=!!(await owner.query("SELECT 1 FROM roster WHERE institution_id=$1 AND offering_id=$2 AND account_id=$3 AND role='student'",[i,fixtures.otherOffering,asha])).rowCount;
+  const hadTeacher=!!(await owner.query("SELECT 1 FROM roster WHERE institution_id=$1 AND offering_id=$2 AND account_id=$3 AND role='faculty'",[i,fixtures.otherOffering,replacement])).rowCount;
+  try{
+    await owner.query("INSERT INTO roster (institution_id,offering_id,account_id,role) VALUES ($1,$2,$3,'student'),($1,$2,$4,'faculty') ON CONFLICT DO NOTHING",[i,fixtures.otherOffering,asha,replacement]);
+    await owner.query("INSERT INTO campus_resource (institution_id,id,name,kind,location) VALUES ($1,$2,'Fictional private other class','room','Fictional')",[i,otherRoom]);
+    await owner.query(`INSERT INTO class_session (institution_id,id,series_id,offering_id,section_id,faculty_id,room_id,slot,state,created_by,published_at)
+      SELECT $1,$2,$2,o.id,o.section_id,$3,$4,$5::tstzrange,'published',$3,now() FROM offering o WHERE o.institution_id=$1 AND o.id=$6`,
+      [i,otherClass,replacement,otherRoom,range(day,"11:00","12:00"),fixtures.otherOffering]);
+    assert.deepEqual((await studentsAwayForSport(teacher,day)).find(row=>row.student==="Asha Sen")?.classes.map(row=>row.title),["Introduction to Programming · Section A"],"other teachers' classes remain private");
+  }finally{
+    await owner.query("DELETE FROM class_session WHERE institution_id=$1 AND id=$2",[i,otherClass]);await owner.query("DELETE FROM campus_resource WHERE institution_id=$1 AND id=$2",[i,otherRoom]);
+    if(!hadStudent)await owner.query("DELETE FROM roster WHERE institution_id=$1 AND offering_id=$2 AND account_id=$3 AND role='student'",[i,fixtures.otherOffering,asha]);
+    if(!hadTeacher)await owner.query("DELETE FROM roster WHERE institution_id=$1 AND offering_id=$2 AND account_id=$3 AND role='faculty'",[i,fixtures.otherOffering,replacement]);
+  }
+  assert.deepEqual(await studentsAwayForSport({...teacher,institution:fixtures.otherInstitution},day),[]);
+  await owner.query("UPDATE roster SET ended_at=now() WHERE institution_id=$1 AND offering_id=$2 AND account_id=$3 AND role='faculty'",[i,fixtures.offering,teacher.account]);
+  try{assert.deepEqual((await studentsAwayForSport(teacher,day)).filter(row=>row.team.endsWith(tag)),[]);}finally{await owner.query("UPDATE roster SET ended_at=NULL WHERE institution_id=$1 AND offering_id=$2 AND account_id=$3 AND role='faculty'",[i,fixtures.offering,teacher.account]);}
+  await owner.query("UPDATE department SET active=false WHERE institution_id=$1 AND id=$2",[i,fixtures.department]);
+  try{assert.deepEqual(await studentsAwayForSport(teacher,day),[]);assert.deepEqual(await studentsAwayForSport(hod,day),[]);}finally{await owner.query("UPDATE department SET active=true WHERE institution_id=$1 AND id=$2",[i,fixtures.department]);}
   await assert.rejects(studentsAwayForSport(hod, "not a day"));
 });

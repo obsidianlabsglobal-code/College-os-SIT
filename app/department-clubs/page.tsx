@@ -1,10 +1,12 @@
+import Link from "next/link";
+import { DepartmentReplies } from "./replies";
 import { notFound } from "next/navigation";
 import { Chrome } from "../chrome";
 import { PageHeader } from "../page-header";
 import { DoneNotice } from "../done-notice";
 import { ActionForm } from "../forms";
 import { departmentClubAction } from "../actions/department-oversight";
-import { departmentClubCoordination } from "../../lib/club-departments";
+import { departmentReplyPage, departmentClubCoordination } from "../../lib/club-departments";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { stateText } from "../clubverse/controls";
 import { viewerLocale } from "../../lib/locale-format";
@@ -17,12 +19,15 @@ export default async function DepartmentClubs({ searchParams }: { searchParams: 
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
   if (current.role !== "hod") notFound();
-  const { clubs, events, notes, teachers } = await departmentClubCoordination(current);
+  const replyPage=departmentReplyPage.safeParse({note:params.note,replyPage:params.replyPage??1});
+  const { clubs, events, notes, teachers } = await departmentClubCoordination(current,replyPage.success?replyPage.data:{});
   const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   return <Chrome user={user} current={current} section="/">
     <PageHeader title="Department clubs" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }}
       context="Clubs the office has linked to your department. Your endorsement sits beside the club's own approvals; it does not approve or stop an event." />
     <DoneNotice done={params.done} messages={messages} />
+    {!replyPage.success && <section className="panel"><p className="error" role="alert">Invalid reply page. Choose a page from 1 to 10000.</p><Link href={`/department-clubs?${workspaceQuery(current)}`}>Return to department clubs</Link></section>}
+    {replyPage.success && replyPage.data.note && !notes.some(n=>n.id===replyPage.data.note) && <p role="alert">The requested department note is unavailable.</p>}
     {!clubs.length && <section className="panel"><p>No clubs are linked to your department yet. The office links a club from its club page.</p></section>}
     {clubs.map(club => {
       const clubEvents = events.filter(event => event.club_id === club.id);
@@ -64,9 +69,11 @@ export default async function DepartmentClubs({ searchParams }: { searchParams: 
           <label>Type<select name="kind" defaultValue="note"><option value="note">Note</option><option value="request">Request</option></select></label>
           <label>Message<textarea name="body" required maxLength={1000} /></label>
         </ActionForm>}
-        {clubNotes.length ? <ul className="items">{clubNotes.map(note => <li key={note.id}>
+        {replyPage.success && (!replyPage.data.note || notes.some(n=>n.id===replyPage.data.note)) && (clubNotes.length ? <ul className="items">{clubNotes.map(note => <li key={note.id} id={`department-note-${note.id}`}>
           <strong>{note.kind === "request" ? "Request" : "Note"}</strong> <span className="meta">{note.author} · {when.format(new Date(note.created_at))}</span>
-          <p className="prose-text">{note.body}</p></li>)}</ul> : <p className="meta">Nothing sent yet.</p>}
+          <p className="prose-text">{note.body}</p>
+          <DepartmentReplies note={note} current={current} base="/department-clubs" page={replyPage.data}/>
+        </li>)}</ul> : <p className="meta">Nothing sent yet.</p>)}
       </section>;
     })}
   </Chrome>;

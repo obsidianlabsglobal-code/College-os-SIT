@@ -1,6 +1,6 @@
 import { ActionForm } from "../forms";
 import { outcomesAction } from "../actions/outcomes";
-import { CONCEPT_MIN_ANSWERS, conceptLimits, type Concept, type ConceptEvidence, type TaggableQuestion } from "../../lib/concepts";
+import { CLASS_CONCEPT_MIN_LEARNERS, CONCEPT_MIN_ANSWERS, type ClassroomConceptEvidence, conceptLimits, type Concept, type ConceptEvidence, type TaggableQuestion } from "../../lib/concepts";
 import type { CourseOutcome } from "../../lib/outcomes";
 import type { Scope } from "../../lib/scope";
 import { viewerLocale } from "../../lib/locale-format";
@@ -65,5 +65,27 @@ export function StaffConcepts({ current, concepts, outcomes, questions }: { curr
         </article></li>;
       })}</ul>
     </section>}
+  </section>;
+}
+
+export function ClassroomConcepts({ rows, offering }: { rows: ClassroomConceptEvidence[]; offering: string }) {
+  const summary = (r: ClassroomConceptEvidence) => r.answers === null || r.correct === null
+    ? "Not enough independent participants to show response counts"
+    : `${r.answers-r.correct} of ${r.answers} practice responses missed (${Math.round(100*(r.answers-r.correct)/r.answers)}%)`;
+  return <section className="panel stack" aria-labelledby="class-concepts-title">
+    <h2 id="class-concepts-title">Classroom concepts from practice</h2>
+    <p>{offering}</p>
+    <p>Use the most-missed concepts to plan a discussion or offer more practice. This is practice-only evidence, never a grade or a claim of mastery.</p>
+    <details><summary className="touch">How to interpret this summary</summary><ul>
+      <li>Only the latest attempt per learner and quiz counts. Repeated attempts are excluded.</li>
+      <li>Only current enrolled learners with active access and published, unwithdrawn quizzes count.</li>
+      <li>Counts stay hidden below {CLASS_CONCEPT_MIN_LEARNERS} independent participants. This privacy guard is not an academic threshold.</li>
+      <li>Question coverage can be small. Participants chose to practise, so this does not represent the whole class.</li>
+      <li>Graded assessments have no per-question marks here. Their published outcome evidence remains a separate view.</li>
+    </ul></details>
+    {rows.length ? <ul className="items">{rows.map(r=><li key={r.concept_id}>
+      <h3>{r.concept}</h3><p className={r.answers !== null && r.correct !== null && r.correct<r.answers ? "tag tag-attention" : "meta"}>{summary(r)}</p>
+      {r.learners !== null && <p className="meta">{r.learners} participating learners · {r.questions} tagged questions · {r.quizzes} quizzes</p>}
+    </li>)}</ul> : <p>No approved concepts are available for this teaching assignment.</p>}
   </section>;
 }

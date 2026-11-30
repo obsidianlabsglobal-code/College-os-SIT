@@ -3,27 +3,29 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { notSuspendedSql } from "./suspension-sql";
 
 // FC-023: share one of your own items with a named colleague. Colleagues who do not teach in the item's department
 // need that department head's approval. Collaborators read only the shared item, through the readers below, which check
 // the share on every read; revoking takes effect on the next read.
 const unavailable = () => new WorkflowError("This sharing action is unavailable or the share has changed.");
 const activeFaculty = (account: string) =>
-  `EXISTS (SELECT 1 FROM membership fm WHERE fm.institution_id=$1 AND fm.account_id=${account} AND fm.role='faculty' AND fm.ended_at IS NULL)`;
+  `EXISTS (SELECT 1 FROM membership fm WHERE fm.institution_id=$1 AND fm.account_id=${account} AND fm.role='faculty' AND fm.ended_at IS NULL AND ${notSuspendedSql("$1",account)})`;
 // Departments an account currently teaches in ($1 institution).
 const teachesIn = (account: string) => `SELECT DISTINCT c.department_id FROM roster r JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id)
   JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
   JOIN membership m ON m.institution_id=r.institution_id AND m.account_id=r.account_id AND m.role='faculty' AND m.ended_at IS NULL
-  WHERE r.institution_id=$1 AND r.account_id=${account} AND r.role='faculty' AND r.ended_at IS NULL`;
-const hodDepartments = `SELECT department_id FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='hod' AND ended_at IS NULL`;
+  WHERE r.institution_id=$1 AND r.account_id=${account} AND r.role='faculty' AND r.ended_at IS NULL AND ${notSuspendedSql("$1",account)}
+    AND EXISTS (SELECT 1 FROM department d WHERE d.institution_id=$1 AND d.id=c.department_id AND d.active)`;
+const hodDepartments = `SELECT m.department_id FROM membership m JOIN department d ON (d.institution_id,d.id)=(m.institution_id,m.department_id) AND d.active WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='hod' AND m.ended_at IS NULL AND ${notSuspendedSql("$1","$2")}`;
 // The shared item still exists and still belongs to the owner.
 const available = `(s.project_id IS NULL OR EXISTS (SELECT 1 FROM research_project ip WHERE (ip.institution_id,ip.id)=(s.institution_id,s.project_id)
     AND ip.lead_id=s.owner_id AND ip.state<>'returned'))
   AND (s.resource_id IS NULL OR EXISTS (SELECT 1 FROM course_resource ir WHERE (ir.institution_id,ir.id)=(s.institution_id,s.resource_id)
-    AND ir.created_by=s.owner_id AND ir.withdrawn_at IS NULL))
+    AND ir.created_by=s.owner_id AND ir.withdrawn_at IS NULL AND EXISTS (SELECT 1 FROM roster rr WHERE rr.institution_id=ir.institution_id AND rr.offering_id=ir.offering_id AND rr.account_id=s.owner_id AND rr.role='faculty' AND rr.ended_at IS NULL)))
   AND (s.question_id IS NULL OR EXISTS (SELECT 1 FROM bank_question iq WHERE (iq.institution_id,iq.id)=(s.institution_id,s.question_id) AND iq.owner_id=s.owner_id))`;
 // An active share to the caller ($2) whose owner is still on the faculty.
-const readable = `s.institution_id=$1 AND s.collaborator_id=$2 AND s.state='active' AND ${activeFaculty("$2")} AND ${activeFaculty("s.owner_id")} AND ${available}`;
+const readable = `s.institution_id=$1 AND s.collaborator_id=$2 AND s.state='active' AND ${activeFaculty("$2")} AND ${activeFaculty("s.owner_id")} AND ${available} AND EXISTS (SELECT 1 FROM department d WHERE d.institution_id=$1 AND d.id=s.department_id AND d.active)`;
 const titleOf = `coalesce((SELECT title FROM research_project WHERE (institution_id,id)=(s.institution_id,s.project_id)),
   (SELECT title FROM course_resource WHERE (institution_id,id)=(s.institution_id,s.resource_id)),
   (SELECT topic FROM bank_question WHERE (institution_id,id)=(s.institution_id,s.question_id)))`;
@@ -37,15 +39,15 @@ export const shareStateLabel = { awaiting_approval: "Awaiting department approva
 const ownedItems = `SELECT * FROM (
   SELECT 'project' AS kind,p.id,p.title,p.department_id,d.name AS department FROM research_project p
     JOIN department d ON (d.institution_id,d.id)=(p.institution_id,p.department_id)
-    WHERE p.institution_id=$1 AND p.lead_id=$2 AND p.state<>'returned' AND p.department_id IN (${teachesIn("$2")})
+    WHERE p.institution_id=$1 AND d.active AND p.lead_id=$2 AND p.state<>'returned' AND p.department_id IN (${teachesIn("$2")})
   UNION ALL
   SELECT 'material',cr.id,cr.title,c.department_id,d.name FROM course_resource cr JOIN offering o ON (o.institution_id,o.id)=(cr.institution_id,cr.offering_id)
     JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id)
-    WHERE cr.institution_id=$1 AND cr.created_by=$2 AND cr.withdrawn_at IS NULL AND EXISTS (SELECT 1 FROM roster r WHERE r.institution_id=$1
+    WHERE cr.institution_id=$1 AND d.active AND cr.created_by=$2 AND cr.withdrawn_at IS NULL AND EXISTS (SELECT 1 FROM roster r WHERE r.institution_id=$1
       AND r.offering_id=cr.offering_id AND r.account_id=$2 AND r.role='faculty' AND r.ended_at IS NULL) AND ${activeFaculty("$2")}
   UNION ALL
   SELECT 'question',q.id,q.topic,q.department_id,d.name FROM bank_question q JOIN department d ON (d.institution_id,d.id)=(q.institution_id,q.department_id)
-    WHERE q.institution_id=$1 AND q.owner_id=$2 AND q.department_id IN (${teachesIn("$2")})
+    WHERE q.institution_id=$1 AND d.active AND q.owner_id=$2 AND q.department_id IN (${teachesIn("$2")})
 ) items`;
 
 export type ShareableItem = { kind: ItemKind; id: string; title: string; department: string };
@@ -60,7 +62,7 @@ export async function shareableItems(scope: Scope) {
 export async function collaboratorOptions(scope: Scope) {
   if (scope.role !== "faculty") return [];
   return (await db.query<{ id: string; name: string }>(`SELECT DISTINCT u.id,u.name FROM membership m JOIN "user" u ON u.id=m.account_id
-    WHERE m.institution_id=$1 AND m.role='faculty' AND m.ended_at IS NULL AND m.account_id<>$2 AND ${activeFaculty("$2")}
+    WHERE m.institution_id=$1 AND m.role='faculty' AND m.ended_at IS NULL AND m.account_id<>$2 AND ${activeFaculty("$2")} AND ${notSuspendedSql("$1","m.account_id")}
     ORDER BY u.name,u.id LIMIT 500`, [scope.institution, scope.account])).rows;
 }
 
@@ -73,7 +75,7 @@ const inputSchema = z.discriminatedUnion("operation", [
 const requiredRole = { share: "faculty", revoke: "faculty", decide: "hod" } as const;
 
 async function lockActive(client: PoolClient, scope: Scope) {
-  const { rowCount } = await client.query(`SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL FOR SHARE`,
+  const { rowCount } = await client.query(`SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL AND ${notSuspendedSql("$1","$2")} FOR SHARE`,
     [scope.institution, scope.account, scope.role]);
   if (!rowCount) throw unavailable();
 }
@@ -90,7 +92,7 @@ export function changeCollaboration(scope: Scope, raw: unknown): Promise<ShareRe
         [institution, account, input.kind, input.item]);
       if (!item) throw new WorkflowError("Choose one of your own current items to share.");
       if (input.collaborator === account) throw new WorkflowError("Choose a colleague other than yourself.");
-      const { rowCount } = await client.query(`SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='faculty' AND ended_at IS NULL FOR SHARE`,
+      const { rowCount } = await client.query(`SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='faculty' AND ended_at IS NULL AND ${notSuspendedSql("$1","$2")} FOR SHARE`,
         [institution, input.collaborator]);
       if (!rowCount) throw new WorkflowError("Choose a current faculty colleague in this institution.");
       const { rows: [same] } = await client.query<{ ok: boolean }>(`SELECT $3::uuid IN (${teachesIn("$2")}) AS ok`, [institution, input.collaborator, item.department_id]);
@@ -136,7 +138,7 @@ export async function sharesByMe(scope: Scope) {
   if (scope.role !== "faculty") return [];
   return (await db.query<OwnShare>(`SELECT s.id,${kindOf} AS kind,${titleOf} AS title,u.name AS collaborator,s.state,s.approval_required,s.decision_reason,s.created_at
     FROM collaboration_share s JOIN "user" u ON u.id=s.collaborator_id
-    WHERE s.institution_id=$1 AND s.owner_id=$2 AND ${activeFaculty("$2")}
+    WHERE s.institution_id=$1 AND s.owner_id=$2 AND ${activeFaculty("$2")} AND EXISTS (SELECT 1 FROM department d WHERE d.institution_id=$1 AND d.id=s.department_id AND d.active)
     ORDER BY (s.state IN ('awaiting_approval','active')) DESC,s.created_at DESC,s.id LIMIT 200`, [scope.institution, scope.account])).rows;
 }
 

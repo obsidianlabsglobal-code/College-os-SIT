@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
-import { decideClubEventEndorsement, nameClubCoordinator, sendClubDepartmentNote } from "../../lib/club-departments";
+import { replyToDepartmentNote, decideClubEventEndorsement, nameClubCoordinator, sendClubDepartmentNote } from "../../lib/club-departments";
 import { reviewSportActivity } from "../../lib/sport-oversight";
 import { scope, workspaceQuery } from "../../lib/scope";
 import type { ActionState } from "./workflow";
@@ -23,6 +23,11 @@ export async function departmentClubAction(_state: ActionState, form: FormData):
   const operation = text(form, "operation");
   const club = text(form, "club");
   try {
+    if (operation === "reply") {
+      await replyToDepartmentNote(current,{club,note:text(form,"note"),body:text(form,"body")});
+      revalidatePath("/department-clubs");revalidatePath("/clubverse","layout");
+      return {message:"Reply recorded. The department can read it."};
+    }
     if (operation === "coordinator") await nameClubCoordinator(current, { club, teacher: text(form, "teacher") ?? "" });
     else if (operation === "endorse") await decideClubEventEndorsement(current, { club, event: text(form, "event"), decision: text(form, "decision"), reason: text(form, "reason") });
     else if (operation === "note") await sendClubDepartmentNote(current, { club, kind: text(form, "kind"), body: text(form, "body") });
