@@ -415,12 +415,12 @@ Dispatchers, transport managers, assigned conductors and stationary operators co
 | TO-012 | Incident response | Assign responders, record action and verify resolution. | Implemented | db/036 and db/137, lib/cases.ts, app/cases; assigned responder records outcome, original reporter verifies independently; tests/transport-safety-office.test.ts (local PostgreSQL); tests/transport-safety-office.e2e.ts (prepared, full browser verification pending) |
 | TO-013 | Vehicle maintenance | Track faults, service dates and clearance before operation. | Implemented | db/067, lib/transport/maintenance.ts, lib/transport/trips.ts and lib/transport/driver-workspace.ts; an uncleared fault blocks both start paths; tests/transport-safety-office.test.ts (local PostgreSQL); tests/transport-safety-office.e2e.ts (prepared, full browser verification pending) |
 | TO-014 | Operational analytics | Review freshness, service performance and ETA errors. | Designed | T |
-| TO-015 | Route optimization | Evaluate alternatives under cost, demand and privacy constraints. | Proposed | F |
-| TO-016 | Transport command center | Monitor authorized active trips, disruptions and stale trackers. | Designed | T |
-| TO-017 | Fictional simulation | Isolate labeled demo routes and telemetry from live operation. | Designed | T |
+| TO-015 | Route optimization | Evaluate alternatives under cost, demand and privacy constraints. | Tested | Office compares plan costs from aggregate distance and demand, and checks seats and legal capacity without rider identifiers or GPS; tests/transport-route-comparison.test.ts and tests/transport-route-comparison.e2e.ts. No automatic dispatch. |
+| TO-016 | Transport command center | Monitor authorized active trips, disruptions and stale trackers. | Tested | Office sees named active buses, disruption totals and stale trackers, while the principal sees aggregates and the rider is denied; tests/transport-design-v2.e2e.ts, including 390 and 1366 px. No hosted tracker validation. |
+| TO-017 | Fictional simulation | Isolate labeled demo routes and telemetry from live operation. | Tested | Fictional rehearsal is labeled and isolated from live mode; the simulated writer accepts active simulated trips only and the live writer accepts active live trips only. tests/transport-design-v2.e2e.ts and tests/transport-telemetry.test.ts. No physical tracker. |
 | TO-018 | Realtime delivery | Poll or subscribe securely with reconnect and stale-state handling. | Designed | T |
 | TO-019 | Trip progression | Track scheduled, preparing, active, delayed, paused, completed and cancelled. | Designed | T |
-| TO-020 | Operator safety | Provide safe stationary or conductor reporting and explicit tracking state. | Designed | T |
+| TO-020 | Operator safety | Provide safe stationary or conductor reporting and explicit tracking state. | Tested | Driver controls lock when safe stopping is unverified, allow stationary reporting after two fresh parked fixes, show missing GPS and leave SOS available; tests/transport-driver.e2e.ts, tests/transport-parked.test.ts and tests/transport-driver-workspace.test.ts. Fictional browser/device state only. |
 
 ## Careers, research and opportunities
 
