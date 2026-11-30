@@ -1,4 +1,4 @@
-// covers: TO-012, TR-025 stopped driver gate (pure evidence policy)
+// covers: TO-012, TO-020, TR-025 stopped driver gate (pure evidence policy)
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {stoppedFromBusFixes} from "../lib/transport/driver-disruptions";

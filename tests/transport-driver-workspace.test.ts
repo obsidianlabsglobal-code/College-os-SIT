@@ -118,6 +118,7 @@ test("bound phone, role and bus isolation, checklist, active telemetry boundary,
   assert.deepEqual(await applyDriverCommand(phone,session,start),{duplicate:true});
   await assert.rejects(()=>applyDriverCommand(phone,session,x("start")));
   await owner.query("UPDATE transport_trip SET started_at=clock_timestamp()-interval '91 seconds' WHERE institution_id=$1 AND id=$2",[f.institution,assigned.trip]);
+  // covers: TO-020 explicit tracker-loss state
   assert.equal((await driverToday(phone,session))?.trip?.gpsMissing,true);
   assert.equal(await acceptStockOsmAnd(device.token,fix(20,25)),"accepted");
   assert.equal((await driverToday(phone,session))?.trip?.gpsMissing,false);
