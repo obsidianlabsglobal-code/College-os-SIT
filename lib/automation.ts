@@ -236,6 +236,22 @@ const handlers: Record<string, (client: PoolClient, job: Job) => Promise<Result>
          AND NOT EXISTS (SELECT 1 FROM notification n WHERE n.institution_id=a.institution_id AND n.recipient_id=m.account_id AND n.kind='partnership' AND n.entity_id=a.id)
        ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, job.event_id]);
   },
+  async "meeting-moved-notify"(client, job) {
+    // AGFT-007: tell each current staff participant other than the organizer the meeting's current time and length. A later
+    // move has its own job, so an earlier one is skipped.
+    const { rows: [m] } = await client.query<{ later: boolean }>(`SELECT EXISTS (SELECT 1 FROM audit_event e WHERE e.institution_id=mt.institution_id
+        AND e.entity_id=mt.id AND e.action='meeting.moved' AND e.id>$3) AS later FROM meeting mt WHERE mt.institution_id=$1 AND mt.id=$2`,
+    [job.institution_id, job.entity_id, job.event_id]);
+    if (!m) return { skip: "state_changed" };
+    if (m.later) return { skip: "superseded" };
+    return notify(client,
+      `INSERT INTO notification (institution_id,recipient_id,event_id,kind,entity_id,title)
+       SELECT mt.institution_id,mp.account_id,$3,'meeting',mt.id,left('Meeting moved: '||mt.title||' · now '||${when("mt.starts_at")}||' for '||mt.duration_minutes||' minutes',300)
+       FROM meeting mt JOIN institution i ON i.id=mt.institution_id
+       JOIN meeting_participant mp ON (mp.institution_id,mp.meeting_id)=(mt.institution_id,mt.id) AND mp.account_id<>mt.organizer_id
+       WHERE mt.institution_id=$1 AND mt.id=$2 AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=mt.institution_id AND m.account_id=mp.account_id
+         AND m.role IN ('faculty','hod','admin','principal') AND m.ended_at IS NULL) ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, job.event_id]);
+  },
 };
 
 // Stored errors are categories, never raw messages (which can carry record contents).
@@ -313,8 +329,8 @@ export async function runJobs({ worker = "local", limit = 20, leaseSeconds = 60 
 }
 
 export const roleKinds: Record<Scope["role"], string[]> = {
-  student: ["assignment", "reminder", "result", "class", "correction", "case", "sport"], faculty: ["attendance", "correction", "case"],
-  admin: ["request", "followup", "case", "partnership"], principal: ["escalation", "case", "partnership"], hod: ["case"], transport: ["case"], driver: ["case"],
+  student: ["assignment", "reminder", "result", "class", "correction", "case", "sport"], faculty: ["attendance", "correction", "case", "meeting"],
+  admin: ["request", "followup", "case", "partnership", "meeting"], principal: ["escalation", "case", "partnership", "meeting"], hod: ["case", "meeting"], transport: ["case"], driver: ["case"],
 };
 
 /** Inbox read model. Access is re-checked at read time, so a revoked roster, grant or withdrawn record hides the item. */
@@ -347,6 +363,8 @@ export async function notifications(current: Scope) {
          WHEN n.kind='case' THEN EXISTS (
            SELECT 1 FROM case_record k WHERE k.institution_id=n.institution_id AND k.id=n.entity_id
              AND (k.assigned_to=n.recipient_id OR k.opened_by=n.recipient_id OR (k.kind='safety' AND $3 IN ('admin','principal'))))
+         WHEN n.kind='meeting' THEN EXISTS (
+           SELECT 1 FROM meeting_participant mp WHERE mp.institution_id=n.institution_id AND mp.meeting_id=n.entity_id AND mp.account_id=n.recipient_id)
          WHEN n.kind='partnership' THEN $3 IN ('admin','principal') AND EXISTS (
            SELECT 1 FROM partnership_agreement a WHERE a.institution_id=n.institution_id AND a.id=n.entity_id AND a.state='approved')
          ELSE EXISTS (SELECT 1 FROM service_request q WHERE q.institution_id=n.institution_id AND q.id=n.entity_id)

@@ -104,7 +104,7 @@ export async function planningAction(_state: ActionState, form: FormData): Promi
     else if (operation === "group-leave") await leaveStudyGroup(current, value("group"));
     else if (operation === "profile-save") await saveProfile(current, { bio: form.get("bio") ?? "", interests: form.get("interests") ?? "", visibility: value("visibility") });
     else if (operation === "meeting-schedule") await scheduleMeeting(current, { title: value("title"), start: value("start"), agenda: value("agenda"),
-      participants: form.getAll("participants").map(String) });
+      participants: form.getAll("participants").map(String), length: form.get("length") ? Number(form.get("length")) : undefined });
     else if (operation === "meeting-minutes") await recordMinutes(current, { meeting: value("meeting"), minutes: value("minutes") });
     else if (operation === "meeting-action") await addMeetingAction(current, { meeting: value("meeting"), owner: value("owner"), title: value("title"), due: value("due") });
     else if (operation === "meeting-done") await completeMeetingAction(current, value("action"));
