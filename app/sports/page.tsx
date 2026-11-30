@@ -8,6 +8,8 @@ import { travelRequests } from "../../lib/sports-travel";
 import { sportsTravelAction } from "../actions/sports-travel";
 import { portfolioCandidates } from "../../lib/student-life";
 import { SportsOperations, SportsPlanner } from "./operations";
+import { SportSpecialization } from "./specialization";
+import { specializationFor } from "../../lib/sport-specialization";
 import styles from "./sports.module.css";
 import { departmentReviews } from "../../lib/sport-oversight";
 import Link from "next/link";
@@ -39,6 +41,7 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
   const ready = student && params.trials === "eligible";
   const visibleTeams = internal.filter(t => (!sportFilter || t.sport === sportFilter) && (!ready || (t.trials_open && t.eligible && !t.my_state)));
   const myProfile = student ? profiles.find(p => p.student_id === current.account) : undefined;
+  const specialization = specializationFor(current, profiles, teams);
   const achievements = portfolio.filter(p => p.source === "participation");
   const dateFormat = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" });
   return <Chrome user={user} current={current} section="/sports">
@@ -95,6 +98,8 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
 
     <SportsPlanner current={current} params={params} tournaments={tournaments.filter(t=>t.format==="league")}
       teams={teams} venues={choices.venues} staff={choices.staff} />
+
+    {specialization && <SportSpecialization current={current} specialization={specialization} />}
 
     <section className="panel stack" aria-labelledby="teams-title">
       <h2 id="teams-title">Teams</h2>

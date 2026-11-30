@@ -19,7 +19,7 @@ export default async function Clubverse({ searchParams }: { searchParams: Promis
   const admin = current.role === "admin";
   return <Chrome user={user} current={current} section="/clubverse">
     <PageHeader title="CLUBVERSE" context="Recognized campus communities, membership and club proposals." />
-    <nav className="section-jumps" aria-label="Community operations"><a href="#upcoming-events">Upcoming events</a><a href="#community-directory">Discover clubs</a><a href="#community-proposals">Proposals</a><Link href={`/clubverse/booking?${query}`}>Resource bookings</Link><Link href={admin?`/clubverse/affiliates?${query}`:"/clubverse/affiliates"}>Staff and alumni communities</Link></nav>
+    <nav className="section-jumps" aria-label="Community operations"><a href="#upcoming-events">Upcoming events</a><a href="#community-directory">Discover clubs</a><a href="#community-proposals">Proposals</a><Link href={`/clubverse/productions?${query}`}>Cultural productions</Link><Link href={`/clubverse/booking?${query}`}>Resource bookings</Link><Link href={admin?`/clubverse/affiliates?${query}`:"/clubverse/affiliates"}>Staff and alumni communities</Link></nav>
     <section className="panel stack" aria-labelledby="upcoming-events">
       <h2 id="upcoming-events" tabIndex={-1}>Upcoming events</h2>
       {!upcoming.length ? <p>No upcoming club events you can join right now.</p> :
