@@ -3,8 +3,9 @@ import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { procurementAction } from "../actions/procurement";
-import { account, scope, workspaceQuery } from "../../lib/scope";
+import { account, scope, workspaceQuery, type Scope } from "../../lib/scope";
 import { MIN_PROPOSALS, purchaseRequests, requestDepartments, type PurchaseRequest } from "../../lib/procurement";
+import { invoiceStateLabels } from "../../lib/finance-invoices";
 import { rupees as fromPaise } from "../../lib/budgets";
 
 const stateLabel: Record<PurchaseRequest["state"], string> = { open: "Office collecting proposals", submitted: "With the principal",
@@ -37,6 +38,27 @@ function Proposals({ r }: { r: PurchaseRequest }) {
   </>;
 }
 
+/** AD-015: the purchase order the office issued, the goods' receipt and the invoice that bills the request. */
+function OrderLine({ r, current }: { r: PurchaseRequest; current: Scope }) {
+  if (r.state !== "authorized") return null;
+  const canReceive = r.order_reference && !r.received_on && (current.role === "admin" || r.mine);
+  return <div className="stack" aria-label={`Order for ${r.item}`}>
+    <p className="meta">{r.order_reference ? `Order ${r.order_reference} issued on ${r.ordered_on} by ${r.ordered_by}.` : "The office has not recorded the order yet."}</p>
+    {r.received_on && <p className="meta">Received on {r.received_on}, recorded by {r.received_by}: {r.received_note}</p>}
+    {r.invoice && <p className="meta">Invoice {r.invoice.invoice_number}: {invoiceStateLabels[r.invoice.state]}.</p>}
+    {current.role === "admin" && !r.order_reference && <ActionForm action={procurementAction} context={current} operation="order" label="Record order">
+      <input type="hidden" name="request" value={r.id} />
+      <label>Order reference<input name="reference" required maxLength={40} pattern="[A-Za-z0-9][A-Za-z0-9/_\-]{1,39}" /></label>
+      <label>Order date<input name="ordered_on" type="date" required /></label>
+    </ActionForm>}
+    {canReceive && <ActionForm action={procurementAction} context={current} operation="receive" label="Record receipt">
+      <input type="hidden" name="request" value={r.id} />
+      <label>Date received<input name="received_on" type="date" required /></label>
+      <label>What arrived<input name="note" required maxLength={500} /></label>
+    </ActionForm>}
+  </div>;
+}
+
 /** AD-015: purchase requests, the office's comparison of vendor proposals, and the principal's authorization. */
 export default async function Procurement({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
@@ -45,7 +67,7 @@ export default async function Procurement({ searchParams }: { searchParams: Prom
   const [requests, departments] = await Promise.all([purchaseRequests(current), requestDepartments(current)]);
   return <Chrome user={user} current={current} section="/procurement">
     <PageHeader title="Purchase requests" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }}
-      context={`The office compares at least ${MIN_PROPOSALS} vendor proposals for each request. The principal authorizes one, or declines, with a reason. NEXUS places no orders and makes no payments.`} />
+      context={`The office compares at least ${MIN_PROPOSALS} vendor proposals for each request. The principal authorizes one, or declines, with a reason. The office then records the order it issued and the goods' receipt, and payment is recorded on the finance invoice. NEXUS sends nothing to vendors and moves no money.`} />
 
     {departments.length > 0 && <section className="panel stack" aria-labelledby="request-title">
       <h2 id="request-title">Request goods</h2>
@@ -71,6 +93,7 @@ export default async function Procurement({ searchParams }: { searchParams: Prom
         <BudgetLine r={r} />
         {r.recommendation && <p className="meta">Office recommendation from {r.submitted_by}: {r.recommendation}</p>}
         {r.decision_reason && <p className="meta">{r.decided_by}: {r.decision_reason}</p>}
+        <OrderLine r={r} current={current} />
         {current.role === "admin" && r.state === "open" && <>
           <details><summary>Add a proposal</summary>
             <ActionForm action={procurementAction} context={current} operation="proposal" label="Record proposal">

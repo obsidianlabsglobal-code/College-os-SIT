@@ -34,6 +34,8 @@ test("saved sample evidence survives reload and a separate reviewer confirms it 
     await dialog.getByRole("button",{name:"Confirm change"}).click();
     await expect(review.getByText("Approved in rehearsal")).toBeVisible();
     await expect(review.getByText(/No ledger entry exists/)).toBeVisible();
+    // AD-020: each step of the shared workflow rules is listed from its audit event.
+    await expect(review.getByRole("list",{name:"Review steps"}).getByRole("listitem")).toHaveText([/^Submitted by Mira Bose/,/^Approved by Dev Iyer/]);
     await other.reload();
     await expect(review.getByText("Approved in rehearsal")).toBeVisible();
     await expect(review.getByRole("button",{name:"Approve fictional review"})).toHaveCount(0);

@@ -1,9 +1,10 @@
 import type { PoolClient } from "pg";
 import { z } from "zod";
-import { audit, WorkflowError } from "./assignments";
+import { WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import type { Upload } from "./files";
+import { holdsRole, recordTransition } from "./workflow-rules";
 
 // AD-020 slice: one case engine with shared ownership, transitions and audit. Each kind declares who may open,
 // assign and read; the transitions (assign → start → resolve/decline, notes) are common.
@@ -220,16 +221,14 @@ export function openCase(scope: Scope, raw: unknown, photos: Upload[] = []) {
       (institution_id,kind,subject_id,department_id,opened_by,title,body,assigned_to,assigned_at,policy_id,policy_version,assignment_id)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::text,CASE WHEN $8::text IS NULL THEN NULL ELSE clock_timestamp() END,$9,$10,$11) RETURNING id`,
     [scope.institution, input.kind, subject, department, scope.account, input.title, input.body, assignee, policy?.id ?? null, policy?.version ?? null, assignment]);
-    await audit(client, scope, row.id, "case.opened", 1);
+    await recordTransition(client, scope, row.id, "case.opened", 1);
     for (const photo of photos) await addEvidence(client, scope, row.id, "report", photo, 1);
     return row.id;
   });
 }
 
-async function locked(client: PoolClient, scope: Scope, role: string) {
-  return (await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL FOR SHARE",
-    [scope.institution, scope.account, role])).rowCount;
-}
+// AD-020: the role check is the shared rule from lib/workflow-rules.ts.
+const locked = holdsRole;
 
 type Locked = { kind: CaseKind; state: string; department_id: string | null; assigned_to: string | null; revision: number };
 async function lockCase(client: PoolClient, scope: Scope, id: string) {
@@ -250,7 +249,7 @@ export function assignCase(scope: Scope, raw: unknown) {
     if (!staff.some(p => p.id === input.assignee)) throw new WorkflowError("Choose a current staff member who can take this case.");
     await client.query(`UPDATE case_record SET assigned_to=$3,assigned_at=clock_timestamp(),state='open',revision=revision+1
       WHERE institution_id=$1 AND id=$2`, [scope.institution, input.case, input.assignee]);
-    await audit(client, scope, input.case, "case.assigned", row.revision + 1, input.assignee);
+    await recordTransition(client, scope, input.case, "case.assigned", row.revision + 1, input.assignee);
   });
 }
 
@@ -260,7 +259,7 @@ export function startCase(scope: Scope, id: unknown) {
     const row = await lockCase(client, scope, caseId);
     if (row.assigned_to !== scope.account || row.state !== "open") throw unavailable();
     await client.query("UPDATE case_record SET state='in_progress',revision=revision+1 WHERE institution_id=$1 AND id=$2", [scope.institution, caseId]);
-    await audit(client, scope, caseId, "case.started", row.revision + 1);
+    await recordTransition(client, scope, caseId, "case.started", row.revision + 1);
   });
 }
 
@@ -271,7 +270,7 @@ export function addCaseNote(scope: Scope, raw: unknown) {
     const row = await lockCase(client, scope, input.case);
     if (!["open", "in_progress"].includes(row.state)) throw unavailable();
     await client.query("INSERT INTO case_note (institution_id,case_id,author_id,body) VALUES ($1,$2,$3,$4)", [scope.institution, input.case, scope.account, input.body]);
-    await audit(client, scope, input.case, "case.noted", row.revision);
+    await recordTransition(client, scope, input.case, "case.noted", row.revision);
   });
 }
 
@@ -285,7 +284,7 @@ export function closeCase(scope: Scope, raw: unknown, evidence: Upload | null = 
     if (evidence && (!evidenceKinds.includes(row.kind) || input.outcome !== "resolved")) throw new WorkflowError("Evidence can be attached only when a repair or safety report is resolved.");
     await client.query(`UPDATE case_record SET state=$3,outcome=$4,closed_at=clock_timestamp(),revision=revision+1 WHERE institution_id=$1 AND id=$2`,
       [scope.institution, input.case, input.outcome, input.reason]);
-    await audit(client, scope, input.case, "case.closed", row.revision + 1);
+    await recordTransition(client, scope, input.case, "case.closed", row.revision + 1);
     if (evidence) await addEvidence(client, scope, input.case, "resolution", evidence, row.revision + 1);
   });
 }
@@ -293,7 +292,7 @@ export function closeCase(scope: Scope, raw: unknown, evidence: Upload | null = 
 async function addEvidence(client: PoolClient, scope: Scope, caseId: string, stage: "report" | "resolution", file: Upload, revision: number) {
   await client.query(`INSERT INTO case_evidence (institution_id,case_id,stage,filename,mime,bytes,uploaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
     [scope.institution, caseId, stage, file.filename, file.mime, file.bytes, scope.account]);
-  await audit(client, scope, caseId, `case.evidence_${stage}`, revision);
+  await recordTransition(client, scope, caseId, `case.evidence_${stage}`, revision);
 }
 
 /** OP-007 / OP-015: one evidence file, only for someone who can read its report right now. */
@@ -315,7 +314,7 @@ export function reopenCase(scope: Scope, raw: unknown) {
     await client.query(`UPDATE case_record SET state='in_progress',outcome=NULL,closed_at=NULL,reopened=reopened+1,revision=revision+1
       WHERE institution_id=$1 AND id=$2`, [scope.institution, input.case]);
     await client.query("INSERT INTO case_note (institution_id,case_id,author_id,body) VALUES ($1,$2,$3,$4)", [scope.institution, input.case, scope.account, `Reopened: ${input.reason}`]);
-    await audit(client, scope, input.case, "case.reopened", row.revision + 1);
+    await recordTransition(client, scope, input.case, "case.reopened", row.revision + 1);
   });
 }
 
@@ -330,7 +329,7 @@ export function confirmCase(scope: Scope, id: unknown) {
       FOR UPDATE`, [scope.institution, scope.account, scope.role, caseId]);
     if (!row) throw unavailable();
     await client.query("UPDATE case_record SET confirmed_at=clock_timestamp(),revision=revision+1 WHERE institution_id=$1 AND id=$2", [scope.institution, caseId]);
-    await audit(client, scope, caseId, "case.confirmed", row.revision + 1);
+    await recordTransition(client, scope, caseId, "case.confirmed", row.revision + 1);
   });
 }
 
@@ -358,7 +357,7 @@ export function proposeResponseWindow(scope: Scope, raw: unknown) {
         proposed_by=EXCLUDED.proposed_by,revision=incident_response_policy.revision+1
       RETURNING revision,escalate_hours`, [scope.institution, input.hours, input.reason, scope.account]);
     if (row.escalate_hours === input.hours) throw new WorkflowError("That is already the response window.");
-    await audit(client, scope, scope.institution, "incident_policy.proposed", row.revision);
+    await recordTransition(client, scope, scope.institution, "incident_policy.proposed", row.revision);
   });
 }
 
@@ -374,7 +373,7 @@ export function decideResponseWindow(scope: Scope, raw: unknown) {
     await client.query(`UPDATE incident_response_policy SET escalate_hours=CASE WHEN $2='approved' THEN proposed_hours ELSE escalate_hours END,
         approved_by=CASE WHEN $2='approved' THEN $3 ELSE approved_by END,approved_at=CASE WHEN $2='approved' THEN clock_timestamp() ELSE approved_at END,
         proposed_hours=NULL,proposed_reason=NULL,proposed_by=NULL,revision=revision+1 WHERE institution_id=$1`, [scope.institution, input.decision, scope.account]);
-    await audit(client, scope, scope.institution, `incident_policy.${input.decision}`, row.revision + 1);
+    await recordTransition(client, scope, scope.institution, `incident_policy.${input.decision}`, row.revision + 1);
   });
 }
 
@@ -389,6 +388,6 @@ export function supportCase(scope: Scope, id: unknown) {
     const added = await client.query("INSERT INTO case_support (institution_id,case_id,account_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING",
       [scope.institution, caseId, scope.account]);
     if (!added.rowCount) throw new WorkflowError("You already support this issue.");
-    await audit(client, scope, caseId, "case.supported");
+    await recordTransition(client, scope, caseId, "case.supported");
   });
 }
