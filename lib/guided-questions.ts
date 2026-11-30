@@ -7,8 +7,9 @@ import type { Scope } from "./scope";
 // PL-003: guided (Socratic) questions. A teacher on the course writes a sequence of guiding questions for a topic; each
 // step lists the key points a good answer covers and the phrases that count as covering each one. A student on the course
 // answers one step at a time and sees, after each answer, which key points it covered and which it missed (a reasoning
-// gap), with the teacher's hint. Checking is phrase matching, not judgement: it cannot tell a negated phrase from a stated
-// one, so the teacher's key points and hints carry the teaching. Answers stay private to the student; teachers see counts.
+// gap), with the teacher's hint. Checking is phrase matching, not judgement: a phrase counts only when no negation ("not",
+// "no", "never", "without", "isn't" ...) stands in the three words before it, and a paraphrase the teacher did not list is not
+// recognized, so the teacher's key points and hints carry the teaching. Answers stay private to the student; teachers see counts.
 
 const unavailable = () => new WorkflowError("This action is unavailable.");
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -25,13 +26,16 @@ const input = z.discriminatedUnion("operation", [
 const stem = (word: string) => word.length > 3 && word.endsWith("s") && !word.endsWith("ss") ? word.slice(0, -1) : word;
 /** Lower-case words with accents and punctuation removed and a plural "s" dropped, so "Base cases" matches "base case". */
 export function words(value: string) {
-  return value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9+#]+/).filter(Boolean).map(stem);
+  return value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/n['\u2019]t\b/g, " not").replace(/\bcannot\b/g, "can not")
+    .split(/[^a-z0-9+#]+/).filter(Boolean).map(stem);
 }
-/** True when the phrase's words appear together, in order, in the answer. */
+const negations = new Set(["not", "no", "never", "without", "neither", "nor", "none"]);
+/** True when the phrase's words appear together, in order, in the answer, with no negation in the three words before them. */
 export function covers(answer: string[], phrase: string) {
   const p = words(phrase);
   if (!p.length) return false;
-  for (let i = 0; i + p.length <= answer.length; i++) if (p.every((w, j) => answer[i + j] === w)) return true;
+  for (let i = 0; i + p.length <= answer.length; i++)
+    if (p.every((w, j) => answer[i + j] === w) && !answer.slice(Math.max(0, i - 3), i).some(w => negations.has(w))) return true;
   return false;
 }
 /** Key points covered and missed by an answer, by point number. */

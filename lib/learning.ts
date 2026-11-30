@@ -4,7 +4,7 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 
-// PL-005 / PL-007 / PL-011 / PL-014 / PL-015: the student's private learning space ("My learning").
+// PL-004 / PL-005 / PL-007 / PL-011 / PL-014 / PL-015: the student's private learning space ("My learning").
 const unavailable = () => new WorkflowError("This action is unavailable.");
 const today = "(now() AT TIME ZONE 'Asia/Kolkata')::date";
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -21,6 +21,9 @@ const input = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("reflection-share"), reflection: z.uuid(), shared: z.boolean() }),
   z.object({ operation: z.literal("card-add"), deck: text(60), front: text(300), back: text(600) }),
   z.object({ operation: z.literal("card-review"), card: z.uuid(), knew: z.boolean() }),
+  z.object({ operation: z.literal("card-edit"), card: z.uuid(), deck: text(60), front: text(300), back: text(600) }),
+  z.object({ operation: z.literal("card-remove"), card: z.uuid() }),
+  z.object({ operation: z.literal("deck-rename"), deck: text(60), name: text(60) }),
   z.object({ operation: z.literal("plan-add"), day: z.iso.date(), start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
     minutes: z.number().int().min(15).max(240), topic: text(120), goal: z.uuid().optional() }),
   z.object({ operation: z.literal("plan-done"), block: z.uuid() }),
@@ -67,6 +70,18 @@ export async function changeLearning(scope: Scope, raw: unknown) {
         id = await one(`UPDATE flashcard SET box=CASE WHEN $4 THEN least(box+1,5) ELSE 1 END,
             due_on=${today} + CASE WHEN $4 THEN (1 << (least(box+1,5)-1)) ELSE 1 END
           WHERE institution_id=$1 AND student_id=$2 AND id=$3 AND due_on <= ${today} RETURNING id`, [x.card, x.knew]); break;
+      case "card-edit":
+        // PL-007: revising a card keeps its review box and due date.
+        id = await one(`UPDATE flashcard SET deck=$4,front=$5,back=$6 WHERE institution_id=$1 AND student_id=$2 AND id=$3 RETURNING id`, [x.card, x.deck, x.front, x.back]); break;
+      case "card-remove":
+        id = await one(`DELETE FROM flashcard WHERE institution_id=$1 AND student_id=$2 AND id=$3 RETURNING id`, [x.card]); break;
+      case "deck-rename": {
+        // Every card in the deck moves to the new name, which may be an existing deck (the two merge).
+        if (x.deck === x.name) throw unavailable();
+        const { rows } = await client.query<{ id: string }>(`UPDATE flashcard SET deck=$4 WHERE institution_id=$1 AND student_id=$2 AND deck=$3 RETURNING id`, [...args, x.deck, x.name]);
+        if (!rows.length) throw unavailable();
+        id = rows[0].id; break;
+      }
       case "plan-add":
         // Only today or later, up to 60 days ahead (India time).
         id = await one(`INSERT INTO study_block (institution_id,student_id,day,starts_at,minutes,topic,goal_id)
@@ -131,4 +146,29 @@ export async function sharedReflections(scope: Scope, studentId: string) {
       AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='faculty' AND m.ended_at IS NULL)
       AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$3 AND m.role='student' AND m.ended_at IS NULL)
     ORDER BY l.created_at DESC LIMIT 20`, [scope.institution, scope.account, studentId])).rows;
+}
+
+/** PL-004: the student's own study plan (today and the next 60 days) as an iCalendar file for their phone or laptop calendar.
+ * Student only; removed blocks are left out and done blocks are marked so. Times are India time (UTC+05:30, no daylight saving). */
+export async function studyPlanCalendar(scope: Scope, now = new Date()) {
+  if (scope.role !== "student") return null;
+  const { rows } = await db.query<{ id: string; day: string; start: string; minutes: number; topic: string; done: boolean; goal: string | null }>(
+    `SELECT b.id,to_char(b.day,'YYYYMMDD') AS day,to_char(b.starts_at,'HH24MISS') AS start,b.minutes,b.topic,b.done_at IS NOT NULL AS done,g.title AS goal
+      FROM study_block b LEFT JOIN learning_goal g ON (g.institution_id,g.student_id,g.id)=(b.institution_id,b.student_id,b.goal_id)
+      WHERE b.institution_id=$1 AND b.student_id=$2 AND b.removed_at IS NULL AND b.day BETWEEN ${today} AND ${today} + 60
+        AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='student' AND m.ended_at IS NULL)
+      ORDER BY b.day,b.starts_at,b.id LIMIT 500`, [scope.institution, scope.account]);
+  // RFC 5545: escape text, CRLF line ends, fold lines over 75 octets.
+  const esc = (v: string) => v.replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  const fold = (line: string) => { const out: string[] = []; let rest = Buffer.from(line);
+    while (rest.length > 75) { let cut = out.length ? 74 : 75; while ((rest[cut] & 0xc0) === 0x80) cut--; out.push(rest.subarray(0, cut).toString()); rest = rest.subarray(cut); }
+    out.push(rest.toString()); return out.join("\r\n "); };
+  const stamp = now.toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//NEXUS//Study plan//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "X-WR-CALNAME:My study plan",
+    "BEGIN:VTIMEZONE", "TZID:Asia/Kolkata", "BEGIN:STANDARD", "DTSTART:19700101T000000", "TZOFFSETFROM:+0530", "TZOFFSETTO:+0530", "TZNAME:IST", "END:STANDARD", "END:VTIMEZONE"];
+  for (const b of rows) lines.push("BEGIN:VEVENT", `UID:${b.id}@study-plan.nexus`, `DTSTAMP:${stamp}`, `DTSTART;TZID=Asia/Kolkata:${b.day}T${b.start}`,
+    `DURATION:PT${b.minutes}M`, `SUMMARY:${esc(`${b.done ? "Done: " : "Study: "}${b.topic}`)}`, ...(b.goal ? [`DESCRIPTION:${esc(`Revision for your goal: ${b.goal}`)}`] : []),
+    "STATUS:CONFIRMED", "TRANSP:OPAQUE", "END:VEVENT");
+  lines.push("END:VCALENDAR");
+  return lines.map(fold).join("\r\n") + "\r\n";
 }
