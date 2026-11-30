@@ -99,6 +99,7 @@ test("a student borrows equipment through their teacher and the office, and the 
     const disposal = page.getByRole("article", { name: `Disposal of ${retired}` });
     await disposal.getByLabel("Reason").fill("Recycle with a certificate");
     await disposal.getByRole("button", { name: "Record decision" }).click();
+    await page.waitForLoadState("networkidle");  // let the decision save before reloading
     await page.reload();
     await page.setViewportSize({ width: 1366, height: 768 });
     await expect(page.getByRole("table", { name: "Equipment register" }).getByRole("row", { name: new RegExp(retired) })).toContainText("Disposed");

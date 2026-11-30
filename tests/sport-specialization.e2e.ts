@@ -36,6 +36,7 @@ test("SL-002: a student sees their sports specialization with the matching teams
     await profile.getByLabel("Position or event").fill("Chaser");
     await profile.getByLabel("Share my name, sport and position within my college").uncheck();
     await profile.getByRole("button", { name: "Save sporting profile" }).click();
+    await page.waitForLoadState("networkidle");  // let the profile save before reloading
 
     await page.reload();
     const mine = page.getByRole("region", { name: "My sports specialization" });
