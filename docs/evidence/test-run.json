@@ -1,7 +1,7 @@
 {
- "commit": "f878261dfd868d7cc5ad6da7a2f0a2ba920561f3",
+ "commit": "b512e9361e5604191305530e19f0e42ba175b257",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-11-30T07:03:34+00:00",
+ "recorded_at": "2026-11-30T08:00:04+00:00",
  "environment": "local fresh PostgreSQL, fictional data, headless Chromium",
  "files": {
   "tests/academic-assistant.test.ts": {
@@ -397,6 +397,14 @@
    "failed": 0
   },
   "tests/class-changes.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/class-proposals.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/class-proposals.test.ts": {
    "passed": 1,
    "failed": 0
   },
@@ -1213,6 +1221,10 @@
   },
   "tests/security-review-privacy.test.ts": {
    "passed": 7,
+   "failed": 0
+  },
+  "tests/security-review-transport.test.ts": {
+   "passed": 4,
    "failed": 0
   },
   "tests/segments.test.ts": {
