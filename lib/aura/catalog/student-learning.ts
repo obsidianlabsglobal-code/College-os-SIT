@@ -2,7 +2,7 @@ import { z } from "zod";
 import { attendancePercentage, attendanceSummary } from "../../academic-day";
 import { assignments, files, offerings, pendingStudentAssignments, studentAssignmentSummaries, submissions, WorkflowError } from "../../assignments";
 import { eligibility, myApplications, saveApplication, trackListing } from "../../careers";
-import { courseCatalog } from "../../catalog";
+import { courseCatalog, seatsText } from "../../catalog";
 import { coursePlan, courseResources, resourceFile } from "../../course-delivery";
 import { exams } from "../../exams";
 import { changeLearning, myLearning } from "../../learning";
@@ -304,7 +304,7 @@ const examPreparation = defineAgent({
 // ---- AGST-005 Course discovery ----
 
 const courseDiscovery = defineAgent({
-  id: "AGST-005", key: "course-discovery", area: "student", version: 1, mode: "deterministic", roles: ["student"],
+  id: "AGST-005", key: "course-discovery", area: "student", version: 2, mode: "deterministic", roles: ["student"],
   label: "Course discovery", purpose: "Compares the courses in your college's catalog with a goal you type and ranks the closest matches.",
   tools: [
     { name: "list_course_catalog", domainService: "courseCatalog", permission: "Current member; offerings the office lists or your own" },
@@ -322,14 +322,17 @@ const courseDiscovery = defineAgent({
       goal = (learning?.goals ?? []).filter(item => !item.done_at).map(item => item.title).join(" ");
     }
     const keys = keywords(goal);
-    type Course = { course: string; department: string; terms: Set<string>; sections: Set<string>; faculty: Set<string>; mine?: string; credits: string | null; prerequisites: string[] };
+    type Course = { course: string; department: string; terms: Set<string>; sections: Set<string>; seats: string[]; open: boolean; faculty: Set<string>; mine?: string; credits: string | null; prerequisites: string[] };
     const grouped = new Map<string, Course>();
     for (const entry of entries) {
       const key = `${entry.department}\u0000${entry.course}`;
-      const row: Course = grouped.get(key) ?? { course: entry.course, department: entry.department, terms: new Set(), sections: new Set(), faculty: new Set(),
+      const row: Course = grouped.get(key) ?? { course: entry.course, department: entry.department, terms: new Set(), sections: new Set(), seats: [], open: false, faculty: new Set(),
         credits: entry.credits, prerequisites: entry.prerequisites };
       row.terms.add(`${entry.term} · ${entry.scheme}`);
       row.sections.add(entry.section);
+      row.seats.push(`${entry.section} (${seatsText(entry)})`);
+      // A section counts as open unless the office recorded a limit that the current roster has reached.
+      if (entry.seat_limit === null || entry.enrolled < entry.seat_limit || entry.mine) row.open = true;
       entry.faculty.forEach(name => row.faculty.add(name));
       if (entry.mine) row.mine = entry.offering;
       grouped.set(key, row);
@@ -337,22 +340,23 @@ const courseDiscovery = defineAgent({
     // A prerequisite counts as on your record only while you are on a current roster of it; the catalog keeps no past grades.
     const taking = new Set([...grouped.values()].filter(row => row.mine).map(row => row.course));
     const ranked = [...grouped.values()].map(row => ({ row, hits: matches(keys, `${row.course} ${row.department}`), missing: row.prerequisites.filter(name => !taking.has(name)) }))
-      .sort((a, b) => b.hits.length - a.hits.length || a.missing.length - b.missing.length || a.row.course.localeCompare(b.row.course));
+      .sort((a, b) => b.hits.length - a.hits.length || Number(b.row.open) - Number(a.row.open) || a.missing.length - b.missing.length || a.row.course.localeCompare(b.row.course));
     const needs = (row: Course, missing: string[]) => !row.prerequisites.length ? " · No prerequisites recorded"
       : ` · Prerequisites: ${row.prerequisites.map(name => missing.includes(name) ? name : `${name} (you take this)`).join(", ")}${missing.length ? ` · Check with the department that you have completed ${missing.join(", ")}` : ""}`;
     const item = ({ row, hits, missing }: (typeof ranked)[number]): AgentItem => ({ title: row.course,
-      detail: clip(`${row.department}${row.credits ? ` · ${Number(row.credits)} credits` : " · Credits not recorded"} · ${[...row.terms].join(", ")} · Sections ${[...row.sections].join(", ")}${row.faculty.size ? ` · Taught by ${[...row.faculty].join(", ")}` : ""}${row.mine ? " · You take this course" : ""}${needs(row, missing)}${matchNote(hits)}`, 600),
+      detail: clip(`${row.department}${row.credits ? ` · ${Number(row.credits)} credits` : " · Credits not recorded"} · ${[...row.terms].join(", ")} · Sections ${row.seats.join(", ")}${row.faculty.size ? ` · Taught by ${[...row.faculty].join(", ")}` : ""}${row.mine ? " · You take this course" : ""}${needs(row, missing)}${matchNote(hits)}`, 600),
       href: row.mine ? `/courses/${row.mine}` : "/catalog", source: "Your college's course catalog" });
     const best = ranked.filter(entry => entry.hits.length);
     const unrecorded = [...grouped.values()].filter(row => !row.credits).length;
+    const noSeats = entries.filter(entry => entry.seat_limit === null).length;
     return {
       summary: !keys.length ? `${plural(grouped.size, "course")} in the catalog. Type a goal to rank them.`
         : best.length ? `${plural(best.length, "course")} match your goal out of ${grouped.size} in the catalog.` : `No catalog course matches your goal; ${plural(grouped.size, "course")} are listed below.`,
       sections: [
         { heading: "Best matches for your goal", items: best.slice(0, 15).map(item), empty: keys.length ? "No course name or department mentions your goal's words." : "Type a goal to see matches." },
         { heading: "Other courses in the catalog", items: ranked.filter(entry => !entry.hits.length).slice(0, 20).map(item), empty: "No other courses." },
-        ...(unrecorded ? [{ heading: "Not recorded in the catalog", items: [{ title: "Credits and seats",
-          detail: `The office has not recorded credits for ${plural(unrecorded, "course")}, and the catalog does not track seats. Ask the department before you plan on them.`,
+        ...(unrecorded || noSeats ? [{ heading: "Not recorded in the catalog", items: [{ title: "Credits and seats",
+          detail: `The office has not recorded ${[unrecorded ? `credits for ${plural(unrecorded, "course")}` : "", noSeats ? `seats for ${plural(noSeats, "section")}` : ""].filter(Boolean).join(" or ")}. Ask the department before you plan on them.`,
           href: "/catalog", source: "Your college's course catalog" }] }] : []),
       ],
     };
