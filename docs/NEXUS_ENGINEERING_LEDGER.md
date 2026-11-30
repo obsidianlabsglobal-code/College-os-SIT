@@ -1753,3 +1753,10 @@ Request to integration: merge claude/aura-catalog-b-isn9ws at its head and run t
 - Where project-thread and integration had both fixed the same six browser tests, the builder's versions were taken (they match its relabelled renewal reminder field).
 - Forms now keep what someone typed when the server refuses it (shared form component), closing the usability gap recorded in the previous entry.
 - Matrix (484 rows): 276 functionally tested, 159 partial, 30 missing, 5 implemented but unverified, 1 tested claim without linked evidence (TR-011), 13 blocked. No row moved: these commits fix tests and form behaviour, not rows.
+
+### 2026-11-30 cc (helper hd): department and faculty agent gaps
+Claimed by cc (helper hd): AGHD-002 (office-set teaching-hour limit per teacher, load compared against it)
+Claimed by cc (helper hd): AGHD-005 (HOD reads counts and age of student sign-up approvals decided by the department's teachers)
+Claimed by cc (helper hd): AGHD-006 (HOD reads research team membership, names and roles only)
+Claimed by cc (helper hd): AGFT-007 (teacher sends a class-change request to the office after confirmation; the office decides)
+Claimed by cc (helper hd): AGHD-003 (deterministic alternative slots for clashing draft classes; the office still publishes)
