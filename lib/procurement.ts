@@ -1,4 +1,6 @@
+import type { PoolClient } from "pg";
 import { z } from "zod";
+import { rupees } from "./budgets";
 import { recordDelegatedDecision, ruleFor } from "./approval-rules";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
@@ -18,6 +20,37 @@ const ownDepartments = (role: "faculty" | "hod") => role === "hod"
     WHERE r.institution_id=$1 AND r.account_id=$2 AND r.role='faculty' AND r.ended_at IS NULL
       AND EXISTS (SELECT 1 FROM membership f WHERE f.institution_id=$1 AND f.account_id=$2 AND f.role='faculty' AND f.ended_at IS NULL)`;
 export const MIN_PROPOSALS = 2;
+
+export type BudgetBalance = { approved: boolean; head: string | null; available_paise: string | null };
+/**
+ * The budget a purchase for a department ($2) would be charged to: heads of the approved budget for the financial year
+ * containing today, the department's own or college-wide. Each head's remaining balance is worked out as lib/budgets.ts
+ * does (allocated, less what is committed and not yet spent, less spending). The available amount is the largest head's
+ * remaining balance less purchases already authorized for the department and not yet charged to a head.
+ */
+// shortcut: uncharged authorizations of other departments are not subtracted from college-wide heads; upgrade if office charging lags.
+export async function departmentBalance(q: Pick<PoolClient, "query">, institution: string, department: string): Promise<BudgetBalance> {
+  const { rows: [row] } = await q.query<BudgetBalance>(`WITH day AS (SELECT (clock_timestamp() AT TIME ZONE timezone)::date AS d FROM institution WHERE id=$1),
+      fy AS (SELECT y::text || '-' || lpad(((y+1) % 100)::text,2,'0') AS year FROM (SELECT (extract(year FROM d) - (extract(month FROM d) < 4)::int)::int AS y FROM day) t),
+      approved AS (SELECT b.id,b.revision FROM budget b, fy WHERE b.institution_id=$1 AND b.financial_year=fy.year AND b.state='approved'),
+      heads AS (SELECT h.name,h.allocated_paise
+          - coalesce((SELECT sum(greatest((p.amount*100)::bigint - coalesce((SELECT sum(x.amount_paise) FROM budget_expenditure x
+                WHERE x.institution_id=c.institution_id AND x.request_id=c.request_id AND x.voided_at IS NULL),0),0))
+              FROM budget_commitment c JOIN procurement_request r ON (r.institution_id,r.id)=(c.institution_id,c.request_id) AND r.state='authorized'
+              JOIN procurement_proposal p ON (p.institution_id,p.request_id,p.id)=(r.institution_id,r.id,r.chosen_proposal)
+              WHERE c.institution_id=h.institution_id AND c.head_id=h.id),0)
+          - coalesce((SELECT sum(x.amount_paise) FROM budget_expenditure x WHERE x.institution_id=h.institution_id AND x.head_id=h.id AND x.voided_at IS NULL),0) AS remaining
+        FROM budget_head h JOIN approved a ON (a.id,a.revision)=(h.budget_id,h.revision)
+        WHERE h.institution_id=$1 AND (h.department_id=$2 OR h.department_id IS NULL)),
+      uncharged AS (SELECT coalesce(sum((p.amount*100)::bigint),0) AS paise FROM procurement_request r
+        JOIN procurement_proposal p ON (p.institution_id,p.request_id,p.id)=(r.institution_id,r.id,r.chosen_proposal)
+        WHERE r.institution_id=$1 AND r.department_id=$2 AND r.state='authorized'
+          AND NOT EXISTS (SELECT 1 FROM budget_commitment c WHERE (c.institution_id,c.request_id)=(r.institution_id,r.id)))
+    SELECT EXISTS (SELECT 1 FROM approved) AS approved,
+      (SELECT name FROM heads ORDER BY remaining DESC,name LIMIT 1) AS head,
+      ((SELECT max(remaining) FROM heads) - (SELECT paise FROM uncharged))::text AS available_paise`, [institution, department]);
+  return row;
+}
 
 const requestInput = z.object({ department: z.uuid(), item: z.string().trim().min(1).max(160), quantity: z.coerce.number().int().min(1).max(10000),
   purpose: z.string().trim().min(1).max(1000), needed_by: z.iso.date() });
@@ -73,7 +106,7 @@ export function advanceRequest(scope: Scope, raw: unknown) {
   return transaction(async client => {
     const rule = delegated ? await ruleFor(client, scope, "procurement") : null;
     if (delegated ? !rule : !(await client.query(active(scope.role), [scope.institution, scope.account])).rowCount) throw unavailable();
-    const { rows: [request] } = await client.query<{ requested_by: string; state: string; proposals: number; submitted_by: string | null }>(`SELECT requested_by,state,submitted_by,
+    const { rows: [request] } = await client.query<{ requested_by: string; state: string; proposals: number; submitted_by: string | null; department_id: string }>(`SELECT requested_by,state,submitted_by,department_id,
         (SELECT count(*)::int FROM procurement_proposal p WHERE (p.institution_id,p.request_id)=(r.institution_id,r.id)) AS proposals
       FROM procurement_request r WHERE institution_id=$1 AND id=$2 FOR UPDATE`, [scope.institution, input.request]);
     if (!request || (input.operation === "withdraw" && request.requested_by !== scope.account)) throw unavailable();
@@ -89,7 +122,17 @@ export function advanceRequest(scope: Scope, raw: unknown) {
       if (!(await client.query("SELECT 1 FROM procurement_proposal WHERE institution_id=$1 AND request_id=$2 AND id=$3", [scope.institution, input.request, input.proposal])).rowCount) {
         throw new WorkflowError("Choose one of this request's proposals.");
       }
-      await set("state='authorized',chosen_proposal=$3,decided_by=$4,decided_at=clock_timestamp(),decision_reason=$5", input.proposal, scope.account, input.reason);
+      // Budget check: one authorization at a time per college, so two cannot together pass the remaining balance.
+      await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`procurement-budget:${scope.institution}`]);
+      const balance = await departmentBalance(client, scope.institution, request.department_id);
+      const { rows: [{ paise }] } = await client.query<{ paise: string }>("SELECT (amount*100)::bigint::text AS paise FROM procurement_proposal WHERE institution_id=$1 AND id=$2",
+        [scope.institution, input.proposal]);
+      if (balance.approved && (balance.available_paise === null || BigInt(paise) > BigInt(balance.available_paise))) {
+        throw new WorkflowError(balance.available_paise === null ? "No head of this year's approved budget covers this department, so this purchase cannot be authorized."
+          : `This proposal is more than the remaining budget balance (${rupees(balance.available_paise)}). Choose a cheaper proposal or decline.`);
+      }
+      await set(`state='authorized',chosen_proposal=$3,decided_by=$4,decided_at=clock_timestamp(),decision_reason=$5,budget_check=$6,budget_available_paise=$7`,
+        input.proposal, scope.account, input.reason, balance.approved ? "within" : "no_budget", balance.approved ? balance.available_paise : null);
     } else await set("state='declined',decided_by=$3,decided_at=clock_timestamp(),decision_reason=$4", scope.account, input.reason);
     if (rule && (input.operation === "authorize" || input.operation === "decline"))
       await recordDelegatedDecision(client, scope, rule, input.request, 0, input.operation === "authorize" ? "authorized" : "declined", input.reason);
@@ -101,7 +144,9 @@ export function advanceRequest(scope: Scope, raw: unknown) {
 export type Proposal = { id: string; vendor: string; amount: string; delivery_days: number; note: string | null; lowest: boolean; chosen: boolean };
 export type PurchaseRequest = { id: string; department: string; requester: string; mine: boolean; item: string; quantity: number; purpose: string;
   needed_by: string; state: "open" | "submitted" | "authorized" | "declined" | "withdrawn"; recommendation: string | null; submitted_by: string | null;
-  decided_by: string | null; decision_reason: string | null; proposals: Proposal[] };
+  decided_by: string | null; decision_reason: string | null; proposals: Proposal[];
+  /** The authorization's recorded budget check, and for a request waiting on the principal, the current balance (principal and office only). */
+  budget_check: "within" | "no_budget" | null; budget_available_paise: string | null; balance?: BudgetBalance };
 
 /** Faculty: their own requests. HOD: their own and their departments'. Office: all. Principal: those sent for authorization. */
 export async function purchaseRequests(scope: Scope): Promise<PurchaseRequest[]> {
@@ -112,7 +157,7 @@ export async function purchaseRequests(scope: Scope): Promise<PurchaseRequest[]>
     principal: "r.submitted_at IS NOT NULL AND r.state<>'withdrawn'",
   }[scope.role as string];
   if (!visible) return [];
-  return (await db.query<PurchaseRequest>(`SELECT r.id,d.name AS department,u.name AS requester,r.requested_by=$2 AS mine,r.item,r.quantity,r.purpose,
+  const rows = (await db.query<PurchaseRequest & { department_id: string }>(`SELECT r.id,r.department_id,r.budget_check,r.budget_available_paise::text,d.name AS department,u.name AS requester,r.requested_by=$2 AS mine,r.item,r.quantity,r.purpose,
       to_char(r.needed_by,'YYYY-MM-DD') AS needed_by,r.state,r.recommendation,s.name AS submitted_by,x.name AS decided_by,r.decision_reason,
       coalesce((SELECT json_agg(json_build_object('id',p.id,'vendor',p.vendor,'amount',p.amount::text,'delivery_days',p.delivery_days,'note',p.note,
           'lowest',p.amount=(SELECT min(q.amount) FROM procurement_proposal q WHERE (q.institution_id,q.request_id)=(p.institution_id,p.request_id)),'chosen',p.id IS NOT DISTINCT FROM r.chosen_proposal) ORDER BY p.amount,p.recorded_at)
@@ -123,6 +168,15 @@ export async function purchaseRequests(scope: Scope): Promise<PurchaseRequest[]>
       AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)
     ORDER BY array_position(ARRAY['submitted','open','authorized','declined','withdrawn'],r.state),r.needed_by,r.id LIMIT 200`,
   [scope.institution, scope.account, scope.role])).rows;
+  if (scope.role === "principal" || scope.role === "admin") {
+    const balances = new Map<string, BudgetBalance>();
+    for (const r of rows) if (r.state === "submitted") {
+      if (!balances.has(r.department_id)) balances.set(r.department_id, await departmentBalance(db, scope.institution, r.department_id));
+      r.balance = balances.get(r.department_id);
+    }
+  }
+  for (const r of rows) delete (r as Partial<typeof r>).department_id;
+  return rows;
 }
 
 /** Departments the faculty member or HOD may request for. */

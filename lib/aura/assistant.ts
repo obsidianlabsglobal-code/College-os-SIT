@@ -1,5 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { WorkflowError } from "../assignments";
+import { audit, WorkflowError } from "../assignments";
 import { officerClubs } from "../club-views";
 import { db, transaction } from "../db";
 import type { Scope } from "../scope";
@@ -226,7 +227,7 @@ function eventProposal(message: string, plan: Proposal, clubs: { id: string; nam
   };
 }
 
-export async function askAura(scope: Scope, raw: unknown, deps: AuraDeps = {}) {
+export async function askAura(scope: Scope, raw: unknown, deps: AuraDeps = {}, retryOf?: string) {
   requireActor(scope);
   const input = askInput.parse(raw);
   const created = await transaction(async client => {
@@ -240,6 +241,14 @@ export async function askAura(scope: Scope, raw: unknown, deps: AuraDeps = {}) {
       "SELECT id FROM aura_request WHERE (institution_id,actor_id,nonce)=($1,$2,$3)", [scope.institution, scope.account, input.nonce],
     );
     if (existing) return { id: existing.id, duplicate: true };
+    if (retryOf) {
+      // AI-020: only the asker's own failed request, once, and never a retry itself; a refusal of a human-only decision is never retried.
+      const { rows: [original] } = await client.query<{ state: string; human: boolean; retried: string | null; retry_of: string | null }>(`SELECT q.state,q.retry_of,coalesce((q.result->>'humanOnly')::boolean,false) AS human,
+          (SELECT r.id FROM aura_request r WHERE (r.institution_id,r.retry_of)=(q.institution_id,q.id)) AS retried
+        FROM aura_request q WHERE (q.institution_id,q.id,q.actor_id,q.actor_role)=($1,$2,$3,$4) FOR UPDATE OF q`, [scope.institution, retryOf, scope.account, scope.role]);
+      if (!original || original.state !== "failed" || original.human || original.retry_of) throw unavailable();
+      if (original.retried) return { id: original.retried, duplicate: true };
+    }
     const { rows: [rate] } = await client.query<{ total: number; personal: number }>(
       `SELECT count(*)::int AS total,count(*) FILTER (WHERE actor_id=$2)::int AS personal FROM aura_request
        WHERE institution_id=$1 AND created_at > clock_timestamp()-interval '1 hour'`, [scope.institution, scope.account],
@@ -248,10 +257,11 @@ export async function askAura(scope: Scope, raw: unknown, deps: AuraDeps = {}) {
       throw new WorkflowError("You have reached the AURA request limit for this hour.");
     }
     const { rows: [row] } = await client.query<{ id: string }>(
-      "INSERT INTO aura_request (institution_id,actor_id,actor_role,nonce,message,pins) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
+      "INSERT INTO aura_request (institution_id,actor_id,actor_role,nonce,message,pins,retry_of) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id",
       [scope.institution, scope.account, scope.role, input.nonce, input.message,
-        { tools: Object.fromEntries(capabilitiesFor(scope.role).map(item => [item.name, item.version])) }],
+        { tools: Object.fromEntries(capabilitiesFor(scope.role).map(item => [item.name, item.version])) }, retryOf ?? null],
     );
+    if (retryOf) await audit(client, scope, row.id, "aura.request_retried");
     return { id: row.id, duplicate: false };
   });
   if (created.duplicate) return created.id;
@@ -336,17 +346,39 @@ export async function askAura(scope: Scope, raw: unknown, deps: AuraDeps = {}) {
   return id;
 }
 
+/**
+ * AI-020: the asker retries a failed chat request once. The same message goes through askAura again with a new request
+ * that records which one it retries, under the same membership, rate limit and routing checks. Model assistance is never
+ * allowed on a retry, so it reads records directly or fails again with its reason; a double submit returns the same retry.
+ */
+export async function retryAuraRequest(scope: Scope, id: string) {
+  requireActor(scope);
+  const { rows: [original] } = await db.query<{ message: string }>("SELECT message FROM aura_request WHERE (institution_id,id,actor_id,actor_role)=($1,$2,$3,$4)",
+    [scope.institution, z.uuid().parse(id), scope.account, scope.role]);
+  if (!original) throw unavailable();
+  try {
+    return await askAura(scope, { message: original.message, nonce: randomUUID(), allowModel: false }, {}, id);
+  } catch (error) {
+    if ((error as { code?: string }).code !== "23505") throw error;
+    const { rows: [retry] } = await db.query<{ id: string }>("SELECT id FROM aura_request WHERE (institution_id,retry_of,actor_id)=($1,$2,$3)", [scope.institution, id, scope.account]);
+    if (!retry) throw unavailable();
+    return retry.id;
+  }
+}
+
 export type AuraRequest = {
   id: string; message: string; route: string | null; capability: string | null; state: string; failure: string | null;
   result: Record<string, unknown> | null; model_calls: number; tool_calls: number; task_id: string | null; created_at: Date;
   task_state: string | null; event_id: string | null; club_id: string | null; pins: { tools: Record<string, number> } | null;
+  retry_of: string | null; retried_by: string | null;
   usage: { prompt_version: number | null; model: string; status: string; input_tokens: number | null; output_tokens: number | null; cost_micros: string | null; provider_request_id: string | null; latency_ms: number | null }[];
 };
 
 export async function auraRequests(scope: Scope) {
   requireActor(scope);
   const rows = (await db.query<AuraRequest>(
-    `SELECT r.id,r.message,r.route,r.capability,r.state,r.failure,r.result,r.model_calls,r.tool_calls,r.task_id,r.created_at,r.pins,
+    `SELECT r.id,r.message,r.route,r.capability,r.state,r.failure,r.result,r.model_calls,r.tool_calls,r.task_id,r.created_at,r.pins,r.retry_of,
+       (SELECT x.id FROM aura_request x WHERE (x.institution_id,x.retry_of)=(r.institution_id,r.id)) AS retried_by,
        t.state AS task_state,t.event_id,t.club_id,
        COALESCE((SELECT json_agg(json_build_object('model',c.model,'status',c.status,'input_tokens',c.input_tokens,'output_tokens',c.output_tokens,
          'cost_micros',c.cost_micros,'provider_request_id',c.provider_request_id,'latency_ms',c.latency_ms,'prompt_version',c.prompt_version) ORDER BY c.sequence)

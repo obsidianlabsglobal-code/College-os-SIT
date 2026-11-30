@@ -103,6 +103,17 @@ function Retry({ task, current }: { task?: Plan; current: Scope }) {
   </ActionForm>;
 }
 
+/** AI-020: a failed request can be asked again once, without a model; a refusal of a human-only decision cannot. */
+function RetryRequest({ request, current }: { request: AuraRequest; current: Scope }) {
+  if (request.state !== "failed") return null;
+  if (request.retried_by) return <p className="meta">Asked again once. See the newer request above.</p>;
+  if (request.retry_of || request.result?.humanOnly === true) return null;
+  return <ActionForm action={auraAction} context={current} label="Try once more" operation="retry-request" secondary>
+    <input name="id" type="hidden" value={request.id} />
+    <p className="meta">Asks the same thing again, reading records directly. No AI model is used. You can do this once.</p>
+  </ActionForm>;
+}
+
 function RequestCard({ request, current, query, task }: { request: AuraRequest; current: Scope; query: string; task?: Plan }) {
   const result = request.result ?? {};
   const kind = result.kind;
@@ -132,6 +143,8 @@ function RequestCard({ request, current, query, task }: { request: AuraRequest; 
     </figure>}
     {typeof result.uncertainty === "string" && result.uncertainty && <p className="meta">Assumptions: {result.uncertainty}</p>}
     {request.state === "failed" && <p>{request.failure}</p>}
+    {request.retry_of && <p className="meta">Second try of an earlier request.</p>}
+    <RetryRequest request={request} current={current} />
     {(kind === "unsupported" || kind === "unavailable") && Array.isArray(result.suggestions) && <p className="meta">
       AURA can currently do: {(result.suggestions as string[]).join(", ")}.</p>}
     {kind === "unavailable" && result.eventForm === true && <p className="meta">You can still plan an event without model assistance: open a club you organize and choose “Plan an event with AURA”.</p>}
@@ -181,7 +194,7 @@ export default async function Aura({ searchParams }: { searchParams: Promise<Rec
             <ul className="items">
               {attention.awaiting > 0 && <li>{attention.awaiting} preview{attention.awaiting === 1 ? "" : "s"} awaiting your confirmation</li>}
               {attention.retryable > 0 && <li>{attention.retryable} expired or cancelled preview{attention.retryable === 1 ? "" : "s"} you can prepare again</li>}
-              {attention.failed > 0 && <li>{attention.failed} request{attention.failed === 1 ? "" : "s"} could not complete in the last 30 days. Ask again to retry.</li>}
+              {attention.failed > 0 && <li>{attention.failed} request{attention.failed === 1 ? "" : "s"} could not complete in the last 30 days. Each can be tried once more from its card.</li>}
             </ul>
           </div>}
           <ReceiptFocus latest={requests[0]?.id} />
