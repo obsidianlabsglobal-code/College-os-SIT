@@ -5,6 +5,7 @@ import { ActionForm } from "../forms";
 import { planningAction } from "../actions/planning";
 import { account, scope, workspaceQuery, workspaces } from "../../lib/scope";
 import { meetingInvitees, meetings } from "../../lib/meetings";
+import { viewerLocale } from "../../lib/locale-format";
 
 export default async function Meetings({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
@@ -13,7 +14,7 @@ export default async function Meetings({ searchParams }: { searchParams: Promise
   const timezone = (await workspaces(user.id)).find(w => w.id === current.institution && w.role === current.role)?.timezone ?? "UTC";
   const [rows, invitees] = await Promise.all([meetings(current), meetingInvitees(current)]);
   const query = workspaceQuery(current);
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
   return <Chrome user={user} current={current} section="/meetings">
     <PageHeader title="Meetings" parent={{ href: `/?${query}`, label: "Workspace" }}
       context="Meetings you organize or were invited to. The organizer records minutes and assigns actions; each owner closes their own." />

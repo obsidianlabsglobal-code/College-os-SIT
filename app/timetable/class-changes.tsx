@@ -3,14 +3,15 @@ import { classChangeAction } from "../actions/class-changes";
 import type { ClassChangeRequest } from "../../lib/class-change-requests";
 import type { TeachingLimit } from "../../lib/teaching-limits";
 import type { Scope } from "../../lib/scope";
+import { viewerLocale } from "../../lib/locale-format";
 
 const status = { pending: "Waiting for the office", approved: "Approved, class moved", rejected: "Not approved" } as const;
 
 // AGFT-007: the office decides teachers' class-change requests; a teacher sees their own. Nothing moves until approval.
 export function ClassChanges({ requests, current, timezone }: { requests: ClassChangeRequest[]; current: Scope; timezone: string }) {
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
-  const wall = (value: string) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(`${value}:00Z`));
-  const clock = (value: string) => new Intl.DateTimeFormat("en-IN", { timeStyle: "short", timeZone: "UTC" }).format(new Date(`${value}:00Z`));
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
+  const wall = (value: string) => new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(`${value}:00Z`));
+  const clock = (value: string) => new Intl.DateTimeFormat(viewerLocale(), { timeStyle: "short", timeZone: "UTC" }).format(new Date(`${value}:00Z`));
   const office = current.role === "admin";
   const decide = (r: ClassChangeRequest) => office && r.state === "pending" && <ActionForm action={classChangeAction} context={current} operation="class-change" label="Record decision">
     <input type="hidden" name="request" value={r.id} />

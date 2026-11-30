@@ -7,9 +7,10 @@ import { learningAction } from "../actions/learning";
 import { FocusTimer } from "./focus-timer";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { myLearning } from "../../lib/learning";
+import { localeDateFormat } from "../../lib/locale-format";
 
-const date = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
-const dayName = new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+const date = localeDateFormat({ dateStyle: "medium", timeZone: "Asia/Kolkata" });
+const dayName = localeDateFormat({ weekday: "long", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
 
 export default async function MyLearning({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

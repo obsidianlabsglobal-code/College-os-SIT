@@ -9,6 +9,7 @@ import { oversightAction } from "../actions/oversight";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { actionMeasures, actionOwners, improvementActions } from "../../lib/improvement";
 import { linkableGoals } from "../../lib/improvement-plans";
+import { viewerLocale } from "../../lib/locale-format";
 
 export default async function Improvement({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
@@ -17,7 +18,7 @@ export default async function Improvement({ searchParams }: { searchParams: Prom
   const [rows, owners, goals] = await Promise.all([improvementActions(current), actionOwners(current), linkableGoals(current)]);
   const measures = actionMeasures(rows);
   const query = workspaceQuery(current);
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   return <Chrome user={user} current={current} section="/improvement">
     <PageHeader title="Improvement actions" parent={{ href: `/?${query}`, label: "Workspace" }}
       context="Each action has one owner, a measure of success and a due date. Only the owner records progress or closes it." />

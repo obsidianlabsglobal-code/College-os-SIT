@@ -25,6 +25,7 @@ import { LabBatches } from "./lab-batches";
 import { ClassChanges, TeachingLimits } from "./class-changes";
 import { classChangeRequests } from "../../lib/class-change-requests";
 import { teachingLimits } from "../../lib/teaching-limits";
+import { viewerLocale } from "../../lib/locale-format";
 
 export default async function Timetable({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}) {
   const params = await searchParams;
@@ -34,7 +35,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
   if (!workspace) notFound();
   const timezone = workspace.timezone;
   const date = new Intl.DateTimeFormat("sv-SE",{timeZone:timezone,year:"numeric",month:"2-digit",day:"2-digit"});
-  const time = new Intl.DateTimeFormat("en-IN",{timeZone:timezone,hour:"numeric",minute:"2-digit"});
+  const time = new Intl.DateTimeFormat(viewerLocale(),{timeZone:timezone,hour:"numeric",minute:"2-digit"});
   const today = date.format(new Date());
   const day = z.iso.date().safeParse(params.day).data ?? today;
   const days = params.view==="week" ? 7 : 1;
@@ -67,7 +68,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
   const switchView = `${base}&day=${switchDay}&view=${days===1?"week":"day"}` +
     (detail ? `&session=${detail.row.id}` : "");
   const upcomingLink = upcoming ? `${base}&day=${date.format(upcoming.start)}&view=day&session=${upcoming.id}#class-details` : "";
-  const periodLabel = new Intl.DateTimeFormat("en-IN", {weekday:"short",day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
+  const periodLabel = new Intl.DateTimeFormat(viewerLocale(), {weekday:"short",day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
   // Named drafts are a test-only mode. No institutional group authorization is inferred.
   const fictionalPractice = process.env.NEXUS_FICTIONAL_PILOT==="true" &&
     process.env.NEXUS_FICTIONAL_ATTENDANCE_GROUP_NAMES==="true";
@@ -79,7 +80,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
     fictionalPractice,
   }) : null;
   const stateLabel = {draft:"Draft",published:"Scheduled",cancelled:"Cancelled",conducted:"Attendance recorded"};
-  const label = (localDay:string) => new Intl.DateTimeFormat("en-IN",{weekday:"short",day:"numeric",month:"short",timeZone:"UTC"}).format(new Date(localDay));
+  const label = (localDay:string) => new Intl.DateTimeFormat(viewerLocale(),{weekday:"short",day:"numeric",month:"short",timeZone:"UTC"}).format(new Date(localDay));
   const now = new Date();
   const groups = [...Map.groupBy(sessions, session => date.format(session.start))];
   return <Chrome user={user} current={current} section="/timetable"><div className={styles.page}>
@@ -112,7 +113,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
           {Array.from({length:7}, (_, index) => {
             const localDay = offset(index);
             const count = sessions.filter(session => date.format(session.start) === localDay && session.state !== "cancelled").length;
-            const parts = new Intl.DateTimeFormat("en-IN",{weekday:"short",day:"numeric",timeZone:"UTC"}).formatToParts(new Date(localDay));
+            const parts = new Intl.DateTimeFormat(viewerLocale(),{weekday:"short",day:"numeric",timeZone:"UTC"}).formatToParts(new Date(localDay));
             return <li key={localDay}>
               <Link href={`${base}&day=${localDay}&view=day` + (detail && selectedOn(localDay) ? `&session=${detail.row.id}` : "")} aria-current={localDay===today ? "date" : undefined}
                 aria-label={`${label(localDay)}: ${count ? `${count} class${count===1?"":"es"}` : "no classes"}`}>
@@ -263,7 +264,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
           <ul className="items">{busDelays.map(note=>{
             const choice = note.accepted ? null : note.mark==="late" ? "excused_late" : note.mark==="absent" ? "excused_absence" : null;
             return <li key={note.student_id} className="stack">
-              <span>{note.name}<span className="meta"> · delay reported {new Intl.DateTimeFormat("en-IN",{timeStyle:"short",timeZone:timezone}).format(note.reported_at)}</span></span>
+              <span>{note.name}<span className="meta"> · delay reported {new Intl.DateTimeFormat(viewerLocale(),{timeStyle:"short",timeZone:timezone}).format(note.reported_at)}</span></span>
               <span className={note.accepted ? "tag" : "tag tag-attention"}>{note.accepted==="excused_late" ? "Accepted: excused late" : note.accepted==="excused_absence" ? "Accepted: excused absence"
                 : note.mark===null ? "Attendance not recorded yet" : "Not accepted"}</span>
               {(choice || note.accepted) && <ActionForm action={timetableAction} context={current} operation="bus-delay" secondary={Boolean(note.accepted)}

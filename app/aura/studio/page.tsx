@@ -4,8 +4,9 @@ import { Chrome } from "../../chrome";
 import { PageHeader } from "../../page-header";
 import { agentStudio } from "../../../lib/aura/studio";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
+import { localeDateFormat } from "../../../lib/locale-format";
 
-const date = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+const date = localeDateFormat({ dateStyle: "medium", timeZone: "Asia/Kolkata" });
 const yesNo = (value: boolean) => value ? "Yes" : "No";
 
 // PL-016: read-only view of how every AURA agent is configured and governed, for the office and the principal.

@@ -10,6 +10,7 @@ import { Chrome } from "../../chrome";
 import { PageHeader } from "../../page-header";
 import { ActionForm } from "../../forms";
 import { resourceAction } from "./actions";
+import { viewerLocale } from "../../../lib/locale-format";
 
 const states = {requested:"Awaiting custodian decision",confirmed:"Confirmed",declined:"Declined",cancelled:"Cancelled"} as const;
 
@@ -32,7 +33,7 @@ export default async function BookingPage({searchParams}:{searchParams:Promise<R
     const data = await eventBooking(actor,settings.event);
     if (!data) notFound();
     const equipment=await clubEquipment(actor,data.bookings.map(b=>b.id));
-    const date = new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:data.timezone});
+    const date = new Intl.DateTimeFormat(viewerLocale(),{dateStyle:"medium",timeStyle:"short",timeZone:data.timezone});
     return <Chrome user={user} current={actor} section="/clubverse">
       <PageHeader title="Event booking" context={data.title} parent={{href:`/clubverse/${data.club_id}?${query}`,label:"Club events"}}/>
       <div className="stack">
@@ -66,7 +67,7 @@ export default async function BookingPage({searchParams}:{searchParams:Promise<R
 
   const page = z.coerce.number().int().min(1).max(1000).catch(1).parse(settings.page);
   const {bookings,timezone,admin} = await resourceQueue(actor,page);
-  const date = new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:timezone});
+  const date = new Intl.DateTimeFormat(viewerLocale(),{dateStyle:"medium",timeStyle:"short",timeZone:timezone});
   const equipment=await clubEquipment(actor,bookings.map(b=>b.id));
   return <Chrome user={user} current={actor} section="/clubverse">
     <PageHeader title="Resource bookings" parent={{href:`/clubverse?${query}`,label:"CLUBVERSE"}}/>

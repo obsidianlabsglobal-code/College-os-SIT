@@ -9,6 +9,7 @@ import { collaborationAction } from "../actions/faculty-collaboration";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { collaboratorOptions, itemKindLabel, shareableItems, sharedItem, sharedWithMe, sharesAwaitingApproval, sharesByMe,
   shareStateLabel } from "../../lib/faculty-collaboration";
+import { viewerLocale } from "../../lib/locale-format";
 
 // FC-023: share selected work with approved collaborators.
 export default async function Collaboration({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -16,7 +17,7 @@ export default async function Collaboration({ searchParams }: { searchParams: Pr
   const current = await scope(params.institution, params.role);
   if (!["faculty", "hod"].includes(current.role)) notFound();
   const query = workspaceQuery(current);
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   const parent = { href: `/growth?${query}`, label: "Development and research" };
   if (current.role === "hod") {
     const pending = await sharesAwaitingApproval(current);

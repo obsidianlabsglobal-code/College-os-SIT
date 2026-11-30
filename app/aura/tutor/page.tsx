@@ -11,8 +11,9 @@ import { askCourseMaterial, conceptNotes, explainConcept, linkableMaterials, sav
   type Explanation } from "../../../lib/course-tutor";
 import { guidedSets } from "../../../lib/guided-questions";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
+import { localeDateFormat } from "../../../lib/locale-format";
 
-const date = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+const date = localeDateFormat({ dateStyle: "medium", timeZone: "Asia/Kolkata" });
 const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
 const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 const savedState = { current: null, changed: "This material has a newer version since you kept this question. Ask again for its current text.",

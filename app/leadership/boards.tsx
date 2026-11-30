@@ -16,6 +16,7 @@ import { Inbox } from "../experience/inbox";
 import { plural } from "../faculty/format";
 import styles from "./boards.module.css";
 import { cohortIndicators, indicatorDirection } from "../../lib/indicators";
+import { viewerLocale } from "../../lib/locale-format";
 
 const rate = (part: number, whole: number) => whole ? `${(100 * part / whole).toFixed(1)}%` : "—";
 const statusLabel: Record<string, string> = { submitted: "Awaiting review", in_progress: "In review", resolved: "Resolved", declined: "Declined" };
@@ -25,7 +26,7 @@ function WeeklyDigest({ digest, timezone }: { digest: Digest | null; timezone: s
   return <section className="panel" aria-labelledby="digest-title">
     <h2 id="digest-title">Weekly operations digest</h2>
     {digest ? <>
-      <p className="meta">Week starting {digest.period_start} · prepared automatically {new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(digest.generated_at)}</p>
+      <p className="meta">Week starting {digest.period_start} · prepared automatically {new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(digest.generated_at)}</p>
       <dl className="metrics" aria-label="Weekly digest">
         <div><dt>Requests received</dt><dd>{digest.metrics.submitted}</dd></div>
         <div><dt>Resolved · declined</dt><dd>{digest.metrics.resolved} · {digest.metrics.declined}</dd></div>
@@ -180,7 +181,7 @@ export async function PrincipalBoard({ current, timezone }: { current: Scope; ti
   const grievances = (await cases(current, "grievance")).filter(g => g.escalated);
   const query = workspaceQuery(current);
   const open = escalations.filter(row => row.status === "submitted" || row.status === "in_progress");
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
   return <div className={styles.board}>
     <section className={`panel ${styles.hero}`} aria-labelledby="principal-focus">
       <p className={styles.eyebrow}>Institution focus</p>

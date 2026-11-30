@@ -7,8 +7,9 @@ import type {transportOversight} from "../../lib/transport/oversight";
 import type {TransportRoute} from "../../lib/transport/catalog";
 import {ActionForm} from "../forms";
 import {transportAction} from "../actions/transport";
+import { localeDateFormat } from "../../lib/locale-format";
 
-const when=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"short",timeStyle:"short"});
+const when = localeDateFormat({timeZone:"Asia/Kolkata",dateStyle:"short",timeStyle:"short"});
 export function SosDesk({alerts}:{alerts:Awaited<ReturnType<typeof busSosDesk>>}){
   return <section className="panel stack" aria-label="Bus assistance requests">
     <h2>Bus assistance requests</h2>

@@ -6,10 +6,11 @@ import { procurementAction } from "../actions/procurement";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { MIN_PROPOSALS, purchaseRequests, requestDepartments, type PurchaseRequest } from "../../lib/procurement";
 import { rupees as fromPaise } from "../../lib/budgets";
+import { localeNumberFormat } from "../../lib/locale-format";
 
 const stateLabel: Record<PurchaseRequest["state"], string> = { open: "Office collecting proposals", submitted: "With the principal",
   authorized: "Authorized", declined: "Declined", withdrawn: "Withdrawn" };
-const rupees = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
+const rupees = localeNumberFormat({ style: "currency", currency: "INR" });
 
 /** AD-015: what the principal sees of the department's approved budget before authorizing, and what was recorded after. */
 function BudgetLine({ r }: { r: PurchaseRequest }) {

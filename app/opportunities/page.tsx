@@ -9,6 +9,7 @@ import { ExperienceHeading } from "../experience/heading";
 import { opportunityAction } from "./actions";
 import { careersAction } from "../actions/careers";
 import { db } from "../../lib/db";
+import { viewerLocale } from "../../lib/locale-format";
 
 export default async function Directory({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}) {
   const [params,user]=await Promise.all([searchParams,account()]);
@@ -19,7 +20,7 @@ export default async function Directory({searchParams}:{searchParams:Promise<Rec
   const departments=current.role==="admin" ? (await db.query<{id:string;name:string}>("SELECT id,name FROM department WHERE institution_id=$1 ORDER BY name",[current.institution])).rows : [];
   const zone=(await workspaces(user.id)).find(w=>w.id===current.institution && w.role===current.role)?.timezone;
   if (!zone) notFound();
-  const date=new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeZone:zone});
+  const date=new Intl.DateTimeFormat(viewerLocale(),{dateStyle:"medium",timeZone:zone});
   const admin=current.role==="admin";
   const filters=new URLSearchParams(workspaceQuery(current));
   if (parsed.data.kind) filters.set("kind",parsed.data.kind);

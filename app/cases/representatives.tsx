@@ -4,11 +4,12 @@ import { workspaceQuery, type Scope } from "../../lib/scope";
 import { representativeDepartments, representatives } from "../../lib/student-representatives";
 import { studentLifeAction } from "../actions/student-life";
 import { ActionForm } from "../forms";
+import { viewerLocale } from "../../lib/locale-format";
 
 // SL-016: who represents students, and on what basis. The office records and ends terms with a reason.
 export async function Representatives({ current }: { current: Scope }) {
   const [rows, departments, people] = await Promise.all([representatives(current), representativeDepartments(current), mentorOptions(current)]);
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   const admin = current.role === "admin";
   const end = (id: string, name: string) => <details><summary>End this term</summary>
     <ActionForm action={studentLifeAction} context={current} operation="representative-end" label={`End term for ${name}`} secondary>

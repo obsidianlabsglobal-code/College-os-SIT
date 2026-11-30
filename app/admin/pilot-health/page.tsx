@@ -7,6 +7,7 @@ import { pilotHealth } from "../../../lib/pilot-health";
 import { lastRetention, retentionPeriods } from "../../../lib/retention";
 import { ActionForm } from "../../forms";
 import { planningAction } from "../../actions/planning";
+import { viewerLocale } from "../../../lib/locale-format";
 
 export default async function PilotHealth({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
@@ -14,7 +15,7 @@ export default async function PilotHealth({ searchParams }: { searchParams: Prom
   const [health, retention, periods] = await Promise.all([pilotHealth(current), lastRetention(current), retentionPeriods(current)]);
   if (!health) notFound();
   const query = workspaceQuery(current);
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   const waiting = health.pending.reduce((n, p) => n + p.waiting, 0);
   const steps: [keyof typeof health.setup, string, string][] = [
     ["college", "Set the academic year and campuses", "/admin"], ["departments", "Switch on the pilot departments", "/admin"],

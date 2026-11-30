@@ -6,6 +6,7 @@ import { leadershipAction } from "../actions/leadership";
 import { oversightAction } from "../actions/oversight";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { accreditationCriteria, accreditationEvidence, citableCriteria, citableRecords, type Criterion, type Evidence } from "../../lib/accreditation";
+import { viewerLocale } from "../../lib/locale-format";
 
 const kindLabel: Record<string, string> = { course_outcome: "Approved course outcome", development_record: "Verified development record",
   research_project: "Approved research project", improvement_action: "Completed improvement action" };
@@ -20,7 +21,7 @@ export default async function Accreditation({ searchParams }: { searchParams: Pr
   const current = await scope(params.institution, params.role);
   if (!["hod", "admin", "principal"].includes(current.role)) notFound();
   const [items, citable, catalogue, criteria] = await Promise.all([accreditationEvidence(current), citableRecords(current), accreditationCriteria(current), citableCriteria(current)]);
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   const principal = current.role === "principal", office = current.role === "admin";
   const listed = catalogue.filter(c => c.state === "approved" || (c.state === "retired" && items.some(e => e.criterion_id === c.id)));
   const loose = [...new Set(items.filter(e => !e.criterion_id).map(e => e.criterion))];

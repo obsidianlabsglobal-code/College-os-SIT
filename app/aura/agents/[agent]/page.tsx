@@ -8,10 +8,11 @@ import { agentRun, agentRuns, findAgent } from "../../../../lib/aura/catalog/run
 import type { AgentField, FieldOption } from "../../../../lib/aura/catalog/types";
 import { account, scope, workspaceQuery } from "../../../../lib/scope";
 import { DoneNotice } from "../../../done-notice";
+import { viewerLocale } from "../../../../lib/locale-format";
 
 const states: Record<string, string> = { answered: "Answered", awaiting_confirmation: "Waiting for your confirmation", confirming: "Saving",
   confirmed: "Saved", cancelled: "Discarded", failed: "Stopped, nothing saved" };
-const time = (value: Date) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(value);
+const time = (value: Date) => new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(value);
 const link = (href: string, query: string) => {
   const [path, hash] = href.split("#");
   return `${path}${path.includes("?") ? "&" : "?"}${query}${hash ? `#${hash}` : ""}`;

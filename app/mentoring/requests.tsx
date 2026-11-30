@@ -4,6 +4,7 @@ import { mentorshipRequests } from "../../lib/mentorship-requests";
 import type { Scope } from "../../lib/scope";
 import { studentLifeAction } from "../actions/student-life";
 import { ActionForm } from "../forms";
+import { viewerLocale } from "../../lib/locale-format";
 
 const stateLabel: Record<string, string> = { pending: "Waiting for a decision", approved: "Approved", declined: "Declined", withdrawn: "Withdrawn" };
 
@@ -13,7 +14,7 @@ export async function MentorshipRequests({ current }: { current: Scope }) {
     current.role === "student" ? mentorDiscovery(current, 1) : null, mentorOptions(current)]);
   const open = requests.some(r => r.state === "pending");
   if (current.role === "faculty" && !requests.length) return null;
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   return <section className="panel stack" aria-labelledby="mentorship-requests">
     <h2 id="mentorship-requests">{current.role === "student" ? "Ask for a mentor" : "Mentor requests"}</h2>
     {current.role === "student" && !open && <ActionForm action={studentLifeAction} context={current} operation="mentorship-request" label="Send mentor request">

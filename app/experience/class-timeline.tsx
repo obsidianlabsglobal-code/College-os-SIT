@@ -2,11 +2,12 @@ import Link from "next/link";
 import { timetable } from "../../lib/academic-day";
 import { workspaceQuery, type Scope } from "../../lib/scope";
 import { Icon } from "./workspace-icon";
+import { viewerLocale } from "../../lib/locale-format";
 
 export async function ClassTimeline({current, timezone}: {current: Scope; timezone: string}) {
   const now = new Date();
   const day = new Intl.DateTimeFormat("sv-SE", {dateStyle:"short",timeZone:timezone}).format(now);
-  const clock = new Intl.DateTimeFormat("en-IN", {timeStyle:"short",timeZone:timezone});
+  const clock = new Intl.DateTimeFormat(viewerLocale(), {timeStyle:"short",timeZone:timezone});
   const sessions = (await timetable(current,day,1)).filter(session => session.state !== "cancelled");
   const schedule = `/timetable?${workspaceQuery(current)}&day=${day}&view=day`;
   return <section className="panel day-timeline" aria-label="Today's classes">

@@ -5,6 +5,7 @@ import type { clubElections } from "../../lib/club-elections";
 import { clubGovernanceAction } from "../actions/club-governance";
 import { ActionForm } from "../forms";
 import styles from "./event-operations.module.css";
+import { viewerLocale } from "../../lib/locale-format";
 
 type Recognition=Awaited<ReturnType<typeof recognitionView>>;
 function GovernanceForm({current,operation,label,values={},children}: {
@@ -69,7 +70,7 @@ export function ClubGovernance({current,club,timezone,record,data,lead,policyAll
 }) {
   const office=current.role==="admin";
   const members=people.filter(p=>p.state==="active");
-  const date=new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:timezone});
+  const date=new Intl.DateTimeFormat(viewerLocale(),{dateStyle:"medium",timeStyle:"short",timeZone:timezone});
   if (!record && !data.elections.length && !lead) return null;
   return <section className="panel stack" aria-label="Club governance">
     <h2>Club governance</h2>

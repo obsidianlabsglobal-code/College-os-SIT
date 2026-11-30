@@ -5,6 +5,7 @@ import { account, scope, workspaceQuery, workspaces } from "../../lib/scope";
 import { supportCutoffScenario, thresholdScenario } from "../../lib/department";
 import { ATTAIN_PERCENT } from "../../lib/outcomes";
 import { timetableAssumptions, timetableScenario, timetableScenarioOptions, type TimetableScenario } from "../../lib/timetable-scenario";
+import { viewerLocale } from "../../lib/locale-format";
 
 const shifts: [number, string][] = [[-1440, "One day earlier"], [-120, "2 hours earlier"], [-60, "1 hour earlier"], [-30, "30 minutes earlier"], [0, "Same time"],
   [30, "30 minutes later"], [60, "1 hour later"], [120, "2 hours later"], [1440, "One day later"]];
@@ -26,7 +27,7 @@ export default async function Decisions({ searchParams }: { searchParams: Promis
     catch { timetableError = "Choose a different room, a time shift in 15-minute steps, or both."; }
   }
   const timezone = (await workspaces(user.id)).find(w => w.id === current.institution && w.role === current.role)?.timezone ?? "UTC";
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
   const clash = (r: TimetableScenario["classes"][number]) => [r.room_clash, r.section_clash && "the section has another class or sitting",
     r.teacher_clash && "the teacher is busy", r.students_clashing > 0 && `${r.students_clashing} student${r.students_clashing === 1 ? " has" : "s have"} another class`].filter(Boolean).join("; ") || "No clash";
   const current_ = rows[0]?.current ?? null;

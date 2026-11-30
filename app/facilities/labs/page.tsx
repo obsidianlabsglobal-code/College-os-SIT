@@ -8,12 +8,13 @@ import { DoneNotice } from "../../done-notice";
 import { departmentLabAction } from "../../actions/department-labs";
 import { account, scope, workspaceQuery, type Scope } from "../../../lib/scope";
 import { departmentLabs, labAllocations, labOfferings, labResources, repeatLabels, type LabAllocation } from "../../../lib/department-labs";
+import { localeDateFormat } from "../../../lib/locale-format";
 
 // DH-018: a head of department sees their labs' free and taken times and requests a lab for a course section; the office
 // decides those requests here or one date at a time in the booking queue, and records which rooms are department labs.
-const time = new Intl.DateTimeFormat("en-IN", { timeStyle: "short", timeZone: "Asia/Kolkata" });
-const dayName = new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
-const dateTime = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+const time = localeDateFormat({ timeStyle: "short", timeZone: "Asia/Kolkata" });
+const dayName = localeDateFormat({ weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+const dateTime = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 const shownDay = (iso: string) => dayName.format(new Date(`${iso}T12:00:00+05:30`));
 const kinds = { class: "Class", exam: "Exam", booked: "Approved booking", event: "Event", requested: "Requested" } as const;
 const states: Record<LabAllocation["state"], string> = { requested: "Waiting for the office", approved: "Approved", declined: "Declined",

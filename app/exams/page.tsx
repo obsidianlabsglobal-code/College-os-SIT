@@ -7,6 +7,7 @@ import { activeFaculty, examIssues, examOptions, examRegistrations, exams, regis
 import { attendanceEligibility } from "../../lib/policies";
 import { cieCourses, cieKinds } from "../../lib/cie";
 import { CieSection } from "./cie";
+import { viewerLocale } from "../../lib/locale-format";
 
 const stateLabel = { draft: "Draft", published: "Published", cancelled: "Cancelled" };
 
@@ -22,8 +23,8 @@ export default async function Exams({ searchParams }: { searchParams: Promise<Re
     .map(async e => [e.id, await examRegistrations(current, e.id)] as const)));
   const issues = current.role === "admin" || current.role === "principal" ? examIssues(rows, active) : [];
   const query = workspaceQuery(current);
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
-  const time = new Intl.DateTimeFormat("en-IN", { timeStyle: "short", timeZone: timezone });
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
+  const time = new Intl.DateTimeFormat(viewerLocale(), { timeStyle: "short", timeZone: timezone });
   return <Chrome user={user} current={current} section="/exams">
     <PageHeader title="Examinations" parent={{ href: `/?${query}`, label: "Workspace" }}
       context={current.role === "admin" ? `Draft sittings with a room and invigilator, then publish. Times are in ${timezone}.`

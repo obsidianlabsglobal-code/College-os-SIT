@@ -9,6 +9,7 @@ import { deskBorrowers, equipmentPlacement, labDesk, libraryDeskLoans } from "..
 import { catalogueImports } from "../../../lib/library-import";
 import { holdings } from "../../../lib/operations";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
+import { viewerLocale } from "../../../lib/locale-format";
 
 const kindLabel = { service: "Service", calibration: "Calibration", fault: "Fault" };
 const duplicateLabel = { none: "New", holding: "Already held", file: "Repeats an earlier line" };
@@ -27,7 +28,7 @@ export default async function Desk({ searchParams }: { searchParams: Promise<Rec
   const [imports, loans, books, people, placement, rooms] = await Promise.all([library ? catalogueImports(current) : [], library ? libraryDeskLoans(current) : [],
     library ? holdings(current, "") : [], deskBorrowers(current), equipmentPlacement(current), labOptions(current)]);
   const query = workspaceQuery(current);
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   const borrower = <label>Borrower<select name="borrower" required defaultValue=""><option value="" disabled>Choose</option>
     {people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>;
   return <Chrome user={user} current={current} section="/facilities">

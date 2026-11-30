@@ -9,6 +9,7 @@ import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { PageHeader } from "../page-header";
 import { ReportPost, ReportQueue } from "./moderation";
+import { viewerLocale } from "../../lib/locale-format";
 
 const roleText: Record<string, string> = { faculty: " · Teacher", admin: " · Office" };
 
@@ -40,7 +41,7 @@ export default async function Discussions({ searchParams }: { searchParams: Prom
   const query = workspaceQuery(current);
   const mine = directory.recognized.filter(c => memberships.some(m => m.club_id === c.id && m.state === "active"));
   const name = club ? directory.recognized.find(c => c.id === club)?.name ?? "Club" : null;
-  const date = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+  const date = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   const when = (d: Date) => date.format(d);
   const here = club ? `/discussions?club=${club}` : "/discussions";
   return <Chrome user={user} current={current} section={current.role === "student" ? "/groups" : undefined}>

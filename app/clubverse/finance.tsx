@@ -5,6 +5,7 @@ import type { clubEquipment } from "../../lib/club-equipment";
 import { ActionForm } from "../forms";
 import { clubFinanceAction } from "../actions/club-finance";
 import styles from "./event-operations.module.css";
+import { viewerLocale } from "../../lib/locale-format";
 
 function FinanceForm({current,operation,label,fields,children}:{
   current:Scope; operation:string; label:string; fields:Record<string,string>; children:ReactNode;
@@ -14,7 +15,7 @@ function FinanceForm({current,operation,label,fields,children}:{
     {children}
   </ActionForm>;
 }
-const amount=(value:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(value/100);
+const amount=(value:number)=>new Intl.NumberFormat(viewerLocale(),{style:"currency",currency:"INR"}).format(value/100);
 const AmountField=()=> <label>Amount in rupees<input name="amount" inputMode="decimal" placeholder="500.00" required maxLength={11}/></label>;
 
 export function ClubFinancePanel({current,club,officer,records}:{
