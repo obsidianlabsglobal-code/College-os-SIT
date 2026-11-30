@@ -3,6 +3,8 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import { labReaderAllowed, participantStudents } from "./outcomes";
+import { ownClubMemberships } from "./club-views";
+import { clubRecords } from "./club-records";
 import type { Scope } from "./scope";
 
 // SL-014: opt-in study groups inside an offering, open to its current students. SL-009: a student's own profile
@@ -148,13 +150,49 @@ export async function portfolioCandidates(scope: Scope, student = scope.account,
 
 // CR-037: research contributions the named reviewer verified, while the student's consent stands (lib/research-records.ts).
 // They are always shown; withdrawing consent removes them at once. Kept apart from portfolioCandidates so its callers are unchanged.
-export type PortfolioListing = Omit<PortfolioEntry, "source"> & { source: PortfolioEntry["source"] | "contribution" };
+export type PortfolioListing = Omit<PortfolioEntry, "source"> & { source: PortfolioEntry["source"] | "contribution" | "club" | "skill" };
 export async function verifiedContributions(scope: Scope, student = scope.account) {
   return (await db.query<PortfolioListing>(`SELECT 'contribution' AS source,c.id AS source_id,'Research contribution: '||c.title AS title,
       'Verified by '||r.name||' · '||to_char(c.reviewed_at,'DD Mon YYYY') AS detail,true AS included
     FROM research_contribution c JOIN "user" r ON r.id=c.reviewer_id
     WHERE c.institution_id=$1 AND c.student_id=$2 AND c.state='verified' AND c.withdrawn_at IS NULL ORDER BY c.reviewed_at DESC,c.id`,
   [scope.institution, student])).rows;
+}
+
+// SL-013: club achievements the club verified, read through the CLUBVERSE readers as the student would see them (active
+// membership in an active club). Only the student's own verified claims are returned.
+export async function clubAchievementCandidates(scope: Scope, student = scope.account): Promise<PortfolioListing[]> {
+  const self: Scope = { institution: scope.institution, account: student, role: "student" };
+  const clubs = (await ownClubMemberships(self)).filter(m => m.state === "active");
+  const achievements = (await Promise.all(clubs.map(c => clubRecords(self, c.club_id))))
+    .flatMap(r => r.achievements.filter(a => a.mine && a.decision === "verified"));
+  if (!achievements.length) return [];
+  const { rows } = await db.query<{ source_id: string }>("SELECT source_id FROM portfolio_item WHERE institution_id=$1 AND student_id=$2 AND source='club'",
+    [scope.institution, student]);
+  const included = new Set(rows.map(r => r.source_id));
+  return achievements.map(a => ({ source: "club", source_id: a.id, title: `Club achievement: ${a.title}`, detail: `Verified by the club · ${a.source}`,
+    included: included.has(a.id) }));
+}
+
+// SL-013: skills the student lists (CR career goals) that are linked to a record included in the portfolio.
+async function evidencedSkills(scope: Scope, student: string, shown: PortfolioListing[]): Promise<PortfolioListing[]> {
+  const { rows } = await db.query<{ id: string; skill: string; source: string; source_id: string }>(`SELECT t.id,t.skill,e.source,e.source_id
+    FROM career_skill_target t JOIN career_skill_evidence e ON (e.institution_id,e.student_id,e.target_id)=(t.institution_id,t.student_id,t.id)
+    WHERE t.institution_id=$1 AND t.student_id=$2 ORDER BY lower(t.skill),t.id LIMIT 30`, [scope.institution, student]);
+  return rows.flatMap(row => {
+    const evidence = shown.find(e => e.included && e.source === row.source && e.source_id === row.source_id);
+    return evidence ? [{ source: "skill" as const, source_id: row.id, title: `Skill: ${row.skill}`, detail: `Shown by ${evidence.title}`, included: true }] : [];
+  });
+}
+
+/** SL-013: the profile's portfolio. The owner sees every candidate (to include or remove), with club achievements and
+ * evidenced skills; another reader sees what the student included, under the same visibility as portfolio(). */
+export async function portfolioView(scope: Scope, student: string): Promise<PortfolioListing[] | null> {
+  const own = scope.role === "student" && student === scope.account;
+  const base = own ? [...await portfolioCandidates(scope), ...await verifiedContributions(scope)] : await portfolio(scope, student);
+  if (!base) return null;
+  const clubs = (await clubAchievementCandidates(scope, student)).filter(e => own || e.included);
+  return [...base, ...clubs, ...await evidencedSkills(scope, student, [...base, ...clubs])];
 }
 
 /** The student's own curation, or another reader's view when the profile is visible to them. */
@@ -165,11 +203,15 @@ export async function portfolio(scope: Scope, student: string): Promise<Portfoli
   return [...chosen.filter(e => e.included), ...contributions];
 }
 
-export function setPortfolioItem(scope: Scope, raw: unknown) {
-  const input = z.object({ source: z.enum(["certificate", "milestone", "result", "participation"]), id: z.uuid(), include: z.boolean() }).parse(raw);
+export async function setPortfolioItem(scope: Scope, raw: unknown) {
+  const input = z.object({ source: z.enum(["certificate", "milestone", "result", "participation", "club"]), id: z.uuid(), include: z.boolean() }).parse(raw);
   if (scope.role !== "student") throw unavailable();
   return transaction(async client => {
-    const eligible = (await portfolioCandidates(scope)).some(e => e.source === input.source && e.source_id === input.id);
+    const { rowCount } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL FOR SHARE",
+      [scope.institution, scope.account]);
+    if (!rowCount) throw unavailable();
+    const candidates = input.source === "club" ? await clubAchievementCandidates(scope) : await portfolioCandidates(scope);
+    const eligible = candidates.some(e => e.source === input.source && e.source_id === input.id);
     if (!eligible) throw new WorkflowError("Only your own verified records can be added.");
     if (input.include) await client.query("INSERT INTO portfolio_item (institution_id,student_id,source,source_id) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING",
       [scope.institution, scope.account, input.source, input.id]);
