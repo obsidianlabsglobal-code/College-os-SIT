@@ -1753,3 +1753,11 @@ Request to integration: merge claude/aura-catalog-b-isn9ws at its head and run t
 - Where project-thread and integration had both fixed the same six browser tests, the builder's versions were taken (they match its relabelled renewal reminder field).
 - Forms now keep what someone typed when the server refuses it (shared form component), closing the usability gap recorded in the previous entry.
 - Matrix (484 rows): 276 functionally tested, 159 partial, 30 missing, 5 implemented but unverified, 1 tested claim without linked evidence (TR-011), 13 blocked. No row moved: these commits fix tests and form behaviour, not rows.
+
+### 2026-11-30 cc (helper sl): student-life rows
+Claimed by cc (helper sl): SL-007 (office directory with service channels)
+Claimed by cc (helper sl): SL-013 (skills and verified club achievements in the portfolio)
+Claimed by cc (helper sl): SL-014 (students request a mentor; the office or the mentor decides)
+Claimed by cc (helper sl): SL-016 (student representatives recorded by the office with a reason)
+Claimed by cc (helper sl): SL-017 (campus-wide and club discussions; students report posts for moderation)
+Claimed by cc (helper sl): SL-004 (academic societies discovery on the existing academic club category)
