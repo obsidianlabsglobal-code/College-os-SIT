@@ -297,16 +297,9 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
         </details>}
         {proposals.length>0 && <section aria-label="Time change proposals"><h3>Time change proposals</h3><ul className="items">{proposals.map(p=><li key={p.id}>
           <strong>{p.status==="pending" ? "Awaiting office review" : p.status==="approved" ? "Approved" : "Declined"}</strong>
-          <p>{p.start.replace("T"," ")} – {p.end.replace("T"," ")} · {timezone}</p><p>{p.reason}</p>
-          {current.role==="admin" && p.status==="pending" && <ActionForm action={timetableAction} context={current} operation="move" label="Approve time change" confirmationTitle="Review time change" confirmation="Publish this proposed time after checking current conflicts and teaching assignments?">
-            <input type="hidden" name="session" value={detail.row.id} /><input type="hidden" name="revision" value={p.session_revision} />
-            <input type="hidden" name="proposal" value={p.id} /><input type="hidden" name="start" value={p.start} /><input type="hidden" name="end" value={p.end} />
-            <label>Decision reason<input name="reason" maxLength={500} required /></label>
-          </ActionForm>}
+          {p.start && p.end && <p>{p.start.replace("T"," ")} – {p.end.replace("T"," ")} · {timezone}</p>}<p>{p.reason}</p>
           {p.decision_reason && <p>Office decision · {p.decision_reason}</p>}
-          {current.role==="admin" && p.status==="pending" && <ActionForm action={timetableAction} context={current} operation="reject-time" label="Decline proposal" secondary>
-            <input type="hidden" name="proposal" value={p.id} /><label>Reason for declining<input name="reason" maxLength={500} required /></label>
-          </ActionForm>}
+          {current.role==="admin" && p.status==="pending" && <p className="meta">The office decides this in Class-change requests on this page.</p>}
         </li>)}</ul></section>}
         {current.role==="admin" && (detail.row.state==="draft" || (detail.row.state==="published" && detail.row.start>new Date())) &&
           (detail.row.state==="draft" ? ["publish"] as const : ["move","cancel"] as const).map(operation=><details key={operation} open={operation==="publish"}>

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { savePlanningTarget } from "../../lib/attendance-planning";
-import { proposeClassChange, rejectClassProposal } from "../../lib/class-proposals";
+import { proposeClassChange } from "../../lib/class-proposals";
 import { changeClass } from "../../lib/academic-day";
 import { changeBatch } from "../../lib/lab-batches";
 import { decideCorrection, requestCorrection } from "../../lib/corrections";
@@ -45,11 +45,6 @@ export async function timetableAction(_state:ActionState, form:FormData):Promise
       revalidatePath("/timetable");
       revalidatePath("/courses/[id]","page");
       return {message:operation === "batch-create" ? "Batch added." : "Student placed."};
-    }
-    if (operation === "reject-time") {
-      await rejectClassProposal(current,{id:form.get("proposal"),reason:form.get("reason")});
-      revalidatePath("/timetable");
-      return {message:"Time proposal declined. The class time is unchanged."};
     }
     if (operation === "propose-time") {
       await proposeClassChange(current,{session:form.get("session"),revision:Number(form.get("revision")),start:form.get("start"),end:form.get("end"),reason:form.get("reason")});

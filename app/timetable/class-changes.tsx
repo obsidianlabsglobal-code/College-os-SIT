@@ -29,7 +29,7 @@ export function ClassChanges({ requests, current, timezone }: { requests: ClassC
   return <section id="class-changes" className="panel stack" tabIndex={-1} aria-labelledby="class-changes-title">
     <h2 id="class-changes-title">Class-change requests</h2>
     <p className="meta">{office ? "Teachers ask for a class to move to another time or another approved room. Approving makes the change after the usual clash, booking and seat checks; declining leaves the class as it is."
-      : "Requests you sent from the scheduling assistant. Your class stays where it is until the office approves."}</p>
+      : "Requests you sent from a class page or the scheduling assistant. Your class stays where it is until the office approves."}</p>
     {requests.length ? <>
       <ul className="items only-phone">{requests.map(r => <li key={r.id} className="stack">
         <div className="row spread"><strong>{r.course} · {r.section}</strong><span className={r.state === "pending" ? "tag tag-attention" : "tag"}>{status[r.state]}</span></div>
