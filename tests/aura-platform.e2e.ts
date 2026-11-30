@@ -133,6 +133,8 @@ test("a student asks the knowledge assistant about an enrollment letter and sees
   await expect(page.getByText(/No embedding model is approved/)).toBeVisible();
   await noOverflow(page);
   } finally {
+    // Ask AURA stores the policy versions it quoted (AI-019); those citations go before the test policy does.
+    await owner.query("DELETE FROM aura_ask_citation WHERE institution_id=$1 AND policy_id=$2", [f.institution, policy]);
     await owner.query("DELETE FROM policy_version WHERE institution_id=$1 AND policy_id=$2", [f.institution, policy]);
     await owner.query("DELETE FROM policy WHERE institution_id=$1 AND id=$2", [f.institution, policy]);
     await owner.end();
