@@ -15,6 +15,7 @@ import { busDelayReview } from "../../lib/bus-delay-decisions";
 import { departmentDrafts } from "../../lib/timetable-planning";
 import { planningOptions } from "../../lib/attendance-planning";
 import { AttendanceForecast } from "./forecast";
+import { classProposals } from "../../lib/class-proposals";
 import { timetableAction } from "./actions";
 import styles from "./timetable.module.css";
 import { ProgressRing } from "../experience/progress-ring";
@@ -50,6 +51,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
     classChangeRequests(current), teachingLimits(current)]);
   if (selectedID.success && !detail) notFound();
   const [alternatives,changes] = detail ? await Promise.all([campusChangeAlternatives(current,detail.row.id),upcomingRoomChanges(current,detail.row.id)]) : [[],[]];
+  const proposals = detail ? await classProposals(current,detail.row.id) : [];
   const query = workspaceQuery(current);
   const clashes = (d:{section_clash:boolean;teacher_clash:boolean;room_clash:boolean;booking_clash:boolean}) =>
     [d.section_clash && "section busy", d.teacher_clash && "teacher busy", d.room_clash && "room busy", d.booking_clash && "room booked"].filter(Boolean) as string[];
@@ -281,6 +283,28 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
             revision={detail.row.revision} learners={detail.learners} correction={detail.row.state==="conducted"} />}
         {current.role==="faculty" && detail.row.state==="published" && (detail.row.finish>new Date() || !detail.learners.length)
           && <p className="meta">{detail.row.finish>new Date() ? "Attendance opens after class ends." : "No active students are rostered for this class."}</p>}
+        {current.role==="faculty" && detail.row.state==="published" && detail.row.start>new Date() && !proposals.some(p=>p.status==="pending") && <details>
+          <summary>Propose a time change</summary>
+          <ActionForm action={timetableAction} context={current} operation="propose-time" label="Send time proposal">
+            <input type="hidden" name="session" value={detail.row.id} /><input type="hidden" name="revision" value={detail.row.revision} />
+            <label>Proposed start<input type="datetime-local" name="start" required /></label>
+            <label>Proposed end<input type="datetime-local" name="end" required /></label>
+            <label>Reason<input name="reason" maxLength={500} required /></label>
+          </ActionForm>
+        </details>}
+        {proposals.length>0 && <section aria-label="Time change proposals"><h3>Time change proposals</h3><ul className="items">{proposals.map(p=><li key={p.id}>
+          <strong>{p.status==="pending" ? "Awaiting office review" : p.status==="approved" ? "Approved" : "Declined"}</strong>
+          <p>{p.start.replace("T"," ")} – {p.end.replace("T"," ")} · {timezone}</p><p>{p.reason}</p>
+          {current.role==="admin" && p.status==="pending" && <ActionForm action={timetableAction} context={current} operation="move" label="Approve time change" confirmationTitle="Review time change" confirmation="Publish this proposed time after checking current conflicts and teaching assignments?">
+            <input type="hidden" name="session" value={detail.row.id} /><input type="hidden" name="revision" value={p.session_revision} />
+            <input type="hidden" name="proposal" value={p.id} /><input type="hidden" name="start" value={p.start} /><input type="hidden" name="end" value={p.end} />
+            <label>Decision reason<input name="reason" maxLength={500} required /></label>
+          </ActionForm>}
+          {p.decision_reason && <p>Office decision · {p.decision_reason}</p>}
+          {current.role==="admin" && p.status==="pending" && <ActionForm action={timetableAction} context={current} operation="reject-time" label="Decline proposal" secondary>
+            <input type="hidden" name="proposal" value={p.id} /><label>Reason for declining<input name="reason" maxLength={500} required /></label>
+          </ActionForm>}
+        </li>)}</ul></section>}
         {current.role==="admin" && (detail.row.state==="draft" || (detail.row.state==="published" && detail.row.start>new Date())) &&
           (detail.row.state==="draft" ? ["publish"] as const : ["move","cancel"] as const).map(operation=><details key={operation} open={operation==="publish"}>
             <summary>{operation==="publish" ? "Publish weekly series" : operation==="move" ? "Move this class" : "Cancel this class"}</summary>

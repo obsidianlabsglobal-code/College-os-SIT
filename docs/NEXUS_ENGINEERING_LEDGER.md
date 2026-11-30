@@ -1865,3 +1865,8 @@ Claimed by cc (helper hd): AGHD-003 (deterministic alternative slots for clashin
 ## Dot transport defensive corrections
 
 - Claimed by dot/sec-transport: defensive-only TR-008/TR-010 (rider timeline and short-lived phone fallback), TR-025 (SOS incident audit), TO-005 (location retention), 460–469 reserved. Prior feature-lane ownership is unchanged. No external services or institutional records.
+
+Claimed by codex: FC-004 (faculty class-time proposals with office review through the existing atomic class move).
+- Rechecked audit d0c81e0 and Claude/Dot ownership. Earlier timetable display work exists; the proposal path was explicitly skipped. Other faculty partials owned by cc/aura remain with their owners. FC-029 stays partial pending an approved model. Unpublished proposal migration is 440 in the revised allocation.
+
+- FC-004 moved to Functionally tested (local) on source `ccbd6a3`, audit `d0c81e0`, migration **440**. Current teachers propose; office approval atomically updates the existing class and proposal through `changeClass`; office can decline. Current tenant, active department, role and roster are rechecked. Fresh migrations twice, fictional seed, lint, typecheck, production build passed. PostgreSQL summary 533 passed; production Chromium 190 passed/16 configured skips; dev-only synthetic transport 2 passed; fixture tutor 1 passed. Fresh screenshots at 390 px and 1366 × 768 and negative/rollback evidence are in `docs/evidence/faculty-proposals-20261130/README.md`. Stale pending proposals need office decline before replacement. Other faculty rows already claimed by Claude/Dot or requiring approved external models remain partial. Previous 320 and prior-baseline results were superseded before publication.
