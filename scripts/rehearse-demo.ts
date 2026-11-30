@@ -46,10 +46,11 @@ try {
     await command(["--import", "tsx", "lib/transport/seed-demo.ts"], env);
     const output = resolve(`test-results/demo-proof-${runID}-${width}`);
     await mkdir(output, { recursive: true });
+    env.PLAYWRIGHT_JSON_OUTPUT_FILE = resolve(output, "browser.json");
     const log = await open(resolve(output, "worker.log"), "w");
     const worker = spawn(process.execPath, ["--import", "tsx", "scripts/worker.ts"], { env, stdio: ["ignore", log.fd, log.fd] });
     try {
-      await command(["node_modules/@playwright/test/cli.js", "test", "--config", "playwright.demo.config.ts", "--output", resolve(output, "browser")], env);
+      await command(["node_modules/@playwright/test/cli.js", "test", "--config", "playwright.demo.config.ts", "--reporter", "line,json", "--output", resolve(output, "browser")], env);
     } finally {
       const exited = new Promise<void>(done => worker.once("exit", () => done()));
       worker.kill("SIGTERM");
