@@ -1944,3 +1944,8 @@ Not claimed, Dot's transport lane: SL-006, LE-016 (claimed by dot), AGST-013.
 - Class-change queues (decision left to cc and the coordinator): AGFT-007's class_change_request kept as the single office queue (wider office flow: time and room moves, refusal tests, three-size browser test); FC-004 teacher proposals now create entries in it; db/600 copies every class_change_proposal row unchanged and revokes the app's INSERT and UPDATE on the old table (kept, not dropped; db/331 and db/440 unchanged). Gap: the office's "Record decision" has no confirmation step, which FC-004's approve button had.
 - First-browser-run fixes: adoption owner confirmation and cultural production request and decision now show their confirmation on the page after the form leaves (DoneNotice, ?done=); ambiguous lookups in learning-revise, notification-delivery and cultural-productions; equipment-requests, sport-specialization and finance wait for a save before reloading.
 - Matrix (484 rows): 309 functionally tested, 129 partial, 28 missing (Dot's claimed transport rows), 5 implemented but unverified, 13 blocked.
+
+### 2026-11-30 claude (rows-sp-cr): open SP and CR rows
+Branch claude/project-thread-to5ai5 from audit 7f693ef; migrations 610–619 only. Dot (dot/sports) and Codex (codex/careers-learning, codex/mentors-research) have no unmerged commits for these rows.
+Claimed by claude (rows-sp-cr): SP-001, SP-002, SP-008, SP-009, SP-012, SP-013, SP-014, SP-015, SP-017, SP-018, SP-021, SP-022, SP-024
+Claimed by claude (rows-sp-cr): CR-003, CR-004, CR-007, CR-008, CR-009, CR-010, CR-011, CR-012, CR-013, CR-014, CR-015, CR-020, CR-028, CR-029, CR-030, CR-033
