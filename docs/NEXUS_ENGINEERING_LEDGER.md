@@ -1861,3 +1861,17 @@ Claimed by cc (helper hd): AGHD-003 (deterministic alternative slots for clashin
 - Integration fix: club achievements (SL-013) now take part in the saved portfolio order (AGST-015); before, an included club achievement made every reorder fail.
 - First run had one failure (class-change test matched a hidden phone/laptop duplicate); fixed and the full rerun above is clean.
 - Matrix (484 rows): 290 functionally tested, 148 partial, 28 missing (Dot's claimed transport rows), 5 implemented but unverified, 13 blocked; no tested claim without linked evidence.
+
+### 2026-11-30 claude (rows-pl-id): personal learning and identity rows
+Branch claude/rows-pl-id from audit e948d8e; migrations 580–589 only.
+Claimed by claude (rows-pl-id): PL-003 (negation check on key points; teacher reads answers to inspect reasoning gaps)
+Claimed by claude (rows-pl-id): PL-004 (study plan downloadable as a calendar file)
+Claimed by claude (rows-pl-id): PL-007 (edit and remove a card, rename a deck)
+Claimed by claude (rows-pl-id): PL-008 (evidence: attempt and review explanations already built)
+Claimed by claude (rows-pl-id): PL-014 (evidence: private reflections, selected entries shared with the current mentor)
+Claimed by claude (rows-pl-id): ID-011 (college logo and locale set by the office)
+Claimed by claude (rows-pl-id): ID-012 (source of each import recorded; office reconciles an outside system's list against NEXUS records)
+Claimed by claude (rows-pl-id): ID-013 (adoption decisions per area with an owner; staff training sessions and attendance)
+Claimed by claude (rows-pl-id): ID-014 (evidence: run the route and stop anchor browser test in the recorded run)
+Claimed by claude (rows-pl-id): ID-015 (44 px touch targets and visible keyboard focus checked in the layout sweep)
+Not taken: PL-001, PL-002 (need an approved AI model); PL-005, PL-010, PL-016 (each needs the prior prototype evaluated, and the prototype answered 401, see docs/EXPERIENCE_2_REFERENCE.md); PL-006 (Codex, correction pending on codex/personal-learning-v1); ID-007 (blocked); ID-010 (backups need a hosted deployment); ID-016 (APK needs signing keys and an Android build; WebKit is not available here).
