@@ -22,6 +22,7 @@ const ids = { mechSection: randomUUID(), mechOffering: randomUUID() };
 const rejects = (run: () => Promise<unknown>, pattern?: RegExp) =>
   assert.rejects(async () => run(), (e: unknown) => (e instanceof WorkflowError || (e as Error).name === "ZodError") && (!pattern || pattern.test((e as Error).message)));
 const header = "name,email,phone,department,teaches,mentor_of";
+const source = { system: "Fictional college register", authorizedBy: "Fictional Principal" };
 // A fresh fictional client address per scenario: the auth library's per-address counters persist in the database.
 let ip = "";
 const newAddress = () => { ip = `198.18.${Math.floor(Math.random() * 250) + 1}.${Math.floor(Math.random() * 250) + 1}`; };
@@ -73,9 +74,9 @@ test("the office previews a teacher sheet with per-row errors and writes nothing
     `Mech Teacher ${tag},${mail("mech")},,Mechanical Engineering,Engineering Mechanics / Mech only ${tag},`,
     `Lost ${tag},${mail("lost")},12,Electronics and Communication Engineering,Basket Weaving / Section Z,Section Z`,
   ].join("\n");
-  await rejects(() => previewTeacherImport(as.get("faculty")!, bad));
-  await rejects(() => previewTeacherImport(admin, "email,name\nx,y"), /first line/);
-  const preview = await previewTeacherImport(admin, bad);
+  await rejects(() => previewTeacherImport(as.get("faculty")!, bad, source));
+  await rejects(() => previewTeacherImport(admin, "email,name\nx,y", source), /first line/);
+  const preview = await previewTeacherImport(admin, bad, source);
   const errors = Object.fromEntries(preview.rows.map(r => [r.line, r.errors.join(" ")]));
   assert.equal(errors[2], "");
   assert.match(errors[3], /Same email as line 2/);
@@ -88,7 +89,7 @@ test("the office previews a teacher sheet with per-row errors and writes nothing
   await rejects(() => teacherImport({ ...as.get("tenant")!, role: "admin" }, preview.id), /unavailable/);
 
   const clean = await previewTeacherImport(admin, [header,
-    `Fictional Teacher ${tag},${mail("t1")},+91 98450 00001,Electronics and Communication Engineering,Introduction to Programming / Section B,Section B`].join("\r\n"));
+    `Fictional Teacher ${tag},${mail("t1")},+91 98450 00001,Electronics and Communication Engineering,Introduction to Programming / Section B,Section B`].join("\r\n"), source);
   await rejects(() => applyTeacherImport(as.get("hod")!, clean.id));
   assert.equal(await applyTeacherImport(admin, clean.id), 1);
   await rejects(() => applyTeacherImport(admin, clean.id), /already applied/);
@@ -98,7 +99,7 @@ test("the office previews a teacher sheet with per-row errors and writes nothing
       EXISTS (SELECT 1 FROM section_mentor s WHERE s.institution_id=$1 AND s.account_id=u.id AND s.section_id=$4) AS mentor
     FROM "user" u WHERE u.email=$2`, [i, mail("t1"), fixtures.otherOffering, fixtures.otherSection]);
   assert.deepEqual([teacher.member, teacher.teaches, teacher.mentor], [true, true, true]);
-  const again = await previewTeacherImport(admin, [header, `Fictional Teacher ${tag},${mail("t1")},,Electronics and Communication Engineering,,`].join("\n"));
+  const again = await previewTeacherImport(admin, [header, `Fictional Teacher ${tag},${mail("t1")},,Electronics and Communication Engineering,,`].join("\n"), source);
   assert.match(again.rows[0].errors.join(" "), /already a current teacher/);
 });
 
@@ -191,15 +192,15 @@ test("the office imports students as pending requests or admits them, with the s
   const admin = as.get("admin")!;
   const teacher = { institution: i, account: (await owner.query('SELECT id FROM "user" WHERE email=$1', [mail("t1")])).rows[0].id as string, role: "faculty" as const };
   const sheet = (...rows: string[]) => ["name,email,usn,semester,section,phone", ...rows].join("\n");
-  await rejects(() => previewStudentImport(as.get("faculty")!, sheet(`A,${mail("x")},4SI${tag}90,3,Section B,`), "pending"));
-  await rejects(() => previewStudentImport(admin, sheet(`A,${mail("x")},4SI${tag}90,3,Section B,`), "maybe"));
+  await rejects(() => previewStudentImport(as.get("faculty")!, sheet(`A,${mail("x")},4SI${tag}90,3,Section B,`), "pending", source));
+  await rejects(() => previewStudentImport(admin, sheet(`A,${mail("x")},4SI${tag}90,3,Section B,`), "maybe", source));
   const bad = await previewStudentImport(admin, sheet(
     `Good One ${tag},${mail("imp1")},4si${tag}91,3,Section B,+91 98450 11111`,
     `Same Usn ${tag},${mail("imp2")},4SI${tag}91,3,Section B,`,
     `Taken Usn ${tag},${mail("imp3")},4SI${tag}01,3,Section B,`,
     `Mech Only ${tag},${mail("imp4")},4SI${tag}94,3,Mech only ${tag},`,
     `Existing ${tag},${demoEmail("student")},4SI${tag}95,3,Section A,`,
-    `Odd Term ${tag},${mail("imp6")},4SI${tag}96,12,Section B,`), "pending");
+    `Odd Term ${tag},${mail("imp6")},4SI${tag}96,12,Section B,`), "pending", source);
   const errors = Object.fromEntries(bad.rows.map(r => [r.line, r.errors.join(" ")]));
   assert.equal(errors[2], "");
   assert.match(errors[3], /Same USN as line 2/);
@@ -210,10 +211,10 @@ test("the office imports students as pending requests or admits them, with the s
   await rejects(() => applyStudentImport(admin, bad.id), /no longer pass/);
   assert.equal((await owner.query('SELECT 1 FROM "user" WHERE email=$1', [mail("imp1")])).rowCount, 0, "a preview writes no account");
 
-  const pending = await previewStudentImport(admin, sheet(`Good One ${tag},${mail("imp1")},4SI${tag}91,3,Section B,`), "pending");
+  const pending = await previewStudentImport(admin, sheet(`Good One ${tag},${mail("imp1")},4SI${tag}91,3,Section B,`), "pending", source);
   assert.equal(await applyStudentImport(admin, pending.id), 1);
   assert.ok((await sectionRequests(teacher)).some(r => r.usn === `4SI${tag}91`.toUpperCase() && r.state === "pending"), "pending rows go to the section's teachers");
-  const admitted = await previewStudentImport(admin, sheet(`Admitted ${tag},${mail("imp7")},4SI${tag}97,3,Section B,`), "approved");
+  const admitted = await previewStudentImport(admin, sheet(`Admitted ${tag},${mail("imp7")},4SI${tag}97,3,Section B,`), "approved", source);
   assert.equal(await applyStudentImport(admin, admitted.id), 1);
   const { rows: [access] } = await owner.query(`SELECT EXISTS (SELECT 1 FROM membership m JOIN "user" u ON u.id=m.account_id WHERE m.institution_id=$1 AND u.email=$2
       AND m.role='student' AND m.ended_at IS NULL) AS member`, [i, mail("imp7")]);

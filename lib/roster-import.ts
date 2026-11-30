@@ -11,8 +11,19 @@ import type { Scope } from "./scope";
 //   teaches   = "Course name / Section name; Course name / Section name"
 //   mentor_of = "Section name; Section name"
 export const TEACHER_COLUMNS = ["name", "email", "phone", "department", "teaches", "mentor_of"] as const;
-const MAX_ROWS = 400;
+export const MAX_ROWS = 400;
+export const MAX_CSV_CHARS = 400_000;
 const unavailable = () => new WorkflowError("This action is unavailable.");
+
+// ID-012: every list the office brings in names the outside system it came from and who in the college authorized it.
+export type SourceAuthority = { system: string; authorizedBy: string };
+const sourceText = z.string().transform(s => s.trim().replace(/\s+/g, " ")).pipe(z.string().min(2).max(120));
+const sourceSchema = z.object({ system: sourceText, authorizedBy: sourceText });
+export function sourceAuthority(value: unknown): SourceAuthority {
+  const parsed = sourceSchema.safeParse(value);
+  if (!parsed.success) throw new WorkflowError("Say which outside system the list came from and who in the college authorized it (2–120 characters each).");
+  return parsed.data;
+}
 
 /** RFC 4180-style CSV: quoted fields, doubled quotes, CRLF or LF line ends. */
 export function parseCsv(text: string) {
@@ -87,9 +98,10 @@ async function check(client: PoolClient | typeof db, scope: Scope, rows: Teacher
 }
 
 /** Office preview: parse and check; stores the checked rows and returns the import id. Writes nothing else. */
-export async function previewTeacherImport(scope: Scope, csv: unknown) {
-  const text = z.string().max(400_000).parse(csv);
+export async function previewTeacherImport(scope: Scope, csv: unknown, source: unknown) {
+  const text = z.string().max(MAX_CSV_CHARS).parse(csv);
   await requireAdmin(db, scope);
+  const authority = sourceAuthority(source);
   const table = parseCsv(text.replace(/^﻿/, ""));
   const header = (table.shift() ?? []).map(h => h.trim().toLowerCase());
   if (TEACHER_COLUMNS.some((c, i) => header[i] !== c)) throw new WorkflowError(`The first line must be: ${TEACHER_COLUMNS.join(",")}`);
@@ -105,16 +117,17 @@ export async function previewTeacherImport(scope: Scope, csv: unknown) {
   const malformed = new Map(rows.map(r => [r.line, [...r.errors]]));
   await check(db, scope, rows);
   for (const r of rows) r.errors.unshift(...(malformed.get(r.line) ?? []));
-  const { rows: [saved] } = await db.query<{ id: string }>("INSERT INTO roster_import (institution_id,kind,rows,created_by) VALUES ($1,'teachers',$2,$3) RETURNING id",
-    [scope.institution, JSON.stringify(rows), scope.account]);
+  const { rows: [saved] } = await db.query<{ id: string }>(`INSERT INTO roster_import (institution_id,kind,rows,created_by,source_system,authorized_by)
+    VALUES ($1,'teachers',$2,$3,$4,$5) RETURNING id`, [scope.institution, JSON.stringify(rows), scope.account, authority.system, authority.authorizedBy]);
   return { id: saved.id, rows };
 }
 
 export async function teacherImport(scope: Scope, id: unknown) {
   const importId = z.uuid().parse(id);
   await requireAdmin(db, scope);
-  return (await db.query<{ id: string; state: string; rows: TeacherRow[]; created_at: Date }>(
-    "SELECT id,state,rows,created_at FROM roster_import WHERE institution_id=$1 AND id=$2 AND kind='teachers'", [scope.institution, importId])).rows[0] ?? null;
+  return (await db.query<{ id: string; state: string; rows: TeacherRow[]; created_at: Date; source_system: string | null; authorized_by: string | null }>(
+    "SELECT id,state,rows,created_at,source_system,authorized_by FROM roster_import WHERE institution_id=$1 AND id=$2 AND kind='teachers'",
+    [scope.institution, importId])).rows[0] ?? null;
 }
 
 /** Office confirms: re-check the previewed rows and write them all, or nothing. */
@@ -188,10 +201,11 @@ async function checkStudents(client: PoolClient | typeof db, scope: Scope, rows:
   return rows;
 }
 
-export async function previewStudentImport(scope: Scope, csv: unknown, mode: unknown) {
-  const text = z.string().max(400_000).parse(csv);
+export async function previewStudentImport(scope: Scope, csv: unknown, mode: unknown, source: unknown) {
+  const text = z.string().max(MAX_CSV_CHARS).parse(csv);
   const chosen = z.enum(["pending", "approved"]).parse(mode);
   await requireAdmin(db, scope);
+  const authority = sourceAuthority(source);
   const table = parseCsv(text.replace(/^﻿/, ""));
   const header = (table.shift() ?? []).map(h => h.trim().toLowerCase());
   if (STUDENT_COLUMNS.some((c, i) => header[i] !== c)) throw new WorkflowError(`The first line must be: ${STUDENT_COLUMNS.join(",")}`);
@@ -202,16 +216,17 @@ export async function previewStudentImport(scope: Scope, csv: unknown, mode: unk
     return { line: index + 2, name, email: email.toLowerCase(), usn: usn.toUpperCase(), semester: Number(semester), section, phone: phone || null, errors: [] };
   });
   await checkStudents(db, scope, rows);
-  const { rows: [saved] } = await db.query<{ id: string }>("INSERT INTO roster_import (institution_id,kind,mode,rows,created_by) VALUES ($1,'students',$2,$3,$4) RETURNING id",
-    [scope.institution, chosen, JSON.stringify(rows), scope.account]);
+  const { rows: [saved] } = await db.query<{ id: string }>(`INSERT INTO roster_import (institution_id,kind,mode,rows,created_by,source_system,authorized_by)
+    VALUES ($1,'students',$2,$3,$4,$5,$6) RETURNING id`, [scope.institution, chosen, JSON.stringify(rows), scope.account, authority.system, authority.authorizedBy]);
   return { id: saved.id, rows };
 }
 
 export async function studentImport(scope: Scope, id: unknown) {
   const importId = z.uuid().parse(id);
   await requireAdmin(db, scope);
-  return (await db.query<{ id: string; state: string; mode: "pending" | "approved"; rows: StudentRow[] }>(
-    "SELECT id,state,mode,rows FROM roster_import WHERE institution_id=$1 AND id=$2 AND kind='students'", [scope.institution, importId])).rows[0] ?? null;
+  return (await db.query<{ id: string; state: string; mode: "pending" | "approved"; rows: StudentRow[]; source_system: string | null; authorized_by: string | null }>(
+    "SELECT id,state,mode,rows,source_system,authorized_by FROM roster_import WHERE institution_id=$1 AND id=$2 AND kind='students'",
+    [scope.institution, importId])).rows[0] ?? null;
 }
 
 export function applyStudentImport(scope: Scope, id: unknown) {
