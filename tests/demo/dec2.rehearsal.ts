@@ -21,6 +21,7 @@ const tomorrowEvening = `${new Intl.DateTimeFormat("sv-SE", { dateStyle: "short"
 test.describe.serial("Dec 2 fictional campus day", () => {
   let page: Page;
   let browser: Browser;
+  let privateFileURL: string;
   test.beforeAll(async ({ browser: activeBrowser }) => { browser = activeBrowser; page = await browser.newPage({ baseURL: demoBaseURL, viewport: { width: Number(process.env.NEXUS_DEMO_WIDTH ?? 390), height: process.env.NEXUS_DEMO_WIDTH === "1366" ? 768 : 844 } });
     await page.setExtraHTTPHeaders({ "x-forwarded-for": process.env.NEXUS_DEMO_WIDTH === "1366" ? "198.19.240.12" : "198.19.240.11" });
   });
@@ -139,11 +140,18 @@ test.describe.serial("Dec 2 fictional campus day", () => {
     // 2. Submit work
     await page.getByRole("region", { name: "My assignments", exact: true }).getByRole("link", { name: "Lab 3 · Signals and sampling", exact: true }).click();
     await page.getByLabel("Response").fill("Sampling below the Nyquist rate folds high frequencies onto low ones.");
+    await page.getByLabel("File (PDF or TXT, 4 MiB)").setInputFiles({ name: "fictional-sampling.txt", mimeType: "text/plain", buffer: Buffer.from("Fictional sampling notes for the Dec 2 rehearsal.\n") });
     await page.getByRole("button", { name: "Submit assignment" }).click();
     await expect(page.getByRole("heading", { name: "Submitted" })).toBeVisible();
     await page.reload();
     await expect(page.getByRole("heading", { name: "Submitted" })).toBeVisible();
     await expect(page.getByText("Sampling below the Nyquist rate folds high frequencies onto low ones.", { exact: true })).toBeVisible();
+    privateFileURL = (await page.getByRole("link", { name: "fictional-sampling.txt", exact: true }).getAttribute("href"))!;
+    const download = await page.request.get(privateFileURL);
+    expect(download.status()).toBe(200);
+    expect(download.headers()["cache-control"]).toBe("private, no-store");
+    expect(download.headers()["content-disposition"]).toMatch(/^attachment;/);
+    expect(await download.text()).toBe("Fictional sampling notes for the Dec 2 rehearsal.\n");
 
 
   });
@@ -384,6 +392,9 @@ test.describe.serial("Dec 2 fictional campus day", () => {
   test("14. Isolation", async () => {
     // 14. Isolation
     await signIn(page, "tenant");
+    const privateDownload = await page.request.get(privateFileURL.replace(`institution=${f.institution}`, `institution=${f.otherInstitution}`));
+    expect(privateDownload.status()).toBe(404);
+    expect(await privateDownload.text()).not.toContain("Fictional sampling notes");
     const foreign = await page.goto(`/assignments/d0000000-0000-4000-8000-000000000020?institution=${f.otherInstitution}&role=student`);
     expect(foreign?.status()).toBe(404);
     await expect(page.getByText("Lab 3 · Signals and sampling", { exact: true })).toHaveCount(0);
