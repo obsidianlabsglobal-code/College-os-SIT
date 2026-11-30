@@ -1,0 +1,10 @@
+{
+  "observed_on": "2026-11-30",
+  "database": "nexus_demo_proof_1796062586417_390",
+  "runtime_worker_role": "nexus_worker",
+  "sport_selected_notify": { "status": "queued", "attempt": 3, "last_error": "db_42501" },
+  "select_privileges": { "audit_event": true, "sport_team": false, "team_player": false },
+  "query": "SELECT has_table_privilege(current_user, $1, 'SELECT') AS can_select",
+  "parameter_values": ["audit_event", "sport_team", "team_player"],
+  "records": "fictional only"
+}

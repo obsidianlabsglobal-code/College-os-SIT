@@ -1,0 +1,76 @@
+[WebServer] (node:8547) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+[WebServer] (node:8559) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+
+Running 5 tests using 1 worker
+
+(node:8692) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/5] tests/demo/dec2.rehearsal.ts:312:3 › Dec 2 fictional campus day › 9. Office queue
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[2/5] tests/demo/dec2.rehearsal.ts:327:3 › Dec 2 fictional campus day › 10. Certificate and public verification
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[3/5] tests/demo/dec2.rehearsal.ts:354:3 › Dec 2 fictional campus day › 11. Placement outcome
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[4/5] tests/demo/dec2.rehearsal.ts:370:3 › Dec 2 fictional campus day › 12. Lab booking approval
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+  1) tests/demo/dec2.rehearsal.ts:370:3 › Dec 2 fictional campus day › 12. Lab booking approval ────
+
+    Error: expect(locator).toHaveText(expected) failed
+
+    Locator:  getByRole('article', { name: 'ECE Lab 2 · Robot build' }).locator('.tag')
+    Expected: "Approved"
+    Received: "Requested"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveText" getByRole('article', { name: 'ECE Lab 2 · Robot build' }).locator('.tag') with timeout 5000ms
+      - waiting for getByRole('article', { name: 'ECE Lab 2 · Robot build' }).locator('.tag')
+        13 × locator resolved to <span class="tag tag-attention">Requested</span>
+           - unexpected value "Requested"
+
+
+      374 |     await request.getByLabel("Reason").fill("Lab assistant on duty");
+      375 |     await request.getByRole("button", { name: "Record decision" }).click();
+    > 376 |     await expect(request.locator(".tag")).toHaveText("Approved");
+          |                                           ^
+      377 |
+      378 |
+      379 |   });
+        at /workspace/demo-proof/tests/demo/dec2.rehearsal.ts:376:43
+
+    Error Context: ../../dev/shm/nexus-demo-later-exploration/dec2.rehearsal.ts-Dec-2-fi-2ba41-day-12-Lab-booking-approval/error-context.md
+
+    Error Context: ../../dev/shm/nexus-demo-later-exploration/dec2.rehearsal.ts-Dec-2-fi-2ba41-day-12-Lab-booking-approval/error-context.md
+
+
+[5/5] tests/demo/dec2.rehearsal.ts:382:3 › Dec 2 fictional campus day › 13. Principal
+  1 failed
+    tests/demo/dec2.rehearsal.ts:370:3 › Dec 2 fictional campus day › 12. Lab booking approval ─────
+  1 did not run
+  3 passed (1.9m)

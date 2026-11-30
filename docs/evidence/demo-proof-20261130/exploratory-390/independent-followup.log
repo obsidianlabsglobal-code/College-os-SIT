@@ -1,0 +1,420 @@
+[WebServer] (node:9944) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+[WebServer] (node:9956) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+
+Running 2 tests using 1 worker
+
+(node:10053) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+[1/2] tests/demo/dec2.rehearsal.ts:388:3 › Dec 2 fictional campus day › 13. Principal
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[2/2] tests/demo/endorsement.local.rehearsal.ts:3:1 › supervisor recovers documented lab booking before office approval
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] ⨯ Error: The destination stream errored while writing data.
+[WebServer]     at ignore-listed frames {
+[WebServer]   digest: '948669908'
+[WebServer] }
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+[WebServer] [browser] A tree hydrated but some attributes of the server rendered HTML didn't match the client properties. This won't be patched up. This can happen if a SSR-ed Client Component used:
+[WebServer] 
+[WebServer] - A server/client branch `if (typeof window !== 'undefined')`.
+[WebServer] - Variable input such as `Date.now()` or `Math.random()` which changes each time it's called.
+[WebServer] - Date formatting in a user's locale which doesn't match the server.
+[WebServer] - External changing data without sending a snapshot of it along with the HTML.
+[WebServer] - Invalid HTML tag nesting.
+[WebServer] 
+[WebServer] It can also happen if the client has a browser extension installed which messes with the HTML before React loaded.
+[WebServer] 
+[WebServer] https://react.dev/link/hydration-mismatch
+[WebServer] 
+[WebServer]   ...
+[WebServer]     <InnerScrollHandler scrollRef={{scrollRef:null, ...}} renderTree={{...}}>
+[WebServer]       <ErrorBoundary errorComponent={undefined} errorStyles={undefined} errorScripts={undefined}>
+[WebServer]         <LoadingBoundary name="facilities/" loading={null}>
+[WebServer]           <HTTPAccessFallbackBoundary notFound={undefined} forbidden={undefined} unauthorized={undefined}>
+[WebServer]             <RedirectBoundary>
+[WebServer]               <RedirectErrorBoundary router={{...}}>
+[WebServer]                 <InnerLayoutRouter url={"/facilit..."} tree={[...]} params={{}} renderTree={{...}} segmentPath={[...]} ...>
+[WebServer]                   <SegmentViewNode type="page" pagePath="facilities...">
+[WebServer]                     <SegmentTrieNode>
+[WebServer]                     <Facilities>
+[WebServer]                       <Chrome>
+[WebServer]                         <div className="app-shell">
+[WebServer]                           <header className="app-top">
+[WebServer]                             <LinkComponent>
+[WebServer]                             <span>
+[WebServer]                             <GlobalSearch institution="10000000-0..." role="admin">
+[WebServer]                               <form method="get" action="/search" role="search" className="global-search">
+[WebServer]                                 <input
+[WebServer]                                   type="hidden"
+[WebServer]                                   name="institution"
+[WebServer]                                   value="10000000-0000-4000-8000-000000000001"
+[WebServer] -                                 style={{caret-color:"transparent"}}
+[WebServer]                                 >
+[WebServer]                                 <input
+[WebServer]                                   type="hidden"
+[WebServer]                                   name="role"
+[WebServer]                                   value="admin"
+[WebServer] -                                 style={{caret-color:"transparent"}}
+[WebServer]                                 >
+[WebServer]                                 <input
+[WebServer]                                   ref={{current:null}}
+[WebServer]                                   type="search"
+[WebServer]                                   name="q"
+[WebServer]                                   minLength={2}
+[WebServer]                                   maxLength={120}
+[WebServer]                                   required={true}
+[WebServer]                                   aria-label="Search College OS"
+[WebServer]                                   placeholder="Search  ( / )"
+[WebServer]                                   aria-keyshortcuts="/"
+[WebServer] -                                 style={{caret-color:"transparent"}}
+[WebServer]                                 >
+[WebServer]                             ...
+[WebServer]                           ...
+[WebServer]                             <dialog ref={{current:null}} aria-labelledby="palette-title" className="workspace-...">
+[WebServer]                               <div>
+[WebServer]                               <form role="search" onSubmit={function onSubmit}>
+[WebServer]                                 <label>
+[WebServer]                                   <input
+[WebServer]                                     type="search"
+[WebServer]                                     value=""
+[WebServer]                                     autoFocus={true}
+[WebServer]                                     autoComplete="off"
+[WebServer]                                     aria-controls="palette-results"
+[WebServer]                                     onChange={function onChange}
+[WebServer] -                                   style={{caret-color:"transparent"}}
+[WebServer]                                   >
+[WebServer]                               ...
+[WebServer]                           <main className="app-main" id="main" tabIndex={-1}>
+[WebServer]                             <InstallBanner>
+[WebServer]                             <header>
+[WebServer]                             <p>
+[WebServer]                             ...
+[WebServer]                               <details>
+[WebServer]                                 <summary>
+[WebServer]                                 <ActionForm action={function operationsAction} context={{...}} operation="lab-policy" ...>
+[WebServer]                                   <form ref={{current:null}} className="form" aria-busy={false} ...>
+[WebServer]                                     <input
+[WebServer]                                       type="hidden"
+[WebServer]                                       name="institution"
+[WebServer]                                       value="10000000-0000-4000-8000-000000000001"
+[WebServer] -                                     style={{caret-color:"transparent"}}
+[WebServer]                                     >
+[WebServer]                                     <input
+[WebServer]                                       type="hidden"
+[WebServer]                                       name="role"
+[WebServer]                                       value="admin"
+[WebServer] -                                     style={{caret-color:"transparent"}}
+[WebServer]                                     >
+[WebServer]                                     <input
+[WebServer]                                       type="hidden"
+[WebServer]                                       name="operation"
+[WebServer]                                       value="lab-policy"
+[WebServer] -                                     style={{caret-color:"transparent"}}
+[WebServer]                                     >
+[WebServer]                                     ...
+[WebServer]                             <section>
+[WebServer]                             <section className="panel stack" aria-labelledby="library-title">
+[WebServer]                               <h2>
+[WebServer]                               <form method="get" className="row">
+[WebServer]                                 <input
+[WebServer]                                   type="hidden"
+[WebServer]                                   name="institution"
+[WebServer]                                   value="10000000-0000-4000-8000-000000000001"
+[WebServer] -                                 style={{caret-color:"transparent"}}
+[WebServer]                                 >
+[WebServer]                                 <input
+[WebServer]                                   type="hidden"
+[WebServer]                                   name="role"
+[WebServer]                                   value="admin"
+[WebServer] -                                 style={{caret-color:"transparent"}}
+[WebServer]                                 >
+[WebServer]                                 <label>
+[WebServer]                                   <input
+[WebServer]                                     type="search"
+[WebServer]                                     name="q"
+[WebServer]                                     maxLength={120}
+[WebServer]                                     defaultValue=""
+[WebServer] -                                   style={{caret-color:"transparent"}}
+[WebServer]                                   >
+[WebServer]                                 ...
+[WebServer]                               <ul>
+[WebServer]                               <details>
+[WebServer]                                 <summary>
+[WebServer]                                 <ActionForm action={function operationsAction} context={{...}} operation="holding" ...>
+[WebServer]                                   <form ref={{current:null}} className="form" aria-busy={false} ...>
+[WebServer]                                     <input
+[WebServer]                                       type="hidden"
+[WebServer]                                       name="institution"
+[WebServer]                                       value="10000000-0000-4000-8000-000000000001"
+[WebServer] -                                     style={{caret-color:"transparent"}}
+[WebServer]                                     >
+[WebServer]                                     <input
+[WebServer]                                       type="hidden"
+[WebServer]                                       name="role"
+[WebServer]                                       value="admin"
+[WebServer] -                                     style={{caret-color:"transparent"}}
+[WebServer]                                     >
+[WebServer]                                     <input
+[WebServer]                                       type="hidden"
+[WebServer]                                       name="operation"
+[WebServer]                                       value="holding"
+[WebServer] -                                     style={{caret-color:"transparent"}}
+[WebServer]                                     >
+[WebServer]                                     <fieldset disabled={true} className="form-fields">
+[WebServer]                                       <label>
+[WebServer]                                         <input
+[WebServer]                                           name="title"
+[WebServer]                                           required={true}
+[WebServer]                                           maxLength={200}
+[WebServer] -                                         style={{caret-color:"transparent"}}
+[WebServer]                                         >
+[WebServer]                                       <label>
+[WebServer]                                         <input
+[WebServer]                                           name="author"
+[WebServer]                                           required={true}
+[WebServer]                                           maxLength={160}
+[WebServer] -                                         style={{caret-color:"transparent"}}
+[WebServer]                                         >
+[WebServer]                                       <label>
+[WebServer]                                         <input
+[WebServer]                                           type="number"
+[WebServer]                                           name="copies"
+[WebServer]                                           min={1}
+[WebServer]                                           max={500}
+[WebServer]                                           defaultValue={1}
+[WebServer]                                           required={true}
+[WebServer] -                                         style={{caret-color:"transparent"}}
+[WebServer]                                         >
+[WebServer]                                       ...
+[WebServer]                             <section className="panel stack" aria-labelledby="loans-title">
+[WebServer]                               <h2>
+[WebServer]                               <details>
+[WebServer]                                 <summary>
+[WebServer]                                 <ActionForm action={function operationsAction} context={{...}} operation="issue" ...>
+[WebServer]                                   <form ref={{current:null}} className="form" aria-busy={false} ...>
+[WebServer]                                     <input
+[WebServer]                                       type="hidden"
+[WebServer]                                       name="institution"
+[WebServer]                                       value="10000000-0000-4000-8000-000000000001"
+[WebServer] -                                     style={{caret-color:"transparent"}}
+[WebServer]                                     >
+[WebServer]                                     <input
+[WebServer]                                       type="hidden"
+[WebServer]                                       name="role"
+[WebServer]                                       value="admin"
+[WebServer] -                                     style={{caret-color:"transparent"}}
+[WebServer]                                     >
+[WebServer]                                     <input
+[WebServer]                                       type="hidden"
+[WebServer]                                       name="operation"
+[WebServer]                                       value="issue"
+[WebServer] -                                     style={{caret-color:"transparent"}}
+[WebServer]                                     >
+[WebServer]                                     <fieldset disabled={true} className="form-fields">
+[WebServer]                                       <label>
+[WebServer]                                       <label>
+[WebServer]                                       <label>
+[WebServer]                                         <input
+[WebServer]                                           type="date"
+[WebServer]                                           name="due"
+[WebServer]                                           required={true}
+[WebServer] -                                         style={{caret-color:"transparent"}}
+[WebServer]                                         >
+[WebServer]                                       ...
+[WebServer]                               ...
+[WebServer]                             <section className="panel stack" aria-labelledby="equipment-...">
+[WebServer]                               <h2>
+[WebServer]                               <ul>
+[WebServer]                               <details>
+[WebServer]                                 <summary>
+[WebServer]                                 <ActionForm action={function operationsAction} context={{...}} operation="move" ...>
+[WebServer]                                   <form ref={{current:null}} className="form" aria-busy={false} ...>
+[WebServer]                                     <input
+[WebServer]                                       type="hidden"
+[WebServer]                                       name="institution"
+[WebServer]                                       value="10000000-0000-4000-8000-000000000001"
+[WebServer] -                                     style={{caret-color:"transparent"}}
+[WebServer]                                     >
+[WebServer]                                     <input
+[WebServer]                                       type="hidden"
+[WebServer]                                       name="role"
+[WebServer]                                       value="admin"
+[WebServer] -                                     style={{caret-color:"transparent"}}
+[WebServer]                                     >
+[WebServer]                                     <input
+[WebServer]                                       type="hidden"
+[WebServer]                                       name="operation"
+[WebServer]                                       value="move"
+[WebServer] -                                     style={{caret-color:"transparent"}}
+[WebServer]                                     >
+[WebServer]                                     <fieldset disabled={true} className="form-fields">
+[WebServer]                                       <label>
+[WebServer]                                       <label>
+[WebServer]                                         <input
+[WebServer]                                           name="location"
+[WebServer]                                           required={true}
+[WebServer]                                           maxLength={120}
+[WebServer] -                                         style={{caret-color:"transparent"}}
+[WebServer]                                         >
+[WebServer]                                       <label>
+[WebServer]                                         <input
+[WebServer]                                           name="reason"
+[WebServer]                                           required={true}
+[WebServer]                                           maxLength={300}
+[WebServer] -                                         style={{caret-color:"transparent"}}
+[WebServer]                                         >
+[WebServer]                                       ...
+[WebServer]                             <section>
+[WebServer]                             <EquipmentRegister>
+[WebServer]                               <section className="panel stack" aria-labelledby="register-t...">
+[WebServer]                                 <h2>
+[WebServer]                                 <p>
+[WebServer]                                 <ul>
+[WebServer]                                 <div>
+[WebServer]                                 <details>
+[WebServer]                                   <summary>
+[WebServer]                                   <ActionForm action={function equipmentAction} context={{...}} operation="lifecycle" ...>
+[WebServer]                                     <form ref={{current:null}} className="form" aria-busy={false} ...>
+[WebServer]                                       <input
+[WebServer]                                         type="hidden"
+[WebServer]                                         name="institution"
+[WebServer]                                         value="10000000-0000-4000-8000-000000000001"
+[WebServer] -                                       style={{caret-color:"transparent"}}
+[WebServer]                                       >
+[WebServer]                                       <input
+[WebServer]                                         type="hidden"
+[WebServer]                                         name="role"
+[WebServer]                                         value="admin"
+[WebServer] -                                       style={{caret-color:"transparent"}}
+[WebServer]                                       >
+[WebServer]                                       <input
+[WebServer]                                         type="hidden"
+[WebServer]                                         name="operation"
+[WebServer]                                         value="lifecycle"
+[WebServer] -                                       style={{caret-color:"transparent"}}
+[WebServer]                                       >
+[WebServer]                                       <fieldset disabled={true} className="form-fields">
+[WebServer]                                         <label>
+[WebServer]                                         <label>
+[WebServer]                                         <label>
+[WebServer]                                           <input
+[WebServer]                                             name="reason"
+[WebServer]                                             required={true}
+[WebServer]                                             maxLength={500}
+[WebServer] -                                           style={{caret-color:"transparent"}}
+[WebServer]                                           >
+[WebServer]                                         ...
+[WebServer]                             ...
+[WebServer]                               <details>
+[WebServer]                                 <summary>
+[WebServer]                                 <ActionForm action={function leadershipAction} context={{...}} operation="maintenanc..." ...>
+[WebServer]                                   <form ref={{current:null}} className="form" aria-busy={false} ...>
+[WebServer]                                     <input
+[WebServer]                                       type="hidden"
+[WebServer]                                       name="institution"
+[WebServer]                                       value="10000000-0000-4000-8000-000000000001"
+[WebServer] -                                     style={{caret-color:"transparent"}}
+[WebServer]                                     >
+[WebServer]                                     <input
+[WebServer]                                       type="hidden"
+[WebServer]                                       name="role"
+[WebServer]                                       value="admin"
+[WebServer] -                                     style={{caret-color:"transparent"}}
+[WebServer]                                     >
+[WebServer]                                     <input
+[WebServer]                                       type="hidden"
+[WebServer]                                       name="operation"
+[WebServer]                                       value="maintenance-schedule"
+[WebServer] -                                     style={{caret-color:"transparent"}}
+[WebServer]                                     >
+[WebServer]                                     <fieldset disabled={true} className="form-fields">
+[WebServer]                                       <label>
+[WebServer]                                       <label>
+[WebServer]                                         <input
+[WebServer]                                           name="task"
+[WebServer]                                           required={true}
+[WebServer]                                           maxLength={200}
+[WebServer] -                                         style={{caret-color:"transparent"}}
+[WebServer]                                         >
+[WebServer]                                       <label>
+[WebServer]                                         <input
+[WebServer]                                           name="due"
+[WebServer]                                           type="date"
+[WebServer]                                           required={true}
+[WebServer] -                                         style={{caret-color:"transparent"}}
+[WebServer]                                         >
+[WebServer]                                       ...
+[WebServer]                             <section className="panel stack" aria-labelledby="use-title">
+[WebServer]                               <h2>
+[WebServer]                               <div>
+[WebServer]                               <details>
+[WebServer]                                 <summary>
+[WebServer]                                 <ActionForm action={function operationsAction} context={{...}} operation="room-details" ...>
+[WebServer]                                   <form ref={{current:null}} className="form" aria-busy={false} ...>
+[WebServer]                                     <input
+[WebServer]                                       type="hidden"
+[WebServer]                                       name="institution"
+[WebServer]                                       value="10000000-0000-4000-8000-000000000001"
+[WebServer] -                                     style={{caret-color:"transparent"}}
+[WebServer]                                     >
+[WebServer]                                     <input
+[WebServer]                                       type="hidden"
+[WebServer]                                       name="role"
+[WebServer]                                       value="admin"
+[WebServer] -                                     style={{caret-color:"transparent"}}
+[WebServer]                                     >
+[WebServer]                                     <input
+[WebServer]                                       type="hidden"
+[WebServer]                                       name="operation"
+[WebServer]                                       value="room-details"
+[WebServer] -                                     style={{caret-color:"transparent"}}
+[WebServer]                                     >
+[WebServer]                                     <fieldset disabled={true} className="form-fields">
+[WebServer]                                       <label>
+[WebServer]                                       <label>
+[WebServer]                                         <input
+[WebServer]                                           type="number"
+[WebServer]                                           name="capacity"
+[WebServer]                                           min={1}
+[WebServer]                                           max={5000}
+[WebServer]                                           required={true}
+[WebServer] -                                         style={{caret-color:"transparent"}}
+[WebServer]                                         >
+[WebServer]                                       ...
+[WebServer]                                       ...
+[WebServer]                   ...
+[WebServer]                 ...
+[WebServer]       ...
+[WebServer]  
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+[WebServer] [browser] Service Worker registration blocked by Playwright (<anonymous>:3:100)
+
+  2 passed (1.6m)
