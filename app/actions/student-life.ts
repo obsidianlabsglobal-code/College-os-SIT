@@ -6,10 +6,12 @@ import { WorkflowError } from "../../lib/assignments";
 import { changeMentorshipRequest } from "../../lib/mentorship-requests";
 import { changeOfficeDirectory } from "../../lib/office-directory";
 import { scope } from "../../lib/scope";
+import { changeRepresentative } from "../../lib/student-representatives";
 import type { ActionState } from "./workflow";
 
 const messages: Record<string, string> = { "office-publish": "Office added to the directory.", "office-withdraw": "Office removed from the directory.",
-  "mentorship-request": "Request sent. The office or the mentor you named will decide.", "mentorship-withdraw": "Request withdrawn.", "mentorship-decide": "Decision recorded." };
+  "mentorship-request": "Request sent. The office or the mentor you named will decide.", "mentorship-withdraw": "Request withdrawn.", "mentorship-decide": "Decision recorded.",
+  "representative-record": "Representative recorded.", "representative-end": "Term ended." };
 
 /** Student-life writes (SL rows). Authorization and validation live in the lib services. */
 export async function studentLifeAction(_state: ActionState, form: FormData): Promise<ActionState> {
@@ -20,6 +22,7 @@ export async function studentLifeAction(_state: ActionState, form: FormData): Pr
   try {
     if (area === "office") await changeOfficeDirectory(current, { ...fields, operation: verb });
     else if (area === "mentorship") await changeMentorshipRequest(current, { ...fields, operation: verb });
+    else if (area === "representative") await changeRepresentative(current, { ...fields, operation: verb });
     else return { error: "This action is unavailable." };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
@@ -27,6 +30,6 @@ export async function studentLifeAction(_state: ActionState, form: FormData): Pr
     console.error("Student-life write failed", { code: (error as { code?: string }).code ?? "unknown" });
     return { error: "Could not confirm the change. Refresh to check the current state." };
   }
-  revalidatePath(area === "office" ? "/policies" : "/mentoring");
+  revalidatePath({ office: "/policies", mentorship: "/mentoring", representative: "/cases" }[area] ?? "/");
   return { message: messages[operation] ?? "Saved." };
 }
