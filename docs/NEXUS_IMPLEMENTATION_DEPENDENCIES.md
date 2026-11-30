@@ -88,3 +88,10 @@ HOD, leadership and teaching depth (cc/batch-h, migrations 128–129):
 - **Lab batch membership (FC-003, SA-009):** the office still creates batches. A current teacher of a course may also place or remove that course's enrolled students in the section's batches. A move applies to every lab course of the section.
 - **Training nominations (DH-016, FC-025):** the HOD of a department nominates its current teachers. A nomination is a development plan on the teacher's behalf: the teacher records it done through the verified record, or drops it. Only the HOD verifies.
 - **Corrective actions (DH-013, DH-025):** only the course's HOD raises one, and only on an approved outcome below level 2. It is a department improvement action owned by a current teacher of the offering or the HOD, so progress and closure follow the improvement flow.
+
+AURA catalog data gaps (cc/rows-ag, migrations 320–324):
+- **Course credits and prerequisites (AGST-005):** only the office records a course's credits and prerequisite courses (same college, not itself). Course discovery shows them and counts a prerequisite as on the student's record only while they are on a current roster of it.
+- **Portfolio order (AGST-015):** only the student orders their own portfolio. An order must list exactly the entries now included, so a draft prepared before the portfolio changed is refused.
+- **Question difficulty and quiz topics (AGFT-002, AGFT-005):** the question's author records difficulty per version. A current teacher of the quiz's course links each practice question to a bank topic they can read; results by topic stay counts only.
+- **Research references and openings (AGFT-010):** the project lead keeps the reference list (https links only) while the project is not returned; anyone who can read the project reads it. Teachers read current openings in departments they teach in.
+- **Project discovery requests (AGST-011):** the agent's join and mentor-request drafts are saved only through changeResearchTeam and changeMentorDiscovery after confirmation, which re-check roster, team state and the mentor's published listing.
