@@ -7,7 +7,10 @@ import { openWorkflow } from "../workspace-navigation";
 const demoBaseURL = `http://127.0.0.1:${process.env.NEXUS_DEMO_PORT ?? 3000}`;
 const at = (role: string, path: string) => `${path}?institution=${f.institution}&role=${role}`;
 async function signIn(page: Page, person: string) {
-  if (await page.getByRole("button", { name: "Sign out" }).isVisible()) await page.getByRole("button", { name: "Sign out" }).click();
+  if (await page.getByRole("button", { name: "Sign out" }).isVisible()) {
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await page.waitForURL(url => url.pathname.startsWith("/login"));
+  }
   await page.goto("/login");
   await page.getByLabel("Email").fill(demoEmail(person));
   await page.getByLabel("Password").fill(demoPassword);
