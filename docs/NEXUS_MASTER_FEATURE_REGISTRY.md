@@ -384,7 +384,7 @@ Eligible riders need trustworthy journey information. Open assigned trip → sel
 | TR-015 | Passed-stop status | Mark passed stops and suppress future ETA for them. | Designed | T |
 | TR-016 | Bus occupancy | Show aggregate manual or approved sensor observation and source. | Designed | T |
 | TR-017 | Available capacity | Distinguish permitted capacity, seat availability and unknown counts. | Designed | T |
-| TR-018 | Delay alerts | Issue effective and expiring route-specific delay updates. | Designed | T |
+| TR-018 | Delay alerts | Issue effective and expiring route-specific delay updates. | Tested | Trip-scoped notices become effective at publication and expire separately from update promises. Active English/Kannada travel copy and replacement guidance retire on expiry; an authorized new notice can supersede it. Fictional PostgreSQL and Chromium 390 and 1366: tests/transport-disruptions.test.ts and tests/transport-notice-expiry.e2e.ts. |
 | TR-019 | Cancellation alerts | Communicate cancellation and remove active estimates. | Designed | T |
 | TR-020 | Diversion notices | Communicate confirmed route diversions. | Tested | T |
 | TR-021 | Replacement vehicle notices | Identify a verified replacement and its capacity. | Tested | T |
@@ -410,7 +410,7 @@ Dispatchers, transport managers, assigned conductors and stationary operators co
 | TO-008 | Pass administration | Issue, revoke and audit student transport passes. | Proposed | F |
 | TO-009 | QR boarding verification | Reject duplicate, expired and revoked boarding proofs. | Tested (fictional Chromium and database; current iPhone WebKit blocked) | lib/transport/boarding.ts; tests/transport-boarding.test.ts, tests/transport-boarding.e2e.ts, tests/transport-iphone.e2e.ts. Exact issuing-device revocation, expired and duplicate proofs verified; spare display stays usable. Current WebKit host dependencies missing. Verified local application source: 0046c40. |
 | TO-010 | Authorized counts | Record count, source, correction and observation time. | Designed | T |
-| TO-011 | Disruption management | Publish scoped alerts with effective and expiry times. | Designed | T |
+| TO-011 | Disruption management | Publish scoped alerts with effective and expiry times. | Tested | Office publishes scoped alerts with an effective timestamp and optional separate IST expiry, without closing incidents or deleting history. Fictional PostgreSQL and Chromium 390 and 1366: tests/transport-disruptions.test.ts and tests/transport-notice-expiry.e2e.ts. |
 | TO-012 | Incident response | Assign responders, record action and verify resolution. | Tested | Assigned responder records an outcome; only the original reporter may verify it. Fictional fresh PostgreSQL and Chromium at 390 and 1366: tests/transport-safety-office.test.ts and tests/transport-safety-office.e2e.ts (recorded run c91e9db). |
 | TO-013 | Vehicle maintenance | Track faults, service dates and clearance before operation. | Tested | Fault records include service date and authorized clearance; an open fault blocks trip start. Fictional fresh PostgreSQL and Chromium at 390 and 1366: tests/transport-safety-office.test.ts and tests/transport-safety-office.e2e.ts (recorded run c91e9db). |
 | TO-014 | Operational analytics | Review freshness, service performance and ETA errors. | Designed | T |
