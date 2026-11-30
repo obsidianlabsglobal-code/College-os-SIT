@@ -121,3 +121,42 @@ export async function bankLadderQuestions(scope: Scope) {
     GROUP BY q.id,q.department_id,q.topic,v.version,v.prompt,v.marks
     ORDER BY q.department_id,q.topic,v.marks,q.id`, [scope.institution, scope.account, scope.role])).rows;
 }
+
+const topicLink = z.object({ quiz: z.uuid(), position: z.coerce.number().int().min(1).max(30), topic: z.string().trim().max(120) }).strict();
+/**
+ * AGFT-005: a current teacher of the quiz's course links one practice question to a topic of a bank question they can read
+ * (their own or shared in a department they teach in), or clears the link with an empty topic.
+ */
+export async function linkQuizTopic(scope: Scope, raw: unknown) {
+  const input = topicLink.parse(raw);
+  if (scope.role !== "faculty") throw unavailable();
+  return transaction(async client => {
+    const { rowCount } = await client.query(`SELECT 1 FROM practice_question p
+      JOIN practice_quiz q ON (q.institution_id,q.id)=(p.institution_id,p.quiz_id)
+      JOIN roster r ON (r.institution_id,r.offering_id)=(q.institution_id,q.offering_id) AND r.account_id=$2 AND r.role='faculty' AND r.ended_at IS NULL
+      JOIN membership m ON m.institution_id=r.institution_id AND m.account_id=r.account_id AND m.role='faculty' AND m.ended_at IS NULL
+      WHERE p.institution_id=$1 AND p.quiz_id=$3 AND p.position=$4 FOR SHARE OF r,m`, [scope.institution, scope.account, input.quiz, input.position]);
+    if (!rowCount) throw unavailable();
+    if (!input.topic) await client.query("DELETE FROM practice_question_topic WHERE institution_id=$1 AND quiz_id=$2 AND position=$3", [scope.institution, input.quiz, input.position]);
+    else {
+      const { rows: [bank] } = await client.query<{ topic: string }>(`SELECT q.topic FROM bank_question q WHERE q.institution_id=$1 AND lower(q.topic)=lower($3)
+        AND q.department_id IN (${teachesIn}) AND (q.owner_id=$2 OR q.visibility='department') ORDER BY q.topic LIMIT 1`, [scope.institution, scope.account, input.topic]);
+      if (!bank) throw new WorkflowError("Choose a topic from your question bank.");
+      await client.query(`INSERT INTO practice_question_topic (institution_id,quiz_id,position,topic,tagged_by) VALUES ($1,$2,$3,$4,$5)
+        ON CONFLICT (institution_id,quiz_id,position) DO UPDATE SET topic=EXCLUDED.topic,tagged_by=EXCLUDED.tagged_by,tagged_at=clock_timestamp()`,
+      [scope.institution, input.quiz, input.position, bank.topic, scope.account]);
+    }
+    await audit(client, scope, input.quiz, input.topic ? "quiz.topic_linked" : "quiz.topic_unlinked", input.position);
+  });
+}
+
+/** AGFT-005: the bank topic linked to each question of a quiz, for a current teacher of its course. */
+export async function quizTopics(scope: Scope, quiz: string) {
+  if (scope.role !== "faculty") return new Map<number, string>();
+  const { rows } = await db.query<{ position: number; topic: string }>(`SELECT t.position,t.topic FROM practice_question_topic t
+    JOIN practice_quiz q ON (q.institution_id,q.id)=(t.institution_id,t.quiz_id)
+    JOIN roster r ON (r.institution_id,r.offering_id)=(q.institution_id,q.offering_id) AND r.account_id=$2 AND r.role='faculty' AND r.ended_at IS NULL
+    JOIN membership m ON m.institution_id=r.institution_id AND m.account_id=r.account_id AND m.role='faculty' AND m.ended_at IS NULL
+    WHERE t.institution_id=$1 AND t.quiz_id=$3`, [scope.institution, scope.account, quiz]);
+  return new Map(rows.map(row => [row.position, row.topic]));
+}

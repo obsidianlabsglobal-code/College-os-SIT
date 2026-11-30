@@ -124,7 +124,8 @@ export async function quizDetail(scope: Scope, quiz: string, attempt?: string) {
   return { ...head, questions, result: mine ? { score: mine.score, total: mine.total } : null };
 }
 
-export type QuizQuestionResult = { quiz_id: string; title: string; position: number; prompt: string; attempted: number; correct: number };
+// `topic` (AGFT-005) is the question-bank topic a teacher linked to the question, or null.
+export type QuizQuestionResult = { quiz_id: string; title: string; position: number; prompt: string; attempted: number; correct: number; topic: string | null };
 
 /**
  * Teachers on the course: for each question of its quizzes, how many students answered it on their first attempt and how
@@ -137,6 +138,7 @@ export async function quizQuestionResults(scope: Scope, offering: string): Promi
       JOIN practice_quiz q ON (q.institution_id,q.id)=(a.institution_id,a.quiz_id)
       WHERE a.institution_id=$1 AND q.offering_id=$4 ORDER BY a.quiz_id,a.student_id,a.created_at,a.id)
     SELECT q.id AS quiz_id,q.title,p.position,p.prompt,
+      (SELECT t.topic FROM practice_question_topic t WHERE (t.institution_id,t.quiz_id,t.position)=(p.institution_id,p.quiz_id,p.position)) AS topic,
       (SELECT count(*)::int FROM first f WHERE f.quiz_id=q.id AND cardinality(f.answers)>=p.position) AS attempted,
       (SELECT count(*)::int FROM first f WHERE f.quiz_id=q.id AND f.answers[p.position]=p.answer) AS correct
     FROM practice_quiz q JOIN practice_question p ON (p.institution_id,p.quiz_id)=(q.institution_id,q.id)

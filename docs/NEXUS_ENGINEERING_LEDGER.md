@@ -1758,3 +1758,4 @@ Request to integration: merge claude/aura-catalog-b-isn9ws at its head and run t
 Claimed by cc (helper ag): AGST-005 (office records course credits and prerequisites; course discovery uses them)
 Claimed by cc (helper ag): AGST-015 (saved portfolio order, proposed by the agent and set from the profile)
 Claimed by cc (helper ag): AGFT-002 (question difficulty recorded in the bank and used to pick questions)
+Claimed by cc (helper ag): AGFT-005 (practice-quiz questions linked to question-bank topics; results read by topic)

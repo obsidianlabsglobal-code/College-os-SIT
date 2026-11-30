@@ -355,13 +355,14 @@ const feedbackDrafting = defineAgent({
 // ---- AGFT-005 Classroom understanding ----
 
 const classroomUnderstanding = defineAgent({
-  id: "AGFT-005", key: "classroom-understanding", area: "faculty", version: 1, mode: "deterministic", roles: ["faculty"],
+  id: "AGFT-005", key: "classroom-understanding", area: "faculty", version: 2, mode: "deterministic", roles: ["faculty"],
   label: "Classroom understanding", purpose: "Shows which questions and course outcomes your class finds hardest, and attendance class by class, as counts only.",
   tools: [offeringTool,
     { name: "list_quiz_results", domainService: "quizQuestionResults", permission: "Teacher of the course; counts only" },
     { name: "read_outcome_attainment", domainService: "offeringAttainment", permission: "Teacher of the course; counts only" },
-    { name: "list_class_attendance", domainService: "sessionAttendance", permission: "Teacher of the course; counts only" }],
-  maxToolCalls: 4,
+    { name: "list_class_attendance", domainService: "sessionAttendance", permission: "Teacher of the course; counts only" },
+    { name: "list_question_bank", domainService: "bankQuestions", permission: "Your questions and your department's shared questions" }],
+  maxToolCalls: 5,
   fields: [courseField(true)],
   input: z.object({ offering: z.uuid() }).strict(),
   async options(scope) { return { offerings: await courseOptions(scope) }; },
@@ -372,7 +373,17 @@ const classroomUnderstanding = defineAgent({
     const outcomes = (await context.call("read_outcome_attainment", () => offeringAttainment(scope, input.offering))) ?? [];
     const classes = await context.call("list_class_attendance", () => sessionAttendance(scope, input.offering));
     const asked = questions.filter(item => item.attempted > 0).map(item => ({ ...item, share: percent(item.correct, item.attempted)! }));
-    const concepts = [
+    // AGFT-005: first-try answers summed over the quiz questions linked to each question-bank topic, with follow-up questions in the bank.
+    const bank = asked.some(item => item.topic) ? await context.call("list_question_bank", () => bankQuestions(scope)) : [];
+    const topics = [...Map.groupBy(asked.filter(item => item.topic), item => item.topic!.toLowerCase()).values()].map(list => {
+      const correct = list.reduce((sum, item) => sum + item.correct, 0), attempted = list.reduce((sum, item) => sum + item.attempted, 0);
+      const followUp = bank.filter(item => item.topic.toLowerCase() === list[0].topic!.toLowerCase()).length;
+      return { share: percent(correct, attempted)!, item: { title: `Topic: ${list[0].topic}`,
+        detail: `${correct} of ${attempted} first-try answers correct (${percent(correct, attempted)}%) over ${plural(list.length, "quiz question")} · ${plural(followUp, "question")} on this topic in your bank for follow-up`,
+        href: "/questions", source: "Practice quiz results by question-bank topic" } };
+    }).sort((a, b) => a.share - b.share);
+    const unlinked = asked.filter(item => !item.topic).length;
+    const concepts = [...topics,
       ...asked.map(item => ({ share: item.share, item: { title: `${item.title} · question ${item.position}`,
         detail: `${item.correct} of ${item.attempted} correct on first try (${item.share}%) · ${clip(item.prompt, 160)}`,
         href: `/courses/${input.offering}/quizzes/${item.quiz_id}`, source: "Practice quiz results" } })),
@@ -387,8 +398,12 @@ const classroomUnderstanding = defineAgent({
         : `No quiz or outcome results yet for ${chosen.label}. ${attendance}`,
       sections: [
         { heading: "Weakest concepts", empty: "Nothing is below 60% yet.", items: weakest.map(item => item.item) },
+        { heading: "Results by question-bank topic", items: topics.map(item => item.item),
+          empty: asked.length ? "No attempted quiz question is linked to a question-bank topic yet. Link them from each quiz's answer key." : "No practice quiz has been attempted yet." },
+        ...(topics.length && unlinked ? [{ heading: "Not linked to a topic", items: [{ title: `${plural(unlinked, "attempted quiz question")} without a topic`,
+          detail: "Link them to a question-bank topic from each quiz's answer key to include them above.", href: `/courses/${input.offering}`, source: "Practice quiz results" }] }] : []),
         { heading: "Practice quiz questions", empty: "No practice quiz has been attempted yet.",
-          items: asked.slice(0, 40).map(item => ({ title: `${item.title} · question ${item.position}`, detail: `${item.correct} of ${item.attempted} correct (${item.share}%)`,
+          items: asked.slice(0, 40).map(item => ({ title: `${item.title} · question ${item.position}`, detail: `${item.correct} of ${item.attempted} correct (${item.share}%)${item.topic ? ` · Topic: ${item.topic}` : ""}`,
             href: `/courses/${input.offering}/quizzes/${item.quiz_id}`, source: "Practice quiz results" })) },
         { heading: "Course outcomes", empty: "No approved outcome has published results yet.",
           items: outcomes.map(item => ({ title: item.code, detail: `${item.attained} of ${item.assessed} attained (${item.percent}%) · level ${item.level}`, href: "/outcomes", source: "Course outcome attainment" })) },
