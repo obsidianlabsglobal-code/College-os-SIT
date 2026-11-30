@@ -17,11 +17,16 @@ test("a teacher identifies most missed classroom concepts from bounded practice 
     await panel.getByText('How to interpret this summary',{exact:true}).focus();await page.keyboard.press('Enter');
     await expect(panel).toContainText('Repeated attempts are excluded');await expect(panel).toContainText('never a grade');
     for(const [width,height] of [[390,844],[1366,768]]){
-      await page.setViewportSize({width,height});expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await page.setViewportSize({width,height});
+      const table=panel.getByRole('table',{name:'Classroom concepts from practice',exact:true});
+      const cards=panel.getByRole('list',{name:'Classroom concept cards',exact:true});
+      if(width===390){await expect(cards).toBeVisible();await expect(table).toBeHidden();await expect(cards).toContainText(x.name);}
+      else{await expect(table).toBeVisible();await expect(cards).toBeHidden();await expect(table).toContainText(x.name);}
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       await panel.screenshot({path:info.outputPath(`classroom-concepts-${width}.png`)});
     }
     await owner.query("UPDATE roster SET ended_at=now() WHERE institution_id=$1 AND offering_id=$2 AND account_id=$3 AND role='student'",[f.institution,f.offering,x.students[0]]);
-    await page.reload();const row=panel.getByRole('listitem').filter({hasText:x.name});await expect(row).toContainText('Not enough independent participants');
+    await page.reload();const row=panel.getByRole('row').filter({hasText:x.name});await expect(row).toContainText('Not enough independent participants');
     await expect(row).not.toContainText('5 of 5');
   }finally{await clearClassroomFixture(owner,x);await owner.end();}
 });

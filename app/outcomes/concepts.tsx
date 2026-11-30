@@ -83,9 +83,16 @@ export function ClassroomConcepts({ rows, offering }: { rows: ClassroomConceptEv
       <li>Question coverage can be small. Participants chose to practise, so this does not represent the whole class.</li>
       <li>Graded assessments have no per-question marks here. Their published outcome evidence remains a separate view.</li>
     </ul></details>
-    {rows.length ? <ul className="items">{rows.map(r=><li key={r.concept_id}>
+    {rows.length ? <><ul className="items only-phone" aria-label="Classroom concept cards">{rows.map(r=><li key={r.concept_id}>
       <h3>{r.concept}</h3><p className={r.answers !== null && r.correct !== null && r.correct<r.answers ? "tag tag-attention" : "meta"}>{summary(r)}</p>
       {r.learners !== null && <p className="meta">{r.learners} participating learners · {r.questions} tagged questions · {r.quizzes} quizzes</p>}
-    </li>)}</ul> : <p>No approved concepts are available for this teaching assignment.</p>}
+    </li>)}</ul>
+    <div className="table-scroll only-laptop"><table aria-label="Classroom concepts from practice">
+      <caption>Latest eligible practice responses by concept</caption>
+      <thead><tr><th scope="col">Concept</th><th scope="col">Practice responses</th><th scope="col">Independent participants</th><th scope="col">Question coverage</th></tr></thead>
+      <tbody>{rows.map(r=><tr key={r.concept_id}><th scope="row">{r.concept}</th><td>{summary(r)}</td>
+        <td>{r.learners === null ? "Counts withheld" : r.learners}</td><td>{r.questions === null ? "Counts withheld" : `${r.questions} tagged questions · ${r.quizzes} quizzes`}</td>
+      </tr>)}</tbody>
+    </table></div></> : <p>No approved concepts are available for this teaching assignment.</p>}
   </section>;
 }

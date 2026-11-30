@@ -36,11 +36,20 @@ export default async function DepartmentSports({ searchParams }: { searchParams:
         <button className="button secondary">Show this day</button>
       </form>
       <p className="meta">Matches and approved team travel on {day}, with the classes each student would miss, so teaching staff can plan.</p>
-      {away.length ? <ul className="items">{away.map((row, index) => <li key={index}>
+      {away.length ? <><ul className="items only-phone" aria-label="Students away cards">{away.map((row, index) => <li key={index}>
         <strong>{row.student}</strong> <span className="meta">{row.department} · {row.team}</span>
         <p>{row.activity === "match" ? "Match" : "Travel"}: {row.detail} · {when.format(new Date(row.starts_at))} – {when.format(new Date(row.ends_at))}</p>
         <p className="meta">{row.classes.length ? `Classes in this time: ${row.classes.map(c => `${c.title} at ${time.format(new Date(c.starts_at))}`).join(", ")}` : "No classes in this time"}</p>
-      </li>)}</ul> : <p>No students of your department are away for sports on this day.</p>}
+      </li>)}</ul>
+      <div className="table-scroll only-laptop"><table aria-label="Students away for sports">
+        <caption>Matches and approved travel on {day}</caption>
+        <thead><tr><th scope="col">Student and department</th><th scope="col">Team</th><th scope="col">Activity and time</th><th scope="col">Classes in this time</th></tr></thead>
+        <tbody>{away.map((row,index)=><tr key={index}>
+          <th scope="row">{row.student}<span className="meta">{row.department}</span></th><td>{row.team}</td>
+          <td>{row.activity === "match" ? "Match" : "Travel"}: {row.detail}<p className="meta">{when.format(new Date(row.starts_at))} – {when.format(new Date(row.ends_at))}</p></td>
+          <td>{row.classes.length ? row.classes.map(c=>`${c.title} at ${time.format(new Date(c.starts_at))}`).join(", ") : "No classes in this time"}</td>
+        </tr>)}</tbody>
+      </table></div></> : <p>No students of your department are away for sports on this day.</p>}
     </section>
 
     {current.role === "hod" && <>

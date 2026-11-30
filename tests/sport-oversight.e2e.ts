@@ -62,7 +62,12 @@ test("the HOD checks the away list for a match day and flags a concern on the fi
     await Promise.all([page.waitForNavigation({waitUntil:"domcontentloaded"}),page.keyboard.press("Enter")]);
     await expect(teaching).toContainText("Asha Sen");await expect(teaching).toContainText("Introduction to Programming");
     for(const [width,height] of [[390,844],[1366,768]]){
-      await page.setViewportSize({width,height});expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await page.setViewportSize({width,height});
+      const table=teaching.getByRole("table",{name:"Students away for sports",exact:true});
+      const cards=teaching.getByRole("list",{name:"Students away cards",exact:true});
+      if(width===390){await expect(cards).toBeVisible();await expect(table).toBeHidden();await expect(cards).toContainText("Asha Sen");}
+      else{await expect(table).toBeVisible();await expect(cards).toBeHidden();await expect(table).toContainText("Asha Sen");}
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       await teaching.screenshot({path:info.outputPath(`teaching-away-${width}.png`)});
     }
   } finally {
