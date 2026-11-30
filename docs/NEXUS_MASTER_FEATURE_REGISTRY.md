@@ -417,7 +417,7 @@ Dispatchers, transport managers, assigned conductors and stationary operators co
 | TO-015 | Route optimization | Evaluate alternatives under cost, demand and privacy constraints. | Proposed | F |
 | TO-016 | Transport command center | Monitor authorized active trips, disruptions and stale trackers. | Designed | T |
 | TO-017 | Fictional simulation | Isolate labeled demo routes and telemetry from live operation. | Designed | T |
-| TO-018 | Realtime delivery | Poll or subscribe securely with reconnect and stale-state handling. | Designed | T |
+| TO-018 | Realtime delivery | Poll or subscribe securely with reconnect and stale-state handling. | Tested | app/transport/timeline.tsx and app/api/transport/timeline/route.ts; private no-store rider polling, bounded delay on errors, immediate restart on browser reconnect without a tab switch, and stale ETA suppression. tests/transport-design-v2.e2e.ts passes real offline-to-online Chromium transitions at 390 and 1366 px and the scope denial. Fictional route; no live carrier or hardware claim. |
 | TO-019 | Trip progression | Track scheduled, preparing, active, delayed, paused, completed and cancelled. | Designed | T |
 | TO-020 | Operator safety | Provide safe stationary or conductor reporting and explicit tracking state. | Designed | T |
 
