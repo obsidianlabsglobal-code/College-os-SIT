@@ -21,6 +21,7 @@ import { classBatches } from "../../../lib/lab-batches";
 import { timetableAction } from "../../timetable/actions";
 import { quizAction } from "../../actions/quizzes";
 import { QuizBuilder } from "./quiz-builder";
+import { viewerLocale } from "../../../lib/locale-format";
 
 export default async function CourseWorkspace({params, searchParams}: {
   params: Promise<{id: string}>;
@@ -43,7 +44,7 @@ export default async function CourseWorkspace({params, searchParams}: {
   const rate = (m: { present: number; recorded: number }) => m.recorded ? Math.round(1000 * m.present / m.recorded) / 10 : null;
   const below = (m: { present: number; recorded: number }) => roster?.target != null && m.recorded > 0 && rate(m)! < roster.target;
   const members = roster ? [...roster.members].sort((a, b) => Number(below(b)) - Number(below(a)) || a.name.localeCompare(b.name)) : [];
-  const day = new Intl.DateTimeFormat("en-IN", { timeZone: course.timezone, dateStyle: "medium" });
+  const day = new Intl.DateTimeFormat(viewerLocale(), { timeZone: course.timezone, dateStyle: "medium" });
   const batchName = (student: string) => split?.batches.find(b => b.id === split.placed[student])?.name ?? "No batch";
   // FC-003: a teacher moves a student between the section's lab batches; the office creates the batches.
   const placeForm = (m: { id: string; name: string }) => split && split.batches.length > 0 && <ActionForm action={timetableAction} context={actor} operation="batch-place" label={`Save batch for ${m.name}`} secondary>
@@ -57,7 +58,7 @@ export default async function CourseWorkspace({params, searchParams}: {
   const topicOf = new Map(plan?.items.map(item => [item.id, `${item.sequence}. ${item.topic}`]));
   const stats = new Map(progress?.rows.map(row => [row.id, row]));
   const query = workspaceQuery(actor);
-  const date = new Intl.DateTimeFormat("en-IN", {timeZone:course.timezone, dateStyle:"medium", timeStyle:"short"});
+  const date = new Intl.DateTimeFormat(viewerLocale(), {timeZone:course.timezone, dateStyle:"medium", timeStyle:"short"});
   return <Chrome user={user} current={actor}>
     <PageHeader title={course.course} context={`${course.section} · ${course.term} · ${course.scheme}`}
       parent={{href:`/?${query}`,label:"My courses"}} />

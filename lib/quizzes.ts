@@ -247,3 +247,28 @@ export async function firstTryRates(scope: Scope, raw: unknown): Promise<FirstTr
     GROUP BY w.grp ORDER BY w.grp`, [scope.institution, scope.account, scope.role, null, windows.map(w => w.group), windows.map(w => w.offering),
     windows.map(w => w.from), windows.map(w => w.until)])).rows;
 }
+
+export type MyTopicPractice = { topic: string; questions: number; answered: number; wrong: number; quizzes: { id: string; title: string }[] };
+/**
+ * AGST-004: for a student on the course, each question-bank topic that teachers linked to questions of published practice
+ * quizzes, with how many of those questions the student answered on their latest try of each quiz and how many were wrong.
+ * Own answers only; nothing about other students.
+ */
+export async function myTopicPractice(scope: Scope, offering: string): Promise<MyTopicPractice[]> {
+  if (scope.role !== "student") return [];
+  return (await db.query<MyTopicPractice>(`
+    WITH latest AS (SELECT DISTINCT ON (a.quiz_id) a.quiz_id,a.answers FROM quiz_attempt a
+      WHERE a.institution_id=$1 AND a.student_id=$2 ORDER BY a.quiz_id,a.created_at DESC,a.id DESC)
+    SELECT t.topic,count(*)::int AS questions,
+      count(*) FILTER (WHERE cardinality(l.answers)>=p.position)::int AS answered,
+      count(*) FILTER (WHERE cardinality(l.answers)>=p.position AND l.answers[p.position]<>p.answer)::int AS wrong,
+      jsonb_agg(DISTINCT jsonb_build_object('id',q.id,'title',q.title)) AS quizzes
+    FROM practice_quiz q
+    JOIN practice_question p ON (p.institution_id,p.quiz_id)=(q.institution_id,q.id)
+    JOIN practice_question_topic t ON (t.institution_id,t.quiz_id,t.position)=(p.institution_id,p.quiz_id,p.position)
+    LEFT JOIN latest l ON l.quiz_id=q.id
+    WHERE q.institution_id=$1 AND q.offering_id=$3 AND q.published_at IS NOT NULL AND q.withdrawn_at IS NULL
+      AND EXISTS (SELECT 1 FROM roster r JOIN membership m USING (institution_id,account_id,role)
+        WHERE r.institution_id=q.institution_id AND r.offering_id=q.offering_id AND r.account_id=$2 AND r.role='student' AND r.ended_at IS NULL AND m.ended_at IS NULL)
+    GROUP BY t.topic ORDER BY t.topic`, [scope.institution, scope.account, offering])).rows;
+}

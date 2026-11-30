@@ -9,8 +9,9 @@ import type { AgentField, FieldOption } from "../../../lib/aura/catalog/types";
 import type { Metric } from "../../../lib/innovation/types";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { DoneNotice } from "../../done-notice";
+import { viewerLocale } from "../../../lib/locale-format";
 
-const time = (value: Date) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(value);
+const time = (value: Date) => new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(value);
 const show = (metric: Metric) => metric.value === null ? "Not measurable yet" : `${Number.isInteger(metric.value) ? metric.value : metric.value.toFixed(1)}${metric.unit ? ` ${metric.unit}` : ""}`;
 const link = (href: string, query: string) => { const [path, hash] = href.split("#"); return `${path}${path.includes("?") ? "&" : "?"}${query}${hash ? `#${hash}` : ""}`; };
 const decisions = { retain: "Keep the idea", revise: "Revise the idea", stop: "Stop the idea" } as const;

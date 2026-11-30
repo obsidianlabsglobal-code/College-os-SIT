@@ -5,6 +5,7 @@ import { Chrome } from "../chrome";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { myWork } from "../../lib/work";
 import { staffRoles } from "../../lib/adoption";
+import { viewerLocale } from "../../lib/locale-format";
 
 export default async function Work({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
@@ -12,7 +13,7 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
   if (current.role === "student") notFound();
   const query = workspaceQuery(current);
   const items = await myWork(current, query);
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   const groups = [...Map.groupBy(items, i => i.source)];
   return <Chrome user={user} current={current} section="/work">
     <PageHeader title="My work" parent={{ href: `/?${query}`, label: "Workspace" }}

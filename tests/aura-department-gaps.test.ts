@@ -6,7 +6,7 @@ import { after, test } from "node:test";
 import { db } from "../lib/db";
 import { departmentSignupApprovals } from "../lib/department";
 import { departmentResearchTeams } from "../lib/research-teams";
-import { draftAlternatives } from "../lib/timetable-planning";
+import { draftAlternatives, draftWeekPlan } from "../lib/timetable-planning";
 import { agentRun, runAgent } from "../lib/aura/catalog/runtime";
 import type { AgentPreview } from "../lib/aura/catalog/types";
 import type { Scope } from "../lib/scope";
@@ -132,7 +132,7 @@ test("timetable optimization suggests free alternative times for clashing drafts
     assert.deepEqual(await draftAlternatives(tenantHod, [clash]), []);
 
     const run = await preview(hod, "timetable-optimization", { days: "28" });
-    assert.deepEqual(run.tools, ["draft_timetable", "draft_alternatives"]);
+    assert.deepEqual(run.tools, ["draft_timetable", "draft_alternatives", "draft_week_plan"]);
     const item = section(run.preview, "Alternative times for clashing classes").items.find(row => row.title.startsWith("Introduction to Programming · Section A"));
     assert.match(item!.detail, /^Free: .*The office moves and publishes the class\.$/);
     assert.ok(!JSON.stringify(run.preview).includes("Engineering Mechanics"), "another department's drafts are not shown");
@@ -141,5 +141,55 @@ test("timetable optimization suggests free alternative times for clashing drafts
   } finally {
     await owner.query("DELETE FROM class_session WHERE institution_id=$1 AND id=ANY($2)", [i, sessions]);
     await owner.query("DELETE FROM campus_resource WHERE institution_id=$1 AND id=$2", [i, room]);
+  }
+});
+
+test("timetable optimization plans one clash-free time for every clashing draft, checked against each other, and changes nothing", async () => {
+  const { hod, faculty, tenantHod } = await people();
+  const rooms = [randomUUID(), randomUUID(), randomUUID()], sessions: string[] = [];
+  const insert = async (room: string, state: string, from: string, to: string) => {
+    const id = randomUUID();
+    await owner.query(`INSERT INTO class_session (institution_id,id,series_id,offering_id,section_id,faculty_id,room_id,slot,state,created_by,published_at)
+      SELECT $1,$2,gen_random_uuid(),o.id,o.section_id,$4,$5,tstzrange(now()+$6::interval,now()+$7::interval),$8,$4,CASE WHEN $8='draft' THEN NULL ELSE now() END
+      FROM offering o WHERE o.institution_id=$1 AND o.id=$3`, [i, id, f.offering, faculty.account, room, from, to, state]);
+    sessions.push(id);
+    return id;
+  };
+  try {
+    await owner.query("INSERT INTO campus_resource (institution_id,id,name,kind,location) VALUES ($1,$2,$3,'room','Fictional block'),($1,$4,$5,'room','Fictional block'),($1,$6,$7,'room','Fictional block')",
+      [i, rooms[0], `Plan room A ${tag}`, rooms[1], `Plan room B ${tag}`, rooms[2], `Plan room C ${tag}`]);
+    // A published class and three drafts at the same hour with the same teacher and section, in three rooms: all three clash.
+    await insert(rooms[0], "published", "10 days 3 hours", "10 days 4 hours");
+    const drafts = [await insert(rooms[0], "draft", "10 days 3 hours", "10 days 4 hours"), await insert(rooms[1], "draft", "10 days 3 hours", "10 days 4 hours"),
+      await insert(rooms[2], "draft", "10 days 3 hours", "10 days 4 hours")];
+
+    // Checked one by one, each draft gets the same first free time, so taking them all would clash again.
+    const separate = await draftAlternatives(hod, drafts);
+    const firsts = drafts.map(id => separate.find(row => row.draft === id)!.starts_at.getTime());
+    assert.equal(new Set(firsts).size, 1, "separate alternatives overlap each other");
+
+    const plan = await draftWeekPlan(hod, drafts);
+    assert.deepEqual(plan.unplaced, []);
+    assert.deepEqual(plan.placed.map(row => row.draft).sort(), [...drafts].sort());
+    for (const [index, row] of plan.placed.entries()) {
+      assert.equal(row.ends_at.getTime() - row.starts_at.getTime(), 3_600_000, "same length");
+      for (const other of plan.placed.slice(index + 1)) assert.ok(!(row.starts_at < other.ends_at && other.starts_at < row.ends_at), "moved classes do not overlap each other");
+      const { rows: [check] } = await owner.query<{ busy: boolean }>(`SELECT EXISTS (SELECT 1 FROM class_session x WHERE x.institution_id=$1 AND x.id<>ALL($2)
+        AND x.state IN ('published','conducted','draft') AND (x.faculty_id=$3 OR x.section_id=$4) AND x.slot && tstzrange($5,$6)) AS busy`,
+        [i, drafts, faculty.account, f.section, row.starts_at, row.ends_at]);
+      assert.equal(check.busy, false, "each planned time is free of the teacher's and section's other classes");
+    }
+    assert.deepEqual(await draftWeekPlan(faculty, drafts), { placed: [], unplaced: [] });
+    assert.deepEqual(await draftWeekPlan(tenantHod, drafts), { placed: [], unplaced: [] });
+
+    const run = await preview(hod, "timetable-optimization", { days: "28" });
+    const items = section(run.preview, "Clash-free plan for all clashing classes").items.filter(row => row.title.startsWith("Introduction to Programming · Section A: move to"));
+    assert.ok(items.length >= 3);
+    assert.match(items[0].detail, /Free of every other move in this plan as well\. The office moves and publishes the class\.$/);
+    const { rows } = await owner.query("SELECT state,revision FROM class_session WHERE institution_id=$1 AND id=ANY($2)", [i, sessions]);
+    assert.ok(rows.every(row => row.revision === 0) && rows.filter(row => row.state === "draft").length === 3, "nothing is moved or published");
+  } finally {
+    await owner.query("DELETE FROM class_session WHERE institution_id=$1 AND id=ANY($2)", [i, sessions]);
+    await owner.query("DELETE FROM campus_resource WHERE institution_id=$1 AND id=ANY($2)", [i, rooms]);
   }
 });

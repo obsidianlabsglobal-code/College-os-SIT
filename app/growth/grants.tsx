@@ -2,9 +2,10 @@ import { ActionForm } from "../forms";
 import { grantAction } from "../actions/research-grants";
 import type { Scope } from "../../lib/scope";
 import { categories, grantApplications, grantCalls, rupees, stateLabels, stepLabels, type GrantApplication } from "../../lib/research-grants";
+import { localeDateFormat } from "../../lib/locale-format";
 
 // CR-034: funding calls, budgets, internal approval by the department head then the principal, and the funder's decision.
-const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+const when = localeDateFormat({ dateStyle: "medium", timeZone: "Asia/Kolkata" });
 
 function Budget({ actor, item, editable }: { actor: Scope; item: GrantApplication; editable: boolean }) {
   const expected = <input type="hidden" name="expected" value={item.revision} />;

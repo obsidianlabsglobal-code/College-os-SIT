@@ -7,9 +7,10 @@ import { ActionForm } from "../../../../forms";
 import { tutorAction } from "../../../../actions/course-tutor";
 import { guidedSetDetail } from "../../../../../lib/guided-questions";
 import { account, scope, workspaceQuery } from "../../../../../lib/scope";
+import { localeDateFormat } from "../../../../../lib/locale-format";
 
 const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
-const date = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+const date = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 
 // PL-003: a student answers guiding questions one step at a time and reviews reasoning gaps; the teacher reads the key points and counts.
 export default async function GuidedQuestions({ params, searchParams }: {

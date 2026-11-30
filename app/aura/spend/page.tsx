@@ -7,9 +7,10 @@ import { DoneNotice } from "../../done-notice";
 import { spendAction } from "../../actions/aura-platform";
 import { capTargets, differenceLabels, periods, spendFeatures, spendOverview, statement, statementHeader, statements, usd } from "../../../lib/aura/spend";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
+import { viewerLocale } from "../../../lib/locale-format";
 
 // AI-010: AI spending limits, this month's spend per feature, and provider statement reconciliation. Office acts; principal reads.
-const time = (value: Date) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(value);
+const time = (value: Date) => new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(value);
 const money = (value: string | number | null) => value === null ? "Not recorded" : usd(value);
 
 export default async function Spend({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {

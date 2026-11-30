@@ -6,9 +6,10 @@ import { ActionForm } from "../forms";
 import { resourceUseAction } from "../actions/resource-use";
 import { account, scope, workspaceQuery, workspaces } from "../../lib/scope";
 import { resourceBuildings, resourceReport, resources, sourceKinds, type ResourceEntry } from "../../lib/resource-use";
+import { localeNumberFormat, viewerLocale } from "../../lib/locale-format";
 
-const monthLabel = (m: string) => new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${m}-01T00:00:00Z`));
-const number = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
+const monthLabel = (m: string) => new Intl.DateTimeFormat(viewerLocale(), { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${m}-01T00:00:00Z`));
+const number = localeNumberFormat({ maximumFractionDigits: 2 });
 
 function SourceFields({ prior }: { prior?: ResourceEntry["versions"][number] }) {
   return <>
@@ -26,8 +27,8 @@ export default async function Sustainability({ searchParams }: { searchParams: P
   const [report, buildings, places] = await Promise.all([resourceReport(current, params.month), resourceBuildings(current), workspaces(user.id)]);
   if (!report) notFound();
   const timezone = places.find(w => w.id === current.institution && w.role === current.role)?.timezone ?? "UTC";
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
-  const day = (d: string) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
+  const day = (d: string) => new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
   const query = workspaceQuery(current);
   const office = current.role === "admin";
   const provenance = (v: ResourceEntry["versions"][number]) => `${sourceKinds[v.source_kind]} ${v.source_ref}, dated ${day(v.read_on)}`;

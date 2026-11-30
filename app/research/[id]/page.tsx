@@ -5,6 +5,7 @@ import { ActionForm } from "../../forms";
 import { researchRecordAction } from "../../actions/research-records";
 import { account, scope, workspaceQuery, type Scope } from "../../../lib/scope";
 import { projectWorkspace, type Contribution, type Experiment, type Milestone, type Workspace } from "../../../lib/research-records";
+import { viewerLocale } from "../../../lib/locale-format";
 
 // CR-024 milestone outputs, CR-036 experiment records and CR-037 verified contributions for one approved research project.
 const outputState = { submitted: "Waiting for review", accepted: "Accepted", changes: "Changes requested" };
@@ -109,7 +110,7 @@ export default async function ResearchProject({ params, searchParams }: { params
   const current = await scope(query.institution, query.role);
   const space = await projectWorkspace(current, id);
   if (!space) notFound();
-  const format = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: space.timezone });
+  const format = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: space.timezone });
   const when: Format = value => format.format(new Date(value));
   const parent = current.role === "student" ? { href: `/careers?${workspaceQuery(current)}#research-teams`, label: "Careers" }
     : { href: `/growth?${workspaceQuery(current)}`, label: "Development and research" };

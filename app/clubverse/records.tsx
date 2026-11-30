@@ -4,6 +4,7 @@ import { clubRecordAction } from "../actions/club-records";
 import type { Scope } from "../../lib/scope";
 import type { clubRecords } from "../../lib/club-records";
 import styles from "./event-operations.module.css";
+import { viewerLocale } from "../../lib/locale-format";
 
 type Data=Awaited<ReturnType<typeof clubRecords>>;
 const archiveLabels:Record<string,string>={decision:"Decision",document:"Document",custody:"Custody record"};
@@ -12,7 +13,7 @@ export function ClubRecords({current,club,officer,member,data,timezone}:{
 }) {
   const office=current.role==="admin";
   if (!office && !member) return null;
-  const date=new Intl.DateTimeFormat("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:timezone});
+  const date=new Intl.DateTimeFormat(viewerLocale(),{dateStyle:"medium",timeStyle:"short",timeZone:timezone});
   const form=(operation:string,label:string,children:ReactNode,fields:Record<string,string>={})=>
     <ActionForm action={clubRecordAction} context={current} operation={operation} label={label} secondary>
       <input type="hidden" name="club" value={club}/>

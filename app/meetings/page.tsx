@@ -5,6 +5,7 @@ import { ActionForm } from "../forms";
 import { planningAction } from "../actions/planning";
 import { account, scope, workspaceQuery, workspaces } from "../../lib/scope";
 import { meetingInvitees, meetings } from "../../lib/meetings";
+import { viewerLocale } from "../../lib/locale-format";
 
 export default async function Meetings({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
@@ -13,7 +14,7 @@ export default async function Meetings({ searchParams }: { searchParams: Promise
   const timezone = (await workspaces(user.id)).find(w => w.id === current.institution && w.role === current.role)?.timezone ?? "UTC";
   const [rows, invitees] = await Promise.all([meetings(current), meetingInvitees(current)]);
   const query = workspaceQuery(current);
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
   return <Chrome user={user} current={current} section="/meetings">
     <PageHeader title="Meetings" parent={{ href: `/?${query}`, label: "Workspace" }}
       context="Meetings you organize or were invited to. The organizer records minutes and assigns actions; each owner closes their own." />
@@ -22,6 +23,7 @@ export default async function Meetings({ searchParams }: { searchParams: Promise
       <ActionForm action={planningAction} context={current} operation="meeting-schedule" label="Schedule meeting">
         <label>Title<input name="title" required maxLength={160} /></label>
         <label>Starts ({timezone})<input name="start" type="datetime-local" required /></label>
+        <label>Length<select name="length" defaultValue="60">{[30, 45, 60, 90, 120].map(m => <option key={m} value={m}>{m < 60 ? `${m} minutes` : m === 60 ? "1 hour" : `${m / 60} hours`}</option>)}</select></label>
         <label>Agenda<textarea name="agenda" required maxLength={4000} /></label>
         <fieldset><legend>Participants</legend>{invitees.map(p => <label key={p.id}><input type="checkbox" name="participants" value={p.id} /> {p.name}</label>)}</fieldset>
       </ActionForm>
@@ -29,7 +31,7 @@ export default async function Meetings({ searchParams }: { searchParams: Promise
     <section className="panel stack" aria-labelledby="meetings-title">
       <h2 id="meetings-title">Your meetings</h2>
       {rows.length ? <ul className="items">{rows.map(m => <li key={m.id}><article aria-label={m.title} className="stack">
-        <div className="row spread"><h3>{m.title}</h3><span className="tag">{when.format(m.starts_at)}</span></div>
+        <div className="row spread"><h3>{m.title}</h3><span className="tag">{when.format(m.starts_at)} · {m.duration_minutes} min</span></div>
         <p className="meta">Organizer {m.organizer} · {m.participants.map(p => p.name).join(", ")}</p>
         <p style={{ whiteSpace: "pre-wrap" }}>{m.agenda}</p>
         {m.minutes && <><h4>Minutes</h4><p style={{ whiteSpace: "pre-wrap" }}>{m.minutes}</p></>}

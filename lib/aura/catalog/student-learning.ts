@@ -2,13 +2,13 @@ import { z } from "zod";
 import { attendancePercentage, attendanceSummary } from "../../academic-day";
 import { assignments, files, offerings, pendingStudentAssignments, studentAssignmentSummaries, submissions, WorkflowError } from "../../assignments";
 import { eligibility, myApplications, saveApplication, trackListing } from "../../careers";
-import { courseCatalog } from "../../catalog";
+import { courseCatalog, seatsText } from "../../catalog";
 import { coursePlan, courseResources, resourceFile } from "../../course-delivery";
 import { exams } from "../../exams";
 import { changeLearning, myLearning } from "../../learning";
 import { kinds, opportunities } from "../../opportunities";
 import { myOutcomeEvidence } from "../../outcomes";
-import { courseQuizzes } from "../../quizzes";
+import { courseQuizzes, myTopicPractice } from "../../quizzes";
 import { rubric } from "../../rubrics";
 import { portfolioCandidates, readProfile } from "../../student-life";
 import type { Scope } from "../../scope";
@@ -203,17 +203,18 @@ const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time like
 const sessionFields = z.object({ day: z.iso.date(), start: timeOfDay, minutes: z.coerce.number().int().min(15).max(240), topic: z.string().trim().min(1).max(120) });
 
 const examPreparation = defineAgent({
-  id: "AGST-004", key: "exam-preparation", area: "student", version: 1, mode: "deterministic", roles: ["student"],
-  label: "Exam preparation", purpose: "Builds a revision plan from your published exams, course topics, practice quizzes, attendance and open work, and can add the first session to your study plan.",
+  id: "AGST-004", key: "exam-preparation", area: "student", version: 2, mode: "deterministic", roles: ["student"],
+  label: "Exam preparation", purpose: "Builds a revision plan from your published exams, course topics, practice quizzes, attendance and open work, puts the topics you got wrong in practice first, and can add the first session to your study plan.",
   tools: [
     { name: "list_my_exams", domainService: "exams", permission: "Current course roster; published sittings only" },
     { name: "list_course_topics", domainService: "coursePlan", permission: "Current course roster; department-approved plan only" },
     { name: "list_practice_quizzes", domainService: "courseQuizzes", permission: "Current course roster; live quizzes and own scores" },
+    { name: "list_practice_by_topic", domainService: "myTopicPractice", permission: "Current course roster; own latest answers to live quiz questions linked to topics" },
     { name: "list_my_attendance", domainService: "attendanceSummary", permission: "Own recorded marks for current enrollment" },
     { name: "list_pending_work", domainService: "pendingStudentAssignments", permission: "Own unsubmitted work on current roster" },
     { name: "read_my_study_plan", domainService: "myLearning", permission: "Own private learning space" },
   ],
-  maxToolCalls: 6,
+  maxToolCalls: 7,
   fields: [
     { name: "course", label: "Course", kind: "select", optionsFrom: "courses", help: "Leave as Any to plan for all your upcoming exams." },
     { name: "days", label: "Plan ahead for", kind: "select", options: [{ value: "14", label: "14 days" }, { value: "7", label: "7 days" }] },
@@ -233,13 +234,22 @@ const examPreparation = defineAgent({
     const offeringIds = [...new Set(sittings.map(exam => exam.offering_id))];
     const plans = await context.call("list_course_topics", () => Promise.all(offeringIds.map(id => coursePlan(scope, id))), value => value.reduce((n, plan) => n + (plan?.items.length ?? 0), 0));
     const quizzes = await context.call("list_practice_quizzes", () => Promise.all(offeringIds.map(id => courseQuizzes(scope, id))), value => value.flat().length);
+    const byTopic = await context.call("list_practice_by_topic", () => Promise.all(offeringIds.map(id => myTopicPractice(scope, id))), value => value.flat().length);
     const attendance = await context.call("list_my_attendance", () => attendanceSummary(scope));
     const pending = await context.call("list_pending_work", () => pendingStudentAssignments(scope, 50));
     const learning = await context.call("read_my_study_plan", () => myLearning(scope), value => value?.plan.length ?? 0);
-    const topicsFor = new Map(offeringIds.map((id, index) => [id, (plans[index]?.items ?? []).map(item => item.topic)]));
+    const norm = (value: string) => value.trim().toLowerCase();
+    const practiceFor = new Map(offeringIds.map((id, index) => [id, new Map((byTopic[index] ?? []).map(row => [norm(row.topic), row]))]));
+    // Topics with wrong answers in your latest tries come first (most wrong first), then topics with practice you have not
+    // tried, then the rest in the course plan's order.
+    const weight = (id: string, topic: string) => { const row = practiceFor.get(id)!.get(norm(topic)); return !row ? 0 : row.wrong ? 2 + row.wrong : row.answered < row.questions ? 1 : 0; };
+    const topicsFor = new Map(offeringIds.map((id, index) => [id, (plans[index]?.items ?? []).map((item, order) => ({ topic: item.topic, order }))
+      .sort((a, b) => weight(id, b.topic) - weight(id, a.topic) || a.order - b.order).map(item => item.topic)]));
     const quizzesFor = new Map(offeringIds.map((id, index) => [id, quizzes[index] ?? []]));
     const today = isoDay(new Date(now), timezone);
     const window = Number(input.days);
+    const withPractice = (id: string, topic: string) => { const row = practiceFor.get(id)!.get(norm(topic));
+      return row ? `${topic} · practise with ${row.quizzes.map(quiz => quiz.title).join(", ")}` : topic; };
     const queue = new Map(sittings.map(exam => [exam.id, 0]));
     const sessions: { date: string; topic: string; exam: (typeof sittings)[number] }[] = [];
     // One session a day, for the nearest exam still ahead; the day before an exam is for practice.
@@ -252,7 +262,7 @@ const examPreparation = defineAgent({
       const next = queue.get(exam.id)!;
       const topic = addDays(isoDay(exam.start, timezone), -1) === date
         ? practice ? `Practice quiz: ${practice.title}` : "Full revision of all topics"
-        : topics.length ? topics[next % topics.length] : `Review notes and materials (part ${next + 1})`;
+        : topics.length ? withPractice(exam.offering_id, topics[next % topics.length]) : `Review notes and materials (part ${next + 1})`;
       queue.set(exam.id, next + 1);
       sessions.push({ date, topic: clip(`${exam.course}: ${topic}`, 120), exam });
     }
@@ -275,6 +285,10 @@ const examPreparation = defineAgent({
             href: `/courses/${id}/quizzes/${quiz.id}`, source: "Practice quizzes your teacher published" }))).slice(0, 15),
           ...(dueCards ? [{ title: `${plural(dueCards, "flashcard")} due for review`, detail: "From your own decks in My learning", href: "/learning", source: "Your flashcards" }] : []),
         ] },
+      { heading: "Practice by topic", empty: "Your teachers have not linked practice questions to topics for these courses yet.",
+        items: offeringIds.flatMap(id => [...practiceFor.get(id)!.values()].sort((a, b) => b.wrong - a.wrong || a.topic.localeCompare(b.topic)).map(row => ({ title: row.topic,
+          detail: `${plural(row.questions, "practice question")} · ${row.answered ? `${row.wrong} wrong of ${row.answered} you answered in your latest tries` : "Not tried yet"} · In ${row.quizzes.map(quiz => quiz.title).join(", ")}`,
+          href: `/courses/${id}/quizzes/${row.quizzes[0].id}`, source: "Practice quiz questions your teacher linked to this topic; your own latest answers" }))).slice(0, 20) },
       { heading: "Attendance in these courses", empty: "No recorded attendance for these courses yet.",
         items: attendance.filter(row => offeringIds.includes(row.offering_id)).map(row => ({ title: row.course,
           detail: `${attendancePercentage(row.present, row.recorded)}% (${row.present} of ${plural(row.recorded, "class", "classes")})${row.target ? ` · Target ${row.target}%` : ""}${row.target && 100 * row.present / row.recorded < row.target ? " · Below target" : ""}`,
@@ -304,7 +318,7 @@ const examPreparation = defineAgent({
 // ---- AGST-005 Course discovery ----
 
 const courseDiscovery = defineAgent({
-  id: "AGST-005", key: "course-discovery", area: "student", version: 1, mode: "deterministic", roles: ["student"],
+  id: "AGST-005", key: "course-discovery", area: "student", version: 2, mode: "deterministic", roles: ["student"],
   label: "Course discovery", purpose: "Compares the courses in your college's catalog with a goal you type and ranks the closest matches.",
   tools: [
     { name: "list_course_catalog", domainService: "courseCatalog", permission: "Current member; offerings the office lists or your own" },
@@ -322,14 +336,17 @@ const courseDiscovery = defineAgent({
       goal = (learning?.goals ?? []).filter(item => !item.done_at).map(item => item.title).join(" ");
     }
     const keys = keywords(goal);
-    type Course = { course: string; department: string; terms: Set<string>; sections: Set<string>; faculty: Set<string>; mine?: string; credits: string | null; prerequisites: string[] };
+    type Course = { course: string; department: string; terms: Set<string>; sections: Set<string>; seats: string[]; open: boolean; faculty: Set<string>; mine?: string; credits: string | null; prerequisites: string[] };
     const grouped = new Map<string, Course>();
     for (const entry of entries) {
       const key = `${entry.department}\u0000${entry.course}`;
-      const row: Course = grouped.get(key) ?? { course: entry.course, department: entry.department, terms: new Set(), sections: new Set(), faculty: new Set(),
+      const row: Course = grouped.get(key) ?? { course: entry.course, department: entry.department, terms: new Set(), sections: new Set(), seats: [], open: false, faculty: new Set(),
         credits: entry.credits, prerequisites: entry.prerequisites };
       row.terms.add(`${entry.term} · ${entry.scheme}`);
       row.sections.add(entry.section);
+      row.seats.push(`${entry.section} (${seatsText(entry)})`);
+      // A section counts as open unless the office recorded a limit that the current roster has reached.
+      if (entry.seat_limit === null || entry.enrolled < entry.seat_limit || entry.mine) row.open = true;
       entry.faculty.forEach(name => row.faculty.add(name));
       if (entry.mine) row.mine = entry.offering;
       grouped.set(key, row);
@@ -337,22 +354,23 @@ const courseDiscovery = defineAgent({
     // A prerequisite counts as on your record only while you are on a current roster of it; the catalog keeps no past grades.
     const taking = new Set([...grouped.values()].filter(row => row.mine).map(row => row.course));
     const ranked = [...grouped.values()].map(row => ({ row, hits: matches(keys, `${row.course} ${row.department}`), missing: row.prerequisites.filter(name => !taking.has(name)) }))
-      .sort((a, b) => b.hits.length - a.hits.length || a.missing.length - b.missing.length || a.row.course.localeCompare(b.row.course));
+      .sort((a, b) => b.hits.length - a.hits.length || Number(b.row.open) - Number(a.row.open) || a.missing.length - b.missing.length || a.row.course.localeCompare(b.row.course));
     const needs = (row: Course, missing: string[]) => !row.prerequisites.length ? " · No prerequisites recorded"
       : ` · Prerequisites: ${row.prerequisites.map(name => missing.includes(name) ? name : `${name} (you take this)`).join(", ")}${missing.length ? ` · Check with the department that you have completed ${missing.join(", ")}` : ""}`;
     const item = ({ row, hits, missing }: (typeof ranked)[number]): AgentItem => ({ title: row.course,
-      detail: clip(`${row.department}${row.credits ? ` · ${Number(row.credits)} credits` : " · Credits not recorded"} · ${[...row.terms].join(", ")} · Sections ${[...row.sections].join(", ")}${row.faculty.size ? ` · Taught by ${[...row.faculty].join(", ")}` : ""}${row.mine ? " · You take this course" : ""}${needs(row, missing)}${matchNote(hits)}`, 600),
+      detail: clip(`${row.department}${row.credits ? ` · ${Number(row.credits)} credits` : " · Credits not recorded"} · ${[...row.terms].join(", ")} · Sections ${row.seats.join(", ")}${row.faculty.size ? ` · Taught by ${[...row.faculty].join(", ")}` : ""}${row.mine ? " · You take this course" : ""}${needs(row, missing)}${matchNote(hits)}`, 600),
       href: row.mine ? `/courses/${row.mine}` : "/catalog", source: "Your college's course catalog" });
     const best = ranked.filter(entry => entry.hits.length);
     const unrecorded = [...grouped.values()].filter(row => !row.credits).length;
+    const noSeats = entries.filter(entry => entry.seat_limit === null).length;
     return {
       summary: !keys.length ? `${plural(grouped.size, "course")} in the catalog. Type a goal to rank them.`
         : best.length ? `${plural(best.length, "course")} match your goal out of ${grouped.size} in the catalog.` : `No catalog course matches your goal; ${plural(grouped.size, "course")} are listed below.`,
       sections: [
         { heading: "Best matches for your goal", items: best.slice(0, 15).map(item), empty: keys.length ? "No course name or department mentions your goal's words." : "Type a goal to see matches." },
         { heading: "Other courses in the catalog", items: ranked.filter(entry => !entry.hits.length).slice(0, 20).map(item), empty: "No other courses." },
-        ...(unrecorded ? [{ heading: "Not recorded in the catalog", items: [{ title: "Credits and seats",
-          detail: `The office has not recorded credits for ${plural(unrecorded, "course")}, and the catalog does not track seats. Ask the department before you plan on them.`,
+        ...(unrecorded || noSeats ? [{ heading: "Not recorded in the catalog", items: [{ title: "Credits and seats",
+          detail: `The office has not recorded ${[unrecorded ? `credits for ${plural(unrecorded, "course")}` : "", noSeats ? `seats for ${plural(noSeats, "section")}` : ""].filter(Boolean).join(" or ")}. Ask the department before you plan on them.`,
           href: "/catalog", source: "Your college's course catalog" }] }] : []),
       ],
     };

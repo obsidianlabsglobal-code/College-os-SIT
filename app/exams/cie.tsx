@@ -2,6 +2,7 @@ import { ActionForm } from "../forms";
 import { cieAction } from "../actions/cie";
 import { CIE_ROWS, CIE_TOTAL_WEIGHT, cieKinds, type CieCourse, type CiePlan } from "../../lib/cie";
 import type { Scope } from "../../lib/scope";
+import { viewerLocale } from "../../lib/locale-format";
 
 // SA-015: internal assessment (CIE) components per course, beside the sittings on the examinations page.
 function Components({ plan, label, when }: { plan: CiePlan; label: string; when: Intl.DateTimeFormat }) {
@@ -23,8 +24,8 @@ function Components({ plan, label, when }: { plan: CiePlan; label: string; when:
 
 export function CieSection({ current, courses, sittings, timezone }: { current: Scope; courses: CieCourse[];
   sittings: { id: string; offering_id: string; title: string }[]; timezone: string }) {
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
-  const day = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: timezone });
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
+  const day = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: timezone });
   const shown = current.role === "student" ? courses.filter(c => c.approved) : courses;
   return <section className="panel stack" aria-labelledby="cie-title">
     <h2 id="cie-title">Internal assessment components</h2>

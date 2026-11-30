@@ -7,6 +7,7 @@ import type {officeAccidentResponses,riderReplacements} from "../../lib/transpor
 import type {TransportRoute} from "../../lib/transport/catalog";
 import {ActionForm} from "../forms";
 import {transportAction} from "../actions/transport";
+import { localeDateFormat } from "../../lib/locale-format";
 const hidden=(name:string,value:string|number)=><input type="hidden" name={name} value={value}/>;
 const kinds:Record<typeof disruptionKinds[number],string>={
   puncture:"Flat tyre",breakdown:"Breakdown",road_block:"Road closure",accident_no_injuries:"Accident; no injuries reported",
@@ -30,7 +31,7 @@ function Timing({routes}:{routes:TransportRoute[]}){
       {routes.filter(r=>r.published_revision).map(r=><option key={r.id} value={r.id}>{r.label}</option>)}</select></label>
   </>;
 }
-const time=new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",dateStyle:"short",timeStyle:"short"});
+const time = localeDateFormat({timeZone:"Asia/Kolkata",dateStyle:"short",timeStyle:"short"});
 export function DisruptionOffice({current,data,routes,responses}:{current:Scope;data:Awaited<ReturnType<typeof officeDisruptions>>;routes:TransportRoute[];
   responses:Awaited<ReturnType<typeof officeAccidentResponses>>}){
   return <section className="panel stack" id="disruptions" aria-label="Bus disruptions">

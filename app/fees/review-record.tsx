@@ -2,8 +2,9 @@ import {feeReviewDuty,feeReviewSteps,getFeeReview} from "../../lib/fee-review-re
 import type {Scope} from "../../lib/scope";
 import {ActionForm} from "../forms";
 import {feeReviewAction} from "./review-actions";
+import { localeNumberFormat } from "../../lib/locale-format";
 
-const rupees=new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:0,maximumFractionDigits:2});
+const rupees = localeNumberFormat({style:"currency",currency:"INR",minimumFractionDigits:0,maximumFractionDigits:2});
 const money=(paise:number)=>rupees.format(paise/100);
 export async function FeeReviewRecord({current,user}:{current:Scope;user:{id:string;email:string}}){
   const duty=feeReviewDuty(current,user);

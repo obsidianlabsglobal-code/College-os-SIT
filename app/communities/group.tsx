@@ -2,11 +2,12 @@ import type { GroupDetail } from "../../lib/faculty-communities";
 import type { Scope } from "../../lib/scope";
 import { facultyGroupAction } from "../actions/faculty-communities";
 import { ActionForm } from "../forms";
+import { viewerLocale } from "../../lib/locale-format";
 
 const reviewLabel = { comment: "Comment", approve: "Approved", changes: "Asked for changes" };
 
 export function FacultyGroup({ current, group, options }: { current: Scope; group: GroupDetail; options: { id: string; name: string }[] }) {
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   const owner = group.owner_id === current.account;
   const hidden = <input type="hidden" name="group" value={group.id} />;
   return <>

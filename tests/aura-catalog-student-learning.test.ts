@@ -230,7 +230,7 @@ test("exam preparation plans revision from published exams and saves one study s
   const run = await agentRun(student, id);
   wellFormed(run?.preview);
   assert.equal(run?.state, "awaiting_confirmation");
-  assert.deepEqual(run?.tools, ["list_my_exams", "list_course_topics", "list_practice_quizzes", "list_my_attendance", "list_pending_work", "read_my_study_plan"]);
+  assert.deepEqual(run?.tools, ["list_my_exams", "list_course_topics", "list_practice_quizzes", "list_practice_by_topic", "list_my_attendance", "list_pending_work", "read_my_study_plan"]);
   const exams = titles(run?.preview, "Upcoming exams");
   assert.ok(exams.includes(`Fictional CIE ${tag} · Introduction to Programming`));
   assert.ok(!everything(run?.preview).includes(`Section B CIE ${tag}`), "another section's exam is not shown");
@@ -279,7 +279,7 @@ test("course discovery ranks catalog courses against a goal without hidden or ot
   assert.deepEqual(run?.tools, ["list_course_catalog"]);
   const best = items(run?.preview, "Best matches for your goal");
   assert.equal(best[0].title, `Signal Processing ${tag}`);
-  assert.match(best[0].detail, /Electronics and Communication Engineering · Credits not recorded · Term 1 · Fictional Engineering Scheme · Sections Section A · No prerequisites recorded · Matches: signal, processing/);
+  assert.match(best[0].detail, /Electronics and Communication Engineering · Credits not recorded · Term 1 · Fictional Engineering Scheme · Sections Section A \(Seats not recorded\) · No prerequisites recorded · Matches: signal, processing/);
   assert.equal(best[0].href, "/catalog");
   assert.ok(!everything(run?.preview).includes(`Hidden Signal Lab ${tag}`), "an offering the office hides is not listed");
   assert.ok(!everything(run?.preview).includes(`Westhaven Signal Systems ${tag}`), "another college's catalog is not listed");

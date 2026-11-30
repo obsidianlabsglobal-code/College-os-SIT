@@ -7,6 +7,7 @@ import { planningAction } from "../actions/planning";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { certificateStudents, certificates, kindLabel } from "../../lib/certificates";
 import { myCredentialStatus, outcomeLabel } from "../../lib/credential-verification";
+import { viewerLocale } from "../../lib/locale-format";
 
 export default async function Certificates({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
@@ -14,7 +15,7 @@ export default async function Certificates({ searchParams }: { searchParams: Pro
   if (current.role !== "admin" && current.role !== "student") notFound();
   const [rows, students, status] = await Promise.all([certificates(current), certificateStudents(current), myCredentialStatus(current)]);
   const query = workspaceQuery(current);
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   return <Chrome user={user} current={current} section="/certificates">
     <PageHeader title="Certificates" parent={{ href: `/?${query}`, label: "Workspace" }}
       context={current.role === "admin" ? "Drafts are prepared from current records and list their sources. Issuing creates a verification code anyone can check at /verify."

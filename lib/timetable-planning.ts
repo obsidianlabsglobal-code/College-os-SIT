@@ -31,13 +31,16 @@ export async function departmentDrafts(scope: Scope): Promise<PlanningDraft[]> {
 // weekdays from the draft's own day for 7 days, starts every 30 minutes from 9 AM with the end by 5 PM (institution time).
 // A candidate is kept only when the section (or batch), teacher and room are free of published, held and other draft
 // classes and the room has no confirmed or approved booking. Read-only: the office still moves and publishes the draft.
-// shortcut: alternatives for two drafts are checked separately and may overlap each other; upgrade if the office asks for a whole-week solver.
+// A whole-week plan (draftWeekPlan) then picks one candidate per clashing draft so that the chosen times are also free of
+// each other: no two chosen drafts share the section (or an overlapping batch), teacher or room at an overlapping time.
 export type DraftAlternative = { draft: string; starts_at: Date; ends_at: Date };
-export async function draftAlternatives(scope: Scope, drafts: string[]): Promise<DraftAlternative[]> {
+type Candidate = DraftAlternative & { section_id: string; span_lo: number; span_hi: number; faculty_id: string; room_id: string };
+
+async function draftCandidates(scope: Scope, drafts: string[], limit: number): Promise<Candidate[]> {
   if (scope.role !== "hod" || !drafts.length) return [];
   const free = (column: string, extra = "") => `NOT EXISTS (SELECT 1 FROM class_session x WHERE x.institution_id=$1 AND x.${column}=d.${column}
     AND x.id<>d.id AND x.state IN ('published','conducted','draft') AND x.slot && c.slot${extra})`;
-  return (await db.query<DraftAlternative>(`WITH d AS (
+  return (await db.query<Candidate>(`WITH d AS (
       SELECT s.id,s.section_id,s.section_span,s.faculty_id,s.room_id,s.slot,i.timezone,(lower(s.slot) AT TIME ZONE i.timezone)::date AS local_day,upper(s.slot)-lower(s.slot) AS len
       FROM class_session s JOIN institution i ON i.id=s.institution_id
       JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id) JOIN course co ON (co.institution_id,co.id)=(o.institution_id,o.course_id)
@@ -54,8 +57,45 @@ export async function draftAlternatives(scope: Scope, drafts: string[]): Promise
         AND NOT EXISTS (SELECT 1 FROM resource_booking b WHERE b.institution_id=$1 AND b.resource_id=d.room_id AND b.state='confirmed' AND b.slot && c.slot)
         AND NOT EXISTS (SELECT 1 FROM facility_booking b WHERE b.institution_id=$1 AND b.resource_id=d.room_id AND b.state='approved' AND b.slot && c.slot)
     )
-    SELECT id AS draft,lower(slot) AS starts_at,upper(slot) AS ends_at FROM ok WHERE rank<=3 ORDER BY id,rank`,
-  [scope.institution, scope.account, drafts.slice(0, 40)])).rows;
+    SELECT ok.id AS draft,lower(ok.slot) AS starts_at,upper(ok.slot) AS ends_at,d.section_id,lower(d.section_span) AS span_lo,upper(d.section_span) AS span_hi,
+      d.faculty_id,d.room_id FROM ok JOIN d ON d.id=ok.id WHERE rank<=$4 ORDER BY ok.id,rank`,
+  [scope.institution, scope.account, drafts.slice(0, 40), limit])).rows;
+}
+
+export async function draftAlternatives(scope: Scope, drafts: string[]): Promise<DraftAlternative[]> {
+  return (await draftCandidates(scope, drafts, 3)).map(({ draft, starts_at, ends_at }) => ({ draft, starts_at, ends_at }));
+}
+
+const conflict = (a: Candidate, b: Candidate) => a.starts_at < b.ends_at && b.starts_at < a.ends_at
+  && ((a.section_id === b.section_id && a.span_lo < b.span_hi && b.span_lo < a.span_hi) || a.faculty_id === b.faculty_id || a.room_id === b.room_id);
+
+/** AGHD-003: one free time per clashing draft, chosen together so the chosen times do not clash with each other either.
+ * Depth-first search over up to 30 candidates per draft, the most constrained draft first, with a fixed step budget; when
+ * not every draft can be placed, the plan that places the most drafts (earliest times on ties) is returned. Read-only. */
+export async function draftWeekPlan(scope: Scope, drafts: string[]): Promise<{ placed: DraftAlternative[]; unplaced: string[] }> {
+  const candidates = await draftCandidates(scope, drafts, 30);
+  const seen = [...new Set(drafts.slice(0, 40))];
+  const options = new Map(seen.map(id => [id, candidates.filter(item => item.draft === id)]));
+  const visible = new Set(candidates.map(item => item.draft));
+  // Drafts the HOD cannot see, or that are not drafts, are left out entirely; drafts with no free time are unplaced.
+  const order = [...options].filter(([id]) => visible.has(id)).sort((a, b) => a[1].length - b[1].length || a[0].localeCompare(b[0]));
+  let best: Candidate[] = [], steps = 0;
+  const chosen: Candidate[] = [];
+  const search = (index: number) => {
+    if (chosen.length > best.length) best = [...chosen];
+    if (index === order.length || best.length === order.length || ++steps > 20_000) return;
+    if (chosen.length + (order.length - index) <= best.length) return;
+    for (const item of order[index][1]) {
+      if (chosen.some(other => conflict(item, other))) continue;
+      chosen.push(item); search(index + 1); chosen.pop();
+      if (best.length === order.length) return;
+    }
+    search(index + 1);
+  };
+  search(0);
+  const placed = best.map(({ draft, starts_at, ends_at }) => ({ draft, starts_at, ends_at })).sort((a, b) => a.starts_at.getTime() - b.starts_at.getTime() || a.draft.localeCompare(b.draft));
+  const unplaced = order.map(([id]) => id).filter(id => !placed.some(item => item.draft === id));
+  return { placed, unplaced };
 }
 
 // INV-010: a read-only snapshot of the timetable for the decision simulator, for the office and the principal. Sections

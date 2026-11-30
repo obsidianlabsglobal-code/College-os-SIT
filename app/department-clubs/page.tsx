@@ -7,6 +7,7 @@ import { departmentClubAction } from "../actions/department-oversight";
 import { departmentClubCoordination } from "../../lib/club-departments";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { stateText } from "../clubverse/controls";
+import { viewerLocale } from "../../lib/locale-format";
 
 // DH-020: the HOD coordinates clubs the office linked to their department.
 const messages = { coordinator: "Faculty coordinator saved.", coordinator_cleared: "Faculty coordinator removed.", endorsed: "Event endorsed. The club leads see it on the club page.",
@@ -17,7 +18,7 @@ export default async function DepartmentClubs({ searchParams }: { searchParams: 
   const current = await scope(params.institution, params.role);
   if (current.role !== "hod") notFound();
   const { clubs, events, notes, teachers } = await departmentClubCoordination(current);
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   return <Chrome user={user} current={current} section="/">
     <PageHeader title="Department clubs" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }}
       context="Clubs the office has linked to your department. Your endorsement sits beside the club's own approvals; it does not approve or stop an event." />

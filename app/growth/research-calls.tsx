@@ -2,11 +2,12 @@ import { ActionForm } from "../forms";
 import { researchCallAction } from "../actions/research-calls";
 import { callKinds, type ResearchCall } from "../../lib/research-calls";
 import type { Scope } from "../../lib/scope";
+import { viewerLocale } from "../../lib/locale-format";
 
 // FC-021: research opportunities posted by the department head; teachers note that they plan to apply.
 export function ResearchCalls({ current, calls, departments, projects }: { current: Scope; calls: ResearchCall[];
   departments: { id: string; name: string }[]; projects: { id: string; title: string }[] }) {
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" });
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "UTC" });
   return <section className="panel stack" aria-labelledby="calls-title">
     <h2 id="calls-title">Research opportunities</h2>
     <p className="meta">{current.role === "hod" ? "Funding calls, conferences and collaborations you share with teachers in your departments. You see who plans to apply."

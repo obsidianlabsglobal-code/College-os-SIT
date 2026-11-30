@@ -1,28 +1,64 @@
 import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
+import { defaultLocale, formatLocales, type FormatLocale } from "./locale-format";
 import type { Scope } from "./scope";
 
-// SL-010 / SL-011: a member's own display, discovery and in-app notification choices for one institution.
-export const notificationKinds = ["assignment", "reminder", "result", "class", "correction", "case", "attendance", "request", "followup", "escalation", "sport", "partnership"] as const;
-export type Preferences = { large_text: boolean; reduced_motion: boolean; discoverable: boolean; muted_kinds: string[] };
-const defaults: Preferences = { large_text: false, reduced_motion: false, discoverable: true, muted_kinds: [] };
+// SL-010 / SL-011: a member's own display, locale, discovery and notification choices for one institution.
+export const notificationKinds = ["assignment", "reminder", "result", "class", "correction", "case", "attendance", "request", "followup", "escalation", "sport", "partnership", "meeting"] as const;
+/** Kinds NEXUS sends to phones (push_message.kind). */
+export const phoneKinds = ["bus", "transport"] as const;
+export type Preferences = { large_text: boolean; reduced_motion: boolean; discoverable: boolean; muted_kinds: string[]; locale: FormatLocale; muted_push_kinds: string[] };
+const defaults: Preferences = { large_text: false, reduced_motion: false, discoverable: true, muted_kinds: [], locale: defaultLocale, muted_push_kinds: [] };
 
 export async function preferences(scope: Scope): Promise<Preferences> {
-  return (await db.query<Preferences>("SELECT large_text,reduced_motion,discoverable,muted_kinds FROM account_preference WHERE institution_id=$1 AND account_id=$2",
+  return (await db.query<Preferences>("SELECT large_text,reduced_motion,discoverable,muted_kinds,locale,muted_push_kinds FROM account_preference WHERE institution_id=$1 AND account_id=$2",
     [scope.institution, scope.account])).rows[0] ?? defaults;
 }
 
-const input = z.object({ large_text: z.boolean(), reduced_motion: z.boolean(), discoverable: z.boolean(), muted_kinds: z.array(z.enum(notificationKinds)).max(notificationKinds.length) });
+const member = "EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL)";
+
+// Fields left out keep their saved value (notification mutes are managed on the Notifications page).
+const input = z.object({ large_text: z.boolean(), reduced_motion: z.boolean(), discoverable: z.boolean(), locale: z.enum(formatLocales).optional(),
+  muted_kinds: z.array(z.enum(notificationKinds)).max(notificationKinds.length).optional() });
 export function savePreferences(scope: Scope, raw: unknown) {
   const value = input.parse(raw);
   return transaction(async client => {
-    const { rowCount } = await client.query(`INSERT INTO account_preference (institution_id,account_id,large_text,reduced_motion,discoverable,muted_kinds)
-      SELECT $1,$2,$3,$4,$5,$6 WHERE EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$7 AND ended_at IS NULL)
+    const { rowCount } = await client.query(`INSERT INTO account_preference (institution_id,account_id,large_text,reduced_motion,discoverable,muted_kinds,locale)
+      SELECT $1,$2,$4,$5,$6,coalesce($7::text[],'{}'),coalesce($8,'${defaultLocale}') WHERE ${member}
       ON CONFLICT (institution_id,account_id) DO UPDATE SET large_text=EXCLUDED.large_text,reduced_motion=EXCLUDED.reduced_motion,
-        discoverable=EXCLUDED.discoverable,muted_kinds=EXCLUDED.muted_kinds,updated_at=clock_timestamp()`,
-    [scope.institution, scope.account, value.large_text, value.reduced_motion, value.discoverable, [...new Set(value.muted_kinds)], scope.role]);
+        discoverable=EXCLUDED.discoverable,muted_kinds=coalesce($7::text[],account_preference.muted_kinds),
+        locale=coalesce($8,account_preference.locale),updated_at=clock_timestamp()`,
+    [scope.institution, scope.account, scope.role, value.large_text, value.reduced_motion, value.discoverable,
+      value.muted_kinds ? [...new Set(value.muted_kinds)] : null, value.locale ?? null]);
     if (!rowCount) throw new WorkflowError("This action is unavailable.");
     await audit(client, scope, scope.institution, "preferences.updated", undefined, scope.account);
+  });
+}
+
+/** Kinds each role receives on a phone: riders get the bus-approaching alert; transport staff and route teachers get
+ * transport alerts (SOS, driver reports, overdue updates). */
+export const rolePhoneKinds: Record<Scope["role"], readonly string[]> = {
+  student: ["bus"], faculty: ["transport"], transport: ["transport"], admin: [], principal: [], hod: [], driver: [],
+};
+
+const subscriptionInput = z.object({ in_app: z.array(z.enum(notificationKinds)).max(notificationKinds.length),
+  phone: z.array(z.enum(phoneKinds)).max(phoneKinds.length) });
+/** SL-011: which of this role's kinds stay on, per channel. Kinds of the member's other roles keep their saved choice. */
+export function saveSubscriptions(scope: Scope, roleInApp: readonly string[], raw: unknown) {
+  const value = subscriptionInput.parse(raw);
+  const rolePhone = rolePhoneKinds[scope.role];
+  if (value.in_app.some(k => !roleInApp.includes(k)) || value.phone.some(k => !rolePhone.includes(k))) throw new WorkflowError("This notification is not sent to your role.");
+  const mutedInApp = roleInApp.filter(k => !value.in_app.includes(k as never)), mutedPhone = rolePhone.filter(k => !value.phone.includes(k as never));
+  return transaction(async client => {
+    const { rowCount } = await client.query(`INSERT INTO account_preference (institution_id,account_id,muted_kinds,muted_push_kinds)
+      SELECT $1,$2,$5,$7 WHERE ${member}
+      ON CONFLICT (institution_id,account_id) DO UPDATE SET
+        muted_kinds=ARRAY(SELECT DISTINCT k FROM unnest(array_cat(ARRAY(SELECT unnest(account_preference.muted_kinds) EXCEPT SELECT unnest($4::text[])),$5::text[])) k ORDER BY k),
+        muted_push_kinds=ARRAY(SELECT DISTINCT k FROM unnest(array_cat(ARRAY(SELECT unnest(account_preference.muted_push_kinds) EXCEPT SELECT unnest($6::text[])),$7::text[])) k ORDER BY k),
+        updated_at=clock_timestamp()`,
+    [scope.institution, scope.account, scope.role, [...roleInApp], mutedInApp, [...rolePhone], mutedPhone]);
+    if (!rowCount) throw new WorkflowError("This action is unavailable.");
+    await audit(client, scope, scope.institution, "preferences.notifications_updated", undefined, scope.account);
   });
 }

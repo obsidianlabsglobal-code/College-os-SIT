@@ -160,7 +160,7 @@ test("timetable optimization compares the office's draft weeks and names each cl
     sessions.push(await session(id, f.offering, faculty.account, "draft", "17 days 2 hours", "17 days 4 hours"));
     sessions.push(await session(id, f.otherDepartmentOffering, replacement.account, "draft", "17 days 2 hours", "17 days 3 hours"));
     const run = await answered(hod, "timetable-optimization", { days: "28" });
-    assert.deepEqual((await agentRun(hod, run.id))?.tools, ["draft_timetable", "draft_alternatives"]);
+    assert.deepEqual((await agentRun(hod, run.id))?.tools, ["draft_timetable", "draft_alternatives", "draft_week_plan"]);
     const clash = section(run.preview, "Clashes to resolve before publication").items.find(item => item.detail.includes(name));
     assert.ok(clash, "the clashing draft is listed");
     assert.match(clash.detail, /a published class in the room/);

@@ -5,6 +5,7 @@ import { Chrome } from "../chrome";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { assessmentHistory } from "../../lib/assignments";
 import { SegmentedBar } from "../experience/segmented-bar";
+import { viewerLocale } from "../../lib/locale-format";
 
 export default async function AssessmentHistory({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string }> }) {
   const [selection, user] = await Promise.all([searchParams, account()]);
@@ -12,7 +13,7 @@ export default async function AssessmentHistory({ searchParams }: { searchParams
   if (current.role !== "student") notFound();
   const records = await assessmentHistory(current);
   const query = workspaceQuery(current);
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   const courses = [...new Set(records.map(r => r.course))].map(course => {
     const graded = records.filter(r => r.course === course && r.marks !== null);
     return { course, graded: graded.length, total: records.filter(r => r.course === course).length,

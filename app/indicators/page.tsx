@@ -6,6 +6,7 @@ import { ActionForm } from "../forms";
 import { indicatorsAction } from "../actions/indicators";
 import { account, scope, workspaceQuery, workspaces } from "../../lib/scope";
 import { indicatorCatalogue, indicatorDirection as direction, indicatorSets, type IndicatorSet } from "../../lib/indicators";
+import { viewerLocale } from "../../lib/locale-format";
 
 const stateLabel = { proposed: "Waiting for the principal", approved: "Approved", returned: "Returned", replaced: "Replaced by a later version" };
 
@@ -27,7 +28,7 @@ export default async function CohortIndicators({ searchParams }: { searchParams:
   if (current.role !== "admin" && current.role !== "principal") notFound();
   const [sets, places] = await Promise.all([indicatorSets(current), workspaces(user.id)]);
   const timezone = places.find(w => w.id === current.institution && w.role === current.role)?.timezone ?? "UTC";
-  const day = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: timezone });
+  const day = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: timezone });
   const query = workspaceQuery(current);
   const approved = sets.find(s => s.state === "approved"), waiting = sets.find(s => s.state === "proposed");
   const returned = sets[0]?.state === "returned" ? sets[0] : undefined;

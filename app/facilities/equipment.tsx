@@ -4,6 +4,7 @@ import type { EquipmentRequest, LifecycleItem, Lifecycle, RequestableItem } from
 import type { Scope } from "../../lib/scope";
 import type { HistoryStep } from "../../lib/record-history";
 import { RecordHistory } from "../record-history";
+import { viewerLocale } from "../../lib/locale-format";
 
 const requestState: Record<EquipmentRequest["state"], string> = { requested: "Requested", approved: "Approved", declined: "Declined", cancelled: "Cancelled",
   issued: "Handed over", returned: "Returned" };
@@ -57,7 +58,7 @@ export function EquipmentRequests({ current, items, requests, teachers, steps }:
 /** OP-005: every item's lifecycle state, custodian and history. The office records changes; the principal decides disposals. */
 export function EquipmentRegister({ current, items, steps }: { current: Scope; items: LifecycleItem[]; steps: Map<string, HistoryStep[]> }) {
   if (!items.length) return null;
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   const proposals = items.filter(e => e.proposal);
   const changeable = items.filter(e => changeOptions[e.lifecycle].length > 0 && !e.proposal);
   const custody = (e: LifecycleItem) => e.custodian ? `With ${e.custodian} until ${e.due_on}` : "In the store";

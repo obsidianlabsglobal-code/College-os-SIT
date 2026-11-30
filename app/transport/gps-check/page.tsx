@@ -3,8 +3,9 @@ import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { fleetGps } from "../../../lib/transport/gps-check";
 import { Chrome } from "../../chrome";
 import { PageHeader } from "../../page-header";
+import { localeDateFormat } from "../../../lib/locale-format";
 
-const clock = new Intl.DateTimeFormat("en-IN", {dateStyle:"medium",timeStyle:"medium",timeZone:"Asia/Kolkata"});
+const clock = localeDateFormat({dateStyle:"medium",timeStyle:"medium",timeZone:"Asia/Kolkata"});
 const statusText = { "no device":"No GPS phone bound", "off duty":"No active live trip", waiting:"Waiting for this trip's first ping", stale:"GPS signal stale", receiving:"GPS reaching College OS" };
 export default async function GpsCheck({searchParams}:{searchParams:Promise<{institution?:string;role?:string}>}) {
   const [params, user] = await Promise.all([searchParams, account()]);

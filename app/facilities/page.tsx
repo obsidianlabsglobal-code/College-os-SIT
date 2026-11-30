@@ -13,6 +13,7 @@ import { EquipmentRegister, EquipmentRequests } from "./equipment";
 import { RecordHistory } from "../record-history";
 import { recordHistories } from "../../lib/record-history";
 import { equipmentLifecycle, equipmentRequests, requestableEquipment } from "../../lib/equipment";
+import { viewerLocale } from "../../lib/locale-format";
 
 const stateLabel: Record<string, string> = { requested: "Requested", approved: "Approved", declined: "Declined", cancelled: "Cancelled" };
 const roomTypeLabel: Record<string, string> = { classroom: "Classroom", lab: "Lab", seminar_hall: "Seminar hall", auditorium: "Auditorium" };
@@ -33,8 +34,8 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
     recordHistories(current, "equipment", register.map(e => e.id))]);
   const check = params.room && params.date ? { room: params.room, date: params.date } : null;
   const busy = check ? await busyTimes(current, check).catch(() => null) : null;
-  const time = new Intl.DateTimeFormat("en-IN", { timeStyle: "short", timeZone: "Asia/Kolkata" });
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+  const time = new Intl.DateTimeFormat(viewerLocale(), { timeStyle: "short", timeZone: "Asia/Kolkata" });
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   const query = workspaceQuery(current);
   return <Chrome user={user} current={current} section="/facilities">
     <PageHeader title="Rooms, labs and library" parent={{ href: `/?${query}`, label: "Workspace" }}

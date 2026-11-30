@@ -9,6 +9,7 @@ import { account, scope, workspaceQuery } from "../../lib/scope";
 import { mentorOptions, mentorships } from "../../lib/mentoring";
 import { sharedReflections } from "../../lib/learning";
 import { menteeBusDelays } from "../../lib/bus-delay";
+import { viewerLocale } from "../../lib/locale-format";
 
 export default async function Mentoring({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
@@ -17,10 +18,10 @@ export default async function Mentoring({ searchParams }: { searchParams: Promis
   const [pairs, options] = await Promise.all([mentorships(current), mentorOptions(current)]);
   const [reflections, delays] = await Promise.all([Promise.all(pairs.map(p => sharedReflections(current, p.student_id))),
     Promise.all(pairs.map(p => menteeBusDelays(current, p.student_id)))]);
-  const day = new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
-  const clock = new Intl.DateTimeFormat("en-IN", { timeStyle: "short", timeZone: "Asia/Kolkata" });
+  const day = new Intl.DateTimeFormat(viewerLocale(), { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+  const clock = new Intl.DateTimeFormat(viewerLocale(), { timeStyle: "short", timeZone: "Asia/Kolkata" });
   const query = workspaceQuery(current);
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   return <Chrome user={user} current={current} section="/mentoring">
     <PageHeader title="Mentoring" parent={{ href: `/?${query}`, label: "Workspace" }}
       context={current.role === "admin" ? "Assign each student one current faculty mentor. Earlier pairings and their notes are kept."

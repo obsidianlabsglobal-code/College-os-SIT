@@ -9,8 +9,9 @@ import { WorkflowError } from "../../../lib/assignments";
 import { kindLabel } from "../../../lib/certificates";
 import { checkCredential, credentialChecks, outcomeLabel, resultLabel, type Provenance } from "../../../lib/credential-verification";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
+import { localeDateFormat } from "../../../lib/locale-format";
 
-const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 const hidden = (name: string, value: string | undefined) => value ? <input type="hidden" name={name} value={value} /> : null;
 const fields = ["code", "holder", "issuer", "kind", "issued", "text", "requested"] as const;
 

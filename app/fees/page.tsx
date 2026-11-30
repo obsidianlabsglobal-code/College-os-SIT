@@ -8,8 +8,9 @@ import { FeeReviewRecord } from "./review-record";
 import { FeeRehearsal } from "./rehearsal";
 import { FeeBatchRehearsal } from "./batch-rehearsal";
 import { canReviewFees } from "../../lib/fee-reconciliation";
+import { localeNumberFormat } from "../../lib/locale-format";
 
-const rupees = new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0});
+const rupees = localeNumberFormat({style:"currency",currency:"INR",maximumFractionDigits:0});
 const money = (value:number) => rupees.format(value);
 
 export default async function Fees({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}) {
