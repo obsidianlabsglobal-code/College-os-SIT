@@ -120,7 +120,7 @@ Open a second browser profile or private window for the public verification page
 - **Sports:** ECE XI has trials open. Choose **Request a trial**.
 - **Opportunities:** the "Graduate engineer · campus drive" card says it is only for ECE students. Choose **Track**.
 - **Careers:** under the drive, open **Mark as submitted**, write a statement and choose **Submit application**.
-- **Rooms, labs and library:** request ECE Lab 2 tomorrow evening with purpose "Robot build", supervising teacher Riya Rao, then **Request booking**.
+- **Rooms, labs and library:** request ECE Lab 2 tomorrow evening with purpose "Robot build", 4 people expected, supervising teacher Riya Rao, then **Request booking**.
 - **Service requests** (from Today, "Request an enrollment letter"): enter "Bonafide letter for a bank account" and choose **Submit request**.
 
 **5. Teacher (faculty)**

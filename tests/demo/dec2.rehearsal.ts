@@ -202,6 +202,7 @@ test.describe.serial("Dec 2 fictional campus day", () => {
     const booking = page.getByRole("region", { name: "Request a room or lab" });
     await booking.getByLabel("Room or lab").selectOption({ label: "ECE Lab 2" });
     await booking.getByLabel("Purpose").fill("Robot build");
+    await booking.getByLabel("People expected").fill("4");
     await booking.getByLabel("Supervising teacher").selectOption({ label: "Riya Rao" });
     await booking.locator("input[name=start]").fill(tomorrowEvening);
     await booking.getByRole("button", { name: "Request booking" }).click();
