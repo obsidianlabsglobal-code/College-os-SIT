@@ -8,6 +8,7 @@ import { clearTransportFixture, grantFakeTransportOffice } from "./transport-fix
 import { changeTransportCatalog, transportCatalog } from "../lib/transport/catalog";
 import { changeTransportTrip } from "../lib/transport/trips";
 import { publishFictionalTransportPosition } from "../lib/transport/telemetry";
+import { saveTransportPreferences } from "../lib/transport/pickup-alerts";
 import { fictionalTransportRoutes } from "../lib/transport/demo-fixtures";
 
 test("phone-width Chromium shows the estimated time to the student's pickup stop from the fictional fixture", async ({ browserName, page }, info) => {
@@ -18,7 +19,10 @@ test("phone-width Chromium shows the estimated time to the student's pickup stop
   const student = { institution: f.institution, role: "student", account: (await owner.query('SELECT id FROM "user" WHERE email=$1', [demoEmail("student")])).rows[0].id } as const;
   const tag = randomUUID().slice(0, 7), routeCode = "ETA" + tag, title = "Fictional pickup bus " + tag;
   let trip = "";
+  // The 5-minute line shows only for a rider who opted into arrival reminders; restore the demo student's saved choice afterwards.
+  const { rows: [saved] } = await owner.query("SELECT phone_alerts,arrival_reminders,notice_language FROM transport_rider_preference WHERE institution_id=$1 AND student_id=$2", [f.institution, student.account]);
   try {
+    await saveTransportPreferences(student, { locale: "en", phoneAlerts: false, arrivalReminders: true });
     const route = await changeTransportCatalog(office, { operation: "create-route", code: routeCode, title, direction: "inbound" });
     await changeTransportCatalog(office, { operation: "publish-stops", route, expected: 0, stops: fictionalTransportRoutes[0].stops.slice(0, 2).map((stop, i) => ({ ...stop, offset: i * 4 })) });
     const vehicle = await changeTransportCatalog(office, { operation: "create-vehicle", title, seats: 36, capacity: 40 });
@@ -53,6 +57,9 @@ test("phone-width Chromium shows the estimated time to the student's pickup stop
         await owner.query(`DELETE FROM ${t} WHERE institution_id=$1 AND trip_id=$2`, [f.institution, trip]);
       await owner.query("DELETE FROM transport_trip WHERE institution_id=$1 AND id=$2", [f.institution, trip]);
     }
+    if (saved) await owner.query("UPDATE transport_rider_preference SET phone_alerts=$3,arrival_reminders=$4,notice_language=$5 WHERE institution_id=$1 AND student_id=$2",
+      [f.institution, student.account, saved.phone_alerts, saved.arrival_reminders, saved.notice_language]);
+    else await owner.query("DELETE FROM transport_rider_preference WHERE institution_id=$1 AND student_id=$2", [f.institution, student.account]);
     await clearTransportFixture(owner, [routeCode], [title], gate);
     await owner.end();
   }
