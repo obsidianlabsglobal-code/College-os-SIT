@@ -1,0 +1,126 @@
+import type { Role } from "./scope";
+
+// ID-017: the words of the first sign-in walkthrough and the Help page, per role. docs/USER_GUIDE.md repeats the Help
+// sections; tests/guide.test.ts checks every section title is there.
+export type TourStep = { title: string; text: string; target?: string };
+export type HelpSection = { title: string; steps: string[] };
+
+export const roleNames: Record<Role, string> = {
+  student: "Student", faculty: "Teacher", hod: "Head of department", admin: "College office", principal: "Principal",
+  transport: "Transport office", driver: "Driver",
+};
+
+const menu: TourStep = { title: "The menu", text: "The menu opens every page. Find Help there any time to read your guide or see this tour again.", target: "#workspace-navigation" };
+
+/** Each step names a real section of the role's Today page; the text still reads on its own when that section is not shown. */
+export const tours: Record<Role, TourStep[]> = {
+  student: [
+    { title: "Welcome to NEXUS", text: "This is your Today page. It shows what you need now. This tour takes about a minute." },
+    { title: "Your next class", text: "Here you see your next class, its time and its room. Tap it to open the class.", target: "[aria-label='Next class']" },
+    { title: "Work that is due", text: "Here you see the next assignment and when it is due. Tap it to read it and send your work.", target: "[aria-labelledby='next-coursework']" },
+    { title: "Your attendance", text: "These boxes show your attendance this semester and how many subjects are below the target.", target: "[aria-label='Attendance this semester']" },
+    { title: "Ask AURA", text: "Type a question about your timetable, attendance or feedback. Answers come from your college records.", target: "[aria-labelledby='student-aura-title']" },
+    menu,
+  ],
+  faculty: [
+    { title: "Welcome to NEXUS", text: "This is your Today page for teaching. This tour takes about a minute." },
+    { title: "Start here", text: "This box tells you what is waiting. Its buttons open the evaluation queue and today's timetable.", target: "[aria-labelledby='faculty-priority']" },
+    { title: "Take attendance", text: "Classes that still need attendance are listed here. Choose Open roll sheet to mark who came.", target: "#attendance-workbench" },
+    { title: "Your counts", text: "These boxes count work to mark, feedback not yet published and classes to record. Tap one to open the list.", target: "[aria-label='Teaching overview']" },
+    { title: "Make an assignment", text: "Fill in this form to make an assignment draft. Students see it only after you publish it.", target: "[aria-labelledby='create-assignment']" },
+    menu,
+  ],
+  hod: [
+    { title: "Welcome to NEXUS", text: "This is your department's Today page. This tour takes about a minute." },
+    { title: "What needs attention", text: "This box tells you what to look at first: marking, attendance and sections below target.", target: "[aria-labelledby='hod-focus']" },
+    { title: "Department activity", text: "This table shows assignments, submissions and published results for your department.", target: "[aria-labelledby='activity-title']" },
+    { title: "Course plans", text: "Approve course plans here and see how much of each plan has been taught.", target: "[aria-labelledby='delivery-title']" },
+    { title: "Sections and attendance", text: "Each section's attendance against its target. A tag marks sections below target.", target: "[aria-labelledby='sections-title']" },
+    menu,
+  ],
+  admin: [
+    { title: "Welcome to NEXUS", text: "This is the college office Today page. This tour takes about a minute." },
+    { title: "Requests waiting", text: "This box counts open requests and those with no owner. Its button opens the waiting requests.", target: "[aria-labelledby='admin-focus']" },
+    { title: "Sent to you", text: "Items that need the office, newest first. Open one to act on it.", target: "[aria-labelledby='inbox-title']" },
+    { title: "Office shortcuts", text: "Set up courses and access, open the request queue, check who changed what, and publish notices.", target: "[aria-labelledby='admin-tools']" },
+    { title: "Weekly summary", text: "Every Monday morning a short summary of last week's requests appears here.", target: "[aria-labelledby='digest-title']" },
+    menu,
+  ],
+  principal: [
+    { title: "Welcome to NEXUS", text: "This is your college Today page. This tour takes about a minute." },
+    { title: "College at a glance", text: "This box shows open escalations, departments, students and published results.", target: "[aria-labelledby='principal-focus']" },
+    { title: "Escalated requests", text: "Requests not reviewed in 48 hours come here so you can follow them. The office still decides.", target: "[aria-labelledby='decisions-title']" },
+    { title: "Compare departments", text: "Pick dates to compare departments side by side.", target: "[aria-labelledby='compare-title']" },
+    menu,
+  ],
+  transport: [
+    { title: "Welcome to NEXUS", text: "This is your transport office Today page. This tour takes about a minute." },
+    { title: "Transport", text: "Open Transport to run routes, buses, drivers and reports.", target: "#workspace-navigation a[href^='/transport']" },
+    { title: "Cases", text: "Open Cases to follow reports and problems that need the office.", target: "#workspace-navigation a[href^='/cases']" },
+    menu,
+  ],
+  driver: [
+    { title: "Welcome to NEXUS", text: "This is your NEXUS page on the web. On the bus you use the NEXUS Driver app on the bus phone." },
+    { title: "Transport tools", text: "Open Transport for the bus boarding screen and safety guidance. Use it only when the bus is parked.", target: "#workspace-navigation a[href^='/transport']" },
+    { title: "Notices", text: "Open Notices to read messages from the college.", target: "#workspace-navigation a[href^='/notices']" },
+    menu,
+  ],
+};
+
+export const help: Record<Role, HelpSection[]> = {
+  student: [
+    { title: "See your classes", steps: ["Open Today. Next class shows the time and the room.", "Open Timetable in the menu to see the whole week.", "Tap a class to see its details and any room change."] },
+    { title: "Send an assignment", steps: ["On Today, tap the assignment under Due next, or scroll to My assignments.", "Read the instructions and the deadline.", "Write your answer and choose Submit assignment before the deadline."] },
+    { title: "Check your attendance", steps: ["Today shows your attendance this semester.", "Open Timetable, then My attendance, to see each subject.", "It tells you how many classes you need to reach the target."] },
+    { title: "See marks and feedback", steps: ["Marks and feedback show after your teacher publishes them.", "Open the assignment from Today, or open Assessment history in the menu."] },
+    { title: "Ask the office for a letter", steps: ["Open Service requests in the menu.", "Fill in Make a request and choose Submit request.", "Come back to the same page to see if it is ready."] },
+    { title: "Notices, clubs and settings", steps: ["Open Notices for college news.", "Open CLUBVERSE to find clubs and events.", "Open Settings for bigger text and phone alerts."] },
+  ],
+  faculty: [
+    { title: "Take attendance", steps: ["On Today, find the Attendance queue.", "Choose Open roll sheet for the class.", "Mark each student and choose Record attendance.", "To fix a mistake, open the same class and choose Correct recorded attendance."] },
+    { title: "Make and publish an assignment", steps: ["On Today, fill in Create assignment: course, title, instructions, deadline and marks.", "Choose Create draft.", "Open the draft and choose Publish assignment. Students see it only then."] },
+    { title: "Mark work and publish feedback", steps: ["Open Evaluation queue in the menu.", "Open a submission, give marks and feedback, and choose Save grade draft.", "Choose Publish feedback when you are ready. Students see marks only after this."] },
+    { title: "See your timetable", steps: ["Open Timetable in the menu.", "Switch between Day view and Week view.", "Open a class to see its room and students."] },
+    { title: "Approve new students", steps: ["Open Student approvals in the menu.", "Tick the students who belong in your section.", "Choose Approve selected or Reject selected."] },
+    { title: "Notices and AURA", steps: ["Open Notices for college news.", "On Today, ask AURA about your schedule or marking queue."] },
+  ],
+  hod: [
+    { title: "Check your department", steps: ["Open Today. The first box tells you what needs attention.", "Read the counts: teachers, sections, work to mark and classes without attendance."] },
+    { title: "Decide attendance exceptions", steps: ["On Today, choose Attendance exceptions.", "Read each request and record your decision."] },
+    { title: "Approve course plans", steps: ["On Today, go to Course plans and delivery.", "Open a plan waiting for you and record your decision.", "The table shows how much of each plan is taught."] },
+    { title: "Propose who teaches what", steps: ["On Today, go to Teaching allocation.", "Choose the teacher and the class, give a reason and choose Propose allocation.", "The office makes the final decision."] },
+    { title: "Watch sections", steps: ["On Today, go to Sections and attendance.", "Sections below their target have a tag."] },
+  ],
+  admin: [
+    { title: "Handle requests", steps: ["On Today, choose Assign waiting requests or Open my queue.", "Open a request and choose Start review.", "Choose Record outcome when it is done."] },
+    { title: "Set up courses and people", steps: ["Open Academic setup and roles in the menu.", "Add courses, sections, rosters and staff roles there.", "Use the roster import to add many teachers or students from a sheet."] },
+    { title: "Publish a notice", steps: ["Open Notices in the menu.", "Fill in Create notice and choose Save notice draft.", "Choose Publish notice when it is ready."] },
+    { title: "Check who changed what", steps: ["Open Audit log in the menu.", "Filter by area or date. It shows who acted and when, not the record itself."] },
+    { title: "Help your staff", steps: ["Every person has Help in their menu with their own guide.", "Below you can read the guide for every role."] },
+  ],
+  principal: [
+    { title: "See the college at a glance", steps: ["Open Today. The first box shows open escalations and key counts."] },
+    { title: "Follow escalated requests", steps: ["On Today, read Escalated requests and decisions.", "The office still makes each decision. You can follow its progress."] },
+    { title: "Compare departments", steps: ["On Today, go to Departments compared.", "Pick a start and end date to see each department."] },
+    { title: "Reports and planning", steps: ["Open Cohort indicators for progress by year.", "Open Decision simulation to try a change before you decide."] },
+  ],
+  transport: [
+    { title: "Run routes and buses", steps: ["Open Transport in the menu.", "Manage routes, stops, buses and drivers there."] },
+    { title: "Follow problems", steps: ["Open Cases in the menu for reports that need the office."] },
+    { title: "Read notices", steps: ["Open Notices in the menu for college news."] },
+  ],
+  driver: [
+    { title: "Sign in on the bus phone", steps: ["Open the NEXUS Driver app on the bus phone.", "The first time, type the office enrollment code and choose Bind phone.", "Then type your four-digit PIN and choose Unlock.", "Choose Lock this phone when you finish."] },
+    { title: "Before the trip", steps: ["Do the Pre-trip check.", "Mark each item OK or Not OK."] },
+    { title: "During the trip", steps: ["Next stop shows where to go next.", "Use Quick reports for a delay or a problem.", "Hold SOS only in an emergency, or choose Call transport office."] },
+    { title: "End the trip", steps: ["Choose End trip.", "Add the odometer reading if you have it, and any problems."] },
+    { title: "Ask for leave or a swap", steps: ["Go to Leave or swap.", "Pick the date, choose Leave or Swap with backup driver, and choose Send to office."] },
+    { title: "On the web", steps: ["Open Transport in the menu for the bus boarding screen.", "Use it only when the bus is parked."] },
+  ],
+};
+
+/** Other roles' guides that help this role: the office sees every role, a department head sees teachers and students. */
+export const otherGuides: Record<Role, Role[]> = {
+  admin: ["student", "faculty", "hod", "principal", "transport", "driver"], hod: ["faculty", "student"], principal: ["hod", "faculty", "student"],
+  transport: ["driver"], faculty: ["student"], student: [], driver: [],
+};

@@ -367,3 +367,10 @@ summary.touch { min-height: 44px; padding-block: .6rem; cursor: pointer; }
 /* SL-011: notification choices and delivery history keep 44 px targets and wrap long titles on phones. */
 .notification-choices label { min-height: 44px; }
 .delivery-history a { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
+/* ID-017: the first sign-in walkthrough reuses the bottom sheet; its section of the page is outlined while the step is shown. */
+.guide-tour h2 { margin: 0; }
+.guide-tour label:has(> input[type=checkbox]) { min-height: 44px; font-weight: 500; }
+.guide-tour-controls { flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+.guide-tour-controls .button { min-width: 6rem; min-height: 44px; }
+[data-guide-target] { outline: var(--focus-width) solid var(--focus); outline-offset: 4px; border-radius: var(--radius-control); }
+.help-guide ol { margin: 0; padding-inline-start: 1.25rem; display: grid; gap: var(--space-2); }
