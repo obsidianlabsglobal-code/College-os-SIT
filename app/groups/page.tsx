@@ -7,6 +7,7 @@ import { planningAction } from "../actions/planning";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { studyGroups } from "../../lib/student-life";
 import { offerings } from "../../lib/assignments";
+import { AcademicSocieties } from "./societies";
 
 export default async function Groups({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
@@ -17,7 +18,7 @@ export default async function Groups({ searchParams }: { searchParams: Promise<R
   return <Chrome user={user} current={current} section="/groups">
     <PageHeader title="Study groups" parent={{ href: `/?${query}`, label: "Workspace" }}
       context="Opt-in groups for your courses. Members' names are shown to classmates in the same course unless a member turns off discovery in Settings." />
-    <p><Link href={`/discussions?${query}`}>Campus and club discussions</Link></p>
+    <p><Link href={`/discussions?${query}`}>Campus and club discussions</Link> · <a href="#societies-title">Academic societies</a></p>
     {courses.length > 0 && <section className="panel stack" aria-labelledby="new-group">
       <h2 id="new-group">Start a group</h2>
       <ActionForm action={planningAction} context={current} operation="group-create" label="Create group">
@@ -36,5 +37,6 @@ export default async function Groups({ searchParams }: { searchParams: Promise<R
         <p className="meta">{g.members.filter(m => m.id && m.id !== current.account).map(m => <Link key={m.id} href={`/profile?${query}&student=${m.id}`}>{m.name}’s profile </Link>)}</p>
       </article></li>)}</ul> : <p>No groups yet.</p>}
     </section>
+    <AcademicSocieties current={current} search={typeof params.society === "string" ? params.society : ""} />
   </Chrome>;
 }

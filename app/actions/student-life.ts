@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
+import { clubInput } from "../../lib/club-contracts";
+import { changeClub } from "../../lib/clubverse";
 import { changeCommunityDiscussion } from "../../lib/community-discussions";
 import { changeMentorshipRequest } from "../../lib/mentorship-requests";
 import { changeOfficeDirectory } from "../../lib/office-directory";
@@ -14,7 +16,8 @@ const messages: Record<string, string> = { "office-publish": "Office added to th
   "mentorship-request": "Request sent. The office or the mentor you named will decide.", "mentorship-withdraw": "Request withdrawn.", "mentorship-decide": "Decision recorded.",
   "representative-record": "Representative recorded.", "representative-end": "Term ended.",
   "discussion-start": "Thread posted.", "discussion-reply": "Reply posted.", "discussion-hide": "Post hidden.",
-  "discussion-report": "Report sent to the moderators.", "discussion-resolve": "Moderation recorded." };
+  "discussion-report": "Report sent to the moderators.", "discussion-resolve": "Moderation recorded.",
+  "society-join": "Saved. Open societies add you at once; others send your request to the society." };
 
 /** Student-life writes (SL rows). Authorization and validation live in the lib services. */
 export async function studentLifeAction(_state: ActionState, form: FormData): Promise<ActionState> {
@@ -27,6 +30,7 @@ export async function studentLifeAction(_state: ActionState, form: FormData): Pr
     else if (area === "mentorship") await changeMentorshipRequest(current, { ...fields, operation: verb });
     else if (area === "representative") await changeRepresentative(current, { ...fields, operation: verb });
     else if (area === "discussion") await changeCommunityDiscussion(current, { ...fields, operation: verb });
+    else if (operation === "society-join") await changeClub(current, clubInput.parse({ operation: "join", club: fields.club }));
     else return { error: "This action is unavailable." };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
@@ -35,6 +39,6 @@ export async function studentLifeAction(_state: ActionState, form: FormData): Pr
     return { error: "Could not confirm the change. Refresh to check the current state." };
   }
   if (area === "discussion") revalidatePath("/courses/[id]/discussion", "page");
-  revalidatePath({ office: "/policies", mentorship: "/mentoring", representative: "/cases", discussion: "/discussions" }[area] ?? "/");
+  revalidatePath({ office: "/policies", mentorship: "/mentoring", representative: "/cases", discussion: "/discussions", society: "/groups" }[area] ?? "/");
   return { message: messages[operation] ?? "Saved." };
 }
