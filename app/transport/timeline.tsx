@@ -48,27 +48,37 @@ export function BusTimeline({initial,institution,tiles,backupOpted}:{initial:Stu
   const [offline,setOffline]=useState(false);
   useEffect(()=>{
     let timer:number|undefined, controller:AbortController|undefined, ended=false, disposed=false, wait=15000;
-    const clear=()=>{if(timer!==undefined)window.clearTimeout(timer);timer=undefined;controller?.abort();};
+    const clear=()=>{if(timer!==undefined)window.clearTimeout(timer);timer=undefined;controller?.abort();controller=undefined;};
     const poll=async()=>{
-      if(disposed||ended||document.visibilityState!=="visible")return;
-      controller=new AbortController();
+      if(disposed||ended||document.visibilityState!=="visible"||!navigator.onLine)return;
+      const request=new AbortController();
+      controller=request;
       try{
-        const r=await fetch(`/api/transport/timeline?institution=${encodeURIComponent(institution)}`,{cache:"no-store",signal:controller.signal});
+        const r=await fetch(`/api/transport/timeline?institution=${encodeURIComponent(institution)}`,{cache:"no-store",signal:request.signal});
         if(!r.ok||!r.headers.get("content-type")?.includes("application/json"))throw Error("Unavailable");
         const payload=await r.json() as StudentTimeline|null;
-        if(disposed)return;
+        if(disposed||request.signal.aborted)return;
         setData(payload);setOffline(false);wait=15000;ended=payload===null;
         if(ended)router.refresh();
-      }catch(e){
-        if(disposed || e instanceof DOMException && e.name==="AbortError")return;
+      }catch{
+        if(disposed||request.signal.aborted)return;
         setOffline(true);wait=Math.min(60_000,wait*2);
       }
       if(!disposed&&!ended&&document.visibilityState==="visible")timer=window.setTimeout(poll,wait);
     };
-    const visibility=()=>{clear();if(document.visibilityState==="visible")void poll();};
-    document.addEventListener("visibilitychange",visibility);
-    if(document.visibilityState==="visible")timer=window.setTimeout(poll,15000);
-    return ()=>{disposed=true;clear();document.removeEventListener("visibilitychange",visibility);};
+    const resume=()=>{clear();void poll();};
+    const loseConnection=()=>{clear();if(!ended)setOffline(true);};
+    document.addEventListener("visibilitychange",resume);
+    window.addEventListener("online",resume);
+    window.addEventListener("offline",loseConnection);
+    if(!navigator.onLine)loseConnection();
+    else if(document.visibilityState==="visible")timer=window.setTimeout(poll,15000);
+    return ()=>{
+      disposed=true;clear();
+      document.removeEventListener("visibilitychange",resume);
+      window.removeEventListener("online",resume);
+      window.removeEventListener("offline",loseConnection);
+    };
   },[institution,initial.trip,router]);
   if(!data)return <p className="panel">Your trip ended or is no longer available. Refresh to check another trip.</p>;
   const signal=offline?"No connection":data.usedBackup?"Approximate rider backup · bus signal unavailable":data.state==="no-signal"?"No signal":data.state==="recent"?"Recently updated":data.mode==="simulated"?"Simulated signal":"Live signal";

@@ -127,12 +127,26 @@ test("My Bus shows on-time, delayed and breakdown states at phone and laptop wid
     await capture("on-time","On time");
     for(const width of [390,1366]) {
       await page.setViewportSize({width,height:width===390?844:768});
-      await page.route("**/api/transport/timeline?*",r=>r.abort());
-      await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
-      await expect(bus.getByText("No connection")).toBeVisible();
-      await expect(bus.getByText("No live ETA")).toBeVisible();
-      await page.unroute("**/api/transport/timeline?*");
-      await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+      // covers: TO-018 · failed polling, stale ETA and a real browser reconnect.
+      const pollPattern="**/api/transport/timeline?*";
+      await page.route(pollPattern,r=>r.abort());
+      try {
+        await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+        await expect(bus.getByText("No connection")).toBeVisible();
+        await expect(bus.getByText("No live ETA")).toBeVisible();
+      } finally { await page.unroute(pollPattern); }
+      // The failed poll backed off for 30 seconds. A short wait proves reconnect did
+      // not depend on either a tab switch or the backoff elapsing.
+      const context=page.context();
+      await context.setOffline(true);
+      try {
+        await expect.poll(()=>page.evaluate(()=>navigator.onLine)).toBe(false);
+      } finally {
+        await Promise.all([
+          page.waitForRequest(req=>new URL(req.url()).pathname==="/api/transport/timeline",{timeout:5000}),
+          context.setOffline(false),
+        ]);
+      }
       await expect(bus.getByText("Simulated signal")).toBeVisible();
     }
     const apiRoute="/api/transport/timeline?institution=";
