@@ -85,6 +85,14 @@ export async function composeAssessment(scope: Scope, raw: unknown) {
   const visible = new Map((await bankQuestions(scope)).map(q => [q.id, q]));
   const chosen = [...new Set(input.questions)].map(id => visible.get(id));
   if (chosen.some(q => !q)) throw new WorkflowError("Choose questions from your bank or your department’s shared bank.");
+  // A department's shared questions stay in that department: they go only into offerings of a course it owns.
+  const shared = chosen.filter(q => !q!.mine).map(q => q!.id);
+  if (shared.length) {
+    const { rowCount } = await db.query(`SELECT 1 FROM bank_question q JOIN offering o ON o.institution_id=q.institution_id AND o.id=$3
+        JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+      WHERE q.institution_id=$1 AND q.id=ANY($2::uuid[]) AND q.department_id<>c.department_id`, [scope.institution, shared, input.offering]);
+    if (rowCount) throw new WorkflowError("Shared questions from another department cannot be used in this course.");
+  }
   // Outcomes count only when they belong to the chosen offering's course; createAssignment re-checks they are still approved.
   const { rows: [course] } = await db.query<{ course_id: string }>("SELECT course_id FROM offering WHERE institution_id=$1 AND id=$2", [scope.institution, input.offering]);
   const own = (q: BankQuestion) => q.outcomes.filter(o => o.course_id === course?.course_id);

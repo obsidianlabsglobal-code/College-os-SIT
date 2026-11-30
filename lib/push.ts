@@ -101,6 +101,8 @@ export async function takePushMessages(scope: Scope) {
 export async function takeAllPushMessages(account: string) {
   return (await db.query<PushNote & { id: string }>(`UPDATE push_message p SET fetched_at=clock_timestamp()
     WHERE p.account_id=$1 AND p.fetched_at IS NULL AND p.created_at > clock_timestamp()-interval '1 day'
-      AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=p.institution_id AND m.account_id=$1 AND m.ended_at IS NULL AND ${notSuspendedSql("m.institution_id", "m.account_id")})
+      AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=p.institution_id AND m.account_id=$1 AND m.ended_at IS NULL AND ${notSuspendedSql("m.institution_id", "m.account_id")}
+        -- A notice addressed to one role (its link names it) is delivered only while that role is still held.
+        AND m.role=coalesce(substring(p.url from '[?&]role=([a-z_]+)'),m.role))
     RETURNING p.id,p.title,p.body,p.url`, [account])).rows;
 }
