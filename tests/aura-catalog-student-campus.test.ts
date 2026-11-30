@@ -51,7 +51,7 @@ test("the six campus agents are registered for students only, with plain labels"
     const agent = catalog.find(item => item.id === id);
     assert.ok(agent, id);
     assert.deepEqual([...agent.roles], ["student"]);
-    assert.equal(agent.version, ["AGST-015"].includes(id) ? 2 : 1, `${id} version`);
+    assert.equal(agent.version, ["AGST-011", "AGST-015"].includes(id) ? 2 : 1, `${id} version`);
     assert.equal(agent.mode, "deterministic");
     assert.ok(catalogFor("student").includes(agent));
     for (const role of ["faculty", "hod", "admin", "principal", "transport"] as const) assert.ok(!catalogFor(role).includes(agent), `${id} hidden from ${role}`);
