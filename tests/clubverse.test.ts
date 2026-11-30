@@ -180,6 +180,7 @@ test("community templates classify recognized clubs; faculty and professional af
   assert.equal((await clubView(student,enterprise))?.club.template,"Entrepreneurship cell");
   await assert.rejects(changeClub(faculty,{...proposal(),category:"academic",template:"technical-society"}),/selected category/);
   await assert.rejects(changeClub(faculty,{...proposal(),category:"faculty",template:"faculty-club"}),/only to faculty/);
+  await assert.rejects(changeClub(faculty,{...proposal(),category:"faculty",template:undefined,audience:"campus"}),/only to faculty/);
   await assert.rejects(changeClub(student,{...proposal(),category:"faculty",template:"faculty-club",audience:"faculty"}),/unavailable/);
   const facultyClub = await recognize(faculty,{ category:"faculty", template:"faculty-club", audience:"faculty" });
   assert.equal((await clubView(faculty,facultyClub))?.club.template,"Faculty club");

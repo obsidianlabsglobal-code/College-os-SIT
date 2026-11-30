@@ -10,7 +10,7 @@ export function ProposalCategory({ options, draft }: {
 }) {
   const [category, setCategory] = useState(draft?.category_id ?? options.categories[0]?.id ?? "");
   const [template, setTemplate] = useState(draft?.template_id ?? "");
-  const faculty = template === "faculty-club";
+  const faculty = category === "faculty" || template === "faculty-club";
   const chapter = template === "professional-chapter";
   return <>
     <label>Category<select name="category" value={category} onChange={e => { setCategory(e.target.value); setTemplate(""); }}>

@@ -79,8 +79,13 @@ for (const width of [390,1366]) {
       await finances.getByLabel("Proposal title").fill("Training sponsor draft");
       await finances.getByLabel("Amount in rupees").fill("20");
       await finances.getByLabel("Purpose and breakdown").fill("Fictional sponsorship notes.");
+      await finances.getByLabel("Sponsor organization (sponsorship only)").fill("Fictional Paper Mills");
+      await finances.getByLabel("Message to the sponsor (sponsorship only)").fill("We invite you to support a fictional reading drive.");
       await finances.getByRole("button",{name:"Submit to college office"}).click();
-      await expect(finances.getByRole("heading",{name:"Training sponsor draft"})).toBeVisible();
+      const sponsorDraft=finances.locator("article").filter({has:page.getByRole("heading",{name:"Training sponsor draft"})});
+      await expect(sponsorDraft.getByText("We invite you to support a fictional reading drive.")).toBeVisible();
+      await expect(sponsorDraft.getByText("Do not contact the sponsor until the college office approves this message.")).toBeVisible();
+      await expect(sponsorDraft.getByRole("button",{name:"Record that I sent this message"})).toHaveCount(0);
 
       await signIn(page,"admin");
       await page.goto(url(id,"admin"));

@@ -25,6 +25,9 @@ for (const width of [390, 1366]) {
     await expect(template.getByRole("option",{name:"Technical society"})).toHaveCount(0);
     await expect(template.getByRole("option",{name:"Academic community"})).toHaveCount(1);
     await category.selectOption({label:"Faculty and staff"});
+    await expect(template).toHaveValue("");
+    await expect(form.getByText("Membership is limited to faculty.")).toBeVisible();
+    await expect(form.getByLabel("Audience")).toHaveCount(0);
     await template.selectOption({label:"Faculty club"});
     await expect(form.getByText("Membership is limited to faculty.")).toBeVisible();
     await expect(form.getByLabel("Audience")).toHaveCount(0);

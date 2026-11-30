@@ -80,4 +80,14 @@ test("two clubs agree named collaboration duties without opening other project r
   await owner.query("UPDATE club_project SET ends_on=current_date-1 WHERE (institution_id,id)=($1,$2)",[fixtures.institution,project]);
   assert.equal((await clubProjects(student,partner)).projects[0]?.open,false);
   await assert.rejects(updateClubProject(faculty,{operation:"project-milestone",club:origin,project,title:"Past work",due:day(1)}),/unavailable/);
+  // Archiving the expired team: only its manager may close it out, once; the agreed responsibilities stay on record.
+  const archive={operation:"project-archive",club:partner,project};
+  await assert.rejects(updateClubProject(outsider,archive),/unavailable/,"the partner club cannot archive the origin club's team");
+  await updateClubProject(faculty,{operation:"project-archive",club:origin,project});
+  await assert.rejects(updateClubProject(faculty,{operation:"project-archive",club:origin,project}),/unavailable/);
+  const archived=(await clubProjects(faculty,origin)).projects.find(row=>row.id===project);
+  assert.equal(archived?.open,false);
+  assert.equal(archived?.archived,true);
+  assert.equal((await clubProjects(outsider,partner)).offers.find(row=>row.project_id===project)?.responsibility,offer.responsibility);
+  assert.ok((await clubProjects(faculty,origin)).people.some(row=>row.project_id===project),"participants stay listed after archiving");
 });

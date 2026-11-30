@@ -52,7 +52,7 @@ async function proposalValues(client: PoolClient, input: Extract<ClubInput, { op
   if (input.template && !(await client.query("SELECT 1 FROM club_template WHERE id=$1 AND category_id=$2", [input.template, input.category])).rowCount) {
     throw new WorkflowError("Choose a template from the selected category.");
   }
-  if (input.template === "faculty-club" && input.audience !== "faculty") throw new WorkflowError("Faculty clubs are open only to faculty.");
+  if ((input.category === "faculty" || input.template === "faculty-club") && input.audience !== "faculty") throw new WorkflowError("Faculty clubs are open only to faculty.");
   const affiliation = input.template === "professional-chapter" ? input.affiliation?.trim() : null;
   if (input.template === "professional-chapter" && !affiliation) throw new WorkflowError("Name the professional organization for review.");
   return [input.category, input.template || null, input.name, input.purpose, input.rules, input.joining, input.audience, affiliation ?? null];

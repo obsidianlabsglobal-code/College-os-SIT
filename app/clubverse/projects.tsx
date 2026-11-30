@@ -32,7 +32,7 @@ export function ClubProjects({current,club,category,officer,data,partners}:{
     {data.projects.map(project=>{
       const fields={project:project.id};
       return <article key={project.id} className={`stack ${styles.detail}`}>
-        <h3>{project.title}</h3><p>{kindLabels[project.kind]} · {project.open?"Active":"Archived"}</p>
+        <h3>{project.title}</h3><p>{kindLabels[project.kind]} · {project.open?"Active":project.archived?"Archived":"Ended, read-only"}</p>
         <p>{project.purpose}</p>{project.ends_on&&<p>Team ends on {project.ends_on}</p>}
         <details><summary>Project team and milestones</summary>
           <ul className="items">{data.people.filter(p=>p.project_id===project.id).map(person=><li key={person.account_id}>
@@ -72,7 +72,7 @@ export function ClubProjects({current,club,category,officer,data,partners}:{
             <label>Shared duties<textarea name="responsibility" required maxLength={1000}/></label>
           </>,fields)}
         </details>}
-        {project.manager && project.origin && project.open && form("project-archive","Archive project",null,fields)}
+        {project.manager && project.origin && !project.archived && form("project-archive","Archive project",null,fields)}
       </article>;
     })}
     {officer && <details className={styles.detail}>

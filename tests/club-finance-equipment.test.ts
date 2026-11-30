@@ -36,7 +36,17 @@ test("office authorizes budgets or sponsorship separately and records evidence w
   await assert.rejects(updateClubFinance(student,request),/unavailable/);
   assert.throws(()=>updateClubFinance(founder,{...request,amount:"5.001"}),/invalid/i);
   const budget=await updateClubFinance(founder,request);
-  const sponsor=await updateClubFinance(founder,{...request,kind:"sponsorship",title:"Fictional sponsor proposal",amount:"22.30"});
+  const sponsorship={...request,kind:"sponsorship",title:"Fictional sponsor proposal",amount:"22.30"};
+  await assert.rejects(updateClubFinance(founder,sponsorship),/Name the sponsor/);
+  const sponsor=await updateClubFinance(founder,{...sponsorship,sponsor:"Fictional Components Ltd",
+    message:"Our club invites you to support the fictional lab event with consumables."});
+  const sent={operation:"sponsor-sent",club,id:sponsor};
+  await assert.rejects(updateClubFinance(founder,sent),/only after the college office approves/,"no outreach before approval");
+  await assert.rejects(updateClubFinance(student,sent),/unavailable/);
+  await assert.rejects(updateClubFinance(founder,{...sent,id:budget}),/unavailable/,"budgets have no sponsor outreach");
+  const declinedSponsor=await updateClubFinance(founder,{...sponsorship,title:"Declined sponsor idea",sponsor:"Fictional Rival Ltd",message:"A second fictional request."});
+  await updateClubFinance(office,{operation:"finance-review",club,id:declinedSponsor,decision:"declined",reason:"Not this term."});
+  await assert.rejects(updateClubFinance(founder,{...sent,id:declinedSponsor}),/only after the college office approves/);
   const evidence={operation:"finance-evidence",club,id:budget,amount:"6.00",reference:"Training receipt 001",summary:"Recorded fictional materials invoice."};
   await assert.rejects(updateClubFinance(office,evidence),/approved budget/);
   await assert.rejects(updateClubFinance(founder,{operation:"finance-review",club,id:budget,decision:"approved",reason:"Ready."}),/unavailable/);
@@ -50,6 +60,15 @@ test("office authorizes budgets or sponsorship separately and records evidence w
   assert.equal(row?.amount_paise,1050);
   assert.deepEqual(row?.evidence.map(e=>e.amount_paise),[600,450]);
   assert.equal((await clubFinance(office,club)).find(r=>r.id===sponsor)?.decision,"approved");
+  await assert.rejects(updateClubFinance(office,sent),/unavailable/,"the office approves; a club officer records outreach");
+  await updateClubFinance(founder,sent);
+  await assert.rejects(updateClubFinance(founder,sent),/unavailable/,"outreach is recorded once");
+  const approvedSponsor=(await clubFinance(founder,club)).find(r=>r.id===sponsor);
+  assert.equal(approvedSponsor?.sponsor_message,"Our club invites you to support the fictional lab event with consumables.");
+  assert.ok(approvedSponsor?.sent_at instanceof Date);
+  assert.equal((await clubFinance(founder,club)).find(r=>r.id===declinedSponsor)?.sent_at,null);
+  await assert.rejects(db.query("UPDATE club_finance_request SET sponsor_message='Changed after approval' WHERE (institution_id,id)=($1,$2)",
+    [fixtures.institution,sponsor]),/permission denied/,"the approved message cannot be edited by the app");
   assert.deepEqual(await clubFinance(student,club),[]);
   assert.deepEqual(await clubFinance(cross,club),[]);
 });

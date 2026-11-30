@@ -101,6 +101,29 @@ test("minutes support dated tasks; archive and achievement reviews respect sourc
   await updateClubRecords(founder,{operation:"achievement-review",club,id:achievement,decision:"verified"});
   assert.equal((await clubRecords(student,club)).achievements[0]?.decision,"verified");
   assert.deepEqual((await clubRecords(outsider,club)).achievements,[]);
+
+  // Participation path: a claim needs attendance verified by an organizer at a completed event; a reviewer may decline it.
+  const event=await changeClub(founder,{operation:"event-draft",club,title:"Kit demonstration",location:"Library",requirements:"Fictional activity.",
+    audience:"eligible",capacity:10,starts:stamp(3600000),ends:stamp(7200000)});
+  for (const [revision,next,who] of [[0,"pending_approval",founder],[1,"approved",office],[2,"published",founder],[3,"registration_open",founder]] as const)
+    await changeClub(who,{operation:"event-state",club,id:event,revision,next});
+  await changeClub(student,{operation:"register",club,id:event});
+  const eventClaim={operation:"achievement-claim",club,kind:"event",source:event,title:"Presented at the kit demonstration"};
+  await assert.rejects(updateClubRecords(student,eventClaim),/verified attendance/,"registration alone is not evidence");
+  await changeClub(founder,{operation:"event-state",club,id:event,revision:4,next:"registration_closed"});
+  await owner.query("UPDATE club_event SET starts_at=now()-interval '10 minutes' WHERE (institution_id,id)=($1,$2)",[fixtures.institution,event]);
+  await changeClub(founder,{operation:"event-state",club,id:event,revision:5,next:"in_progress"});
+  await changeClub(founder,{operation:"verify",club,id:event,person:student.account,note:"Checked fictional roster."});
+  await assert.rejects(updateClubRecords(student,eventClaim),/verified attendance/,"the event must be completed first");
+  await changeClub(founder,{operation:"event-state",club,id:event,revision:6,next:"completed"});
+  const eventAchievement=await updateClubRecords(student,eventClaim);
+  await assert.rejects(updateClubRecords(student,eventClaim),/already claimed/);
+  await updateClubRecords(founder,{operation:"achievement-review",club,id:eventAchievement,decision:"declined"});
+  await assert.rejects(updateClubRecords(founder,{operation:"achievement-review",club,id:eventAchievement,decision:"verified"}),/unavailable/,"one decision only");
+  const decided=(await clubRecords(student,club)).achievements;
+  assert.equal(decided.find(a=>a.title===eventClaim.title)?.decision,"declined");
+  assert.equal(decided.find(a=>a.title===claim.title)?.decision,"verified");
+
   await changeClub(office,{operation:"club-state",club,next:"archived"});
   assert.equal((await clubRecords(office,club)).archive[0]?.decision,"approved");
 });

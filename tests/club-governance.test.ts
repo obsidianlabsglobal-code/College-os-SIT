@@ -48,6 +48,9 @@ test("leadership organization follows versioned recognition, founding consent, o
     const record=await governanceRecord(lead,id);
     assert.equal(record?.policy_revision,originalRevision);
     assert.equal(record?.effective_rules,"Elections do not automatically grant roles.");
+    assert.equal(record?.reviewer,"Mira Bose","the reviewing office account is retained");
+    assert.equal(record?.founder,"Asha Sen","the accountable founding lead is retained");
+    assert.ok(record?.approved_at instanceof Date);
     assert.equal(await governanceRecord(faculty,id),null);
     assert.equal((await clubView(cofounder,id))?.officer,true);
 
@@ -69,6 +72,9 @@ test("leadership organization follows versioned recognition, founding consent, o
     const plan={operation:"propose-election",club:id,title:"Next club representative",first:lead.account,second:cofounder.account,
       opens:stamp(3600000),closes:stamp(7200000)};
     await assert.rejects(updateClubElection(cofounder,plan),/unavailable/);
+    await updateRecognition(office,{...campus,elections:"no"});
+    await assert.rejects(updateClubElection(lead,plan),/approved election policy/,"no election without a policy that allows one");
+    await updateRecognition(office,campus);
     const election=await updateClubElection(lead,plan);
     assert.equal((await clubElections(cofounder,id)).elections.length,0,"unapproved election stays private");
     const vote={operation:"vote-election",club:id,election,candidate:cofounder.account};
@@ -84,6 +90,15 @@ test("leadership organization follows versioned recognition, founding consent, o
     await updateClubElection(office,{operation:"close-election",club:id,election});
     assert.equal((await clubElections(lead,id)).candidates.find(c=>c.account_id===cofounder.account)?.votes,1);
     assert.equal((await clubView(cofounder,id))?.officer,false,"a vote result does not create a grant");
+
+    // Succession: only an office-approved handover moves the lead role; the outgoing lead's grants end.
+    await changeClub(lead,{operation:"handover",club:id,person:cofounder.account,note:"Hand over the representation calendar."});
+    const handover=(await clubView(office,id))?.handovers.find(h=>!h.approved_at && !h.cancelled_at);
+    assert.ok(handover);
+    assert.equal((await clubView(cofounder,id))?.lead,false,"a submitted handover grants nothing yet");
+    await changeClub(office,{operation:"approve-handover",club:id,id:handover.id});
+    assert.equal((await clubView(cofounder,id))?.lead,true);
+    assert.equal((await clubView(lead,id))?.lead,false);
   } finally {
     await updateRecognition(office,{...campus,requirements:"Use the regular recognition review.",minimum:1,elections:"no"});
   }

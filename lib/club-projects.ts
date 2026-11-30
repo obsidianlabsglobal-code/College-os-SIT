@@ -54,13 +54,14 @@ export function updateClubProject(scope:Scope,raw:unknown) {
       return record.id;
     }
     const projectKey=[scope.institution,input.project];
-    const {rows:[project]}=await client.query<{club_id:string;created_by:string;kind:string;open:boolean}>(`
-      SELECT p.club_id,p.created_by,p.kind,p.archived_at IS NULL
+    const {rows:[project]}=await client.query<{club_id:string;created_by:string;kind:string;open:boolean;archived:boolean}>(`
+      SELECT p.club_id,p.created_by,p.kind,p.archived_at IS NOT NULL AS archived,p.archived_at IS NULL
         AND (p.ends_on IS NULL OR p.ends_on>=(clock_timestamp() AT TIME ZONE i.timezone)::date) AS open
       FROM club_project p JOIN institution i ON i.id=p.institution_id
       JOIN club o ON (o.institution_id,o.id)=(p.institution_id,p.club_id) AND o.state='active'
       WHERE (p.institution_id,p.id)=($1,$2) FOR UPDATE OF p`,projectKey);
-    if (!project?.open) throw unavailable();
+    // An expired temporary team is read-only, but its managers can still archive it to close out responsibilities.
+    if (!project || project.archived || (!project.open && input.operation!=="project-archive")) throw unavailable();
     const origin=project.club_id===input.club;
     const participant=club.member && await isParticipant(client,scope,input.project,input.club);
     const manager=origin && participant && club.officer;
@@ -123,7 +124,8 @@ export function updateClubProject(scope:Scope,raw:unknown) {
           WHERE (institution_id,project_id,id)=($1,$2,$3) AND marked_at IS NULL`,[...projectKey,input.id,scope.account]);
         if (!updated.rowCount) throw unavailable();
       } else {
-        await client.query("UPDATE club_project SET archived_at=clock_timestamp() WHERE (institution_id,id)=($1,$2)",projectKey);
+        const archived=await client.query("UPDATE club_project SET archived_at=clock_timestamp() WHERE (institution_id,id)=($1,$2) AND archived_at IS NULL",projectKey);
+        if (!archived.rowCount) throw unavailable();
       }
     }
     await audit(client,scope,input.project,`club.${input.operation.replaceAll("-","_")}`);
@@ -132,7 +134,7 @@ export function updateClubProject(scope:Scope,raw:unknown) {
 }
 
 export async function clubProjects(scope:Scope,club:string) {
-  type Project={id:string;title:string;kind:string;purpose:string;ends_on:string|null;open:boolean;manager:boolean;reviewer:boolean;origin:boolean;participant:boolean};
+  type Project={id:string;title:string;kind:string;purpose:string;ends_on:string|null;open:boolean;archived:boolean;manager:boolean;reviewer:boolean;origin:boolean;participant:boolean};
   type Milestone={project_id:string;id:string;title:string;due_on:string;done:boolean};
   type Participant={project_id:string;account_id:string;name:string;ours:boolean};
   type Submission={project_id:string;id:string;title:string;manuscript:string;author:string;mine:boolean;review:string|null};
@@ -166,7 +168,7 @@ export async function clubProjects(scope:Scope,club:string) {
     )`;
   const params=[scope.institution,scope.account,scope.role,club];
   const [projects,milestones,people,submissions,offers]=await Promise.all([
-    db.query<Project>(`${access} SELECT id,title,kind,purpose,ends AS ends_on,open,manager,reviewer,origin,participant FROM permitted`,params),
+    db.query<Project>(`${access} SELECT id,title,kind,purpose,ends AS ends_on,open,archived_at IS NOT NULL AS archived,manager,reviewer,origin,participant FROM permitted`,params),
     db.query<Milestone>(`${access} SELECT m.project_id,m.id,m.title,m.due_on::text,m.marked_at IS NOT NULL AS done
       FROM permitted p JOIN club_project_milestone m ON (m.institution_id,m.project_id)=(p.institution_id,p.id)
       WHERE p.participant OR p.origin ORDER BY m.due_on,m.id LIMIT 150`,params),

@@ -24,13 +24,23 @@ export function ClubFinancePanel({current,club,officer,records}:{
   if (!officer && current.role!=="admin") return null;
   return <section className="panel stack" aria-label="Club finances">
     <h2>Club finances</h2>
-    <p className="meta">Approvals and evidence are recorded here. This page does not make payments or send sponsorship messages.</p>
+    <p className="meta">Approvals and evidence are recorded here. This page does not make payments or send messages to sponsors.</p>
     {!records.length&&<p>No budget or sponsorship proposals yet.</p>}
     {records.map(record=><article key={record.id} className={`stack ${styles.detail}`}>
       <h3>{record.title}</h3>
       <p>{record.kind==="budget"?"Budget":"Sponsorship proposal"} · {amount(record.amount_paise)} · {record.decision==="approved"?"Approved":record.decision==="declined"?"Declined":"Awaiting office decision"}</p>
       <p className="prose-text">{record.justification}</p>
       {record.reason&&<p>Office note: {record.reason}</p>}
+      {record.kind==="sponsorship" && record.sponsor_message && <div className="stack">
+        <p><strong>Message to {record.sponsor_name}</strong></p>
+        <p className="prose-text">{record.sponsor_message}</p>
+        <p className="meta">{record.sent_at ? `Sent to the sponsor, recorded ${new Intl.DateTimeFormat(viewerLocale(),{dateStyle:"medium"}).format(record.sent_at)}.`
+          : record.decision==="approved" ? "Approved. You can now send this exact message to the sponsor yourself."
+          : record.decision==="declined" ? "Declined. Do not contact the sponsor about this proposal."
+          : "Do not contact the sponsor until the college office approves this message."}</p>
+        {officer && record.decision==="approved" && !record.sent_at &&
+          <FinanceForm current={current} operation="sponsor-sent" label="Record that I sent this message" fields={{club,id:record.id}}>{null}</FinanceForm>}
+      </div>}
       {record.evidence.length>0 && <ul className="items">{record.evidence.map(e=><li key={e.office_reference}>
         {amount(e.amount_paise)} · {e.office_reference}<p>{e.summary}</p>
       </li>)}</ul>}
@@ -53,6 +63,9 @@ export function ClubFinancePanel({current,club,officer,records}:{
         <label>Proposal title<input name="title" required maxLength={120}/></label>
         <AmountField/>
         <label>Purpose and breakdown<textarea name="purpose" required maxLength={2000}/></label>
+        <label>Sponsor organization (sponsorship only)<input name="sponsor" maxLength={160}/></label>
+        <label>Message to the sponsor (sponsorship only)<textarea name="message" maxLength={4000}/></label>
+        <p className="meta">The college office approves a sponsorship message before anyone contacts the sponsor.</p>
       </FinanceForm>
     </details>}
   </section>;
