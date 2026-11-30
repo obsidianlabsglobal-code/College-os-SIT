@@ -7,6 +7,7 @@ import { savePlanningTarget } from "../../lib/attendance-planning";
 import { changeClass } from "../../lib/academic-day";
 import { changeBatch } from "../../lib/lab-batches";
 import { decideCorrection, requestCorrection } from "../../lib/corrections";
+import { decideBusDelay } from "../../lib/bus-delay-decisions";
 import { WorkflowError } from "../../lib/assignments";
 import { scope, workspaceQuery } from "../../lib/scope";
 import type { ActionState } from "../actions/workflow";
@@ -30,6 +31,11 @@ export async function timetableAction(_state:ActionState, form:FormData):Promise
       else await decideCorrection(current,{correction:form.get("correction"),decision:form.get("decision"),reason:form.get("reason")});
       revalidatePath("/", "layout");
       return {message:operation === "correction-request" ? "Correction request sent to your teacher." : "Decision recorded."};
+    }
+    if (operation === "bus-delay") {
+      await decideBusDelay(current,{session:form.get("session"),student:form.get("student"),outcome:form.get("outcome"),reason:form.get("reason")});
+      revalidatePath("/", "layout");
+      return {message:"Bus delay decision recorded."};
     }
     if (operation === "batch-create" || operation === "batch-place") {
       const batch = form.get("batch");

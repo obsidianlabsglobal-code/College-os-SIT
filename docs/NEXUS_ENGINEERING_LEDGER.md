@@ -1798,3 +1798,12 @@ Production rate limits and log retention still require verification at the deplo
   1. the rider timeline returns another rider's phone coordinates;
   2. repeated SOS updates write one audit event per submission (4, expected 1);
   3. scheduled transport retention leaves expired rider phone fixes.
+
+## Helper tr (cc/rows-tr, 2026-11-30)
+- Claimed by cc (helper tr): FC-030 (teacher or office accepts a covered bus delay as excused late or excused absence; counted like an approved exception)
+- Claimed by cc (helper tr): ID-014 (browser test of route and stop search landing on the exact Transport anchor)
+- Claimed by cc (helper tr): TR-011 (Chromium 390 test of the pickup ETA from the fictional fixture)
+- Done (helper tr): FC-030 Tested (node; browser test written). db/340_bus_delay_decision.sql, lib/bus-delay-decisions.ts, small additive calls in lib/bus-delay.ts (shared covered-students query), lib/attendance-exceptions.ts and lib/department.ts (accepted absences counted like approved exceptions), app/timetable/page.tsx and actions.ts (accept or withdraw per student, teacher and office). Tests run: bus-delay-decisions 1/1, bus-delay 1/1, bus-delay-excuse 2/2, attendance-exceptions 1/1, attendance-reporting 2/2. tests/bus-delay-decisions.e2e.ts (390, 1366) written, not run here.
+- Done (helper tr): ID-014 browser test of route and stop search landing on the exact `:target` anchor at 390 and 1366 (tests/search.e2e.ts, gated on NEXUS_TRANSPORT_LOCAL_TEST). Not run here. search 3/3 and search-transport 1/1 node tests pass.
+- Done (helper tr): TR-011 Chromium 390 pickup ETA browser test (tests/transport-pickup-eta.e2e.ts, gated on NEXUS_TRANSPORT_LOCAL_TEST); no change to lib/transport or app/transport was needed. Not run here. transport-eta 3/3 node tests pass.
+- All three new browser files load in `npx playwright test --list` (210 tests in 141 files). Playwright and the build were not run by this helper.

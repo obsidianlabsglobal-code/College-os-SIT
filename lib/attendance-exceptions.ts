@@ -2,6 +2,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { busDelayExcusedAbsence } from "./bus-delay-decisions";
 
 // SA-006 / SA-007: attendance exceptions. A student asks for a date range (medical leave, official duty); an HOD of a
 // department whose course the student is on approves or declines with a reason. Absences on classes inside an approved
@@ -71,7 +72,8 @@ export async function attendanceExceptions(scope: Scope): Promise<AttendanceExce
   return rows;
 }
 
-/** Per offering: the caller's absences on conducted classes that fall inside an approved exception (India time). */
+/** Per offering: the caller's absences on conducted classes that fall inside an approved exception (India time), or that the
+ * teacher or office accepted as excused by a bus delay (FC-030). */
 export async function excusedAbsences(scope: Scope) {
   if (scope.role !== "student") return new Map<string, number>();
   const { rows } = await db.query<{ offering_id: string; excused: number }>(`
@@ -79,8 +81,9 @@ export async function excusedAbsences(scope: Scope) {
     FROM class_attendance_mark m JOIN class_session s ON (s.institution_id,s.id)=(m.institution_id,m.session_id)
     WHERE m.institution_id=$1 AND m.student_id=$2 AND m.status='absent' AND s.state='conducted'
       AND m.revision=(SELECT max(v.revision) FROM class_attendance_revision v WHERE (v.institution_id,v.session_id)=(s.institution_id,s.id))
-      AND EXISTS (SELECT 1 FROM attendance_exception e WHERE e.institution_id=m.institution_id AND e.student_id=m.student_id AND e.state='approved'
+      AND (EXISTS (SELECT 1 FROM attendance_exception e WHERE e.institution_id=m.institution_id AND e.student_id=m.student_id AND e.state='approved'
         AND (lower(s.slot) AT TIME ZONE 'Asia/Kolkata')::date BETWEEN e.starts_on AND e.ends_on)
+        OR ${busDelayExcusedAbsence("m")})
     GROUP BY s.offering_id`, [scope.institution, scope.account]);
   return new Map(rows.map(r => [r.offering_id, r.excused]));
 }
