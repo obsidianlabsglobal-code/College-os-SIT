@@ -1753,3 +1753,9 @@ Request to integration: merge claude/aura-catalog-b-isn9ws at its head and run t
 - Where project-thread and integration had both fixed the same six browser tests, the builder's versions were taken (they match its relabelled renewal reminder field).
 - Forms now keep what someone typed when the server refuses it (shared form component), closing the usability gap recorded in the previous entry.
 - Matrix (484 rows): 276 functionally tested, 159 partial, 30 missing, 5 implemented but unverified, 1 tested claim without linked evidence (TR-011), 13 blocked. No row moved: these commits fix tests and form behaviour, not rows.
+
+## Dot package C morning reconstruction
+
+- Retain Dot-owned TR-022, TR-023, TO-014 and TO-019 on actual audit d0c81e0. Restore the previously staged functionality from recorded diffs; no hosted or hardware claim.
+
+Package C candidate (TR-022/TR-023/TO-014/TO-019) on published d0c81e0, which contains verified package B fa68d754: explicit rider opt-in with a separate, live-only phone option; a single private reminder per trip, no wake for fictional telemetry, and no physical delivery assumption. Replacement alternatives match service date/direction, held seats, passenger scope and active availability. Trips share one typed status classification across the operator list and command centre, which distinguishes signal freshness, staff-confirmed final-stop punctuality, prospective estimate error and rider ratings. Browser fixtures verify consent persistence and revocation, network interception and recovery, phone-sized fallback QR and exact route/stop navigation. This is a reconstruction of staged work from recorded changes, not the old commit object; combined verification is pending on this tree. No host, pilot or attendance aggregate policy changes.

@@ -14,9 +14,13 @@ export async function CommandCentre({scope}:{scope:Scope}){
       <h3>{c.mode==="live"?"Live service":"Fictional rehearsal"}</h3>
       {c.mode==="live"&&!data.liveEnabled?<p>Live tracking is not enabled.</p>:<>
         <p><strong>{c.active} active</strong> · {c.scheduled} scheduled · {c.completed} completed · {c.cancelled} cancelled</p>
+        <p>Of scheduled trips: {c.preparing} preparing. Of active trips: {c.delayed} delayed · {c.paused} paused.</p>
         <p>Positions: {c.receiving} receiving · {c.waiting} waiting for first update · {c.stale} stale</p>
         <p>{c.disruptions} open disruptions · {c.overdue} promised updates overdue</p>
         <p>{c.eta_ratings?`${c.eta_accurate} of ${c.eta_ratings} riders rated the estimate accurate in the last 30 days.`:"No rider ratings of estimates in the last 30 days."} These are rider ratings.</p>
+        <p aria-label="Final stop punctuality">{c.service_samples
+          ? `${c.service_on_time} of ${c.service_samples} completed trips reached their final stop by the scheduled time (staff-confirmed, last 30 days).`
+          : "No completed trips with a staff-confirmed final stop in the last 30 days."}</p>
         <p aria-label="Measured ETA error">{c.forecast_mean_error_seconds!==null
           ? `Estimates differed from staff-confirmed arrivals by ${c.forecast_mean_error_seconds} seconds on average (${c.forecast_samples} stops, last 30 days).`
           : "No estimates matched to a staff-confirmed arrival in the last 30 days."} Only forecasts made within five minutes are counted.</p>

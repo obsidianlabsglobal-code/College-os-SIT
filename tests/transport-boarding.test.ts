@@ -14,6 +14,7 @@ import {publishFictionalTransportPosition} from "../lib/transport/telemetry";
 import {submitEtaFeedback,officeEtaFeedback} from "../lib/transport/feedback";
 import { assignRouteTeacher,signalBusSos,busSosDesk } from "../lib/transport/sos";
 import { changeBackupConsent,submitBackupFix } from "../lib/transport/rider-backup";
+import { saveTransportPreferences } from "../lib/transport/pickup-alerts";
 import { studentTimeline } from "../lib/transport/student-timeline";
 import { recordStopEvent } from "../lib/transport/stop-events";
 import { transportCommandCentre } from "../lib/transport/command-centre";
@@ -25,6 +26,7 @@ const tag=randomUUID().slice(0,8),code="BOARD-"+tag,title="Fixture bus boarding 
 let gate:Awaited<ReturnType<typeof grantFakeTransportOffice>>,office:Scope,student:Scope,unboarded:Scope,tenant:Scope,faculty:Scope,trip="",vehicle="",routeId="";
 const env=["NEXUS_TRANSPORT_SIMULATION_ENABLED","NEXUS_TRANSPORT_BOARDING_SECRET","NEXUS_TRANSPORT_RIDER_BACKUP_ENABLED"] as const;
 const savedEnv=env.map(k=>process.env[k]);
+let savedPreference:{phone_alerts:boolean;arrival_reminders:boolean;notice_language:string}|undefined;
 before(async()=>{
   gate=await grantFakeTransportOffice(owner);office={institution:f.institution,role:"transport",account:gate.account};
   const {rows}=await owner.query<{alias:string;id:string}>('SELECT split_part(email,\'@\',1) AS alias,id FROM "user" WHERE email=ANY($1)',[["student","outsider","tenant","faculty"].map(demoEmail)]);
@@ -33,6 +35,8 @@ before(async()=>{
   unboarded={...student,account:ids.outsider};
   tenant={...student,institution:f.otherInstitution,account:ids.tenant};
   faculty={institution:f.institution,role:"faculty",account:ids.faculty};
+  const prefs=await owner.query<NonNullable<typeof savedPreference>>("SELECT phone_alerts,arrival_reminders,notice_language FROM transport_rider_preference WHERE institution_id=$1 AND student_id=$2",[f.institution,student.account]);
+  savedPreference=prefs.rows[0];
   process.env.NEXUS_TRANSPORT_SIMULATION_ENABLED="true";
   process.env.NEXUS_TRANSPORT_BOARDING_SECRET="fictional-test-key-never-set-in-production";
 });
@@ -54,6 +58,11 @@ after(async()=>{
     if(vehicle)for(const table of ["transport_boarding_device","transport_sticker"])
       await owner.query(`DELETE FROM ${table} WHERE institution_id=$1 AND vehicle_id=$2`,[f.institution,vehicle]);
     if(gate)await clearTransportFixture(owner,[code],[title],gate);
+    if(student){
+      if(savedPreference)await owner.query("UPDATE transport_rider_preference SET phone_alerts=$3,arrival_reminders=$4,notice_language=$5 WHERE institution_id=$1 AND student_id=$2",
+        [f.institution,student.account,savedPreference.phone_alerts,savedPreference.arrival_reminders,savedPreference.notice_language]);
+      else await owner.query("DELETE FROM transport_rider_preference WHERE institution_id=$1 AND student_id=$2",[f.institution,student.account]);
+    }
   }finally{await Promise.all([owner.end(),db.end()]);}
 });
 test("boarding screen, rotated sticker, own route/stop and daily log use the bus position only",async()=>{
@@ -81,6 +90,7 @@ test("boarding screen, rotated sticker, own route/stop and daily log use the bus
   assert.ok(spareQr);
   assert.notEqual(spareQr,qr,"issuers on one bus mint distinct proofs");
   await assert.rejects(()=>boardBus(student,sticker)); // no bus position yet
+  await saveTransportPreferences(student,{locale:"en",phoneAlerts:false,arrivalReminders:true});
   assert.equal(await fake(depot.lat!,depot.lon!),"accepted");
   assert.ok((await studentTimeline(student))?.alertedAt,"fresh bus approaching the saved stop has a durable in-app alert");
   await assert.rejects(()=>signalBusSos(unboarded,{trip,confirmed:true}));

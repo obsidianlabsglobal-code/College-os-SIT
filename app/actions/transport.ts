@@ -111,7 +111,7 @@ export async function transportAction(_prior:ActionState,form:FormData):Promise<
       revalidatePath("/transport"); return {message:"Transport notice updated."};
     }
     if (operation==="save-transport-prefs") {
-      await saveTransportPreferences(s,{phoneAlerts:form.get("phoneAlerts")==="on",locale:form.get("locale")});
+      await saveTransportPreferences(s,{arrivalReminders:form.get("arrivalReminders")==="on",phoneAlerts:form.get("phoneAlerts")==="on",locale:form.get("locale")});
       revalidatePath("/transport");return {message:"Transport preferences saved."};
     }
     if (operation==="create-trip" || operation==="start-trip" || operation==="complete-trip"){

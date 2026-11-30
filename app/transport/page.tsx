@@ -124,9 +124,10 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
     {riderPrefs && !firstRun && <section className="panel stack"><h2>Bus alerts</h2>
       <ActionForm action={transportAction} context={s} operation="save-transport-prefs" label="Save bus alert preferences">
         <label>Notice language<select name="locale" defaultValue={riderPrefs.notice_language}><option value="en">English</option><option value="kn">ಕನ್ನಡ</option></select></label>
+        <label><input name="arrivalReminders" type="checkbox" defaultChecked={riderPrefs.arrival_reminders}/> Show a pickup reminder in My Bus</label>
         <label><input name="phoneAlerts" type="checkbox" defaultChecked={riderPrefs.phone_alerts}/> Also request phone alerts when available</label>
       </ActionForm>
-      <p className="meta">In-app information is always shown when available. Phone alerts require enabled notifications and a connection.</p>
+      <p className="meta">Service notices are always shown when available. For pickup reminders, turn on the My Bus option first. The separate phone option also needs enabled notifications and a connection; receipt on a phone is not confirmed here.</p>
     </section>}
     {catalog && !office && !firstRun && <RiderBoarding current={s} active={Boolean(timeline)} history={boardingHistory}/>}
     {timeline && boardingHistory.some(b=>b.trip===timeline.trip) && <section className="panel stack" aria-label="Bus assistance">

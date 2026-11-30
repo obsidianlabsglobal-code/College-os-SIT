@@ -388,8 +388,8 @@ Eligible riders need trustworthy journey information. Open assigned trip → sel
 | TR-019 | Cancellation alerts | Communicate cancellation and remove active estimates. | Designed | T |
 | TR-020 | Diversion notices | Communicate confirmed route diversions. | Tested | T |
 | TR-021 | Replacement vehicle notices | Identify a verified replacement and its capacity. | Tested | T |
-| TR-022 | Arrival reminders | Opt in to timely, scoped notifications. | Designed | T |
-| TR-023 | Alternative services | Show alternatives only when eligibility and availability are confirmed. | Proposed | F |
+| TR-022 | Arrival reminders | Opt in to timely, scoped notifications. | Implemented | db/138 and lib/transport/pickup-alerts.ts; opt-in, prospective five-minute My Bus reminder, one per trip; opt-out and boarding filters. Phone is separate, live-mode and best-effort; physical delivery not verified; tests/transport-service-evidence.test.ts and tests/transport-design-v2.e2e.ts. |
+| TR-023 | Alternative services | Show alternatives only when eligibility and availability are confirmed. | Implemented | lib/transport/confirmed-alternative.ts and lib/transport/incident-responses.ts; office confirmation, same service date and direction, available pickup and seating, scoped recipients and suppression if service pauses; no external operator integration; tests/transport-service-evidence.test.ts and tests/transport-design-v2.e2e.ts. |
 | TR-024 | Lost and found | Submit, privately match and resolve an item report. | Tested (private report resolved by the transport office; no item matching) | db/036, lib/cases.ts, app/cases; tests/pilot-foundation.test.ts, tests/pilot-foundation.e2e.ts |
 | TR-025 | Transport incidents | Report an issue to an authorized responder. | Tested | db/036, lib/cases.ts, app/cases; tests/pilot-foundation.test.ts, tests/pilot-foundation.e2e.ts |
 | TR-026 | Emergency information | Show institution-approved emergency procedures and channels. | Implemented | db/137, lib/transport/safety-office.ts, app/transport/safety; office draft and independent principal publication, no real emergency contact verified; tests/transport-safety-office.test.ts (local PostgreSQL); tests/transport-safety-office.e2e.ts (prepared, full browser verification pending) |
@@ -413,12 +413,12 @@ Dispatchers, transport managers, assigned conductors and stationary operators co
 | TO-011 | Disruption management | Publish scoped alerts with effective and expiry times. | Designed | T |
 | TO-012 | Incident response | Assign responders, record action and verify resolution. | Implemented | db/036 and db/137, lib/cases.ts, app/cases; assigned responder records outcome, original reporter verifies independently; tests/transport-safety-office.test.ts (local PostgreSQL); tests/transport-safety-office.e2e.ts (prepared, full browser verification pending) |
 | TO-013 | Vehicle maintenance | Track faults, service dates and clearance before operation. | Implemented | db/067, lib/transport/maintenance.ts, lib/transport/trips.ts and lib/transport/driver-workspace.ts; an uncleared fault blocks both start paths; tests/transport-safety-office.test.ts (local PostgreSQL); tests/transport-safety-office.e2e.ts (prepared, full browser verification pending) |
-| TO-014 | Operational analytics | Review freshness, service performance and ETA errors. | Designed | T |
+| TO-014 | Operational analytics | Review freshness, service performance and ETA errors. | Implemented | lib/transport/command-centre.ts; mode-separated accepted-signal freshness, final-stop punctuality and measured short-horizon ETA error vs staff-confirmed arrivals, separate from rider ratings; no hosted metrics verified; tests/transport-service-evidence.test.ts and tests/transport-design-v2.e2e.ts. |
 | TO-015 | Route optimization | Evaluate alternatives under cost, demand and privacy constraints. | Proposed | F |
 | TO-016 | Transport command center | Monitor authorized active trips, disruptions and stale trackers. | Designed | T |
 | TO-017 | Fictional simulation | Isolate labeled demo routes and telemetry from live operation. | Designed | T |
 | TO-018 | Realtime delivery | Poll or subscribe securely with reconnect and stale-state handling. | Designed | T |
-| TO-019 | Trip progression | Track scheduled, preparing, active, delayed, paused, completed and cancelled. | Designed | T |
+| TO-019 | Trip progression | Track scheduled, preparing, active, delayed, paused, completed and cancelled. | Implemented | lib/transport/service-state.ts and lib/transport/trips.ts; typed operator read combines recorded transitions, pre-trip checks and open-disruption overlays; tests/transport-service-evidence.test.ts and tests/transport-design-v2.e2e.ts. |
 | TO-020 | Operator safety | Provide safe stationary or conductor reporting and explicit tracking state. | Designed | T |
 
 ## Careers, research and opportunities
