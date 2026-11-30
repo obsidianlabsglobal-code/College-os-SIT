@@ -27,7 +27,8 @@ test("a student searches once across notices, college dates and opportunities", 
     const hit = page.getByRole("article", { name: `Circular ${tag}` });
     await expect(hit).toContainText("Notice");
     await hit.getByRole("link", { name: `Circular ${tag}` }).click();
-    await expect(page).toHaveURL(/\/notices\?.*#notice-/);
+    // This file also runs on the development server, which builds /notices on its first visit; allow for that build.
+    await expect(page).toHaveURL(/\/notices\?.*#notice-/, { timeout: 30000 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 
     // The header bar on any page: "/" focuses it; a typo still finds the circular; results are grouped by type.
