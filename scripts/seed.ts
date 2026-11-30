@@ -51,6 +51,10 @@ async function main() {
       if (role === "faculty" && alias !== "replacement" || role === "student") {
         await client.query("INSERT INTO roster (institution_id,offering_id,account_id,role) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING", [institution, alias === "outsider" ? f.otherOffering : f.offering, ids.get(alias), role]);
       }
+      // ID-017: browser tests sign in as these demo accounts, so their welcome tour starts turned off ("Don't show again",
+      // which covers every role a test may add) and never covers the page. New accounts still get it (tests/guide.e2e.ts).
+      for (const place of [f.institution, f.otherInstitution]) await client.query(`INSERT INTO guide_walkthrough (institution_id,account_id,role,outcome)
+        VALUES ($1,$2,$3,'turned_off') ON CONFLICT DO NOTHING`, [place, ids.get(alias), role]);
     }
     // Labelled synthetic rehearsal evidence for the five instrumented workflows (blueprint p. 17 example volumes).
     // These are engineering estimates, never pilot measurements; real baselines need authorized, consented timing.

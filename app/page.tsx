@@ -10,8 +10,11 @@ import Link from "next/link";
 import { myJoinRequests, recentlyApproved } from "../lib/student-admission";
 import { mySuspensions } from "../lib/lifecycle";
 import { viewerLocale } from "../lib/locale-format";
+import { walkthroughDue } from "../lib/guide";
+import { tours } from "../lib/guide-content";
+import { Walkthrough } from "./experience/walkthrough";
 
-export default async function Home({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string }> }) {
+export default async function Home({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string; tour?: string }> }) {
   const user = await account();
   const options = await workspaces(user.id);
   const params = await searchParams;
@@ -19,9 +22,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
   const first = options.find(option => option.id === preferred.get("institution") && option.role === preferred.get("role")) ?? options[0];
   const current = first ? await scope(params.institution ?? first.id, params.role ?? first.role) : null;
   const workspace = options.find(option => option.id === current?.institution && option.role === current?.role);
+  // ID-017: the walkthrough opens on first sign-in per role until finished, skipped or turned off; Help can replay it (?tour=1).
+  const tour = current && (params.tour === "1" || await walkthroughDue(current))
+    ? <Walkthrough steps={tours[current.role]} institution={current.institution} role={current.role} /> : null;
   if (current?.role === "student") {
     const newlyJoined = await recentlyApproved(current);
     return <Chrome user={user} current={current}>
+      {tour}
       {newlyJoined && <section className="panel stack" aria-labelledby="next-step">
         <h2 id="next-step">{transportBuilt ? "Next: pick your bus stop" : "Pick your bus stop (coming soon)"}</h2>
         <p className="meta">{transportBuilt ? "Choose the route and stop you use, so you see your bus and get its 5-minute alert." : "Choosing your route and stop opens here soon. You will then see your bus and get its 5-minute alert."}</p>
@@ -46,6 +53,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
     </Chrome>;
   }
   return <Chrome user={user} current={current}>
+    {tour}
     <ExperienceHeading title={current ? roleLabels[current.role] : "Your workspace"}
       context={current?.role === "faculty" ? "Manage assignments for the courses you teach." :
         current?.role === "hod" ? "Review academic activity for your departments." :
