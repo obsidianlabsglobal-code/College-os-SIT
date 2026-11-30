@@ -53,7 +53,7 @@ test("a teacher shares a question across departments after head approval, then r
     await expect(shared.getByText("Fictional: design a low-pass filter.")).toBeVisible();
     await expect(shared.getByText("Shared by Riya Rao", { exact: false })).toBeVisible();
     for (const width of [390, 1366]) {
-      await peer.setViewportSize({ width, height: 900 });
+      await peer.setViewportSize({ width, height: width === 1366 ? 768 : 844 });
       expect(await peer.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
       await peer.screenshot({ path: info.outputPath(`faculty-collaboration-${width}.png`), fullPage: true });
     }
