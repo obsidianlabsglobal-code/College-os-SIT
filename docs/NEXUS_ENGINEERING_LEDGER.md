@@ -1950,3 +1950,5 @@ Claimed by codex: FC-014 (faculty classroom concept evidence from currently elig
 Claimed by codex: FC-023 (verify existing faculty collaboration against the complete acceptance path, including current access and revocation).
 Claimed by codex: DH-020 (audited club-officer replies to linked department notes and requests using the existing coordination records).
 Claimed by codex: DH-021 (teacher access to the approved away list for their own current learners and affected teaching commitments, without changing sports records).
+
+- Founder-requested checkpoint push: codex/faculty-dept source4768c8a, FC-014/FC-023/DH-020/DH-021, migration441. Fresh migrations twice, seed, audit, lint/types/build and609 PostgreSQL tests passed; final Chromium/transport/tutor gate is unfinished. No matrix promotions. This checkpoint push follows the explicit request to push existing work before continuing, and does not claim completion.
