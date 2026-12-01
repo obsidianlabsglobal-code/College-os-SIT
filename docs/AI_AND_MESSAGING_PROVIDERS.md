@@ -43,3 +43,41 @@ Used only for safety paging (OP-011): when a safety report has no owner past the
 principal get a text, if the office switched paging on and their phone is stored as + and the country code (e.g. +91).
 
 Both channels start off for every college. Delivery runs in the background worker; nothing is sent from a web request.
+
+## Outside research sources (`lib/literature-index.ts`, `lib/research-feeds.ts`)
+
+Two read-only adapters for research work. Both are **off** until the founder approves them for a college; the code path
+behind each is built and tested against stub transports and a built-in fixture. No real index or feed has been called.
+
+### External publication index (FC-022)
+
+| State | Settings | Behaviour |
+| --- | --- | --- |
+| Off | nothing | The publication library page says the external index is not switched on; only the college library is searched. |
+| OpenAlex | `NEXUS_LITERATURE_INDEX=openalex`, `NEXUS_LITERATURE_INDEX_INSTITUTIONS` (comma-separated college ids) | A teacher's keyword search also calls the OpenAlex works API (free, no key) and shows its records labelled with source, record id and retrieval time. |
+| Fixture | `NEXUS_LITERATURE_INDEX=fixture`, only on a local database or with `NEXUS_FICTIONAL_PILOT=true` | Three fictional records in the OpenAlex response shape, through the same mapping. Never leaves the process. The browser suite runs with it. |
+
+What leaves the college: only the search words (emails, links, handles and runs of ten or more digits are removed; at most
+six words) and the year range. The author box, names, emails, the college and the member are never sent. Each member may
+run 20 outside searches an hour; the same search within ten minutes reuses the stored answer. A timeout (6 s), an answer
+over 1 MB, a redirect or any error shows "External index unavailable" and the library search still works. Only records the
+index flags as open access are shown as open access. A teacher may save a record into a department library they add to;
+the entry keeps `index_provider`, `index_id` and `retrieved_at`, and the save is audited (`publication.saved_from_index`).
+Stored outside searches and their records are kept one day.
+
+### Outside opportunity feeds (FC-021)
+
+| State | Settings | Behaviour |
+| --- | --- | --- |
+| Off | nothing | The office and department heads can list RSS or Atom feed addresses per department; NEXUS never reads them. |
+| HTTP | `NEXUS_RESEARCH_FEEDS=http`, `NEXUS_RESEARCH_FEEDS_INSTITUTIONS` (comma-separated college ids) | The worker (`scripts/worker.ts`) reads each feed of those colleges about every six hours (retry within an hour after a failure). |
+| Fixture | `NEXUS_RESEARCH_FEEDS=fixture`, only on a local database or with `NEXUS_FICTIONAL_PILOT=true` | A fictional feed derived from the address answers instead; the address is not read. |
+
+Each read: https only, every host and redirect target must resolve to a public address (at most three redirects), 8 s
+timeout, 512 KB cap. A document with a DOCTYPE or entity declaration is refused whole, so no entity is ever expanded. At
+most 30 items a read; items are de-duplicated by link within the department. New items wait as suggestions that only the
+department head sees; the head shares one through the same opportunity path as their own form (the link to the original
+notice is kept) or dismisses it. Nothing from a feed reaches teachers before the head shares it.
+
+Before switching either on for a college: confirm the founder's approval, add the college id to the matching
+`*_INSTITUTIONS` variable, and check one search or one feed read by hand on the deployment.

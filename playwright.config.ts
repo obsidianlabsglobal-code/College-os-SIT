@@ -17,6 +17,9 @@ export default defineConfig({
       ? "npm run dev -- --hostname 127.0.0.1" : "npm run start -- --hostname 127.0.0.1",
     url: "http://127.0.0.1:3000/api/health",
     reuseExistingServer: !process.env.CI,
+    // FC-022: the built-in fictional index (lib/literature-index.ts), allowed only against the local test database. It never
+    // contacts an outside service. A server started by hand for these tests needs the same setting.
+    env: { NEXUS_LITERATURE_INDEX: "fixture" },
     timeout: 120000,
   },
 });

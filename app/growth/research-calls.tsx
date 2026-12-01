@@ -26,6 +26,7 @@ export function ResearchCalls({ current, calls, departments, projects }: { curre
         <span className={c.open ? "tag" : "tag tag-attention"}>{callKinds[c.kind]} · {c.withdrawn ? "Withdrawn" : c.open ? `Closes ${when.format(new Date(c.deadline))}` : "Closed"}</span></div>
       <p className="meta">{c.sponsor} · {c.department}</p>
       <p>{c.summary}</p>
+      {c.source_link && <p className="meta" style={{ overflowWrap: "anywhere" }}>Original notice: <a href={c.source_link} rel="noopener noreferrer nofollow" target="_blank">{c.source_link}</a></p>}
       {current.role === "hod" && <p className="meta">{c.interested.length ? `Plan to apply: ${c.interested.map(x => x.project ? `${x.name} (${x.project})` : x.name).join(", ")}` : "No one has noted a plan to apply yet."}</p>}
       {current.role === "hod" && !c.withdrawn && <ActionForm action={researchCallAction} context={current} operation="withdraw" label="Withdraw opportunity" secondary>
         <input type="hidden" name="call" value={c.id} /></ActionForm>}
