@@ -113,10 +113,13 @@ test("founders record a private idea, apply for incubation, and an inventor file
     await expect(admin.getByRole("table", { name: "Shared ideas" })).toBeVisible();
 
     // The founders see the status, the reason and the milestone, and send evidence.
-    await student.reload();
+    // The office's milestone form leaves the page as it saves; reload the founder's page until the milestone shows.
+    await expect(async () => {
+      await student.reload();
+      await expect(card.getByRole("list", { name: `Milestones for ${title}` })).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
     await expect(card.locator(".tag", { hasText: "Accepted into incubation" })).toBeVisible();
     await expect(card.getByText("Clear need and a tested prototype.").first()).toBeVisible();
-    await expect(card.getByRole("list", { name: `Milestones for ${title}` })).toBeVisible();
     await card.getByText("Send evidence for Customer interviews").click();
     await card.getByLabel("Evidence", { exact: true }).fill("Twelve fictional interview notes.");
     await save(card, "Send evidence");
@@ -137,8 +140,10 @@ test("founders record a private idea, apply for incubation, and an inventor file
     await save(draft, "Save disclosure");
     await student.reload();
     await save(draft, "File for review", "File");
-    await student.reload();
-    await expect(draft.getByText("Filed for review")).toBeVisible();
+    await expect(async () => {
+      await student.reload();
+      await expect(draft.getByText("Filed for review")).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
     await admin.reload();
     await expect(admin.getByRole("article", { name: invention })).toHaveCount(0);
 
