@@ -6,8 +6,9 @@ so turning a provider on is a deployment setting, not a code change. With nothin
 
 ## AI model (`lib/providers/ai.ts`)
 
-Every AURA writing path uses it (except the typed-request assistant, see below): catalog agents (FC-029, AGST, AGFT, AGCM-003), the course tutor (PL-001, PL-002), the
-knowledge and faculty assistants (AI-017, AI-018) and event suggestions (AI-005, through the same settings).
+Every AURA writing path uses it: catalog agents (FC-029, AGST, AGFT, AGCM-003), the course tutor (PL-001, PL-002), the
+knowledge and faculty assistants (AI-017, AI-018), event suggestions (AI-005) and the typed-request assistant (request
+interpretation and the AI-005 event proposal from a typed message, see below), all through the same settings.
 
 | State | Settings | Behaviour |
 | --- | --- | --- |
@@ -20,8 +21,9 @@ Before switching Anthropic on for a college: set the office's AI spending limits
 the provider's pricing page, and run `scripts/aura-smoke.ts` once. A model is approved per college, never globally.
 The Agent studio (`/aura/studio`) shows the current state to the office and the principal.
 
-What is proven locally: the switch, all three ports, the grounding and citation checks, spend reservation and settlement, and
-the real Anthropic and Gemini clients' request and response handling against a stub transport. What is not: the quality of a
+What is proven locally: the switch, all three ports, the grounding and citation checks, spend reservation and settlement, the
+typed-request assistant on both providers (tests/aura-assistant-gemini.test.ts), and the real Anthropic and Gemini clients'
+request and response handling against a stub transport. What is not: the quality of a
 real model. No real Gemini or Anthropic call has been made.
 
 ### Google Gemini (`lib/providers/gemini.ts`, free services only)
@@ -80,10 +82,21 @@ The office sees the note "Free-tier AI (Gemini) may be used by Google to improve
 before sending, and some requests are refused." beside the model's state in the Agent studio, on Pilot health (with the last
 24 hours' counts of requests sent, redacted and refused) and on AI spending.
 
-**Not covered by Gemini.** The typed-request assistant (`lib/aura/assistant.ts`, request interpretation and the AI-005 event
-proposal from a typed message) still uses Anthropic only, through `AURA_MODEL_ENABLED` and its own "allow this message to be
-sent to Anthropic" step. Catalog agents (including the AI-005 event suggestion agent), the course tutor and the knowledge and
-faculty assistants use the switch above and therefore Gemini when it is selected.
+**Typed requests (`lib/aura/assistant.ts`).** The AURA chat box follows the same switch. With `NEXUS_AI_PROVIDER=gemini`
+(this college in `GEMINI_INSTITUTIONS`, a model set) a typed request that needs interpretation, including an event proposal
+from a typed message, goes to Gemini's routine model; otherwise the Anthropic settings decide exactly as before. When Gemini
+is selected but not approved for the college, the request fails with the same plain reason the Agent studio shows, and
+Anthropic is not used instead. The test model (`NEXUS_AI_PROVIDER=fake`) only quotes materials, so it does not interpret
+typed requests; with it set the Anthropic settings still decide. The person still ticks "Allow sending this message to
+Google Gemini" (or "to Anthropic") for each message; under the box the free-tier note is shown. The request is sent by
+`lib/providers/gemini-structured.ts`, which applies the same order as the Gemini port: personal data guard (the typed
+message and the officer club names put into the system text; names come back into the proposal locally), then a last check
+over exactly the system text and message that would leave, then the request caps, then the one call. The client itself
+cannot skip it, even a replaced one. The call is reserved in the chat ledger (`aura_model_call`, provider `gemini`, under the
+office's limits for "Understanding typed requests" or "Club event suggestions"), settled from Google's token counts at 0 on
+the free tier, and keeps Google's response id. A request the guard or a cap refuses is never sent: its reservation is settled
+as failed at no cost and the person sees the plain reason. An event proposal is still only a proposal: nothing is written
+until the owner reviews the draft and confirms it (the existing deterministic approval step).
 
 Before switching Gemini on for a college: record the founder's and the office's approval, set `GEMINI_INSTITUTIONS`, set the
 model id and the caps from Google AI Studio, set the office's AI spending limits, and check one agent run by hand on the
