@@ -55,7 +55,7 @@ export default async function Channels({ searchParams }: { searchParams: Promise
     <section className="panel stack" aria-labelledby="channels-change-title">
       <h2 id="channels-change-title">Change</h2>
       <p className="meta">{setting.changed_at ? `Last changed by ${setting.changed_by ?? "a former member"} on ${when.format(setting.changed_at)}.` : "Both start off. Nothing is emailed or texted until the office switches it on."}</p>
-      <ActionForm key={`${setting.staff_email}-${setting.safety_sms}`} action={planningAction} context={current} operation="channels-save" label="Save alert settings">
+      <ActionForm action={planningAction} context={current} operation="channels-save" label="Save alert settings">
         <label>Staff email updates
           <select name="staffEmail" defaultValue={setting.staff_email ? "on" : "off"}>
             <option value="off">Off</option><option value="on">On: email new requests, follow-ups, escalations and cases to staff</option>
