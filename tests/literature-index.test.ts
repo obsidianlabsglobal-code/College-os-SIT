@@ -146,7 +146,9 @@ test("a teacher's search also shows OpenAlex results with provenance; nothing bu
   const stranger = `lit-${tag}-${randomBytes(4).toString("hex")}`;
   await owner.query('INSERT INTO "user"(id,name,email,"emailVerified") VALUES($1,$2,$3,true)', [stranger, `Fictional teacher ${tag}`, `${stranger}@nexus.example.invalid`]);
   await owner.query("INSERT INTO membership (institution_id,account_id,role) VALUES ($1,$2,'faculty')", [fixtures.institution, stranger]);
-  await assert.rejects(() => searchIndex({ account: stranger, role: "faculty", institution: fixtures.otherInstitution }, { q: tag }, { env: live, fetch }),
+  // A plain word: the random tag can be six or more digits in a row, which the phone-number filter drops, and a search
+  // with no words returns "no_terms" before the membership check runs.
+  await assert.rejects(() => searchIndex({ account: stranger, role: "faculty", institution: fixtures.otherInstitution }, { q: "Wireless" }, { env: live, fetch }),
     /unavailable/, "another college");
 
   // The author box is applied here and is not sent; neither is the email typed into the keywords.
