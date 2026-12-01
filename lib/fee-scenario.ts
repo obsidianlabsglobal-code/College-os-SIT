@@ -98,7 +98,7 @@ export async function feeScenarioOptions(scope: Scope) {
   return (await db.query<{ code: string; label: string; students: number }>(`SELECT f.code,min(f.label) AS label,count(*)::int AS students FROM fee_record f
     WHERE f.institution_id=$1 AND f.state='approved' AND ${currentStudent}
       AND EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='principal' AND ended_at IS NULL)
-    GROUP BY f.code ORDER BY f.code LIMIT 300`, [scope.institution, scope.account])).rows;
+    GROUP BY f.code ORDER BY f.code COLLATE "C" LIMIT 300`, [scope.institution, scope.account])).rows;
 }
 
 /** A signed rupee change, for example +₹1,500 or −₹2,000, or "No change". */
