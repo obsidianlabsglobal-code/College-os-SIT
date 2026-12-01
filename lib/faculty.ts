@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { db } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // Read models for faculty mission control and the evaluation queue.
 // Every query starts from the caller's active faculty membership and active faculty roster,
@@ -154,7 +155,7 @@ const orderings: Record<QueueSort, string> = {
   oldest: "w.submitted_at,w.id",
   newest: "w.submitted_at DESC,w.id",
   deadline: "a.deadline,w.submitted_at,w.id",
-  student: "u.name,w.submitted_at,w.id",
+  student: "student,w.submitted_at,w.id",
   "recently-published": "w.published_at DESC NULLS LAST,w.submitted_at,w.id",
 };
 
@@ -214,7 +215,7 @@ export async function evaluationQueue(scope: Scope, raw: unknown = {}) {
   if (scope.role !== "faculty" || !filters.page) return { items: [] as QueueItem[], total: 0, ...filters };
   const { rows } = await db.query<QueueItem & { total: number }>(
     `WITH ${taught}, ${work}
-     SELECT w.id AS submission,a.id AS assignment,a.title,c.name AS course,sec.name AS section,u.name AS student,
+     SELECT w.id AS submission,a.id AS assignment,a.title,c.name AS course,sec.name AS section,${studentName("$1", "u.id")} AS student,
        w.submitted_at,a.deadline,w.state,w.draft_marks,w.published_marks,w.published_at,a.max_marks,i.timezone,
        count(*) OVER ()::int AS total
      FROM work w
@@ -249,4 +250,26 @@ export function evaluationState(submission: { draft: unknown; published: unknown
   if (submission.draft && submission.published) return "correction";
   if (submission.draft) return "draft";
   return submission.published ? "published" : "pending";
+}
+
+export type MissingWork = { offering_id: string; student_id: string; student: string; assignment: string; title: string; deadline: Date };
+
+/**
+ * Published assignments whose deadline has passed with no submission, for each student currently enrolled in an offering
+ * the caller currently teaches. Optional offering filter; bounded.
+ */
+export async function missingWork(scope: Scope, filter: { offering?: string; limit?: number } = {}) {
+  if (scope.role !== "faculty") return [] as MissingWork[];
+  const limit = Math.min(Math.max(filter.limit ?? 200, 1), 500);
+  return (await db.query<MissingWork>(
+    `WITH ${taught}, ${enrolled}
+     SELECT e.offering_id,e.account_id AS student_id,${studentName("$1", "u.id")} AS student,a.id AS assignment,a.title,a.deadline
+     FROM enrolled e JOIN "user" u ON u.id=e.account_id
+     JOIN assignment a ON a.institution_id=e.institution_id AND a.offering_id=e.offering_id
+       AND a.published_at IS NOT NULL AND a.deadline < clock_timestamp()
+     WHERE ($3::uuid IS NULL OR e.offering_id=$3)
+       AND NOT EXISTS (SELECT 1 FROM submission s WHERE (s.institution_id,s.assignment_id,s.student_id)=(a.institution_id,a.id,e.account_id))
+     ORDER BY student,e.account_id,a.deadline,a.id LIMIT $4`,
+    [scope.institution, scope.account, filter.offering ?? null, limit],
+  )).rows;
 }

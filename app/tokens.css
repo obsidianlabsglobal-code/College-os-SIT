@@ -1,33 +1,64 @@
 :root {
   color-scheme: light dark;
-  --canvas: light-dark(#f8f7f4, #14201b);
-  --surface: light-dark(#fff, #1d2923);
-  --surface-elevated: light-dark(#fffefd, #233229);
-  --ink: light-dark(#1d2b23, #f0f4ef);
+  /* Design v1 (28 Nov): NEXUS design-system tokens. Names on the left are the app's existing names; the spec's --color-* names alias them below. */
+  --canvas: light-dark(#F7F8FA, #090B10);
+  --surface: light-dark(#FFFFFF, #0E1117);
+  --surface-elevated: light-dark(#FFFFFF, #141821);
+  --sunken: light-dark(#F1F3F6, #1B202B);
+  --ink: light-dark(#101828, #FFFFFF);
   --text: var(--ink);
-  --muted: light-dark(#546359, #bcc9bf);
-  --border: light-dark(#d9e0d7, #435448);
-  --control-border: light-dark(#748478, #84998a);
-  --accent: light-dark(#315c4b, #a6dfbd);
-  --accent-hover: light-dark(#254839, #c4eed2);
-  --on-accent: light-dark(#fff, #14271c);
-  --forest: #204537;
-  --rail-text: #edf5ec;
-  --rail-muted: #c5d8cb;
-  --rail-hover: #325745;
-  --sage: light-dark(#e4efdf, #294132);
-  --lilac: light-dark(#eee8f5, #393247);
-  --peach: light-dark(#f9e9d9, #48392e);
-  --tint: var(--sage);
-  --danger: light-dark(#922e31, #ffb9be);
-  --warning: light-dark(#743c10, #ffd39f);
-  --info: light-dark(#544372, #d8c8ff);
-  --focus: light-dark(#245a43, #adf0c9);
+  --muted: light-dark(#475467, #D0D5DD);
+  --tertiary: light-dark(#5B6577, #98A2B3);
+  --border: light-dark(#E4E7EC, #262C39);
+  --border-strong: light-dark(#D0D5DD, #353C4C);
+  /* Form controls keep a 3:1 non-text contrast border (WCAG 1.4.11); the spec's #D0D5DD is 1.5:1 on white. */
+  --control-border: light-dark(#7D8698, #6B7487);
+  --accent: light-dark(#4F46E5, #8590FF);
+  --accent-hover: light-dark(#4338CA, #A5AEFF);
+  --accent-text: light-dark(#4338CA, #A5AEFF);
+  --on-accent: light-dark(#FFFFFF, #090B10);
+  --forest: light-dark(#F1F3F6, #0E1117);
+  --rail-text: var(--ink);
+  --rail-muted: var(--muted);
+  --rail-hover: light-dark(#EEF0FF, #1A1745);
+  --sage: light-dark(#ECFDF3, #0A2A1B);
+  --lilac: light-dark(#EEF0FF, #1A1745);
+  --peach: light-dark(#FFFAEB, #2E1E06);
+  --tint: var(--lilac);
+  --chart-1: light-dark(#4338CA, #A5AEFF);
+  --chart-2: light-dark(#6366F1, #8590FF);
+  --chart-3: light-dark(#A5B4FC, #4F46E5);
+  --danger: light-dark(#B42318, #F97066);
+  --danger-solid: light-dark(#D92D20, #F97066);
+  --warning: light-dark(#B54708, #FEC84B);
+  --warning-solid: light-dark(#F79009, #FEC84B);
+  --info: light-dark(#175CD3, #53B1FD);
+  --focus: light-dark(#4F46E5, #8590FF);
   --focus-width: 3px;
-  --font-body: Inter, system-ui, "Noto Sans Kannada", sans-serif;
-  --font-display: "Instrument Serif", Georgia, "Noto Serif Kannada", serif;
-  --text-meta: .875rem;
-  --text-heading: clamp(2rem, 3.8vw, 3.3rem);
+  --ring-focus: 0 0 0 4px light-dark(#4F46E552, #8590FF5C);
+  --font-body: var(--font-inter, Inter), var(--font-noto-kannada, "Noto Sans Kannada"), system-ui, sans-serif;
+  --font-display: var(--font-body);
+  --font-kannada: var(--font-noto-kannada, "Noto Sans Kannada"), var(--font-inter, Inter), sans-serif;
+  --font-mono: var(--font-jetbrains, "JetBrains Mono"), ui-monospace, monospace;
+  --font-editorial: var(--font-body);
+  --sky: light-dark(#EFF8FF, #0B2142);
+  --rose: light-dark(#FEF3F2, #2E1110);
+  --success: light-dark(#067647, #47CD89);
+  --violet-deep: #3730A3;
+  --brand-blue: var(--accent);
+  --glass-fill: light-dark(#FFFFFFCC, #141821B8);
+  --glass-stroke: light-dark(#FFFFFFE6, #FFFFFF14);
+  --scrim: light-dark(#1018287A, #000000A3);
+
+  /* Spec names (docs: College OS design tokens and screen spec), for new styles. */
+  --color-bg-canvas: var(--canvas); --color-bg-surface: var(--surface); --color-bg-raised: var(--surface-elevated); --color-bg-sunken: var(--sunken);
+  --color-border-subtle: var(--border); --color-border-default: var(--border-strong); --color-border-focus: var(--focus);
+  --color-text-primary: var(--ink); --color-text-secondary: var(--muted); --color-text-tertiary: var(--tertiary); --color-text-on-accent: var(--on-accent);
+  --color-accent-solid: var(--accent); --color-accent-pressed: var(--accent-hover); --color-accent-subtle: var(--lilac); --color-accent-text: var(--accent-text);
+  --color-success-subtle: var(--sage); --color-success-text: var(--success); --color-warning-subtle: var(--peach); --color-warning-text: var(--warning);
+  --color-danger-subtle: var(--rose); --color-danger-text: var(--danger); --color-info-subtle: var(--sky); --color-info-text: var(--info);
+--text-meta: .875rem;
+  --text-heading: clamp(1.75rem, 2.4vw, 2.25rem);
   --space-1: .25rem;
   --space-2: .5rem;
   --space-3: .75rem;
@@ -37,20 +68,25 @@
   --space-7: 2.5rem;
   --space-8: 3rem;
   --space-9: 4rem;
-  --radius-control: .68rem;
-  --radius-panel: 1.12rem;
-  --radius-sheet: 1.5rem;
+  --control-height: 48px;
+  --control-rest: light-dark(#FFFFFF, #0E1117);
+  --control-hover: light-dark(#F1F3F6, #1B202B);
+  --control-shadow: 0 1px 2px light-dark(#1018280F,#00000066), 0 1px 3px light-dark(#10182814,#0000);
+  --radius-control: 12px;
+  --radius-panel: 16px;
+  --radius-sheet: 28px;
   --radius-pill: 999px;
-  --elevation-panel: 0 2px 6px #172b1c08, 0 8px 24px #172b1c04;
-  --elevation-overlay: 0 18px 56px #14231c30;
+  --elevation-panel: 0 1px 2px light-dark(#1018280F,#00000066), 0 1px 3px light-dark(#10182814,#0000);
+  --elevation-raised: 0 2px 4px -2px light-dark(#1018280F,#0000), 0 6px 16px -4px light-dark(#1018281A,#00000080);
+  --elevation-overlay: 0 4px 8px -4px light-dark(#1018280F,#0000), 0 16px 32px -8px light-dark(#10182829,#00000099);
   --motion-press: 95ms;
   --motion-fast: 140ms;
   --motion-menu: 160ms;
   --motion-reveal: 200ms;
   --motion-drawer: 240ms;
-  --motion-easing: cubic-bezier(.2,.75,.25,1);
-  --atmosphere: radial-gradient(ellipse at 95% 0%, var(--lilac), transparent 60%),
-    linear-gradient(115deg, var(--sage), var(--surface-elevated) 75%, var(--peach));
+  --motion-easing: cubic-bezier(.2,.8,.2,1);
+  /* One accent: status colours are not decoration, so the atmosphere is accent-subtle only. */
+  --atmosphere: radial-gradient(120% 90% at 100% 0%, var(--lilac), transparent 60%), var(--surface);
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }

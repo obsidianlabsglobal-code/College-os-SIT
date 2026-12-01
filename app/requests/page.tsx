@@ -1,44 +1,119 @@
 import { PageHeader } from "../page-header";
 import { notFound } from "next/navigation";
 import { account, scope, workspaceQuery } from "../../lib/scope";
-import { requests } from "../../lib/connected";
+import Link from "next/link";
+import { desks, requestCategories, requests, requestStaff, serviceDesks, type Desk, type QueueView, type RequestCategory } from "../../lib/connected";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
+import { RecordHistory } from "../record-history";
+import { recordHistories } from "../../lib/record-history";
 import { connected } from "../actions/connected";
+import { selectedItem } from "../../lib/queue-detail";
 
 const statuses: Record<string,string> = { submitted: "Submitted", in_progress: "In progress", resolved: "Resolved", declined: "Declined" };
 
-export default async function Requests({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string }> }) {
+const views: Record<QueueView,string> = { desk: "My desks", mine: "Assigned to me", unassigned: "Unassigned", all: "All requests" };
+// OP-012: plain names for request kinds and desks.
+const categoryLabel: Record<RequestCategory,string> = { enrollment_letter: "Enrollment letter", examinations: "Examinations", fees: "Fees and payments",
+  library: "Library", transport: "Transport", other: "Something else" };
+const deskLabel: Record<Desk,string> = { general: "General office", examinations: "Examinations desk", accounts: "Accounts desk", library: "Library desk", transport: "Transport desk" };
+
+export default async function Requests({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string; view?: string; item?: string }> }) {
   const [selection,user] = await Promise.all([searchParams,account()]);
   const current = await scope(selection.institution,selection.role);
   if (current.role !== "admin" && current.role !== "student") notFound();
-  const records = await requests(current);
+  const view: QueueView = selection.view === "mine" || selection.view === "unassigned" || selection.view === "desk" ? selection.view : "all";
+  const [records, staff, board] = await Promise.all([requests(current, view), requestStaff(current), serviceDesks(current)]);
+  const steps = await recordHistories(current, "service_request", records.map(r => r.id));  // OP-016
+  const eligible = (desk: Desk) => staff.filter(person => desk === "general" || person.desks.includes(desk));
+  const query = workspaceQuery(current);
+  const base = `/requests?${query}${current.role === "admin" ? `&view=${view}` : ""}`;
+  // ID-015: ?item=<id> opens one request beside the list on laptops, and on its own on phones.
+  const selected = selection.item === undefined ? undefined : selectedItem(records, selection.item);
+  const requestArticle = (record: (typeof records)[number], open = false) => <article key={record.id} className="stack" aria-label={`${categoryLabel[record.category]}, reference ${record.id}`}>
+          <div><h3>{open ? <Link className="queue-open" href={`${base}&item=${record.id}`}>{categoryLabel[record.category]}{current.role === "admin" ? ` · ${record.student}` : ""}</Link> : <>{categoryLabel[record.category]}{current.role === "admin" ? ` · ${record.student}` : ""}</>}</h3><p className="meta">Reference {record.id}</p>
+            <span className="tag">{statuses[record.status]}</span> <span className={record.my_desk ? "tag tag-attention" : "tag"}>{deskLabel[record.desk]}{record.my_desk ? " · your desk" : ""}</span></div>
+          <p className="prose-text">{record.description}</p>
+          {record.by_guardian && <p className="meta">Raised by a guardian on the student&apos;s behalf</p>}
+          {current.role === "admin" && <p className="meta">{record.assignee ? `Assigned to ${record.assignee}` : "Unassigned"}</p>}
+          {record.handler && <p className="meta">Handled by {record.handler}</p>}
+          {current.role === "admin" && (record.status === "submitted" || record.status === "in_progress") && eligible(record.desk).length > 0 &&
+            <ActionForm action={connected} context={current} operation="assign-request" label={record.assigned_to ? "Reassign" : "Assign"} secondary>
+              <input name="id" type="hidden" value={record.id} />
+              <label>Owner<select name="assignee" defaultValue={eligible(record.desk).some(p => p.id === (record.assigned_to ?? current.account)) ? record.assigned_to ?? current.account : undefined}>
+                {eligible(record.desk).map(person => <option key={person.id} value={person.id}>{person.id === current.account ? `${person.name} (you)` : person.name}</option>)}</select></label>
+            </ActionForm>}
+          {current.role === "admin" && (record.status === "submitted" || record.status === "in_progress") && <details><summary className="touch">Send to another desk</summary>
+            <ActionForm action={connected} context={current} operation="reroute-request" label="Move to desk" secondary>
+              <input name="id" type="hidden" value={record.id} />
+              <label>Desk<select name="desk" required defaultValue="">{<option value="" disabled>Choose</option>}
+                {desks.filter(d => d !== record.desk).map(d => <option key={d} value={d}>{deskLabel[d]}</option>)}</select></label>
+            </ActionForm></details>}
+          {record.outcome && <p className="prose-text">{record.outcome}</p>}
+          {current.role === "admin" && record.status === "submitted" && (record.assigned_to ? record.assigned_to === current.account : record.can_act) && <ActionForm action={connected} context={current} operation="advance-request" label="Start review">
+            <input name="id" type="hidden" value={record.id} /><input name="status" type="hidden" value="in_progress" />
+          </ActionForm>}
+          {current.role === "admin" && record.status === "in_progress" && (!record.assigned_to || record.assigned_to === current.account) && <ActionForm action={connected} context={current} operation="advance-request" label="Record outcome">
+            <input name="id" type="hidden" value={record.id} />
+            <label>Decision<select name="status"><option value="resolved">Resolve</option><option value="declined">Decline</option></select></label>
+            <label>Outcome<textarea name="outcome" maxLength={4000} required /></label>
+          </ActionForm>}
+          <RecordHistory steps={steps.get(record.id)} />
+        </article>;
   return <Chrome user={user} current={current} section="/requests">
     <PageHeader title="Service requests" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }} />
     <div className={current.role === "student" ? "grid" : "stack"}>
       <section className="panel stack">
         <h2>{current.role === "admin" ? "Student request queue" : "Your requests"}</h2>
-        {!records.length && <p>No requests yet.</p>}
-        {records.map(record => <article key={record.id} className="stack">
-          <div><h3>Enrollment letter{current.role === "admin" ? ` · ${record.student}` : ""}</h3><p className="meta">Reference {record.id}</p><span className="tag">{statuses[record.status]}</span></div>
-          <p className="prose-text">{record.description}</p>
-          {record.handler && <p className="meta">Handled by {record.handler}</p>}
-          {record.outcome && <p className="prose-text">{record.outcome}</p>}
-          {current.role === "admin" && record.status === "submitted" && <ActionForm action={connected} context={current} operation="advance-request" label="Start review">
-            <input name="id" type="hidden" value={record.id} /><input name="status" type="hidden" value="in_progress" />
-          </ActionForm>}
-          {current.role === "admin" && record.status === "in_progress" && <ActionForm action={connected} context={current} operation="advance-request" label="Record outcome">
-            <input name="id" type="hidden" value={record.id} />
-            <label>Decision<select name="status"><option value="resolved">Resolve</option><option value="declined">Decline</option></select></label>
-            <label>Outcome<textarea name="outcome" maxLength={4000} required /></label>
-          </ActionForm>}
-        </article>)}
+        {current.role === "admin" && <nav className="row" aria-label="Queue view">{(Object.keys(views) as QueueView[]).map(key =>
+          <Link key={key} href={`/requests?${query}&view=${key}`} aria-current={key === view ? "page" : undefined}
+            className={key === view ? "button" : "button secondary"}>{views[key]}</Link>)}</nav>}
+        {!records.length && <p>{view === "mine" ? "No requests are assigned to you." : view === "unassigned" ? "Every open request has an owner."
+          : view === "desk" ? "Nothing is waiting on your desks." : "No requests yet."}</p>}
+        {selected === undefined ? records.map(record => requestArticle(record, true)) : <div className="queue-detail">
+          <nav className="queue-detail-list stack" aria-label="All requests in this view">
+            <ul>{records.map(record => <li key={record.id}><Link className="queue-detail-link" href={`${base}&item=${record.id}`} aria-current={record.id === selected?.id ? "true" : undefined}>
+              <span>{current.role === "admin" ? record.student : categoryLabel[record.category]}</span><span className="tag">{statuses[record.status]}</span></Link></li>)}</ul>
+          </nav>
+          <div className="stack" aria-label="Chosen request" role="region">
+            <Link className="queue-detail-back" href={base}>Back to all requests</Link>
+            {selected ? requestArticle(selected) : <p>This request is not available to you, or it is in another view.</p>}
+          </div>
+        </div>}
       </section>
       {current.role === "student" && <section className="panel">
-        <h2>Request an enrollment letter</h2>
+        <h2>Make a request</h2>
+        <p className="meta">Your request goes to the desk that handles it, or to the general office.</p>
         <ActionForm action={connected} context={current} operation="create-request" label="Submit request">
+          <label>Kind of request<select name="category" defaultValue="enrollment_letter">{requestCategories.map(c => <option key={c} value={c}>{categoryLabel[c]}</option>)}</select></label>
           <label>Purpose and delivery needs<textarea name="description" maxLength={4000} required /></label>
         </ActionForm>
+      </section>}
+      {board && <section className="panel stack" aria-labelledby="desks-title">
+        <h2 id="desks-title">Service desks</h2>
+        <p className="meta">Each kind of request goes to its desk while someone is on it; everything else goes to the general office, which is the whole office staff.</p>
+        <div className="table-scroll"><table aria-label="Request routing"><thead><tr><th scope="col">Kind of request</th><th scope="col">Handled by</th></tr></thead>
+          <tbody>{board.routes.map(r => <tr key={r.category}><th scope="row">{categoryLabel[r.category]}</th><td>{deskLabel[r.desk]}</td></tr>)}</tbody></table></div>
+        <details><summary className="touch">Change who handles a kind of request</summary>
+          <ActionForm action={connected} context={current} operation="desk-route" label="Save routing">
+            <label>Kind of request<select name="category" required defaultValue="">{<option value="" disabled>Choose</option>}
+              {requestCategories.map(c => <option key={c} value={c}>{categoryLabel[c]}</option>)}</select></label>
+            <label>Desk<select name="desk" required defaultValue="">{<option value="" disabled>Choose</option>}
+              {desks.map(d => <option key={d} value={d}>{deskLabel[d]}</option>)}</select></label>
+          </ActionForm></details>
+        <ul className="items">{board.desks.map(d => <li key={d.desk}><div className="stack" role="group" aria-label={deskLabel[d.desk]}>
+          <strong>{deskLabel[d.desk]}</strong>
+          {d.members.length ? <ul className="items">{d.members.map(m => <li key={m.id} className="row spread"><span>{m.name}</span>
+            <ActionForm action={connected} context={current} operation="desk-remove" label={`Take ${m.name} off`} secondary><input type="hidden" name="id" value={m.id} /></ActionForm></li>)}</ul>
+            : <p className="meta">Nobody yet. Requests for this desk go to the general office.</p>}
+        </div></li>)}</ul>
+        <details><summary className="touch">Put someone on a desk</summary>
+          <ActionForm action={connected} context={current} operation="desk-add" label="Add to desk">
+            <label>Desk<select name="desk" required defaultValue="">{<option value="" disabled>Choose</option>}
+              {desks.filter(d => d !== "general").map(d => <option key={d} value={d}>{deskLabel[d]}</option>)}</select></label>
+            <label>Office staff member<select name="account" required defaultValue="">{<option value="" disabled>Choose</option>}
+              {staff.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+          </ActionForm></details>
       </section>}
     </div>
   </Chrome>;

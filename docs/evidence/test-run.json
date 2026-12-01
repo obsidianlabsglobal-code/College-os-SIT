@@ -1,0 +1,1787 @@
+{
+ "commit": "1d65378aeac88f90a3b37be8ccb33338b1229ff8",
+ "uncommitted_source_changes": false,
+ "recorded_at": "2026-12-01T12:15:45+00:00",
+ "environment": "local fresh PostgreSQL, fictional data, headless Chromium",
+ "files": {
+  "tests/academic-assistant.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/academic-day.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/academic-day.test.ts": {
+   "passed": 5,
+   "failed": 0
+  },
+  "tests/academic-societies.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/accreditation-criteria.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/accreditation-criteria.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/accreditation.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/accreditation.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/adoption.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/adoption.test.ts": {
+   "passed": 5,
+   "failed": 0
+  },
+  "tests/agent-studio.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/agent-studio.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/agent-switches.test.ts": {
+   "passed": 5,
+   "failed": 0
+  },
+  "tests/ai-model-status.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/ai-provider.test.ts": {
+   "passed": 5,
+   "failed": 0
+  },
+  "tests/allocation-teams.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/allocation-teams.test.ts": {
+   "passed": 4,
+   "failed": 0
+  },
+  "tests/alumni.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/app-shell.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/approval-rules.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/approval-rules.test.ts": {
+   "passed": 4,
+   "failed": 0
+  },
+  "tests/ask-aura-runs.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/ask-aura.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/ask-aura.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/assessment-concepts.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/assessment-concepts.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/atmosphere.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/attendance-exceptions.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/attendance-exceptions.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/attendance-group-draft.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/attendance-math.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/attendance-reporting.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/attendance-reporting.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/attendance-scheme-rules.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/attendance-scheme-rules.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/attendance-workbench.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/aura-agents-adapter.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/aura-agents-administration-services.test.ts": {
+   "passed": 5,
+   "failed": 0
+  },
+  "tests/aura-agents-administration.test.ts": {
+   "passed": 5,
+   "failed": 0
+  },
+  "tests/aura-agents-campus.test.ts": {
+   "passed": 5,
+   "failed": 0
+  },
+  "tests/aura-agents-community-programs.test.ts": {
+   "passed": 7,
+   "failed": 0
+  },
+  "tests/aura-agents-community.test.ts": {
+   "passed": 9,
+   "failed": 0
+  },
+  "tests/aura-agents-leadership.test.ts": {
+   "passed": 7,
+   "failed": 0
+  },
+  "tests/aura-agents-staff.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/aura-agents-transport.test.ts": {
+   "passed": 6,
+   "failed": 0
+  },
+  "tests/aura-agents.e2e.ts": {
+   "passed": 4,
+   "failed": 0
+  },
+  "tests/aura-assistant-gemini.test.ts": {
+   "passed": 6,
+   "failed": 0
+  },
+  "tests/aura-authority.test.ts": {
+   "passed": 4,
+   "failed": 0
+  },
+  "tests/aura-catalog-department.test.ts": {
+   "passed": 10,
+   "failed": 0
+  },
+  "tests/aura-catalog-faculty.test.ts": {
+   "passed": 12,
+   "failed": 0
+  },
+  "tests/aura-catalog-runtime.test.ts": {
+   "passed": 4,
+   "failed": 0
+  },
+  "tests/aura-catalog-student-campus.test.ts": {
+   "passed": 8,
+   "failed": 0
+  },
+  "tests/aura-catalog-student-learning.test.ts": {
+   "passed": 8,
+   "failed": 0
+  },
+  "tests/aura-chat-retry.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/aura-course-credits.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/aura-department-gaps.test.ts": {
+   "passed": 4,
+   "failed": 0
+  },
+  "tests/aura-evaluation.test.ts": {
+   "passed": 6,
+   "failed": 0
+  },
+  "tests/aura-offering-seats.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/aura-orchestration.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/aura-orchestration.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/aura-platform.e2e.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/aura-platform.test.ts": {
+   "passed": 10,
+   "failed": 0
+  },
+  "tests/aura-portfolio-order.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/aura-project-requests.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/aura-project-requests.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/aura-question-difficulty.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/aura-quiz-topics.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/aura-registry-limits.test.ts": {
+   "passed": 4,
+   "failed": 0
+  },
+  "tests/aura-request-retry.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/aura-research-references.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/aura-retry.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/aura-retry.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/aura-runtime.test.ts": {
+   "passed": 14,
+   "failed": 0
+  },
+  "tests/aura-topic-practice.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/aura.e2e.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/aura.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/auth-origins.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/automation.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/automation.test.ts": {
+   "passed": 10,
+   "failed": 0
+  },
+  "tests/backup-restore.test.ts": {
+   "passed": 5,
+   "failed": 0
+  },
+  "tests/booking-approvals.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/booking-approvals.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/budgets.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/budgets.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/building-notices.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/building-notices.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/bus-delay-decisions.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/bus-delay-decisions.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/bus-delay-excuse.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/bus-delay.e2e.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/bus-delay.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/campus-change-brief.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/campus-operations.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/campus-operations.test.ts": {
+   "passed": 5,
+   "failed": 0
+  },
+  "tests/career-drafts.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/career-drafts.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/career-readiness.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/career-readiness.test.ts": {
+   "passed": 5,
+   "failed": 0
+  },
+  "tests/career-skills.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/career-skills.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/careers.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/careers.test.ts": {
+   "passed": 5,
+   "failed": 0
+  },
+  "tests/case-evidence.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/case-evidence.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/cases.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/cases.test.ts": {
+   "passed": 5,
+   "failed": 0
+  },
+  "tests/catalog-retirement.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/catalog-retirement.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/channel-delivery.test.ts": {
+   "passed": 8,
+   "failed": 0
+  },
+  "tests/channel-providers.test.ts": {
+   "passed": 7,
+   "failed": 0
+  },
+  "tests/channels.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/cie.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/cie.test.ts": {
+   "passed": 4,
+   "failed": 0
+  },
+  "tests/class-batches.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/class-batches.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/class-change-requests.test.ts": {
+   "passed": 4,
+   "failed": 0
+  },
+  "tests/class-change-single-queue.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/class-changes.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/class-proposals.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/class-proposals.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/class-roster.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/classroom-concepts.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/classroom-concepts.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/club-activity.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/club-catalog.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/club-departments.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/club-event-operations.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/club-events.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/club-events.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/club-finance-equipment.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/club-governance.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/club-notices.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/club-projects.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/club-records-affiliates.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/club-tasks.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/clubverse-operations.e2e.ts": {
+   "passed": 4,
+   "failed": 0
+  },
+  "tests/clubverse.test.ts": {
+   "passed": 7,
+   "failed": 0
+  },
+  "tests/college-branding.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/college-branding.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/community-discussions.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/concept-maps.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/concepts.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/concepts.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/course-credits.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/course-delivery.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/course-delivery.test.ts": {
+   "passed": 4,
+   "failed": 0
+  },
+  "tests/course-discovery.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/course-discovery.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/course-tutor.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/course-tutor.test.ts": {
+   "passed": 8,
+   "failed": 0
+  },
+  "tests/credential-verification.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/credential-verification.test.ts": {
+   "passed": 5,
+   "failed": 0
+  },
+  "tests/cultural-productions.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/cultural-productions.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/database-target.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/delegation-certificates.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/delegation-certificates.test.ts": {
+   "passed": 5,
+   "failed": 0
+  },
+  "tests/department-briefing.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/department-briefing.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/department-clubs.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/department-dependencies.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/department-dependencies.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/department-labs.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/department-labs.test.ts": {
+   "passed": 4,
+   "failed": 0
+  },
+  "tests/department.test.ts": {
+   "passed": 4,
+   "failed": 0
+  },
+  "tests/development-plan.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/discussions.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/discussions.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/equipment-lifecycle.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/equipment-maintenance.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/equipment-maintenance.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/equipment-moves.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/equipment-moves.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/equipment-requests.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/equipment-requests.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/exams-improvement.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/exams-improvement.test.ts": {
+   "passed": 5,
+   "failed": 0
+  },
+  "tests/facility-service.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/facility-service.test.ts": {
+   "passed": 4,
+   "failed": 0
+  },
+  "tests/faculty-collaboration.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/faculty-collaboration.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/faculty-communities.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/faculty-communities.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/faculty-community-releases.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/faculty-community-releases.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/faculty.e2e.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/faculty.test.ts": {
+   "passed": 7,
+   "failed": 0
+  },
+  "tests/fee-batch-review.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/fee-office.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/fee-reconciliation.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/fee-review-privileges.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/fee-review-record.e2e.ts": {
+   "passed": 0,
+   "failed": 0,
+   "skipped": 1
+  },
+  "tests/fee-scenario.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/fee-scenario.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/fees-preview.e2e.ts": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 9
+  },
+  "tests/finance-invoices.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/finance.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/form-refusal.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/free-hosting.test.ts": {
+   "passed": 11,
+   "failed": 0
+  },
+  "tests/gemini-provider.test.ts": {
+   "passed": 11,
+   "failed": 0
+  },
+  "tests/growth-operations.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/growth-operations.test.ts": {
+   "passed": 4,
+   "failed": 0
+  },
+  "tests/guardian-access.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/guardian-access.test.ts": {
+   "passed": 10,
+   "failed": 0
+  },
+  "tests/guide-driver-phone.e2e.ts": {
+   "passed": 0,
+   "failed": 0,
+   "skipped": 1
+  },
+  "tests/guide-driver-phone.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/guide-tours.e2e.ts": {
+   "passed": 7,
+   "failed": 0
+  },
+  "tests/guide.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/guide.test.ts": {
+   "passed": 4,
+   "failed": 0
+  },
+  "tests/guided-questions.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/history.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/import-reconciliation.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/import-reconciliation.test.ts": {
+   "passed": 4,
+   "failed": 0
+  },
+  "tests/improvement-milestones.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/improvement-milestones.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/improvement-plans.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/improvement-plans.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/indicators.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/indicators.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/industry-challenges.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/industry-collaboration.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/industry.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/innovation-graphs.test.ts": {
+   "passed": 5,
+   "failed": 0
+  },
+  "tests/innovation-lab.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/innovation-learning.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/innovation-operations.test.ts": {
+   "passed": 6,
+   "failed": 0
+  },
+  "tests/install.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/install.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/institution-profile.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/institution-profile.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/ip-disclosure.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/knowledge-hub.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/lab-batches.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/lab-batches.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/lab-library-desk.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/lab-library-desk.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/layout-sweep.e2e.ts": {
+   "passed": 4,
+   "failed": 0
+  },
+  "tests/leadership-aura.test.ts": {
+   "passed": 4,
+   "failed": 0
+  },
+  "tests/leadership.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/learning-credentials.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/learning-credentials.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/learning-recommendations.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/learning-records.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/learning-records.test.ts": {
+   "passed": 5,
+   "failed": 0
+  },
+  "tests/learning-recovery.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/learning-revise.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/learning-revise.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/learning-tools.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/learning.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/learning.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/letters-preferences.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/letters-preferences.test.ts": {
+   "passed": 4,
+   "failed": 0
+  },
+  "tests/library-holds.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/library-holds.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/lifecycle.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/listing-terms.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/listing-terms.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/literature-index.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/literature-index.test.ts": {
+   "passed": 6,
+   "failed": 0
+  },
+  "tests/mail-cap.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/mail-cap.test.ts": {
+   "passed": 11,
+   "failed": 0
+  },
+  "tests/meetings-portfolio.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/meetings-portfolio.test.ts": {
+   "passed": 4,
+   "failed": 0
+  },
+  "tests/mentor-discovery.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/mentor-discovery.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/mentorship-requests.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/name-corrections.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/name-corrections.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/notices.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/notification-delivery.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/notification-delivery.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/offering-seats.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/office-directory.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/office-export.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/office-export.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/operations.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/operations.test.ts": {
+   "passed": 4,
+   "failed": 0
+  },
+  "tests/opportunities.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/opportunities.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/outcome-corrective-actions.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/outcome-corrective-actions.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/outcomes.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/outcomes.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/partnership-documents.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/partnership-renewals.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/partnerships.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/partnerships.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/passport.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/passport.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/pilot-access.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/pilot-access.test.ts": {
+   "passed": 5,
+   "failed": 0
+  },
+  "tests/pilot-foundation.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/pilot-foundation.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/pilot-health.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/pilot-mobile.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/placement-employers.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/placement-employers.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/plain-language.e2e.ts": {
+   "passed": 5,
+   "failed": 0
+  },
+  "tests/policies-cases.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/policies-cases.test.ts": {
+   "passed": 6,
+   "failed": 0
+  },
+  "tests/portfolio-club-skills.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/portfolio-order.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/preference-locale.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/preference-locale.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/prepared-messages.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/procurement-budget.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/procurement-budget.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/procurement-orders.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/procurement-orders.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/procurement.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/procurement.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/publications.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/publications.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/push-alerts-channel.test.ts": {
+   "passed": 8,
+   "failed": 0
+  },
+  "tests/push-channels.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/push.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/question-difficulty.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/question-outcomes.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/question-outcomes.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/queue-detail.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/queue-detail.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/quiz-topics.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/quizzes.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/quizzes.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/record-history.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/record-history.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/release-revision.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/release.e2e.ts": {
+   "passed": 12,
+   "failed": 0
+  },
+  "tests/render-pilot.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/research-admin.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/research-admin.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/research-calls.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/research-calls.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/research-feeds.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/research-feeds.test.ts": {
+   "passed": 6,
+   "failed": 0
+  },
+  "tests/research-grants.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/research-grants.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/research-openings.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/research-openings.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/research-records.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/research-records.test.ts": {
+   "passed": 5,
+   "failed": 0
+  },
+  "tests/research-references.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/research-teams.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/research-teams.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/resource-booking.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/resource-booking.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/resource-use.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/resource-use.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/retention-periods.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/retention.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/revision-evidence.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/revision-evidence.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/room-allocation.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/room-allocation.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/room-confirmed-use.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/rubrics.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/rubrics.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/scholarship-marks.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/scholarships.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/scholarships.test.ts": {
+   "passed": 4,
+   "failed": 0
+  },
+  "tests/search-transport.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/search.e2e.ts": {
+   "passed": 8,
+   "failed": 0,
+   "skipped": 2
+  },
+  "tests/search.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/security-review-privacy.test.ts": {
+   "passed": 7,
+   "failed": 0
+  },
+  "tests/security-review-transport.test.ts": {
+   "passed": 4,
+   "failed": 0
+  },
+  "tests/segments.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/service-desks.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/service-desks.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/shared-controls.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/sport-oversight.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/sport-oversight.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/sport-specialization.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/sport-specialization.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/sports-brackets.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/sports-competitions.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/sports-competitions.test.ts": {
+   "passed": 4,
+   "failed": 0
+  },
+  "tests/sports-operations.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/sports-people-ops.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/sports-people-ops.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/sports-travel-coexist.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/sports-travel.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/sports-travel.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/sports.e2e.ts": {
+   "passed": 4,
+   "failed": 0
+  },
+  "tests/sports.test.ts": {
+   "passed": 6,
+   "failed": 0
+  },
+  "tests/student-admission.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/student-admission.test.ts": {
+   "passed": 4,
+   "failed": 0
+  },
+  "tests/student-display-name.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/student-import.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/student-life-rows.e2e.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/student-records.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/student-records.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/student-representatives.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/suspension.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/suspension.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/teaching-limits.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/timetable-planning.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/timetable-scenario.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/timetable-scenario.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/touch-targets.e2e.ts": {
+   "passed": 4,
+   "failed": 0
+  },
+  "tests/training-coordination.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/training-coordination.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/transport-boarding.e2e.ts": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 1
+  },
+  "tests/transport-boarding.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/transport-catalog.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/transport-catalog.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/transport-design-v2.e2e.ts": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 1
+  },
+  "tests/transport-disruption-copy.test.ts": {
+   "passed": 10,
+   "failed": 0
+  },
+  "tests/transport-disruptions.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/transport-driver-workspace.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/transport-driver.e2e.ts": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 1
+  },
+  "tests/transport-eta.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/transport-fleet.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/transport-fleet.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/transport-iphone.e2e.ts": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 3
+  },
+  "tests/transport-notice-expiry.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/transport-parked.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/transport-passes.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/transport-pickup-eta.e2e.ts": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 1
+  },
+  "tests/transport-real-clock-local.e2e.ts": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 2
+  },
+  "tests/transport-responsibilities.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/transport-responsibilities.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/transport-rider-oversight.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/transport-route-comparison.e2e.ts": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 1
+  },
+  "tests/transport-route-comparison.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/transport-safety-office.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/transport-safety-office.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/transport-seat-availability.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/transport-service-evidence.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/transport-startup.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/transport-telemetry.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/tutor.spec.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/ventures.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/ventures.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/volunteering.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/volunteering.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/work-closing.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/work-closing.test.ts": {
+   "passed": 5,
+   "failed": 0
+  },
+  "tests/worker-schedules.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/worker-schedules.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/worker-sport-notices.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/workflow-rules.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/workflow.test.ts": {
+   "passed": 5,
+   "failed": 0
+  }
+ }
+}

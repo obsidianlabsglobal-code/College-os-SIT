@@ -3,17 +3,21 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
+import { batchVisible } from "./lab-batches";
+import { applyBusDelayExcuses, hasBusExcuse } from "./bus-delay-excuse";
 
 const id = z.uuid();
 const wallTime = z.iso.datetime({ local:true, precision:-1 }).refine(value=>!value.endsWith("Z"),"Use institutional local time.");
 const revision = z.number().int().min(0).max(2147483646);
 const reason = z.string().trim().min(1,"Enter a reason.").max(500);
-const status = z.enum(["present","absent"]);
+const status = z.enum(["present","absent","late","late-manual"]);
 const command = z.discriminatedUnion("operation",[
-  z.object({operation:z.literal("draft"),offering:id,faculty:z.string().min(1).max(100),room:id,start:wallTime,end:wallTime,weeks:z.number().int().min(1).max(16)}),
+  z.object({operation:z.literal("draft"),offering:id,faculty:z.string().min(1).max(100),room:id,start:wallTime,end:wallTime,weeks:z.number().int().min(1).max(16),batch:id.optional()}),
   z.object({operation:z.literal("publish"),session:id,revision}),
   z.object({operation:z.literal("cancel"),session:id,revision,reason}),
-  z.object({operation:z.literal("move"),session:id,revision,reason,start:wallTime,end:wallTime}),
+  z.object({operation:z.literal("move"),session:id,revision,reason,start:wallTime,end:wallTime,proposal:id.optional()}),
+  z.object({operation:z.literal("move-room"),session:id,revision,reason,room:id}),
   z.object({operation:z.literal("attendance"),session:id,revision,reason:z.string().trim().max(500),
     marks:z.array(z.object({student:z.string().min(1).max(100),status})).min(1).max(500)}),
 ]);
@@ -25,25 +29,28 @@ const roster = `EXISTS (SELECT 1 FROM roster r WHERE (r.institution_id,r.offerin
 const readable = `${membership("s")} AND ($3='admin' OR (s.state<>'draft' AND (
   ($3='hod' AND EXISTS (SELECT 1 FROM membership h WHERE h.institution_id=s.institution_id
     AND h.account_id=$2 AND h.role='hod' AND h.ended_at IS NULL AND h.department_id=c.department_id))
-  OR (${roster} AND ($3='student' OR ($3='faculty' AND s.faculty_id=$2))))))`;
+  OR (${roster} AND (($3='student' AND ${batchVisible("s","$2")}) OR ($3='faculty' AND s.faculty_id=$2))))))`;
 
 type Session = {
   id:string; offering_id:string; section_id:string; room_id:string; faculty_id:string;
   state:"draft"|"published"|"cancelled"|"conducted"; revision:number; series_id:string; change_reason:string|null;
-  start:Date; finish:Date; course:string; section:string; room:string; teacher:string; attendance:"present"|"absent"|null;
+  start:Date; finish:Date; course:string; section:string; room:string; teacher:string; attendance:"present"|"absent"|"late"|"bus delay excuse"|null;
 };
 
 const sessionSelect = `SELECT s.id,s.offering_id,s.section_id,s.room_id,s.faculty_id,s.state,s.revision,s.series_id,s.change_reason,
-  lower(s.slot) AS start,upper(s.slot) AS finish,c.name AS course,sec.name AS section,room.name AS room,u.name AS teacher,
-  mark.status AS attendance
+  lower(s.slot) AS start,upper(s.slot) AS finish,c.name AS course,sec.name||coalesce(' · '||lb.name,'') AS section,room.name AS room,u.name AS teacher,
+  mark.effective AS attendance
   FROM class_session s JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id)
   JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
   JOIN section sec ON (sec.institution_id,sec.id)=(s.institution_id,s.section_id)
+  LEFT JOIN lab_batch lb ON (lb.institution_id,lb.id)=(s.institution_id,s.batch_id)
   JOIN campus_resource room ON (room.institution_id,room.id)=(s.institution_id,s.room_id)
   JOIN "user" u ON u.id=s.faculty_id
   LEFT JOIN LATERAL (
-    SELECT status FROM class_attendance_mark WHERE (institution_id,session_id)=(s.institution_id,s.id)
-      AND student_id=$2 AND $3='student' ORDER BY revision DESC LIMIT 1
+    SELECT CASE WHEN m.observed_late THEN CASE WHEN NOT m.teacher_counts_late AND ${hasBusExcuse("m")}
+          THEN 'bus delay excuse' ELSE 'late' END ELSE m.status END AS effective
+    FROM class_attendance_mark m WHERE (m.institution_id,m.session_id)=(s.institution_id,s.id)
+      AND m.student_id=$2 AND $3='student' ORDER BY m.revision DESC LIMIT 1
   ) mark ON true`;
 
 export async function timetable(scope:Scope, day:string, days:1|7) {
@@ -59,6 +66,23 @@ export async function nextClass(scope:Scope) {
   return (await db.query<Session>(`${sessionSelect}
     WHERE s.institution_id=$1 AND ${readable} AND s.state='published' AND upper(s.slot)>now()
     ORDER BY lower(s.slot),s.id LIMIT 1`,[scope.institution,scope.account,scope.role])).rows[0];
+}
+
+// Only ended sessions for the caller’s still-authorized teaching assignment. The window
+// starts at local midnight six dates ago; cancelled and empty unpublished rosters are not tasks.
+export async function facultyAttendanceWork(scope:Scope, today:string) {
+  if (scope.role!=="faculty") return [];
+  const {rows} = await db.query<Session>(`${sessionSelect}
+    JOIN institution i ON i.id=s.institution_id
+    WHERE s.institution_id=$1 AND ${readable} AND upper(s.slot)<=now()
+      AND upper(s.slot)>=(($4::date-6)::timestamp AT TIME ZONE i.timezone)
+      AND (s.state='conducted' OR (s.state='published' AND EXISTS (
+        SELECT 1 FROM roster r JOIN membership m USING (institution_id,account_id,role)
+        WHERE (r.institution_id,r.offering_id)=(s.institution_id,s.offering_id)
+          AND r.role='student' AND r.ended_at IS NULL AND m.ended_at IS NULL
+      )))
+    ORDER BY upper(s.slot) DESC,s.id`,[scope.institution,scope.account,scope.role,today]);
+  return rows;
 }
 
 export async function attendanceSummary(scope:Scope) {
@@ -93,22 +117,69 @@ export async function sessionDetail(scope:Scope, session:string) {
   return {row, learners};
 }
 
-type Learner = {student:string;name:string;status:"present"|"absent"|null};
+type RoomChange={id:string;course:string;current_room:string;from_room_name:string;to_room_name:string;reason:string;published_at:Date;start:Date;revision:number};
+export async function upcomingRoomChanges(scope:Scope,session?:string){
+  const {rows}=await db.query<RoomChange>(`SELECT s.id,c.name AS course,room.name AS current_room,x.from_room_name,x.to_room_name,
+    x.reason,x.published_at,lower(s.slot) AS start,x.revision FROM class_room_change x
+    JOIN class_session s ON (s.institution_id,s.id,s.room_id)=(x.institution_id,x.session_id,x.to_room_id)
+    JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id)
+    JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+    JOIN campus_resource room ON (room.institution_id,room.id)=(s.institution_id,s.room_id)
+    WHERE s.institution_id=$1 AND ${readable} AND s.state='published' AND upper(s.slot)>now()
+      AND x.revision=s.revision AND ($4::uuid IS NULL OR s.id=$4)
+    ORDER BY lower(s.slot),s.id LIMIT 5`,[scope.institution,scope.account,scope.role,session??null]);
+  return rows;
+}
+
+type RoomAlternative={id:string;name:string;location:string;capacity:number;affected:number};
+/** OP-001: a room is in confirmed use when a confirmed event booking or an approved room or lab booking overlaps the slot. */
+const confirmedUse=(room:string,slot:string)=>`(EXISTS (SELECT 1 FROM resource_booking cb WHERE cb.institution_id=s.institution_id AND cb.resource_id=${room}
+      AND cb.state='confirmed' AND cb.slot && ${slot})
+    OR EXISTS (SELECT 1 FROM facility_booking fb WHERE fb.institution_id=s.institution_id AND fb.resource_id=${room}
+      AND fb.state='approved' AND fb.slot && ${slot}))`;
+const roomAlternativesQuery=`
+  WITH active_roster AS (
+    SELECT count(DISTINCT r.account_id)::int AS affected
+    FROM class_session s JOIN roster r ON (s.institution_id,s.offering_id)=(r.institution_id,r.offering_id)
+    JOIN membership m ON (m.institution_id,m.account_id,m.role)=(r.institution_id,r.account_id,r.role)
+    WHERE s.institution_id=$1 AND s.id=$4 AND r.role='student' AND r.ended_at IS NULL AND m.ended_at IS NULL
+  )
+  SELECT room.id,room.name,room.location,room.capacity,active_roster.affected
+  FROM class_session s
+  JOIN teaching_room_alternative alt ON (alt.institution_id,alt.source_room_id)=(s.institution_id,s.room_id)
+  JOIN campus_resource room ON (room.institution_id,room.id)=(alt.institution_id,alt.replacement_room_id)
+  CROSS JOIN active_roster
+  WHERE s.institution_id=$1 AND s.id=$4 AND $3='admin' AND ${membership("s")} AND s.state='published'
+    AND lower(s.slot)>now() AND room.kind='room' AND room.capacity>=greatest(active_roster.affected,1)
+    AND ($5::uuid IS NULL OR room.id=$5)
+    AND NOT EXISTS (SELECT 1 FROM class_session other WHERE other.institution_id=s.institution_id AND other.room_id=room.id
+      AND other.state IN ('published','conducted') AND other.slot && s.slot)
+    AND NOT ${confirmedUse("room.id","s.slot")}
+  ORDER BY room.capacity,room.name,room.id LIMIT 3`;
+
+export async function campusChangeAlternatives(scope:Scope,session:string){
+  if(scope.role!=="admin")return [];
+  return (await db.query<RoomAlternative>(roomAlternativesQuery,[scope.institution,scope.account,scope.role,session,null])).rows;
+}
+
+type Learner = {student:string;name:string;status:z.infer<typeof status>|null;bus_excused:boolean|null};
 async function roll(client:Pick<PoolClient,"query">,scope:Scope,session:string,offering:string,lock=false) {
   // Current grant must also hold when reading names after resolving the session.
   const faculty = `EXISTS (SELECT 1 FROM roster f JOIN membership fm USING (institution_id,account_id,role)
     WHERE f.institution_id=$1 AND f.offering_id=$4 AND f.account_id=$3 AND f.role='faculty'
       AND f.ended_at IS NULL AND fm.ended_at IS NULL)`;
   const {rows} = await client.query<Learner>(`
-    SELECT u.id AS student,u.name,mark.status
+    SELECT u.id AS student,${studentName("$1","u.id")} AS name,mark.status,mark.bus_excused
     FROM roster r JOIN membership m USING (institution_id,account_id,role)
     JOIN "user" u ON u.id=r.account_id
-    LEFT JOIN LATERAL (SELECT status FROM class_attendance_mark
-      WHERE institution_id=$1 AND session_id=$2 AND student_id=u.id ORDER BY revision DESC LIMIT 1) mark ON true
+    LEFT JOIN LATERAL (SELECT CASE WHEN m.observed_late THEN CASE WHEN m.teacher_counts_late THEN 'late-manual' ELSE 'late' END ELSE m.status END AS status,
+        m.observed_late AND NOT m.teacher_counts_late AND ${hasBusExcuse("m")} AS bus_excused
+      FROM class_attendance_mark m WHERE m.institution_id=$1 AND m.session_id=$2 AND m.student_id=u.id ORDER BY m.revision DESC LIMIT 1) mark ON true
     WHERE r.institution_id=$1 AND r.offering_id=$4 AND r.role='student' AND ${faculty}
       AND ((r.ended_at IS NULL AND m.ended_at IS NULL) OR mark.status IS NOT NULL)
       AND (mark.status IS NOT NULL OR NOT EXISTS (SELECT 1 FROM class_attendance_revision WHERE institution_id=$1 AND session_id=$2))
-    ORDER BY u.name,u.id ${lock ? "FOR SHARE OF r,m" : ""}`,[scope.institution,session,scope.account,offering]);
+      AND (mark.status IS NOT NULL OR EXISTS (SELECT 1 FROM class_session bs WHERE bs.institution_id=$1 AND bs.id=$2 AND ${batchVisible("bs","r.account_id")}))
+    ORDER BY name,u.id ${lock ? "FOR SHARE OF r,m" : ""}`,[scope.institution,session,scope.account,offering]);
   return rows;
 }
 
@@ -181,14 +252,19 @@ export async function changeClass(scope:Scope,raw:unknown) {
       if (input.operation==="draft") {
         await lockFaculty(client,institution,input.offering,input.faculty);
         const ranges = await scheduleSlots(client,institution,input.start,input.end,input.weeks);
+        if (input.batch && !(await client.query(`SELECT 1 FROM lab_batch b JOIN offering o ON (o.institution_id,o.section_id)=(b.institution_id,b.section_id)
+          WHERE b.institution_id=$1 AND b.id=$2 AND o.id=$3`,[institution,input.batch,input.offering])).rowCount) {
+          throw new WorkflowError("Choose a lab batch of this course’s section.");
+        }
         const {rows} = await client.query<{id:string}>(`
           WITH series AS (SELECT gen_random_uuid() AS id)
-          INSERT INTO class_session (institution_id,series_id,offering_id,section_id,faculty_id,room_id,slot,created_by)
-          SELECT o.institution_id,series.id,o.id,o.section_id,$3,room.id,slot,$5
+          INSERT INTO class_session (institution_id,series_id,offering_id,section_id,faculty_id,room_id,slot,created_by,batch_id,batch_number)
+          SELECT o.institution_id,series.id,o.id,o.section_id,$3,room.id,slot,$5,lb.id,lb.number
           FROM offering o JOIN campus_resource room ON room.institution_id=o.institution_id
+          LEFT JOIN lab_batch lb ON lb.institution_id=o.institution_id AND lb.section_id=o.section_id AND lb.id=$7
           CROSS JOIN series CROSS JOIN unnest($6::tstzrange[]) AS slots(slot)
-          WHERE o.institution_id=$1 AND o.id=$2 AND room.id=$4 AND room.kind='room'
-          RETURNING id`,[institution,input.offering,input.faculty,input.room,scope.account,ranges]);
+          WHERE o.institution_id=$1 AND o.id=$2 AND room.id=$4 AND room.kind='room' AND ($7::uuid IS NULL OR lb.id IS NOT NULL)
+          RETURNING id`,[institution,input.offering,input.faculty,input.room,scope.account,ranges,input.batch ?? null]);
         if (rows.length!==input.weeks) throw unavailable();
         for (const row of rows) await audit(client,scope,row.id,"class.drafted",0);
         return rows[0].id;
@@ -214,10 +290,12 @@ export async function changeClass(scope:Scope,raw:unknown) {
           SELECT $1,$2,coalesce(max(revision),0)+1,$3,$4 FROM class_attendance_revision
           WHERE institution_id=$1 AND session_id=$2 RETURNING revision`,
           [institution,session.id,scope.account,input.reason || null]);
-        await client.query(`INSERT INTO class_attendance_mark (institution_id,session_id,revision,student_id,status)
-          SELECT $1,$2,$3,m.student,m.status FROM jsonb_to_recordset($4::jsonb) AS m(student text,status text)`,
+        await client.query(`INSERT INTO class_attendance_mark (institution_id,session_id,revision,student_id,status,observed_late,teacher_counts_late)
+          SELECT $1,$2,$3,m.student,CASE WHEN m.status IN ('late','late-manual') THEN 'present' ELSE m.status END,
+            m.status IN ('late','late-manual'),m.status='late-manual' FROM jsonb_to_recordset($4::jsonb) AS m(student text,status text)`,
           [institution,session.id,saved.revision,JSON.stringify(input.marks)]);
         await client.query("UPDATE class_session SET state='conducted',revision=revision+1 WHERE institution_id=$1 AND id=$2",[institution,session.id]);
+        await applyBusDelayExcuses(client, scope, { session: session.id });
         await audit(client,scope,session.id,saved.revision===1 ? "attendance.recorded" : "attendance.corrected",saved.revision);
         return session.id;
       }
@@ -228,9 +306,9 @@ export async function changeClass(scope:Scope,raw:unknown) {
       if (input.operation==="publish") {
         if (session.state!=="draft") throw unavailable();
         await lockFaculty(client,institution,session.offering_id,session.faculty_id);
-        const booking = await client.query(`SELECT 1 FROM class_session s JOIN resource_booking b
-          ON (b.institution_id,b.resource_id)=(s.institution_id,s.room_id) AND b.slot && s.slot
-          WHERE s.institution_id=$1 AND s.series_id=$2 AND b.state='confirmed' LIMIT 1`,[institution,session.series_id]);
+        // OP-001: confirmed use is a confirmed event booking or an approved room or lab booking.
+        const booking = await client.query(`SELECT 1 FROM class_session s WHERE s.institution_id=$1 AND s.series_id=$2 AND s.state='draft'
+          AND ${confirmedUse("s.room_id","s.slot")} LIMIT 1`,[institution,session.series_id]);
         if (booking.rowCount) throw new WorkflowError("A confirmed booking overlaps the proposed class time.");
         const {rows} = await client.query<{id:string}>(`UPDATE class_session SET state='published',published_at=now(),revision=revision+1
           WHERE institution_id=$1 AND series_id=$2 AND state='draft' RETURNING id`,[institution,session.series_id]);
@@ -239,11 +317,40 @@ export async function changeClass(scope:Scope,raw:unknown) {
       }
 
       if (session.state!=="published" || !session.future) throw unavailable();
+      if (input.operation==="move-room") {
+        await lockFaculty(client,institution,session.offering_id,session.faculty_id);
+        await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",[`booking:${institution}:${input.room}`]);
+        const {rows:[room]}=await client.query<RoomAlternative>(roomAlternativesQuery,[institution,scope.account,scope.role,session.id,input.room]);
+        if(!room)throw new WorkflowError("That room is no longer an approved, available alternative with sufficient recorded capacity. Refresh to review again.");
+        const saved=await client.query(`INSERT INTO class_room_change (institution_id,session_id,revision,from_room_id,to_room_id,
+          from_room_name,to_room_name,reason,actor_id)
+          SELECT $1,$2,$3,old.id,new.id,old.name,new.name,$6,$7 FROM campus_resource old JOIN campus_resource new ON old.institution_id=new.institution_id
+          WHERE old.institution_id=$1 AND old.id=$4 AND new.id=$5`,[institution,session.id,session.revision+1,session.room_id,input.room,input.reason,scope.account]);
+        if(saved.rowCount!==1)throw unavailable();
+        const updated=await client.query(`UPDATE class_session SET room_id=$3,change_reason=$4,revision=revision+1
+          WHERE institution_id=$1 AND id=$2 AND lower(slot)>clock_timestamp()`,[institution,session.id,input.room,input.reason]);
+        if(updated.rowCount!==1)throw unavailable();
+        await audit(client,scope,session.id,"class.room_changed",session.revision+1);
+        return session.id;
+      }
+
       if (input.operation==="move") {
         await lockFaculty(client,institution,session.offering_id,session.faculty_id);
+        if (input.proposal) {
+          // FC-004 service path onto the single queue (class_change_request); the office page decides through decideClassChange.
+          const approved = await client.query(`UPDATE class_change_request p SET state='approved',decided_at=clock_timestamp(),decided_by=$3,decision_reason=$6
+            WHERE p.institution_id=$1 AND p.id=$2 AND p.session_id=$4 AND p.session_revision=$5 AND p.requested_by=$7 AND p.room_id IS NULL
+              AND p.state='pending' AND p.starts_local=$8::timestamp AND p.ends_local=$9::timestamp
+              AND EXISTS (SELECT 1 FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+                JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id) AND d.active
+                WHERE o.institution_id=$1 AND o.id=$10) RETURNING p.id`,
+            [institution,input.proposal,scope.account,session.id,session.revision,input.reason,session.faculty_id,input.start,input.end,session.offering_id]);
+          if (!approved.rowCount) throw new WorkflowError("This proposal changed or is unavailable. Refresh before approving.");
+          await audit(client,scope,input.proposal,"class.change_approved",session.revision+1);
+        }
         const [slot] = await scheduleSlots(client,institution,input.start,input.end,1);
-        const booking = await client.query(`SELECT 1 FROM resource_booking WHERE institution_id=$1
-          AND resource_id=$2 AND state='confirmed' AND slot && $3::tstzrange LIMIT 1`,[institution,session.room_id,slot]);
+        const booking = await client.query(`SELECT 1 FROM class_session s WHERE s.institution_id=$1 AND s.id=$4
+          AND ${confirmedUse("$2::uuid","$3::tstzrange")}`,[institution,session.room_id,slot,session.id]);
         if (booking.rowCount) throw new WorkflowError("A confirmed booking overlaps the proposed class time.");
         const moved = await client.query(`UPDATE class_session SET slot=$3,change_reason=$4,revision=revision+1
           WHERE institution_id=$1 AND id=$2 AND lower($3::tstzrange)>now()`,[institution,session.id,slot,input.reason]);
@@ -258,7 +365,7 @@ export async function changeClass(scope:Scope,raw:unknown) {
   } catch (error) {
     const conflict = error as {code?:string;constraint?:string};
     if (conflict.code==="23P01") {
-      const subject = {class_room_overlap:"room",class_faculty_overlap:"faculty member",class_section_overlap:"section"}[conflict.constraint ?? ""];
+      const subject = {class_room_overlap:"room",class_faculty_overlap:"faculty member",class_section_overlap:"section or lab batch"}[conflict.constraint ?? ""];
       throw new WorkflowError(subject ? `This ${subject} already has a class during part of the proposed time.` : "A published class conflicts with this time.");
     }
     throw error;

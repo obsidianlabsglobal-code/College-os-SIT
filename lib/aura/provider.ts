@@ -32,8 +32,10 @@ const verified = new Map<string, { ok: boolean; at: number }>();
 
 // The only code path that talks to Anthropic. It receives text and a schema; it never receives database handles,
 // credentials, tool executors or records. Retries are disabled so an uncertain paid call is never repeated blindly.
-export function anthropicProvider(): ModelProvider {
-  const client = new Anthropic({ maxRetries: 0, baseURL:"https://api.anthropic.com" });
+// `fetch` and `apiKey` exist so tests can pass a stub transport; production uses the platform fetch and ANTHROPIC_API_KEY.
+export function anthropicProvider(options: { fetch?: typeof fetch; apiKey?: string } = {}): ModelProvider {
+  const client = new Anthropic({ maxRetries: 0, baseURL:"https://api.anthropic.com",
+    ...(options.apiKey ? { apiKey: options.apiKey } : {}), ...(options.fetch ? { fetch: options.fetch } : {}) });
   return {
     id: "anthropic",
     async available(model) {
@@ -52,22 +54,25 @@ export function anthropicProvider(): ModelProvider {
       const started = performance.now();
       const elapsed = () => Math.round(performance.now() - started);
       try {
-        const response = await client.messages.parse({
+        // create().withResponse() keeps the provider's request id (parse() drops it), so every call can be reconciled.
+        const { data: response, request_id } = await client.messages.create({
           model,
           max_tokens: maxTokens,
           system,
           messages: [{ role: "user", content: message }],
           output_config: { effort: "low", format: zodOutputFormat(schema) },
-        }, { timeout: timeoutMs });
+        }, { timeout: timeoutMs }).withResponse();
         const usage = usageOf(response.usage);
-        const requestId = response._request_id ?? null;
+        const requestId = request_id ?? null;
         if (response.stop_reason === "refusal") {
           return { ok: false, failure: "The model declined this request.", indeterminate: false, usage, requestId, latencyMs: elapsed() };
         }
-        if (response.stop_reason === "max_tokens" || response.parsed_output == null) {
+        const text = response.content.find(block => block.type === "text")?.text;
+        const parsed = (() => { try { return text === undefined ? null : schema.safeParse(JSON.parse(text)); } catch { return null; } })();
+        if (response.stop_reason === "max_tokens" || !parsed?.success) {
           return { ok: false, failure: "The model response was incomplete.", indeterminate: false, usage, requestId, latencyMs: elapsed() };
         }
-        return { ok: true, parsed: response.parsed_output, usage, requestId, model: response.model, stopReason: response.stop_reason, latencyMs: elapsed() };
+        return { ok: true, parsed: parsed.data, usage, requestId, model: response.model, stopReason: response.stop_reason, latencyMs: elapsed() };
       } catch (error) {
         // A timeout or dropped connection may still have been billed; the caller keeps the reservation as spent.
         if (error instanceof Anthropic.APIConnectionError) {

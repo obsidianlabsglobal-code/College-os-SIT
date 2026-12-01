@@ -1,0 +1,185 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { PageHeader } from "../page-header";
+import { Chrome } from "../chrome";
+import { ActionForm } from "../forms";
+import { learningAction, revisionAction } from "../actions/learning";
+import { FocusTimer } from "./focus-timer";
+import { account, scope, workspaceQuery } from "../../lib/scope";
+import { myLearning } from "../../lib/learning";
+import { REVISION_LINE, revisionSuggestions } from "../../lib/revision-evidence";
+import { localeDateFormat } from "../../lib/locale-format";
+
+const date = localeDateFormat({ dateStyle: "medium", timeZone: "Asia/Kolkata" });
+const dayName = localeDateFormat({ weekday: "long", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
+
+export default async function MyLearning({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const [params, user] = await Promise.all([searchParams, account()]);
+  const current = await scope(params.institution, params.role);
+  const [data, suggestions] = await Promise.all([myLearning(current), revisionSuggestions(current)]);
+  if (!data) notFound();
+  const query = workspaceQuery(current);
+  const todayIso = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date());
+  const openGoals = data.goals.filter(goal => !goal.done_at);
+  const due = data.cards.filter(c => c.due);
+  const decks = [...new Set(data.cards.map(c => c.deck))];
+  return <Chrome user={user} current={current} section="/learning">
+    <PageHeader title="My learning" parent={{ href: `/?${query}`, label: "Workspace" }}
+      context="Your own goals, study plan, saved materials, flashcards, focus sessions and reflections. Only you see them; a reflection reaches your mentor only if you share it." />
+
+    <nav className="panel stack" aria-labelledby="tools-title">
+      <h2 id="tools-title">Learning tools</h2>
+      <ul className="items">
+        <li><Link href={`/learning/suggestions?${query}`}>Suggestions</Link> <span className="meta">· what to do next, and why</span></li>
+        <li><Link href={`/learning/recovery?${query}`}>Recovery practice</Link> <span className="meta">· practise an outcome you found hard</span></li>
+        <li><Link href={`/learning/concepts?${query}`}>Concept map</Link> <span className="meta">· link ideas, materials and goals</span></li>
+        <li><Link href={`/learning/hub?${query}`}>Knowledge hub</Link> <span className="meta">· collect and search your references</span></li>
+      </ul>
+    </nav>
+
+    <section className="panel stack" aria-labelledby="goals-title">
+      <h2 id="goals-title">Goals</h2>
+      {data.goals.length ? <ul className="items">{data.goals.map(g => <li key={g.id} className="row spread">
+        <span>{g.done_at ? <s>{g.title}</s> : g.title}{g.target_on && <span className="meta"> · by {date.format(new Date(g.target_on))}</span>}</span>
+        {g.done_at ? <span className="tag">Done</span> : <ActionForm action={learningAction} context={current} operation="goal-done" label={`Mark done: ${g.title}`} secondary>{hidden("goal", g.id)}</ActionForm>}
+      </li>)}</ul> : <p>No goals yet.</p>}
+      <details><summary>Add a goal</summary>
+        <ActionForm action={learningAction} context={current} operation="goal-add" label="Add goal">
+          <label>Goal<input name="title" required maxLength={160} /></label>
+          <label>Target date (optional)<input name="target" type="date" /></label>
+        </ActionForm>
+      </details>
+    </section>
+
+    <section className="panel stack" aria-labelledby="plan-title">
+      <h2 id="plan-title">Study plan</h2>
+      <p className="meta">Plan study time for the next two weeks. Only you see it; change it whenever you like.</p>
+      <p><a href={`/learning/plan.ics?${query}`} download>Download to your calendar</a> <span className="meta">· a calendar file of your plan for your phone or laptop calendar; download it again after changes</span></p>
+      {data.plan.length ? [...new Set(data.plan.map(b => b.day))].map(day => <div key={day} className="stack">
+        <h3>{dayName.format(new Date(`${day}T00:00:00+05:30`))}</h3>
+        <ul className="items">{data.plan.filter(b => b.day === day).map(b => <li key={b.id} className="row spread">
+          <span>{b.done ? <s>{b.start} · {b.topic}</s> : <>{b.start} · {b.topic}</>} <span className="meta">· {b.minutes} min</span>
+            {b.goal && <> <span className="tag">Revision</span> <span className="meta">Goal: {b.goal}</span></>}
+            {b.evidence && <span className="stack">
+              <span className="meta">Why: {b.evidence.note}</span>
+              {b.evidence.improved ? <span><span className="tag">Evidence improved</span> <span className="meta">{b.evidence.latest}</span></span>
+                : b.evidence.latest && <span className="meta">{b.evidence.latest}</span>}
+            </span>}</span>
+          <span className="row">{b.done ? <span className="tag">Done</span>
+            : <ActionForm action={learningAction} context={current} operation="plan-done" label={`Done: ${b.topic} at ${b.start}`} secondary>{hidden("block", b.id)}</ActionForm>}
+            <ActionForm action={learningAction} context={current} operation="plan-remove" label={`Remove: ${b.topic} at ${b.start}`} secondary>{hidden("block", b.id)}</ActionForm></span>
+        </li>)}</ul>
+      </div>) : <p>No study time planned yet.</p>}
+      <details><summary>Plan study time</summary>
+        <ActionForm action={learningAction} context={current} operation="plan-add" label="Add to plan">
+          <label>Day<input name="day" type="date" required defaultValue={todayIso} min={todayIso} /></label>
+          <label>Start time<input name="start" type="time" required defaultValue="18:00" /></label>
+          <label>Minutes<select name="minutes" defaultValue="45">{[30, 45, 60, 90, 120].map(m => <option key={m} value={m}>{m}</option>)}</select></label>
+          <label>What you will study<input name="topic" required maxLength={120} /></label>
+          {openGoals.length > 0 && <label>Revise for a goal (optional)<select name="goal">
+            <option value="">General study</option>
+            {openGoals.map(goal => <option key={goal.id} value={goal.id}>{goal.title}</option>)}
+          </select></label>}
+        </ActionForm>
+      </details>
+    </section>
+
+    <section className="panel stack" aria-labelledby="revise-title">
+      <h2 id="revise-title">Revise from your results</h2>
+      <p className="meta">Drawn from your own latest practice-quiz tries and published marks on the courses you are on now. Only you see them. A suggestion goes away once newer results reach {REVISION_LINE}%.</p>
+      {suggestions.length ? <ul className="items">{suggestions.map(s => <li key={s.key}><article className="stack" aria-label={`Suggestion: ${s.title}`}>
+        <h3>{s.kind === "outcome" ? `${s.course} · ${s.title}` : s.title} <span className="tag">{s.kind === "outcome" ? "Published marks" : "Practice quiz"}</span></h3>
+        {s.detail && <p>{s.detail}</p>}
+        <p>{s.evidence}</p>
+        {s.planned.length > 0 && <p className="meta">In your plan: {s.planned.map(p => `${dayName.format(new Date(`${p.day}T00:00:00+05:30`))} at ${p.start}`).join(", ")}</p>}
+        <details><summary>Schedule revision</summary>
+          <ActionForm action={revisionAction} context={current} label="Add revision to plan">
+            {hidden("evidence", s.key)}
+            <label>Day<input name="day" type="date" required defaultValue={todayIso} min={todayIso} /></label>
+            <label>Start time<input name="start" type="time" required defaultValue="18:00" /></label>
+            <label>Minutes<select name="minutes" defaultValue="45">{[30, 45, 60, 90, 120].map(m => <option key={m} value={m}>{m}</option>)}</select></label>
+            <label>What you will study<input name="topic" required maxLength={120} defaultValue={s.topic} /></label>
+            {openGoals.length > 0 && <label>Revise for a goal (optional)<select name="goal">
+              <option value="">No goal</option>
+              {openGoals.map(goal => <option key={goal.id} value={goal.id}>{goal.title}</option>)}
+            </select></label>}
+          </ActionForm>
+        </details>
+      </article></li>)}</ul> : <p>No suggestions right now. Your latest practice-quiz tries and published marks on your current courses are all at or above {REVISION_LINE}%.</p>}
+    </section>
+
+    <section className="panel stack" aria-labelledby="saved-title">
+      <h2 id="saved-title">Saved materials</h2>
+      <p className="meta">Save materials from a course page. A saved item disappears if the teacher withdraws it or you leave the course.</p>
+      {data.saved.length ? <ul className="items">{data.saved.map(s => <li key={s.id} className="row spread">
+        <span><a href={`/resources/${s.id}?${query}`} download>{s.title}</a> <span className="meta">· <Link href={`/courses/${s.offering}?${query}`}>{s.course}</Link></span></span>
+        <ActionForm action={learningAction} context={current} operation="unsave" label={`Remove ${s.title}`} secondary>{hidden("resource", s.id)}</ActionForm>
+      </li>)}</ul> : <p>Nothing saved yet.</p>}
+    </section>
+
+    <section className="panel stack" aria-labelledby="cards-title">
+      <h2 id="cards-title">Flashcards</h2>
+      <p className="meta">{due.length} due today · {data.cards.length} in {decks.length} deck{decks.length === 1 ? "" : "s"}. A card you know comes back later; one you miss comes back tomorrow.</p>
+      {due.length > 0 && <ul className="items">{due.slice(0, 10).map(c => <li key={c.id}><article className="stack" aria-label={`Card: ${c.front}`}>
+        <p><span className="tag">{c.deck}</span> {c.front}</p>
+        <details><summary>Show answer</summary><p className="prose-text">{c.back}</p>
+          <div className="row">
+            <ActionForm action={learningAction} context={current} operation="card-review" label="I knew it">{hidden("card", c.id)}{hidden("knew", "true")}</ActionForm>
+            <ActionForm action={learningAction} context={current} operation="card-review" label="Not yet" secondary>{hidden("card", c.id)}{hidden("knew", "false")}</ActionForm>
+          </div>
+        </details>
+      </article></li>)}</ul>}
+      {decks.length > 0 && <details><summary>Edit your decks</summary>
+        {decks.map(deck => <div key={deck} className="stack">
+          <h3>{deck}</h3>
+          <details><summary>Rename {deck}</summary>
+            <ActionForm action={learningAction} context={current} operation="deck-rename" label={`Rename deck ${deck}`}>
+              {hidden("deck", deck)}<label>New deck name<input name="name" required maxLength={60} defaultValue={deck} /></label>
+            </ActionForm>
+          </details>
+          <ul className="items">{data.cards.filter(c => c.deck === deck).map(c => <li key={c.id} className="stack">
+            <details><summary>Edit card: {c.front}</summary>
+              <ActionForm action={learningAction} context={current} operation="card-edit" label={`Save card: ${c.front}`}>
+                {hidden("card", c.id)}
+                <label>Deck<input name="deck" required maxLength={60} defaultValue={c.deck} list="learning-decks" /></label>
+                <label>Front<textarea name="front" required maxLength={300} defaultValue={c.front} /></label>
+                <label>Back<textarea name="back" required maxLength={600} defaultValue={c.back} /></label>
+              </ActionForm>
+              <ActionForm action={learningAction} context={current} operation="card-remove" label={`Remove card: ${c.front}`} secondary>{hidden("card", c.id)}</ActionForm>
+            </details>
+          </li>)}</ul>
+        </div>)}
+      </details>}
+      <details><summary>Add a card</summary>
+        <ActionForm action={learningAction} context={current} operation="card-add" label="Add card">
+          <label>Deck<input name="deck" required maxLength={60} list="learning-decks" /></label>
+          <datalist id="learning-decks">{decks.map(d => <option key={d} value={d} />)}</datalist>
+          <label>Front<textarea name="front" required maxLength={300} /></label>
+          <label>Back<textarea name="back" required maxLength={600} /></label>
+        </ActionForm>
+      </details>
+    </section>
+
+    <section className="panel stack" aria-labelledby="focus-title">
+      <h2 id="focus-title">Focus</h2>
+      <p className="meta">Last 7 days: {data.focus.minutes} minutes in {data.focus.sessions} session{data.focus.sessions === 1 ? "" : "s"}.</p>
+      <FocusTimer context={current} />
+    </section>
+
+    <section className="panel stack" aria-labelledby="reflections-title">
+      <h2 id="reflections-title">Reflections</h2>
+      <ActionForm action={learningAction} context={current} operation="reflect" label="Save reflection">
+        <label>What went well, what was hard, what you will try next<textarea name="body" required maxLength={2000} /></label>
+        <label className="row"><input type="checkbox" name="shared" /> Share with my mentor</label>
+      </ActionForm>
+      {data.reflections.length > 0 && <ul className="items">{data.reflections.map(r => <li key={r.id} className="stack">
+        <p className="prose-text">{r.body}</p>
+        <div className="row spread"><span className="meta">{date.format(r.created_at)} · {r.shared ? "Shared with your mentor" : "Private"}</span>
+          <ActionForm action={learningAction} context={current} operation="reflection-share" label={r.shared ? "Make private" : "Share with mentor"} secondary>
+            {hidden("reflection", r.id)}{hidden("shared", r.shared ? "false" : "true")}
+          </ActionForm></div>
+      </li>)}</ul>}
+    </section>
+  </Chrome>;
+}

@@ -3,14 +3,31 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { account,scope,workspaceQuery,workspaces } from "../../lib/scope";
-import { attendancePercentage,attendanceSummary,nextClass,sessionDetail,timetable,timetableOptions } from "../../lib/academic-day";
+import { attendancePercentage,attendanceSummary,campusChangeAlternatives,nextClass,sessionDetail,timetable,timetableOptions,upcomingRoomChanges } from "../../lib/academic-day";
 import { ActionForm } from "../forms";
 import { Chrome } from "../chrome";
+import { attendanceGroupDraft } from "../../lib/attendance-group-draft";
+import { roomChangeMessage } from "../../lib/prepared-message";
+import { PreparedMessage } from "../experience/prepared-message";
+import { AttendanceGroupCopy } from "./attendance-group-copy";
 import { AttendanceForm } from "./attendance-form";
+import { busDelayReview } from "../../lib/bus-delay-decisions";
+import { departmentDrafts } from "../../lib/timetable-planning";
 import { planningOptions } from "../../lib/attendance-planning";
 import { AttendanceForecast } from "./forecast";
+import { classProposals } from "../../lib/class-proposals";
 import { timetableAction } from "./actions";
 import styles from "./timetable.module.css";
+import { ProgressRing } from "../experience/progress-ring";
+import { corrections } from "../../lib/corrections";
+import { attendanceEligibility } from "../../lib/policies";
+import { sectionBatches } from "../../lib/lab-batches";
+import { LabBatches } from "./lab-batches";
+import { ClassChanges, DutyChanges, TeachingLimits } from "./class-changes";
+import { classChangeRequests, dutyChangeRequests } from "../../lib/class-change-requests";
+import { hasDuty } from "../../lib/delegation";
+import { teachingLimits } from "../../lib/teaching-limits";
+import { viewerLocale } from "../../lib/locale-format";
 
 export default async function Timetable({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}) {
   const params = await searchParams;
@@ -20,18 +37,26 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
   if (!workspace) notFound();
   const timezone = workspace.timezone;
   const date = new Intl.DateTimeFormat("sv-SE",{timeZone:timezone,year:"numeric",month:"2-digit",day:"2-digit"});
-  const time = new Intl.DateTimeFormat("en-IN",{timeZone:timezone,hour:"numeric",minute:"2-digit"});
+  const time = new Intl.DateTimeFormat(viewerLocale(),{timeZone:timezone,hour:"numeric",minute:"2-digit"});
   const today = date.format(new Date());
   const day = z.iso.date().safeParse(params.day).data ?? today;
-  const days = params.view==="day" ? 1 : 7;
+  const days = params.view==="week" ? 7 : 1;
   const selectedID = z.uuid().safeParse(params.session);
   if (params.session && !selectedID.success) notFound();
-  const [sessions,upcoming,summary,options,detail,targets] = await Promise.all([
+  const [sessions,upcoming,summary,options,detail,targets,requests] = await Promise.all([
     timetable(current,day,days),current.role==="faculty" || current.role==="student" ? nextClass(current) : null,
     attendanceSummary(current),timetableOptions(current),selectedID.success ? sessionDetail(current,selectedID.data) : null,planningOptions(current),
+    corrections(current),
   ]);
+  const [eligibility,busDelays,drafts,batches,changeRequests,limits,dutyRequests,examCell] = await Promise.all([attendanceEligibility(current),
+    detail ? busDelayReview(current,detail.row.id) : Promise.resolve([]), departmentDrafts(current), sectionBatches(current),
+    classChangeRequests(current), teachingLimits(current), dutyChangeRequests(current), hasDuty(current,"exam_cell")]);
   if (selectedID.success && !detail) notFound();
+  const [alternatives,changes] = detail ? await Promise.all([campusChangeAlternatives(current,detail.row.id),upcomingRoomChanges(current,detail.row.id)]) : [[],[]];
+  const proposals = detail ? await classProposals(current,detail.row.id) : [];
   const query = workspaceQuery(current);
+  const clashes = (d:{section_clash:boolean;teacher_clash:boolean;room_clash:boolean;booking_clash:boolean}) =>
+    [d.section_clash && "section busy", d.teacher_clash && "teacher busy", d.room_clash && "room busy", d.booking_clash && "room booked"].filter(Boolean) as string[];
   const base = `/timetable?${query}`;
   const period = `${base}&day=${day}&view=${days===1 ? "day" : "week"}`;
   const offset = (amount:number) => new Date(Date.parse(day)+amount*86400000).toISOString().slice(0,10);
@@ -40,51 +65,139 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
     const clock = new Intl.DateTimeFormat("en-GB",{timeZone:timezone,hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
     return `${date.format(instant)}T${clock.format(instant)}`;
   };
+  const selectedOn = (localDay:string) => detail && date.format(detail.row.start) <= localDay &&
+    date.format(new Date(detail.row.finish.getTime()-1)) >= localDay;
+  const switchDay = days===7 && detail && !selectedOn(day) ? date.format(detail.row.start) : day;
+  const switchView = `${base}&day=${switchDay}&view=${days===1?"week":"day"}` +
+    (detail ? `&session=${detail.row.id}` : "");
+  const upcomingLink = upcoming ? `${base}&day=${date.format(upcoming.start)}&view=day&session=${upcoming.id}#class-details` : "";
+  const periodLabel = new Intl.DateTimeFormat(viewerLocale(), {weekday:"short",day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
+  // Named drafts are a test-only mode. No institutional group authorization is inferred.
+  const fictionalPractice = process.env.NEXUS_FICTIONAL_PILOT==="true" &&
+    process.env.NEXUS_FICTIONAL_ATTENDANCE_GROUP_NAMES==="true";
+  const groupDraft = current.role==="faculty" && detail?.row.state==="conducted" ? attendanceGroupDraft({
+    course:detail.row.course,section:detail.row.section,
+    date:periodLabel.format(new Date(date.format(detail.row.start))),
+    time:`${time.format(detail.row.start)} – ${time.format(detail.row.finish)}`,
+    timezone,faculty:detail.row.teacher,roster:detail.learners.map(({ name, status })=>({name,status: status==="late" || status==="late-manual" ? "present" as const : status})),
+    fictionalPractice,
+  }) : null;
   const stateLabel = {draft:"Draft",published:"Scheduled",cancelled:"Cancelled",conducted:"Attendance recorded"};
+  const label = (localDay:string) => new Intl.DateTimeFormat(viewerLocale(),{weekday:"short",day:"numeric",month:"short",timeZone:"UTC"}).format(new Date(localDay));
+  const now = new Date();
+  const groups = [...Map.groupBy(sessions, session => date.format(session.start))];
   return <Chrome user={user} current={current} section="/timetable"><div className={styles.page}>
-    <header className={styles.hero}><h1>Timetable</h1><p className="meta">Classes and attendance · {timezone}</p></header>
+    <header className={styles.hero}>
+      <div><p className={styles.eyebrow}>Campus and academics</p><h1>Timetable</h1><p className="meta">Classes and attendance · {timezone}</p></div>
+      {current.role==="student" && <a className={styles.shortcut} href="#attendance">My attendance</a>}
+    </header>
     {upcoming && <section className={`panel ${styles.next}`} aria-labelledby="next-class">
       <h2 id="next-class">{upcoming.start<=new Date() ? "Class in progress" : "Next class"}</h2>
-      <Link href={sessionLink(upcoming.id)}>{upcoming.course}</Link>
-      <p className="meta">{date.format(upcoming.start)} · {time.format(upcoming.start)} · {upcoming.room}</p>
+      <Link href={upcomingLink}>{upcoming.course}</Link>
+      <p className="meta">{label(date.format(upcoming.start))} · {time.format(upcoming.start)} · {upcoming.room}</p>
     </section>}
 
-    <div className={styles.planner}>
-      <section className="panel" aria-labelledby="class-schedule">
-        <h2 id="class-schedule">Class schedule</h2>
-        <nav className="row" aria-label="Timetable period">
-          <Link href={`${base}&day=${offset(-days)}&view=${days===1?"day":"week"}`}>Previous {days===1?"day":"week"}</Link>
-          <Link href={`${base}&day=${today}&view=day`}>Today</Link>
-          <Link href={`${base}&day=${day}&view=${days===1?"week":"day"}`}>{days===1?"Week view":"Day view"}</Link>
-          <Link href={`${base}&day=${offset(days)}&view=${days===1?"day":"week"}`}>Next {days===1?"day":"week"}</Link>
+    <div className={styles.planner} data-student={current.role==="student" ? "true" : undefined}>
+      <section className={`panel ${styles.schedule}`} aria-labelledby="class-schedule">
+        <div className={styles.scheduleHead}>
+          <h2 id="class-schedule">Class schedule</h2>
+          <nav className={styles.segmented} aria-label="Timetable view">
+            <Link href={days===1 ? `${base}&day=${day}&view=day` : switchView} aria-label="Day view" aria-current={days===1 ? "page" : undefined}>Day</Link>
+            <Link href={days===7 ? `${base}&day=${day}&view=week` : switchView} aria-label="Week view" aria-current={days===7 ? "page" : undefined}>Week</Link>
+          </nav>
+        </div>
+        <nav className={styles.period} aria-label="Timetable period">
+          <Link href={`${base}&day=${offset(-days)}&view=${days===1?"day":"week"}`} aria-label={`Previous ${days===1?"day":"week"}`}><span aria-hidden="true">‹</span></Link>
+          <p><time dateTime={day}>{label(day)}</time>{days===7 && <> – <time dateTime={offset(6)}>{label(offset(6))}</time></>}</p>
+          <Link href={`${base}&day=${offset(days)}&view=${days===1?"day":"week"}`} aria-label={`Next ${days===1?"day":"week"}`}><span aria-hidden="true">›</span></Link>
+          {day !== today && <Link className={styles.today} href={`${base}&day=${today}&view=day`}>Today</Link>}
         </nav>
-        <p className="meta">{day}{days===7 ? ` to ${offset(6)}` : ""}</p>
-        {days === 7 && <details className={styles.weekCalendar}>
-          <summary>Week calendar</summary>
-          <ol className={styles.week} aria-label="Week calendar by day">
-            {Array.from({length:7}, (_, index) => {
-              const localDay = offset(index);
-              const records = sessions.filter(session => date.format(session.start) <= localDay &&
-                date.format(new Date(session.finish.getTime()-1)) >= localDay);
-              const label = new Intl.DateTimeFormat("en-IN",{weekday:"short",day:"numeric",month:"short",timeZone:"UTC"}).format(new Date(localDay));
-              return <li key={localDay}>
-                <Link href={`${base}&day=${localDay}&view=day`} aria-current={localDay===today ? "date" : undefined}><time dateTime={localDay}>{label}</time></Link>
-                {records.length === 0 ? <span>No sessions</span> : <ul>{records.map(session=><li key={session.id}>
-                  <Link href={sessionLink(session.id)}>{session.course}</Link>
-                  <span>{time.format(session.start)} · {stateLabel[session.state]}</span>
-                </li>)}</ul>}
-              </li>;
-            })}
-          </ol>
-        </details>}
-        {sessions.length ? <ol className={styles.timeline}>{sessions.map(item=><li className={styles.session} key={item.id}>
-          <time dateTime={item.start.toISOString()}>{date.format(item.start)}<br/>{time.format(item.start)} – {time.format(item.finish)}</time>
-          <div><Link href={sessionLink(item.id)}>{item.course}</Link>
-            <p className="meta">{item.section} · {item.room} · {item.teacher}</p>
-            <span className="tag">{stateLabel[item.state]}{item.attendance ? ` · ${item.attendance}` : ""}</span>
-          </div>
-        </li>)}</ol> : <p>No classes in this period.</p>}
+        {days === 7 && <ol className={styles.strip} aria-label="Week calendar by day">
+          {Array.from({length:7}, (_, index) => {
+            const localDay = offset(index);
+            const count = sessions.filter(session => date.format(session.start) === localDay && session.state !== "cancelled").length;
+            const parts = new Intl.DateTimeFormat(viewerLocale(),{weekday:"short",day:"numeric",timeZone:"UTC"}).formatToParts(new Date(localDay));
+            return <li key={localDay}>
+              <Link href={`${base}&day=${localDay}&view=day` + (detail && selectedOn(localDay) ? `&session=${detail.row.id}` : "")} aria-current={localDay===today ? "date" : undefined}
+                aria-label={`${label(localDay)}: ${count ? `${count} class${count===1?"":"es"}` : "no classes"}`}>
+                <span>{parts.find(part=>part.type==="weekday")?.value}</span><strong>{parts.find(part=>part.type==="day")?.value}</strong>
+                <i data-count={Math.min(count,3)} aria-hidden="true" />
+              </Link>
+            </li>;
+          })}
+        </ol>}
+        {sessions.length ? <div className={styles.days}>{groups.map(([localDay, items]) => <section key={localDay} aria-label={label(localDay)}>
+          {days === 7 && <h3 className={styles.dayLabel}>{label(localDay)}{localDay === today ? " · Today" : ""}</h3>}
+          <ol className={styles.timeline}>{items.map(item=>{
+            const live = item.state === "published" && item.start <= now && now < item.finish;
+            return <li className={styles.session} key={item.id} data-state={item.state} data-live={live || undefined}>
+              <time dateTime={item.start.toISOString()}><strong>{time.format(item.start)}</strong><span>{time.format(item.finish)}</span></time>
+              <div><Link href={sessionLink(item.id)}>{item.course}</Link>
+                <p className="meta">{item.section} · {item.room} · {item.teacher}</p>
+                {item.change_reason && <p className="meta">Change: {item.change_reason}</p>}
+              </div>
+              <span className={styles.state} data-state={item.state}>{live ? "Now" : stateLabel[item.state]}{item.attendance ? ` · ${({"present":"Present","absent":"Absent","late":"Arrived late","bus delay excuse":"Bus delay excuse"})[item.attendance]}` : ""}</span>
+            </li>;
+          })}</ol>
+        </section>)}</div> : <p className={styles.empty}>No classes in this period.</p>}
       </section>
+    {current.role==="hod" && <section id="planning" className="panel stack" tabIndex={-1} aria-labelledby="planning-title">
+      <h2 id="planning-title">Draft classes for your department</h2>
+      <p className="meta">The office&apos;s drafts that are not published yet, checked against published classes and confirmed room bookings. The office publishes; tell them about any clash.</p>
+      {drafts.length ? <>
+        <ul className="items only-phone">{drafts.map(d=><li key={d.id} className="stack">
+          <strong>{d.course} · {d.section}</strong>
+          <span className="meta">{date.format(d.starts_at)} {time.format(d.starts_at)}–{time.format(d.ends_at)} · {d.teacher} · {d.room}</span>
+          <span className={clashes(d).length ? "tag tag-attention" : "tag"}>{clashes(d).length ? `Clash: ${clashes(d).join(", ")}` : "No clash"}</span>
+        </li>)}</ul>
+        <div className="table-scroll only-laptop"><table aria-label="Draft classes and clashes">
+          <thead><tr><th scope="col">When</th><th scope="col">Class</th><th scope="col">Teacher</th><th scope="col">Room</th><th scope="col">Check</th></tr></thead>
+          <tbody>{drafts.map(d=><tr key={d.id}><td>{date.format(d.starts_at)} {time.format(d.starts_at)}–{time.format(d.ends_at)}</td>
+            <td>{d.course} · {d.section}</td><td>{d.teacher}</td><td>{d.room}</td>
+            <td><span className={clashes(d).length ? "tag tag-attention" : "tag"}>{clashes(d).length ? `Clash: ${clashes(d).join(", ")}` : "No clash"}</span></td></tr>)}</tbody>
+        </table></div>
+      </> : <p>No draft classes for your department.</p>}
+    </section>}
+    {current.role==="student" && <section id="attendance" className={`panel ${styles.attendance}`} tabIndex={-1} aria-labelledby="attendance-title">
+      <h2 id="attendance-title">My attendance</h2>
+      <p className="meta">Present marks divided by classes with a recorded mark for you. Cancelled and unrecorded classes are excluded.
+        {!eligibility && " No attendance policy is published, so eligibility is not shown."}</p>
+      {summary.length ? <ul className="items">{summary.map(row=><li key={row.offering_id}>
+        <div className={styles.attendanceRow}>
+          <ProgressRing value={row.present} total={row.recorded} target={row.target} label={`${row.course} attendance`} size={96} />
+          <div><h3>{row.course} · {row.term}</h3>
+            <p>{row.present} of {row.recorded} recorded classes attended · {attendancePercentage(row.present,row.recorded)}%</p>
+            {row.target != null && <p className="meta">Planning target {row.target}%</p>}
+            {eligibility && (() => { const e = eligibility.rows.find(r => r.course === row.course && r.term === row.term); return e && <p className="meta">
+              {e.eligible ? "Meets" : <strong>Below</strong>} the {e.threshold}% minimum{e.scheme_rule && ` for the ${e.scheme}`} in {eligibility.policy.title} (version {eligibility.policy.version}) on recorded classes so far
+              {e.excused > 0 && <>, with {e.excused} absence{e.excused === 1 ? "" : "s"} excused by an approved exception ({e.percent ?? "no counted classes"}{e.percent ? "%" : ""})</>}</p>; })()}</div>
+        </div>
+        <AttendanceForecast present={row.present} recorded={row.recorded} target={row.target} source={row.source} />
+      </li>)}</ul> : <p>No attendance recorded yet.</p>}
+      <p><Link href={`/attendance-exceptions?${query}`}>Ask for medical leave or official duty to be excused</Link></p>
+    </section>}
+      {(current.role==="student" || (current.role==="faculty" && requests.length>0)) && <section id="corrections" className="panel" tabIndex={-1} aria-labelledby="corrections-title">
+        <h2 id="corrections-title">{current.role==="student" ? "Attendance corrections" : "Attendance correction requests"}</h2>
+        <p className="meta">{current.role==="student" ? "Open a recorded class where you are marked absent to request a correction. Your teacher records the decision and reason."
+          : "Accepting writes a new attendance revision that marks the student present. Both decisions are recorded with your reason and sent to the student."}</p>
+        {requests.length ? <ul className="items">{requests.map(row=><li key={row.id}>
+          <div className="row spread"><h3>{row.course} · {row.section} · {date.format(row.start)} {time.format(row.start)}</h3>
+            <span className={row.status==="submitted" ? "tag tag-attention" : "tag"}>{{submitted:"Awaiting decision",accepted:"Accepted",declined:"Declined"}[row.status]}</span></div>
+          <p className="meta">{current.role==="faculty" && `${row.student} · `}Requested {date.format(row.created_at)}</p>
+          <p>{row.reason}</p>
+          {row.decision_reason && <p className="meta">Decision: {row.decision_reason}</p>}
+          {current.role==="faculty" && <ActionForm action={timetableAction} context={current} operation="correction-decide" label="Record decision">
+            <input type="hidden" name="correction" value={row.id} />
+            <label>Decision<select name="decision" required defaultValue=""><option value="" disabled>Choose</option>
+              <option value="accept">Accept and mark present</option><option value="decline">Decline</option></select></label>
+            <label>Reason<input name="reason" maxLength={500} required /></label>
+          </ActionForm>}
+        </li>)}</ul> : <p>No correction requests.</p>}
+      </section>}
+      {(current.role==="admin" || changeRequests.length>0) && <ClassChanges requests={changeRequests} current={current} timezone={timezone} />}
+      {(examCell || dutyRequests.length>0) && <DutyChanges requests={dutyRequests} current={current} timezone={timezone} office={examCell} />}
+      {current.role==="admin" && <TeachingLimits limits={limits} current={current} />}
+      {current.role==="admin" && <LabBatches sections={batches} current={current} />}
       {current.role==="admin" && <section className="panel">
         <h2>Draft a weekly series</h2>
         {options.staff.length && options.rooms.length ? <ActionForm action={timetableAction} context={current} operation="draft" label="Create class draft">
@@ -93,6 +206,8 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
           <label>First start<input type="datetime-local" name="start" required /></label>
           <label>First end<input type="datetime-local" name="end" required /></label>
           <label>Weekly occurrences<input type="number" min={1} max={16} name="weeks" defaultValue={1} required /></label>
+          <label>Who attends<select name="batch" defaultValue=""><option value="">Whole section</option>
+            {batches.flatMap(sec=>sec.batches.map(b=><option key={b.id} value={b.id}>{sec.name} · {b.name}</option>))}</select></label>
         </ActionForm> : <p>Assign an active instructor and <Link href={`/clubverse/booking?${query}`}>add a campus room</Link> before drafting.</p>}
       </section>}
       {targets.length > 0 && <section className="panel">
@@ -108,16 +223,84 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
           </ActionForm>
         </details>)}
       </section>}
-      {detail && <section className="panel" style={recordTransition(current,"session",detail.row.id)} id="class-details" aria-labelledby="class-detail-title">
+      {detail && <section className={`panel ${styles.classDetail}`} style={recordTransition(current,"session",detail.row.id)} id="class-details" tabIndex={-1} aria-labelledby="class-detail-title">
         <h2 id="class-detail-title">{detail.row.course} class</h2>
-        <p>{date.format(detail.row.start)} · {time.format(detail.row.start)} – {time.format(detail.row.finish)} · {detail.row.room}</p>
+        <p><time dateTime={detail.row.start.toISOString()}>{periodLabel.format(new Date(date.format(detail.row.start)))} · {time.format(detail.row.start)}</time> – {time.format(detail.row.finish)} · <strong>{detail.row.room}</strong></p>
         <p className="meta">{stateLabel[detail.row.state]}{detail.row.change_reason ? ` · ${detail.row.change_reason}` : ""}</p>
+        {changes[0]&&<aside aria-label="Verified room change">
+          <h3>Verified room change</h3>
+          <p>Moved from {changes[0].from_room_name} to {changes[0].to_room_name}. Go to {changes[0].current_room} at the displayed time.</p>
+          <p className="meta">Timetable revision {changes[0].revision} · Published {date.format(changes[0].published_at)} at {time.format(changes[0].published_at)} · {changes[0].reason}</p>
+          {current.role==="admin"&&<PreparedMessage title="Room-change announcement" buttonLabel="Copy room-change update"
+            description="The published timetable is the source. Paste this only to the affected class or authorized staff channel."
+            message={roomChangeMessage({course:detail.row.course,section:detail.row.section,
+              date:periodLabel.format(new Date(date.format(detail.row.start))),time:`${time.format(detail.row.start)} (${timezone})`,
+              oldRoom:changes[0].from_room_name,newRoom:changes[0].to_room_name})}/>}
+        </aside>}
+        {current.role==="admin"&&detail.row.state==="published"&&detail.row.start>new Date()&&<details>
+          <summary>Campus Change Brief: replace the room</summary>
+          <p className="meta">Time and teacher stay the same. Choices are preapproved room alternatives with sufficient recorded seats and no current schedule or confirmed-booking conflict.</p>
+          {alternatives.length?<ActionForm action={timetableAction} context={current} operation="move-room" label="Review room change"
+            confirmationTitle="Review room change" confirmationLabel="Publish room change"
+            confirmation={`${detail.row.course} · ${date.format(detail.row.start)}, ${time.format(detail.row.start)}. The timetable will change from ${detail.row.room} to the selected room for ${alternatives[0].affected} active students. The class time and teacher stay the same. No external message is sent.`}>
+            <input type="hidden" name="session" value={detail.row.id}/>
+            <input type="hidden" name="revision" value={detail.row.revision}/>
+            <p>Active students affected: {alternatives[0].affected}. The assigned teacher is unchanged.</p>
+            <label>Replacement room<select name="room" required defaultValue="">
+              <option value="" disabled>Choose an approved room</option>
+              {alternatives.map(room=><option key={room.id} value={room.id}>{room.name} · {room.location} · {room.capacity} seats</option>)}
+            </select></label>
+            <label>Public reason for room change<input name="reason" maxLength={500} required /></label>
+          </ActionForm>:<p>No approved alternative with sufficient recorded capacity is currently available.</p>}
+        </details>}
+        {groupDraft && <AttendanceGroupCopy key={detail?.row.revision} draft={groupDraft} fictionalPractice={fictionalPractice} />}
         {current.role==="student" && detail.row.attendance && <p>Your attendance: {detail.row.attendance}</p>}
-        {current.role==="faculty" && detail.row.finish<=new Date() && detail.learners.length>0 &&
+        {current.role==="student" && detail.row.state==="conducted" && detail.row.attendance==="absent"
+          && !requests.some(row=>row.session_id===detail.row.id && row.status==="submitted") && <details>
+          <summary>Request an attendance correction</summary>
+          <ActionForm action={timetableAction} context={current} operation="correction-request" label="Send correction request">
+            <input type="hidden" name="session" value={detail.row.id} />
+            <label>Why should this mark change?<textarea name="reason" maxLength={500} required /></label>
+          </ActionForm>
+        </details>}
+        {busDelays.length>0 && <section aria-label="Bus delays" className="stack">
+          <p><strong>Bus delayed this morning</strong> · boarding recorded on a delayed college bus before this, their first class today.</p>
+          <ul className="items">{busDelays.map(note=>{
+            const choice = note.accepted ? null : note.mark==="late" ? "excused_late" : note.mark==="absent" ? "excused_absence" : null;
+            return <li key={note.student_id} className="stack">
+              <span>{note.name}<span className="meta"> · delay reported {new Intl.DateTimeFormat(viewerLocale(),{timeStyle:"short",timeZone:timezone}).format(note.reported_at)}</span></span>
+              <span className={note.accepted ? "tag" : "tag tag-attention"}>{note.accepted==="excused_late" ? "Accepted: excused late" : note.accepted==="excused_absence" ? "Accepted: excused absence"
+                : note.mark===null ? "Attendance not recorded yet" : "Not accepted"}</span>
+              {(choice || note.accepted) && <ActionForm action={timetableAction} context={current} operation="bus-delay" secondary={Boolean(note.accepted)}
+                label={note.accepted ? `Withdraw acceptance for ${note.name}` : choice==="excused_late" ? `Accept as excused late for ${note.name}` : `Accept as excused absence for ${note.name}`}>
+                <input type="hidden" name="session" value={detail.row.id} /><input type="hidden" name="student" value={note.student_id} />
+                <input type="hidden" name="outcome" value={choice ?? "withdrawn"} />
+                <label>Reason for {note.name}<input name="reason" maxLength={500} required /></label>
+              </ActionForm>}
+            </li>;
+          })}</ul>
+          <p className="meta">Record what you observed. Nothing changes until the teacher or the office accepts a delay for a recorded late arrival or absence; an accepted absence is left out of attendance like an approved exception. The original mark is kept.</p>
+        </section>}
+        {current.role==="faculty" && (detail.row.state==="published" || detail.row.state==="conducted") && detail.row.finish<=new Date() && detail.learners.length>0 &&
           <AttendanceForm key={`${detail.row.id}:${detail.row.revision}`} current={{institution:current.institution,role:current.role}} session={detail.row.id}
             revision={detail.row.revision} learners={detail.learners} correction={detail.row.state==="conducted"} />}
         {current.role==="faculty" && detail.row.state==="published" && (detail.row.finish>new Date() || !detail.learners.length)
           && <p className="meta">{detail.row.finish>new Date() ? "Attendance opens after class ends." : "No active students are rostered for this class."}</p>}
+        {current.role==="faculty" && detail.row.state==="published" && detail.row.start>new Date() && !proposals.some(p=>p.status==="pending") && <details>
+          <summary>Propose a time change</summary>
+          <ActionForm action={timetableAction} context={current} operation="propose-time" label="Send time proposal">
+            <input type="hidden" name="session" value={detail.row.id} /><input type="hidden" name="revision" value={detail.row.revision} />
+            <label>Proposed start<input type="datetime-local" name="start" required /></label>
+            <label>Proposed end<input type="datetime-local" name="end" required /></label>
+            <label>Reason<input name="reason" maxLength={500} required /></label>
+          </ActionForm>
+        </details>}
+        {proposals.length>0 && <section aria-label="Time change proposals"><h3>Time change proposals</h3><ul className="items">{proposals.map(p=><li key={p.id}>
+          <strong>{p.status==="pending" ? "Awaiting office review" : p.status==="approved" ? "Approved" : "Declined"}</strong>
+          {p.start && p.end && <p>{p.start.replace("T"," ")} – {p.end.replace("T"," ")} · {timezone}</p>}<p>{p.reason}</p>
+          {p.decision_reason && <p>Office decision · {p.decision_reason}</p>}
+          {current.role==="admin" && p.status==="pending" && <p className="meta">The office decides this in Class-change requests on this page.</p>}
+        </li>)}</ul></section>}
         {current.role==="admin" && (detail.row.state==="draft" || (detail.row.state==="published" && detail.row.start>new Date())) &&
           (detail.row.state==="draft" ? ["publish"] as const : ["move","cancel"] as const).map(operation=><details key={operation} open={operation==="publish"}>
             <summary>{operation==="publish" ? "Publish weekly series" : operation==="move" ? "Move this class" : "Cancel this class"}</summary>
@@ -131,14 +314,5 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
           </details>)}
       </section>}
     </div>
-    {current.role==="student" && <section id="attendance" className="panel" aria-labelledby="attendance-title">
-      <h2 id="attendance-title">My attendance</h2>
-      <p className="meta">Present marks divided by classes with a recorded mark for you. Cancelled and unrecorded classes are excluded.</p>
-      {summary.length ? <ul className="items">{summary.map(row=><li key={row.offering_id}>
-        <h3>{row.course} · {row.term}</h3><p className={styles.rate}>{attendancePercentage(row.present,row.recorded)}%</p>
-        <p>{row.present} of {row.recorded} recorded classes attended</p>
-        <AttendanceForecast present={row.present} recorded={row.recorded} target={row.target} source={row.source} />
-      </li>)}</ul> : <p>No attendance recorded yet.</p>}
-    </section>}
   </div></Chrome>;
 }

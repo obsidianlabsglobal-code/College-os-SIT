@@ -9,18 +9,20 @@ import { ActionForm } from "../forms";
 import { auraAction } from "../actions/aura";
 import { account, scope, workspaceQuery, type Scope } from "../../lib/scope";
 import { clubView } from "../../lib/club-views";
-import { eventPlans } from "../../lib/aura/tasks";
+import { auraAttention, eventPlans } from "../../lib/aura/tasks";
 import { auraRequests, spendSummary, type AuraRequest } from "../../lib/aura/assistant";
-import { capabilitiesFor, type CapabilityItem } from "../../lib/aura/capabilities";
+import { capabilities, capabilitiesFor, type CapabilityItem } from "../../lib/aura/capabilities";
 import { eventInput } from "../../lib/club-contracts";
 import { EventFields } from "../clubverse/controls";
 import { topics,tutorActivity,tutorEnabled } from "../../lib/aura/tutor";
 import { AcademicPanel } from "./academic-panel";
 import { Composer } from "./composer";
 import styles from "./aura.module.css";
+import { ActionCapsule } from "./capsule";
+import { viewerLocale } from "../../lib/locale-format";
 
-const suggestions = { student: ["My assignments", "My results", "Latest notices", "My requests"], faculty: ["Pending grading", "My assignments", "Latest notices", "Clubs"] };
-const time = (value: Date | string) => new Intl.DateTimeFormat("en-IN", { timeStyle: "short", dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(new Date(value));
+const suggestions = { student: ["Brief me", "My assignments", "My results", "Latest notices", "My requests"], faculty: ["Brief me", "Pending grading", "My assignments", "Latest notices", "Clubs"] };
+const time = (value: Date | string) => new Intl.DateTimeFormat(viewerLocale(), { timeStyle: "short", dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(new Date(value));
 const dollars = (micros: number) => `$${(micros / 1_000_000).toFixed(micros < 10_000 ? 4 : 2)}`;
 
 function badge(request: AuraRequest) {
@@ -47,15 +49,19 @@ function Evidence({ request }: { request: AuraRequest }) {
   const result = request.result ?? {};
   return <div className={styles.evidence}>
     {typeof result.source === "string" && <span>Source: {result.source}{typeof result.checkedAt === "string" ? ` · checked ${time(result.checkedAt)}` : ""}</span>}
-    {request.capability && <span>Capability · <code>{request.capability}</code></span>}
+    {request.capability && <span>Used: {capabilities.find(item => item.name === request.capability)?.label ?? "AURA tool"}
+      {request.pins?.tools[request.capability] ? ` · version ${request.pins.tools[request.capability]}` : ""}</span>}
     <span>Model calls {request.model_calls} · Tool operations {request.tool_calls}</span>
     {request.usage.map((call, index) => <span key={index}>
-      {call.model} · {call.status}{call.input_tokens !== null ? ` · ${call.input_tokens} input / ${call.output_tokens} output tokens` : ""}
+      {call.model}{call.prompt_version ? ` · instructions version ${call.prompt_version}` : ""} · {call.status}{call.input_tokens !== null ? ` · ${call.input_tokens} input / ${call.output_tokens} output tokens` : ""}
       {call.cost_micros !== null ? ` · ${dollars(Number(call.cost_micros))}${call.status === "indeterminate" ? " reserved (outcome unknown)" : ""}` : ""}
       {call.provider_request_id && <> · <code>{call.provider_request_id}</code></>}
     </span>)}
   </div>;
 }
+
+const stepStatus: Record<string, string> = { failed: "Could not be read this time.", skipped: "Skipped because the step before it could not be read.",
+  unavailable: "No longer available to you." };
 
 function Items({ items }: { items: CapabilityItem[] }) {
   if (!items.length) return null;
@@ -86,7 +92,30 @@ function ProposalForm({ request, current }: { request: AuraRequest; current: Sco
   </div>;
 }
 
-function RequestCard({ request, current, query }: { request: AuraRequest; current: Scope; query: string }) {
+type Plan = Awaited<ReturnType<typeof eventPlans>>[number];
+const closed = (task?: Plan) => !!task && (task.state === "cancelled" || (task.state === "awaiting_approval" && task.expired));
+
+function Retry({ task, current }: { task?: Plan; current: Scope }) {
+  if (!closed(task)) return null;
+  if (task!.retried_by) return <p className="meta">Prepared again as a new preview.</p>;
+  return <ActionForm action={auraAction} context={current} label="Prepare again" operation="retry" secondary>
+    <input name="id" type="hidden" value={task!.id} />
+    <p className="meta">Makes a new preview from the same plan. Your club role, the schedule and the hourly limit are checked again.</p>
+  </ActionForm>;
+}
+
+/** AI-020: a failed request can be asked again once, without a model; a refusal of a human-only decision cannot. */
+function RetryRequest({ request, current }: { request: AuraRequest; current: Scope }) {
+  if (request.state !== "failed") return null;
+  if (request.retried_by) return <p className="meta">Asked again once. See the newer request above.</p>;
+  if (request.retry_of || request.result?.humanOnly === true) return null;
+  return <ActionForm action={auraAction} context={current} label="Try once more" operation="retry-request" secondary>
+    <input name="id" type="hidden" value={request.id} />
+    <p className="meta">Asks the same thing again, reading records directly. No AI model is used. You can do this once.</p>
+  </ActionForm>;
+}
+
+function RequestCard({ request, current, query, task }: { request: AuraRequest; current: Scope; query: string; task?: Plan }) {
   const result = request.result ?? {};
   const kind = result.kind;
   const route = badge(request);
@@ -99,13 +128,24 @@ function RequestCard({ request, current, query }: { request: AuraRequest; curren
       <span className={styles.badge} data-tone={state.tone}>{state.text}</span>
       <span className="meta">{time(request.created_at)}</span>
     </div>
+    <ActionCapsule request={request} />
     {kind === "read" && <><p>{String(result.summary)}</p><Items items={result.items as CapabilityItem[]} /></>}
+    {kind === "plan" && Array.isArray(result.steps) && <section className="stack" aria-label={String(result.label)}>
+      <h3>{String(result.label)}</h3>
+      <ol className="stack">{(result.steps as { tool: string; label: string; status: string; summary?: string; items?: CapabilityItem[] }[]).map(step => <li key={step.tool}>
+        <strong>{step.label}</strong>
+        {step.summary ? <><p>{step.summary}</p><Items items={step.items ?? []} /></>
+          : <p className="meta">{stepStatus[step.status] ?? "Not shown"}</p>}
+      </li>)}</ol>
+    </section>}
     {reply && <figure className="stack" style={{ margin: 0 }}>
       <figcaption className="meta">AI-generated {kind === "explanation" ? "explanation. Educational help, not an official statement" : "note"}</figcaption>
       <p className={styles.reply}>{reply}</p>
     </figure>}
     {typeof result.uncertainty === "string" && result.uncertainty && <p className="meta">Assumptions: {result.uncertainty}</p>}
     {request.state === "failed" && <p>{request.failure}</p>}
+    {request.retry_of && <p className="meta">Second try of an earlier request.</p>}
+    <RetryRequest request={request} current={current} />
     {(kind === "unsupported" || kind === "unavailable") && Array.isArray(result.suggestions) && <p className="meta">
       AURA can currently do: {(result.suggestions as string[]).join(", ")}.</p>}
     {kind === "unavailable" && result.eventForm === true && <p className="meta">You can still plan an event without model assistance: open a club you organize and choose “Plan an event with AURA”.</p>}
@@ -119,6 +159,7 @@ function RequestCard({ request, current, query }: { request: AuraRequest; curren
         <input name="id" type="hidden" value={request.task_id} />
       </ActionForm>
     </div>}
+    <Retry task={task} current={current} />
     {request.event_id && request.club_id && <p><Link href={`/clubverse/${request.club_id}?${query}#event-${request.event_id}`}>Open saved event draft</Link> · record <code>{request.event_id}</code></p>}
     <Evidence request={request} />
   </li>;
@@ -129,25 +170,36 @@ export default async function Aura({ searchParams }: { searchParams: Promise<Rec
   const current = await scope(params.institution, params.role);
   if (current.role !== "student" && current.role !== "faculty") notFound();
   const club = z.uuid().safeParse(params.club);
-  const [requests, spend, tasks, context, usage] = await Promise.all([
+  const [requests, spend, tasks, context, usage, attention] = await Promise.all([
     auraRequests(current), spendSummary(current), eventPlans(current), club.success ? clubView(current, club.data) : null,tutorActivity(current),
+    auraAttention(current),
   ]);
+  const taskById = new Map(tasks.map(task => [task.id, task]));
   const query = workspaceQuery(current);
   const catalog = capabilitiesFor(current.role);
   const linked = new Set(requests.map(request => request.task_id).filter(Boolean));
   return <Chrome user={user} current={current} section="/aura">
     <ExperienceHeading title="AURA" context="Ask about your coursework, notices and clubs. AURA reads NEXUS records directly and uses a language model only when a request needs interpretation." />
+    <p><Link className="button secondary" href={`/aura/ask?${workspaceQuery(current)}`}>Ask AURA a question in plain words</Link> <Link className="button secondary" href={`/aura/agents?${workspaceQuery(current)}`}>AURA agents</Link> <Link className="button secondary" href={`/aura/tutor?${workspaceQuery(current)}`}>Course tutor</Link></p>
     <div className={styles.layout}>
       <div className="stack">
-        <Composer institution={current.institution} role={current.role} nonce={randomUUID()} suggestions={[...suggestions[current.role],"My timetable",...(current.role==="student"?["My attendance"]:[])]} modelEnabled={!spend.gate} />
+        <Composer institution={current.institution} role={current.role} nonce={randomUUID()} suggestions={[...suggestions[current.role],"My timetable",...(current.role==="student"?["My attendance"]:[])]} modelEnabled={!spend.gate} provider={spend.provider} notice={spend.notice} />
         {tutorEnabled(current) && <AcademicPanel workspace={{institution:current.institution,role:current.role}} topics={topics} request={randomUUID()}/>}
         {usage.length>0 && <section className="panel"><h2>Your recent tutor usage</h2>
           {usage.map(r=><p key={r.id}>{topics[r.topic]} · {r.state} · {r.input_tokens ?? "Unknown"} input and {r.output_tokens ?? "unknown"} output tokens · {r.state==="answered"?"Estimated":"Reserved"} USD {(Number(r.budget_microusd)/1_000_000).toFixed(6)}</p>)}</section>}
         <section aria-labelledby="aura-conversation" className="stack">
           <h2 id="aura-conversation">AURA activity</h2>
           {!requests.length && <p className="meta">No requests yet. Try one of the suggestions above.</p>}
+          {(attention.awaiting > 0 || attention.retryable > 0 || attention.failed > 0) && <div className="panel stack" role="status" aria-label="Needs your attention">
+            <h3>Needs your attention</h3>
+            <ul className="items">
+              {attention.awaiting > 0 && <li>{attention.awaiting} preview{attention.awaiting === 1 ? "" : "s"} awaiting your confirmation</li>}
+              {attention.retryable > 0 && <li>{attention.retryable} expired or cancelled preview{attention.retryable === 1 ? "" : "s"} you can prepare again</li>}
+              {attention.failed > 0 && <li>{attention.failed} request{attention.failed === 1 ? "" : "s"} could not complete in the last 30 days. Each can be tried once more from its card.</li>}
+            </ul>
+          </div>}
           <ReceiptFocus latest={requests[0]?.id} />
-          <ol className={styles.thread}>{requests.map(request => <RequestCard key={request.id} request={request} current={current} query={query} />)}</ol>
+          <ol className={styles.thread}>{requests.map(request => <RequestCard key={request.id} request={request} current={current} query={query} task={request.task_id ? taskById.get(request.task_id) : undefined} />)}</ol>
         </section>
         {tasks.some(task => !linked.has(task.id)) && <section className="panel stack" aria-labelledby="aura-event-plans">
           <h2 id="aura-event-plans">Event plans from club pages</h2>
@@ -170,6 +222,7 @@ export default async function Aura({ searchParams }: { searchParams: Promise<Rec
               {awaiting && <ActionForm action={auraAction} context={current} label="Cancel preview" operation="cancel" secondary>
                 <input name="id" type="hidden" value={task.id} />
               </ActionForm>}
+              <Retry task={task} current={current} />
               {task.event_id && <Link href={`/clubverse/${task.club_id}?${query}#event-${task.event_id}`}>Open saved event draft</Link>}
             </article>;
           })}
@@ -186,7 +239,8 @@ export default async function Aura({ searchParams }: { searchParams: Promise<Rec
         <section className="panel stack" aria-labelledby="aura-model-status">
           <h2 id="aura-model-status">Model assistance</h2>
           {spend.gate ? <p><span className={styles.badge} data-tone="muted">Unavailable</span> {spend.gate}</p>
-            : <p><span className={styles.badge} data-tone="model">Configured</span> Routine requests use {spend.routineModel}.</p>}
+            : <p><span className={styles.badge} data-tone="model">Configured</span> Routine requests use {spend.routineModel}{spend.provider === "Anthropic" ? "" : ` (${spend.provider})`}.</p>}
+          {!spend.gate && spend.notice && <p className="meta">{spend.notice}</p>}
           <p className="meta">Today for this institution: {dollars(Math.round(spend.todayUsd * 1_000_000))} across {spend.callsToday} model call{spend.callsToday === 1 ? "" : "s"}
             {spend.dailyCapUsd !== null ? ` · limit $${spend.dailyCapUsd.toFixed(2)}` : ""}. Software limits; actual provider charges are billed by the provider.</p>
           <p className="meta">Direct requests never call a model.</p>

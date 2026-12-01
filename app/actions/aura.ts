@@ -5,8 +5,8 @@ import { z } from "zod";
 import { eventInput } from "../../lib/club-contracts";
 import { redirect } from "next/navigation";
 import { scope, workspaceQuery } from "../../lib/scope";
-import { decideEventPlan, prepareEventPlan } from "../../lib/aura/tasks";
-import { askAura } from "../../lib/aura/assistant";
+import { decideEventPlan, prepareEventPlan, retryEventPlan } from "../../lib/aura/tasks";
+import { askAura, retryAuraRequest } from "../../lib/aura/assistant";
 import { WorkflowError } from "../../lib/assignments";
 import type { ActionState } from "./workflow";
 
@@ -21,6 +21,10 @@ export async function auraAction(_state: ActionState, form: FormData): Promise<A
       await prepareEventPlan(actor,eventInput.parse(fields),operation === "proposal" ? z.uuid().parse(form.get("request")) : undefined);
     } else if (operation === "confirm" || operation === "cancel") {
       await decideEventPlan(actor,z.uuid().parse(form.get("id")),operation === "confirm" ? "confirmed" : "cancelled");
+    } else if (operation === "retry") {
+      await retryEventPlan(actor,z.uuid().parse(form.get("id")));
+    } else if (operation === "retry-request") {
+      await retryAuraRequest(actor,z.uuid().parse(form.get("id")));
     } else {
       return { error: "This AURA operation is unavailable." };
     }
@@ -33,8 +37,8 @@ export async function auraAction(_state: ActionState, form: FormData): Promise<A
     return { error: "AURA could not finish this. Refresh to check its saved status." };
   }
   revalidatePath("/","layout");
-  if (operation === "ask") return { message: "Done. The answer is at the top of your conversation." };
-  return { message:operation === "preview" || operation === "proposal" ? "Preview saved for your confirmation." : operation === "confirm" ? "Event draft saved." : "Preview cancelled." };
+  if (operation === "ask" || operation === "retry-request") return { message: "Done. The answer is at the top of your conversation." };
+  return { message:operation === "preview" || operation === "proposal" || operation === "retry" ? "Preview saved for your confirmation." : operation === "confirm" ? "Event draft saved." : "Preview cancelled." };
 }
 
 export async function quickLookup(_state: ActionState, form: FormData): Promise<ActionState> {

@@ -5,18 +5,23 @@ import type { Scope } from "./scope";
 
 export class WorkflowError extends Error {}
 
+// The course's department must be switched on (db/036): when the office switches a department off, its assignments,
+// submissions and attachments close to everyone on its rosters (security review, 28 Nov).
+const departmentOn = (offering: string) => `EXISTS (SELECT 1 FROM offering dof JOIN course dc ON (dc.institution_id,dc.id)=(dof.institution_id,dof.course_id)
+ JOIN department dd ON (dd.institution_id,dd.id)=(dc.institution_id,dc.department_id) AND dd.active
+ WHERE dof.institution_id=$1 AND dof.id=${offering})`;
 const activeRoster = `EXISTS (
  SELECT 1 FROM roster r JOIN membership m
  ON m.institution_id=r.institution_id AND m.account_id=r.account_id AND m.role=r.role
  WHERE r.institution_id=a.institution_id AND r.offering_id=a.offering_id
- AND r.account_id=$2 AND r.role=$3 AND r.ended_at IS NULL AND m.ended_at IS NULL)`;
+ AND r.account_id=$2 AND r.role=$3 AND r.ended_at IS NULL AND m.ended_at IS NULL) AND ${departmentOn("a.offering_id")}`;
 
 async function requireRoster(client: PoolClient, scope: Scope, offering: string, role: "student" | "faculty") {
   if (scope.role !== role) throw new WorkflowError("This action is unavailable.");
   const result = await client.query(
     `SELECT 1 FROM membership m JOIN roster r USING (institution_id,account_id,role)
      WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND r.offering_id=$4
-     AND m.ended_at IS NULL AND r.ended_at IS NULL FOR SHARE OF m,r`,
+     AND m.ended_at IS NULL AND r.ended_at IS NULL AND ${departmentOn("$4")} FOR SHARE OF m,r`,
     [scope.institution, scope.account, role, offering],
   );
   if (!result.rowCount) throw new WorkflowError("This action is unavailable.");
@@ -83,8 +88,8 @@ export async function studentAssignmentSummaries(scope: Scope) {
 
 export async function offerings(scope: Scope, id?: string) {
   if (scope.role !== "faculty" && scope.role !== "student") return [];
-  return (await db.query<{ id: string; label: string; course: string; section: string; term: string; scheme: string; timezone: string }>(
-    `SELECT a.id,c.name || ' · ' || s.name || ' · ' || t.name AS label,c.name AS course,s.name AS section,t.name AS term,sc.name AS scheme,i.timezone
+  return (await db.query<{ id: string; label: string; course: string; course_id: string; section: string; term: string; scheme: string; timezone: string }>(
+    `SELECT a.id,c.name || ' · ' || s.name || ' · ' || t.name AS label,c.name AS course,a.course_id,s.name AS section,t.name AS term,sc.name AS scheme,i.timezone
      FROM (SELECT id AS offering_id,id,institution_id,course_id,section_id,term_id FROM offering) a
      JOIN course c ON (c.institution_id,c.id)=(a.institution_id,a.course_id)
      JOIN section s ON (s.institution_id,s.id)=(a.institution_id,a.section_id)
@@ -96,7 +101,8 @@ export async function offerings(scope: Scope, id?: string) {
   )).rows;
 }
 
-export function createAssignment(scope: Scope, input: { offering: string; title: string; description: string; deadline: string; marks: number; rubric?: string; file: Upload | null }) {
+export function createAssignment(scope: Scope, input: { offering: string; title: string; description: string; deadline: string; marks: number; rubric?: string; file: Upload | null;
+  outcomes?: string[]; concepts?: { id: string; marks: number }[] }) {
   return transaction(async client => {
     await requireRoster(client, scope, input.offering, "faculty");
     const { rows: [created] } = await client.query<{ id: string }>(
@@ -107,6 +113,25 @@ export function createAssignment(scope: Scope, input: { offering: string; title:
     );
     if (!created) throw new WorkflowError("Choose a deadline in the future.");
     if (input.file) await saveFile(client, scope.institution, { assignment: created.id }, input.file);
+    // FC-008: tag the draft with approved outcomes of this offering's course, in the same transaction.
+    if (input.outcomes?.length) await client.query(`INSERT INTO assessment_outcome (institution_id,assignment_id,course_outcome_id,tagged_by)
+      SELECT k.institution_id,$2,k.id,$4 FROM course_outcome k JOIN offering o ON o.institution_id=k.institution_id AND o.course_id=k.course_id
+      WHERE k.institution_id=$1 AND o.id=$3 AND k.state='approved' AND k.id=ANY($5::uuid[])`,
+    [scope.institution, created.id, input.offering, scope.account, input.outcomes]);
+    // FC-008: record the marks the draft gives every approved concept of the course, in the same transaction. The list must be the
+    // course's approved concepts as they stand now, so a concept approved or retired meanwhile stops the draft rather than skewing it.
+    if (input.concepts) {
+      const { rows } = await client.query<{ id: string }>(`SELECT k.id FROM course_concept k
+        JOIN course_outcome co ON (co.institution_id,co.id)=(k.institution_id,k.course_outcome_id) AND co.state='approved'
+        JOIN offering o ON o.institution_id=co.institution_id AND o.course_id=co.course_id
+        WHERE k.institution_id=$1 AND o.id=$2 AND k.state='approved' FOR SHARE OF k`, [scope.institution, input.offering]);
+      const live = new Set(rows.map(r => r.id));
+      if (live.size !== input.concepts.length || input.concepts.some(k => !live.has(k.id) || !Number.isInteger(k.marks) || k.marks < 0))
+        throw new WorkflowError("This course’s approved concepts changed while the draft was being built. Try again.");
+      if (live.size) await client.query(`INSERT INTO assessment_concept (institution_id,assignment_id,concept_id,marks,recorded_by)
+        SELECT $1,$2,x.id,x.marks,$3 FROM unnest($4::uuid[],$5::int[]) AS x(id,marks)`,
+      [scope.institution, created.id, scope.account, input.concepts.map(k => k.id), input.concepts.map(k => k.marks)]);
+    }
     await audit(client, scope, created.id, "assignment.created");
     return created.id;
   });
@@ -196,8 +221,14 @@ export async function submissions(scope: Scope, assignment: string, only?: strin
   )).rows;
 }
 
-export function updateGrade(scope: Scope, input: { assignment: string; submission: string; expected: number; expectedDraft: boolean; marks?: number; feedback?: string; reason?: string; publish: boolean }) {
-  return transaction(async client => {
+export type GradeInput = { assignment: string; submission: string; expected: number; expectedDraft: boolean; marks?: number; feedback?: string; reason?: string; publish: boolean };
+export function updateGrade(scope: Scope, input: GradeInput) {
+  return transaction(client => gradeIn(client, scope, input));
+}
+
+/** The grade write inside an open transaction, so rubric scores can join the same revision (lib/rubrics.ts). */
+export async function gradeIn(client: PoolClient, scope: Scope, input: GradeInput) {
+  {
     const assignment = await lockAssignment(client, scope, input.assignment, "faculty", "SHARE");
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`grade:${scope.institution}:${input.submission}`]);
     const submission = await client.query(
@@ -239,7 +270,8 @@ export function updateGrade(scope: Scope, input: { assignment: string; submissio
       [...key, revision, input.marks, input.feedback, latest?.published_at || latest?.reason ? input.reason?.trim() : null],
     );
     await audit(client, scope, input.submission, latest?.published_at || latest?.reason ? "grade.correction_drafted" : "grade.drafted", revision);
-  });
+    return revision;
+  }
 }
 
 export async function files(scope: Scope, assignment: string, id?: string, submissionIds?: readonly string[]) {
@@ -254,4 +286,24 @@ export async function files(scope: Scope, assignment: string, id?: string, submi
      AND ($6::uuid[] IS NULL OR f.assignment_id=a.id OR f.submission_id=ANY($6))`,
     [scope.institution, scope.account, scope.role, assignment, id ?? null, submissionIds ?? null],
   )).rows;
+}
+
+export type AssessmentRecord = { id: string; title: string; course: string; term: string; scheme: string; deadline: Date; max_marks: number; submitted_at: Date | null;
+  marks: number | null; published_at: Date | null; corrected: boolean };
+
+/** SA-017: the student's chronological cross-course record. Only published results appear; drafts stay private to faculty. */
+export async function assessmentHistory(scope: Scope) {
+  if (scope.role !== "student") return [];
+  return (await db.query<AssessmentRecord>(
+    `SELECT a.id,a.title,c.name AS course,t.name AS term,sc.name AS scheme,a.deadline,a.max_marks,s.submitted_at,p.marks,p.published_at,coalesce(p.revision>1,false) AS corrected
+     FROM assignment a
+     JOIN offering o ON (o.institution_id,o.id)=(a.institution_id,a.offering_id)
+     JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+     JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id)
+     JOIN academic_scheme sc ON (sc.institution_id,sc.id)=(t.institution_id,t.scheme_id)
+     LEFT JOIN submission s ON (s.institution_id,s.assignment_id,s.student_id)=(a.institution_id,a.id,$2)
+     LEFT JOIN LATERAL (SELECT g.marks,g.published_at,g.revision FROM grade g WHERE (g.institution_id,g.submission_id)=(s.institution_id,s.id)
+       AND g.published_at IS NOT NULL ORDER BY g.revision DESC LIMIT 1) p ON true
+     WHERE a.institution_id=$1 AND ${activeRoster} AND a.published_at IS NOT NULL AND (s.id IS NOT NULL OR a.deadline < clock_timestamp())
+     ORDER BY coalesce(s.submitted_at,a.deadline) DESC,a.id`, [scope.institution, scope.account, scope.role])).rows;
 }

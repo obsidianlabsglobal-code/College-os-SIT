@@ -6,7 +6,10 @@ const paths = {
   service: "M3 7h6l2 2h10v11H3z",
   spark: "m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z",
   check: "M8 5H5v16h14V5h-3M9 3h6v4H9zm-1 11 3 3 5-6",
+  chevron: "m9 5 7 7-7 7",
   calendar: "M3 6h18v15H3zm4-3v6m10-6v6M3 11h18",
+  alert: "m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3M12 9v4m0 4h.01",
+  search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm10 2-4.3-4.3",
 } as const;
 
 export function Icon({name}: {name:keyof typeof paths}) {

@@ -1,0 +1,245 @@
+# NEXUS user guide
+
+The same guide is in the app: choose **Help** at the end of the menu (on a phone, under **More**). Help shows the guide for the role you are using now,
+and a button to see the welcome tour again. The college office can also read every other role's guide there; a head of
+department can read the teacher and student guides; the principal the department head, teacher and student guides; the
+transport office the driver guide; a teacher the student guide.
+
+## The welcome tour
+
+The first time someone opens NEXUS in a role, a short tour opens on their Today page. The screen dims and one real button
+or part of the page is lit at a time, with a small card beside it saying what it is and what it does, and a step count
+(for example "Step 3 of 9"). The tour scrolls to each part, and leaves out any step whose part is not on that person's
+screen. On a phone, a page that sits under **More** lights the More button. Use **Next** and **Back** (or the arrow keys) to
+move, **Skip** or Escape to close it, and **Done** on the last step. Tick **Don't show again** to turn it off for every
+role. Finished, skipped and turned-off choices are saved to the person's account, so it does not come back on another phone
+or browser. Help can show it again at any time.
+
+Drivers: the tour opens on the NEXUS web page for drivers. The NEXUS Driver app on the bus phone has its own short tour,
+in Kannada or English, the first time a driver unlocks the phone. It opens only while no trip is running, so it never
+covers SOS or the trip buttons. It lights the language button, today's duty, the pre-trip check, Start trip, My records,
+Leave or swap and Lock this phone, and says where SOS will be on a trip. Its choice is saved for that driver; with no
+connection the tour closes at once and the choice is sent when the phone is back online. Ticking **Don't show again** on
+the NEXUS web page also turns off the bus-phone tour.
+
+Bus-phone tour: Welcome to NEXUS Driver · Kannada or English · Today’s duty · Pre-trip check · Start trip · SOS in an emergency · My records · Leave or swap · Lock this phone.
+
+## Student
+
+Welcome tour: Welcome to NEXUS · Your next class · Work that is due · Your attendance · Your bus · Timetable · Notices · Ask AURA · Help is always here.
+
+### See your classes
+
+1. Open Today. Next class shows the time and the room.
+2. Open Timetable in the menu to see the whole week.
+3. Tap a class to see its details and any room change.
+
+### Send an assignment
+
+1. On Today, tap the assignment under Due next, or scroll to My assignments.
+2. Read the instructions and the deadline.
+3. Write your answer and choose Submit assignment before the deadline.
+
+### Check your attendance
+
+1. Today shows your attendance this semester.
+2. Open Timetable, then My attendance, to see each subject.
+3. It tells you how many classes you need to reach the target.
+
+### See marks and feedback
+
+1. Marks and feedback show after your teacher publishes them.
+2. Open the assignment from Today, or open Assessment history in the menu.
+
+### Ask the office for a letter
+
+1. Open Service requests in the menu.
+2. Fill in Make a request and choose Submit request.
+3. Come back to the same page to see if it is ready.
+
+### Notices, clubs and settings
+
+1. Open Notices for college news.
+2. Open CLUBVERSE to find clubs and events.
+3. Open Settings for bigger text and phone alerts.
+
+## Teacher
+
+Welcome tour: Welcome to NEXUS · Start here · Take attendance · Make an assignment · Evaluation queue · Timetable · Notices · Help is always here.
+
+### Take attendance
+
+1. On Today, find the Attendance queue.
+2. Choose Open roll sheet for the class.
+3. Mark each student and choose Record attendance.
+4. To fix a mistake, open the same class and choose Correct recorded attendance.
+
+### Make and publish an assignment
+
+1. On Today, fill in Create assignment: course, title, instructions, deadline and marks.
+2. Choose Create draft.
+3. Open the draft and choose Publish assignment. Students see it only then.
+
+### Mark work and publish feedback
+
+1. Open Evaluation queue in the menu.
+2. Open a submission, give marks and feedback, and choose Save grade draft.
+3. Choose Publish feedback when you are ready. Students see marks only after this.
+
+### See your timetable
+
+1. Open Timetable in the menu.
+2. Switch between Day view and Week view.
+3. Open a class to see its room and students.
+
+### Approve new students
+
+1. Open Student approvals in the menu.
+2. Tick the students who belong in your section.
+3. Choose Approve selected or Reject selected.
+
+### Notices and AURA
+
+1. Open Notices for college news.
+2. On Today, ask AURA about your schedule or marking queue.
+
+## Head of department
+
+Welcome tour: Welcome to NEXUS · What needs attention · Department activity · Course plans · Sections and attendance · Timetable · Help is always here.
+
+### Check your department
+
+1. Open Today. The first box tells you what needs attention.
+2. Read the counts: teachers, sections, work to mark and classes without attendance.
+
+### Decide attendance exceptions
+
+1. On Today, choose Attendance exceptions.
+2. Read each request and record your decision.
+
+### Approve course plans
+
+1. On Today, go to Course plans and delivery.
+2. Open a plan waiting for you and record your decision.
+3. The table shows how much of each plan is taught.
+
+### Propose who teaches what
+
+1. On Today, go to Teaching allocation.
+2. Choose the teacher and the class, give a reason and choose Propose allocation.
+3. The office makes the final decision.
+
+### Watch sections
+
+1. On Today, go to Sections and attendance.
+2. Sections below their target have a tag.
+
+## College office
+
+Welcome tour: Welcome to NEXUS · Requests waiting · Sent to you · Office shortcuts · Weekly summary · Notices · Help is always here.
+
+### Handle requests
+
+1. On Today, choose Assign waiting requests or Open my queue.
+2. Open a request and choose Start review.
+3. Choose Record outcome when it is done.
+
+### Set up courses and people
+
+1. Open Academic setup and roles in the menu.
+2. Add courses, sections, rosters and staff roles there.
+3. Use the roster import to add many teachers or students from a sheet.
+
+### Publish a notice
+
+1. Open Notices in the menu.
+2. Fill in Create notice and choose Save notice draft.
+3. Choose Publish notice when it is ready.
+
+### Check who changed what
+
+1. Open Audit log in the menu.
+2. Filter by area or date. It shows who acted and when, not the record itself.
+
+### Help your staff
+
+1. Every person has Help in their menu with their own guide.
+2. Below you can read the guide for every role.
+
+## Principal
+
+Welcome tour: Welcome to NEXUS · College at a glance · Escalated requests · Compare departments · Notices · Help is always here.
+
+### See the college at a glance
+
+1. Open Today. The first box shows open escalations and key counts.
+
+### Follow escalated requests
+
+1. On Today, read Escalated requests and decisions.
+2. The office still makes each decision. You can follow its progress.
+
+### Compare departments
+
+1. On Today, go to Departments compared.
+2. Pick a start and end date to see each department.
+
+### Reports and planning
+
+1. Open Cohort indicators for progress by year.
+2. Open Decision simulation to try a change before you decide.
+
+## Transport office
+
+Welcome tour: Welcome to NEXUS · Transport · Cases · Notices · Help is always here.
+
+### Run routes and buses
+
+1. Open Transport in the menu.
+2. Manage routes, stops, buses and drivers there.
+
+### Follow problems
+
+1. Open Cases in the menu for reports that need the office.
+
+### Read notices
+
+1. Open Notices in the menu for college news.
+
+## Driver
+
+Welcome tour: Welcome to NEXUS · Transport tools · Notices · Help is always here.
+
+### Sign in on the bus phone
+
+1. Open the NEXUS Driver app on the bus phone.
+2. The first time, type the office enrollment code and choose Bind phone.
+3. Then type your four-digit PIN and choose Unlock.
+4. The first time you unlock, a short tour shows the main buttons. It never opens during a trip.
+5. Choose Lock this phone when you finish.
+
+### Before the trip
+
+1. Do the Pre-trip check.
+2. Mark each item OK or Not OK.
+
+### During the trip
+
+1. Next stop shows where to go next.
+2. Use Quick reports for a delay or a problem.
+3. Hold SOS only in an emergency, or choose Call transport office.
+
+### End the trip
+
+1. Choose End trip.
+2. Add the odometer reading if you have it, and any problems.
+
+### Ask for leave or a swap
+
+1. Go to Leave or swap.
+2. Pick the date, choose Leave or Swap with backup driver, and choose Send to office.
+
+### On the web
+
+1. Open Transport in the menu for the bus boarding screen.
+2. Use it only when the bus is parked.

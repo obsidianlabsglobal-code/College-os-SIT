@@ -3,7 +3,9 @@ import { notFound } from "next/navigation";
 import { Chrome } from "../chrome";
 import { PageHeader } from "../page-header";
 import { account, scope, workspaceQuery } from "../../lib/scope";
-import { catalogOptions, clubs } from "../../lib/club-views";
+import { catalogOptions, clubs, upcomingEvents } from "../../lib/club-views";
+import { recognitionView } from "../../lib/club-recognition";
+import { Founders, RecognitionPolicy } from "./governance";
 import { ClubForm, ProposalFields, stateText } from "./controls";
 
 export default async function Clubverse({ searchParams }: { searchParams: Promise<Record<string,string | undefined>> }) {
@@ -12,12 +14,20 @@ export default async function Clubverse({ searchParams }: { searchParams: Promis
   if (!["student","faculty","admin"].includes(current.role)) notFound();
   const search = typeof params.q === "string" ? params.q.slice(0,120) : "";
   const category = typeof params.category === "string" ? params.category.slice(0,40) : "";
-  const [options,{ recognized,proposals }] = await Promise.all([catalogOptions(),clubs(current,search,category)]);
+  const [options,{ recognized,proposals },upcoming,recognition] = await Promise.all([catalogOptions(),clubs(current,search,category),upcomingEvents(current,10),recognitionView(current)]);
   const query = workspaceQuery(current);
   const admin = current.role === "admin";
   return <Chrome user={user} current={current} section="/clubverse">
     <PageHeader title="CLUBVERSE" context="Recognized campus communities, membership and club proposals." />
-    <nav className="section-jumps" aria-label="Community operations"><a href="#community-directory">Discover clubs</a><a href="#community-proposals">Proposals</a><Link href={`/clubverse/booking?${query}`}>Resource bookings</Link></nav>
+    <nav className="section-jumps" aria-label="Community operations"><a href="#upcoming-events">Upcoming events</a><a href="#community-directory">Discover clubs</a><a href="#community-proposals">Proposals</a><Link href={`/clubverse/productions?${query}`}>Cultural productions</Link><Link href={`/clubverse/booking?${query}`}>Resource bookings</Link><Link href={admin?`/clubverse/affiliates?${query}`:"/clubverse/affiliates"}>Staff and alumni communities</Link></nav>
+    <section className="panel stack" aria-labelledby="upcoming-events">
+      <h2 id="upcoming-events" tabIndex={-1}>Upcoming events</h2>
+      {!upcoming.length ? <p>No upcoming club events you can join right now.</p> :
+        <ul className="items">{upcoming.map(event => <li key={event.id}>
+          <Link href={`/clubverse/${event.club_id}?${query}#event-${event.id}`}>{event.title}</Link>
+          <span className="meta"> · {event.club} · {event.starts} · {event.location}</span>
+        </li>)}</ul>}
+    </section>
     <div className="grid">
       <section className="panel stack">
         <h2 id="community-directory" tabIndex={-1}>Explore communities</h2>
@@ -31,10 +41,11 @@ export default async function Clubverse({ searchParams }: { searchParams: Promis
         {!recognized.length && <p>No recognized clubs match this view.</p>}
         <ul className="record-cards">{recognized.map(club => <li key={club.id}>
           <div className="row"><Link href={`/clubverse/${club.id}?${query}`}>{club.name}</Link><span className="tag">{club.club_state}</span></div>
-          <p className="meta">{club.category}</p><p className="prose-text">{club.purpose}</p>
+          <p className="meta">{club.category}{club.template && ` · ${club.template}`}</p><p className="prose-text">{club.purpose}</p>
         </li>)}</ul>
       </section>
       <div className="stack">
+        <RecognitionPolicy current={current} data={recognition}/>
         {!admin && <section className="panel"><h2>Create club</h2>
           <ClubForm current={current} operation="draft" label="Save club draft"><ProposalFields options={options} /></ClubForm>
         </section>}
@@ -46,7 +57,10 @@ export default async function Clubverse({ searchParams }: { searchParams: Promis
             return <article className="stack" key={proposal.id}>
               <div><h3>{proposal.name}</h3><span className="tag">{stateText(proposal.state)}</span></div>
               <p className="prose-text">{proposal.purpose}</p>
+              {proposal.template && <p className="meta">{proposal.template}</p>}
+              {proposal.affiliation && <p>Professional organization for review: {proposal.affiliation}</p>}
               <p className="prose-text">{proposal.rules}</p>
+              <Founders current={current} proposal={proposal.id} data={recognition} editable={editable}/>
               {proposal.review_note && <p>Review note · {proposal.review_note}</p>}
               {editable && <><details><summary>Edit draft</summary><ClubForm current={current} operation="revise" values={values} label="Update draft">
                 <ProposalFields options={options} draft={proposal} />

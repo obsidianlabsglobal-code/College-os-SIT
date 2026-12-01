@@ -7,7 +7,9 @@ import { studentAssignmentSummaries, pendingStudentAssignments, assignments } fr
 import { evaluationTotals } from "../faculty";
 import { notices, requests } from "../connected";
 import { clubs } from "../club-views";
+import { eventPlanner, withinAuthority, type AuthorityLevel } from "./registry";
 import type { Scope } from "../scope";
+import { viewerLocale } from "../locale-format";
 
 // The typed catalog of what AURA can actually do. Every entry wraps an existing role- and tenant-scoped domain
 // service; AURA adds no authority of its own. Anything not listed here is reported as unsupported.
@@ -26,7 +28,7 @@ type Capability = {
 const none = z.object({}).strict() as z.ZodType<Record<string, never>>;
 const limit = 10;
 const dateText = (value: Date, timezone = "Asia/Kolkata") =>
-  new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(value);
+  new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(value);
 const readOutput = z.object({
   summary:z.string(), source:z.string(), checkedAt:z.iso.datetime(),
   items:z.array(z.object({title:z.string(),detail:z.string(),href:z.string().regex(/^\/(?![\/\\])/).optional()}).strict()).max(limit),
@@ -173,17 +175,17 @@ const authority = {
   prepare_event_draft:["prepareEventPlan / decideEventPlan","Active club officer and owner of preview"],
 } satisfies Record<CapabilityName,[string,string]>;
 export const capabilities = definitions.map(tool=>({
-  ...tool,version:1,domainService:authority[tool.name][0],permission:authority[tool.name][1],
+  ...tool,version:1,level:(tool.risk==="read" ? 0 : 2) as AuthorityLevel,domainService:authority[tool.name][0],permission:authority[tool.name][1],
   input:tool.risk==="read" ? none : eventInput.strict(),
   output:tool.risk==="read" ? readOutput : z.uuid(),
   approval:tool.risk==="read" ? "none" : "owner confirmation before saving private event draft",
-  modelCallsForToolExecution:0,rateLimits:admissionLimits,sqlStatementTimeoutMs:5000,
+  modelCallsForToolExecution:0,rateLimits:tool.risk==="read" ? admissionLimits : {...admissionLimits,...eventPlanner.limits},sqlStatementTimeoutMs:5000,
   verification:tool.risk==="read" ? "Return current domain records and source links" : "Return committed draft ID",
 }));
 export const capabilityNames = capabilities.map(item => item.name) as [CapabilityName, ...CapabilityName[]];
 
 export function capabilitiesFor(role: Scope["role"]) {
-  return capabilities.filter(item => (item.roles as readonly string[]).includes(role));
+  return capabilities.filter(item => (item.roles as readonly string[]).includes(role) && withinAuthority(item.level, role));
 }
 
 export function findCapability(name: string, role: Scope["role"]) {

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { db, transaction } from "../db";
 import { WorkflowError } from "../assignments";
 import type { Scope } from "../scope";
+import { capDenial } from "./spend";
 
 export const topics = {pointers:"Pointers in C", fractions:"Fractions and ratios", circuits:"Series and parallel circuits"} as const;
 const topicKey = z.enum(["pointers","fractions","circuits"]);
@@ -40,6 +41,8 @@ export async function explainTopic(scope:Scope,raw:unknown,request:unknown,send:
       count(*) FILTER (WHERE actor_id=$2) AS requests FROM aura_tutor_usage
       WHERE institution_id=$1 AND created_at>=now()-interval '24 hours'`,actor.slice(0,2));
     if (Number(limits.spent)+reserve>daily || Number(limits.requests)>=5) throw new WorkflowError("The tutor usage limit has been reached.");
+    const capped=await capDenial(client,scope.institution,"study_tutor",reserve);
+    if (capped) throw new WorkflowError(capped);
     const saved=await client.query(`INSERT INTO aura_tutor_usage
       (id,institution_id,actor_id,role,topic,model,state,budget_microusd) VALUES ($1,$2,$3,$4,$5,$6,'reserved',$7)
       ON CONFLICT DO NOTHING`,[id,...actor,topic,model,reserve]);
