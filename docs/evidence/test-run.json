@@ -1,7 +1,7 @@
 {
- "commit": "b26fc8427bc87a3e36970e9423a2f7f4ad39913a",
+ "commit": "7d48b4fc0de4922e0787cec47ab54781037c68ba",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-12-01T06:43:27+00:00",
+ "recorded_at": "2026-12-01T08:07:21+00:00",
  "environment": "local fresh PostgreSQL, fictional data, headless Chromium",
  "files": {
   "tests/academic-assistant.test.ts": {
@@ -54,6 +54,10 @@
   },
   "tests/agent-switches.test.ts": {
    "passed": 5,
+   "failed": 0
+  },
+  "tests/ai-model-status.e2e.ts": {
+   "passed": 1,
    "failed": 0
   },
   "tests/ai-provider.test.ts": {
@@ -182,6 +186,10 @@
   },
   "tests/aura-agents.e2e.ts": {
    "passed": 4,
+   "failed": 0
+  },
+  "tests/aura-assistant-gemini.test.ts": {
+   "passed": 6,
    "failed": 0
   },
   "tests/aura-authority.test.ts": {
@@ -589,7 +597,7 @@
    "failed": 0
   },
   "tests/course-tutor.test.ts": {
-   "passed": 7,
+   "passed": 8,
    "failed": 0
   },
   "tests/credential-verification.e2e.ts": {
@@ -786,12 +794,28 @@
    "passed": 1,
    "failed": 0
   },
+  "tests/free-hosting.test.ts": {
+   "passed": 11,
+   "failed": 0
+  },
+  "tests/gemini-provider.test.ts": {
+   "passed": 11,
+   "failed": 0
+  },
   "tests/growth-operations.e2e.ts": {
    "passed": 2,
    "failed": 0
   },
   "tests/growth-operations.test.ts": {
    "passed": 4,
+   "failed": 0
+  },
+  "tests/guardian-access.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/guardian-access.test.ts": {
+   "passed": 10,
    "failed": 0
   },
   "tests/guide-driver-phone.e2e.ts": {
@@ -1015,6 +1039,14 @@
    "passed": 6,
    "failed": 0
   },
+  "tests/mail-cap.e2e.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/mail-cap.test.ts": {
+   "passed": 11,
+   "failed": 0
+  },
   "tests/meetings-portfolio.e2e.ts": {
    "passed": 1,
    "failed": 0
@@ -1220,6 +1252,14 @@
    "failed": 0
   },
   "tests/publications.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/push-alerts-channel.test.ts": {
+   "passed": 8,
+   "failed": 0
+  },
+  "tests/push-channels.e2e.ts": {
    "passed": 2,
    "failed": 0
   },
