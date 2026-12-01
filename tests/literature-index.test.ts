@@ -19,7 +19,8 @@ const realFetch = globalThis.fetch;
 const local = "postgresql://nexus_app:x@127.0.0.1:55432/nexus";
 const remote = "postgresql://nexus_app:x@db.example.invalid:5432/nexus";
 const live = { DATABASE_URL: remote, NEXUS_LITERATURE_INDEX: "openalex", NEXUS_LITERATURE_INDEX_INSTITUTIONS: `${fixtures.otherInstitution}, ${fixtures.institution}` };
-const tag = randomBytes(4).toString("hex");
+// Letters only: a hex tag can hold six digits in a row, which externalTerms drops as a possible phone number.
+const tag = randomBytes(4).toString("hex").replace(/\d/g, d => "ghijklmnop"[Number(d)]);
 type Call = { url: string; init: RequestInit };
 const stub = (answer: (url: string, init: RequestInit) => Response | Promise<Response>) => {
   const calls: Call[] = [];
@@ -141,7 +142,7 @@ test("a teacher's search also shows OpenAlex results with provenance; nothing bu
   assert.equal(calls.length, 0);
   assert.equal((await owner.query("SELECT 1 FROM literature_index_search WHERE account_id=$1", [faculty.account])).rowCount, 0);
   await assert.rejects(() => searchIndex(faculty, { from: 2024, to: 2020, q: "x1" }, { env: live, fetch }), ZodError);
-  await assert.rejects(() => searchIndex({ ...faculty, institution: fixtures.otherInstitution }, { q: tag }, { env: live, fetch }), /unavailable/, "another college");
+  await assert.rejects(() => searchIndex({ ...faculty, institution: fixtures.otherInstitution }, { q: "Wireless" }, { env: live, fetch }), /unavailable/, "another college");
 
   // The author box is applied here and is not sent; neither is the email typed into the keywords.
   const filtered = await searchIndex(faculty, query, { env: live, fetch });
