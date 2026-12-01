@@ -29,8 +29,11 @@ These records are kept, so decisions and marks stay traceable:
 
 Ending a membership or roster hides these records from the person and from their former classmates. Deletion requests for a real college follow its policy and must be approved by a human. No deletion tool exists yet.
 
+## Backups
+
+`docs/BACKUP_AND_RESTORE.md` covers what is backed up (the database, private files included), how long backups are kept per record class (never more than 35 days, so deleted or expired data is gone from every backup 35 days after it leaves the live database), who may restore, encryption, and the restore drill. The backup and drill are scripted and tested locally on fictional data. Scheduling, the off-site copy and the provider's own backups wait for the hosted deployment.
+
 ## Not covered yet
 
-- **Backups:** out of scope here. They are the hosting provider's responsibility and are not configured. No hosted deployment exists.
 - **Transport positions:** Dot's transport work owns their retention.
 - **Per-college periods for email-keyed records:** the development mailbox, sign-in code requests and failed sign-ins are not tied to one college, so they keep one period for everyone.

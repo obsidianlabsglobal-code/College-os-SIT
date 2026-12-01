@@ -88,6 +88,7 @@ Until then, every environment uses fictional data, as AGENTS.md requires. No pai
    - Enable the provider's daily backups; enable point-in-time recovery if the plan has it.
    - Take a backup, restore it into a separate project, point a separate deployment at it, and sign in as the office.
    - Record the backup ID, the time taken and the data-loss window in the ledger.
+   - Also take a NEXUS dump with `scripts/backup.ts` and run `scripts/restore-drill.ts` against it (see `docs/BACKUP_AND_RESTORE.md`).
 6. The office signs in and checks **Academic setup → Departments switched on**: only EEE is on.
 7. The office imports EEE teachers from the college's sheet with a dry run first (cc/pilot-access). Teachers sign in by email code.
 8. Students sign up and their section teachers approve them (cc/pilot-access). Each person accepts the privacy notice the college approved on first sign-in.

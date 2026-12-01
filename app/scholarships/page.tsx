@@ -5,6 +5,7 @@ import { ActionForm } from "../forms";
 import { scholarshipAction } from "../actions/scholarships";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { scholarshipApplications, scholarshipSchemes, type Application } from "../../lib/scholarships";
+import { marksRule } from "../../lib/published-marks";
 
 const stateLabel: Record<Application["state"], string> = { submitted: "With the office", routed: "With the principal", awarded: "Awarded",
   declined: "Declined", withdrawn: "Withdrawn" };
@@ -41,6 +42,8 @@ export default async function Scholarships({ searchParams }: { searchParams: Pro
         <label>Lowest semester<input name="min_semester" type="number" min={1} max={10} required /></label>
         <label>Highest semester<input name="max_semester" type="number" min={1} max={10} required /></label>
         <label>Closing date<input name="closes_on" type="date" required /></label>
+        <label>Lowest marks, % (optional)<input name="min_marks_percent" type="number" min={1} max={100} inputMode="numeric" aria-describedby="marks-help" /></label>
+        <p id="marks-help" className="meta">Leave empty for no marks rule. {marksRule} Income, category and residence cannot be checked here.</p>
       </ActionForm>
     </section>}
 
@@ -49,7 +52,7 @@ export default async function Scholarships({ searchParams }: { searchParams: Pro
       {schemes.length ? <ul className="items">{schemes.map(s => <li key={s.id}><article className="stack" aria-label={s.name}>
         <div className="row spread"><h3>{s.name}</h3><span className={s.open ? "tag" : "tag tag-attention"}>{s.open ? `Closes ${s.closes_on}` : "Closed"}</span></div>
         <p>{s.summary}</p>
-        <p className="meta">{s.sponsor} · {semesters(s)}{current.role === "admin" ? ` · ${s.applications} application${s.applications === 1 ? "" : "s"}` : ""}</p>
+        <p className="meta">{s.sponsor} · {semesters(s)}{s.min_marks_percent ? ` · Published marks of at least ${s.min_marks_percent}%` : ""}{current.role === "admin" ? ` · ${s.applications} application${s.applications === 1 ? "" : "s"}` : ""}</p>
         {current.role === "student" && (applied.has(s.id) ? <p className="meta">You have applied.</p>
           : <details><summary>Apply</summary>
             <ActionForm action={scholarshipAction} context={current} operation="apply" label="Send application">
@@ -59,6 +62,7 @@ export default async function Scholarships({ searchParams }: { searchParams: Pro
         {current.role === "admin" && s.open && <ActionForm action={scholarshipAction} context={current} operation="withdraw" label="Close scheme" secondary>
           <input type="hidden" name="scheme" value={s.id} /></ActionForm>}
       </article></li>)}</ul> : <p>No schemes are open right now.</p>}
+      {schemes.some(s => s.min_marks_percent) && <p className="meta">How marks are checked: {marksRule} The check runs when you apply and again when the office sends the application to the principal.</p>}
     </section>}
 
     {current.role !== "student" && <section className="panel stack" aria-labelledby="waiting-title">
@@ -87,6 +91,7 @@ export default async function Scholarships({ searchParams }: { searchParams: Pro
         <ul className="items only-phone">{(current.role === "student" ? applications : others).map(a => <li key={a.id} className="stack">
           <strong>{a.scheme}{current.role === "student" ? "" : ` · ${a.student}`}</strong>
           <span className="tag">{stateLabel[a.state]}</span>
+          {current.role === "student" && <Checks a={a} />}
           {a.decision_reason && <span className="meta">{a.decided_by}: {a.decision_reason}</span>}
           {current.role === "student" && ["submitted", "routed"].includes(a.state) && <ActionForm action={scholarshipAction} context={current} operation="withdraw" label="Withdraw application" secondary>
             <input type="hidden" name="application" value={a.id} /></ActionForm>}
@@ -95,7 +100,7 @@ export default async function Scholarships({ searchParams }: { searchParams: Pro
           <thead><tr><th scope="col">Scheme</th>{current.role !== "student" && <th scope="col">Student</th>}<th scope="col">Checks</th><th scope="col">Status</th><th scope="col">Decision</th>
             {current.role === "student" && <th scope="col"><span className="sr-only">Action</span></th>}</tr></thead>
           <tbody>{(current.role === "student" ? applications : others).map(a => <tr key={a.id}><td>{a.scheme}</td>{current.role !== "student" && <td>{a.student}</td>}
-            <td>{a.eligible ? "Meets every check" : "Does not meet every check"}</td><td>{stateLabel[a.state]}</td>
+            <td>{current.role === "student" ? <Checks a={a} /> : a.eligible ? "Meets every check" : "Does not meet every check"}</td><td>{stateLabel[a.state]}</td>
             <td>{a.decision_reason ? `${a.decided_by}: ${a.decision_reason}` : ""}</td>
             {current.role === "student" && <td>{["submitted", "routed"].includes(a.state) && <ActionForm action={scholarshipAction} context={current} operation="withdraw" label="Withdraw" secondary>
               <input type="hidden" name="application" value={a.id} /></ActionForm>}</td>}</tr>)}</tbody>

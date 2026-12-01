@@ -1,8 +1,12 @@
 // Allowlist values are independently configured, password-free PostgreSQL URIs.
 // A shared pooler hostname alone does not identify a Supabase project.
-export function databaseConnection(purpose:"runtime"|"migration"|"worker", env:Readonly<Record<string,string|undefined>>=process.env) {
-  const connection=purpose==="runtime" ? env.DATABASE_URL : purpose==="worker" ? env.WORKER_DATABASE_URL : env.MIGRATION_DATABASE_URL;
-  const expected=purpose==="runtime" ? env.NEXUS_RUNTIME_TARGET : purpose==="worker" ? env.NEXUS_WORKER_TARGET : env.NEXUS_MIGRATION_TARGET;
+// "restore" (ID-010) is the server a restore drill creates its scratch database on: NEXUS_RESTORE_DATABASE_URL, approved
+// by NEXUS_RESTORE_TARGET when it is not on this machine.
+export function databaseConnection(purpose:"runtime"|"migration"|"worker"|"restore", env:Readonly<Record<string,string|undefined>>=process.env) {
+  const connection=purpose==="runtime" ? env.DATABASE_URL : purpose==="worker" ? env.WORKER_DATABASE_URL :
+    purpose==="restore" ? env.NEXUS_RESTORE_DATABASE_URL : env.MIGRATION_DATABASE_URL;
+  const expected=purpose==="runtime" ? env.NEXUS_RUNTIME_TARGET : purpose==="worker" ? env.NEXUS_WORKER_TARGET :
+    purpose==="restore" ? env.NEXUS_RESTORE_TARGET : env.NEXUS_MIGRATION_TARGET;
   const denied=()=>new Error("Database connection does not match the approved NEXUS "+purpose+" target.");
   if (!connection || !URL.canParse(connection)) throw denied();
   const url=new URL(connection);
