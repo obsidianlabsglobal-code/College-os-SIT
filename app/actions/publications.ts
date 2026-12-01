@@ -4,12 +4,13 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
 import { addPublication, removePublication } from "../../lib/publications";
+import { saveIndexResult } from "../../lib/literature-index";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
 
 const text = (form: FormData, name: string) => { const value = form.get(name); return typeof value === "string" ? value : undefined; };
 
-// FC-022: add or remove a publication in the department library.
+// FC-022: add or remove a publication in the department library, or save one record from the external index into it.
 export async function publicationAction(_state: ActionState, form: FormData): Promise<ActionState> {
   const current = await scope(form.get("institution"), form.get("role"));
   let message = "Saved.";
@@ -18,6 +19,10 @@ export async function publicationAction(_state: ActionState, form: FormData): Pr
       const saved = await addPublication(current, Object.fromEntries(["department", "kind", "title", "authors", "year", "venue", "volume", "issue", "pages",
         "identifier", "access", "sharing", "source", "sourceNote"].map(name => [name, text(form, name)])));
       message = saved.created ? "Publication added to the library." : "This publication is already in the department library.";
+    } else if (form.get("operation") === "save-index") {
+      const saved = await saveIndexResult(current, Object.fromEntries(["result", "department", "sharing", "access"]
+        .map(name => [name, text(form, name) || undefined]).filter(([, value]) => value !== undefined)));
+      message = saved.created ? "Saved to the library with its source and retrieval time." : "This publication is already in the department library.";
     } else if (form.get("operation") === "remove") {
       await removePublication(current, { publication: form.get("publication") });
       message = "Publication removed from the library.";

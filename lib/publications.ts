@@ -6,10 +6,13 @@ import type { Scope } from "./scope";
 // FC-022: department publication library with provenance and deterministic citations. Faculty add publications to a
 // department they currently teach in (department heads to their own department); each entry records who added it,
 // where it came from and when. Search reads only this library: own departments plus entries shared with the
-// institution. No external index or database is queried, so nothing outside the college is searched or contacted.
+// institution. This module never contacts anything outside the college; the optional external index is a separate,
+// switched-off-by-default adapter (lib/literature-index.ts) whose records a teacher may save here with their provenance.
 export const publicationKinds = { article: "Journal article", conference: "Conference paper", book: "Book", chapter: "Book chapter", report: "Report" } as const;
 export const accessLabels = { open: "Open access", library: "Through the college library", author: "Copy from the author" } as const;
-export const sourceLabels = { publisher: "the publisher’s page", repository: "an open repository", author: "the author", library: "the library catalogue", department: "department records" } as const;
+export const sourceLabels = { publisher: "the publisher’s page", repository: "an open repository", author: "the author", library: "the library catalogue", department: "department records", index: "an external index" } as const;
+/** Sources a teacher may name when adding by hand; "index" is set only when saving a record from the external index. */
+export const manualSources = ["publisher", "repository", "author", "library", "department"] as const;
 export const sharingLabels = { department: "This department only", institution: "Everyone teaching in the college" } as const;
 type Kind = keyof typeof publicationKinds;
 
@@ -21,6 +24,8 @@ const ownDepartments = `SELECT c.department_id FROM roster r JOIN offering o ON 
     WHERE $3='faculty' AND r.institution_id=$1 AND r.account_id=$2 AND r.role='faculty' AND r.ended_at IS NULL AND ${member("'faculty'")}
   UNION SELECT department_id FROM membership WHERE $3='hod' AND institution_id=$1 AND account_id=$2 AND role='hod' AND ended_at IS NULL`;
 const readers = ["faculty", "hod", "principal"];
+/** SQL: departments the caller may add publications to ($1 institution, $2 account, $3 role). */
+export const publicationOwnDepartments = ownDepartments;
 
 export type Author = { family: string; given: string };
 
@@ -69,7 +74,7 @@ const addInput = z.object({
   }),
   access: z.enum(["open", "library", "author"]),
   sharing: z.enum(["department", "institution"]),
-  source: z.enum(["publisher", "repository", "author", "library", "department"]),
+  source: z.enum(manualSources),
   sourceNote: optional(300),
 }).strict();
 
@@ -129,7 +134,9 @@ export const searchInput = z.object({
 
 export type Publication = { id: string; kind: Kind; title: string; authors: Author[]; year: number; venue: string; volume: string | null; issue: string | null;
   pages: string | null; doi: string | null; url: string | null; access: keyof typeof accessLabels; sharing: keyof typeof sharingLabels;
-  source: keyof typeof sourceLabels; source_note: string | null; department: string; added_by: string; added_on: string; own: boolean; removable: boolean };
+  source: keyof typeof sourceLabels; source_note: string | null; department: string; added_by: string; added_on: string; own: boolean; removable: boolean;
+  /** Set only for entries saved from an external index: which index, its record id and when it was retrieved. */
+  index_provider: "openalex" | "fixture" | null; index_id: string | null; retrieved_on: string | null };
 
 const like = (term: string) => `%${term.toLowerCase().replace(/[\\%_]/g, char => `\\${char}`)}%`;
 
@@ -147,7 +154,8 @@ export async function searchPublications(scope: Scope, raw: unknown) {
   if (input.from) { args.push(input.from); where.push(`p.year >= $${args.length}`); }
   if (input.to) { args.push(input.to); where.push(`p.year <= $${args.length}`); }
   return (await db.query<Publication>(`SELECT p.id,p.kind,p.title,p.authors,p.year::int AS year,p.venue,p.volume,p.issue,p.pages,p.doi,p.url,p.access,p.sharing,
-      p.source,p.source_note,d.name AS department,u.name AS added_by,to_char(p.added_at AT TIME ZONE i.timezone,'DD Mon YYYY') AS added_on,
+      p.source,p.source_note,p.index_provider,p.index_id,to_char(p.retrieved_at AT TIME ZONE i.timezone,'DD Mon YYYY, HH12:MI AM') AS retrieved_on,
+      d.name AS department,u.name AS added_by,to_char(p.added_at AT TIME ZONE i.timezone,'DD Mon YYYY') AS added_on,
       p.department_id IN (${ownDepartments}) AS own,
       (($3='faculty' AND p.added_by=$2) OR $3='hod') AND p.department_id IN (${ownDepartments}) AS removable
     FROM publication p JOIN department d ON (d.institution_id,d.id)=(p.institution_id,p.department_id) JOIN "user" u ON u.id=p.added_by

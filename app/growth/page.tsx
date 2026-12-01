@@ -1,6 +1,8 @@
 import { departmentOpenings, researchRoomChoices } from "../../lib/research-openings";
 import { callDepartments, researchCalls } from "../../lib/research-calls";
 import { ResearchCalls } from "./research-calls";
+import { FeedSuggestions, OpportunityFeeds } from "./research-feeds";
+import { feedDepartments, feedStatus, feedSuggestions, researchFeeds } from "../../lib/research-feeds";
 import { ResearchOpening } from "./research-opening";
 import { LeadResearchTeam } from "../careers/research-teams";
 import { researchTeams } from "../../lib/research-teams";
@@ -27,6 +29,7 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
   const [records, projects, departments, plans, calls, headed] = await Promise.all([developmentRecords(current), researchProjects(current), teachingDepartments(current),
     developmentPlans(current), researchCalls(current), callDepartments(current)]);
   const [nominees, trainings] = await Promise.all([nominationChoices(current), trainingCoordination(current)]);
+  const [feeds, feedChoices, suggestions] = await Promise.all([researchFeeds(current), feedDepartments(current), feedSuggestions(current)]);
   const headedDepartments = [...new Map(nominees.map(n => [n.department_id, n.department]))];
   const open = plans.filter(p => p.state === "planned");
   const query = workspaceQuery(current);
@@ -153,6 +156,8 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
     </section>}
     {!["principal", "admin"].includes(current.role) && <ResearchCalls current={current} calls={calls} departments={headed}
       projects={projects.filter(p => p.lead_id === current.account && (p.state === "proposed" || p.state === "approved"))} />}
+    {current.role === "hod" && <FeedSuggestions current={current} suggestions={suggestions} />}
+    {(current.role === "hod" || current.role === "admin") && <OpportunityFeeds current={current} feeds={feeds} departments={feedChoices} status={feedStatus(current.institution)} />}
     <GrantApplications actor={current} departments={departments} />
     <ResearchAdministration actor={current} />
   </Chrome>;

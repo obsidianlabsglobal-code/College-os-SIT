@@ -1,3 +1,4 @@
+import type { PoolClient } from "pg";
 import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
@@ -12,9 +13,12 @@ const teachesIn = `SELECT DISTINCT c.department_id FROM roster r JOIN offering o
 const today = `(clock_timestamp() AT TIME ZONE (SELECT timezone FROM institution WHERE id=$1))::date`;
 export const callKinds = { funding: "Funding call", conference: "Conference", collaboration: "Collaboration", other: "Other" } as const;
 
+export const callFields = {
+  kind: z.enum(["funding", "conference", "collaboration", "other"]), title: z.string().trim().min(1).max(160), sponsor: z.string().trim().min(1).max(160),
+  summary: z.string().trim().min(1).max(1200), deadline: z.iso.date(),
+};
 const callInput = z.discriminatedUnion("operation", [
-  z.object({ operation: z.literal("post"), department: z.uuid(), kind: z.enum(["funding", "conference", "collaboration", "other"]),
-    title: z.string().trim().min(1).max(160), sponsor: z.string().trim().min(1).max(160), summary: z.string().trim().min(1).max(1200), deadline: z.iso.date() }),
+  z.object({ operation: z.literal("post"), department: z.uuid(), ...callFields }),
   z.object({ operation: z.literal("withdraw"), call: z.uuid() }),
 ]);
 
@@ -32,13 +36,19 @@ export function changeCall(scope: Scope, raw: unknown) {
       await audit(client, scope, input.call, "research_call.withdrawn");
       return input.call;
     }
-    const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO research_call (institution_id,department_id,kind,title,sponsor,summary,deadline,posted_by)
-      SELECT $1,$3,$4,$5,$6,$7,$8,$2 WHERE $8::date >= ${today} RETURNING id`,
-    [scope.institution, scope.account, department, input.kind, input.title, input.sponsor, input.summary, input.deadline]);
-    if (!row) throw new WorkflowError("Choose a closing date that has not passed.");
-    await audit(client, scope, row.id, "research_call.posted");
-    return row.id;
+    return insertCall(client, scope, department, input);
   });
+}
+
+export type CallFields = { kind: keyof typeof callKinds; title: string; sponsor: string; summary: string; deadline: string };
+/** The one place a shared opportunity is written: the department head's own form and a reviewed feed suggestion (FC-021). */
+export async function insertCall(client: PoolClient, scope: Scope, department: string, input: CallFields, sourceLink: string | null = null) {
+  const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO research_call (institution_id,department_id,kind,title,sponsor,summary,deadline,posted_by,source_link)
+    SELECT $1,$3,$4,$5,$6,$7,$8,$2,$9 WHERE $8::date >= ${today} RETURNING id`,
+  [scope.institution, scope.account, department, input.kind, input.title, input.sponsor, input.summary, input.deadline, sourceLink]);
+  if (!row) throw new WorkflowError("Choose a closing date that has not passed.");
+  await audit(client, scope, row.id, "research_call.posted");
+  return row.id;
 }
 
 const interestInput = z.object({ call: z.uuid(), interested: z.boolean(), project: z.uuid().optional() });
@@ -69,7 +79,9 @@ export function noteInterest(scope: Scope, raw: unknown) {
 }
 
 export type ResearchCall = { id: string; department: string; kind: keyof typeof callKinds; title: string; sponsor: string; summary: string; deadline: string;
-  open: boolean; withdrawn: boolean; mine: boolean; my_project: string | null; interested: { name: string; project: string | null }[] };
+  open: boolean; withdrawn: boolean; mine: boolean; my_project: string | null; interested: { name: string; project: string | null }[];
+  /** The original notice, when the opportunity was shared from an outside feed suggestion. */
+  source_link: string | null };
 /** Faculty: open opportunities in departments they teach in. HOD: their departments' opportunities, with who plans to apply. */
 export async function researchCalls(scope: Scope): Promise<ResearchCall[]> {
   if (scope.role !== "faculty" && scope.role !== "hod") return [];
@@ -77,7 +89,7 @@ export async function researchCalls(scope: Scope): Promise<ResearchCall[]> {
     ? `k.department_id IN (${teachesIn}) AND k.withdrawn_at IS NULL AND k.deadline >= ${today}
        AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='faculty' AND m.ended_at IS NULL)`
     : `EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='hod' AND m.department_id=k.department_id AND m.ended_at IS NULL)`;
-  return (await db.query<ResearchCall>(`SELECT k.id,d.name AS department,k.kind,k.title,k.sponsor,k.summary,to_char(k.deadline,'YYYY-MM-DD') AS deadline,
+  return (await db.query<ResearchCall>(`SELECT k.id,d.name AS department,k.kind,k.title,k.sponsor,k.summary,k.source_link,to_char(k.deadline,'YYYY-MM-DD') AS deadline,
       (k.withdrawn_at IS NULL AND k.deadline >= ${today}) AS open,k.withdrawn_at IS NOT NULL AS withdrawn,
       EXISTS (SELECT 1 FROM research_call_interest x WHERE (x.institution_id,x.call_id)=(k.institution_id,k.id) AND x.faculty_id=$2) AS mine,
       (SELECT p.title FROM research_call_interest x JOIN research_project p ON (p.institution_id,p.id)=(x.institution_id,x.project_id)
