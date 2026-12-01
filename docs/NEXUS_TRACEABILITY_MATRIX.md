@@ -11,9 +11,9 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | Class | Count |
 | --- | --- |
 | Functionally tested (local) | 425 |
-| Tested claim without linked evidence | 5 |
+| Tested claim without linked evidence | 6 |
 | Implemented but unverified | 0 |
-| Partially implemented | 42 |
+| Partially implemented | 41 |
 | Blocked by an actual dependency | 13 |
 | Missing | 0 |
 | Hosted and verified | 0 |
@@ -32,7 +32,7 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | Department OS | 27 | 0 | 0 | 0 | 0 | 0 |
 | Institutional Leadership OS | 19 | 1 | 0 | 0 | 0 | 0 |
 | Guardian experience | 0 | 0 | 0 | 0 | 12 | 0 |
-| Administration and specialist staff | 31 | 0 | 0 | 4 | 0 | 0 |
+| Administration and specialist staff | 31 | 1 | 0 | 3 | 0 | 0 |
 | CLUBVERSE · organizations and governance | 51 | 0 | 0 | 0 | 0 | 0 |
 | Sports specialization | 24 | 0 | 0 | 0 | 0 | 0 |
 | Smart Campus · student mobility | 22 | 0 | 0 | 4 | 0 | 0 |
@@ -219,7 +219,7 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | AD-002 | Account onboarding | Tested (office teacher import, email-code sign-in and recovery, student sign-up approved by section teachers; sign-in codes go to the console adapter on local or fictional databases, or to Resend when switched on by env (NEXUS_MAIL_PROVIDER=resend, RESEND_API_KEY, NEXUS_MAIL_FROM); Resend adapter tested with a stub transport only, no real provider executed) | Partially implemented | `tests/channel-providers.test.ts`, `tests/pilot-access.e2e.ts`, `tests/pilot-access.test.ts`, `tests/pilot-mobile.e2e.ts` | db/070, lib/roster-import.ts, lib/student-admission.ts, lib/auth.ts, lib/email/index.ts (mailStatus, mailConfigured, console and Resend adapters), lib/channel-transport.ts, lib/consent.ts, app/admin/roster-import, app/join/student, app/approvals/students, app/login/code, app/consent; tests/pilot-access.test.ts, tests/pilot-access.e2e.ts, tests/channel-providers.test.ts |
 | AD-003 | Role grants | Tested | Functionally tested (local) | `tests/release.e2e.ts`, `tests/workflow.test.ts` | R |
 | AD-004 | Membership lifecycle | Tested | Functionally tested (local) | `tests/release.e2e.ts` | R |
-| AD-005 | Student records | Tested (corrected college-record name kept beside the shared sign-in account's name; the sign-in account's name is not changed) | Partially implemented | `tests/name-corrections.test.ts`, `tests/student-records.e2e.ts`, `tests/student-records.test.ts` | db/075, db/236, lib/student-records.ts, app/admin/students, app/approvals/delegated, app/profile; tests/student-records.test.ts, tests/name-corrections.test.ts |
+| AD-005 | Student records | Tested | Tested claim without linked evidence | `tests/name-corrections.test.ts`, `tests/student-display-name.test.ts` (not passing), `tests/student-records.e2e.ts`, `tests/student-records.test.ts` | Office corrects USN, semester and phone with a reason and history; name corrections need a second office member or the principal; the office reads any record, a student only their own. The approved college-record name is shown on this college's staff rosters through one helper (lib/student-name.ts studentName): course class list, attendance marking, grading queue and missing work, section-teacher sign-up approvals (typed name kept beside it), mentor lists, students without a team, office lab batches and the office student list; other colleges keep the account name. The shared sign-in account's name is intentionally not changed, because the account can belong to several colleges. db/075, db/236, lib/student-records.ts, lib/student-name.ts, app/admin/students, app/approvals/delegated, app/approvals/students, app/profile; tests/student-records.test.ts, tests/name-corrections.test.ts, tests/student-display-name.test.ts, tests/name-corrections.e2e.ts, tests/student-records.e2e.ts |
 | AD-006 | Academic catalog | Tested | Functionally tested (local) | `tests/release.e2e.ts` | R |
 | AD-007 | Enrollments | Tested | Functionally tested (local) | `tests/release.e2e.ts`, `tests/workflow.test.ts` | R |
 | AD-008 | Course and section management | Tested | Functionally tested (local) | `tests/catalog-retirement.e2e.ts`, `tests/catalog-retirement.test.ts`, `tests/growth-operations.e2e.ts`, `tests/growth-operations.test.ts` | db/026, db/120, lib/academics.ts (renameCatalog, retireCatalog, catalogRetirements), app/admin, app/actions/catalog-retirement.ts; tests/growth-operations.test.ts, tests/catalog-retirement.test.ts, tests/growth-operations.e2e.ts, tests/catalog-retirement.e2e.ts |
