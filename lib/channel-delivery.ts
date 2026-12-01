@@ -1,0 +1,162 @@
+import { z } from "zod";
+import type { Pool, PoolClient } from "pg";
+import { WorkflowError } from "./assignments";
+import { db, transaction } from "./db";
+import { ChannelError, type Env, type FetchLike } from "./channel-transport";
+import { mailStatus, sendMail } from "./email";
+import { e164, sendSms, smsStatus } from "./sms";
+import type { Scope } from "./scope";
+
+// AD-023 and OP-011: the worker step that sends staff email and the safety text page. The notification trigger
+// (db/665) already captured each destination, so this step reads only channel_delivery, channel_setting, membership and
+// case_record. Each row is claimed with FOR UPDATE SKIP LOCKED under a lease in one short statement, sent with no
+// transaction open, then recorded as sent, retried with backoff, dead after five tries, or skipped. A finished row keeps
+// no destination or message. In-app delivery and read acknowledgement are unchanged.
+
+export const MAX_DELIVERY_ATTEMPTS = 5;
+/** Seconds before the next try after the nth failed attempt: 30 s, 1 min, 2 min, 4 min (capped at an hour). */
+export const deliveryBackoffSeconds = (attempt: number) => Math.min(30 * 2 ** Math.max(attempt - 1, 0), 3600);
+
+type Claimed = { institution_id: string; id: string; channel: "email" | "sms"; destination: string; message: string; attempts: number;
+  lease_token: string; staff: boolean; open: boolean };
+type Outcome = "sent" | "retried" | "dead" | "skipped" | "fenced";
+
+const due = `((d.state IN ('queued','failed') AND d.next_attempt_at<=clock_timestamp()) OR (d.state='sending' AND d.lease_until<clock_timestamp()))`;
+const finish = "destination=NULL,message=NULL,lease_until=NULL,lease_token=NULL,finished_at=clock_timestamp()";
+
+function appLink(env: Env) {
+  try {
+    const url = new URL(env.BETTER_AUTH_URL ?? "");
+    return url.protocol === "https:" || url.protocol === "http:" ? `${url.origin}/notifications` : null;
+  } catch { return null; }
+}
+// The stored message is the in-app title, which by design carries no case or request contents.
+const emailText = (message: string, link: string | null) => `${message}\n\nOpen NEXUS to see it and mark it read${link ? `: ${link}` : "."}\n` +
+  "The details stay in NEXUS; this email only tells you something is waiting.\n\n" +
+  "You get this because your college switched on staff email updates. Muting this kind of update in NEXUS settings stops these emails too.";
+const smsText = (message: string) => `NEXUS safety alert: ${message}. Open NEXUS to assign an owner.`;
+
+/**
+ * One delivery pass. `pool` is the worker's least-privilege connection in production (scripts/worker.ts); tests pass the
+ * nexus_worker pool to prove its grants. `fetch` and `env` are injectable so tests never reach a provider.
+ */
+export async function deliverChannels({ pool = db as Pick<Pool, "query">, env = process.env as Env, fetch, limit = 20, leaseSeconds = 60 }:
+  { pool?: Pick<Pool, "query">; env?: Env; fetch?: FetchLike; limit?: number; leaseSeconds?: number } = {}) {
+  const summary: Record<Outcome, number> = { sent: 0, retried: 0, dead: 0, skipped: 0, fenced: 0 };
+  const mail = mailStatus(env), sms = smsStatus(env);
+
+  // Nothing waits holding a destination for a channel the college switched off or this server cannot send.
+  summary.skipped += (await pool.query(`UPDATE channel_delivery d SET state='skipped',error_category='switched_off',${finish}
+    WHERE ${due} AND NOT EXISTS (SELECT 1 FROM channel_setting s WHERE s.institution_id=d.institution_id
+      AND CASE d.channel WHEN 'email' THEN s.staff_email ELSE s.safety_sms END)`)).rowCount ?? 0;
+  const unconfigured = [...(mail.state === "not_configured" ? ["email"] : []), ...(sms.state === "not_configured" ? ["sms"] : [])];
+  if (unconfigured.length) summary.skipped += (await pool.query(
+    `UPDATE channel_delivery d SET state='skipped',error_category='not_configured',${finish} WHERE ${due} AND d.channel = ANY($1)`, [unconfigured])).rowCount ?? 0;
+  // A worker that stopped mid-send may already have handed the message over. Only Resend takes an idempotency key that
+  // makes a second try safe; for any other provider the row is closed as dead rather than risk a duplicate text or email.
+  summary.dead += (await pool.query(`UPDATE channel_delivery d SET state='dead',error_category='outcome_unknown',${finish}
+    WHERE d.state='sending' AND d.lease_until<clock_timestamp() AND NOT (d.channel='email' AND $1)`, [mail.provider === "resend"])).rowCount ?? 0;
+
+  const { rows } = await pool.query<Claimed>(
+    `WITH next AS (SELECT d.institution_id,d.id FROM channel_delivery d WHERE ${due} AND d.channel = ANY($3)
+       AND (d.state<>'sending' OR (d.channel='email' AND $4)) ORDER BY d.next_attempt_at,d.id LIMIT $1 FOR UPDATE SKIP LOCKED)
+     UPDATE channel_delivery d SET state='sending',attempts=d.attempts+1,lease_token=gen_random_uuid(),
+       lease_until=clock_timestamp()+make_interval(secs=>$2)
+     FROM next WHERE (d.institution_id,d.id)=(next.institution_id,next.id)
+     RETURNING d.institution_id,d.id::text,d.channel,d.destination,d.message,d.attempts,d.lease_token,
+       EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=d.institution_id AND m.account_id=d.recipient_id AND m.ended_at IS NULL
+         AND m.role = ANY(CASE d.purpose WHEN 'safety_page' THEN ARRAY['admin','principal'] ELSE ARRAY['admin','principal','hod','faculty'] END)) AS staff,
+       d.purpose<>'safety_page' OR EXISTS (SELECT 1 FROM case_record k WHERE k.institution_id=d.institution_id AND k.id=d.entity_id
+         AND k.kind='safety' AND k.state='open' AND k.assigned_to IS NULL) AS open`,
+    [limit, leaseSeconds, ["email", "sms"].filter(c => !unconfigured.includes(c)), mail.provider === "resend"]);
+
+  const link = appLink(env);
+  for (const row of rows) {
+    const fence = [row.institution_id, row.id, row.lease_token];
+    const record = async (sql: string, params: unknown[] = []) =>
+      ((await pool.query(`UPDATE channel_delivery SET ${sql} WHERE institution_id=$1 AND id=$2 AND lease_token=$3 AND state='sending'`, [...fence, ...params])).rowCount ?? 0) > 0;
+    let outcome: Outcome;
+    if (!row.staff || !row.open) {
+      // Re-read at send time: the person left the staff, or the safety report got an owner after it was queued.
+      outcome = await record(`state='skipped',error_category=$4,${finish}`, [row.staff ? "handled" : "not_staff"]) ? "skipped" : "fenced";
+    } else {
+      try {
+        const sent = row.channel === "email"
+          ? await sendMail({ to: row.destination, subject: row.message, text: emailText(row.message, link) },
+            { env, fetch, store: pool, idempotencyKey: `nexus-delivery-${row.institution_id}-${row.id}` })
+          : await sendSms({ to: e164(row.destination) ?? "", body: smsText(row.message) }, { env, fetch, store: pool });
+        outcome = await record(`state='sent',provider=$4,provider_message_id=$5,error_category=NULL,${finish}`, [sent.provider, sent.id]) ? "sent" : "fenced";
+      } catch (error) {
+        const failure = error instanceof ChannelError ? error : null;
+        const category = failure?.category ?? "internal";
+        const retry = (failure ? failure.retryable : true) && row.attempts < MAX_DELIVERY_ATTEMPTS;
+        outcome = retry
+          ? (await record(`state='failed',error_category=$4,lease_until=NULL,lease_token=NULL,next_attempt_at=clock_timestamp()+make_interval(secs=>$5)`,
+            [category, deliveryBackoffSeconds(row.attempts)]) ? "retried" : "fenced")
+          : (await record(`state='dead',error_category=$4,${finish}`, [category]) ? "dead" : "fenced");
+        if (!failure) console.error("Channel delivery failed", { code: (error as { code?: string }).code ?? "unknown" });
+      }
+    }
+    summary[outcome]++;
+  }
+  return summary;
+}
+
+// ---- Office settings and read model ----
+
+async function requireOffice(client: PoolClient, current: Scope) {
+  if (current.role !== "admin") throw new WorkflowError("This action is unavailable.");
+  const { rowCount } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL FOR SHARE",
+    [current.institution, current.account]);
+  if (!rowCount) throw new WorkflowError("This action is unavailable.");
+}
+
+const settingInput = z.object({ staffEmail: z.boolean(), safetySms: z.boolean() });
+
+/** Office only. Switching a channel off also closes its waiting deliveries, so no destination is kept for them. */
+export async function setChannels(current: Scope, raw: unknown) {
+  const input = settingInput.parse(raw);
+  await transaction(async client => {
+    await requireOffice(client, current);
+    await client.query(`INSERT INTO channel_setting (institution_id,staff_email,safety_sms,changed_by) VALUES ($1,$2,$3,$4)
+      ON CONFLICT (institution_id) DO UPDATE SET staff_email=EXCLUDED.staff_email,safety_sms=EXCLUDED.safety_sms,
+        changed_by=EXCLUDED.changed_by,changed_at=clock_timestamp()`, [current.institution, input.staffEmail, input.safetySms, current.account]);
+    const off = [...(input.staffEmail ? [] : ["email"]), ...(input.safetySms ? [] : ["sms"])];
+    if (off.length) await client.query(`UPDATE channel_delivery SET state='skipped',error_category='switched_off',${finish}
+      WHERE institution_id=$1 AND channel = ANY($2) AND state IN ('queued','failed')`, [current.institution, off]);
+    // Metadata only: which channels are on.
+    await client.query("INSERT INTO audit_event (institution_id,actor_id,entity_id,action,ref) VALUES ($1,$2,$1,'channels.changed',$3)",
+      [current.institution, current.account, `staff_email=${input.staffEmail ? "on" : "off"};safety_sms=${input.safetySms ? "on" : "off"}`]);
+  });
+}
+
+export type ChannelCounts = Record<"waiting" | "sent" | "failed" | "skipped", number>;
+
+/** Office only: the two switches, each provider's status, delivery counts for the last 7 days and the latest problems. */
+export async function channelOverview(current: Scope, env: Env = process.env) {
+  if (current.role !== "admin") return null;
+  const params = [current.institution, current.account];
+  const office = "EXISTS (SELECT 1 FROM membership a WHERE a.institution_id=$1 AND a.account_id=$2 AND a.role='admin' AND a.ended_at IS NULL)";
+  const [setting, counts, problems, paging] = await Promise.all([
+    db.query<{ staff_email: boolean; safety_sms: boolean; changed_by: string | null; changed_at: Date | null }>(
+      `SELECT coalesce(s.staff_email,false) AS staff_email,coalesce(s.safety_sms,false) AS safety_sms,u.name AS changed_by,s.changed_at
+       FROM (SELECT 1) one LEFT JOIN channel_setting s ON s.institution_id=$1 LEFT JOIN "user" u ON u.id=s.changed_by WHERE ${office}`, params),
+    db.query<{ channel: "email" | "sms"; waiting: number; sent: number; failed: number; skipped: number }>(
+      `SELECT d.channel,count(*) FILTER (WHERE d.state IN ('queued','sending','failed'))::int AS waiting,count(*) FILTER (WHERE d.state='sent')::int AS sent,
+         count(*) FILTER (WHERE d.state='dead')::int AS failed,count(*) FILTER (WHERE d.state='skipped')::int AS skipped
+       FROM channel_delivery d WHERE d.institution_id=$1 AND d.created_at>clock_timestamp()-interval '7 days' AND ${office} GROUP BY d.channel`, params),
+    db.query<{ channel: "email" | "sms"; error_category: string; n: number }>(
+      `SELECT d.channel,d.error_category,count(*)::int AS n FROM channel_delivery d
+       WHERE d.institution_id=$1 AND d.created_at>clock_timestamp()-interval '7 days' AND d.state IN ('dead','skipped','failed') AND d.error_category IS NOT NULL
+         AND ${office} GROUP BY d.channel,d.error_category ORDER BY n DESC,d.channel,d.error_category LIMIT 10`, params),
+    // Who a safety page would reach: current office and principal accounts, and how many have a +country number on file.
+    db.query<{ phone: string | null }>(
+      `SELECT p.phone FROM (SELECT DISTINCT account_id FROM membership WHERE institution_id=$1 AND role IN ('admin','principal') AND ended_at IS NULL) m
+       LEFT JOIN person_detail p ON p.institution_id=$1 AND p.account_id=m.account_id WHERE ${office}`, params),
+  ]);
+  if (!setting.rows[0]) return null;
+  const empty: ChannelCounts = { waiting: 0, sent: 0, failed: 0, skipped: 0 };
+  const of = (channel: "email" | "sms") => { const row = counts.rows.find(r => r.channel === channel); return row ? { waiting: row.waiting, sent: row.sent, failed: row.failed, skipped: row.skipped } : empty; };
+  return { setting: setting.rows[0], email: { status: mailStatus(env), counts: of("email") }, sms: { status: smsStatus(env), counts: of("sms") },
+    problems: problems.rows, paging: { people: paging.rows.length, withPhone: paging.rows.filter(r => e164(r.phone)).length } };
+}

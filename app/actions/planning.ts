@@ -25,6 +25,7 @@ import { changeInstitution } from "../../lib/institution-profile";
 import { changeSuspension, scheduleAccess } from "../../lib/lifecycle";
 import { publishService, withdrawService } from "../../lib/support-services";
 import { setRetentionPeriod } from "../../lib/retention";
+import { setChannels } from "../../lib/channel-delivery";
 import { scope, workspaceQuery } from "../../lib/scope";
 import type { ActionState } from "./workflow";
 
@@ -38,7 +39,7 @@ const messages: Record<string, string> = { "exam-draft": "Sitting drafted.", "ex
   "catalog-show": "Offering shown in the catalog.", "delegation-grant": "Duty delegated until its expiry.", "delegation-revoke": "Delegation revoked.",
   "certificate-draft": "Draft prepared from current records.", "certificate-revoke": "Certificate revoked.", "group-create": "Study group created.",
   "group-join": "You joined the group.", "meeting-schedule": "Meeting scheduled.", "meeting-minutes": "Minutes recorded.",
-  "meeting-action": "Action assigned.", "meeting-done": "Action completed.", "portfolio-add": "Added to your portfolio.", "portfolio-remove": "Removed from your portfolio.", "group-leave": "You left the group.", "profile-save": "Profile saved.", "preferences-save": "Preferences saved.", "subscriptions-save": "Notification choices saved.", "interests-save": "Interests saved.", "department-switch": "Department setting saved.", "institution-profile": "College details saved.", "access-schedule": "End of access scheduled.", "exam-registration": "Registration recorded.", "dev-plan": "Added to your development plan.", "dev-plan-drop": "Plan dropped.", "access-cancel": "Scheduled end cancelled.", "retention-period": "Keep period saved. The next clean-up uses it.", "campus-add": "Campus added.", "campus-retire": "Campus removed from the list.", "service-publish": "Service published to the directory.", "service-withdraw": "Service withdrawn.", "catalog-hide": "Offering hidden from the catalog.", rename: "Name corrected; the previous name is kept in the history.", compose: "Draft assignment created from the selected questions." };
+  "meeting-action": "Action assigned.", "meeting-done": "Action completed.", "portfolio-add": "Added to your portfolio.", "portfolio-remove": "Removed from your portfolio.", "group-leave": "You left the group.", "profile-save": "Profile saved.", "preferences-save": "Preferences saved.", "subscriptions-save": "Notification choices saved.", "interests-save": "Interests saved.", "department-switch": "Department setting saved.", "institution-profile": "College details saved.", "access-schedule": "End of access scheduled.", "exam-registration": "Registration recorded.", "dev-plan": "Added to your development plan.", "dev-plan-drop": "Plan dropped.", "access-cancel": "Scheduled end cancelled.", "retention-period": "Keep period saved. The next clean-up uses it.", "channels-save": "Email and text alert settings saved.", "campus-add": "Campus added.", "campus-retire": "Campus removed from the list.", "service-publish": "Service published to the directory.", "service-withdraw": "Service withdrawn.", "catalog-hide": "Offering hidden from the catalog.", rename: "Name corrected; the previous name is kept in the history.", compose: "Draft assignment created from the selected questions." };
 
 export async function planningAction(_state: ActionState, form: FormData): Promise<ActionState> {
   const current = await scope(form.get("institution"), form.get("role"));
@@ -123,6 +124,7 @@ export async function planningAction(_state: ActionState, form: FormData): Promi
       await changeSuspension(current, { operation, account: value("account"), reason: value("reason"), until: value("until") ?? "" });
       destination = `/admin?${workspaceQuery(current)}&done=${operation === "suspend" ? "suspended" : "reinstated"}#suspension-title`;
     }
+    else if (operation === "channels-save") await setChannels(current, { staffEmail: value("staffEmail") === "on", safetySms: value("safetySms") === "on" });
     else if (operation === "retention-period") await setRetentionPeriod(current, { recordClass: value("recordClass"), days: value("days"), reason: value("reason") });
     else if (operation === "institution-profile") await changeInstitution(current, { operation: "profile", shortName: value("shortName") || undefined, academicYear: value("academicYear") || undefined });
     else if (operation === "campus-add") await changeInstitution(current, { operation: "campus-add", name: value("name"), address: value("address") || undefined });
