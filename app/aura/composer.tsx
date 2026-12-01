@@ -6,8 +6,8 @@ import styles from "./aura.module.css";
 
 const subscribe = () => () => undefined;
 
-export function Composer({ institution, role, nonce, suggestions, modelEnabled }: {
-  institution: string; role: string; nonce: string; suggestions: string[]; modelEnabled:boolean;
+export function Composer({ institution, role, nonce, suggestions, modelEnabled, provider = "Anthropic", notice = null }: {
+  institution: string; role: string; nonce: string; suggestions: string[]; modelEnabled:boolean; provider?: string; notice?: string | null;
 }) {
   const ready = useSyncExternalStore(subscribe, () => true, () => false);
   const [state, invoke, pending] = useActionState(auraAction, {});
@@ -25,7 +25,8 @@ export function Composer({ institution, role, nonce, suggestions, modelEnabled }
       <button className="button" disabled={!ready || pending}>{pending ? "Checking…" : "Ask"}</button>
     </div>
     <p id="aura-composer-help" className="meta">Simple requests are answered straight from NEXUS records. Anything that changes a record waits for your confirmation.</p>
-    {modelEnabled && <label><input type="checkbox" name="allowModel"/> Allow sending this message to Anthropic if interpretation is needed. Use approved information only.</label>}
+    {modelEnabled && <label><input type="checkbox" name="allowModel"/> Allow sending this message to {provider} if interpretation is needed. Use approved information only.</label>}
+    {modelEnabled && notice && <p className="meta">{notice}</p>}
     <div className={styles.chips} aria-label="Suggested requests">
       {suggestions.map(text => <button key={text} type="button" className={styles.chip} disabled={!ready || pending}
         onClick={() => { if (input.current) input.current.value = text; form.current?.requestSubmit(); }}>{text}</button>)}
