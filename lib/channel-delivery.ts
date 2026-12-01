@@ -4,6 +4,7 @@ import { WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import { ChannelError, type Env, type FetchLike } from "./channel-transport";
 import { mailStatus, sendMail } from "./email";
+import { mailCaps, mailRoom, mailUsage, nextReset, noticeOffice, notTaken, returnMail, takeMail, type MailLimit } from "./email/quota";
 import { e164, sendSms, smsStatus } from "./sms";
 import type { Scope } from "./scope";
 
@@ -18,7 +19,7 @@ export const MAX_DELIVERY_ATTEMPTS = 5;
 export const deliveryBackoffSeconds = (attempt: number) => Math.min(30 * 2 ** Math.max(attempt - 1, 0), 3600);
 
 type Claimed = { institution_id: string; id: string; channel: "email" | "sms"; destination: string; message: string; attempts: number;
-  lease_token: string; staff: boolean; open: boolean };
+  lease_token: string; staff: boolean; open: boolean; next_attempt_at: Date };
 type Outcome = "sent" | "retried" | "dead" | "skipped" | "fenced";
 
 const due = `((d.state IN ('queued','failed') AND d.next_attempt_at<=clock_timestamp()) OR (d.state='sending' AND d.lease_until<clock_timestamp()))`;
@@ -57,18 +58,28 @@ export async function deliverChannels({ pool = db as Pick<Pool, "query">, env = 
   summary.dead += (await pool.query(`UPDATE channel_delivery d SET state='dead',error_category='outcome_unknown',${finish}
     WHERE d.state='sending' AND d.lease_until<clock_timestamp() AND NOT (d.channel='email' AND $1)`, [mail.provider === "resend"])).rowCount ?? 0;
 
+  // AD-023: staff email shares the deployment's email allowance with sign-in codes (lib/email/quota.ts) and always leaves
+  // the sign-in reserve. When the staff share is used up, email rows are not claimed at all: they stay queued exactly as
+  // they are (no attempt counted, no failure, same backoff) and go out oldest first once the UTC day or month resets.
+  const room = mail.state === "not_configured" ? { room: Infinity, limit: null } : await mailRoom("staff", { env, store: pool });
+  const held = room.room === 0 ? ["email"] : [];
+  if (held.length && (await pool.query(`SELECT 1 FROM channel_delivery d WHERE ${due} AND d.channel='email' LIMIT 1`)).rowCount)
+    await noticeOffice(room.limit ?? "day", pool);
+
   const { rows } = await pool.query<Claimed>(
     `WITH next AS (SELECT d.institution_id,d.id FROM channel_delivery d WHERE ${due} AND d.channel = ANY($3)
        AND (d.state<>'sending' OR (d.channel='email' AND $4)) ORDER BY d.next_attempt_at,d.id LIMIT $1 FOR UPDATE SKIP LOCKED)
      UPDATE channel_delivery d SET state='sending',attempts=d.attempts+1,lease_token=gen_random_uuid(),
        lease_until=clock_timestamp()+make_interval(secs=>$2)
      FROM next WHERE (d.institution_id,d.id)=(next.institution_id,next.id)
-     RETURNING d.institution_id,d.id::text,d.channel,d.destination,d.message,d.attempts,d.lease_token,
+     RETURNING d.institution_id,d.id::text,d.channel,d.destination,d.message,d.attempts,d.lease_token,d.next_attempt_at,
        EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=d.institution_id AND m.account_id=d.recipient_id AND m.ended_at IS NULL
          AND m.role = ANY(CASE d.purpose WHEN 'safety_page' THEN ARRAY['admin','principal'] ELSE ARRAY['admin','principal','hod','faculty'] END)) AS staff,
        d.purpose<>'safety_page' OR EXISTS (SELECT 1 FROM case_record k WHERE k.institution_id=d.institution_id AND k.id=d.entity_id
          AND k.kind='safety' AND k.state='open' AND k.assigned_to IS NULL) AS open`,
-    [limit, leaseSeconds, ["email", "sms"].filter(c => !unconfigured.includes(c)), mail.provider === "resend"]);
+    [limit, leaseSeconds, ["email", "sms"].filter(c => !unconfigured.includes(c) && !held.includes(c)), mail.provider === "resend"]);
+  // Oldest first, so when only part of the allowance is left the earliest waiting emails take it.
+  rows.sort((a, b) => +a.next_attempt_at - +b.next_attempt_at || Number(a.id) - Number(b.id));
 
   const link = appLink(env);
   for (const row of rows) {
@@ -80,6 +91,12 @@ export async function deliverChannels({ pool = db as Pick<Pool, "query">, env = 
       // Re-read at send time: the person left the staff, or the safety report got an owner after it was queued.
       outcome = await record(`state='skipped',error_category=$4,${finish}`, [row.staff ? "handled" : "not_staff"]) ? "skipped" : "fenced";
     } else {
+      const slot = row.channel === "email" ? await takeMail("staff", { env, store: pool }) : { ok: true as const, day: null };
+      if (!slot.ok) {
+        // Another worker took the last of the allowance first: put the row back untouched (this claim is not an attempt).
+        await record(`state=CASE WHEN attempts<=1 THEN 'queued' ELSE 'failed' END,attempts=attempts-1,lease_until=NULL,lease_token=NULL`);
+        continue;
+      }
       try {
         const sent = row.channel === "email"
           ? await sendMail({ to: row.destination, subject: row.message, text: emailText(row.message, link) },
@@ -87,6 +104,7 @@ export async function deliverChannels({ pool = db as Pick<Pool, "query">, env = 
           : await sendSms({ to: e164(row.destination) ?? "", body: smsText(row.message) }, { env, fetch, store: pool });
         outcome = await record(`state='sent',provider=$4,provider_message_id=$5,error_category=NULL,${finish}`, [sent.provider, sent.id]) ? "sent" : "fenced";
       } catch (error) {
+        if (row.channel === "email" && notTaken(error)) await returnMail("staff", slot.day, { store: pool });
         const failure = error instanceof ChannelError ? error : null;
         const category = failure?.category ?? "internal";
         const retry = (failure ? failure.retryable : true) && row.attempts < MAX_DELIVERY_ATTEMPTS;
@@ -155,8 +173,33 @@ export async function channelOverview(current: Scope, env: Env = process.env) {
        LEFT JOIN person_detail p ON p.institution_id=$1 AND p.account_id=m.account_id WHERE ${office}`, params),
   ]);
   if (!setting.rows[0]) return null;
+  const allowance = await emailAllowance(current.institution, env);
   const empty: ChannelCounts = { waiting: 0, sent: 0, failed: 0, skipped: 0 };
   const of = (channel: "email" | "sms") => { const row = counts.rows.find(r => r.channel === channel); return row ? { waiting: row.waiting, sent: row.sent, failed: row.failed, skipped: row.skipped } : empty; };
   return { setting: setting.rows[0], email: { status: mailStatus(env), counts: of("email") }, sms: { status: smsStatus(env), counts: of("sms") },
-    problems: problems.rows, paging: { people: paging.rows.length, withPhone: paging.rows.filter(r => e164(r.phone)).length } };
+    problems: problems.rows, paging: { people: paging.rows.length, withPhone: paging.rows.filter(r => e164(r.phone)).length }, allowance };
+}
+
+export type AllowanceLevel = "ok" | "warning" | "staff_paused" | "reached";
+/** Share of a cap at which the office is warned. */
+export const ALLOWANCE_WARNING = 0.8;
+
+/**
+ * The deployment's email allowance as the office sees it (called only after the office check above): today's and this
+ * month's counts against the caps (UTC), how many of this college's staff emails wait for the next reset, and a level:
+ * warning from 80% of either cap, staff_paused once staff email has used its share (the rest is kept for sign-in codes),
+ * reached at either cap. The counts are the whole server's, because the provider account is shared; they carry no names.
+ */
+async function emailAllowance(institution: string, env: Env) {
+  const caps = mailCaps(env);
+  if (!caps || mailStatus(env).state === "not_configured") return null;
+  const [usage, room, waiting] = await Promise.all([mailUsage(), mailRoom("staff", { env }),
+    db.query<{ n: number }>("SELECT count(*)::int AS n FROM channel_delivery WHERE institution_id=$1 AND channel='email' AND state IN ('queued','sending','failed')",
+      [institution])]);
+  const reached: MailLimit | null = usage.today.total >= caps.daily ? "day" : usage.month.total >= caps.monthly ? "month" : null;
+  const level: AllowanceLevel = reached ? "reached" : room.room === 0 ? "staff_paused"
+    : usage.today.total >= caps.daily * ALLOWANCE_WARNING || usage.month.total >= caps.monthly * ALLOWANCE_WARNING ? "warning" : "ok";
+  const pending = waiting.rows[0].n;
+  return { caps, today: usage.today, month: usage.month, level, limit: reached ?? room.limit,
+    waitingForReset: Math.max(pending - (Number.isFinite(room.room) ? room.room : pending), 0), resetsAt: nextReset() };
 }

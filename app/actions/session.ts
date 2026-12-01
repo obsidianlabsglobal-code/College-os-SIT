@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "../../lib/auth";
 import { db } from "../../lib/db";
+import { signInLimitMessage, withSignInAllowance } from "../../lib/email/quota";
 
 /** Counted for the office's pilot health page; never shown to the person signing in. */
 const recordFailure = (email: string, method: "password" | "code") =>
@@ -65,7 +66,11 @@ export async function requestSignInCode(_state: ActionState, form: FormData): Pr
   const email = emailInput(form.get("email"));
   if (!email) return { error: "Enter a valid email." };
   try {
-    const response = await authPost("/email-otp/send-verification-otp", { email, type: "sign-in" });
+    // AD-002: the email is reserved from the deployment's allowance first, so a person is told plainly when email is at its
+    // limit instead of waiting for a code that never comes.
+    const outcome = await withSignInAllowance(() => authPost("/email-otp/send-verification-otp", { email, type: "sign-in" }));
+    if (outcome.refused) return { error: signInLimitMessage(outcome.refused) };
+    const response = outcome.value;
     if (response.status === 429) return { error: "Too many codes requested. Wait a while and try again." };
     if (!response.ok) return { error: "We could not send a code right now. Try again shortly." };
   } catch {

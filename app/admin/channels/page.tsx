@@ -17,6 +17,13 @@ const problemLabel: Record<string, string> = {
   network: "Could not reach the provider", internal: "Unexpected error",
 };
 
+const limitWord = (limit: "day" | "month" | null) => limit === "month" ? "this month's" : "today's";
+const allowanceNotice = {
+  warning: () => "Over 80% of the email limit is used. Staff emails will wait once their share is used.",
+  staff_paused: (limit: "day" | "month" | null) => `Staff emails are paused: their share of ${limitWord(limit)} limit is used. The rest is kept for sign-in codes.`,
+  reached: (limit: "day" | "month" | null) => `Email reached ${limitWord(limit)} limit. Sign-in codes cannot be sent until it resets; staff emails wait.`,
+} as const;
+
 export default async function Channels({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
@@ -24,7 +31,7 @@ export default async function Channels({ searchParams }: { searchParams: Promise
   if (!overview) notFound();
   const query = workspaceQuery(current);
   const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
-  const { setting, email, sms, problems, paging } = overview;
+  const { setting, email, sms, problems, paging, allowance } = overview;
   const rows = [
     { key: "email", name: "Staff email", on: setting.staff_email, ...email },
     { key: "sms", name: "Safety text paging", on: setting.safety_sms, ...sms },
@@ -51,6 +58,30 @@ export default async function Channels({ searchParams }: { searchParams: Promise
         <p>A channel is on but its provider is not configured on this server, so its messages are skipped. The in-app alerts still arrive.</p>}
       <p className="meta">Safety paging would reach {paging.withPhone} of {paging.people} office and principal {paging.people === 1 ? "account" : "accounts"}.
         A number must start with + and the country code, for example +91.</p>
+    </section>
+    <section className="panel stack" aria-labelledby="channels-allowance-title">
+      <h2 id="channels-allowance-title">Email limit</h2>
+      {!allowance ? <p className="meta">No daily or monthly email limit applies in test mode. A limit applies once email goes through Resend.</p> : <>
+        {allowance.level !== "ok" && <p role="status" className="tag tag-attention">{allowanceNotice[allowance.level](allowance.limit)}</p>}
+        <ul className="items only-phone">{[
+          { key: "today", name: "Today", used: allowance.today, cap: allowance.caps.daily },
+          { key: "month", name: "This month", used: allowance.month, cap: allowance.caps.monthly },
+        ].map(p => <li key={p.key} className="stack">
+          <div className="row spread"><strong>{p.name}</strong><span className={p.used.total >= p.cap * 0.8 ? "tag tag-attention" : "tag"}>{p.used.total} of {p.cap}</span></div>
+          <p className="meta">Sign-in codes {p.used.signIn} · Staff emails {p.used.staff}</p>
+        </li>)}</ul>
+        <div className="table-scroll only-laptop"><table aria-label="Email limit">
+          <thead><tr><th scope="col">Period</th><th scope="col">Sign-in codes</th><th scope="col">Staff emails</th><th scope="col">Used</th><th scope="col">Limit</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Today</th><td>{allowance.today.signIn}</td><td>{allowance.today.staff}</td><td>{allowance.today.total}</td><td>{allowance.caps.daily}</td></tr>
+            <tr><th scope="row">This month</th><td>{allowance.month.signIn}</td><td>{allowance.month.staff}</td><td>{allowance.month.total}</td><td>{allowance.caps.monthly}</td></tr>
+          </tbody>
+        </table></div>
+        <p>{allowance.waitingForReset === 0 ? "No staff emails are waiting for the limit to reset."
+          : `${allowance.waitingForReset} staff ${allowance.waitingForReset === 1 ? "email is" : "emails are"} waiting for the limit to reset. They go out in order, oldest first.`}</p>
+        <p className="meta">The day resets at {when.format(allowance.resetsAt)}. {allowance.caps.reserve} emails a day are kept for sign-in codes, so staff emails stop
+          at {Math.max(allowance.caps.daily - allowance.caps.reserve, 0)} a day. The counts cover every college on this server, because they share one email account.</p>
+      </>}
     </section>
     <section className="panel stack" aria-labelledby="channels-change-title">
       <h2 id="channels-change-title">Change</h2>

@@ -31,6 +31,57 @@ real Anthropic client's request and response handling against a stub transport. 
 | Not configured | anything else; sign-in codes are refused rather than dropped |
 
 Used for email-code sign-in (AD-002) and, when the office switches it on at `/admin/channels`, staff work updates (AD-023).
+Sign-in codes are sent straight from the sign-in request through the adapter (they do not go through the staff outbox);
+account recovery uses the same email-code sign-in, so there is no separate recovery email. Staff updates go through the
+`channel_delivery` outbox and the background worker.
+
+### Daily and monthly email limit (`lib/email/quota.ts`, `db/820_mail_quota.sql`)
+
+The pilot uses Resend's free plan: 3,000 emails a month and 100 a day for the whole account. NEXUS keeps its own count so
+it never asks Resend for more than that.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `NEXUS_MAIL_DAILY_CAP` | 100 | Emails a day for the whole server. |
+| `NEXUS_MAIL_MONTHLY_CAP` | 3000 | Emails a month for the whole server. |
+| `NEXUS_MAIL_SIGNIN_RESERVE` | 30 | Emails of each day (and of each month) that staff email may never use, so sign-in codes always have room. |
+
+- **When it applies.** Always with `NEXUS_MAIL_PROVIDER=resend` (the defaults above). The console adapter is not limited
+  unless one of the three settings is set, so local development and tests are unaffected. A value that is not a whole
+  number (or a cap below 1) falls back to the default; it never removes the limit. The reserve is never more than a cap.
+- **Reset rule.** A day is a UTC calendar day, 00:00 to 24:00 UTC (5:30 am to 5:30 am India time). This is the rule
+  Resend documents for its daily quota ("a UTC calendar day ... resets at midnight UTC", Resend knowledge base, account
+  quotas and limits, read 1 December 2026). Resend does not say when a free account's monthly quota resets (its pages
+  mention only the billing cycle for paid plans), so NEXUS counts a month as a UTC calendar month. If the Resend account's
+  month starts on another day, set `NEXUS_MAIL_MONTHLY_CAP` lower to leave a margin. Resend also counts each recipient
+  separately and counts received email; NEXUS sends one recipient per message and receives none.
+- **One count per server.** Every college on the server shares the count, because they share one Resend account. The
+  counters (`mail_quota`) hold numbers only, never a recipient, subject or message.
+- **Never over the cap.** Each email is counted before it is sent by one database function that locks today's and this
+  month's counter rows, so web servers and workers sending at the same moment can never pass the cap. An email is given
+  back when the provider certainly did not take it (refused, not configured); a timeout or network error keeps its count,
+  because it may have been sent.
+- **Sign-in codes first.** Staff email stops once the day's total reaches the cap minus the reserve (70 of 100 by
+  default), and likewise for the month. Sign-in codes may use the whole cap. When even a sign-in code would pass the cap,
+  the sign-in page says plainly that email is at today's (or this month's) limit, no code was sent, and to sign in with a
+  password, try again after 5:30 am India time, or ask the college office. It is checked before the code is asked for, so
+  nobody waits for a code that never comes.
+- **Staff email waits, it is not dropped.** Past its share, staff email stays queued in `channel_delivery` exactly as it
+  was: no attempt counted, no failure, same retry and backoff. After the UTC day (or month) resets, the worker sends the
+  waiting emails oldest first. Switching staff email off still skips waiting emails as before.
+- **What the office sees.** `/admin/channels` shows today's and this month's counts (sign-in codes and staff emails)
+  against the caps, how many of the college's staff emails wait for the reset, and a notice from 80% of either cap, when
+  staff email is paused, and at the cap. When email hits the limit, each college's office gets one in-app notice a day
+  (kind `mail_limit`, never emailed), linking to the page.
+- **Known limits.** Anyone can ask for sign-in codes for any address (new students sign up that way), so a flood of code
+  requests could use up the day's sign-in allowance; the per-address (10 per 10 minutes) and per-email (5 an hour) limits
+  still apply and password sign-in keeps working. If Resend itself answers that a quota is used up (HTTP 429), the email
+  is retried with the usual backoff and given back to NEXUS's count.
+
+What is proven locally (tests/mail-cap.test.ts): the exact cap, the reserve, the monthly cap, two workers at once, the
+spill-over across a simulated day change, the office warning and notice, and the sign-in reservation and its message, all against
+PostgreSQL with the console adapter or a stub transport. No real Resend account was used. The office page's browser test
+(tests/mail-cap.e2e.ts) runs in local test mode, where no limit applies.
 
 ## SMS (`lib/sms/index.ts`)
 
