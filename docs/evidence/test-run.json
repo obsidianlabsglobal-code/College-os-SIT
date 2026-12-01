@@ -1,7 +1,7 @@
 {
- "commit": "7d48b4fc0de4922e0787cec47ab54781037c68ba",
+ "commit": "1d65378aeac88f90a3b37be8ccb33338b1229ff8",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-12-01T08:07:21+00:00",
+ "recorded_at": "2026-12-01T12:15:45+00:00",
  "environment": "local fresh PostgreSQL, fictional data, headless Chromium",
  "files": {
   "tests/academic-assistant.test.ts": {
@@ -305,6 +305,10 @@
    "failed": 0
   },
   "tests/aura.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
+  "tests/auth-origins.test.ts": {
    "passed": 2,
    "failed": 0
   },
