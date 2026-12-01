@@ -1,5 +1,7 @@
 # Deployment
 
+For a no-cost fictional demo on Neon Free and Vercel Hobby, with the worker and daily backup run from GitHub Actions, see [Free hosting](DEPLOY_FREE.md).
+
 The release candidate targets a dedicated Vercel staging project with a separate managed PostgreSQL database on PostgreSQL 15 or newer. Confirm the stable HTTPS URL and that the hosting plan permits the intended use. Use Vercel deployment protection when available. Fictional staging can also use the application sign-in with a unique staging password. Set the Vercel project to Node 24 and retain its production alias for staging acceptance. Disable Git auto-deploys on this project so migration and release sequencing stay in the workflow.
 
 ## Provisioning
