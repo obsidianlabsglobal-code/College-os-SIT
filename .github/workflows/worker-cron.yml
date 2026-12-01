@@ -1,0 +1,46 @@
+name: Hosted worker pass
+# AI-013 (docs/DEPLOY_FREE.md): Vercel Hobby runs its own cron at most once a day, so this schedule calls the protected
+# /api/cron/worker route every 15 minutes. Off by default: it does nothing unless BOTH repository secrets exist:
+#   NEXUS_WORKER_URL  the full HTTPS address of the route, e.g. https://<your-app>.vercel.app/api/cron/worker
+#   CRON_SECRET       the same value as CRON_SECRET in the Vercel project (at least 32 characters)
+# This repository is public: run logs are public, so the step prints only the pass status, never the secret or the URL.
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: nexus-worker-cron
+  cancel-in-progress: false
+jobs:
+  pass:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Run one worker pass when configured
+        env:
+          NEXUS_WORKER_URL: ${{ secrets.NEXUS_WORKER_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$NEXUS_WORKER_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Hosted worker is not configured (NEXUS_WORKER_URL and CRON_SECRET secrets). Nothing to do."
+            exit 0
+          fi
+          case "$NEXUS_WORKER_URL" in
+            https://*/api/cron/worker) ;;
+            *) echo "NEXUS_WORKER_URL must be the https address of /api/cron/worker." >&2; exit 1 ;;
+          esac
+          if [ "${#CRON_SECRET}" -lt 32 ]; then echo "CRON_SECRET must be at least 32 characters." >&2; exit 1; fi
+          # The secret goes in a header file, not on the command line, so it never shows in a process list.
+          umask 077
+          printf 'Authorization: Bearer %s\n' "$CRON_SECRET" > "$RUNNER_TEMP/auth-header"
+          status=0
+          # A cold database start can take a few seconds; the route answers within its 60 s limit.
+          curl --silent --show-error --max-time 75 --retry 1 --retry-delay 10 \
+            -X POST -H "@$RUNNER_TEMP/auth-header" -o "$RUNNER_TEMP/pass.json" -w '%{http_code}' \
+            "$NEXUS_WORKER_URL" > "$RUNNER_TEMP/code" || status=$?
+          rm -f "$RUNNER_TEMP/auth-header"
+          code=$(cat "$RUNNER_TEMP/code" 2>/dev/null || echo 000)
+          echo "HTTP $code"
+          if [ "$status" -ne 0 ] || [ "$code" != 200 ]; then echo "The worker pass did not run." >&2; exit 1; fi
+          jq -c '{status, elapsedMs, steps: (.steps | map_values(.status))}' "$RUNNER_TEMP/pass.json"
