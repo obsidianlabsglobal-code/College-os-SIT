@@ -24,7 +24,7 @@ export default async function AgentStudio({ searchParams }: { searchParams: Prom
       <p><span className={`tag${studio.model.state === "live" ? "" : " tag-attention"}`}>{studio.model.state === "live" ? "Switched on"
         : studio.model.state === "test" ? "Test model" : "Not configured"}</span> {studio.model.detail}</p>
       {studio.model.state !== "live" && <p className="meta">Agents still read and show the college&apos;s records; only the written parts wait for a model.
-        The deployment switches one on with environment settings (see docs/AI_AND_MESSAGING_PROVIDERS.md); nothing here can turn it on.</p>}
+        The server administrator switches one on with environment settings; nothing on this page can turn it on.</p>}
     </section>
     <section className="panel stack" aria-labelledby="rules-title">
       <h2 id="rules-title">Rules every agent follows</h2>
