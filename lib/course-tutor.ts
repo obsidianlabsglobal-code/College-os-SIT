@@ -8,6 +8,7 @@ import type { ModelPort } from "./aura/catalog/types";
 import type { Scope } from "./scope";
 import { randomUUID } from "node:crypto";
 import { reserveFeatureSpend, settleFeatureSpend } from "./aura/spend";
+import { ModelNotSent } from "./providers/ai";
 
 // PL-001 / PL-002: course tutor. A student or teacher asks a question against the course materials they can open now
 // (latest version of each material that is not withdrawn, through the course-delivery readers) and the concept
@@ -148,8 +149,9 @@ async function write(scope: Scope, model: ModelPort | null, instruction: string,
   let answer: unknown;
   try {
     answer = await model.generate({ agent: "course-tutor", instruction, maxWords: tutorLimits.maxWords, materials });
-  } catch {
-    if (reservation) await settleFeatureSpend(scope, reservation, { state: "indeterminate" });
+  } catch (error) {
+    // Refused inside NEXUS (personal data guard or request cap): nothing was sent, so nothing was spent.
+    if (reservation) await settleFeatureSpend(scope, reservation, error instanceof ModelNotSent ? { state: "failed", costMicros: 0 } : { state: "indeterminate" });
     return null;
   }
   if (reservation && model.pricing) {

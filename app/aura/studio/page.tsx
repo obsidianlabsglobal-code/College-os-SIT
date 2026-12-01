@@ -6,6 +6,7 @@ import { ActionForm } from "../../forms";
 import { DoneNotice } from "../../done-notice";
 import { agentSettingAction } from "../../actions/aura-platform";
 import { agentStudio } from "../../../lib/aura/studio";
+import { AiModelStatus } from "../ai-model-status";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { localeDateFormat } from "../../../lib/locale-format";
 
@@ -28,8 +29,7 @@ export default async function AgentStudio({ searchParams }: { searchParams: Prom
       context="How each AURA agent is set up: who may use it, what it reads and under which permission, its limits, and whether it can save anything. The office can switch an agent off for this college or lower its daily limit; nothing here runs an agent or edits its prompts or readers." />
     <section className="panel stack" aria-labelledby="model-title">
       <h2 id="model-title">AI model</h2>
-      <p><span className={`tag${studio.model.state === "live" ? "" : " tag-attention"}`}>{studio.model.state === "live" ? "Switched on"
-        : studio.model.state === "test" ? "Test model" : "Not configured"}</span> {studio.model.detail}</p>
+      <AiModelStatus status={studio.model} sent={studio.modelCalls} />
       {studio.model.state !== "live" && <p className="meta">Agents still read and show the college&apos;s records; only the written parts wait for a model.
         The server administrator switches one on with environment settings; nothing on this page can turn it on.</p>}
     </section>

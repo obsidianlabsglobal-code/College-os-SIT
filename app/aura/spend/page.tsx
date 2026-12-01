@@ -8,6 +8,7 @@ import { spendAction } from "../../actions/aura-platform";
 import { capTargets, differenceLabels, periods, spendFeatures, spendOverview, statement, statementHeader, statements, usd } from "../../../lib/aura/spend";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { viewerLocale } from "../../../lib/locale-format";
+import { aiStatus } from "../../../lib/providers/ai";
 
 // AI-010: AI spending limits, this month's spend per feature, and provider statement reconciliation. Office acts; principal reads.
 const time = (value: Date) => new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(value);
@@ -22,6 +23,7 @@ export default async function Spend({ searchParams }: { searchParams: Promise<Re
   if (!overview) notFound();
   const query = workspaceQuery(current);
   const context = { institution: current.institution, role: current.role };
+  const model = aiStatus(current.institution);
   return <Chrome user={user} current={current} section="/aura/agents">
     <PageHeader title="AI spending" parent={{ href: `/aura/agents?${query}`, label: "AURA agents" }}
       context="Spending limits for AI features and a check of what NEXUS recorded against the provider's usage statement. No AI model is approved for this college yet, so most amounts are zero." />
@@ -30,6 +32,8 @@ export default async function Spend({ searchParams }: { searchParams: Promise<Re
     <section className="panel stack" id="limits" aria-labelledby="limits-title">
       <h2 id="limits-title">Spending limits</h2>
       <p className="meta">A request that would pass a limit is refused before any AI model is called.</p>
+      {model.notice && <p role="note" data-ai-notice=""><strong>{model.notice}</strong>{model.notice.startsWith("Free-tier")
+        ? " Free-tier requests cost nothing, but each one is still counted against these limits and the request caps." : ""}</p>}
       {overview.caps.length ? <>
         <ul className="items only-phone">{overview.caps.map(cap => <li key={`${cap.feature}-${cap.period}`} className="stack">
           <strong>{cap.label}</strong>
