@@ -3,6 +3,7 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import { defaultLocale, formatLocales, type FormatLocale } from "./locale-format";
 import type { Scope } from "./scope";
+import { collegeLocale } from "./institution-profile";
 
 // SL-010 / SL-011: a member's own display, locale, discovery and notification choices for one institution.
 export const notificationKinds = ["assignment", "reminder", "result", "class", "correction", "case", "attendance", "request", "followup", "escalation", "sport", "partnership", "meeting"] as const;
@@ -11,9 +12,18 @@ export const phoneKinds = ["bus", "transport"] as const;
 export type Preferences = { large_text: boolean; reduced_motion: boolean; discoverable: boolean; muted_kinds: string[]; locale: FormatLocale; muted_push_kinds: string[] };
 const defaults: Preferences = { large_text: false, reduced_motion: false, discoverable: true, muted_kinds: [], locale: defaultLocale, muted_push_kinds: [] };
 
+// `locale` is the format in use: the member's own choice, or else the college's (ID-011).
 export async function preferences(scope: Scope): Promise<Preferences> {
-  return (await db.query<Preferences>("SELECT large_text,reduced_motion,discoverable,muted_kinds,locale,muted_push_kinds FROM account_preference WHERE institution_id=$1 AND account_id=$2",
-    [scope.institution, scope.account])).rows[0] ?? defaults;
+  return (await localeChoice(scope)).preferences;
+}
+
+/** The member's preferences with where their format comes from: `own` is null while they follow the college's format. */
+export async function localeChoice(scope: Scope) {
+  const [row, college] = await Promise.all([
+    db.query<Omit<Preferences, "locale"> & { locale: FormatLocale | null }>("SELECT large_text,reduced_motion,discoverable,muted_kinds,locale,muted_push_kinds FROM account_preference WHERE institution_id=$1 AND account_id=$2",
+      [scope.institution, scope.account]).then(r => r.rows[0]),
+    collegeLocale(scope.institution)]);
+  return { preferences: { ...defaults, ...row, locale: row?.locale ?? college } as Preferences, own: row?.locale ?? null, college };
 }
 
 const member = "EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL)";
@@ -24,13 +34,17 @@ const input = z.object({ large_text: z.boolean(), reduced_motion: z.boolean(), d
 export function savePreferences(scope: Scope, raw: unknown) {
   const value = input.parse(raw);
   return transaction(async client => {
+    // Choosing the college's own format means "follow the college" (stored as null), so a later change by the office reaches
+    // this member too. Leaving the locale out keeps whatever is saved.
+    const college = (await client.query<{ locale: string }>("SELECT locale FROM institution_profile WHERE institution_id=$1", [scope.institution])).rows[0]?.locale ?? defaultLocale;
+    const own = value.locale === undefined ? null : value.locale === college ? null : value.locale;
     const { rowCount } = await client.query(`INSERT INTO account_preference (institution_id,account_id,large_text,reduced_motion,discoverable,muted_kinds,locale)
-      SELECT $1,$2,$4,$5,$6,coalesce($7::text[],'{}'),coalesce($8,'${defaultLocale}') WHERE ${member}
+      SELECT $1,$2,$4,$5,$6,coalesce($7::text[],'{}'),$8 WHERE ${member}
       ON CONFLICT (institution_id,account_id) DO UPDATE SET large_text=EXCLUDED.large_text,reduced_motion=EXCLUDED.reduced_motion,
         discoverable=EXCLUDED.discoverable,muted_kinds=coalesce($7::text[],account_preference.muted_kinds),
-        locale=coalesce($8,account_preference.locale),updated_at=clock_timestamp()`,
+        locale=CASE WHEN $9 THEN $8 ELSE account_preference.locale END,updated_at=clock_timestamp()`,
     [scope.institution, scope.account, scope.role, value.large_text, value.reduced_motion, value.discoverable,
-      value.muted_kinds ? [...new Set(value.muted_kinds)] : null, value.locale ?? null]);
+      value.muted_kinds ? [...new Set(value.muted_kinds)] : null, own, value.locale !== undefined]);
     if (!rowCount) throw new WorkflowError("This action is unavailable.");
     await audit(client, scope, scope.institution, "preferences.updated", undefined, scope.account);
   });

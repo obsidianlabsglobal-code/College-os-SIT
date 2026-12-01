@@ -1,7 +1,8 @@
 import { cache } from "react";
 
-// SL-010: shared date, time and number formatting in the member's chosen locale. Only formatting changes; the
-// interface text stays in English. Pages pass the institution's time zone and the viewer's saved locale.
+// SL-010 / ID-011: the shared date, time and number formatting. The locale is the member's own choice in Settings, or else
+// the college's format set by the office (en-IN until changed). Only formatting changes; the interface text stays in
+// English. Pages pass the institution's time zone; code that formats without a page's locale uses `viewerLocale()`.
 export const formatLocales = ["en-IN", "en-GB", "en-US", "kn-IN"] as const;
 export type FormatLocale = (typeof formatLocales)[number];
 export const defaultLocale: FormatLocale = "en-IN";
@@ -31,7 +32,7 @@ export function formats(locale: string | null | undefined, timeZone: string) {
 }
 export type Formats = ReturnType<typeof formats>;
 
-// The signed-in viewer's locale for this request. `scope()` records it once the workspace is resolved, so any server
+// The signed-in viewer's locale for this request (their own, or else the college's). `scope()` records it once the workspace is resolved, so any server
 // component rendered after that formats in the viewer's locale. Outside a request render (server actions, the worker,
 // tests) the default is used.
 const slot = cache(() => ({ locale: defaultLocale as FormatLocale }));

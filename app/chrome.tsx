@@ -15,6 +15,7 @@ import { chooseWorkspace } from "./actions/workspace";
 import { workspaces, workspaceQuery, type Scope } from "../lib/scope";
 import { feesPreviewAvailable } from "../lib/fees-preview";
 import { preferences } from "../lib/preferences";
+import { collegeBranding } from "../lib/institution-profile";
 import { consentNeeded } from "../lib/consent";
 import { redirect } from "next/navigation";
 import { existsSync } from "node:fs";
@@ -103,7 +104,7 @@ export async function Chrome({ user, current, section = "/", children, skipConse
 }) {
   // A college that requires the privacy notice shows it before any workspace page.
   if (current && !skipConsent && await consentNeeded(current)) redirect(`/consent?${workspaceQuery(current)}`);
-  const [options, cookieJar, chosen] = await Promise.all([workspaces(user.id), cookies(), current ? preferences(current) : null]);
+  const [options, cookieJar, chosen, branding] = await Promise.all([workspaces(user.id), cookies(), current ? preferences(current) : null, current ? collegeBranding(current) : null]);
   const selected = options.find(option => option.id === current?.institution && option.role === current.role);
   const query = current ? workspaceQuery(current) : "";
   const home = query ? `/?${query}` : "/";
@@ -162,7 +163,10 @@ export async function Chrome({ user, current, section = "/", children, skipConse
     <header className="app-top">
       <Link href={home} className="brand"><Brand /></Link>
       {selected && <span className="institution-label"><span className="workspace-crumb">Campus workspace / {labels[section]}</span>
-        {selected.name} <span className="institution-role">· {roleLabels[selected.role]}</span></span>}
+        {/* ID-011: the college's own logo, served only to its members, beside its short name (or full name). */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {branding?.logo_version && <img className="college-logo" src={`/college-logo?${query}&v=${branding.logo_version}`} alt="College logo" width={32} height={32} />}
+        <span title={branding?.short_name ? selected.name : undefined}>{branding?.short_name || selected.name}</span> <span className="institution-role">· {roleLabels[selected.role]}</span></span>}
       {current && <GlobalSearch institution={current.institution} role={current.role} />}
       <div className="account-tools">
         {options.length > 1 && <form action={chooseWorkspace} className="workspace-form">

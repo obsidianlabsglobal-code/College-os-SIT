@@ -22,7 +22,7 @@ import { DoneNotice } from "../done-notice";
 import { consentStatus } from "../../lib/consent";
 import { consentRequiredAction } from "../actions/onboarding";
 import Link from "next/link";
-import { viewerLocale } from "../../lib/locale-format";
+import { formatLocales, formats, localeLabels, viewerLocale } from "../../lib/locale-format";
 
 type Option = { id: string; name: string };
 
@@ -42,6 +42,8 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   ]);
   const [retirements, suspended] = await Promise.all([catalogRetirements(current), suspensions(current)]);
   const day = (iso: string) => new Intl.DateTimeFormat(viewerLocale(), { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+  // A fixed moment and amount, so each format shows how it looks.
+  const example = (locale: string) => { const f = formats(locale, college?.timezone ?? "Asia/Kolkata"); return `${f.dateTime(new Date("2026-11-30T10:15:00Z"))} · ${f.number(123456.5)}`; };
   const suspendedNow = new Set(suspended.filter(s => !s.lifted_at).map(s => s.account_id));
   return <Chrome user={user} current={current} section="/admin">
     <PageHeader title="Academic setup" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }} />
@@ -129,6 +131,26 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         <ActionForm action={planningAction} context={current} operation="institution-profile" label="Save college details">
           <label>Short name for headings (optional)<input name="shortName" maxLength={24} defaultValue={college.short_name ?? ""} /></label>
           <label>Current academic year (like 2026-27)<input name="academicYear" pattern="20[0-9]{2}-[0-9]{2}" defaultValue={college.academic_year ?? ""} /></label>
+        </ActionForm>
+        <h3>Logo</h3>
+        {college.logo ? <p className="row college-logo-current">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="college-logo-preview" src={`/college-logo?${workspaceQuery(current)}&v=${college.logo.uploaded_at.getTime()}`} alt="Current college logo"
+            width={college.logo.width} height={college.logo.height} />
+          <span className="meta">{college.logo.width} × {college.logo.height} px · {Math.max(1, Math.round(college.logo.bytes / 1024))} KB. Shown in the header to the college’s own members only.</span></p>
+          : <p className="meta">No logo yet. The header shows the college name only.</p>}
+        <ActionForm action={planningAction} context={current} operation="college-logo" label="Upload logo">
+          <label>Logo file (PNG, JPEG or WebP, up to 256 KB)<input type="file" name="logo" required accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" /></label>
+        </ActionForm>
+        <ActionForm action={planningAction} context={current} operation="college-logo-remove" label="Remove logo" secondary submissionDisabled={!college.logo}
+          confirmation="Remove the college logo. The header shows the college name only." confirmationTitle="Remove the logo" confirmationLabel="Yes, remove it" />
+        <h3>Date and number format</h3>
+        <ActionForm action={planningAction} context={current} operation="college-locale" label="Save format">
+          <label>College date and number format
+            <select name="locale" defaultValue={college.locale} aria-describedby="college-locale-hint">
+              {formatLocales.map(l => <option key={l} value={l}>{localeLabels[l]}: {example(l)}</option>)}
+            </select></label>
+          <p id="college-locale-hint" className="meta">Used for everyone who has not picked their own format in Settings. Words on screen stay in English.</p>
         </ActionForm>
         <h3>Campuses</h3>
         {college.campuses.length ? <ul className="items">{college.campuses.map(c => <li key={c.id} className="row spread">
