@@ -34,6 +34,7 @@ export default async function Requests({ searchParams }: { searchParams: Promise
           <div><h3>{open ? <Link className="queue-open" href={`${base}&item=${record.id}`}>{categoryLabel[record.category]}{current.role === "admin" ? ` · ${record.student}` : ""}</Link> : <>{categoryLabel[record.category]}{current.role === "admin" ? ` · ${record.student}` : ""}</>}</h3><p className="meta">Reference {record.id}</p>
             <span className="tag">{statuses[record.status]}</span> <span className={record.my_desk ? "tag tag-attention" : "tag"}>{deskLabel[record.desk]}{record.my_desk ? " · your desk" : ""}</span></div>
           <p className="prose-text">{record.description}</p>
+          {record.by_guardian && <p className="meta">Raised by a guardian on the student&apos;s behalf</p>}
           {current.role === "admin" && <p className="meta">{record.assignee ? `Assigned to ${record.assignee}` : "Unassigned"}</p>}
           {record.handler && <p className="meta">Handled by {record.handler}</p>}
           {current.role === "admin" && (record.status === "submitted" || record.status === "in_progress") && eligible(record.desk).length > 0 &&
