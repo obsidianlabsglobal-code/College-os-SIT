@@ -27,7 +27,15 @@ function find(step: TourStep): Found | null {
 const same = (a: Box | null, b: Box | null) => a === b || (!!a && !!b && a.top === b.top && a.left === b.left && a.width === b.width && a.height === b.height);
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches || !!document.querySelector("[data-motion=reduce]");
 
-export function Walkthrough({ steps, institution, role }: { steps: TourStep[]; institution: string; role: string }) {
+export type TourOutcome = "finished" | "skipped" | "turned_off";
+/** The card's own words; the NEXUS Driver bus-phone app passes Kannada or English. */
+export type TourWords = { step: (n: number, total: number) => string; again: string; back: string; skip: string; next: string; done: string; more: string };
+const english: TourWords = { step: (n, total) => `Step ${n} of ${total}`, again: "Don’t show again", back: "Back", skip: "Skip", next: "Next", done: "Done",
+  more: " On a phone, open More to find it." };
+
+/** save: how the choice is kept. The web page saves it for the signed-in member; the bus-phone app passes its own. */
+export function Walkthrough({ steps, institution, role, save, words = english }: { steps: TourStep[]; institution?: string; role?: string;
+  save?: (outcome: TourOutcome) => Promise<unknown>; words?: TourWords }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const primary = useRef<HTMLButtonElement>(null);
@@ -105,7 +113,8 @@ export function Walkthrough({ steps, institution, role }: { steps: TourStep[]; i
   async function close(outcome: "finished" | "skipped") {
     if (saving) return;
     setSaving(true);
-    await walkthroughAction(institution, role, off ? "turned_off" : outcome).catch(() => false);
+    const chosen = off ? "turned_off" : outcome;
+    await (save ? save(chosen) : walkthroughAction(institution ?? "", role ?? "", chosen)).catch(() => false);
     dialog.current?.close();
     const url = new URL(location.href);
     if (url.searchParams.has("tour")) { url.searchParams.delete("tour"); history.replaceState(null, "", url); }
@@ -130,14 +139,14 @@ export function Walkthrough({ steps, institution, role }: { steps: TourStep[]; i
     onKeyDown={keys} onCancel={event => { event.preventDefault(); void close("skipped"); }}>
     {box ? <div className="guide-spotlight" aria-hidden="true" style={box} /> : <div className="guide-scrim" aria-hidden="true" />}
     <div ref={card} className="guide-card" style={place}>
-      <p className="meta" aria-live="polite">Step {position + 1} of {total}</p>
+      <p className="meta" aria-live="polite">{words.step(position + 1, total)}</p>
       <h2 id="guide-title">{step.title}</h2>
-      <p id="guide-text">{step.text}{viaMore && " On a phone, open More to find it."}</p>
-      <label><input type="checkbox" checked={off} onChange={event => setOff(event.target.checked)} /> Don’t show again</label>
+      <p id="guide-text">{step.text}{viaMore && words.more}</p>
+      <label><input type="checkbox" checked={off} onChange={event => setOff(event.target.checked)} /> {words.again}</label>
       <div className="row guide-tour-controls">
-        {before !== undefined && <button type="button" className="button secondary" onClick={back}>Back</button>}
-        {!last && <button type="button" className="button secondary" disabled={saving} onClick={() => close("skipped")}>Skip</button>}
-        <button ref={primary} type="button" className="button" disabled={saving} onClick={next}>{last ? "Done" : "Next"}</button>
+        {before !== undefined && <button type="button" className="button secondary" onClick={back}>{words.back}</button>}
+        {!last && <button type="button" className="button secondary" disabled={saving} onClick={() => close("skipped")}>{words.skip}</button>}
+        <button ref={primary} type="button" className="button" disabled={saving} onClick={next}>{last ? words.done : words.next}</button>
       </div>
     </div>
   </dialog>;

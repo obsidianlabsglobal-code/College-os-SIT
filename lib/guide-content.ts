@@ -78,6 +78,31 @@ export const tours: Record<Role, TourStep[]> = {
   ],
 };
 
+/** The NEXUS Driver bus-phone app's own tour, in Kannada (the app's first language) and English. Targets are parts of the
+ *  driver console; a step without a target is a card in the middle. It is shown only while no trip is running, so SOS is
+ *  never covered: the SOS step only says where SOS will be. */
+export type PhoneTourStep = { target?: string; kn: { title: string; text: string }; en: { title: string; text: string } };
+export const driverPhoneTour: PhoneTourStep[] = [
+  { kn: { title: "NEXUS Driver ಗೆ ಸ್ವಾಗತ", text: "ಈ ಆ್ಯಪ್ ನಿಮ್ಮ ಬಸ್ ಸೇವೆಗೆ ಸಹಾಯ ಮಾಡುತ್ತದೆ. ಈ ಚಿಕ್ಕ ಪರಿಚಯ ಮುಖ್ಯ ಬಟನ್‌ಗಳನ್ನು ತೋರಿಸುತ್ತದೆ. ಪ್ರಯಾಣ ನಡೆಯುತ್ತಿರುವಾಗ ಇದು ಕಾಣುವುದಿಲ್ಲ." },
+    en: { title: "Welcome to NEXUS Driver", text: "This app helps you run your bus duty. This short tour shows the main buttons. It never opens during a trip." } },
+  { target: "[data-driver-tour='language']", kn: { title: "ಕನ್ನಡ ಅಥವಾ ಇಂಗ್ಲಿಷ್", text: "ಇಲ್ಲಿ ಯಾವಾಗ ಬೇಕಾದರೂ ಭಾಷೆ ಬದಲಿಸಿ." },
+    en: { title: "Kannada or English", text: "Change the language here at any time." } },
+  { target: ".driver-duty", kn: { title: "ಇಂದಿನ ಸೇವೆ", text: "ನಿಮ್ಮ ಬಸ್, ಮಾರ್ಗ ಮತ್ತು ಸೇವೆ ಆರಂಭವಾಗುವ ಸಮಯ." },
+    en: { title: "Today’s duty", text: "Your bus, your route and the time your duty starts." } },
+  { target: ".driver-check-grid", kn: { title: "ಪ್ರಯಾಣದ ಮುಂಚಿನ ಪರಿಶೀಲನೆ", text: "ಪ್ರತಿ ಅಂಶವನ್ನು ಸರಿ ಅಥವಾ ಸಮಸ್ಯೆ ಎಂದು ಗುರುತಿಸಿ. ನಂತರ ಪರಿಶೀಲನೆ ಉಳಿಸಿ ಆರಿಸಿ." },
+    en: { title: "Pre-trip check", text: "Mark each item OK or Not OK. Then choose Send check." } },
+  { target: ".driver-go", kn: { title: "ಪ್ರಯಾಣ ಆರಂಭಿಸಿ", text: "ಪರಿಶೀಲನೆ ಕಳುಹಿಸಿದ ನಂತರ ಇದು ತೆರೆಯುತ್ತದೆ. ಚಾಲನೆಗೆ ಸಿದ್ಧರಾದಾಗ ಆರಿಸಿ." },
+    en: { title: "Start trip", text: "It opens after the check is sent. Choose it when you are ready to drive." } },
+  { kn: { title: "ತುರ್ತು ಸಮಯದಲ್ಲಿ SOS", text: "ಪ್ರಯಾಣದಲ್ಲಿ ಕೆಂಪು SOS ಬಟನ್ ಪರದೆಯ ಕೆಳಗೆ ಇರುತ್ತದೆ. ಸಾರಿಗೆ ಕಚೇರಿಗೆ ತಿಳಿಸಲು ಅದನ್ನು 2 ಸೆಕೆಂಡ್ ಹಿಡಿಯಿರಿ. ಬಸ್ ಚಲಿಸುವಾಗ ಇತರ ಬಟನ್‌ಗಳು ಲಾಕ್ ಆಗುತ್ತವೆ." },
+    en: { title: "SOS in an emergency", text: "On a trip, a red SOS button stays at the bottom of the screen. Hold it for 2 seconds to alert the transport office. Other buttons lock while the bus moves." } },
+  { target: "[data-driver-tour='records']", kn: { title: "ನನ್ನ ದಾಖಲೆಗಳು", text: "ನಿಮ್ಮ ಪ್ರಯಾಣಗಳು, ವರದಿಗಳು ಮತ್ತು ದಾಖಲೆಗಳ ದಿನಾಂಕಗಳು." },
+    en: { title: "My records", text: "Your trips, reports and document dates." } },
+  { target: "[data-driver-tour='leave']", kn: { title: "ರಜೆ ಅಥವಾ ಪಾಳಿ ಬದಲಾವಣೆ", text: "ರಜೆ ಅಥವಾ ಬದಲಿ ಚಾಲಕರೊಂದಿಗೆ ಬದಲಾವಣೆಗಾಗಿ ಕಚೇರಿಯನ್ನು ಕೇಳಿ." },
+    en: { title: "Leave or swap", text: "Ask the office for leave or a swap with the backup driver." } },
+  { target: "[data-driver-tour='lock']", kn: { title: "ಫೋನ್ ಲಾಕ್ ಮಾಡಿ", text: "ಕೆಲಸ ಮುಗಿದಾಗ ಫೋನ್ ಲಾಕ್ ಮಾಡಿ. ಪೂರ್ಣ ಮಾರ್ಗದರ್ಶಿ NEXUS ವೆಬ್ ಪುಟದ Help ನಲ್ಲಿ ಇದೆ." },
+    en: { title: "Lock this phone", text: "Lock the phone when you finish. Help on the NEXUS web page has the full guide." } },
+];
+
 export const help: Record<Role, HelpSection[]> = {
   student: [
     { title: "See your classes", steps: ["Open Today. Next class shows the time and the room.", "Open Timetable in the menu to see the whole week.", "Tap a class to see its details and any room change."] },
@@ -121,7 +146,7 @@ export const help: Record<Role, HelpSection[]> = {
     { title: "Read notices", steps: ["Open Notices in the menu for college news."] },
   ],
   driver: [
-    { title: "Sign in on the bus phone", steps: ["Open the NEXUS Driver app on the bus phone.", "The first time, type the office enrollment code and choose Bind phone.", "Then type your four-digit PIN and choose Unlock.", "Choose Lock this phone when you finish."] },
+    { title: "Sign in on the bus phone", steps: ["Open the NEXUS Driver app on the bus phone.", "The first time, type the office enrollment code and choose Bind phone.", "Then type your four-digit PIN and choose Unlock.", "The first time you unlock, a short tour shows the main buttons. It never opens during a trip.", "Choose Lock this phone when you finish."] },
     { title: "Before the trip", steps: ["Do the Pre-trip check.", "Mark each item OK or Not OK."] },
     { title: "During the trip", steps: ["Next stop shows where to go next.", "Use Quick reports for a delay or a problem.", "Hold SOS only in an emergency, or choose Call transport office."] },
     { title: "End the trip", steps: ["Choose End trip.", "Add the odometer reading if you have it, and any problems."] },

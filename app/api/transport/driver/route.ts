@@ -4,6 +4,7 @@ import {driverToday,applyDriverCommand} from "../../../../lib/transport/driver-w
 import {driverOwnRecords,requestDriverLeave} from "../../../../lib/transport/driver-office";
 import {db} from "../../../../lib/db";
 import {enrollDriverPhone,unlockDriverPhone,resolveDriverPhone} from "../../../../lib/transport/driver-phone";
+import {saveDriverPhoneWalkthrough} from "../../../../lib/guide";
 
 const phone="nexus_driver_phone",session="nexus_driver_session";
 const headers={"Cache-Control":"private, no-store"};
@@ -71,6 +72,8 @@ export async function POST(r:NextRequest){
       const out=answer({locked:true});out.cookies.set(session,"",cookie(r,0));return out;
     }
     if(!p||!s)return answer(null,401);
+    // ID-017: the bus-phone tour was finished, skipped or turned off by the driver who unlocked this phone.
+    if(i.operation==="guide"){await saveDriverPhoneWalkthrough(p,s,{outcome:raw.outcome});return answer({saved:true});}
     if(i.operation==="leave")return answer(await requestDriverLeave(p,s,raw));
     return answer(await applyDriverCommand(p,s,raw));
   }catch{return answer(null,409);}
