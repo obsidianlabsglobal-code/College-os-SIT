@@ -3,6 +3,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 import { batchVisible } from "./lab-batches";
 import { applyBusDelayExcuses, hasBusExcuse } from "./bus-delay-excuse";
 
@@ -168,7 +169,7 @@ async function roll(client:Pick<PoolClient,"query">,scope:Scope,session:string,o
     WHERE f.institution_id=$1 AND f.offering_id=$4 AND f.account_id=$3 AND f.role='faculty'
       AND f.ended_at IS NULL AND fm.ended_at IS NULL)`;
   const {rows} = await client.query<Learner>(`
-    SELECT u.id AS student,u.name,mark.status,mark.bus_excused
+    SELECT u.id AS student,${studentName("$1","u.id")} AS name,mark.status,mark.bus_excused
     FROM roster r JOIN membership m USING (institution_id,account_id,role)
     JOIN "user" u ON u.id=r.account_id
     LEFT JOIN LATERAL (SELECT CASE WHEN m.observed_late THEN CASE WHEN m.teacher_counts_late THEN 'late-manual' ELSE 'late' END ELSE m.status END AS status,
@@ -178,7 +179,7 @@ async function roll(client:Pick<PoolClient,"query">,scope:Scope,session:string,o
       AND ((r.ended_at IS NULL AND m.ended_at IS NULL) OR mark.status IS NOT NULL)
       AND (mark.status IS NOT NULL OR NOT EXISTS (SELECT 1 FROM class_attendance_revision WHERE institution_id=$1 AND session_id=$2))
       AND (mark.status IS NOT NULL OR EXISTS (SELECT 1 FROM class_session bs WHERE bs.institution_id=$1 AND bs.id=$2 AND ${batchVisible("bs","r.account_id")}))
-    ORDER BY u.name,u.id ${lock ? "FOR SHARE OF r,m" : ""}`,[scope.institution,session,scope.account,offering]);
+    ORDER BY name,u.id ${lock ? "FOR SHARE OF r,m" : ""}`,[scope.institution,session,scope.account,offering]);
   return rows;
 }
 
