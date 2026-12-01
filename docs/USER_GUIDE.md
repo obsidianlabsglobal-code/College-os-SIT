@@ -15,8 +15,14 @@ move, **Skip** or Escape to close it, and **Done** on the last step. Tick **Don'
 role. Finished, skipped and turned-off choices are saved to the person's account, so it does not come back on another phone
 or browser. Help can show it again at any time.
 
-Drivers: the tour opens on the NEXUS web page for drivers. The NEXUS Driver app on the bus phone does not show it; the driver
-guide below covers that app.
+Drivers: the tour opens on the NEXUS web page for drivers. The NEXUS Driver app on the bus phone has its own short tour,
+in Kannada or English, the first time a driver unlocks the phone. It opens only while no trip is running, so it never
+covers SOS or the trip buttons. It lights the language button, today's duty, the pre-trip check, Start trip, My records,
+Leave or swap and Lock this phone, and says where SOS will be on a trip. Its choice is saved for that driver; with no
+connection the tour closes at once and the choice is sent when the phone is back online. Ticking **Don't show again** on
+the NEXUS web page also turns off the bus-phone tour.
+
+Bus-phone tour: Welcome to NEXUS Driver · Kannada or English · Today’s duty · Pre-trip check · Start trip · SOS in an emergency · My records · Leave or swap · Lock this phone.
 
 ## Student
 
@@ -209,7 +215,8 @@ Welcome tour: Welcome to NEXUS · Transport tools · Notices · Help is always h
 1. Open the NEXUS Driver app on the bus phone.
 2. The first time, type the office enrollment code and choose Bind phone.
 3. Then type your four-digit PIN and choose Unlock.
-4. Choose Lock this phone when you finish.
+4. The first time you unlock, a short tour shows the main buttons. It never opens during a trip.
+5. Choose Lock this phone when you finish.
 
 ### Before the trip
 

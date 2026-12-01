@@ -13,6 +13,7 @@ import {screenCode} from "./boarding";
 import {writeStoppedDriverReport} from "./disruptions";
 import {disruptionKinds} from "./disruption-copy";
 import {computeTransportEta} from "./eta";
+import {driverPhoneTourDue} from "../guide";
 
 export const checklist = ["tyres","brakes","lights","horn","wipers","firstAid","extinguisher","fuel","charging"] as const;
 const reportReasons=["traffic","rain","road_block","waiting_at_stop","other"] as const;
@@ -71,9 +72,11 @@ export async function driverToday(phone:unknown,session:unknown) {
       ((t.state='scheduled' AND t.service_on=(statement_timestamp() AT TIME ZONE 'Asia/Kolkata')::date) OR t.state='active')
       AND ${activeForDriver} AND EXISTS (${transportMemberSql("$3","'driver'")})
     ORDER BY (t.state='active') DESC,t.scheduled_departure_at LIMIT 1`,[b.institution_id,b.vehicle_id,b.session_driver,b.primary_driver]);
+  // ID-017: whether the bus-phone tour is still due; the app shows it only while no trip is running.
+  const tour=await driverPhoneTourDue(identity(b));
   if(!trip||!allowed(trip.mode)) {
     const inUse=await db.query("SELECT 1 FROM transport_trip WHERE institution_id=$1 AND vehicle_id=$2 AND state='active' LIMIT 1",[b.institution_id,b.vehicle_id]);
-    return {trip:null,inUse:Boolean(inUse.rowCount),reminders,queueTag};
+    return {trip:null,inUse:Boolean(inUse.rowCount),reminders,queueTag,tour:tour&&!inUse.rowCount};
   }
   const fixes=trip.state==="active"?await fixesFor(db,b.institution_id,trip.id,trip.mode):[];
   const received=fixes[0]?.received_at??trip.started_at;
@@ -91,7 +94,7 @@ export async function driverToday(phone:unknown,session:unknown) {
     ?screenCode(trip.id,trip.door,trip.started_at):null;
   const messages=(await db.query<{id:string;body_en:string;body_kn:string;read:boolean}>(`SELECT id,body_en,body_kn,read_at IS NOT NULL AS read
     FROM transport_driver_message WHERE institution_id=$1 AND trip_id=$2 ORDER BY issued_at DESC LIMIT 6`,[b.institution_id,trip.id])).rows;
-  return {reminders,queueTag,trip:{id:trip.id,vehicle:trip.vehicle,route:trip.route,departure:trip.departure.toISOString(),state:trip.state,
+  return {reminders,queueTag,tour:tour&&trip.state!=="active",trip:{id:trip.id,vehicle:trip.vehicle,route:trip.route,departure:trip.departure.toISOString(),state:trip.state,
     simulated:trip.mode==="simulated",seats:trip.seats,boarded:trip.boarded||null,checked:trip.checked,contact:trip.contact,stopped,gpsMissing,qrCode,messages,
     stops:timing.timeline.map((row,index)=>({label:row.label,scheduled:row.scheduled,passed:row.passed,riders:stopRows[index].riders}))}};
 }

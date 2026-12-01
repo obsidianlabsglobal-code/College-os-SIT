@@ -1,11 +1,22 @@
 "use client";
-import {useCallback,useEffect,useRef,useState,type FormEvent,type ReactNode} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState,type FormEvent,type ReactNode} from "react";
+import {Walkthrough,type TourOutcome,type TourWords} from "../experience/walkthrough";
+import {driverPhoneTour} from "../../lib/guide-content";
 import {BoardingQr} from "../transport/board/qr";
 import type {driverOwnRecords} from "../../lib/transport/driver-office";
 import {transportLabel} from "../../lib/transport/display-labels";
 import type {DriverView} from "../../lib/transport/driver-workspace";
 
-const endpoint="/api/transport/driver", pendingKey="nexus-driver-pending-v1";
+const endpoint="/api/transport/driver", pendingKey="nexus-driver-pending-v1", tourKey="nexus-driver-tour-v1";
+// ID-017: the bus-phone tour's card words. Kannada first, like the rest of the app.
+const tourWords:Record<"kn"|"en",TourWords>={
+  kn:{step:(n,total)=>`ಹಂತ ${n} / ${total}`,again:"ಮತ್ತೆ ತೋರಿಸಬೇಡಿ",back:"ಹಿಂದೆ",skip:"ಬಿಟ್ಟುಬಿಡಿ",next:"ಮುಂದೆ",done:"ಮುಗಿಯಿತು",more:""},
+  en:{step:(n,total)=>`Step ${n} of ${total}`,again:"Don’t show again",back:"Back",skip:"Skip",next:"Next",done:"Done",more:""},
+};
+// The tour choice waits here (per unlocked session) until the server has it, so a choice made offline is sent later
+// and the tour does not open again meanwhile. It holds only the outcome word, never anything the driver typed.
+function storedTour(tag:string){try{return localStorage.getItem(tourKey+":"+tag);}catch{return null;}}
+function keepTour(tag:string,outcome:string|null){try{if(outcome)localStorage.setItem(tourKey+":"+tag,outcome);else localStorage.removeItem(tourKey+":"+tag);}catch{/* the choice is still kept in memory */}}
 const checks={
   tyres:["ಟೈರ್‌ಗಳು","Tyres"],brakes:["ಬ್ರೇಕ್‌ಗಳು","Brakes"],lights:["ದೀಪಗಳು","Lights"],horn:["ಹಾರ್ನ್","Horn"],
   wipers:["ವೈಪರ್‌ಗಳು","Wipers"],firstAid:["ಪ್ರಥಮ ಚಿಕಿತ್ಸಾ ಪೆಟ್ಟಿಗೆ","First-aid box"],
@@ -46,6 +57,7 @@ export function DriverConsole(){
   const [voiceUnavailable,setVoiceUnavailable]=useState(false);
   const [checksDone,updateChecks]=useState<Record<string,boolean>>({});
   const sosTimer=useRef<ReturnType<typeof setTimeout>|null>(null), syncLock=useRef(false), queueTag=useRef("");
+  const [tourClosedFor,closeTourFor]=useState(""), tourChoice=useRef<{tag:string;outcome:TourOutcome}|null>(null), tourSending=useRef(false);
   const tx=(kn:string,en:string)=>english?en:kn;
   const label=(key:string)=>transportLabel(key,english?"en":"kn");
   const refresh=useCallback(async()=>{
@@ -54,7 +66,9 @@ export function DriverConsole(){
       online(true);
       if(res.status===401){const info=await res.json();queueTag.current="";enroll(info.enrolled);setView(null);return;}
       if(!res.ok){queueTag.current="";enroll(null);setView(null);return;}
-      const data=await res.json();queueTag.current=data.queueTag;enroll(true);setView(data);
+      const data=await res.json();queueTag.current=data.queueTag;
+      if(tourChoice.current?.tag===data.queueTag||storedTour(data.queueTag))closeTourFor(data.queueTag); // a choice is waiting to be sent
+      enroll(true);setView(data);
     } catch {online(false);}
   },[]);
   const sync=useCallback(async ()=>{
@@ -76,16 +90,42 @@ export function DriverConsole(){
       if(finished.size)await refresh();
     }finally{syncLock.current=false;}
   },[refresh]);
+  // ID-017: send a tour choice that is still waiting. A refusal (4xx) is final, so it never loops; no connection keeps it.
+  const sendTour=useCallback(async()=>{
+    const tag=queueTag.current;
+    if(!tag||tourSending.current||!navigator.onLine)return;
+    const outcome=tourChoice.current?.tag===tag?tourChoice.current.outcome:storedTour(tag);
+    if(!outcome)return;
+    tourSending.current=true;
+    try{
+      if(await post({operation:"guide",outcome})!=="queued"){
+        if(tourChoice.current?.tag===tag)tourChoice.current=null;
+        keepTour(tag,null);
+      }
+    }finally{tourSending.current=false;}
+  },[]);
+  // Closing never waits for the network: the tour goes away at once and the choice is sent in the background.
+  const closeTour=useCallback(async(outcome:TourOutcome)=>{
+    const tag=queueTag.current;
+    closeTourFor(tag);
+    if(!tag)return;
+    tourChoice.current={tag,outcome};keepTour(tag,outcome);
+    void sendTour();
+  },[sendTour]);
   useEffect(()=>{
-    const tick=()=>{setNow(Date.now());if(!document.hidden)void refresh().then(sync);};
+    const tick=()=>{setNow(Date.now());if(!document.hidden)void refresh().then(sync).then(sendTour);};
     tick();
     const timer=setInterval(tick,5000);
     window.addEventListener("online",tick);
     return()=>{clearInterval(timer);window.removeEventListener("online",tick);};
-  },[refresh,sync]);
+  },[refresh,sync,sendTour]);
   useEffect(()=>{if("serviceWorker" in navigator)void navigator.serviceWorker.register("/driver/sw.js",{scope:"/driver"}).catch(()=>undefined);},[]);
   useEffect(()=>()=>{if(sosTimer.current)clearTimeout(sosTimer.current);},[]);
   const trip=view?.trip, active=trip?.state==="active", locked=Boolean(view?.inUse)||Boolean(active&&(!reachable||!trip.stopped));
+  const tourSteps=useMemo(()=>driverPhoneTour.map(step=>({target:step.target,...(english?step.en:step.kn)})),[english]);
+  // The tour shows only while no trip runs and nothing is locked, so SOS and the trip controls are never under it. If a
+  // trip starts while it is open, it closes without saving and comes back after the trip.
+  const tourShown=Boolean(view?.tour)&&view?.queueTag!==tourClosedFor&&!active&&!locked;
   const submitSession=async(e:FormEvent<HTMLFormElement>,operation:string,key:string)=>{
     e.preventDefault();
     const form=new FormData(e.currentTarget);
@@ -152,12 +192,12 @@ export function DriverConsole(){
   const time=(v:string)=>new Intl.DateTimeFormat(english?"en-IN":"kn-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit"}).format(new Date(v));
   const icon=(glyph:string)=><span aria-hidden="true">{glyph}</span>;
   const bilingual=(kn:string,en:string)=><span className="driver-action-label">{tx(kn,en)}{!english&&<small lang="en-IN">{en}</small>}</span>;
-  function action(label:string,glyph:string,onClick:()=>void,child?:ReactNode){
-    return <button type="button" className="driver-action" disabled={busy||Boolean(locked)} onClick={onClick}>{icon(glyph)} {label}{child}</button>;
+  function action(label:string,glyph:string,onClick:()=>void,child?:ReactNode,tour?:string){
+    return <button type="button" className="driver-action" data-driver-tour={tour} disabled={busy||Boolean(locked)} onClick={onClick}>{icon(glyph)} {label}{child}</button>;
   }
   return <main className="driver-console" data-trip-state={active?"on-trip":"ready"} lang={english?"en-IN":"kn-IN"}>
     <header className="driver-row driver-top"><div><p>{tx("ಸಾರಿಗೆ ಸೇವೆ","Transport service")}</p><h1>NEXUS Driver</h1></div>
-      {!locked&&action(tx("English","ಕನ್ನಡ"),"◉",()=>language(!english))}
+      {!locked&&action(tx("English","ಕನ್ನಡ"),"◉",()=>language(!english),undefined,"language")}
     </header>
     <p role="status" aria-live="polite">{status==="sent"?tx("✓ ಕಳುಹಿಸಲಾಗಿದೆ","✓ Sent"):status==="queued"?tx("ಸಂಪರ್ಕ ಕಾಯುತ್ತಿದೆ. ಇನ್ನೂ ಕಳುಹಿಸಿಲ್ಲ.","Waiting for connection. Not sent."):
       status==="rejected"?tx("ಕಳುಹಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಸಾರಿಗೆ ಕಚೇರಿಯನ್ನು ಸಂಪರ್ಕಿಸಿ.","Could not send. Contact the transport office."):null}</p>
@@ -257,7 +297,7 @@ export function DriverConsole(){
       </>}
     </>}
     {view&&!active&&!locked&&<>
-      <section><h2>{tx("ನನ್ನ ದಾಖಲೆಗಳು","My records")}</h2>
+      <section data-driver-tour="records"><h2>{tx("ನನ್ನ ದಾಖಲೆಗಳು","My records")}</h2>
         {action(tx(records?"ದಾಖಲೆ ಮುಚ್ಚಿ":"ದಾಖಲೆ ತೆರೆಯಿರಿ",records?"Close records":"Open records"),"▤",()=>void recordsToggle())}
         {records&&<>
           <p>{records.trips.length} {tx("ಪ್ರಯಾಣಗಳು","trips")} · {Math.round(records.trips.reduce((sum,r)=>sum+r.minutes,0)/6)/10} {tx("ಈ ತಿಂಗಳ ಗಂಟೆಗಳು","hours this month")}</p>
@@ -267,15 +307,16 @@ export function DriverConsole(){
           <ul>{records.requests.map(r=><li key={r.day+r.kind}>{r.day} · {label(r.kind)} · {label(r.state)}</li>)}</ul>
         </>}
       </section>
-      <section><h2>{tx("ರಜೆ ಅಥವಾ ಪಾಳಿ ಬದಲಾವಣೆ","Leave or swap")}</h2><form onSubmit={e=>void leaveForm(e)}>
+      <section data-driver-tour="leave"><h2>{tx("ರಜೆ ಅಥವಾ ಪಾಳಿ ಬದಲಾವಣೆ","Leave or swap")}</h2><form onSubmit={e=>void leaveForm(e)}>
         <label>{tx("ದಿನಾಂಕ","Date")}<input name="day" type="date" required /></label>
         <label>{tx("ವಿನಂತಿ","Request")}<select name="kind"><option value="leave">{tx("ರಜೆ","Leave")}</option><option value="swap">{tx("ಬದಲಿ ಚಾಲಕರೊಂದಿಗೆ ಬದಲಾವಣೆ","Swap with backup driver")}</option></select></label>
         <button className="driver-action">{icon("➜")} {tx("ಕಚೇರಿಗೆ ಕಳುಹಿಸಿ","Send to office")}</button>
       </form></section>
     </>}
-    {view&&!locked&&<button type="button" className="driver-action" disabled={busy}
-      onClick={()=>{if(queueTag.current)setPending(queueTag.current,[]);void post({operation:"lock"}).then(refresh);}}>
+    {view&&!locked&&<button type="button" className="driver-action" data-driver-tour="lock" disabled={busy}
+      onClick={()=>{if(queueTag.current){setPending(queueTag.current,[]);keepTour(queueTag.current,null);}void post({operation:"lock"}).then(refresh);}}>
       {icon("▣")} {tx("ಫೋನ್ ಲಾಕ್ ಮಾಡಿ","Lock this phone")}
     </button>}
+    {tourShown&&<Walkthrough steps={tourSteps} save={closeTour} words={tourWords[english?"en":"kn"]}/>}
   </main>;
 }
