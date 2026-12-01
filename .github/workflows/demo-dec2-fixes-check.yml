@@ -1,0 +1,108 @@
+name: Demo Dec 2 fixes check (one-off)
+on:
+  push:
+    branches: [check/demo-dec2-fixes]
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: final-1366-runbook, width: 1366, warm: 'true', bundler: '' }
+          - { name: final-390-runbook, width: 390, warm: 'true', bundler: '' }
+          - { name: final-1366-demo-config, width: 1366, warm: 'false', server: demo }
+          - { name: final-390-demo-config, width: 390, warm: 'false', server: demo }
+    name: ${{ matrix.name }}
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: ci-db-only
+          POSTGRES_DB: nexus
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nexus"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://nexus_app:ci-app-only@127.0.0.1:5432/nexus
+      MIGRATION_DATABASE_URL: postgresql://postgres:ci-db-only@127.0.0.1:5432/nexus
+      WORKER_DATABASE_URL: postgresql://nexus_worker:ci-worker-only@127.0.0.1:5432/nexus
+      BETTER_AUTH_URL: http://127.0.0.1:3000
+      BETTER_AUTH_SECRET: ci-only-not-used-for-a-deployed-application
+      NEXUS_DEMO_SEED: '1'
+      NEXUS_TRANSPORT_DEMO_SEED: '1'
+      NEXUS_TRANSPORT_SIMULATION_ENABLED: 'true'
+      NEXUS_TRANSPORT_LOCAL_TEST: '1'
+      NEXUS_DEMO_PORT: '3000'
+      NEXUS_DEMO_WIDTH: ${{ matrix.width }}
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Create restricted runtime roles
+        run: |
+          node --input-type=module <<'JS'
+          import pg from "pg";
+          const client = new pg.Client({ connectionString: process.env.MIGRATION_DATABASE_URL });
+          await client.connect();
+          try {
+            await client.query("CREATE ROLE nexus_app LOGIN PASSWORD 'ci-app-only'");
+            await client.query("CREATE ROLE nexus_worker LOGIN PASSWORD 'ci-worker-only'");
+          } finally {
+            await client.end();
+          }
+          JS
+      - name: Fresh fictional demo database
+        run: npm run db:migrate && npm run db:migrate && npm run db:seed && npm run db:seed-demo && npx tsx lib/transport/seed-demo.ts
+      - run: npx playwright install --with-deps chromium
+      - name: Start dev server and worker exactly as the runbook says, then warm up
+        if: matrix.warm == 'true'
+        run: |
+          mkdir -p demo-results
+          nohup npm run dev -- ${{ matrix.bundler }} --hostname 127.0.0.1 --port 3000 > demo-results/dev-server.log 2>&1 &
+          nohup npm run worker > demo-results/worker.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:3000/api/health >/dev/null && break; sleep 2; done
+          npx tsx scripts/warm-demo.ts http://127.0.0.1:3000 | tee demo-results/warm-1.txt
+          npx tsx scripts/warm-demo.ts http://127.0.0.1:3000 | tee demo-results/warm-2.txt
+      - name: Full 19-step rehearsal (runbook server)
+        if: matrix.warm == 'true'
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: demo-results/browser.json
+        run: npx playwright test --config playwright.check.config.ts tests/demo/dec2.rehearsal.ts --reporter line,json --output demo-results/browser
+      - name: localhost sign-in and no dev badge
+        if: always() && matrix.warm == 'true'
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: demo-results/localhost.json
+        run: npx playwright test --config playwright.check.config.ts tests/demo/localhost-badge.check.ts --reporter line,json --output demo-results/localhost
+      - name: Full 19-step rehearsal (no warm-up, config-started server)
+        if: matrix.warm == 'false'
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: demo-results/browser.json
+        run: |
+          mkdir -p demo-results
+          nohup npm run worker > demo-results/worker.log 2>&1 &
+          npx playwright test --config playwright.demo.config.ts tests/demo/dec2.rehearsal.ts --reporter line,json --output demo-results/browser 2>&1 | tee demo-results/dev-server.log
+          exit ${PIPESTATUS[0]}
+      - name: Dev-server errors seen
+        if: always()
+        run: |
+          echo "Unexpected end of JSON input: $(grep -c 'Unexpected end of JSON input' demo-results/dev-server.log || true)"
+          echo "Server errors (⨯): $(grep -c '⨯' demo-results/dev-server.log || true)"
+          grep -n -A3 '⨯' demo-results/dev-server.log | head -60 || true
+          grep -n 'link clicks opened by address' demo-results/dev-server.log demo-results/*.json 2>/dev/null | head || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: demo-results
+          retention-days: 3
