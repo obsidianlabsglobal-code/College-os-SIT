@@ -8,3 +8,6 @@ test-results
 *.tsbuildinfo
 next-env.d.ts
 .vercel
+*.dump
+*.dump.partial
+*.dump.manifest.json
