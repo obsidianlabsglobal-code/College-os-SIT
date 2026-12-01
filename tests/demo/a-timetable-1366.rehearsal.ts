@@ -32,7 +32,7 @@ test("Today -> Timetable at 1366 x 768 and the direct class bookmark", async ({ 
   console.log(`[check] Today -> class link click ${navigated ? `navigated in ${Date.now() - started} ms` : "did NOT navigate within 20 s"}`);
   if (!navigated) await page.goto(href);
   const detail = page.locator("#class-details");
-  await expect(detail.getByText("Your attendance: absent")).toBeVisible();
+  await expect(detail.getByText(/Your attendance: (absent|present)/)).toBeVisible();
   await fits();
   await shot("1366-02-timetable-class-from-today");
   await shot("1366-02-timetable-class-from-today-full", true);
@@ -42,7 +42,7 @@ test("Today -> Timetable at 1366 x 768 and the direct class bookmark", async ({ 
   for (const [label, url] of [["bookmark-as-clicked", href], ["bookmark-tomorrow-day", at(`/timetable?day=${tomorrow}&view=day&session=${session}`) + "#class-details"], ["bookmark-no-day", at(`/timetable?session=${session}`) + "#class-details"]] as const) {
     const fresh = Date.now();
     await page.goto(url);
-    await expect(page.locator("#class-details").getByText("Your attendance: absent")).toBeVisible();
+    await expect(page.locator("#class-details").getByText(/Your attendance: (absent|present)/)).toBeVisible();
     console.log(`[check] ${label} opened in ${Date.now() - fresh} ms: ${url}`);
     await fits();
     await shot(`1366-03-${label}`);

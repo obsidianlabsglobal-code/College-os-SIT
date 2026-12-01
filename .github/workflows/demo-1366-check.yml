@@ -62,7 +62,12 @@ jobs:
         run: |
           mkdir -p demo-results
           npm run worker > demo-results/worker.log 2>&1 &
-          npx playwright test --config playwright.demo.config.ts --reporter line,json --output demo-results/browser
+          npx playwright test --config playwright.demo.config.ts tests/demo/dec2.rehearsal.ts --reporter line,json --output demo-results/browser
+      - name: Today -> Timetable and class bookmark at 1366 x 768 (after the rehearsal)
+        if: always()
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: demo-results/timetable.json
+        run: npx playwright test --config playwright.demo.config.ts tests/demo/a-timetable-1366.rehearsal.ts --reporter line,json --output demo-results/timetable
       - if: always()
         uses: actions/upload-artifact@v4
         with:
