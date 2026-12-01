@@ -32,11 +32,11 @@ export function mailStatus(env: Env = process.env): ChannelStatus {
     : { state: "not_configured", provider: "console", detail: "Not configured: the development mailbox works only on a local or fictional pilot database." };
   if (provider === "resend") {
     const from = sender(env);
-    if (!env.RESEND_API_KEY?.trim()) return { state: "not_configured", provider: "resend", detail: "Not configured: RESEND_API_KEY is missing." };
-    if (!from) return { state: "not_configured", provider: "resend", detail: "Not configured: NEXUS_MAIL_FROM is missing or is not an email address." };
+    if (!env.RESEND_API_KEY?.trim()) return { state: "not_configured", provider: "resend", detail: "Not configured: the Resend key is missing." };
+    if (!from) return { state: "not_configured", provider: "resend", detail: "Not configured: the sending address is missing or is not an email address." };
     return { state: "live", provider: "resend", detail: `Sent through Resend from ${from.split("@")[1]}.` };
   }
-  return { state: "not_configured", provider: null, detail: "Not configured: NEXUS_MAIL_PROVIDER names a provider NEXUS does not support." };
+  return { state: "not_configured", provider: null, detail: "Not configured: the server names an email provider NEXUS does not support." };
 }
 
 /** The console adapter is allowed only against a local database or the fictional pilot; Resend only with its settings. */

@@ -30,13 +30,13 @@ export function smsStatus(env: Env = process.env): ChannelStatus {
     : { state: "not_configured", provider: "console", detail: "Not configured: the development text store works only on a local or fictional pilot database." };
   if (provider === "twilio") {
     if (!accountSid.test(env.TWILIO_ACCOUNT_SID?.trim() ?? "") || !env.TWILIO_AUTH_TOKEN?.trim())
-      return { state: "not_configured", provider: "twilio", detail: "Not configured: TWILIO_ACCOUNT_SID or TWILIO_AUTH_TOKEN is missing or malformed." };
+      return { state: "not_configured", provider: "twilio", detail: "Not configured: the Twilio account or key is missing or malformed." };
     const service = env.TWILIO_MESSAGING_SERVICE_SID?.trim(), from = env.TWILIO_FROM?.trim();
     if (service ? !serviceSid.test(service) : !e164(from))
-      return { state: "not_configured", provider: "twilio", detail: "Not configured: set TWILIO_FROM to a +country number or TWILIO_MESSAGING_SERVICE_SID." };
+      return { state: "not_configured", provider: "twilio", detail: "Not configured: the sending number (+ and country code) or messaging service is missing." };
     return { state: "live", provider: "twilio", detail: "Sent through Twilio." };
   }
-  return { state: "not_configured", provider: null, detail: "Not configured: NEXUS_SMS_PROVIDER names a provider NEXUS does not support." };
+  return { state: "not_configured", provider: null, detail: "Not configured: the server names a text provider NEXUS does not support." };
 }
 
 export async function sendSms(sms: Sms, options: SmsOptions = {}): Promise<SmsResult> {

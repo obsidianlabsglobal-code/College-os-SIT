@@ -45,7 +45,7 @@ test("email provider is chosen only from the environment and its status never sh
   assert.equal(mailStatus({ ...resendEnv, NEXUS_MAIL_FROM: "not an address" }).state, "not_configured");
   assert.equal(mailStatus({ ...resendEnv, NEXUS_MAIL_FROM: "alerts@college.example" }).state, "live");
   assert.deepEqual(mailStatus({ DATABASE_URL: local, NEXUS_MAIL_PROVIDER: "sendgrid" }), { state: "not_configured", provider: null,
-    detail: "Not configured: NEXUS_MAIL_PROVIDER names a provider NEXUS does not support." });
+    detail: "Not configured: the server names an email provider NEXUS does not support." });
   const live = mailStatus(resendEnv);
   assert.deepEqual(live, { state: "live", provider: "resend", detail: "Sent through Resend from college.example." });
   assert.ok(!JSON.stringify(live).includes(resendEnv.RESEND_API_KEY));
