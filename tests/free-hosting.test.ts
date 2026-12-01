@@ -181,7 +181,10 @@ test("Neon: the app must use the pooled host and migrations, backups and restore
   const secretUrl = (target: string) => target.replace("@", ":fixture@") + "?sslmode=verify-full";
   assert.equal(databaseConnection("runtime", { DATABASE_URL: secretUrl(pooled), NEXUS_RUNTIME_TARGET: pooled }), secretUrl(pooled));
   const directApp = pooled.replace("-pooler", "");
-  assert.throws(() => databaseConnection("runtime", { DATABASE_URL: secretUrl(directApp), NEXUS_RUNTIME_TARGET: directApp }), /pooled host/);
+  assert.throws(() => databaseConnection("runtime", { DATABASE_URL: secretUrl(directApp), NEXUS_RUNTIME_TARGET: directApp, VERCEL: "1" }), /pooled host/);
+  assert.throws(() => databaseConnection("runtime", { DATABASE_URL: secretUrl(directApp), NEXUS_RUNTIME_TARGET: directApp, NEXUS_DB_SERVERLESS: "true" }), /pooled host/);
+  // A long-running server (the Render pilot, tests/render-pilot.test.ts) may connect directly.
+  assert.equal(databaseConnection("runtime", { DATABASE_URL: secretUrl(directApp), NEXUS_RUNTIME_TARGET: directApp }), secretUrl(directApp));
   assert.equal(databaseConnection("migration", { MIGRATION_DATABASE_URL: secretUrl(direct), NEXUS_MIGRATION_TARGET: direct }), secretUrl(direct));
   const pooledOwner = direct.replace("123456.", "123456-pooler.");
   assert.throws(() => databaseConnection("migration", { MIGRATION_DATABASE_URL: secretUrl(pooledOwner), NEXUS_MIGRATION_TARGET: pooledOwner }), /direct host/);
