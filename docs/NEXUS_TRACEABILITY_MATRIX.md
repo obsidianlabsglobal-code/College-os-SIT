@@ -11,9 +11,9 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | Class | Count |
 | --- | --- |
 | Functionally tested (local) | 426 |
-| Tested claim without linked evidence | 3 |
+| Tested claim without linked evidence | 4 |
 | Implemented but unverified | 0 |
-| Partially implemented | 43 |
+| Partially implemented | 42 |
 | Blocked by an actual dependency | 13 |
 | Missing | 0 |
 | Hosted and verified | 0 |
@@ -30,7 +30,7 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | Student Life · campus and growth | 17 | 0 | 0 | 0 | 0 | 0 |
 | Faculty Intelligence OS | 26 | 2 | 0 | 2 | 0 | 0 |
 | Department OS | 27 | 0 | 0 | 0 | 0 | 0 |
-| Institutional Leadership OS | 19 | 0 | 0 | 1 | 0 | 0 |
+| Institutional Leadership OS | 19 | 1 | 0 | 0 | 0 | 0 |
 | Guardian experience | 0 | 0 | 0 | 0 | 12 | 0 |
 | Administration and specialist staff | 31 | 0 | 0 | 4 | 0 | 0 |
 | CLUBVERSE · organizations and governance | 51 | 0 | 0 | 0 | 0 | 0 |
@@ -200,7 +200,7 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | LE-015 | Campus operations | Tested | Functionally tested (local) | `tests/growth-operations.e2e.ts`, `tests/growth-operations.test.ts` | lib/reporting.ts campusOperations, app/leadership/boards.tsx; tests/growth-operations.test.ts, tests/growth-operations.e2e.ts |
 | LE-016 | Transport oversight | Tested | Functionally tested (local) | `tests/transport-design-v2.e2e.ts`, `tests/transport-rider-oversight.test.ts` | lib/transport/command-centre.ts, app/transport/command-centre.tsx. A current principal sees mode-separated aggregate service health (active, delayed, paused, signal freshness, punctuality, measured ETA error) with no named buses; office sees named buses; student, forged role and other college get nothing. Tested: tests/transport-rider-oversight.test.ts, tests/transport-design-v2.e2e.ts (principal at 390 and 1366, transport fixture phase). |
 | LE-017 | Accreditation evidence | Tested | Functionally tested (local) | `tests/accreditation-criteria.e2e.ts`, `tests/accreditation-criteria.test.ts`, `tests/accreditation.e2e.ts`, `tests/accreditation.test.ts` | db/114, db/195 (criteria catalogue: framework, code, title, description, institution- or department-level; the office proposes, the principal approves, returns or retires; evidence cites an approved, current criterion; earlier free-text items stay flagged until the office files them), lib/accreditation.ts, app/accreditation, app/actions/oversight.ts; tests/accreditation.test.ts, tests/accreditation-criteria.test.ts, tests/accreditation.e2e.ts, tests/accreditation-criteria.e2e.ts |
-| LE-018 | Decision simulation | Tested (attendance-minimum, extra-support cut-off and room or time change scenarios, each with stated assumptions; fees are not modelled because there is no approved fee source) | Partially implemented | `tests/attendance-reporting.e2e.ts`, `tests/attendance-reporting.test.ts`, `tests/meetings-portfolio.e2e.ts`, `tests/meetings-portfolio.test.ts`, `tests/timetable-scenario.e2e.ts`, `tests/timetable-scenario.test.ts` | lib/department.ts thresholdScenario, supportCutoffScenario, lib/timetable-scenario.ts, app/decisions; tests/meetings-portfolio.test.ts, tests/meetings-portfolio.e2e.ts, tests/attendance-reporting.test.ts, tests/attendance-reporting.e2e.ts, tests/timetable-scenario.test.ts, tests/timetable-scenario.e2e.ts |
+| LE-018 | Decision simulation | Tested | Tested claim without linked evidence | `tests/attendance-reporting.e2e.ts`, `tests/attendance-reporting.test.ts`, `tests/fee-scenario.e2e.ts` (not passing), `tests/fee-scenario.test.ts` (not passing), `tests/meetings-portfolio.e2e.ts`, `tests/meetings-portfolio.test.ts`, `tests/timetable-scenario.e2e.ts`, `tests/timetable-scenario.test.ts` | lib/department.ts thresholdScenario, supportCutoffScenario, lib/timetable-scenario.ts, lib/fee-scenario.ts, app/decisions: attendance-minimum, extra-support cut-off, room or time change and fee change scenarios, each with stated assumptions, principal-only and read-only. The fee scenario (new amount, new due date and/or late-fee waiver for one fee code) compares billed, still owed, students owing, collection expected by a date, students late and late fees, totals only, from NEXUS's own approved fee records and matched payments (AD-013); fee figures are only as real as those records, which are fictional and not reconciled with the college's accounts until SIT's fee data is approved, and the page says so; tests/meetings-portfolio.test.ts, tests/meetings-portfolio.e2e.ts, tests/attendance-reporting.test.ts, tests/attendance-reporting.e2e.ts, tests/timetable-scenario.test.ts, tests/timetable-scenario.e2e.ts, tests/fee-scenario.test.ts, tests/fee-scenario.e2e.ts |
 | LE-019 | Executive reports | Tested | Functionally tested (local) | `tests/course-delivery.e2e.ts`, `tests/course-delivery.test.ts`, `tests/work-closing.e2e.ts`, `tests/work-closing.test.ts` | lib/exports.ts executiveReport, app/records/export; tests/course-delivery.test.ts, tests/course-delivery.e2e.ts, tests/work-closing.test.ts, tests/work-closing.e2e.ts |
 | LE-020 | Leadership AURA | Tested | Functionally tested (local) | `tests/aura-agents-leadership.test.ts`, `tests/leadership-aura.test.ts` | lib/aura/agents/leadership.ts (AGEX-001 to AGEX-007: deterministic briefing, option ranking, room scenario, evidence, unresolved issues, institutional calls, follow-up draft saved only on confirmation), lib/aura/catalog/runtime.ts, lib/aura/catalog/catalog-b.ts; tests/leadership-aura.test.ts, tests/aura-agents-leadership.test.ts |
 | GU-001 | Guardian identity | Blocked | Blocked by an actual dependency | — | F; relationship and access policy pending |
