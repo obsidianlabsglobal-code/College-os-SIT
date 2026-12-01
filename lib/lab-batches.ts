@@ -2,6 +2,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // SA-009: the office splits a section into numbered lab batches and places each student in at most one batch.
 // A class drafted for a batch is shown to, and marked for, that batch's students only.
@@ -82,7 +83,7 @@ export async function sectionBatches(scope: Scope): Promise<SectionBatches[]> {
       coalesce((SELECT json_agg(json_build_object('id',b.id,'number',b.number,'name',b.name) ORDER BY b.number) FROM lab_batch b
         WHERE (b.institution_id,b.section_id)=(sec.institution_id,sec.id)),'[]') AS batches,
       coalesce((SELECT json_agg(json_build_object('id',x.id,'name',x.name,'batch_id',x.batch_id) ORDER BY x.name,x.id) FROM (
-        SELECT DISTINCT u.id,u.name,bm.batch_id FROM roster r JOIN membership m USING (institution_id,account_id,role)
+        SELECT DISTINCT u.id,${studentName("r.institution_id", "u.id")} AS name,bm.batch_id FROM roster r JOIN membership m USING (institution_id,account_id,role)
         JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id) JOIN "user" u ON u.id=r.account_id
         LEFT JOIN lab_batch_member bm ON (bm.institution_id,bm.section_id,bm.student_id)=(o.institution_id,o.section_id,u.id)
         WHERE r.institution_id=sec.institution_id AND o.section_id=sec.id AND r.role='student' AND r.ended_at IS NULL AND m.ended_at IS NULL) x),'[]') AS students

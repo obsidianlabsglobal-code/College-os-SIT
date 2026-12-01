@@ -3,6 +3,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // FC-017 / FC-018: project teams inside one offering. Its current teachers form teams from the active roster
 // (one team per student per offering), set milestones and review evidence; team members submit evidence.
@@ -118,10 +119,10 @@ export function reviewEvidence(scope: Scope, raw: unknown) {
 /** Enrolled students in this offering who are not yet on a team, for its current teachers only. */
 export async function unteamedStudents(scope: Scope, offering: string) {
   if (scope.role !== "faculty") return [];
-  return (await db.query<{ id: string; name: string }>(`SELECT u.id,u.name FROM roster r JOIN "user" u ON u.id=r.account_id
+  return (await db.query<{ id: string; name: string }>(`SELECT u.id,${studentName("$1", "u.id")} AS name FROM roster r JOIN "user" u ON u.id=r.account_id
     WHERE r.institution_id=$1 AND r.offering_id=$2 AND r.role='student' AND r.ended_at IS NULL
       AND EXISTS (SELECT 1 FROM roster f JOIN membership m ON m.institution_id=f.institution_id AND m.account_id=f.account_id AND m.role='faculty' AND m.ended_at IS NULL
         WHERE f.institution_id=$1 AND f.offering_id=$2 AND f.account_id=$3 AND f.role='faculty' AND f.ended_at IS NULL)
       AND NOT EXISTS (SELECT 1 FROM team_member tm WHERE (tm.institution_id,tm.offering_id,tm.student_id)=(r.institution_id,r.offering_id,r.account_id))
-    ORDER BY u.name`, [scope.institution, offering, scope.account])).rows;
+    ORDER BY name`, [scope.institution, offering, scope.account])).rows;
 }
