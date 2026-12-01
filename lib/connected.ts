@@ -66,8 +66,8 @@ const inBuilding = `EXISTS (SELECT 1 FROM campus_resource br WHERE br.institutio
       AND (b.requester_id=$2 OR b.supervisor_id=$2) AND b.slot && tstzrange(clock_timestamp()-interval '1 day',clock_timestamp()+interval '14 days'))))`;
 
 export async function notices(current: Scope, filter: "all" | "published" | "draft", limit?: number) {
-  return (await db.query<{ id: string; title: string; body: string; author: string; audience: string; published_at: Date | null; kind: string; expires_on: string | null }>(
-    `SELECT n.id,n.title,n.body,u.name AS author,n.published_at,n.kind,to_char(n.expires_on,'YYYY-MM-DD') AS expires_on,
+  return (await db.query<{ id: string; title: string; body: string; author: string; audience: string; published_at: Date | null; kind: string; expires_on: string | null; for_guardians: boolean }>(
+    `SELECT n.id,n.title,n.body,u.name AS author,n.published_at,n.kind,to_char(n.expires_on,'YYYY-MM-DD') AS expires_on,n.for_guardians,
       COALESCE(d.name,c.name || ' · ' || s.name,n.building,'Institution') AS audience
       FROM notice n JOIN "user" u ON u.id=n.author_id
       LEFT JOIN department d ON (d.institution_id,d.id)=(n.institution_id,n.department_id)
@@ -97,9 +97,11 @@ export async function notices(current: Scope, filter: "all" | "published" | "dra
 }
 
 export function draftNotice(current: Scope, title: string, body: string, target?: string,
-  extra: { kind?: "general" | "operational"; expires?: string; building?: string } = {}) {
+  extra: { kind?: "general" | "operational"; expires?: string; building?: string; forGuardians?: boolean } = {}) {
   return transaction(async client => {
     await lockNoticeScope(client,current,target);
+    // GU-007: only a whole-college office notice can also be shared with guardians (docs/GUARDIAN_POLICY_PROPOSAL.md).
+    if (extra.forGuardians && (current.role !== "admin" || extra.building)) throw new WorkflowError("Only a notice from the office to the whole college can be shared with guardians.");
     if (extra.building) {
       if (current.role !== "admin" || extra.kind !== "operational") throw new WorkflowError("Only maintenance or closure notices from the office can go to one building.");
       if (!(await client.query("SELECT 1 FROM campus_resource WHERE institution_id=$1 AND kind='room' AND location=$2", [current.institution,extra.building])).rowCount)
@@ -108,8 +110,8 @@ export function draftNotice(current: Scope, title: string, body: string, target?
     if (extra.expires && !(await client.query("SELECT 1 FROM institution WHERE id=$1 AND $2::date >= (clock_timestamp() AT TIME ZONE timezone)::date",
       [current.institution,extra.expires])).rowCount) throw new WorkflowError("Choose an end date from today onwards.");
     const { rows: [notice] } = await client.query<{ id: string }>(
-      "INSERT INTO notice (institution_id,author_id,author_role,department_id,offering_id,title,body,kind,expires_on,building) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::date,$10) RETURNING id",
-      [current.institution,current.account,current.role,current.role === "hod" ? target : null,current.role === "faculty" ? target : null,title,body,extra.kind ?? "general",extra.expires ?? null,extra.building ?? null],
+      "INSERT INTO notice (institution_id,author_id,author_role,department_id,offering_id,title,body,kind,expires_on,building,for_guardians) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::date,$10,$11) RETURNING id",
+      [current.institution,current.account,current.role,current.role === "hod" ? target : null,current.role === "faculty" ? target : null,title,body,extra.kind ?? "general",extra.expires ?? null,extra.building ?? null,extra.forGuardians === true],
     );
     await audit(client,current,notice.id,"notice.drafted");
     return notice.id;
@@ -146,8 +148,9 @@ const myDesk = (desk: string) => `EXISTS (SELECT 1 FROM service_desk_member md W
 export async function requests(current: Scope, view: QueueView = "all") {
   if (current.role !== "admin" && current.role !== "student") return [];
   return (await db.query<{ id: string; student: string; description: string; status: string; outcome: string | null; handler: string | null;
-    assigned_to: string | null; assignee: string | null; created_at: Date; category: RequestCategory; desk: Desk; my_desk: boolean; can_act: boolean }>(
+    assigned_to: string | null; assignee: string | null; created_at: Date; category: RequestCategory; desk: Desk; my_desk: boolean; can_act: boolean; by_guardian: boolean }>(
     `SELECT r.id,s.name AS student,r.description,r.status,r.outcome,h.name AS handler,r.assigned_to,a.name AS assignee,r.created_at,r.category,r.desk,
+       r.guardian_link_id IS NOT NULL AS by_guardian,
        ($3='admin' AND ${myDesk("r.desk")}) AS my_desk,($3='admin' AND ${deskStaff("r.desk", "$2")}) AS can_act
      FROM service_request r JOIN "user" s ON s.id=r.student_id LEFT JOIN "user" h ON h.id=r.handled_by LEFT JOIN "user" a ON a.id=r.assigned_to
      WHERE r.institution_id=$1 AND ($3='admin' OR r.student_id=$2)

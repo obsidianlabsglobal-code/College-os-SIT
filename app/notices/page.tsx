@@ -26,7 +26,7 @@ export default async function Notices({ searchParams }: { searchParams: Promise<
       <section className="panel stack" aria-label="Notice list">
         {!records.length && <p>No notices match this view.</p>}
         {records.map(record => <article className="stack" id={`notice-${record.id}`} key={record.id}>
-          <div><h2>{record.title}</h2>{record.kind === "operational" && <span className="tag">Maintenance or closure</span>}<p className="meta">{record.expires_on ? `Until ${record.expires_on} · ` : ""}{record.author} · {record.audience} · {record.published_at
+          <div><h2>{record.title}</h2>{record.kind === "operational" && <span className="tag">Maintenance or closure</span>}{record.for_guardians && <span className="tag">Also shared with guardians</span>}<p className="meta">{record.expires_on ? `Until ${record.expires_on} · ` : ""}{record.author} · {record.audience} · {record.published_at
             ? new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(record.published_at) : "Draft"}</p></div>
           <p className="prose-text">{record.body}</p>
           {!record.published_at && <ActionForm action={connected} context={current} label="Publish notice" operation="publish-notice" secondary>
@@ -47,6 +47,8 @@ export default async function Notices({ searchParams }: { searchParams: Promise<
           <label>Notice<textarea name="body" required maxLength={8000} /></label>
           <label>Kind<select name="kind"><option value="general">General</option><option value="operational">Maintenance or closure</option></select></label>
           <label>Show until (optional)<input type="date" name="expires" /></label>
+          {current.role === "admin" && <><label><input type="checkbox" name="for-guardians" /> Also share with guardians</label>
+            <p className="meta">Only for a notice to the whole college. Guardians see it only while guardian access is switched on and a student allows notices.</p></>}
         </ActionForm>
       </section>}
     </div>

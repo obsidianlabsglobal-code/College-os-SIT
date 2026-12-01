@@ -31,8 +31,9 @@ export const roleLabels = {
   driver: "Driver",
 } satisfies Record<Scope["role"], string>;
 
-type Destination = "/aura/agents" | "/learning" | "/search" | "/approvals/students" | "/transport" | "/outcomes" | "/facilities" | "/careers" | "/sports" | "/settings" | "/support" | "/meetings" | "/decisions" | "/certificates" | "/groups" | "/profile" | "/work" | "/growth" | "/policies" | "/questions" | "/exams" | "/improvement" | "/accreditation" | "/partnerships" | "/cases" | "/mentoring" | "/calendar" | "/catalog" | "/history" | "/audit" | "/automation" | "/fees" | "/letters" | "/opportunities" | "/" | "/grading" | "/notices" | "/requests" | "/admin" | "/clubverse" | "/aura" | "/timetable" | "/scholarships" | "/procurement" | "/finance" | "/indicators" | "/sustainability" | "/budgets" | "/volunteering" | "/help";
+type Destination = "/guardians" | "/aura/agents" | "/learning" | "/search" | "/approvals/students" | "/transport" | "/outcomes" | "/facilities" | "/careers" | "/sports" | "/settings" | "/support" | "/meetings" | "/decisions" | "/certificates" | "/groups" | "/profile" | "/work" | "/growth" | "/policies" | "/questions" | "/exams" | "/improvement" | "/accreditation" | "/partnerships" | "/cases" | "/mentoring" | "/calendar" | "/catalog" | "/history" | "/audit" | "/automation" | "/fees" | "/letters" | "/opportunities" | "/" | "/grading" | "/notices" | "/requests" | "/admin" | "/clubverse" | "/aura" | "/timetable" | "/scholarships" | "/procurement" | "/finance" | "/indicators" | "/sustainability" | "/budgets" | "/volunteering" | "/help";
 const labels: Record<Destination, string> = {
+  "/guardians": "Guardian access",
   "/fees": "Fees & dues", "/finance": "Finance",
   "/opportunities": "Opportunities",
   "/": "Today",
@@ -85,6 +86,7 @@ const labels: Record<Destination, string> = {
 };
 
 const icons: Record<Destination, ComponentProps<typeof Icon>["name"]> = {
+  "/guardians": "people",
   "/fees": "service", "/finance": "service",
   "/opportunities": "service",
   "/": "home", "/timetable": "calendar", "/grading": "check", "/notices": "notice", "/clubverse": "people",
@@ -120,6 +122,8 @@ export async function Chrome({ user, current, section = "/", children, skipConse
   if (current?.role === "student" || current?.role === "faculty") destinations.push("/calendar");
   if (current) destinations.push("/catalog");
   if (current && ["student", "faculty", "admin"].includes(current.role)) destinations.push("/mentoring");
+  // GU-001 to GU-011: the office's switch and checks, a student's guardian links and grants, a teacher's guardian messages.
+  if (current && ["student", "faculty", "hod", "admin"].includes(current.role)) destinations.push("/guardians");
   if (current) destinations.push("/cases", "/exams");
   if (current && current.role !== "student") destinations.push("/improvement");
   if (current && ["hod", "admin", "principal"].includes(current.role)) destinations.push("/accreditation");
