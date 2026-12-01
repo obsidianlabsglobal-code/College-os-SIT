@@ -31,14 +31,28 @@ export function MyConcepts({ rows, timezone }: { rows: ConceptEvidence[]; timezo
   </section>;
 }
 
+const conceptStateLabel = { proposed: "Awaiting approval", approved: "Approved", returned: "Returned", retired: "Retired" } as const;
+
 export function StaffConcepts({ current, concepts, outcomes, questions }: { current: Scope; concepts: Concept[]; outcomes: CourseOutcome[]; questions: TaggableQuestion[] }) {
   const approved = outcomes.filter(o => o.state === "approved");
   const teacher = current.role === "faculty";
   return <section className="panel stack" aria-labelledby="concept-list-title">
     <h2 id="concept-list-title">Concepts</h2>
     <p className="meta">Concepts sit under an approved course outcome. Tag practice-quiz questions with them so each student sees their own practice evidence per concept. It is never a grade and never counts towards attainment.</p>
-    {concepts.length ? <ul className="items">{concepts.map(k => <li key={k.id} className="row spread"><span><strong>{k.course} · {k.code} · {k.name}</strong>
-      {k.description ? ` · ${k.description}` : ""}</span><span className="meta">{k.questions} tagged question{k.questions === 1 ? "" : "s"}</span></li>)}</ul> : <p>No concepts yet.</p>}
+    <p className="meta">The department head approves each concept before it can be used in graded questions and assessments. A retired concept stays on questions that already use it but cannot be chosen again.</p>
+    {concepts.length ? <ul className="items">{concepts.map(k => <li key={k.id}><article aria-label={`Concept ${k.name}`} className="stack">
+      <div className="row spread"><span><strong>{k.course} · {k.code} · {k.name}</strong>{k.description ? ` · ${k.description}` : ""}</span>
+        <span className={k.state === "proposed" ? "tag tag-attention" : "tag"}>{conceptStateLabel[k.state]}</span></div>
+      <span className="meta">{k.questions} tagged practice question{k.questions === 1 ? "" : "s"}{k.reason ? ` · ${k.reason}` : ""}{k.retire_reason ? ` · Retired: ${k.retire_reason}` : ""}</span>
+      {k.can_decide && k.state === "proposed" && <ActionForm action={outcomesAction} context={current} operation="concept-decide" label="Record concept decision">
+        <input type="hidden" name="concept" value={k.id} />
+        <label>Decision<select name="decision" defaultValue="approved"><option value="approved">Approve</option><option value="returned">Return</option></select></label>
+        <label>Reason<input name="reason" required maxLength={500} /></label></ActionForm>}
+      {k.can_decide && k.state === "approved" && <details><summary className="touch">Retire this concept</summary>
+        <ActionForm action={outcomesAction} context={current} operation="concept-decide" label="Retire concept">
+          <input type="hidden" name="concept" value={k.id} /><input type="hidden" name="decision" value="retired" />
+          <label>Reason<input name="reason" required maxLength={500} /></label></ActionForm></details>}
+    </article></li>)}</ul> : <p>No concepts yet.</p>}
     {teacher && approved.length > 0 && <details><summary className="touch">Add a concept</summary>
       <ActionForm action={outcomesAction} context={current} operation="concept-add" label="Add concept">
         <label>Course outcome<select name="outcome" required defaultValue=""><option value="" disabled>Choose</option>
@@ -49,7 +63,7 @@ export function StaffConcepts({ current, concepts, outcomes, questions }: { curr
     {teacher && questions.length > 0 && <section className="stack" aria-labelledby="tag-questions-title">
       <h3 id="tag-questions-title">Tag practice questions</h3>
       <ul className="items">{questions.map(q => {
-        const options = concepts.filter(k => k.course_id === q.course_id);
+        const options = concepts.filter(k => k.course_id === q.course_id && (k.state === "proposed" || k.state === "approved" || q.concepts.includes(k.id)));
         return <li key={`${q.quiz_id}:${q.position}`}><article aria-label={`${q.quiz} question ${q.position}`} className="stack">
           <strong>{q.quiz} · question {q.position}</strong>
           <span className="meta">{q.offering} · {q.prompt.length > 140 ? `${q.prompt.slice(0, 140)}…` : q.prompt}</span>

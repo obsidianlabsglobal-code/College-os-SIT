@@ -48,6 +48,33 @@ export function addConcept(scope: Scope, raw: unknown) {
   });
 }
 
+const decideInput = z.object({ concept: z.uuid(), decision: z.enum(["approved", "returned", "retired"]), reason: z.string().trim().min(1).max(500) });
+/**
+ * FC-008: the head of the course's department approves or returns a proposed concept with a reason, as for course outcomes (DH-013),
+ * or retires an approved one. Only approved concepts can be used in graded question versions and composed drafts.
+ */
+export function decideConcept(scope: Scope, raw: unknown) {
+  const input = decideInput.parse(raw);
+  return transaction(async client => {
+    if (!(await holds(client, scope, "hod"))) throw unavailable();
+    const { rows: [k] } = await client.query<{ state: ConceptState; heads: boolean; outcome: string }>(`SELECT k.state,co.state AS outcome,${headsCourse("co.course_id")} AS heads
+      FROM course_concept k JOIN course_outcome co ON (co.institution_id,co.id)=(k.institution_id,k.course_outcome_id)
+      WHERE k.institution_id=$1 AND k.id=$3 FOR UPDATE OF k`, [scope.institution, scope.account, input.concept]);
+    if (!k?.heads) throw unavailable();
+    if (input.decision === "retired") {
+      if (k.state !== "approved") throw new WorkflowError("Only an approved concept can be retired.");
+      await client.query("UPDATE course_concept SET state='retired',retired_by=$3,retired_at=clock_timestamp(),retire_reason=$4 WHERE institution_id=$1 AND id=$2",
+        [scope.institution, input.concept, scope.account, input.reason]);
+    } else {
+      if (k.state !== "proposed") throw new WorkflowError("This concept is already decided.");
+      if (input.decision === "approved" && k.outcome !== "approved") throw new WorkflowError("Its course outcome is no longer approved.");
+      await client.query("UPDATE course_concept SET state=$3,decided_by=$4,decided_at=clock_timestamp(),reason=$5 WHERE institution_id=$1 AND id=$2",
+        [scope.institution, input.concept, input.decision, scope.account, input.reason]);
+    }
+    await audit(client, scope, input.concept, `concept.${input.decision}`);
+  });
+}
+
 const tagInput = z.object({ quiz: z.uuid(), position: z.coerce.number().int().min(1).max(30), concept: z.uuid(), tagged: z.boolean() });
 /** A current teacher of the quiz's course offering tags (or untags) one of its questions with a concept of that course. */
 export function tagPracticeQuestion(scope: Scope, raw: unknown) {
@@ -58,9 +85,9 @@ export function tagPracticeQuestion(scope: Scope, raw: unknown) {
       JOIN practice_quiz q ON (q.institution_id,q.id)=(p.institution_id,p.quiz_id)
       JOIN offering o ON (o.institution_id,o.id)=(q.institution_id,q.offering_id)
       JOIN roster r ON (r.institution_id,r.offering_id)=(o.institution_id,o.id) AND r.account_id=$2 AND r.role='faculty' AND r.ended_at IS NULL
-      JOIN course_concept k ON k.institution_id=p.institution_id AND k.id=$5
+      JOIN course_concept k ON k.institution_id=p.institution_id AND k.id=$5 AND ($6 OR k.state IN ('proposed','approved'))
       JOIN course_outcome co ON (co.institution_id,co.id)=(k.institution_id,k.course_outcome_id) AND co.course_id=o.course_id AND co.state='approved'
-      WHERE p.institution_id=$1 AND p.quiz_id=$3 AND p.position=$4 FOR SHARE OF r`, [scope.institution, scope.account, input.quiz, input.position, input.concept]);
+      WHERE p.institution_id=$1 AND p.quiz_id=$3 AND p.position=$4 FOR SHARE OF r`, [scope.institution, scope.account, input.quiz, input.position, input.concept, !input.tagged]);
     if (!rowCount) throw new WorkflowError("Choose a concept of this course for a practice question you teach.");
     if (input.tagged) await client.query(`INSERT INTO practice_question_concept (institution_id,quiz_id,position,concept_id,tagged_by) VALUES ($1,$2,$3,$4,$5)
       ON CONFLICT DO NOTHING`, [scope.institution, input.quiz, input.position, input.concept, scope.account]);
@@ -70,11 +97,15 @@ export function tagPracticeQuestion(scope: Scope, raw: unknown) {
   });
 }
 
-export type Concept = { id: string; course_id: string; course: string; outcome_id: string; code: string; name: string; description: string | null; questions: number };
+export const conceptStates = ["proposed", "approved", "returned", "retired"] as const;
+export type ConceptState = (typeof conceptStates)[number];
+export type Concept = { id: string; course_id: string; course: string; department_id: string; outcome_id: string; code: string; name: string; description: string | null;
+  questions: number; state: ConceptState; reason: string | null; retire_reason: string | null; can_decide: boolean };
 /** Concepts of courses the reader teaches (faculty), heads (HOD), or all (principal). */
 export async function courseConcepts(scope: Scope) {
-  return (await db.query<Concept>(`SELECT k.id,co.course_id,c.name AS course,co.id AS outcome_id,co.code,k.name,k.description,
-      (SELECT count(*)::int FROM practice_question_concept t WHERE (t.institution_id,t.concept_id)=(k.institution_id,k.id)) AS questions
+  return (await db.query<Concept>(`SELECT k.id,co.course_id,c.name AS course,c.department_id,co.id AS outcome_id,co.code,k.name,k.description,k.state,k.reason,k.retire_reason,
+      (SELECT count(*)::int FROM practice_question_concept t WHERE (t.institution_id,t.concept_id)=(k.institution_id,k.id)) AS questions,
+      ($3='hod' AND ${headsCourse("co.course_id")}) AS can_decide
     FROM course_concept k JOIN course_outcome co ON (co.institution_id,co.id)=(k.institution_id,k.course_outcome_id) JOIN course c ON (c.institution_id,c.id)=(co.institution_id,co.course_id)
     WHERE k.institution_id=$1 AND EXISTS (SELECT 1 FROM membership me WHERE me.institution_id=$1 AND me.account_id=$2 AND me.role=$3 AND me.ended_at IS NULL)
       AND ($3='principal' OR ($3='faculty' AND ${teachesCourse("co.course_id")}) OR ($3='hod' AND ${headsCourse("co.course_id")}))

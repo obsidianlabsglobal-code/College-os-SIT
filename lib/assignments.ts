@@ -102,7 +102,7 @@ export async function offerings(scope: Scope, id?: string) {
 }
 
 export function createAssignment(scope: Scope, input: { offering: string; title: string; description: string; deadline: string; marks: number; rubric?: string; file: Upload | null;
-  outcomes?: string[] }) {
+  outcomes?: string[]; concepts?: { id: string; marks: number }[] }) {
   return transaction(async client => {
     await requireRoster(client, scope, input.offering, "faculty");
     const { rows: [created] } = await client.query<{ id: string }>(
@@ -118,6 +118,20 @@ export function createAssignment(scope: Scope, input: { offering: string; title:
       SELECT k.institution_id,$2,k.id,$4 FROM course_outcome k JOIN offering o ON o.institution_id=k.institution_id AND o.course_id=k.course_id
       WHERE k.institution_id=$1 AND o.id=$3 AND k.state='approved' AND k.id=ANY($5::uuid[])`,
     [scope.institution, created.id, input.offering, scope.account, input.outcomes]);
+    // FC-008: record the marks the draft gives every approved concept of the course, in the same transaction. The list must be the
+    // course's approved concepts as they stand now, so a concept approved or retired meanwhile stops the draft rather than skewing it.
+    if (input.concepts) {
+      const { rows } = await client.query<{ id: string }>(`SELECT k.id FROM course_concept k
+        JOIN course_outcome co ON (co.institution_id,co.id)=(k.institution_id,k.course_outcome_id) AND co.state='approved'
+        JOIN offering o ON o.institution_id=co.institution_id AND o.course_id=co.course_id
+        WHERE k.institution_id=$1 AND o.id=$2 AND k.state='approved' FOR SHARE OF k`, [scope.institution, input.offering]);
+      const live = new Set(rows.map(r => r.id));
+      if (live.size !== input.concepts.length || input.concepts.some(k => !live.has(k.id) || !Number.isInteger(k.marks) || k.marks < 0))
+        throw new WorkflowError("This course’s approved concepts changed while the draft was being built. Try again.");
+      if (live.size) await client.query(`INSERT INTO assessment_concept (institution_id,assignment_id,concept_id,marks,recorded_by)
+        SELECT $1,$2,x.id,x.marks,$3 FROM unnest($4::uuid[],$5::int[]) AS x(id,marks)`,
+      [scope.institution, created.id, scope.account, input.concepts.map(k => k.id), input.concepts.map(k => k.marks)]);
+    }
     await audit(client, scope, created.id, "assignment.created");
     return created.id;
   });

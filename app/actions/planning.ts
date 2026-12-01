@@ -73,7 +73,8 @@ export async function planningAction(_state: ActionState, form: FormData): Promi
       schemes: [...form.entries()].filter(([k, v]) => k.startsWith("scheme-threshold:") && String(v).trim()).map(([k, v]) => ({ scheme: k.slice(17), threshold: String(v) })) });
     else if (operation === "policy-decide") await decidePolicy(current, { policy: value("policy"), version: value("version"), decision: value("decision"), reason: value("reason") });
     else if (operation === "question-save") await saveQuestion(current, { question: value("question"), department: value("department"), topic: value("topic"),
-      visibility: value("visibility"), prompt: value("prompt"), marks: value("marks"), difficulty: value("difficulty"), outcomes: form.getAll("outcomes").map(String) });
+      visibility: value("visibility"), prompt: value("prompt"), marks: value("marks"), difficulty: value("difficulty"), outcomes: form.getAll("outcomes").map(String),
+      concepts: form.getAll("concepts").map(String) });
     else if (operation === "compose") destination = `/assignments/${await composeAssessment(current, { offering: value("offering"), title: value("title"),
       deadline: value("deadline"), questions: form.getAll("questions").map(String) })}?${workspaceQuery(current)}`;
     else if (operation === "dev-add") await addDevelopmentRecord(current, { department: value("department"), title: value("title"), completed: value("completed"),
