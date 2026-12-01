@@ -117,6 +117,11 @@ export async function transportAction(_prior:ActionState,form:FormData):Promise<
       await saveTransportPreferences(s,{arrivalReminders:form.get("arrivalReminders")==="on",phoneAlerts:form.get("phoneAlerts")==="on",locale:form.get("locale")});
       revalidatePath("/transport");return {message:"Transport preferences saved."};
     }
+    if (operation==="assign-driver"){
+      await changeTransportTrip(s,Object.fromEntries(form));
+      revalidatePath("/transport");
+      return {message:"Driver assigned."};
+    }
     if (operation==="create-trip" || operation==="start-trip" || operation==="complete-trip"){
       await changeTransportTrip(s,{...Object.fromEntries(form),driver:form.get("driver")||undefined});
       revalidatePath("/transport");

@@ -10,7 +10,7 @@ import { FleetImport } from "./fleet-import";
 import { maintenanceDesk } from "../../lib/transport/maintenance";
 import { officeAccidentResponses,riderReplacements } from "../../lib/transport/incident-responses";
 import { SosDesk,TransportOversight } from "./oversight";
-import { busSosDesk,availableRouteTeachers } from "../../lib/transport/sos";
+import { busSosDesk,availableRouteTeachers,routeTeacherAssignments } from "../../lib/transport/sos";
 import { transportOversight } from "../../lib/transport/oversight";
 import { backupView } from "../../lib/transport/rider-backup";
 import { officeBoardingDevices,officeBoardingLog,riderBoardingHistory } from "../../lib/transport/boarding";
@@ -68,8 +68,8 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
   const choice=catalog?.choice;
   const selected=catalog?.routes.find(r=>r.id===choice?.route_id);
   const stop=selected?.stops.find(t=>t.id===choice?.stop_id);
-  const [backup,oversight,sos,teachers,accidents,replacements,maintenance,geometries]=await Promise.all([timeline?backupView(s,timeline.trip):null,
-    transportOversight(s),busSosDesk(s),availableRouteTeachers(s),officeAccidentResponses(s),riderReplacements(s),maintenanceDesk(s),transportStoredGeometry(s,catalog?.routes.map(r=>r.id)??[])]);
+  const [backup,oversight,sos,teachers,routeTeachers,accidents,replacements,maintenance,geometries]=await Promise.all([timeline?backupView(s,timeline.trip):null,
+    transportOversight(s),busSosDesk(s),availableRouteTeachers(s),routeTeacherAssignments(s),officeAccidentResponses(s),riderReplacements(s),maintenanceDesk(s),transportStoredGeometry(s,catalog?.routes.map(r=>r.id)??[])]);
   const firstRun=!office && Boolean(catalog) && !stop;
   const noticeExpiries=notices.flatMap(n=>!n.expired&&n.expires_at?[n.expires_at.getTime()]:[]);
   return <Chrome user={user} current={s} section="/transport">
@@ -198,7 +198,7 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
     {office && feedback.length>0 && <section className="panel stack"><h2>Recent ETA feedback</h2><ul className="items">
       {feedback.map(f=><li key={f.id}>{f.route} · {f.day} · {f.accurate?"Reported accurate":"Reported inaccurate"}{f.comment?` · ${f.comment}`:""}</li>)}
     </ul></section>}
-    {catalog && office && <TransportOversight current={s} data={oversight} teachers={teachers} routes={catalog.routes} maintenance={maintenance} vehicles={catalog.vehicles} />}
+    {catalog && office && <TransportOversight current={s} data={oversight} teachers={teachers} assignments={routeTeachers} routes={catalog.routes} maintenance={maintenance} vehicles={catalog.vehicles} />}
     {office && <SosDesk alerts={sos}/>}
     {catalog && office && <OfficeOperations current={s} catalog={catalog} ops={ops} devices={devices} />}
     {catalog && catalog.routes.length===0 && <p className="panel">No routes are available yet.</p>}

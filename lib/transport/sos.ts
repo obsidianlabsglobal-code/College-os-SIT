@@ -74,6 +74,13 @@ export async function busSosDesk(s:Scope) {
       AND a.latest_signal_at>clock_timestamp()-interval '7 days'
     ORDER BY a.latest_signal_at DESC LIMIT 50`,[s.institution,s.account,s.role])).rows;
 }
+export async function routeTeacherAssignments(s:Scope){
+  if(s.role!=="transport")return [];
+  return (await db.query<{route_id:string;route:string;teacher:string}>(`SELECT r.id AS route_id,r.label AS route,u.name AS teacher
+    FROM transport_route_teacher t JOIN transport_route r ON (r.institution_id,r.id)=(t.institution_id,t.route_id)
+    JOIN "user" u ON u.id=t.faculty_id
+    WHERE t.institution_id=$1 AND r.active AND EXISTS (${transportMemberSql("$2","'transport'")}) ORDER BY r.label,r.id`,[s.institution,s.account])).rows;
+}
 export async function availableRouteTeachers(s:Scope){
   if(s.role!=="transport")return [];
   return (await db.query<{id:string;name:string}>(`SELECT DISTINCT u.id,u.name FROM membership m JOIN "user" u ON u.id=m.account_id

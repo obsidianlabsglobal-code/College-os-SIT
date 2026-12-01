@@ -12,6 +12,7 @@ const configuredLive=()=>process.env.NEXUS_TRANSPORT_LIVE_ENABLED==="true";
 const input=z.discriminatedUnion("operation",[
   z.object({operation:z.literal("create-trip"),schedule:z.uuid(),day:z.iso.date(),mode:z.enum(["simulated","live"]),driver:z.string().trim().min(1).max(100).optional()}),
   z.object({operation:z.enum(["start-trip","complete-trip","cancel-trip"]),trip:z.uuid()}),
+  z.object({operation:z.literal("assign-driver"),trip:z.uuid(),driver:z.string().trim().min(1).max(100)}),
 ]);
 export function changeTransportTrip(s:Scope,raw:unknown) {
   const i=input.parse(raw);
@@ -41,6 +42,16 @@ export function changeTransportTrip(s:Scope,raw:unknown) {
         service_on=(clock_timestamp() AT TIME ZONE 'Asia/Kolkata')::date AS same_day FROM transport_trip t
         WHERE t.institution_id=$1 AND t.id=$2 FOR UPDATE`,[tenant,i.trip]);
       if(!t) throw unavailable();
+      if(i.operation==="assign-driver"){
+        // AD-034: the office names or changes the operator of a dated trip until its driver begins the pre-trip check.
+        if(t.state!=="scheduled") throw new WorkflowError("Only a scheduled trip can change driver.");
+        if((await c.query("SELECT 1 FROM transport_driver_check WHERE institution_id=$1 AND trip_id=$2",[tenant,i.trip])).rowCount)
+          throw new WorkflowError("The assigned driver has started the pre-trip check. Record a driver swap instead.");
+        if(!(await c.query(`${transportMemberSql("$2","'driver'")} FOR SHARE`,[tenant,i.driver])).rowCount) throw unavailable();
+        if(t.driver_id===i.driver) return i.trip;
+        await c.query("UPDATE transport_trip SET driver_id=$3 WHERE institution_id=$1 AND id=$2",[tenant,i.trip,i.driver]);
+        await audit(c,s,i.trip,"transport.trip_driver_assigned");return i.trip;
+      }
       if(i.operation==="start-trip"){
         if(t.state!=="scheduled") throw new WorkflowError("This trip has already changed. Reload to check its state.");
         if(t.mode==="live" && (!configuredLive() || !t.same_day || !t.driver_id)) throw new WorkflowError("Live operation requires approval, a current driver and today's trip.");

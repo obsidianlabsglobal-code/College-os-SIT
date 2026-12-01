@@ -1,7 +1,7 @@
 import {RouteComparison} from "./route-comparison";
 import {transportLabel} from "../../lib/transport/display-labels";
 import type {Scope} from "../../lib/scope";
-import type {busSosDesk,availableRouteTeachers} from "../../lib/transport/sos";
+import type {busSosDesk,availableRouteTeachers,routeTeacherAssignments} from "../../lib/transport/sos";
 import type {maintenanceDesk} from "../../lib/transport/maintenance";
 import type {transportOversight} from "../../lib/transport/oversight";
 import type {TransportRoute} from "../../lib/transport/catalog";
@@ -22,8 +22,8 @@ export function SosDesk({alerts}:{alerts:Awaited<ReturnType<typeof busSosDesk>>}
     </article>)}
   </section>;
 }
-export function TransportOversight({current,data,teachers,routes,maintenance,vehicles}:{current:Scope;data:Awaited<ReturnType<typeof transportOversight>>;
-  teachers:Awaited<ReturnType<typeof availableRouteTeachers>>;routes:TransportRoute[];
+export function TransportOversight({current,data,teachers,assignments,routes,maintenance,vehicles}:{current:Scope;data:Awaited<ReturnType<typeof transportOversight>>;
+  teachers:Awaited<ReturnType<typeof availableRouteTeachers>>;assignments:Awaited<ReturnType<typeof routeTeacherAssignments>>;routes:TransportRoute[];
   maintenance:Awaited<ReturnType<typeof maintenanceDesk>>;vehicles:{id:string;label:string}[];}){
   return <section className="panel stack" aria-label="Transport administration">
     <h2>Transport administration</h2>
@@ -34,6 +34,8 @@ export function TransportOversight({current,data,teachers,routes,maintenance,veh
         <label>Named teacher<select name="faculty" required defaultValue=""><option value="" disabled>Choose a current teacher</option>
           {teachers.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
       </ActionForm>
+      {assignments.length>0?<ul className="items" aria-label="Current route teachers">{assignments.map(a=><li key={a.route_id}>{a.route} · {a.teacher}</li>)}</ul>
+        :<p className="meta">No route has a named teacher yet.</p>}
     </details>}
     <details><summary>Office-only bus fee status</summary>
       <p className="meta">A staff-entered status only. It does not take payments or restrict boarding.</p>

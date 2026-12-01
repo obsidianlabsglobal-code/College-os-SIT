@@ -34,6 +34,11 @@ export async function OfficeOperations({current,catalog,ops,devices}:{
       <p><strong>{t.route}</strong> · {t.vehicle}</p>
       <p>{t.day} {t.departure} IST · {t.mode==="simulated"?"Simulated":"Live"} · {transportLabel(t.service_state)}</p>
       <p className="meta">{t.operator?`Assigned driver: ${t.operator}`:"No driver assigned"}</p>
+      {t.state==="scheduled" && t.service_state==="scheduled" && ops.drivers.length>0 && <ActionForm action={transportAction} context={current} operation="assign-driver" label={t.operator?"Change driver":"Assign driver"} secondary>
+        {hidden("trip",t.id)}
+        <label>Driver for {t.vehicle} on {t.day}<select name="driver" required defaultValue=""><option value="" disabled>Choose a driver</option>
+          {ops.drivers.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+      </ActionForm>}
       {t.state==="scheduled" && <ActionForm action={transportAction} context={current} operation="start-trip" label="Start trip">
         {hidden("trip",t.id)}</ActionForm>}
       {t.state==="active" && <ActionForm action={transportAction} context={current} operation="complete-trip" label="Complete trip">
