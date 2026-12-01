@@ -11,6 +11,8 @@ import { myJoinRequests, recentlyApproved } from "../lib/student-admission";
 import { mySuspensions } from "../lib/lifecycle";
 import { viewerLocale } from "../lib/locale-format";
 import { walkthroughDue } from "../lib/guide";
+import { guardianHome } from "../lib/guardian";
+import { redirect } from "next/navigation";
 import { tours } from "../lib/guide-content";
 import { Walkthrough } from "./experience/walkthrough";
 
@@ -41,7 +43,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
   }
 
   if (!current) {
-    const [requests, held] = await Promise.all([myJoinRequests(user), mySuspensions(user.id)]);
+    const [requests, held, guardian] = await Promise.all([myJoinRequests(user), mySuspensions(user.id), guardianHome({ id: user.id, email: user.email })]);
+    // GU-001: a guardian account has no workspace; its own page lists invitations and students who share with it.
+    if (guardian.invitations.length || guardian.links.length) redirect("/guardian");
     const day = (iso: string) => new Intl.DateTimeFormat(viewerLocale(), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
     return <Chrome user={user} current={null}>
       <section className="panel stack" aria-labelledby="no-workspace">

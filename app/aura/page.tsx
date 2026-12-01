@@ -183,7 +183,7 @@ export default async function Aura({ searchParams }: { searchParams: Promise<Rec
     <p><Link className="button secondary" href={`/aura/ask?${workspaceQuery(current)}`}>Ask AURA a question in plain words</Link> <Link className="button secondary" href={`/aura/agents?${workspaceQuery(current)}`}>AURA agents</Link> <Link className="button secondary" href={`/aura/tutor?${workspaceQuery(current)}`}>Course tutor</Link></p>
     <div className={styles.layout}>
       <div className="stack">
-        <Composer institution={current.institution} role={current.role} nonce={randomUUID()} suggestions={[...suggestions[current.role],"My timetable",...(current.role==="student"?["My attendance"]:[])]} modelEnabled={!spend.gate} />
+        <Composer institution={current.institution} role={current.role} nonce={randomUUID()} suggestions={[...suggestions[current.role],"My timetable",...(current.role==="student"?["My attendance"]:[])]} modelEnabled={!spend.gate} provider={spend.provider} notice={spend.notice} />
         {tutorEnabled(current) && <AcademicPanel workspace={{institution:current.institution,role:current.role}} topics={topics} request={randomUUID()}/>}
         {usage.length>0 && <section className="panel"><h2>Your recent tutor usage</h2>
           {usage.map(r=><p key={r.id}>{topics[r.topic]} · {r.state} · {r.input_tokens ?? "Unknown"} input and {r.output_tokens ?? "unknown"} output tokens · {r.state==="answered"?"Estimated":"Reserved"} USD {(Number(r.budget_microusd)/1_000_000).toFixed(6)}</p>)}</section>}
@@ -239,7 +239,8 @@ export default async function Aura({ searchParams }: { searchParams: Promise<Rec
         <section className="panel stack" aria-labelledby="aura-model-status">
           <h2 id="aura-model-status">Model assistance</h2>
           {spend.gate ? <p><span className={styles.badge} data-tone="muted">Unavailable</span> {spend.gate}</p>
-            : <p><span className={styles.badge} data-tone="model">Configured</span> Routine requests use {spend.routineModel}.</p>}
+            : <p><span className={styles.badge} data-tone="model">Configured</span> Routine requests use {spend.routineModel}{spend.provider === "Anthropic" ? "" : ` (${spend.provider})`}.</p>}
+          {!spend.gate && spend.notice && <p className="meta">{spend.notice}</p>}
           <p className="meta">Today for this institution: {dollars(Math.round(spend.todayUsd * 1_000_000))} across {spend.callsToday} model call{spend.callsToday === 1 ? "" : "s"}
             {spend.dailyCapUsd !== null ? ` · limit $${spend.dailyCapUsd.toFixed(2)}` : ""}. Software limits; actual provider charges are billed by the provider.</p>
           <p className="meta">Direct requests never call a model.</p>

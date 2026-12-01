@@ -9,12 +9,17 @@ import { ActionForm } from "../../forms";
 import { planningAction } from "../../actions/planning";
 import { viewerLocale } from "../../../lib/locale-format";
 import { channelOverview } from "../../../lib/channel-delivery";
+import { aiStatus } from "../../../lib/providers/ai";
+import { geminiCallSummary } from "../../../lib/providers/gemini-calls";
+import { AiModelStatus } from "../../aura/ai-model-status";
 
 export default async function PilotHealth({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
   const [health, retention, periods, channels] = await Promise.all([pilotHealth(current), lastRetention(current), retentionPeriods(current), channelOverview(current)]);
   if (!health) notFound();
+  const model = aiStatus(current.institution);
+  const modelCalls = model.provider === "gemini" ? await geminiCallSummary(current.institution) : null;
   const query = workspaceQuery(current);
   const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   const waiting = health.pending.reduce((n, p) => n + p.waiting, 0);
@@ -86,11 +91,17 @@ export default async function PilotHealth({ searchParams }: { searchParams: Prom
       <p className="meta">Backups are not covered here: no hosted deployment or backup exists yet.</p>
     </section>
     {channels && <section className="panel stack" aria-labelledby="alerts-title">
-      <h2 id="alerts-title">Email and text alerts</h2>
+      <h2 id="alerts-title">Phone, email and text alerts</h2>
+      <p>Phone alerts: {channels.push.status.state === "live" ? "live" : "not configured"} · free browser push {channels.setting.web_push ? "on" : "off"}</p>
       <p>Email: {channels.email.status.state === "not_configured" ? "not configured" : channels.email.status.state === "test" ? "test mode" : "live"} · staff email {channels.setting.staff_email ? "on" : "off"}</p>
       <p>Text messages: {channels.sms.status.state === "not_configured" ? "not configured" : channels.sms.status.state === "test" ? "test mode" : "live"} · safety paging {channels.setting.safety_sms ? "on" : "off"}</p>
       <p className="meta"><Link href={`/admin/channels?${query}`}>Change alerts and see what was sent</Link></p>
     </section>}
+    <section className="panel stack" aria-labelledby="ai-model-title">
+      <h2 id="ai-model-title">AI model</h2>
+      <AiModelStatus status={model} sent={modelCalls} />
+      <p className="meta"><Link href={`/aura/studio?${query}`}>See the agents and their limits</Link> · <Link href={`/aura/spend?${query}`}>AI spending limits</Link></p>
+    </section>
     <section className="panel stack" aria-labelledby="notice-title">
       <h2 id="notice-title">Privacy notice</h2>
       <p>{health.consent.required ? `${health.consent.members - health.consent.accepted} members have not accepted the current notice yet.` : "The notice is not required yet."} <Link href={`/admin?${query}#privacy-notice`}>Details</Link></p>

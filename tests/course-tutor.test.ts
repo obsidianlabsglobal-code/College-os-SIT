@@ -10,7 +10,7 @@ import { addResource, reviseResource, withdrawResource } from "../lib/course-del
 import { askCourseMaterial, changeConceptNote, conceptNotes, explainConcept, forgetTutorQuestion, noModel, paragraphs, rank, saveTutorQuestion,
   savedTutorQuestions, terms, tokens } from "../lib/course-tutor";
 import type { ModelPort, ModelRequest } from "../lib/aura/catalog/types";
-import { aiModelFor } from "../lib/providers/ai";
+import { aiModelFor, ModelNotSent } from "../lib/providers/ai";
 import type { Scope } from "../lib/scope";
 import { demoEmail, fixtures } from "../scripts/fixtures";
 
@@ -146,6 +146,22 @@ test("a written answer is produced only through the model port, citing only supp
   calls.length = 0;
   assert.equal((await askCourseMaterial(asha, { question: "null pointer", offering }, { model: fixtureModel() })).written, null, "a plain search never calls the model");
   assert.equal(calls.length, 0);
+});
+
+test("a request the AI provider refused inside NEXUS (Gemini guard or request cap) is settled at no cost", async () => {
+  const asha = as("student", "student");
+  const since = (await owner.query<{ now: Date }>("SELECT clock_timestamp() AS now")).rows[0].now;
+  const refusing: ModelPort = { id: "gemini", pricing: { model: "gemini-test-flash-lite", inputMicrosPerToken: 0, outputMicrosPerToken: 0 },
+    async generate() { throw new ModelNotSent("This request is about one person's marks, results or health, so it was not sent to the free AI model.", "personal_data"); } };
+  try {
+    const answer = await askCourseMaterial(asha, { question: "null pointer dereference", offering }, { model: refusing, write: true });
+    assert.equal(answer.written, null);
+    assert.ok(answer.passages.length, "the cited passages are still shown");
+    const { rows } = await owner.query("SELECT feature,state,cost_micros FROM aura_usage_reservation WHERE institution_id=$1 AND actor_id=$2 AND created_at >= $3", [i, asha.account, since]);
+    assert.deepEqual(rows, [{ feature: "study_tutor", state: "failed", cost_micros: "0" }]);
+  } finally {
+    await owner.query("DELETE FROM aura_usage_reservation WHERE institution_id=$1 AND actor_id=$2 AND created_at >= $3", [i, asha.account, since]);
+  }
 });
 
 test("the deployment's AI switch: off says so, the test model writes from passages, a real model is reserved under the office's limits", async () => {

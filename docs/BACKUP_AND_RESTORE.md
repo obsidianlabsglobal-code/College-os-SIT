@@ -108,9 +108,13 @@ Run the drill after the first backup of each environment, monthly, and after any
 
 `tests/backup-restore.test.ts` runs both scripts end to end against a fictional database. It checks the file name, the archive header, the file modes, the manifest's SHA-256, ledger and counts, and that no password is printed. It restores into a scratch database and confirms it was dropped. It confirms refusals of the live name, an existing database, and servers that are not approved. It confirms that the drill catches a changed byte, a dump that does not match its manifest's rows, and a ledger that differs from `db/`, and that the college check finds cross-college rows. `pg_dump` cannot read a newer server, so when the installed tools are older than the test server (here, PostgreSQL 16 tools and a PostgreSQL 18 server), the test builds a throwaway fictional database with the PostgreSQL server of the tools' own version, runs the migrations and the fictional seed into it, and removes it afterwards. It skips only when the client tools, or a server to match them, are missing.
 
+## Scheduled on free hosting (written, not yet run)
+
+`.github/workflows/backup-daily.yml` runs the storage check, `scripts/backup.ts` and the restore drill every day against the hosted database once its repository secrets exist (`docs/DEPLOY_FREE.md`, step 6). Until then it does nothing. It never uploads an unencrypted dump: the repository is public, so its logs and artifacts are not private. With `NEXUS_BACKUP_ENCRYPTION_KEY` set, the encrypted dump and manifest are kept as a 3-day workflow artifact; without it, nothing is kept. On Neon Free the drill's scratch copy counts against the same storage limit, so it runs on the main project only while a second copy fits, or on a second project given by `NEXUS_RESTORE_DATABASE_URL`.
+
 ## Still needs the hosted deployment
 
-- Switch on the provider's daily backups and point-in-time recovery, and restore one into a separate project (step 5 of the pilot runbook in `DEPLOYMENT.md`).
-- Schedule the daily NEXUS dump and its encrypted off-site copy, with the deletion of copies past 35 days.
+- Switch on the provider's daily backups and point-in-time recovery, and restore one into a separate project (step 5 of the pilot runbook in `DEPLOYMENT.md`). Neon Free keeps only a short restore history.
+- Add the backup workflow's secrets, see its first run pass, and set up the encrypted off-site copy kept up to 35 days (the workflow artifact lasts 3 days).
 - Run the drill against the hosted database with an approved `NEXUS_RESTORE_TARGET`, and record it.
 - Agree recovery objectives with the founder. Proposed: at most 24 hours of lost data and service back within 4 hours.

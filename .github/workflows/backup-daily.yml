@@ -1,0 +1,117 @@
+name: Daily backup and restore drill
+# ID-010 (docs/DEPLOY_FREE.md, docs/BACKUP_AND_RESTORE.md): a daily NEXUS dump of the hosted database, its restore drill,
+# and the free-storage check. Off by default: nothing runs unless the repository secrets exist:
+#   NEXUS_BACKUP_DATABASE_URL  the DIRECT (not -pooler) owner/migration URL with ?sslmode=verify-full
+#   NEXUS_BACKUP_TARGET        the same URI without the password (checked by lib/database-target.ts)
+#   NEXUS_BACKUP_ENCRYPTION_KEY  optional. Only with it is an ENCRYPTED copy kept as a 3-day workflow artifact.
+#   NEXUS_RESTORE_DATABASE_URL, NEXUS_RESTORE_TARGET  optional. A second server (for example a second free Neon project)
+#     for the restore drill, so the drill's copy does not count against the main database's storage limit.
+# Optional repository variables: NEXUS_PG_MAJOR (server major version, default 17), NEXUS_DB_STORAGE_LIMIT_MB (default 512).
+# This repository is public. Its run logs are public, and anyone signed in to GitHub can download a public repository's
+# artifacts. So the logs show only sizes and pass/fail, and a dump is never uploaded unless it is encrypted first.
+# Without the encryption key the dump exists only on the throwaway runner and is gone when the job ends.
+on:
+  schedule:
+    - cron: '15 20 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nexus-backup
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      configured: ${{ steps.check.outputs.configured }}
+    steps:
+      - id: check
+        env:
+          NEXUS_BACKUP_DATABASE_URL: ${{ secrets.NEXUS_BACKUP_DATABASE_URL }}
+          NEXUS_BACKUP_TARGET: ${{ secrets.NEXUS_BACKUP_TARGET }}
+        run: |
+          if [ -n "$NEXUS_BACKUP_DATABASE_URL" ] && [ -n "$NEXUS_BACKUP_TARGET" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "Hosted backup is not configured (NEXUS_BACKUP_DATABASE_URL and NEXUS_BACKUP_TARGET secrets). Nothing to do."
+          fi
+  backup:
+    needs: check
+    if: needs.check.outputs.configured == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MIGRATION_DATABASE_URL: ${{ secrets.NEXUS_BACKUP_DATABASE_URL }}
+      NEXUS_MIGRATION_TARGET: ${{ secrets.NEXUS_BACKUP_TARGET }}
+      NEXUS_DB_STORAGE_LIMIT_MB: ${{ vars.NEXUS_DB_STORAGE_LIMIT_MB || '512' }}
+      PG_MAJOR: ${{ vars.NEXUS_PG_MAJOR || '17' }}
+      NEXUS_RESTORE_DATABASE_URL: ${{ secrets.NEXUS_RESTORE_DATABASE_URL }}
+      NEXUS_RESTORE_TARGET: ${{ secrets.NEXUS_RESTORE_TARGET }}
+      # libpq 16+ checks the server certificate against the system's trusted roots (sslmode=verify-full).
+      PGSSLROOTCERT: system
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Install PostgreSQL client tools matching the server
+        run: |
+          case "$PG_MAJOR" in ''|*[!0-9]*) echo "NEXUS_PG_MAJOR must be a number." >&2; exit 1 ;; esac
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y "postgresql-client-$PG_MAJOR"
+          echo "NEXUS_PG_BIN=/usr/lib/postgresql/$PG_MAJOR/bin" >> "$GITHUB_ENV"
+      - name: Check the free storage limit
+        id: storage
+        run: |
+          npx --no-install tsx scripts/storage-budget.ts --json > "$RUNNER_TEMP/storage.json"
+          # Sizes and the level only: table names and row estimates stay out of the public log.
+          jq -c '{usedPercent, level, copyFits}' "$RUNNER_TEMP/storage.json"
+          level=$(jq -r .level "$RUNNER_TEMP/storage.json")
+          if [ "$level" != ok ]; then echo "::warning title=Database storage::$(jq -r .usedPercent "$RUNNER_TEMP/storage.json")% of the free storage limit is used."; fi
+          echo "copy_fits=$(jq -r .copyFits "$RUNNER_TEMP/storage.json")" >> "$GITHUB_OUTPUT"
+      - name: Back up
+        run: |
+          umask 077
+          npx --no-install tsx scripts/backup.ts --out "$RUNNER_TEMP/nexus-backups"
+      - name: Restore drill into a scratch database
+        if: steps.storage.outputs.copy_fits == 'true' || env.NEXUS_RESTORE_DATABASE_URL != ''
+        run: |
+          dump=$(ls "$RUNNER_TEMP"/nexus-backups/*.dump)
+          npx --no-install tsx scripts/restore-drill.ts --dump "$dump"
+      - name: Note a skipped drill
+        if: steps.storage.outputs.copy_fits != 'true' && env.NEXUS_RESTORE_DATABASE_URL == ''
+        run: echo "::warning title=Restore drill skipped::A second copy would not fit in the free storage limit. Set NEXUS_RESTORE_DATABASE_URL and NEXUS_RESTORE_TARGET to drill on a separate server."
+      - name: Encrypt the dump for a short-lived artifact
+        id: encrypt
+        env:
+          NEXUS_BACKUP_ENCRYPTION_KEY: ${{ secrets.NEXUS_BACKUP_ENCRYPTION_KEY }}
+        run: |
+          if [ "${#NEXUS_BACKUP_ENCRYPTION_KEY}" -lt 32 ]; then
+            echo "No encryption key of at least 32 characters: the dump is not kept. It is deleted with this runner."
+            echo "upload=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          umask 077
+          mkdir -p "$RUNNER_TEMP/encrypted"
+          for file in "$RUNNER_TEMP"/nexus-backups/*.dump; do
+            printf '%s' "$NEXUS_BACKUP_ENCRYPTION_KEY" | gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-fd 0 \
+              --symmetric --cipher-algo AES256 --output "$RUNNER_TEMP/encrypted/$(basename "$file").gpg" "$file"
+            # The manifest holds sizes, the migration ledger and row counts. Encrypt it too: the artifact can be public.
+            printf '%s' "$NEXUS_BACKUP_ENCRYPTION_KEY" | gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-fd 0 \
+              --symmetric --cipher-algo AES256 --output "$RUNNER_TEMP/encrypted/$(basename "$file").manifest.json.gpg" "$file.manifest.json"
+          done
+          echo "upload=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.encrypt.outputs.upload == 'true'
+        with:
+          name: nexus-backup-encrypted
+          path: ${{ runner.temp }}/encrypted/
+          retention-days: 3
+          if-no-files-found: error
+      - name: Remove local copies
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/nexus-backups" "$RUNNER_TEMP/encrypted" "$RUNNER_TEMP/storage.json"

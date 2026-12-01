@@ -6,7 +6,11 @@ import { db, transaction } from "../db";
 import type { Scope } from "../scope";
 import { admissionLimits as limits, capabilitiesFor, findCapability, type CapabilityItem } from "./capabilities";
 import { auraModelConfig, costMicros, micros, modelGate, type AuraModelConfig } from "./config";
-import { anthropicProvider, type ModelProvider, type ModelUsage } from "./provider";
+import { anthropicProvider, type ModelProvider, type ModelResult, type ModelUsage } from "./provider";
+import { aiStatus } from "../providers/ai";
+import { geminiConfig, geminiPrice, geminiProvider, redacts } from "../providers/gemini";
+import { dbCallLog, memberNames, ModelNotSent } from "../providers/gemini-calls";
+import { guardedStructured } from "../providers/gemini-structured";
 import { routeMessage } from "./router";
 import { checkPlan, executePlan, plans, type StepOutcome } from "./orchestrator";
 import { capDenial } from "./spend";
@@ -19,8 +23,41 @@ import { capDenial } from "./spend";
 // validates the proposal against the caller's live catalog and the existing domain services do the work.
 
 type ActorScope = Scope & { role: "student" | "faculty" };
-// `fetch` is only for tests: a stub transport for the real Anthropic client, so switching on needs environment variables alone.
+// `fetch` is only for tests: a stub transport for the real Anthropic or Gemini client, so switching on needs environment
+// variables alone. `provider` replaces the client (test doubles); on Gemini it still goes through the personal data guard.
 export type AuraDeps = { provider?: ModelProvider; env?: NodeJS.ProcessEnv; fetch?: typeof fetch };
+
+// Which model answers typed requests, decided by environment variables only, like every other AURA writing path
+// (lib/providers/ai.ts): NEXUS_AI_PROVIDER=gemini selects Google Gemini (this college in GEMINI_INSTITUTIONS, a model set);
+// otherwise the Anthropic settings (AURA_MODEL_ENABLED ...) decide, as before. The test model of NEXUS_AI_PROVIDER=fake only
+// quotes materials, so it does not interpret typed requests; with it set the Anthropic settings still decide.
+type Backend =
+  | { provider: "anthropic"; config: AuraModelConfig; gate: string | null }
+  | { provider: "gemini"; config: AuraModelConfig; gate: string | null; model: string; redact: boolean; rpm: number; rpd: number; thinkingBudget: number | null; notice: string | null };
+
+const providerNames = { anthropic: "Anthropic", gemini: "Google Gemini" } as const;
+
+function assistantBackend(institution: string, env: NodeJS.ProcessEnv): Backend | { error: string } {
+  if (env.NEXUS_AI_PROVIDER !== "gemini") {
+    const config = auraModelConfig(env);
+    return "error" in config ? config : { provider: "anthropic", config, gate: modelGate(config, institution) };
+  }
+  // The office's spending limits (AURA_*_CAP_USD) apply to every provider; Anthropic's own switch and prices do not.
+  const caps = auraModelConfig({ AURA_TOTAL_CAP_USD: env.AURA_TOTAL_CAP_USD, AURA_DAILY_INSTITUTION_CAP_USD: env.AURA_DAILY_INSTITUTION_CAP_USD,
+    AURA_PER_CALL_CAP_USD: env.AURA_PER_CALL_CAP_USD } as unknown as NodeJS.ProcessEnv);
+  if ("error" in caps) return caps;
+  const status = aiStatus(institution, { env });
+  const gemini = geminiConfig(env);
+  const price = "error" in gemini ? null : geminiPrice(gemini);
+  if (status.state !== "live" || status.provider !== "gemini" || "error" in gemini || !price) {
+    return { provider: "gemini", config: caps, gate: status.detail, model: "", redact: true, rpm: 0, rpd: 0, thinkingBudget: null, notice: null };
+  }
+  const model = gemini.routineModel;
+  return { provider: "gemini", gate: null, model, redact: redacts(gemini), rpm: gemini.rpm, rpd: gemini.rpd, thinkingBudget: gemini.thinkingBudget,
+    notice: status.notice ?? null,
+    config: { ...caps, enabled: true, apiKeyPresent: true, routineModel: model, complexModel: model, prices: { [model]: price },
+      maxOutputTokens: gemini.maxOutputTokens, timeoutMs: gemini.timeoutMs } };
+}
 
 
 const unavailable = () => new WorkflowError("AURA is unavailable for this workspace.");
@@ -123,10 +160,11 @@ function estimateReserve(config: AuraModelConfig, model: string, characters: num
   if (!rate) return null;
   // Reserve four UTF-8 bytes per code unit plus the bounded response schema.
   const input = characters * 4 + 2048;
-  return micros((input * rate.input + config.maxOutputTokens * rate.output) / 1_000_000);
+  // At least one micro-dollar, so a free (price 0) call is still reserved and counted under the office's limits.
+  return Math.max(1, micros((input * rate.input + config.maxOutputTokens * rate.output) / 1_000_000));
 }
 
-async function reserveSpend(scope: ActorScope, id: string, config: AuraModelConfig, model: string, purpose: string, reserve: number) {
+async function reserveSpend(scope: ActorScope, id: string, config: AuraModelConfig, provider: Backend["provider"], model: string, purpose: string, reserve: number) {
   return transaction(async client => {
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended('aura-spend',0))");
     const { rows: [spend] } = await client.query<{ total: string; today: string; calls: number }>(
@@ -145,19 +183,21 @@ async function reserveSpend(scope: ActorScope, id: string, config: AuraModelConf
     const capped = await capDenial(client, scope.institution, purpose === "plan_event" ? "event_suggestions" : "request_interpretation", reserve);
     if (capped) return capped;
     await client.query(
-      `INSERT INTO aura_model_call (institution_id,request_id,sequence,provider,model,purpose,reserved_micros,prompt_version) VALUES ($1,$2,$3,'anthropic',$4,$5,$6,$7)`,
-      [scope.institution, id, spend.calls + 1, model, purpose, reserve, promptVersion],
+      `INSERT INTO aura_model_call (institution_id,request_id,sequence,provider,model,purpose,reserved_micros,prompt_version) VALUES ($1,$2,$3,$8,$4,$5,$6,$7)`,
+      [scope.institution, id, spend.calls + 1, model, purpose, reserve, promptVersion, provider],
     );
     return spend.calls + 1;
   });
 }
 
-async function settleSpend(scope: Scope, id: string, sequence: number, config: AuraModelConfig, model: string, outcome: {
+async function settleSpend(scope: Scope, id: string, sequence: number, config: AuraModelConfig, provider: Backend["provider"], model: string, outcome: {
   status: "succeeded" | "failed" | "indeterminate"; usage: ModelUsage | null; requestId: string | null; stopReason?: string | null; latencyMs: number; failure?: string;
 }) {
   const rate = config.prices[model];
+  // Gemini's prompt count already includes cached tokens; Anthropic reports cache reads and writes beside the input.
+  const input = (usage: ModelUsage) => provider === "gemini" ? usage.input : usage.input + usage.cacheWrite * 1.25 + usage.cacheRead * 0.1;
   const cost = outcome.status === "indeterminate" ? null : outcome.usage && rate
-    ? costMicros(config, model, { input: outcome.usage.input + outcome.usage.cacheWrite * 1.25 + outcome.usage.cacheRead * 0.1, output: outcome.usage.output })
+    ? costMicros(config, model, { input: input(outcome.usage), output: outcome.usage.output })
     : 0;
   await db.query(
     `UPDATE aura_model_call SET status=$4,cost_micros=COALESCE($5,reserved_micros),provider_request_id=$6,input_tokens=$7,output_tokens=$8,
@@ -278,17 +318,23 @@ export async function askAura(scope: Scope, raw: unknown, deps: AuraDeps = {}, r
   if (route.kind === "plan") return runPlan(scope, id);
   if (route.kind === "direct") return runRead(scope, id, route.capability, "created", { route: "direct" });
 
-  const config = auraModelConfig(deps.env);
-  const gate = modelGate(config, scope.institution) ?? (input.allowModel ? null : "Allow this message to be sent to Anthropic before requesting model assistance.");
-  if (gate || "error" in config) {
+  const backend = assistantBackend(scope.institution, deps.env ?? process.env);
+  const name = "error" in backend ? providerNames.anthropic : providerNames[backend.provider];
+  const gate = "error" in backend ? backend.error : backend.gate ?? (input.allowModel ? null : `Allow this message to be sent to ${name} before requesting model assistance.`);
+  if (gate || "error" in backend) {
     await transition(scope, id, ["created"], "failed", {
       route: "unavailable", failure: gate ?? "Model assistance is unavailable.",
       result: { kind: "unavailable", eventForm: route.kind === "event", suggestions: suggestions(scope) },
     });
     return id;
   }
-  const model = /\b(explain|why|teach|understand)\b/i.test(input.message) ? config.complexModel : config.routineModel;
-  const provider = deps.provider ?? anthropicProvider({ fetch: deps.fetch, apiKey: (deps.env ?? process.env).ANTHROPIC_API_KEY });
+  const config = backend.config;
+  const env = deps.env ?? process.env;
+  const model = backend.provider === "gemini" ? backend.model
+    : /\b(explain|why|teach|understand)\b/i.test(input.message) ? config.complexModel : config.routineModel;
+  const provider = deps.provider ?? (backend.provider === "gemini"
+    ? geminiProvider({ fetch: deps.fetch, apiKey: env.GEMINI_API_KEY, thinkingBudget: backend.thinkingBudget })
+    : anthropicProvider({ fetch: deps.fetch, apiKey: env.ANTHROPIC_API_KEY }));
   await transition(scope, id, ["created"], "interpreting", { route: "model" });
   const fail = (failure: string, result?: unknown) => transition(scope, id, ["interpreting"], "failed", { failure, result: result ?? { kind: "unavailable", eventForm: route.kind === "event", suggestions: suggestions(scope) } });
 
@@ -296,16 +342,34 @@ export async function askAura(scope: Scope, raw: unknown, deps: AuraDeps = {}, r
   if (!(await provider.available(model))) { await fail(`The configured model ${model} is not available to this credential.`); return id; }
 
   const [clubs, clock] = await Promise.all([route.kind==="event" ? officerClubs(scope) : [], institutionClock(scope.institution)]);
-  const system = systemPrompt(scope, clubs, clock.timezone, clock.today);
+  const build = (names: readonly string[]) => systemPrompt(scope, names.map(club => ({ name: club })), clock.timezone, clock.today);
+  const system = build(clubs.map(club => club.name));
   const reserve = estimateReserve(config, model, system.length + input.message.length);
-  if (!reserve) { await fail("No verified price is configured for the selected model."); return id; }
-  const sequence = await reserveSpend(scope, id, config, model, route.kind === "event" ? "plan_event" : "interpret", reserve);
+  if (reserve === null) { await fail("No verified price is configured for the selected model."); return id; }
+  const sequence = await reserveSpend(scope, id, config, backend.provider, model, route.kind === "event" ? "plan_event" : "interpret", reserve);
   if (typeof sequence === "string") { await fail(sequence); return id; }
 
-  const response = await provider.structured({
-    model, system, message: input.message, schema: proposal, maxTokens: config.maxOutputTokens, timeoutMs: config.timeoutMs,
-  });
-  await settleSpend(scope, id, sequence, config, model, response.ok
+  const request = { schema: proposal, maxTokens: config.maxOutputTokens, timeoutMs: config.timeoutMs };
+  let response: ModelResult<Proposal>;
+  if (backend.provider === "gemini") {
+    // The personal data guard and the request caps run inside guardedStructured, before anything is sent.
+    try {
+      ({ result: response } = await guardedStructured(provider, {
+        model, redact: backend.redact, names: () => memberNames(scope.institution), log: dbCallLog(scope.institution, { rpm: backend.rpm, rpd: backend.rpd }),
+      }, { ...request, message: input.message, values: clubs.map(club => club.name), system: build }));
+    } catch (error) {
+      // Refused inside NEXUS (guard or cap): nothing was sent, so nothing was spent. The person sees the plain reason.
+      // Any other fault (for example the call log could not be written) keeps the reservation, as an uncertain call does.
+      const notSent = error instanceof ModelNotSent;
+      const failure = notSent ? error.message : "Model assistance is unavailable. Try again.";
+      await settleSpend(scope, id, sequence, config, backend.provider, model, { status: notSent ? "failed" : "indeterminate", usage: null, requestId: null, latencyMs: 0, failure });
+      await fail(failure);
+      return id;
+    }
+  } else {
+    response = await provider.structured({ ...request, model, system, message: input.message });
+  }
+  await settleSpend(scope, id, sequence, config, backend.provider, model, response.ok
     ? { status: "succeeded", usage: response.usage, requestId: response.requestId, stopReason: response.stopReason, latencyMs: response.latencyMs }
     : { status: response.indeterminate ? "indeterminate" : "failed", usage: response.usage, requestId: response.requestId, latencyMs: response.latencyMs, failure: response.failure });
   await db.query("UPDATE aura_request SET model_calls=model_calls+1 WHERE (institution_id,id)=($1,$2)", [scope.institution, id]);
@@ -420,7 +484,7 @@ export async function auraRequest(scope: Scope, id: string) {
 
 export async function spendSummary(scope: Scope, env: NodeJS.ProcessEnv = process.env) {
   requireActor(scope);
-  const config = auraModelConfig(env);
+  const backend = assistantBackend(scope.institution, env);
   const { rows: [row] } = await db.query<{ today: string; calls: number }>(
     `SELECT COALESCE(sum(COALESCE(c.cost_micros,c.reserved_micros)),0) AS today,count(*)::int AS calls
      FROM aura_model_call c JOIN institution i ON i.id=c.institution_id
@@ -429,9 +493,12 @@ export async function spendSummary(scope: Scope, env: NodeJS.ProcessEnv = proces
     [scope.institution, scope.account, scope.role],
   );
   return {
-    gate: modelGate(config, scope.institution),
-    routineModel: "error" in config ? null : config.routineModel,
-    dailyCapUsd: "error" in config ? null : config.dailyInstitutionCapUsd,
+    gate: "error" in backend ? backend.error : backend.gate,
+    // Named in the "allow this message to be sent to …" step and on the status panel.
+    provider: "error" in backend ? providerNames.anthropic : providerNames[backend.provider],
+    notice: "error" in backend || backend.provider !== "gemini" ? null : backend.notice,
+    routineModel: "error" in backend ? null : backend.config.routineModel,
+    dailyCapUsd: "error" in backend ? null : backend.config.dailyInstitutionCapUsd,
     todayUsd: Number(row.today) / 1_000_000,
     callsToday: row.calls,
   };

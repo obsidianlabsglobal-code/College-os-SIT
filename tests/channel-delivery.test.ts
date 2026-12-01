@@ -86,6 +86,9 @@ before(async () => {
 });
 beforeEach(async () => {
   await owner.query("DELETE FROM channel_setting");
+  // The Resend env here is capped at the free plan's 100 a day (db/820); start each test from an unused allowance so
+  // repeated runs on one day never reach it. tests/mail-cap.test.ts covers the cap itself.
+  await owner.query("DELETE FROM mail_quota");
   // Earlier tests' deliveries are finished so each test sees only its own rows being claimed.
   await owner.query(`UPDATE channel_delivery SET state='skipped',error_category='switched_off',destination=NULL,message=NULL,lease_until=NULL,lease_token=NULL,
     finished_at=now() WHERE state IN ('queued','sending','failed')`);

@@ -1,8 +1,71 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { databaseConnection } from "./database-target";
-import { Pool, type PoolClient } from "pg";
+import { isDroppedConnectionError, isIdempotentRead, isTransientConnectError, poolSettings, withRetry, type DbEnv, type PoolSettings } from "./db-connect";
+import { Pool, type PoolClient, type PoolConfig, type QueryResult, type QueryResultRow } from "pg";
 
-export const db = new Pool({ connectionString: databaseConnection(process.env.NEXUS_DB_ROLE === "worker" ? "worker" : "runtime"), connectionTimeoutMillis: 2500, statement_timeout: 5000 });
+type ConnectCallback = (err: Error | undefined, client: PoolClient | undefined, done: (release?: Error | boolean) => void) => void;
+
+// While routeDatabase(pool, run) runs, every connection the shared `db` hands out (and so every db.query and
+// transaction()) comes from that pool instead. Only the hosted worker route sets it, to run a worker pass as the
+// least-privilege nexus_worker role inside a web process whose own pool is nexus_app.
+const routed = new AsyncLocalStorage<Pool>();
+
+/**
+ * A pg Pool whose new connections are retried with backoff when the server is starting (a scale-to-zero database),
+ * bounded by NEXUS_DB_CONNECT_RETRIES. pg's Pool.query also opens its connection through connect(), so plain queries
+ * get the same retry. Only connecting is retried here; a query that fails after it started is never re-run.
+ */
+export class NexusPool extends Pool {
+  readonly settings: PoolSettings;
+
+  constructor(connectionString: string, settings: PoolSettings, extra: Omit<PoolConfig, "connectionString"> = {}) {
+    super({
+      connectionString, max: settings.max, idleTimeoutMillis: settings.idleTimeoutMillis,
+      connectionTimeoutMillis: settings.connectionTimeoutMillis,
+      ...(settings.statementTimeoutMillis ? { statement_timeout: settings.statementTimeoutMillis } : {}), ...extra,
+    });
+    this.settings = settings;
+    // A scale-to-zero server ends idle connections when it suspends (57P01). Without a listener, pg's idle-client error
+    // would crash the process. Log the code only: never the message, which can name the host.
+    this.on("error", error => console.error("Idle database connection closed", { code: (error as { code?: string }).code ?? "unknown" }));
+  }
+
+  override connect(): Promise<PoolClient>;
+  override connect(callback: ConnectCallback): void;
+  override connect(callback?: ConnectCallback): Promise<PoolClient> | void {
+    const target = routed.getStore();
+    if (target && target !== this) return callback ? target.connect(callback) : target.connect();
+    const result = withRetry(() => super.connect(), {
+      retries: this.settings.retries, baseMs: this.settings.retryBaseMs, maxMs: this.settings.retryMaxMs, retryable: isTransientConnectError,
+    });
+    if (!callback) return result;
+    result.then(client => callback(undefined, client, release => client.release(release)), error => callback(error, undefined, () => undefined));
+  }
+}
+
+/** A separate small pool for one purpose (the hosted worker route uses "worker"), checked like every other connection. */
+export function createDatabasePool(purpose: "runtime" | "worker", env: DbEnv = process.env, extra: Omit<PoolConfig, "connectionString"> = {}) {
+  return new NexusPool(databaseConnection(purpose, env), poolSettings(env), extra);
+}
+
+export const db = new NexusPool(databaseConnection(process.env.NEXUS_DB_ROLE === "worker" ? "worker" : "runtime"), poolSettings());
+
+/** Runs `run` with every use of `db` (queries and transactions) served by `pool`. */
+export function routeDatabase<T>(pool: Pool, run: () => Promise<T>): Promise<T> {
+  return routed.run(pool, run);
+}
+
+/**
+ * A plain read that is tried again when its connection drops mid-query (for example a pooled connection that a
+ * suspended database closed). Refuses anything that is not a plain SELECT/WITH/VALUES: writes are never re-run.
+ */
+export function readQuery<R extends QueryResultRow = QueryResultRow>(text: string, values?: unknown[], pool: Pick<Pool, "query"> = db): Promise<QueryResult<R>> {
+  if (!isIdempotentRead(text)) return Promise.reject(new Error("readQuery runs plain reads only."));
+  const { retryBaseMs, retryMaxMs } = db.settings;
+  return withRetry(() => pool.query<R>(text, values), {
+    retries: 2, baseMs: retryBaseMs, maxMs: retryMaxMs, retryable: error => isDroppedConnectionError(error) || isTransientConnectError(error),
+  });
+}
 
 // Opt-in only: inside joinTransaction(client, run), a domain service's own transaction() call runs as a savepoint on the
 // caller's client, so an AURA approval, the domain write it confirms and their audit events commit or roll back together.

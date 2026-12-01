@@ -141,7 +141,13 @@ test("a teacher's search also shows OpenAlex results with provenance; nothing bu
   assert.equal(calls.length, 0);
   assert.equal((await owner.query("SELECT 1 FROM literature_index_search WHERE account_id=$1", [faculty.account])).rowCount, 0);
   await assert.rejects(() => searchIndex(faculty, { from: 2024, to: 2020, q: "x1" }, { env: live, fetch }), ZodError);
-  await assert.rejects(() => searchIndex({ ...faculty, institution: fixtures.otherInstitution }, { q: tag }, { env: live, fetch }), /unavailable/, "another college");
+  // Another college: a teacher created here, a member of this college only. The shared demo faculty account is not used,
+  // because a test running in parallel can give it a short-lived membership at the other college.
+  const stranger = `lit-${tag}-${randomBytes(4).toString("hex")}`;
+  await owner.query('INSERT INTO "user"(id,name,email,"emailVerified") VALUES($1,$2,$3,true)', [stranger, `Fictional teacher ${tag}`, `${stranger}@nexus.example.invalid`]);
+  await owner.query("INSERT INTO membership (institution_id,account_id,role) VALUES ($1,$2,'faculty')", [fixtures.institution, stranger]);
+  await assert.rejects(() => searchIndex({ account: stranger, role: "faculty", institution: fixtures.otherInstitution }, { q: tag }, { env: live, fetch }),
+    /unavailable/, "another college");
 
   // The author box is applied here and is not sent; neither is the email typed into the keywords.
   const filtered = await searchIndex(faculty, query, { env: live, fetch });
