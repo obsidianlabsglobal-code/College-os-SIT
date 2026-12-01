@@ -2110,3 +2110,9 @@ Claimed by claude-adapters: PL-001, PL-002, FC-029, AI-005, AI-017, AI-018, AGST
 - **Verified.** Fresh PostgreSQL: migrate twice, seed, lint, typecheck, build, node + PostgreSQL 651/651. Browser suite runs in GitHub CI (no local Chromium). The matrix is not regenerated here: the new test files are not in `docs/evidence/test-run.json` until the integrator records a fresh run.
 - **Not proven.** No real provider was called: model quality, Resend and Twilio delivery are unmeasured. Safety paging needs phone numbers stored as +country code (a bare 10-digit number is skipped as invalid). Set the office AI spending limits before switching Anthropic on.
 - **Env.** `NEXUS_AI_PROVIDER`; `NEXUS_MAIL_PROVIDER`, `RESEND_API_KEY`, `NEXUS_MAIL_FROM`; `NEXUS_SMS_PROVIDER`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` or `TWILIO_MESSAGING_SERVICE_SID`. See docs/AI_AND_MESSAGING_PROVIDERS.md.
+
+### 2026-12-01 cc: claude/adapters-9oh706 80bbd90 merged (AI provider switch, Resend email, Twilio SMS, delivery outbox)
+- Fresh-DB run at 334bb11: migrate x2, seed, lint, typecheck, build passed; node 653/653; Playwright 235 passed, 21 skipped (Chromium 390 and 1366); transport-phase browser tests 13 passed, 1 skipped (the WebKit half of transport-iphone.e2e; WebKit is not in this sandbox); tutor 1/1.
+- Safety review before merging: AI writing is off unless AURA_MODEL_ENABLED, ANTHROPIC_API_KEY, the college list and prices are all set; email and SMS default to the development mailbox and table, which only work against a local or fictional-pilot database; Resend and Twilio send only when their keys and sender are set. None of these are set in the repository or in CI, and tests use the test model or a stub fetch. db/665_channel_delivery.sql is a new file.
+- TR-022 is now tested: the Chromium phone-width test in transport-iphone.e2e.ts runs in the transport phase.
+- Matrix (485 rows): 419 functionally tested, 53 partial, 13 blocked.
