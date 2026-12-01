@@ -14,7 +14,8 @@ import { formats, type Formats } from "../../lib/locale-format";
 const kindLabel: Record<string, string> = { assignment: "New assignments", reminder: "Due-date reminders", result: "Published results", class: "Class changes",
   correction: "Attendance corrections", case: "Cases and requests", attendance: "Attendance to record", request: "Service requests", followup: "Request follow-ups",
   escalation: "Escalations", sport: "Team selection decisions", partnership: "Agreement renewals", meeting: "Meetings moved by the organizer",
-  bus: "Bus approaching your stop", transport: "Transport alerts (SOS, driver reports, overdue updates)" };
+  bus: "Bus approaching your stop, delays, cancellations and replacement buses", transport: "Transport alerts (SOS, driver reports, overdue updates)",
+  safety: "Safety report with no owner (always sent to the office and principal)" };
 
 type Entry = { key: string; title: string; href: string; channel: string; at: Date; status: string; attention: boolean };
 
@@ -22,7 +23,10 @@ function phoneStatus(m: PhoneDelivery, f: Formats): Pick<Entry, "status" | "atte
   if (m.fetched_at) return { status: `Shown on your phone ${f.dateTime(m.fetched_at)}`, attention: false };
   if (m.phone_state === "muted") return { status: "Not sent to your phone: you turned this off", attention: true };
   if (m.phone_state === "sent") return { status: `Sent to your phone ${f.dateTime(m.phone_attempted_at!)}`, attention: false };
-  if (m.phone_state === "failed") return { status: "Failed: your phone could not be reached", attention: true };
+  if (m.phone_state === "failed") return { status: m.retrying ? "Failed so far: NEXUS will try your phone again" : "Failed: your phone could not be reached", attention: true };
+  if (m.phone_state === "skipped") return { status: m.error_category === "switched_off" ? "Not sent to your phone: your college switched phone alerts off"
+    : m.error_category === "not_configured" ? "Not sent to your phone: phone alerts are not set up on this server"
+    : m.error_category === "handled" ? "Not sent to your phone: someone already took it on" : "Not sent to your phone", attention: false };
   if (m.phone_state === "no_phone") return { status: "Not sent: no phone is set up for alerts", attention: true };
   return { status: "Waiting for your phone to check in", attention: false };
 }
