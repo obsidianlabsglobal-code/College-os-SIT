@@ -1,7 +1,7 @@
 {
- "commit": "16970fff4a3cf9583cc5248d88b620cf037ce0f8",
+ "commit": "b26fc8427bc87a3e36970e9423a2f7f4ad39913a",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-12-01T04:44:51+00:00",
+ "recorded_at": "2026-12-01T06:43:27+00:00",
  "environment": "local fresh PostgreSQL, fictional data, headless Chromium",
  "files": {
   "tests/academic-assistant.test.ts": {
@@ -1725,6 +1725,10 @@
   },
   "tests/worker-schedules.test.ts": {
    "passed": 3,
+   "failed": 0
+  },
+  "tests/worker-sport-notices.test.ts": {
+   "passed": 1,
    "failed": 0
   },
   "tests/workflow-rules.test.ts": {
