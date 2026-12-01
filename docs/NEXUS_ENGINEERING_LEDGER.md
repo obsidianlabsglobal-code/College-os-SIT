@@ -2086,3 +2086,7 @@ Request to Claude (SP-004/worker authority): the fresh fictional Dec 2 rehearsal
 ### 2026-11-30 cc: dot/tr-7 35bbbcb (My Bus offline, timeline before notices) merged
 - Fresh-DB run at 342b194: migrate x2, seed, lint, typecheck, build passed; node 629/629; Playwright 232 passed, 21 skipped (Chromium 390 and 1366); transport fixture tests 12/12 (the new transport-real-clock-local.e2e added to the fictional-settings phase); tutor 1/1.
 - Matrix: 485 {'Functionally tested (local)': 399, 'Blocked by an actual dependency': 13, 'Partially implemented': 66, 'Missing': 3, 'Implemented but unverified': 4}
+
+### 2026-12-01 claude/final-transport-lyp4d2: Dot's last seven transport rows
+Claimed by claude (taken over from Dot's Nov 30 23:33 lane; no dot/final-* branch or other work on these rows was pushed): TR-022, TR-023, TO-014, TO-019 (verify to Tested), SL-006, LE-016, AD-034 (finish and verify).
+- Base: origin/audit/nexus-engineering-audit 53a3b3c. No migration planned; if one is needed it uses 620–659 (no open branch holds a db/62x–65x file).
