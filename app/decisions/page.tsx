@@ -6,6 +6,10 @@ import { supportCutoffScenario, thresholdScenario } from "../../lib/department";
 import { ATTAIN_PERCENT } from "../../lib/outcomes";
 import { timetableAssumptions, timetableScenario, timetableScenarioOptions, type TimetableScenario } from "../../lib/timetable-scenario";
 import { viewerLocale } from "../../lib/locale-format";
+import { feeAssumptions, feeChange, feeScenario, feeScenarioOptions, feeScenarioSource, type FeeScenario, type FeeSide } from "../../lib/fee-scenario";
+import { feeRupees } from "../../lib/fee-office";
+import { WorkflowError } from "../../lib/assignments";
+import { ZodError } from "zod";
 
 const shifts: [number, string][] = [[-1440, "One day earlier"], [-120, "2 hours earlier"], [-60, "1 hour earlier"], [-30, "30 minutes earlier"], [0, "Same time"],
   [30, "30 minutes later"], [60, "1 hour later"], [120, "2 hours later"], [1440, "One day later"]];
@@ -26,6 +30,22 @@ export default async function Decisions({ searchParams }: { searchParams: Promis
     try { timetable = await timetableScenario(current, move); if (!timetable) timetableError = "Choose a course and section and a room from the lists."; }
     catch { timetableError = "Choose a different room, a time shift in 15-minute steps, or both."; }
   }
+  // LE-018: the fee scenario runs once a fee is chosen; an invalid proposal shows its plain message.
+  const feeOptions = await feeScenarioOptions(current);
+  const feeMove = { code: params.fee_code, amount: params.fee_amount ?? "", due: params.fee_due ?? "", late: params.fee_late ?? "", on: params.fee_on ?? "", waive: params.fee_waive ?? "" };
+  let fee: FeeScenario | null = null, feeError: string | null = null;
+  if (feeMove.code) {
+    try { fee = await feeScenario(current, feeMove); if (!fee) feeError = "Choose a fee from the list."; }
+    catch (e) { feeError = e instanceof ZodError ? e.issues[0]?.message ?? "Check the proposal." : e instanceof WorkflowError ? e.message : "Check the proposal."; }
+  }
+  const day = (iso: string) => new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+  const feeRows: [string, (s: FeeSide) => number, boolean][] = fee ? [["Total billed", s => s.billed, true], ["Still owed", s => s.owed, true],
+    ["Students who still owe", s => s.owing, false], [`Expected collected by ${day(fee.on)}`, s => s.expected, true],
+    ["Students late today", s => s.late, false], ["Late fees", s => s.late_fees, true], ["Paid more than the amount", s => s.overpaid, true]] : [];
+  const feeValue = (money: boolean, n: number) => money ? feeRupees(n) : String(n);
+  const feeDiff = (money: boolean, n: number) => money ? feeChange(n, feeRupees) : n === 0 ? "No change" : `${n > 0 ? "+" : "−"}${Math.abs(n)}`;
+  const feeDates = fee ? [...new Set([...fee.current.amounts_due_by, ...fee.proposed.amounts_due_by].map(r => r.due))].sort() : [];
+  const dueOn = (s: FeeSide, d: string) => s.amounts_due_by.find(r => r.due === d)?.amount ?? 0;
   const timezone = (await workspaces(user.id)).find(w => w.id === current.institution && w.role === current.role)?.timezone ?? "UTC";
   const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
   const clash = (r: TimetableScenario["classes"][number]) => [r.room_clash, r.section_clash && "the section has another class or sitting",
@@ -99,6 +119,56 @@ export default async function Decisions({ searchParams }: { searchParams: Promis
             <tbody>{timetable.classes.map(r => <tr key={r.id}><td>{when.format(r.start)}</td><td>{when.format(r.new_start)}</td><td>{r.room}</td><td>{r.new_room}</td><td>{clash(r)}</td></tr>)}</tbody>
           </table></div>
         </> : <p>This course section has no upcoming published classes to move.</p>}
+      </div>}
+    </section>
+    <section className="panel stack" aria-labelledby="fee-title">
+      <h2 id="fee-title">Fee change scenario</h2>
+      <p className="meta">Compare changing one fee&apos;s amount or due date, or waiving its late fee, before asking the office to change any fee record.</p>
+      <p className="meta">{feeScenarioSource}</p>
+      <ul className="meta">{feeAssumptions.map(a => <li key={a}>{a}</li>)}</ul>
+      {feeOptions.length ? <form method="get" className="stack" aria-label="Fee scenario">
+        {[...new URLSearchParams(query)].map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
+        <input type="hidden" name="threshold" value={proposed} /><input type="hidden" name="cutoff" value={cutoff} />
+        <label>Fee<select name="fee_code" required defaultValue={feeMove.code ?? ""}><option value="" disabled>Choose</option>
+          {feeOptions.map(o => <option key={o.code} value={o.code}>{o.label} · {o.code} · {o.students} student{o.students === 1 ? "" : "s"}</option>)}</select></label>
+        <label>New amount (₹)<input name="fee_amount" inputMode="decimal" defaultValue={feeMove.amount} aria-describedby="fee-amount-hint" /></label>
+        <p className="meta" id="fee-amount-hint">Leave empty to keep each student&apos;s amount.</p>
+        <label>New due date<input name="fee_due" type="date" defaultValue={feeMove.due} aria-describedby="fee-due-hint" /></label>
+        <p className="meta" id="fee-due-hint">Leave empty to keep each student&apos;s due date.</p>
+        <label>Late fee per student (₹)<input name="fee_late" inputMode="decimal" defaultValue={feeMove.late} placeholder="0" /></label>
+        <label><input name="fee_waive" type="checkbox" defaultChecked={feeMove.waive === "on"} /> Waive the late fee for this fee</label>
+        <label>Expected collection by<input name="fee_on" type="date" defaultValue={feeMove.on} aria-describedby="fee-on-hint" /></label>
+        <p className="meta" id="fee-on-hint">Leave empty for 30 days from today.</p>
+        <div><button className="button secondary">Compare</button></div>
+      </form> : <p>No fee has been approved for a current student yet.</p>}
+      {feeError && <p className="error" role="alert">{feeError}</p>}
+      {fee && <div className="stack" role="region" aria-label="Fee scenario results">
+        <dl className="metrics">
+          <div><dt>Students with this fee</dt><dd>{fee.students}</dd></div>
+          <div><dt>Students affected</dt><dd>{fee.affected}</dd></div>
+          <div><dt>Change in amount owed</dt><dd>{feeChange(fee.proposed.owed - fee.current.owed, feeRupees)}</dd></div>
+          <div><dt>Change in late fees</dt><dd>{feeChange(fee.proposed.late_fees - fee.current.late_fees, feeRupees)}</dd></div>
+        </dl>
+        <p className="meta">{fee.label} · {fee.code} · payments matched so far {feeRupees(fee.paid)}
+          {fee.new_amount !== null ? ` · new amount ${feeRupees(fee.new_amount)}` : ""}{fee.new_due ? ` · new due date ${day(fee.new_due)}` : ""}
+          {` · late fee ${feeRupees(fee.late_fee)}${fee.waived ? ", waived" : ""}`}
+          {fee.waiting ? ` · ${fee.waiting} fee${fee.waiting === 1 ? "" : "s"} waiting for approval not counted` : ""}</p>
+        <ul className="items only-phone">{feeRows.map(([label, get, money]) => <li key={label} className="stack"><strong>{label}</strong>
+          <span className="meta">Now {feeValue(money, get(fee.current))} · proposed {feeValue(money, get(fee.proposed))} · {feeDiff(money, get(fee.proposed) - get(fee.current))}</span></li>)}</ul>
+        <div className="table-scroll only-laptop"><table aria-label="Fee comparison">
+          <thead><tr><th scope="col">Measure</th><th scope="col">Now</th><th scope="col">Proposed</th><th scope="col">Change</th></tr></thead>
+          <tbody>{feeRows.map(([label, get, money]) => <tr key={label}><th scope="row">{label}</th><td>{feeValue(money, get(fee.current))}</td>
+            <td>{feeValue(money, get(fee.proposed))}</td><td>{feeDiff(money, get(fee.proposed) - get(fee.current))}</td></tr>)}</tbody>
+        </table></div>
+        <h3>Balances expected on each due date</h3>
+        {feeDates.length ? <>
+          <ul className="items only-phone">{feeDates.map(d => <li key={d} className="stack"><strong>{day(d)}</strong>
+            <span className="meta">Now {feeRupees(dueOn(fee.current, d))} · proposed {feeRupees(dueOn(fee.proposed, d))}</span></li>)}</ul>
+          <div className="table-scroll only-laptop"><table aria-label="Balances by due date">
+            <thead><tr><th scope="col">Due date</th><th scope="col">Now</th><th scope="col">Proposed</th></tr></thead>
+            <tbody>{feeDates.map(d => <tr key={d}><th scope="row">{day(d)}</th><td>{feeRupees(dueOn(fee.current, d))}</td><td>{feeRupees(dueOn(fee.proposed, d))}</td></tr>)}</tbody>
+          </table></div>
+        </> : <p>No balance falls due from today onwards.</p>}
       </div>}
     </section>
   </Chrome>;
