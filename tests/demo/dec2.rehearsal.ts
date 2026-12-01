@@ -23,6 +23,9 @@ async function signIn(page: Page, person: string) {
 // each fallback is recorded on the step and in docs/DEMO_DEC2.md's demo-day notes.
 const fallbacks: string[] = [];
 async function follow(page: Page, link: ReturnType<Page["locator"]>) {
+  // The install banner is drawn in the browser after the page loads and pushes the page down; a click made in that moment
+  // can land beside the link (seen at 1366 on Today's classes). Wait for it, as a person sees the page settle first.
+  await page.getByRole("complementary", { name: "Install College OS" }).waitFor({ timeout: 5000 }).catch(() => {});
   const href = (await link.getAttribute("href"))!;
   const before = page.url();
   await link.click();
