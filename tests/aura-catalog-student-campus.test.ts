@@ -51,7 +51,7 @@ test("the six campus agents are registered for students only, with plain labels"
     const agent = catalog.find(item => item.id === id);
     assert.ok(agent, id);
     assert.deepEqual([...agent.roles], ["student"]);
-    assert.equal(agent.version, ["AGST-011", "AGST-015"].includes(id) ? 2 : 1, `${id} version`);
+    assert.equal(agent.version, ["AGST-010", "AGST-011", "AGST-015"].includes(id) ? 2 : 1, `${id} version`);
     assert.equal(agent.mode, "deterministic");
     assert.ok(catalogFor("student").includes(agent));
     for (const role of ["faculty", "hod", "admin", "principal", "transport"] as const) assert.ok(!catalogFor(role).includes(agent), `${id} hidden from ${role}`);
@@ -144,7 +144,8 @@ test("scholarship assistant checks each requirement against the student's own ve
 
     const own = await preview(student, "scholarship-assistant", { scholarship: listing });
     assert.equal(own.run.state, "answered");
-    assert.deepEqual(own.run.tools, ["list_scholarships", "list_scholarship_policies", "read_attendance_eligibility", "read_own_attendance", "read_own_record", "list_own_certificates"]);
+    assert.deepEqual(own.run.tools, ["list_scholarships", "list_college_schemes", "list_scholarship_policies", "read_attendance_eligibility", "read_own_attendance", "read_own_record", "list_own_certificates"],
+      "marks are not read when no requirement names a marks percentage");
     const checks = section(own.preview, `Merit award ${tag}`);
     assert.match(checks[0].title, /Fictional Trust · Closes .+ \(in 15 days\)/);
     const status = Object.fromEntries(checks.slice(1).map(item => [item.title, item.detail.split(" · ")[0]]));
@@ -187,6 +188,92 @@ test("scholarship assistant checks each requirement against the student's own ve
     await owner.query("DELETE FROM class_session WHERE institution_id=$1 AND id=$2", [i, session]);
     await owner.query("DELETE FROM campus_resource WHERE institution_id=$1 AND id=$2", [i, room]);
     await owner.query("DELETE FROM opportunity_listing WHERE institution_id=$1 AND id=$2", [i, listing]);
+  }
+});
+
+test("scholarship assistant checks a marks percentage only against the student's own published marks", async () => {
+  const { student, outsider, tenant, admin } = await people();
+  const tag = randomUUID().slice(0, 8), temp = randomUUID();
+  const scholar: Scope = { account: temp, role: "student", institution: i };
+  const listing = { sixty: randomUUID(), aggregate: randomUUID(), merit: randomUUID() };
+  const assignments: string[] = [];
+  const grade = async (max: number, marks: number, published: boolean) => {
+    const { rows: [a] } = await owner.query(`INSERT INTO assignment (institution_id,offering_id,title,description,deadline,max_marks,published_at)
+      VALUES ($1,$2,$3,'Fictional task.',now()-interval '1 day',$4,now()-interval '3 days') RETURNING id`, [i, f.offering, `Assistant marks ${tag}`, max]);
+    assignments.push(a.id);
+    const { rows: [s] } = await owner.query(`INSERT INTO submission (institution_id,assignment_id,student_id,body,submitted_at,request_id)
+      VALUES ($1,$2,$3,'Fictional answer.',now()-interval '2 days',gen_random_uuid()) RETURNING id`, [i, a.id, temp]);
+    await owner.query("INSERT INTO grade (institution_id,submission_id,revision,marks,feedback,published_at) VALUES ($1,$2,1,$3,'Fictional feedback.',$4)",
+      [i, s.id, marks, published ? new Date() : null]);
+  };
+  await owner.query('INSERT INTO "user"(id,name,email,"emailVerified") VALUES($1,$2,$3,true)', [temp, `Fictional applicant ${tag}`, `${temp}@nexus.example.invalid`]);
+  let scheme = "";
+  try {
+    await owner.query("INSERT INTO membership(institution_id,account_id,role) VALUES($1,$2,'student')", [i, temp]);
+    await owner.query("INSERT INTO roster(institution_id,offering_id,account_id,role) VALUES($1,$2,$3,'student')", [i, f.offering, temp]);
+    await owner.query("INSERT INTO person_detail (institution_id,account_id,semester) VALUES ($1,$2,4)", [i, temp]);
+    for (const [id, title, wording] of [[listing.sixty, "Steady scorer award", "Students in semester 4 with at least 60% marks. CGPA of 7 or above preferred."],
+      [listing.aggregate, "Aggregate award", "Aggregate of 65 percent or more."], [listing.merit, "Merit award", "Awarded on merit."]])
+      await owner.query(`INSERT INTO opportunity_listing (institution_id,id,kind,title,sponsor,eligibility,source_url,deadline,verified_by)
+        VALUES ($1,$2,'scholarship',$3,'Fictional Trust',$4,'https://example.org/fictional-award',$6,$5)`, [i, id, `${title} ${tag}`, wording, admin.account, plusDays(12)]);
+    scheme = (await owner.query(`INSERT INTO scholarship_scheme (institution_id,name,sponsor,summary,min_semester,max_semester,closes_on,posted_by,min_marks_percent)
+      VALUES ($1,$2,'Fictional Education Trust','Support for steady results.',3,5,$3,$4,62) RETURNING id`, [i, `College grant ${tag}`, plusDays(9), admin.account])).rows[0].id;
+    const agent = catalog.find(item => item.id === "AGST-010")!;
+    const options = (await agent.options!(scholar)).scholarships;
+    assert.ok(options.some(option => option.value === scheme && option.label === `College grant ${tag} (college scheme)`));
+    const status = (run: Awaited<ReturnType<typeof preview>>, heading: string) =>
+      Object.fromEntries(section(run.preview, heading).slice(1).map(item => [item.title, item.detail.split(" · ")[0]]));
+
+    // No published marks yet: wording is left to the sponsor; the college's own minimum is not met, as the office check records it.
+    await grade(40, 40, false);
+    const before = await preview(scholar, "scholarship-assistant", { scholarship: listing.sixty });
+    assert.equal(status(before, `Steady scorer award ${tag}`)["Marks of at least 60%"], "Cannot be checked here");
+    assert.match(before.text, /no published marks on your current courses yet/);
+    const schemeBefore = await preview(scholar, "scholarship-assistant", { scholarship: scheme });
+    assert.equal(status(schemeBefore, `College grant ${tag}`)["Published marks of at least 62%"], "Not met");
+
+    // Published: 25 of 40 and 12 of 20 make 37 of 60, which is 61.66...%, shown as 61.6%. The 40-mark draft never counts.
+    await grade(40, 25, true);
+    await grade(20, 12, true);
+    const sixty = await preview(scholar, "scholarship-assistant", { scholarship: listing.sixty });
+    assert.deepEqual(sixty.run.tools.at(-1), "read_own_published_marks");
+    assert.deepEqual(status(sixty, `Steady scorer award ${tag}`), { "Enrolled as a current student": "Met", "Studying in semester 4": "Met",
+      "Marks of at least 60%": "Met", "Grade point average": "Cannot be checked here" });
+    const detail = section(sixty.preview, `Steady scorer award ${tag}`).find(item => item.title === "Marks of at least 60%")!.detail;
+    assert.equal(detail, "Met · Your published marks come to 61.6%. Counted: 37 of 60 marks from 2 published results in Introduction to Programming. Marks not yet published are not counted. The sponsor may also look at university results.");
+    assert.match(section(sixty.preview, "What this assistant cannot check").find(item => item.title === "Marks NEXUS counts")!.detail, /61\.6%, 37 of 60 marks from 2 published results in 1 current course/);
+
+    const aggregate = await preview(scholar, "scholarship-assistant", { scholarship: listing.aggregate });
+    assert.deepEqual(status(aggregate, `Aggregate award ${tag}`), { "Enrolled as a current student": "Met", "Marks of at least 65%": "Not met" });
+    const merit = await preview(scholar, "scholarship-assistant", { scholarship: listing.merit });
+    assert.deepEqual(status(merit, `Merit award ${tag}`), { "Enrolled as a current student": "Met", "Marks or grade criteria": "Cannot be checked here" });
+    assert.ok(!merit.run.tools.includes("read_own_published_marks"), "no marks percentage named, so marks are not read");
+
+    const college = await preview(scholar, "scholarship-assistant", { scholarship: scheme });
+    assert.deepEqual(status(college, `College grant ${tag}`), { "Enrolled as a current student": "Met", "Studying in semesters 3 to 5": "Met", "Published marks of at least 62%": "Not met" });
+    assert.match(college.preview.summary, /Checked 1 open college scheme: 2 requirements met, 1 not met and 0 that need proof outside NEXUS/);
+    assert.equal(college.preview.sections.find(item => item.heading === `College grant ${tag}`)!.items[0].href, "/scholarships");
+
+    // Other students see only their own marks, and another college sees neither the scheme nor these marks.
+    for (const other of [student, outsider]) {
+      const theirs = await preview(other, "scholarship-assistant", { scholarship: listing.sixty });
+      assert.ok(!theirs.text.includes("37 of 60") && !theirs.text.includes("61.6%"), "another student's marks do not appear");
+    }
+    const elsewhere = await preview(tenant, "scholarship-assistant", { scholarship: scheme });
+    assert.match(elsewhere.preview.summary, /no longer open/);
+    assert.ok(!elsewhere.text.includes(`College grant ${tag}`) && !elsewhere.text.includes("37 of 60"));
+  } finally {
+    await clearRuns([scholar]);
+    await owner.query("DELETE FROM grade WHERE institution_id=$1 AND submission_id IN (SELECT id FROM submission WHERE institution_id=$1 AND student_id=$2)", [i, temp]);
+    await owner.query("DELETE FROM submission WHERE institution_id=$1 AND student_id=$2", [i, temp]);
+    await owner.query("DELETE FROM assignment WHERE institution_id=$1 AND id=ANY($2)", [i, assignments]);
+    if (scheme) await owner.query("DELETE FROM scholarship_scheme WHERE institution_id=$1 AND id=$2", [i, scheme]);
+    await owner.query("DELETE FROM opportunity_listing WHERE institution_id=$1 AND id=ANY($2)", [i, Object.values(listing)]);
+    await owner.query("DELETE FROM audit_event WHERE institution_id=$1 AND (actor_id=$2 OR subject_id=$2)", [i, temp]);
+    await owner.query("DELETE FROM person_detail WHERE institution_id=$1 AND account_id=$2", [i, temp]);
+    await owner.query("DELETE FROM roster WHERE institution_id=$1 AND account_id=$2", [i, temp]);
+    await owner.query("DELETE FROM membership WHERE institution_id=$1 AND account_id=$2", [i, temp]);
+    await owner.query('DELETE FROM "user" WHERE id=$1', [temp]);
   }
 });
 

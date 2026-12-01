@@ -3,6 +3,7 @@ import { z } from "zod";
 import { recordDelegatedDecision, ruleFor } from "./approval-rules";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
+import { countedPhrase, meetsMinimum, publishedMarksOf, type PublishedMarks } from "./published-marks";
 import type { Scope } from "./scope";
 
 // AD-014: the office posts scholarship schemes; a current student applies with a statement and NEXUS records an eligibility
@@ -14,27 +15,36 @@ const active = (role: string, account = "$2") =>
   `SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=${account} AND role='${role}' AND ended_at IS NULL FOR SHARE`;
 
 export type Check = { label: string; passed: boolean };
-/** Deterministic checks against the student's college record. Every check must pass for the application to show as eligible. */
-export function eligibility(record: { usn: string | null; semester: number | null }, scheme: { min_semester: number; max_semester: number }): Check[] {
+type SchemeRule = { min_semester: number; max_semester: number; min_marks_percent?: number | null };
+const noMarks: PublishedMarks = { results: 0, courses: [], marks: 0, max: 0 };
+/** Deterministic checks against the student's college record. Every check must pass for the application to show as eligible.
+ * A marks minimum, when the scheme sets one, is checked against published marks only (lib/published-marks.ts). */
+export function eligibility(record: { usn: string | null; semester: number | null }, scheme: SchemeRule, marks: PublishedMarks = noMarks): Check[] {
   const range = scheme.min_semester === scheme.max_semester ? `semester ${scheme.min_semester}` : `semesters ${scheme.min_semester} to ${scheme.max_semester}`;
-  return [
+  const checks = [
     { label: "University number on record", passed: !!record.usn },
     { label: "Semester on record", passed: record.semester !== null },
     { label: `In ${range}`, passed: record.semester !== null && record.semester >= scheme.min_semester && record.semester <= scheme.max_semester },
   ];
+  if (scheme.min_marks_percent) checks.push({ label: `Published marks of at least ${scheme.min_marks_percent}% (${countedPhrase(marks)})`,
+    passed: meetsMinimum(marks, scheme.min_marks_percent) });
+  return checks;
 }
 
-async function runChecks(client: PoolClient, institution: string, student: string, scheme: { min_semester: number; max_semester: number }) {
+async function runChecks(client: PoolClient, institution: string, student: string, scheme: SchemeRule) {
   const { rows: [record = { usn: null, semester: null }] } = await client.query<{ usn: string | null; semester: number | null }>(
     "SELECT usn,semester FROM person_detail WHERE institution_id=$1 AND account_id=$2", [institution, student]);
-  const checks = eligibility(record, scheme);
+  const marks = scheme.min_marks_percent ? await publishedMarksOf(client, institution, student) : noMarks;
+  const checks = eligibility(record, scheme, marks);
   return { checks, eligible: checks.every(c => c.passed) };
 }
 
 const schemeInput = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("post"), name: z.string().trim().min(1).max(160), sponsor: z.string().trim().min(1).max(160),
     summary: z.string().trim().min(1).max(1200), min_semester: z.coerce.number().int().min(1).max(10), max_semester: z.coerce.number().int().min(1).max(10),
-    closes_on: z.iso.date() }).refine(v => v.max_semester >= v.min_semester, { message: "semester range" }),
+    closes_on: z.iso.date(),
+    // Optional: a blank field means no marks minimum.
+    min_marks_percent: z.preprocess(v => v === "" || v === null ? undefined : v, z.coerce.number().int().min(1).max(100).optional()) }).refine(v => v.max_semester >= v.min_semester, { message: "semester range" }),
   z.object({ operation: z.literal("withdraw"), scheme: z.uuid() }),
 ]);
 export function changeScheme(scope: Scope, raw: unknown) {
@@ -49,9 +59,9 @@ export function changeScheme(scope: Scope, raw: unknown) {
       await audit(client, scope, input.scheme, "scholarship_scheme.withdrawn");
       return input.scheme;
     }
-    const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO scholarship_scheme (institution_id,name,sponsor,summary,min_semester,max_semester,closes_on,posted_by)
-      SELECT $1,$3,$4,$5,$6,$7,$8,$2 WHERE $8::date >= ${today} RETURNING id`,
-    [scope.institution, scope.account, input.name, input.sponsor, input.summary, input.min_semester, input.max_semester, input.closes_on]);
+    const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO scholarship_scheme (institution_id,name,sponsor,summary,min_semester,max_semester,closes_on,posted_by,min_marks_percent)
+      SELECT $1,$3,$4,$5,$6,$7,$8,$2,$9 WHERE $8::date >= ${today} RETURNING id`,
+    [scope.institution, scope.account, input.name, input.sponsor, input.summary, input.min_semester, input.max_semester, input.closes_on, input.min_marks_percent ?? null]);
     if (!row) throw new WorkflowError("Choose a closing date that has not passed.");
     await audit(client, scope, row.id, "scholarship_scheme.posted");
     return row.id;
@@ -64,7 +74,7 @@ export function applyForScholarship(scope: Scope, raw: unknown) {
   if (scope.role !== "student") throw unavailable();
   return transaction(async client => {
     if (!(await client.query(active("student"), [scope.institution, scope.account])).rowCount) throw unavailable();
-    const { rows: [scheme] } = await client.query<{ min_semester: number; max_semester: number }>(`SELECT min_semester,max_semester FROM scholarship_scheme
+    const { rows: [scheme] } = await client.query<SchemeRule>(`SELECT min_semester,max_semester,min_marks_percent FROM scholarship_scheme
       WHERE institution_id=$1 AND id=$2 AND withdrawn_at IS NULL AND closes_on >= ${today} FOR SHARE`, [scope.institution, input.scheme]);
     if (!scheme) throw new WorkflowError("This scheme is not open for applications.");
     const { checks, eligible } = await runChecks(client, scope.institution, scope.account, scheme);
@@ -94,7 +104,7 @@ export function advanceApplication(scope: Scope, raw: unknown) {
   return transaction(async client => {
     const rule = delegated ? await ruleFor(client, scope, "scholarship") : null;
     if (delegated ? !rule : !(await client.query(active(scope.role), [scope.institution, scope.account])).rowCount) throw unavailable();
-    const { rows: [app] } = await client.query<{ student_id: string; state: string; min_semester: number; max_semester: number; routed_by: string | null }>(`SELECT a.student_id,a.state,a.routed_by,s.min_semester,s.max_semester
+    const { rows: [app] } = await client.query<SchemeRule & { student_id: string; state: string; routed_by: string | null }>(`SELECT a.student_id,a.state,a.routed_by,s.min_semester,s.max_semester,s.min_marks_percent
       FROM scholarship_application a JOIN scholarship_scheme s ON (s.institution_id,s.id)=(a.institution_id,a.scheme_id)
       WHERE a.institution_id=$1 AND a.id=$2 FOR UPDATE OF a`, [scope.institution, input.application]);
     if (!app || (input.operation === "withdraw" && app.student_id !== scope.account)) throw unavailable();
@@ -117,7 +127,7 @@ export function advanceApplication(scope: Scope, raw: unknown) {
   });
 }
 
-export type Scheme = { id: string; name: string; sponsor: string; summary: string; min_semester: number; max_semester: number; closes_on: string;
+export type Scheme = { id: string; name: string; sponsor: string; summary: string; min_semester: number; max_semester: number; min_marks_percent: number | null; closes_on: string;
   open: boolean; applications: number };
 export type Application = { id: string; scheme_id: string; scheme: string; student: string; usn: string | null; statement: string; checks: Check[]; eligible: boolean;
   state: "submitted" | "routed" | "awarded" | "declined" | "withdrawn"; submitted_at: Date; route_note: string | null; routed_by: string | null;
@@ -127,7 +137,7 @@ export type Application = { id: string; scheme_id: string; scheme: string; stude
 export async function scholarshipSchemes(scope: Scope): Promise<Scheme[]> {
   if (scope.role !== "student" && scope.role !== "admin") return [];
   const visible = scope.role === "student" ? `s.withdrawn_at IS NULL AND s.closes_on >= ${today}` : "true";
-  return (await db.query<Scheme>(`SELECT s.id,s.name,s.sponsor,s.summary,s.min_semester,s.max_semester,to_char(s.closes_on,'YYYY-MM-DD') AS closes_on,
+  return (await db.query<Scheme>(`SELECT s.id,s.name,s.sponsor,s.summary,s.min_semester,s.max_semester,s.min_marks_percent,to_char(s.closes_on,'YYYY-MM-DD') AS closes_on,
       (s.withdrawn_at IS NULL AND s.closes_on >= ${today}) AS open,
       CASE WHEN $3='admin' THEN (SELECT count(*)::int FROM scholarship_application a WHERE (a.institution_id,a.scheme_id)=(s.institution_id,s.id) AND a.state<>'withdrawn') ELSE 0 END AS applications
     FROM scholarship_scheme s WHERE s.institution_id=$1 AND ${visible}

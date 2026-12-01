@@ -17,7 +17,8 @@ export async function scholarshipAction(_state: ActionState, form: FormData): Pr
   try {
     if (operation === "post" || (operation === "withdraw" && form.get("scheme"))) {
       await changeScheme(current, { operation, scheme: field("scheme"), name: field("name"), sponsor: field("sponsor"), summary: field("summary"),
-        min_semester: field("min_semester"), max_semester: field("max_semester"), closes_on: field("closes_on") });
+        min_semester: field("min_semester"), max_semester: field("max_semester"), closes_on: field("closes_on"),
+        min_marks_percent: field("min_marks_percent") });
     } else if (operation === "apply") {
       await applyForScholarship(current, { scheme: field("scheme"), statement: field("statement") });
     } else {
@@ -25,7 +26,7 @@ export async function scholarshipAction(_state: ActionState, form: FormData): Pr
     }
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
-    if (error instanceof z.ZodError) return { error: "Check the required fields. The highest semester cannot be below the lowest." };
+    if (error instanceof z.ZodError) return { error: "Check the required fields. The highest semester cannot be below the lowest, and the lowest marks must be a whole number from 1 to 100." };
     console.error("Scholarship write failed", { code: (error as { code?: string }).code ?? "unknown" });
     return { error: "Could not confirm the change. Refresh before retrying." };
   }

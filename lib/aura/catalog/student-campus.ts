@@ -5,6 +5,8 @@ import { visibleClubDepartments } from "../../club-departments";
 import { catalogOptions, clubs, ownClubMemberships, upcomingEvents } from "../../club-views";
 import { changeMentorDiscovery, mentorDiscovery } from "../../mentor-discovery";
 import { opportunities } from "../../opportunities";
+import { countedPhrase, marksPercent, meetsMinimum, ownPublishedMarks, type PublishedMarks } from "../../published-marks";
+import { scholarshipSchemes } from "../../scholarships";
 import { myOutcomeEvidence } from "../../outcomes";
 import { attendanceEligibility, publishedPolicies } from "../../policies";
 import { studentOpenings } from "../../research-openings";
@@ -110,7 +112,11 @@ type OwnFacts = {
   attendance: AttendanceRow[];
   policy: { title: string; version: number; threshold: number } | null;
   bonafide: { issued_at: Date | null } | null;
+  /** Own published marks; null when nothing being checked asks for marks, so they are not read at all. */
+  marks: PublishedMarks | null;
 };
+/** Rules an office-posted scheme states as fields rather than wording. */
+type SchemeRule = { min_semester: number; max_semester: number; min_marks_percent: number | null };
 const yearWords: Record<string, number> = { first: 1, "1st": 1, second: 2, "2nd": 2, third: 3, "3rd": 3, fourth: 4, "4th": 4, final: 4 };
 const cannot = (title: string, detail: string, source: string, href?: string): Check =>
   ({ state: "Cannot be checked here", item: { title, detail: `Cannot be checked here · ${detail}`, source, ...(href ? { href } : {}) } });
@@ -126,15 +132,38 @@ function attendanceCheck(threshold: number, facts: OwnFacts, rule: string): Chec
     href: "/timetable", source: "Your recorded attendance" } };
 }
 
-/** Reads the requirement wording and checks each part it can against the student's own verified records. */
-export function scholarshipChecks(text: string, facts: OwnFacts, timezone: string): Check[] {
+const marksSource = "Your published assignment results";
+const marksCounted = (m: PublishedMarks) => m.results ? ` Counted: ${m.marks} of ${m.max} marks from ${plural(m.results, "published result")} in ${m.courses.join(", ")}.` : "";
+/** Minimum marks percentage checked against the student's own published results only. A college scheme's own minimum is
+ * checked exactly as the office check runs it (lib/scholarships.ts), so no published marks means it is not met. */
+function marksCheck(minimum: number, marks: PublishedMarks | null, college: boolean): Check {
+  const title = college ? `Published marks of at least ${minimum}%` : `Marks of at least ${minimum}%`;
+  if (!marks || !marks.results) {
+    const none = "You have no published marks on your current courses yet. Marks not yet published are not counted.";
+    return college ? { state: "Not met", item: { title, detail: `Not met · ${none}`, href: "/history", source: marksSource } } : cannot(title, none, marksSource, "/history");
+  }
+  const met = meetsMinimum(marks, minimum);
+  return { state: met ? "Met" : "Not met", item: { title,
+    detail: `${met ? "Met" : "Not met"} · Your published marks come to ${marksPercent(marks)}%.${marksCounted(marks)} Marks not yet published are not counted.${college ? "" : " The sponsor may also look at university results."}`,
+    href: "/history", source: marksSource } };
+}
+/** A marks percentage named in the wording, such as "at least 60% marks" or "aggregate of 65 percent". */
+export function marksMinimum(text: string) {
+  const found = text.match(/(\d{2,3}(?:\.\d+)?)\s*(?:%|percent)\s+(?:(?:or|and)\s+(?:more|above)\s+)?(?:(?:of|in)\s+(?:the\s+)?(?:total\s+)?)?(?:marks|aggregate)\b|\b(?:marks|aggregate)\s+(?:of\s+)?(?:at\s+least\s+|not\s+less\s+than\s+|above\s+|over\s+|minimum\s+(?:of\s+)?)?(\d{2,3}(?:\.\d+)?)\s*(?:%|percent)/i);
+  const value = found ? Number(found[1] ?? found[2]) : NaN;
+  return value > 0 && value <= 100 ? value : null;
+}
+
+/** Reads the requirement wording, and any rules a college scheme states as fields, and checks each part it can against the
+ * student's own verified records. */
+export function scholarshipChecks(text: string, facts: OwnFacts, timezone: string, scheme?: SchemeRule): Check[] {
   const checks: Check[] = [];
   const record = facts.record;
   const current = Boolean(record?.current && record.sections.length);
   checks.push({ state: current ? "Met" : "Not met", item: { title: "Enrolled as a current student",
     detail: current ? `Met · You are on ${plural(record!.sections.length, "current section")} (${record!.sections.join(", ")}).` : "Not met · No current course enrolment is on your record.",
     href: "/profile", source: "Your student record" } });
-  const percent = text.match(/(\d{2,3}(?:\.\d+)?)\s*%[^.;\n]{0,40}attendance|attendance[^.;\n]{0,40}?(\d{2,3}(?:\.\d+)?)\s*%/i);
+  const percent = text.match(/(\d{2,3}(?:\.\d+)?)\s*%[^.;\n%]{0,40}attendance|attendance[^.;\n%]{0,40}?(\d{2,3}(?:\.\d+)?)\s*%/i);
   if (percent) checks.push(attendanceCheck(Number(percent[1] ?? percent[2]), facts, ""));
   else if (/attendance/i.test(text)) {
     checks.push(facts.policy ? attendanceCheck(facts.policy.threshold, facts, `, against the college rule in ${facts.policy.title} (version ${facts.policy.version})`)
@@ -142,6 +171,15 @@ export function scholarshipChecks(text: string, facts: OwnFacts, timezone: strin
   }
   const year = text.match(/\b(first|second|third|fourth|final|1st|2nd|3rd|4th)[\s-]*year/i);
   const semester = text.match(/semester\s*(\d{1,2})\b|\b(\d{1,2})(?:st|nd|rd|th)?\s*semester/i);
+  if (scheme) {
+    const range = scheme.min_semester === scheme.max_semester ? `semester ${scheme.min_semester}` : `semesters ${scheme.min_semester} to ${scheme.max_semester}`;
+    const title = `Studying in ${range}`;
+    if (!record?.semester) checks.push(cannot(title, "Your semester is not on your record yet. Ask the office to add it.", "Your student record", "/requests"));
+    else {
+      const met = record.semester >= scheme.min_semester && record.semester <= scheme.max_semester;
+      checks.push({ state: met ? "Met" : "Not met", item: { title, detail: `${met ? "Met" : "Not met"} · Your record shows semester ${record.semester}.`, href: "/profile", source: "Your student record" } });
+    }
+  }
   if (year || semester) {
     const yearWord = year?.[1].toLowerCase();
     const wantedSemester = semester ? Number(semester[1] ?? semester[2]) : null;
@@ -163,36 +201,45 @@ export function scholarshipChecks(text: string, facts: OwnFacts, timezone: strin
         : "Not met · You have no issued bonafide certificate. You can ask the office for one from Service requests.",
       href: facts.bonafide ? "/certificates" : "/requests", source: "Your issued certificates" } });
   }
-  if (/cgpa|sgpa|\bgpa\b|marks|grade|merit|percentage of|aggregate/i.test(text))
-    checks.push(cannot("Marks or grade criteria", "The sponsor judges marks and grade averages; NEXUS does not calculate them.", "Requirement wording", "/exams"));
+  const minimum = scheme?.min_marks_percent ?? marksMinimum(text);
+  if (minimum) checks.push(marksCheck(minimum, facts.marks, Boolean(scheme?.min_marks_percent)));
+  if (/cgpa|sgpa|\bgpa\b/i.test(text))
+    checks.push(cannot("Grade point average", "NEXUS does not calculate CGPA or SGPA. The sponsor checks them from your university results.", "Requirement wording", "/exams"));
+  else if (!minimum && /marks|grade|merit|percentage of|aggregate/i.test(text))
+    checks.push(cannot("Marks or grade criteria", "The wording names no marks percentage to compare with your published marks. The sponsor judges this.", "Requirement wording", "/exams"));
   if (/income|family|category|community|minority|domicile|resident|disab|gender|women|girls?\b|nationality|citizen/i.test(text))
     checks.push(cannot("Personal documents", "NEXUS does not hold income, category, residence or similar documents. Check these with the sponsor.", "Requirement wording"));
   return checks;
 }
 
 const scholarshipAssistant = defineAgent({
-  id: "AGST-010", key: "scholarship-assistant", area: "student", version: 1, mode: "deterministic", roles: ["student"],
+  id: "AGST-010", key: "scholarship-assistant", area: "student", version: 2, mode: "deterministic", roles: ["student"],
   label: "Scholarship assistant", purpose: "Checks each open scholarship's requirements against your own records and says what still needs proof.",
   tools: [
     { name: "list_scholarships", domainService: "opportunities", permission: "Current student; open, verified listings of own college" },
+    { name: "list_college_schemes", domainService: "scholarshipSchemes", permission: "Current student; open schemes posted by the own college's office" },
     { name: "list_scholarship_policies", domainService: "publishedPolicies", permission: "Approved policies addressed to students" },
     { name: "read_attendance_eligibility", domainService: "attendanceEligibility", permission: "Own attendance against the approved attendance policy" },
     { name: "read_own_attendance", domainService: "attendanceSummary", permission: "Own recorded attendance" },
     { name: "read_own_record", domainService: "studentRecord", permission: "Own student record" },
     { name: "list_own_certificates", domainService: "certificates", permission: "Own issued certificates" },
+    { name: "read_own_published_marks", domainService: "ownPublishedMarks", permission: "Own published assignment results on current courses; read only when a requirement names a marks percentage" },
   ],
-  maxToolCalls: 6,
+  maxToolCalls: 8,
   fields: [{ name: "scholarship", label: "Scholarship", kind: "select", optionsFrom: "scholarships", help: "Leave empty to check every open scholarship." }],
   input: z.object({ scholarship: z.uuid().optional() }).strict(),
   async options(scope: Scope) {
     if (scope.role !== "student") return { scholarships: [] };
-    const { rows } = await opportunities(scope, { kind: "scholarship", query: "", page: 1 });
-    return { scholarships: rows.map(row => ({ value: row.id, label: clip(row.title, 80) })) };
+    const [{ rows }, schemes] = await Promise.all([opportunities(scope, { kind: "scholarship", query: "", page: 1 }), scholarshipSchemes(scope)]);
+    return { scholarships: [...schemes.map(row => ({ value: row.id, label: `${clip(row.name, 64)} (college scheme)` })),
+      ...rows.map(row => ({ value: row.id, label: clip(row.title, 80) }))] };
   },
   async plan(context, input) {
     const { scope, timezone } = context;
     const listings = (await context.call("list_scholarships", () => opportunities(scope, { kind: "scholarship", query: "", page: 1 }), value => value.rows.length))
       .rows.filter(row => !input.scholarship || row.id === input.scholarship);
+    const schemes = (await context.call("list_college_schemes", () => scholarshipSchemes(scope), value => value.length))
+      .filter(row => row.open && (!input.scholarship || row.id === input.scholarship));
     const policies = (await context.call("list_scholarship_policies", () => publishedPolicies(scope)))
       .filter(policy => /scholarship/i.test(`${policy.title} ${policy.body}`));
     const eligibility = await context.call("read_attendance_eligibility", () => attendanceEligibility(scope), value => value?.rows.length ?? 0);
@@ -201,19 +248,27 @@ const scholarshipAssistant = defineAgent({
         .map(row => ({ course: row.course, percent: row.recorded ? (100 * row.present / row.recorded).toFixed(1) : null }));
     const record = await context.call("read_own_record", () => studentRecord(scope, scope.account));
     const issued = (await context.call("list_own_certificates", () => certificates(scope))).filter(row => row.state === "issued");
-    const facts: OwnFacts = { record, attendance, bonafide: issued.find(row => row.kind === "bonafide") ?? null,
-      policy: eligibility ? { title: eligibility.policy.title, version: eligibility.policy.version, threshold: eligibility.policy.threshold } : null };
 
-    const subjects = listings.length
-      ? listings.slice(0, 5).map(row => ({ heading: row.title, text: row.eligibility,
+    type Subject = { heading: string; text: string; first: AgentItem; scheme?: SchemeRule };
+    const subjects: Subject[] = schemes.length || listings.length
+      ? [...schemes.map(row => ({ heading: row.name, text: row.summary, scheme: row,
+        first: { title: `${row.sponsor} · ${closes(row.closes_on, timezone)}`, detail: `Scheme posted by your college office: ${clip(row.summary, 400)}`,
+          href: "/scholarships", source: "Scholarship scheme posted by your college office" } })),
+      ...listings.map(row => ({ heading: row.title, text: row.eligibility,
         first: { title: `${row.sponsor} · ${closes(row.deadline, timezone)}`, detail: `Eligibility as listed: ${clip(row.eligibility, 400)}`,
-          href: "/opportunities?kind=scholarship", source: "Verified scholarship listing" } }))
+          href: "/opportunities?kind=scholarship", source: "Verified scholarship listing" } }))].slice(0, 6)
       : input.scholarship ? [] : policies.slice(0, 5).map(policy => ({ heading: policy.title, text: policy.body,
         first: { title: `Approved policy, version ${policy.version}`, detail: clip(policy.body, 400), href: "/policies", source: `Approved policy: ${clip(policy.title, 150)}` } }));
+    // Marks are read only when something being checked names a marks percentage.
+    const marks = subjects.some(subject => subject.scheme?.min_marks_percent || marksMinimum(subject.text))
+      ? await context.call("read_own_published_marks", () => ownPublishedMarks(scope), value => value?.results ?? 0) : null;
+    const facts: OwnFacts = { record, attendance, marks, bonafide: issued.find(row => row.kind === "bonafide") ?? null,
+      policy: eligibility ? { title: eligibility.policy.title, version: eligibility.policy.version, threshold: eligibility.policy.threshold } : null };
+
     const sections: AgentSection[] = [];
     const tally: Record<CheckState, number> = { Met: 0, "Not met": 0, "Cannot be checked here": 0 };
     for (const subject of subjects) {
-      const checks = scholarshipChecks(subject.text, facts, timezone);
+      const checks = scholarshipChecks(subject.text, facts, timezone, subject.scheme);
       for (const check of checks) tally[check.state] += 1;
       sections.push({ heading: clip(subject.heading, 110), items: [subject.first, ...checks.map(check => check.item)] });
     }
@@ -221,14 +276,17 @@ const scholarshipAssistant = defineAgent({
       items: scholarshipChecks("attendance bonafide semester", facts, timezone).map(check => check.item) });
     sections.push({ heading: "What this assistant cannot check", items: [
       { title: "The final decision", detail: "Only the sponsor decides eligibility and awards. This checklist compares the published wording with your records in NEXUS.", source: "How this assistant works" },
+      { title: "Marks NEXUS counts", detail: `Only your own published assignment results on the courses you are enrolled on now${marks ? ` (${countedPhrase(marks)})` : ""}. Marks not yet published, university results, CGPA and SGPA are not counted.`, source: "How this assistant works" },
       { title: "Documents NEXUS does not hold", detail: "Income, category, residence, bank and identity documents are never read or stored here. Prepare them yourself.", source: "How this assistant works" },
     ] });
-    const kind = listings.length ? "open scholarship listing" : "approved scholarship policy";
+    const fromListings = subjects.filter(subject => !subject.scheme).length;
+    const kind = !schemes.length && !listings.length ? "approved scholarship policy"
+      : !fromListings ? "open college scheme" : fromListings === subjects.length ? "open scholarship listing" : "open scholarship";
     return {
       summary: subjects.length
-        ? `Checked ${plural(subjects.length, kind)}: ${tally.Met} requirement${tally.Met === 1 ? "" : "s"} met, ${tally["Not met"]} not met and ${tally["Cannot be checked here"]} that need proof outside NEXUS.`
+        ? `Checked ${plural(subjects.length, kind, kind === "approved scholarship policy" ? "approved scholarship policies" : undefined)}: ${tally.Met} requirement${tally.Met === 1 ? "" : "s"} met, ${tally["Not met"]} not met and ${tally["Cannot be checked here"]} that need proof outside NEXUS.`
         : input.scholarship ? "That scholarship is no longer open. Run the assistant again without choosing one."
-          : "No open scholarship listings or approved scholarship policies are published for you. Here is what your records show.",
+          : "No open scholarship listings, college schemes or approved scholarship policies are published for you. Here is what your records show.",
       sections,
     };
   },
