@@ -52,6 +52,14 @@ jobs:
       - run: npm test
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      # The transport and bus browser tests skip themselves without the fictional test settings, which production startup
+      # refuses. Run them here on the development server with fictional values only; never set these for the pilot.
+      - name: Transport and bus browser tests (fictional settings, development server)
+        env:
+          NEXUS_TRANSPORT_LOCAL_TEST: '1'
+          NEXUS_TRANSPORT_SIMULATION_ENABLED: 'true'
+          NEXUS_TRANSPORT_BOARDING_SECRET: fictional-ci-boarding-secret-for-tests
+        run: npx playwright test transport-boarding transport-driver transport-design-v2 transport-route-comparison transport-pickup-eta transport-real-clock-local transport-iphone search.e2e
       - run: npx playwright test --config playwright.tutor.config.ts
       - uses: actions/upload-artifact@v4
         if: failure()
