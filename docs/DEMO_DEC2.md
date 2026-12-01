@@ -30,9 +30,11 @@ One fictional college day across five roles, about 20 minutes. Everything runs l
 - **LE-018:** stays partial. Only attendance-minimum scenarios are modelled.
 - **Other partial or missing rows:** left for later.
 
-## Before the demo (about 5 minutes, same morning)
+## Before the demo (about 10 minutes, same morning)
 
-Times in the demo data are relative to when it is loaded. Load it no more than a few hours before presenting. Use a database that is only for the demo: the integration tests expect the plain seed.
+**Which address to open:** http://127.0.0.1:3000, the same as `BETTER_AUTH_URL` in `.env`. Use it for the browser, the bookmarks and the driver page (`/driver`). Since 1 December (`demo/dec2-fixes`), http://localhost:3000 also signs in on the local development server, but keep to one address all day so sign-in cookies stay in one place. Any other address (the laptop's Wi-Fi IP, a phone on the same network) is refused with "Sign-in failed"; show phone views with the browser's device mode on the laptop.
+
+Use Node 24 (`node -v`). Times in the demo data are relative to when it is loaded. Load it no more than a few hours before presenting. Use a database that is only for the demo: the integration tests expect the plain seed.
 
 ```bash
 npm ci
@@ -42,7 +44,7 @@ npm ci
 NEXUS_LOCAL_DB_DIR=$HOME/nexus-demo-db NEXUS_LOCAL_DB_PORT=55433 npm run db:local
 ```
 
-In a second terminal, with `.env` pointing at port 55433 and `NEXUS_DEMO_SEED=1`:
+In a second terminal, with `.env` copied from `.env.example`, the port in its three database URLs changed from 55432 to 55433, `BETTER_AUTH_URL=http://127.0.0.1:3000`, a `BETTER_AUTH_SECRET` of 32 or more characters and `NEXUS_DEMO_SEED=1`:
 
 ```bash
 npm run db:migrate && npm run db:seed && npm run db:seed-demo
@@ -57,7 +59,15 @@ NEXUS_TRANSPORT_DEMO_SEED=1 npx tsx lib/transport/seed-demo.ts
 Start the fictional demonstration in development mode. Production startup rejects simulation settings. Use an unused local port if another application is running. The loopback-only LOCAL_TEST flag permits the fictional driver rehearsal over HTTP. An authorized real driver deployment requires HTTPS. Production startup rejects these fixture flags. Keep them disabled for the real pilot:
 
 ```bash
-NEXUS_TRANSPORT_SIMULATION_ENABLED=true NEXUS_TRANSPORT_LOCAL_TEST=1 npm run dev -- --webpack
+NEXUS_TRANSPORT_SIMULATION_ENABLED=true NEXUS_TRANSPORT_LOCAL_TEST=1 npm run dev -- --webpack --hostname 127.0.0.1 --port 3000
+```
+
+A production build (`next build && next start`) cannot run this demo: production startup refuses the simulation and loopback driver settings on purpose (`lib/transport/test-environment.ts`), so step 0 and step 0b would be missing. Development mode is the way to present. `next.config.ts` hides the Next.js badge and keeps every page compiled once it has been opened, so nothing recompiles in the middle of the walkthrough.
+
+Once it says Ready, compile every walkthrough page in one go (about 1–2 minutes; all lines should say `ok`; run it a second time and every page answers in under a second):
+
+```bash
+npx tsx scripts/warm-demo.ts http://127.0.0.1:3000
 ```
 
 In a third terminal, start the automation worker so inbox notices arrive (result published, correction decided, team selection):
@@ -74,12 +84,13 @@ NEXUS_DEMO_SEED=1 NEXUS_DEMO_PORT=3042 node --import tsx scripts/rehearse-demo.t
 
 ### On demo day, before the audience arrives (a person must do these)
 1. Load a clean demo database with the commands above (a fresh data directory), then start the development server and the worker.
-2. Warm it up: sign in once as each demo person and open each page the walkthrough uses (Today, Timetable, My Bus, Transport, Grading, Certificates, Careers, Facilities, Principal Today). The development server builds each page and action on its first use, which can take 10–20 seconds; after that they respond in seconds.
+2. Warm it up: run `npx tsx scripts/warm-demo.ts http://127.0.0.1:3000`, then sign in once as each demo person and open each page the walkthrough uses (Today, Timetable, My Bus, Transport, Grading, Certificates, Careers, Facilities, Principal Today). The development server builds each page and action on its first use, which can take 10–20 seconds; after that they respond in seconds and stay compiled for the day. Do not restart the server after warming up (a restart means warming up again).
 3. Do not start the walkthrough's first trip during the warm-up: step 0 starts the Cedar line trip, and a trip can be started once.
-4. During the demo, if a click does nothing for a few seconds, refresh the page (the development server has occasionally stalled an in-page navigation at laptop width after many steps in one tab; the page then opens normally).
-5. Keep enrollment codes and PINs off the projector.
+4. During the demo, if a click does nothing for a few seconds, or the sign-in or driver page shows a blank page or a red error, press Ctrl+R (Cmd+R on a Mac) once; the page then opens normally. Do not retype the password repeatedly (20 tries a minute trips the sign-in limit). Both came from the development server recompiling pages mid-walkthrough, which the 1 December config change and the warm-up stop; the refresh is the fallback.
+5. Use a fresh tab for each person rather than one long tab, and keep the direct class bookmark on http://127.0.0.1:3000.
+6. Keep enrollment codes and PINs off the projector.
 
-Sign in at http://localhost:3000/login. Accounts use `<alias>@nexus.example.invalid` with the local-only password in `scripts/fixtures.ts`.
+Sign in at http://127.0.0.1:3000/login. Accounts use `<alias>@nexus.example.invalid` with the local-only password in `scripts/fixtures.ts`.
 
 | Alias | Person | Role |
 | --- | --- | --- |

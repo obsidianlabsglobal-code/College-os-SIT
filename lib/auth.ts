@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
 import { emailOTP } from "better-auth/plugins";
+import { loopbackTrustedOrigins } from "./auth-origins";
 import { db } from "./db";
 import { sendMail } from "./email";
 
@@ -11,6 +12,8 @@ export const auth = betterAuth({
   // Shared phones: a session lasts 3 days and is renewed at most daily while in use. Settings offers "sign out everywhere".
   session: { expiresIn: 3 * 24 * 3600, updateAge: 24 * 3600 },
   emailAndPassword: { enabled: true, disableSignUp: true },
+  // Local/demo only (empty in production and the fictional pilot): localhost and 127.0.0.1 both sign in.
+  trustedOrigins: loopbackTrustedOrigins(process.env),
   advanced: {
     ipAddress: {
       // The small fictional pilot uses Better Auth's database-backed shared
