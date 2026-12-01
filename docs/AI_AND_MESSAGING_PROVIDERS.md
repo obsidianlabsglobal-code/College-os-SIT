@@ -1,4 +1,4 @@
-# AI, email and SMS providers
+# AI, phone alert, email and SMS providers
 
 NEXUS talks to outside providers through one adapter per channel. Each adapter is chosen by environment variables only,
 so turning a provider on is a deployment setting, not a code change. With nothing set, every page says the channel is
@@ -161,6 +161,52 @@ Used only for safety paging (OP-011): when a safety report has no owner past the
 principal get a text, if the office switched paging on and their phone is stored as + and the country code (e.g. +91).
 
 Both channels start off for every college. Delivery runs in the background worker; nothing is sent from a web request.
+SMS needs a paid provider, so the founder's free-only setup keeps it switched off; the phone alerts below cover the same
+safety page for free.
+
+## Phone alerts: free Web Push (`lib/push.ts`)
+
+| State | Settings |
+| --- | --- |
+| Live | `NEXUS_PUSH_PUBLIC_KEY` (base64url, 65-byte uncompressed P-256 point), `NEXUS_PUSH_PRIVATE_KEY` (base64url, 32 bytes), `NEXUS_PUSH_SUBJECT` (`mailto:` or `https:` contact for the push services) |
+| Not configured | any of the three missing or malformed; phone wake-ups are recorded as skipped and every alert still arrives in the app |
+
+Make the key pair once per deployment and keep the private key on the server:
+
+```sh
+npx tsx scripts/generate-vapid-keys.ts
+# or with Node alone:
+node -e "const k=require('node:crypto').generateKeyPairSync('ec',{namedCurve:'prime256v1'});console.log('NEXUS_PUSH_PUBLIC_KEY='+k.publicKey.export({type:'spki',format:'der'}).subarray(-65).toString('base64url'));console.log('NEXUS_PUSH_PRIVATE_KEY='+k.privateKey.export({format:'jwk'}).d)"
+```
+
+Changing the key pair later means every member turns phone alerts on again. Web Push costs nothing: the browser makers'
+push services (Google, Mozilla, Apple, Microsoft; any other host is refused) carry the wake-up, and no account or key with
+them is needed beyond the VAPID pair.
+
+What is sent: an empty POST signed with VAPID (RFC 8292), `Content-Length: 0`, no redirects followed. The alert itself
+stays in NEXUS (`push_message`); the service worker (`public/sw.js`) fetches the member's own unread alerts from
+`/api/push` with their session. Who gets what:
+
+- Riders who turned on phone alerts in Transport: the bus approaching alert (TR-022, woken at once by `sendPush`), and
+  every trip notice they receive in the app (delay or disruption, cancellation, replacement bus, all-clear; TR-018,
+  TR-019, TR-021), in their notice language.
+- The transport office and the route teacher: bus and driver SOS, driver reports, riders who need help, overdue promised
+  updates.
+- The office and the principal: a safety report with no owner past the approved window (OP-011). This page is policy and
+  cannot be muted; the worker skips it if the report gets an owner first.
+
+Delivery: the alert's own transaction stores it (with a trigger for the safety page), and the worker step
+`deliverPush()` (`scripts/worker.ts`) claims due alerts under a lease, sends with no transaction open, one wake-up per
+phone even when several alerts wait, and records sent, no phone, muted or skipped. Network errors, timeouts, 429 and 5xx
+are retried after 30 s, 1, 2 and 4 minutes and given up after five tries; other refusals are not retried; 404 and 410
+remove the subscription. Alerts older than an hour, alerts already seen in the app, members who left or lost the
+addressed role, and kinds the member muted for phones in Notifications are not sent. The office switches phone alerts on
+or off for the college at `/admin/channels` (on unless switched off), with phones set up per role, the latest wake-ups and
+failures by category.
+
+What is proven locally: signing, the host allowlist, the empty body, claim and lease, retry and backoff, 404/410 removal,
+mutes, the office switch, recipients and college isolation, all against a stub push service (`tests/push-alerts-channel.test.ts`,
+`tests/push.test.ts`, `tests/notification-delivery.test.ts`). What is not: delivery through a real push service to a real phone.
 
 ## Outside research sources (`lib/literature-index.ts`, `lib/research-feeds.ts`)
 

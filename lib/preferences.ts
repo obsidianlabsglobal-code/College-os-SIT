@@ -50,8 +50,9 @@ export function savePreferences(scope: Scope, raw: unknown) {
   });
 }
 
-/** Kinds each role receives on a phone: riders get the bus-approaching alert; transport staff and route teachers get
- * transport alerts (SOS, driver reports, overdue updates). */
+/** Kinds each role receives on a phone: riders get bus alerts (approaching, delays, cancellations, replacement buses);
+ * transport staff and route teachers get transport alerts (SOS, driver reports, overdue updates). The office and the
+ * principal get the safety page ('safety'), which is policy and cannot be muted, so it is not listed here. */
 export const rolePhoneKinds: Record<Scope["role"], readonly string[]> = {
   student: ["bus"], faculty: ["transport"], transport: ["transport"], admin: [], principal: [], hod: [], driver: [],
 };

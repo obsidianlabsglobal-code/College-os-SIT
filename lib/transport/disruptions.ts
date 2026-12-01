@@ -11,6 +11,7 @@ import {stoppedIncidentTarget} from "./driver-disruptions";
 import {disruptionKinds,renderDisruption,type NoticeDraft} from "./disruption-copy";
 
 import {expiredDisruptionCopy} from "./expired-notice";
+import {queueRiderPhoneAlerts} from "./rider-phone-alerts";
 
 const roleProblem=()=>new WorkflowError("This transport incident is not available to this workspace.");
 const text=(n:number)=>z.string().trim().min(1).max(n);
@@ -144,6 +145,8 @@ async function writeDisruption(c:PoolClient,s:Scope,i:z.infer<typeof input>,driv
          WHERE EXISTS (${transportMemberSql("s.student_id","'student'")}) AND ${accountInActiveDepartmentSql("s.student_id")}`,
         [tenant,id,seq,tripId,routeId,state]);
     }
+    await queueRiderPhoneAlerts(c,{tenant,incident:id,sequence:seq,mode,
+      topic:stage==="all_clear"?"all_clear":act.kind==="replacement"?"replacement":kind,bodies:{en,kn,aboardEn:enA,aboardKn:knA}});
     await c.query(`UPDATE transport_disruption SET latest_sequence=$3,update_by=$4,state=$5,
       resolution_at=CASE WHEN $5='resolved' THEN clock_timestamp() END WHERE institution_id=$1 AND id=$2`,
       [tenant,id,seq,deadline,stage==="all_clear"?"resolved":"open"]);

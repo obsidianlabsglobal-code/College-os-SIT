@@ -91,7 +91,8 @@ export default async function PilotHealth({ searchParams }: { searchParams: Prom
       <p className="meta">Backups are not covered here: no hosted deployment or backup exists yet.</p>
     </section>
     {channels && <section className="panel stack" aria-labelledby="alerts-title">
-      <h2 id="alerts-title">Email and text alerts</h2>
+      <h2 id="alerts-title">Phone, email and text alerts</h2>
+      <p>Phone alerts: {channels.push.status.state === "live" ? "live" : "not configured"} · free browser push {channels.setting.web_push ? "on" : "off"}</p>
       <p>Email: {channels.email.status.state === "not_configured" ? "not configured" : channels.email.status.state === "test" ? "test mode" : "live"} · staff email {channels.setting.staff_email ? "on" : "off"}</p>
       <p>Text messages: {channels.sms.status.state === "not_configured" ? "not configured" : channels.sms.status.state === "test" ? "test mode" : "live"} · safety paging {channels.setting.safety_sms ? "on" : "off"}</p>
       <p className="meta"><Link href={`/admin/channels?${query}`}>Change alerts and see what was sent</Link></p>

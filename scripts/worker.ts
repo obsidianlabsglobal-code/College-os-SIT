@@ -13,6 +13,7 @@ const { runJobs } = await import("../lib/automation");
 const { db } = await import("../lib/db");
 const { runSchedules } = await import("../lib/schedules");
 const { deliverChannels } = await import("../lib/channel-delivery");
+const { deliverPush } = await import("../lib/push");
 const { fetchResearchFeeds } = await import("../lib/research-feeds");
 
 const worker = `${hostname()}:${process.pid}`;
@@ -43,12 +44,16 @@ while (running) {
   const summary = await runJobs({ worker }).catch(error => { console.error("Worker poll failed", { code: error.code ?? "unknown" }); return null; });
   // AD-023, OP-011: staff email and safety text pages queued by the notification trigger. Sends run with no transaction open.
   const channels = await deliverChannels().catch(error => { console.error("Channel delivery failed", { code: error.code ?? "unknown" }); return null; });
+  // OP-011, TR-018/019/021/022: free Web Push wake-ups for bus and safety alerts, queued in push_message by the alert's own
+  // transaction (or the safety page trigger) and sent here with no transaction open, retried with backoff.
+  const phones = await deliverPush().catch(error => { console.error("Phone alert delivery failed", { code: error.code ?? "unknown" }); return null; });
   // FC-021: outside opportunity feeds, only when the environment switches them on (otherwise this makes no query at all).
   // Each due feed is read with no transaction open; new items wait as suggestions for the department head.
   const feeds = await fetchResearchFeeds().catch(error => { console.error("Opportunity feeds failed", { code: error.code ?? "unknown" }); return null; });
   const busy = (summary !== null && Object.values(summary).some(Boolean)) || (channels !== null && Object.values(channels).some(Boolean))
+    || (phones !== null && Object.values(phones).some(Boolean))
     || (feeds !== null && Object.values(feeds).some(Boolean));
-  if (busy) console.log(new Date().toISOString(), summary, channels && { channels }, feeds && { feeds });
+  if (busy) console.log(new Date().toISOString(), summary, channels && { channels }, phones && { phones }, feeds && { feeds });
   if (process.argv.includes("--once")) break;
   delay = busy ? minMs : Math.min(delay * 2, maxMs);
   await new Promise<void>(resolve => { const timer = setTimeout(resolve, delay); wake = () => { clearTimeout(timer); resolve(); }; });
