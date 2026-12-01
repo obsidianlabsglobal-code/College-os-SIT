@@ -1,3 +1,4 @@
+// covers: ID-015
 import "../scripts/environment";
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
