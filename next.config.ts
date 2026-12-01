@@ -14,6 +14,12 @@ const config: NextConfig = {
     ]}];
   },
   poweredByHeader: false,
+  // Development server only (no effect on next build / next start). The Dec 2 demo runs in development mode:
+  // no Next.js badge on the projector, and every page stays compiled once warmed up. With the defaults (5 pages,
+  // 60 s) pages were disposed and recompiled mid-demo, and a request could read a build manifest while webpack was
+  // rewriting it ("SyntaxError: Unexpected end of JSON input" on /login and /driver in the rehearsal runs).
+  devIndicators: false,
+  onDemandEntries: { maxInactiveAge: 24 * 60 * 60 * 1000, pagesBufferLength: 1000 },
 };
 export default function settings(phase:string):NextConfig {
   // Also guard hosts that invoke Next directly, bypassing the package startup command.
