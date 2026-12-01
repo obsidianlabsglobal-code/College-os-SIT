@@ -9,6 +9,10 @@ h2 { font-size: clamp(1.25rem, 3vw, 1.55rem); margin-bottom: var(--space-2); }
 h3 { font-weight: 650; }
 a { color: var(--accent); text-decoration: underline; text-underline-offset: .2em; }
 a:hover { text-decoration-thickness: 2px; }
+/* ID-015: 44 px touch targets. min-height has no effect on links inside running text (inline boxes), so only links that
+   stand on their own (flex or grid items, blocks) grow; align-content centres their text. Disclosure summaries too. */
+:where(a[href]) { min-height: 44px; align-content: center; }
+:where(summary) { min-height: 44px; align-content: center; cursor: pointer; }
 :focus-visible { outline: var(--focus-width) solid var(--focus); outline-offset: 3px; }
 .skip { position: fixed; left: 1rem; top: -10rem; padding: .7rem; background: var(--surface); z-index: 1; }
 .skip:focus { top: 1rem; }
