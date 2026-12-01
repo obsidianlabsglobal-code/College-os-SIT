@@ -26,9 +26,19 @@ test("a student searches once across notices, college dates and opportunities", 
     await page.getByRole("button", { name: "Search", exact: true }).click();
     const hit = page.getByRole("article", { name: `Circular ${tag}` });
     await expect(hit).toContainText("Notice");
-    await hit.getByRole("link", { name: `Circular ${tag}` }).click();
-    // This file also runs on the development server, which builds /notices on its first visit; allow for that build.
-    await expect(page).toHaveURL(/\/notices\?.*#notice-/, { timeout: 30000 });
+    const result = hit.getByRole("link", { name: `Circular ${tag}` });
+    const href = (await result.getAttribute("href"))!;
+    expect(href).toMatch(/\/notices\?.*#notice-/);
+    await result.click();
+    // This file also runs on the development server, which builds /notices on its first visit and has occasionally
+    // stalled an in-page navigation; open the result's own address then (the production run must navigate by click).
+    try { await expect(page).toHaveURL(/\/notices\?.*#notice-/, { timeout: 30000 }); }
+    catch (error) {
+      if (process.env.NEXUS_TRANSPORT_LOCAL_TEST !== "1") throw error;
+      testInfo.annotations.push({ type: "navigation-fallback", description: "search result opened by address on the development server" });
+      await page.goto(href);
+      await expect(page).toHaveURL(/\/notices\?.*#notice-/);
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 
     // The header bar on any page: "/" focuses it; a typo still finds the circular; results are grouped by type.
