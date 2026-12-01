@@ -1,0 +1,72 @@
+name: WebKit iPhone check (one-off)
+on:
+  push:
+    branches: [check/webkit-dec1]
+permissions:
+  contents: read
+jobs:
+  webkit-iphone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: ci-db-only
+          POSTGRES_DB: nexus
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nexus"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://nexus_app:ci-app-only@127.0.0.1:5432/nexus
+      MIGRATION_DATABASE_URL: postgresql://postgres:ci-db-only@127.0.0.1:5432/nexus
+      WORKER_DATABASE_URL: postgresql://nexus_worker:ci-worker-only@127.0.0.1:5432/nexus
+      BETTER_AUTH_URL: http://127.0.0.1:3000
+      BETTER_AUTH_SECRET: ci-only-not-used-for-a-deployed-application
+      NEXUS_DEMO_SEED: '1'
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Create restricted runtime roles
+        run: |
+          node --input-type=module <<'JS'
+          import pg from "pg";
+          const client = new pg.Client({ connectionString: process.env.MIGRATION_DATABASE_URL });
+          await client.connect();
+          try {
+            await client.query("CREATE ROLE nexus_app LOGIN PASSWORD 'ci-app-only'");
+            await client.query("CREATE ROLE nexus_worker LOGIN PASSWORD 'ci-worker-only'");
+          } finally {
+            await client.end();
+          }
+          JS
+      - name: Fresh fictional database
+        run: npm run db:migrate && npm run db:migrate && npm run db:seed
+      - run: npm run build
+      - run: npx playwright install --with-deps webkit
+      - name: WebKit iPhone 390 x 844 (production server)
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: webkit-results/phase-a.json
+        run: npx playwright test -c playwright.webkit.config.ts --reporter list,json --output webkit-results/phase-a
+      - name: WebKit iPhone 390 x 844 transport fixture (local test server, fictional)
+        if: always()
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: webkit-results/phase-b.json
+          NEXUS_TRANSPORT_LOCAL_TEST: '1'
+          NEXUS_TRANSPORT_SIMULATION_ENABLED: 'true'
+          NEXUS_TRANSPORT_BOARDING_SECRET: ci-only-fictional-boarding-secret-not-real-0001
+        run: npx playwright test -c playwright.webkit.config.ts tests/transport-iphone.e2e.ts --reporter list,json --output webkit-results/phase-b
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: webkit-iphone-results
+          path: webkit-results
+          retention-days: 3
