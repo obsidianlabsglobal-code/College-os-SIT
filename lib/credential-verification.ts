@@ -5,6 +5,7 @@ import { audit, WorkflowError } from "./assignments";
 import { kindLabel, type CertificateKind } from "./certificates";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { viewerLocale } from "./locale-format";
 
 // CR-025: credential verification for certificates issued in NEXUS. The office enters the verification code and the
 // details printed on a presented copy. Provenance checks are computed from the issue record: the issuing college, the
@@ -41,7 +42,7 @@ const normalText = (value: string) => value.replace(/\r\n?/g, "\n").split("\n").
 const sha = (value: string) => createHash("sha256").update(value, "utf8").digest("hex");
 const clean = (raw: unknown) => raw && typeof raw === "object"
   ? Object.fromEntries(Object.entries(raw as Record<string, unknown>).filter(([, v]) => v !== "" && v !== undefined && v !== null)) : raw;
-const dateText = (iso: string) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+const dateText = (iso: string) => new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
 
 type Query = Pick<PoolClient, "query">;
 export type Provenance = { code: string; found: "here" | "other" | "none"; issuer: string | null; issuerInstitution: string | null;

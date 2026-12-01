@@ -4,6 +4,7 @@ import { notices } from "../connected";
 import { courseResources, resourceFile } from "../course-delivery";
 import { publishedPolicies } from "../policies";
 import type { Scope } from "../scope";
+import { viewerLocale } from "../locale-format";
 
 // AI-011 context and knowledge. Retrieval over approved, access-checked sources only, each through the reader that
 // already decides who may open it:
@@ -52,7 +53,7 @@ export async function approvedPassages(scope: Scope, question: string, options: 
   if (!terms.length) return [];
   const kinds = new Set(options.kinds ?? ["policy", "notice", "material"]);
   const zone = options.timezone ?? "Asia/Kolkata";
-  const date = (value: Date) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: zone }).format(value);
+  const date = (value: Date) => new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: zone }).format(value);
   const found: ApprovedPassage[] = [];
   const [policies, published, courses] = await Promise.all([
     kinds.has("policy") ? publishedPolicies(scope) : [],

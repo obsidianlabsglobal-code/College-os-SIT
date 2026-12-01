@@ -97,6 +97,8 @@ body { margin: 0; }
 .app-top .brand { display: inline-flex; align-items: center; color: var(--ink); text-decoration: none; }
 .institution-label, .account-name { font-size: var(--text-meta); overflow-wrap: anywhere; }
 .institution-role { color: var(--muted); }
+.college-logo { display: inline-block; vertical-align: middle; height: 1.75rem; width: auto; max-width: 5rem; object-fit: contain; margin-inline-end: var(--space-2); }
+.college-logo-preview { height: 4rem; width: auto; max-width: min(12rem,100%); object-fit: contain; padding: var(--space-1); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--canvas); }
 .account-tools, .workspace-form { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; min-width: 0; }
 .account-tools { margin-inline-start: auto; }
 .workspace-form label { max-width: min(17rem,60vw); }

@@ -3,6 +3,7 @@ import {audit,WorkflowError} from "../assignments";
 import {transaction,db} from "../db";
 import type {Scope} from "../scope";
 import {holdRiderDepartment,holdTransportMember,transportMemberSql} from "./catalog";
+import { viewerLocale } from "../locale-format";
 const notAvailable=()=>new WorkflowError("This action is not available for your current trip.");
 
 export function assignRouteTeacher(s:Scope,raw:unknown){
@@ -49,7 +50,7 @@ export function signalBusSos(s:Scope,raw:unknown) {
     }
     if(!existing||existing.quiet){
       // The addressed in-app queue is transactional. No external emergency service is called.
-      const localTime=trip.at?new Intl.DateTimeFormat("en-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit"}).format(trip.at)+" IST":"unknown";
+      const localTime=trip.at?new Intl.DateTimeFormat(viewerLocale(),{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit"}).format(trip.at)+" IST":"unknown";
       const position=near?.label?`Last bus position near ${near.label}, ${localTime}.`:"Last bus position unavailable.";
       const body=`${trip.mode==="simulated"?"SIMULATED. ":""}${trip.vehicle}: checked-in rider asks for assistance. ${position}`.slice(0,300);
       await c.query(`INSERT INTO push_message(institution_id,account_id,title,body,url)

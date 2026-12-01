@@ -3,6 +3,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { viewerLocale } from "./locale-format";
 
 // AD-013 (db/230): the office records each student's fee; the principal approves or declines it with a reason. The office
 // imports a fictional fee-system transaction file; every line is matched to a student (by USN) and an approved fee (by fee
@@ -20,7 +21,7 @@ export const feeTemplate = "transaction_ref,usn,fee_code,amount_rupees,paid_on";
 /** Rupees and paise from integer paise, in the Indian grouping, for example ₹1,25,000.50. */
 export function feeRupees(paise: number) {
   const whole = Math.trunc(paise / 100), rest = Math.abs(paise % 100);
-  return `₹${whole.toLocaleString("en-IN")}${rest ? `.${String(rest).padStart(2, "0")}` : ""}`;
+  return `₹${whole.toLocaleString(viewerLocale())}${rest ? `.${String(rest).padStart(2, "0")}` : ""}`;
 }
 /** Paise from a rupee amount with at most two decimals, or null. */
 export function paiseFrom(value: string) {

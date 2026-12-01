@@ -13,6 +13,7 @@ import { verifiedOutcomeCounts } from "../student-life";
 import type { AgentField, AgentItem, AgentSection } from "../aura/catalog/types";
 import type { Scope } from "../scope";
 import { defineExperiment, type Comparison, type Experiment, type ExperimentContext, type ExperimentResult, type Guardrail, type Metric } from "./types";
+import { viewerLocale } from "../locale-format";
 
 // INV-001, INV-002, INV-006, INV-011, INV-014: graph and network experiments. Each compares the way the college finds things
 // today (keyword search, directories, notices, clubs working alone) with an explicit link graph built from records the caller
@@ -122,7 +123,7 @@ const outcomeGraph = defineExperiment({
 type Source = { id: string; kind: "Policy" | "Notice" | "Course material"; title: string; raw: string; text: string; cite: string; href: string; versioned: boolean;
   shared: boolean; shown: string };
 const norm = (text: string) => " " + text.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]+/gu, " ").trim() + " ";
-const date = (value: Date) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(value);
+const date = (value: Date) => new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(value);
 type Link = { from: Source; to: Source; reason: string };
 
 /** Explicit links between sources: one names the other's title or record number; otherwise both use two rare terms. */

@@ -6,6 +6,7 @@ import { draftPolicy, policyVersions, publishedPolicies } from "../../policies";
 import type { Scope } from "../../scope";
 import { count, defineAgent, formatDate, localDateTime, optionalText, plural, text, type AgentTool, type CatalogAgent, type PreviewItem,
   type PreviewSection } from "./types";
+import { localeNumberFormat, viewerLocale } from "../../locale-format";
 
 // AURA catalog · administration services (AGOF-006 to AGOF-010). Office-facing planning agents over records the office may
 // already read. Everything here is computed from records and typed inputs; nothing is bought, published, issued or decided.
@@ -23,7 +24,7 @@ const words = (value: string) => value.toLowerCase().normalize("NFKD").replace(/
 // AGOF-006 Procurement: compare 2–5 typed quotes. Read-only: nothing is ordered or committed.
 
 export type Quote = { vendor: string; unitPaise: number; quantity: number; deliveryDays: number; warrantyMonths: number; meetsSpec: boolean };
-const rupees = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const rupees = localeNumberFormat({ style: "currency", currency: "INR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const money = (paise: number) => rupees.format(paise / 100);
 const wholeNumber = (value: string, min: number, max: number) => /^\d+$/.test(value) && Number(value) >= min && Number(value) <= max ? Number(value) : null;
 
@@ -188,7 +189,7 @@ const examInput = z.object({
 type ExamInput = z.infer<typeof examInput>;
 
 const addMinutes = (local: string, minutes: number) => new Date(Date.parse(`${local}:00Z`) + minutes * 60000).toISOString().slice(0, 16);
-const wallTime = (local: string, style: "full" | "time") => new Intl.DateTimeFormat("en-IN",
+const wallTime = (local: string, style: "full" | "time") => new Intl.DateTimeFormat(viewerLocale(),
   style === "full" ? { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" } : { timeStyle: "short", timeZone: "UTC" }).format(new Date(`${local}:00Z`));
 const takenReason = { class: "a class is in the room at this time", booking: "an approved booking holds the room", exam: "another sitting uses the room" } as const;
 

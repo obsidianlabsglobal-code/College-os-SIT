@@ -7,8 +7,9 @@ import { ActionForm } from "../forms";
 import { adoptionAction } from "../actions/adoption";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { areaLabels, choiceLabels, myAdoption } from "../../lib/adoption";
+import { localeDateFormat } from "../../lib/locale-format";
 
-const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+const when = localeDateFormat({ dateStyle: "medium", timeZone: "Asia/Kolkata" });
 const day = (iso: string) => when.format(new Date(`${iso}T00:00:00+05:30`));
 
 // ID-013: a staff member's part in the NEXUS rollout: decisions they own, training they were invited to, and help.

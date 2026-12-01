@@ -3,8 +3,8 @@ import { useState } from "react";
 import { reviewFeeRow, type FeeLine, type FeeRow, type FeeResult } from "../../lib/fee-reconciliation";
 import styles from "./fees.module.css";
 
-const format=new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:0,maximumFractionDigits:2});
-const money=(value:number)=>format.format(value/100);
+// The page passes the viewer's date and number format (ID-011), so the server and browser render the same text.
+const currency=(locale:string)=>new Intl.NumberFormat(locale,{style:"currency",currency:"INR",minimumFractionDigits:0,maximumFractionDigits:2});
 const lines:readonly FeeLine[]=[{id:"transport",label:"Transport fees",due:800000},{id:"hostel",label:"Hostel fees",due:600000}];
 const cases:Record<string,{title:string;row:FeeRow}> = {
   partial:{title:"Partial hostel payment",row:{source:"bank",reference:"DEMO-031",received:350000,allocations:[{line:"hostel",amount:350000}]}},
@@ -20,7 +20,9 @@ const reasons:Record<Extract<FeeResult,{status:"exception"}>["reason"],string>={
   "missing-line":"A selected fee line does not exist on the sample statement.",
   "invalid-input":"The amount or reference cannot be reviewed.",
 };
-export function FeeRehearsal() {
+export function FeeRehearsal({locale="en-IN"}:{locale?:string}) {
+  const format=currency(locale);
+  const money=(value:number)=>format.format(value/100);
   const [scenario,setScenario]=useState("partial");
   const [result,setResult]=useState<FeeResult|null>(null);
   const [confirmed,setConfirmed]=useState(false);

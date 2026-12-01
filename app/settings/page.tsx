@@ -3,7 +3,7 @@ import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { planningAction } from "../actions/planning";
 import { account, scope, workspaceQuery, workspaces } from "../../lib/scope";
-import { preferences } from "../../lib/preferences";
+import { localeChoice } from "../../lib/preferences";
 import { readProfile } from "../../lib/student-life";
 import { formatLocales, formats, localeLabels } from "../../lib/locale-format";
 import Link from "next/link";
@@ -14,7 +14,7 @@ import { signOutEverywhere } from "../actions/session";
 export default async function Settings({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
-  const [saved, profile, places] = await Promise.all([preferences(current), current.role === "student" ? readProfile(current, current.account) : null, workspaces(user.id)]);
+  const [{ preferences: saved, own: ownLocale, college: collegeFormat }, profile, places] = await Promise.all([localeChoice(current), current.role === "student" ? readProfile(current, current.account) : null, workspaces(user.id)]);
   const timezone = places.find(w => w.id === current.institution && w.role === current.role)?.timezone ?? "UTC";
   // A fixed moment and amount, so each choice shows how it looks.
   const example = (locale: string) => { const f = formats(locale, timezone); return `${f.dateTime(new Date("2026-11-30T10:15:00Z"))} · ${f.number(123456.5)}`; };
@@ -34,9 +34,10 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         {current.role !== "student" && <input type="hidden" name="discoverable" value={saved.discoverable ? "on" : ""} />}
         <label>Date and number format
           <select name="locale" defaultValue={saved.locale} aria-describedby="locale-hint">
-            {formatLocales.map(l => <option key={l} value={l}>{localeLabels[l]}: {example(l)}</option>)}
+            {formatLocales.map(l => <option key={l} value={l}>{localeLabels[l]}{l === collegeFormat ? " (college format)" : ""}: {example(l)}</option>)}
           </select></label>
-        <p id="locale-hint" className="meta">Changes how dates, times and numbers are written for you. Words on screen stay in English.</p>
+        <p id="locale-hint" className="meta">Changes how dates, times and numbers are written for you. Words on screen stay in English. {ownLocale
+          ? "Pick the college format to follow the college again." : "You follow the college format; if the office changes it, yours changes too."}</p>
       </ActionForm>
       <p><Link className="button secondary" href={`/notifications?${workspaceQuery(current)}`}>Notifications and delivery history</Link></p>
     </section>

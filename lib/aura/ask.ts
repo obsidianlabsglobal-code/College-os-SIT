@@ -6,6 +6,7 @@ import { studentAssignmentSummaries } from "../assignments";
 import { publishedPolicies } from "../policies";
 import { approvedPassages } from "./knowledge";
 import type { Scope } from "../scope";
+import { viewerLocale } from "../locale-format";
 
 // AI-017 / AI-011 (local, no model): a plain-language question is routed by keywords to readers that already enforce the
 // asker's membership and roster, and to the latest approved policy versions the asker's role may read, quoted with a
@@ -30,7 +31,7 @@ const matches = (tokens: string[], topic: keyof typeof topics) => tokens.some(t 
 export async function askAura(scope: Scope, raw: string, timezone = "Asia/Kolkata"): Promise<AskAnswer[]> {
   const question = z.string().trim().min(2).max(200).parse(raw);
   const tokens = words(question);
-  const format = new Intl.DateTimeFormat("en-IN", { timeZone: timezone, dateStyle: "medium", timeStyle: "short" });
+  const format = new Intl.DateTimeFormat(viewerLocale(), { timeZone: timezone, dateStyle: "medium", timeStyle: "short" });
   const answers: AskAnswer[] = [];
   const now = Date.now(), week = now + 7 * 86400000;
 
@@ -59,7 +60,7 @@ export async function askAura(scope: Scope, raw: string, timezone = "Asia/Kolkat
       return { p, hits: hits.length ? hits : titleHit ? sentences.slice(0, 2) : [] };
     }).filter(x => x.hits.length).slice(0, 2);
     for (const { p, hits } of cited) answers.push({ heading: p.title, lines: hits.slice(0, 3), path: "/policies", policy: { id: p.id, version: p.version },
-      source: `${p.title}, version ${p.version}, approved ${new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: timezone }).format(p.approved_at)}`,
+      source: `${p.title}, version ${p.version}, approved ${new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: timezone }).format(p.approved_at)}`,
       action: /letter|bonafide|enrol|certificate/.test(question.toLowerCase()) && scope.role === "student" ? { label: "Request a letter", path: "/requests" } : undefined });
     // AI-011: published notices and the latest published course materials the asker can open, cited the same way.
     const others = await approvedPassages(scope, question, { kinds: ["notice", "material"], limit: 2, timezone });

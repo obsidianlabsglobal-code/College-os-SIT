@@ -8,7 +8,7 @@ import { FeeReviewRecord } from "./review-record";
 import { FeeRehearsal } from "./rehearsal";
 import { FeeBatchRehearsal } from "./batch-rehearsal";
 import { canReviewFees } from "../../lib/fee-reconciliation";
-import { localeNumberFormat } from "../../lib/locale-format";
+import { localeNumberFormat, viewerLocale } from "../../lib/locale-format";
 
 const rupees = localeNumberFormat({style:"currency",currency:"INR",maximumFractionDigits:0});
 const money = (value:number) => rupees.format(value);
@@ -62,7 +62,7 @@ export default async function Fees({searchParams}:{searchParams:Promise<Record<s
       </li>)}</ul>
     </section>}
     <FeeReviewRecord current={current} user={user} />
-    {rehearsal && <><FeeBatchRehearsal /><FeeRehearsal /></>}
+    {rehearsal && <><FeeBatchRehearsal locale={viewerLocale()} /><FeeRehearsal locale={viewerLocale()} /></>}
     {role==="admin" && <section className="panel"><h2>Office workflow</h2>
       <p>College, transport, hostel and other charges would be maintained by specifically authorized finance staff. This preview can rehearse reconciliation decisions, but it cannot record payments, edit receipts or export records.</p>
     </section>}

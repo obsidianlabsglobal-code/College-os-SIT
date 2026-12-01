@@ -19,6 +19,7 @@ import { studentTimeline } from "../../transport/student-timeline";
 import { studentActiveTrip } from "../../transport/trips";
 import { clip, isoDay, plural, when } from "./format";
 import { defineAgent, type AgentDraft, type AgentItem, type AgentPreview, type AgentSection, type CatalogAgent } from "./types";
+import { viewerLocale } from "../../locale-format";
 
 // AGST-009..011, AGST-013..015 student opportunity and campus agents. Every read goes through the student's own
 // access-checked domain readers; nothing here queries tables, publishes, joins, messages or changes access.
@@ -35,7 +36,7 @@ const matches = (words: string[], ...texts: (string | null | undefined)[]) => {
 };
 const matchNote = (found: string[]) => found.length ? ` · Matches ${found.join(", ")}` : "";
 // Calendar dates (YYYY-MM-DD) are already local to the institution, so they are shown without a time-zone shift.
-const dateOnly = (value: string) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`));
+const dateOnly = (value: string) => new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`));
 const daysLeft = (value: string, timezone: string) =>
   Math.round((Date.parse(`${value}T00:00:00Z`) - Date.parse(`${isoDay(new Date(), timezone)}T00:00:00Z`)) / 86_400_000);
 const closes = (value: string, timezone: string) => {
@@ -43,7 +44,7 @@ const closes = (value: string, timezone: string) => {
   return `Closes ${dateOnly(value)} (${left <= 0 ? "today" : left === 1 ? "tomorrow" : `in ${left} days`})`;
 };
 const clock = (value: Date | string, timezone: string) =>
-  new Intl.DateTimeFormat("en-IN", { timeStyle: "short", timeZone: timezone }).format(new Date(value));
+  new Intl.DateTimeFormat(viewerLocale(), { timeStyle: "short", timeZone: timezone }).format(new Date(value));
 const interestField = { name: "interest", label: "What are you interested in?", kind: "text", max: 200,
   help: "A few words, for example robotics, coding or design. Leave empty to see everything by date." } as const;
 const interestInput = z.string().trim().max(200).optional();

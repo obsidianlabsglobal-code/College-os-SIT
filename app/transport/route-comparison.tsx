@@ -2,9 +2,10 @@
 
 import {useState,type FormEvent} from "react";
 import {compareRoutePlans,type RouteScenario} from "../../lib/transport/route-comparison";
-const cost=new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2});
 
-export function RouteComparison(){
+// The page passes the viewer's date and number format (ID-011), so the server and browser render the same text.
+export function RouteComparison({locale="en-IN"}:{locale?:string}){
+  const cost=new Intl.NumberFormat(locale,{style:"currency",currency:"INR",maximumFractionDigits:2});
   const [result,setResult]=useState<ReturnType<typeof compareRoutePlans>>();
   function calculate(event:FormEvent<HTMLFormElement>){
     event.preventDefault();

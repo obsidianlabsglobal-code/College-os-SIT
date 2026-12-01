@@ -1,4 +1,5 @@
 import {RouteComparison} from "./route-comparison";
+import {viewerLocale} from "../../lib/locale-format";
 import {transportLabel} from "../../lib/transport/display-labels";
 import type {Scope} from "../../lib/scope";
 import type {busSosDesk,availableRouteTeachers,routeTeacherAssignments} from "../../lib/transport/sos";
@@ -81,7 +82,7 @@ export function TransportOversight({current,data,teachers,assignments,routes,mai
         {!!r.vehicles.length&&<p>By bus: {r.vehicles.map(v=>`${v.name} (${v.boardings})`).join(", ")}</p>}
       </article>)}
       <h3>Route merge screening</h3>
-      <RouteComparison />
+      <RouteComparison locale={viewerLocale()} />
       {data.merge.length?<ul className="items">{data.merge.map(m=><li key={m.routes}>{m.routes}: {m.shared} shared named stops, {m.a}/{m.sa} and {m.b}/{m.sb} recorded boardings per available seats. Review geography and demand before any change.</li>)}</ul>
         :<p>No route pairs meet the current screening criteria.</p>}
     </details>
