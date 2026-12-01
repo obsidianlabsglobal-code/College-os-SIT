@@ -6,6 +6,8 @@ import { db, transaction } from "./db";
 import { catalogModel } from "./aura/catalog/runtime";
 import type { ModelPort } from "./aura/catalog/types";
 import type { Scope } from "./scope";
+import { randomUUID } from "node:crypto";
+import { reserveFeatureSpend, settleFeatureSpend } from "./aura/spend";
 
 // PL-001 / PL-002: course tutor. A student or teacher asks a question against the course materials they can open now
 // (latest version of each material that is not withdrawn, through the course-delivery readers) and the concept
@@ -131,17 +133,42 @@ const generatedSchema = z.object({ text: z.string().trim().min(1).max(4000), cit
 export type Written = z.infer<typeof generatedSchema>;
 /** One model call through the approved port, given only the cited passages. Anything unparseable, over length or citing
  * something that was not supplied is discarded. Returns null when no model is approved. */
-async function write(model: ModelPort | null, instruction: string, passages: Passage[]): Promise<Written | null> {
+async function write(scope: Scope, model: ModelPort | null, instruction: string, passages: Passage[]): Promise<Written | null> {
   if (!model || !passages.length) return null;
+  const materials = passages.map(p => ({ id: p.ref, title: p.citation.slice(0, 200), text: p.text.slice(0, 4000) }));
+  // A priced (real) model has its worst case reserved under the office's AI limits first, and settled from the reported usage.
+  let reservation: string | null = null;
+  if (model.pricing) {
+    const characters = instruction.length + materials.reduce((sum, m) => sum + m.title.length + m.text.length, 0);
+    const reserveMicros = Math.max(1, Math.ceil((characters + 2048) * model.pricing.inputMicrosPerToken + (tutorLimits.maxWords * 3 + 200) * model.pricing.outputMicrosPerToken));
+    const reserved = await reserveFeatureSpend(scope, { feature: "study_tutor", operation: `course-tutor:${randomUUID()}`, model: model.pricing.model, reserveMicros });
+    if ("denied" in reserved) return null;
+    reservation = reserved.id;
+  }
+  let answer: unknown;
   try {
-    const parsed = generatedSchema.parse(await model.generate({ agent: "course-tutor", instruction, maxWords: tutorLimits.maxWords,
-      materials: passages.map(p => ({ id: p.ref, title: p.citation.slice(0, 200), text: p.text.slice(0, 4000) })) }));
-    const refs = new Set(passages.map(p => p.ref));
-    if (parsed.citations.some(ref => !refs.has(ref)) || parsed.text.split(/\s+/).length > tutorLimits.maxWords + 20) return null;
-    return { text: parsed.text, citations: [...new Set(parsed.citations)] };
-  } catch { return null; }
+    answer = await model.generate({ agent: "course-tutor", instruction, maxWords: tutorLimits.maxWords, materials });
+  } catch {
+    if (reservation) await settleFeatureSpend(scope, reservation, { state: "indeterminate" });
+    return null;
+  }
+  if (reservation && model.pricing) {
+    const { usage, requestId, ...passage } = (answer && typeof answer === "object" ? answer : {}) as Record<string, unknown>;
+    const tokens = z.object({ input: z.number().int().min(0), output: z.number().int().min(0) }).safeParse(usage);
+    const id = z.string().regex(/^[A-Za-z0-9_.:-]{3,120}$/).safeParse(requestId);
+    await settleFeatureSpend(scope, reservation, tokens.success
+      ? { state: "settled", inputTokens: tokens.data.input, outputTokens: tokens.data.output, providerRequestId: id.success ? id.data : undefined,
+        costMicros: Math.ceil(tokens.data.input * model.pricing.inputMicrosPerToken + tokens.data.output * model.pricing.outputMicrosPerToken) }
+      : { state: "settled", providerRequestId: id.success ? id.data : undefined });
+    answer = passage;
+  }
+  const parsed = generatedSchema.safeParse(answer);
+  if (!parsed.success) return null;
+  const refs = new Set(passages.map(p => p.ref));
+  if (parsed.data.citations.some(ref => !refs.has(ref)) || parsed.data.text.split(/\s+/).length > tutorLimits.maxWords + 20) return null;
+  return { text: parsed.data.text, citations: [...new Set(parsed.data.citations)] };
 }
-const modelFor = (deps: TutorDeps) => deps.model === undefined ? catalogModel() : deps.model;
+const modelFor = (deps: TutorDeps, scope: Scope) => deps.model === undefined ? catalogModel(scope.institution) : deps.model;
 
 // ---- PL-001 ask ----
 
@@ -161,8 +188,8 @@ export async function askCourseMaterial(scope: Scope, raw: unknown, deps: TutorD
   if (!courses.length) throw unavailable();
   const { candidates, ...searched } = await corpus(scope, courses);
   const passages = rank(query, candidates);
-  const model = modelFor(deps);
-  const written = deps.write ? await write(model, `Answer this student's question in plain words using only the supplied course passages, and cite the passage ids you used: ${input.question}`, passages) : null;
+  const model = modelFor(deps, scope);
+  const written = deps.write ? await write(scope, model, `Answer this student's question in plain words using only the supplied course passages, and cite the passage ids you used: ${input.question}`, passages) : null;
   return { question: input.question, courses, passages, searched, written, needsModel: model ? null : noModel };
 }
 
@@ -265,8 +292,8 @@ export async function explainConcept(scope: Scope, raw: unknown, deps: TutorDeps
   const notes = noteRank.map(p => all.find(n => n.id === p.source)!);
   const { candidates } = await corpus(scope, [course], false);
   const passages = rank(query, candidates, 4);
-  const model = modelFor(deps);
-  const written = deps.write ? await write(model, `Explain the concept "${input.concept}" to a student in plain words using only the supplied teacher explanation and course passages, and cite the ids you used.`,
+  const model = modelFor(deps, scope);
+  const written = deps.write ? await write(scope, model, `Explain the concept "${input.concept}" to a student in plain words using only the supplied teacher explanation and course passages, and cite the ids you used.`,
     [...noteRank, ...passages]) : null;
   return { concept: input.concept, course, notes, passages, written, needsModel: model ? null : noModel };
 }

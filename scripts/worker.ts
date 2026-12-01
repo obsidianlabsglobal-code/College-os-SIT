@@ -10,6 +10,7 @@ const { databaseConnection } = await import("../lib/database-target");
 const { runJobs } = await import("../lib/automation");
 const { db } = await import("../lib/db");
 const { runSchedules } = await import("../lib/schedules");
+const { deliverChannels } = await import("../lib/channel-delivery");
 
 const worker = `${hostname()}:${process.pid}`;
 const [minMs, maxMs] = [Number(process.env.NEXUS_WORKER_MIN_MS ?? 1000), Number(process.env.NEXUS_WORKER_MAX_MS ?? 30000)];
@@ -37,8 +38,10 @@ while (running) {
   await runSchedules().then(ran => Object.keys(ran).length && console.log(new Date().toISOString(), "schedules", ran))
     .catch(error => console.error("Schedules failed", { code: error.code ?? "unknown" }));
   const summary = await runJobs({ worker }).catch(error => { console.error("Worker poll failed", { code: error.code ?? "unknown" }); return null; });
-  const busy = summary !== null && Object.values(summary).some(Boolean);
-  if (busy) console.log(new Date().toISOString(), summary);
+  // AD-023, OP-011: staff email and safety text pages queued by the notification trigger. Sends run with no transaction open.
+  const channels = await deliverChannels().catch(error => { console.error("Channel delivery failed", { code: error.code ?? "unknown" }); return null; });
+  const busy = (summary !== null && Object.values(summary).some(Boolean)) || (channels !== null && Object.values(channels).some(Boolean));
+  if (busy) console.log(new Date().toISOString(), summary, channels && { channels });
   if (process.argv.includes("--once")) break;
   delay = busy ? minMs : Math.min(delay * 2, maxMs);
   await new Promise<void>(resolve => { const timer = setTimeout(resolve, delay); wake = () => { clearTimeout(timer); resolve(); }; });

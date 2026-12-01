@@ -2,6 +2,7 @@ import { db } from "../db";
 import type { Role, Scope } from "../scope";
 import { catalog } from "./catalog/index";
 import { catalogLimits, catalogModel } from "./catalog/runtime";
+import { aiStatus, type ProviderStatus } from "../providers/ai";
 
 // PL-016: AURA agent studio, read-only. The office and the principal inspect how every catalog agent is configured: who
 // may use it, which access-checked readers it calls and under what permission, its limits, whether it can save anything
@@ -21,7 +22,7 @@ export type StudioAgent = { key: string; label: string; purpose: string; area: s
   needsModel: boolean; writes: boolean; maxToolCalls: number; inputs: string[];
   tools: { name: string; permission: string }[]; runs: { total: number; saved: number; lastAt: Date | null } };
 export type Studio = { agents: StudioAgent[]; limits: { perPersonPerHour: number; perCollegePerHour: number; modelCallsPerRun: number; wordsPerAnswer: number };
-  modelApproved: boolean; since: Date };
+  modelApproved: boolean; model: ProviderStatus; since: Date };
 
 /** Office and principal only, while their post is current. Run counts cover the last 30 days in this college. */
 export async function agentStudio(scope: Scope): Promise<Studio | null> {
@@ -35,7 +36,8 @@ export async function agentStudio(scope: Scope): Promise<Studio | null> {
   const runs = new Map(rows.map(r => [r.agent, r]));
   return {
     since: access.since,
-    modelApproved: catalogModel() !== null,
+    modelApproved: catalogModel(scope.institution) !== null,
+    model: aiStatus(scope.institution),
     limits: { perPersonPerHour: catalogLimits.actorPerHour, perCollegePerHour: catalogLimits.institutionPerHour,
       modelCallsPerRun: catalogLimits.maxModelCalls, wordsPerAnswer: catalogLimits.maxWords },
     agents: catalog.map(agent => {

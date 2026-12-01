@@ -73,6 +73,9 @@ test("the principal reads the agent studio on a phone and on wide screens", asyn
   await page.getByRole("link", { name: /Agent studio/ }).click();
   await expect(page.getByRole("heading", { name: "Agent studio" })).toBeVisible();
   await expect(page.getByText("This page changes nothing and runs nothing.", { exact: false })).toBeVisible();
+  // With no AI settings in the environment, the studio says plainly that no model is switched on.
+  await expect(page.getByRole("heading", { name: "AI model" })).toBeVisible();
+  await expect(page.getByText("Not configured", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Learning assistant" })).toBeVisible();
   await noOverflow(page, info, "agent-studio", [390, 1366, 1920]);
   await expect(page.getByRole("table", { name: "AURA agents and their configuration" })).toBeVisible();

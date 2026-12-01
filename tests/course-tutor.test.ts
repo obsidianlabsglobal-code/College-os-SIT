@@ -10,6 +10,7 @@ import { addResource, reviseResource, withdrawResource } from "../lib/course-del
 import { askCourseMaterial, changeConceptNote, conceptNotes, explainConcept, forgetTutorQuestion, noModel, paragraphs, rank, saveTutorQuestion,
   savedTutorQuestions, terms, tokens } from "../lib/course-tutor";
 import type { ModelPort, ModelRequest } from "../lib/aura/catalog/types";
+import { aiModelFor } from "../lib/providers/ai";
 import type { Scope } from "../lib/scope";
 import { demoEmail, fixtures } from "../scripts/fixtures";
 
@@ -145,6 +146,38 @@ test("a written answer is produced only through the model port, citing only supp
   calls.length = 0;
   assert.equal((await askCourseMaterial(asha, { question: "null pointer", offering }, { model: fixtureModel() })).written, null, "a plain search never calls the model");
   assert.equal(calls.length, 0);
+});
+
+test("the deployment's AI switch: off says so, the test model writes from passages, a real model is reserved under the office's limits", async () => {
+  const asha = as("student", "student");
+  const off = await askCourseMaterial(asha, { question: "null pointer dereference", offering }, { write: true });
+  assert.deepEqual([off.written, off.needsModel], [null, noModel], "with nothing switched on, the passages are shown and writing is off");
+
+  process.env.NEXUS_AI_PROVIDER = "fake";
+  try {
+    const written = await askCourseMaterial(asha, { question: "null pointer dereference", offering }, { write: true });
+    assert.equal(written.needsModel, null);
+    assert.ok(written.written && written.written.citations.every(ref => written.passages.some(p => p.ref === ref) && written.written!.text.includes(`[${ref}]`)));
+  } finally { delete process.env.NEXUS_AI_PROVIDER; }
+
+  // The production Anthropic port, built from environment settings, with a stub transport in place of the network.
+  const env = { DATABASE_URL: process.env.DATABASE_URL!, AURA_MODEL_ENABLED: "true", ANTHROPIC_API_KEY: "stub-key-never-sent", AURA_MODEL_INSTITUTIONS: i,
+    AURA_MODEL_PRICES: JSON.stringify({ "claude-haiku-5-5": { input: 1, output: 5 } }) } as unknown as NodeJS.ProcessEnv;
+  let refs: string[] = [];
+  const stub = (async (_url: RequestInfo | URL, init?: RequestInit) => {
+    refs = [...String(JSON.parse(String(init?.body)).messages[0].content).matchAll(/material id="([^"]+)"/g)].map(m => m[1]);
+    const text = JSON.stringify({ text: `A null pointer holds no valid address [${refs[0]}].`, citations: [refs[0]] });
+    return Response.json({ id: "msg_stub", type: "message", role: "assistant", model: "claude-haiku-5-5", stop_reason: "end_turn", stop_sequence: null,
+      content: [{ type: "text", text }], usage: { input_tokens: 700, output_tokens: 40, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } },
+      { headers: { "request-id": "req_stub_tutor" } });
+  }) as typeof fetch;
+  const model = aiModelFor(i, { env, fetch: stub });
+  assert.ok(model?.pricing);
+  const priced = await askCourseMaterial(asha, { question: "null pointer dereference", offering }, { model, write: true });
+  assert.deepEqual(priced.written, { text: `A null pointer holds no valid address [${refs[0]}].`, citations: [refs[0]] });
+  const { rows: [spent] } = await owner.query("SELECT feature,state,input_tokens,output_tokens,cost_micros,provider_request_id FROM aura_usage_reservation WHERE institution_id=$1 AND provider_request_id='req_stub_tutor'", [i]);
+  assert.deepEqual(spent, { feature: "study_tutor", state: "settled", input_tokens: 700, output_tokens: 40, cost_micros: "900", provider_request_id: "req_stub_tutor" });
+  await owner.query("DELETE FROM aura_usage_reservation WHERE institution_id=$1 AND provider_request_id='req_stub_tutor'", [i]);
 });
 
 test("teachers write concept explanations linked to course materials; students see published ones with their sources", async () => {

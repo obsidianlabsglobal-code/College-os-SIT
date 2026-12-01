@@ -5,6 +5,7 @@ import { db, transaction } from "../../db";
 import type { Scope } from "../../scope";
 import { featureForAgent, reserveFeatureSpend, settleFeatureSpend } from "../spend";
 import { catalog } from "./index";
+import { aiModelFor } from "../../providers/ai";
 import type { PoolClient } from "pg";
 import type { AgentContext, AgentDraft, AgentPreview, CatalogAgent, ModelPort, ModelRequest } from "./types";
 
@@ -35,10 +36,11 @@ const previewSchema = z.object({
   needsModel: z.string().max(300).optional(),
 }).strict();
 
-// Production model wiring for catalog agents. Deliberately closed: no model, price, budget or institution has been
-// approved for catalog agents, so generated parts report that they need one. Tests pass a fixture ModelPort.
-export function catalogModel(): ModelPort | null {
-  return null;
+// Production model wiring for catalog agents, the course tutor and the studio: one switch, set only by environment
+// variables (lib/providers/ai.ts). With nothing set it returns null and generated parts say no AI model is switched on.
+// A real model is approved per college (AURA_MODEL_INSTITUTIONS), so the college is always passed.
+export function catalogModel(institution: string | null = null): ModelPort | null {
+  return aiModelFor(institution);
 }
 
 export function catalogFor(role: Scope["role"]) {
@@ -157,7 +159,7 @@ async function planRun(scope: Scope, agent: CatalogAgent, timezone: string, inpu
   const calls: ToolCallRecord[] = [];
   const requests: ModelRequest[] = [];
   const declared = new Set(agent.tools.map(tool => tool.name));
-  const model = deps.model === undefined ? catalogModel() : deps.model;
+  const model = deps.model === undefined ? catalogModel(scope.institution) : deps.model;
   const budget: ModelBudget = {
     requests: Math.min(deps.budget?.requests ?? catalogLimits.maxModelCalls, catalogLimits.maxModelCalls),
     inputWords: Math.min(deps.budget?.inputWords ?? catalogLimits.maxInputWords, catalogLimits.maxInputWords),

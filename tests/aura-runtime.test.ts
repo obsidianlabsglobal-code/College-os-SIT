@@ -1,4 +1,4 @@
-// covers: ID-004, AI-001, AI-003, AI-007, AI-008, AI-014, AI-019, CL-043
+// covers: ID-004, AI-001, AI-003, AI-005, AI-007, AI-008, AI-014, AI-019, CL-043
 import "../scripts/environment";
 import assert from "node:assert/strict";
 import { after, afterEach, before, test } from "node:test";
@@ -243,6 +243,34 @@ test("an event proposal is editable, drops invented venues, and saves only after
   assert.equal(done.result.eventId, first);
   const events = await owner.query("SELECT state,location FROM club_event WHERE club_id=$1", [club]);
   assert.deepEqual(events.rows, [{ state: "draft", location: "Lab 2" }]);
+});
+
+test("switched on by environment alone, the real Anthropic client (stub transport, no network) proposes an editable event", async () => {
+  const { club, name } = await officerClub();
+  const sent: { url: string; method: string; key: string | null; body: string }[] = [];
+  const stub = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input), method = init?.method ?? "GET", body = String(init?.body ?? "");
+    sent.push({ url, method, key: new Headers(init?.headers).get("authorization"), body });
+    if (method === "GET") return Response.json({ type: "model", id: "claude-haiku-5-5", display_name: "Fictional", created_at: "2026-01-01T00:00:00Z" });
+    const system = String(JSON.parse(body).system);
+    const index = system.split("\n").find(line => line.endsWith(name))!.split(":")[0];
+    const text = JSON.stringify(plan({ intent: "plan_event", reply: "Here is a draft plan.", event: {
+      club: Number(index), title: "Robotics workshop", location: "", starts: "2099-01-09T10:00", ends: "2099-01-09T13:00",
+      capacity: 60, audience: "club", agenda: ["Welcome", "Build session", "Demo"] } }));
+    return Response.json({ id: "msg_stub", type: "message", role: "assistant", model: "claude-haiku-5-5", stop_reason: "end_turn", stop_sequence: null,
+      content: [{ type: "text", text }], usage: { input_tokens: 800, output_tokens: 120, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } },
+      { headers: { "request-id": "req_stub_event" } });
+  }) as typeof fetch;
+  const id = await ask(student, "Help me plan a robotics workshop next Friday for 60 students", { env: env(), fetch: stub });
+  const saved = await row(id);
+  assert.equal(saved.state, "prepared", saved.failure);
+  assert.equal(saved.result.clubId, club);
+  assert.equal(saved.result.draft.title, "Robotics workshop");
+  assert.deepEqual(sent.map(call => [call.method, new URL(call.url).pathname, call.key]),
+    [["GET", "/v1/models/claude-haiku-5-5", "Bearer test-double-not-sent"], ["POST", "/v1/messages", "Bearer test-double-not-sent"]]);
+  const [call] = await calls(id);
+  assert.deepEqual([call.status, call.provider_request_id, Number(call.input_tokens), Number(call.output_tokens)], ["succeeded", "req_stub_event", 800, 120]);
+  assert.equal((await owner.query("SELECT 1 FROM club_event WHERE club_id=$1", [club])).rowCount, 0, "nothing is saved before the owner confirms");
 });
 
 test("an officer grant revoked while the model is running blocks the proposal", async () => {
