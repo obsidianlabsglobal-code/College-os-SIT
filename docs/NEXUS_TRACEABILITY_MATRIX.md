@@ -11,9 +11,9 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | Class | Count |
 | --- | --- |
 | Functionally tested (local) | 426 |
-| Tested claim without linked evidence | 1 |
+| Tested claim without linked evidence | 2 |
 | Implemented but unverified | 0 |
-| Partially implemented | 45 |
+| Partially implemented | 44 |
 | Blocked by an actual dependency | 13 |
 | Missing | 0 |
 | Hosted and verified | 0 |
@@ -26,7 +26,7 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | --- | --- | --- | --- | --- | --- | --- |
 | Identity, delivery and trust | 11 | 0 | 0 | 5 | 1 | 0 |
 | Student Life · academics | 23 | 0 | 0 | 0 | 0 | 0 |
-| Student Life · personal learning | 12 | 0 | 0 | 4 | 0 | 0 |
+| Student Life · personal learning | 12 | 1 | 0 | 3 | 0 | 0 |
 | Student Life · campus and growth | 17 | 0 | 0 | 0 | 0 | 0 |
 | Faculty Intelligence OS | 26 | 1 | 0 | 3 | 0 | 0 |
 | Department OS | 27 | 0 | 0 | 0 | 0 | 0 |
@@ -98,7 +98,7 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | PL-003 | Socratic tutoring | Tested | Functionally tested (local) | `tests/guided-questions.test.ts` | db/227, lib/guided-questions.ts, app/aura/tutor, app/aura/tutor/guided/[set]; tests/guided-questions.test.ts; lib/guided-questions.ts covers() skips a phrase with a negation in the three words before it (not, no, never, without, isn't ...), tests/guided-questions.test.ts. Teacher-written guiding questions; a paraphrase the teacher did not list is not recognized; no generated questions |
 | PL-004 | Study planning | Tested | Functionally tested (local) | `tests/learning-revise.e2e.ts`, `tests/learning-revise.test.ts`, `tests/learning.e2e.ts`, `tests/learning.test.ts` | db/085, lib/learning.ts, app/learning; tests/learning.test.ts, tests/learning.e2e.ts; lib/learning.ts studyPlanCalendar, app/learning/plan.ics (the plan downloads as a calendar file for a phone or laptop calendar; download again after changes, no live sync); tests/learning-revise.test.ts, tests/learning-revise.e2e.ts |
 | PL-005 | Focus Planner and Focus Mode timer | Tested (Focus Mode timer and weekly total; the prior prototype was not evaluated) | Partially implemented | `tests/learning.e2e.ts`, `tests/learning.test.ts` | db/083, lib/learning.ts, app/learning; tests/learning.test.ts, tests/learning.e2e.ts |
-| PL-006 | Personalized revision plans | Tested (goal-linked revision in study planner) | Partially implemented | `tests/learning.e2e.ts`, `tests/learning.test.ts` | F |
+| PL-006 | Personalized revision plans | Tested | Tested claim without linked evidence | `tests/learning.e2e.ts`, `tests/learning.test.ts`, `tests/revision-evidence.e2e.ts` (not passing), `tests/revision-evidence.test.ts` (not passing) | db/093, db/720, lib/learning.ts, lib/revision-evidence.ts, app/learning; goal-linked revision in the study planner (tests/learning.test.ts, tests/learning.e2e.ts, docs/evidence/revision-plan-20261129); revision suggestions from the student's own released evidence (latest try of each published, not withdrawn practice quiz, and published marks on approved course outcomes, below 60%, on courses they are still on), each stating the evidence in plain words, scheduled into the study plan with an optional open goal and the evidence reference and note stored on the session; the suggestion drops off and the session reads "Evidence improved" once newer evidence reaches 60%; withdrawn, unpublished or left-course evidence is not shown; teachers, other students and other colleges are refused (tests/revision-evidence.test.ts; tests/revision-evidence.e2e.ts at 390 and 1366, written but not run here) |
 | PL-007 | Flashcards | Tested | Functionally tested (local) | `tests/learning-revise.e2e.ts`, `tests/learning-revise.test.ts`, `tests/learning.e2e.ts`, `tests/learning.test.ts` | db/083, lib/learning.ts, app/learning; tests/learning.test.ts, tests/learning.e2e.ts; db/583, lib/learning.ts card-edit, card-remove, deck-rename (personal decks with Leitner review; edit a card keeping its box, remove a card, rename or merge a deck); tests/learning-revise.test.ts, tests/learning-revise.e2e.ts |
 | PL-008 | Quizzes | Tested | Functionally tested (local) | `tests/quizzes.e2e.ts`, `tests/quizzes.test.ts` | db/084, lib/quizzes.ts, app/courses/[id]/quizzes; tests/quizzes.test.ts, tests/quizzes.e2e.ts; scope: teacher-written multiple-choice practice per course, scores private and never marks, no AI-generated questions; the student reviews each explanation after their own attempt (tests/quizzes.e2e.ts) |
 | PL-009 | Concept maps | Tested | Functionally tested (local) | `tests/concept-maps.test.ts` | db/222, lib/concept-maps.ts, app/learning/concepts; tests/concept-maps.test.ts |
