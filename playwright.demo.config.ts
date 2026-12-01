@@ -11,6 +11,8 @@ if (![390, 1366].includes(width) || !Number.isInteger(port) || port < 1024 || po
 const baseURL = `http://127.0.0.1:${port}`;
 export default defineConfig({
   testDir: "tests/demo", testMatch: "*.rehearsal.ts", workers: 1, timeout: 120000,
+  // The demo runs the development server, which compiles each page and action on first use (often over 5 s).
+  expect: { timeout: 15000 },
   use: { baseURL, viewport: { width, height: width === 390 ? 844 : 768 }, serviceWorkers: "block", launchOptions: process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {} },
   webServer: { command: process.env.NEXUS_TRANSPORT_SIMULATION_ENABLED === "true" ? `npm run dev -- --webpack --hostname 127.0.0.1 --port ${port}` : `npm run start -- --hostname 127.0.0.1 --port ${port}`, url: baseURL + "/api/health", reuseExistingServer: false, timeout: 120000 },
 });

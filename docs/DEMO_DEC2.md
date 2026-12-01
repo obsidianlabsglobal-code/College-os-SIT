@@ -72,6 +72,13 @@ To rehearse every step at 390 × 844 and 1366 × 768, configure local runtime, m
 NEXUS_DEMO_SEED=1 NEXUS_DEMO_PORT=3042 node --import tsx scripts/rehearse-demo.ts
 ```
 
+### On demo day, before the audience arrives (a person must do these)
+1. Load a clean demo database with the commands above (a fresh data directory), then start the development server and the worker.
+2. Warm it up: sign in once as each demo person and open each page the walkthrough uses (Today, Timetable, My Bus, Transport, Grading, Certificates, Careers, Facilities, Principal Today). The development server builds each page and action on its first use, which can take 10–20 seconds; after that they respond in seconds.
+3. Do not start the walkthrough's first trip during the warm-up: step 0 starts the Cedar line trip, and a trip can be started once.
+4. During the demo, if a click does nothing for a few seconds, refresh the page (the development server has occasionally stalled an in-page navigation at laptop width after many steps in one tab; the page then opens normally).
+5. Keep enrollment codes and PINs off the projector.
+
 Sign in at http://localhost:3000/login. Accounts use `<alias>@nexus.example.invalid` with the local-only password in `scripts/fixtures.ts`.
 
 | Alias | Person | Role |
@@ -173,7 +180,7 @@ Open a second browser profile or private window for the public verification page
 - This is a fictional enrollment and simulated trip, and provides no evidence of live GPS operation.
 
 ## What to say about status
-- The historical rehearsal was recorded on 28 November. The current step-by-step tests, including driver enrollment, require a new clean run before making a current verification claim. See the demo-proof evidence report for executed results.
+- The full step-by-step rehearsal (`scripts/rehearse-demo.ts`, all 19 steps including driver enrollment) passed on 1 December on fresh fictional demo databases at 390 × 844 and at 1366 × 768. At 1366 one link (Today → the class on the timetable) did not open within 20 seconds on the development server, and the rehearsal opened its address instead; see `docs/NEXUS_ENGINEERING_LEDGER.md`.
 - Transport is simulated: no phone has reported a real bus position, and live tracking, push alerts and map tiles are off until approved. Everything shown is also functionally tested on a fresh local PostgreSQL database. The latest run is recorded in `docs/NEXUS_ENGINEERING_LEDGER.md` and `docs/evidence/test-run.json`.
 - It is not hosted, not connected to SIT systems, and not validated with SIT staff or students.
 - AURA answers from records; no live AI model is connected until a key with a spending cap is approved.

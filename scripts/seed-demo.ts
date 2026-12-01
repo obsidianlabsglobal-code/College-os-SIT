@@ -96,6 +96,10 @@ async function main() {
     await q(`INSERT INTO policy_version (institution_id,policy_id,version,body,state,drafted_by,decided_by,decided_at,decision_reason)
       VALUES ($1,$2,1,'To get a bonafide letter, submit a service request with its purpose. The office replies within two working days. Collect the letter from the academic office with your ID card.',
         'approved',$3,$4,now()-interval '20 days','Approved for the term') ON CONFLICT DO NOTHING`, [i, id(80), people.admin, people.principal]);
+    // Transport (demo step 0): the student has opted into arrival reminders, so My Bus shows "estimated about N minutes
+    // away" once the simulated bus nears her stop. Phone wake-ups stay off; the reminder is recorded in My Bus only.
+    await q(`INSERT INTO transport_rider_preference (institution_id,student_id,phone_alerts,notice_language,arrival_reminders)
+      VALUES ($1,$2,false,'en',true) ON CONFLICT (institution_id,student_id) DO UPDATE SET arrival_reminders=true`, [i, people.student]);
     await q("COMMIT");
     console.log(`Demo data ready for ${demoEmail("<alias>")} accounts.`);
     // Automated tests leave records with random IDs in their titles (for example "Automation 3f2a…"). They look like gibberish in a demo.
