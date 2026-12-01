@@ -1,7 +1,7 @@
 {
- "commit": "342b194363c10d1d548a2d3edfaadb560bf0d406",
+ "commit": "56e2ff1159e77c484da112930af5f2d3e6ae7a4a",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-11-30T22:14:44+00:00",
+ "recorded_at": "2026-12-01T00:49:31+00:00",
  "environment": "local fresh PostgreSQL, fictional data, headless Chromium",
  "files": {
   "tests/academic-assistant.test.ts": {
@@ -1540,6 +1540,18 @@
    "passed": 2,
    "failed": 0,
    "skipped": 2
+  },
+  "tests/transport-responsibilities.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/transport-responsibilities.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/transport-rider-oversight.test.ts": {
+   "passed": 1,
+   "failed": 0
   },
   "tests/transport-route-comparison.e2e.ts": {
    "passed": 1,
