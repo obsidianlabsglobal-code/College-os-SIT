@@ -6,21 +6,88 @@ so turning a provider on is a deployment setting, not a code change. With nothin
 
 ## AI model (`lib/providers/ai.ts`)
 
-Every AURA writing path uses it: catalog agents (FC-029, AGST, AGFT, AGCM-003), the course tutor (PL-001, PL-002), the
+Every AURA writing path uses it (except the typed-request assistant, see below): catalog agents (FC-029, AGST, AGFT, AGCM-003), the course tutor (PL-001, PL-002), the
 knowledge and faculty assistants (AI-017, AI-018) and event suggestions (AI-005, through the same settings).
 
 | State | Settings | Behaviour |
 | --- | --- | --- |
 | Not configured | nothing | Agents show the cited records; written parts say no model is switched on. |
 | Anthropic | `AURA_MODEL_ENABLED=true`, `ANTHROPIC_API_KEY`, `AURA_MODEL_INSTITUTIONS` (this college's id), `AURA_MODEL_PRICES` with a price for `AURA_MODEL_ROUTINE` (default `claude-haiku-5-5`) | Priced port: every call reserves its worst case under the office's AI spend limits (AI-010) and is settled from the reported tokens and provider request id. |
+| Google Gemini | `NEXUS_AI_PROVIDER=gemini`, `GEMINI_API_KEY`, `GEMINI_INSTITUTIONS` (this college's id), `GEMINI_MODEL_ROUTINE` (required) | Free tier by default (price 0). Every prompt passes the personal data guard; requests are capped per minute and per day. See below. |
 | Test model | `NEXUS_AI_PROVIDER=fake`, only on a local database or with `NEXUS_FICTIONAL_PILOT=true` | Deterministic: quotes the first usable sentence of up to three supplied materials, each cited. Not a real model. |
 
 Before switching Anthropic on for a college: set the office's AI spending limits (`/aura/spend`), check the model price on
 the provider's pricing page, and run `scripts/aura-smoke.ts` once. A model is approved per college, never globally.
 The Agent studio (`/aura/studio`) shows the current state to the office and the principal.
 
-What is proven locally: the switch, both ports, the grounding and citation checks, spend reservation and settlement, and the
-real Anthropic client's request and response handling against a stub transport. What is not: the quality of a real model.
+What is proven locally: the switch, all three ports, the grounding and citation checks, spend reservation and settlement, and
+the real Anthropic and Gemini clients' request and response handling against a stub transport. What is not: the quality of a
+real model. No real Gemini or Anthropic call has been made.
+
+### Google Gemini (`lib/providers/gemini.ts`, free services only)
+
+Chosen because the founder approved free services only. NEXUS calls the public REST endpoint
+`https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent` with the platform `fetch` (no extra
+package), the key in the `x-goog-api-key` header, a system instruction, one user turn and `responseMimeType:
+application/json` with a response schema derived from the same zod schema the Anthropic port uses. The answer is parsed and
+validated the same way; any failure throws so the runtime refuses it. No automatic retry.
+
+| Setting | Meaning |
+| --- | --- |
+| `NEXUS_AI_PROVIDER=gemini` | Selects Gemini for every AURA writing path. Without it Gemini is never used, even with a key set. |
+| `GEMINI_API_KEY` | Server-only key from Google AI Studio. |
+| `GEMINI_INSTITUTIONS` | Comma-separated college ids approved for Gemini. Separate from `AURA_MODEL_INSTITUTIONS` on purpose: Google's free-tier data terms differ from Anthropic's, so a college is approved for each provider on its own. |
+| `GEMINI_MODEL_ROUTINE` | **Required.** The model id to call. The code assumes no model id: pick a current Flash-Lite or Flash id from Google's model list and check it is still offered before setting it. |
+| `GEMINI_MODEL_COMPLEX` | Optional; defaults to the routine model. Kept for parity with the Anthropic settings; today every path uses the routine model. |
+| `GEMINI_TIER` | `free` (default) or `paid`. |
+| `GEMINI_PAID_TERMS_APPROVED=true` and `GEMINI_PAID_TERMS_NOTE` | Only on the paid tier: the office's recorded approval of Google's paid data terms (the note names who approved and when, at most 200 characters, and is shown in the Agent studio). Both are needed to stop the personal data guard. |
+| `GEMINI_MODEL_PRICES` | USD per million tokens, as JSON (`{"<model>":{"input":0,"output":0}}`). On the free tier it defaults to 0; the paid tier needs a price or Gemini stays off. |
+| `GEMINI_RPM`, `GEMINI_RPD` | Request caps for the whole deployment (default 5 a minute, 100 a day). Set them to the quota shown for your key and model in Google AI Studio, or lower. |
+| `GEMINI_MAX_OUTPUT_TOKENS`, `GEMINI_TIMEOUT_MS` | Defaults 1500 and 20000. |
+| `GEMINI_THINKING_BUDGET` | Optional; passed as `thinkingConfig.thinkingBudget` for models that think (0 switches thinking off where the model allows it). |
+
+**Spend and counts (AI-010).** Gemini is a priced port even at price 0, so every call is reserved under the office's AI
+spending limits before it is made (a 1 micro-dollar reservation at price 0), refused if a limit is already passed, and
+settled from Google's token counts (`promptTokenCount` as input; `candidatesTokenCount` plus `thoughtsTokenCount` as output)
+with Google's `responseId` as the provider request id. Reservations also count runs. A metadata-only call log
+(`ai_provider_call`, db/800) records each request the port is asked to make: outcome, model, whether text was redacted and how
+many items were removed, response id and tokens. It holds no prompt or answer text. The request caps are counted from it across
+every server process and college (Google's quota belongs to the key), under one lock, over a rolling minute and a rolling 24
+hours. Over a cap the request is refused in plain words ("…per-minute request limit has been reached, so this request was
+not sent…") and never sent. A fictional usage statement line with the response id reconciles against the recorded call on
+`/aura/spend` like any other provider.
+
+**Personal data guard (`lib/providers/personal-data.ts`).** Google may use free-tier prompts to improve its products. So on
+the free tier (and on the paid tier without a recorded approval) every request passes `guardPrompt` inside the Gemini port,
+before the request cap and before anything is sent, so no caller can skip it. It:
+
+- replaces the names of the college's own members (current and former members' account names, approved name corrections and
+  sign-up names; full names in any case, a single first or last name when written with a capital) with "Person A",
+  "Person B" …, and puts the names back into the answer locally after it returns;
+- replaces USNs (for example `4SI24EC001`) and labelled roll, register, admission, staff or ID numbers with "(ID removed)",
+  email addresses with "(email removed)", phone numbers and runs of ten or more digits with "(number removed)";
+- drops every sentence that ties a person to marks, grades, results, percentages or attendance ("(Personal marks removed.)")
+  or to health or medical words ("(Personal health detail removed.)"). A sentence is tied to a person when it names one or,
+  in a text that names someone, uses he, she, his, her or him. Class-level figures ("the class average was 72%") stay;
+- refuses the whole request when its own task names a person and is about marks, results or health, when a material id (used
+  for citations) carries personal data, or when nothing is left to send. The person sees the plain reason in place of the AI
+  wording; the records are still shown; the reservation is settled as failed at no cost.
+
+Limits of the guard: it recognises only names on the college's own member list (a visitor's name is not recognised), and it
+removes whole sentences rather than guessing, so some harmless sentences about a person and a result are dropped too.
+
+The office sees the note "Free-tier AI (Gemini) may be used by Google to improve its products, so NEXUS removes personal data
+before sending, and some requests are refused." beside the model's state in the Agent studio, on Pilot health (with the last
+24 hours' counts of requests sent, redacted and refused) and on AI spending.
+
+**Not covered by Gemini.** The typed-request assistant (`lib/aura/assistant.ts`, request interpretation and the AI-005 event
+proposal from a typed message) still uses Anthropic only, through `AURA_MODEL_ENABLED` and its own "allow this message to be
+sent to Anthropic" step. Catalog agents (including the AI-005 event suggestion agent), the course tutor and the knowledge and
+faculty assistants use the switch above and therefore Gemini when it is selected.
+
+Before switching Gemini on for a college: record the founder's and the office's approval, set `GEMINI_INSTITUTIONS`, set the
+model id and the caps from Google AI Studio, set the office's AI spending limits, and check one agent run by hand on the
+deployment. Nothing in this repository has called Gemini.
 
 ## Email (`lib/email/index.ts`)
 

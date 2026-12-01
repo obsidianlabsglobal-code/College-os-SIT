@@ -6,6 +6,7 @@ import { catalog } from "./catalog/index";
 import { catalogLimits, catalogModel } from "./catalog/runtime";
 import { agentDailyCeiling, agentSwitches } from "./catalog/switches";
 import { aiStatus, type ProviderStatus } from "../providers/ai";
+import { geminiCallSummary } from "../providers/gemini-calls";
 
 // PL-016: AURA agent studio. The office and the principal inspect how every catalog agent is configured: who
 // may use it, which access-checked readers it calls and under what permission, its limits, whether it can save anything
@@ -29,7 +30,7 @@ export type StudioAgent = { key: string; label: string; purpose: string; area: s
   enabled: boolean; dailyLimit: number | null; setting: { reason: string; changedAt: Date } | null };
 export type StudioChange = { agent: string; label: string; enabled: boolean; dailyLimit: number | null; reason: string; changedAt: Date };
 export type Studio = { agents: StudioAgent[]; limits: { perPersonPerHour: number; perCollegePerHour: number; modelCallsPerRun: number; wordsPerAnswer: number };
-  modelApproved: boolean; model: ProviderStatus; since: Date; canChange: boolean; dailyCeiling: number; changes: StudioChange[] };
+  modelApproved: boolean; model: ProviderStatus; modelCalls: Awaited<ReturnType<typeof geminiCallSummary>> | null; since: Date; canChange: boolean; dailyCeiling: number; changes: StudioChange[] };
 
 /** Office and principal only, while their post is current. Run counts cover the last 30 days in this college. */
 export async function agentStudio(scope: Scope): Promise<Studio | null> {
@@ -46,6 +47,7 @@ export async function agentStudio(scope: Scope): Promise<Studio | null> {
       `SELECT agent,enabled,daily_limit,reason,changed_at FROM aura_agent_setting_change WHERE institution_id=$1 ORDER BY changed_at DESC,id LIMIT 10`,
       [scope.institution])]);
   const labels = new Map(catalog.map(agent => [agent.id, agent.label]));
+  const model = aiStatus(scope.institution);
   return {
     since: access.since,
     canChange: scope.role === "admin",
@@ -53,7 +55,9 @@ export async function agentStudio(scope: Scope): Promise<Studio | null> {
     changes: changes.map(c => ({ agent: c.agent, label: labels.get(c.agent) ?? "Retired agent", enabled: c.enabled, dailyLimit: c.daily_limit,
       reason: c.reason, changedAt: c.changed_at })),
     modelApproved: catalogModel(scope.institution) !== null,
-    model: aiStatus(scope.institution),
+    model,
+    // Gemini only: how many requests left this college in the last day and how many the guard or the cap refused.
+    modelCalls: model.provider === "gemini" ? await geminiCallSummary(scope.institution) : null,
     limits: { perPersonPerHour: catalogLimits.actorPerHour, perCollegePerHour: catalogLimits.institutionPerHour,
       modelCallsPerRun: catalogLimits.maxModelCalls, wordsPerAnswer: catalogLimits.maxWords },
     agents: catalog.map(agent => {

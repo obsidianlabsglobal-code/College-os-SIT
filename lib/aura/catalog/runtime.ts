@@ -5,7 +5,7 @@ import { db, transaction } from "../../db";
 import type { Scope } from "../../scope";
 import { featureForAgent, reserveFeatureSpend, settleFeatureSpend } from "../spend";
 import { catalog } from "./index";
-import { aiModelFor } from "../../providers/ai";
+import { aiModelFor, ModelNotSent } from "../../providers/ai";
 import { dailyLimitMessage, switchedOffMessage } from "./switches";
 import type { PoolClient } from "pg";
 import type { AgentContext, AgentDraft, AgentPreview, CatalogAgent, ModelPort, ModelRequest } from "./types";
@@ -231,7 +231,12 @@ async function planRun(scope: Scope, agent: CatalogAgent, timezone: string, inpu
         reservation = reserved.id;
       }
       let answer: unknown;
-      try { answer = await model.generate(sent); } catch {
+      try { answer = await model.generate(sent); } catch (error) {
+        // Refused inside NEXUS (personal data guard or request cap): nothing was sent, so nothing was spent.
+        if (error instanceof ModelNotSent) {
+          if (reservation) await settleFeatureSpend(scope, reservation, { state: "failed", costMicros: 0 });
+          withheld = error.message; modelUnavailable = true; return null;
+        }
         if (reservation) await settleFeatureSpend(scope, reservation, { state: "indeterminate" });
         return refuse("model_error");
       }
