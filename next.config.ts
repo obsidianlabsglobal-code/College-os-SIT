@@ -14,10 +14,10 @@ const config: NextConfig = {
     ]}];
   },
   poweredByHeader: false,
-  // Development server only (no effect on next build / next start). The Dec 2 demo runs in development mode:
-  // no Next.js badge on the projector, and every page stays compiled once warmed up. With the defaults (5 pages,
-  // 60 s) pages were disposed and recompiled mid-demo, and a request could read a build manifest while webpack was
-  // rewriting it ("SyntaxError: Unexpected end of JSON input" on /login and /driver in the rehearsal runs).
+  // Development server only (no effect on next build / next start). The Dec 2 demo runs in development mode with
+  // Turbopack (the default): no Next.js badge on the projector, and pages stay compiled once warmed up. Under
+  // `--webpack` a request could read a build manifest while webpack was rewriting it ("SyntaxError: Unexpected end of
+  // JSON input" / "Manifest file is empty" on /login, /driver and others); Turbopack runs showed none (1 Dec 2026).
   devIndicators: false,
   onDemandEntries: { maxInactiveAge: 24 * 60 * 60 * 1000, pagesBufferLength: 1000 },
 };
