@@ -23,5 +23,14 @@ export function databaseConnection(purpose:"runtime"|"migration"|"worker"|"resto
     url.search="";
     if (url.href!==expected) throw denied();
   }
+  // Neon (docs/DEPLOY_FREE.md): the web app connects through the pooled endpoint ("-pooler" in the first host label), so
+  // many short serverless connections share a few server ones. Migrations hold a session advisory lock and backups hold
+  // one snapshot for the whole dump, so they (and restore drills) must use the direct endpoint. The worker may use either.
+  if (url.hostname.endsWith(".neon.tech")) {
+    const pooled=/^[a-z0-9-]+-pooler\./.test(url.hostname);
+    if ((purpose==="runtime" && !pooled) || ((purpose==="migration" || purpose==="restore") && pooled)) {
+      throw new Error("Use Neon's pooled host (with -pooler) for the NEXUS app and the direct host for migrations, backups and restores.");
+    }
+  }
   return connection;
 }

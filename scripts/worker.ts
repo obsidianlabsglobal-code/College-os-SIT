@@ -5,6 +5,8 @@ import { Client } from "pg";
 // Durable worker. Runs as the least-privilege nexus_worker role (WORKER_DATABASE_URL). Work survives browser closure,
 // deploys and crashes: leases expire and are re-claimed. Wakes on pg_notify('nexus_jobs') when a session connection is
 // available, and otherwise polls with adaptive back-off (1 s after work, doubling to 30 s when idle).
+// Free hosting runs the same four steps, in the same order, as one bounded pass: hostedWorkerSteps in lib/cron-worker.ts.
+// Keep the two lists in step.
 process.env.NEXUS_DB_ROLE ??= "worker";
 const { databaseConnection } = await import("../lib/database-target");
 const { runJobs } = await import("../lib/automation");
