@@ -3,10 +3,11 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
-import { learningAction } from "../actions/learning";
+import { learningAction, revisionAction } from "../actions/learning";
 import { FocusTimer } from "./focus-timer";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { myLearning } from "../../lib/learning";
+import { REVISION_LINE, revisionSuggestions } from "../../lib/revision-evidence";
 import { localeDateFormat } from "../../lib/locale-format";
 
 const date = localeDateFormat({ dateStyle: "medium", timeZone: "Asia/Kolkata" });
@@ -16,7 +17,7 @@ const hidden = (name: string, value: string) => <input type="hidden" name={name}
 export default async function MyLearning({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
-  const data = await myLearning(current);
+  const [data, suggestions] = await Promise.all([myLearning(current), revisionSuggestions(current)]);
   if (!data) notFound();
   const query = workspaceQuery(current);
   const todayIso = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date());
@@ -59,7 +60,12 @@ export default async function MyLearning({ searchParams }: { searchParams: Promi
         <h3>{dayName.format(new Date(`${day}T00:00:00+05:30`))}</h3>
         <ul className="items">{data.plan.filter(b => b.day === day).map(b => <li key={b.id} className="row spread">
           <span>{b.done ? <s>{b.start} · {b.topic}</s> : <>{b.start} · {b.topic}</>} <span className="meta">· {b.minutes} min</span>
-            {b.goal && <> <span className="tag">Revision</span> <span className="meta">Goal: {b.goal}</span></>}</span>
+            {b.goal && <> <span className="tag">Revision</span> <span className="meta">Goal: {b.goal}</span></>}
+            {b.evidence && <span className="stack">
+              <span className="meta">Why: {b.evidence.note}</span>
+              {b.evidence.improved ? <span><span className="tag">Evidence improved</span> <span className="meta">{b.evidence.latest}</span></span>
+                : b.evidence.latest && <span className="meta">{b.evidence.latest}</span>}
+            </span>}</span>
           <span className="row">{b.done ? <span className="tag">Done</span>
             : <ActionForm action={learningAction} context={current} operation="plan-done" label={`Done: ${b.topic} at ${b.start}`} secondary>{hidden("block", b.id)}</ActionForm>}
             <ActionForm action={learningAction} context={current} operation="plan-remove" label={`Remove: ${b.topic} at ${b.start}`} secondary>{hidden("block", b.id)}</ActionForm></span>
@@ -77,6 +83,30 @@ export default async function MyLearning({ searchParams }: { searchParams: Promi
           </select></label>}
         </ActionForm>
       </details>
+    </section>
+
+    <section className="panel stack" aria-labelledby="revise-title">
+      <h2 id="revise-title">Revise from your results</h2>
+      <p className="meta">Drawn from your own latest practice-quiz tries and published marks on the courses you are on now. Only you see them. A suggestion goes away once newer results reach {REVISION_LINE}%.</p>
+      {suggestions.length ? <ul className="items">{suggestions.map(s => <li key={s.key}><article className="stack" aria-label={`Suggestion: ${s.title}`}>
+        <h3>{s.kind === "outcome" ? `${s.course} · ${s.title}` : s.title} <span className="tag">{s.kind === "outcome" ? "Published marks" : "Practice quiz"}</span></h3>
+        {s.detail && <p>{s.detail}</p>}
+        <p>{s.evidence}</p>
+        {s.planned.length > 0 && <p className="meta">In your plan: {s.planned.map(p => `${dayName.format(new Date(`${p.day}T00:00:00+05:30`))} at ${p.start}`).join(", ")}</p>}
+        <details><summary>Schedule revision</summary>
+          <ActionForm action={revisionAction} context={current} label="Add revision to plan">
+            {hidden("evidence", s.key)}
+            <label>Day<input name="day" type="date" required defaultValue={todayIso} min={todayIso} /></label>
+            <label>Start time<input name="start" type="time" required defaultValue="18:00" /></label>
+            <label>Minutes<select name="minutes" defaultValue="45">{[30, 45, 60, 90, 120].map(m => <option key={m} value={m}>{m}</option>)}</select></label>
+            <label>What you will study<input name="topic" required maxLength={120} defaultValue={s.topic} /></label>
+            {openGoals.length > 0 && <label>Revise for a goal (optional)<select name="goal">
+              <option value="">No goal</option>
+              {openGoals.map(goal => <option key={goal.id} value={goal.id}>{goal.title}</option>)}
+            </select></label>}
+          </ActionForm>
+        </details>
+      </article></li>)}</ul> : <p>No suggestions right now. Your latest practice-quiz tries and published marks on your current courses are all at or above {REVISION_LINE}%.</p>}
     </section>
 
     <section className="panel stack" aria-labelledby="saved-title">

@@ -2,6 +2,7 @@ import type { PoolClient } from "pg";
 import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
+import { blockEvidence } from "./revision-evidence";
 import type { Scope } from "./scope";
 
 // PL-004 / PL-005 / PL-007 / PL-011 / PL-014 / PL-015: the student's private learning space ("My learning").
@@ -126,7 +127,10 @@ export async function myLearning(scope: Scope) {
       WHERE b.institution_id=$1 AND b.student_id=$2 AND b.removed_at IS NULL AND b.day BETWEEN ${today} AND ${today} + 13
       ORDER BY b.day,b.starts_at,b.id LIMIT 100`, args),
   ]);
-  return { goals: goals.rows, saved: saved.rows, reflections: reflections.rows, cards: cards.rows, focus: focus.rows[0], plan: plan.rows };
+  // PL-006: sessions planned from the student's own evidence say why, while that evidence is still released to them.
+  const why = await blockEvidence(scope, plan.rows.map(b => b.id));
+  return { goals: goals.rows, saved: saved.rows, reflections: reflections.rows, cards: cards.rows, focus: focus.rows[0],
+    plan: plan.rows.map(b => ({ ...b, evidence: why.get(b.id) ?? null })) };
 }
 
 /** Saved state of the given materials, for the Save buttons on a course page. */
