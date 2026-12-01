@@ -11,14 +11,14 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | Class | Count |
 | --- | --- |
 | Functionally tested (local) | 426 |
-| Tested claim without linked evidence | 2 |
+| Tested claim without linked evidence | 3 |
 | Implemented but unverified | 0 |
-| Partially implemented | 44 |
+| Partially implemented | 45 |
 | Blocked by an actual dependency | 13 |
 | Missing | 0 |
 | Hosted and verified | 0 |
 | User-validated | 0 |
-| **Total** | **485** |
+| **Total** | **487** |
 
 ## By domain
 
@@ -28,7 +28,7 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | Student Life · academics | 23 | 0 | 0 | 0 | 0 | 0 |
 | Student Life · personal learning | 12 | 1 | 0 | 3 | 0 | 0 |
 | Student Life · campus and growth | 17 | 0 | 0 | 0 | 0 | 0 |
-| Faculty Intelligence OS | 26 | 1 | 0 | 3 | 0 | 0 |
+| Faculty Intelligence OS | 26 | 2 | 0 | 4 | 0 | 0 |
 | Department OS | 27 | 0 | 0 | 0 | 0 | 0 |
 | Institutional Leadership OS | 19 | 0 | 0 | 1 | 0 | 0 |
 | Guardian experience | 0 | 0 | 0 | 0 | 12 | 0 |
@@ -149,7 +149,9 @@ No row is Hosted and verified, Visually accepted or User-validated.
 | FC-021 | Research support | Tested (departmental project tracking, and opportunities the department head shares with its teachers, who note plans to apply; no external opportunity feeds) | Partially implemented | `tests/growth-operations.test.ts`, `tests/research-calls.e2e.ts`, `tests/research-calls.test.ts` | db/026, lib/faculty-records.ts, app/growth; tests/growth-operations.test.ts, tests/growth-operations.e2e.ts; opportunities: db/109, lib/research-calls.ts, app/growth/research-calls.tsx; tests/research-calls.test.ts, tests/research-calls.e2e.ts |
 | FC-022 | Literature search | Tested (department publication library with provenance, literal keyword, author and year search, IEEE and APA citations; searches only the college's own library, no external indexes; browser journey written, not yet run) | Partially implemented | `tests/publications.e2e.ts`, `tests/publications.test.ts` | db/202, lib/publications.ts, app/publications; tests/publications.test.ts, tests/publications.e2e.ts |
 | FC-023 | Faculty collaboration | Tested | Functionally tested (local) | `tests/faculty-collaboration.e2e.ts`, `tests/faculty-collaboration.test.ts` | db/203, lib/faculty-collaboration.ts, app/collaboration; tests/faculty-collaboration.test.ts, tests/faculty-collaboration.e2e.ts. Share a led research project, own course material or one bank question with a named colleague; head of department approves shares outside the item's department; revocable at once; browser journey passed in the recorded run 334bb11. |
-| FC-024 | Faculty communities | Tested (restricted groups by invitation, posts, draft revisions with review and owner release of immutable numbered versions; private attachments, abstract-only release and review-turnaround metrics not built; browser journey written, not yet run) | Partially implemented | `tests/faculty-communities.e2e.ts`, `tests/faculty-communities.test.ts` | db/204, db/205, lib/faculty-communities.ts, app/communities; tests/faculty-communities.test.ts, tests/faculty-communities.e2e.ts |
+| FC-024 | Faculty communities | Tested (restricted groups by invitation, posts, draft revisions with review and owner release of immutable numbered versions; private attachments, abstract-only release and review-turnaround metrics not built; browser journey written, not yet run) | Partially implemented | `tests/faculty-communities.e2e.ts`, `tests/faculty-communities.test.ts`, `tests/faculty-community-releases.e2e.ts` (not passing), `tests/faculty-community-releases.test.ts` (not passing) | db/204, db/205, lib/faculty-communities.ts, app/communities; tests/faculty-communities.test.ts, tests/faculty-communities.e2e.ts |
+| FC-023 | Faculty collaboration | Tested (share a led research project, own course material or one bank question with a named colleague; head of department approves shares outside the item's department; revocable at once; browser journey written, not yet run) | Partially implemented | `tests/faculty-collaboration.e2e.ts`, `tests/faculty-collaboration.test.ts` | db/203, lib/faculty-collaboration.ts, app/collaboration; tests/faculty-collaboration.test.ts, tests/faculty-collaboration.e2e.ts |
+| FC-024 | Faculty communities | Tested | Tested claim without linked evidence | `tests/faculty-communities.e2e.ts`, `tests/faculty-communities.test.ts`, `tests/faculty-community-releases.e2e.ts` (not passing), `tests/faculty-community-releases.test.ts` (not passing) | db/204, db/205, db/700, lib/faculty-communities.ts, app/communities, app/communities/files/[id]; restricted groups by invitation, posts, draft revisions with review and owner release of immutable numbered versions (tests/faculty-communities.test.ts; tests/faculty-communities.e2e.ts passed in the integrator run); private PDF or text attachments on posts and revisions downloadable only by current members through an access-checked route, full or abstract-only release (abstract for every member, text and files for the author, owner and reviewers), review turnaround per draft and per group for the owner and group-level numbers for the HOD and office (tests/faculty-community-releases.test.ts; browser journey tests/faculty-community-releases.e2e.ts written at 390 and 1366, not yet run) |
 | FC-025 | Professional development | Tested | Functionally tested (local) | `tests/development-plan.test.ts`, `tests/growth-operations.e2e.ts`, `tests/growth-operations.test.ts` | db/026, lib/faculty-records.ts, app/growth; tests/growth-operations.test.ts, tests/growth-operations.e2e.ts, db/105 plans with target dates, recorded as done or dropped, seen by the HOD (tests/development-plan.test.ts) |
 | FC-026 | Faculty notices | Tested | Functionally tested (local) | `tests/release.e2e.ts`, `tests/workflow.test.ts` | R |
 | FC-027 | Meetings | Tested | Functionally tested (local) | `tests/meetings-portfolio.e2e.ts`, `tests/meetings-portfolio.test.ts` | db/029, lib/meetings.ts, app/meetings; tests/meetings-portfolio.test.ts, tests/meetings-portfolio.e2e.ts |

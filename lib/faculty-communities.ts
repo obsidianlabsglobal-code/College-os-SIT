@@ -2,6 +2,7 @@ import type { PoolClient } from "pg";
 import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
+import { maxFileBytes, type Upload } from "./files";
 import type { Scope } from "./scope";
 
 // FC-024 / CL-005: restricted faculty groups with invitations, posts, draft review and immutable numbered releases.
@@ -13,6 +14,13 @@ const activeFaculty = (account: string) =>
 const member = (account: string, group: string) => `EXISTS (SELECT 1 FROM faculty_group_member gm WHERE gm.institution_id=$1 AND gm.group_id=${group}
   AND gm.account_id=${account} AND gm.state='active') AND ${activeFaculty(account)}`;
 const text = (max: number) => z.string().trim().min(1).max(max);
+// A draft is restricted once any of its versions was released as an abstract only. Its working text, reviews and files are
+// then read only by its circle: the author, the group owner and members who recorded a review on the draft.
+const restricted = (draft: string) => `EXISTS (SELECT 1 FROM faculty_group_release ar WHERE (ar.institution_id,ar.draft_id)=(${draft}.institution_id,${draft}.id)
+  AND ar.kind='abstract')`;
+const circle = (account: string, draft: string, owner: string) => `(${draft}.author_id=${account} OR ${owner}=${account} OR EXISTS (SELECT 1
+  FROM faculty_group_review cr WHERE (cr.institution_id,cr.draft_id)=(${draft}.institution_id,${draft}.id) AND cr.reviewer_id=${account}))`;
+const fileMimes = ["application/pdf", "text/plain"];
 const accountId = z.string().min(1).max(100);
 
 const inputSchema = z.discriminatedUnion("operation", [
@@ -27,7 +35,9 @@ const inputSchema = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("review"), draft: z.uuid(), revision: z.coerce.number().int().positive(), decision: z.enum(["comment", "approve", "changes"]),
     comment: z.string().trim().max(1000).optional().transform(value => value || undefined) })
     .refine(input => input.decision === "approve" || input.comment, { message: "Add a comment.", path: ["comment"] }),
-  z.object({ operation: z.literal("release"), draft: z.uuid(), revision: z.coerce.number().int().positive() }),
+  z.object({ operation: z.literal("release"), draft: z.uuid(), revision: z.coerce.number().int().positive(),
+    kind: z.enum(["full", "abstract"]).default("full"), abstract: z.string().trim().max(1500).optional().transform(value => value || undefined) })
+    .refine(input => input.kind === "full" || input.abstract, { message: "Write the abstract.", path: ["abstract"] }),
 ]);
 
 export type GroupResult = { id: string; existing?: boolean; version?: number };
@@ -45,17 +55,30 @@ async function lockGroup(client: PoolClient, scope: Scope, group: string, owner 
   if (!row || (owner && row.owner_id !== scope.account)) throw unavailable();
   return row;
 }
-// The draft, locked so revisions and releases happen one at a time, if the caller is an active member of its group.
+// The draft, locked so revisions and releases happen one at a time, if the caller is an active member of its group and
+// may read its working text (always, unless an abstract-only release limits it to the draft's circle).
 async function lockDraft(client: PoolClient, scope: Scope, draft: string) {
-  const { rows: [row] } = await client.query<{ group_id: string; author_id: string; owner_id: string; title: string; revision: number }>(
-    `SELECT d.group_id,d.author_id,g.owner_id,d.title,d.revision FROM faculty_group_draft d JOIN faculty_group g ON (g.institution_id,g.id)=(d.institution_id,d.group_id)
+  const { rows: [row] } = await client.query<{ group_id: string; author_id: string; owner_id: string; title: string; revision: number; readable: boolean }>(
+    `SELECT d.group_id,d.author_id,g.owner_id,d.title,d.revision,(NOT ${restricted("d")} OR ${circle("$2", "d", "g.owner_id")}) AS readable
+     FROM faculty_group_draft d JOIN faculty_group g ON (g.institution_id,g.id)=(d.institution_id,d.group_id)
      ${callerMembership} WHERE d.institution_id=$1 AND d.id=$3 AND ${activeFaculty("$2")} FOR UPDATE OF d FOR SHARE OF cm`, [scope.institution, scope.account, draft]);
-  if (!row) throw unavailable();
+  if (!row || !row.readable) throw unavailable();
   return row;
 }
+// One private file on a post or a draft revision, written in the same transaction as the post or revision.
+async function attach(client: PoolClient, scope: Scope, group: string, owner: { post: string } | { draft: string; revision: number }, file: Upload) {
+  if (!fileMimes.includes(file.mime) || !file.bytes.length || file.bytes.length > maxFileBytes) throw new WorkflowError("Attach a PDF or text file of up to 4 MiB.");
+  const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO faculty_group_attachment
+      (institution_id,group_id,post_id,draft_id,revision,filename,mime,bytes,uploaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+  [scope.institution, group, "post" in owner ? owner.post : null, "draft" in owner ? owner.draft : null, "draft" in owner ? owner.revision : null,
+    file.filename, file.mime, file.bytes, scope.account]);
+  await audit(client, scope, row.id, "faculty_group.attachment_added", "draft" in owner ? owner.revision : undefined);
+}
 
-export function changeFacultyGroup(scope: Scope, raw: unknown): Promise<GroupResult> {
+/** Every group write. A post, a new draft or a revision may carry one private PDF or text file. */
+export function changeFacultyGroup(scope: Scope, raw: unknown, file: Upload | null = null): Promise<GroupResult> {
   const input = inputSchema.parse(raw);
+  if (file && !["post", "submit", "revise"].includes(input.operation)) throw new WorkflowError("Files can be attached to posts and drafts only.");
   return transaction(async client => {
     await lockFaculty(client, scope);
     const { institution, account } = scope;
@@ -111,6 +134,7 @@ export function changeFacultyGroup(scope: Scope, raw: unknown): Promise<GroupRes
       const { rows: [post] } = await client.query<{ id: string }>("INSERT INTO faculty_group_post (institution_id,group_id,author_id,body) VALUES ($1,$2,$3,$4) RETURNING id",
         [institution, input.group, account, input.body]);
       await audit(client, scope, post.id, "faculty_group.posted");
+      if (file) await attach(client, scope, input.group, { post: post.id }, file);
       return { id: post.id };
     }
     case "submit": {
@@ -119,6 +143,7 @@ export function changeFacultyGroup(scope: Scope, raw: unknown): Promise<GroupRes
         [institution, input.group, account, input.title]);
       await client.query("INSERT INTO faculty_group_draft_revision (institution_id,draft_id,revision,body) VALUES ($1,$2,1,$3)", [institution, draft.id, input.body]);
       await audit(client, scope, draft.id, "faculty_group.draft_submitted", 1);
+      if (file) await attach(client, scope, input.group, { draft: draft.id, revision: 1 }, file);
       return { id: draft.id };
     }
     case "revise": {
@@ -128,6 +153,7 @@ export function changeFacultyGroup(scope: Scope, raw: unknown): Promise<GroupRes
       await client.query("INSERT INTO faculty_group_draft_revision (institution_id,draft_id,revision,body) VALUES ($1,$2,$3,$4)", [institution, input.draft, revision, input.body]);
       await client.query("UPDATE faculty_group_draft SET revision=$3 WHERE institution_id=$1 AND id=$2", [institution, input.draft, revision]);
       await audit(client, scope, input.draft, "faculty_group.draft_revised", revision);
+      if (file) await attach(client, scope, draft.group_id, { draft: input.draft, revision }, file);
       return { id: input.draft, version: revision };
     }
     case "review": {
@@ -159,11 +185,13 @@ export function changeFacultyGroup(scope: Scope, raw: unknown): Promise<GroupRes
       [institution, account, input.draft, draft.author_id, input.revision, draft.group_id]);
       if (tally.changes) throw new WorkflowError("A member asked for changes to this revision. Ask the author to revise it first.");
       if (!tally.approvals) throw new WorkflowError("Release needs an approval from a member other than the author and you.");
-      const { rows: [row] } = await client.query<{ version: number }>(`INSERT INTO faculty_group_release (institution_id,draft_id,version,revision,title,body,released_by)
-        SELECT $1,$2,coalesce((SELECT max(version) FROM faculty_group_release WHERE institution_id=$1 AND draft_id=$2),0)+1,$3,$4,v.body,$5
+      const abstract = input.kind === "abstract" ? input.abstract : null;
+      const { rows: [row] } = await client.query<{ version: number }>(`INSERT INTO faculty_group_release
+          (institution_id,draft_id,version,revision,title,body,released_by,kind,abstract)
+        SELECT $1,$2,coalesce((SELECT max(version) FROM faculty_group_release WHERE institution_id=$1 AND draft_id=$2),0)+1,$3,$4,v.body,$5,$6,$7
         FROM faculty_group_draft_revision v WHERE v.institution_id=$1 AND v.draft_id=$2 AND v.revision=$3 RETURNING version`,
-      [institution, input.draft, input.revision, draft.title, account]);
-      await audit(client, scope, input.draft, "faculty_group.released", row.version);
+      [institution, input.draft, input.revision, draft.title, account, input.kind, abstract]);
+      await audit(client, scope, input.draft, input.kind === "abstract" ? "faculty_group.released_abstract" : "faculty_group.released", row.version);
       return { id: input.draft, version: row.version };
     }
     }
@@ -182,23 +210,61 @@ export async function myGroups(scope: Scope) {
     ORDER BY (m.state='invited') DESC,g.name,g.id LIMIT 200`, [scope.institution, scope.account])).rows;
 }
 
-/** Department heads and the office: group names and sizes only. */
+// Review turnaround: each revision is a review request, made when the revision was written. Its first review is the earliest
+// review any member other than the author recorded on it (first_at is never moved by a changed decision). A request is waiting
+// while it is the draft's current revision, nobody has reviewed it and it has not been released.
+const requests = (where: string) => `SELECT d.group_id,d.id AS draft_id,d.title,v.revision,d.revision AS current,v.created_at AS requested_at,
+    (SELECT min(r.first_at) FROM faculty_group_review r WHERE (r.institution_id,r.draft_id,r.revision)=(v.institution_id,v.draft_id,v.revision)
+      AND r.reviewer_id<>d.author_id) AS first_at,
+    EXISTS (SELECT 1 FROM faculty_group_release x WHERE (x.institution_id,x.draft_id,x.revision)=(v.institution_id,v.draft_id,v.revision)) AS released
+  FROM faculty_group_draft d JOIN faculty_group_draft_revision v ON (v.institution_id,v.draft_id)=(d.institution_id,d.id) WHERE ${where}`;
+const waiting = "(q.revision=q.current AND q.first_at IS NULL AND NOT q.released)";
+const summary = `count(*)::int AS requests,count(q.first_at)::int AS reviewed,count(*) FILTER (WHERE ${waiting})::int AS waiting,
+  floor(max(extract(epoch FROM clock_timestamp()-q.requested_at)) FILTER (WHERE ${waiting}))::int AS oldest_wait_seconds,
+  round(percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM q.first_at-q.requested_at)))::int AS median_seconds`;
+export type Turnaround = { requests: number; reviewed: number; waiting: number; oldest_wait_seconds: number | null; median_seconds: number | null };
+export type DraftTurnaround = Turnaround & { id: string; title: string; revision: number; current_seconds: number | null };
+
+/** Department heads and the office: group names, sizes and review turnaround numbers only, never titles or text. */
 export async function groupDirectory(scope: Scope) {
   if (scope.role !== "hod" && scope.role !== "admin") return [];
-  return (await db.query<{ id: string; name: string; members: number; created_at: Date }>(`SELECT g.id,g.name,g.created_at,
-      (SELECT count(*)::int FROM faculty_group_member x WHERE (x.institution_id,x.group_id)=(g.institution_id,g.id) AND x.state='active') AS members
+  return (await db.query<{ id: string; name: string; members: number; created_at: Date; turnaround: Turnaround }>(`SELECT g.id,g.name,g.created_at,
+      (SELECT count(*)::int FROM faculty_group_member x WHERE (x.institution_id,x.group_id)=(g.institution_id,g.id) AND x.state='active') AS members,
+      (SELECT row_to_json(t) FROM (SELECT ${summary} FROM (${requests("d.institution_id=g.institution_id AND d.group_id=g.id")}) q) t) AS turnaround
     FROM faculty_group g WHERE g.institution_id=$1
       AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)
     ORDER BY g.name,g.id LIMIT 500`, [scope.institution, scope.account, scope.role])).rows;
 }
 
+/** The group owner: review turnaround for the whole group and for each draft. Null for anyone else. */
+export async function reviewTurnaround(scope: Scope, group: string): Promise<{ overall: Turnaround; drafts: DraftTurnaround[] } | null> {
+  if (scope.role !== "faculty" || !z.uuid().safeParse(group).success) return null;
+  const args = [scope.institution, scope.account, group];
+  const { rows: [owned] } = await db.query(`SELECT 1 FROM faculty_group g WHERE g.institution_id=$1 AND g.id=$3 AND g.owner_id=$2 AND ${member("$2", "g.id")}`, args);
+  if (!owned) return null;
+  const source = requests("d.institution_id=$1 AND d.group_id=$2");
+  const [overall, drafts] = await Promise.all([
+    db.query<Turnaround>(`SELECT ${summary} FROM (${source}) q`, [scope.institution, group]),
+    db.query<DraftTurnaround>(`SELECT q.draft_id AS id,min(q.title) AS title,max(q.current)::int AS revision,${summary},
+        floor(max(extract(epoch FROM q.first_at-q.requested_at)) FILTER (WHERE q.revision=q.current))::int AS current_seconds
+      FROM (${source}) q GROUP BY q.draft_id ORDER BY max(q.requested_at) DESC,q.draft_id LIMIT 50`, [scope.institution, group]),
+  ]);
+  return { overall: overall.rows[0], drafts: drafts.rows };
+}
+
+export type FileLink = { id: string; filename: string };
 export type Review = { id: string; reviewer: string; kind: "comment" | "approve" | "changes"; comment: string | null; revision: number; created_at: Date };
-export type Release = { version: number; revision: number; title: string; body: string; released_by: string; released_at: Date };
-export type Draft = { id: string; title: string; author: string; author_id: string; revision: number; body: string; created_at: Date;
-  reviews: Review[]; releases: Release[] };
+/** body and attachment are null when the version was released as an abstract only and the reader is outside the draft's circle. */
+export type Release = { version: number; revision: number; title: string; kind: "full" | "abstract"; abstract: string | null; body: string | null;
+  attachment: FileLink | null; released_by: string; released_at: Date };
+/** body is null, and reviews empty, when an abstract-only release limits the draft to its circle and the reader is outside it. */
+export type Draft = { id: string; title: string; author: string; author_id: string; revision: number; body: string | null; created_at: Date;
+  restricted: boolean; attachment: FileLink | null; reviews: Review[]; releases: Release[] };
 export type GroupDetail = { id: string; name: string; purpose: string; owner: string; owner_id: string;
   members: { id: string; name: string; state: "active" | "invited"; expires_at: Date | null }[];
-  posts: { id: string; author: string; body: string; created_at: Date }[]; drafts: Draft[] };
+  posts: { id: string; author: string; body: string; created_at: Date; attachment: FileLink | null }[]; drafts: Draft[] };
+
+const fileOf = (match: string) => `(SELECT json_build_object('id',a.id,'filename',a.filename) FROM faculty_group_attachment a WHERE ${match})`;
 
 /** Everything in a group, for its active members only; null for anyone else. */
 export async function groupDetail(scope: Scope, group: string): Promise<GroupDetail | null> {
@@ -212,20 +278,44 @@ export async function groupDetail(scope: Scope, group: string): Promise<GroupDet
       WHERE m.institution_id=$1 AND m.group_id=$3 AND ${member("$2", "$3")}
         AND ((m.state='active' AND ${activeFaculty("m.account_id")}) OR (m.state='invited' AND m.expires_at>clock_timestamp()))
       ORDER BY (m.state='active') DESC,u.name,u.id`, args),
-    db.query<GroupDetail["posts"][number]>(`SELECT p.id,u.name AS author,p.body,p.created_at FROM faculty_group_post p JOIN "user" u ON u.id=p.author_id
+    db.query<GroupDetail["posts"][number]>(`SELECT p.id,u.name AS author,p.body,p.created_at,
+        ${fileOf("(a.institution_id,a.post_id,a.group_id)=(p.institution_id,p.id,p.group_id)")} AS attachment
+      FROM faculty_group_post p JOIN "user" u ON u.id=p.author_id
       WHERE p.institution_id=$1 AND p.group_id=$3 AND ${member("$2", "$3")} ORDER BY p.created_at DESC,p.id LIMIT 50`, args),
-    db.query<Draft>(`SELECT d.id,d.title,u.name AS author,d.author_id,d.revision,v.body,d.created_at,
-        coalesce((SELECT json_agg(json_build_object('id',r.id,'reviewer',ru.name,'kind',r.kind,'comment',r.comment,'revision',r.revision,'created_at',r.created_at)
-          ORDER BY r.revision DESC,r.created_at,r.id) FROM faculty_group_review r JOIN "user" ru ON ru.id=r.reviewer_id
-          WHERE (r.institution_id,r.draft_id)=(d.institution_id,d.id)),'[]') AS reviews,
-        coalesce((SELECT json_agg(json_build_object('version',x.version,'revision',x.revision,'title',x.title,'body',x.body,'released_by',xu.name,'released_at',x.released_at)
-          ORDER BY x.version DESC) FROM faculty_group_release x JOIN "user" xu ON xu.id=x.released_by
+    db.query<Draft>(`SELECT d.id,d.title,u.name AS author,d.author_id,d.revision,d.created_at,k.restricted,
+        CASE WHEN k.readable THEN v.body END AS body,
+        CASE WHEN k.readable THEN ${fileOf("(a.institution_id,a.draft_id,a.revision,a.group_id)=(d.institution_id,d.id,d.revision,d.group_id)")} END AS attachment,
+        CASE WHEN k.readable THEN coalesce((SELECT json_agg(json_build_object('id',r.id,'reviewer',ru.name,'kind',r.kind,'comment',r.comment,'revision',r.revision,
+          'created_at',r.created_at) ORDER BY r.revision DESC,r.created_at,r.id) FROM faculty_group_review r JOIN "user" ru ON ru.id=r.reviewer_id
+          WHERE (r.institution_id,r.draft_id)=(d.institution_id,d.id)),'[]') ELSE '[]' END AS reviews,
+        coalesce((SELECT json_agg(json_build_object('version',x.version,'revision',x.revision,'title',x.title,'kind',x.kind,'abstract',x.abstract,
+          'body',CASE WHEN x.kind='full' OR k.circle THEN x.body END,
+          'attachment',CASE WHEN x.kind='full' OR k.circle THEN ${fileOf("(a.institution_id,a.draft_id,a.revision,a.group_id)=(x.institution_id,x.draft_id,x.revision,d.group_id)")} END,
+          'released_by',xu.name,'released_at',x.released_at) ORDER BY x.version DESC) FROM faculty_group_release x JOIN "user" xu ON xu.id=x.released_by
           WHERE (x.institution_id,x.draft_id)=(d.institution_id,d.id)),'[]') AS releases
-      FROM faculty_group_draft d JOIN "user" u ON u.id=d.author_id
+      FROM faculty_group_draft d JOIN faculty_group g ON (g.institution_id,g.id)=(d.institution_id,d.group_id) JOIN "user" u ON u.id=d.author_id
       JOIN faculty_group_draft_revision v ON (v.institution_id,v.draft_id,v.revision)=(d.institution_id,d.id,d.revision)
+      CROSS JOIN LATERAL (SELECT r.restricted,r.circle,NOT r.restricted OR r.circle AS readable
+        FROM (SELECT ${restricted("d")} AS restricted,${circle("$2", "d", "g.owner_id")} AS circle) r) k
       WHERE d.institution_id=$1 AND d.group_id=$3 AND ${member("$2", "$3")} ORDER BY d.created_at DESC,d.id LIMIT 50`, args),
   ]);
   return { ...head, members: members.rows, posts: posts.rows, drafts: drafts.rows };
+}
+
+/**
+ * One private file, for a current member of its group who may read what it is attached to: any post, and a draft revision
+ * unless an abstract-only release limits the draft to its circle and that revision was never released in full.
+ */
+export async function groupAttachment(scope: Scope, id: string) {
+  if (scope.role !== "faculty" || !z.uuid().safeParse(id).success) return null;
+  return (await db.query<{ filename: string; mime: string; bytes: Buffer }>(`SELECT a.filename,a.mime,a.bytes FROM faculty_group_attachment a
+    JOIN faculty_group g ON (g.institution_id,g.id)=(a.institution_id,a.group_id)
+    LEFT JOIN faculty_group_post p ON (p.institution_id,p.id,p.group_id)=(a.institution_id,a.post_id,a.group_id)
+    LEFT JOIN faculty_group_draft d ON (d.institution_id,d.id,d.group_id)=(a.institution_id,a.draft_id,a.group_id)
+    WHERE a.institution_id=$1 AND a.id=$3 AND ${member("$2", "a.group_id")}
+      AND (p.id IS NOT NULL OR (d.id IS NOT NULL AND (NOT ${restricted("d")} OR ${circle("$2", "d", "g.owner_id")}
+        OR EXISTS (SELECT 1 FROM faculty_group_release x WHERE (x.institution_id,x.draft_id,x.revision)=(a.institution_id,a.draft_id,a.revision) AND x.kind='full'))))`,
+  [scope.institution, scope.account, id])).rows[0] ?? null;
 }
 
 /** Current faculty the group owner can invite: not already members or holding an open invitation. */
