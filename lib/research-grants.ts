@@ -2,6 +2,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { viewerLocale } from "./locale-format";
 
 // CR-034 (db/221): the office records funding calls; a teacher drafts an application against an open call with a budget;
 // the department head, then the principal, approve it or return it with a note; the office records the funder's decision.
@@ -30,7 +31,7 @@ export const stepLabels = { submitted: "Sent for approval", hod_approved: "Depar
   principal_approved: "Principal approved", principal_returned: "Principal returned it", awarded: "Funder awarded it", not_awarded: "Funder did not award it",
   withdrawn: "Withdrawn by the applicant" } as const;
 /** Whole rupees from integer paise, in the Indian grouping, for example ₹1,25,000. */
-export const rupees = (paise: number) => `₹${Math.round(paise / 100).toLocaleString("en-IN")}`;
+export const rupees = (paise: number) => `₹${Math.round(paise / 100).toLocaleString(viewerLocale())}`;
 
 export type GrantCall = { id: string; funder: string; title: string; closes_on: string; max_paise: number; open: boolean };
 export async function grantCalls(scope: Scope) {

@@ -3,9 +3,10 @@ import { applicationLabel, milestoneLabel } from "../../lib/ventures";
 import type { Scope } from "../../lib/scope";
 import { ActionForm } from "../forms";
 import { ideaAction, incubationAction } from "../actions/ventures";
+import { viewerLocale } from "../../lib/locale-format";
 
 const yesNo = (value: boolean | null) => value === null ? "Not answered yet" : value ? "Yes" : "No";
-const when = (date: Date) => date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const when = (date: Date) => date.toLocaleDateString(viewerLocale(), { day: "numeric", month: "short", year: "numeric" });
 export const sharingLabel = (idea: Pick<Idea, "share_mentor" | "share_incubation">) => idea.share_mentor && idea.share_incubation
   ? "Shared with your mentor and the incubation cell" : idea.share_mentor ? "Shared with your mentor"
     : idea.share_incubation ? "Shared with the incubation cell" : "Private to the founders";

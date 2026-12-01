@@ -6,8 +6,9 @@ import { ActionForm } from "../../forms";
 import { adoptionAction } from "../../actions/adoption";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { adoptionAreas, adoptionChoices, adoptionOffice, areaLabels, choiceLabels, type AdoptionDecision } from "../../../lib/adoption";
+import { localeDateFormat } from "../../../lib/locale-format";
 
-const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+const when = localeDateFormat({ dateStyle: "medium", timeZone: "Asia/Kolkata" });
 const day = (iso: string) => when.format(new Date(`${iso}T00:00:00+05:30`));
 const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
 const status = (d: AdoptionDecision) => d.confirmed_at ? `Confirmed by ${d.owner} on ${when.format(d.confirmed_at)}` : `Awaiting ${d.owner} to confirm`;

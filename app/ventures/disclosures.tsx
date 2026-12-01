@@ -3,9 +3,10 @@ import { disclosureLabel } from "../../lib/ip-disclosure";
 import type { Scope } from "../../lib/scope";
 import { ActionForm } from "../forms";
 import { disclosureAction } from "../actions/ventures";
+import { viewerLocale } from "../../lib/locale-format";
 
 const yesNo = (value: boolean | null) => value === null ? "Not answered yet" : value ? "Yes" : "No";
-const when = (date: Date) => date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const when = (date: Date) => date.toLocaleDateString(viewerLocale(), { day: "numeric", month: "short", year: "numeric" });
 
 function Details({ d }: { d: Disclosure }) {
   return <>

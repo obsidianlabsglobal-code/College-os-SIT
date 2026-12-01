@@ -7,6 +7,7 @@ import { firstTryQuestions, firstTryRates, practiceRecovery } from "../quizzes";
 import type { AgentItem } from "../aura/catalog/types";
 import type { Scope } from "../scope";
 import { defineExperiment, type Comparison, type Experiment, type ExperimentContext, type Metric } from "./types";
+import { viewerLocale } from "../locale-format";
 
 // INV-003, INV-004, INV-005, INV-013: learning experiments. Each reads only through access-checked domain readers that
 // return counts or course content within the caller's scope, and reports aggregates. None claims its hypothesis is proven.
@@ -324,7 +325,7 @@ const teaching = defineExperiment({
         assessed: a.reduce((s, row) => s + row.assessed, 0), attained: a.reduce((s, row) => s + row.attained, 0) };
     };
     const before = side("before"), after = side("after");
-    const date = (value: Date) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: context.timezone }).format(value);
+    const date = (value: Date) => new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: context.timezone }).format(value);
     const link = (offering: string) => context.scope.role === "faculty" ? { href: `/courses/${offering}` } : {};
     const course = (offering: string) => byId.get(offering)?.label ?? "Course";
     const show = (part: number, whole: number) => whole ? `${percent(part, whole)}%` : "none yet";

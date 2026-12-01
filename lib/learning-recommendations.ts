@@ -5,6 +5,7 @@ import { db, transaction } from "./db";
 import { istToday, lockStudent, readableMaterial, unavailable } from "./learning-access";
 import { RECOVERY_LINE, recoveryGaps } from "./learning-recovery";
 import type { Scope } from "./scope";
+import { localeDateFormat } from "./locale-format";
 
 // PL-012: learning suggestions computed on every read from the student's own records, each with the reason it was made:
 // an assignment due within a week and not yet submitted, an outcome below the attainment line, a practice quiz score below
@@ -16,7 +17,7 @@ export type Correction = { id: string; kind: "understood" | "dismissed"; label: 
 
 const sourceLabel: Record<SuggestionSource, string> = { deadline: "Upcoming deadline", outcome: "Outcome evidence", quiz: "Practice quiz", plan: "Study plan", deck: "Flashcards" };
 export const suggestionSource = (source: SuggestionSource) => sourceLabel[source];
-const day = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+const day = localeDateFormat({ dateStyle: "medium", timeZone: "Asia/Kolkata" });
 const deckKey = (deck: string) => createHash("md5").update(deck).digest("hex");
 const qs = (scope: Scope) => new URLSearchParams({ institution: scope.institution, role: scope.role }).toString();
 

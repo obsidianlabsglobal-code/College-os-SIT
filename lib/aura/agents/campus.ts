@@ -12,12 +12,13 @@ import {
   count, defineAgent, formatDate, formatDateTime, localDate, optionalText, plural, text,
   type AgentPreview, type AgentTool, type CatalogAgent, type DraftText, type PreviewItem, type PreviewSection,
 } from "./types";
+import { viewerLocale } from "../../locale-format";
 
 // AURA catalog · campus operations (AGCP). Room and lab requests, allocation conflicts, the repair backlog and research
 // coordination, each built only from records the caller's own domain readers already return.
 
 const zone = "Asia/Kolkata";
-const timeOf = (value: Date | number) => new Intl.DateTimeFormat("en-IN", { timeStyle: "short", timeZone: zone }).format(new Date(value));
+const timeOf = (value: Date | number) => new Intl.DateTimeFormat(viewerLocale(), { timeStyle: "short", timeZone: zone }).format(new Date(value));
 const span = (from: Date | number, to: Date | number) => `${timeOf(from)}–${timeOf(to)}`;
 const quarter = 15 * 60000;
 const ceilQuarter = (ms: number) => Math.ceil(ms / quarter) * quarter;

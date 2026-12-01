@@ -14,8 +14,8 @@ const sample=[
 ].join("\n");
 const preview=parseFeeImport(sample);
 const accounts=new Map<string,readonly FeeLine[]>([["DEMO-A",[{id:"transport",label:"Transport",due:800000},{id:"hostel",label:"Hostel",due:600000}]]]);
-const amount=new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2});
-const money=(paise:number)=>amount.format(paise/100);
+// The page passes the viewer's date and number format (ID-011), so the server and browser render the same text.
+const currency=(locale:string)=>new Intl.NumberFormat(locale,{style:"currency",currency:"INR",maximumFractionDigits:2});
 const explain:Record<FeeBatchException,string>={
   "duplicate-in-batch":"Duplicate reference in this batch. Compare both source rows; neither is ready.",
   "student-not-matched":"No exact roster match. Verify the approved student key; no guess was made.",
@@ -23,7 +23,9 @@ const explain:Record<FeeBatchException,string>={
   "missing-line":"The statement does not have this fee category.",unallocated:"The payment is not fully assigned to fees.",
   "over-allocation":"The assigned amount exceeds the amount received.","exceeds-balance":"The allocation exceeds an outstanding balance.",
 };
-export function FeeBatchRehearsal(){
+export function FeeBatchRehearsal({locale="en-IN"}:{locale?:string}){
+  const amount=currency(locale);
+  const money=(paise:number)=>amount.format(paise/100);
   const [opened,setOpened]=useState(false);
   const [corrections,setCorrections]=useState<FeeCorrection[]>([]);
   const result=opened?reviewFeeBatch(preview.rows,accounts,new Set(),corrections):null;

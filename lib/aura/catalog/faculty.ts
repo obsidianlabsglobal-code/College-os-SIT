@@ -22,6 +22,7 @@ import type { Scope } from "../../scope";
 import { projectTeams } from "../../teams";
 import { clip, day, isoDay, plural, when } from "./format";
 import { defineAgent, type AgentContext, type AgentDraft, type AgentItem, type CatalogAgent, type FieldOption, type ModelMaterial } from "./types";
+import { viewerLocale } from "../../locale-format";
 
 // AGFT-001..012 faculty agents. Every read goes through an access-checked domain reader that limits a teacher to the
 // courses they currently teach (active faculty roster and membership). Saves go through the existing domain service,
@@ -73,7 +74,7 @@ function wallTime(date: string, minutes: number, timezone: string) {
   const first = offsetMs(new Date(guess), timezone);
   return new Date(guess - offsetMs(new Date(guess - first), timezone));
 }
-const clock = (value: Date, timezone: string) => new Intl.DateTimeFormat("en-IN", { timeStyle: "short", timeZone: timezone }).format(value);
+const clock = (value: Date, timezone: string) => new Intl.DateTimeFormat(viewerLocale(), { timeStyle: "short", timeZone: timezone }).format(value);
 
 // ---- AGFT-001 Teaching preparation ----
 

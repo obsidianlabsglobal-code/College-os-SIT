@@ -14,6 +14,7 @@ import { portfolioCandidates, readProfile } from "../../student-life";
 import type { Scope } from "../../scope";
 import { clip, day, isoDay, plural, when } from "./format";
 import { defineAgent, type AgentItem, type CatalogAgent, type ModelMaterial } from "./types";
+import { viewerLocale } from "../../locale-format";
 
 // AGST-002..008 student learning and career agents. Every read goes through the student's own access-checked readers;
 // the two saves (a study session, a draft application) go through the existing services after the owner confirms.
@@ -32,7 +33,7 @@ export function matches(keys: string[], text: string) {
 }
 const matchNote = (hits: string[]) => hits.length ? ` · Matches: ${hits.join(", ")}` : "";
 // Calendar dates (YYYY-MM-DD) carry no time of day, so they are shown as written.
-const dateOnly = (iso: string) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+const dateOnly = (iso: string) => new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
 const addDays = (iso: string, days: number) => isoDay(new Date(Date.parse(`${iso}T12:00:00Z`) + days * 86_400_000), "UTC");
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 const daysLeft = (count: number) => count <= 0 ? "closes today" : `${plural(count, "day")} left`;

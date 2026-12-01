@@ -3,6 +3,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { localeNumberFormat } from "./locale-format";
 
 // LE-006: budgets and expenditure inside NEXUS (fictional figures; no accounting system, bank or payment is connected).
 // The office drafts one budget per financial year with heads in whole paise; the principal approves the revision they read
@@ -21,8 +22,8 @@ export function toPaise(text: string) {
   if (paise < 1n || paise > 100000000000000n) throw new WorkflowError("Enter an amount above zero and up to one lakh crore rupees.");
   return paise;
 }
-const grouping = new Intl.NumberFormat("en-IN");
-/** ₹ with Indian digit grouping, from whole paise (string or bigint), exact. */
+const grouping = localeNumberFormat();
+/** ₹ with the college's digit grouping (Indian by default), from whole paise (string or bigint), exact. */
 export function rupees(paise: bigint | string) {
   const value = BigInt(paise), sign = value < 0n ? "−" : "", abs = value < 0n ? -value : value;
   return `${sign}₹${grouping.format(abs / 100n)}.${String(abs % 100n).padStart(2, "0")}`;

@@ -1,3 +1,4 @@
+import { viewerLocale } from "./locale-format";
 /** Keep user-facing fields on one line; do not allow injected headers or hidden controls. */
 export const oneLine = (value:string) => value.replace(/[\s\p{Cc}\p{Cf}]+/gu," ").trim();
 
@@ -27,7 +28,7 @@ export function requestLetter(input:{
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
     const parsed = new Date(value+"T00:00:00Z");
     if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0,10)!==value) return null;
-    return new Intl.DateTimeFormat("en-IN",{dateStyle:"long",timeZone:"UTC"}).format(parsed);
+    return new Intl.DateTimeFormat(viewerLocale(),{dateStyle:"long",timeZone:"UTC"}).format(parsed);
   };
   const from=date(input.firstDate),to=date(input.lastDate),recipient=oneLine(input.recipient),reason=oneLine(input.reason);
   if (!from||!to||input.firstDate>input.lastDate||!recipient||recipient.length>100||reason.length>250||

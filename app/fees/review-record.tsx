@@ -2,7 +2,7 @@ import {feeReviewDuty,feeReviewSteps,getFeeReview} from "../../lib/fee-review-re
 import type {Scope} from "../../lib/scope";
 import {ActionForm} from "../forms";
 import {feeReviewAction} from "./review-actions";
-import { localeNumberFormat } from "../../lib/locale-format";
+import { localeNumberFormat, viewerLocale } from "../../lib/locale-format";
 
 const rupees = localeNumberFormat({style:"currency",currency:"INR",minimumFractionDigits:0,maximumFractionDigits:2});
 const money=(paise:number)=>rupees.format(paise/100);
@@ -23,7 +23,7 @@ export async function FeeReviewRecord({current,user}:{current:Scope;user:{id:str
       <p><strong>{record.approved_at?"Approved in rehearsal":"Awaiting independent approval"}</strong></p>
       <p>Evidence reference: <code>{record.digest.slice(0,12)}</code>. No ledger entry exists.</p>
       {steps.length>0&&<ol className="stack" aria-label="Review steps">{steps.map(step=><li key={`${step.action}-${String(step.at)}`}>
-        {step.action==="fee_review.submitted"?"Submitted":"Approved"} by {step.actor} · {new Date(step.at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"})}</li>)}</ol>}
+        {step.action==="fee_review.submitted"?"Submitted":"Approved"} by {step.actor} · {new Date(step.at).toLocaleString(viewerLocale(),{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"})}</li>)}</ol>}
       <details><summary>Original allocation and saved correction</summary>
         <p>Original: {money(record.evidence.originalTransportPaise)} transport, {money(record.evidence.originalHostelPaise)} hostel.</p>
         <p>Correction: {money(record.evidence.correctedHostelPaise)} to hostel. {record.evidence.correctionReason}</p>

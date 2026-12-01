@@ -6,6 +6,7 @@ import { ActionForm } from "../../forms";
 import { reconcileAction } from "../../actions/reconcile";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { RECONCILE_COLUMNS, reconciliationRun, reconciliationRuns, type Field, type Outcome, type ReconciliationRow } from "../../../lib/import-reconciliation";
+import { viewerLocale } from "../../../lib/locale-format";
 
 const outcomes: Outcome[] = ["differs", "only_outside", "only_nexus", "matched"];
 const outcomeLabel: Record<Outcome, string> = { matched: "Same in both", differs: "Details differ", only_outside: "Only in the outside list", only_nexus: "Only in NEXUS" };
@@ -33,7 +34,7 @@ export default async function Reconcile({ searchParams }: { searchParams: Promis
   if (current.role !== "admin") notFound();
   const query = workspaceQuery(current);
   const [runs, chosen] = await Promise.all([reconciliationRuns(current).catch(() => []), params.run ? reconciliationRun(current, params.run).catch(() => null) : null]);
-  const when = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   const shown: Outcome = chosen ? (outcomes.includes(params.show as Outcome) ? params.show as Outcome : outcomes.find(o => countOf(chosen.run, o)) ?? "matched") : "matched";
   const rows = chosen?.rows.filter(r => r.outcome === shown) ?? [];
   return <Chrome user={user} current={current} section="/admin">
