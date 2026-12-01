@@ -25,6 +25,8 @@ test.afterAll(async () => {
 });
 
 async function signIn(page: Page, persona: string) {
+  // Its own test address, as the other browser tests do, so these sign-ins do not share the per-address sign-in limit.
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": `198.18.${Math.floor(Math.random() * 250) + 1}.${Math.floor(Math.random() * 250) + 1}` });
   await page.goto("/login");
   await page.getByLabel("Email").fill(demoEmail(persona));
   await page.getByLabel("Password").fill(demoPassword);
