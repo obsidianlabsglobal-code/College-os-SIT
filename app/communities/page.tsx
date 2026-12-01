@@ -7,7 +7,8 @@ import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { facultyGroupAction } from "../actions/faculty-communities";
 import { account, scope, workspaceQuery } from "../../lib/scope";
-import { groupDetail, groupDirectory, inviteOptions, myGroups } from "../../lib/faculty-communities";
+import { groupDetail, groupDirectory, inviteOptions, myGroups, reviewTurnaround } from "../../lib/faculty-communities";
+import { duration } from "./duration";
 import { FacultyGroup } from "./group";
 import { viewerLocale } from "../../lib/locale-format";
 
@@ -25,22 +26,27 @@ export default async function Communities({ searchParams }: { searchParams: Prom
   if (current.role !== "faculty") {
     const groups = await groupDirectory(current);
     return <Chrome user={user} current={current} section={current.role === "admin" ? "/" : "/growth"}>
-      <PageHeader title="Faculty communities" parent={parent} context="Restricted groups that teachers run. Only members can read a group's posts and drafts." />
+      <PageHeader title="Faculty communities" parent={parent}
+        context="Restricted groups that teachers run. Only members can read a group's posts and drafts. You see how long drafts wait for a first review." />
       <section className="panel stack" aria-labelledby="directory-title">
         <h2 id="directory-title">Faculty groups</h2>
         {groups.length ? <ul className="items">{groups.map(group => <li key={group.id} className="row spread">
-          <strong>{group.name}</strong><span className="meta">{group.members} {group.members === 1 ? "member" : "members"} · since {when.format(group.created_at)}</span>
+          <strong>{group.name}</strong><span className="meta">{group.members} {group.members === 1 ? "member" : "members"} · since {when.format(group.created_at)}
+            {" "}· {group.turnaround.median_seconds === null ? "no first reviews yet" : `median first review ${duration(group.turnaround.median_seconds).toLowerCase()}`}
+            {" "}· {group.turnaround.waiting} waiting
+            {group.turnaround.waiting > 0 && ` (longest ${duration(group.turnaround.oldest_wait_seconds).toLowerCase()})`}</span>
         </li>)}</ul> : <p>No faculty groups yet.</p>}
       </section>
     </Chrome>;
   }
   if (params.group) {
-    const [group, options] = await Promise.all([groupDetail(current, params.group), inviteOptions(current, params.group)]);
+    const [group, options, turnaround] = await Promise.all([groupDetail(current, params.group), inviteOptions(current, params.group),
+      reviewTurnaround(current, params.group)]);
     if (!group) notFound();
     return <Chrome user={user} current={current} section="/growth">
       <PageHeader title={group.name} parent={{ href: `/communities?${query}`, label: "Faculty communities" }} context={group.purpose} />
       {done}
-      <FacultyGroup current={current} group={group} options={options} />
+      <FacultyGroup current={current} group={group} options={options} turnaround={turnaround} />
     </Chrome>;
   }
   const groups = await myGroups(current);
