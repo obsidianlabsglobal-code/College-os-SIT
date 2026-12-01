@@ -59,12 +59,12 @@ NEXUS_TRANSPORT_DEMO_SEED=1 npx tsx lib/transport/seed-demo.ts
 Start the fictional demonstration in development mode. Production startup rejects simulation settings. Use an unused local port if another application is running. The loopback-only LOCAL_TEST flag permits the fictional driver rehearsal over HTTP. An authorized real driver deployment requires HTTPS. Production startup rejects these fixture flags. Keep them disabled for the real pilot:
 
 ```bash
-NEXUS_TRANSPORT_SIMULATION_ENABLED=true NEXUS_TRANSPORT_LOCAL_TEST=1 npm run dev -- --webpack --hostname 127.0.0.1 --port 3000
+NEXUS_TRANSPORT_SIMULATION_ENABLED=true NEXUS_TRANSPORT_LOCAL_TEST=1 npm run dev -- --hostname 127.0.0.1 --port 3000
 ```
 
-A production build (`next build && next start`) cannot run this demo: production startup refuses the simulation and loopback driver settings on purpose (`lib/transport/test-environment.ts`), so step 0 and step 0b would be missing. Development mode is the way to present. `next.config.ts` hides the Next.js badge and keeps every page compiled once it has been opened, so nothing recompiles in the middle of the walkthrough.
+A production build (`next build && next start`) cannot run this demo: production startup refuses the simulation and loopback driver settings on purpose (`lib/transport/test-environment.ts`), so step 0 and step 0b would be missing. Development mode is the way to present, with Turbopack (the default; do not add `--webpack`). Under `--webpack` the development server intermittently failed pages with "Unexpected end of JSON input" or "Manifest file is empty" while it rewrote its build files; on 1 December the same rehearsal under Turbopack passed 19/19 at 1366 × 768 and 390 × 844 with no server errors. `next.config.ts` hides the Next.js badge.
 
-Once it says Ready, compile every walkthrough page in one go (about 1–2 minutes; all lines should say `ok`; run it a second time and every page answers in under a second):
+Once it says Ready, compile every walkthrough page in one go (under a minute; every line should say `ok`; if any says FAIL, run it again):
 
 ```bash
 npx tsx scripts/warm-demo.ts http://127.0.0.1:3000
@@ -86,7 +86,7 @@ NEXUS_DEMO_SEED=1 NEXUS_DEMO_PORT=3042 node --import tsx scripts/rehearse-demo.t
 1. Load a clean demo database with the commands above (a fresh data directory), then start the development server and the worker.
 2. Warm it up: run `npx tsx scripts/warm-demo.ts http://127.0.0.1:3000`, then sign in once as each demo person and open each page the walkthrough uses (Today, Timetable, My Bus, Transport, Grading, Certificates, Careers, Facilities, Principal Today). The development server builds each page and action on its first use, which can take 10–20 seconds; after that they respond in seconds and stay compiled for the day. Do not restart the server after warming up (a restart means warming up again).
 3. Do not start the walkthrough's first trip during the warm-up: step 0 starts the Cedar line trip, and a trip can be started once.
-4. During the demo, if a click does nothing for a few seconds, or the sign-in or driver page shows a blank page or a red error, press Ctrl+R (Cmd+R on a Mac) once; the page then opens normally. Do not retype the password repeatedly (20 tries a minute trips the sign-in limit). Both came from the development server recompiling pages mid-walkthrough, which the 1 December config change and the warm-up stop; the refresh is the fallback.
+4. During the demo, if a click does nothing for a few seconds, or the sign-in or driver page shows a blank page or a red error, press Ctrl+R (Cmd+R on a Mac) once; the page then opens normally. Do not retype the password repeatedly (20 tries a minute trips the sign-in limit). Both came from the `--webpack` development server rewriting its build files mid-walkthrough; Turbopack and the warm-up avoid it, and the refresh is the fallback.
 5. Use a fresh tab for each person rather than one long tab, and keep the direct class bookmark on http://127.0.0.1:3000.
 6. Keep enrollment codes and PINs off the projector.
 
