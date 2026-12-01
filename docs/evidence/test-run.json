@@ -1,7 +1,7 @@
 {
- "commit": "99c71707eeb7d5b931bab31b2bce0bfd66718006",
+ "commit": "16970fff4a3cf9583cc5248d88b620cf037ce0f8",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-12-01T04:16:51+00:00",
+ "recorded_at": "2026-12-01T04:44:51+00:00",
  "environment": "local fresh PostgreSQL, fictional data, headless Chromium",
  "files": {
   "tests/academic-assistant.test.ts": {
@@ -201,7 +201,7 @@
    "failed": 0
   },
   "tests/aura-catalog-student-campus.test.ts": {
-   "passed": 7,
+   "passed": 8,
    "failed": 0
   },
   "tests/aura-catalog-student-learning.test.ts": {
@@ -306,6 +306,10 @@
   },
   "tests/automation.test.ts": {
    "passed": 10,
+   "failed": 0
+  },
+  "tests/backup-restore.test.ts": {
+   "passed": 5,
    "failed": 0
   },
   "tests/booking-approvals.e2e.ts": {
@@ -1387,12 +1391,16 @@
    "passed": 2,
    "failed": 0
   },
+  "tests/scholarship-marks.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
   "tests/scholarships.e2e.ts": {
    "passed": 1,
    "failed": 0
   },
   "tests/scholarships.test.ts": {
-   "passed": 2,
+   "passed": 4,
    "failed": 0
   },
   "tests/search-transport.test.ts": {
