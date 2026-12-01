@@ -9,6 +9,7 @@ import { addClubTask, clubTasks } from "../lib/club-tasks";
 import { clubs, clubView } from "../lib/club-views";
 import { changeClub } from "../lib/clubverse";
 import { db } from "../lib/db";
+import { agentRun, decideAgentRun, runAgent } from "../lib/aura/catalog/runtime";
 import type { Scope } from "../lib/scope";
 import { fixtures as f } from "../scripts/fixtures";
 import { actor, agentFieldOptions, assertLocal, auditCount, cancel, confirm, fixtureWriter, owner, run } from "./aura-agents-support";
@@ -214,6 +215,19 @@ test("AGCM-003 checks schedule, clashes and capacity; wording needs a model; the
   assert.equal(section(modelled.preview, "Other club events at the same time").items.length, 0);
   await cancel(lead, modelled.id);
   assert.equal((await clubView(lead, club))!.events.some(event => event.title === `Night build ${tag}`), false, "cancelling saves nothing");
+
+  // The deployment's own switch (environment only) selects the model: here the deterministic test model, no model passed in.
+  process.env.NEXUS_AI_PROVIDER = "fake";
+  try {
+    await freshBudget([lead.account]);
+    const switchedId = await runAgent(lead, "AGCM-003", { ...input, title: `Switched build ${tag}`, starts: `${day(55)}T18:00`, ends: `${day(55)}T20:00` });
+    const switched = (await agentRun(lead, switchedId))!;
+    assert.deepEqual([switched.mode, switched.model_calls, switched.preview?.needsModel], ["model", 1, undefined]);
+    const written = switched.preview!.generated!;
+    assert.ok(written.citations.length && written.citations.every(ref => /^Fact \d+$/.test(ref) && written.text.includes(`[${ref}]`)), written.text);
+    await decideAgentRun(lead, switchedId, "cancelled");
+    assert.equal((await clubView(lead, club))!.events.some(event => event.title === `Switched build ${tag}`), false);
+  } finally { delete process.env.NEXUS_AI_PROVIDER; }
 
   await assert.rejects(run(lead, agent, { ...input, starts: `${day(-1)}T10:00`, ends: `${day(-1)}T11:00` }), /future event start/);
   await assert.rejects(run(neel, agent, input), /lead or officer/);

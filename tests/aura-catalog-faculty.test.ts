@@ -20,7 +20,7 @@ import { isoDay } from "../lib/aura/catalog/format";
 import type { AgentPreview } from "../lib/aura/catalog/types";
 import type { Scope } from "../lib/scope";
 import { fixtures } from "../scripts/fixtures";
-import { actor, clearRuns, fixtureModel, owner } from "./aura-catalog-support";
+import { actor, assertWrittenFromSources, clearRuns, fixtureModel, owner, withTestModel } from "./aura-catalog-support";
 
 // Fictional records only. Each test inserts what it needs and removes it in `finally`.
 const i = fixtures.institution, offering = fixtures.offering, other = fixtures.otherOffering;
@@ -159,6 +159,8 @@ test("teaching preparation outlines the next classes and saves edited plan topic
     assert.equal(model.requests.length, 1);
     assert.ok(model.requests[0].materials.every(item => /^(topic|material|assessment)-/.test(item.id)));
     assert.ok(!JSON.stringify(model.requests).includes("Asha Sen"), "no student appears in model materials");
+    // The deployment's own switch (environment only) selects the model: here the deterministic test model.
+    assertWrittenFromSources(await withTestModel(() => prepared(faculty, "teaching-preparation", { offering })));
     const stray = await prepared(faculty, "teaching-preparation", { offering }, { model: fixtureModel(() => ({ text: "Invented.", citations: ["unknown-source"] })) });
     assert.equal(stray.preview!.generated, undefined, "a passage citing an unknown source is not shown");
     assert.ok(stray.preview!.needsModel);
@@ -220,6 +222,7 @@ test("assessment creation selects bank questions and saves one unpublished assig
     assert.equal(generated.model_calls, 1);
     assert.ok(generated.preview!.generated);
     assert.ok(model.requests[0].materials.every(item => item.id.startsWith("question-") && !item.text.includes("Private question")));
+    assertWrittenFromSources(await withTestModel(() => prepared(faculty, "assessment-creation", { offering, topic })));
     const stray = await prepared(faculty, "assessment-creation", { offering, topic }, { model: fixtureModel(() => ({ text: "Invented question.", citations: ["question-unknown"] })) });
     assert.equal(stray.preview!.generated, undefined, "a passage citing an unknown source is not shown");
     assert.equal(stray.model_calls, 1);
@@ -276,6 +279,8 @@ test("rubric assistant lays out the scoring sheet without saving marks; generate
     const sent = JSON.stringify(model.requests[0].materials);
     assert.ok(sent.includes("My fictional loop solution") && !sent.includes("Asha Sen") && !sent.includes("Other student work"));
     assert.deepEqual(model.requests[0].materials.map(item => item.id.replace(/-.*/, "")), ["assignment", "criterion", "criterion", "submission"]);
+    assertWrittenFromSources(await withTestModel(() => prepared(faculty, "rubric-assistant", { submission: value })));
+    assert.equal(await grades(), before, "a written review never saves a grade");
     const stray = await prepared(faculty, "rubric-assistant", { submission: value }, { model: fixtureModel(() => ({ text: "Looks fine.", citations: ["other-submission"] })) });
     assert.equal(stray.preview!.generated, undefined, "a passage citing an unknown source is not shown");
     assert.equal(await grades(), before);
@@ -606,6 +611,7 @@ test("faculty research gathers readable projects and their evidence; synthesis n
     assert.ok(generated.preview!.generated);
     assert.deepEqual(model.requests[0].materials.map(item => item.id), [`project-${projects[0]}`, `milestone-${(await owner.query("SELECT id FROM research_milestone WHERE project_id=$1", [projects[0]])).rows[0].id}`]);
     assert.match(model.requests[0].instruction, /What has been measured so far\?/);
+    assertWrittenFromSources(await withTestModel(() => prepared(faculty, "faculty-research", { project: projects[0], question: "What has been measured so far?" })));
     const stray = await prepared(faculty, "faculty-research", { project: projects[0] }, { model: fixtureModel(() => ({ text: "Made up.", citations: ["paper-404"] })) });
     assert.equal(stray.preview!.generated, undefined);
   } finally {

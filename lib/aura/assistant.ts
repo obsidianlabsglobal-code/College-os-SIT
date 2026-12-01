@@ -19,7 +19,8 @@ import { capDenial } from "./spend";
 // validates the proposal against the caller's live catalog and the existing domain services do the work.
 
 type ActorScope = Scope & { role: "student" | "faculty" };
-export type AuraDeps = { provider?: ModelProvider; env?: NodeJS.ProcessEnv };
+// `fetch` is only for tests: a stub transport for the real Anthropic client, so switching on needs environment variables alone.
+export type AuraDeps = { provider?: ModelProvider; env?: NodeJS.ProcessEnv; fetch?: typeof fetch };
 
 
 const unavailable = () => new WorkflowError("AURA is unavailable for this workspace.");
@@ -287,7 +288,7 @@ export async function askAura(scope: Scope, raw: unknown, deps: AuraDeps = {}, r
     return id;
   }
   const model = /\b(explain|why|teach|understand)\b/i.test(input.message) ? config.complexModel : config.routineModel;
-  const provider = deps.provider ?? anthropicProvider();
+  const provider = deps.provider ?? anthropicProvider({ fetch: deps.fetch, apiKey: (deps.env ?? process.env).ANTHROPIC_API_KEY });
   await transition(scope, id, ["created"], "interpreting", { route: "model" });
   const fail = (failure: string, result?: unknown) => transition(scope, id, ["interpreting"], "failed", { failure, result: result ?? { kind: "unavailable", eventForm: route.kind === "event", suggestions: suggestions(scope) } });
 

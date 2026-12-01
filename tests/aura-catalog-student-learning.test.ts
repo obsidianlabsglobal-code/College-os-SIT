@@ -8,7 +8,7 @@ import { agentRun, catalogFor, decideAgentRun, runAgent } from "../lib/aura/cata
 import type { AgentPreview } from "../lib/aura/catalog/types";
 import { fixtures } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
-import { actor, clearRuns, fixtureModel, owner } from "./aura-catalog-support";
+import { actor, assertWrittenFromSources, clearRuns, fixtureModel, owner, withTestModel } from "./aura-catalog-support";
 
 // Fictional records only, tagged so they can be found and removed.
 const f = fixtures, i = f.institution, tag = randomUUID().slice(0, 8);
@@ -172,6 +172,8 @@ test("learning assistant lists only approved materials of the student's own cour
   assert.ok(supplied.every(item => [ids.r1, ids.r2, `topics-${f.offering}`].includes(item.id)), "only approved materials of the course are supplied");
   assert.match(supplied.find(item => item.id === ids.r1)!.text, /calls itself/, "the text of a published text file is supplied");
   assert.ok(!JSON.stringify(model.requests).includes("Asha Sen") && !JSON.stringify(model.requests).includes("Riya Rao"), "no names reach the model");
+  // The deployment's own switch (environment only) selects the model: here the deterministic test model.
+  assertWrittenFromSources(await withTestModel(async () => agentRun(student, await runAgent(student, "learning-assistant", input))));
 
   const liar = fixtureModel(() => ({ text: "Made-up explanation.", citations: ["not-a-material"] }));
   const refused = await agentRun(student, await runAgent(student, "learning-assistant", input, { model: liar }));
@@ -219,6 +221,7 @@ test("assignment preparation builds a checklist from the open assignment and rev
   assert.deepEqual(model.requests[0].materials.map(item => item.id), [ids.a1, ids.c1, ids.c2, "your-draft"], "only the instructions, rubric and own draft are supplied");
   assert.ok(!JSON.stringify(model.requests).includes("Asha Sen"));
   const liar = fixtureModel(() => ({ text: "Looks perfect.", citations: [ids.a2] }));
+  assertWrittenFromSources(await withTestModel(async () => agentRun(student, await runAgent(student, "assignment-preparation", { assignment: ids.a1, draft }))));
   const refused = await agentRun(student, await runAgent(student, "assignment-preparation", { assignment: ids.a1, draft }, { model: liar }));
   assert.equal(refused?.preview?.generated, undefined);
   assert.ok(refused?.preview?.needsModel);
