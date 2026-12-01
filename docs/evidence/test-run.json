@@ -1,7 +1,7 @@
 {
- "commit": "334bb115f89f2cd6946422522c21df1c47dd3881",
+ "commit": "99c71707eeb7d5b931bab31b2bce0bfd66718006",
  "uncommitted_source_changes": false,
- "recorded_at": "2026-12-01T01:28:31+00:00",
+ "recorded_at": "2026-12-01T04:16:51+00:00",
  "environment": "local fresh PostgreSQL, fictional data, headless Chromium",
  "files": {
   "tests/academic-assistant.test.ts": {
@@ -44,8 +44,16 @@
    "passed": 5,
    "failed": 0
   },
+  "tests/agent-studio.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
   "tests/agent-studio.test.ts": {
    "passed": 2,
+   "failed": 0
+  },
+  "tests/agent-switches.test.ts": {
+   "passed": 5,
    "failed": 0
   },
   "tests/ai-provider.test.ts": {
@@ -85,6 +93,14 @@
    "failed": 0
   },
   "tests/ask-aura.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
+  "tests/assessment-concepts.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/assessment-concepts.test.ts": {
    "passed": 3,
    "failed": 0
   },
@@ -520,6 +536,14 @@
    "passed": 7,
    "failed": 0
   },
+  "tests/college-branding.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/college-branding.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
   "tests/community-discussions.test.ts": {
    "passed": 3,
    "failed": 0
@@ -696,6 +720,14 @@
    "passed": 1,
    "failed": 0
   },
+  "tests/faculty-community-releases.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/faculty-community-releases.test.ts": {
+   "passed": 2,
+   "failed": 0
+  },
   "tests/faculty.e2e.ts": {
    "passed": 3,
    "failed": 0
@@ -725,6 +757,14 @@
    "failed": 0,
    "skipped": 1
   },
+  "tests/fee-scenario.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/fee-scenario.test.ts": {
+   "passed": 3,
+   "failed": 0
+  },
   "tests/fees-preview.e2e.ts": {
    "passed": 1,
    "failed": 0,
@@ -748,6 +788,15 @@
   },
   "tests/growth-operations.test.ts": {
    "passed": 4,
+   "failed": 0
+  },
+  "tests/guide-driver-phone.e2e.ts": {
+   "passed": 0,
+   "failed": 0,
+   "skipped": 1
+  },
+  "tests/guide-driver-phone.test.ts": {
+   "passed": 2,
    "failed": 0
   },
   "tests/guide-tours.e2e.ts": {
@@ -952,6 +1001,14 @@
   },
   "tests/listing-terms.test.ts": {
    "passed": 1,
+   "failed": 0
+  },
+  "tests/literature-index.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/literature-index.test.ts": {
+   "passed": 6,
    "failed": 0
   },
   "tests/meetings-portfolio.e2e.ts": {
@@ -1234,6 +1291,14 @@
    "passed": 1,
    "failed": 0
   },
+  "tests/research-feeds.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/research-feeds.test.ts": {
+   "passed": 6,
+   "failed": 0
+  },
   "tests/research-grants.e2e.ts": {
    "passed": 1,
    "failed": 0
@@ -1291,6 +1356,14 @@
    "failed": 0
   },
   "tests/retention.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/revision-evidence.e2e.ts": {
+   "passed": 1,
+   "failed": 0
+  },
+  "tests/revision-evidence.test.ts": {
    "passed": 1,
    "failed": 0
   },
@@ -1427,6 +1500,10 @@
    "passed": 4,
    "failed": 0
   },
+  "tests/student-display-name.test.ts": {
+   "passed": 1,
+   "failed": 0
+  },
   "tests/student-import.e2e.ts": {
    "passed": 1,
    "failed": 0
@@ -1436,7 +1513,7 @@
    "failed": 0
   },
   "tests/student-records.e2e.ts": {
-   "passed": 1,
+   "passed": 2,
    "failed": 0
   },
   "tests/student-records.test.ts": {
@@ -1469,6 +1546,10 @@
   },
   "tests/timetable-scenario.test.ts": {
    "passed": 2,
+   "failed": 0
+  },
+  "tests/touch-targets.e2e.ts": {
+   "passed": 4,
    "failed": 0
   },
   "tests/training-coordination.e2e.ts": {
