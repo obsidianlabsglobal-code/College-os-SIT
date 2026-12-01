@@ -72,7 +72,8 @@ test("the principal reads the agent studio on a phone and on wide screens", asyn
   await page.goto(`/aura/agents?institution=${f.institution}&role=principal`);
   await page.getByRole("link", { name: /Agent studio/ }).click();
   await expect(page.getByRole("heading", { name: "Agent studio" })).toBeVisible();
-  await expect(page.getByText("This page changes nothing and runs nothing.", { exact: false })).toBeVisible();
+  // The office can now switch an agent off here (PL-016), but nothing on this page can turn an AI model on.
+  await expect(page.getByText("nothing on this page can turn it on", { exact: false })).toBeVisible();
   // With no AI settings in the environment, the studio says plainly that no model is switched on.
   await expect(page.getByRole("heading", { name: "AI model" })).toBeVisible();
   await expect(page.getByText("Not configured", { exact: true })).toBeVisible();
