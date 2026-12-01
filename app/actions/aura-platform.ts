@@ -6,10 +6,12 @@ import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
 import { runEvaluation } from "../../lib/aura/evaluation";
 import { importStatement, removeSpendCap, reviewDifference, setSpendCap } from "../../lib/aura/spend";
+import { setAgentSetting } from "../../lib/aura/studio";
 import { scope, workspaceQuery } from "../../lib/scope";
 import type { ActionState } from "./workflow";
 
-// AI-010 spending limits and provider statements; AI-015 evaluation runs. The office acts; the domain services re-check.
+// AI-010 spending limits and provider statements; AI-015 evaluation runs; PL-016 per-college agent switches. The office
+// acts; the domain services re-check.
 function failure(error: unknown, fallback: string): ActionState {
   if (error instanceof WorkflowError) return { error: error.message };
   if (error instanceof z.ZodError) return { error: error.issues[0]?.message && !/^(Invalid|Expected|Too)/.test(error.issues[0].message) ? error.issues[0].message : fallback };
@@ -54,4 +56,17 @@ export async function evaluationAction(_state: ActionState, form: FormData): Pro
   }
   revalidatePath("/aura/evaluation");
   redirect(`/aura/evaluation?${workspaceQuery(actor)}&run=${run}&done=ran#results`);
+}
+
+export async function agentSettingAction(_state: ActionState, form: FormData): Promise<ActionState> {
+  const actor = await scope(form.get("institution"), form.get("role"));
+  let saved: { agent: string; enabled: boolean };
+  try {
+    saved = await setAgentSetting(actor, { agent: text(form, "agent"), state: text(form, "state"), dailyLimit: text(form, "dailyLimit"), reason: text(form, "reason") });
+  } catch (error) {
+    return failure(error, "Check the details you entered.");
+  }
+  revalidatePath("/aura/studio");
+  revalidatePath("/aura/agents", "layout");
+  redirect(`/aura/studio?${workspaceQuery(actor)}&done=${saved.enabled ? "saved" : "off"}#settings`);
 }

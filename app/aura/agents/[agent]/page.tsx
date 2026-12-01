@@ -5,6 +5,7 @@ import { PageHeader } from "../../../page-header";
 import { ActionForm } from "../../../forms";
 import { decideAgentAction, runAgentAction } from "../../../actions/aura-agents";
 import { agentRun, agentRuns, findAgent } from "../../../../lib/aura/catalog/runtime";
+import { switchedOffAgents } from "../../../../lib/aura/catalog/switches";
 import type { AgentField, FieldOption } from "../../../../lib/aura/catalog/types";
 import { account, scope, workspaceQuery } from "../../../../lib/scope";
 import { DoneNotice } from "../../../done-notice";
@@ -34,7 +35,9 @@ export default async function AgentPage({ params, searchParams }: { params: Prom
   const agent = findAgent(key, current.role);
   if (!agent) notFound();
   const query = workspaceQuery(current);
-  const [options, run, history] = await Promise.all([agent.options?.(current) ?? {}, search.run ? agentRun(current, search.run) : null, agentRuns(current, agent.id, 5)]);
+  // A switched-off agent loads none of its form choices either; its past runs stay visible to their owner.
+  const off = (await switchedOffAgents(current.institution)).has(agent.id);
+  const [options, run, history] = await Promise.all([off ? {} : agent.options?.(current) ?? {}, search.run ? agentRun(current, search.run) : null, agentRuns(current, agent.id, 5)]);
   const context = { institution: current.institution, role: current.role };
   const input = (run?.input ?? {}) as Record<string, unknown>;
   const choices = (field: AgentField) => field.options ?? (field.optionsFrom ? (options as Record<string, FieldOption[]>)[field.optionsFrom] ?? [] : []);
@@ -43,8 +46,9 @@ export default async function AgentPage({ params, searchParams }: { params: Prom
     <PageHeader title={agent.label} parent={{ href: `/aura/agents?${query}`, label: "AURA agents" }} context={agent.purpose} />
     <section className="panel stack" aria-labelledby="agent-form">
       <h2 id="agent-form">{agent.fields.length ? "What should it look at" : "Run this agent"}</h2>
+      {off && <p role="note"><span className="tag tag-attention">Switched off for your college</span> The office has switched this agent off for your college, so it cannot run. Ask the office if you need it.</p>}
       {empty.length > 0 && <p className="meta" role="note">Nothing to choose yet for {empty.map(field => field.label.toLowerCase()).join(" and ")}. This agent can run once there is one.</p>}
-      <ActionForm action={runAgentAction} context={context} label={agent.commit ? "Prepare" : "Check now"} submissionDisabled={empty.length > 0}>
+      <ActionForm action={runAgentAction} context={context} label={agent.commit ? "Prepare" : "Check now"} submissionDisabled={off || empty.length > 0}>
         <input type="hidden" name="agent" value={agent.key} />
         {agent.fields.map(field => <Field key={field.name} field={field} value={input[field.name] === undefined ? undefined : String(input[field.name])}
           options={choices(field)} />)}

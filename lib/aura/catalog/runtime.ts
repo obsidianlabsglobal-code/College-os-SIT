@@ -6,6 +6,7 @@ import type { Scope } from "../../scope";
 import { featureForAgent, reserveFeatureSpend, settleFeatureSpend } from "../spend";
 import { catalog } from "./index";
 import { aiModelFor } from "../../providers/ai";
+import { dailyLimitMessage, switchedOffMessage } from "./switches";
 import type { PoolClient } from "pg";
 import type { AgentContext, AgentDraft, AgentPreview, CatalogAgent, ModelPort, ModelRequest } from "./types";
 
@@ -73,6 +74,22 @@ async function admission(scope: Scope, client?: PoolClient) {
      WHERE institution_id=$1 AND created_at > clock_timestamp()-interval '1 hour'`, [scope.institution, scope.account]);
   if (count.personal >= catalogLimits.actorPerHour || count.total >= catalogLimits.institutionPerHour)
     throw new WorkflowError("The AURA agent limit for this hour has been reached. Try again later.");
+}
+
+// PL-016: the college's own switch and daily limit for this agent. Checked before the agent's input is read and before
+// any reader or model is called, and again (with the setting row locked) just before a run is saved.
+async function gate(scope: Scope, agent: CatalogAgent, client?: PoolClient) {
+  const query = client ?? db;
+  const { rows: [setting] } = await query.query<{ enabled: boolean; daily_limit: number | null }>(
+    `SELECT enabled,daily_limit FROM aura_agent_setting WHERE (institution_id,agent)=($1,$2)${client ? " FOR SHARE" : ""}`, [scope.institution, agent.id]);
+  if (!setting) return;
+  if (!setting.enabled) throw new WorkflowError(switchedOffMessage);
+  if (setting.daily_limit === null) return;
+  const { rows: [today] } = await query.query<{ runs: number }>(
+    `SELECT count(*)::int AS runs FROM aura_agent_run r JOIN institution i ON i.id=r.institution_id
+     WHERE r.institution_id=$1 AND r.agent=$2 AND r.created_at >= (date_trunc('day',clock_timestamp() AT TIME ZONE i.timezone) AT TIME ZONE i.timezone)`,
+    [scope.institution, agent.id]);
+  if (today.runs >= setting.daily_limit) throw new WorkflowError(dailyLimitMessage);
 }
 
 // Per-run model budget: requests, and words sent to and received from the model. Counts only; no prices exist
@@ -315,6 +332,8 @@ async function recordFailure(scope: Scope, agent: CatalogAgent, input: Record<st
 export async function executeAgent(scope: Scope, agent: CatalogAgent, raw: unknown, deps: CatalogDeps = {}) {
   let input: Record<string, unknown> | null = null;
   let prepared: PreparedRun;
+  if (!(agent.roles as readonly string[]).includes(scope.role)) throw unavailable();
+  await gate(scope, agent);
   try {
     prepared = await prepareAgentRun(scope, agent, raw, deps, async parsed => { input = parsed; await admission(scope); });
   } catch (error) {
@@ -328,6 +347,7 @@ export async function executeAgent(scope: Scope, agent: CatalogAgent, raw: unkno
     if (!member.rowCount) throw unavailable();
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`aura-catalog:${scope.institution}`]);
     await admission(scope, client);
+    await gate(scope, agent, client);
     const { rows: [run] } = await client.query<{ id: string }>(
       `INSERT INTO aura_agent_run (institution_id,actor_id,actor_role,agent,agent_version,mode,state,input,preview,draft,tool_calls,model_calls,
          model_input_words,model_output_words,failure)
@@ -404,6 +424,10 @@ export async function decideAgentRun(scope: Scope, id: string, decision: "confir
       return { cancelled: true as const };
     }
     if (run.expired || run.agent_version !== agent.version) throw new WorkflowError("This preview has expired. Run the agent again.");
+    // PL-016: a draft prepared before the office switched the agent off is not saved; it can still be discarded.
+    const { rows: [off] } = await client.query("SELECT 1 FROM aura_agent_setting WHERE (institution_id,agent)=($1,$2) AND NOT enabled FOR SHARE",
+      [scope.institution, agent.id]);
+    if (off) throw new WorkflowError("The office has switched this AURA agent off for your college, so this draft cannot be saved. Nothing was saved.");
     const unknown = Object.keys(changes).filter(name => !(name in run.draft!.fields) || name in (run.draft!.fixed ?? {}));
     if (unknown.length) throw new WorkflowError("Only the draft's own fields can be edited.");
     const draft: AgentDraft = { ...run.draft, fields: { ...run.draft.fields, ...changes } };
