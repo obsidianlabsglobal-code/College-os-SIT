@@ -1,0 +1,71 @@
+name: Demo 1366 check (one-off)
+on:
+  push:
+    branches: [check/demo-1366-dec1]
+permissions:
+  contents: read
+jobs:
+  demo-1366:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: ci-db-only
+          POSTGRES_DB: nexus
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nexus"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://nexus_app:ci-app-only@127.0.0.1:5432/nexus
+      MIGRATION_DATABASE_URL: postgresql://postgres:ci-db-only@127.0.0.1:5432/nexus
+      WORKER_DATABASE_URL: postgresql://nexus_worker:ci-worker-only@127.0.0.1:5432/nexus
+      BETTER_AUTH_URL: http://127.0.0.1:3000
+      BETTER_AUTH_SECRET: ci-only-not-used-for-a-deployed-application
+      NEXUS_DEMO_SEED: '1'
+      NEXUS_TRANSPORT_DEMO_SEED: '1'
+      NEXUS_TRANSPORT_SIMULATION_ENABLED: 'true'
+      NEXUS_TRANSPORT_LOCAL_TEST: '1'
+      NEXUS_DEMO_PORT: '3000'
+      NEXUS_DEMO_WIDTH: '1366'
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Create restricted runtime roles
+        run: |
+          node --input-type=module <<'JS'
+          import pg from "pg";
+          const client = new pg.Client({ connectionString: process.env.MIGRATION_DATABASE_URL });
+          await client.connect();
+          try {
+            await client.query("CREATE ROLE nexus_app LOGIN PASSWORD 'ci-app-only'");
+            await client.query("CREATE ROLE nexus_worker LOGIN PASSWORD 'ci-worker-only'");
+          } finally {
+            await client.end();
+          }
+          JS
+      - name: Fresh fictional demo database
+        run: npm run db:migrate && npm run db:migrate && npm run db:seed && npm run db:seed-demo && npx tsx lib/transport/seed-demo.ts
+      - run: npx playwright install --with-deps chromium
+      - name: Rehearse at 1366 x 768 with the worker running
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: demo-results/browser.json
+        run: |
+          mkdir -p demo-results
+          npm run worker > demo-results/worker.log 2>&1 &
+          npx playwright test --config playwright.demo.config.ts --reporter line,json --output demo-results/browser
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-1366-results
+          path: demo-results
+          retention-days: 3
