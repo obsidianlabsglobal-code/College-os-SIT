@@ -2,6 +2,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // FC-016: one current faculty mentor per student, assigned by an administrator. The mentor records goals and
 // follow-ups; the student reads them and marks goals agreed. Ending either membership hides the relationship.
@@ -12,7 +13,7 @@ const active = (alias: string, account: string, role: string) =>
 export type MentoringRecord = { id: string; kind: "goal" | "followup"; body: string; created_at: Date; agreed_at: Date | null };
 export type Mentorship = { id: string; mentor: string; student: string; student_id: string; started_at: Date; records: MentoringRecord[] };
 
-const select = `SELECT a.id,mu.name AS mentor,su.name AS student,a.student_id,a.started_at,
+const select = `SELECT a.id,mu.name AS mentor,${studentName("a.institution_id", "a.student_id", "su.name")} AS student,a.student_id,a.started_at,
     coalesce((SELECT json_agg(json_build_object('id',r.id,'kind',r.kind,'body',r.body,'created_at',r.created_at,'agreed_at',r.agreed_at) ORDER BY r.created_at DESC)
       FROM mentoring_record r WHERE (r.institution_id,r.assignment_id)=(a.institution_id,a.id)),'[]') AS records
   FROM mentor_assignment a JOIN "user" mu ON mu.id=a.mentor_id JOIN "user" su ON su.id=a.student_id
@@ -22,7 +23,7 @@ const parse = (rows: (Omit<Mentorship, "records"> & { records: (Omit<MentoringRe
 
 /** Faculty: their current mentees. Student: their current mentor. Others: nothing. */
 export async function mentorships(scope: Scope): Promise<Mentorship[]> {
-  if (scope.role === "faculty") return parse((await db.query(`${select} AND a.mentor_id=$2 ORDER BY su.name`, [scope.institution, scope.account])).rows);
+  if (scope.role === "faculty") return parse((await db.query(`${select} AND a.mentor_id=$2 ORDER BY student`, [scope.institution, scope.account])).rows);
   if (scope.role === "student") return parse((await db.query(`${select} AND a.student_id=$2`, [scope.institution, scope.account])).rows);
   return [];
 }
@@ -30,12 +31,12 @@ export async function mentorships(scope: Scope): Promise<Mentorship[]> {
 /** Admin: people who can be paired, and every current pairing. */
 export async function mentorOptions(scope: Scope) {
   if (scope.role !== "admin") return null;
-  const people = (role: string) => db.query<{ id: string; name: string }>(`SELECT DISTINCT u.id,u.name FROM membership m JOIN "user" u ON u.id=m.account_id
-    WHERE m.institution_id=$1 AND m.role=$2 AND m.ended_at IS NULL ORDER BY u.name,u.id`, [scope.institution, role]);
+  const people = (role: string) => db.query<{ id: string; name: string }>(`SELECT DISTINCT u.id,${role === "student" ? studentName("$1", "u.id") : "u.name"} AS name FROM membership m JOIN "user" u ON u.id=m.account_id
+    WHERE m.institution_id=$1 AND m.role=$2 AND m.ended_at IS NULL ORDER BY name,u.id`, [scope.institution, role]);
   const [students, faculty, pairs] = await Promise.all([people("student"), people("faculty"),
-    db.query<{ id: string; mentor: string; student: string }>(`SELECT a.id,mu.name AS mentor,su.name AS student FROM mentor_assignment a
+    db.query<{ id: string; mentor: string; student: string }>(`SELECT a.id,mu.name AS mentor,${studentName("a.institution_id", "a.student_id", "su.name")} AS student FROM mentor_assignment a
       JOIN "user" mu ON mu.id=a.mentor_id JOIN "user" su ON su.id=a.student_id
-      WHERE a.institution_id=$1 AND a.ended_at IS NULL AND ${active("a", "$2", "admin")} ORDER BY su.name`, [scope.institution, scope.account])]);
+      WHERE a.institution_id=$1 AND a.ended_at IS NULL AND ${active("a", "$2", "admin")} ORDER BY student`, [scope.institution, scope.account])]);
   return { students: students.rows, faculty: faculty.rows, pairs: pairs.rows };
 }
 

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { db, transaction } from "./db";
 import { audit, WorkflowError } from "./assignments";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 const previewEmail = z.string().trim().toLowerCase().max(254).regex(/^[a-z0-9][a-z0-9._+-]{0,63}@nexus\.example\.invalid$/);
 const approval = z.object({ email: previewEmail, section: z.uuid(), term: z.uuid() }).strict();
@@ -148,15 +149,15 @@ const approves = (section: string) => `EXISTS (SELECT 1 FROM membership am WHERE
       WHERE ar.institution_id=$1 AND ar.account_id=$2 AND ar.role='faculty' AND ar.ended_at IS NULL AND ao.section_id=${section})
     OR EXISTS (SELECT 1 FROM section_mentor sm WHERE sm.institution_id=$1 AND sm.section_id=${section} AND sm.account_id=$2 AND sm.ended_at IS NULL))`;
 
-export type PendingStudent = { id: string; name: string; email: string; usn: string; semester: number; section: string; phone: string | null;
+export type PendingStudent = { id: string; name: string; typed_name: string; email: string; usn: string; semester: number; section: string; phone: string | null;
   state: string; reason: string | null; created_at: Date };
 /** Requests in the approver's own sections: pending first, then the last 30 days of decisions. */
 export async function sectionRequests(scope: Scope) {
   if (scope.role !== "faculty") return [];
-  return (await db.query<PendingStudent>(`SELECT r.id,r.name,u.email,r.usn,r.semester,s.name AS section,r.phone,r.state,r.reason,r.created_at
+  return (await db.query<PendingStudent>(`SELECT r.id,${studentName("$1", "r.account_id", "r.name")} AS name,r.name AS typed_name,u.email,r.usn,r.semester,s.name AS section,r.phone,r.state,r.reason,r.created_at
     FROM signup_request r JOIN "user" u ON u.id=r.account_id JOIN section s ON (s.institution_id,s.id)=(r.institution_id,r.section_id)
     WHERE r.institution_id=$1 AND ${approves("r.section_id")} AND (r.state='pending' OR r.decided_at > clock_timestamp()-interval '30 days')
-    ORDER BY (r.state='pending') DESC,s.name,r.name LIMIT 300`, [scope.institution, scope.account])).rows;
+    ORDER BY (r.state='pending') DESC,s.name,name LIMIT 300`, [scope.institution, scope.account])).rows;
 }
 
 const decision = z.object({ requests: z.array(z.uuid()).min(1).max(100), decision: z.enum(["approved", "rejected"]), reason: z.string().trim().max(300).optional() });
