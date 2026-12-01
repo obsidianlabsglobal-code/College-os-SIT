@@ -14,6 +14,7 @@ import { actionLabels, href, plural } from "../../faculty/format";
 import { ProgressLine } from "../../faculty/progress-line";
 import { rubric, rubricScores } from "../../../lib/rubrics";
 import { viewerLocale } from "../../../lib/locale-format";
+import { assessmentConcepts } from "../../../lib/question-bank";
 
 // Above this many submissions the faculty view lists submissions and grades one at a time.
 const inlineGradingLimit = 20;
@@ -26,10 +27,11 @@ export default async function Detail({ params, searchParams }: { params: Promise
   if (!assignment) notFound();
   const isFaculty = current.role === "faculty";
   const focus = isFaculty && z.uuid().safeParse(selection.submission).success ? selection.submission : undefined;
-  const [preview, progress, next] = await Promise.all([
+  const [preview, progress, next, conceptCoverage] = await Promise.all([
     isFaculty && !focus ? submissionPreview(current, id, inlineGradingLimit + 1) : [],
     isFaculty ? assignmentProgress(current, { assignment: id }) : null,
     focus ? nextAwaitingEvaluation(current, id, focus) : null,
+    isFaculty ? assessmentConcepts(current, id) : [],
   ]);
   const [summary] = progress?.rows ?? [];
   const compact = preview.length > inlineGradingLimit;
@@ -56,6 +58,10 @@ export default async function Detail({ params, searchParams }: { params: Promise
         <div><span className="tag">{assignment.published_at ? "Published" : "Draft"}</span></div>
         <dl><dt>Deadline</dt><dd>{deadline} ({assignment.timezone})</dd><dt>Maximum marks</dt><dd>{assignment.max_marks}</dd></dl>
         <div><h2>Instructions</h2><p className="prose-text">{assignment.description}</p></div>
+        {conceptCoverage.length > 0 && <section className="stack" aria-labelledby="concept-coverage-title"><h2 id="concept-coverage-title">Concept coverage</h2>
+          <p className="meta">Marks for each approved concept of this course, recorded when the draft was built from the question bank.</p>
+          <ul className="items">{conceptCoverage.map(k => <li key={k.concept_id} className="row spread"><span>{k.concept} · {k.code}{k.state === "retired" ? " · since retired" : ""}</span>
+            <span className={k.marks ? "tag" : "tag tag-attention"}>{k.marks ? `${k.marks} marks` : "Not assessed"}</span></li>)}</ul></section>}
         {assignment.rubric && <div><h2>Rubric</h2><p className="prose-text">{assignment.rubric}</p></div>}
         {criteria.length > 0 && <div className="stack"><h2>Rubric criteria</h2><table className="standings"><caption className="sr-only">Rubric criteria</caption>
           <thead><tr><th scope="col">Criterion</th><th scope="col">Points</th></tr></thead>
