@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
 import { changeLearning } from "../../lib/learning";
+import { scheduleRevision } from "../../lib/revision-evidence";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
 
@@ -29,4 +30,21 @@ export async function learningAction(_state: ActionState, form: FormData): Promi
   revalidatePath("/learning");
   revalidatePath("/courses/[id]", "page");
   return { message: messages[operation] ?? "Saved." };
+}
+
+/** PL-006: put one of the student's own evidence-based revision suggestions into their study plan. */
+export async function revisionAction(_state: ActionState, form: FormData): Promise<ActionState> {
+  const current = await scope(form.get("institution"), form.get("role"));
+  const optional = (name: string) => String(form.get(name) ?? "").trim() || undefined;
+  try {
+    await scheduleRevision(current, { evidence: form.get("evidence"), day: form.get("day"), start: form.get("start"),
+      minutes: Number(form.get("minutes")), topic: optional("topic"), goal: optional("goal") });
+  } catch (error) {
+    if (error instanceof WorkflowError) return { error: error.message };
+    if (error instanceof z.ZodError) return { error: "Check the details and try again." };
+    console.error("Revision scheduling failed", { code: (error as { code?: string }).code ?? "unknown" });
+    return { error: "Could not confirm the change. Refresh to check the current state." };
+  }
+  revalidatePath("/learning");
+  return { message: "Revision added to your plan." };
 }
