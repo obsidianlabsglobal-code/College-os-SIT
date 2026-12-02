@@ -6,7 +6,7 @@ const MARK_PATHS = [
 ];
 
 export function BrandMark({ size = 34 }: { size?: number }) {
-  return <svg aria-hidden="true" viewBox="0 0 0 0 1333 1468" width={Math.round(size * 0.9080)} height={size} className="brand-mark">
+  return <svg aria-hidden="true" viewBox="0 0 1333 1468" width={Math.round(size * 0.9080)} height={size} className="brand-mark">
     <g transform="translate(-30.053777,1496.940558) scale(0.100000,-0.100000)" fill="currentColor">{MARK_PATHS.map((d, i) => <path key={i} d={d}/>)}</g>
   </svg>;
 }
