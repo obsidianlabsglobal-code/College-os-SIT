@@ -70,6 +70,10 @@ async function main() {
       console.log("[db-setup] college created");
     } else console.log(`[db-setup] college already set up (${n} institution${n === 1 ? "" : "s"}); bootstrap skipped`);
   }
+  if (process.env.NEXUS_PILOT_SETUP === "1") {
+    run(["scripts/pilot-setup.ts"]);
+    console.log("[db-setup] pilot class setup checked");
+  }
 }
 
 main().catch(error => { console.error((error as Error).message); process.exit(1); });
