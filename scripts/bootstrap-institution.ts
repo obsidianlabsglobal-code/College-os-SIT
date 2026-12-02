@@ -46,7 +46,11 @@ async function main() {
     await client.query("INSERT INTO membership (institution_id,account_id,role) VALUES ($1,$2,'admin')", [institution.id, user.id]);
     await client.query("INSERT INTO audit_event (institution_id,actor_id,entity_id,action) VALUES ($1,$2,$1,'institution.bootstrapped')", [institution.id, user.id]);
     await client.query("COMMIT");
-    console.log(`Created institution ${institution.id}.\nOne-time office password (shown once; change it or switch to email sign-in on first use): ${password}`);
+    // NEXUS_BOOTSTRAP_NO_PASSWORD=1 (hosted builds, whose logs are kept): the password is never shown, so it cannot be used;
+    // the office signs in with an email code instead.
+    console.log(process.env.NEXUS_BOOTSTRAP_NO_PASSWORD === "1"
+      ? `Created institution ${institution.id}. The office signs in with an email code (no password was shown).`
+      : `Created institution ${institution.id}.\nOne-time office password (shown once; change it or switch to email sign-in on first use): ${password}`);
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);
     throw error;
