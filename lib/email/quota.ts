@@ -17,6 +17,9 @@ type Store = { query: (sql: string, params?: unknown[]) => Promise<{ rows: unkno
 export const DEFAULT_DAILY_CAP = 100;
 export const DEFAULT_MONTHLY_CAP = 3000;
 export const DEFAULT_SIGNIN_RESERVE = 30;
+// Gmail (personal account, SMTP): about 500 recipients a day. NEXUS stops at 400 to keep a margin for the founder's own mail.
+export const GMAIL_DAILY_CAP = 400;
+export const GMAIL_MONTHLY_CAP = 12000;
 
 const set = (value: string | undefined) => value !== undefined && value.trim() !== "";
 /** A whole number from env, or the default when the value is missing or not a usable number (a typo never lifts a cap). */
@@ -27,14 +30,16 @@ function whole(value: string | undefined, fallback: number, min: number) {
 }
 
 /**
- * The caps this server enforces, or null when none apply. Caps apply whenever email goes through Resend, and to the
+ * The caps this server enforces, or null when none apply. Caps apply whenever email goes through Resend or Gmail, and to the
  * console adapter only when one of the three settings is set, so local development and tests are unaffected by default.
  */
 export function mailCaps(env: Env = process.env): MailCaps | null {
   const provider = (env.NEXUS_MAIL_PROVIDER ?? "console").trim() || "console";
-  if (provider !== "resend" && !set(env.NEXUS_MAIL_DAILY_CAP) && !set(env.NEXUS_MAIL_MONTHLY_CAP) && !set(env.NEXUS_MAIL_SIGNIN_RESERVE)) return null;
-  const daily = whole(env.NEXUS_MAIL_DAILY_CAP, DEFAULT_DAILY_CAP, 1);
-  const monthly = whole(env.NEXUS_MAIL_MONTHLY_CAP, DEFAULT_MONTHLY_CAP, 1);
+  const capped = provider === "resend" || provider === "gmail";
+  if (!capped && !set(env.NEXUS_MAIL_DAILY_CAP) && !set(env.NEXUS_MAIL_MONTHLY_CAP) && !set(env.NEXUS_MAIL_SIGNIN_RESERVE)) return null;
+  const gmail = provider === "gmail";
+  const daily = whole(env.NEXUS_MAIL_DAILY_CAP, gmail ? GMAIL_DAILY_CAP : DEFAULT_DAILY_CAP, 1);
+  const monthly = whole(env.NEXUS_MAIL_MONTHLY_CAP, gmail ? GMAIL_MONTHLY_CAP : DEFAULT_MONTHLY_CAP, 1);
   const reserve = Math.min(whole(env.NEXUS_MAIL_SIGNIN_RESERVE, DEFAULT_SIGNIN_RESERVE, 0), daily, monthly);
   return { daily, monthly, reserve };
 }

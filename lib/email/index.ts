@@ -1,17 +1,21 @@
 import { db } from "../db";
 import { ChannelError, localOrFictional, post, providerId, type ChannelStatus, type Env, type FetchLike } from "../channel-transport";
+import { sendSmtp, type SmtpConnect } from "./smtp";
 
 // One mail adapter for the app, chosen only by environment variables:
 //   console (default): stores the message in dev_mailbox for local use and tests. Allowed only against a local database
 //     or the fictional pilot, never a real deployment.
 //   resend: NEXUS_MAIL_PROVIDER=resend with RESEND_API_KEY and NEXUS_MAIL_FROM. One HTTPS call per message.
+//   gmail: NEXUS_MAIL_PROVIDER=gmail with NEXUS_GMAIL_USER (the Gmail address) and NEXUS_GMAIL_APP_PASSWORD (a Google app
+//     password, 16 letters). Free, no domain needed; mail goes out from that Gmail address over SMTP (smtp.gmail.com:465,
+//     TLS with the certificate checked). Gmail allows about 500 recipients a day, so the caps in quota.ts apply.
 // Anything else, or a provider missing a setting, is "not configured" and sending refuses rather than silently dropping
 // sign-in codes. Nothing here logs a recipient, a subject or a body: sign-in subjects carry the one-time code.
 export type Mail = { to: string; subject: string; text: string };
-export type MailOptions = { env?: Env; fetch?: FetchLike; timeoutMs?: number; idempotencyKey?: string;
+export type MailOptions = { env?: Env; fetch?: FetchLike; timeoutMs?: number; idempotencyKey?: string; smtpConnect?: SmtpConnect;
   /** Where the console adapter stores the message (the worker passes its own connection). */
   store?: { query: (sql: string, params?: unknown[]) => Promise<unknown> } };
-export type MailResult = { provider: "console" | "resend"; id: string | null };
+export type MailResult = { provider: "console" | "resend" | "gmail"; id: string | null };
 
 const RESEND_URL = "https://api.resend.com/emails";
 const address = /^[^\s@<>,;"()]+@[^\s@<>,;"()]+\.[^\s@<>,;"()]+$/;
@@ -36,7 +40,23 @@ export function mailStatus(env: Env = process.env): ChannelStatus {
     if (!from) return { state: "not_configured", provider: "resend", detail: "Not configured: the sending address is missing or is not an email address." };
     return { state: "live", provider: "resend", detail: `Sent through Resend from ${from.split("@")[1]}.` };
   }
+  if (provider === "gmail") {
+    const user = gmailUser(env);
+    if (!user) return { state: "not_configured", provider: "gmail", detail: "Not configured: the Gmail address is missing or is not an email address." };
+    if (!gmailPassword(env)) return { state: "not_configured", provider: "gmail", detail: "Not configured: the Gmail app password is missing." };
+    return { state: "live", provider: "gmail", detail: `Sent through Gmail from ${user.split("@")[1]}.` };
+  }
   return { state: "not_configured", provider: null, detail: "Not configured: the server names an email provider NEXUS does not support." };
+}
+
+function gmailUser(env: Env) {
+  const user = (env.NEXUS_GMAIL_USER ?? "").trim().toLowerCase();
+  return address.test(user) && user.length <= 254 ? user : null;
+}
+/** A Google app password is 16 letters; Google shows it in groups of four with spaces, which are dropped. */
+function gmailPassword(env: Env) {
+  const password = (env.NEXUS_GMAIL_APP_PASSWORD ?? "").replace(/\s+/g, "");
+  return /^[A-Za-z]{16}$/.test(password) ? password : null;
 }
 
 /** The console adapter is allowed only against a local database or the fictional pilot; Resend only with its settings. */
@@ -57,6 +77,15 @@ export async function sendMail(mail: Mail, options: MailOptions = {}): Promise<M
     await store.query("DELETE FROM dev_mailbox WHERE created_at < now() - interval '1 day'");
     console.info("[mail:console] one message stored in the development mailbox");
     return { provider: "console", id: null };
+  }
+  if (status.provider === "gmail") {
+    // Gmail rewrites any other From to the signed-in address, so the message always comes from it; NEXUS_MAIL_FROM may give
+    // the display name ("NEXUS <ignored@x>" or just "NEXUS College OS").
+    const user = gmailUser(env)!;
+    const name = (env.NEXUS_MAIL_FROM ?? "").trim().match(/^([^<>\r\n"@]{1,80}?)\s*(?:<[^<>\s]+>)?$/)?.[1]?.trim() || "NEXUS";
+    await sendSmtp({ from: user, fromName: name, to, subject, text: mail.text },
+      { host: "smtp.gmail.com", port: 465, user, password: gmailPassword(env)!, timeoutMs: options.timeoutMs ?? 15_000, connect: options.smtpConnect });
+    return { provider: "gmail", id: null };
   }
   const headers: Record<string, string> = { Authorization: `Bearer ${env.RESEND_API_KEY!.trim()}`, "Content-Type": "application/json" };
   // Resend keeps an idempotency key for 24 hours, so a retry after a crash cannot send the same message twice.

@@ -89,7 +89,7 @@ export default async function Channels({ searchParams }: { searchParams: Promise
     </section>
     <section className="panel stack" aria-labelledby="channels-allowance-title">
       <h2 id="channels-allowance-title">Email limit</h2>
-      {!allowance ? <p className="meta">No daily or monthly email limit applies in test mode. A limit applies once email goes through Resend.</p> : <>
+      {!allowance ? <p className="meta">No daily or monthly email limit applies in test mode. A limit applies once email goes through Resend or Gmail.</p> : <>
         {allowance.level !== "ok" && <p role="status" className="tag tag-attention">{allowanceNotice[allowance.level](allowance.limit)}</p>}
         <ul className="items only-phone">{[
           { key: "today", name: "Today", used: allowance.today, cap: allowance.caps.daily },
