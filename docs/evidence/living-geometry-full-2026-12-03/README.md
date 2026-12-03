@@ -116,4 +116,25 @@ Display-only additions; no handler, query, route or permission changed.
 
 Screens: sign-in; student home, timetable, AURA, transport, notices, requests, CLUBVERSE, opportunities, examinations, assessment history, settings; faculty home, my work, evaluation queue; HOD home; admin home, administration, requests, audit; principal home.
 
-CHECKS_PLACEHOLDER
+## Checks (local, Node 22.23.5; the project asks for Node 24)
+
+One run on the final code, on a freshly created database (`db:migrate` twice, `db:seed`):
+
+- lint, typecheck, build: passed.
+- `npm test`: 761 of 761 passed.
+- Browser suite (production build): 259 passed, 22 skipped, 0 failed. Includes the 390, 1366 and 1920 px layout, overflow, focus and 44 px target tests.
+- Transport phase (development server, fictional settings): 13 passed, 1 skipped (WebKit iPhone).
+- Tutor config: 1 of 1 passed.
+
+Two things found and fixed on the way:
+
+- The new chart, motion and type tokens were first written inside a media block, so they did not apply and the development server rejected the stylesheet. They now sit in their own `:root` rule.
+- Transport-phase runs failed while the development cache (`.next/dev`) still held that broken stylesheet; the sign-in page reloaded in a loop. With the cache cleared the phase passes from a cold start, twice in a row. `tests/transport-design-v2.e2e.ts` clicks "Stops" about as soon as the page becomes interactive after a reload (measured: interactive about 480 ms after the reload began), so it is sensitive to development-server state on any branch.
+
+A local test run rewrites about 170 older evidence images under `docs/evidence`. Those rewrites are not part of this branch; one commit that picked them up is followed by a commit restoring them.
+
+## Not done or not verified
+
+- Items marked "Not done" or "Partial" in the two tables above.
+- 320 px width, real devices, WCAG contrast measured per colour pair, Kannada screens other than the driver console in tests.
+- No hosted deployment, no merge, no pull request, no user validation.

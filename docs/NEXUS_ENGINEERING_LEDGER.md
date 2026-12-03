@@ -2195,3 +2195,12 @@ Helpers worked in separate worktrees and databases; each lane was merged here. B
 - Scope: shell, student home, teacher roll sheet, principal home. One display-only attribute (data-state on class timeline rows); no route, permission, data or PWA change.
 - Results and screenshots: docs/evidence/living-geometry-2026-12-03/README.md. Node 760/760; browser first clean run 251 passed, 22 skipped, 8 failed (7 from this layer, fixed and re-passing; tests/mail-cap.e2e.ts expects older wording and is unrelated); transport phase 13 passed, 1 skipped; tutor 1/1. Run on Node 22, not 24.
 - Open: tests/mail-cap.e2e.ts wording mismatch on the deployed branch; repeat browser runs inside one hour hit the AURA agent hourly limit.
+
+### 2026-12-03 design/living-geometry-full: both founder references applied as a visual layer (ID-018, not merged)
+- Branched from claude/project-thread-eqa941 and rebased onto a044e7d. Appearance only; display-only markup (data-art on seven panels, empty-state class on 233 messages, StepFlow, Sparkline, pathLength on the route line).
+- Graphics use only data a page already reads. Not done for lack of data or to avoid structural change: grouped bars, area charts, KPI sparklines, network graphic, count-up figures, 56 px phone top bar, tab indicator glide, button arrow glyphs.
+- Results: node 761/761; browser 259 passed, 22 skipped, 0 failed; transport phase 13 passed, 1 skipped; tutor 1/1; Node 22 locally.
+- Blocker met and cleared: tokens written inside a media block broke the development stylesheet; a stale .next/dev cache then made the sign-in page reload in a loop during the transport phase.
+- Open: tests/transport-design-v2.e2e.ts races page interactivity after a reload in development mode. Local test runs rewrite older evidence images.
+- Checklist and before/after boards: docs/evidence/living-geometry-full-2026-12-03/.
+
