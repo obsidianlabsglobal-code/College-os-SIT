@@ -3,7 +3,7 @@
 .controls,.bulk { display:flex; align-items:end; flex-wrap:wrap; gap:var(--space-2); }
 .controls label { flex:1 1 12rem; }
 .controls input { min-height:44px; }
-.bulk summary { padding-inline:.45rem; cursor:pointer; color:var(--accent); font-weight:650; }
+.bulk summary { padding-inline:.45rem; cursor:pointer; color: var(--accent-text); font-weight:650; }
 .bulk details { min-width:0; }
 .undo { display:flex; justify-content:space-between; align-items:center; gap:.5rem; flex-wrap:wrap; padding:.55rem; background:var(--tint); border-radius:var(--radius-control); }
 .roll { list-style:none; min-width:0; display:grid; border:1px solid var(--border); border-radius:var(--radius-control); background:var(--surface); }
@@ -17,8 +17,8 @@
 .marks button { display:grid; place-items:center; width:44px; height:44px; padding:0; border:0; border-radius:22px; cursor:pointer;
   background:var(--surface); box-shadow:inset 0 0 0 1.5px var(--border-strong); color:var(--muted); font:600 16px/1 var(--font-body); }
 .marks button:hover { background:var(--control-hover); }
-.marks button[aria-pressed="true"][data-status="present"] { background:var(--success); color:var(--on-accent); box-shadow:none; }
-.marks button[aria-pressed="true"][data-status="absent"] { background:var(--danger-solid); color:var(--on-accent); box-shadow:none; }
+.marks button[aria-pressed="true"][data-status="present"] { background:var(--success); color:var(--on-status); box-shadow:none; }
+.marks button[aria-pressed="true"][data-status="absent"] { background:var(--danger-solid); color:var(--on-status); box-shadow:none; }
 @media (prefers-reduced-motion:no-preference) {
   .marks button { transition:background-color 150ms var(--motion-easing), transform 150ms var(--motion-easing); }
   .marks button[aria-pressed="true"] { animation:mark-in 150ms var(--motion-easing); }
@@ -34,3 +34,23 @@
 .marks button[aria-pressed="true"][data-status="late"] { background:var(--peach); color:var(--text); box-shadow:none; }
 .override { width:100%; min-height:44px; display:flex; align-items:center; gap:.5rem; font-size:var(--text-sm, .875rem); }
 @media (max-width:380px) { .avatar { display:none; } }
+
+/* Living Geometry (3 Dec): roll sheet. Same markup and 44 px targets; denser rows, sticky tools and a pinned save bar on phones. */
+.workbench { gap: var(--space-3); }
+.intro h3 { font-size: clamp(1.125rem, 2.2vw, 1.375rem); font-weight: 650; letter-spacing: -.024em; }
+.controls { position: sticky; top: 0; z-index: 3; margin-inline: calc(var(--space-2) * -1); padding: var(--space-2); background: color-mix(in srgb, var(--surface) 92%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-bottom: 1px solid var(--border); }
+.bulk summary { color: var(--accent-text); font-weight: 550; font-size: .875rem; min-height: 44px; display: flex; align-items: center; }
+.undo { background: var(--lilac); border: 1px solid color-mix(in srgb, var(--accent-text) 18%, transparent); font-size: .875rem; }
+.roll { border-radius: var(--radius-panel); overflow: hidden; }
+.roll > li { min-height: 60px; padding: 8px 12px; gap: 10px; }
+.roll > li:has(button[aria-pressed="true"][data-status="absent"]) { background: color-mix(in srgb, var(--rose) 55%, transparent); }
+.roll > li:has(button[aria-pressed="true"][data-status="late"]) { background: color-mix(in srgb, var(--peach) 45%, transparent); }
+.student { font: 500 .9375rem/1.375rem var(--font-body); letter-spacing: -.006em; }
+.avatar { width: 32px; height: 32px; border-radius: 10px; background: var(--sunken); color: var(--muted); font: 600 .6875rem/1 var(--font-body); letter-spacing: .02em; box-shadow: inset 0 0 0 1px var(--border); }
+.marks { gap: 6px; }
+.marks button { border-radius: 12px; background: var(--surface-elevated); box-shadow: inset 0 0 0 1px var(--border-strong); font: 600 .875rem/1 var(--font-mono); }
+.marks button[aria-pressed="true"][data-status="present"] { box-shadow: inset 0 1px 0 #ffffff33, 0 1px 2px color-mix(in srgb, var(--success) 50%, transparent); }
+.marks button[aria-pressed="true"][data-status="absent"] { box-shadow: inset 0 1px 0 #ffffff33, 0 1px 2px color-mix(in srgb, var(--danger) 50%, transparent); }
+.marks button[aria-pressed="true"][data-status="late"] { background: var(--warning); color: var(--on-status); }
+.review { border: 1px solid var(--border); border-inline-start: 1px solid var(--border); border-radius: var(--radius-control); box-shadow: inset 3px 0 0 var(--accent); background: var(--sunken); }
+.review h4 { font-weight: 600; font-size: .875rem; }

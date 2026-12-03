@@ -8,7 +8,7 @@
 .composerRow { display: flex; gap: var(--space-2); align-items: stretch; }
 .composerRow input { flex: 1; min-width: 0; min-height: 2.75rem; font-size: 1rem; }
 .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.chip { border: 1px solid var(--border); background: var(--surface); color: var(--accent); border-radius: 2rem;
+.chip { border: 1px solid var(--border); background: var(--surface); color: var(--accent-text); border-radius: 2rem;
   padding: .35rem .8rem; min-height: 44px; font: inherit; font-size: var(--text-meta); cursor: pointer;
   transition: background-color var(--motion-fast) var(--motion-easing); }
 .chip:hover { background: var(--tint); }
@@ -22,11 +22,11 @@
 .badges { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .badge { display: inline-flex; align-items: center; border-radius: 2rem; padding: .15rem .6rem; font-size: .78rem; font-weight: 600;
   border: 1px solid transparent; }
-.badge[data-tone="direct"] { background: var(--tint); color: var(--accent); }
+.badge[data-tone="direct"] { background: var(--tint); color: var(--accent-text); }
 .badge[data-tone="model"] { background: var(--lilac); color: var(--info); }
 .badge[data-tone="confirm"] { background: var(--peach); color: var(--warning); }
 .badge[data-tone="muted"] { background: var(--canvas); color: var(--muted); border-color: var(--border); }
-.badge[data-tone="done"] { background: var(--sage); color: var(--accent); }
+.badge[data-tone="done"] { background: var(--sage); color: var(--accent-text); }
 .reply { margin: 0; padding: var(--space-3); border-left: 3px solid var(--info); background: var(--lilac); border-radius: 0 var(--radius-control) var(--radius-control) 0;
   white-space: pre-wrap; overflow-wrap: anywhere; }
 .items { display: grid; gap: var(--space-2); list-style: none; padding: 0; margin: 0; }

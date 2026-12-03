@@ -3,12 +3,12 @@
 @media (min-width:64rem) { .columns { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 .hero { background:var(--atmosphere); display:grid; gap:.5rem; }
 .hero h2 { font:680 clamp(1.45rem,3vw,2.2rem)/1.12 var(--font-display); letter-spacing:-.03em; max-width:32ch; }
-.eyebrow { color:var(--accent); text-transform:uppercase; letter-spacing:.11em; font-size:var(--text-meta); font-weight:750; }
+.eyebrow { color: var(--accent-text); text-transform:uppercase; letter-spacing:.11em; font-size:var(--text-meta); font-weight:750; }
 .kpis { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-3); margin-top:var(--space-2); }
 @media (min-width:48rem) { .kpis { grid-template-columns:repeat(4,minmax(0,1fr)); } }
 .kpis > div { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-control); padding:var(--space-3); min-width:0; }
 .kpis dt { color:var(--muted); font-size:var(--text-meta); }
-.kpis dd { margin:0; font:680 1.6rem/1.2 var(--font-display); color:var(--accent); font-variant-numeric:tabular-nums; }
+.kpis dd { margin:0; font:680 1.6rem/1.2 var(--font-display); color: var(--accent-text); font-variant-numeric:tabular-nums; }
 .people { display:grid; gap:0; }
 .people > li { border-top:1px solid var(--border); padding-block:.8rem; display:grid; gap:.35rem; overflow-wrap:anywhere; }
 .people h3 { font-size:1rem; margin:0; }
@@ -22,3 +22,22 @@
 .roster li { break-inside:avoid; padding-block:.1rem; }
 .people details summary { cursor:pointer; min-height:44px; display:flex; align-items:center; font-weight:600; }
 .compare th, .compare td { overflow-wrap:normal; word-break:normal; hyphens:none; }
+
+/* Living Geometry (3 Dec): leadership boards. Styling only. */
+.hero { position: relative; isolation: isolate; overflow: hidden; gap: .375rem; padding: clamp(1.125rem, 2.4vw, 1.75rem); background: var(--atmosphere), var(--surface);
+  border-color: color-mix(in srgb, var(--accent-text) 16%, transparent); border-radius: var(--radius-focus); }
+.hero::after { content: ""; position: absolute; z-index: -1; inset: -3rem -3rem auto auto; width: min(26rem, 80%); height: 17rem;
+  background: url("/art/orbital.svg") right top / contain no-repeat; opacity: .5;
+  -webkit-mask-image: linear-gradient(to left, #000 30%, transparent); mask-image: linear-gradient(to left, #000 30%, transparent); pointer-events: none; }
+.hero h2 { font: 650 clamp(1.375rem, 2.6vw, 1.875rem)/1.2 var(--font-body); letter-spacing: -.032em; font-variation-settings: "opsz" 32; }
+.eyebrow { font-size: .6875rem; font-weight: 650; letter-spacing: .09em; }
+.kpis { gap: 0; margin-top: var(--space-3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-panel); overflow: hidden; }
+.kpis > div { border: 0; border-radius: 0; background: none; padding: .875rem 1rem; box-shadow: inset -1px -1px 0 var(--border); }
+.kpis dt { font-size: .8125rem; font-weight: 500; }
+.kpis dd { font: 500 1.75rem/2.125rem var(--font-mono); letter-spacing: -.04em; color: var(--ink); }
+.people > li { padding-block: .75rem; }
+.people h3 { font-size: .9375rem; font-weight: 600; }
+.chips > div { border-radius: var(--radius-tag); background: var(--sunken); padding: .125rem .5rem; }
+.chips dd { font-weight: 600; }
+.people details summary { font-weight: 550; }
+@media (max-width:47.99rem) { .board :global(.metrics) { grid-template-columns:repeat(2,minmax(0,1fr)); } }

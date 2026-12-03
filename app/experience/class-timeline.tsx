@@ -13,7 +13,7 @@ export async function ClassTimeline({current, timezone}: {current: Scope; timezo
   return <section className="panel day-timeline" aria-label="Today's classes">
     <div className="row spread"><h2><Icon name="calendar" />Today’s classes</h2><Link href={schedule}>Day view</Link></div>
     {sessions.length === 0 ? <p className="meta">No classes scheduled for today.</p> :
-      <ol>{sessions.map(session => <li key={session.id}>
+      <ol>{sessions.map(session => <li key={session.id} data-state={session.state === "conducted" ? "recorded" : session.finish <= now ? "ended" : session.start <= now ? "live" : "upcoming"}>
         <time dateTime={session.start.toISOString()}>{clock.format(session.start)}</time>
         <div><Link href={`${schedule}&session=${session.id}#class-details`}>{session.course}</Link>
           <p className="meta">{session.room} · {session.state === "conducted" ? "Attendance recorded" :

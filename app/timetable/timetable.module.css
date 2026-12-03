@@ -10,7 +10,7 @@
 .forecast { margin-top: var(--space-3); }
 .forecast summary { cursor: pointer; padding-block: var(--space-2); font-weight: 650; }
 .forecast input { max-width: 12rem; }
-.rate { font-size: 1.45rem; font-weight: 720; color: var(--accent); }
+.rate { font-size: 1.45rem; font-weight: 720; color: var(--accent-text); }
 @media (min-width: 74rem) { .planner { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); } }
 @media (max-width: 25rem) { .session { grid-template-columns: minmax(0, 1fr); gap: 0; } }
 @media (prefers-reduced-motion: no-preference) {
@@ -26,14 +26,14 @@
 .week span { font-size: .75rem; color: var(--muted); }
 .week time { font-size: var(--text-meta); font-weight: 650; }
 .next { background: var(--atmosphere); }
-.weekCalendar > summary { color: var(--accent); font-weight: 650; }
+.weekCalendar > summary { color: var(--accent-text); font-weight: 650; }
 .week { list-style: none; grid-template-columns: repeat(auto-fit,minmax(min(100%,8rem),1fr)); }
 .week > li { min-width: 0; padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-control); }
 .week a { font-size: var(--text-meta); }
 .week li > span { display: block; padding: var(--space-1); }
 .week ul { margin-top: var(--space-2); }
 .week ul li { padding: var(--space-1); border-inline-start: 2px solid var(--accent); }
-.page .week ul a { border: 0; color: var(--accent); background: var(--tint); }
+.page .week ul a { border: 0; color: var(--accent-text); background: var(--tint); }
 
 /* Board 03: segmented view, period stepper, date strip and a time rail with explicit states. */
 .scheduleHead { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
@@ -76,16 +76,16 @@
 @media (max-width: 30rem) { .session { grid-template-columns: 4.6rem minmax(0,1fr); } .session time strong { font-size: .85rem; } .state { grid-column: 2; justify-self: start; max-width: 100%; white-space: normal; overflow-wrap: anywhere; } }
 .hero { display:flex; justify-content:space-between; align-items:end; flex-wrap:wrap; gap:var(--space-3); }
 .hero h1 { line-height:1.1; letter-spacing:-.04em; }
-.eyebrow { color:var(--accent); font-size:var(--text-meta); font-weight:750; letter-spacing:.11em; text-transform:uppercase; }
+.eyebrow { color: var(--accent-text); font-size:var(--text-meta); font-weight:750; letter-spacing:.11em; text-transform:uppercase; }
 .periodControls { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2); margin-block:var(--space-3); }
 .periodControls a,.shortcut { display:inline-flex; align-items:center; justify-content:center; min-height:44px;
-  padding:.4rem .75rem; background:var(--surface); color:var(--accent); border:1px solid var(--control-border);
+  padding:.4rem .75rem; background:var(--surface); color: var(--accent-text); border:1px solid var(--control-border);
   border-radius:var(--radius-control); font-weight:650; text-decoration:none; font-size:var(--text-meta); }
 .periodControls a:hover,.shortcut:hover { background:var(--sage); }
 .periodLabel { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem; margin-bottom:var(--space-2); font-variant-numeric:tabular-nums; }
 .schedule,.attendance { min-width:0; border-radius:var(--radius-panel); }
 .week > li { background:var(--surface-elevated); }
-.week a[aria-current="date"] { color:var(--accent); border-color:var(--accent); font-weight:700; }
+.week a[aria-current="date"] { color: var(--accent-text); border-color:var(--accent); font-weight:700; }
 .attendance meter { display:block; inline-size:min(100%,18rem); margin-block:.25rem; }
 .attendance h2 { scroll-margin-block-start:var(--space-5); }
 .attendance { scroll-margin-block:1rem 6rem; }

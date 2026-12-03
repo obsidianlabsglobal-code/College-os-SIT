@@ -5,7 +5,8 @@ import { Inter, JetBrains_Mono, Noto_Sans_Kannada } from "next/font/google";
 import "./styles.css";
 
 // Design v1: fonts are downloaded at build time and served from this app (no request to Google at runtime).
-const inter = Inter({ subsets: ["latin"], weight: ["400", "500", "600", "700"], display: "swap", variable: "--font-inter" });
+// Living Geometry: the variable Inter with optical sizing, so in-between weights (550, 650) render as drawn.
+const inter = Inter({ subsets: ["latin"], axes: ["opsz"], display: "swap", variable: "--font-inter" });
 const kannada = Noto_Sans_Kannada({ subsets: ["kannada"], weight: ["400", "500", "600", "700"], display: "swap", variable: "--font-noto-kannada", preload: false });
 const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["500"], display: "swap", variable: "--font-jetbrains", preload: false });
 

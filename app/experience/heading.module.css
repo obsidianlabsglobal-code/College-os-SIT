@@ -3,5 +3,5 @@
 .heading p { margin-top: var(--space-2); max-width: 70ch; color: var(--muted); }
 .heading nav { font-size: var(--text-meta); margin-bottom: var(--space-2); }
 .status[data-tone="attention"] { background: var(--peach); color: var(--warning); }
-.status[data-tone="complete"] { background: var(--sage); color: var(--accent); }
+.status[data-tone="complete"] { background: var(--sage); color: var(--accent-text); }
 .status[data-tone="neutral"] { background: var(--lilac); color: var(--info); }

@@ -12,7 +12,7 @@
 .mapStop { fill: var(--surface); }
 .marker { fill: var(--accent); color: var(--on-accent); }
 [data-state="delayed"] .marker { fill: var(--warning-solid); color: light-dark(#101828,#090B10); }
-[data-state="breakdown"] .marker { fill: var(--danger-solid); color: var(--on-accent); }
+[data-state="breakdown"] .marker { fill: var(--danger-solid); color: var(--on-status); }
 [data-state="offline"] .marker { fill: var(--tertiary); color: var(--surface); }
 .marker path { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .mapTitle,.mapCaption,.bell { position: absolute; z-index: 1; margin: 0; border: 1px solid var(--glass-stroke); border-radius: var(--radius-pill); background: var(--glass-fill); color: var(--ink); box-shadow: var(--elevation-panel); backdrop-filter: blur(24px) saturate(180%); }
