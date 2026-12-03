@@ -16,8 +16,8 @@ export default function LoginPage() {
         <p><strong>Teachers and students</strong> sign in with a 6-digit code sent to their email. No password needed.</p>
         <div><Link className="button" href="/login/code">Sign in with an email code</Link></div>
       </section>
-      <section className="panel" aria-labelledby="password-sign-in">
-        <h2 id="password-sign-in" className="meta">Password sign-in (office and test accounts only)</h2>
+      <section className="panel">
+        <p className="meta"><strong>Office and test accounts</strong> use a password.</p>
         <ActionForm action={signIn} label="Sign in">
           <label>Email<input type="email" name="email" autoComplete="username" required /></label>
           <label>Password<input type="password" name="password" autoComplete="current-password" required /></label>
