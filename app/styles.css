@@ -574,3 +574,6 @@ dialog::backdrop { -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px
 @keyframes lg-dialog { from { transform: scale(.97); opacity: 0; } }
 @keyframes lg-fade { from { opacity: 0; } }
 @keyframes lg-pulse { from { box-shadow: 0 0 0 0 var(--halo); } 70% { box-shadow: 0 0 0 9px transparent; } to { box-shadow: 0 0 0 4px var(--halo); } }
+/* New-version bar (app/experience/update-watcher.tsx): small, top of the screen, clear of the bottom tab bar. */
+.update-bar { position: fixed; z-index: 60; left: 50%; top: max(var(--space-3), env(safe-area-inset-top)); transform: translateX(-50%); width: min(calc(100% - 2rem), 26rem); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: .5rem .5rem .5rem var(--space-4, 1rem); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-elevated); color: var(--ink); box-shadow: var(--elevation-overlay); font-size: .9rem; }
+.update-bar .button { min-height: 40px; padding-inline: var(--space-4, 1rem); }

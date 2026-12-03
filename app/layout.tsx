@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { themePreference } from "./experience/theme-preference";
 import { Inter, JetBrains_Mono, Noto_Sans_Kannada } from "next/font/google";
 import "./styles.css";
+import { UpdateWatcher } from "./experience/update-watcher";
 
 // Design v1: fonts are downloaded at build time and served from this app (no request to Google at runtime).
 // Living Geometry: the variable Inter with optical sizing, so in-between weights (550, 650) render as drawn.
@@ -19,5 +20,5 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const theme = themePreference((await cookies()).get("nexus_theme")?.value);
-  return <html lang="en" data-theme={theme} className={`${inter.variable} ${kannada.variable} ${mono.variable}`}><body><a className="skip" href="#main">Skip to content</a>{children}</body></html>;
+  return <html lang="en" data-theme={theme} className={`${inter.variable} ${kannada.variable} ${mono.variable}`}><body><a className="skip" href="#main">Skip to content</a>{children}<UpdateWatcher /></body></html>;
 }

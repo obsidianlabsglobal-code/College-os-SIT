@@ -3,7 +3,11 @@ import { PHASE_PRODUCTION_SERVER } from "next/constants";
 import { assertTransportStartup } from "./lib/transport/test-environment";
 
 const config: NextConfig = {
-  env: { NEXUS_BUILD_REVISION: process.env.NEXUS_BUILD_REVISION ?? "" },
+  env: {
+    NEXUS_BUILD_REVISION: process.env.NEXUS_BUILD_REVISION ?? "",
+    // One value per deployment (lib/app-version.ts): an open app compares it with /api/version to pick up a new release.
+    NEXUS_APP_VERSION: process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_GIT_COMMIT_SHA || process.env.NEXUS_BUILD_REVISION || "dev",
+  },
   experimental: { serverActions: { bodySizeLimit: "4400kb" } },
   agentRules: false,
   async headers() {
