@@ -53,3 +53,9 @@ Branch feature/verified-opportunity-directory extends CR-001, CR-005 and CR-006.
 ### November 25 · Living Atmosphere
 
 PR #14 delivers the shared forest navigation, saved appearance preferences, Student Today priorities, faculty teaching context, tighter report hierarchy, guarded administrator access confirmation, timetable grid and contextual academic lookup. The branch incorporates PR #13 and uses the existing authorized workflows and 480 recorded feature IDs. The [comparison package](evidence/living-atmosphere/README.md) contains actual fictional-data browser captures. Hosted acceptance and independent experience review are open.
+
+### December 3 · Living Geometry
+
+Branch claude/admiring-allen-lia8oj applies the Living Geometry visual language (ID-014) to the existing interface. The change covers tokens, global and page styles, icon paths, the brand mark, self-hosted Inter and four static artworks. Three display-only additions repeat values already shown as text: a state attribute on timeline rows, a dot-matrix next-class time and an attendance tick ring. Routes, roles, workflows, services, migrations and data are unchanged, and no chart, map or metric was added.
+
+Observed locally with fictional data on Node 22.23.5 (the project targets Node 24): lint and typecheck clean, production build succeeded, 47 of 47 PostgreSQL service tests passed, 24 of 24 Chromium journeys passed on the final build. [Captures](evidence/living-geometry/README.md) show zero horizontal overflow at 320, 390 and 1440. Open: verification on Node 24, hosted acceptance, real-device and low-end Android performance, Kannada content review, measured contrast audit, and a visual check of timeline states and attendance graphics with same-day class data. Reference calibration used measured values from one benchmark design system; the other benchmark sites did not render fully in the build environment.
