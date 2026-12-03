@@ -690,7 +690,7 @@ tbody td, tbody th { height: 2.75rem; font-variant-numeric: tabular-nums; }
   .sparkline circle { animation: lg-fade var(--motion-reveal) var(--motion-easing) var(--motion-chart) both; }
   [data-art]::after { animation: lg-fade 600ms var(--motion-easing) both; }
 }
-@keyframes lg-reveal { from { opacity: 0; transform: translateY(8px); } }
+@keyframes lg-reveal { from { opacity: 0; } }
 @keyframes lg-draw { to { stroke-dashoffset: 0; } }
 @keyframes lg-spin { to { transform: rotate(1turn); } }
 
