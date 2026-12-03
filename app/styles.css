@@ -634,11 +634,9 @@ tbody td, tbody th { height: 2.75rem; font-variant-numeric: tabular-nums; }
 [data-art="lattice"] { --art: url("/art/lattice-field.svg"); --art-opacity: .3; }
 [data-art="lattice"]::after { background-size: 45rem auto; -webkit-mask-image: linear-gradient(to left, #000, transparent 85%); mask-image: linear-gradient(to left, #000, transparent 85%); }
 /* Topographic lines mark the corner of a page that has no art of its own, and the head of a sheet. */
-.app-main:not(:has([data-art]))::before { content: ""; position: absolute; z-index: -1; inset-block-start: 0; inset-inline-end: 0; width: min(22rem, 60vw); height: 14rem; pointer-events: none; background: url("/art/topo.svg") right top / 26rem auto no-repeat; opacity: .28;
-  -webkit-mask-image: radial-gradient(ellipse at top right, #000 20%, transparent 70%); mask-image: radial-gradient(ellipse at top right, #000 20%, transparent 70%); }
-.app-main { position: relative; isolation: isolate; }
+.app-main:not(:has([data-art], [aria-label="Active bus trip"])) { background: url("/art/topo-corner.svg") right top / min(24rem, 70vw) auto no-repeat; }
 .workspace-sheet, .context-sheet { background-image: url("/art/topo.svg"); background-repeat: no-repeat; background-position: right -6rem top -9rem; background-size: 22rem auto; background-blend-mode: normal; }
-@media (forced-colors: active) { [data-art]::after, .app-main::before { display: none; } .workspace-sheet, .context-sheet { background-image: none; } }
+@media (forced-colors: active) { [data-art]::after { display: none; } .app-main { background-image: none; } .workspace-sheet, .context-sheet { background-image: none; } }
 
 /* Empty states (reference p7): a dashed frame, a small orbital drawing, a title and one line. Neutral, never a measured zero. */
 .empty-state { display: grid; justify-items: center; gap: .25rem; margin: var(--space-3) 0 0; padding: 1.5rem 1rem; border: 1px dashed var(--border-strong); border-radius: var(--radius-panel); color: var(--muted); text-align: center; font-size: var(--text-meta); line-height: 1.25rem; }
