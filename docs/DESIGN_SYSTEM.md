@@ -7,3 +7,17 @@ The shared shell exposes institution, workspace, account controls and appearance
 At narrow widths the menu shows up to four primary routes and a More button for remaining authorized destinations. Dialogs retain native modal semantics and visible close controls. The timetable includes a chronological text list alongside its visual grid. Empty states distinguish missing records from a measured zero.
 
 See the [founder-selected Sites direction](NEXUS_SITES_DIRECTION.md), [route map](INFORMATION_ARCHITECTURE.md), [motion rules](MOTION_SPEC.md) and [browser evidence](evidence/living-atmosphere/README.md).
+
+## Living Geometry layer (3 Dec 2026, branch design/living-geometry, not merged)
+
+A visual layer over Design v1 and v2. It changes appearance only.
+
+- **How it is applied.** Token names in `app/tokens.css` keep their meaning and get new values. A block headed "Living Geometry" is appended to `app/styles.css` and to the student home, roll sheet and leadership board CSS modules. No class, route, test id or accessible name changes. The only markup change is a display-only `data-state` on class timeline rows (recorded, ended, live, upcoming).
+- **Colour.** Canvas `#F5F4F1` / `#0D1017`, surface `#FFFFFF` / `#141821`, ink `#171922` / `#F3F4FA`. `--accent` (`#4B43D3` / `#5F57EA`) is for fills only; text and icons on a surface use `--accent-text` (`#4038C4` / `#A5A0FF`). Text on a status fill uses `--on-status`.
+- **Shape.** Radii: tag 6, control 10, panel 14, focus card 20, sheet 24 px. Surfaces use a hairline border and a low shadow.
+- **Type.** Variable Inter with optical size for headings; JetBrains Mono for times and leadership figures; Noto Sans Kannada unchanged.
+- **Shell.** Laptop: graphite rail with the current page filled and marked by an indigo bar, lattice art at its foot. Phone: an edge-attached blurred bar; the current page has a tinted pill behind its icon. The AURA link is no longer raised; it stays in the same position with the same target size.
+- **Art.** `public/art/orbital.svg` on the one focus card per page, `weave.svg` on the AURA panel, `lattice.svg` in the rail. Decorative, never behind body text.
+- **Brand.** The hexagon mark from `app/experience/brand.tsx` and `public/brand/` is used as shipped.
+- **Kept contracts.** 44 px touch targets (controls are 44 px high, down from 48), visible 2 px focus ring with a halo, all motion behind `prefers-reduced-motion: no-preference`, no horizontal overflow at 390 px.
+- **Not done.** Pages other than the shell, student home, roll sheet and principal home only inherit the tokens and shared components; they have not been reviewed screen by screen.
