@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { themePreference } from "./experience/theme-preference";
+import "@fontsource-variable/inter/opsz.css";
 import "./styles.css";
 
 export const metadata: Metadata = { title: "NEXUS · College OS", description: "Assignments and feedback for higher education." };

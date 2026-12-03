@@ -1,7 +1,12 @@
 .heading { margin-block: var(--space-5) var(--space-4); padding-block: var(--space-2); }
 .heading h1 { margin: .12em 0; }
 .heading p { margin-top: var(--space-2); max-width: 70ch; color: var(--muted); }
-.heading nav { font-size: var(--text-meta); margin-bottom: var(--space-2); }
+.heading nav { font-size: var(--text-meta); font-weight: 500; margin-bottom: var(--space-2); }
+.heading nav a { display: inline-flex; align-items: center; gap: .25rem; color: var(--muted); text-decoration: none; }
+.heading nav a::before { content: "\2039"; font-size: 1.15em; line-height: 1; }
+.heading nav a:hover { color: var(--accent); }
+.status { gap: .375rem; }
+.status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .status[data-tone="attention"] { background: var(--peach); color: var(--warning); }
-.status[data-tone="complete"] { background: var(--sage); color: var(--accent); }
+.status[data-tone="complete"] { background: var(--sage); color: var(--success); }
 .status[data-tone="neutral"] { background: var(--lilac); color: var(--info); }

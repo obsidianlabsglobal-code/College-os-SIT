@@ -8,6 +8,7 @@ import { offerings, studentAssignmentSummaries } from "../../lib/assignments";
 import { notices } from "../../lib/connected";
 import { workspaceQuery, type Scope } from "../../lib/scope";
 import { Icon } from "../experience/workspace-icon";
+import { DotMatrix, TickRing } from "../experience/living-geometry";
 import styles from "./home.module.css";
 import { StudentHomeFocus } from "./home-focus";
 
@@ -37,6 +38,7 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
     open[0] || latestFeedback ? recordTransition(current,"assignment",(open[0] ?? latestFeedback).id) : undefined;
   const ordered = [...open,...assignments.filter(item=>!item.accepting || item.submitted)];
   const firstName = name.trim().split(/\s+/)[0];
+  const matrixClock = new Intl.DateTimeFormat("en-GB",{hour:"2-digit",minute:"2-digit",hourCycle:"h23",timeZone:timezone});
   return <StudentHomeFocus timetableHref={`/timetable?${query}`} heading={<>
       <p className={styles.date}><Icon name="calendar" />{today.format(new Date())} · Student</p>
       <h1>{firstName ? `Welcome, ${firstName}.` : "Welcome back."}</h1>
@@ -48,6 +50,7 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
         <p className={styles.overline}>Your next best move</p>
         <h2 id="next-up"><Icon name="book" />{classFirst ? "Next class" : "Next up"}</h2>
         {classFirst ? <>
+          <DotMatrix className={styles.matrix} text={matrixClock.format(upcoming.start)} />
           <strong>{upcoming.course}</strong><p>{upcoming.start <= new Date() ? "Class in progress" : "Next class"} · {deadline.format(upcoming.start)} · {upcoming.room}</p>
           <a className={styles.primary} href={`/timetable?${query}&session=${upcoming.id}#class-details`} aria-label={`Open class details for ${upcoming.course}`}>Open class details <span aria-hidden="true">→</span></a>
         </> : open[0] ? <>
@@ -68,7 +71,7 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
         <h2><Icon name="check" />At a glance</h2>
         <a href="#student-assignments"><Icon name="book" /><span>Open assignments</span><strong>{open.length}</strong></a>
         <a href={latestFeedback ? `/assignments/${latestFeedback.id}?${query}` : "#student-assignments"}><Icon name="check" /><span>Published results</span><strong>{published.length}</strong></a>
-        <Link href={`/timetable?${query}#attendance`}><Icon name="calendar" /><span>Recorded attendance</span><strong>{recorded ? attendancePercentage(present,recorded)+"%" : "—"}</strong><small>{recorded ? `${present} of ${recorded} recorded` : "No marks recorded"}</small></Link>
+        <Link href={`/timetable?${query}#attendance`}><Icon name="calendar" /><span>Recorded attendance</span><strong>{recorded ? attendancePercentage(present,recorded)+"%" : "—"}</strong><small>{recorded ? `${present} of ${recorded} recorded` : "No marks recorded"}</small><TickRing className={styles.ring} on={present} total={recorded} /></Link>
         <Link href={`/opportunities?${query}`}><Icon name="spark" /><span>Open opportunities</span><strong>{opportunityCount}</strong></Link>
       </nav>
 

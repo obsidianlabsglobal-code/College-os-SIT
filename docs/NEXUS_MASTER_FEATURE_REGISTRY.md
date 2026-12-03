@@ -33,6 +33,7 @@ Domain: shared foundation. Users: all institutional participants and authorized 
 | ID-011 | Institution and campus configuration | Configure campuses, departments, branding, program, scheme, locale and academic year per tenant. | Proposed | F |
 | ID-012 | Approved imports and exports | Validate source authority, preview changes and reconcile batch outcomes across systems. | Proposed | F |
 | ID-013 | Institution adoption and onboarding | Assess replacement, integration and overlay options with institutional owners; train and support staff. | Proposed | F |
+| ID-014 | Living Geometry visual language | Present every existing workspace in one visual system in light and dark at 320 px to desktop, with no change to routes, roles, workflows or data. | Tested | DESIGN_SYSTEM.md; PROGRESS.md December 3; local fictional data only |
 
 ## Student Life · academics
 
