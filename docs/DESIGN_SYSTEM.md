@@ -8,6 +8,16 @@ At narrow widths the menu shows up to four primary routes and a More button for 
 
 See the [founder-selected Sites direction](NEXUS_SITES_DIRECTION.md), [route map](INFORMATION_ARCHITECTURE.md), [motion rules](MOTION_SPEC.md) and [browser evidence](evidence/living-atmosphere/README.md).
 
+## Living Geometry, full pass (3 Dec 2026, branch design/living-geometry-full, not merged)
+
+Extends the layer below to both founder references. Appearance only. Per-item status: `docs/evidence/living-geometry-full-2026-12-03/README.md`.
+
+- **Art families.** A surface names one family with `data-art="orbital|weave|lattice"`; the drawing sits on its trailing edge behind the text. Orbital: sign-in, student next class, state screens, empty states. Weave: focus cards, AURA. Lattice: rail, leadership focus panels, settings. A topographic corner appears on `.app-main` only when the page has no `data-art`. One dominant and one accent family per page. No art in forms, tables or the driver console.
+- **Empty states.** `class="empty-state"` on the existing sentence gives a dashed frame and a small orbital drawing.
+- **Data graphics.** `--chart-1..3`, `--chart-success`, `--chart-warning`, `--chart-alert`, `--chart-track`, `--chart-grid`. Rings and bars use a quiet track, 6 px corners and tabular figures. `Sparkline` takes ratios the page already holds and draws nothing for fewer than two points. `StepFlow` is `aria-hidden` and paints its labels with CSS so status words are not duplicated for assistive technology or tests.
+- **Charts are only drawn from data a page already reads.** No query was added for a graphic.
+- **Type and layout tokens.** `--text-display`, `--text-title`, `--text-section`, `--text-label`, `--text-body`, `--text-kicker`, `--header-height`.
+
 ## Living Geometry layer (3 Dec 2026, branch design/living-geometry, not merged)
 
 A visual layer over Design v1 and v2. It changes appearance only.
