@@ -704,3 +704,86 @@ p.success::before { content: ""; flex: none; width: 1.25rem; height: 1.25rem; bo
   form[aria-busy="true"] .button:disabled::before { animation: lg-spin 900ms linear infinite; }
   p.success::before { animation: lg-dialog var(--motion-chart) var(--motion-easing); }
 }
+
+/* Living Geometry, final pass (3 Dec): closes the gaps in the independent design review. Appearance only. */
+/* Shared: kicker in accent, focus cards 16 px, stacked panels 16 px apart, figures in Inter tabular. */
+:root { --radius-focus: 16px; --rail: light-dark(#12141C, #1D2331); --rail-line: light-dark(#FFFFFF12, #FFFFFF1A); }
+.app-kicker { color: var(--accent-text); }
+:is(.app-main, .login) > :is(.panel, section, form) + :is(.panel, section, form),
+.app-main > div:not([class]) > :is(.panel, section) + :is(.panel, section) { margin-block-start: var(--space-4); }
+.stat-tile strong, .day-timeline li > time, .day-timeline > small { font-family: var(--font-body); font-variant-numeric: tabular-nums; }
+.day-timeline li > time { font-weight: 550; letter-spacing: 0; }
+/* Empty state reads as its title (reference p7): ink, 600, centred under the drawing. */
+.empty-state { color: var(--ink); font-weight: 600; }
+/* Status tags: marks for error and notice tones too. */
+.tag[data-tone="danger"], .tag-danger { background: var(--rose); color: var(--danger); }
+.tag[data-tone="info"], .tag[data-tone="open"], .tag-info { background: var(--sky); color: var(--info); }
+.tag[data-tone="danger"]::before, .tag-danger::before, .tag[data-tone="info"]::before, .tag[data-tone="open"]::before, .tag-info::before { content: ""; flex: none; width: .75rem; height: .75rem; background: currentColor; -webkit-mask: var(--tag-mark) center / contain no-repeat; mask: var(--tag-mark) center / contain no-repeat; }
+.tag[data-tone="danger"], .tag-danger { --tag-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M12 5v9M12 19h.01'/%3E%3C/svg%3E"); }
+.tag[data-tone="info"], .tag[data-tone="open"], .tag-info { --tag-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v6M12 7.5h.01'/%3E%3C/svg%3E"); }
+/* Trailing arrow on the main action of a focus card and on operations rows (reference p2). Not read aloud. */
+[data-art] .button:not(.secondary)::after, .ops-list a::after { content: "\2197" / ""; margin-inline-start: .375rem; font-weight: 500; }
+/* Underline tabs (reference p6): status tabs and segmented choices. */
+.status-tabs a, .segmented a, .segmented button { border-radius: 0 !important; background: none !important; box-shadow: inset 0 -2px 0 transparent; color: var(--muted); }
+.status-tabs a[aria-current], .segmented a[aria-current], .segmented button[aria-pressed="true"] { color: var(--accent-text) !important; box-shadow: inset 0 -2px 0 var(--accent-text); font-weight: 600; }
+.status-tabs, .segmented { background: none !important; border: 0 !important; border-bottom: 1px solid var(--border) !important; border-radius: 0 !important; padding: 0 !important; gap: var(--space-4) !important; }
+@media (prefers-reduced-motion: no-preference) {
+  .status-tabs a, .segmented a, .segmented button { transition: box-shadow var(--motion-swap) var(--motion-easing), color var(--motion-swap) var(--motion-easing); }
+}
+/* Drawn lines stay visible whatever the motion settings; motion only adds the draw. */
+.sparkline path { stroke-dashoffset: 0; }
+@keyframes lg-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: no-preference) { .sparkline path { animation: lg-draw var(--motion-chart) var(--motion-easing) backwards; } }
+
+/* Sign-in: display headline, art fades out instead of a hard clip, stronger in dark mode. */
+.login .hero h1 { font-size: var(--text-display); line-height: 2.5rem; font-weight: 650; }
+.shell:has(> .login)::before { -webkit-mask-image: radial-gradient(closest-side, #000 62%, transparent 100%); mask-image: radial-gradient(closest-side, #000 62%, transparent 100%); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .shell:has(> .login)::before { opacity: 1; filter: brightness(1.6); } }
+:root[data-theme="dark"] .shell:has(> .login)::before { opacity: 1; filter: brightness(1.6); }
+
+/* Desktop header (reference p2): 64 px, quiet right side, search chip. */
+@media (min-width: 55rem) {
+  .app-top { height: var(--header-height); }
+  .global-search { position: relative; flex: 1 1 16rem; max-width: 26rem; min-width: 14rem; }
+  .global-search::after { content: "/" / ""; position: absolute; inset-block: 0; inset-inline-end: .625rem; margin-block: auto; height: 1.5rem; padding: 0 .5rem; border: 1px solid var(--border-strong); border-radius: 6px; font: 500 .75rem/1.375rem var(--font-body); color: var(--muted); pointer-events: none; }
+  .theme-picker > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .theme-picker select { min-height: 36px; border-color: transparent; background-color: transparent; font-size: .6875rem; font-weight: 650; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+  .theme-picker select:hover { border-color: var(--border-strong); }
+  .account-tools .sign-out { border-color: transparent; }
+  .account-tools .sign-out:hover { border-color: var(--border-strong); }
+  .workspace-form label { max-width: 12rem; }
+  .account-extra { display: contents; }
+}
+/* Phone top bar (reference p4, Krishna 3 Dec): one 56 px row. Mark, page name, search, sign out; the rest is in More. */
+@media (max-width: 54.99rem) {
+  .app-shell .app-top { flex-wrap: nowrap; height: 56px; min-height: 56px; gap: var(--space-2); padding: 0 var(--space-4); position: sticky; top: 0; z-index: 4; }
+  .app-top .brand-lockup > span { display: none; }
+  .app-top .institution-label { flex: 1 1 auto; display: flex; align-items: center; min-width: 0; overflow: hidden; white-space: nowrap; }
+  .app-top .institution-label > span { display: none; }
+  .app-top .institution-label::after { content: attr(data-page); overflow: hidden; text-overflow: ellipsis; font-size: 1rem; font-weight: 650; color: var(--ink); letter-spacing: -.01em; }
+  .app-top .college-logo { height: 1.5rem; }
+  .app-top .account-tools { width: auto; flex: none; margin: 0; padding: 0; flex-wrap: nowrap; }
+  .app-top .account-tools .account-extra { display: none; }
+  .app-top .global-search { order: 0; flex: none; position: static; width: 44px; max-width: none; }
+  .app-top .global-search input { width: 44px; min-height: 44px; padding: 0; color: transparent; background-position: center; cursor: pointer; }
+  .app-top .global-search input::placeholder { color: transparent; }
+  .app-top .global-search:focus-within { position: absolute; inset: 6px var(--space-4) auto; width: auto; z-index: 5; }
+  .app-top .global-search:focus-within input { width: 100%; padding-inline-start: 40px; color: var(--ink); cursor: text; box-shadow: var(--elevation-raised); }
+  .app-top .global-search:focus-within input::placeholder { color: var(--faint); }
+  .app-top .sign-out { min-width: 44px; min-height: 44px; width: 44px; padding: 0; font-size: 0; border-color: transparent; background: none; color: var(--muted);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23555B69' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9'/%3E%3C/svg%3E") !important;
+    background-repeat: no-repeat !important; background-position: center !important; }
+  .more-account { display: grid; gap: var(--space-3); margin-block-start: var(--space-4); padding-block-start: var(--space-4); border-top: 1px solid var(--border); }
+  .more-account:empty { display: none; }
+  .more-account .account-extra { display: grid; gap: var(--space-3); }
+  .more-account .workspace-form, .more-account .theme-picker { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  .more-account .theme-picker > span:first-child { font-size: .875rem; color: var(--ink); font-weight: 600; }
+  .more-account .account-name { position: static; width: auto; height: auto; clip-path: none; font-size: .8125rem; color: var(--muted); }
+}
+/* Search icon inside the header field on every width. */
+.global-search input { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23555B69' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: 12px center; }
+
+/* Dark mode rail (graphics guide p4): graphite panel distinct from the canvas. */
+@media (min-width: 55rem) {
+  .app-sidebar { border-inline-end: 1px solid var(--rail-line); }
+}

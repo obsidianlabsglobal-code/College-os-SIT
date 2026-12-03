@@ -77,8 +77,8 @@
 .stops li[data-passed="true"] .rail > span { background: var(--chart-1); }
 .stops li[data-pickup="true"] .rail > span { border-color: var(--chart-1); }
 @media (prefers-reduced-motion: no-preference) {
-  .routeLine { stroke-dasharray: 1; stroke-dashoffset: 1; animation: route-draw var(--motion-route) var(--motion-easing) forwards; }
+  .routeLine { stroke-dasharray: 1; animation: route-draw var(--motion-route) var(--motion-easing) backwards; }
   .stops li[data-pickup="true"] .rail > span { animation: stop-pulse var(--motion-pulse) var(--motion-easing) var(--motion-route) 1 both; }
-  @keyframes route-draw { to { stroke-dashoffset: 0; } }
+  @keyframes route-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
   @keyframes stop-pulse { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--chart-1) 45%, transparent); } to { box-shadow: 0 0 0 10px transparent; } }
 }

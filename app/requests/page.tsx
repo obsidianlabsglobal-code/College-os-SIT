@@ -72,7 +72,7 @@ export default async function Requests({ searchParams }: { searchParams: Promise
         {current.role === "admin" && <nav className="row" aria-label="Queue view">{(Object.keys(views) as QueueView[]).map(key =>
           <Link key={key} href={`/requests?${query}&view=${key}`} aria-current={key === view ? "page" : undefined}
             className={key === view ? "button" : "button secondary"}>{views[key]}</Link>)}</nav>}
-        {!records.length && <p>{view === "mine" ? "No requests are assigned to you." : view === "unassigned" ? "Every open request has an owner."
+        {!records.length && <p className="empty-state">{view === "mine" ? "No requests are assigned to you." : view === "unassigned" ? "Every open request has an owner."
           : view === "desk" ? "Nothing is waiting on your desks." : "No requests yet."}</p>}
         {selected === undefined ? records.map(record => requestArticle(record, true)) : <div className="queue-detail">
           <nav className="queue-detail-list stack" aria-label="All requests in this view">

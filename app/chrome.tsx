@@ -3,6 +3,7 @@ import { Brand } from "./experience/brand";
 import { ThemePicker } from "./experience/theme";
 import { InstallApp } from "./experience/app-shell";
 import { GlobalSearch } from "./experience/global-search";
+import { PhoneMoreSlot } from "./experience/phone-more-slot";
 import { InstallBanner } from "./experience/install-banner";
 import { themePreference } from "./experience/theme-preference";
 import type { Icon } from "./experience/workspace-icon";
@@ -166,13 +167,14 @@ export async function Chrome({ user, current, section = "/", children, skipConse
   return <div className={current ? "app-shell" : "app-shell app-shell-single"} data-text={chosen?.large_text ? "large" : undefined} data-motion={chosen?.reduced_motion ? "reduce" : undefined}>
     <header className="app-top">
       <Link href={home} className="brand"><Brand /></Link>
-      {selected && <span className="institution-label"><span className="workspace-crumb">Campus workspace / {labels[section]}</span>
+      {selected && <span className="institution-label" data-page={labels[section]}><span className="workspace-crumb">Campus workspace / {labels[section]}</span>
         {/* ID-011: the college's own logo, served only to its members, beside its short name (or full name). */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {branding?.logo_version && <img className="college-logo" src={`/college-logo?${query}&v=${branding.logo_version}`} alt="College logo" width={32} height={32} />}
         <span title={branding?.short_name ? selected.name : undefined}>{branding?.short_name || selected.name}</span> <span className="institution-role">· {roleLabels[selected.role]}</span></span>}
       {current && <GlobalSearch institution={current.institution} role={current.role} />}
       <div className="account-tools">
+        <PhoneMoreSlot>
         {options.length > 1 && <form action={chooseWorkspace} className="workspace-form">
           <label><span className="sr-only">Workspace</span>
             <select name="workspace" defaultValue={query} key={query}>
@@ -187,7 +189,8 @@ export async function Chrome({ user, current, section = "/", children, skipConse
         <InstallApp />
         <ThemePicker initial={themePreference(cookieJar.get("nexus_theme")?.value)} />
         <span className="account-name">{user.name}</span>
-        <form action={signOut}><button className="button secondary">Sign out</button></form>
+        </PhoneMoreSlot>
+        <form action={signOut} className="sign-out-form"><button className="button secondary sign-out">Sign out</button></form>
       </div>
     </header>
     {current && <WorkspaceNavigation role={roleLabels[current.role]} items={destinations.map(destination => ({

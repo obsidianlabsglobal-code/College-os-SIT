@@ -10,12 +10,16 @@ test("mobile themes, scoped More menu and a confirmed direct academic lookup", a
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button",{name:"Sign in"}).click();
   await expect(page.getByRole("heading",{name:"Good to see you, Asha."})).toBeVisible();
-  const theme=page.getByLabel("Appearance");
+  // Phones keep one 56 px top row; Appearance lives in the More sheet (Living Geometry, 3 Dec).
+  const more=page.getByRole("button",{name:"More",exact:true});
+  const theme=page.getByRole("dialog",{name:"Student workspace"}).getByLabel("Appearance");
+  await more.click();
   await theme.selectOption("light");
   await page.reload();
+  await more.click();
   await expect(theme).toHaveValue("light");
   expect(await theme.evaluate(node=>getComputedStyle(node).colorScheme)).toBe("light");
-  const more=page.getByRole("button",{name:"More",exact:true});
+  await page.keyboard.press("Escape");
   await more.focus();
   await page.keyboard.press("Enter");
   const menu=page.getByRole("dialog",{name:"Student workspace"});

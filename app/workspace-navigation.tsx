@@ -46,7 +46,7 @@ export function WorkspaceNavigation({ role, items }: { role: string; items: Dest
     <nav id="workspace-navigation" aria-label="Campus workflows">
       <p className="sidebar-role">{role} workspace</p>
       {items.map((item, index) => <DestinationLink key={item.href} item={item} secondary={index >= 4} />)}
-      {secondary.length > 0 && <button type="button" className="more-trigger" aria-haspopup="dialog" disabled={!ready}
+      {<button type="button" className="more-trigger" aria-haspopup="dialog" disabled={!ready}
         data-current={secondary.some(item=>item.active)} onClick={() => sheet.current?.showModal()}>
         <span aria-hidden="true">•••</span>More
       </button>}
@@ -54,9 +54,10 @@ export function WorkspaceNavigation({ role, items }: { role: string; items: Dest
     <dialog ref={sheet} aria-labelledby="workspace-menu-title" className="workspace-sheet">
       <div className="row spread"><h2 id="workspace-menu-title">{role} workspace</h2>
         <form method="dialog"><button className="button secondary">Close</button></form></div>
-      <nav aria-label="More workflows">{secondary.map(item =>
-        <DestinationLink key={item.href} item={item} onNavigate={() => sheet.current?.close()} />)}</nav>
+      {secondary.length > 0 && <nav aria-label="More workflows">{secondary.map(item =>
+        <DestinationLink key={item.href} item={item} onNavigate={() => sheet.current?.close()} />)}</nav>}
       <button type="button" className="button secondary" onClick={openPalette}>Find a page</button>
+      <div id="more-account" className="more-account" />
     </dialog>
     <dialog ref={palette} aria-labelledby="palette-title" className="workspace-sheet">
       <div className="row spread"><h2 id="palette-title">Find a page</h2>

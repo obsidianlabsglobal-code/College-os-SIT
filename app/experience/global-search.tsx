@@ -20,6 +20,6 @@ export function GlobalSearch({ institution, role }: { institution: string; role:
   return <form method="get" action="/search" role="search" className="global-search">
     <input type="hidden" name="institution" value={institution} /><input type="hidden" name="role" value={role} />
     <input ref={input} type="search" name="q" minLength={2} maxLength={120} required aria-label="Search College OS"
-      placeholder="Search  ( / )" aria-keyshortcuts="/" />
+      placeholder="Search NEXUS" aria-keyshortcuts="/" />
   </form>;
 }
