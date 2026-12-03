@@ -105,6 +105,8 @@
 }
 @media (prefers-color-scheme: light) {
   :root[data-theme="system"] { color-scheme: light; }
+}
+:root {
   /* Living Geometry, full pass (3 Dec): chart, motion and type tokens from the two reference documents. */
   --chart-success: light-dark(#2BA56D, #75DBA7);
   --chart-warning: light-dark(#E6AA2C, #FFCB75);
