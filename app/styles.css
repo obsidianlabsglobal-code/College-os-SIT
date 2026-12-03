@@ -723,6 +723,9 @@ p.success::before { content: ""; flex: none; width: 1.25rem; height: 1.25rem; bo
 .tag[data-tone="danger"]::before, .tag-danger::before, .tag[data-tone="info"]::before, .tag[data-tone="open"]::before, .tag-info::before { content: ""; flex: none; width: .75rem; height: .75rem; background: currentColor; -webkit-mask: var(--tag-mark) center / contain no-repeat; mask: var(--tag-mark) center / contain no-repeat; }
 .tag[data-tone="danger"], .tag-danger { --tag-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M12 5v9M12 19h.01'/%3E%3C/svg%3E"); }
 .tag[data-tone="info"], .tag[data-tone="open"], .tag-info { --tag-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 11v6M12 7.5h.01'/%3E%3C/svg%3E"); }
+/* Reference p7: every status tag carries a mark; a tag with no tone is neutral and takes the dash. */
+.tag:not([data-tone], .tag-attention, .tag-danger, .tag-info) { --tag-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M6 12h12'/%3E%3C/svg%3E"); background: var(--sunken); color: var(--muted); }
+.tag:not([data-tone], .tag-attention, .tag-danger, .tag-info)::before { content: ""; flex: none; width: .75rem; height: .75rem; background: currentColor; -webkit-mask: var(--tag-mark) center / contain no-repeat; mask: var(--tag-mark) center / contain no-repeat; }
 /* Trailing arrow on the main action of a focus card and on operations rows (reference p2). Not read aloud. */
 [data-art] .button:not(.secondary)::after, .ops-list a::after { content: "\2197" / ""; margin-inline-start: .375rem; font-weight: 500; }
 /* Underline tabs (reference p6): status tabs and segmented choices. */
@@ -739,6 +742,8 @@ nav[aria-label="Queue view"] .button::after { content: none !important; }
 .sparkline path { stroke-dashoffset: 0; }
 @keyframes lg-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: no-preference) { .sparkline path { animation: lg-draw var(--motion-chart) var(--motion-easing) backwards; } }
+/* Reference p9 item 05: the command palette is the popover, so it opens in 180 ms. */
+@media (prefers-reduced-motion: no-preference) { dialog.palette[open] { animation: lg-dialog var(--motion-popover) var(--motion-easing); } }
 
 /* Sign-in: display headline, art fades out instead of a hard clip, stronger in dark mode. */
 .login .hero h1 { font-size: var(--text-display); line-height: 2.5rem; font-weight: 650; }
