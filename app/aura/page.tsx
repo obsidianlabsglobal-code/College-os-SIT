@@ -189,7 +189,7 @@ export default async function Aura({ searchParams }: { searchParams: Promise<Rec
           {usage.map(r=><p key={r.id}>{topics[r.topic]} · {r.state} · {r.input_tokens ?? "Unknown"} input and {r.output_tokens ?? "unknown"} output tokens · {r.state==="answered"?"Estimated":"Reserved"} USD {(Number(r.budget_microusd)/1_000_000).toFixed(6)}</p>)}</section>}
         <section aria-labelledby="aura-conversation" className="stack">
           <h2 id="aura-conversation">AURA activity</h2>
-          {!requests.length && <p className="meta">No requests yet. Try one of the suggestions above.</p>}
+          {!requests.length && <p className="empty-state">No requests yet. Try one of the suggestions above.</p>}
           {(attention.awaiting > 0 || attention.retryable > 0 || attention.failed > 0) && <div className="panel stack" role="status" aria-label="Needs your attention">
             <h3>Needs your attention</h3>
             <ul className="items">

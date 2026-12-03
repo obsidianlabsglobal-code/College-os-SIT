@@ -42,7 +42,7 @@ export default async function CohortIndicators({ searchParams }: { searchParams:
         <p className="meta">Version {approved.version} · proposed by {approved.proposer} · approved by {approved.decider}{approved.decided_at ? ` on ${day.format(approved.decided_at)}` : ""} · {approved.reason}</p>
         <Indicators set={approved} label="Approved indicators" />
         {current.role === "principal" && <Link href={`/?${query}#cohort-title`}>See the cohort board</Link>}
-      </> : <p>No indicators are approved yet. The cohort board shows enrolment only until a set is approved.</p>}
+      </> : <p className="empty-state">No indicators are approved yet. The cohort board shows enrolment only until a set is approved.</p>}
     </section>
 
     {waiting && <section className="panel stack" aria-labelledby="waiting-title">
@@ -78,7 +78,7 @@ export default async function CohortIndicators({ searchParams }: { searchParams:
         <div className="row spread"><strong>Version {s.version}</strong><span className={s.state === "proposed" || s.state === "returned" ? "tag tag-attention" : "tag"}>{stateLabel[s.state]}</span></div>
         <span className="meta">{s.indicators.map(i => `${i.label} ${direction[i.direction]} ${i.target}%`).join(" · ")}</span>
         <span className="meta">Proposed by {s.proposer} on {day.format(s.proposed_at)}{s.decider ? ` · decided by ${s.decider}${s.decided_at ? ` on ${day.format(s.decided_at)}` : ""}: ${s.reason}` : ""}</span>
-      </li>)}</ul> : <p>No versions yet.</p>}
+      </li>)}</ul> : <p className="empty-state">No versions yet.</p>}
     </section>
   </Chrome>;
 }

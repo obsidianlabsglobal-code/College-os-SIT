@@ -38,7 +38,7 @@ export async function PlacementEmployers({ actor }: { actor: Scope }) {
         <tbody>{employers.map(e => <tr key={e.id}><th scope="row">{e.name}</th><td>{e.sector}</td>
           {office && <td>{e.contact_name}<br /><span className="meta">{e.contact_email}{e.contact_phone ? ` · ${e.contact_phone}` : ""}</span></td>}
           <td>{e.drives.length ? e.drives.map(d => d.title).join("; ") : "None yet"}</td><td>{e.applicants}</td><td>{e.shortlisted}</td><td>{e.offers}</td></tr>)}</tbody></table></div>
-    </> : <p>No employers recorded yet.</p>}
+    </> : <p className="empty-state">No employers recorded yet.</p>}
     {office && employers.length > 0 && <details><summary>Update or archive an employer</summary>
       <ul className="items">{employers.map(e => <li key={e.id}><div className="stack">
         <strong>{e.name}</strong>

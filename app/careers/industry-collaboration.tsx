@@ -95,6 +95,6 @@ export async function OfficeCollaborations({ actor }: { actor: Scope }) {
           <input type="hidden" name="collaboration" value={c.id} /></ActionForm>}
         <h4>Disclosure log</h4><ShareLog shares={c.shares} label={`Disclosure log for ${c.title}`} />
       </article></li>;
-    })}</ul> : <p>No collaborations yet.</p>}
+    })}</ul> : <p className="empty-state">No collaborations yet.</p>}
   </section>;
 }

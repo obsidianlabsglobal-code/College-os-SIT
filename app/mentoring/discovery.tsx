@@ -40,7 +40,7 @@ export async function MentorDiscovery({current, selected}: {current:Scope;select
             <option value="accepted">Accept</option><option value="declined">Decline</option>
           </select></label>
         </ActionForm>}
-      </li>)}</ul> : <p>No contact requests on this page.</p>}
+      </li>)}</ul> : <p className="empty-state">No contact requests on this page.</p>}
     </>}
     {(page !== 1 || more) && <nav className="row" aria-label="Mentor discovery pages">
       {page !== 1 && <Link href={href(Number.isInteger(page) && page>1 && page<=10000 && (listings.length || requests.length) ? page-1 : 1)}>Previous or first page</Link>}

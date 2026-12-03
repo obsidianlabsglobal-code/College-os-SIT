@@ -174,7 +174,7 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
       {profiles.some(p => p.visible) ? <ul className="items">{profiles.filter(p => p.visible).map(p =>
         <li key={p.student_id}><strong>{p.name}</strong><p className="meta">{[p.sport, p.position].filter(Boolean).join(" · ")}</p>
           {p.results.length > 0 && <ul className="items">{p.results.map(r => <li key={r.fixture_id} className="meta">Verified result: {r.label} · {r.score}</li>)}</ul>}
-        </li>)}</ul> : <p>No shared player profiles yet.</p>}
+        </li>)}</ul> : <p className="empty-state">No shared player profiles yet.</p>}
     </section>
 
     {student && <section className="panel stack" aria-labelledby="sport-achievement-title">
@@ -184,7 +184,7 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
         <h3>{p.title}</h3><p>{p.detail}</p>
         <ActionForm action={sportsAction} context={current} operation="achievement" label={p.included ? "Remove from my portfolio" : "Add to my portfolio"} secondary>
           <input type="hidden" name="fixture" value={p.source_id} /><input type="hidden" name="include" value={String(!p.included)} />
-        </ActionForm></li>)}</ul> : <p>No verified appearances yet.</p>}
+        </ActionForm></li>)}</ul> : <p className="empty-state">No verified appearances yet.</p>}
     </section>}
 
     <section className="panel stack" aria-labelledby="sport-season-title">
@@ -192,7 +192,7 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
       {dates.length ? <ul className="items">{dates.map(d => <li key={d.id}>
         <h3>{d.title}</h3><p><time className={styles.date} dateTime={d.day}>{dateFormat.format(new Date(d.day))}</time> · {d.tournament}</p>
         {admin && <ActionForm action={sportsAction} context={current} operation="dropdate" label="Unpublish date" secondary><input type="hidden" name="date" value={d.id} /></ActionForm>}
-      </li>)}</ul> : <p>No season dates have been published.</p>}
+      </li>)}</ul> : <p className="empty-state">No season dates have been published.</p>}
     </section>
 
     {coached.length > 0 && <section className="panel stack" aria-labelledby="coach-title">
@@ -233,7 +233,7 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
           <label>Reason<input name="reason" required maxLength={500} /></label></ActionForm>}
         {t.mine && t.state === "requested" && <ActionForm action={sportsTravelAction} context={current} operation="withdraw" label="Withdraw request" secondary>
           <input type="hidden" name="travel" value={t.id} /></ActionForm>}
-      </article></li>)}</ul> : <p>No travel requests yet.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No travel requests yet.</p>}
     </section>}
 
     <section className="panel stack" aria-labelledby="sports-venues-title">
@@ -246,8 +246,8 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
       </form>
       {availability ? <div className="stack"><h3>{availability.name}</h3><p>{availability.location}{availability.type && ` · ${venueLabel[availability.type]}`}</p>
         <ul className="items">{availability.free.map(x => <li key={x.start.toISOString()}>Free: {timeOnly.format(x.start)} to {timeOnly.format(x.end)}</li>)}</ul>
-        {!availability.free.length && <p>No free time on this day.</p>}<p className="meta">Free times are not reservations.</p>
-      </div> : params.venue && <p>No availability found for that selection.</p>}
+        {!availability.free.length && <p className="empty-state">No free time on this day.</p>}<p className="meta">Free times are not reservations.</p>
+      </div> : params.venue && <p className="empty-state">No availability found for that selection.</p>}
     </section>
 
     {tournaments.some(t => t.format === "knockout") && <section className="panel stack" aria-labelledby="sports-brackets-title">
@@ -317,7 +317,7 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
               .map(r => <label key={r.student_id}><input type="checkbox" name="students" value={r.student_id} /> {r.name}</label>)}</fieldset>
           </ActionForm>}
         </details>}
-      </article></li>)}</ul> : <p>No fixtures yet.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No fixtures yet.</p>}
     </section>
 
     {student && squadTrips.length > 0 && <section className="panel stack" aria-labelledby="squad-trips-title">
@@ -333,7 +333,7 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
         <table className="standings"><caption className="sr-only">Standings for {t.name}</caption>
           <thead><tr><th scope="col">Team</th><th scope="col">P</th><th scope="col">W</th><th scope="col">D</th><th scope="col">L</th><th scope="col"><abbr title="Points scored">F</abbr></th><th scope="col"><abbr title="Points conceded">A</abbr></th><th scope="col">Pts</th></tr></thead>
           <tbody>{standings.filter(s => s.tournament_id === t.id).map(s => <tr key={s.team}><th scope="row">{s.team}</th><td>{s.played}</td><td>{s.won}</td><td>{s.drawn}</td><td>{s.lost}</td><td>{s.scored}</td><td>{s.conceded}</td><td>{s.points}</td></tr>)}</tbody>
-        </table></div>) : <p>No league tournaments yet.</p>}
+        </table></div>) : <p className="empty-state">No league tournaments yet.</p>}
     </section>
   </Chrome>;
 }

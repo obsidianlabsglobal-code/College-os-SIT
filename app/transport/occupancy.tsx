@@ -14,7 +14,7 @@ export async function OfficeOccupancy({scope}:{scope:Scope}){
       <p>{t.seats===null?"Seat count unavailable":`${t.seats} seats`} · {t.capacity} riders permitted</p>
       {t.observation?<p>{t.observation.count} riders · Staff {t.observation.corrected?"corrected the":"recorded a"} count observed at <time dateTime={t.observation.at}>{when.format(new Date(t.observation.at))} IST</time>
         {t.observation.count>t.capacity&&<> · <strong>Above permitted capacity</strong></>}
-      </p>:<p>No staff count recorded; current occupancy is unknown.</p>}
+      </p>:<p className="empty-state">No staff count recorded; current occupancy is unknown.</p>}
       <ActionForm action={transportAction} context={scope} operation="record-count" label="Record passenger count">
         <input type="hidden" name="trip" value={t.id}/>
         <label>Confirmed passengers<input type="number" name="count" min={0} max={600} required/></label>

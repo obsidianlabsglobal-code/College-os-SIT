@@ -51,7 +51,7 @@ export function EquipmentRequests({ current, items, requests, teachers, steps }:
       {r.mine && (r.state === "requested" || r.state === "approved") && <ActionForm action={equipmentAction} context={current} operation="cancel" label="Cancel request" secondary>
         <input type="hidden" name="request" value={r.id} /></ActionForm>}
       <RecordHistory steps={steps.get(r.id)} />
-    </article></li>)}</ul> : <p>No equipment requests.</p>}
+    </article></li>)}</ul> : <p className="empty-state">No equipment requests.</p>}
   </section>;
 }
 

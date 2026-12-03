@@ -71,7 +71,7 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
               <th scope="col">Awaiting verification</th><th scope="col">Verified</th><th scope="col">Returned</th><th scope="col">Dropped</th></tr></thead>
             <tbody>{trainings.map(t => <tr key={`${t.department}|${t.title}`}><th scope="row">{t.title}</th><td>{t.department}</td><td>{t.target_on}</td><td>{t.nominated}</td>
               <td>{t.planned}</td><td>{t.awaiting}</td><td>{t.verified}</td><td>{t.returned}</td><td>{t.dropped}</td></tr>)}</tbody>
-          </table></div></> : <p>No nominations yet.</p>}
+          </table></div></> : <p className="empty-state">No nominations yet.</p>}
         {headedDepartments.map(([id, name]) => <details key={id}><summary>Nominate teachers in {name}</summary>
           <ActionForm action={trainingAction} context={current} label="Send nominations">
             <input type="hidden" name="department" value={id} />
@@ -105,7 +105,7 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
           <input type="hidden" name="record" value={r.id} />
           <label>Decision<select name="decision" required defaultValue=""><option value="" disabled>Choose</option><option value="verify">Verify</option><option value="return">Return</option></select></label>
           <label>Reason<input name="reason" required maxLength={500} /></label></ActionForm>}
-      </article></li>)}</ul> : <p>No development records.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No development records.</p>}
     </section>}
     {current.role !== "admin" && <section className="panel stack" aria-labelledby="research-title">
       <h2 id="research-title">Research projects</h2>
@@ -152,7 +152,7 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
           <label>Decision<select name="decision" required defaultValue=""><option value="" disabled>Choose</option><option value="approve">Approve</option><option value="return">Return</option></select></label>
           <label>Disclosure<select name="disclosure" defaultValue="department"><option value="department">Department only</option><option value="institution">Disclose to the institution</option></select></label>
           <label>Reason<input name="reason" required maxLength={500} /></label></ActionForm>}
-      </article></li>)}</ul> : <p>No research projects.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No research projects.</p>}
     </section>}
     {!["principal", "admin"].includes(current.role) && <ResearchCalls current={current} calls={calls} departments={headed}
       projects={projects.filter(p => p.lead_id === current.account && (p.state === "proposed" || p.state === "approved"))} />}

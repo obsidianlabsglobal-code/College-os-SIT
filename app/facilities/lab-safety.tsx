@@ -19,7 +19,7 @@ export async function LabSafety({ actor, rooms }: {actor:Scope;rooms:{id:string;
         confirmationTitle="Change lab requirement" confirmationLabel="Turn off requirement">
         <input type="hidden" name="room" value={policy.id} />
       </ActionForm>}
-    </li>)}</ul> : <p>No lab requires induction yet.</p>}
+    </li>)}</ul> : <p className="empty-state">No lab requires induction yet.</p>}
     {actor.role==="admin" && <>
       <details><summary>Require induction for a lab</summary>
         <ActionForm action={operationsAction} context={actor} operation="lab-policy" label="Save lab requirement">

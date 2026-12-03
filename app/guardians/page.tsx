@@ -63,7 +63,7 @@ export default async function Guardians({ searchParams }: { searchParams: Promis
       <section className="panel stack" aria-labelledby="identity-checks">
         <h2 id="identity-checks">Identity checks</h2>
         <p className="meta">Check the person in person against a document. Record only what you checked and the outcome. Do not upload or copy the document.</p>
-        {!waiting.length && <p>No guardian is waiting for a check.</p>}
+        {!waiting.length && <p className="empty-state">No guardian is waiting for a check.</p>}
         {waiting.map(l => <article key={l.id} className="stack" aria-label={`Check ${l.guardian_name} for ${l.student}`}>
           <h3>{l.guardian_name} · {relationshipLabel[l.relationship]} of {l.student}</h3>
           <p className="meta">{l.guardian_email} · {l.initiated_by === "office" ? "Recorded by the office" : "Invited by the student"}</p>
@@ -89,7 +89,7 @@ export default async function Guardians({ searchParams }: { searchParams: Promis
       <section className="panel stack" aria-labelledby="all-links">
         <h2 id="all-links">Guardian links</h2>
         <p className="meta">The office never sees what a student shares.</p>
-        {!links.length && <p>No guardian links yet.</p>}
+        {!links.length && <p className="empty-state">No guardian links yet.</p>}
         <ul className="items">{links.map(l => <li key={l.id} className="stack">
           <span><strong>{l.student}</strong> · {l.guardian_name ?? l.guardian_email} · {relationshipLabel[l.relationship]} · {stateLabel[l.state]}
             {l.evidence_type ? ` · checked against ${evidenceLabel[l.evidence_type].toLowerCase()} by ${l.checked_by}` : ""}</span>
@@ -163,7 +163,7 @@ export default async function Guardians({ searchParams }: { searchParams: Promis
     <section className="panel stack" aria-labelledby="guardian-messages">
       <h2 id="guardian-messages">Messages from guardians</h2>
       <p className="meta">You see a conversation only while the student allows it and you teach or mentor them.</p>
-      {!inbox.threads.length && <p>No open conversations.</p>}
+      {!inbox.threads.length && <p className="empty-state">No open conversations.</p>}
       {inbox.threads.map(t => <article key={t.link} className="stack" aria-label={`Conversation with ${t.guardian}`}>
         <h3>{t.guardian} · {relationshipLabel[t.relationship]} of {t.student}</h3>
         <ul className="items">{t.messages.map(m => <li key={m.id}><strong>{m.from_guardian ? t.guardian : "You"}</strong> · <span className="meta">{when(m.sent_at)}</span>
@@ -176,7 +176,7 @@ export default async function Guardians({ searchParams }: { searchParams: Promis
     </section>
     <section className="panel stack" aria-labelledby="guardian-meetings">
       <h2 id="guardian-meetings">Meeting requests</h2>
-      {!inbox.meetings.length && <p>No meeting requests.</p>}
+      {!inbox.meetings.length && <p className="empty-state">No meeting requests.</p>}
       {inbox.meetings.map(m => <article key={m.id} className="stack" aria-label={`Meeting with ${m.guardian}`}>
         <h3>{m.guardian} · about {m.student}</h3>
         <p className="meta">{when(m.starts_at)} · {meetingState[m.state] ?? m.state}{m.place ? ` · ${m.place}` : ""}{m.note ? ` · ${m.note}` : ""}</p>

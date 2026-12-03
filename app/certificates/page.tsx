@@ -45,7 +45,7 @@ export default async function Certificates({ searchParams }: { searchParams: Pro
         {current.role === "admin" && c.state === "issued" && <details><summary>Revoke</summary>
           <ActionForm action={planningAction} context={current} operation="certificate-revoke" label="Revoke certificate" secondary>
             <input type="hidden" name="certificate" value={c.id} /><label>Reason<input name="reason" required maxLength={500} /></label></ActionForm></details>}
-      </article></li>)}</ul> : <p>No certificates yet.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No certificates yet.</p>}
     </section>
   </Chrome>;
 }

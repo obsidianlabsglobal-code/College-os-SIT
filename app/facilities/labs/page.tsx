@@ -123,7 +123,7 @@ export default async function Labs({ searchParams }: { searchParams: Promise<Rec
       <h2 id="allocations-title">{hod ? "Your department's requests" : "Lab allocation requests"}</h2>
       {!hod && <p className="meta">Each date is also in the <Link href={`/facilities?${query}`}>booking queue</Link>, where it can be decided on its own.</p>}
       {allocations.length ? <ul className="items">{allocations.map(row => <Allocation key={row.id} row={row} admin={!hod} view={view} context={context} />)}</ul>
-        : <p>No lab allocation requests yet.</p>}
+        : <p className="empty-state">No lab allocation requests yet.</p>}
     </section>
   </Chrome>;
 }

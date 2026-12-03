@@ -54,7 +54,7 @@ export async function StudentResearchTeams({actor,selected}: {actor:Scope;select
         <h4>{invitation.title}</h4><p className="meta">Invited by {invitation.lead}</p>
         <div className="row"><TeamAction actor={actor} project={invitation.project} operation="accept" label="Accept invitation" />
           <TeamAction actor={actor} project={invitation.project} operation="decline" label="Decline invitation" /></div>
-      </li>)}</ul> : <p>No pending team invitations.</p>}
+      </li>)}</ul> : <p className="empty-state">No pending team invitations.</p>}
     </div>}
     {teams.length ? <ul className="items">{teams.slice(0,12).map(team=><li key={team.project_id}>
       <h3>{team.title}</h3><TeamDetails team={team}/>

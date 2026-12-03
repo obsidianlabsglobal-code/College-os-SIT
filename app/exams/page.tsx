@@ -32,7 +32,7 @@ export default async function Exams({ searchParams }: { searchParams: Promise<Re
     {(current.role === "admin" || current.role === "principal") && <section className="panel" aria-labelledby="issues-title">
       <h2 id="issues-title">Unresolved operational issues</h2>
       {issues.length ? <ul className="items">{issues.map(({ exam, issue }) => <li key={exam.id + issue}><strong>{exam.course} · {exam.title}</strong> · {when.format(exam.start)} — {issue}</li>)}</ul>
-        : <p>No unresolved issues on upcoming published sittings.</p>}
+        : <p className="empty-state">No unresolved issues on upcoming published sittings.</p>}
     </section>}
     {options && <section className="panel stack" aria-labelledby="draft-title">
       <h2 id="draft-title">Draft a sitting</h2>
@@ -78,7 +78,7 @@ export default async function Exams({ searchParams }: { searchParams: Promise<Re
         {options && e.state !== "cancelled" && <details><summary>Cancel this sitting</summary>
           <ActionForm action={planningAction} context={current} operation="exam-cancel" label="Cancel sitting" secondary>
             <input type="hidden" name="exam" value={e.id} /><label>Reason<input name="reason" required maxLength={500} /></label></ActionForm></details>}
-      </article></li>)}</ul> : <p>No examination sittings.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No examination sittings.</p>}
     </section>
     <CieSection current={current} courses={cie} timezone={timezone}
       sittings={rows.filter(e => e.kind === "internal" && e.state === "published").map(e => ({ id: e.id, offering_id: e.offering_id, title: `${e.title} · ${when.format(e.start)}` }))} />

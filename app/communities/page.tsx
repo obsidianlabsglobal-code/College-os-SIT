@@ -35,7 +35,7 @@ export default async function Communities({ searchParams }: { searchParams: Prom
             {" "}· {group.turnaround.median_seconds === null ? "no first reviews yet" : `median first review ${duration(group.turnaround.median_seconds).toLowerCase()}`}
             {" "}· {group.turnaround.waiting} waiting
             {group.turnaround.waiting > 0 && ` (longest ${duration(group.turnaround.oldest_wait_seconds).toLowerCase()})`}</span>
-        </li>)}</ul> : <p>No faculty groups yet.</p>}
+        </li>)}</ul> : <p className="empty-state">No faculty groups yet.</p>}
       </section>
     </Chrome>;
   }

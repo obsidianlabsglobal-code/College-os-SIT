@@ -58,13 +58,13 @@ export default async function DelegatedApprovals({ searchParams }: { searchParam
           : <p className="meta">No decisions made under this rule.</p>}
         {r.active && <ActionForm action={approvalRuleAction} context={current} operation="rule-revoke" label="Revoke rule" secondary>
           <input type="hidden" name="rule" value={r.id} /></ActionForm>}
-      </article></li>)}</ul> : <p>No rules lent yet.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No rules lent yet.</p>}
     </section>}
 
     {(received.length > 0 || current.role === "faculty") && <section className="panel stack" aria-labelledby="received-title">
       <h2 id="received-title">Decisions lent to you</h2>
       {received.length ? <ul className="items">{received.map(r => <li key={r.id}>{approvalKindLabel[r.kind]}{r.department ? ` · ${r.department}` : ""} · from {r.granted_by} · {status(r)}
-        {r.decisions.length > 0 && ` · ${r.decisions.length} ${r.decisions.length === 1 ? "decision" : "decisions"} made`}</li>)}</ul> : <p>No one has lent you decisions.</p>}
+        {r.decisions.length > 0 && ` · ${r.decisions.length} ${r.decisions.length === 1 ? "decision" : "decisions"} made`}</li>)}</ul> : <p className="empty-state">No one has lent you decisions.</p>}
     </section>}
 
     {queue.length > 0 && <section className="panel stack" aria-labelledby="queue-title">
@@ -109,7 +109,7 @@ export default async function DelegatedApprovals({ searchParams }: { searchParam
           <label>Decision<select name="decision" required defaultValue=""><option value="" disabled>Choose</option><option value="approve">Approve</option><option value="reject">Reject</option></select></label>
           <label>Reason<input name="reason" required maxLength={300} /></label>
         </ActionForm>
-      </article></li>)}</ul> : <p>No name corrections are waiting.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No name corrections are waiting.</p>}
     </section>}
   </Chrome>;
 }

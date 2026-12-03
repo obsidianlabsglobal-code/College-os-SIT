@@ -82,7 +82,7 @@ export default async function CredentialVerification({ searchParams }: { searchP
           <tbody>{recent.map(r => <tr key={r.id}><td>{r.holder}</td><td>{r.issuer}</td><td>{outcomeLabel[r.outcome]}</td><td>{r.failed}</td>
             <td>{when.format(r.checked_at)} by {r.checked_by}</td><td>{r.note}</td></tr>)}</tbody>
         </table></div>
-      </> : <p>No checks recorded yet.</p>}
+      </> : <p className="empty-state">No checks recorded yet.</p>}
       <p><Link href={`/certificates?${query}`}>Back to certificates</Link></p>
     </section>
   </Chrome>;

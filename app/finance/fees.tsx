@@ -32,11 +32,11 @@ export async function StudentFees({ actor }: { actor: Scope }) {
   return <section className="panel stack" aria-labelledby="my-fees-title">
     <h2 id="my-fees-title">Your fees</h2>
     <p className="meta">Fees the principal approved for you, and the payments the office matched to them from the fee system. Only you, the finance office and the principal see this.</p>
-    {rows.length ? <FeeTable rows={rows} label="Your fees" showStudent={false} /> : <p>No approved fees yet.</p>}
+    {rows.length ? <FeeTable rows={rows} label="Your fees" showStudent={false} /> : <p className="empty-state">No approved fees yet.</p>}
     <h3>Payments matched to your fees</h3>
     {payments.length ? <ul className="items" aria-label="Your matched payments">{payments.map(p => <li key={`${p.transaction_ref}:${p.fee}`}>
       <span>{feeRupees(p.amount_paise)} for {p.fee}</span> <span className="meta">· paid {p.paid_on} · reference {p.transaction_ref}</span></li>)}</ul>
-      : <p>No payments matched yet. If you paid recently, the office matches it after the next fee-system file.</p>}
+      : <p className="empty-state">No payments matched yet. If you paid recently, the office matches it after the next fee-system file.</p>}
   </section>;
 }
 
@@ -56,7 +56,7 @@ export async function PrincipalFees({ actor }: { actor: Scope }) {
         <label>Decision<select name="decision" defaultValue="approve"><option value="approve">Approve</option><option value="decline">Decline</option></select></label>
         <label>Reason<input name="reason" required minLength={8} maxLength={500} /></label>
       </ActionForm>
-    </article></li>)}</ul> : <p>No fees are waiting for you.</p>}
+    </article></li>)}</ul> : <p className="empty-state">No fees are waiting for you.</p>}
     <dl className="row">
       <div><dt>Approved fees</dt><dd>{feeRupees(total(approved, "amount_paise"))}</dd></div>
       <div><dt>Reconciled</dt><dd>{feeRupees(total(approved, "reconciled_paise"))}</dd></div>
@@ -102,7 +102,7 @@ export async function OfficeFees({ actor }: { actor: Scope }) {
       </ActionForm>
     </details>
     <h3>Fees</h3>
-    {records.length ? <FeeTable rows={records} label="Fees recorded by the office" showStudent /> : <p>No fees recorded yet.</p>}
+    {records.length ? <FeeTable rows={records} label="Fees recorded by the office" showStudent /> : <p className="empty-state">No fees recorded yet.</p>}
     <h3>Imports</h3>
     {batches.length ? <ul className="items">{batches.map(b => {
       const open = b.lines.filter(l => l.result !== "matched" && !l.resolution);
@@ -117,6 +117,6 @@ export async function OfficeFees({ actor }: { actor: Scope }) {
           {l.result !== "matched" && !l.resolution && <details><summary>Resolve line {l.line}</summary><ResolveLine actor={actor} importId={b.id} line={l} records={records} /></details>}
         </div></li>)}</ul>
       </article></li>;
-    })}</ul> : <p>No fee-system files imported yet.</p>}
+    })}</ul> : <p className="empty-state">No fee-system files imported yet.</p>}
   </section>;
 }

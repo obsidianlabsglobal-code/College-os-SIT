@@ -47,7 +47,7 @@ export default async function AuditLog({ searchParams }: { searchParams: Promise
           <td>{row.actor}{row.actor_role && <span className="meta"> · {row.actor_role}</span>}</td>
           <td data-record={row.entity_id}>{row.ref ?? "Record"}{row.revision !== null && <span className="meta"> · revision {row.revision}</span>}</td>
         </tr>)}</tbody>
-      </table></div> : <p>No events match these filters.</p>}
+      </table></div> : <p className="empty-state">No events match these filters.</p>}
       <nav className="row" aria-label="Audit pages">
         {result.page > 1 && <Link href={pageLink(result.page - 1)}>Newer events</Link>}
         {result.more && <Link href={pageLink(result.page + 1)}>Older events</Link>}

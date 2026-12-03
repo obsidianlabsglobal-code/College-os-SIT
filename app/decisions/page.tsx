@@ -69,7 +69,7 @@ export default async function Decisions({ searchParams }: { searchParams: Promis
         <thead><tr><th scope="col">Course · section</th><th scope="col">Students with records</th><th scope="col">Below approved</th><th scope="col">Below proposed ({proposed}%)</th></tr></thead>
         <tbody>{rows.map(r => <tr key={`${r.course}|${r.section}`}><th scope="row">{r.course} · {r.section}</th><td>{r.measured}</td>
           <td>{r.below_current ?? "—"}</td><td>{r.below_proposed}</td></tr>)}</tbody>
-      </table></div></> : <p>No attendance has been recorded yet.</p>}
+      </table></div></> : <p className="empty-state">No attendance has been recorded yet.</p>}
     </section>
     <section className="panel stack" aria-labelledby="support-title">
       <h2 id="support-title">Extra support cut-off scenario</h2>
@@ -86,7 +86,7 @@ export default async function Decisions({ searchParams }: { searchParams: Promis
         <thead><tr><th scope="col">Course · section</th><th scope="col">Students with results</th><th scope="col">Below {ATTAIN_PERCENT}%</th><th scope="col">Below proposed ({cutoff}%)</th></tr></thead>
         <tbody>{support.map(r => <tr key={`${r.course}|${r.section}`}><th scope="row">{r.course} · {r.section}</th><td>{r.assessed}</td>
           <td>{r.below_line}</td><td>{r.below_proposed}</td></tr>)}</tbody>
-      </table></div></> : <p>No results have been published yet.</p>}
+      </table></div></> : <p className="empty-state">No results have been published yet.</p>}
     </section>
     <section className="panel stack" aria-labelledby="timetable-title">
       <h2 id="timetable-title">Room or time change scenario</h2>
@@ -140,7 +140,7 @@ export default async function Decisions({ searchParams }: { searchParams: Promis
         <label>Expected collection by<input name="fee_on" type="date" defaultValue={feeMove.on} aria-describedby="fee-on-hint" /></label>
         <p className="meta" id="fee-on-hint">Leave empty for 30 days from today.</p>
         <div><button className="button secondary">Compare</button></div>
-      </form> : <p>No fee has been approved for a current student yet.</p>}
+      </form> : <p className="empty-state">No fee has been approved for a current student yet.</p>}
       {feeError && <p className="error" role="alert">{feeError}</p>}
       {fee && <div className="stack" role="region" aria-label="Fee scenario results">
         <dl className="metrics">
@@ -168,7 +168,7 @@ export default async function Decisions({ searchParams }: { searchParams: Promis
             <thead><tr><th scope="col">Due date</th><th scope="col">Now</th><th scope="col">Proposed</th></tr></thead>
             <tbody>{feeDates.map(d => <tr key={d}><th scope="row">{day(d)}</th><td>{feeRupees(dueOn(fee.current, d))}</td><td>{feeRupees(dueOn(fee.proposed, d))}</td></tr>)}</tbody>
           </table></div>
-        </> : <p>No balance falls due from today onwards.</p>}
+        </> : <p className="empty-state">No balance falls due from today onwards.</p>}
       </div>}
     </section>
   </Chrome>;

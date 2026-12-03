@@ -122,13 +122,13 @@ export default async function ResearchProject({ params, searchParams }: { params
       <h2 id="milestones-title">Milestones and outputs</h2>
       <p className="meta">Team members send outputs for each milestone; the supervisor accepts them or asks for changes.</p>
       {space.milestones.length ? <ul className="items">{space.milestones.map(m => <Outputs key={m.id} actor={current} space={space} milestone={m} when={when} />)}</ul>
-        : <p>No milestones yet. The supervisor adds them on Development and research.</p>}
+        : <p className="empty-state">No milestones yet. The supervisor adds them on Development and research.</p>}
     </section>
     <section className="panel stack" aria-labelledby="experiments-title">
       <h2 id="experiments-title">Experiment records</h2>
       <p className="meta">Every edit is saved as a new revision; earlier revisions stay. A locked record can no longer be edited.</p>
       {space.experiments.length ? <ul className="items">{space.experiments.map(e => <ExperimentRecord key={e.id} actor={current} space={space} experiment={e} when={when} />)}</ul>
-        : <p>No experiment records yet.</p>}
+        : <p className="empty-state">No experiment records yet.</p>}
       {writer && <details><summary>Start an experiment record</summary>
         <ActionForm action={researchRecordAction} context={current} operation="experiment-start" label="Save first revision">
           <input type="hidden" name="project" value={space.id} />
@@ -144,7 +144,7 @@ export default async function ResearchProject({ params, searchParams }: { params
       <p className="meta">{space.relation === "supervisor" ? "Students send their own contributions with consent. Verified ones appear in their portfolio until they withdraw consent."
         : "Send your own part of the work. The supervisor verifies it before it appears in your portfolio, and you can withdraw consent at any time."}</p>
       {space.contributions.length ? <ul className="items">{space.contributions.map(c => <ContributionItem key={c.id} actor={current} space={space} item={c} when={when} />)}</ul>
-        : <p>No contributions yet.</p>}
+        : <p className="empty-state">No contributions yet.</p>}
       {space.relation === "member" && space.state === "approved" && <details><summary>Send a contribution</summary>
         <ActionForm action={researchRecordAction} context={current} operation="contribution-submit" label="Send for verification">
           <input type="hidden" name="project" value={space.id} />

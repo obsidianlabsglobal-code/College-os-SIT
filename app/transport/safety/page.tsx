@@ -26,7 +26,7 @@ export default async function TransportSafety({searchParams}:{searchParams:Promi
       {current?<><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{current.procedure}</p>
         {current.channel==="in_app" && s.role!=="principal"
           ?<Link className="button secondary" href={`/cases?kind=transport_incident&${workspaceQuery(s)}`}>{channel[current.channel]}</Link>
-          :<p><strong>{channel[current.channel]}</strong></p>}</>:<p>No approved emergency instructions have been published here.</p>}
+          :<p><strong>{channel[current.channel]}</strong></p>}</>:<p className="empty-state">No approved emergency instructions have been published here.</p>}
       {(s.role==="transport"||s.role==="principal")&&pending&&<article className="panel stack" aria-label="Guidance pending approval">
         <h3>Waiting for the principal</h3><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{pending.procedure}</p><p>{channel[pending.channel]}</p>
         {s.role==="principal"&&<><ActionForm action={transportSafetyAction} context={s} operation="approve-guidance" label="Publish approved guidance"
@@ -54,7 +54,7 @@ export default async function TransportSafety({searchParams}:{searchParams:Promi
           <label>Trip conductor<select name="conductor" defaultValue={t.conductor??""}><option value="">No conductor</option>
             {crew.conductors.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
         </ActionForm>
-      </article></li>)}</ul>:<p>No dated trips are waiting to start.</p>}
+      </article></li>)}</ul>:<p className="empty-state">No dated trips are waiting to start.</p>}
       {recent.length>0&&<details><summary>Crews for started or closed trips</summary><ul className="items">
         {recent.map(t=><li key={t.id}><strong>{t.route} · {t.vehicle}</strong> · {t.day} at {t.depart} IST
           <p>{t.driver_name?"Driver: "+t.driver_name:"No driver recorded"} · {t.conductor_name?"Conductor: "+t.conductor_name:"No conductor recorded"}</p></li>)}

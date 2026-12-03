@@ -79,7 +79,7 @@ export default async function ConceptMapPage({ searchParams }: { searchParams: P
             </div>
           </details>
         </article></li>;
-      })}</ul> : <p>No concepts yet. Add the first idea you are working on.</p>}
+      })}</ul> : <p className="empty-state">No concepts yet. Add the first idea you are working on.</p>}
     </section>
 
     {picture.nodes.length > 1 && <section className="panel stack" aria-labelledby="picture-title">

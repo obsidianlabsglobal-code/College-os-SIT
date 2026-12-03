@@ -9,6 +9,7 @@ import { RecordHistory } from "../record-history";
 import { recordHistories } from "../../lib/record-history";
 import { connected } from "../actions/connected";
 import { selectedItem } from "../../lib/queue-detail";
+import { StepFlow } from "../experience/step-flow";
 
 const statuses: Record<string,string> = { submitted: "Submitted", in_progress: "In progress", resolved: "Resolved", declined: "Declined" };
 
@@ -32,7 +33,10 @@ export default async function Requests({ searchParams }: { searchParams: Promise
   const selected = selection.item === undefined ? undefined : selectedItem(records, selection.item);
   const requestArticle = (record: (typeof records)[number], open = false) => <article key={record.id} className="stack" aria-label={`${categoryLabel[record.category]}, reference ${record.id}`}>
           <div><h3>{open ? <Link className="queue-open" href={`${base}&item=${record.id}`}>{categoryLabel[record.category]}{current.role === "admin" ? ` · ${record.student}` : ""}</Link> : <>{categoryLabel[record.category]}{current.role === "admin" ? ` · ${record.student}` : ""}</>}</h3><p className="meta">Reference {record.id}</p>
-            <span className="tag">{statuses[record.status]}</span> <span className={record.my_desk ? "tag tag-attention" : "tag"}>{deskLabel[record.desk]}{record.my_desk ? " · your desk" : ""}</span></div>
+            <span className="tag">{statuses[record.status]}</span> <span className={record.my_desk ? "tag tag-attention" : "tag"}>{deskLabel[record.desk]}{record.my_desk ? " · your desk" : ""}</span>
+            <StepFlow steps={["Submitted", "In progress", record.status === "declined" ? "Declined" : "Resolved"]}
+              current={record.status === "submitted" ? 0 : record.status === "in_progress" ? 1 : 2}
+              outcome={record.status === "resolved" || record.status === "declined" ? record.status : undefined} /></div>
           <p className="prose-text">{record.description}</p>
           {record.by_guardian && <p className="meta">Raised by a guardian on the student&apos;s behalf</p>}
           {current.role === "admin" && <p className="meta">{record.assignee ? `Assigned to ${record.assignee}` : "Unassigned"}</p>}

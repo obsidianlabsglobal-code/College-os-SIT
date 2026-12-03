@@ -577,3 +577,130 @@ dialog::backdrop { -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px
 /* New-version bar (app/experience/update-watcher.tsx): small, top of the screen, clear of the bottom tab bar. */
 .update-bar { position: fixed; z-index: 60; left: 50%; top: max(var(--space-3), env(safe-area-inset-top)); transform: translateX(-50%); width: min(calc(100% - 2rem), 26rem); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: .5rem .5rem .5rem var(--space-4, 1rem); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-elevated); color: var(--ink); box-shadow: var(--elevation-overlay); font-size: .9rem; }
 .update-bar .button { min-height: 40px; padding-inline: var(--space-4, 1rem); }
+
+/* ---- Living Geometry, full pass (3 Dec): type scale, exact dimensions, art system, tags, data graphics and motion from the two reference documents. Styling only. ---- */
+/* Type hierarchy (reference p4): title 26/34, section 20/28, key label 16/24, body 15/23, metadata 13/20, kicker 11/16. */
+body { font-size: var(--text-body); line-height: 1.5334; }
+h1 { font-size: var(--text-title); line-height: 2.125rem; font-weight: 650; }
+h2 { font-size: 1.125rem; line-height: 1.625rem; font-weight: 600; }
+h3 { font-size: var(--text-label); line-height: 1.5rem; font-weight: 600; }
+@media (min-width: 48rem) { h2 { font-size: var(--text-section); line-height: 1.75rem; } }
+.meta { font-size: var(--text-meta); line-height: 1.25rem; }
+.app-kicker { font-size: var(--text-kicker); line-height: 1rem; font-weight: 650; letter-spacing: .09em; text-transform: uppercase; }
+:lang(kn) { font-size: 1.0625rem; line-height: 1.75rem; }
+:is(h1, h2, h3):lang(kn) { font-size: revert-layer; line-height: 1.5; letter-spacing: 0; }
+
+/* Layout (reference p4): canvas inset 16 / 24 / 32, header 64 on laptop and 56 on phone, 16-24 card padding. */
+.app-main { padding-inline: 1rem; }
+@media (min-width: 40rem) { .app-main { padding-inline: 1.5rem; } }
+@media (min-width: 64rem) { .app-main { padding-inline: 2rem; } }
+.panel { padding: clamp(1rem, 2.4vw, 1.5rem); border-radius: var(--radius-panel); }
+@media (max-width: 54.99rem) { .app-top { min-height: 3.5rem; } }
+@media (min-width: 55rem) {
+  .app-top { min-height: var(--header-height); background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .app-sidebar { height: calc(100dvh - var(--header-height)); }
+}
+
+/* Controls (reference p6): buttons 44, fields 48, labels above, 2 px outline with a 3 px halo. */
+:root { --control-height: 48px; }
+.button { min-height: 44px; }
+input:not([type=hidden],[type=checkbox],[type=radio]), textarea, select { border-color: var(--control-border); background-color: var(--surface-elevated); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; box-shadow: 0 0 0 7px var(--halo); }
+.button.secondary { border-color: var(--control-border); }
+.button.secondary:disabled, .button:disabled { background: transparent; border: 1px solid var(--border-strong); color: var(--faint); }
+input[type=checkbox], input[type=radio] { accent-color: var(--accent); width: 1.25rem; height: 1.25rem; }
+.global-search input { min-height: 44px; background-color: var(--surface-elevated); border: 1px solid var(--border-strong); }
+.global-search input:hover { border-color: var(--control-border); }
+
+/* Tags (reference p7): status always carries a mark as well as colour. */
+.tag { gap: .3125rem; font-weight: 600; }
+.tag-attention::before, .tag[data-tone="attention"]::before, .tag[data-tone="complete"]::before, .tag[data-tone="neutral"]::before { content: ""; flex: none; width: .75rem; height: .75rem; background: currentColor; -webkit-mask: var(--tag-mark) center / contain no-repeat; mask: var(--tag-mark) center / contain no-repeat; }
+.tag-attention, .tag[data-tone="attention"] { --tag-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E"); }
+.tag[data-tone="complete"] { --tag-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E"); background: var(--sage); color: var(--success); }
+.tag[data-tone="neutral"] { --tag-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M6 12h12'/%3E%3C/svg%3E"); background: var(--sunken); color: var(--muted); }
+
+/* Tables and records (reference p7): plain header row, hairline rows, 44-52 px rows, tabular figures. */
+thead th { background: none; font-weight: 600; font-size: .8125rem; color: var(--muted); }
+tbody td, tbody th { height: 2.75rem; font-variant-numeric: tabular-nums; }
+.table-scroll { background: var(--surface); }
+
+/* Signature art (reference p5 and the graphics guide's usage map). A surface names one family with data-art; the drawing sits behind its trailing edge and never under running text. */
+[data-art] { position: relative; isolation: isolate; overflow: hidden; }
+[data-art]::after { content: ""; position: absolute; z-index: -1; inset-block: 0; inset-inline-end: 0; width: min(30rem, 72%); pointer-events: none; background: var(--art) right center / cover no-repeat; opacity: var(--art-opacity, .5);
+  -webkit-mask-image: linear-gradient(to left, #000 25%, transparent); mask-image: linear-gradient(to left, #000 25%, transparent); }
+[data-art="orbital"] { --art: url("/art/orbital.svg"); }
+[data-art="orbital"]::after { inset-block: -2.5rem; inset-inline-end: -3rem; width: min(24rem, 78%); background-size: contain; }
+[data-art="weave"] { --art: url("/art/weave-field.svg"); --art-opacity: .42; }
+[data-art="lattice"] { --art: url("/art/lattice-field.svg"); --art-opacity: .3; }
+[data-art="lattice"]::after { background-size: 45rem auto; -webkit-mask-image: linear-gradient(to left, #000, transparent 85%); mask-image: linear-gradient(to left, #000, transparent 85%); }
+/* Topographic lines mark the corner of a page that has no art of its own, and the head of a sheet. */
+.app-main:not(:has([data-art]))::before { content: ""; position: absolute; z-index: -1; inset-block-start: 0; inset-inline-end: 0; width: min(22rem, 60vw); height: 14rem; pointer-events: none; background: url("/art/topo.svg") right top / 26rem auto no-repeat; opacity: .28;
+  -webkit-mask-image: radial-gradient(ellipse at top right, #000 20%, transparent 70%); mask-image: radial-gradient(ellipse at top right, #000 20%, transparent 70%); }
+.app-main { position: relative; isolation: isolate; }
+.workspace-sheet, .context-sheet { background-image: url("/art/topo.svg"); background-repeat: no-repeat; background-position: right -6rem top -9rem; background-size: 22rem auto; background-blend-mode: normal; }
+@media (forced-colors: active) { [data-art]::after, .app-main::before { display: none; } .workspace-sheet, .context-sheet { background-image: none; } }
+
+/* Empty states (reference p7): a dashed frame, a small orbital drawing, a title and one line. Neutral, never a measured zero. */
+.empty-state { display: grid; justify-items: center; gap: .25rem; margin: var(--space-3) 0 0; padding: 1.5rem 1rem; border: 1px dashed var(--border-strong); border-radius: var(--radius-panel); color: var(--muted); text-align: center; font-size: var(--text-meta); line-height: 1.25rem; }
+.empty-state::before { content: ""; width: 2.75rem; height: 2.75rem; margin-bottom: .25rem; background: url("/art/orbit-mini.svg") center / contain no-repeat; opacity: .8; }
+.empty-state strong { color: var(--ink); font-size: var(--text-label); line-height: 1.5rem; font-weight: 600; }
+.state-screen { position: relative; isolation: isolate; }
+.state-screen::before { content: ""; position: absolute; z-index: -1; inset-block-start: 1rem; inset-inline: 0; margin-inline: auto; width: min(26rem, 90vw); aspect-ratio: 1; background: url("/art/orbital.svg") center / contain no-repeat; opacity: .35; pointer-events: none;
+  -webkit-mask-image: radial-gradient(circle, transparent 22%, #000 60%, transparent 72%); mask-image: radial-gradient(circle, transparent 22%, #000 60%, transparent 72%); }
+
+/* Sign-in (reference p12): the interlocking mark and a small orbital drawing in the free space beside the form. */
+.shell:has(> .login), .shell:has(> main.login) { position: relative; isolation: isolate; overflow-x: clip; }
+.shell:has(> .login)::before { content: ""; position: absolute; z-index: -1; inset-block-start: 3rem; inset-inline-end: -8rem; width: min(34rem, 110vw); aspect-ratio: 1; background: url("/art/orbital.svg") center / contain no-repeat; opacity: .5; pointer-events: none;
+  -webkit-mask-image: linear-gradient(to left, #000 35%, transparent 85%); mask-image: linear-gradient(to left, #000 35%, transparent 85%); }
+.shell > .top .brand-mark { color: var(--accent); }
+.login .hero h1 { font-size: var(--text-display); line-height: 2.5rem; letter-spacing: -.035em; }
+.login .panel { background: color-mix(in srgb, var(--surface) 94%, transparent); }
+@media (max-width: 40rem) { .shell:has(> .login)::before { inset-block-start: -4rem; inset-inline-end: -10rem; opacity: .32; } }
+
+/* Request journey (graphics guide, flow diagram): the record's existing status drawn as steps. */
+.step-flow { display: flex; align-items: center; gap: .375rem; margin: .5rem 0 0; padding: 0; list-style: none; font-size: .75rem; line-height: 1rem; font-weight: 550; color: var(--muted); }
+.step-flow li { display: inline-flex; align-items: center; gap: .375rem; min-width: 0; }
+.step-flow li > span { display: inline-flex; align-items: center; min-height: 1.75rem; padding: 0 .625rem; border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: var(--surface-elevated); white-space: nowrap; }
+.step-flow li + li::before { content: ""; flex: none; width: 1.125rem; height: .75rem; background: var(--faint); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 12' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 6h15M12 2l4 4-4 4'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 12' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 6h15M12 2l4 4-4 4'/%3E%3C/svg%3E") center / contain no-repeat; }
+.step-flow li > span::after { content: attr(data-label); }
+.step-flow li[data-step="done"] > span { background: var(--lilac); border-color: transparent; color: var(--accent-text); }
+.step-flow li[data-step="current"] > span { background: var(--accent); border-color: transparent; color: var(--on-accent); font-weight: 600; }
+.step-flow li[data-step="current"][data-outcome="resolved"] > span { background: var(--sage); color: var(--success); }
+.step-flow li[data-step="current"][data-outcome="declined"] > span { background: var(--rose); color: var(--danger); }
+@media (max-width: 24rem) { .step-flow { flex-wrap: wrap; } }
+
+/* Sparkline (graphics guide, micro chart in cards): a 2 px line over a real series, with its last point marked. */
+.sparkline { display: block; width: 100%; height: 2rem; overflow: visible; }
+.sparkline path { fill: none; stroke: var(--chart-1); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.sparkline circle { fill: var(--surface); stroke: var(--chart-1); stroke-width: 2; vector-effect: non-scaling-stroke; }
+
+/* Motion (reference p9-10 and the graphics guide's duration table). Travel, shimmer and drawing only run when motion is welcome. */
+@media (prefers-reduced-motion: no-preference) {
+  .button, .segmented button, .status-tabs a, .more-trigger, a.stat-tile { transition: background-color var(--motion-hover) var(--motion-easing), border-color var(--motion-hover) var(--motion-easing), color var(--motion-hover) var(--motion-easing), box-shadow var(--motion-hover) var(--motion-easing), transform var(--motion-press) var(--motion-easing); }
+  .button:active:not(:disabled), a.stat-tile:active { transform: scale(.98); }
+  input[type=checkbox], input[type=radio], .segmented button[aria-pressed] { transition: background-color var(--motion-toggle) var(--motion-easing), box-shadow var(--motion-toggle) var(--motion-easing), color var(--motion-toggle) var(--motion-easing); }
+  .workspace-sheet[open] { animation: sheet-arrive var(--motion-drawer) var(--motion-sheet-easing); }
+  .context-sheet[open] { animation: context-enter var(--motion-drawer) var(--motion-sheet-easing); }
+  .review-dialog[open], dialog.palette[open] { animation: lg-dialog var(--motion-reveal) var(--motion-easing); }
+  details[open] > summary ~ * { animation: lg-reveal var(--motion-swap) var(--motion-easing); }
+  .skeleton { animation-duration: var(--motion-skeleton); }
+  .success, [role="status"].success { animation: confirmed var(--motion-chart) var(--motion-easing); }
+  .step-flow li[data-step="current"] > span { animation: lg-pulse var(--motion-pulse) var(--motion-easing) 1; }
+  .sparkline path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: lg-draw var(--motion-chart) var(--motion-easing) forwards; }
+  .sparkline circle { animation: lg-fade var(--motion-reveal) var(--motion-easing) var(--motion-chart) both; }
+  [data-art]::after { animation: lg-fade 600ms var(--motion-easing) both; }
+}
+@keyframes lg-reveal { from { opacity: 0; transform: translateY(8px); } }
+@keyframes lg-draw { to { stroke-dashoffset: 0; } }
+@keyframes lg-spin { to { transform: rotate(1turn); } }
+
+/* Pending and success (reference p9-10): the button keeps its width and text and gains a spinner; a saved message gains a drawn tick. */
+form[aria-busy="true"] .button:disabled { display: inline-flex; align-items: center; gap: .5rem; background: var(--accent); color: var(--on-accent); border-color: transparent; opacity: .82; }
+form[aria-busy="true"] .button.secondary:disabled { background: var(--surface-elevated); color: var(--ink); border-color: var(--control-border); }
+form[aria-busy="true"] .button:disabled::before { content: ""; flex: none; width: 1rem; height: 1rem; border: 2px solid color-mix(in srgb, currentColor 30%, transparent); border-top-color: currentColor; border-radius: 50%; }
+p.success { display: flex; align-items: center; gap: .5rem; }
+p.success::before { content: ""; flex: none; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--sage) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2314744C' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4L18 8'/%3E%3C/svg%3E") center / .875rem no-repeat; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--success) 45%, transparent); }
+@media (prefers-reduced-motion: no-preference) {
+  form[aria-busy="true"] .button:disabled::before { animation: lg-spin 900ms linear infinite; }
+  p.success::before { animation: lg-dialog var(--motion-chart) var(--motion-easing); }
+}

@@ -75,7 +75,7 @@ export default async function Improvement({ searchParams }: { searchParams: Prom
           <label>Update<textarea name="note" required maxLength={1000} /></label>
           <label>Close<select name="close" defaultValue=""><option value="">Keep open</option><option value="done">Mark done</option><option value="dropped">Drop</option></select></label>
         </ActionForm>}
-      </article></li>)}</ul> : <p>No improvement actions.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No improvement actions.</p>}
     </section>
   </Chrome>;
 }

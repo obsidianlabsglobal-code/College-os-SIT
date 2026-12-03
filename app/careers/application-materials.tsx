@@ -21,7 +21,7 @@ export function ApplicationMaterials({actor,listing,items,editable}: {
           <input type="hidden" name="listing" value={listing} /><input type="hidden" name="material" value={item.id} />
         </ActionForm>}
       </div>}
-    </li>)}</ul> : <p>Nothing on your checklist yet.</p>}
+    </li>)}</ul> : <p className="empty-state">Nothing on your checklist yet.</p>}
     {editable && <ActionForm action={careersAction} context={actor} operation="material-add" label="Add checklist item" secondary>
       <input type="hidden" name="listing" value={listing} />
       <label>Material to prepare<input name="materialLabel" required maxLength={160} /></label>

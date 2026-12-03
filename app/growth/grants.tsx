@@ -86,7 +86,7 @@ export async function GrantApplications({ actor, departments }: { actor: Scope; 
       <span className="row"><span className={c.open ? "tag" : "tag tag-attention"}>{c.open ? "Open" : "Closed"}</span>
         {actor.role === "admin" && <ActionForm action={grantAction} context={actor} operation="call-withdraw" label={`Withdraw ${c.title}`} secondary>
           <input type="hidden" name="call" value={c.id} /></ActionForm>}</span>
-    </li>)}</ul> : <p>No funding calls recorded.</p>}
+    </li>)}</ul> : <p className="empty-state">No funding calls recorded.</p>}
     {actor.role === "admin" && <details><summary>Record a funding call</summary>
       <ActionForm action={grantAction} context={actor} operation="call-create" label="Record call">
         <label>Funder<input name="funder" required maxLength={140} /></label>
@@ -102,6 +102,6 @@ export async function GrantApplications({ actor, departments }: { actor: Scope; 
         <label>Summary<textarea name="summary" required maxLength={3000} /></label>
       </ActionForm></details>}
     <h3>{actor.role === "faculty" ? "My applications" : actor.role === "admin" ? "Waiting for or with a funder’s decision" : "Applications"}</h3>
-    {applications.length ? <ul className="items">{applications.map(a => <Application key={a.id} actor={actor} item={a} />)}</ul> : <p>No grant applications to show.</p>}
+    {applications.length ? <ul className="items">{applications.map(a => <Application key={a.id} actor={actor} item={a} />)}</ul> : <p className="empty-state">No grant applications to show.</p>}
   </section>;
 }

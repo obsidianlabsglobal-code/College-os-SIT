@@ -79,7 +79,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       <h2 id="service-title">Verified volunteering</h2>
       <p className="meta">{own ? "Hours a coordinator verified. Readers follow the visibility above." : "Service hours a coordinator verified."} Total: {service.hours} {service.hours === 1 ? "hour" : "hours"}.</p>
       {service.entries.length ? <ul className="items">{service.entries.map(e => <li key={e.source_id}><strong>{e.title}</strong> · {e.detail}</li>)}</ul>
-        : <p>No verified hours yet. <Link href={`/volunteering?${query}`}>Find a service activity</Link></p>}
+        : <p className="empty-state">No verified hours yet. <Link href={`/volunteering?${query}`}>Find a service activity</Link></p>}
     </section>}
   </Chrome>;
 }

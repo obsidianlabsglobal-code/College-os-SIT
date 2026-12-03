@@ -95,7 +95,7 @@ export default async function Partnerships({ searchParams }: { searchParams: Pro
               {choices.owners.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
             <label>Due<input name="due" type="date" required min={a.starts_on} max={a.ends_on} /></label>
           </ActionForm></details>}
-      </article></li>)}</ul> : <p>No agreements to show.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No agreements to show.</p>}
     </section>
   </Chrome>;
 }

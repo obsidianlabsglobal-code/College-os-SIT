@@ -35,7 +35,7 @@ export async function ResumeReviews({ actor, revision }: { actor: Scope; revisio
     <h2 id="resume-review-title">Résumé review</h2>
     <p className="meta">Share your saved draft with a current mentor. They see only the version you share, and only until you withdraw it or they reply.</p>
     {!revision ? <p>Save your résumé draft first.</p>
-      : !mentors.length ? <p>You have no current mentor. <Link href={`/mentoring?${workspaceQuery(actor)}`}>Find a mentor</Link>.</p>
+      : !mentors.length ? <p className="empty-state">You have no current mentor. <Link href={`/mentoring?${workspaceQuery(actor)}`}>Find a mentor</Link>.</p>
       : !waiting && <ActionForm action={careersAction} context={actor} operation="resume-review-request" label="Ask for review">
         <label>Mentor<select name="reviewer" required defaultValue=""><option value="" disabled>Choose a mentor</option>
           {mentors.map(m => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
@@ -65,7 +65,7 @@ export async function ResumeReviewQueue({ actor }: { actor: Scope }) {
         <input type="hidden" name="review" value={r.id} />
         <label>Your comments<textarea name="comment" rows={5} required maxLength={3000} /></label>
       </ActionForm>
-    </article></li>)}</ul> : <p>No résumés are waiting for your review.</p>}
+    </article></li>)}</ul> : <p className="empty-state">No résumés are waiting for your review.</p>}
   </section>;
 }
 
@@ -87,7 +87,7 @@ export async function SkillMapAdmin({ actor }: { actor: Scope }) {
       <span><strong>{m.skill}</strong> · {mapKindLabel[m.kind]}: {m.record ?? "record no longer available"}</span>
       <ActionForm action={careersAction} context={actor} operation="skill-map-remove" label={`Remove ${m.skill} mapping`} secondary>
         <input type="hidden" name="map" value={m.id} /></ActionForm>
-    </li>)}</ul> : <p>No skills mapped yet.</p>}
+    </li>)}</ul> : <p className="empty-state">No skills mapped yet.</p>}
   </section>;
 }
 
@@ -105,7 +105,7 @@ export async function GraduateOutcomes({ actor }: { actor: Scope }) {
       <tbody>{summary.map(s => <tr key={s.year}><th scope="row">{s.year}</th><td>{s.graduates}</td>
         {outcomeKinds.map(k => <td key={k}>{s[k]}{pct(s[k], s.graduates)}</td>)}
         <td>{s.any}{pct(s.any, s.graduates)}</td><td>{s.none}{pct(s.none, s.graduates)}</td></tr>)}</tbody></table></div>
-      : <p>No graduating years recorded yet.</p>}
+      : <p className="empty-state">No graduating years recorded yet.</p>}
     <details open><summary>How these figures are counted</summary>
       <ul>{outcomeDefinitions.map(line => <li key={line}>{line}</li>)}</ul></details>
     {records && <>

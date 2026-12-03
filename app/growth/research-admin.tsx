@@ -12,7 +12,7 @@ export async function ResearchAdministration({ actor }: { actor: Scope }) {
       : actor.role === "hod" ? "Grant applications and approved projects in your departments, with milestones that are past due."
       : "Grant applications department heads approved, invention disclosures you review (counts only), and milestones on projects disclosed to the institution."}</p>
     <h3>Grants</h3>
-    {view.grants.rows.length ? <dl className="row">{view.grants.rows.map(row => <div key={row.state}><dt>{row.label}</dt><dd>{row.count}</dd></div>)}</dl> : <p>No grant applications to show.</p>}
+    {view.grants.rows.length ? <dl className="row">{view.grants.rows.map(row => <div key={row.state}><dt>{row.label}</dt><dd>{row.count}</dd></div>)}</dl> : <p className="empty-state">No grant applications to show.</p>}
     <p className="meta">Requested in applications sent for approval: {rupees(view.grants.requested_paise)} · Awarded by funders: {rupees(view.grants.awarded_paise)}</p>
     {view.disclosures && <><h3>Invention disclosures</h3>
       <dl className="row">
@@ -29,7 +29,7 @@ export async function ResearchAdministration({ actor }: { actor: Scope }) {
         <div className="table-scroll only-laptop"><table aria-label="Project milestones"><thead><tr><th scope="col">Project</th><th scope="col">Department</th>
           <th scope="col">Lead</th><th scope="col">Done</th><th scope="col">Past due</th></tr></thead>
           <tbody>{view.projects.map(p => <tr key={p.id}><th scope="row">{p.title}</th><td>{p.department}</td><td>{p.lead}</td><td>{p.done} of {p.total}</td><td>{p.overdue}</td></tr>)}</tbody></table></div>
-      </> : <p>No approved projects to show.</p>}
+      </> : <p className="empty-state">No approved projects to show.</p>}
       {view.overdue.length > 0 && <><h4>Milestones past due</h4>
         <ul className="items" aria-label="Milestones past due">{view.overdue.map(m => <li key={`${m.project}:${m.title}:${m.due_on}`}>
           <span>{m.title} · {m.project}</span> <span className="meta">· due {m.due_on}, {m.days} {m.days === 1 ? "day" : "days"} ago</span></li>)}</ul></>}

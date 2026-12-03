@@ -30,7 +30,7 @@ export function SportSpecialization({ current, specialization, audience = null }
             <td>{t.coach ?? "Not assigned"}</td><td>{status(t)}</td></tr>)}</tbody>
         </table></div>
         <p><a className="button secondary" href={`/sports?${query}&sport=${encodeURIComponent(teams[0].sport)}#teams-title`}>Show only {teams[0].sport} teams</a></p>
-      </> : <p>No college team plays {profile.sport} yet.</p>}
+      </> : <p className="empty-state">No college team plays {profile.sport} yet.</p>}
     </>}
   </section>;
 }

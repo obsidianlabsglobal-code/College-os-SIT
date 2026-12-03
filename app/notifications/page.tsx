@@ -76,7 +76,7 @@ export default async function Notifications({ searchParams }: { searchParams: Pr
           <tbody>{entries.map(e => <tr key={e.key}><td><Link href={e.href}>{e.title}</Link></td><td>{e.channel}</td>
             <td><time dateTime={e.at.toISOString()}>{f.dateTime(e.at)}</time></td><td><span className={e.attention ? "tag tag-attention" : "tag"}>{e.status}</span></td></tr>)}</tbody>
         </table></div>
-      </> : <p>Nothing has been sent to you in this workspace yet.</p>}
+      </> : <p className="empty-state">Nothing has been sent to you in this workspace yet.</p>}
     </section>
   </Chrome>;
 }

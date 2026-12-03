@@ -41,7 +41,7 @@ export default async function Support({ searchParams }: { searchParams: Promise<
         <p className="meta">{s.contact} · {s.hours}</p>
         {current.role === "admin" && <ActionForm action={planningAction} context={current} operation="service-withdraw" label="Withdraw" secondary>
           <input type="hidden" name="id" value={s.id} /></ActionForm>}
-      </article></li>)}</ul> : <p>No services listed{chosen ? " in this category" : ""} yet.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No services listed{chosen ? " in this category" : ""} yet.</p>}
     </section>
   </Chrome>;
 }

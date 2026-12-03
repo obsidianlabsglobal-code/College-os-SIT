@@ -13,7 +13,7 @@ export function Composer({ institution, role, nonce, suggestions, modelEnabled, 
   const [state, invoke, pending] = useActionState(auraAction, {});
   const input = useRef<HTMLInputElement>(null);
   const form = useRef<HTMLFormElement>(null);
-  return <form ref={form} action={invoke} className={styles.composer} aria-describedby="aura-composer-help">
+  return <form ref={form} action={invoke} className={styles.composer} data-art="weave" aria-describedby="aura-composer-help">
     <input type="hidden" name="institution" value={institution} />
     <input type="hidden" name="role" value={role} />
     <input type="hidden" name="operation" value="ask" />

@@ -23,7 +23,7 @@ export default async function StudentApprovals({ searchParams }: { searchParams:
         <input type="hidden" name="decision" value="approved" />
         <fieldset><legend>Select students</legend>{pending.map(r => <label key={r.id}><input type="checkbox" name="request" value={r.id} />
           {r.name}{r.typed_name !== r.name && ` (typed as ${r.typed_name})`} · {r.usn} · {r.section} · semester {r.semester} · {r.email}</label>)}</fieldset>
-      </ActionForm> : <p>No requests are waiting.</p>}
+      </ActionForm> : <p className="empty-state">No requests are waiting.</p>}
       {pending.length > 0 && <details><summary>Reject selected with a reason</summary>
         <ActionForm action={decideJoinAction} context={current} label="Reject selected">
           <input type="hidden" name="decision" value="rejected" />

@@ -74,7 +74,7 @@ export default async function Questions({ searchParams }: { searchParams: Promis
             <OutcomeChoices outcomes={outcomes} chosen={q.outcomes.map(o => o.id)} />
             <ConceptChoices concepts={concepts} chosen={q.concepts.map(k => k.id)} />
           </ActionForm></details>}
-      </article></li>)}</ul> : <p>No questions yet.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No questions yet.</p>}
     </section>
     {questions.length > 0 && courses.length > 0 && <section className="panel stack" aria-labelledby="compose-title">
       <h2 id="compose-title">Build a draft assignment</h2>

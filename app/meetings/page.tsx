@@ -47,7 +47,7 @@ export default async function Meetings({ searchParams }: { searchParams: Promise
             <label>Owner<select name="owner" required defaultValue="">{[<option key="" value="" disabled>Choose</option>, ...m.participants.map(p => <option key={p.id} value={p.id}>{p.name}</option>)]}</select></label>
             <label>Action<input name="title" required maxLength={200} /></label><label>Due<input name="due" type="date" required /></label></ActionForm>
         </details>}
-      </article></li>)}</ul> : <p>No meetings yet.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No meetings yet.</p>}
     </section>
   </Chrome>;
 }

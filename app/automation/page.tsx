@@ -52,7 +52,7 @@ export default async function AutomationCentre({ searchParams }: { searchParams:
           <td>{row.post?.toFixed(1) ?? "—"} <span className="meta">({row.post_cases} cases)</span></td>
           <td>{row.reduction === null ? "Not measured" : `${row.reduction}%`}</td>
         </tr>)}</tbody>
-      </table></div> : <p>No effort evidence recorded. Institutional baselines stay unmeasured until authorized participants time representative tasks.</p>}
+      </table></div> : <p className="empty-state">No effort evidence recorded. Institutional baselines stay unmeasured until authorized participants time representative tasks.</p>}
     </section>
 
     {groups.map(([workflow, rules]) => <section key={workflow} className="panel stack" aria-labelledby={`wf-${workflow}`}>
@@ -88,7 +88,7 @@ export default async function AutomationCentre({ searchParams }: { searchParams:
         {current.role === "admin" && <ActionForm action={automation} context={current} operation="cancel-job" label="Cancel" secondary
           confirmation="Cancel this job? A running job stops before it saves anything.">
           <input type="hidden" name="id" value={job.id} /></ActionForm>}
-      </li>)}</ul> : <p>No jobs are waiting or running.</p>}
+      </li>)}</ul> : <p className="empty-state">No jobs are waiting or running.</p>}
     </section>
 
     <section className="panel stack" aria-labelledby="schedules-title">
@@ -109,7 +109,7 @@ export default async function AutomationCentre({ searchParams }: { searchParams:
           <ActionForm action={automation} context={current} operation="retry-job" label="Retry" secondary><input type="hidden" name="id" value={job.id} /></ActionForm>
           <ActionForm action={automation} context={current} operation="cancel-job" label="Cancel" secondary><input type="hidden" name="id" value={job.id} /></ActionForm>
         </div>}
-      </li>)}</ul> : <p>No failed jobs.</p>}
+      </li>)}</ul> : <p className="empty-state">No failed jobs.</p>}
     </section>
   </Chrome>;
 }

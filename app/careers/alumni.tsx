@@ -22,7 +22,7 @@ export async function StudentAlumni({ actor }: { actor: Scope }) {
           <label>Why you are interested<textarea name="note" required maxLength={600} /></label></ActionForm></details>}
       {(o.my_state === "requested" || o.my_state === "approved") && <ActionForm action={industryAction} context={actor} operation="alumni-request-withdraw"
         label="Withdraw request" secondary><input type="hidden" name="offer" value={o.id} /></ActionForm>}
-    </article></li>)}</ul> : <p>No alumni offers right now.</p>}
+    </article></li>)}</ul> : <p className="empty-state">No alumni offers right now.</p>}
   </section>;
 }
 
@@ -66,7 +66,7 @@ export async function OfficeAlumni({ actor }: { actor: Scope }) {
       {r.consent_contact && !r.withdrawn && <ActionForm action={industryAction} context={actor} operation="alumni-withdraw-consent" label="Record consent withdrawal" secondary
         confirmation="Their offers close, waiting requests are declined and their email is hidden from paired students." confirmationTitle="Record that this alum withdrew consent?"
         confirmationLabel="Record withdrawal"><input type="hidden" name="alumni" value={r.id} /></ActionForm>}
-    </article></li>)}</ul> : <p>No alumni recorded yet.</p>}
+    </article></li>)}</ul> : <p className="empty-state">No alumni recorded yet.</p>}
     <h3>Pairing requests</h3>
     {requests.length ? <ul className="items">{requests.map(q => <li key={`${q.offer_id}:${q.student_id}`}><article aria-label={`${q.student} · ${q.title}`} className="stack">
       <div className="row spread"><h4>{q.student} · {q.title}</h4><span className={q.state === "requested" ? "tag tag-attention" : "tag"}>{alumniRequestLabel[q.state]}</span></div>
@@ -76,6 +76,6 @@ export async function OfficeAlumni({ actor }: { actor: Scope }) {
         <input type="hidden" name="offer" value={q.offer_id} /><input type="hidden" name="student" value={q.student_id} />
         <label>Decision<select name="decision" defaultValue="approved"><option value="approved">Approve pairing</option><option value="declined">Decline</option></select></label>
         <label>Note to the student<input name="note" required maxLength={500} /></label></ActionForm>}
-    </article></li>)}</ul> : <p>No pairing requests yet.</p>}
+    </article></li>)}</ul> : <p className="empty-state">No pairing requests yet.</p>}
   </section>;
 }

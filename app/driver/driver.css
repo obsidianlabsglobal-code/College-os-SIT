@@ -77,3 +77,17 @@
 /* ID-017: the bus-phone tour card inside the driver console keeps a normal checkbox and large buttons. */
 :root .driver-console .guide-tour input[type=checkbox] { flex: none; width: 28px; height: 28px; min-height: 28px; }
 :root .driver-console .guide-tour .button { min-height: 56px; }
+
+/* Living Geometry, full pass: the driver console stays distraction-free. 64 px controls, Kannada at 17/28, checks drawn with a single stroke; no decorative art or motion. */
+:root .driver-console { background-image: none; }
+:root .driver-console::before, :root .driver-console section::after { content: none; }
+:root .driver-console:lang(kn) { font-size: 1.0625rem; line-height: 1.75rem; }
+:root .driver-console .driver-action { min-height: 64px; border-radius: var(--radius-control); font-weight: 650; }
+:root .driver-console .driver-check-actions .driver-action { min-width: 64px; }
+:root .driver-console .driver-duty { background: var(--surface); border-color: var(--border-strong); }
+.driver-console .driver-stops li { min-height: 52px; }
+.driver-console .driver-stops li[data-next="true"] { box-shadow: inset 3px 0 0 var(--accent); }
+.driver-console, .driver-console * { animation: none !important; }
+@media (prefers-reduced-motion: no-preference) {
+  :root .driver-console .driver-action { transition: background-color var(--motion-press) var(--motion-easing), transform var(--motion-press) var(--motion-easing); }
+}

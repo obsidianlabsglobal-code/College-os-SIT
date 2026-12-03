@@ -49,7 +49,7 @@ export default async function DepartmentSports({ searchParams }: { searchParams:
           <td>{row.activity === "match" ? "Match" : "Travel"}: {row.detail}<p className="meta">{when.format(new Date(row.starts_at))} – {when.format(new Date(row.ends_at))}</p></td>
           <td>{row.classes.length ? row.classes.map(c=>`${c.title} at ${time.format(new Date(c.starts_at))}`).join(", ") : "No classes in this time"}</td>
         </tr>)}</tbody>
-      </table></div></> : <p>No students of your department are away for sports on this day.</p>}
+      </table></div></> : <p className="empty-state">No students of your department are away for sports on this day.</p>}
     </section>
 
     {current.role === "hod" && <>
@@ -73,7 +73,7 @@ export default async function DepartmentSports({ searchParams }: { searchParams:
               <option value="reviewed">Reviewed, no concern</option><option value="concern">Flag a concern</option></select></label>
             <label>Reason (needed for a concern)<input name="reason" maxLength={500} /></label>
           </ActionForm>
-        </article></li>)}</ul> : <p>No upcoming fixtures or training for teams in your department&apos;s scope.</p>}
+        </article></li>)}</ul> : <p className="empty-state">No upcoming fixtures or training for teams in your department&apos;s scope.</p>}
     </section>
 
     <section className="panel stack" aria-labelledby="teams-title">
@@ -81,7 +81,7 @@ export default async function DepartmentSports({ searchParams }: { searchParams:
       {teams.length ? <ul className="items">{teams.map(team => <li key={`${team.id}-${team.department_id}`}>
         <strong>{team.name}</strong> <span className="meta">{team.sport} · {team.team_department ?? "Open to all students"} · Coach: {team.coach ?? "not assigned"}</span>
         <p className="meta">{team.department} players: {team.members.length ? team.members.join(", ") : "none selected yet"}</p>
-      </li>)}</ul> : <p>No teams in your department&apos;s scope.</p>}
+      </li>)}</ul> : <p className="empty-state">No teams in your department&apos;s scope.</p>}
     </section>
     </>}
   </Chrome>;

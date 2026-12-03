@@ -94,7 +94,7 @@ export default async function ImprovementPlans({ searchParams }: { searchParams:
             <label>Ends<input name="ends" type="date" required defaultValue={p.ends_on} /></label>
             <GoalFields plan={p} />
           </ActionForm></details>}
-      </article></li>)}</ul> : <p>No improvement plans to show.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No improvement plans to show.</p>}
       <p><Link className="touch" href={`/improvement?${query}`}>Back to improvement actions</Link></p>
     </section>
   </Chrome>;

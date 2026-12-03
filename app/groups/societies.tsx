@@ -29,6 +29,6 @@ export async function AcademicSocieties({ current, search }: { current: Scope; s
           label={s.membership === "invited" ? "Accept invitation" : s.joining === "open" ? `Join ${s.name}` : `Request to join ${s.name}`}>
           <input type="hidden" name="club" value={s.id} /></ActionForm>}
       </article></li>;
-    })}</ul> : <p>No academic societies {search ? "match this search" : "are recognized yet"}.</p>}
+    })}</ul> : <p className="empty-state">No academic societies {search ? "match this search" : "are recognized yet"}.</p>}
   </section>;
 }

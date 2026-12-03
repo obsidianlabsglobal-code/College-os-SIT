@@ -97,7 +97,7 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
         {b.mine && (b.state === "requested" || b.state === "approved") && b.starts_at > new Date() &&
           <ActionForm action={operationsAction} context={current} operation="cancel" label="Cancel booking" secondary><input type="hidden" name="booking" value={b.id} /></ActionForm>}
         <RecordHistory steps={bookingSteps.get(b.id)} />
-      </article></li>)}</ul> : <p>No bookings.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No bookings.</p>}
     </section>
 
     <section className="panel stack" aria-labelledby="library-title">
@@ -109,7 +109,7 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
           <span className="tag">{b.available} of {b.copies} available{b.waiting ? ` · ${b.waiting} waiting` : ""}</span></div>
         {!admin && (b.my_hold ? <ActionForm action={operationsAction} context={current} operation="unhold" label="Cancel hold" secondary><input type="hidden" name="hold" value={b.my_hold} /></ActionForm>
           : b.available <= b.waiting && !b.on_loan && <ActionForm action={operationsAction} context={current} operation="hold" label="Place hold" secondary><input type="hidden" name="book" value={b.id} /></ActionForm>)}
-      </article></li>)}</ul> : <p>No holdings match.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No holdings match.</p>}
       {waiting.length > 0 && <div className="stack" role="group" aria-label={admin ? "Holds waiting" : "My holds"}><h3>{admin ? "Holds waiting" : "My holds"}</h3>
         <ul className="items">{waiting.map(h => <li key={h.id} className="row spread"><span><strong>{h.title}</strong>{admin ? ` · ${h.member}` : ""}</span>
           <span className="tag">{h.position === 1 ? "Next in line" : `Number ${h.position} in line`}</span></li>)}</ul></div>}
@@ -137,7 +137,7 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
           <label>Condition<select name="condition" defaultValue="good"><option value="good">Good</option><option value="damaged">Damaged</option><option value="lost">Lost</option></select></label>
         </ActionForm>}
         <RecordHistory steps={loanSteps.get(l.id)} />
-      </article></li>)}</ul> : <p>No loans.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No loans.</p>}
     </section>
 
     {equipment.length > 0 && <section className="panel stack" aria-labelledby="equipment-title">

@@ -23,7 +23,7 @@ export function AcademicPanel({workspace,topics,request}:{workspace:Pick<Scope,"
     <div aria-live="polite" aria-busy={pending}>
       {pending ? <p>Preparing your answer…</p> : reply.error ? <p role="alert">{reply.error}</p> : reply.heading && <>
         <h3>{reply.heading}</h3>
-        {reply.lines?.length ? <ul className="items">{reply.lines.map((line,i)=><li className="prose-text" key={i}>{line}</li>)}</ul> : <p>No matching records in your workspace.</p>}
+        {reply.lines?.length ? <ul className="items">{reply.lines.map((line,i)=><li className="prose-text" key={i}>{line}</li>)}</ul> : <p className="empty-state">No matching records in your workspace.</p>}
         {reply.href && <Link href={reply.href}>Open source workspace</Link>}
       </>}
     </div>

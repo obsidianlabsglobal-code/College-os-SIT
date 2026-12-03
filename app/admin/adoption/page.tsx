@@ -85,7 +85,7 @@ export default async function Adoption({ searchParams }: { searchParams: Promise
             </select></label>
           </ActionForm>
         </li>)}</ul>
-      </article></li>)}</ul> : <p>No training sessions recorded yet.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No training sessions recorded yet.</p>}
       <details><summary className="touch">Record a training session</summary>
         <ActionForm action={adoptionAction} context={current} operation="session" label="Record session">
           <label>Topic<input name="topic" required maxLength={160} placeholder="e.g. Taking attendance in NEXUS" /></label>
@@ -107,7 +107,7 @@ export default async function Adoption({ searchParams }: { searchParams: Promise
             {hidden("request", r.id)}
             <label>Reply<textarea name="answer" required maxLength={300} /></label>
           </ActionForm>}
-      </article></li>)}</ul> : <p>No help requests yet.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No help requests yet.</p>}
       <p className="meta">Staff raise requests on their <Link href={`/adoption?${query}`}>NEXUS rollout page</Link>.</p>
     </section>
   </Chrome>;

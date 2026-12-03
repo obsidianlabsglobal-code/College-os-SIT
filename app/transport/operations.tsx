@@ -52,7 +52,7 @@ export async function OfficeOperations({current,catalog,ops,devices}:{
           <label>Fixture bus speed (km/h, optional)<input name="speed" type="number" min={0} max={150} step="any"/></label>
         </ActionForm>
       </details>}
-    </li>)}</ul>:<p>No dated trips yet.</p>}
+    </li>)}</ul>:<p className="empty-state">No dated trips yet.</p>}
     <details><summary>Bind a telemetry phone</summary>
       {catalog.vehicles.length>0 ? <ActionForm action={transportAction} context={current} operation="issue-device" label="Issue one-time telemetry token">
         <label>Vehicle for binding<select name="vehicle" required defaultValue=""><option value="" disabled>Choose a vehicle</option>

@@ -37,7 +37,7 @@ export default async function Collaboration({ searchParams }: { searchParams: Pr
               <option value="approve">Approve</option><option value="decline">Do not approve</option></select></label>
             <label>Reason<input name="reason" required maxLength={500} /></label>
           </ActionForm>
-        </article></li>)}</ul> : <p>No sharing requests are waiting for you.</p>}
+        </article></li>)}</ul> : <p className="empty-state">No sharing requests are waiting for you.</p>}
       </section>
     </Chrome>;
   }
@@ -69,7 +69,7 @@ export default async function Collaboration({ searchParams }: { searchParams: Pr
             <p className="prose-text">{item.prompt}</p>
           </>}
         </article></li>;
-      })}</ul> : <p>Nothing is shared with you right now.</p>}
+      })}</ul> : <p className="empty-state">Nothing is shared with you right now.</p>}
     </section>
     <section className="panel stack" aria-labelledby="share-title">
       <h2 id="share-title">Share</h2>

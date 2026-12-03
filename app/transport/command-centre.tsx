@@ -31,7 +31,7 @@ export async function CommandCentre({scope}:{scope:Scope}){
       {data.buses.length?<ul className="items">{data.buses.map(b=><li key={b.mode+":"+b.vehicle+":"+b.route}>
         <strong>{b.vehicle}</strong> · {b.route} · {b.mode==="simulated"?"Fictional":"Live"} · {label[b.signal]}
         {b.last_received&&<> · Last received {clock.format(b.last_received)} IST</>}
-      </li>)}</ul>:<p>No active trips.</p>}
+      </li>)}</ul>:<p className="empty-state">No active trips.</p>}
     </div>}
   </section>;
 }

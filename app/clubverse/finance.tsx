@@ -25,7 +25,7 @@ export function ClubFinancePanel({current,club,officer,records}:{
   return <section className="panel stack" aria-label="Club finances">
     <h2>Club finances</h2>
     <p className="meta">Approvals and evidence are recorded here. This page does not make payments or send messages to sponsors.</p>
-    {!records.length&&<p>No budget or sponsorship proposals yet.</p>}
+    {!records.length&&<p className="empty-state">No budget or sponsorship proposals yet.</p>}
     {records.map(record=><article key={record.id} className={`stack ${styles.detail}`}>
       <h3>{record.title}</h3>
       <p>{record.kind==="budget"?"Budget":"Sponsorship proposal"} · {amount(record.amount_paise)} · {record.decision==="approved"?"Approved":record.decision==="declined"?"Declined":"Awaiting office decision"}</p>

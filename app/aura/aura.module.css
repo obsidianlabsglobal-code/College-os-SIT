@@ -56,3 +56,11 @@
   .capsule li[data-state="current"] span { animation: capsule-pulse 1.6s ease-in-out 3; }
   @keyframes capsule-pulse { 50% { opacity: .35; } }
 }
+
+/* Living Geometry, full pass: a restrained weave behind the ask panel only; the thread stays plain for reading. */
+.composer { background: var(--atmosphere), var(--surface); border-color: color-mix(in srgb, var(--accent-text) 16%, transparent); border-radius: var(--radius-focus); --art-opacity: .3; }
+.composerRow input { min-height: 3rem; }
+.chip { border-radius: var(--radius-pill); }
+.badge { border-radius: var(--radius-pill); font-weight: 600; }
+.reply { border-left-width: 2px; border-left-color: var(--accent-text); }
+@media (prefers-reduced-motion: no-preference) { .chip { transition-duration: var(--motion-hover); } .chip:active { transform: scale(.98); } }

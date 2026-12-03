@@ -71,7 +71,7 @@ export default async function Reconcile({ searchParams }: { searchParams: Promis
           <tbody>{rows.map(r => { const d = details(r); const note = outsideNote(r); return <tr key={r.position}><th scope="row">{d.name}</th><td>{d.email}</td><td>{d.usn}</td>
             <td>{r.line ?? "—"}</td><td>{rowLabel(r)}</td><td>{note ? note.replace(/^Outside list: /, "") : "—"}</td></tr>; })}</tbody>
         </table></div>
-      </> : <p>No rows here.</p>}
+      </> : <p className="empty-state">No rows here.</p>}
       <p className="meta">This is a report only. Fix differences in NEXUS through student records, or ask the outside system to correct its list.</p>
     </section>}
     <section className="panel stack" aria-labelledby="runs-title">
@@ -79,7 +79,7 @@ export default async function Reconcile({ searchParams }: { searchParams: Promis
       {runs.length ? <ul className="items">{runs.map(r => <li key={r.id}>
         <Link href={`/admin/reconcile?${query}&run=${r.id}`}>{r.source_system}</Link>
         <p className="meta">{when.format(r.run_at)} · by {r.run_by} · authorized by {r.authorized_by} · {r.matched} same, {r.differs} differ, {r.only_outside} only outside, {r.only_nexus} only in NEXUS</p>
-      </li>)}</ul> : <p>No comparisons yet.</p>}
+      </li>)}</ul> : <p className="empty-state">No comparisons yet.</p>}
     </section>
   </Chrome>;
 }

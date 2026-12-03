@@ -66,7 +66,7 @@ export function WorkspaceNavigation({ role, items }: { role: string; items: Dest
           onChange={event => setSearch(event.target.value)} /></label>
       </form>
       <nav id="palette-results" aria-label="Matching pages">{matches.length ? matches.map(item =>
-        <DestinationLink key={item.href} item={item} onNavigate={() => palette.current?.close()} />) : <p>No page matches “{search}”.</p>}</nav>
+        <DestinationLink key={item.href} item={item} onNavigate={() => palette.current?.close()} />) : <p className="empty-state">No page matches “{search}”.</p>}</nav>
     </dialog>
   </aside>;
 }

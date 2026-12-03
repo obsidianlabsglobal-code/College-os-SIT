@@ -5,6 +5,7 @@ import { Chrome } from "../chrome";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { assessmentHistory } from "../../lib/assignments";
 import { SegmentedBar } from "../experience/segmented-bar";
+import { Sparkline } from "../experience/sparkline";
 import { viewerLocale } from "../../lib/locale-format";
 
 export default async function AssessmentHistory({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string }> }) {
@@ -17,7 +18,9 @@ export default async function AssessmentHistory({ searchParams }: { searchParams
   const courses = [...new Set(records.map(r => r.course))].map(course => {
     const graded = records.filter(r => r.course === course && r.marks !== null);
     return { course, graded: graded.length, total: records.filter(r => r.course === course).length,
-      marks: graded.reduce((n, r) => n + r.marks!, 0), max: graded.reduce((n, r) => n + r.max_marks, 0) };
+      marks: graded.reduce((n, r) => n + r.marks!, 0), max: graded.reduce((n, r) => n + r.max_marks, 0),
+      // Display only: the published results already on this page, oldest first, each as a share of its maximum.
+      trend: graded.filter(r => r.max_marks > 0).map(r => r.marks! / r.max_marks).reverse() };
   });
   return <Chrome user={user} current={current} section="/history">
     <PageHeader title="Assessment history" parent={{ href: `/?${query}`, label: "Workspace" }} />
@@ -29,7 +32,8 @@ export default async function AssessmentHistory({ searchParams }: { searchParams
         <p><strong>{row.course}</strong> · {row.graded} of {row.total} results published{row.max > 0 && ` · ${row.marks}/${row.max} marks`}</p>
         <SegmentedBar label={`${row.course} assessments`} total={row.total} rest="awaiting result or not submitted"
           parts={[{ label: "published", value: row.graded, tone: 1 }]} />
-      </li>)}</ul> : <p>No submitted or closed assessments yet.</p>}
+        <Sparkline values={row.trend} label={`${row.course}: share of marks across ${row.trend.length} published results, oldest to newest`} />
+      </li>)}</ul> : <p className="empty-state">No submitted or closed assessments yet.</p>}
     </section>
     <section className="panel stack" aria-labelledby="timeline">
       <h2 id="timeline">All assessments, newest first</h2>
@@ -41,7 +45,7 @@ export default async function AssessmentHistory({ searchParams }: { searchParams
           <td>{row.submitted_at ? when.format(row.submitted_at) : `Not submitted · closed ${when.format(row.deadline)}`}</td>
           <td>{row.marks !== null ? `${row.marks}/${row.max_marks}${row.corrected ? " · corrected" : ""}` : row.submitted_at ? "Awaiting result" : "—"}</td>
         </tr>)}</tbody>
-      </table></div> : <p>No submitted or closed assessments yet.</p>}
+      </table></div> : <p className="empty-state">No submitted or closed assessments yet.</p>}
     </section>
   </Chrome>;
 }

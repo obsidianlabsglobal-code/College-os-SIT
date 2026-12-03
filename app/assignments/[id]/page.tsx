@@ -84,7 +84,7 @@ export default async function Detail({ params, searchParams }: { params: Promise
             <Link href={href("/grading", query, { status: "all", assignment: id })}>Open in evaluation queue</Link>
           </p>}
         </div>}
-        {isFaculty && !compact && !received.length && <p>No submissions yet.</p>}
+        {isFaculty && !compact && !received.length && <p className="empty-state">No submissions yet.</p>}
         {compact && <>
           <p className="meta">Showing the first {inlineGradingLimit} submissions. Open the evaluation queue for all {plural(summary?.submitted ?? preview.length, "submission")}.</p>
           <ul className="items submission-list">{preview.slice(0, inlineGradingLimit).map(submission => {

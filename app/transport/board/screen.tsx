@@ -61,6 +61,6 @@ export function BoardScreen(){
         disabled={!data.canReport||sending} className="button secondary" onClick={()=>void publish(kind)}>{label}</button>)}</div>
       {report&&<p role="status">{report}</p>}
     </section>}
-    {data&&(data.code?<><BoardingQr code={data.code} label="Scan this trip’s boarding QR"/><p>Scan using the Transport page.</p></>:<p>No active trip. This screen will update automatically.</p>)}
+    {data&&(data.code?<><BoardingQr code={data.code} label="Scan this trip’s boarding QR"/><p>Scan using the Transport page.</p></>:<p className="empty-state">No active trip. This screen will update automatically.</p>)}
   </div>;
 }

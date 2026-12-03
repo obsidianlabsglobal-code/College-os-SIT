@@ -64,25 +64,25 @@ async function section(actor: GuardianActor, link: string, type: RecordType, whe
     case "progress": {
       const p = await guardianProgress(actor, link);
       return p.results ? <p>{p.percent}% overall: {p.marks} of {p.max} marks from {p.results} published result{p.results === 1 ? "" : "s"} in {p.courses.join(", ")}.</p>
-        : <p>No published results on current courses yet.</p>;
+        : <p className="empty-state">No published results on current courses yet.</p>;
     }
     case "attendance": {
       const rows = await guardianAttendance(actor, link);
       const present = rows.filter(r => r.status === "present").length;
-      return <>{rows.length ? <p>Present in {present} of {rows.length} recorded classes in the last 60 days.</p> : <p>No classes recorded in the last 60 days.</p>}
+      return <>{rows.length ? <p>Present in {present} of {rows.length} recorded classes in the last 60 days.</p> : <p className="empty-state">No classes recorded in the last 60 days.</p>}
         <ul className="items">{rows.map((r, i) => <li key={i}>{r.day} {r.time} · {r.course} · <strong>{r.status === "present" ? "Present" : "Absent"}</strong></li>)}</ul></>;
     }
     case "notices": {
       const rows = await guardianNotices(actor, link);
       return rows.length ? rows.map(n => <article key={n.id} className="stack"><h3>{n.title}</h3><p className="meta">{when(n.published_at)}</p>
-        <p className="prose-text">{n.body}</p></article>) : <p>No notices for guardians right now.</p>;
+        <p className="prose-text">{n.body}</p></article>) : <p className="empty-state">No notices for guardians right now.</p>;
     }
     case "transport": {
       const t = await guardianTransport(actor, link);
       if (!t.route) return <p>The student has not chosen a bus route.</p>;
       return <><p>Route: <strong>{t.route}</strong></p>
         {t.trips.length ? <ul className="items">{t.trips.map((trip, i) => <li key={i}>Leaves {trip.departs} · reaches college {trip.arrives} · <strong>{tripStatus[trip.status] ?? trip.status}</strong></li>)}</ul>
-          : <p>No trips on this route today.</p>}</>;
+          : <p className="empty-state">No trips on this route today.</p>}</>;
     }
     case "service_requests": {
       const r = await guardianRequests(actor, link);

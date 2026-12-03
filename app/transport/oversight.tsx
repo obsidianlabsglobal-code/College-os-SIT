@@ -14,7 +14,7 @@ const when = localeDateFormat({timeZone:"Asia/Kolkata",dateStyle:"short",timeSty
 export function SosDesk({alerts}:{alerts:Awaited<ReturnType<typeof busSosDesk>>}){
   return <section className="panel stack" aria-label="Bus assistance requests">
     <h2>Bus assistance requests</h2>
-    {!alerts.length&&<p>No transport assistance requests are assigned to you.</p>}
+    {!alerts.length&&<p className="empty-state">No transport assistance requests are assigned to you.</p>}
     {alerts.map(s=><article className="stack" key={s.id}>
       <h3>{s.vehicle} · {s.mode==="simulated"?"Simulated SOS":"SOS"}</h3>
       <p>Checked-in rider: {s.student}</p>
@@ -45,7 +45,7 @@ export function TransportOversight({current,data,teachers,assignments,routes,mai
         <label>Bus fee status<select name="status" required defaultValue={f.status??""}>
           <option value="" disabled>Not recorded</option><option value="paid">Paid</option><option value="due">Due</option><option value="exempt">Exempt</option>
         </select></label>
-      </ActionForm>):<p>No current riders to review.</p>}
+      </ActionForm>):<p className="empty-state">No current riders to review.</p>}
     </details>
     <details><summary>Speed alerts</summary>
       <p className="meta">Off unless the institution approves it. A phone estimate is not proof of a violation.</p>
@@ -72,7 +72,7 @@ export function TransportOversight({current,data,teachers,assignments,routes,mai
       <h3>Reported disruption patterns, last 30 days</h3>
       {maintenance.patterns.length?<ul className="items">{maintenance.patterns.map((m,i)=><li key={i}>
         {m.vehicle} · {m.route} · near {m.stop} · {transportLabel(m.kind)} · around {m.hour}:00 IST · {m.count} reports
-      </li>)}</ul>:<p>No recent recorded disruptions to compare.</p>}
+      </li>)}</ul>:<p className="empty-state">No recent recorded disruptions to compare.</p>}
     </details>
     <details><summary>Route insights, last 30 days</summary>
       <p className="meta">Based on recorded boardings, not student or driver location histories. No check-in is not proof that nobody rode.</p>
@@ -84,7 +84,7 @@ export function TransportOversight({current,data,teachers,assignments,routes,mai
       <h3>Route merge screening</h3>
       <RouteComparison locale={viewerLocale()} />
       {data.merge.length?<ul className="items">{data.merge.map(m=><li key={m.routes}>{m.routes}: {m.shared} shared named stops, {m.a}/{m.sa} and {m.b}/{m.sb} recorded boardings per available seats. Review geography and demand before any change.</li>)}</ul>
-        :<p>No route pairs meet the current screening criteria.</p>}
+        :<p className="empty-state">No route pairs meet the current screening criteria.</p>}
     </details>
   </section>;
 }

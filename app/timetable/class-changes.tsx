@@ -44,7 +44,7 @@ export function ClassChanges({ requests, current, timezone }: { requests: ClassC
         <tbody>{requests.map(r => <tr key={r.id}><td>{r.course} · {r.section}</td>{office && <td>{r.teacher}</td>}<td>{when.format(r.current_start)} · {r.room}</td>
           <td>{asked(r)}</td><td>{r.reason}</td><td>{outcome(r)}</td>{office && <td>{decide(r) || "Decided"}</td>}</tr>)}</tbody>
       </table></div>
-    </> : <p>No class-change requests waiting or decided in the last 30 days.</p>}
+    </> : <p className="empty-state">No class-change requests waiting or decided in the last 30 days.</p>}
   </section>;
 }
 
@@ -76,7 +76,7 @@ export function DutyChanges({ requests, current, timezone, office }: { requests:
         <tbody>{requests.map(r => <tr key={r.id}><td>{r.title} · {r.course} · {r.section}</td>{office && <td>{r.teacher}</td>}<td>{when.format(r.current_start)} · {r.room}</td>
           <td>{dutyAsked(r)}</td><td>{r.reason}</td><td>{outcome(r)}</td>{office && <td>{decide(r) || "Decided"}</td>}</tr>)}</tbody>
       </table></div>
-    </> : <p>No invigilation requests waiting or decided in the last 30 days.</p>}
+    </> : <p className="empty-state">No invigilation requests waiting or decided in the last 30 days.</p>}
   </section>;
 }
 
@@ -97,6 +97,6 @@ export function TeachingLimits({ limits, current }: { limits: TeachingLimit[]; c
           {limits.map(r => <option key={r.account} value={r.account}>{r.name}</option>)}</select></label>
         <label>Weekly teaching hours<input name="hours" type="number" min={1} max={40} step={0.5} required /></label>
       </ActionForm>
-    </> : <p>No current teachers.</p>}
+    </> : <p className="empty-state">No current teachers.</p>}
   </section>;
 }

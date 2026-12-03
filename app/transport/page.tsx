@@ -109,7 +109,7 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
     {timeline && !firstRun && <BusTimeline key={`${timeline.trip}:${timeline.boarded}:${backup?.opted??false}`} initial={timeline} institution={s.institution} tiles={tiles} backupOpted={Boolean(backup?.opted)} noticeExpiries={noticeExpiries} />}
     {catalog && !office && !firstRun && <section className="panel stack" aria-label="Next trip preference">
       <h2>Your next trip preference</h2>
-      {selected && stop ? <p>{routeName(selected)} · {stop.label}</p> : <p>No bus or stop selected.</p>}
+      {selected && stop ? <p>{routeName(selected)} · {stop.label}</p> : <p className="empty-state">No bus or stop selected.</p>}
       <p className="meta">Scheduled times are not live arrival predictions.</p>
       {active && <p><strong>{active.mode==="simulated"?"Simulated active trip":"Active trip"}</strong>: {active.route} · {active.vehicle} · {active.stop} at {active.scheduled_at} IST (scheduled)</p>}
     </section>}
@@ -163,7 +163,7 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
       {r.schedules.length>0 ? <ul className="items">{r.schedules.map(t=><li key={t.id}>
         {day[t.day]} {t.departure} IST · {t.vehicle}
         {office && <ActionForm action={transportAction} context={s} operation="retire-schedule" label="Retire schedule" secondary>{h("schedule",t.id)}</ActionForm>}
-      </li>)}</ul>:<p>No scheduled service yet.</p>}
+      </li>)}</ul>:<p className="empty-state">No scheduled service yet.</p>}
       {office && <details><summary>Publish route stops</summary>
         <ActionForm action={transportAction} context={s} operation="publish-stops" label="Save ordered stop list">
           {h("route",r.id)}{h("expected",r.published_revision??0)}

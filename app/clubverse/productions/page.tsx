@@ -68,7 +68,7 @@ export default async function Productions({ searchParams }: { searchParams: Prom
               <label>Anything the club should know (optional)<textarea name="note" maxLength={500} /></label>
             </ActionForm></details>}
         </article></li>;
-      })}</ul> : <p>No upcoming productions right now.</p>}
+      })}</ul> : <p className="empty-state">No upcoming productions right now.</p>}
     </section>
 
     {view.clubs.length > 0 && <section className="panel stack" aria-labelledby="record-production">
@@ -115,7 +115,7 @@ export default async function Productions({ searchParams }: { searchParams: Prom
               <tbody>{requests.map(r => <tr key={`${r.part.id}:${r.student_id}`}><th scope="row">{r.student}</th><td>{r.part.name} ({kindLabel[r.part.kind]})</td>
                 <td>{r.note ?? "None"}</td><td>{stateLabel[r.state]}{r.reason ? ` · ${r.reason}` : ""}</td></tr>)}</tbody>
             </table></div>
-          </> : <p>No requests yet.</p>}
+          </> : <p className="empty-state">No requests yet.</p>}
           {waiting.length > 0 && <ActionForm action={productionAction} context={current} operation="decide" label="Record decision">
             <label>Request<select name="request" required>{waiting.map(r => <option key={`${r.part.id}:${r.student_id}`} value={`${r.part.id}|${r.student_id}`}>
               {r.student} · {r.part.name} ({left(r.part)} {left(r.part) === 1 ? "place" : "places"} left)</option>)}</select></label>

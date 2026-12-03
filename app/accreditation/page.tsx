@@ -76,7 +76,7 @@ export default async function Accreditation({ searchParams }: { searchParams: Pr
           <tbody>{catalogue.map(c => <tr key={c.id}><td>{c.framework}</td><td>{c.code}</td><td>{c.title}</td><td>{applies[c.applicability]}</td>
             <td><span className={c.state === "approved" ? "tag" : "tag tag-attention"}>{criterionState[c.state]}</span>
               {(c.retire_reason || c.decision_reason) && <div className="meta">{c.retired_by ?? c.decided_by}: {c.retire_reason ?? c.decision_reason}</div>}</td></tr>)}</tbody>
-        </table></div></> : <p>No criteria in the catalogue yet.</p>}
+        </table></div></> : <p className="empty-state">No criteria in the catalogue yet.</p>}
     </section>
     {criteria.length > 0 && citable.length > 0 && <section className="panel stack" aria-labelledby="cite-title">
       <h2 id="cite-title">Cite a record</h2>

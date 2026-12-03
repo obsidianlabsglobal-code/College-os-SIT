@@ -31,7 +31,7 @@ export async function OfficePasses({scope}:{scope:Scope}){
         <label>Valid from<input type="date" name="from" required/></label>
         <label>Valid through<input type="date" name="to" required/></label>
       </ActionForm>
-    </details>:<p>No eligible riders have selected a route.</p>}
+    </details>:<p className="empty-state">No eligible riders have selected a route.</p>}
     {passes.length>0&&<ul className="items">{passes.map(p=><li key={p.id}>
       <strong>{eligible.find(r=>r.id===p.student)?.name??"Former rider"} · {p.route}</strong>
       <p>{status[p.status]} · {day.format(new Date(p.starts))} to {day.format(new Date(p.ends))}</p>

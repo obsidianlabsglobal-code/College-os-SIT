@@ -61,7 +61,7 @@ export default async function Volunteering({ searchParams }: { searchParams: Pro
             <label>Hours<input type="number" name="hours" required min={0.5} max={12} step={0.5} /></label>
             <label>What you did<textarea name="summary" required maxLength={500} /></label>
           </ActionForm></details> : <p className="meta">You can log hours once the activity starts.</p>}
-      </li>)}</ul> : <p>No service activities are open right now.</p>}
+      </li>)}</ul> : <p className="empty-state">No service activities are open right now.</p>}
     </section>}
 
     {student && <section className="panel stack" aria-labelledby="mine-title">
@@ -123,7 +123,7 @@ export default async function Volunteering({ searchParams }: { searchParams: Pro
             <td>{a.starts_on} to {a.ends_on}</td><td>{a.coordinator}</td><td>{a.pending}</td><td>{a.verified_hours}</td>
             <td>{a.state === "open" ? <CloseForm activity={a} context={current} /> : "Closed"}</td></tr>)}</tbody>
         </table></div>
-      </> : <p>No service activities yet.</p>}
+      </> : <p className="empty-state">No service activities yet.</p>}
     </section>}
 
     {office && <section className="panel stack" aria-labelledby="own-title">

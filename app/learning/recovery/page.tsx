@@ -35,7 +35,7 @@ export default async function RecoveryPage({ searchParams }: { searchParams: Pro
         {g.open ? <Link className="button" href={`/learning/recovery/${g.open}?${query}`}>Continue practice</Link>
           : g.pool >= 2 ? <ActionForm action={recoveryAction} context={current} operation="start" label={`Start practice for ${g.code}`}>{hidden("offering", g.offering_id)}{hidden("outcome", g.outcome_id)}</ActionForm>
             : <p className="meta">Your teacher has not added enough practice questions for this outcome yet.</p>}
-      </article></li>)}</ul> : <p>No outcome is below {RECOVERY_LINE}% in your current evidence.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No outcome is below {RECOVERY_LINE}% in your current evidence.</p>}
     </section>
 
     <section className="panel stack" aria-labelledby="records-title">
@@ -51,7 +51,7 @@ export default async function RecoveryPage({ searchParams }: { searchParams: Pro
             <td>{r.before_percent}%</td><td>{r.practice_total ? `${r.practice_score} of ${r.practice_total}` : "—"}</td>
             <td>{r.after_total ? `${r.after_score} of ${r.after_total} (${r.after_percent}%)` : "—"}</td><td>{date.format(r.started_at)}</td></tr>)}</tbody>
         </table></div>
-      </> : <p>No practice yet.</p>}
+      </> : <p className="empty-state">No practice yet.</p>}
     </section>
   </Chrome>;
 }

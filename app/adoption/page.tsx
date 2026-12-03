@@ -36,7 +36,7 @@ export default async function MyAdoption({ searchParams }: { searchParams: Promi
             <input type="hidden" name="decision" value={d.id} />
             <p className="meta">Confirm only if you agree. If you do not, tell the office; they record a new decision for you to confirm.</p>
           </ActionForm>}
-      </article></li>)}</ul> : <p>No decision names you as the owner.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No decision names you as the owner.</p>}
     </section>
 
     <section className="panel stack" aria-labelledby="invites-title">

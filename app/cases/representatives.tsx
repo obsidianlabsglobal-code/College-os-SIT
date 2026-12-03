@@ -31,7 +31,7 @@ export async function Representatives({ current }: { current: Scope }) {
           <td>{r.basis === "elected" ? "Elected" : "Appointed"} · {r.reason}</td><td>{when.format(r.started_at)}</td>
           {admin && <td>{r.ended_at ? `Ended ${when.format(r.ended_at)}: ${r.end_reason}` : end(r.id, r.student)}</td>}</tr>)}</tbody>
       </table></div>
-    </> : <p>No student representatives are recorded yet.</p>}
+    </> : <p className="empty-state">No student representatives are recorded yet.</p>}
     {admin && people && <details><summary>Record a representative</summary>
       <ActionForm action={studentLifeAction} context={current} operation="representative-record" label="Record representative">
         <label>Student<select name="student" required defaultValue=""><option value="" disabled>Choose a student</option>

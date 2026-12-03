@@ -29,7 +29,7 @@ export async function SkillGoals({ actor, selected }: { actor: Scope; selected?:
       <ActionForm action={careersAction} context={actor} operation="skill-remove" label={`Remove ${target.skill}`} secondary>
         <input type="hidden" name="target" value={target.id} />
       </ActionForm>
-    </li>)}</ul> : <p>No skills added yet.</p>}
+    </li>)}</ul> : <p className="empty-state">No skills added yet.</p>}
     {selected && <section className="stack" aria-labelledby="career-pathway">
       <h3 id="career-pathway">Your career path</h3>
       {pathway ? <>
@@ -43,11 +43,11 @@ export async function SkillGoals({ actor, selected }: { actor: Scope; selected?:
         </ul> : <p>The office has not mapped records you can join to this skill yet.</p>}
         <p className="meta">Below are text matches for your skill in current courses, open research, and eligible verified listings.</p>
         <h4>Current courses</h4>
-        {pathway.courses.length ? <ul className="items">{pathway.courses.map(course => <li key={course.id}><Link href={`/courses/${course.id}?${query}`}>{course.course}</Link></li>)}</ul> : <p>No matching enrolled courses.</p>}
+        {pathway.courses.length ? <ul className="items">{pathway.courses.map(course => <li key={course.id}><Link href={`/courses/${course.id}?${query}`}>{course.course}</Link></li>)}</ul> : <p className="empty-state">No matching enrolled courses.</p>}
         <h4>Research openings</h4>
-        {pathway.openings.length ? <ul className="items">{pathway.openings.map(opening => <li key={opening.id}><strong>{opening.title}</strong> · {opening.lead}</li>)}</ul> : <p>No matching research openings.</p>}
+        {pathway.openings.length ? <ul className="items">{pathway.openings.map(opening => <li key={opening.id}><strong>{opening.title}</strong> · {opening.lead}</li>)}</ul> : <p className="empty-state">No matching research openings.</p>}
         <h4>Verified opportunities</h4>
-        {pathway.listings.length ? <ul className="items">{pathway.listings.map(listing => <li key={listing.id}><Link href={`/opportunities?${query}&query=${encodeURIComponent(pathway.skill)}`}>{listing.title}</Link></li>)}</ul> : <p>No matching eligible opportunities.</p>}
+        {pathway.listings.length ? <ul className="items">{pathway.listings.map(listing => <li key={listing.id}><Link href={`/opportunities?${query}&query=${encodeURIComponent(pathway.skill)}`}>{listing.title}</Link></li>)}</ul> : <p className="empty-state">No matching eligible opportunities.</p>}
       </> : <p>This skill goal is unavailable.</p>}
     </section>}
     {data.evidence.length === 0 && <p><Link href={`/profile?${workspaceQuery(actor)}`}>Open your portfolio</Link> to add a verified record you can link here.</p>}

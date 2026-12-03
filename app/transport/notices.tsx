@@ -49,7 +49,7 @@ export function DisruptionOffice({current,data,routes,responses}:{current:Scope;
         <Timing routes={routes}/>
       </ActionForm>
     </details>)}
-    {!data.events.length && <p>No disruption history.</p>}
+    {!data.events.length && <p className="empty-state">No disruption history.</p>}
     {data.events.map(e=><section className="panel stack" key={e.id} aria-label={`${e.vehicle}: ${transportLabel(e.kind)}`}>
       <h3>{e.vehicle} · {kinds[e.kind as keyof typeof kinds]}</h3>
       <p>{e.location} · {transportLabel(e.state)} · {e.age} minutes {e.state==="resolved"?"to resolve":"since reporting"}</p>

@@ -41,7 +41,7 @@ export async function SportsOperations({ current, teams, fixtures }: { current: 
           {k.state==="issued" && <label>Returned condition<select name="condition"><option value="good">Good</option><option value="damaged">Damaged</option><option value="lost">Lost</option></select></label>}
           <label>Reason or condition<input name="note" maxLength={200} required /></label>
         </ActionForm>}
-      </li>)}</ul> : <p>No team equipment requests.</p>}
+      </li>)}</ul> : <p className="empty-state">No team equipment requests.</p>}
     </section>
     <section className="panel stack" aria-labelledby="sports-travel-title">
       <h2 id="sports-travel-title">Competition travel</h2>
@@ -64,7 +64,7 @@ export async function SportsOperations({ current, teams, fixtures }: { current: 
             {ops.vehicles.filter(x=>x.seats>=t.seats).map(x=><option key={x.id} value={x.id}>{x.label} · {x.seats} seats</option>)}</select></label>
           <label>Reason<input name="note" required maxLength={200} /></label>
         </ActionForm>}
-      </li>)}</ul> : <p>No travel requests.</p>}
+      </li>)}</ul> : <p className="empty-state">No travel requests.</p>}
     </section>
     {admin && <section className="panel stack" aria-labelledby="sports-sharing-title">
       <h2 id="sports-sharing-title">Intercollege result sharing</h2>
@@ -77,7 +77,7 @@ export async function SportsOperations({ current, teams, fixtures }: { current: 
         </ActionForm></details>}
       {shares.length ? <ul className="items">{shares.map(s=><li key={s.id}><h3>{s.fixture_label}</h3><p>{s.result_label} · {s.direction} · {when.format(s.submitted_at)}</p>
         <ActionForm action={sportsAction} operation="revoke" context={current} label="Stop sharing" secondary><input type="hidden" name="id" value={s.id} /></ActionForm>
-      </li>)}</ul> : <p>No shared results.</p>}
+      </li>)}</ul> : <p className="empty-state">No shared results.</p>}
     </section>}
   </>;
 }
@@ -104,7 +104,7 @@ export async function SportsPlanner({current, params, tournaments, teams, venues
       <label>Day for draft<input type="date" name="planDay" defaultValue={params.planDay} required /></label><button type="submit">Find draft times</button>
     </form>
     {params.plan==="draft" && (drafts?.length ? <ul className="items">{drafts.map(d=><li key={d.start.toISOString()}>Draft: {when.format(d.start)} to {when.format(d.end)}</li>)}</ul>
-      : <p>No draft slots match. Check that the teams are entered in this league, then try another day or venue.</p>)}
+      : <p className="empty-state">No draft slots match. Check that the teams are entered in this league, then try another day or venue.</p>)}
   </section>;
 }
 
@@ -163,6 +163,6 @@ export async function TrainingPlanner({ current, params, teams, venues }: {
       <button type="submit">Draft training plan</button>
     </form>
     {params.tp === "draft" && (drafts?.length ? <ul className="items">{drafts.map(d => <li key={d.start.toISOString()}>Draft session: {when.format(d.start)} to {when.format(d.end)}</li>)}</ul>
-      : <p>No free sessions found. Try other days, a shorter session or another venue.</p>)}
+      : <p className="empty-state">No free sessions found. Try other days, a shorter session or another venue.</p>)}
   </section>;
 }

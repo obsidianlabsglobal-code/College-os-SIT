@@ -50,7 +50,7 @@ export async function HodBoard({ current }: { current: Scope }) {
   const unrecorded = faculty.reduce((n, row) => n + row.unrecorded, 0);
   const below = sections.filter(row => row.target !== null && row.marked > 0 && 100 * row.present / row.marked < row.target);
   return <div className={styles.board}>
-    <section className={`panel ${styles.hero}`} aria-labelledby="hod-focus">
+    <section className={`panel ${styles.hero}`} data-art="lattice" aria-labelledby="hod-focus">
       <p className={styles.eyebrow}>Department focus</p>
       <h2 id="hod-focus">{pending + awaiting + unrecorded + below.length === 0 ? "Department records are up to date"
         : [pending && `${pending} awaiting evaluation`, awaiting && `${plural(awaiting, "feedback draft")} unpublished`,
@@ -77,7 +77,7 @@ export async function HodBoard({ current }: { current: Scope }) {
         <thead><tr><th scope="col">Department</th><th scope="col">Published assignments</th><th scope="col">Submissions</th><th scope="col">Published results</th><th scope="col">Average turnaround</th><th scope="col">Results progress</th></tr></thead>
         <tbody>{summary.map(row => <tr key={row.name}><th scope="row">{row.name}</th><td>{row.assignments}</td><td>{row.submissions}</td><td>{row.results}</td><td>{row.hours === null ? "—" : `${row.hours.toFixed(1)} h`}</td><td><SegmentedBar label={`${row.name} published results`} total={row.submissions}
           rest="awaiting results" parts={[{ label: "published", value: row.results, tone: 1 }]} /></td></tr>)}</tbody>
-      </table></div> : <p>No departments are assigned to this workspace.</p>}
+      </table></div> : <p className="empty-state">No departments are assigned to this workspace.</p>}
     </section>
 
     {clubs.length > 0 && <section className="panel" aria-labelledby="department-clubs">
@@ -107,7 +107,7 @@ export async function HodBoard({ current }: { current: Scope }) {
         <tbody>{delivery.map(row => <tr key={row.offering}><th scope="row">{row.course} · {row.section}</th>
           <td>{{ none: "No plan", draft: "Draft", submitted: "Awaiting decision", approved: "Approved", returned: "Returned" }[row.plan]}</td>
           <td>{row.plan === "approved" ? `${row.covered} of ${row.topics}` : "—"}</td><td>{row.logged} of {row.held}</td></tr>)}</tbody>
-      </table></div> : <p>No offerings in your departments.</p>}
+      </table></div> : <p className="empty-state">No offerings in your departments.</p>}
     </section>
 
     <div className={styles.columns}>
@@ -131,7 +131,7 @@ export async function HodBoard({ current }: { current: Scope }) {
         <h2 id="schemes-title">Schemes and cohorts</h2>
         <p className="meta">Each course offered in your departments, by scheme and term, with the sections it is mapped to.</p>
         {schemes.length ? <ul className={styles.people}>{schemes.map(row => <li key={`${row.scheme}|${row.term}|${row.course}`}>
-          <h3>{row.course}</h3><p className="meta">{row.scheme} · {row.term} · {row.sections.join(", ")}</p></li>)}</ul> : <p>No offerings mapped yet.</p>}
+          <h3>{row.course}</h3><p className="meta">{row.scheme} · {row.term} · {row.sections.join(", ")}</p></li>)}</ul> : <p className="empty-state">No offerings mapped yet.</p>}
       </section>
     </div>
 
@@ -149,7 +149,7 @@ export async function HodBoard({ current }: { current: Scope }) {
             <div data-attention={row.unrecorded > 0 || undefined}><dt>Attendance not recorded</dt><dd>{row.unrecorded}</dd></div>
             <div><dt>Mentees</dt><dd>{row.mentees}</dd></div>
           </dl>
-        </li>)}</ul> : <p>No faculty currently teach in your departments.</p>}
+        </li>)}</ul> : <p className="empty-state">No faculty currently teach in your departments.</p>}
       </section>
 
       <section className="panel" aria-labelledby="sections-title">
@@ -165,9 +165,9 @@ export async function HodBoard({ current }: { current: Scope }) {
           {row.marked > 0 && <SegmentedBar label={`${row.course} ${row.section} attendance`} total={row.marked} rest="absent"
             parts={[{ label: "present", value: row.present, tone: 1 }]} />}
           <details><summary>Roster · {plural(row.students.length, "student")}</summary>
-            {row.students.length ? <ul className={styles.roster}>{row.students.map(name => <li key={name}>{name}</li>)}</ul> : <p>No enrolled students.</p>}
+            {row.students.length ? <ul className={styles.roster}>{row.students.map(name => <li key={name}>{name}</li>)}</ul> : <p className="empty-state">No enrolled students.</p>}
           </details>
-        </li>)}</ul> : <p>No sections in your departments.</p>}
+        </li>)}</ul> : <p className="empty-state">No sections in your departments.</p>}
       </section>
     </div>
   </div>;
@@ -183,7 +183,7 @@ export async function PrincipalBoard({ current, timezone }: { current: Scope; ti
   const open = escalations.filter(row => row.status === "submitted" || row.status === "in_progress");
   const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
   return <div className={styles.board}>
-    <section className={`panel ${styles.hero}`} aria-labelledby="principal-focus">
+    <section className={`panel ${styles.hero}`} data-art="lattice" aria-labelledby="principal-focus">
       <p className={styles.eyebrow}>Institution focus</p>
       <h2 id="principal-focus">{open.length ? `${open.length} escalated ${open.length === 1 ? "request is" : "requests are"} still open` : "No open escalations"}</h2>
       <p className="meta">Escalations come from the service-request rule after 48 hours without review. Decisions stay with the administrative office.</p>
@@ -204,7 +204,7 @@ export async function PrincipalBoard({ current, timezone }: { current: Scope; ti
           <div className={styles.head}><h3>{row.student}</h3><span className={row.status === "submitted" ? "tag tag-attention" : "tag"}>{statusLabel[row.status]}</span></div>
           <p className="meta">Submitted {when.format(row.created_at)} · escalated {when.format(row.escalated_at)}{row.handler && ` · handled by ${row.handler}`}</p>
           <p>{row.outcome ?? row.description}</p>
-        </li>)}</ul> : <p>No requests have been escalated to you.</p>}
+        </li>)}</ul> : <p className="empty-state">No requests have been escalated to you.</p>}
         {grievances.length > 0 && <><h3>Grievances open more than 7 days</h3><ul className={styles.people}>{grievances.map(g => <li key={g.id}>
           <div className={styles.head}><h3>{g.title}</h3><span className="tag tag-attention">{g.state === "open" ? "Open" : "In progress"}</span></div>
           <p className="meta">Opened {when.format(g.created_at)} · {g.assignee ? `Owner ${g.assignee}` : "No owner yet"} · decision stays with the office</p></li>)}</ul></>}
@@ -238,7 +238,7 @@ export async function PrincipalBoard({ current, timezone }: { current: Scope; ti
         <thead><tr><th scope="col">Department</th><th scope="col">Offerings</th><th scope="col">Faculty</th><th scope="col">Students</th><th scope="col">Published assignments</th><th scope="col">Results published</th><th scope="col">Attendance</th></tr></thead>
         <tbody>{departments.map(row => <tr key={row.id}><th scope="row">{row.name}</th><td>{row.offerings}</td><td>{row.faculty}</td><td>{row.students}</td><td>{row.assignments}</td>
           <td>{rate(row.results, row.submissions)}</td><td>{rate(row.present, row.marked)}</td></tr>)}</tbody>
-      </table></div> : <p>No departments are configured.</p>}
+      </table></div> : <p className="empty-state">No departments are configured.</p>}
     </section>
 
     <section className="panel" aria-labelledby="cohort-title">
@@ -252,7 +252,7 @@ export async function PrincipalBoard({ current, timezone }: { current: Scope; ti
         <tbody>{cohorts.rows.map(row => <tr key={`${row.term}|${row.section}`}><th scope="row">{row.term} · {row.section}</th><td>{row.students}</td>
           {cohorts.set?.indicators.map(i => { const v = row.values[i.indicator];
             return <td key={i.indicator}>{!v || v.value === null ? "No records yet" : <>{v.value}% <span className={v.meets ? "tag" : "tag tag-attention"}>{v.meets ? "Meets target" : "Misses target"}</span></>}</td>; })}</tr>)}</tbody>
-      </table></div> : <p>No cohorts yet.</p>}
+      </table></div> : <p className="empty-state">No cohorts yet.</p>}
       {cohorts.set && <dl className="stack" aria-label="Indicator definitions">{cohorts.set.indicators.map(i => <div key={i.indicator}><dt><strong>{i.label}</strong></dt>
         <dd className="meta">{i.definition} Target: {indicatorDirection[i.direction]} {i.target}%.</dd></div>)}</dl>}
       <Link href={`/indicators?${query}`}>Cohort indicators and their versions</Link>
@@ -274,7 +274,7 @@ export async function PrincipalBoard({ current, timezone }: { current: Scope; ti
         <p className="meta">Scheduled hours from published classes, exams and confirmed bookings, against seats.</p>
         {rooms.rooms.length ? <ul className={styles.people}>{rooms.rooms.slice(0, 8).map(r => <li key={r.name}>
           <div className={styles.head}><h3>{r.name}</h3>{r.capacity !== null && r.largest !== null && r.largest > r.capacity && <span className="tag tag-attention">Over capacity</span>}</div>
-          <p className="meta">{r.hours} h booked · {r.capacity ?? "unknown"} seats{r.largest !== null && ` · largest class ${r.largest}`}</p></li>)}</ul> : <p>No rooms are configured.</p>}
+          <p className="meta">{r.hours} h booked · {r.capacity ?? "unknown"} seats{r.largest !== null && ` · largest class ${r.largest}`}</p></li>)}</ul> : <p className="empty-state">No rooms are configured.</p>}
         {rooms.oversized.length > 0 && <p className="meta">Sections larger than any room: {rooms.oversized.map(o => `${o.course} · ${o.section} (${o.students})`).join(", ")}</p>}
       </section>}
     </div>
@@ -299,7 +299,7 @@ export async function AdminBoard({ current, timezone }: { current: Scope; timezo
   const query = workspaceQuery(current);
   const open = counts.submitted + counts.in_review;
   return <div className={styles.board}>
-    <section className={`panel ${styles.hero}`} aria-labelledby="admin-focus">
+    <section className={`panel ${styles.hero}`} data-art="lattice" aria-labelledby="admin-focus">
       <p className={styles.eyebrow}>Office focus</p>
       <h2 id="admin-focus">{open === 0 ? "No open service requests" : [plural(open, "open request"),
         ops?.unassigned ? `${ops.unassigned} without an owner` : null,

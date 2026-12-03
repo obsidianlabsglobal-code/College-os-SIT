@@ -73,7 +73,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
           <p className="meta">{item.kind === "institution" ? "All day" : item.kind === "deadline" ? `Due ${time.format(item.at)}` : `${time.format(item.at)} – ${item.finish ? time.format(item.finish) : ""}`}
             {item.course && item.kind === "deadline" && ` · ${item.course}`}{stateLabel[item.state] && ` · ${stateLabel[item.state]}`}</p>
         </li>; })}</ul>
-      </li>)}</ol> : <p>Nothing scheduled in {title} for this filter.</p>}
+      </li>)}</ol> : <p className="empty-state">Nothing scheduled in {title} for this filter.</p>}
     </section>
   </Chrome>;
 }

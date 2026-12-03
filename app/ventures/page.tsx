@@ -37,7 +37,7 @@ export default async function Ventures({ searchParams }: { searchParams: Promise
           <label>Summary<textarea name="summary" required maxLength={3000} /></label>
         </ActionForm></details>
       {mine.length ? <ul className="items">{mine.map(idea => <li key={idea.id}><FounderIdea idea={idea} actor={current} projects={projects} /></li>)}</ul>
-        : <p>No ideas yet. A new idea is private until you choose to share it.</p>}
+        : <p className="empty-state">No ideas yet. A new idea is private until you choose to share it.</p>}
     </section>}
 
     {current.role === "faculty" && <section className="panel stack" aria-labelledby="mentor-ideas-title">
@@ -45,7 +45,7 @@ export default async function Ventures({ searchParams }: { searchParams: Promise
       {mentored.length ? <ul className="items">{mentored.map(idea => <li key={idea.id}><article aria-label={idea.title} className="stack">
         <h3>{idea.title}</h3><p className="meta">From {idea.owner_name}</p>
         <p style={{ whiteSpace: "pre-wrap" }}>{idea.summary}</p><Declaration idea={idea} /><Founders idea={idea} />
-      </article></li>)}</ul> : <p>No mentee has shared an idea with you.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No mentee has shared an idea with you.</p>}
     </section>}
 
     {(current.role === "admin" || current.role === "principal") && <section className="panel stack" aria-labelledby="cell-title">
@@ -58,7 +58,7 @@ export default async function Ventures({ searchParams }: { searchParams: Promise
           <td>{idea.application ? `${idea.application.milestones.filter(m => m.state === "met").length} of ${idea.application.milestones.length}` : ""}</td></tr>)}</tbody>
       </table></div>}
       {cell.length ? <ul className="items">{cell.map(idea => <li key={idea.id}><CellIdea idea={idea} actor={current} /></li>)}</ul>
-        : <p>No idea has been shared with the incubation cell.</p>}
+        : <p className="empty-state">No idea has been shared with the incubation cell.</p>}
     </section>}
 
     {participant && <section className="panel stack" aria-labelledby="ip-title">
@@ -70,14 +70,14 @@ export default async function Ventures({ searchParams }: { searchParams: Promise
           <label>Description<textarea name="description" required maxLength={5000} rows={6} /></label>
         </ActionForm></details>
       {filed.length ? <ul className="items">{filed.map(d => <li key={d.id}><InventorDisclosure d={d} actor={current} /></li>)}</ul>
-        : <p>No disclosures yet.</p>}
+        : <p className="empty-state">No disclosures yet.</p>}
     </section>}
 
     {current.role === "principal" && <section className="panel stack" aria-labelledby="ip-review-title">
       <h2 id="ip-review-title">Invention disclosures to review</h2>
       <p className="meta">Only you can review these. Each time this page shows a disclosure, the audit log records that you read it.</p>
       {filed.length ? <ul className="items">{filed.map(d => <li key={d.id}><ReviewerDisclosure d={d} actor={current} /></li>)}</ul>
-        : <p>No disclosures are waiting.</p>}
+        : <p className="empty-state">No disclosures are waiting.</p>}
     </section>}
   </Chrome>;
 }

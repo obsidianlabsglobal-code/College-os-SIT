@@ -93,3 +93,29 @@
   .planner[data-student="true"] { grid-template-columns:minmax(0,1.55fr) minmax(0,1fr); }
   .planner[data-student="true"] .classDetail { grid-column:1/-1; }
 }
+
+/* Living Geometry, full pass: timetable blocks by state with soft tints, times always visible, list on phones. Styling only. */
+.next { background: var(--atmosphere), var(--surface); border-color: color-mix(in srgb, var(--accent-text) 16%, transparent); border-radius: var(--radius-focus); }
+.session { min-height: 3.25rem; border-radius: var(--radius-control); border-inline-start-width: 3px; background: color-mix(in srgb, var(--chart-1) 6%, var(--surface)); }
+.session time strong { font-weight: 650; color: var(--ink); }
+.session[data-state="conducted"] { background: color-mix(in srgb, var(--chart-success) 7%, var(--surface)); }
+.session[data-state="draft"] { background: color-mix(in srgb, var(--chart-warning) 8%, var(--surface)); }
+.session[data-state="cancelled"] { background: var(--canvas); }
+.session[data-live] { background: var(--lilac); border-color: color-mix(in srgb, var(--accent-text) 30%, var(--border)); }
+.state { border-radius: var(--radius-pill); font-weight: 600; }
+.page .segmented a[aria-current] { box-shadow: none; }
+.page .strip a { border-radius: var(--radius-control); background: var(--surface); border-color: var(--border); }
+.page .strip a[aria-current] { border-color: var(--accent); }
+/* Heat blocks: a day's dot grows with the number of classes it already carries in data-count. */
+.strip i:not([data-count="0"]) { width: .875rem; height: .25rem; border-radius: 2px; background: var(--chart-2); }
+.strip i[data-count="1"] { width: .375rem; }
+.strip i[data-count="2"] { width: .625rem; }
+.week > li { border-radius: var(--radius-control); }
+.week ul li { border-inline-start: 3px solid var(--chart-1); border-radius: 0 6px 6px 0; background: color-mix(in srgb, var(--chart-1) 8%, var(--surface)); }
+.page .week ul a { background: transparent; }
+.empty { border-color: var(--border-strong); }
+@media (prefers-reduced-motion: no-preference) {
+  .page .segmented a, .page .strip a { transition: background-color var(--motion-swap) var(--motion-easing), color var(--motion-swap) var(--motion-easing), border-color var(--motion-swap) var(--motion-easing); }
+  .days { animation: day-swap var(--motion-swap) var(--motion-easing) both; }
+  @keyframes day-swap { from { opacity: 0; transform: translateY(8px); } }
+}

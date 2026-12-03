@@ -21,7 +21,7 @@ export async function StudentChallenges({ actor }: { actor: Scope }) {
           <input type="hidden" name="challenge" value={b.id} />
           <label>Working title<input name="title" required maxLength={160} /></label>
         </ActionForm></details>}
-    </article></li>)}</ul> : <p>No open briefs for you right now.</p>}
+    </article></li>)}</ul> : <p className="empty-state">No open briefs for you right now.</p>}
     <details><summary>Join a classmate’s proposal</summary>
       <ActionForm action={industryAction} context={actor} operation="proposal-join" label="Join proposal">
         <label>Join code from the proposal lead<input name="code" required minLength={8} maxLength={8} autoComplete="off" /></label>
@@ -81,7 +81,7 @@ export async function OfficeChallenges({ actor }: { actor: Scope }) {
         <input type="hidden" name="challenge" value={b.id} /></ActionForm>}
       {b.state === "published" && <ActionForm action={industryAction} context={actor} operation="challenge-close" label="Close brief" secondary>
         <input type="hidden" name="challenge" value={b.id} /></ActionForm>}
-    </article></li>)}</ul> : <p>No problem briefs yet.</p>}
+    </article></li>)}</ul> : <p className="empty-state">No problem briefs yet.</p>}
     <h3>Submitted proposals</h3>
     {queue.length ? <ul className="items">{queue.map(p => <li key={p.id}><article aria-label={`Proposal ${p.title}`} className="stack">
       <div className="row spread"><h4>{p.title}</h4><span className={p.state === "submitted" ? "tag tag-attention" : "tag"}>{proposalStateLabel[p.state]}</span></div>
@@ -93,6 +93,6 @@ export async function OfficeChallenges({ actor }: { actor: Scope }) {
         <label>Decision<select name="decision" defaultValue={p.state === "submitted" ? "shortlisted" : "selected"}>
           {(p.state === "submitted" ? ["shortlisted", "not_selected"] : ["selected", "not_selected"]).map(d => <option key={d} value={d}>{proposalStateLabel[d]}</option>)}</select></label>
         <label>Note to the team<input name="note" required maxLength={500} /></label></ActionForm>}
-    </article></li>)}</ul> : <p>No submitted proposals yet.</p>}
+    </article></li>)}</ul> : <p className="empty-state">No submitted proposals yet.</p>}
   </section>;
 }

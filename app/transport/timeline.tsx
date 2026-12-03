@@ -30,7 +30,7 @@ function Schematic({data,tiles,state}:{data:StudentTimeline;tiles:string|null;st
       })}
       <svg role="img" aria-label={data.next?`Bus before ${data.next.name}`:"Ordered route stops"} viewBox="0 0 320 240" className={styles.schematic}>
         <polyline className={styles.routeCasing} points={path} fill="none" strokeWidth="11" strokeLinejoin="round" strokeLinecap="round"/>
-        <polyline className={styles.routeLine} points={path} fill="none" strokeWidth="6" strokeLinejoin="round" strokeLinecap="round"/>
+        <polyline className={styles.routeLine} pathLength={1} points={path} fill="none" strokeWidth="6" strokeLinejoin="round" strokeLinecap="round"/>
         {data.timeline.map((p)=>{const [x,y]=pt(p);return <g key={p.id}><title>{p.label}</title>
           <circle className={styles.mapStop} cx={x} cy={y} r={p.pickup?9:4} strokeWidth={p.pickup?4:2}/></g>;})}
         {bus && <g className={styles.marker} transform={`translate(${bus[0]} ${bus[1]})`}>

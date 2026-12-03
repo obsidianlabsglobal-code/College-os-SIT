@@ -23,7 +23,7 @@ export function ClubRecords({current,club,officer,member,data,timezone}:{
   return <section className="panel stack" aria-label="Meetings, achievements and archives">
     <h2>Club records</h2>
     <details className={styles.detail}><summary>Meetings and minutes</summary>
-      {!data.meetings.length&&<p>No meetings have been scheduled.</p>}
+      {!data.meetings.length&&<p className="empty-state">No meetings have been scheduled.</p>}
       {data.meetings.map(meeting=><article key={meeting.id} className="stack">
         <h3>{meeting.title}</h3><p>{date.format(meeting.starts_at)} · {meeting.location}</p>
         <p className="prose-text">{meeting.agenda}</p>
@@ -43,7 +43,7 @@ export function ClubRecords({current,club,officer,member,data,timezone}:{
       </>)}
     </details>
     <details className={styles.detail}><summary>Achievements</summary>
-      {!data.achievements.length&&<p>No achievement claims are visible to you.</p>}
+      {!data.achievements.length&&<p className="empty-state">No achievement claims are visible to you.</p>}
       {data.achievements.map(item=><article key={item.id} className="stack">
         <h3>{item.title}</h3><p>{item.requester} · Evidence: {item.source}</p>
         <p>{item.decision==="verified"?"Verified":item.decision==="declined"?"Not verified":"Awaiting review"}</p>
@@ -58,7 +58,7 @@ export function ClubRecords({current,club,officer,member,data,timezone}:{
       </details>)}
     </details>
     <details className={styles.detail}><summary>Community archive</summary>
-      {!data.archive.length&&<p>No archive records are visible to you.</p>}
+      {!data.archive.length&&<p className="empty-state">No archive records are visible to you.</p>}
       {data.archive.map(item=><article key={item.id} className="stack">
         <h3>{item.title}</h3><p>{archiveLabels[item.kind]} · {item.reference}</p><p className="prose-text">{item.summary}</p>
         {(office||officer)&&<p>{item.decision==="approved"?"Approved":item.decision==="declined"?"Declined":"Awaiting office review"}</p>}

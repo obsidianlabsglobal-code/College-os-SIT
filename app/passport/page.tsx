@@ -40,7 +40,7 @@ export default async function PassportPage({ searchParams }: { searchParams: Pro
         <label>Link stays valid for<select name="days" defaultValue="30">
           {Object.entries(validity).map(([days, label]) => <option key={days} value={days}>{label}</option>)}</select></label>
         <label style={{ minHeight: 44 }}><input type="checkbox" name="showName" value="yes" /> Show my full name (otherwise initials only)</label>
-      </ActionForm> : <p>No verified records yet. Issued certificates, accepted project milestones and published results appear here.</p>}
+      </ActionForm> : <p className="empty-state">No verified records yet. Issued certificates, accepted project milestones and published results appear here.</p>}
     </section>
     <section className="panel stack" aria-labelledby="passports-title">
       <h2 id="passports-title">Your passports</h2>
@@ -54,7 +54,7 @@ export default async function PassportPage({ searchParams }: { searchParams: Pro
         {p.state === "active" && <ActionForm action={passportAction} context={current} operation="revoke" label="Revoke passport" secondary
           confirmationTitle="Revoke this passport?" confirmationLabel="Revoke" confirmation="The link will stop showing your records straight away. This cannot be undone; issue a new passport if you need one later.">
           <input type="hidden" name="passport" value={p.id} /></ActionForm>}
-      </article></li>)}</ul> : <p>No passports yet.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No passports yet.</p>}
       <p className="meta">The link is shown once when you issue it. Lost it? Revoke the passport and issue a new one. Issuers keep control: if the office revokes a certificate or a record changes, the passport shows it as revoked or no longer valid.</p>
       <p className="meta"><Link href={`/profile?${query}`}>Back to my profile</Link></p>
     </section>

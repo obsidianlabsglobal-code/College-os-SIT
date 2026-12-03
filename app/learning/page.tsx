@@ -43,7 +43,7 @@ export default async function MyLearning({ searchParams }: { searchParams: Promi
       {data.goals.length ? <ul className="items">{data.goals.map(g => <li key={g.id} className="row spread">
         <span>{g.done_at ? <s>{g.title}</s> : g.title}{g.target_on && <span className="meta"> · by {date.format(new Date(g.target_on))}</span>}</span>
         {g.done_at ? <span className="tag">Done</span> : <ActionForm action={learningAction} context={current} operation="goal-done" label={`Mark done: ${g.title}`} secondary>{hidden("goal", g.id)}</ActionForm>}
-      </li>)}</ul> : <p>No goals yet.</p>}
+      </li>)}</ul> : <p className="empty-state">No goals yet.</p>}
       <details><summary>Add a goal</summary>
         <ActionForm action={learningAction} context={current} operation="goal-add" label="Add goal">
           <label>Goal<input name="title" required maxLength={160} /></label>
@@ -70,7 +70,7 @@ export default async function MyLearning({ searchParams }: { searchParams: Promi
             : <ActionForm action={learningAction} context={current} operation="plan-done" label={`Done: ${b.topic} at ${b.start}`} secondary>{hidden("block", b.id)}</ActionForm>}
             <ActionForm action={learningAction} context={current} operation="plan-remove" label={`Remove: ${b.topic} at ${b.start}`} secondary>{hidden("block", b.id)}</ActionForm></span>
         </li>)}</ul>
-      </div>) : <p>No study time planned yet.</p>}
+      </div>) : <p className="empty-state">No study time planned yet.</p>}
       <details><summary>Plan study time</summary>
         <ActionForm action={learningAction} context={current} operation="plan-add" label="Add to plan">
           <label>Day<input name="day" type="date" required defaultValue={todayIso} min={todayIso} /></label>
@@ -106,7 +106,7 @@ export default async function MyLearning({ searchParams }: { searchParams: Promi
             </select></label>}
           </ActionForm>
         </details>
-      </article></li>)}</ul> : <p>No suggestions right now. Your latest practice-quiz tries and published marks on your current courses are all at or above {REVISION_LINE}%.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No suggestions right now. Your latest practice-quiz tries and published marks on your current courses are all at or above {REVISION_LINE}%.</p>}
     </section>
 
     <section className="panel stack" aria-labelledby="saved-title">
@@ -115,7 +115,7 @@ export default async function MyLearning({ searchParams }: { searchParams: Promi
       {data.saved.length ? <ul className="items">{data.saved.map(s => <li key={s.id} className="row spread">
         <span><a href={`/resources/${s.id}?${query}`} download>{s.title}</a> <span className="meta">· <Link href={`/courses/${s.offering}?${query}`}>{s.course}</Link></span></span>
         <ActionForm action={learningAction} context={current} operation="unsave" label={`Remove ${s.title}`} secondary>{hidden("resource", s.id)}</ActionForm>
-      </li>)}</ul> : <p>Nothing saved yet.</p>}
+      </li>)}</ul> : <p className="empty-state">Nothing saved yet.</p>}
     </section>
 
     <section className="panel stack" aria-labelledby="cards-title">

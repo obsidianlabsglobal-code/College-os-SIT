@@ -25,7 +25,7 @@ export function RecognitionPolicy({current,data}:{current:Scope;data:Recognition
       <p className="meta">Version {data.policy.revision} · At least {data.policy.minimum_founders} founding members</p>
       <p className="prose-text">{data.policy.requirements}</p>
       <p>{data.policy.elections_allowed?"Clubs may request office approval for an election.":"Club elections are not enabled."}</p>
-    </> : <p>No additional college requirements have been published.</p>}
+    </> : <p className="empty-state">No additional college requirements have been published.</p>}
     {office && <details className={styles.detail}>
       <summary>Publish a new policy version</summary>
       <GovernanceForm current={current} operation="recognition-policy" label="Publish recognition policy">

@@ -27,7 +27,7 @@ export function MyConcepts({ rows, timezone }: { rows: ConceptEvidence[]; timezo
           <td>{r.answers}{r.few ? ` (fewer than ${CONCEPT_MIN_ANSWERS})` : ""}</td><td>{share(r)}</td><td>{r.questions}</td><td>{day.format(r.latest)}</td>
           <td>Practice quiz: {r.quizzes.join(", ")}</td></tr>)}</tbody>
       </table></div>
-    </> : <p>No concept evidence yet. It appears once you attempt a practice quiz whose questions your teacher has tagged with a concept.</p>}
+    </> : <p className="empty-state">No concept evidence yet. It appears once you attempt a practice quiz whose questions your teacher has tagged with a concept.</p>}
   </section>;
 }
 
@@ -52,7 +52,7 @@ export function StaffConcepts({ current, concepts, outcomes, questions }: { curr
         <ActionForm action={outcomesAction} context={current} operation="concept-decide" label="Retire concept">
           <input type="hidden" name="concept" value={k.id} /><input type="hidden" name="decision" value="retired" />
           <label>Reason<input name="reason" required maxLength={500} /></label></ActionForm></details>}
-    </article></li>)}</ul> : <p>No concepts yet.</p>}
+    </article></li>)}</ul> : <p className="empty-state">No concepts yet.</p>}
     {teacher && approved.length > 0 && <details><summary className="touch">Add a concept</summary>
       <ActionForm action={outcomesAction} context={current} operation="concept-add" label="Add concept">
         <label>Course outcome<select name="outcome" required defaultValue=""><option value="" disabled>Choose</option>
@@ -107,6 +107,6 @@ export function ClassroomConcepts({ rows, offering }: { rows: ClassroomConceptEv
       <tbody>{rows.map(r=><tr key={r.concept_id}><th scope="row">{r.concept}</th><td>{summary(r)}</td>
         <td>{r.learners === null ? "Counts withheld" : r.learners}</td><td>{r.questions === null ? "Counts withheld" : `${r.questions} tagged questions · ${r.quizzes} quizzes`}</td>
       </tr>)}</tbody>
-    </table></div></> : <p>No approved concepts are available for this teaching assignment.</p>}
+    </table></div></> : <p className="empty-state">No approved concepts are available for this teaching assignment.</p>}
   </section>;
 }

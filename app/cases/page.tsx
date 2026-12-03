@@ -145,11 +145,11 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
     </section>}
     <section className="panel stack" aria-labelledby="cases-title">
       <h2 id="cases-title">{kindLabel[kind]}</h2>
-      {selected === undefined ? (rows.length ? <ul className="items">{rows.map(row => <li key={row.id} id={`case-${row.id}`}>{caseArticle(row, true)}</li>)}</ul> : <p>No cases.</p>)
+      {selected === undefined ? (rows.length ? <ul className="items">{rows.map(row => <li key={row.id} id={`case-${row.id}`}>{caseArticle(row, true)}</li>)}</ul> : <p className="empty-state">No cases.</p>)
         : <div className="queue-detail">
           <nav className="queue-detail-list stack" aria-label={`All ${kindLabel[kind].toLowerCase()}`}>
             {rows.length ? <ul>{rows.map(row => <li key={row.id}><Link className="queue-detail-link" href={`${base}&item=${row.id}`} aria-current={row.id === selected?.id ? "true" : undefined}>
-              <span>{row.title}</span><span className="tag">{stateLabel[row.state]}</span></Link></li>)}</ul> : <p>No cases.</p>}
+              <span>{row.title}</span><span className="tag">{stateLabel[row.state]}</span></Link></li>)}</ul> : <p className="empty-state">No cases.</p>}
           </nav>
           <div className="stack" aria-label="Chosen case" role="region">
             <Link className="queue-detail-back" href={base}>Back to all {kindLabel[kind].toLowerCase()}</Link>

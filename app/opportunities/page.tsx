@@ -83,7 +83,7 @@ export default async function Directory({searchParams}:{searchParams:Promise<Rec
         </select></label>
         <button className="button secondary">Filter</button>
       </form>
-      {!rows.length && <p>No listings match this page.</p>}
+      {!rows.length && <p className="empty-state">No listings match this page.</p>}
       <div className="record-cards listing-grid">{rows.map(row=><article key={row.id} className="listing-card stack">
         <p className="row spread"><span className="meta">{row.course_provider ? `Course · ${courseProviderLabel[row.course_provider]}` : row.kind} · {row.sponsor}</span><span className="tag">{row.status}</span></p><h3>{row.title}</h3><p className="prose-text">{row.course_provider && <strong>Prerequisites: </strong>}{row.eligibility}</p>
         {row.kind==="hackathon" && <p>{row.team_min===null ? "Team size: check the official rules." : `Team size: ${row.team_min}–${row.team_max} people.`}</p>}

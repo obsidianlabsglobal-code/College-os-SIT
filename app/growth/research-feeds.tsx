@@ -26,7 +26,7 @@ export function OpportunityFeeds({ current, feeds, departments, status }: { curr
       <ActionForm action={researchFeedAction} context={current} operation="feed-remove" label="Remove feed" secondary
         confirmationTitle="Remove this feed?" confirmationLabel="Remove" confirmation="NEXUS stops reading it. Opportunities already shared stay.">
         <input type="hidden" name="feed" value={f.id} /></ActionForm>
-    </article></li>)}</ul> : <p>No feeds yet.</p>}
+    </article></li>)}</ul> : <p className="empty-state">No feeds yet.</p>}
     {departments.length > 0 && <details><summary>Add a feed</summary>
       <ActionForm action={researchFeedAction} context={current} operation="feed-add" label="Add feed">
         <label>Department<select name="department" required defaultValue={departments[0].id}>{departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
@@ -57,6 +57,6 @@ export function FeedSuggestions({ current, suggestions }: { current: Scope; sugg
         </ActionForm></details>
       <ActionForm action={researchFeedAction} context={current} operation="suggestion-dismiss" label="Dismiss" secondary>
         <input type="hidden" name="item" value={s.id} /></ActionForm>
-    </article></li>)}</ul> : <p>No suggestions waiting.</p>}
+    </article></li>)}</ul> : <p className="empty-state">No suggestions waiting.</p>}
   </section>;
 }

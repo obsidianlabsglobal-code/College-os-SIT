@@ -66,7 +66,7 @@ export default async function Careers({ searchParams }: { searchParams: Promise<
         {a.state !== "saved" && a.statement && <p className="meta" style={{ whiteSpace: "pre-wrap" }}>{a.statement}</p>}
         {["saved", "submitted", "shortlisted"].includes(a.state) && <ActionForm action={careersAction} context={current} operation="withdraw" label="Withdraw" secondary>
           <input type="hidden" name="listing" value={a.listing_id} /></ActionForm>}
-      </article></li>)}</ul> : <p>Nothing saved yet. Use “Track” on a listing in Opportunities.</p>}
+      </article></li>)}</ul> : <p className="empty-state">Nothing saved yet. Use “Track” on a listing in Opportunities.</p>}
     </section>}
 
     {resume !== null && <ResumeEditor actor={{institution:current.institution,role:current.role}}
@@ -84,14 +84,14 @@ export default async function Careers({ searchParams }: { searchParams: Promise<
           <label>Outcome<select name="outcome" defaultValue={a.state === "submitted" ? "shortlisted" : "offered"}>
             {(a.state === "submitted" ? ["shortlisted", "rejected"] : ["offered", "rejected"]).map(o => <option key={o} value={o}>{stateLabel[o]}</option>)}</select></label>
           <label>Note<input name="note" required maxLength={500} /></label></ActionForm>}
-      </article></li>)}</ul> : <p>No placement applications yet.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No placement applications yet.</p>}
     </section>}
 
     {(current.role === "admin" || current.role === "principal") && <section className="panel stack" aria-labelledby="outcomes-title">
       <h2 id="outcomes-title">Placement outcomes by department</h2>
       <p className="meta">Students with an office-recorded placement offer, out of students who applied to a placement drive. A student counts in each department where they take a current course.</p>
       {outcomes.length ? <table className="standings"><thead><tr><th scope="col">Department</th><th scope="col">Applied</th><th scope="col">Offers</th></tr></thead>
-        <tbody>{outcomes.map(o => <tr key={o.department}><th scope="row">{o.department}</th><td>{o.applicants}</td><td>{o.students_offered}</td></tr>)}</tbody></table> : <p>No placement applications yet.</p>}
+        <tbody>{outcomes.map(o => <tr key={o.department}><th scope="row">{o.department}</th><td>{o.applicants}</td><td>{o.students_offered}</td></tr>)}</tbody></table> : <p className="empty-state">No placement applications yet.</p>}
     </section>}
     {(current.role === "admin" || current.role === "principal") && <GraduateOutcomes actor={current}/>}
     {current.role === "admin" && <SkillMapAdmin actor={current}/>}

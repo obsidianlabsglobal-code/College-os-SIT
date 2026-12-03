@@ -67,7 +67,7 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
       </div></li>)}</ul>
     </section>}
     <div className={styles.lead}>
-      <section className={styles.priority} style={upcoming ? recordTransition(current,"session",upcoming.id) : undefined} aria-label="Next class">
+      <section className={styles.priority} data-art="orbital" style={upcoming ? recordTransition(current,"session",upcoming.id) : undefined} aria-label="Next class">
         <h2><Icon name="calendar" />{upcoming && upcoming.start <= new Date() ? "Class in progress" : "Next class"}</h2>
         {upcoming ? <>
           <a className={styles.priorityLink} href={classHref(upcoming.id,upcoming.start)}>{upcoming.course}<Icon name="chevron" /></a>

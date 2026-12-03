@@ -24,7 +24,7 @@ export default async function Notices({ searchParams }: { searchParams: Promise<
       </nav>
     <div className={canDraft ? "grid" : "stack"}>
       <section className="panel stack" aria-label="Notice list">
-        {!records.length && <p>No notices match this view.</p>}
+        {!records.length && <p className="empty-state">No notices match this view.</p>}
         {records.map(record => <article className="stack" id={`notice-${record.id}`} key={record.id}>
           <div><h2>{record.title}</h2>{record.kind === "operational" && <span className="tag">Maintenance or closure</span>}{record.for_guardians && <span className="tag">Also shared with guardians</span>}<p className="meta">{record.expires_on ? `Until ${record.expires_on} · ` : ""}{record.author} · {record.audience} · {record.published_at
             ? new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(record.published_at) : "Draft"}</p></div>

@@ -83,7 +83,7 @@ export default async function DepartmentDependencies({ searchParams }: { searchP
           <span><Link href={`${item.href.split("#")[0]}${item.href.includes("?") ? "&" : "?"}${query}${item.href.includes("#") ? `#${item.href.split("#")[1]}` : ""}`}>{item.title}</Link>
             <span className="meta"> · {dependencyLabels[item.workflow]} · waiting since {since.format(item.since)}</span></span>
           <span className={item.waiting_on === "Your department" ? "tag tag-attention" : "tag"}>Waiting on {units[item.waiting_on] ?? item.waiting_on.toLowerCase()}</span>
-        </li>)}</ul> : <p>Nothing is waiting right now.</p>}
+        </li>)}</ul> : <p className="empty-state">Nothing is waiting right now.</p>}
       </section>
     </>}
   </Chrome>;

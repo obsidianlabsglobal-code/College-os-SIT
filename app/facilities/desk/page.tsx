@@ -58,7 +58,7 @@ export default async function Desk({ searchParams }: { searchParams: Promise<Rec
           <input type="hidden" name="loan" value={item.loan_id} />
           <label>Condition<select name="condition" defaultValue="good"><option value="good">Good</option><option value="damaged">Damaged</option><option value="lost">Lost</option></select></label>
         </ActionForm>}
-      </article></li>)}</ul> : <p>No equipment placed in this lab yet.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No equipment placed in this lab yet.</p>}
       <details><summary>Lend equipment</summary>
         <ActionForm action={operationsAction} context={current} operation="issue" label="Issue equipment">
           <label>Item<select name="item" required defaultValue=""><option value="" disabled>Choose</option>
@@ -80,7 +80,7 @@ export default async function Desk({ searchParams }: { searchParams: Promise<Rec
         <p className="meta">{m.note} · {m.recorded_by} · {when.format(m.recorded_at)}{m.outcome ? ` · outcome: ${m.outcome}` : ""}</p>
         {m.state === "open" && <ActionForm action={deskAction} context={current} operation="lab-close" label="Close record" secondary>
           <input type="hidden" name="record" value={m.id} /><label>Outcome<input name="outcome" required maxLength={500} /></label></ActionForm>}
-      </article></li>)}</ul> : <p>No maintenance recorded.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No maintenance recorded.</p>}
       <h3>Booking requests for this lab</h3>
       {lab.requests.length ? <ul className="items">{lab.requests.map(b => <li key={b.id}><article aria-label={`${lab.name} request · ${b.purpose}`} className="stack">
         <p><strong>{when.format(b.starts_at)}</strong> · {b.purpose}</p>
@@ -91,7 +91,7 @@ export default async function Desk({ searchParams }: { searchParams: Promise<Rec
           <label>Decision<select name="decision" defaultValue={b.awaiting_supervisor ? "declined" : "approved"}>
             {!b.awaiting_supervisor && <option value="approved">Approve</option>}<option value="declined">Decline</option></select></label>
           <label>Reason<input name="reason" required maxLength={500} /></label></ActionForm>
-      </article></li>)}</ul> : <p>No requests waiting.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No requests waiting.</p>}
     </section>)}
 
     {library && <section className="panel stack" aria-labelledby="desk-loans-title">
@@ -109,7 +109,7 @@ export default async function Desk({ searchParams }: { searchParams: Promise<Rec
           <input type="hidden" name="loan" value={l.id} />
           <label>Condition<select name="condition" defaultValue="good"><option value="good">Good</option><option value="damaged">Damaged</option><option value="lost">Lost</option></select></label>
         </ActionForm>
-      </article></li>)}</ul> : <p>No books on loan.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No books on loan.</p>}
     </section>}
 
     {library && <section className="panel stack" aria-labelledby="catalogue-title">

@@ -76,7 +76,7 @@ export default async function CourseWorkspace({params, searchParams}: {
           if (!row.published_at) return <p className="meta">{assignmentStatus(row).detail}</p>;
           return <ProgressLine row={row} query={query} />;
         })()}
-      </li>)}</ul> : <p>No assignments are available for this course.</p>}
+      </li>)}</ul> : <p className="empty-state">No assignments are available for this course.</p>}
       {progress?.truncated && <p className="meta">Evaluation progress is shown for the first {progress.rows.length} assignments. Use the evaluation queue for the rest.</p>}
     </section>
 
@@ -98,7 +98,7 @@ export default async function CourseWorkspace({params, searchParams}: {
             <td>{m.present} of {m.recorded}</td><td>{rate(m) === null ? "—" : `${rate(m)}%`}</td><td>{m.last_present ? day.format(m.last_present) : "—"}</td>
             {split && split.batches.length > 0 && <td><details><summary>{batchName(m.id)}</summary>{placeForm(m)}</details></td>}</tr>)}</tbody>
         </table></div>
-      </> : <p>No students on this course yet.</p>}
+      </> : <p className="empty-state">No students on this course yet.</p>}
     </section>}
 
     <section className="panel stack" aria-labelledby="materials-title">
@@ -121,7 +121,7 @@ export default async function CourseWorkspace({params, searchParams}: {
             <input type="hidden" name="resource" value={item.id} />
           </ActionForm>
         </details>}
-      </li>)}</ul> : <p>No course materials yet.</p>}
+      </li>)}</ul> : <p className="empty-state">No course materials yet.</p>}
       {teacher && <details><summary>Add course material</summary>
         <ActionForm action={courseAction} context={actor} operation="resource-add" label="Publish material">
           <input type="hidden" name="offering" value={id} />
@@ -155,7 +155,7 @@ export default async function CourseWorkspace({params, searchParams}: {
       {plan.decision_reason && teacher && <p className="meta">Department note: {plan.decision_reason}</p>}
       {plan.items.length ? <ol className="items">{plan.items.map(item => <li key={item.id}>
         {item.topic}{plan.state === "approved" && <span className="meta"> · {item.delivered ? `delivered in ${item.delivered} ${item.delivered === 1 ? "class" : "classes"}` : "not yet delivered"}</span>}
-      </li>)}</ol> : <p>No topics yet.</p>}
+      </li>)}</ol> : <p className="empty-state">No topics yet.</p>}
       {teacher && (plan.state === "none" || plan.state === "draft" || plan.state === "returned") && <>
         <ActionForm action={courseAction} context={actor} operation="plan-save" label="Save plan draft">
           <input type="hidden" name="offering" value={id} />
@@ -214,7 +214,7 @@ export default async function CourseWorkspace({params, searchParams}: {
             <label>What was covered<textarea name="summary" required maxLength={1000} defaultValue={session.summary ?? ""} /></label>
           </ActionForm>
         </details>
-      </li>)}</ul> : <p>No ended classes yet.</p>}
+      </li>)}</ul> : <p className="empty-state">No ended classes yet.</p>}
     </section>}
   </Chrome>;
 }

@@ -2,15 +2,15 @@
   color-scheme: light dark;
   /* Living Geometry (3 Dec) values on the Design v1 (28 Nov) token names. Names on the left are the app's existing names; the spec's --color-* names alias them below. */
   --canvas: light-dark(#F5F4F1, #0D1017);
-  --surface: light-dark(#FFFFFF, #141821);
+  --surface: light-dark(#FFFEFA, #141821);
   --surface-elevated: light-dark(#FFFFFF, #1B202B);
   --sunken: light-dark(#EEEDE9, #0A0C12);
   --ink: light-dark(#171922, #F3F4FA);
   --text: var(--ink);
-  --muted: light-dark(#555B69, #A9AEBD);
+  --muted: light-dark(#555B69, #B0B7C8);
   --tertiary: light-dark(#6B7080, #8A90A2);
-  --border: light-dark(#17192217, #FFFFFF14);
-  --border-strong: light-dark(#1719222B, #FFFFFF26);
+  --border: light-dark(#DFDFE5, #343B49);
+  --border-strong: light-dark(#C9CAD3, #485062);
   /* Form controls keep a 3:1 non-text contrast border (WCAG 1.4.11); the spec's #D0D5DD is 1.5:1 on white. */
   --control-border: light-dark(#7D8294, #7B8196);
   --accent: light-dark(#4B43D3, #5F57EA);
@@ -22,15 +22,15 @@
   --rail-muted: #A2A7B6;
   --rail-hover: #FFFFFF0D;
   --sage: light-dark(#E2F3E9, #75DBA71F);
-  --lilac: light-dark(#EEECFF, #1E1D3A);
+  --lilac: light-dark(#EEECFF, #252547);
   --peach: light-dark(#FFEFD6, #FFCB751F);
   --tint: var(--lilac);
-  --chart-1: light-dark(#4038C4, #A5A0FF);
-  --chart-2: light-dark(#6F68F2, #7C75F0);
-  --chart-3: light-dark(#B9B5FF, #4B43D3);
+  --chart-1: light-dark(#5A54F6, #8E90FF);
+  --chart-2: light-dark(#8E90FF, #5A54F6);
+  --chart-3: light-dark(#C9C6FF, #3B3A7A);
   --danger: light-dark(#B12C38, #FF9CA6);
   --danger-solid: light-dark(#C7323F, #FF9CA6);
-  --warning: light-dark(#8A4B00, #FFCB75);
+  --warning: light-dark(#995400, #FFCB75);
   --warning-solid: light-dark(#C77700, #FFCB75);
   --info: light-dark(#235CB2, #A6C7FF);
   --focus: light-dark(#4B43D3, #A5A0FF);
@@ -83,7 +83,7 @@
   --motion-fast: 150ms;
   --motion-menu: 180ms;
   --motion-reveal: 240ms;
-  --motion-drawer: 280ms;
+  --motion-drawer: 260ms;
   --motion-easing: cubic-bezier(.22,.8,.24,1);
   /* Living Geometry additions. */
   --faint: light-dark(#8B90A0, #6E7486);
@@ -105,4 +105,26 @@
 }
 @media (prefers-color-scheme: light) {
   :root[data-theme="system"] { color-scheme: light; }
+  /* Living Geometry, full pass (3 Dec): chart, motion and type tokens from the two reference documents. */
+  --chart-success: light-dark(#2BA56D, #75DBA7);
+  --chart-warning: light-dark(#E6AA2C, #FFCB75);
+  --chart-alert: light-dark(#D65F52, #FF9CA6);
+  --chart-grid: light-dark(#E7E7EC, #2A303C);
+  --chart-track: light-dark(#E4E4EA, #2A303C);
+  --motion-hover: 150ms;
+  --motion-toggle: 180ms;
+  --motion-swap: 200ms;
+  --motion-popover: 180ms;
+  --motion-chart: 500ms;
+  --motion-route: 600ms;
+  --motion-pulse: 600ms;
+  --motion-skeleton: 900ms;
+  --text-display: 2rem;
+  --text-title: 1.625rem;
+  --text-section: 1.25rem;
+  --text-label: 1rem;
+  --text-body: .9375rem;
+  --text-kicker: .6875rem;
+  --header-height: 4rem;
+  --art-line: light-dark(#4B43D3, #A5A0FF);
 }

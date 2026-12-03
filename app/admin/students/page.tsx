@@ -35,7 +35,7 @@ export default async function StudentRecords({ searchParams }: { searchParams: P
         <label>Name, email or USN<input type="search" name="q" minLength={2} maxLength={80} defaultValue={q} required /></label><button className="button">Find</button></form>
       {q.length >= 2 && (found.length ? <ul className="items">{found.map(s => <li key={s.account_id}>
         <Link href={`/admin/students?${query}&q=${encodeURIComponent(q)}&student=${s.account_id}`}>{s.name}</Link> · {s.usn ?? "no USN"} · {s.sections.join(", ") || "no current section"}{s.current ? "" : " · former student"}
-      </li>)}</ul> : <p>No student matches.</p>)}
+      </li>)}</ul> : <p className="empty-state">No student matches.</p>)}
     </section>
     {waiting.length > 0 && <section className="panel stack" aria-labelledby="names-title">
       <h2 id="names-title">Name corrections waiting for a decision</h2>

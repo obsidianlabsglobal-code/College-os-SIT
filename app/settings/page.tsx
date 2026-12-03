@@ -21,7 +21,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   return <Chrome user={user} current={current} section="/settings">
     <PageHeader title="Settings" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }}
       context="Your own choices for this institution. They change what you see, never what others can do." />
-    <section className="panel stack" aria-labelledby="settings-title">
+    <section className="panel stack" data-art="lattice" aria-labelledby="settings-title">
       <h2 id="settings-title">Display, format and discovery</h2>
       <ActionForm action={planningAction} context={current} operation="preferences-save" label="Save preferences">
         <fieldset><legend>Display</legend>

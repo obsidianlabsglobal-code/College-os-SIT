@@ -49,7 +49,7 @@ export default async function DepartmentClubs({ searchParams }: { searchParams: 
         </details>}
 
         <h3>Upcoming events</h3>
-        {!clubEvents.length && <p>No upcoming events submitted by this club.</p>}
+        {!clubEvents.length && <p className="empty-state">No upcoming events submitted by this club.</p>}
         <ul className="items">{clubEvents.map(event => <li key={event.id}><article className="stack" aria-label={event.title}>
           <div className="row spread"><strong>{event.title}</strong><span className="tag">{stateText(event.state)}</span></div>
           <p className="meta">{event.location} · {when.format(new Date(event.starts_at))} – {when.format(new Date(event.ends_at))}</p>

@@ -52,7 +52,7 @@ export default async function Sustainability({ searchParams }: { searchParams: P
         <Link key={m} href={`/sustainability?${query}&month=${m}`} aria-current={m === report.month ? "page" : undefined}>{monthLabel(m)}</Link>)}</nav>}
       {report.campus.length ? <dl className="metrics" aria-label="Campus totals">{report.campus.map(c => <div key={c.resource}>
         <dt>{resources[c.resource].label}</dt><dd>{number.format(c.total)} {resources[c.resource].unit}</dd></div>)}</dl>
-        : <p>No figures recorded{report.month ? " for this month" : " yet"}.</p>}
+        : <p className="empty-state">No figures recorded{report.month ? " for this month" : " yet"}.</p>}
       <p className="meta">Each total is the sum of the latest version of the entries listed under it.</p>
     </section>
 

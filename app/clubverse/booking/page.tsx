@@ -49,11 +49,11 @@ export default async function BookingPage({searchParams}:{searchParams:Promise<R
                   resource.busy ? <p>Unavailable during this event</p> :
                   <Form actor={actor} operation="request" label="Request resource" fields={{resource:resource.id,event:settings.event!}}/>}
               </li>;
-            })}</ul> : <p>No resources have been added for this institution.</p>}
+            })}</ul> : <p className="empty-state">No resources have been added for this institution.</p>}
           </> : <p>New requests are closed for this event.</p>}
         </section>
         <section className="panel stack"><h2>Booking updates</h2>
-          {!data.bookings.length && <p>No booking requests have been made.</p>}
+          {!data.bookings.length && <p className="empty-state">No booking requests have been made.</p>}
           {data.bookings.map(booking=><article key={booking.id} className="stack">
             <h3>{booking.name}</h3><p>{states[booking.state as keyof typeof states]}</p>
             <EquipmentCustody current={actor} booking={booking} custody={equipment.get(booking.id)} custodian={false} date={date}/>
@@ -73,7 +73,7 @@ export default async function BookingPage({searchParams}:{searchParams:Promise<R
     <PageHeader title="Resource bookings" parent={{href:`/clubverse?${query}`,label:"CLUBVERSE"}}/>
     <div className="stack">
       <section className="panel stack"><h2>Custodian queue</h2>
-        {!bookings.length && <p>No bookings are available on this page for your current custodian assignments.</p>}
+        {!bookings.length && <p className="empty-state">No bookings are available on this page for your current custodian assignments.</p>}
         {bookings.slice(0,25).map(booking=><article key={booking.id} className="stack">
           <h3>{booking.name}</h3><p>{date.format(booking.starts)} to {date.format(booking.ends)} ({timezone})</p>
           <p>{states[booking.state as keyof typeof states]}</p>

@@ -39,7 +39,7 @@ function ReviewTurnaround({ overall, drafts }: { overall: Turnaround; drafts: Dr
         <tbody>{drafts.map(draft => <tr key={draft.id}><th scope="row">{draft.title}</th><td>{draft.revision} · {currentState(draft)}</td>
           <td>{duration(draft.median_seconds)}</td><td>{draft.reviewed} of {draft.requests}</td></tr>)}</tbody>
       </table></div>
-    </> : <p>No drafts yet.</p>}
+    </> : <p className="empty-state">No drafts yet.</p>}
   </section>;
 }
 
@@ -76,7 +76,7 @@ export function FacultyGroup({ current, group, options, turnaround }: { current:
       {group.posts.length ? <ul className="items">{group.posts.map(post => <li key={post.id}>
         <p className="meta">{post.author} · {when.format(post.created_at)}</p><p className="prose-text">{post.body}</p>
         <Download file={post.attachment} query={query} />
-      </li>)}</ul> : <p>No posts yet.</p>}
+      </li>)}</ul> : <p className="empty-state">No posts yet.</p>}
     </section>
     <section className="panel stack" aria-labelledby="drafts-title">
       <h2 id="drafts-title">Drafts for review</h2>
@@ -102,7 +102,7 @@ export function FacultyGroup({ current, group, options, turnaround }: { current:
             {reviews.length ? <ul className="items">{reviews.map(review => <li key={review.id}>
               <strong>{review.reviewer}</strong> <span className="meta">· {reviewLabel[review.kind]}</span>
               {review.comment && <p className="prose-text">{review.comment}</p>}
-            </li>)}</ul> : <p>No reviews yet.</p>}
+            </li>)}</ul> : <p className="empty-state">No reviews yet.</p>}
           </>}
           {draft.author_id !== current.account && draft.body !== null && <ActionForm action={facultyGroupAction} context={current} operation="review" label="Save review">
             {hidden}<input type="hidden" name="draft" value={draft.id} /><input type="hidden" name="revision" value={draft.revision} />
@@ -133,7 +133,7 @@ export function FacultyGroup({ current, group, options, turnaround }: { current:
               </>}
             </details></li>)}</ul></>}
         </article></li>;
-      })}</ul> : <p>No drafts yet.</p>}
+      })}</ul> : <p className="empty-state">No drafts yet.</p>}
     </section>
   </>;
 }

@@ -34,7 +34,7 @@ export default async function SuggestionsPage({ searchParams }: { searchParams: 
           <ActionForm action={suggestionAction} context={current} operation="dismiss" label={`Dismiss: ${s.action}`} secondary>{hidden("input", s.input)}{hidden("target", s.target)}</ActionForm>
         </li>)}</ul>
         {group[0].can_understand && <ActionForm action={suggestionAction} context={current} operation="understood" label="I already understand this" secondary>{hidden("input", group[0].input)}</ActionForm>}
-      </article></li>)}</ul> : <p>Nothing to suggest right now.</p>}
+      </article></li>)}</ul> : <p className="empty-state">Nothing to suggest right now.</p>}
     </section>
 
     <section className="panel stack" aria-labelledby="corrections-title">

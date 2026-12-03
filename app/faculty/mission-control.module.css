@@ -34,5 +34,15 @@
 .hero :global(.meta) { color: #FFFFFFD9; }
 .hero .eyebrow { opacity: .85; }
 .hero :global(.button) { background: #FFFFFF; color: #3730A3; border-color: #FFFFFF; position: relative; z-index: 1; }
-.hero :global(.button.secondary) { background: transparent; color: #FFFFFF; border: 1px solid #FFFFFFB3; }
+.hero.hero :global(.button.secondary) { background: transparent; color: #FFFFFF; border: 1px solid #FFFFFFB3; }
 .hero :global(.button:focus-visible) { outline: 3px solid #FFFFFF; outline-offset: 3px; }
+
+/* Living Geometry, full pass: the teaching focus card is a luminous surface with the weave on its trailing edge (reference p2), not a filled block. */
+.hero { background: var(--atmosphere), var(--surface); color: var(--ink); border: 1px solid color-mix(in srgb, var(--accent-text) 16%, transparent); border-radius: var(--radius-focus); min-height: 11rem; }
+.hero.hero::after { inset-block: 0; inset-inline: auto 0; width: min(30rem, 72%); height: auto; border-radius: 0; z-index: -1; background: var(--art) right center / cover no-repeat; }
+.hero.hero :is(h2, p) { color: var(--ink); }
+.hero.hero .eyebrow { color: var(--accent-text); opacity: 1; }
+.hero.hero :global(.meta) { color: var(--muted); }
+.hero h2 { font: 650 clamp(1.5rem, 2.6vw, 2rem)/1.2 var(--font-body); letter-spacing: -.032em; }
+.hero.hero :global(.button) { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.hero.hero :global(.button.secondary) { background: var(--surface); color: var(--accent-text); border-color: var(--control-border); }

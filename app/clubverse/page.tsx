@@ -22,7 +22,7 @@ export default async function Clubverse({ searchParams }: { searchParams: Promis
     <nav className="section-jumps" aria-label="Community operations"><a href="#upcoming-events">Upcoming events</a><a href="#community-directory">Discover clubs</a><a href="#community-proposals">Proposals</a><Link href={`/clubverse/productions?${query}`}>Cultural productions</Link><Link href={`/clubverse/booking?${query}`}>Resource bookings</Link><Link href={admin?`/clubverse/affiliates?${query}`:"/clubverse/affiliates"}>Staff and alumni communities</Link></nav>
     <section className="panel stack" aria-labelledby="upcoming-events">
       <h2 id="upcoming-events" tabIndex={-1}>Upcoming events</h2>
-      {!upcoming.length ? <p>No upcoming club events you can join right now.</p> :
+      {!upcoming.length ? <p className="empty-state">No upcoming club events you can join right now.</p> :
         <ul className="items">{upcoming.map(event => <li key={event.id}>
           <Link href={`/clubverse/${event.club_id}?${query}#event-${event.id}`}>{event.title}</Link>
           <span className="meta"> · {event.club} · {event.starts} · {event.location}</span>
@@ -38,7 +38,7 @@ export default async function Clubverse({ searchParams }: { searchParams: Promis
             {options.categories.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
           <div><button className="button secondary">Apply filters</button></div>
         </form>
-        {!recognized.length && <p>No recognized clubs match this view.</p>}
+        {!recognized.length && <p className="empty-state">No recognized clubs match this view.</p>}
         <ul className="record-cards">{recognized.map(club => <li key={club.id}>
           <div className="row"><Link href={`/clubverse/${club.id}?${query}`}>{club.name}</Link><span className="tag">{club.club_state}</span></div>
           <p className="meta">{club.category}{club.template && ` · ${club.template}`}</p><p className="prose-text">{club.purpose}</p>
@@ -50,7 +50,7 @@ export default async function Clubverse({ searchParams }: { searchParams: Promis
           <ClubForm current={current} operation="draft" label="Save club draft"><ProposalFields options={options} /></ClubForm>
         </section>}
         <section className="panel stack"><h2 id="community-proposals" tabIndex={-1}>{admin ? "Proposal review" : "Your proposals"}</h2>
-          {!proposals.length && <p>No proposals to display.</p>}
+          {!proposals.length && <p className="empty-state">No proposals to display.</p>}
           {proposals.map(proposal => {
             const values = { id:proposal.id,revision:proposal.revision };
             const editable = !admin && ["draft","changes_requested"].includes(proposal.state);

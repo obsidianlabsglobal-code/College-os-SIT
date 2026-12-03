@@ -24,7 +24,7 @@ export default async function Outcomes({ searchParams }: { searchParams: Promise
         <h2 id="mine-title">My outcome evidence</h2>
         <p className="meta">Only assessments your teachers tagged with an approved outcome count. It is evidence, not a grade.</p>
         {mine.length ? <ul className="items">{mine.map(e => <li key={`${e.course}:${e.code}`} className="row spread"><span><strong>{e.course} · {e.code}</strong> · {e.statement}</span>
-          <span className={e.attained ? "tag" : "tag tag-attention"}>{e.percent}% · {e.attained ? "attained" : "not yet"}</span></li>)}</ul> : <p>No tagged evidence yet.</p>}
+          <span className={e.attained ? "tag" : "tag tag-attention"}>{e.percent}% · {e.attained ? "attained" : "not yet"}</span></li>)}</ul> : <p className="empty-state">No tagged evidence yet.</p>}
       </section>
       <MyConcepts rows={concepts} timezone={timezone} />
     </Chrome>;
@@ -72,7 +72,7 @@ export default async function Outcomes({ searchParams }: { searchParams: Promise
           <input type="hidden" name="outcome" value={k.id} />
           <label>Decision<select name="decision" defaultValue="approved"><option value="approved">Approve</option><option value="returned">Return</option></select></label>
           <label>Reason<input name="reason" required maxLength={500} /></label></ActionForm>}
-      </article></li>)}</ul> : <p>No course outcomes yet.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No course outcomes yet.</p>}
     </section>
 
     {current.role === "faculty" && choices.assessments.length > 0 && <section className="panel stack" aria-labelledby="tag-title">
@@ -101,7 +101,7 @@ export default async function Outcomes({ searchParams }: { searchParams: Promise
           <tbody>{attainment.map(r => <tr key={r.outcome_id}><th scope="row">{r.code}</th><td>{r.assessed}</td><td>{r.attained}</td><td>{r.percent}</td><td>{r.level}</td></tr>)}</tbody></table>
         {attainment.some(r => r.level < 2) && <p className="meta">Needs support: {attainment.filter(r => r.level < 2).map(r => r.code).join(", ")}.</p>}
         {poLevels && poLevels.length > 0 && <p className="meta">Programme outcomes: {poLevels.map(p => `${p.code} ${p.level}`).join(" · ")}</p>}
-      </> : <p>No published marks on tagged assessments yet.</p>}
+      </> : <p className="empty-state">No published marks on tagged assessments yet.</p>}
       <section className="stack" aria-labelledby="corrective-title">
         <h3 id="corrective-title">Corrective actions</h3>
         <p className="meta">Raised by the department head on outcomes below level 2. The owner reports progress and closes each one on Improvement actions.</p>
@@ -109,7 +109,7 @@ export default async function Outcomes({ searchParams }: { searchParams: Promise
           <div className="row spread"><strong>{a.code} · {a.title}</strong>
             <span className={a.overdue ? "tag tag-attention" : "tag"}>{a.overdue ? "Overdue" : actionState[a.state]}{a.state === "open" && ` · ${a.progress}%`}</span></div>
           <span className="meta">{a.owner} · due {a.due_on} · raised at level {a.level_raised} ({a.percent_raised}% attained) · now level {attainment?.find(r => r.outcome_id === a.outcome_id)?.level ?? "—"} · {a.measure}</span>
-        </li>)}</ul> : <p>No corrective actions for this course yet.</p>}
+        </li>)}</ul> : <p className="empty-state">No corrective actions for this course yet.</p>}
         {current.role === "hod" && owners.length > 0 && attainment?.filter(r => r.level < 2).map(r => <details key={r.outcome_id}><summary>Raise a corrective action for {r.code}</summary>
           <ActionForm action={outcomesAction} context={current} operation="corrective" label={`Raise action for ${r.code}`}>
             <input type="hidden" name="offering" value={chosen.id} /><input type="hidden" name="outcome" value={r.outcome_id} />

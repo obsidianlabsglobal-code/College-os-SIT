@@ -91,7 +91,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
       <div><p className={styles.eyebrow}>Campus and academics</p><h1>Timetable</h1><p className="meta">Classes and attendance · {timezone}</p></div>
       {current.role==="student" && <a className={styles.shortcut} href="#attendance">My attendance</a>}
     </header>
-    {upcoming && <section className={`panel ${styles.next}`} aria-labelledby="next-class">
+    {upcoming && <section className={`panel ${styles.next}`} data-art="weave" aria-labelledby="next-class">
       <h2 id="next-class">{upcoming.start<=new Date() ? "Class in progress" : "Next class"}</h2>
       <Link href={upcomingLink}>{upcoming.course}</Link>
       <p className="meta">{label(date.format(upcoming.start))} · {time.format(upcoming.start)} · {upcoming.room}</p>
@@ -156,7 +156,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
             <td>{d.course} · {d.section}</td><td>{d.teacher}</td><td>{d.room}</td>
             <td><span className={clashes(d).length ? "tag tag-attention" : "tag"}>{clashes(d).length ? `Clash: ${clashes(d).join(", ")}` : "No clash"}</span></td></tr>)}</tbody>
         </table></div>
-      </> : <p>No draft classes for your department.</p>}
+      </> : <p className="empty-state">No draft classes for your department.</p>}
     </section>}
     {current.role==="student" && <section id="attendance" className={`panel ${styles.attendance}`} tabIndex={-1} aria-labelledby="attendance-title">
       <h2 id="attendance-title">My attendance</h2>
@@ -173,7 +173,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
               {e.excused > 0 && <>, with {e.excused} absence{e.excused === 1 ? "" : "s"} excused by an approved exception ({e.percent ?? "no counted classes"}{e.percent ? "%" : ""})</>}</p>; })()}</div>
         </div>
         <AttendanceForecast present={row.present} recorded={row.recorded} target={row.target} source={row.source} />
-      </li>)}</ul> : <p>No attendance recorded yet.</p>}
+      </li>)}</ul> : <p className="empty-state">No attendance recorded yet.</p>}
       <p><Link href={`/attendance-exceptions?${query}`}>Ask for medical leave or official duty to be excused</Link></p>
     </section>}
       {(current.role==="student" || (current.role==="faculty" && requests.length>0)) && <section id="corrections" className="panel" tabIndex={-1} aria-labelledby="corrections-title">
@@ -192,7 +192,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
               <option value="accept">Accept and mark present</option><option value="decline">Decline</option></select></label>
             <label>Reason<input name="reason" maxLength={500} required /></label>
           </ActionForm>}
-        </li>)}</ul> : <p>No correction requests.</p>}
+        </li>)}</ul> : <p className="empty-state">No correction requests.</p>}
       </section>}
       {(current.role==="admin" || changeRequests.length>0) && <ClassChanges requests={changeRequests} current={current} timezone={timezone} />}
       {(examCell || dutyRequests.length>0) && <DutyChanges requests={dutyRequests} current={current} timezone={timezone} office={examCell} />}
@@ -251,7 +251,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
               {alternatives.map(room=><option key={room.id} value={room.id}>{room.name} · {room.location} · {room.capacity} seats</option>)}
             </select></label>
             <label>Public reason for room change<input name="reason" maxLength={500} required /></label>
-          </ActionForm>:<p>No approved alternative with sufficient recorded capacity is currently available.</p>}
+          </ActionForm>:<p className="empty-state">No approved alternative with sufficient recorded capacity is currently available.</p>}
         </details>}
         {groupDraft && <AttendanceGroupCopy key={detail?.row.revision} draft={groupDraft} fictionalPractice={fictionalPractice} />}
         {current.role==="student" && detail.row.attendance && <p>Your attendance: {detail.row.attendance}</p>}

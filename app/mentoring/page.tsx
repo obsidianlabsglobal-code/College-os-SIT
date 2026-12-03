@@ -40,7 +40,7 @@ export default async function Mentoring({ searchParams }: { searchParams: Promis
           {options.faculty.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
       </ActionForm>
       <h3>Current pairings</h3>
-      {options.pairs.length ? <ul className="items">{options.pairs.map(p => <li key={p.id}>{p.student} · mentored by {p.mentor}</li>)}</ul> : <p>No mentors assigned yet.</p>}
+      {options.pairs.length ? <ul className="items">{options.pairs.map(p => <li key={p.id}>{p.student} · mentored by {p.mentor}</li>)}</ul> : <p className="empty-state">No mentors assigned yet.</p>}
     </section>}
     {current.role !== "admin" && (pairs.length ? pairs.map((pair, n) => <section key={pair.id} className="panel stack" aria-label={current.role === "faculty" ? pair.student : "Your mentor"}>
       <h2>{current.role === "faculty" ? pair.student : `Mentor: ${pair.mentor}`}</h2>
@@ -52,7 +52,7 @@ export default async function Mentoring({ searchParams }: { searchParams: Promis
         <p className="meta">{when.format(record.created_at)}</p>
         {current.role === "student" && record.kind === "goal" && !record.agreed_at && <ActionForm action={courseAction} context={current} operation="goal-agree" label="Mark goal agreed" secondary>
           <input type="hidden" name="record" value={record.id} /></ActionForm>}
-      </li>)}</ul> : <p>No goals or follow-ups yet.</p>}
+      </li>)}</ul> : <p className="empty-state">No goals or follow-ups yet.</p>}
       {current.role === "faculty" && reflections[n].length > 0 && <><h3>Reflections {pair.student} shared with you</h3>
         <ul className="items">{reflections[n].map(r => <li key={r.id}><p className="prose-text">{r.body}</p><p className="meta">{when.format(r.created_at)}</p></li>)}</ul></>}
       {current.role === "faculty" && delays[n].length > 0 && <><h3>Bus delays in the last two weeks</h3>

@@ -118,7 +118,7 @@ export default async function Procurement({ searchParams }: { searchParams: Prom
         </ActionForm>}
         {r.mine && ["open", "submitted"].includes(r.state) && <ActionForm action={procurementAction} context={current} operation="withdraw" label="Withdraw request" secondary>
           <input type="hidden" name="request" value={r.id} /></ActionForm>}
-      </article></li>)}</ul> : <p>No purchase requests yet.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No purchase requests yet.</p>}
     </section>
   </Chrome>;
 }

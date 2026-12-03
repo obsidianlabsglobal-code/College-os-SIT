@@ -12,6 +12,6 @@ export async function RiderSchedule({scope}:{scope:Scope}){
       {t.mode==="simulated"&&<> · Fictional trip</>}
       {t.state==="cancelled"?<p>Trip cancelled. <a href="#bus-notices">Read the latest bus notice</a>.</p>
         :<p>{t.stop} at {t.pickup_at} IST · {t.direction==="inbound"?"Campus arrival":"Final stop"}: {t.destination} at {t.arrival_at} IST</p>}
-    </li>)}</ul>:<p>No dated trips are currently published for this stop.</p>}
+    </li>)}</ul>:<p className="empty-state">No dated trips are currently published for this stop.</p>}
   </section>;
 }

@@ -61,7 +61,7 @@ export default async function Scholarships({ searchParams }: { searchParams: Pro
             </ActionForm></details>)}
         {current.role === "admin" && s.open && <ActionForm action={scholarshipAction} context={current} operation="withdraw" label="Close scheme" secondary>
           <input type="hidden" name="scheme" value={s.id} /></ActionForm>}
-      </article></li>)}</ul> : <p>No schemes are open right now.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No schemes are open right now.</p>}
       {schemes.some(s => s.min_marks_percent) && <p className="meta">How marks are checked: {marksRule} The check runs when you apply and again when the office sends the application to the principal.</p>}
     </section>}
 
@@ -82,12 +82,12 @@ export default async function Scholarships({ searchParams }: { searchParams: Pro
             <option value="awarded">Award</option><option value="declined">Decline</option></select></label>
           <label>Reason<input name="reason" required maxLength={500} /></label>
         </ActionForm>}
-      </article></li>)}</ul> : <p>Nothing is waiting.</p>}
+      </article></li>)}</ul> : <p className="empty-state">Nothing is waiting.</p>}
     </section>}
 
     <section className="panel stack" aria-labelledby="history-title">
       <h2 id="history-title">{current.role === "student" ? "My applications" : "Other applications"}</h2>
-      {(current.role === "student" ? applications : others).length === 0 ? <p>No applications yet.</p> : <>
+      {(current.role === "student" ? applications : others).length === 0 ? <p className="empty-state">No applications yet.</p> : <>
         <ul className="items only-phone">{(current.role === "student" ? applications : others).map(a => <li key={a.id} className="stack">
           <strong>{a.scheme}{current.role === "student" ? "" : ` · ${a.student}`}</strong>
           <span className="tag">{stateLabel[a.state]}</span>

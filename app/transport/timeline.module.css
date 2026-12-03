@@ -63,3 +63,22 @@
 }
 .stops li[data-bus="true"]:not([data-pickup="true"]) .rail > span { width: 28px; height: 28px; display: grid; place-items: center; color: var(--on-accent); }
 .boardHint { text-align: center; color: var(--muted); font-size: 14px; }
+
+/* Living Geometry, full pass: My Bus. High-contrast route line and markers, the ETA as the largest figure, status words with a mark. The route draws once and the pickup stop pulses once. */
+.routeLine { stroke: var(--chart-1); }
+.mapStop { stroke: var(--chart-1); }
+[data-state="breakdown"] .routeLine, [data-state="offline"] .routeLine, [data-state="schedule"] .routeLine,
+[data-state="breakdown"] .mapStop, [data-state="offline"] .mapStop, [data-state="schedule"] .mapStop { stroke: var(--tertiary); }
+.etaValue { font-size: 48px; line-height: 52px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+.eta strong { display: inline-block; padding: .0625rem .5rem; border-radius: var(--radius-pill); background: var(--lilac); color: var(--accent-text); font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.eta[data-state="delayed"] strong { background: var(--peach); color: var(--warning); }
+.eta[data-state="breakdown"] strong { background: var(--rose); color: var(--danger); }
+.badge { font-weight: 650; }
+.stops li[data-passed="true"] .rail > span { background: var(--chart-1); }
+.stops li[data-pickup="true"] .rail > span { border-color: var(--chart-1); }
+@media (prefers-reduced-motion: no-preference) {
+  .routeLine { stroke-dasharray: 1; stroke-dashoffset: 1; animation: route-draw var(--motion-route) var(--motion-easing) forwards; }
+  .stops li[data-pickup="true"] .rail > span { animation: stop-pulse var(--motion-pulse) var(--motion-easing) var(--motion-route) 1 both; }
+  @keyframes route-draw { to { stroke-dashoffset: 0; } }
+  @keyframes stop-pulse { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--chart-1) 45%, transparent); } to { box-shadow: 0 0 0 10px transparent; } }
+}

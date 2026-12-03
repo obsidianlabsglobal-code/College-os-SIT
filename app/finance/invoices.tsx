@@ -83,6 +83,6 @@ export async function FinanceInvoices({ actor }: { actor: Scope }) {
         <ActionForm action={financeAction} context={actor} operation="invoice-cancel" label="Cancel invoice" secondary>
           <Hidden invoice={v} /><label>Reason for cancelling<input name="note" required minLength={8} maxLength={500} /></label></ActionForm></details>}
       <Steps invoice={v} />
-    </article></li>)}</ul> : <p>No invoices recorded yet.</p>}
+    </article></li>)}</ul> : <p className="empty-state">No invoices recorded yet.</p>}
   </section>;
 }

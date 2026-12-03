@@ -71,7 +71,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <Choices label="Person" field="account" options={Array.from(new Map(data.people.map(person => [person.id,person])).values())} />
           <Choices label="Roster role" field="roster-role" options={[{ id: "student", name: "Student" }, { id: "faculty", name: "Faculty" }]} />
         </ActionForm>
-        {!data.roster.length && <p>No roster entries yet.</p>}
+        {!data.roster.length && <p className="empty-state">No roster entries yet.</p>}
         <ul className="items">{data.roster.map(entry => <li key={`${entry.offering_id}-${entry.account_id}-${entry.role}`}>
           <strong>{entry.person}</strong> · {entry.role}<p className="meta">{entry.offering}</p>
           {entry.ended_at ? <span className="tag">Ended</span> : <ActionForm action={catalog} context={current} operation="end-roster" confirmation={`End ${entry.person}’s ${entry.role} access to ${entry.offering}. The course history is retained.`} label="End access" secondary>
@@ -157,7 +157,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <span><strong>{c.name}</strong>{c.address && <span className="meta"> · {c.address}</span>}</span>
           <ActionForm action={planningAction} context={current} operation="campus-retire" label={`Remove ${c.name}`} secondary confirmation={`Remove ${c.name} from the campus list. Past records keep their room names.`}>
             <input type="hidden" name="campus" value={c.id} /></ActionForm>
-        </li>)}</ul> : <p>No campuses listed yet.</p>}
+        </li>)}</ul> : <p className="empty-state">No campuses listed yet.</p>}
         <details><summary>Add a campus</summary>
           <ActionForm action={planningAction} context={current} operation="campus-add" label="Add campus">
             <label>Campus name<input name="name" required maxLength={80} /></label>
@@ -277,7 +277,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <Choices label="Admission section" field="section" options={data.sections} />
           <Choices label="Admission term" field="term" options={data.terms} />
         </ActionForm>
-        {!admissions.length && <p>No fictional approvals yet.</p>}
+        {!admissions.length && <p className="empty-state">No fictional approvals yet.</p>}
         <ul className="items">{admissions.map(entry => <li key={entry.id}>
           <strong>{entry.email}</strong><p className="meta">{entry.section} · {entry.term}</p>
           {entry.revoked_at ? <span className="tag">Revoked</span> :

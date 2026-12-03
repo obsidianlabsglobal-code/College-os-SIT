@@ -55,19 +55,19 @@ export default async function PilotHealth({ searchParams }: { searchParams: Prom
     </section>
     <section className="panel stack" aria-labelledby="people-title">
       <h2 id="people-title">People</h2>
-      {health.people.length ? <p>{health.people.map(p => `${roleLabels[p.role as keyof typeof roleLabels] ?? p.role}: ${p.n}`).join(" · ")}</p> : <p>No members yet.</p>}
+      {health.people.length ? <p>{health.people.map(p => `${roleLabels[p.role as keyof typeof roleLabels] ?? p.role}: ${p.n}`).join(" · ")}</p> : <p className="empty-state">No members yet.</p>}
       <p className="meta">Departments on: {health.departments.filter(d => d.active).map(d => d.name).join(", ") || "none"}. <Link href={`/admin?${query}#pilot-departments`}>Change</Link></p>
     </section>
     <section className="panel stack" aria-labelledby="waiting-title">
       <h2 id="waiting-title">Students waiting, by section</h2>
       {health.pending.length ? <ul className="items">{health.pending.map(p => <li key={p.section}><strong>{p.section}</strong> · {p.waiting} waiting · oldest {p.oldest_hours} h
-        {p.oldest_hours >= 48 ? " · remind the section’s teachers" : ""}</li>)}</ul> : <p>No one is waiting.</p>}
+        {p.oldest_hours >= 48 ? " · remind the section’s teachers" : ""}</li>)}</ul> : <p className="empty-state">No one is waiting.</p>}
     </section>
     <section className="panel stack" aria-labelledby="failures-title">
       <h2 id="failures-title">Trouble signing in · last 24 hours</h2>
       <p className="meta">Emails of this college’s members and applicants with failed sign-ins. Repeated failures usually mean a mistyped email or an expired code.</p>
       {health.failures.length ? <ul className="items">{health.failures.map(f => <li key={f.email}>{f.email} · {f.failures} {f.failures === 1 ? "failure" : "failures"} · last {when.format(f.last)}</li>)}</ul>
-        : <p>No failed sign-ins.</p>}
+        : <p className="empty-state">No failed sign-ins.</p>}
     </section>
     <section className="panel stack" aria-labelledby="retention-title">
       <h2 id="retention-title">Data clean-up</h2>

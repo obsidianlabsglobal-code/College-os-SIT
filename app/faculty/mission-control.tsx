@@ -36,7 +36,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
   return <div className={styles.workspace}>
     <Inbox items={inbox} current={current} query={query} title="Prepared for you" timezone={timezone} className="panel" />
     <div className={styles.lead}>
-      <section className={`panel ${styles.hero}`} aria-labelledby="faculty-priority">
+      <section className={`panel ${styles.hero}`} data-art="weave" aria-labelledby="faculty-priority">
         <p className={styles.eyebrow}>Your teaching workspace</p>
         <h2 id="faculty-priority">Teaching priorities</h2>
         <p className="meta">{totals.pending > 0 ? `${plural(totals.pending, "submission")} awaiting evaluation.` :
@@ -73,14 +73,14 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
         <div><h3>{item.course} · {item.section}</h3><p className="meta">{formatDate(item.start,timezone)} · {item.room}</p></div>
         <a href={href("/timetable",query,{day:day.format(item.start),view:"day",session:item.id})+"#class-details"}
           aria-label={`Open roll sheet for ${item.course}, ${item.section}, ${formatDate(item.start,timezone)}`}>Open roll sheet</a>
-      </li>)}</ul> : <p>No eligible classes waiting for attendance.</p>}
+      </li>)}</ul> : <p className="empty-state">No eligible classes waiting for attendance.</p>}
     </section>
     <div className={styles.columns}>
     <div className="stack">
       <section className={`panel ${styles.priority}`} aria-labelledby="next-work">
         <p className={styles.eyebrow}>Evaluation and publishing</p>
         <h2 id="next-work" tabIndex={-1}>What needs your attention</h2>
-        {!courses.length ? <p>You have no active teaching assignments in this workspace. An institution administrator assigns courses.</p> :
+        {!courses.length ? <p className="empty-state">You have no active teaching assignments in this workspace. An institution administrator assigns courses.</p> :
           <ul className="work-list">
             <li>
               <p className="work-count">{totals.pending ? <Link href={href("/grading", query, { status: "pending" })}>{plural(totals.pending, "submission")} awaiting evaluation</Link> : "No submissions are awaiting evaluation"}</p>
@@ -115,7 +115,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
             <p className="meta">{row.course} · {row.section} · Due {formatDate(row.deadline, row.timezone)}</p>
             {row.published_at && <ProgressLine row={row} query={query} />}
           </li>;
-        })}</ul> : <p>No assignments need attention. Create one below or open a course.</p>}
+        })}</ul> : <p className="empty-state">No assignments need attention. Create one below or open a course.</p>}
         {active.truncated && <p className="meta">Showing the first {active.rows.length} assignments. Open a course to see the rest.</p>}
       </section>}
 
@@ -145,7 +145,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
                 {[work.pending && `${work.pending} awaiting evaluation`, work.awaiting && `${work.awaiting} awaiting publication`].filter(Boolean).join(" · ")}
               </Link></p>}
           </li>;
-        })}</ul> : <p>No active course assignments are available for this workspace.</p>}
+        })}</ul> : <p className="empty-state">No active course assignments are available for this workspace.</p>}
       </section>
       <section className="panel" aria-labelledby="create-assignment">
         <h2 id="create-assignment" tabIndex={-1}>Create assignment</h2>
@@ -157,7 +157,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
           <label>Maximum marks<input name="marks" type="number" min={1} max={10000} required /></label>
           <label>Rubric (optional)<textarea name="rubric" maxLength={8000} /></label>
           <label>Attachment (optional, PDF or TXT, 4 MiB)<input name="file" type="file" accept=".pdf,.txt" /></label>
-        </ActionForm> : <p>No courses are currently assigned to you.</p>}
+        </ActionForm> : <p className="empty-state">No courses are currently assigned to you.</p>}
       </section>
     </div>
     </div>

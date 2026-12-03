@@ -78,7 +78,7 @@ export default async function Policies({ searchParams }: { searchParams: Promise
             {current.role === "admin" && <td><ActionForm action={studentLifeAction} context={current} operation="office-withdraw" label={`Remove ${o.name}`} secondary>
               <input type="hidden" name="entry" value={o.id} /></ActionForm></td>}</tr>)}</tbody>
         </table></div>
-      </> : <p>No offices are listed yet.</p>}
+      </> : <p className="empty-state">No offices are listed yet.</p>}
       {current.role === "admin" && <details><summary>Add an office</summary>
         <ActionForm action={studentLifeAction} context={current} operation="office-publish" label="Add office">
           <label>Office name<input name="name" required maxLength={120} /></label>
@@ -96,7 +96,7 @@ export default async function Policies({ searchParams }: { searchParams: Promise
         <div className="row spread"><h3>{p.title}</h3><span className="tag">{kindLabel[p.kind]} · v{p.version}</span></div>
         <p className="meta">Approved {when.format(p.approved_at)}{p.attendance_threshold !== null && ` · minimum attendance ${p.attendance_threshold}%`}{schemeText(p.scheme_rules)}</p>
         <p style={{ whiteSpace: "pre-wrap" }}>{p.body}</p>
-      </article>) : <p>No policies are published yet.</p>}
+      </article>) : <p className="empty-state">No policies are published yet.</p>}
     </section>
   </Chrome>;
 }

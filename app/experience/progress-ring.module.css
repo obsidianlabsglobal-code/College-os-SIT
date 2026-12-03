@@ -11,3 +11,15 @@
   .value { animation: draw 600ms cubic-bezier(.2,.75,.25,1) both; }
   @keyframes draw { from { stroke-dasharray: 0 300; } }
 }
+
+/* Living Geometry, full pass: chart grammar. Quiet track, 2 px target tick, figures in tabular numerals; the value draws once and the tick lands after it. */
+.track { stroke: var(--chart-track); stroke-width: 8; }
+.value { stroke: var(--chart-1); stroke-width: 8; }
+.ring[data-met] .value { stroke: var(--chart-success); }
+.target { stroke-width: 2; }
+.ring strong { font-weight: 650; }
+@media (prefers-reduced-motion: no-preference) {
+  .value { animation-duration: var(--motion-chart); animation-timing-function: var(--motion-easing); }
+  .target { animation: land var(--motion-reveal) var(--motion-easing) var(--motion-chart) both; }
+  @keyframes land { from { opacity: 0; } }
+}

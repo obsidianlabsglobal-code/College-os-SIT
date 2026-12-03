@@ -44,7 +44,7 @@ export default async function Spend({ searchParams }: { searchParams: Promise<Re
           <tbody>{overview.caps.map(cap => <tr key={`${cap.feature}-${cap.period}`}><td>{cap.label}</td><td>{periods[cap.period]}</td>
             <td>{usd(cap.cap_micros)}</td><td>{usd(cap.spent_micros)}</td><td>{time(cap.set_at)}</td></tr>)}</tbody>
         </table></div>
-      </> : <p>No limits are set. Only the built-in per-call and daily limits of each AI feature apply.</p>}
+      </> : <p className="empty-state">No limits are set. Only the built-in per-call and daily limits of each AI feature apply.</p>}
       {office && <div className="grid">
         <ActionForm action={spendAction} context={context} operation="set-cap" label="Save limit">
           <label>Feature<select name="feature" required defaultValue="all">{Object.entries(capTargets).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
@@ -96,7 +96,7 @@ export default async function Spend({ searchParams }: { searchParams: Promise<Re
       {list.length ? <ul className="items">{list.map(row => <li key={row.id}>
         <Link href={`/aura/spend?${query}&statement=${row.id}#statement`}>{row.reference}</Link> · {row.period_from} to {row.period_to} · billed {money(row.billed_micros)}
         · {row.state === "open" ? `${row.open_items} to review` : "Reconciled"}
-      </li>)}</ul> : <p>No statements imported yet.</p>}
+      </li>)}</ul> : <p className="empty-state">No statements imported yet.</p>}
       {office && <ActionForm action={spendAction} context={context} operation="import-statement" label="Import and check">
         <label>Statement reference<input name="reference" required maxLength={80} /></label>
         <label>Provider<input name="provider" required maxLength={60} /></label>

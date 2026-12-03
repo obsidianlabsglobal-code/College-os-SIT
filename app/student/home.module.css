@@ -137,9 +137,6 @@
 .priority { position: relative; isolation: isolate; overflow: hidden; gap: .375rem; min-height: 8.5rem; padding: clamp(1.125rem, 2.4vw, 1.5rem);
   background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: var(--radius-focus); box-shadow: var(--elevation-panel); }
 .priority:not(.coursework) { background: var(--atmosphere), var(--surface); border-color: color-mix(in srgb, var(--accent-text) 16%, transparent); }
-.priority:not(.coursework)::after { content: ""; position: absolute; z-index: -1; inset: -2.5rem -3rem -2.5rem auto; width: min(22rem, 78%);
-  background: url("/art/orbital.svg") right center / contain no-repeat; opacity: .55;
-  -webkit-mask-image: linear-gradient(to left, #000 35%, transparent); mask-image: linear-gradient(to left, #000 35%, transparent); pointer-events: none; }
 .priority :is(h2, strong, .overline) { color: var(--ink); }
 .home .priority p { color: var(--muted); }
 .home .priority p b { color: var(--ink); font-weight: 600; }

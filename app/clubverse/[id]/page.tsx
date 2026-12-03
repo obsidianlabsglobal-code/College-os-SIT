@@ -110,7 +110,7 @@ export default async function ClubHome({ params,searchParams }: {
         </section>}
         {(notices.length > 0 || (officer && active)) && <section className="panel stack" aria-labelledby="club-notices">
           <h2 id="club-notices">Notices</h2>
-          {!notices.length && <p>No current notices.</p>}
+          {!notices.length && <p className="empty-state">No current notices.</p>}
           <ul className="items">{notices.map(notice => <li key={notice.id}>
             <strong>{notice.title}</strong> <span className="meta">{notice.audience === "members" ? "Members" : "Everyone eligible"} · until {notice.expires_on} · {notice.author}</span>
             <p className="prose-text">{notice.body}</p>
@@ -129,7 +129,7 @@ export default async function ClubHome({ params,searchParams }: {
         </section>}
         {member && <section className="panel stack" aria-labelledby="club-tasks">
           <h2 id="club-tasks">Meeting decisions and tasks</h2>
-          {!tasks.length && <p>No open tasks.</p>}
+          {!tasks.length && <p className="empty-state">No open tasks.</p>}
           <ul className="items">{tasks.map(task => <li key={task.id}>
             <strong>{task.decision}</strong> <span className="meta">{task.owner} · due {task.due_on}{task.overdue ? " · overdue" : ""}{task.done ? " · done" : ""} · decided {task.decided_on}{task.meeting&&` · ${task.meeting}`}</span>
             {!task.done && task.owner_id === current.account && <ActionForm action={clubEventAction} context={current} operation="task-done" label="Mark done" secondary>
@@ -156,7 +156,7 @@ export default async function ClubHome({ params,searchParams }: {
             <dt>Completed community service events</dt><dd>{analytics.service}</dd>
             <dt>Published outcome reports</dt><dd>{analytics.reports}</dd>
           </dl></details>}
-          {!events.length && <p>No events are available in this view.</p>}
+          {!events.length && <p className="empty-state">No events are available in this view.</p>}
           {events.map(event => {
             const values = { ...key,id:event.id,revision:event.revision };
             const transitions = officer ? actions[event.state] ?? [] : [];

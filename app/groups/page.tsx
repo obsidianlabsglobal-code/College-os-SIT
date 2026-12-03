@@ -35,7 +35,7 @@ export default async function Groups({ searchParams }: { searchParams: Promise<R
         {g.joined ? <ActionForm action={planningAction} context={current} operation="group-leave" label="Leave group" secondary><input type="hidden" name="group" value={g.id} /></ActionForm>
           : g.members.length < g.capacity && <ActionForm action={planningAction} context={current} operation="group-join" label="Join group"><input type="hidden" name="group" value={g.id} /></ActionForm>}
         <p className="meta">{g.members.filter(m => m.id && m.id !== current.account).map(m => <Link key={m.id} href={`/profile?${query}&student=${m.id}`}>{m.name}’s profile </Link>)}</p>
-      </article></li>)}</ul> : <p>No groups yet.</p>}
+      </article></li>)}</ul> : <p className="empty-state">No groups yet.</p>}
     </section>
     <AcademicSocieties current={current} search={typeof params.society === "string" ? params.society : ""} />
   </Chrome>;

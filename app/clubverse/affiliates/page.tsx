@@ -18,7 +18,7 @@ export default async function Affiliates({searchParams}:{searchParams:Promise<{i
     {current && <p><Link href={`/clubverse?${workspaceQuery(current)}`}>Back to Clubverse</Link></p>}
     <section className="panel stack" aria-label="Your verified communities">
       <h2>Your communities</h2>
-      {!groups.length&&<p>No staff or alumni communities are available to your verified account. If you expected access, ask your college office.</p>}
+      {!groups.length&&<p className="empty-state">No staff or alumni communities are available to your verified account. If you expected access, ask your college office.</p>}
       {groups.map(group=><article key={`${group.institution_id}:${group.id}`} className="stack club-record">
         <h3>{group.title}</h3><p className="meta">{group.institution} · {labels[group.kind]}</p><p>{group.purpose}</p>
         {group.notice&&<p className="prose-text">{group.notice}</p>}

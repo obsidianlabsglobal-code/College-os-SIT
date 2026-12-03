@@ -27,6 +27,6 @@ export function LabBatches({ sections, current }: { sections: SectionBatches[]; 
             ...sec.batches.map(b => <option key={b.id} value={b.id}>{b.name}</option>), <option key="none" value="none">No batch</option>]}</select></label>
         </ActionForm>}
       </article>;
-    }) : <p>No sections yet.</p>}
+    }) : <p className="empty-state">No sections yet.</p>}
   </section>;
 }
