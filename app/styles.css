@@ -741,6 +741,8 @@ nav[aria-label="Queue view"] .button::after { content: none !important; }
 /* Drawn lines stay visible whatever the motion settings; motion only adds the draw. */
 .sparkline path { stroke-dashoffset: 0; }
 @keyframes lg-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+/* Reference p10 item 07: a status pulse runs once, 600 ms. */
+@media (prefers-reduced-motion: no-preference) { .day-timeline li[data-state="live"]::before { animation: lg-pulse var(--motion-pulse) var(--motion-easing) 1; } }
 @media (prefers-reduced-motion: no-preference) { .sparkline path { animation: lg-draw var(--motion-chart) var(--motion-easing) backwards; } }
 /* Reference p9 item 05: the command palette is the popover, so it opens in 180 ms. */
 @media (prefers-reduced-motion: no-preference) { dialog.palette[open] { animation: lg-dialog var(--motion-popover) var(--motion-easing); } }
@@ -748,6 +750,7 @@ nav[aria-label="Queue view"] .button::after { content: none !important; }
 /* Sign-in: display headline, art fades out instead of a hard clip, stronger in dark mode. */
 .login .hero h1 { font-size: var(--text-display); line-height: 2.5rem; font-weight: 650; }
 .shell:has(> .login)::before { -webkit-mask-image: radial-gradient(closest-side, #000 62%, transparent 100%); mask-image: radial-gradient(closest-side, #000 62%, transparent 100%); }
+@media (min-width: 40.01rem) { .shell:has(> .login)::before { inset-inline-end: 0; width: 26rem; } }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .shell:has(> .login)::before { opacity: 1; filter: brightness(1.6); } }
 :root[data-theme="dark"] .shell:has(> .login)::before { opacity: 1; filter: brightness(1.6); }
 
@@ -797,3 +800,7 @@ nav[aria-label="Queue view"] .button::after { content: none !important; }
 @media (min-width: 55rem) {
   .app-sidebar { border-inline-end: 1px solid var(--rail-line); }
 }
+/* Reference GV p7: a soft noise texture on the canvas, 3 % so it never competes with content. */
+:root { --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"); }
+body { background-image: var(--noise); background-size: 160px 160px; }
+@media (min-width: 55rem) { .app-shell:not(.app-shell-single) { background-image: var(--noise), linear-gradient(to right, var(--rail) var(--rail-width), var(--canvas) var(--rail-width)); background-size: 160px 160px, auto; } }
