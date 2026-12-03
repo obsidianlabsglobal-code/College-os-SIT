@@ -762,8 +762,9 @@ nav[aria-label="Queue view"] .button::after { content: none !important; }
   .theme-picker > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .theme-picker select { min-height: 36px; border-color: transparent; background-color: transparent; font-size: .6875rem; font-weight: 650; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
   .theme-picker select:hover { border-color: var(--border-strong); }
-  .account-tools .sign-out { border-color: transparent; }
-  .account-tools .sign-out:hover { border-color: var(--border-strong); }
+  .account-tools .sign-out { min-width: 44px; width: 44px; min-height: 44px; padding: 0; font-size: 0; border-color: transparent; background-color: transparent; box-shadow: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23555B69' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9'/%3E%3C/svg%3E") !important; background-repeat: no-repeat !important; background-position: center !important; }
+  .account-tools .sign-out:hover { border-color: var(--border-strong); background-color: var(--control-hover); }
+  .account-tools .account-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .workspace-form label { max-width: 12rem; }
   .account-extra { display: contents; }
 }
