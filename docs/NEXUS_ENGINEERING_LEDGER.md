@@ -2189,3 +2189,9 @@ Helpers worked in separate worktrees and databases; each lane was merged here. B
 - .github/workflows/ci.yml: after `npm run test:e2e` (production server, where every transport browser test skips itself), a step runs transport-boarding, transport-driver, transport-design-v2, transport-route-comparison, transport-pickup-eta, transport-real-clock-local, transport-iphone and search.e2e on the development server with fictional values for NEXUS_TRANSPORT_LOCAL_TEST, NEXUS_TRANSPORT_SIMULATION_ENABLED and NEXUS_TRANSPORT_BOARDING_SECRET, set on that step only (never for the pilot).
 - tests/discussions.e2e.ts signs in from its own test address (as most browser tests do); without it, it shared the per-address sign-in limit and failed once on GitHub's runner.
 - GitHub run 46703485948 on ci/transport-browser (a2d54a1): green; the new step ran 13 passed, 1 skipped (the WebKit iPhone test, which needs WebKit).
+
+### 2026-12-03 design/living-geometry: Living Geometry visual layer on the deployed branch (ID-018, not merged)
+- Branched from claude/project-thread-eqa941 a63e40c. The earlier redesign (claude/admiring-allen-lia8oj) was based 837 commits behind, so it was re-applied as token values and an appended styling layer instead of replaying its commits. The shipped hexagon brand mark is kept.
+- Scope: shell, student home, teacher roll sheet, principal home. One display-only attribute (data-state on class timeline rows); no route, permission, data or PWA change.
+- Results and screenshots: docs/evidence/living-geometry-2026-12-03/README.md. Node 760/760; browser first clean run 251 passed, 22 skipped, 8 failed (7 from this layer, fixed and re-passing; tests/mail-cap.e2e.ts expects older wording and is unrelated); transport phase 13 passed, 1 skipped; tutor 1/1. Run on Node 22, not 24.
+- Open: tests/mail-cap.e2e.ts wording mismatch on the deployed branch; repeat browser runs inside one hour hit the AURA agent hourly limit.
