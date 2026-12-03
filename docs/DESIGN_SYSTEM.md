@@ -29,7 +29,7 @@ The desktop rail shows the current destination with a filled row and an indigo i
 
 ## Signature geometry
 
-Four static line drawings live in `public/art` and are referenced only from CSS, so they never enter the accessibility tree: the orbital field (focus card), the continuity weave (AURA), the modular lattice (rail) and topographic lines (campus services). Use one per surface.
+Four static line drawings live in `public/art` and are referenced only from CSS, so they never enter the accessibility tree: the orbital field (focus card), the continuity weave (AURA), the modular lattice (foot of the rail) and topographic lines (behind the student greeting). Use one per surface.
 
 `app/experience/living-geometry.tsx` provides two display-only graphics, both `aria-hidden` and both repeating a value already shown as text: a dot-matrix clock for the next class time, and a tick ring that draws one tick per recorded class beside the recorded attendance figure. The timeline colours each node from the class state already printed in its row.
 

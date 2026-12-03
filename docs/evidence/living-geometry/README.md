@@ -11,4 +11,6 @@ Captured on December 3 from the local production build with fictional demo accou
 
 Every captured page measured zero horizontal overflow. The student home was also measured at 1366 in both themes.
 
-Not shown: the demo student had no class or attendance mark on the capture day, so the coloured timeline nodes, dot-matrix class time and attendance tick ring do not appear in these captures. Hosted, real-device, Kannada-content and independent accessibility review are open.
+`home-with-classes-*` show the student home with four same-day classes and fifteen attendance marks. Those fictional rows were inserted directly into a throwaway local database for the capture and removed before the final test run, so they show the timeline states, dot-matrix class time and attendance tick ring with values.
+
+Hosted, real-device, Kannada-content and independent accessibility review are open.

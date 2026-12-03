@@ -33,7 +33,7 @@ const labels: Record<Destination, string> = {
 };
 
 const icons: Record<Destination, ComponentProps<typeof Icon>["name"]> = {
-  "/opportunities": "service",
+  "/opportunities": "up",
   "/": "home", "/timetable": "calendar", "/grading": "check", "/notices": "notice", "/clubverse": "people",
   "/aura": "spark", "/requests": "service", "/admin": "book",
 };
@@ -74,6 +74,7 @@ export async function Chrome({ user, current, section = "/", children }: {
         </form>}
         <ThemePicker initial={themePreference(preferences.get("nexus_theme")?.value)} />
         <span className="account-name">{user.name}</span>
+        <span className="account-avatar" aria-hidden="true">{user.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join("")}</span>
         <form action={signOut}><button className="button secondary">Sign out</button></form>
       </div>
     </header>

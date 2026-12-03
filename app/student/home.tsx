@@ -50,7 +50,7 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
         <p className={styles.overline}>Your next best move</p>
         <h2 id="next-up"><Icon name="book" />{classFirst ? "Next class" : "Next up"}</h2>
         {classFirst ? <>
-          <DotMatrix className={styles.matrix} text={matrixClock.format(upcoming.start)} />
+          <span className={styles.starts} aria-hidden="true" data-label={upcoming.start <= new Date() ? "Started" : "Starts"}><DotMatrix className={styles.matrix} text={matrixClock.format(upcoming.start)} /></span>
           <strong>{upcoming.course}</strong><p>{upcoming.start <= new Date() ? "Class in progress" : "Next class"} · {deadline.format(upcoming.start)} · {upcoming.room}</p>
           <a className={styles.primary} href={`/timetable?${query}&session=${upcoming.id}#class-details`} aria-label={`Open class details for ${upcoming.course}`}>Open class details <span aria-hidden="true">→</span></a>
         </> : open[0] ? <>
