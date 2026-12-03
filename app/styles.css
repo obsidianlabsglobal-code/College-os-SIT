@@ -708,10 +708,12 @@ p.success::before { content: ""; flex: none; width: 1.25rem; height: 1.25rem; bo
 /* Living Geometry, final pass (3 Dec): closes the gaps in the independent design review. Appearance only. */
 /* Shared: kicker in accent, focus cards 16 px, stacked panels 16 px apart, figures in Inter tabular. */
 :root { --radius-focus: 16px; --rail: light-dark(#12141C, #1D2331); --rail-line: light-dark(#FFFFFF12, #FFFFFF1A); }
-.app-kicker { color: var(--accent-text); }
+.app-kicker.app-kicker { color: var(--accent-text); }
 :is(.app-main, .login) > :is(.panel, section, form) + :is(.panel, section, form),
 .app-main > div:not([class]) > :is(.panel, section) + :is(.panel, section) { margin-block-start: var(--space-4); }
 .stat-tile strong, .day-timeline li > time, .day-timeline > small { font-family: var(--font-body); font-variant-numeric: tabular-nums; }
+/* Reference p3: Inter for UI, tabular numbers for data. The focus-card figures follow it too. */
+[class*="kpis"][class*="kpis"] dd { font-family: var(--font-body); font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .day-timeline li > time { font-weight: 550; letter-spacing: 0; }
 /* Empty state reads as its title (reference p7): ink, 600, centred under the drawing. */
 .empty-state { color: var(--ink); font-weight: 600; }
@@ -724,8 +726,11 @@ p.success::before { content: ""; flex: none; width: 1.25rem; height: 1.25rem; bo
 /* Trailing arrow on the main action of a focus card and on operations rows (reference p2). Not read aloud. */
 [data-art] .button:not(.secondary)::after, .ops-list a::after { content: "\2197" / ""; margin-inline-start: .375rem; font-weight: 500; }
 /* Underline tabs (reference p6): status tabs and segmented choices. */
-.status-tabs a, .segmented a, .segmented button { border-radius: 0 !important; background: none !important; box-shadow: inset 0 -2px 0 transparent; color: var(--muted); }
-.status-tabs a[aria-current], .segmented a[aria-current], .segmented button[aria-pressed="true"] { color: var(--accent-text) !important; box-shadow: inset 0 -2px 0 var(--accent-text); font-weight: 600; }
+.status-tabs a, .segmented a, .segmented button, nav[aria-label="Queue view"] .button { border-color: transparent !important; border-radius: 0 !important; background: none !important; box-shadow: inset 0 -2px 0 transparent !important; color: var(--muted) !important; font-weight: 500; padding-inline: var(--space-1) !important; }
+.status-tabs a[aria-current], .segmented a[aria-current], .segmented button[aria-pressed="true"], nav[aria-label="Queue view"] .button[aria-current] { color: var(--accent-text) !important; box-shadow: inset 0 -2px 0 var(--accent-text) !important; font-weight: 600; }
+.status-tabs, .segmented, nav[aria-label="Queue view"] { column-gap: var(--space-4) !important; }
+nav[aria-label="Queue view"] { border-bottom: 1px solid var(--border); row-gap: 0; }
+nav[aria-label="Queue view"] .button::after { content: none !important; }
 .status-tabs, .segmented { background: none !important; border: 0 !important; border-bottom: 1px solid var(--border) !important; border-radius: 0 !important; padding: 0 !important; gap: var(--space-4) !important; }
 @media (prefers-reduced-motion: no-preference) {
   .status-tabs a, .segmented a, .segmented button { transition: box-shadow var(--motion-swap) var(--motion-easing), color var(--motion-swap) var(--motion-easing); }
@@ -768,7 +773,7 @@ p.success::before { content: ""; flex: none; width: 1.25rem; height: 1.25rem; bo
   .app-top .global-search input { width: 44px; min-height: 44px; padding: 0; color: transparent; background-position: center; cursor: pointer; }
   .app-top .global-search input::placeholder { color: transparent; }
   .app-top .global-search:focus-within { position: absolute; inset: 6px var(--space-4) auto; width: auto; z-index: 5; }
-  .app-top .global-search:focus-within input { width: 100%; padding-inline-start: 40px; color: var(--ink); cursor: text; box-shadow: var(--elevation-raised); }
+  .app-top .global-search:focus-within input { width: 100%; padding-inline-start: 40px; background-position: 12px center; color: var(--ink); cursor: text; box-shadow: var(--elevation-raised); }
   .app-top .global-search:focus-within input::placeholder { color: var(--faint); }
   .app-top .sign-out { min-width: 44px; min-height: 44px; width: 44px; padding: 0; font-size: 0; border-color: transparent; background: none; color: var(--muted);
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23555B69' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9'/%3E%3C/svg%3E") !important;
