@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { InstallBanner } from "../../experience/install-banner";
 import { Brand } from "../../experience/brand";
 import { ActionForm } from "../../forms";
 import { requestSignInCode, signInWithCode } from "../../actions/session";
@@ -12,6 +13,7 @@ export default async function CodeSignIn({ searchParams }: { searchParams: Promi
   return <div className="shell">
     <header className="top"><span className="brand"><Brand /></span><span className="meta">College OS</span></header>
     <main className="login" id="main">
+      <InstallBanner installableOnly />
       <div className="hero"><h1>Sign in with an email code</h1><p className="meta">No password needed. We email you a 6-digit code that works once for 10 minutes.</p></div>
       {!email ? <section className="panel">
         <ActionForm action={requestSignInCode} label="Email me a code">

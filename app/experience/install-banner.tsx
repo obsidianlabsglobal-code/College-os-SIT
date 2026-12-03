@@ -1,23 +1,50 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 // ID-016: whenever College OS runs in a browser tab rather than the installed app, invite the person to install it.
+// Where the browser allows it (Android Chrome, Edge, desktop Chrome) the banner has a one-tap "Install NEXUS" button that
+// opens the browser's own install dialog. Elsewhere (iPhone Safari has no such dialog) it links to the install guide.
 // "Not now" hides it for this visit only (sessionStorage); it never shows inside the installed app.
+type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
+
+// The browser offers installation once per page load, often before this banner is on screen, so keep the offer here.
+let offer: InstallEvent | null = null;
+const listeners = new Set<() => void>();
+const notify = () => listeners.forEach(l => l());
+if (typeof window !== "undefined") {
+  window.addEventListener("beforeinstallprompt", event => { event.preventDefault(); offer = event as InstallEvent; notify(); });
+  window.addEventListener("appinstalled", () => { offer = null; notify(); });
+}
+const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 const noSubscribe = () => () => {};
+
 function inBrowserTab() {
   const installed = window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
   try { return !installed && sessionStorage.getItem("nexus-install-dismissed") !== "1"; } catch { return !installed; }
 }
-export function InstallBanner() {
+
+/** installableOnly: show only where the browser can install in one tap (the sign-in pages). */
+export function InstallBanner({ installableOnly = false }: { installableOnly?: boolean }) {
   const eligible = useSyncExternalStore(noSubscribe, inBrowserTab, () => false);  // false on the server: no hydration mismatch
+  const canInstall = useSyncExternalStore(subscribe, () => offer !== null, () => false);
   const [closed, setClosed] = useState(false);
-  const show = eligible && !closed;
-  if (!show) return null;
+  // The browser only offers installation once the page's service worker is registered.
+  useEffect(() => { if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => undefined); }, []);
+  if (!eligible || closed || (installableOnly && !canInstall)) return null;
+  const install = async () => {
+    const event = offer;
+    if (!event) return;
+    await event.prompt();
+    const { outcome } = await event.userChoice;
+    offer = null; notify();
+    if (outcome === "accepted") setClosed(true);
+  };
   return <aside className="install-banner row" aria-label="Install College OS">
     <span>Get NEXUS as an app for alerts and one-tap access.</span>
-    <Link className="button" href="/get-app">How to install</Link>
+    {canInstall ? <button type="button" className="button" onClick={install}>Install NEXUS</button>
+      : <Link className="button" href="/get-app">How to install</Link>}
     <button type="button" className="button secondary" onClick={() => { try { sessionStorage.setItem("nexus-install-dismissed", "1"); } catch { /* ignore */ } setClosed(true); }}>Not now</button>
   </aside>;
 }
