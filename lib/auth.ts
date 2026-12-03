@@ -5,8 +5,20 @@ import { loopbackTrustedOrigins } from "./auth-origins";
 import { db } from "./db";
 import { sendMail } from "./email";
 import { claimSignInSlot, notTaken, returnMail } from "./email/quota";
+import { safeNextPath } from "./safe-next";
 
-const CODES_PER_EMAIL_PER_HOUR = 5;
+export const CODES_PER_EMAIL_PER_HOUR = 5;
+
+/**
+ * Sign-in codes sent to this address in the last hour. The auth library stores a new code (and so voids the emailed one)
+ * before our sender runs, so the sign-in page checks this first: past the limit it says so instead of quietly replacing
+ * the person's last good code with one that is never emailed.
+ */
+export async function signInCodesThisHour(email: string) {
+  const { rows: [{ count }] } = await db.query<{ count: number }>(
+    "SELECT count(*)::int AS count FROM sign_in_code_request WHERE email=$1 AND requested_at > clock_timestamp()-interval '1 hour'", [email.trim().toLowerCase()]);
+  return count;
+}
 
 export const auth = betterAuth({
   database: db,
@@ -32,7 +44,7 @@ export const auth = betterAuth({
   plugins: [emailOTP({
     // AD-002: a 6-digit code that works once, expires in 10 minutes and allows three attempts; stored hashed.
     otpLength: 6, expiresIn: 600, allowedAttempts: 3, storeOTP: "hashed",
-    async sendVerificationOTP({ email, otp, type }) {
+    async sendVerificationOTP({ email, otp, type }, ctx) {
       if (type !== "sign-in") return;
       // AD-002 and AD-023: sign-in codes go straight to the email adapter (not the staff outbox) and count against the
       // deployment's email allowance first (lib/email/quota.ts). The sign-in page reserved this email already; claim it now,
@@ -47,8 +59,15 @@ export const auth = betterAuth({
         if (count >= CODES_PER_EMAIL_PER_HOUR) throw new APIError("TOO_MANY_REQUESTS", { message: "Too many codes for this email. Try again later." });
         await db.query("INSERT INTO sign_in_code_request (email) VALUES ($1)", [address]);
         try {
+          // One-tap link: it opens the code page with the email and code filled in, and the person taps Sign in. Opening the
+          // link alone signs nobody in, so a mail scanner that follows links cannot use up the code.
+          const next = safeNextPath(ctx?.request?.headers.get("x-nexus-next"));
+          const link = new URL("/login/code", process.env.BETTER_AUTH_URL);
+          link.searchParams.set("code", otp);
+          link.searchParams.set("email", address);
+          if (next) link.searchParams.set("next", next);
           await sendMail({ to: address, subject: `${otp} is your NEXUS sign-in code`,
-            text: `Your NEXUS sign-in code is ${otp}. It works once and expires in 10 minutes.\n\nIf you did not ask for it, ignore this email.` });
+            text: `Tap this link to sign in to NEXUS:\n${link.href}\n\nOr type this code: ${otp}\n\nThe link and the code work once and expire in 10 minutes. Only the newest NEXUS email works.\n\nIf you did not ask for it, ignore this email.` });
           sent = true;
         } catch (error) {
           sent = !notTaken(error);  // a timeout may still have been sent, so it keeps its count

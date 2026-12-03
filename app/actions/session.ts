@@ -2,7 +2,9 @@
 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { auth } from "../../lib/auth";
+import { auth, CODES_PER_EMAIL_PER_HOUR, signInCodesThisHour } from "../../lib/auth";
+import { signInPath } from "../../lib/sign-in-path";
+import { safeNextPath } from "../../lib/safe-next";
 import { db } from "../../lib/db";
 import { signInLimitMessage, withSignInAllowance } from "../../lib/email/quota";
 
@@ -48,8 +50,9 @@ export async function signIn(_state: ActionState, form: FormData): Promise<Actio
   redirect("/");
 }
 
-async function authPost(path: string, body: unknown) {
+async function authPost(path: string, body: unknown, extra: Record<string, string> = {}) {
   const requestHeaders = new Headers(await headers());
+  for (const [key, value] of Object.entries(extra)) requestHeaders.set(key, value);
   requestHeaders.set("content-type", "application/json");
   requestHeaders.delete("content-length");
   return auth.handler(new Request(new URL(`/api/auth${path}`, process.env.BETTER_AUTH_URL), { method: "POST", headers: requestHeaders, body: JSON.stringify(body) }));
@@ -57,18 +60,21 @@ async function authPost(path: string, body: unknown) {
 const emailInput = (value: FormDataEntryValue | null) => typeof value === "string" && /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(value.trim()) ? value.trim().toLowerCase() : null;
 
 /** Only same-site paths, so a link cannot send people elsewhere after sign-in. */
-function safeNext(value: FormDataEntryValue | null) {
-  return typeof value === "string" && /^\/(?!\/)[\w\-/?=&%.]*$/.test(value) && value.length < 300 ? value : null;
-}
+const safeNext = (value: FormDataEntryValue | null) => safeNextPath(value);
 
 /** AD-002: send a 6-digit sign-in code to an email. The reply never says whether an account exists. */
 export async function requestSignInCode(_state: ActionState, form: FormData): Promise<ActionState> {
   const email = emailInput(form.get("email"));
   if (!email) return { error: "Enter a valid email." };
   try {
+    // A new request voids the last emailed code, so past the hourly limit stop here and keep that code working.
+    if (await signInCodesThisHour(email) >= CODES_PER_EMAIL_PER_HOUR)
+      return { error: "Too many codes for this email in the last hour. Use the code in your newest NEXUS email (check Spam), or try again in an hour." };
     // AD-002: the email is reserved from the deployment's allowance first, so a person is told plainly when email is at its
     // limit instead of waiting for a code that never comes.
-    const outcome = await withSignInAllowance(() => authPost("/email-otp/send-verification-otp", { email, type: "sign-in" }));
+    // The page to open after sign-in travels with the request, so the email's sign-in link lands there too (lib/auth.ts).
+    const after = safeNext(form.get("next"));
+    const outcome = await withSignInAllowance(() => authPost("/email-otp/send-verification-otp", { email, type: "sign-in" }, after ? { "x-nexus-next": after } : {}));
     if (outcome.refused) return { error: signInLimitMessage(outcome.refused) };
     const response = outcome.value;
     if (response.status === 429) return { error: "Too many codes requested. Wait a while and try again." };
@@ -90,7 +96,10 @@ export async function signInWithCode(_state: ActionState, form: FormData): Promi
     if (response.status === 429) return { error: "Too many attempts. Try again shortly." };
     if (!response.ok) {
       await recordFailure(email, "code");
-      return { error: "That code is wrong or has expired. Ask for a new one." };
+      // 403: three wrong tries used up this code. Otherwise wrong, expired after 10 minutes, or replaced by a newer code.
+      return { error: response.status === 403
+        ? "Too many wrong tries for this code. Ask for a new one."
+        : "That code is wrong, expired, or replaced by a newer one. Only the code in your newest NEXUS email works." };
     }
     await forwardCookies(response);
   } catch {
@@ -104,11 +113,11 @@ export async function signOutEverywhere() {
   await auth.api.revokeSessions({ headers: await headers() }).catch(() => undefined);
   const response = await auth.api.signOut({ headers: await headers(), asResponse: true });
   await forwardCookies(response);
-  redirect("/login");
+  redirect(signInPath());
 }
 
 export async function signOut() {
   const response = await auth.api.signOut({ headers: await headers(), asResponse: true });
   await forwardCookies(response);
-  redirect("/login");
+  redirect(signInPath());
 }

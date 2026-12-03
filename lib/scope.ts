@@ -5,13 +5,14 @@ import { auth } from "./auth";
 import { db } from "./db";
 import { notSuspendedSql } from "./suspension-sql";
 import { setViewerLocale } from "./locale-format";
+import { signInPath } from "./sign-in-path";
 
 export type Role = "student" | "faculty" | "hod" | "admin" | "principal" | "transport" | "driver";
 export type Scope = { institution: string; account: string; role: Role };
 
 export async function account() {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) redirect("/login");
+  if (!session) redirect(signInPath());
   return session.user;
 }
 
