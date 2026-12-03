@@ -45,7 +45,7 @@ test("the office sees the email limit and its notice when email reaches the limi
 
     const limit = page.getByRole("region", { name: "Email limit" });
     await expect(limit.getByRole("heading", { name: "Email limit" })).toBeVisible();
-    await expect(limit.getByText("No daily or monthly email limit applies in test mode. A limit applies once email goes through Resend.")).toBeVisible();
+    await expect(limit.getByText("No daily or monthly email limit applies in test mode. A limit applies once email goes through Resend or Gmail.")).toBeVisible();
     await noOverflow(page, info, "mail-cap-channels");
     await page.setViewportSize({ width: 390, height: 844 });
     await limit.scrollIntoViewIfNeeded();
