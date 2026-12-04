@@ -53,9 +53,17 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
     </li>;
   })}</ul>;
   const history = assignments.filter(item=>!item.accepting || item.submitted);
-  return <StudentHomeFocus timetableHref={`/timetable?${query}`} heading={<>
+  const live = upcoming && upcoming.start <= new Date();
+  const nextClass = <section className={styles.now} style={upcoming ? recordTransition(current,"session",upcoming.id) : undefined} aria-label="Next class">
+    <h2><span className="nx-live" aria-hidden="true" />{live ? "Class in progress" : "Next class"}</h2>
+    {upcoming ? <>
+      <a className={styles.nowLink} href={classHref(upcoming.id,upcoming.start)}>{upcoming.course}<Icon name="arrow" /></a>
+      <p className={styles.nowMeta}><time dateTime={upcoming.start.toISOString()}>{fmt.dayMonth(upcoming.start)}</time> <b className="nx-chip"><Icon name="pin" size={14} />{upcoming.room}</b></p>
+    </> : <><strong className={styles.nowLink}>No upcoming classes</strong><p className={styles.nowMeta}>Check your timetable for published sessions.</p></>}
+  </section>;
+  return <StudentHomeFocus timetableHref={`/timetable?${query}`} now={nextClass} heading={<>
       <p className="app-kicker">Your campus at a glance</p>
-      <h1>{firstName ? `Good to see you, ${firstName}.` : "Welcome back."}</h1>
+      <h1>{firstName ? <><span className="nx-serif">Good to see you,</span> {firstName}.</> : "Welcome back."}</h1>
       <p className={styles.date}>{fmt.weekday(new Date())} · Student workspace</p>
     </>}>
 
@@ -66,33 +74,26 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
         <p>{fmt.dayMonth(change.start)} · Previously {change.from_room_name} · Published timetable</p>
       </div></li>)}</ul>
     </section>}
-    <div className={styles.lead}>
-      <section className={styles.priority} data-art="orbital" style={upcoming ? recordTransition(current,"session",upcoming.id) : undefined} aria-label="Next class">
-        <h2><Icon name="calendar" />{upcoming && upcoming.start <= new Date() ? "Class in progress" : "Next class"}</h2>
-        {upcoming ? <>
-          <a className={styles.priorityLink} href={classHref(upcoming.id,upcoming.start)}>{upcoming.course}<Icon name="chevron" /></a>
-          <p><time dateTime={upcoming.start.toISOString()}>{fmt.dayMonth(upcoming.start)}</time> · <b>{upcoming.room}</b></p>
-        </> : <><strong>No upcoming classes</strong><p>Check your timetable for published sessions.</p></>}
-      </section>
-      <section className={`${styles.priority} ${styles.coursework}`} style={coursework ? recordTransition(current,"assignment",coursework.id) : undefined} aria-labelledby="next-coursework">
+    <div className={styles.bento}>
+      <section className={`${styles.priority} ${styles.coursework}`} data-span="due" style={coursework ? recordTransition(current,"assignment",coursework.id) : undefined} aria-labelledby="next-coursework">
         <h2 id="next-coursework"><Icon name="book" />{open[0] ? "Due next" : latestFeedback ? "Feedback is ready" : "Assignments"}</h2>
         {coursework ? <>
           <a className={styles.priorityLink} href={`/assignments/${coursework.id}?${query}`}>{coursework.title}<Icon name="chevron" /></a>
           <p>{coursework.course}{open[0] && <> · Due <time dateTime={open[0].deadline.toISOString()}>{fmt.dayMonth(open[0].deadline)}</time></>}</p>
         </> : <><strong>You’re caught up</strong><p>No assignments awaiting submission.</p><a className={styles.secondary} href="#student-courses">See my courses</a></>}
       </section>
-    </div>
-    <div className="stat-tiles" role="group" aria-label="Attendance this semester">
+    <div className={`stat-tiles ${styles.attendanceTiles}`} role="group" aria-label="Attendance this semester">
       <Link className="stat-tile" href={`/timetable?${query}#attendance`}><Icon name="calendar" /><strong>{recorded ? `${attendancePercentage(present,recorded)}%` : "None yet"}</strong><span>Attendance this semester</span></Link>
       <Link className="stat-tile" data-tone={below ? "warning" : "success"} href={`/timetable?${query}#attendance`}><Icon name={below ? "notice" : "check"} /><strong>{below}</strong><span>{below === 1 ? "Subject" : "Subjects"} below the planning target</span></Link>
     </div>
     <div className={styles.timeline} data-focus-secondary><ClassTimeline current={current} timezone={timezone} /></div>
-      <nav className="stat-tiles" aria-label="Academic summary" data-focus-secondary>
+      <nav className={`stat-tiles ${styles.summary}`} aria-label="Academic summary" data-focus-secondary>
         <h2 className={styles.tilesTitle}>At a glance</h2>
         <a className="stat-tile" href="#student-assignments"><Icon name="book" /><strong>{open.length}</strong><span>Open assignments</span></a>
         <a className="stat-tile" data-tone="success" href={latestFeedback ? `/assignments/${latestFeedback.id}?${query}` : "#student-assignments"}><Icon name="check" /><strong>{published.length}</strong><span>Published results</span></a>
         <Link className="stat-tile" href={`/opportunities?${query}`}><Icon name="spark" /><strong>{opportunityCount}</strong><span>Open opportunities</span></Link>
       </nav>
+    </div>
 
     <div className={styles.content}>
       <div className={styles.column}>
