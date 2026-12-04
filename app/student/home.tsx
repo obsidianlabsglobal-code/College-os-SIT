@@ -54,14 +54,14 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
   })}</ul>;
   const history = assignments.filter(item=>!item.accepting || item.submitted);
   const live = upcoming && upcoming.start <= new Date();
-  const nextClass = <section className={styles.now} style={upcoming ? recordTransition(current,"session",upcoming.id) : undefined} aria-label="Next class">
+  const nowCard = <section className={styles.now} style={upcoming ? recordTransition(current,"session",upcoming.id) : undefined} aria-label="Next class">
     <h2><span className="nx-live" aria-hidden="true" />{live ? "Class in progress" : "Next class"}</h2>
     {upcoming ? <>
       <a className={styles.nowLink} href={classHref(upcoming.id,upcoming.start)}>{upcoming.course}<Icon name="arrow" /></a>
       <p className={styles.nowMeta}><time dateTime={upcoming.start.toISOString()}>{fmt.dayMonth(upcoming.start)}</time> <b className="nx-chip"><Icon name="pin" size={14} />{upcoming.room}</b></p>
     </> : <><strong className={styles.nowLink}>No upcoming classes</strong><p className={styles.nowMeta}>Check your timetable for published sessions.</p></>}
   </section>;
-  return <StudentHomeFocus timetableHref={`/timetable?${query}`} now={nextClass} heading={<>
+  return <StudentHomeFocus timetableHref={`/timetable?${query}`} now={nowCard} heading={<>
       <p className="app-kicker">Your campus at a glance</p>
       <h1>{firstName ? <><span className="nx-serif">Good to see you,</span> {firstName}.</> : "Welcome back."}</h1>
       <p className={styles.date}>{fmt.weekday(new Date())} · Student workspace</p>
