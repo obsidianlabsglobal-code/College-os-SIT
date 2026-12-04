@@ -34,9 +34,8 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
   const waiting = attendanceWork.filter(item=>item.state==="published");
 
   return <div className={styles.workspace}>
-    <Inbox items={inbox} current={current} query={query} title="Prepared for you" timezone={timezone} className="panel" />
     <div className={styles.lead}>
-      <section className={`panel ${styles.hero}`} data-art="weave" aria-labelledby="faculty-priority">
+      <section className={`panel nx-slab ${styles.hero}`} aria-labelledby="faculty-priority">
         <p className={styles.eyebrow}>Your teaching workspace</p>
         <h2 id="faculty-priority">Teaching priorities</h2>
         <p className="meta">{totals.pending > 0 ? `${plural(totals.pending, "submission")} awaiting evaluation.` :
@@ -75,6 +74,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
           aria-label={`Open roll sheet for ${item.course}, ${item.section}, ${formatDate(item.start,timezone)}`}>Open roll sheet</a>
       </li>)}</ul> : <p className="empty-state">No eligible classes waiting for attendance.</p>}
     </section>
+    <Inbox items={inbox} current={current} query={query} title="Prepared for you" timezone={timezone} className="panel" />
     <div className={styles.columns}>
     <div className="stack">
       <section className={`panel ${styles.priority}`} aria-labelledby="next-work">

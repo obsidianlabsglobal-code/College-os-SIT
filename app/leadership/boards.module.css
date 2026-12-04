@@ -1,43 +1,44 @@
-.board,.columns { display:grid; gap:var(--space-4); min-width:0; }
-.columns > * { min-width:0; margin:0; align-content:start; }
-@media (min-width:64rem) { .columns { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-.hero { background:var(--atmosphere); display:grid; gap:.5rem; }
-.hero h2 { font:680 clamp(1.45rem,3vw,2.2rem)/1.12 var(--font-display); letter-spacing:-.03em; max-width:32ch; }
-.eyebrow { color: var(--accent-text); text-transform:uppercase; letter-spacing:.11em; font-size:var(--text-meta); font-weight:750; }
-.kpis { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--space-3); margin-top:var(--space-2); }
-@media (min-width:48rem) { .kpis { grid-template-columns:repeat(4,minmax(0,1fr)); } }
-.kpis > div { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-control); padding:var(--space-3); min-width:0; }
-.kpis dt { color:var(--muted); font-size:var(--text-meta); }
-.kpis dd { margin:0; font:680 1.6rem/1.2 var(--font-display); color: var(--accent-text); font-variant-numeric:tabular-nums; }
-.people { display:grid; gap:0; }
-.people > li { border-top:1px solid var(--border); padding-block:.8rem; display:grid; gap:.35rem; overflow-wrap:anywhere; }
-.people h3 { font-size:1rem; margin:0; }
-.head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--space-2); }
-.chips { display:flex; flex-wrap:wrap; gap:.4rem; }
-.chips > div { display:flex; gap:.35rem; align-items:baseline; background:var(--tint); border-radius:2rem; padding:.2rem .65rem; font-size:var(--text-meta); }
-.chips > div[data-attention] { background:var(--peach); color:var(--warning); }
-.chips dt { color:inherit; }
-.chips dd { margin:0; font-weight:700; font-variant-numeric:tabular-nums; }
-.roster { columns:12rem auto; padding-top:.4rem; font-size:var(--text-meta); }
-.roster li { break-inside:avoid; padding-block:.1rem; }
-.people details summary { cursor:pointer; min-height:44px; display:flex; align-items:center; font-weight:600; }
-.compare th, .compare td { overflow-wrap:normal; word-break:normal; hyphens:none; }
+/* Leadership boards (HOD, principal, office), NEXUS Ink (4 Dec 2026): an ink slab states the one thing that needs a
+   decision, with the key figures as large numerals on the slab, then two calm columns of exceptions and tables. */
+.board, .columns { display: grid; gap: 1rem; min-width: 0; }
+@media (min-width: 55rem) { .board, .columns { gap: 1.25rem; } }
+.columns > * { min-width: 0; margin: 0; align-content: start; }
+@media (min-width: 64rem) { .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-/* Living Geometry (3 Dec): leadership boards. Styling only. */
-.hero { position: relative; isolation: isolate; overflow: hidden; gap: .375rem; padding: clamp(1.125rem, 2.4vw, 1.75rem); background: var(--atmosphere), var(--surface);
-  border-color: color-mix(in srgb, var(--accent-text) 16%, transparent); border-radius: var(--radius-focus); }
-.hero h2 { font: 650 clamp(1.375rem, 2.6vw, 1.875rem)/1.2 var(--font-body); letter-spacing: -.032em; font-variation-settings: "opsz" 32; }
-.eyebrow { font-size: .6875rem; font-weight: 650; letter-spacing: .09em; }
-.kpis { gap: 0; margin-top: var(--space-3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-panel); overflow: hidden; }
-.kpis > div { border: 0; border-radius: 0; background: none; padding: .875rem 1rem; box-shadow: inset -1px -1px 0 var(--border); }
-.kpis dt { font-size: .8125rem; font-weight: 500; }
-.kpis dd { font: 500 1.75rem/2.125rem var(--font-mono); letter-spacing: -.04em; color: var(--ink); }
-.people > li { padding-block: .75rem; }
-.people h3 { font-size: .9375rem; font-weight: 600; }
-.chips > div { border-radius: var(--radius-tag); background: var(--sunken); padding: .125rem .5rem; }
-.chips dd { font-weight: 600; }
-.people details summary { font-weight: 550; }
-@media (max-width:47.99rem) { .board :global(.metrics) { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.hero { display: grid; gap: .625rem; padding: clamp(1.375rem, 3vw, 2.25rem); border: 0; border-radius: var(--radius-focus); }
+.hero h2 { margin: .25rem 0 0; max-width: 22ch; color: var(--slab-text); font: 700 clamp(1.875rem, 4.2vw, 3rem)/1.02 var(--font-display); letter-spacing: -.045em; }
+.hero :global(.meta) { max-width: 64ch; color: var(--slab-muted); }
+.hero :global(.row) a { color: var(--slab-text); }
+.eyebrow { display: inline-flex; align-items: center; gap: .5rem; margin: 0; color: var(--volt) !important; font: 600 .6875rem/1.2 var(--font-mono);
+  letter-spacing: .16em; text-transform: uppercase; }
+.eyebrow::before { content: ""; width: .55rem; height: .62rem; background: var(--volt); clip-path: var(--nx-hex-shape); }
 
-/* Living Geometry, full pass: the lattice comes from data-art on the focus panel; tiles keep a clear hierarchy with muted dividers. */
-.hero { --art-opacity: .34; }
+/* Figures on the slab: big numerals over hairlines. */
+.kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; margin: 1rem 0 0; border-top: 1px solid var(--slab-line); }
+@media (min-width: 48rem) { .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.kpis > div { min-width: 0; padding: 1rem 1rem .25rem 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.kpis > div + div { padding-inline-start: 1rem; border-inline-start: 1px solid var(--slab-line); }
+@media (max-width: 47.99rem) { .kpis > div:nth-child(odd) { padding-inline-start: 0; border-inline-start: 0; } .kpis > div:nth-child(n+3) { border-top: 1px solid var(--slab-line); } }
+.kpis dt { color: var(--slab-muted); font: 600 .6875rem/1.3 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; }
+.kpis dd { margin: .5rem 0 0; color: var(--slab-text); font: 700 clamp(2rem, 4vw, 3rem)/1 var(--font-display); letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+.kpis + .kpis { margin-top: 0; }
+
+.people { display: grid; gap: 0; margin: .5rem 0 0; padding: 0; list-style: none; }
+.people > li { display: grid; gap: .375rem; padding-block: .875rem; border-top: 1px solid var(--border); overflow-wrap: anywhere; }
+.people h3 { margin: 0; font-size: .9375rem; font-weight: 650; }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.chips { display: flex; flex-wrap: wrap; gap: .375rem; margin: 0; }
+.chips > div { display: flex; align-items: baseline; gap: .375rem; padding: .25rem .625rem; border-radius: 999px; background: var(--sunken); font-size: .75rem; }
+.chips > div[data-attention] { background: var(--peach); color: var(--warning); }
+.chips dt { color: inherit; font-weight: 500; }
+.chips dd { margin: 0; font: 600 .75rem/1 var(--font-mono); font-variant-numeric: tabular-nums; }
+.roster { columns: 12rem auto; margin: .5rem 0 0; padding: .375rem 0 0; font-size: .8125rem; list-style: none; }
+.roster li { break-inside: avoid; padding-block: .125rem; }
+.people details summary { display: flex; align-items: center; min-height: 44px; font-weight: 600; cursor: pointer; }
+.compare th, .compare td { overflow-wrap: normal; word-break: normal; hyphens: none; }
+@media (max-width: 47.99rem) { .board :global(.metrics) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.hero > p:has(> a) { display: flex; flex-wrap: wrap; gap: .5rem; margin: .25rem 0 0; }
+.hero > p:has(> a) a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; border: 1px solid #FFFFFF2E; border-radius: 999px;
+  color: var(--slab-text); font-size: .8125rem; font-weight: 550; text-decoration: none; }
+.hero > p:has(> a) a:hover { border-color: var(--volt); color: var(--volt); }
+.hero > p:has(> a) a:first-child:only-child, .hero > p:first-of-type:has(> a) a { }

@@ -118,9 +118,9 @@ kbd { padding: .05rem .4rem; border: 1px solid var(--border-strong); border-radi
   .nx-college { display: inline-flex; align-items: center; gap: .5rem; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .institution-role { color: var(--muted); font-weight: 500; }
   .global-search { flex: 0 1 24rem; max-width: 24rem; margin-inline-start: auto; }
-  .global-search input { min-height: 42px; padding: 0 1rem 0 2.625rem; border: 1px solid var(--border); border-radius: 999px;
+  .app-top .global-search input { min-height: 42px; padding: 0 1rem 0 2.625rem; border: 1px solid var(--border); border-radius: 999px;
     background: var(--surface) var(--nx-search) .875rem 50% no-repeat; font-size: .875rem; }
-  .global-search input:hover { border-color: var(--border-strong); }
+  .app-top .global-search input:hover { border-color: var(--border-strong); }
   .account-tools { margin: 0; }
 }
 
@@ -136,7 +136,9 @@ kbd { padding: .05rem .4rem; border: 1px solid var(--border-strong); border-radi
   .app-top { position: sticky; top: 0; z-index: 30; display: flex; flex-wrap: nowrap; align-items: center; gap: .5rem; height: 3.5rem; min-height: 0;
     padding: 0 .5rem 0 3.25rem; box-sizing: border-box; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--canvas) 88%, transparent);
     -webkit-backdrop-filter: saturate(1.4) blur(16px); backdrop-filter: saturate(1.4) blur(16px); }
-  .institution-label { display: flex; align-items: center; gap: .5rem; flex: 1; min-width: 0; font-size: .75rem; color: var(--muted); }
+  .institution-label { order: 1; display: flex; align-items: center; gap: .5rem; flex: 1 1 auto; min-width: 0; font-size: .75rem; color: var(--muted); }
+  .app-top .global-search { order: 2; }
+  .app-top .account-tools { order: 3; width: auto; flex: none; }
   .workspace-crumb { display: inline-flex !important; order: 2; margin: 0 !important; min-width: 0; overflow: hidden; color: var(--ink) !important;
     font: 700 1.0625rem/1 var(--font-display); letter-spacing: -.02em; white-space: nowrap; text-overflow: ellipsis; }
   .nx-college { order: 1; display: inline-flex; align-items: center; }
@@ -147,12 +149,12 @@ kbd { padding: .05rem .4rem; border: 1px solid var(--border-strong); border-radi
   .sign-out-top .sign-out span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .sign-out-top .sign-out:hover:not(:disabled) { background: var(--sunken); }
   .global-search { position: static; flex: none; width: 44px; max-width: none; }
-  .global-search input { width: 44px; min-height: 44px; padding: 0 0 0 44px; border: 0; border-radius: 50%; background: var(--nx-search) 13px 50% no-repeat;
+  .app-top .global-search input { width: 44px; min-height: 44px; padding: 0 0 0 44px; border: 0; border-radius: 50%; background: var(--nx-search) 13px 50% no-repeat;
     color: transparent; cursor: pointer; }
-  .global-search input::placeholder { color: transparent; }
+  .app-top .global-search input::placeholder { color: transparent; }
   .global-search:focus-within { position: absolute; inset: .375rem .5rem; width: auto; z-index: 40; }
-  .global-search:focus-within input { width: 100%; border: 1px solid var(--ink); border-radius: 999px; background-color: var(--surface); color: var(--ink); cursor: text; }
-  .global-search:focus-within input::placeholder { color: var(--faint); }
+  .app-top .global-search:focus-within input { width: 100%; border: 1px solid var(--ink); border-radius: 999px; background-color: var(--surface); color: var(--ink); cursor: text; }
+  .app-top .global-search:focus-within input::placeholder { color: var(--faint); }
 
   /* The dock: a floating ink bar with the four main places and More. */
   .nx-rail .app-sidebar { position: fixed; z-index: 30; left: .625rem; right: .625rem; bottom: calc(.625rem + env(safe-area-inset-bottom)); top: auto;
@@ -184,7 +186,7 @@ dialog::backdrop { background: var(--scrim); -webkit-backdrop-filter: blur(4px);
 .workspace-sheet h2 { margin: 0; font: 700 1.5rem/1.1 var(--font-display); letter-spacing: -.03em; }
 .workspace-sheet .nx-sheet-head { margin-bottom: .75rem; }
 .workspace-sheet .nx-sheet-find { width: 100%; justify-content: flex-start; gap: .625rem; margin-bottom: .5rem; border-radius: 999px; background: var(--surface); color: var(--muted); }
-.workspace-sheet .nx-sheet-nav { display: grid; gap: 1rem; padding: 0; }
+.workspace-sheet .nx-sheet-nav { display: grid; grid-auto-flow: row; gap: 1rem; padding: 0; }
 .nx-sheet-group h3 { margin: .25rem .25rem .5rem; color: var(--muted); font: 600 .625rem/1.2 var(--font-mono); letter-spacing: .16em; text-transform: uppercase; }
 .nx-sheet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); gap: .375rem; }
 .workspace-sheet nav a, .workspace-sheet .nx-sheet-grid a { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: .625rem;
@@ -212,7 +214,7 @@ dialog::backdrop { background: var(--scrim); -webkit-backdrop-filter: blur(4px);
   .workspace-sheet::before { display: none; }
 }
 .palette form[role="search"] { margin: .75rem 0 1rem; }
-.palette #palette-results { display: grid; gap: .375rem; }
+.palette #palette-results { display: grid; grid-auto-flow: row; gap: .375rem; }
 .context-sheet { border: 0; border-inline-start: 1px solid var(--border); background: var(--canvas); color: var(--ink); background-image: none; box-shadow: var(--elevation-overlay); }
 .context-sheet h2 { font: 700 1.75rem/1.1 var(--font-display); letter-spacing: -.03em; }
 .review-dialog { border: 1px solid var(--border); border-radius: 24px; background: var(--canvas); box-shadow: var(--elevation-overlay); }

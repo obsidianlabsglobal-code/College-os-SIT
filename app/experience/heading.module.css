@@ -9,3 +9,4 @@
 .status[data-tone="attention"] { background: var(--peach); color: var(--warning); }
 .status[data-tone="complete"] { background: var(--sage); color: var(--success); }
 .status[data-tone="neutral"] { background: var(--sunken); color: var(--ink); }
+.greeting { margin: 0 0 .5rem !important; color: var(--muted); font: 400 clamp(1.375rem, 3vw, 2rem)/1.1 var(--font-serif) !important; font-style: italic !important; letter-spacing: -.01em; }

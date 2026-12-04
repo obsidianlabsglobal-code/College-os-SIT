@@ -56,9 +56,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
       </section>
     </Chrome>;
   }
+  const zone = workspace?.timezone ?? "Asia/Kolkata";
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: zone }).format(new Date()));
+  const firstName = user.name.trim().split(/\s+/)[0];
+  const greeting = `Good ${hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening"}${firstName ? `, ${firstName}` : ""}`;
   return <Chrome user={user} current={current}>
     {tour}
-    <ExperienceHeading title={current ? roleLabels[current.role] : "Your workspace"}
+    <ExperienceHeading greeting={greeting} title={current ? roleLabels[current.role] : "Your workspace"}
       context={current?.role === "faculty" ? "Manage assignments for the courses you teach." :
         current?.role === "hod" ? "Review academic activity for your departments." :
         current?.role === "principal" ? "Institution reporting from published academic records and service requests." :

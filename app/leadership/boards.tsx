@@ -50,7 +50,7 @@ export async function HodBoard({ current }: { current: Scope }) {
   const unrecorded = faculty.reduce((n, row) => n + row.unrecorded, 0);
   const below = sections.filter(row => row.target !== null && row.marked > 0 && 100 * row.present / row.marked < row.target);
   return <div className={styles.board}>
-    <section className={`panel ${styles.hero}`} data-art="lattice" aria-labelledby="hod-focus">
+    <section className={`panel nx-slab ${styles.hero}`} aria-labelledby="hod-focus">
       <p className={styles.eyebrow}>Department focus</p>
       <h2 id="hod-focus">{pending + awaiting + unrecorded + below.length === 0 ? "Department records are up to date"
         : [pending && `${pending} awaiting evaluation`, awaiting && `${plural(awaiting, "feedback draft")} unpublished`,
@@ -183,7 +183,7 @@ export async function PrincipalBoard({ current, timezone }: { current: Scope; ti
   const open = escalations.filter(row => row.status === "submitted" || row.status === "in_progress");
   const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
   return <div className={styles.board}>
-    <section className={`panel ${styles.hero}`} data-art="lattice" aria-labelledby="principal-focus">
+    <section className={`panel nx-slab ${styles.hero}`} aria-labelledby="principal-focus">
       <p className={styles.eyebrow}>Institution focus</p>
       <h2 id="principal-focus">{open.length ? `${open.length} escalated ${open.length === 1 ? "request is" : "requests are"} still open` : "No open escalations"}</h2>
       <p className="meta">Escalations come from the service-request rule after 48 hours without review. Decisions stay with the administrative office.</p>
@@ -299,7 +299,7 @@ export async function AdminBoard({ current, timezone }: { current: Scope; timezo
   const query = workspaceQuery(current);
   const open = counts.submitted + counts.in_review;
   return <div className={styles.board}>
-    <section className={`panel ${styles.hero}`} data-art="lattice" aria-labelledby="admin-focus">
+    <section className={`panel nx-slab ${styles.hero}`} aria-labelledby="admin-focus">
       <p className={styles.eyebrow}>Office focus</p>
       <h2 id="admin-focus">{open === 0 ? "No open service requests" : [plural(open, "open request"),
         ops?.unassigned ? `${ops.unassigned} without an owner` : null,
