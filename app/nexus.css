@@ -467,7 +467,7 @@ hr { border: 0; border-top: 1px solid var(--border); }
 .nx-auth-kicker { margin: 0 0 .875rem; color: var(--volt); font: 600 .6875rem/1.2 var(--font-mono); letter-spacing: .18em; text-transform: uppercase; }
 .nx-auth-title { margin: 0; max-width: 14ch; color: var(--slab-text); font: 700 clamp(2.25rem, 8vw, 4.75rem)/.98 var(--font-display); letter-spacing: -.05em; }
 .nx-auth-title .nx-serif { display: block; color: var(--slab-muted); font-size: .8em; }
-.nx-auth-title mark { padding: 0 .06em; background: linear-gradient(transparent 55%, var(--volt) 55%, var(--volt) 90%, transparent 90%); color: inherit; }
+.nx-auth-title mark { padding: 0 .12em .02em; border-radius: .12em; background: var(--volt); color: var(--volt-ink); }
 .nx-auth-points { display: none; gap: .75rem; margin: 2rem 0 0; padding: 0; list-style: none; color: #D6D6DA; font-size: .9375rem; }
 .nx-auth-points li { display: flex; align-items: center; gap: .75rem; }
 .nx-auth-points span { flex: none; width: .6rem; height: .68rem; background: var(--volt); clip-path: var(--nx-hex-shape); }
