@@ -1,5 +1,7 @@
 # NEXUS campus workspace
 
+> **Current design: [NEXUS Ink](design/NEXUS_INK.md) (4 Dec 2026).** Sections below on Living Geometry and earlier layers are history.
+
 Use the semantic tokens in `app/tokens.css`. Body text, controls and comparison metrics use the UI sans stack and tabular numbers. Headings use a bold UI sans rather than a separate serif. Font stacks include Kannada fallbacks and use locally available fonts. Near-white, cool gray and blue establish the hierarchy, with restrained accents for different states. Every status has a text label.
 
 The shared shell exposes institution, workspace, account controls and appearance. Appearance supports System, Light and Dark, with a validated cookie read on the server. It has no effect on authorization. Keep independently important records, such as the next class and next coursework deadline, visible side by side or stacked on a phone. Show the source and link directly to the record. Keep longer lists and secondary work below the first decision. Reuse the timeline, metric links, native forms and dialog components for these patterns.
