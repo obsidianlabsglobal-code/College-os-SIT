@@ -122,3 +122,4 @@
 .driver-console .driver-progress::-webkit-progress-value { background: var(--ink); }
 .driver-console .driver-progress::-moz-progress-bar { background: var(--ink); }
 :root .driver-console .driver-sos { border-top: 1px solid var(--border); }
+.driver-console:lang(kn) .driver-trip-summary h2 { font-family: var(--font-kannada); letter-spacing: 0; text-transform: none; font-size: .875rem; }
