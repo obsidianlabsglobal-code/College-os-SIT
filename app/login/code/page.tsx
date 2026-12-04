@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { InstallBanner } from "../../experience/install-banner";
 import { Brand } from "../../experience/brand";
+import { AuthArt } from "../../experience/auth-art";
 import { ActionForm } from "../../forms";
 import { requestSignInCode, signInWithCode } from "../../actions/session";
 
@@ -10,7 +11,9 @@ export default async function CodeSignIn({ searchParams }: { searchParams: Promi
   // From the email's sign-in link: the code is filled in and one tap on Sign in uses it.
   const code = params.code && /^\d{6}$/.test(params.code) ? params.code : undefined;
   const next = params.next && params.next.startsWith("/") && !params.next.startsWith("//") ? params.next.slice(0, 300) : "";
-  return <div className="shell">
+  return <div className="shell nx-auth">
+    <AuthArt />
+    <div className="nx-auth-side">
     <header className="top"><span className="brand"><Brand /></span><span className="meta">College OS</span></header>
     <main className="login" id="main">
       <InstallBanner installableOnly />
@@ -31,5 +34,6 @@ export default async function CodeSignIn({ searchParams }: { searchParams: Promi
       </section>}
       <p className="meta"><Link href="/login">Sign in with a password instead</Link> · New student? <Link href="/join/student">Ask to join your section</Link></p>
     </main>
+    </div>
   </div>;
 }

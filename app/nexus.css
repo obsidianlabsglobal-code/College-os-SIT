@@ -446,3 +446,49 @@ hr { border: 0; border-top: 1px solid var(--border); }
 @keyframes nx-highlight { to { background-size: 100% 100%; } }
 @media (forced-colors: active) { .nx-slab, .nx-rail { background-image: none; } .nx-avatar, .tag::before, .app-kicker::before { forced-color-adjust: auto; } }
 @media (prefers-reduced-transparency: reduce) { .app-top { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--canvas); } }
+
+/* ---------- Sign-in: ink stage beside a quiet form ---------- */
+.shell { max-width: 74rem; margin: 0 auto; padding: 0 var(--nx-gutter) 4rem; }
+.shell > .top { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 4.5rem; border-bottom: 1px solid var(--border); }
+.shell > .top .brand { display: inline-flex; align-items: center; color: var(--ink); text-decoration: none; }
+.brand-lockup { display: inline-flex; align-items: center; gap: .625rem; font: 800 1rem/1 var(--font-display); letter-spacing: .14em; font-variation-settings: "wdth" 110; }
+.brand-lockup small { display: block; margin-top: .3rem; font: 500 .6rem/1 var(--font-mono); letter-spacing: .16em; text-transform: uppercase; opacity: .7; }
+.shell > .top .brand-mark { color: var(--ink); }
+.shell.nx-auth { display: grid; max-width: none; min-height: 100dvh; padding: 0; }
+.nx-auth-art { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; gap: 2rem;
+  padding: 1.5rem 1.25rem 1.75rem; background: var(--slab) var(--nx-hex) 0 0 / 34.64px 60px; color: var(--slab-text); }
+.nx-auth-art::before { content: ""; position: absolute; z-index: -1; inset: 0; background: radial-gradient(90% 70% at 10% 100%, var(--slab) 35%, transparent 80%); }
+.nx-auth-art::after { content: ""; position: absolute; z-index: -1; right: -8rem; top: -6rem; width: 26rem; height: 30rem; clip-path: var(--nx-hex-shape);
+  background: linear-gradient(160deg, #FFFFFF14, transparent 60%); }
+.nx-auth-brand { display: flex; align-items: center; gap: .75rem; color: var(--slab-text); font: 800 1.0625rem/1 var(--font-display); letter-spacing: .16em;
+  font-variation-settings: "wdth" 110; }
+.nx-auth-brand small { display: block; margin-top: .3rem; color: var(--slab-muted); font: 500 .6rem/1 var(--font-mono); letter-spacing: .18em; text-transform: uppercase; }
+.nx-auth-brand .brand-mark { color: var(--slab-text); }
+.nx-auth-kicker { margin: 0 0 .875rem; color: var(--volt); font: 600 .6875rem/1.2 var(--font-mono); letter-spacing: .18em; text-transform: uppercase; }
+.nx-auth-title { margin: 0; max-width: 14ch; color: var(--slab-text); font: 700 clamp(2.25rem, 8vw, 4.75rem)/.98 var(--font-display); letter-spacing: -.05em; }
+.nx-auth-title .nx-serif { display: block; color: var(--slab-muted); font-size: .8em; }
+.nx-auth-title mark { padding: 0 .06em; background: linear-gradient(transparent 55%, var(--volt) 55%, var(--volt) 90%, transparent 90%); color: inherit; }
+.nx-auth-points { display: none; gap: .75rem; margin: 2rem 0 0; padding: 0; list-style: none; color: #D6D6DA; font-size: .9375rem; }
+.nx-auth-points li { display: flex; align-items: center; gap: .75rem; }
+.nx-auth-points span { flex: none; width: .6rem; height: .68rem; background: var(--volt); clip-path: var(--nx-hex-shape); }
+.nx-auth-foot { margin: 0; color: #7C7C84; font: 500 .6875rem/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; }
+.nx-auth-side { min-width: 0; padding: 0 var(--nx-gutter) 3rem; }
+.nx-auth-side > .top { display: none; }
+.login { max-width: 28rem; margin: 0 auto; }
+.login .hero { padding-block: 2rem 1.25rem; }
+.login .hero h1 { margin: 0; font-size: clamp(2.5rem, 6vw, 3.5rem); line-height: 1; }
+.login .hero .meta { margin-top: .625rem; font-size: .9375rem; }
+.login .panel { border-radius: 24px; }
+.login .panel + .panel, .login section + section { margin-top: .875rem; }
+.login > .meta { margin-top: 1.25rem; }
+@media (max-width: 54.99rem) {
+  .nx-auth-copy { margin-top: 1.5rem; }
+  .nx-auth-foot { display: none; }
+}
+@media (min-width: 55rem) {
+  .shell.nx-auth { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }
+  .nx-auth-art { position: sticky; top: 0; height: 100dvh; box-sizing: border-box; padding: 2.5rem 3.5rem 2.25rem; }
+  .nx-auth-points { display: grid; }
+  .nx-auth-side { display: flex; flex-direction: column; justify-content: center; padding: 3rem var(--nx-gutter); }
+  .login { width: 100%; }
+}

@@ -1,11 +1,14 @@
 import { InstallBanner } from "../experience/install-banner";
 import { Brand } from "../experience/brand";
+import { AuthArt } from "../experience/auth-art";
 import { ActionForm } from "../forms";
 import Link from "next/link";
 import { signIn } from "../actions/session";
 
 export default function LoginPage() {
-  return <div className="shell">
+  return <div className="shell nx-auth">
+    <AuthArt />
+    <div className="nx-auth-side">
     <header className="top"><span className="brand"><Brand /></span><span className="meta">Obsidian Labs</span></header>
     <main className="login" id="main">
       <InstallBanner installableOnly />
@@ -25,5 +28,6 @@ export default function LoginPage() {
       </section>
       <p className="meta">New student? <Link href="/join/student">Ask to join your section</Link></p>
     </main>
+    </div>
   </div>;
 }
