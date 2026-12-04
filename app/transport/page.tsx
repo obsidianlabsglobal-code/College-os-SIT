@@ -78,7 +78,7 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
         ?"Pick your route and pickup stop below. You can change it for future trips."
         :timeline?undefined:"Choose your bus and pickup stop. A change applies to your next trip."} />
     {!catalog && <p className="panel">Transport is not available for this department.</p>}
-    {catalog && <p><Link className="button secondary" href={`/transport/safety?${workspaceQuery(s)}`}>{office?"Transport safety and crews":"Transport safety guidance"}</Link></p>}
+    {catalog && <p className="nx-page-links"><Link className="button secondary" href={`/transport/safety?${workspaceQuery(s)}`}>{office?"Transport safety and crews":"Transport safety guidance"}</Link></p>}
     {catalog && office && <p><Link className="button secondary" href={`/transport/gps-check?${workspaceQuery(s)}`}>Fleet GPS check</Link></p>}
     {catalog && office && <CommandCentre scope={s}/>}
     {catalog && office && <OfficePasses scope={s}/>}
@@ -107,7 +107,7 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
       <p className="meta">If none of these routes is yours, contact the transport office before choosing one.</p>
     </section>}
     {timeline && !firstRun && <BusTimeline key={`${timeline.trip}:${timeline.boarded}:${backup?.opted??false}`} initial={timeline} institution={s.institution} tiles={tiles} backupOpted={Boolean(backup?.opted)} noticeExpiries={noticeExpiries} />}
-    {catalog && !office && !firstRun && <section className="panel stack" aria-label="Next trip preference">
+    {catalog && !office && !firstRun && <section className="panel stack nx-slab nx-trip" aria-label="Next trip preference">
       <h2>Your next trip preference</h2>
       {selected && stop ? <p>{routeName(selected)} · {stop.label}</p> : <p className="empty-state">No bus or stop selected.</p>}
       <p className="meta">Scheduled times are not live arrival predictions.</p>
@@ -155,7 +155,7 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
         <label>Short comment (optional)<input name="comment" maxLength={250}/></label>
       </ActionForm>
     </section>}
-    {catalog?.routes.map(r=><section key={r.id} className="panel stack" id={`route-${r.id}`} tabIndex={-1} style={{scrollMarginBlock:"var(--space-9)"}} aria-label={routeName(r)}>
+    {catalog?.routes.map(r=><section key={r.id} className="panel stack nx-route" id={`route-${r.id}`} tabIndex={-1} style={{scrollMarginBlock:"var(--space-9)"}} aria-label={routeName(r)}>
       <h2 style={{overflowWrap:"anywhere"}}>{routeName(r)}</h2>
       <p className="meta">{r.direction==="inbound"?"To campus":"From campus"} · {r.choice_locked?"Full for new riders":"Open to route choices"}</p>
       <RouteGeometry route={r} geometry={geometries.get(r.id)}/>

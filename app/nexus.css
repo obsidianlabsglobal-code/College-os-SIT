@@ -495,3 +495,17 @@ hr { border: 0; border-top: 1px solid var(--border); }
   .nx-auth-side { display: flex; flex-direction: column; justify-content: center; padding: 3rem var(--nx-gutter); }
   .login { width: 100%; }
 }
+
+/* ---------- My Bus page ---------- */
+.nx-page-links { margin: 0 0 1rem; }
+.panel.nx-trip { border-color: transparent; color: var(--slab-text); }
+.panel.nx-trip h2 { color: var(--volt); font: 600 .6875rem/1.2 var(--font-mono); letter-spacing: .16em; text-transform: uppercase; }
+.panel.nx-trip > p:first-of-type { margin: .25rem 0 0; font: 700 clamp(1.5rem, 4vw, 2.25rem)/1.08 var(--font-display); letter-spacing: -.035em; color: var(--slab-text); }
+.panel.nx-trip .meta, .panel.nx-trip p { color: var(--slab-muted); }
+.panel.nx-trip strong { color: var(--slab-text); }
+.panel.nx-trip .empty-state { color: var(--slab-text); background: none; border-color: var(--slab-line); }
+.nx-route ol.items { position: relative; list-style: none; margin: .75rem 0; padding: 0 0 0 1.75rem; }
+.nx-route ol.items::before { content: ""; position: absolute; inset: .6rem auto .6rem .55rem; width: 2px; background: var(--border-strong); }
+.nx-route ol.items li { position: relative; padding: .5rem 0; border: 0; }
+.nx-route ol.items li::before { content: ""; position: absolute; left: -1.6rem; top: .8rem; width: .75rem; height: .85rem; background: var(--ink); clip-path: var(--nx-hex-shape); }
+.nx-route ol.items li:first-child::before, .nx-route ol.items li:last-child::before { background: var(--volt-strong); box-shadow: none; }
