@@ -1,64 +1,100 @@
+/* NEXUS Ink (4 Dec 2026): ink, paper and one highlighter.
+   Ink is the brand colour, matching the black hexagon mark. Paper is the canvas. Volt is the single signal colour: it marks
+   "now", "needs you" and the current place, and is only ever used as a fill under ink text (never as text on paper).
+   Status colours (success, warning, danger, info) carry a word and a mark, never decoration.
+   The names on the left are the app's existing token names, so every component and CSS module picks up the new values. */
 :root {
   color-scheme: light dark;
-  /* Living Geometry (3 Dec) values on the Design v1 (28 Nov) token names. Names on the left are the app's existing names; the spec's --color-* names alias them below. */
-  --canvas: light-dark(#F5F4F1, #0D1017);
-  --surface: light-dark(#FFFEFA, #141821);
-  --surface-elevated: light-dark(#FFFFFF, #1B202B);
-  --sunken: light-dark(#EEEDE9, #0A0C12);
-  --ink: light-dark(#171922, #F3F4FA);
-  --text: var(--ink);
-  --muted: light-dark(#555B69, #B0B7C8);
-  --tertiary: light-dark(#6B7080, #8A90A2);
-  --border: light-dark(#DFDFE5, #343B49);
-  --border-strong: light-dark(#C9CAD3, #485062);
-  /* Form controls keep a 3:1 non-text contrast border (WCAG 1.4.11); the spec's #D0D5DD is 1.5:1 on white. */
-  --control-border: light-dark(#7D8294, #7B8196);
-  --accent: light-dark(#4B43D3, #5F57EA);
-  --accent-hover: light-dark(#3F37BF, #6F68F2);
-  --accent-text: light-dark(#4038C4, #A5A0FF);
-  --on-accent: #FFFFFF;
-  --forest: light-dark(#12141C, #090B10);
-  --rail-text: #F1F2F6;
-  --rail-muted: #A2A7B6;
-  --rail-hover: #FFFFFF0D;
-  --sage: light-dark(#E2F3E9, #75DBA71F);
-  --lilac: light-dark(#EEECFF, #252547);
-  --peach: light-dark(#FFEFD6, #FFCB751F);
-  --tint: var(--lilac);
-  --chart-1: light-dark(#5A54F6, #8E90FF);
-  --chart-2: light-dark(#8E90FF, #5A54F6);
-  --chart-3: light-dark(#C9C6FF, #3B3A7A);
-  --danger: light-dark(#B12C38, #FF9CA6);
-  --danger-solid: light-dark(#C7323F, #FF9CA6);
-  --warning: light-dark(#995400, #FFCB75);
-  --warning-solid: light-dark(#C77700, #FFCB75);
-  --info: light-dark(#235CB2, #A6C7FF);
-  --focus: light-dark(#4B43D3, #A5A0FF);
-  --focus-width: 2px;
-  --ring-focus: 0 0 0 4px light-dark(#4B43D338, #A5A0FF47);
-  --font-body: var(--font-inter, Inter), var(--font-noto-kannada, "Noto Sans Kannada"), system-ui, sans-serif;
-  --font-display: var(--font-body);
-  --font-kannada: var(--font-noto-kannada, "Noto Sans Kannada"), var(--font-inter, Inter), sans-serif;
-  --font-mono: var(--font-jetbrains, "JetBrains Mono"), ui-monospace, monospace;
-  --font-editorial: var(--font-body);
-  --sky: light-dark(#E2ECFB, #A6C7FF1F);
-  --rose: light-dark(#FCE4E6, #FF9CA621);
-  --success: light-dark(#14744C, #75DBA7);
-  --violet-deep: #352EA6;
-  --brand-blue: var(--accent);
-  --glass-fill: light-dark(#FAFAF8C7, #10131BBD);
-  --glass-stroke: light-dark(#17192217, #FFFFFF14);
-  --scrim: light-dark(#12141C5C, #03040899);
 
-  /* Spec names (docs: College OS design tokens and screen spec), for new styles. */
-  --color-bg-canvas: var(--canvas); --color-bg-surface: var(--surface); --color-bg-raised: var(--surface-elevated); --color-bg-sunken: var(--sunken);
-  --color-border-subtle: var(--border); --color-border-default: var(--border-strong); --color-border-focus: var(--focus);
-  --color-text-primary: var(--ink); --color-text-secondary: var(--muted); --color-text-tertiary: var(--tertiary); --color-text-on-accent: var(--on-accent);
-  --color-accent-solid: var(--accent); --color-accent-pressed: var(--accent-hover); --color-accent-subtle: var(--lilac); --color-accent-text: var(--accent-text);
-  --color-success-subtle: var(--sage); --color-success-text: var(--success); --color-warning-subtle: var(--peach); --color-warning-text: var(--warning);
-  --color-danger-subtle: var(--rose); --color-danger-text: var(--danger); --color-info-subtle: var(--sky); --color-info-text: var(--info);
---text-meta: .8125rem;
-  --text-heading: clamp(1.75rem, 2.4vw, 2rem);
+  /* Paper and ink */
+  --canvas: light-dark(#F2F1EC, #0A0A0B);
+  --surface: light-dark(#FFFFFF, #131315);
+  --surface-elevated: light-dark(#FFFFFF, #1A1A1D);
+  --sunken: light-dark(#E9E8E2, #0F0F11);
+  --ink: light-dark(#0C0C0E, #F4F4F1);
+  --text: var(--ink);
+  --muted: light-dark(#55555D, #A6A6AD);
+  --tertiary: light-dark(#6A6A72, #8C8C94);
+  --faint: light-dark(#8C8C93, #6C6C74);
+  --border: light-dark(#E1DFD8, #26262A);
+  --border-strong: light-dark(#CBC8BE, #36363C);
+  --control-border: light-dark(#7E7C76, #6E6E76);
+
+  /* The single signal: a highlighter. Fill only, always under ink. */
+  --volt: #D4FF3F;
+  --volt-strong: #C2F21C;
+  --volt-ink: #0C0C0E;
+  --volt-tint: light-dark(#EEFBC4, #232B0B);
+  --volt-text: light-dark(#3F5400, #D4FF3F);
+
+  /* Ink slab: the dark stage used by the rail, the phone dock and each home's "now" card, in both themes. */
+  --slab: light-dark(#0C0C0E, #18181B);
+  --slab-2: light-dark(#1A1A1D, #222226);
+  --slab-line: #FFFFFF17;
+  --slab-text: #F4F4F1;
+  --slab-muted: #A6A6AD;
+
+  /* Accent: ink. Buttons are ink with paper text; links are ink with a highlighter underline. */
+  --accent: var(--ink);
+  --accent-hover: light-dark(#2A2A2F, #D9D9D4);
+  --accent-text: var(--ink);
+  --on-accent: light-dark(#FFFFFF, #0A0A0B);
+  --forest: var(--slab);
+  --rail: var(--slab);
+  --rail-text: var(--slab-text);
+  --rail-muted: var(--slab-muted);
+  --rail-hover: #FFFFFF12;
+  --rail-line: var(--slab-line);
+  --lilac: var(--volt-tint);
+  --tint: var(--volt-tint);
+  --tint-strong: light-dark(#DDF78A, #2F3A0D);
+  --sage: light-dark(#E3F4EA, #12291D);
+  --peach: light-dark(#FCEFD9, #2D2210);
+  --sky: light-dark(#E6EEFB, #121D33);
+  --rose: light-dark(#FBE7E5, #2E1414);
+
+  /* Status */
+  --success: light-dark(#0F7A4A, #5DD39C);
+  --warning: light-dark(#94560A, #F2BB55);
+  --warning-solid: light-dark(#D28B1E, #F2BB55);
+  --danger: light-dark(#B4241B, #FF8E84);
+  --danger-solid: light-dark(#C92A20, #FF8E84);
+  --info: light-dark(#2453B8, #93B4FF);
+  --on-status: light-dark(#FFFFFF, #0A0A0B);
+
+  /* Data graphics: ink scale plus status. */
+  --chart-1: var(--ink);
+  --chart-2: light-dark(#6E6E76, #9A9AA2);
+  --chart-3: light-dark(#BDBBB2, #44444A);
+  --chart-success: light-dark(#1F9D63, #5DD39C);
+  --chart-warning: light-dark(#D28B1E, #F2BB55);
+  --chart-alert: light-dark(#D5483C, #FF8E84);
+  --chart-grid: light-dark(#E6E4DD, #242428);
+  --chart-track: light-dark(#E6E4DD, #242428);
+
+  /* Focus: an ink outline with a highlighter halo. */
+  --focus: var(--ink);
+  --focus-width: 2px;
+  --halo: #D4FF3F;
+  --ring-focus: 0 0 0 2px var(--canvas), 0 0 0 4px var(--ink), 0 0 0 7px #D4FF3F99;
+
+  /* Type */
+  --font-body: var(--font-geist, "Geist"), var(--font-noto-kannada, "Noto Sans Kannada"), system-ui, sans-serif;
+  --font-display: var(--font-bricolage, "Bricolage Grotesque"), var(--font-geist, "Geist"), var(--font-noto-kannada, "Noto Sans Kannada"), system-ui, sans-serif;
+  --font-serif: var(--font-instrument, "Instrument Serif"), Georgia, serif;
+  --font-editorial: var(--font-serif);
+  --font-kannada: var(--font-noto-kannada, "Noto Sans Kannada"), var(--font-geist, "Geist"), sans-serif;
+  --font-mono: var(--font-geist-mono, "Geist Mono"), ui-monospace, monospace;
+  --text-meta: .8125rem;
+  --text-heading: clamp(2rem, 4.2vw, 3.25rem);
+  --text-display: clamp(2.5rem, 6vw, 4.5rem);
+  --text-title: 1.75rem;
+  --text-section: 1.125rem;
+  --text-label: 1rem;
+  --text-body: .9375rem;
+  --text-kicker: .6875rem;
+
+  /* Space, size and shape */
   --space-1: .25rem;
   --space-2: .5rem;
   --space-3: .75rem;
@@ -68,35 +104,53 @@
   --space-7: 2.5rem;
   --space-8: 3rem;
   --space-9: 4rem;
-  --control-height: 48px;
-  --control-rest: light-dark(#FFFFFF, #1B202B);
-  --control-hover: light-dark(#F1F0ED, #232936);
-  --control-shadow: 0 1px 1px light-dark(#1719220A,#00000066), 0 2px 4px light-dark(#17192208,#0000);
-  --radius-control: 10px;
-  --radius-panel: 14px;
-  --radius-sheet: 24px;
+  --control-height: 46px;
+  --control-rest: light-dark(#FFFFFF, #18181B);
+  --control-hover: light-dark(#F4F3EE, #222226);
+  --control-shadow: none;
+  --radius-tag: 999px;
+  --radius-control: 14px;
+  --radius-panel: 22px;
+  --radius-focus: 28px;
+  --radius-sheet: 28px;
   --radius-pill: 999px;
-  --elevation-panel: 0 1px 1px light-dark(#1719220A,#0000004D), 0 2px 4px light-dark(#17192208,#0000);
-  --elevation-raised: 0 1px 2px light-dark(#1719220D,#00000080), 0 8px 24px -6px light-dark(#1719221A,#00000099);
-  --elevation-overlay: 0 2px 4px light-dark(#1719220F,#00000080), 0 24px 64px -12px light-dark(#17192247,#000000CC);
-  --motion-press: 100ms;
-  --motion-fast: 150ms;
+  --header-height: 4rem;
+  --rail-width: 17rem;
+  --elevation-panel: 0 1px 0 light-dark(#0C0C0E08, #00000000);
+  --elevation-raised: 0 1px 2px light-dark(#0C0C0E0D, #00000080), 0 12px 32px -12px light-dark(#0C0C0E29, #000000B3);
+  --elevation-overlay: 0 2px 6px light-dark(#0C0C0E14, #00000080), 0 32px 80px -16px light-dark(#0C0C0E47, #000000E6);
+  --glass-fill: light-dark(#F2F1ECD9, #0A0A0BD9);
+  --glass-stroke: light-dark(#0C0C0E14, #FFFFFF14);
+  --scrim: light-dark(#0C0C0E66, #000000B3);
+  --atmosphere: var(--surface);
+  --art-line: var(--ink);
+  --brand-blue: var(--ink);
+  --violet-deep: #0C0C0E;
+
+  /* Motion */
+  --motion-press: 90ms;
+  --motion-fast: 140ms;
+  --motion-hover: 140ms;
   --motion-menu: 180ms;
-  --motion-reveal: 240ms;
-  --motion-drawer: 260ms;
-  --motion-easing: cubic-bezier(.22,.8,.24,1);
-  /* Living Geometry additions. */
-  --faint: light-dark(#8B90A0, #6E7486);
-  --tint-strong: light-dark(#DEDAFF, #2A2850);
-  --rail: var(--forest);
-  --rail-line: #FFFFFF12;
-  --halo: light-dark(#4B43D338, #A5A0FF47);
-  --on-status: light-dark(#FFFFFF, #0A0C12);
-  --radius-tag: 6px;
-  --radius-focus: 20px;
+  --motion-toggle: 180ms;
+  --motion-swap: 200ms;
+  --motion-popover: 180ms;
+  --motion-reveal: 320ms;
+  --motion-drawer: 280ms;
+  --motion-chart: 700ms;
+  --motion-route: 600ms;
+  --motion-pulse: 1600ms;
+  --motion-skeleton: 1100ms;
+  --motion-easing: cubic-bezier(.2,.8,.2,1);
   --motion-sheet-easing: cubic-bezier(.32,.72,0,1);
-  /* One accent: status colours are not decoration, so the atmosphere is accent-subtle only. */
-  --atmosphere: linear-gradient(135deg, light-dark(#F3F1FF, #1B1A38), light-dark(#ECEAFF, #17172F) 55%, light-dark(#E4E6FF, #121627));
+
+  /* Spec names, for older styles. */
+  --color-bg-canvas: var(--canvas); --color-bg-surface: var(--surface); --color-bg-raised: var(--surface-elevated); --color-bg-sunken: var(--sunken);
+  --color-border-subtle: var(--border); --color-border-default: var(--border-strong); --color-border-focus: var(--focus);
+  --color-text-primary: var(--ink); --color-text-secondary: var(--muted); --color-text-tertiary: var(--tertiary); --color-text-on-accent: var(--on-accent);
+  --color-accent-solid: var(--accent); --color-accent-pressed: var(--accent-hover); --color-accent-subtle: var(--lilac); --color-accent-text: var(--accent-text);
+  --color-success-subtle: var(--sage); --color-success-text: var(--success); --color-warning-subtle: var(--peach); --color-warning-text: var(--warning);
+  --color-danger-subtle: var(--rose); --color-danger-text: var(--danger); --color-info-subtle: var(--sky); --color-info-text: var(--info);
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -105,28 +159,4 @@
 }
 @media (prefers-color-scheme: light) {
   :root[data-theme="system"] { color-scheme: light; }
-}
-:root {
-  /* Living Geometry, full pass (3 Dec): chart, motion and type tokens from the two reference documents. */
-  --chart-success: light-dark(#2BA56D, #75DBA7);
-  --chart-warning: light-dark(#E6AA2C, #FFCB75);
-  --chart-alert: light-dark(#D65F52, #FF9CA6);
-  --chart-grid: light-dark(#E7E7EC, #2A303C);
-  --chart-track: light-dark(#E4E4EA, #2A303C);
-  --motion-hover: 150ms;
-  --motion-toggle: 180ms;
-  --motion-swap: 200ms;
-  --motion-popover: 180ms;
-  --motion-chart: 500ms;
-  --motion-route: 600ms;
-  --motion-pulse: 600ms;
-  --motion-skeleton: 900ms;
-  --text-display: 2rem;
-  --text-title: 1.625rem;
-  --text-section: 1.25rem;
-  --text-label: 1rem;
-  --text-body: .9375rem;
-  --text-kicker: .6875rem;
-  --header-height: 4rem;
-  --art-line: light-dark(#4B43D3, #A5A0FF);
 }

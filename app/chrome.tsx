@@ -6,7 +6,7 @@ import { GlobalSearch } from "./experience/global-search";
 import { PhoneMoreSlot } from "./experience/phone-more-slot";
 import { InstallBanner } from "./experience/install-banner";
 import { themePreference } from "./experience/theme-preference";
-import type { Icon } from "./experience/workspace-icon";
+import { Icon } from "./experience/workspace-icon";
 import type { ComponentProps } from "react";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -87,11 +87,35 @@ const labels: Record<Destination, string> = {
 };
 
 const icons: Record<Destination, ComponentProps<typeof Icon>["name"]> = {
-  "/guardians": "people",
-  "/fees": "service", "/finance": "service",
-  "/opportunities": "service",
-  "/": "home", "/timetable": "calendar", "/grading": "check", "/notices": "notice", "/clubverse": "people",
-  "/aura": "spark", "/aura/agents": "spark", "/automation": "spark", "/audit": "book", "/history": "check", "/calendar": "calendar", "/mentoring": "people", "/cases": "service", "/exams": "calendar", "/policies": "book", "/growth": "spark", "/work": "check", "/certificates": "book", "/meetings": "people", "/settings": "check", "/sports": "people", "/careers": "service", "/facilities": "book", "/outcomes": "check", "/transport": "calendar", "/approvals/students": "check", "/search": "book", "/learning": "spark", "/support": "service", "/decisions": "spark", "/groups": "people", "/profile": "people", "/questions": "book", "/improvement": "check", "/accreditation": "check", "/partnerships": "service", "/catalog": "book", "/requests": "service", "/admin": "book", "/letters": "notice", "/scholarships": "service", "/procurement": "service", "/indicators": "check", "/sustainability": "book", "/budgets": "book", "/volunteering": "people", "/help": "book",
+  "/": "home", "/timetable": "calendar", "/transport": "bus", "/notices": "notice", "/aura": "spark", "/aura/agents": "cpu",
+  "/work": "inbox", "/grading": "grade", "/calendar": "clock", "/learning": "learn", "/history": "history", "/catalog": "library",
+  "/exams": "exam", "/questions": "question", "/groups": "people", "/mentoring": "mentor", "/certificates": "award",
+  "/outcomes": "target", "/clubverse": "hash", "/sports": "trophy", "/volunteering": "heart", "/careers": "briefcase",
+  "/opportunities": "compass", "/facilities": "building", "/scholarships": "grad", "/requests": "send", "/cases": "folder",
+  "/support": "buoy", "/letters": "mail", "/fees": "wallet", "/finance": "rupee", "/guardians": "shield",
+  "/approvals/students": "usercheck", "/admin": "sliders", "/automation": "bolt", "/audit": "scroll", "/indicators": "chart",
+  "/sustainability": "leaf", "/budgets": "pie", "/procurement": "cart", "/accreditation": "badge", "/improvement": "trend",
+  "/partnerships": "link", "/growth": "flask", "/decisions": "branch", "/meetings": "video", "/policies": "scale",
+  "/profile": "user", "/settings": "gear", "/search": "search", "/help": "help",
+};
+
+// NEXUS Ink (4 Dec): the menu is grouped, so 25 to 40 destinations read as five short lists instead of one long one.
+type Group = "Daily" | "Learning" | "Campus life" | "Services" | "Office and insight" | "You";
+const groupOf: Record<Destination, Group> = {
+  "/": "Daily", "/timetable": "Daily", "/transport": "Daily", "/notices": "Daily", "/aura": "Daily", "/work": "Daily",
+  "/grading": "Daily", "/calendar": "Daily", "/approvals/students": "Daily",
+  "/learning": "Learning", "/history": "Learning", "/catalog": "Learning", "/exams": "Learning", "/questions": "Learning",
+  "/groups": "Learning", "/mentoring": "Learning", "/certificates": "Learning", "/outcomes": "Learning",
+  "/clubverse": "Campus life", "/sports": "Campus life", "/volunteering": "Campus life", "/careers": "Campus life",
+  "/opportunities": "Campus life", "/facilities": "Campus life", "/scholarships": "Campus life",
+  "/requests": "Services", "/cases": "Services", "/support": "Services", "/letters": "Services", "/fees": "Services",
+  "/finance": "Services", "/guardians": "Services", "/meetings": "Services",
+  "/admin": "Office and insight", "/automation": "Office and insight", "/audit": "Office and insight",
+  "/indicators": "Office and insight", "/sustainability": "Office and insight", "/budgets": "Office and insight",
+  "/procurement": "Office and insight", "/accreditation": "Office and insight", "/improvement": "Office and insight",
+  "/partnerships": "Office and insight", "/growth": "Office and insight", "/decisions": "Office and insight",
+  "/policies": "Office and insight", "/aura/agents": "Office and insight",
+  "/profile": "You", "/settings": "You", "/search": "You", "/help": "You",
 };
 
 // The transport module (codex/transport) owns app/transport; show its link once that page exists, so no build links to a 404.
@@ -164,41 +188,58 @@ export async function Chrome({ user, current, section = "/", children, skipConse
     ...(["/", ...(transportBuilt ? ["/transport" as const] : []), "/cases", "/notices", ...(current.role === "transport" ? ["/aura/agents" as const] : []), "/support", "/settings"] as Destination[]));
   if (current) destinations.push("/help");  // ID-017: every role's own guide, last in the menu
 
+  const initials = user.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() ?? "").join("") || "·";
+  const collegeName = selected ? (branding?.short_name || selected.name) : null;
+  const signOutForm = (place: "rail" | "top") => <form action={signOut} className={`sign-out-form sign-out-${place}`}>
+    <button className="button secondary sign-out" aria-label="Sign out"><Icon name="logout" size={18} /><span>Sign out</span></button>
+  </form>;
+
   return <div className={current ? "app-shell" : "app-shell app-shell-single"} data-text={chosen?.large_text ? "large" : undefined} data-motion={chosen?.reduced_motion ? "reduce" : undefined}>
-    <header className="app-top">
+    <aside className="nx-rail" aria-label="NEXUS">
       <Link href={home} className="brand"><Brand /></Link>
-      {selected && <span className="institution-label" data-page={labels[section]}><span className="workspace-crumb">Campus workspace / {labels[section]}</span>
-        {/* ID-011: the college's own logo, served only to its members, beside its short name (or full name). */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {branding?.logo_version && <img className="college-logo" src={`/college-logo?${query}&v=${branding.logo_version}`} alt="College logo" width={32} height={32} />}
-        <span title={branding?.short_name ? selected.name : undefined}>{branding?.short_name || selected.name}</span> <span className="institution-role">· {roleLabels[selected.role]}</span></span>}
-      {current && <GlobalSearch institution={current.institution} role={current.role} />}
-      <div className="account-tools">
+      {current && <WorkspaceNavigation role={roleLabels[current.role]} items={destinations.map(destination => ({
+        href: `${destination}?${query}`,
+        label: labels[destination],
+        icon: icons[destination],
+        group: groupOf[destination],
+        active: destination === section,
+      }))} />}
+      <div className="nx-account">
         <PhoneMoreSlot>
-        {options.length > 1 && <form action={chooseWorkspace} className="workspace-form">
-          <label><span className="sr-only">Workspace</span>
-            <select name="workspace" defaultValue={query} key={query}>
-              {options.map(option => {
-                const value = new URLSearchParams({ institution: option.id, role: option.role }).toString();
-                return <option key={value} value={value}>{option.name} · {roleLabels[option.role]}</option>;
-              })}
-            </select>
-          </label>
-          <button className="button secondary">Switch</button>
-        </form>}
-        <InstallApp />
-        <ThemePicker initial={themePreference(cookieJar.get("nexus_theme")?.value)} />
-        <span className="account-name">{user.name}</span>
+          <div className="nx-person"><span className="nx-avatar" aria-hidden="true">{initials}</span>
+            <span className="nx-person-text"><span className="account-name">{user.name}</span>
+              {selected && <span className="nx-person-role">{roleLabels[selected.role]}</span>}</span></div>
+          {options.length > 1 && <form action={chooseWorkspace} className="workspace-form">
+            <label><span className="sr-only">Workspace</span>
+              <select name="workspace" defaultValue={query} key={query}>
+                {options.map(option => {
+                  const value = new URLSearchParams({ institution: option.id, role: option.role }).toString();
+                  return <option key={value} value={value}>{option.name} · {roleLabels[option.role]}</option>;
+                })}
+              </select>
+            </label>
+            <button className="button secondary">Switch</button>
+          </form>}
+          <InstallApp />
+          <ThemePicker initial={themePreference(cookieJar.get("nexus_theme")?.value)} />
         </PhoneMoreSlot>
-        <form action={signOut} className="sign-out-form"><button className="button secondary sign-out">Sign out</button></form>
+        {signOutForm("rail")}
       </div>
-    </header>
-    {current && <WorkspaceNavigation role={roleLabels[current.role]} items={destinations.map(destination => ({
-      href: `${destination}?${query}`,
-      label: labels[destination],
-      icon: icons[destination],
-      active: destination === section,
-    }))} />}
-    <main className="app-main" id="main" tabIndex={-1}><InstallBanner />{children}</main>
+    </aside>
+    <div className="nx-stage">
+      <header className="app-top">
+        {selected && <span className="institution-label" data-page={labels[section]}>
+          <span className="workspace-crumb"><span>{labels[section]}</span></span>
+          {/* ID-011: the college's own logo, served only to its members, beside its short name (or full name). */}
+          <span className="nx-college">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {branding?.logo_version && <img className="college-logo" src={`/college-logo?${query}&v=${branding.logo_version}`} alt="College logo" width={32} height={32} />}
+            <span className="nx-college-name" title={branding?.short_name ? selected.name : undefined}>{collegeName}</span> <span className="institution-role">· {roleLabels[selected.role]}</span>
+          </span></span>}
+        {current && <GlobalSearch institution={current.institution} role={current.role} />}
+        <div className="account-tools">{signOutForm("top")}</div>
+      </header>
+      <main className="app-main" id="main" tabIndex={-1}><InstallBanner />{children}</main>
+    </div>
   </div>;
 }

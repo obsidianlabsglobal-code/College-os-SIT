@@ -1,7 +1,11 @@
-.heading { margin-block: var(--space-5) var(--space-4); padding-block: var(--space-2); }
-.heading h1 { margin: .12em 0; }
-.heading p { margin-top: var(--space-2); max-width: 70ch; color: var(--muted); }
-.heading nav { font-size: var(--text-meta); margin-bottom: var(--space-2); }
+/* NEXUS Ink page header: a big display title on the paper, one quiet line of context, a hairline under both. */
+.heading { position: relative; margin-block: clamp(1.5rem, 4vw, 2.75rem) 1.5rem; padding-block: 0 1.25rem; border-bottom: 1px solid var(--border); }
+.heading h1 { margin: 0; font-size: clamp(2.5rem, 6vw, 4.25rem); line-height: .98; letter-spacing: -.045em; }
+.heading p { margin: .875rem 0 0; max-width: 62ch; color: var(--muted); font-size: 1rem; line-height: 1.5; }
+.heading nav { margin-bottom: .75rem; font: 600 .6875rem/1.2 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; }
+.heading nav a { color: var(--muted); text-decoration: none; }
+.heading nav a::before { content: "\2190  "; }
+.heading nav a:hover { color: var(--ink); }
 .status[data-tone="attention"] { background: var(--peach); color: var(--warning); }
-.status[data-tone="complete"] { background: var(--sage); color: var(--accent-text); }
-.status[data-tone="neutral"] { background: var(--lilac); color: var(--info); }
+.status[data-tone="complete"] { background: var(--sage); color: var(--success); }
+.status[data-tone="neutral"] { background: var(--sunken); color: var(--ink); }
