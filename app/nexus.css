@@ -418,7 +418,8 @@ hr { border: 0; border-top: 1px solid var(--border); }
 
 /* ---------- Motion: arrive, never perform ---------- */
 @media (prefers-reduced-motion: no-preference) {
-  .app-main > * { animation: nx-rise 520ms var(--motion-easing) backwards; }
+  .app-main > * { animation: nx-fade 420ms var(--motion-easing) backwards; }
+  .app-main .nx-slab { animation: nx-rise 560ms var(--motion-easing) backwards; }
   .app-main > *:nth-child(2) { animation-delay: 50ms; } .app-main > *:nth-child(3) { animation-delay: 100ms; } .app-main > *:nth-child(4) { animation-delay: 150ms; }
   .app-main > *:nth-child(n+5) { animation-delay: 200ms; }
   .button, .stat-tile, .status-tabs a, .segmented button, .workspace-sheet nav a, #workspace-navigation a, .more-trigger, .tag {
