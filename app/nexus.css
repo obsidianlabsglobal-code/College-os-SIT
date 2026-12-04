@@ -21,6 +21,7 @@
 
 /* ---------- Base ---------- */
 html { background: var(--canvas); -webkit-text-size-adjust: 100%; }
+:root:has(.app-shell[data-text="large"]) { font-size: 112.5%; }
 body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-body); font-size: .9375rem; line-height: 1.55;
   font-feature-settings: "ss01", "cv11"; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
 ::selection { background: var(--volt); color: var(--volt-ink); }
@@ -424,7 +425,7 @@ hr { border: 0; border-top: 1px solid var(--border); }
     transition: background-color var(--motion-hover) var(--motion-easing), border-color var(--motion-hover) var(--motion-easing), color var(--motion-hover) var(--motion-easing),
       box-shadow var(--motion-hover) var(--motion-easing), transform var(--motion-press) var(--motion-easing); }
   .button:active:not(:disabled), a.stat-tile:active { transform: scale(.97); }
-  .workspace-sheet[open] { animation: nx-sheet var(--motion-drawer) var(--motion-sheet-easing); }
+  .workspace-sheet[open] { animation: sheet-arrive var(--motion-drawer) var(--motion-sheet-easing); }
   dialog[open]::backdrop { animation: nx-fade var(--motion-reveal) var(--motion-easing); }
   .review-dialog[open], dialog.palette[open] { animation: nx-pop 220ms var(--motion-easing); }
   .day-timeline li[data-state="live"]::before, .nx-live { animation: nx-beat var(--motion-pulse) ease-in-out infinite; }
@@ -440,7 +441,7 @@ hr { border: 0; border-top: 1px solid var(--border); }
 @keyframes nx-rise { from { opacity: 0; transform: translateY(10px); } }
 @keyframes nx-fade { from { opacity: 0; } }
 @keyframes nx-pop { from { opacity: 0; transform: scale(.97) translateY(6px); } }
-@keyframes nx-sheet { from { transform: translateY(2.5rem); opacity: .6; } }
+@keyframes sheet-arrive { from { transform: translateY(2.5rem); opacity: .6; } }
 @keyframes nx-beat { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 @keyframes nx-spin { to { transform: rotate(1turn); } }
 @keyframes nx-shimmer { to { background-position: -200% 0; } }
