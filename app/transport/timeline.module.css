@@ -114,3 +114,6 @@
 @media (prefers-reduced-motion: no-preference) {
   @keyframes stop-pulse { from { filter: drop-shadow(0 0 0 var(--volt)); } to { filter: drop-shadow(0 0 8px transparent); } }
 }
+.sheet :global(.tag) { display: block; height: auto; padding: .625rem .875rem; border: 0; border-radius: 14px; background: var(--volt-tint); color: var(--ink);
+  font: 500 .875rem/1.4 var(--font-body); letter-spacing: 0; text-transform: none; white-space: normal; }
+.sheet :global(.tag)::before { display: none; }

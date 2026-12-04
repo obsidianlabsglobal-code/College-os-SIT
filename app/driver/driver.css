@@ -100,7 +100,8 @@
 :root .driver-console section { border-radius: 22px; box-shadow: none; }
 .driver-console .driver-top p, .driver-console .driver-kicker { color: var(--muted); font: 600 .75rem/1.3 var(--font-mono); letter-spacing: .08em; }
 .driver-console:lang(kn) .driver-top p, .driver-console:lang(kn) .driver-kicker { font-family: var(--font-kannada); letter-spacing: 0; }
-:root .driver-console .driver-action { border-radius: 18px; background: var(--ink); color: var(--canvas); }
+:root .driver-console .driver-action { border-radius: 18px; }
+:root .driver-console .driver-action:not(.driver-danger, .driver-check-ok, .driver-check-issue, .driver-trip-warn, .driver-trip-neutral, .driver-go, :disabled) { background: var(--ink); color: var(--canvas); }
 :root .driver-console .driver-action:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; box-shadow: 0 0 0 7px var(--volt); }
 :root .driver-console .driver-go, :root .driver-console .driver-check-ok[aria-pressed="true"] { background: var(--volt); color: var(--volt-ink); border-color: var(--volt); }
 :root .driver-console .driver-duty { background: var(--slab) var(--nx-hex) right -10px top -10px / 34.64px 60px; border-color: transparent; color: var(--slab-text); }
