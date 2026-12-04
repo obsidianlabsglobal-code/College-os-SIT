@@ -49,7 +49,8 @@ a.nowLink:hover { text-decoration: underline; text-decoration-color: var(--volt)
 .priority h2 svg { width: 16px; height: 16px; color: var(--muted); }
 .priority strong, .priorityLink { font: 700 clamp(1.375rem, 2.8vw, 1.875rem)/1.1 var(--font-display); letter-spacing: -.03em; color: var(--ink); }
 .priorityLink { display: inline-flex; align-items: center; gap: .5rem; width: fit-content; min-height: 44px; text-decoration: none;
-  background: linear-gradient(transparent 62%, var(--volt) 62%, var(--volt) 92%, transparent 92%) no-repeat 0 0 / 100% 100%; }
+  background: linear-gradient(transparent 62%, light-dark(var(--volt), transparent) 62%, light-dark(var(--volt), transparent) 92%, transparent 92%) no-repeat 0 0 / 100% 100%,
+    linear-gradient(transparent 92%, light-dark(transparent, var(--volt)) 92%, light-dark(transparent, var(--volt)) 98%, transparent 98%) no-repeat 0 0 / 100% 100%; }
 .priorityLink svg { width: 1.125rem; height: 1.125rem; color: var(--ink); }
 .priorityLink:hover { text-decoration: underline; }
 .priority p { margin: 0; color: var(--muted); font-size: .875rem; }

@@ -54,3 +54,12 @@
 .marks button[aria-pressed="true"][data-status="late"] { background: var(--warning); color: var(--on-status); }
 .review { border: 1px solid var(--border); border-inline-start: 1px solid var(--border); border-radius: var(--radius-control); box-shadow: inset 3px 0 0 var(--accent); background: var(--sunken); }
 .review h4 { font-weight: 600; font-size: .875rem; }
+
+/* NEXUS Ink (4 Dec): hex avatars, ink "present" marks with a volt tick, round targets kept at 44 px. */
+.avatar { border-radius: 0; clip-path: var(--nx-hex-shape); width: 36px; height: 40px; background: var(--volt); color: var(--volt-ink); box-shadow: none; }
+.marks button { border-radius: 999px; }
+.marks button[aria-pressed="true"][data-status="present"] { background: var(--ink); color: var(--canvas); box-shadow: inset 0 0 0 2px var(--volt); }
+.roll { border-radius: 22px; }
+.undo { background: var(--volt-tint); border-color: transparent; }
+.bulk summary { color: var(--ink); text-decoration: underline; text-decoration-color: var(--volt-strong); text-decoration-thickness: 2px; }
+.review { box-shadow: inset 3px 0 0 var(--volt-strong); }

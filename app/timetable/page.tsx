@@ -91,7 +91,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
       <div><p className={styles.eyebrow}>Campus and academics</p><h1>Timetable</h1><p className="meta">Classes and attendance · {timezone}</p></div>
       {current.role==="student" && <a className={styles.shortcut} href="#attendance">My attendance</a>}
     </header>
-    {upcoming && <section className={`panel ${styles.next}`} data-art="weave" aria-labelledby="next-class">
+    {upcoming && <section className={`panel nx-slab ${styles.next}`} aria-labelledby="next-class">
       <h2 id="next-class">{upcoming.start<=new Date() ? "Class in progress" : "Next class"}</h2>
       <Link href={upcomingLink}>{upcoming.course}</Link>
       <p className="meta">{label(date.format(upcoming.start))} · {time.format(upcoming.start)} · {upcoming.room}</p>

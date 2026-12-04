@@ -119,3 +119,21 @@
   .days { animation: day-swap var(--motion-swap) var(--motion-easing) both; }
   @keyframes day-swap { from { opacity: 0; transform: translateY(8px); } }
 }
+
+/* NEXUS Ink (4 Dec): the next class sits on the ink slab, sessions read as quiet rows with an ink time and a hex state. */
+.hero h1 { font-size: clamp(2.5rem, 6vw, 4.25rem); line-height: .98; letter-spacing: -.045em; }
+.eyebrow { color: var(--muted); font: 600 .6875rem/1.2 var(--font-mono); letter-spacing: .16em; }
+.next { display: grid; gap: .5rem; padding: clamp(1.25rem, 3vw, 2rem); border-color: transparent; background: var(--slab); color: var(--slab-text); }
+.next h2 { margin: 0; color: var(--volt); font: 600 .6875rem/1.2 var(--font-mono); letter-spacing: .16em; text-transform: uppercase; }
+.next a { width: fit-content; color: var(--slab-text); font: 700 clamp(1.5rem, 3.6vw, 2.5rem)/1.05 var(--font-display); letter-spacing: -.035em; text-decoration: none; }
+.next a:hover { text-decoration: underline; text-decoration-color: var(--volt); text-decoration-thickness: 2px; }
+.next :global(.meta) { margin: 0; color: var(--slab-muted); font: 500 .875rem/1.4 var(--font-mono); }
+.session { border: 1px solid var(--border); border-inline-start: 1px solid var(--border); border-radius: 18px; background: var(--surface); }
+.session time strong { font: 600 .9375rem/1.2 var(--font-mono); }
+.session[data-state="conducted"], .session[data-state="cancelled"] { border-inline-start-color: var(--border); }
+.session[data-state="draft"] { border-style: dashed; }
+.session[data-live] { background: var(--volt-tint); border-color: var(--ink); }
+.state { font: 600 .6875rem/1.4 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; background: var(--sunken); }
+.page .segmented a[aria-current], .page .strip a[aria-current] { box-shadow: none; }
+.page .strip a[aria-current] { background: var(--ink); color: var(--paper, var(--canvas)); }
+.strip i:not([data-count="0"]) { background: var(--volt-strong); box-shadow: 0 0 0 1px var(--ink); }
