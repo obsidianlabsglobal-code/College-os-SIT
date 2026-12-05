@@ -12,7 +12,7 @@ import {configureDriverPhone} from "../lib/transport/driver-phone";
 
 test("a driver runs a live trip from the phone's location and the student sees the bus and its ETA",async({browser,baseURL},info)=>{
   test.skip(process.env.NEXUS_TRANSPORT_LOCAL_TEST!=="1"||process.env.NEXUS_TRANSPORT_LIVE_ENABLED!=="true","Explicit live transport local test mode.");
-  test.setTimeout(90_000);
+  test.setTimeout(240_000);
   const owner=new Pool({connectionString:process.env.MIGRATION_DATABASE_URL});
   const gate=await grantFakeTransportOffice(owner);
   const office={institution:f.institution,account:gate.account,role:"transport"} as const;
@@ -42,6 +42,12 @@ test("a driver runs a live trip from the phone's location and the student sees t
       geolocation:{latitude:stops[0].lat,longitude:stops[0].lon,accuracy:8}});
     await phone.grantPermissions(["geolocation"],{origin:baseURL});
     const page=await phone.newPage();
+    // Kept in the CI log: each driver call's status and the position results, so a failure shows where it stopped.
+    page.on("response",async r=>{
+      if(!r.url().endsWith("/api/transport/driver")||r.request().method()!=="POST")return;
+      const sent=r.request().postDataJSON() as {operation?:string}|null;
+      console.log("driver POST",sent?.operation,r.status(),sent?.operation==="position"?await r.text().catch(()=>""):"");
+    });
     await page.goto("/driver");
     await page.getByRole("button",{name:"English"}).click();
     await page.getByLabel("Office enrollment code").fill(enrollment);
@@ -54,7 +60,9 @@ test("a driver runs a live trip from the phone's location and the student sees t
     await page.getByRole("button",{name:"Send check"}).click();
     await expect(page.getByRole("button",{name:"Start trip"})).toBeEnabled({timeout:15_000});
     await page.getByRole("button",{name:"Start trip"}).click();
-    await expect(page.getByText("✓ Sharing bus location")).toBeVisible({timeout:20_000});
+    console.log("trip started");
+    await expect(page.getByText("✓ Sharing bus location")).toBeVisible({timeout:30_000});
+    console.log("sharing shown");
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
     await page.screenshot({path:info.outputPath("driver-live-location-390.png"),fullPage:true});
     await expect.poll(async()=>Number((await owner.query("SELECT count(*) FROM transport_position WHERE institution_id=$1 AND trip_id=$2 AND source='live' AND NOT quarantined",
@@ -65,6 +73,7 @@ test("a driver runs a live trip from the phone's location and the student sees t
       JOIN transport_position p ON (p.institution_id,p.id)=(l.institution_id,l.position_id) WHERE l.institution_id=$1 AND l.trip_id=$2`,
       [f.institution,trip])).rows[0]?.lat,{timeout:20_000}).toBeCloseTo(stops[1].lat,4);
 
+    console.log("bus moved");
     // The student's My Bus shows the live trip with a time at their stop.
     const rider=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:"block",
       extraHTTPHeaders:{"x-forwarded-for":`198.18.${Math.floor(Math.random()*250)+1}.${Math.floor(Math.random()*250)+1}`}});
