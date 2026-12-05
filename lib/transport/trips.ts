@@ -13,6 +13,7 @@ const input=z.discriminatedUnion("operation",[
   z.object({operation:z.literal("create-trip"),schedule:z.uuid(),day:z.iso.date(),mode:z.enum(["simulated","live"]),driver:z.string().trim().min(1).max(100).optional()}),
   z.object({operation:z.enum(["start-trip","complete-trip","cancel-trip"]),trip:z.uuid()}),
   z.object({operation:z.literal("assign-driver"),trip:z.uuid(),driver:z.string().trim().min(1).max(100)}),
+  z.object({operation:z.literal("create-week-trips")}),
 ]);
 export function changeTransportTrip(s:Scope,raw:unknown) {
   const i=input.parse(raw);
@@ -20,6 +21,26 @@ export function changeTransportTrip(s:Scope,raw:unknown) {
   return transaction(async c=>{
     await holdTransportMember(c,s,"transport");
     try {
+      if(i.operation==="create-week-trips"){
+        // One step for the office: today's and the next six days' live trips from every active weekly schedule, each with
+        // the main driver of that bus's NEXUS Driver phone when one is set up. Trips that already exist are left alone.
+        if(!configuredLive()) throw new WorkflowError("Live operation has not been authorized.");
+        await c.query("SELECT 1 FROM transport_route WHERE institution_id=$1 AND active FOR UPDATE",[tenant]);
+        const {rows}=await c.query<{id:string}>(`INSERT INTO transport_trip(institution_id,schedule_id,route_id,revision,vehicle_id,service_on,
+            scheduled_departure_at,mode,driver_id,created_by)
+          SELECT x.institution_id,x.id,x.route_id,x.revision,x.vehicle_id,d.day,(d.day+x.departure) AT TIME ZONE 'Asia/Kolkata','live',
+            (SELECT p.primary_driver FROM transport_driver_phone p WHERE p.institution_id=x.institution_id AND p.vehicle_id=x.vehicle_id
+              AND p.revoked_at IS NULL AND EXISTS (${transportMemberSql("p.primary_driver","'driver'")}) ORDER BY p.id LIMIT 1),$2
+          FROM transport_schedule x
+          JOIN transport_vehicle v ON (v.institution_id,v.id)=(x.institution_id,x.vehicle_id)
+          JOIN transport_route r ON (r.institution_id,r.id)=(x.institution_id,x.route_id)
+          CROSS JOIN LATERAL (SELECT ((clock_timestamp() AT TIME ZONE 'Asia/Kolkata')::date+n) AS day FROM generate_series(0,6) n) d
+          WHERE x.institution_id=$1 AND x.active AND v.active AND r.active AND r.published_revision=x.revision
+            AND x.weekday=EXTRACT(ISODOW FROM d.day) AND (d.day+x.departure) AT TIME ZONE 'Asia/Kolkata'>clock_timestamp()
+          ON CONFLICT (institution_id,schedule_id,service_on) DO NOTHING RETURNING id`,[tenant,s.account]);
+        for(const r of rows) await audit(c,s,r.id,"transport.trip_scheduled");
+        return String(rows.length);
+      }
       if(i.operation==="create-trip"){
         if(i.mode==="live"&&!configuredLive()) throw new WorkflowError("Live operation has not been authorized.");
         if(i.driver && !(await c.query(`${transportMemberSql("$2","'driver'")} FOR SHARE`,[tenant,i.driver])).rowCount) throw unavailable();

@@ -122,6 +122,37 @@ export function DriverConsole(){
   useEffect(()=>{if("serviceWorker" in navigator)void navigator.serviceWorker.register("/driver/sw.js",{scope:"/driver"}).catch(()=>undefined);},[]);
   useEffect(()=>()=>{if(sosTimer.current)clearTimeout(sosTimer.current);},[]);
   const trip=view?.trip, active=trip?.state==="active", locked=Boolean(view?.inUse)||Boolean(active&&(!reachable||!trip.stopped));
+  // While this driver's live trip runs, the page reports the bus position from the phone's own location (no separate
+  // tracking app needed) and keeps the screen awake so the browser keeps reporting.
+  const [locationState,setLocationState]=useState<"waiting"|"sharing"|"denied"|"unavailable">("waiting");
+  const liveTrip=active&&trip&&!trip.simulated?trip.id:"";
+  useEffect(()=>{
+    if(!liveTrip)return;
+    if(!("geolocation" in navigator)){void Promise.resolve().then(()=>setLocationState("unavailable"));return;}
+    let lastSent=0,stopped=false,wake:{release:()=>Promise<void>}|null=null;
+    const keepAwake=async()=>{
+      try{
+        const lock=(navigator as Navigator&{wakeLock?:{request:(kind:"screen")=>Promise<{release:()=>Promise<void>}>}}).wakeLock;
+        if(lock&&!document.hidden&&!stopped)wake=await lock.request("screen");
+      }catch{/* the page still reports while it is open */}
+    };
+    void keepAwake();
+    const visible=()=>{if(!document.hidden)void keepAwake();};
+    document.addEventListener("visibilitychange",visible);
+    const watch=navigator.geolocation.watchPosition(async p=>{
+      if(stopped||Date.now()-lastSent<5000)return;
+      lastSent=Date.now();
+      const speed=p.coords.speed;
+      try{
+        const r=await fetch(endpoint,{method:"POST",cache:"no-store",headers:{"content-type":"application/json"},body:JSON.stringify({
+          operation:"position",observedAt:new Date(p.timestamp).toISOString(),lat:p.coords.latitude,lon:p.coords.longitude,
+          accuracy:Math.min(5000,Math.max(0,p.coords.accuracy)),...(speed!==null&&Number.isFinite(speed)&&speed>=0?{speedKmh:Math.min(500,speed*3.6)}:{})})});
+        const body=r.ok?await r.json().catch(()=>null):null;
+        if(!stopped)setLocationState(body&&["accepted","duplicate-or-old","quarantined","rate-limited"].includes(body.result)?"sharing":"waiting");
+      }catch{if(!stopped)setLocationState("waiting");}
+    },e=>{if(!stopped)setLocationState(e.code===e.PERMISSION_DENIED?"denied":"waiting");},{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
+    return()=>{stopped=true;setLocationState("waiting");navigator.geolocation.clearWatch(watch);document.removeEventListener("visibilitychange",visible);void wake?.release().catch(()=>undefined);};
+  },[liveTrip]);
   const tourSteps=useMemo(()=>driverPhoneTour.map(step=>({target:step.target,...(english?step.en:step.kn)})),[english]);
   // The tour shows only while no trip runs and nothing is locked, so SOS and the trip controls are never under it. If a
   // trip starts while it is open, it closes without saving and comes back after the trip.
@@ -233,8 +264,12 @@ export function DriverConsole(){
         <button type="button" className="driver-action driver-primary driver-go" disabled={busy||!trip.checked} onClick={()=>void act("start")}>{icon("▶")} {bilingual("ಪ್ರಯಾಣ ಆರಂಭಿಸಿ","Start trip")}</button>
       </section>}
       {active&&<>
+        {liveTrip&&locationState==="sharing"&&!trip.gpsMissing&&<p role="status">{tx("✓ ಬಸ್ ಸ್ಥಳ ಹಂಚಿಕೊಳ್ಳಲಾಗುತ್ತಿದೆ","✓ Sharing bus location")}</p>}
+        {liveTrip&&(locationState==="denied"||locationState==="unavailable")&&<p className="driver-warn" role="alert">{locationState==="denied"
+          ?tx("ಸ್ಥಳ ಅನುಮತಿ ನಿರಾಕರಿಸಲಾಗಿದೆ. ಬ್ರೌಸರ್ ಸೆಟ್ಟಿಂಗ್‌ನಲ್ಲಿ ಈ ಸೈಟ್‌ಗೆ ಸ್ಥಳವನ್ನು ಅನುಮತಿಸಿ.","Location is blocked. Allow location for this site in the browser settings.")
+          :tx("ಈ ಫೋನ್ ಸ್ಥಳವನ್ನು ನೀಡುತ್ತಿಲ್ಲ.","This phone cannot give its location.")}</p>}
         {trip.gpsMissing&&<section className="driver-warn" role="status"><strong>{tx("GPS ಕಾಲೇಜ್ OS ಗೆ ತಲುಪುತ್ತಿಲ್ಲ","GPS not reaching College OS")}</strong>
-          <ol><li>{tx("Traccar ತೆರೆಯಿರಿ","Open Traccar")}</li><li>{tx("ಸ್ಥಳ ಸೇವೆಯನ್ನು ಆನ್ ಮಾಡಿ","Turn on location")}</li><li>{tx("ಬ್ಯಾಟರಿ ಸೇವರ್ ಆಫ್ ಮಾಡಿ","Turn off battery saver")}</li></ol>
+          <ol><li>{tx("ಈ ಪುಟವನ್ನು ಪರದೆಯ ಮೇಲೆ ತೆರೆದಿಡಿ","Keep this page open on screen")}</li><li>{tx("ಸ್ಥಳ ಸೇವೆಯನ್ನು ಆನ್ ಮಾಡಿ ಮತ್ತು ಅನುಮತಿಸಿ","Turn on location and allow it")}</li><li>{tx("ಬ್ಯಾಟರಿ ಸೇವರ್ ಆಫ್ ಮಾಡಿ","Turn off battery saver")}</li></ol>
         </section>}
         {locked&&<p className="driver-warn driver-lockbar"><span aria-hidden="true">🔒</span> {tx("ನಿಯಂತ್ರಣಗಳು ಲಾಕ್ ಆಗಿವೆ. ಸುರಕ್ಷಿತವಾಗಿ ನಿಲ್ಲಿಸಿ.","Controls locked. Stop safely to use other controls.")}</p>}
         <section className="driver-journey"><div className="driver-trip-summary">

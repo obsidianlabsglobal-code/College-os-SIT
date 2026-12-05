@@ -8,7 +8,8 @@ import { holdTransportMember,transportMemberSql } from "./catalog";
 import { recordSpeedAlert } from "./oversight";
 import { recordPickupAlerts,wakePickupPhones } from "./pickup-alerts";
 import { differenceInMotion } from "./telemetry-rules";
-import { observation,type Observation } from "./osmand";
+import { distanceMeters,observation,type Observation } from "./osmand";
+import { resolveDriverPhone } from "./driver-phone";
 
 const liveEnabled=()=>process.env.NEXUS_TRANSPORT_LIVE_ENABLED==="true";
 const digest=(token:string)=>createHash("sha256").update(token).digest("hex");
@@ -99,6 +100,58 @@ export function acceptOsmAnd(token:string,reportedId:string,raw:unknown):Promise
   }).then(async r=>{
     if(typeof r==="string")return r;
     // Position and the modal-independent in-app receipt survived commit. External push is best effort.
+    try { await wakePickupPhones(r.tenant,r.trip,r.wake); } catch { /* keep the in-app receipt */ }
+    return r.result;
+  });
+}
+/**
+ * The NEXUS Driver page itself reports the bus position from the phone's browser location, so a bus needs no separate
+ * tracking app. Only the driver who unlocked the bound bus phone, on a live trip they are driving, can report. Each bus
+ * phone gets its own internal telemetry binding (no credential leaves the server), with the same 16-a-minute limit.
+ */
+export function acceptDriverPhonePosition(phone:unknown,session:unknown,raw:unknown):Promise<Result>{
+  if(!liveEnabled())return Promise.resolve("unauthorized");
+  const parsed=observation.safeParse(raw);
+  if(!parsed.success)return Promise.resolve("invalid-time");
+  return transaction(async c=>{
+    const b=await resolveDriverPhone(c,phone,session,true);
+    if(!b)return "unauthorized";
+    const {rows:[t]}=await c.query<BoundTrip & {now:Date}>(`SELECT t.id,t.vehicle_id,t.started_at,clock_timestamp() AS now FROM transport_trip t
+      JOIN transport_vehicle v ON (v.institution_id,v.id)=(t.institution_id,t.vehicle_id)
+      WHERE t.institution_id=$1 AND t.vehicle_id=$2 AND t.driver_id=$3 AND t.mode='live' AND t.state='active' AND v.active
+        AND EXISTS (${transportMemberSql("$3","'driver'")}) FOR UPDATE OF t`,[b.institution_id,b.vehicle_id,b.session_driver]);
+    if(!t)return "no-trip";
+    const clientId="nexus-driver-phone-"+b.id;
+    let {rows:[d]}=await c.query<{id:string;rate_window:Date|null;rate_count:number}>(`SELECT id,rate_window,rate_count FROM transport_device
+      WHERE institution_id=$1 AND client_id=$2 AND vehicle_id=$3 AND revoked_at IS NULL FOR UPDATE`,[b.institution_id,clientId,b.vehicle_id]);
+    if(!d){
+      ({rows:[d]}=await c.query<{id:string;rate_window:Date|null;rate_count:number}>(`INSERT INTO transport_device(institution_id,vehicle_id,display_name,client_id,credential_digest)
+        VALUES($1,$2,'NEXUS Driver phone location',$3,$4) RETURNING id,rate_window,rate_count`,[b.institution_id,b.vehicle_id,clientId,digest(randomBytes(32).toString("base64url"))]));
+    }
+    const current=!!d.rate_window && t.now.getTime()-d.rate_window.getTime()<60_000;
+    if(current && d.rate_count>=16)return "rate-limited";
+    await c.query("UPDATE transport_device SET rate_window=$3,rate_count=$4 WHERE institution_id=$1 AND id=$2",
+      [b.institution_id,d.id,current?d.rate_window:t.now,current?d.rate_count+1:1]);
+    // A phone clock can be wrong. The page sends fixes as they arrive, so a time ahead of the server or older than the live
+    // window means a wrong clock, not an old fix: time it on arrival.
+    const claimed=Date.parse(parsed.data.observedAt),skewed=claimed>t.now.getTime()+5_000||claimed<t.now.getTime()-liveIngestMs+10_000;
+    const fix:Observation={...parsed.data,observedAt:skewed?t.now.toISOString():parsed.data.observedAt};
+    if(fix.speedKmh===undefined){
+      // Browsers often give no speed; derive it from the last accepted fix so parked detection and alerts still work.
+      const {rows:[old]}=await c.query<{latitude:number;longitude:number;observed_at:Date}>(`SELECT p.latitude,p.longitude,p.observed_at
+        FROM transport_latest_position l JOIN transport_position p ON (p.institution_id,p.id)=(l.institution_id,l.position_id)
+        WHERE l.institution_id=$1 AND l.trip_id=$2`,[b.institution_id,t.id]);
+      const seconds=old?(Date.parse(fix.observedAt)-old.observed_at.getTime())/1000:0;
+      if(old && seconds>=2 && seconds<=120)
+        fix.speedKmh=Math.min(500,distanceMeters(old.latitude,old.longitude,fix.lat,fix.lon)/seconds*3.6);
+    }
+    const result=await writePosition(c,b.institution_id,t,"live",d.id,fix,t.now);
+    if(result!=="accepted")return result;
+    const wake=await recordPickupAlerts(c,b.institution_id,t.id,fix,t.now);
+    await recordSpeedAlert(c,b.institution_id,t.id,fix.speedKmh);
+    return {result,tenant:b.institution_id,trip:t.id,wake};
+  }).then(async r=>{
+    if(typeof r==="string")return r;
     try { await wakePickupPhones(r.tenant,r.trip,r.wake); } catch { /* keep the in-app receipt */ }
     return r.result;
   });

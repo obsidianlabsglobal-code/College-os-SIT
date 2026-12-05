@@ -122,6 +122,11 @@ export async function transportAction(_prior:ActionState,form:FormData):Promise<
       revalidatePath("/transport");
       return {message:"Driver assigned."};
     }
+    if (operation==="create-week-trips"){
+      const made=Number(await changeTransportTrip(s,{operation}));
+      revalidatePath("/transport");
+      return {message:made?`${made} trip${made===1?"":"s"} added for the next 7 days.`:"Every scheduled trip for the next 7 days already exists."};
+    }
     if (operation==="create-trip" || operation==="start-trip" || operation==="complete-trip"){
       await changeTransportTrip(s,{...Object.fromEntries(form),driver:form.get("driver")||undefined});
       revalidatePath("/transport");

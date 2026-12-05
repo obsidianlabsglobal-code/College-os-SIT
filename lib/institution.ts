@@ -1,14 +1,19 @@
+import { randomUUID } from "node:crypto";
 import { db, transaction } from "./db";
 import { audit, WorkflowError } from "./assignments";
 import type { Scope } from "./scope";
 
-export const delegatedRoles = ["student","faculty","hod","principal"] as const;
+export const delegatedRoles = ["student","faculty","hod","principal","transport","driver"] as const;
 type DelegatedRole = (typeof delegatedRoles)[number];
+/** Roles the office can create a new person for directly (no college sheet): the transport office and bus drivers. */
+export const transportStaffRoles = ["transport","driver"] as const;
+type TransportStaffRole = (typeof transportStaffRoles)[number];
 type InstitutionChange =
   | { operation: "department" | "scheme"; name: string }
   | { operation: "term"; name: string; scheme: string }
   | { operation: "grant"; account: string; role: DelegatedRole; department?: string }
-  | { operation: "end"; membership: string };
+  | { operation: "end"; membership: string }
+  | { operation: "add-staff"; name: string; email?: string; role: TransportStaffRole };
 
 export async function institutionCatalog(current: Scope) {
   if (current.role !== "admin") throw new WorkflowError("This action is unavailable.");
@@ -55,6 +60,24 @@ export async function changeInstitution(current: Scope, input: InstitutionChange
           [institution,input.account,input.role,input.role === "hod" ? input.department : null],
         );
         break;
+      case "add-staff": {
+        // Drivers sign in on the bus phone with an office code and a PIN, so a driver needs no email; the account gets an
+        // address on the reserved .invalid domain that no mail can reach and no one can sign in with by email code.
+        if (input.role === "transport" && !input.email) throw new WorkflowError("Enter the transport office person's email so they can sign in.");
+        const email = (input.email ?? `driver-${randomUUID()}@drivers.nexus.invalid`).toLowerCase();
+        const { rows: [existing] } = await client.query<{ id: string }>('SELECT id FROM "user" WHERE lower(email)=$1', [email]);
+        const account = existing?.id ?? randomUUID();
+        if (!existing) await client.query(`INSERT INTO "user" (id,name,email,"emailVerified","createdAt","updatedAt") VALUES ($1,$2,$3,false,now(),now())`,
+          [account, input.name, email]);
+        result = await client.query<{ id: string }>(
+          `INSERT INTO membership (institution_id,account_id,role) VALUES ($1,$2,$3)
+           ON CONFLICT (institution_id,account_id,role,department_id) DO UPDATE SET ended_at=NULL
+           WHERE membership.ended_at IS NOT NULL RETURNING id`,
+          [institution, account, input.role],
+        );
+        if (!result.rows[0]) throw new WorkflowError(`This person already has the ${input.role === "driver" ? "driver" : "transport office"} role.`);
+        break;
+      }
       case "end":
         result = await client.query<{ id: string }>(
           "UPDATE membership SET ended_at=clock_timestamp() WHERE institution_id=$1 AND id=$2 AND role<>'admin' AND ended_at IS NULL RETURNING id",

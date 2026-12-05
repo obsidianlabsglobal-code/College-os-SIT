@@ -9,7 +9,7 @@ import { institution } from "../actions/institution";
 import { studentAdmission } from "../actions/student-admission";
 import { studentAdmissions } from "../../lib/student-admission";
 import { onboardingPreviewEnabled } from "../../lib/onboarding-preview";
-import { delegatedRoles, institutionCatalog } from "../../lib/institution";
+import { delegatedRoles, institutionCatalog, transportStaffRoles } from "../../lib/institution";
 import { planningAction } from "../actions/planning";
 import { catalogHistory, catalogRetirements } from "../../lib/academics";
 import { catalogRetirementAction } from "../actions/catalog-retirement";
@@ -26,6 +26,7 @@ import { formatLocales, formats, localeLabels, viewerLocale } from "../../lib/lo
 
 type Option = { id: string; name: string };
 
+const roleName = (role: string) => ({ hod: "Department head", transport: "Transport office", driver: "Bus driver" } as Record<string, string>)[role] ?? role[0].toUpperCase() + role.slice(1);
 function Choices({ label, field, options, required = true }: { label: string; field: string; options: Option[]; required?: boolean }) {
   return <label>{label}<select name={field} required={required} defaultValue=""><option value="" disabled={required}>{required ? `Select ${label.toLowerCase()}` : "None"}</option>
     {options.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}</select></label>;
@@ -98,9 +99,18 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         <h2 id="admin-access" tabIndex={-1}>Role assignments</h2>
         <ActionForm action={institution} context={current} operation="grant" confirmation="Grant the selected person access to this workspace for the institution shown above." label="Assign role">
           <Choices label="Person" field="account" options={Array.from(new Map(setup.grants.map(grant => [grant.account_id,{ id: grant.account_id, name: grant.account_name }])).values())} />
-          <Choices label="Role" field="grant-role" options={delegatedRoles.map(role => ({ id: role, name: role === "hod" ? "Department head" : role[0].toUpperCase() + role.slice(1) }))} />
+          <Choices label="Role" field="grant-role" options={delegatedRoles.map(role => ({ id: role, name: roleName(role) }))} />
           <Choices label="Department (HOD only)" field="department" options={data.departments} required={false} />
         </ActionForm>
+        <details>
+          <summary>Add transport office staff or a bus driver</summary>
+          <p className="meta">The transport office signs in with an email code. A driver needs no email: the office sets up the bus phone and the driver unlocks it with a PIN.</p>
+          <ActionForm action={institution} context={current} operation="add-staff" label="Add person" confirmation="Add this person to the college with the role shown.">
+            <label>Full name<input name="name" required minLength={2} maxLength={120} autoComplete="off" /></label>
+            <Choices label="Role" field="grant-role" options={transportStaffRoles.map(role => ({ id: role, name: roleName(role) }))} />
+            <label>Email (required for the transport office, optional for a driver)<input name="email" type="email" maxLength={254} autoComplete="off" /></label>
+          </ActionForm>
+        </details>
         <ul className="items">{setup.grants.map(grant => <li key={grant.id}>
           <strong>{grant.account_name}</strong> · {grant.role}{grant.department && ` · ${grant.department}`}
           {!grant.ended_at && suspendedNow.has(grant.account_id) && <> <span className="tag tag-attention">Suspended</span></>}
