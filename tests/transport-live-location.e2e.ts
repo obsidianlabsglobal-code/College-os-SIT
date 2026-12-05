@@ -42,6 +42,10 @@ test("a driver runs a live trip from the phone's location and the student sees t
       geolocation:{latitude:stops[0].lat,longitude:stops[0].lon,accuracy:8}});
     await phone.grantPermissions(["geolocation"],{origin:baseURL});
     const page=await phone.newPage();
+    let loads=0;
+    page.on("framenavigated",fr=>{if(fr===page.mainFrame())loads++;});
+    page.on("console",m=>{if(loads<6&&!/Service Worker registration blocked/.test(m.text()))console.log("driver console",m.type(),m.text().slice(0,300));});
+    page.on("pageerror",e=>{if(loads<6)console.log("driver pageerror",String(e).slice(0,300));});
     // Kept in the CI log: each driver call's status and the position results, so a failure shows where it stopped.
     page.on("response",async r=>{
       if(!r.url().endsWith("/api/transport/driver")||r.request().method()!=="POST")return;
@@ -49,6 +53,8 @@ test("a driver runs a live trip from the phone's location and the student sees t
       console.log("driver POST",sent?.operation,r.status(),sent?.operation==="position"?await r.text().catch(()=>""):"");
     });
     await page.goto("/driver");
+    await page.waitForTimeout(4000);
+    console.log("driver page loads after 4 s",loads);
     await page.getByRole("button",{name:"English"}).click();
     await page.getByLabel("Office enrollment code").fill(enrollment);
     await page.getByRole("button",{name:"Bind phone"}).click();
