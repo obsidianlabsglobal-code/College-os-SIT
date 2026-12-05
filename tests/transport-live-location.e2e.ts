@@ -73,12 +73,13 @@ test("a driver runs a live trip from the phone's location and the student sees t
     await page.screenshot({path:info.outputPath("driver-live-location-390.png"),fullPage:true});
     await expect.poll(async()=>Number((await owner.query("SELECT count(*) FROM transport_position WHERE institution_id=$1 AND trip_id=$2 AND source='live' AND NOT quarantined",
       [f.institution,trip])).rows[0].count),{timeout:20_000}).toBeGreaterThan(0);
-    // The bus moves on to the second stop.
-    await phone.setGeolocation({latitude:stops[1].lat,longitude:stops[1].lon,accuracy:8});
+    // The bus pulls away: about 60 m along the road a few seconds later (a jump to a far stop would be set aside as impossible).
+    const ahead=stops[0].lat+0.00055;
+    await page.waitForTimeout(6000);
+    await phone.setGeolocation({latitude:ahead,longitude:stops[0].lon,accuracy:8});
     await expect.poll(async()=>(await owner.query<{lat:number}>(`SELECT p.latitude AS lat FROM transport_latest_position l
       JOIN transport_position p ON (p.institution_id,p.id)=(l.institution_id,l.position_id) WHERE l.institution_id=$1 AND l.trip_id=$2`,
-      [f.institution,trip])).rows[0]?.lat,{timeout:20_000}).toBeCloseTo(stops[1].lat,4);
-
+      [f.institution,trip])).rows[0]?.lat,{timeout:20_000}).toBeCloseTo(ahead,5);
     console.log("bus moved");
     // The student's My Bus shows the live trip with a time at their stop.
     const rider=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:"block",
