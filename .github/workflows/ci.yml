@@ -59,7 +59,8 @@ jobs:
           NEXUS_TRANSPORT_LOCAL_TEST: '1'
           NEXUS_TRANSPORT_SIMULATION_ENABLED: 'true'
           NEXUS_TRANSPORT_BOARDING_SECRET: fictional-ci-boarding-secret-for-tests
-        run: npx playwright test transport-boarding transport-driver transport-design-v2 transport-route-comparison transport-pickup-eta transport-real-clock-local transport-iphone search.e2e
+          NEXUS_TRANSPORT_LIVE_ENABLED: 'true'
+        run: npx playwright test transport-boarding transport-driver transport-design-v2 transport-route-comparison transport-pickup-eta transport-real-clock-local transport-iphone transport-live-location search.e2e
       - run: npx playwright test --config playwright.tutor.config.ts
       - uses: actions/upload-artifact@v4
         if: failure()

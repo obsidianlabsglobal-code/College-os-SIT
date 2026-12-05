@@ -53,7 +53,7 @@ export async function transportAction(_prior:ActionState,form:FormData):Promise<
     if(operation==="bind-driver-phone"||operation==="revoke-driver-phone"||operation==="driver-office-contact"){
       const enrollment=await configureDriverPhone(s,{...Object.fromEntries(form),backup:form.get("backup")||undefined,backupPin:form.get("backupPin")||undefined});
       revalidatePath("/transport");
-      return {message:enrollment?`Enter this one-time enrollment code on the assigned phone within 20 minutes: ${enrollment}`:"Driver settings saved."};
+      return {message:enrollment?`On the bus phone, open this site’s /driver page and enter this one-time enrollment code within 20 minutes: ${enrollment}`:"Driver settings saved."};
     }
     if(operation==="maintenance-report"||operation==="maintenance-clear"){
       await changeMaintenance(s,Object.fromEntries(form));revalidatePath("/transport");return {message:"Maintenance history updated."};
