@@ -1,10 +1,10 @@
 // NEXUS app shell service worker. It only shows a static offline page when a page cannot load. It never stores
 // responses from the app, so no private record is ever kept on the device by this worker.
-const CACHE = "nexus-shell-v2";
+const CACHE = "nexus-shell-v3";
 const OFFLINE = "/offline.html";
 
 self.addEventListener("install", event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll([OFFLINE, "/icons/icon-192.png"])).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll([OFFLINE, "/icons/ink/icon-192.png"])).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", event => {
@@ -21,8 +21,8 @@ self.addEventListener("push", event => {
   event.waitUntil(fetch("/api/push", { credentials: "same-origin", cache: "no-store" })
     .then(response => response.ok ? response.json() : [])
     .then(messages => messages.length
-      ? Promise.all(messages.map(m => self.registration.showNotification(m.title, { body: m.body, data: m.url, icon: "/icons/icon-192.png", tag: m.id })))
-      : self.registration.showNotification("NEXUS", { body: "Open NEXUS for a new update.", data: "/", icon: "/icons/icon-192.png" })));
+      ? Promise.all(messages.map(m => self.registration.showNotification(m.title, { body: m.body, data: m.url, icon: "/icons/ink/icon-192.png", tag: m.id })))
+      : self.registration.showNotification("NEXUS", { body: "Open NEXUS for a new update.", data: "/", icon: "/icons/ink/icon-192.png" })));
 });
 
 self.addEventListener("notificationclick", event => {

@@ -44,7 +44,7 @@ test("the app installs from a manifest, shows an offline page without caching re
     await page.reload();
     expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
     const cached = await page.evaluate(async () => (await Promise.all((await caches.keys()).map(async key => (await (await caches.open(key)).keys()).map(r => new URL(r.url).pathname)))).flat());
-    expect(cached.sort()).toEqual(["/icons/icon-192.png", "/offline.html"]);
+    expect(cached.sort()).toEqual(["/icons/ink/icon-192.png", "/offline.html"]);
     await context.setOffline(true);
     await page.goto(`/timetable?institution=${f.institution}&role=driver`).catch(() => undefined);
     await expect(page.getByRole("heading", { name: "You are offline" })).toBeVisible();
