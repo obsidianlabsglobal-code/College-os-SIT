@@ -144,6 +144,9 @@ test("the office adds transport staff and drivers, creates a week of live trips,
   assert.ok((await riderDisruptions(rider)).some(n=>/traffic/i.test(n.body)),"the rider receives the delay notice");
   // The bus is visible to the office, and only one internal binding exists for this phone.
   assert.equal((await owner.query("SELECT 1 FROM transport_device WHERE institution_id=$1 AND vehicle_id=$2 AND client_id LIKE 'nexus-driver-phone-%'",[f.institution,vehicle])).rowCount,1);
+  // A fix the phone cached before the trip began is timed on arrival.
+  await pause();
+  assert.equal(await acceptDriverPhonePosition(phone,session,{...at(90,12.2525,76.6200),speedKmh:0}),"accepted");
   await applyDriverCommand(phone,session,{id:randomUUID(),trip,operation:"end"});
   assert.equal(await acceptDriverPhonePosition(phone,session,at(0)),"no-trip");
 });

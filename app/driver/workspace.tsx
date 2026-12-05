@@ -129,7 +129,7 @@ export function DriverConsole(){
   useEffect(()=>{
     if(!liveTrip)return;
     if(!("geolocation" in navigator)){void Promise.resolve().then(()=>setLocationState("unavailable"));return;}
-    let lastSent=0,stopped=false,wake:{release:()=>Promise<void>}|null=null;
+    let stopped=false,wake:{release:()=>Promise<void>}|null=null;
     const keepAwake=async()=>{
       try{
         const lock=(navigator as Navigator&{wakeLock?:{request:(kind:"screen")=>Promise<{release:()=>Promise<void>}>}}).wakeLock;
@@ -139,9 +139,10 @@ export function DriverConsole(){
     void keepAwake();
     const visible=()=>{if(!document.hidden)void keepAwake();};
     document.addEventListener("visibilitychange",visible);
-    const watch=navigator.geolocation.watchPosition(async p=>{
-      if(stopped||Date.now()-lastSent<5000)return;
-      lastSent=Date.now();
+    // Ask for a fresh fix every 5 seconds rather than waiting for the browser to report a change, so a parked bus keeps
+    // reporting too (a watch can stay silent while the phone does not move).
+    let asking=false;
+    const send=async(p:GeolocationPosition)=>{
       const speed=p.coords.speed;
       try{
         const r=await fetch(endpoint,{method:"POST",cache:"no-store",headers:{"content-type":"application/json"},body:JSON.stringify({
@@ -150,8 +151,17 @@ export function DriverConsole(){
         const body=r.ok?await r.json().catch(()=>null):null;
         if(!stopped)setLocationState(body&&["accepted","duplicate-or-old","quarantined","rate-limited"].includes(body.result)?"sharing":"waiting");
       }catch{if(!stopped)setLocationState("waiting");}
-    },e=>{if(!stopped)setLocationState(e.code===e.PERMISSION_DENIED?"denied":"waiting");},{enableHighAccuracy:true,maximumAge:3000,timeout:20000});
-    return()=>{stopped=true;setLocationState("waiting");navigator.geolocation.clearWatch(watch);document.removeEventListener("visibilitychange",visible);void wake?.release().catch(()=>undefined);};
+    };
+    const ask=()=>{
+      if(stopped||asking)return;
+      asking=true;
+      navigator.geolocation.getCurrentPosition(p=>{asking=false;void send(p);},
+        e=>{asking=false;if(!stopped)setLocationState(e.code===e.PERMISSION_DENIED?"denied":"waiting");},
+        {enableHighAccuracy:true,maximumAge:4000,timeout:15000});
+    };
+    ask();
+    const timer=setInterval(ask,5000);
+    return()=>{stopped=true;setLocationState("waiting");clearInterval(timer);document.removeEventListener("visibilitychange",visible);void wake?.release().catch(()=>undefined);};
   },[liveTrip]);
   const tourSteps=useMemo(()=>driverPhoneTour.map(step=>({target:step.target,...(english?step.en:step.kn)})),[english]);
   // The tour shows only while no trip runs and nothing is locked, so SOS and the trip controls are never under it. If a

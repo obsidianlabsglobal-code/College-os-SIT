@@ -132,9 +132,10 @@ export function acceptDriverPhonePosition(phone:unknown,session:unknown,raw:unkn
     if(current && d.rate_count>=16)return "rate-limited";
     await c.query("UPDATE transport_device SET rate_window=$3,rate_count=$4 WHERE institution_id=$1 AND id=$2",
       [b.institution_id,d.id,current?d.rate_window:t.now,current?d.rate_count+1:1]);
-    // A phone clock can be wrong. The page sends fixes as they arrive, so a time ahead of the server or older than the live
-    // window means a wrong clock, not an old fix: time it on arrival.
-    const claimed=Date.parse(parsed.data.observedAt),skewed=claimed>t.now.getTime()+5_000||claimed<t.now.getTime()-liveIngestMs+10_000;
+    // A phone clock can be wrong, and a phone can hand back the fix it cached before the trip began. The page asks for a fix
+    // every few seconds, so a time ahead of the server, before the trip started or older than the live window is timed on arrival.
+    const claimed=Date.parse(parsed.data.observedAt);
+    const skewed=claimed>t.now.getTime()+5_000||claimed<t.now.getTime()-liveIngestMs+10_000||claimed<t.started_at.getTime();
     const fix:Observation={...parsed.data,observedAt:skewed?t.now.toISOString():parsed.data.observedAt};
     if(fix.speedKmh===undefined){
       // Browsers often give no speed; derive it from the last accepted fix so parked detection and alerts still work.
