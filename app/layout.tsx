@@ -16,7 +16,7 @@ const mono = Geist_Mono({ subsets: ["latin"], display: "swap", variable: "--font
 
 export const metadata: Metadata = {
   title: "NEXUS · College OS", description: "Assignments and feedback for higher education.",
-  icons: { icon: "/icons/icon.svg", apple: "/icons/apple-touch-icon.png" },
+  icons: { icon: [{ url: "/icons/ink/icon.svg", type: "image/svg+xml" }, { url: "/icons/ink/favicon-32.png", sizes: "32x32", type: "image/png" }], apple: "/icons/ink/apple-touch-icon.png" },
   appleWebApp: { capable: true, title: "NEXUS", statusBarStyle: "default" },
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: [{ media: "(prefers-color-scheme: light)", color: "#F2F1EC" }, { media: "(prefers-color-scheme: dark)", color: "#0A0A0B" }] };

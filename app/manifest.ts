@@ -9,13 +9,14 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     scope: "/",
     display: "standalone",
-    background_color: "#F2F1EC",
+    background_color: "#0C0C0E",
     theme_color: "#0C0C0E",
     icons: [
-      { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-      { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
-      { src: "/icons/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
+      // NEXUS Ink icons (5 Dec): new file names so phones fetch them fresh instead of reusing a cached icon.
+      { src: "/icons/ink/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icons/ink/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/icons/ink/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: "/icons/ink/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
     ],
   };
 }
