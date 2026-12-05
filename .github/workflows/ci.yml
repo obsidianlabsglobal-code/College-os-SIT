@@ -65,7 +65,8 @@ jobs:
         env:
           NEXUS_TRANSPORT_LOCAL_TEST: '1'
           NEXUS_TRANSPORT_LIVE_ENABLED: 'true'
-        run: npx playwright test transport-live-location
+        # A second development server in the same checkout can reuse the first one's cache and reload pages in a loop.
+        run: rm -rf .next/dev && npx playwright test transport-live-location
       - run: npx playwright test --config playwright.tutor.config.ts
       - uses: actions/upload-artifact@v4
         if: failure()
