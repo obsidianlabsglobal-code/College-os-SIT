@@ -14,16 +14,24 @@ import {fictionalTransportRoutes} from "../lib/transport/demo-fixtures";
 import {configureDriverPhone,enrollDriverPhone,unlockDriverPhone} from "../lib/transport/driver-phone";
 import {applyDriverCommand,checklist,driverToday} from "../lib/transport/driver-workspace";
 import {acceptDriverPhonePosition} from "../lib/transport/telemetry";
+import {riderDisruptions} from "../lib/transport/disruptions";
+import {studentTimeline} from "../lib/transport/student-timeline";
+import {transportCatalog} from "../lib/transport/catalog";
 import {clearTransportFixture,grantFakeTransportOffice} from "./transport-fixture";
 
 const owner=new Pool({connectionString:process.env.MIGRATION_DATABASE_URL});
 let gate:Awaited<ReturnType<typeof grantFakeTransportOffice>>|undefined;
+let restoreChoice=async()=>{};
 const codes:string[]=[],titles:string[]=[],vehicles:string[]=[],people:string[]=[];
 after(async()=>{
   try{
     const tenant=f.institution;
+    await restoreChoice();
     const trips=(await owner.query<{id:string}>("SELECT id FROM transport_trip WHERE institution_id=$1 AND vehicle_id=ANY($2::uuid[])",[tenant,vehicles])).rows.map(r=>r.id);
-    for(const table of ["transport_driver_command","transport_driver_check","transport_driver_end_note","transport_driver_message","transport_latest_position","transport_position","transport_trip_rider","transport_pickup_alert","transport_speed_alert"])
+    const incidents="SELECT id FROM transport_disruption WHERE institution_id=$1 AND trip_id=ANY($2::uuid[])";
+    for(const table of ["transport_driver_report_photo","transport_update_warning","transport_disruption_receipt","transport_disruption_notice"])
+      await owner.query(`DELETE FROM ${table} WHERE institution_id=$1 AND disruption_id IN (${incidents})`,[tenant,trips]).catch(()=>undefined);
+    for(const table of ["transport_disruption","transport_driver_command","transport_driver_check","transport_driver_end_note","transport_driver_message","transport_latest_position","transport_position","transport_trip_rider","transport_pickup_alert","transport_speed_alert"])
       await owner.query(`DELETE FROM ${table} WHERE institution_id=$1 AND trip_id=ANY($2::uuid[])`,[tenant,trips]).catch(()=>undefined);
     await owner.query("DELETE FROM transport_trip WHERE institution_id=$1 AND id=ANY($2::uuid[])",[tenant,trips]);
     for(const table of ["transport_device","transport_driver_reminder","transport_driver_phone","transport_maintenance"])
@@ -88,6 +96,15 @@ test("the office adds transport staff and drivers, creates a week of live trips,
   const schedule=await changeTransportCatalog(office,{operation:"create-schedule",route,vehicle,weekday,departure:"23:59"});
   const trip=await changeTransportTrip(office,{operation:"create-trip",schedule,day:today,mode:"live",driver});
   await owner.query("UPDATE transport_trip SET scheduled_departure_at=clock_timestamp()+interval '5 minutes' WHERE institution_id=$1 AND id=$2",[f.institution,trip]);
+  const {rows:[{id:studentAccount}]}=await owner.query<{id:string}>('SELECT id FROM "user" WHERE email=$1',[demoEmail("student")]);
+  const rider:Scope={institution:f.institution,account:studentAccount,role:"student"};
+  const {rows:[savedChoice]}=await owner.query("SELECT route_id,stop_id FROM transport_choice WHERE institution_id=$1 AND student_id=$2",[f.institution,studentAccount]);
+  restoreChoice=async()=>{
+    if(savedChoice)await owner.query("UPDATE transport_choice SET route_id=$3,stop_id=$4 WHERE institution_id=$1 AND student_id=$2",[f.institution,studentAccount,savedChoice.route_id,savedChoice.stop_id]);
+    else await owner.query("DELETE FROM transport_choice WHERE institution_id=$1 AND student_id=$2",[f.institution,studentAccount]);
+  };
+  const pickup=(await transportCatalog(rider))!.routes.find(r=>r.id===route)!.stops[2];
+  await changeTransportCatalog(rider,{operation:"student-choice",route,stop:pickup.id});
   const phone=(await enrollDriverPhone(code6))!;
   const session=(await unlockDriverPhone(phone,"4826"))!;
   const at=(seconds:number,lat=12.25,lon=76.62)=>({observedAt:new Date(Date.now()-seconds*1000).toISOString(),lat,lon,accuracy:8});
@@ -119,6 +136,12 @@ test("the office adds transport staff and drivers, creates a week of live trips,
   const parked=await driverToday(phone,session);
   assert.equal(parked?.trip?.stopped,true);
   assert.equal(parked?.trip?.gpsMissing,false);
+  // The student sees the live bus, and a delay the parked driver reports reaches them.
+  const seen=await studentTimeline(rider);
+  assert.equal(seen?.trip,trip);
+  assert.ok(seen?.position,"the rider sees the bus position");
+  await applyDriverCommand(phone,session,{id:randomUUID(),trip,operation:"report",kind:"heavy_traffic",reason:"traffic"});
+  assert.ok((await riderDisruptions(rider)).some(n=>/traffic/i.test(n.body)),"the rider receives the delay notice");
   // The bus is visible to the office, and only one internal binding exists for this phone.
   assert.equal((await owner.query("SELECT 1 FROM transport_device WHERE institution_id=$1 AND vehicle_id=$2 AND client_id LIKE 'nexus-driver-phone-%'",[f.institution,vehicle])).rowCount,1);
   await applyDriverCommand(phone,session,{id:randomUUID(),trip,operation:"end"});
