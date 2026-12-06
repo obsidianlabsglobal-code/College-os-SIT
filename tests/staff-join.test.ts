@@ -102,27 +102,33 @@ test("staff join links: faculty, HOD, principal and office ask for a role and ge
 });
 
 test("a teacher records attendance for a class that is not on the timetable", async () => {
-  const faculty = as.get("faculty")!;  // teaches Section A (fixtures.offering)
+  // A class of its own (so no other test's attendance changes): one course, section and offering, one teacher, one student.
+  const learner = as.get("student")!;
+  const section = randomUUID(), course = randomUUID(), offering = randomUUID(), teacherId = randomUUID();
+  await owner.query(`INSERT INTO "user" (id,name,email,"emailVerified","createdAt","updatedAt") VALUES ($1,$2,$3,true,now(),now())`, [teacherId, `Held Teacher ${tag}`, mail("held")]);
+  await owner.query("INSERT INTO membership (institution_id,account_id,role) VALUES ($1,$2,'faculty')", [i, teacherId]);
+  const faculty: Scope = { institution: i, account: teacherId, role: "faculty" };
+  await owner.query("INSERT INTO section (institution_id,id,name) VALUES ($1,$2,$3)", [i, section, `Held class ${tag}`]);
+  await owner.query("INSERT INTO course (institution_id,id,department_id,name) VALUES ($1,$2,$3,$4)", [i, course, fixtures.department, `Held course ${tag}`]);
+  await owner.query("INSERT INTO offering (institution_id,id,course_id,section_id,term_id) VALUES ($1,$2,$3,$4,$5)", [i, offering, course, section, fixtures.term]);
+  await owner.query("INSERT INTO roster (institution_id,offering_id,account_id,role) VALUES ($1,$2,$3,'faculty'),($1,$2,$4,'student')", [i, offering, faculty.account, learner.account]);
   const tz = (await owner.query("SELECT timezone FROM institution WHERE id=$1", [i])).rows[0].timezone as string;
   const at = (minutes: number) => {
     const d = new Date(Date.now() + minutes * 60_000);
-    const day = new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: tz }).format(d);
-    const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: tz }).format(d);
-    return { day, time };
+    return { day: new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: tz }).format(d),
+      time: new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: tz }).format(d) };
   };
-  // Twelve days back is too old; a class still running cannot be recorded; someone else's class is refused.
-  await rejects(() => recordHeldClass(faculty, { offering: fixtures.offering, date: at(-12 * 24 * 60).day, start: "09:00", end: "10:00" }), /last 7 days/);
-  await rejects(() => recordHeldClass(faculty, { offering: fixtures.offering, date: at(60).day, start: at(-30).time, end: at(60).time }), /after the class ends|end after/);
+  await rejects(() => recordHeldClass(faculty, { offering, date: at(-12 * 24 * 60).day, start: "09:00", end: "10:00" }), /last 7 days/);
+  await rejects(() => recordHeldClass(faculty, { offering, date: at(60).day, start: at(-30).time, end: at(60).time }), /after the class ends|end after/);
   await rejects(() => recordHeldClass(faculty, { offering: fixtures.otherOffering, date: at(0).day, start: "09:00", end: "10:00" }), /classes you teach/);
-  await rejects(() => recordHeldClass(as.get("student")!, { offering: fixtures.offering, date: at(0).day, start: "09:00", end: "10:00" }));
-  // A free hour six days ago (no seeded class then), so it ends in the past on any clock.
-  const past = at(-6 * 24 * 60 - 7 * 60);
-  const [h] = past.time.split(":").map(Number);
-  const start = `${String(Math.max(h - 1, 0)).padStart(2, "0")}:05`, end = `${String(Math.max(h - 1, 0)).padStart(2, "0")}:55`;
-  const { session } = await recordHeldClass(faculty, { offering: fixtures.offering, date: past.day, start, end });
-  await rejects(() => recordHeldClass(faculty, { offering: fixtures.offering, date: past.day, start, end }), /already has a class|already have a class/);
+  await rejects(() => recordHeldClass(learner, { offering, date: at(0).day, start: "09:00", end: "10:00" }));
+  // Three days ago, 50 minutes inside one hour, so it has ended on any clock and is within the last 7 days.
+  const past = at(-3 * 24 * 60);
+  const hour = past.time.slice(0, 2);
+  const { session } = await recordHeldClass(faculty, { offering, date: past.day, start: `${hour}:05`, end: `${hour}:55` });
+  await rejects(() => recordHeldClass(faculty, { offering, date: past.day, start: `${hour}:05`, end: `${hour}:55` }), /already has a class|already have a class/);
   const detail = await sessionDetail(faculty, session);
-  assert.ok(detail && detail.learners.length > 0, "the roll sheet lists the section's students");
+  assert.ok(detail && detail.learners.some(l => l.student === learner.account), "the roll sheet lists the class's students");
   await changeClass(faculty, { operation: "attendance", session, revision: detail!.row.revision, reason: "",
     marks: detail!.learners.map(l => ({ student: l.student, status: "present" })) });
   const { rows: [kept] } = await owner.query("SELECT state FROM class_session WHERE institution_id=$1 AND id=$2", [i, session]);
