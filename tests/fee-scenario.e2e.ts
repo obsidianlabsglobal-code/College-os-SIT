@@ -33,7 +33,7 @@ test("the principal compares lowering a fee, moving its due date and waiving its
     await signIn(page, "principal");
     await page.goto(`/decisions?institution=${f.institution}&role=principal`);
     const section = page.getByRole("region", { name: "Fee change scenario" });
-    await expect(section).toContainText("not yet reconciled with the college's own accounts");
+    await expect(section).toContainText("not reconciled with the college's own accounts");
     await expect(section).toContainText("Nothing is changed");
     const form = page.getByRole("form", { name: "Fee scenario" });
     await form.getByRole("combobox", { name: /^Fee\b/ }).selectOption({ label: `Fictional exam fee · ${code} · 2 students` });
