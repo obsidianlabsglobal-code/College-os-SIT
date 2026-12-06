@@ -1,3 +1,4 @@
+import { defaultInstitution, myStaffRequests, staffRoleName } from "../lib/staff-join";
 import { MissionControl } from "./faculty/mission-control";
 import { account, scope, workspaces } from "../lib/scope";
 import { AdminBoard, HodBoard, PrincipalBoard } from "./leadership/boards";
@@ -43,7 +44,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
   }
 
   if (!current) {
-    const [requests, held, guardian] = await Promise.all([myJoinRequests(user), mySuspensions(user.id), guardianHome({ id: user.id, email: user.email })]);
+    const college = await defaultInstitution();
+    const [requests, held, guardian, staffAsks] = await Promise.all([myJoinRequests(user), mySuspensions(user.id), guardianHome({ id: user.id, email: user.email }),
+      college ? myStaffRequests(user, college) : Promise.resolve([])]);
     // GU-001: a guardian account has no workspace; its own page lists invitations and students who share with it.
     if (guardian.invitations.length || guardian.links.length) redirect("/guardian");
     const day = (iso: string) => new Intl.DateTimeFormat(viewerLocale(), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
@@ -52,7 +55,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
         <h1 id="no-workspace">No workspace yet</h1>
         {held.map(h => <p key={h.institution}>Your access to {h.institution} is suspended{h.until ? ` until ${day(h.until)}` : ""}. Ask the college office if you think this is a mistake.</p>)}
         {requests.length ? <ul className="items">{requests.map(r => <li key={r.id}>{r.institution} · {r.section} · {r.state === "pending" ? "Waiting for your teacher's approval" : r.state === "approved" ? "Approved" : `Not approved: ${r.reason}`}</li>)}</ul>
-          : <p>Your account is not part of a college workspace yet. Students: open the join link your college shared. Teachers: ask the office to add you.</p>}
+          : !staffAsks.length && <p>Your account is not part of a college workspace yet. Open the join link for your role.</p>}
+        {staffAsks.length > 0 && <ul className="items">{staffAsks.map(r => <li key={r.id}>{staffRoleName[r.role]} · {r.state === "pending" ? "Waiting for the college office to approve" : r.state === "approved" ? "Approved" : `Not approved: ${r.reason}`}</li>)}</ul>}
+        {!requests.length && !staffAsks.length && <p className="row"><Link className="button" href="/join/student">Student</Link>
+          <Link className="button secondary" href="/join/faculty">Faculty</Link><Link className="button secondary" href="/join/hod">HOD</Link>
+          <Link className="button secondary" href="/join/principal">Principal</Link><Link className="button secondary" href="/join/admin">Administration</Link></p>}
       </section>
     </Chrome>;
   }
