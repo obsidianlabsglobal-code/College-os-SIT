@@ -92,10 +92,13 @@ test("staff join links: faculty, HOD, principal and office ask for a role and ge
   assert.equal((await myStaffRequests(office, i))[0].reason, "Not on the office staff list.");
   await rejects(() => requestStaffJoin(teacher, { ...base, role: "faculty" }), /already have the Faculty role/);
   // A current teacher can ask to add a class; the office approves it the same way.
-  const more = await requestStaffJoin(teacher, { ...base, role: "faculty", sections: [fixtures.section] });
+  const extraSection = randomUUID(), extraOffering = randomUUID();
+  await owner.query("INSERT INTO section (institution_id,id,name) VALUES ($1,$2,$3)", [i, extraSection, `Join extra ${tag}`]);
+  await owner.query("INSERT INTO offering (institution_id,id,course_id,section_id,term_id) VALUES ($1,$2,$3,$4,$5)", [i, extraOffering, fixtures.course, extraSection, fixtures.term]);
+  const more = await requestStaffJoin(teacher, { ...base, role: "faculty", sections: [extraSection] });
   await decideStaffRequests(admin, { requests: [more], decision: "approved" });
   assert.equal((await owner.query("SELECT 1 FROM roster WHERE institution_id=$1 AND account_id=$2 AND offering_id=$3 AND role='faculty' AND ended_at IS NULL",
-    [i, teacher.id, fixtures.offering])).rowCount, 1);
+    [i, teacher.id, extraOffering])).rowCount, 1);
   const { rows: [audited] } = await owner.query("SELECT count(*)::int AS n FROM audit_event WHERE institution_id=$1 AND entity_id IN ($2,$3,$4) AND action LIKE 'staff_join.%'",
     [i, asked, hodAsk, officeAsk]);
   assert.equal(audited.n, 6, "three requests and three decisions are audited");
@@ -103,10 +106,11 @@ test("staff join links: faculty, HOD, principal and office ask for a role and ge
 
 test("a teacher records attendance for a class that is not on the timetable", async () => {
   // A class of its own (so no other test's attendance changes): one course, section and offering, one teacher, one student.
-  const learner = as.get("student")!;
-  const section = randomUUID(), course = randomUUID(), offering = randomUUID(), teacherId = randomUUID();
-  await owner.query(`INSERT INTO "user" (id,name,email,"emailVerified","createdAt","updatedAt") VALUES ($1,$2,$3,true,now(),now())`, [teacherId, `Held Teacher ${tag}`, mail("held")]);
-  await owner.query("INSERT INTO membership (institution_id,account_id,role) VALUES ($1,$2,'faculty')", [i, teacherId]);
+  const section = randomUUID(), course = randomUUID(), offering = randomUUID(), teacherId = randomUUID(), learnerId = randomUUID();
+  for (const [id, name, email] of [[teacherId, `Held Teacher ${tag}`, mail("held")], [learnerId, `Held Student ${tag}`, mail("held-student")]])
+    await owner.query(`INSERT INTO "user" (id,name,email,"emailVerified","createdAt","updatedAt") VALUES ($1,$2,$3,true,now(),now())`, [id, name, email]);
+  await owner.query("INSERT INTO membership (institution_id,account_id,role) VALUES ($1,$2,'faculty'),($1,$3,'student')", [i, teacherId, learnerId]);
+  const learner: Scope = { institution: i, account: learnerId, role: "student" };
   const faculty: Scope = { institution: i, account: teacherId, role: "faculty" };
   await owner.query("INSERT INTO section (institution_id,id,name) VALUES ($1,$2,$3)", [i, section, `Held class ${tag}`]);
   await owner.query("INSERT INTO course (institution_id,id,department_id,name) VALUES ($1,$2,$3,$4)", [i, course, fixtures.department, `Held course ${tag}`]);
