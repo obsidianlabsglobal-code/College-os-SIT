@@ -11,6 +11,7 @@ import { offerings } from "../../lib/assignments";
 import { workspaceQuery, type Scope } from "../../lib/scope";
 import { ActionForm } from "../forms";
 import { workflow } from "../actions/workflow";
+import { recordHeldClassAction } from "../actions/onboarding";
 import { assignmentStatus, formatDate, href, plural } from "./format";
 import { ProgressLine } from "./progress-line";
 import { Icon } from "../experience/workspace-icon";
@@ -31,6 +32,10 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
     facultyWorkload(current),
   ]);
   const query = workspaceQuery(current);
+  // Default times for a class just held: the last hour, in the college's time zone.
+  const now = new Date();
+  const clock = (minutes: number) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: timezone })
+    .format(new Date(now.getTime() + minutes * 60_000));
   const waiting = attendanceWork.filter(item=>item.state==="published");
 
   return <div className={styles.workspace}>
@@ -73,6 +78,16 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
         <a href={href("/timetable",query,{day:day.format(item.start),view:"day",session:item.id})+"#class-details"}
           aria-label={`Open roll sheet for ${item.course}, ${item.section}, ${formatDate(item.start,timezone)}`}>Open roll sheet</a>
       </li>)}</ul> : <p className="empty-state">No eligible classes waiting for attendance.</p>}
+      {courses.length > 0 && <details open={waiting.length === 0}>
+        <summary>Class not in the queue? Record attendance for a class you held</summary>
+        <ActionForm action={recordHeldClassAction} context={current} label="Open roll sheet">
+          <label>Class<select name="offering" required defaultValue={courses.length === 1 ? courses[0].id : ""}>
+            <option value="" disabled>Choose your class</option>{courses.map(c => <option key={c.id} value={c.id}>{c.course} · {c.section}</option>)}</select></label>
+          <label>Date<input type="date" name="date" required defaultValue={day.format(new Date())} max={day.format(new Date())} /></label>
+          <label>Started at<input type="time" name="start" required defaultValue={clock(-60)} /></label>
+          <label>Ended at<input type="time" name="end" required defaultValue={clock(0)} /></label>
+        </ActionForm>
+      </details>}
     </section>
     <Inbox items={inbox} current={current} query={query} title="Prepared for you" timezone={timezone} className="panel" />
     <div className={styles.columns}>

@@ -70,6 +70,17 @@ async function main() {
       console.log("[db-setup] college created");
     } else console.log(`[db-setup] college already set up (${n} institution${n === 1 ? "" : "s"}); bootstrap skipped`);
   }
+  // One-time class rename for the pilot (NEXUS_PILOT_SECTION_RENAME="EEE 3A:EEE A"), run as the owner because the app role
+  // cannot rename sections. Skipped once the new name exists, so it runs once; rosters, requests and mentors keep the section.
+  const rename = /^([^:]{1,40}):([^:]{1,40})$/.exec((process.env.NEXUS_PILOT_SECTION_RENAME ?? "").trim());
+  if (rename) {
+    const owner = new Client({ connectionString: url.href });
+    await owner.connect();
+    const { rowCount } = await owner.query(`UPDATE section SET name=$2 WHERE name=$1
+      AND NOT EXISTS (SELECT 1 FROM section s2 WHERE s2.institution_id=section.institution_id AND s2.name=$2)`, [rename[1].trim(), rename[2].trim()])
+      .finally(() => owner.end());
+    console.log(`[db-setup] class rename ${rename[1].trim()} -> ${rename[2].trim()}: ${rowCount ? "done" : "nothing to rename"}`);
+  }
   if (process.env.NEXUS_PILOT_SETUP === "1") {
     run(["scripts/pilot-setup.ts"]);
     console.log("[db-setup] pilot class setup checked");

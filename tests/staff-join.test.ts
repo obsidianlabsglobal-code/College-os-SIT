@@ -10,6 +10,8 @@ import { WorkflowError } from "../lib/assignments";
 import { decideStaffRequests, defaultInstitution, heldRoles, myStaffRequests, pendingStaffCount, requestStaffJoin, staffJoinRole, staffRequests } from "../lib/staff-join";
 import { fixtures, demoEmail, personas } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
+import { recordHeldClass } from "../lib/quick-attendance";
+import { changeClass, sessionDetail } from "../lib/academic-day";
 
 const owner = new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL });
 const as = new Map<string, Scope>();
@@ -92,4 +94,34 @@ test("staff join links: faculty, HOD, principal and office ask for a role and ge
   const { rows: [audited] } = await owner.query("SELECT count(*)::int AS n FROM audit_event WHERE institution_id=$1 AND entity_id IN ($2,$3,$4) AND action LIKE 'staff_join.%'",
     [i, asked, hodAsk, officeAsk]);
   assert.equal(audited.n, 6, "three requests and three decisions are audited");
+});
+
+test("a teacher records attendance for a class that is not on the timetable", async () => {
+  const faculty = as.get("faculty")!;  // teaches Section A (fixtures.offering)
+  const tz = (await owner.query("SELECT timezone FROM institution WHERE id=$1", [i])).rows[0].timezone as string;
+  const at = (minutes: number) => {
+    const d = new Date(Date.now() + minutes * 60_000);
+    const day = new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: tz }).format(d);
+    const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: tz }).format(d);
+    return { day, time };
+  };
+  // Twelve days back is too old; a class still running cannot be recorded; someone else's class is refused.
+  await rejects(() => recordHeldClass(faculty, { offering: fixtures.offering, date: at(-12 * 24 * 60).day, start: "09:00", end: "10:00" }), /last 7 days/);
+  await rejects(() => recordHeldClass(faculty, { offering: fixtures.offering, date: at(60).day, start: at(-30).time, end: at(60).time }), /after the class ends|end after/);
+  await rejects(() => recordHeldClass(faculty, { offering: fixtures.otherOffering, date: at(0).day, start: "09:00", end: "10:00" }), /classes you teach/);
+  await rejects(() => recordHeldClass(as.get("student")!, { offering: fixtures.offering, date: at(0).day, start: "09:00", end: "10:00" }));
+  // A free hour six days ago (no seeded class then), so it ends in the past on any clock.
+  const past = at(-6 * 24 * 60 - 7 * 60);
+  const [h] = past.time.split(":").map(Number);
+  const start = `${String(Math.max(h - 1, 0)).padStart(2, "0")}:05`, end = `${String(Math.max(h - 1, 0)).padStart(2, "0")}:55`;
+  const { session } = await recordHeldClass(faculty, { offering: fixtures.offering, date: past.day, start, end });
+  await rejects(() => recordHeldClass(faculty, { offering: fixtures.offering, date: past.day, start, end }), /already has a class|already have a class/);
+  const detail = await sessionDetail(faculty, session);
+  assert.ok(detail && detail.learners.length > 0, "the roll sheet lists the section's students");
+  await changeClass(faculty, { operation: "attendance", session, revision: detail!.row.revision, reason: "",
+    marks: detail!.learners.map(l => ({ student: l.student, status: "present" })) });
+  const { rows: [kept] } = await owner.query("SELECT state FROM class_session WHERE institution_id=$1 AND id=$2", [i, session]);
+  assert.equal(kept.state, "conducted");
+  const { rows: [audited] } = await owner.query("SELECT count(*)::int AS n FROM audit_event WHERE entity_id=$1 AND action IN ('class.recorded_after','attendance.recorded')", [session]);
+  assert.equal(audited.n, 2);
 });

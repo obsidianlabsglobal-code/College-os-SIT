@@ -133,11 +133,11 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
       <section className="panel stack" aria-labelledby="join-codes">
         <h2 id="join-codes">Join QR codes</h2>
         <p className="meta">One code per role. A person scans it, signs in with their own email or Google account and sends their details. Students are approved by their class teachers, the HOD or this office; faculty, HOD, principal and office staff are approved here under Staff approvals.</p>
-        <ul className="join-qr-grid">{([["student", "Students"], ["faculty", "Faculty"], ["hod", "HOD"], ["principal", "Principal"], ["admin", "Administration"]] as const).map(([role, name]) =>
+        <ul className="join-qr-grid">{([["student", "Students (any class)"], ["student-A", "Class A students"], ["student-B", "Class B students"], ["student-C", "Class C students"], ["student-D", "Class D students"], ["faculty", "Faculty"], ["hod", "HOD"], ["principal", "Principal"], ["admin", "Administration"]] as const).map(([role, name]) =>
           <li key={role}><a href={`/join-qr/${role}.svg`} download={`NEXUS-join-${role}.svg`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={`/join-qr/${role}.svg`} alt={`QR code to join as ${name}`} width={132} height={132} /></a>
-            <strong>{name}</strong><code>/join/{role}</code></li>)}</ul>
+            <strong>{name}</strong><code>/join/{role.replace(/^student-(\w)$/, "student?class=$1")}</code></li>)}</ul>
       </section>
       {consent && <section className="panel stack" aria-labelledby="privacy-notice">
         <h2 id="privacy-notice">Privacy notice</h2>

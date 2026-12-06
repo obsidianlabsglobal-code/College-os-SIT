@@ -144,3 +144,15 @@ export async function decideStaffJoinAction(_state: ActionState, form: FormData)
     return { message: `${count} ${count === 1 ? "request" : "requests"} ${decision}.` };
   } catch (error) { return fail(error); }
 }
+
+/** A teacher records attendance for a class that is not on the timetable: add that one class, then open its roll sheet. */
+export async function recordHeldClassAction(_state: ActionState, form: FormData): Promise<ActionState> {
+  const current = await scope(form.get("institution"), form.get("role"));
+  const { recordHeldClass } = await import("../../lib/quick-attendance");
+  let created: { session: string; day: string };
+  try {
+    created = await recordHeldClass(current, { offering: form.get("offering"), date: form.get("date"), start: form.get("start"), end: form.get("end") });
+  } catch (error) { return fail(error, "Choose a class, the date and the start and end times."); }
+  revalidatePath("/", "layout");
+  redirect(`/timetable?${workspaceQuery(current)}&day=${created.day}&view=day&session=${created.session}#class-details`);
+}
