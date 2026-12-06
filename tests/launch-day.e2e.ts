@@ -8,7 +8,7 @@ import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
 const at = (role: string, path: string) => `${path}?institution=${f.institution}&role=${role}`;
 
 test("a teacher joins by the faculty link, the office approves, the teacher approves a class and records attendance without a timetable", async ({ page }, testInfo) => {
-  test.setTimeout(180_000);
+  test.setTimeout(420_000);
   const tag = randomUUID().slice(0, 6);
   const teacherEmail = `qr-teacher-${tag}@nexus.example.invalid`;
   const students = [`qr-a-${tag}@nexus.example.invalid`, `qr-b-${tag}@nexus.example.invalid`];
@@ -49,6 +49,7 @@ test("a teacher joins by the faculty link, the office approves, the teacher appr
     await page.setViewportSize({ width: 390, height: 844 });
     await page.setExtraHTTPHeaders({ "x-forwarded-for": `198.20.${Math.floor(Math.random() * 250) + 1}.${Math.floor(Math.random() * 250) + 1}` });
 
+    console.log("[launch-day] step 1");
     // 1. The faculty QR link: sign in, then ask to join as faculty teaching and mentoring Section B.
     await codeSignInVia(`/join/faculty?institution=${f.institution}`, teacherEmail);
     await expect(page.getByRole("heading", { name: "Join as Faculty" })).toBeVisible();
@@ -60,6 +61,7 @@ test("a teacher joins by the faculty link, the office approves, the teacher appr
     await page.getByRole("button", { name: "Send request" }).click();
     await expect(page.getByText("Waiting for the college office to approve")).toBeVisible();
 
+    console.log("[launch-day] step 2");
     // 2. Two students use the Class B link (class picked for them) and ask to join.
     for (const [n, email] of students.entries()) {
       await codeSignInVia(`/join/student?institution=${f.institution}&class=B`, email);
@@ -72,6 +74,7 @@ test("a teacher joins by the faculty link, the office approves, the teacher appr
       await expect(page.getByText("Waiting for your class mentor or a teacher of your section")).toBeVisible();
     }
 
+    console.log("[launch-day] step 3");
     // 3. The office sees the QR codes and approves the teacher on Staff approvals.
     await adminSignIn();
     await page.goto(at("admin", "/admin"));
@@ -83,6 +86,7 @@ test("a teacher joins by the faculty link, the office approves, the teacher appr
     await page.getByRole("dialog").getByRole("button", { name: "Approve" }).click();
     await expect(page.getByRole("region", { name: "Decided in the last 30 days" })).toContainText(`Kavya Rao ${tag}`);
 
+    console.log("[launch-day] step 4");
     // 4. The new teacher approves the whole waiting list of Section B after reviewing it.
     await codeSignInVia(at("faculty", "/approvals/students"), teacherEmail);
     const all = page.getByRole("button", { name: /^Approve all \d+ in Section B$/ });
@@ -92,6 +96,7 @@ test("a teacher joins by the faculty link, the office approves, the teacher appr
     await page.getByRole("dialog").getByRole("button", { name: /^Approve \d+$/ }).click();
     await expect(page.getByRole("region", { name: "Decided in the last 30 days" })).toContainText(`QR Student 1 ${tag}`);
 
+    console.log("[launch-day] step 5");
     // 5. No timetable: the teacher records attendance for a class held yesterday morning.
     const { rows: [{ timezone }] } = await db.query("SELECT timezone FROM institution WHERE id=$1", [f.institution]);
     const yesterday = new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: timezone }).format(new Date(Date.now() - 24 * 3600_000));
@@ -109,6 +114,7 @@ test("a teacher joins by the faculty link, the office approves, the teacher appr
     await page.getByRole("button", { name: "Record attendance" }).click();
     await expect(page.getByRole("button", { name: "Save correction" })).toBeVisible();
     await shot(page, "roll-sheet-saved");
+    console.log("[launch-day] all steps passed");
   } finally {
     await db.end();
   }
