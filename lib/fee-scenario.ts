@@ -6,10 +6,10 @@ import type { Scope } from "./scope";
 
 // LE-018: a fourth decision scenario — change one fee's amount or due date, or waive its late fee, and compare the money due, the
 // collection expected by a date and the late fees with the fee as it stands. Read-only and principal-only, like the other scenarios.
-// It reads NEXUS's own fee records (AD-013, db/230) and the payments matched to them. Those records are fictional and are not
+// It reads NEXUS's own fee records (AD-013, db/230) and the payments matched to them. Those records are not
 // reconciled with the college's own accounts, so the figures are only as real as the records. Only totals and counts come back:
 // no student is named.
-export const feeScenarioSource = "Figures come from the fee records and matched payments held in NEXUS. They are fictional and are not yet reconciled with the college's own accounts, so treat them as an example of the comparison, not as the college's money.";
+export const feeScenarioSource = "Figures come from the fee records and matched payments held in NEXUS. They are only as complete as those records and are not reconciled with the college's own accounts.";
 export const feeAssumptions = [
   "Only approved fees of current students count. Fees still waiting for the principal are left out.",
   "A new amount replaces every student's amount for this fee, and a new due date replaces every student's due date. Payments already matched stay counted; nobody is refunded.",

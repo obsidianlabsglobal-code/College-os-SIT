@@ -10,7 +10,7 @@ export async function CommandCentre({scope}:{scope:Scope}){
   return <section className="panel stack" aria-label="Transport command centre">
     <h2>Service health</h2>
     <p className="meta">Active trips now and today’s scheduled, completed and cancelled trips in IST. No student or driver records in this summary.</p>
-    <div className={styles.compare}>{data.counts.map(c=><div className="stack" key={c.mode}>
+    <div className={styles.compare}>{data.counts.filter(c=>c.mode==="live"||process.env.NEXUS_TRANSPORT_SIMULATION_ENABLED==="true").map(c=><div className="stack" key={c.mode}>
       <h3>{c.mode==="live"?"Live service":"Fictional rehearsal"}</h3>
       {c.mode==="live"&&!data.liveEnabled?<p>Live tracking is not enabled.</p>:<>
         <p><strong>{c.active} active</strong> · {c.scheduled} scheduled · {c.completed} completed · {c.cancelled} cancelled</p>

@@ -81,6 +81,16 @@ async function main() {
       .finally(() => owner.end());
     console.log(`[db-setup] class rename ${rename[1].trim()} -> ${rename[2].trim()}: ${rowCount ? "done" : "nothing to rename"}`);
   }
+  // Same for the pilot course (NEXUS_PILOT_COURSE_RENAME="EEE Pilot Course:EEE class (all subjects)"), so no placeholder name shows.
+  const course = /^([^:]{1,80}):([^:]{1,80})$/.exec((process.env.NEXUS_PILOT_COURSE_RENAME ?? "").trim());
+  if (course) {
+    const owner = new Client({ connectionString: url.href });
+    await owner.connect();
+    const { rowCount } = await owner.query(`UPDATE course SET name=$2 WHERE name=$1
+      AND NOT EXISTS (SELECT 1 FROM course c2 WHERE c2.institution_id=course.institution_id AND c2.department_id=course.department_id AND c2.name=$2)`,
+    [course[1].trim(), course[2].trim()]).finally(() => owner.end());
+    console.log(`[db-setup] course rename ${course[1].trim()} -> ${course[2].trim()}: ${rowCount ? "done" : "nothing to rename"}`);
+  }
   if (process.env.NEXUS_PILOT_SETUP === "1") {
     run(["scripts/pilot-setup.ts"]);
     console.log("[db-setup] pilot class setup checked");

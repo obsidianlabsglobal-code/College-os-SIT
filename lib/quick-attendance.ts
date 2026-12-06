@@ -5,7 +5,7 @@ import type { Scope } from "./scope";
 
 // "Record attendance for a class you just held": a teacher whose class is not on the timetable yet adds that one class
 // (today or in the last 7 days, already ended, up to 4 hours) and goes straight to its roll sheet. The class is stored as a
-// published one-off class of their own course and section, in that section's classroom (created on first use), so the
+// published one-off class of their own course and section, in a "room not recorded" entry for that section (created on first use), so the
 // usual attendance rules, overlap checks, corrections and reports apply unchanged.
 const input = z.object({
   offering: z.uuid(),
@@ -34,14 +34,14 @@ export function recordHeldClass(scope: Scope, raw: unknown) {
     if (slot.problem === "long") throw new WorkflowError("A class can be at most 4 hours.");
     if (slot.problem === "future") throw new WorkflowError("Attendance is recorded after the class ends. Choose an end time that has passed.");
     if (slot.problem === "old") throw new WorkflowError("Choose a class from today or the last 7 days.");
-    const room = `${own.section} classroom`;
-    await client.query(`INSERT INTO campus_resource (institution_id,name,kind,location) VALUES ($1,$2,'room','Class attendance')
+    const room = `${own.section} (room not recorded)`;
+    await client.query(`INSERT INTO campus_resource (institution_id,name,kind,location) VALUES ($1,$2,'room','Not recorded')
       ON CONFLICT (institution_id,name,location) DO NOTHING`, [scope.institution, room]);
     try {
       const { rows: [created] } = await client.query<{ id: string }>(`INSERT INTO class_session
           (institution_id,series_id,offering_id,section_id,faculty_id,room_id,slot,state,created_by,published_at)
         SELECT $1,gen_random_uuid(),$2,$3,$4,r.id,$5::tstzrange,'published',$4,clock_timestamp()
-        FROM campus_resource r WHERE r.institution_id=$1 AND r.name=$6 AND r.location='Class attendance' RETURNING id`,
+        FROM campus_resource r WHERE r.institution_id=$1 AND r.name=$6 AND r.location='Not recorded' RETURNING id`,
       [scope.institution, v.offering, own.section_id, scope.account, slot.slot, room]);
       await audit(client, scope, created.id, "class.recorded_after", 0);
       return { session: created.id, day: v.date };

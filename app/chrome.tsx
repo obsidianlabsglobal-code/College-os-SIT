@@ -19,8 +19,6 @@ import { preferences } from "../lib/preferences";
 import { collegeBranding } from "../lib/institution-profile";
 import { consentNeeded } from "../lib/consent";
 import { redirect } from "next/navigation";
-import { existsSync } from "node:fs";
-import { join } from "node:path";
 
 export const roleLabels = {
   student: "Student",
@@ -120,7 +118,8 @@ const groupOf: Record<Destination, Group> = {
 };
 
 // The transport module (codex/transport) owns app/transport; show its link once that page exists, so no build links to a 404.
-export const transportBuilt = existsSync(join(process.cwd(), "app", "transport", "page.tsx"));
+// The transport module is built (app/transport). A file check at runtime is unreliable on Vercel, where source files are not shipped.
+export const transportBuilt = true;
 const dock: Destination[] = ["/", "/timetable", "/aura", "/clubverse", "/notices", "/requests", "/opportunities"];
 
 export async function Chrome({ user, current, section = "/", children, skipConsent = false }: {

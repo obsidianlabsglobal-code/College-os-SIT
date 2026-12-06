@@ -1,3 +1,4 @@
+import { localOrFictional } from "../../../lib/channel-transport";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Chrome } from "../../chrome";
@@ -16,6 +17,8 @@ export default async function Evaluation({ searchParams }: { searchParams: Promi
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
   if (current.role !== "admin" && current.role !== "principal") notFound();
+  // Fixed sample cases, not this college's records: not offered on a real deployment.
+  if (!localOrFictional(process.env)) notFound();
   const data = await evaluationResults(current, params.run);
   if (!data) notFound();
   const query = workspaceQuery(current);

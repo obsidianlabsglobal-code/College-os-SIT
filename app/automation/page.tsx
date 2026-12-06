@@ -42,7 +42,7 @@ export default async function AutomationCentre({ searchParams }: { searchParams:
 
     <section className="panel stack" aria-labelledby="effort-title">
       <h2 id="effort-title">Manual effort</h2>
-      <p className="meta">Reduction = (baseline − remaining human minutes per case) ÷ baseline. Remaining time includes review, corrections, exceptions and recovery. Synthetic rehearsals are engineering estimates, not pilot results.</p>
+      <p className="meta">Reduction = (baseline − remaining human minutes per case) ÷ baseline. Remaining time includes review, corrections, exceptions and recovery.{overview.effort.some(r => r.quality === "synthetic") ? " Synthetic rehearsals are engineering estimates, not pilot results." : ""}</p>
       {overview.effort.length ? <div className="table-scroll" role="region" aria-label="Effort evidence" tabIndex={0}><table>
         <thead><tr><th scope="col">Workflow</th><th scope="col">Evidence</th><th scope="col">Baseline min/case</th><th scope="col">Remaining min/case</th><th scope="col">Reduction</th></tr></thead>
         <tbody>{overview.effort.map(row => <tr key={row.workflow + row.quality}>

@@ -15,7 +15,7 @@ export default async function Finance({ searchParams }: { searchParams: Promise<
     <PageHeader title={student ? "Your fees" : "Fees and invoices"} parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }}
       context={student ? "Your approved fees and the payments matched to them. Pay through the college's fee system; NEXUS only shows the matched record."
         : current.role === "principal" ? "Decide fees and invoices the finance office recorded. Every decision keeps your reason."
-        : "Fee records, fee-system imports and vendor invoices. Records are fictional and NEXUS moves no money."} />
+        : "Fee records, fee-system imports and vendor invoices. NEXUS records them; it moves no money."} />
     {student && <StudentFees actor={current} />}
     {current.role === "principal" && <PrincipalFees actor={current} />}
     {current.role === "admin" && <OfficeFees actor={current} />}

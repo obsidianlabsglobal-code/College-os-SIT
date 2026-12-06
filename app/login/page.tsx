@@ -22,7 +22,7 @@ export default function LoginPage() {
         <div><Link className="button" href="/login/code">Sign in with an email code</Link></div>
       </section>
       <section className="panel">
-        <p className="meta"><strong>Office and test accounts</strong> use a password.</p>
+        <p className="meta"><strong>Office accounts</strong> use a password.</p>
         <ActionForm action={signIn} label="Sign in">
           <label>Email<input type="email" name="email" autoComplete="username" required /></label>
           <label>Password<input type="password" name="password" autoComplete="current-password" required /></label>

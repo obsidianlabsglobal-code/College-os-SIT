@@ -103,7 +103,7 @@ export default async function Spend({ searchParams }: { searchParams: Promise<Re
         <label>First day covered<input name="from" type="date" required /></label>
         <label>Last day covered<input name="to" type="date" required /></label>
         <label>Usage lines<textarea name="csv" required rows={6} maxLength={400000} /></label>
-        <p className="meta">Paste the provider&apos;s usage export. The first line must be <code>{statementHeader}</code>, then one line per call. Use a fictional statement until a provider is approved.</p>
+        <p className="meta">Paste the provider&apos;s usage export. The first line must be <code>{statementHeader}</code>, then one line per call.</p>
       </ActionForm>}
     </section>
   </Chrome>;

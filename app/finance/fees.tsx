@@ -5,7 +5,7 @@ import { feeImports, feeRecords, feeRupees, feeStateLabels, feeTemplate, myFeePa
 import type { Scope } from "../../lib/scope";
 
 // AD-013: fee records, the principal's decision, the office's fee-system import and its exceptions, and each student's own status.
-const sampleFile = `${feeTemplate}\nFEE-TXN-0001,4SI24EC001,TUITION-2026,50000,2026-11-02`;
+const sampleFile = feeTemplate;
 
 function FeeTable({ rows, label, showStudent }: { rows: FeeRecord[]; label: string; showStudent: boolean }) {
   return <>
@@ -95,7 +95,7 @@ export async function OfficeFees({ actor }: { actor: Scope }) {
       </ActionForm>
     </details>
     <details><summary>Import a fee-system file</summary>
-      <p className="meta">Use a fictional comma-separated file whose first line is exactly <code>{feeTemplate}</code>. Amounts are in rupees and dates are year-month-day. Up to 200 lines; one bad line rejects the whole file.</p>
+      <p className="meta">Use a comma-separated file from the college fee system whose first line is exactly <code>{feeTemplate}</code>. Amounts are in rupees and dates are year-month-day. Up to 200 lines; one bad line rejects the whole file.</p>
       <ActionForm action={financeAction} context={actor} operation="fee-import" label="Import transactions">
         <label>Transaction file<input name="file" type="file" accept=".csv,text/csv,text/plain" /></label>
         <label>Or paste the file<textarea name="contents" rows={4} maxLength={40000} placeholder={sampleFile} /></label>
