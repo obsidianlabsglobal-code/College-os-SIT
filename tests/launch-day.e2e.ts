@@ -52,8 +52,8 @@ test("a teacher joins by the faculty link, the office approves, the teacher appr
     await expect(page.getByRole("heading", { name: "Join as Faculty" })).toBeVisible();
     await page.getByLabel("Full name").fill(`Kavya Rao ${tag}`);
     await page.getByLabel("Designation (optional)").fill("Assistant Professor");
-    await page.getByRole("group", { name: "Classes you teach" }).getByLabel(/^Section B ·/).check();
-    await page.getByLabel("Class you mentor (optional)").selectOption({ label: "Section B · Electronics and Communication Engineering · Term 1" });
+    await page.getByRole("checkbox", { name: /Section B · Electronics/ }).first().check();
+    await page.locator('select[name="mentor"]').selectOption({ label: "Section B · Electronics and Communication Engineering · Term 1" });
     await shot(page, "faculty-join");
     await page.getByRole("button", { name: "Send request" }).click();
     await expect(page.getByText("Waiting for the college office to approve")).toBeVisible();
@@ -75,7 +75,7 @@ test("a teacher joins by the faculty link, the office approves, the teacher appr
     await page.goto(at("admin", "/admin"));
     await expect(page.getByRole("img", { name: "QR code to join as Faculty" })).toBeVisible();
     await page.goto(at("admin", "/approvals/staff"));
-    await page.getByLabel(new RegExp(`Kavya Rao ${tag}`)).check();
+    await page.getByRole("checkbox", { name: new RegExp(`Kavya Rao ${tag}`) }).first().check();
     await shot(page, "staff-approvals");
     await page.getByRole("button", { name: "Approve selected" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Approve" }).click();
