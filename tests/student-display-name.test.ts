@@ -156,7 +156,9 @@ test("staff rosters show the approved college-record name in that college only; 
   }
   assert.equal(await sessionDetail(outside, ids.session), null);
   assert.deepEqual((await sessionDetail(student, ids.session))?.learners ?? [], []);
-  for (const who of [admin, student, outside]) assert.deepEqual(await sectionRequests(who), []);
+  for (const who of [student, outside]) assert.deepEqual(await sectionRequests(who), []);
+  // The office decides any student's request as a backup to the class teacher, so it sees them with the record name too.
+  assert.equal((await sectionRequests(admin)).find(r => r.id === mine.id)?.name, corrected);
   assert.deepEqual(await mentorships(admin), []);
   assert.equal(await mentorOptions(riya), null);
   assert.deepEqual(await sectionBatches(riya), []);
