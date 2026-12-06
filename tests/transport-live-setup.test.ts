@@ -143,6 +143,7 @@ test("the office adds transport staff and drivers, creates a week of live trips,
   await assert.rejects(()=>changeTransportTrip(rider,{operation:"driver-phone",driver,phone:"9000022222"}));
   await assert.rejects(async()=>changeTransportTrip(office,{operation:"driver-phone",driver,phone:"call me"}));
   await changeTransportTrip(office,{operation:"driver-phone",driver,phone:"9000022222"});
+  assert.equal((await owner.query("SELECT 1 FROM audit_event WHERE institution_id=$1 AND action='transport.driver_phone_number_set' AND subject_id=$2",[f.institution,driver])).rowCount,1);
   const riding=await studentActiveTrip(rider);
   assert.equal(riding?.id,trip);
   assert.equal(riding?.driver_phone,"9000022222");

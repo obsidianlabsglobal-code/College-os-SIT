@@ -27,7 +27,7 @@ export function changeTransportTrip(s:Scope,raw:unknown) {
         if(!(await c.query(`${transportMemberSql("$2","'driver'")} FOR SHARE`,[tenant,i.driver])).rowCount) throw unavailable();
         await c.query(`INSERT INTO person_detail(institution_id,account_id,phone) VALUES($1,$2,$3)
           ON CONFLICT(institution_id,account_id) DO UPDATE SET phone=EXCLUDED.phone,updated_at=clock_timestamp()`,[tenant,i.driver,i.phone]);
-        await audit(c,s,i.driver,"transport.driver_phone_number_set");
+        await audit(c,s,tenant,"transport.driver_phone_number_set",undefined,i.driver);
         return i.driver;
       }
       if(i.operation==="create-week-trips"){
