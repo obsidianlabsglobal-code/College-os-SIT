@@ -252,7 +252,8 @@ test("the sign-in form observes PostgreSQL-backed throttling", async ({ page, pl
   const extraHTTPHeaders = testClientHeaders();
   const api = await playwright.request.newContext({ baseURL, extraHTTPHeaders });
   try {
-    for (let attempt = 0; attempt < 20; attempt++) {
+    // 60 password tries a minute per address (lib/auth.ts): a class on one Wi-Fi shares an address.
+    for (let attempt = 0; attempt < 60; attempt++) {
       const response = await api.post("/api/auth/sign-in/email", {
         data: { email: demoEmail("student"), password: "wrong-for-test" },
       });
