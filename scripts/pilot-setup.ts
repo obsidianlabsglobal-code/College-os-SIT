@@ -44,6 +44,19 @@ async function main() {
   if (!await one("SELECT id FROM offering WHERE institution_id=$1 AND course_id=$2 AND section_id=$3 AND term_id=$4", [scope.institution, courseId, sectionId, termId]))
     await changeCatalog(scope, { operation: "offering", course: courseId, section: sectionId, term: termId });
   console.log(`[pilot-setup] ready: scheme ${scheme}, term ${term}, course ${course} (${dept.name}), section ${section}, offering`);
+  // More classes students can join (NEXUS_PILOT_EXTRA_SECTIONS, "EEE 5A; EEE 7A"): each gets the pilot course for the term,
+  // so it appears in the join list. Their students are approved by the class's teachers (who join by the faculty link),
+  // the department's HOD or the office. Existing sections are left as they are.
+  for (const extra of (process.env.NEXUS_PILOT_EXTRA_SECTIONS ?? "").split(";").map(v => v.trim()).filter(Boolean)) {
+    if (!/^[A-Za-z0-9 ._-]{1,40}$/.test(extra)) throw new Error("[pilot-setup] NEXUS_PILOT_EXTRA_SECTIONS: use names like EEE 5A, separated by ;");
+    if (!await one("SELECT id FROM section WHERE institution_id=$1 AND name=$2", [scope.institution, extra]))
+      await changeCatalog(scope, { operation: "section", name: extra });
+    const extraId = (await one("SELECT id FROM section WHERE institution_id=$1 AND name=$2", [scope.institution, extra]))!.id;
+    if (!await one("SELECT id FROM offering WHERE institution_id=$1 AND course_id=$2 AND section_id=$3 AND term_id=$4", [scope.institution, courseId, extraId, termId])) {
+      await changeCatalog(scope, { operation: "offering", course: courseId, section: extraId, term: termId });
+      console.log(`[pilot-setup] class ${extra} added (${course}, ${term})`);
+    }
+  }
   // Teachers of the pilot class: the office account (also the section's mentor) and NEXUS_PILOT_TEACHERS, written as
   // "Name <email>; Name <email>". Anyone already a current teacher here is left as they are.
   const quote = (v: string) => `"${v.replace(/"/g, '""')}"`;

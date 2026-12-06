@@ -4,8 +4,9 @@ import { Brand } from "../../experience/brand";
 import { AuthArt } from "../../experience/auth-art";
 import { ActionForm } from "../../forms";
 import { requestSignInCode, signInWithCode } from "../../actions/session";
+import { GoogleSignIn } from "../../experience/google-sign-in";
 
-export default async function CodeSignIn({ searchParams }: { searchParams: Promise<{ email?: string; next?: string; code?: string }> }) {
+export default async function CodeSignIn({ searchParams }: { searchParams: Promise<{ email?: string; next?: string; code?: string; google?: string }> }) {
   const params = await searchParams;
   const email = params.email?.slice(0, 254);
   // From the email's sign-in link: the code is filled in and one tap on Sign in uses it.
@@ -18,6 +19,8 @@ export default async function CodeSignIn({ searchParams }: { searchParams: Promi
     <main className="login" id="main">
       <InstallBanner installableOnly />
       <div className="hero"><h1>Sign in with an email code</h1><p className="meta">No password needed. We email you a 6-digit code that works once for 10 minutes.</p></div>
+      {params.google === "failed" && <p className="panel" role="alert">Google sign-in did not finish. Try again, or get a code by email below.</p>}
+      {!email && <GoogleSignIn next={next} />}
       {!email ? <section className="panel">
         <ActionForm action={requestSignInCode} label="Email me a code">
           <input type="hidden" name="next" value={next} />
@@ -32,7 +35,7 @@ export default async function CodeSignIn({ searchParams }: { searchParams: Promi
         </ActionForm>
         <p className="meta"><Link href={`/login/code${next ? `?next=${encodeURIComponent(next)}` : ""}`}>Use a different email or send a new code</Link></p>
       </section>}
-      <p className="meta"><Link href="/login">Sign in with a password instead</Link> · New student? <Link href="/join/student">Ask to join your section</Link></p>
+      <p className="meta"><Link href="/login">Sign in with a password instead</Link> · New here? <Link href="/join/student">Students join here</Link> · <Link href="/join/faculty">Faculty join here</Link></p>
     </main>
     </div>
   </div>;

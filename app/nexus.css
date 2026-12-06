@@ -509,3 +509,9 @@ hr { border: 0; border-top: 1px solid var(--border); }
 .nx-route ol.items li { position: relative; padding: .5rem 0; border: 0; }
 .nx-route ol.items li::before { content: ""; position: absolute; left: -1.6rem; top: .8rem; width: .75rem; height: .85rem; background: var(--ink); clip-path: var(--nx-hex-shape); }
 .nx-route ol.items li:first-child::before, .nx-route ol.items li:last-child::before { background: var(--volt-strong); box-shadow: none; }
+
+/* Join QR codes on the office page: a wrapping grid of white tiles (codes stay dark on light to scan in dark mode). */
+.join-qr-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.join-qr-grid li { display: grid; justify-items: center; gap: 6px; padding: 12px; border: 1px solid var(--line, #d9d9d4); border-radius: 12px; background: #fff; color: #0c0c0e; text-align: center; }
+.join-qr-grid img { width: 132px; height: 132px; display: block; }
+.join-qr-grid code { font-size: 12px; word-break: break-all; }

@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { onboardingEntryKind, onboardingPreviewEnabled } from "../../../lib/onboarding-preview";
 import { Brand } from "../../experience/brand";
+import { staffJoinRole } from "../../../lib/staff-join";
+import { StaffJoin } from "../staff-join";
 
 const details = {
   student: { title: "Join NEXUS as a student", description: "Your college must verify that you are eligible and approve your access before you can open a student workspace." },
@@ -9,7 +11,10 @@ const details = {
   staff: { title: "Join NEXUS as staff", description: "An authorized college administrator must verify your duties and grant the correct access. This page cannot grant staff or leadership access." },
 };
 
-export default async function JoinPreview({ params }: { params: Promise<{ kind: string }> }) {
+export default async function JoinPreview({ params, searchParams }: { params: Promise<{ kind: string }>; searchParams: Promise<{ institution?: string }> }) {
+  // Real staff join links (one QR code per role): faculty, hod, principal, admin.
+  const staff = staffJoinRole((await params).kind);
+  if (staff) return <StaffJoin role={staff} institution={(await searchParams).institution} />;
   if (!onboardingPreviewEnabled()) notFound();
   const kind = onboardingEntryKind((await params).kind);
   if (!kind) notFound();

@@ -32,7 +32,7 @@ export const roleLabels = {
   driver: "Driver",
 } satisfies Record<Scope["role"], string>;
 
-type Destination = "/guardians" | "/aura/agents" | "/learning" | "/search" | "/approvals/students" | "/transport" | "/outcomes" | "/facilities" | "/careers" | "/sports" | "/settings" | "/support" | "/meetings" | "/decisions" | "/certificates" | "/groups" | "/profile" | "/work" | "/growth" | "/policies" | "/questions" | "/exams" | "/improvement" | "/accreditation" | "/partnerships" | "/cases" | "/mentoring" | "/calendar" | "/catalog" | "/history" | "/audit" | "/automation" | "/fees" | "/letters" | "/opportunities" | "/" | "/grading" | "/notices" | "/requests" | "/admin" | "/clubverse" | "/aura" | "/timetable" | "/scholarships" | "/procurement" | "/finance" | "/indicators" | "/sustainability" | "/budgets" | "/volunteering" | "/help";
+type Destination = "/guardians" | "/aura/agents" | "/learning" | "/search" | "/approvals/students" | "/approvals/staff" | "/transport" | "/outcomes" | "/facilities" | "/careers" | "/sports" | "/settings" | "/support" | "/meetings" | "/decisions" | "/certificates" | "/groups" | "/profile" | "/work" | "/growth" | "/policies" | "/questions" | "/exams" | "/improvement" | "/accreditation" | "/partnerships" | "/cases" | "/mentoring" | "/calendar" | "/catalog" | "/history" | "/audit" | "/automation" | "/fees" | "/letters" | "/opportunities" | "/" | "/grading" | "/notices" | "/requests" | "/admin" | "/clubverse" | "/aura" | "/timetable" | "/scholarships" | "/procurement" | "/finance" | "/indicators" | "/sustainability" | "/budgets" | "/volunteering" | "/help";
 const labels: Record<Destination, string> = {
   "/guardians": "Guardian access",
   "/fees": "Fees & dues", "/finance": "Finance",
@@ -65,6 +65,7 @@ const labels: Record<Destination, string> = {
   "/outcomes": "Outcomes",
   "/transport": "Transport",
   "/approvals/students": "Student approvals",
+  "/approvals/staff": "Staff approvals",
   "/search": "Search",
   "/learning": "My learning",
   "/support": "Support services",
@@ -93,7 +94,7 @@ const icons: Record<Destination, ComponentProps<typeof Icon>["name"]> = {
   "/outcomes": "target", "/clubverse": "hash", "/sports": "trophy", "/volunteering": "heart", "/careers": "briefcase",
   "/opportunities": "compass", "/facilities": "building", "/scholarships": "grad", "/requests": "send", "/cases": "folder",
   "/support": "buoy", "/letters": "mail", "/fees": "wallet", "/finance": "rupee", "/guardians": "shield",
-  "/approvals/students": "usercheck", "/admin": "sliders", "/automation": "bolt", "/audit": "scroll", "/indicators": "chart",
+  "/approvals/students": "usercheck", "/approvals/staff": "usercheck", "/admin": "sliders", "/automation": "bolt", "/audit": "scroll", "/indicators": "chart",
   "/sustainability": "leaf", "/budgets": "pie", "/procurement": "cart", "/accreditation": "badge", "/improvement": "trend",
   "/partnerships": "link", "/growth": "flask", "/decisions": "branch", "/meetings": "video", "/policies": "scale",
   "/profile": "user", "/settings": "gear", "/search": "search", "/help": "help",
@@ -103,7 +104,7 @@ const icons: Record<Destination, ComponentProps<typeof Icon>["name"]> = {
 type Group = "Daily" | "Learning" | "Campus life" | "Services" | "Office and insight" | "You";
 const groupOf: Record<Destination, Group> = {
   "/": "Daily", "/timetable": "Daily", "/transport": "Daily", "/notices": "Daily", "/aura": "Daily", "/work": "Daily",
-  "/grading": "Daily", "/calendar": "Daily", "/approvals/students": "Daily",
+  "/grading": "Daily", "/calendar": "Daily", "/approvals/students": "Daily", "/approvals/staff": "Daily",
   "/learning": "Learning", "/history": "Learning", "/catalog": "Learning", "/exams": "Learning", "/questions": "Learning",
   "/groups": "Learning", "/mentoring": "Learning", "/certificates": "Learning", "/outcomes": "Learning",
   "/clubverse": "Campus life", "/sports": "Campus life", "/volunteering": "Campus life", "/careers": "Campus life",
@@ -154,6 +155,8 @@ export async function Chrome({ user, current, section = "/", children, skipConse
   if (current && ["hod", "admin", "principal"].includes(current.role)) destinations.push("/accreditation");
   if (current && current.role !== "student") destinations.push("/partnerships");
   if (current?.role === "faculty") destinations.push("/questions", "/approvals/students");
+  if (current?.role === "hod" || current?.role === "admin") destinations.push("/approvals/students");
+  if (current?.role === "admin") destinations.push("/approvals/staff");
   if (current && ["faculty", "hod", "principal", "admin"].includes(current.role)) destinations.push("/growth");
   if (current) destinations.push("/policies");
   if (current?.role === "student" || current?.role === "faculty") destinations.push("/aura");

@@ -124,11 +124,11 @@ test("email sign-in codes work once, expire in 10 minutes and are limited per em
   // The reply is the same either way, so nobody learns whether an email exists; the sixth code is simply not sent.
   assert.deepEqual(statuses, [200, 200, 200, 200, 200, 200]);
   assert.equal(await mailCount(limited), 5, "five codes per email per hour");
-  // The auth library also limits each address: 10 code requests per 10 minutes.
+  // A whole class can share one address (college Wi-Fi), so 40 students asking for codes from one address all get one.
   newAddress();
   const burst: number[] = [];
-  for (let n = 0; n < 11; n++) burst.push((await post("/email-otp/send-verification-otp", { email: mail(`burst${n}`), type: "sign-in" })).status);
-  assert.deepEqual([burst.slice(0, 10).every(s => s === 200), burst[10]], [true, 429]);
+  for (let n = 0; n < 40; n++) burst.push((await post("/email-otp/send-verification-otp", { email: mail(`burst${n}`), type: "sign-in" })).status);
+  assert.ok(burst.every(s => s === 200), "a class on one network is not refused");
 });
 
 test("students ask to join a switched-on section; only that section's teachers decide; approval grants access the office can revoke", async () => {
@@ -158,7 +158,10 @@ test("students ask to join a switched-on section; only that section's teachers d
   const faculty = as.get("faculty")!;  // teaches Section A only
   assert.ok(!(await sectionRequests(faculty)).some(r => r.id === first));
   await rejects(() => decideJoinRequests(faculty, { requests: [first], decision: "approved" }), /sections you teach or mentor/);
-  await rejects(() => decideJoinRequests(as.get("admin")!, { requests: [first], decision: "approved" }));
+  // The office and the HOD of a department with a class in the section see the request too (they can approve as a backup).
+  assert.ok((await sectionRequests(as.get("admin")!)).some(r => r.id === first), "the office sees every request");
+  assert.ok((await sectionRequests(as.get("hod")!)).some(r => r.id === first), "the HOD of the section's department sees it");
+  await rejects(() => decideJoinRequests(as.get("student")!, { requests: [first], decision: "approved" }));
   assert.ok((await sectionRequests(teacher)).some(r => r.id === first && r.usn === `4SI${tag}01`.toUpperCase()));
   await rejects(() => decideJoinRequests(teacher, { requests: [third], decision: "rejected" }), /reason/);
   await decideJoinRequests(teacher, { requests: [third], decision: "rejected", reason: "Not on the Section B list; ask the office." });

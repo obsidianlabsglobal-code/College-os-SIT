@@ -6,6 +6,7 @@ import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
 import { applyStudentImport, applyTeacherImport, previewStudentImport, previewTeacherImport } from "../../lib/roster-import";
 import { decideJoinRequests, requestToJoin } from "../../lib/student-admission";
+import { decideStaffRequests, requestStaffJoin, staffJoinRole } from "../../lib/staff-join";
 import { acceptNotice, setConsentRequired } from "../../lib/consent";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import type { ActionState } from "./workflow";
@@ -115,4 +116,31 @@ export async function nameCorrectionAction(_state: ActionState, form: FormData):
   } catch (error) { return fail(error, "Check the name (2 to 120 letters) and give a reason."); }
   revalidatePath("/", "layout");
   return { message: operation === "name-request" ? "Correction requested. Another office member or the principal decides it." : "Decision recorded." };
+}
+
+/** Staff join link: the signed-in person asks for a staff role at the college; the office decides. */
+export async function requestStaffJoinAction(_state: ActionState, form: FormData): Promise<ActionState> {
+  const user = await account();
+  const value = (name: string) => { const v = form.get(name); return typeof v === "string" && v.trim() ? v : undefined; };
+  const role = staffJoinRole(form.get("role"));
+  if (!role) return { error: "This join link is not valid." };
+  try {
+    await requestStaffJoin({ id: user.id, email: user.email, emailVerified: !!(user as { emailVerified?: boolean }).emailVerified },
+      { institution: value("institution"), role, name: value("name"), designation: value("designation"), department: value("department"),
+        sections: form.getAll("sections").map(String).filter(Boolean), mentor: value("mentor"), phone: value("phone") });
+  } catch (error) { return fail(error, "Check your name, department, classes and phone."); }
+  revalidatePath(`/join/${role}`);
+  return { message: "Request sent. The college office will check it, then you can open NEXUS." };
+}
+
+export async function decideStaffJoinAction(_state: ActionState, form: FormData): Promise<ActionState> {
+  const current = await scope(form.get("institution"), form.get("role"));
+  const requests = form.getAll("request").map(String);
+  const decision = form.get("decision") === "rejected" ? "rejected" : "approved";
+  if (!requests.length) return { error: "Select at least one request." };
+  try {
+    const count = await decideStaffRequests(current, { requests, decision, reason: String(form.get("reason") ?? "").trim() || undefined });
+    revalidatePath("/", "layout");
+    return { message: `${count} ${count === 1 ? "request" : "requests"} ${decision}.` };
+  } catch (error) { return fail(error); }
 }

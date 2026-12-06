@@ -20,11 +20,25 @@ export async function signInCodesThisHour(email: string) {
   return count;
 }
 
+/**
+ * "Continue with Google": on only when the deployment has a Google OAuth client (GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET).
+ * Google confirms the email address, so a Google sign-in reaches the same NEXUS account as an email code for that address,
+ * and no email has to be sent. Joining a college still needs a teacher's or the office's approval.
+ */
+export function googleSignInEnabled(env: NodeJS.ProcessEnv = process.env) {
+  return !!env.GOOGLE_CLIENT_ID?.trim() && !!env.GOOGLE_CLIENT_SECRET?.trim();
+}
+
 export const auth = betterAuth({
   database: db,
-  // Shared phones: a session lasts 3 days and is renewed at most daily while in use. Settings offers "sign out everywhere".
-  session: { expiresIn: 3 * 24 * 3600, updateAge: 24 * 3600 },
+  // A session lasts 30 days and is renewed at most daily while in use, so a student signs in once, not every few days
+  // (each sign-in by code costs an email). Shared phones: Settings offers "sign out everywhere".
+  session: { expiresIn: 30 * 24 * 3600, updateAge: 24 * 3600 },
   emailAndPassword: { enabled: true, disableSignUp: true },
+  ...(googleSignInEnabled() ? {
+    socialProviders: { google: { clientId: process.env.GOOGLE_CLIENT_ID!.trim(), clientSecret: process.env.GOOGLE_CLIENT_SECRET!.trim(), prompt: "select_account" as const } },
+    account: { accountLinking: { enabled: true, trustedProviders: ["google"] } },
+  } : {}),
   // Local/demo only (empty in production and the fictional pilot): localhost and 127.0.0.1 both sign in.
   trustedOrigins: loopbackTrustedOrigins(process.env),
   advanced: {
@@ -39,7 +53,11 @@ export const auth = betterAuth({
   rateLimit: {
     enabled: true,
     storage: "database",
-    customRules: { "/sign-in/email": { window: 60, max: 20 }, "/email-otp/send-verification-otp": { window: 600, max: 10 }, "/sign-in/email-otp": { window: 60, max: 10 } },
+    // Limits are per IP address. A whole class on the college Wi-Fi, or many students on one mobile network, can share one
+    // address, so these allow a class at once. Codes stay safe by their own limits: 5 codes per email an hour, a code
+    // works once, expires in 10 minutes and allows three tries.
+    customRules: { "/sign-in/email": { window: 60, max: 60 }, "/email-otp/send-verification-otp": { window: 600, max: 300 },
+      "/sign-in/email-otp": { window: 60, max: 200 }, "/sign-in/social": { window: 60, max: 200 }, "/callback/*": { window: 60, max: 200 } },
   },
   plugins: [emailOTP({
     // AD-002: a 6-digit code that works once, expires in 10 minutes and allows three attempts; stored hashed.

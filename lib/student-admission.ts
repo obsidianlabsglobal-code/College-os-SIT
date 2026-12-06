@@ -143,6 +143,21 @@ export function requestToJoin(user: Applicant, raw: unknown) {
   });
 }
 
+/**
+ * Who may decide a student's request, by the approver's active role ($3 below is that role):
+ * - faculty: a current teacher of any offering of the section, or its current class mentor who is a current teacher;
+ * - hod: the current head of a department that has a course offered in the section;
+ * - admin: a current office member of the college (the office can admit and revoke students anyway).
+ */
+const approvesAs = (section: string, role: string) => `CASE ${role}
+  WHEN 'faculty' THEN ${approves(section)}
+  WHEN 'hod' THEN EXISTS (SELECT 1 FROM membership hm JOIN course hc ON (hc.institution_id,hc.department_id)=(hm.institution_id,hm.department_id)
+      JOIN offering ho ON (ho.institution_id,ho.course_id)=(hc.institution_id,hc.id)
+    WHERE hm.institution_id=$1 AND hm.account_id=$2 AND hm.role='hod' AND hm.ended_at IS NULL AND ho.section_id=${section})
+  WHEN 'admin' THEN EXISTS (SELECT 1 FROM membership om WHERE om.institution_id=$1 AND om.account_id=$2 AND om.role='admin' AND om.ended_at IS NULL)
+  ELSE false END`;
+export const studentApproverRoles = ["faculty", "hod", "admin"];
+
 /** A current teacher of any offering of the section, or its current class mentor who is a current teacher. */
 const approves = (section: string) => `EXISTS (SELECT 1 FROM membership am WHERE am.institution_id=$1 AND am.account_id=$2 AND am.role='faculty' AND am.ended_at IS NULL)
   AND (EXISTS (SELECT 1 FROM roster ar JOIN offering ao ON (ao.institution_id,ao.id)=(ar.institution_id,ar.offering_id)
@@ -153,32 +168,33 @@ export type PendingStudent = { id: string; name: string; typed_name: string; ema
   state: string; reason: string | null; created_at: Date };
 /** Requests in the approver's own sections: pending first, then the last 30 days of decisions. */
 export async function sectionRequests(scope: Scope) {
-  if (scope.role !== "faculty") return [];
+  if (!studentApproverRoles.includes(scope.role)) return [];
   return (await db.query<PendingStudent>(`SELECT r.id,${studentName("$1", "r.account_id", "r.name")} AS name,r.name AS typed_name,u.email,r.usn,r.semester,s.name AS section,r.phone,r.state,r.reason,r.created_at
     FROM signup_request r JOIN "user" u ON u.id=r.account_id JOIN section s ON (s.institution_id,s.id)=(r.institution_id,r.section_id)
-    WHERE r.institution_id=$1 AND ${approves("r.section_id")} AND (r.state='pending' OR r.decided_at > clock_timestamp()-interval '30 days')
-    ORDER BY (r.state='pending') DESC,s.name,name LIMIT 300`, [scope.institution, scope.account])).rows;
+    WHERE r.institution_id=$1 AND ${approvesAs("r.section_id", "$3::text")} AND (r.state='pending' OR r.decided_at > clock_timestamp()-interval '30 days')
+    ORDER BY (r.state='pending') DESC,s.name,name LIMIT 500`, [scope.institution, scope.account, scope.role])).rows;
 }
 
-const decision = z.object({ requests: z.array(z.uuid()).min(1).max(100), decision: z.enum(["approved", "rejected"]), reason: z.string().trim().max(300).optional() });
+const decision = z.object({ requests: z.array(z.uuid()).min(1).max(300), decision: z.enum(["approved", "rejected"]), reason: z.string().trim().max(300).optional() });
 /** Approve or reject one or many requests the approver may decide; all succeed or none do. */
 export function decideJoinRequests(scope: Scope, raw: unknown) {
   const input = decision.parse(raw);
   if (input.decision === "rejected" && !input.reason) throw new WorkflowError("Give a reason the student will see.");
-  if (scope.role !== "faculty") throw unavailable();
+  if (!studentApproverRoles.includes(scope.role)) throw unavailable();
   return transaction(async client => {
-    const { rowCount: active } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='faculty' AND ended_at IS NULL FOR SHARE",
-      [scope.institution, scope.account]);
+    const { rowCount: active } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL FOR SHARE",
+      [scope.institution, scope.account, scope.role]);
     if (!active) throw unavailable();
     for (const requestId of [...new Set(input.requests)]) {
       const { rows: [r] } = await client.query<{ state: string; account_id: string; section_id: string; term_id: string; usn: string; semester: number;
         phone: string | null; email: string; allowed: boolean; open: boolean }>(`SELECT r.state,r.account_id,r.section_id,r.term_id,r.usn,r.semester,r.phone,
-          lower(u.email) AS email,${approves("r.section_id")} AS allowed,
+          lower(u.email) AS email,${approvesAs("r.section_id", "$4::text")} AS allowed,
           EXISTS (SELECT 1 FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
             JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id) AND d.active
             WHERE o.institution_id=$1 AND o.section_id=r.section_id AND o.term_id=r.term_id) AS open
-        FROM signup_request r JOIN "user" u ON u.id=r.account_id WHERE r.institution_id=$1 AND r.id=$3 FOR UPDATE OF r`, [scope.institution, scope.account, requestId]);
-      if (!r || !r.allowed) throw new WorkflowError("You can decide requests only for sections you teach or mentor.");
+        FROM signup_request r JOIN "user" u ON u.id=r.account_id WHERE r.institution_id=$1 AND r.id=$3 FOR UPDATE OF r`, [scope.institution, scope.account, requestId, scope.role]);
+      if (!r || !r.allowed) throw new WorkflowError(scope.role === "faculty" ? "You can decide requests only for sections you teach or mentor."
+        : "You can decide requests only for sections of your department.");
       if (r.state !== "pending") throw new WorkflowError("One of these requests was already decided. Refresh and try again.");
       if (input.decision === "rejected") {
         await client.query("UPDATE signup_request SET state='rejected',reason=$3,decided_by=$4,decided_at=clock_timestamp() WHERE institution_id=$1 AND id=$2",

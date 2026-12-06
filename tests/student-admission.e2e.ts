@@ -7,15 +7,19 @@ test("join and fictional approval are preview-only", async ({page}) => {
   // /join/student is the real sign-up (cc/pilot-access): it asks a signed-out visitor to sign in by email code first.
   await page.goto("/join/student");
   await expect(page).toHaveURL(/\/login\/code\?next=/);
-  const join=await page.goto("/join/faculty");
+  // Staff join links (faculty, HOD, principal, office) are real too: sign in first, then the office approves.
+  for (const role of ["faculty","hod","principal","admin"]) {
+    await page.goto(`/join/${role}`);
+    await expect(page).toHaveURL(/\/login\/code\?next=/);
+  }
+  const join=await page.goto("/join/staff");
   if (!enabled) {
     expect(join?.status()).toBe(404);
     return;
   }
-  await expect(page.getByRole("heading",{name:"Join NEXUS as faculty"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Join NEXUS as staff"})).toBeVisible();
   await expect(page.getByText("This QR page does not give you access.")).toBeVisible();
   await expect(page.locator("input")).toHaveCount(0);
-  expect((await page.goto("/join/principal"))?.status()).toBe(404);
   await page.goto("/login");
   await page.getByLabel("Email").fill(demoEmail("admin"));
   await page.getByLabel("Password").fill(demoPassword);

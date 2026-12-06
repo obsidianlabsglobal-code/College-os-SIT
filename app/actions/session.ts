@@ -2,7 +2,7 @@
 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { auth, CODES_PER_EMAIL_PER_HOUR, signInCodesThisHour } from "../../lib/auth";
+import { auth, CODES_PER_EMAIL_PER_HOUR, googleSignInEnabled, signInCodesThisHour } from "../../lib/auth";
 import { signInPath } from "../../lib/sign-in-path";
 import { safeNextPath } from "../../lib/safe-next";
 import { db } from "../../lib/db";
@@ -106,6 +106,24 @@ export async function signInWithCode(_state: ActionState, form: FormData): Promi
     return { error: "Sign-in is temporarily unavailable." };
   }
   redirect(safeNext(form.get("next")) ?? "/");
+}
+
+/** "Continue with Google": Google confirms the email, so no code email is needed. Returns to `next` (same site only). */
+export async function signInWithGoogle(_state: ActionState, form: FormData): Promise<ActionState> {
+  if (!googleSignInEnabled()) return { error: "Google sign-in is not switched on. Use an email code." };
+  const next = safeNext(form.get("next")) ?? "/";
+  let url: string | undefined;
+  try {
+    const response = await authPost("/sign-in/social", { provider: "google", callbackURL: next, errorCallbackURL: "/login/code?google=failed" });
+    if (response.status === 429) return { error: "Too many attempts. Try again shortly." };
+    if (!response.ok) return { error: "Google sign-in is unavailable right now. Use an email code." };
+    url = ((await response.json()) as { url?: string }).url;
+    await forwardCookies(response);
+  } catch {
+    return { error: "Google sign-in is unavailable right now. Use an email code." };
+  }
+  if (!url || !url.startsWith("https://accounts.google.com/")) return { error: "Google sign-in is unavailable right now. Use an email code." };
+  redirect(url);
 }
 
 /** Shared phones: end every session of this account, on every device. */

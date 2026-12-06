@@ -4,21 +4,32 @@ import { Chrome } from "../../chrome";
 import { ActionForm } from "../../forms";
 import { decideJoinAction } from "../../actions/onboarding";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
-import { sectionRequests } from "../../../lib/student-admission";
+import { sectionRequests, studentApproverRoles } from "../../../lib/student-admission";
 import { viewerLocale } from "../../../lib/locale-format";
 
 export default async function StudentApprovals({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
-  if (current.role !== "faculty") notFound();
+  if (!studentApproverRoles.includes(current.role)) notFound();
   const requests = await sectionRequests(current);
   const pending = requests.filter(r => r.state === "pending");
   const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   return <Chrome user={user} current={current} section="/approvals/students">
     <PageHeader title="Student approvals" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }}
-      context="Students who asked to join the sections you teach or mentor. Check each name and USN against your class list before approving." />
+      context={current.role === "faculty" ? "Students who asked to join the sections you teach or mentor. Check each name and USN against your class list before approving."
+        : current.role === "hod" ? "Students who asked to join the sections of your department. Check each name and USN against the class list before approving."
+        : "Every student who asked to join the college. Check each name and USN against the class list before approving."} />
     <section className="panel stack" aria-labelledby="pending-title">
       <h2 id="pending-title">Waiting for a decision ({pending.length})</h2>
+      {pending.length > 1 && [...new Set(pending.map(r => r.section))].map(section => {
+        const group = pending.filter(r => r.section === section);
+        return <ActionForm key={section} action={decideJoinAction} context={current} label={`Approve all ${group.length} in ${section}`} secondary
+          confirmation={`Approve all ${group.length} waiting students of ${section}? Check the list below against your class list first.`}
+          confirmationTitle="Approve the whole list" confirmationLabel={`Approve ${group.length}`}>
+          <input type="hidden" name="decision" value="approved" />
+          {group.map(r => <input key={r.id} type="hidden" name="request" value={r.id} />)}
+        </ActionForm>;
+      })}
       {pending.length ? <ActionForm action={decideJoinAction} context={current} label="Approve selected">
         <input type="hidden" name="decision" value="approved" />
         <fieldset><legend>Select students</legend>{pending.map(r => <label key={r.id}><input type="checkbox" name="request" value={r.id} />

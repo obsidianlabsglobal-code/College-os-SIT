@@ -6,6 +6,7 @@ import { Brand } from "../../experience/brand";
 import { ActionForm } from "../../forms";
 import { requestJoinAction } from "../../actions/onboarding";
 import { institutionName, joinOptions, myJoinRequests } from "../../../lib/student-admission";
+import { defaultInstitution } from "../../../lib/staff-join";
 
 const stateText: Record<string, string> = { pending: "Waiting for your class mentor or a teacher of your section", approved: "Approved", rejected: "Not approved" };
 
@@ -14,7 +15,9 @@ export default async function JoinStudent({ searchParams }: { searchParams: Prom
   const session = await auth.api.getSession({ headers: await headers() });
   const back = `/join/student${params.institution ? `?institution=${encodeURIComponent(params.institution)}` : ""}`;
   if (!session) redirect(`/login/code?next=${encodeURIComponent(back)}`);
-  const [college, options, requests] = await Promise.all([institutionName(params.institution ?? ""), joinOptions(params.institution ?? ""), myJoinRequests(session.user)]);
+  // A link without a college opens the only college on this deployment (short QR codes).
+  const institution = params.institution || await defaultInstitution() || "";
+  const [college, options, requests] = await Promise.all([institutionName(institution), joinOptions(institution), myJoinRequests(session.user)]);
   const open = requests.some(r => r.state === "pending");
   return <div className="shell">
     <header className="top"><span className="brand"><Brand /></span><span className="meta">Signed in as {session.user.email}</span></header>
@@ -29,7 +32,7 @@ export default async function JoinStudent({ searchParams }: { searchParams: Prom
         <h2 id="join-form">Your details</h2>
         <p className="meta">You will see nothing of the college until a teacher of your section approves you. Share only what is asked.</p>
         <ActionForm action={requestJoinAction} label="Send request">
-          <input type="hidden" name="institution" value={params.institution} />
+          <input type="hidden" name="institution" value={institution} />
           <label>Full name<input name="name" required minLength={2} maxLength={120} defaultValue={session.user.name !== session.user.email ? session.user.name : ""} /></label>
           <label>USN<input name="usn" required pattern="[A-Za-z0-9]{6,16}" maxLength={16} autoCapitalize="characters" /></label>
           <label>Semester<input type="number" name="semester" required min={1} max={10} /></label>

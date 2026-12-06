@@ -127,6 +127,17 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <Link className="button secondary" href={`/admin/pilot-health?${workspaceQuery(current)}`}>Pilot health</Link>
           <Link className="button secondary" href={`/admin/students?${workspaceQuery(current)}`}>Student records</Link>
           <span className="meta">Student join link: <code>/join/student?institution={current.institution}</code></span></p>
+        <p className="row"><Link className="button" href={`/approvals/staff?${workspaceQuery(current)}`}>Staff approvals</Link>
+          <Link className="button secondary" href={`/approvals/students?${workspaceQuery(current)}`}>Student approvals</Link></p>
+      </section>
+      <section className="panel stack" aria-labelledby="join-codes">
+        <h2 id="join-codes">Join QR codes</h2>
+        <p className="meta">One code per role. A person scans it, signs in with their own email or Google account and sends their details. Students are approved by their class teachers, the HOD or this office; faculty, HOD, principal and office staff are approved here under Staff approvals.</p>
+        <ul className="join-qr-grid">{([["student", "Students"], ["faculty", "Faculty"], ["hod", "HOD"], ["principal", "Principal"], ["admin", "Administration"]] as const).map(([role, name]) =>
+          <li key={role}><a href={`/join-qr/${role}.svg`} download={`NEXUS-join-${role}.svg`}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`/join-qr/${role}.svg`} alt={`QR code to join as ${name}`} width={132} height={132} /></a>
+            <strong>{name}</strong><code>/join/{role}</code></li>)}</ul>
       </section>
       {consent && <section className="panel stack" aria-labelledby="privacy-notice">
         <h2 id="privacy-notice">Privacy notice</h2>
