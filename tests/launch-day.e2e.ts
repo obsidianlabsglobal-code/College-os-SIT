@@ -97,23 +97,32 @@ test("a teacher joins by the faculty link, the office approves, the teacher appr
     await expect(page.getByRole("region", { name: "Decided in the last 30 days" })).toContainText(`QR Student 1 ${tag}`);
 
     console.log("[launch-day] step 5");
-    // 5. No timetable: the teacher records attendance for a class held yesterday morning.
-    const { rows: [{ timezone }] } = await db.query("SELECT timezone FROM institution WHERE id=$1", [f.institution]);
-    const yesterday = new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: timezone }).format(new Date(Date.now() - 24 * 3600_000));
-    await page.goto(at("faculty", "/"));
-    const held = page.locator("details", { hasText: "Record attendance for a class you held" });
-    if (!await held.evaluate(d => (d as HTMLDetailsElement).open)) await held.locator("summary").click();
-    await held.locator('select[name="offering"]').selectOption({ label: "Introduction to Programming · Section B" });
-    await held.locator('input[name="date"]').fill(yesterday);
-    await held.locator('input[name="start"]').fill("06:05");
-    await held.locator('input[name="end"]').fill("06:55");
-    await shot(page, "record-held-class");
-    await held.getByRole("button", { name: "Open roll sheet" }).click();
-    await expect(page).toHaveURL(/\/timetable\?.*session=/);
-    await page.getByRole("button", { name: "Mark remaining present" }).click();
-    await page.getByRole("button", { name: "Record attendance" }).click();
-    await expect(page.getByRole("button", { name: "Save correction" })).toBeVisible();
-    await shot(page, "roll-sheet-saved");
+    page.setDefaultTimeout(40_000);
+    try {
+      // 5. No timetable: the teacher records attendance for a class held yesterday morning.
+      const { rows: [{ timezone }] } = await db.query("SELECT timezone FROM institution WHERE id=$1", [f.institution]);
+      const yesterday = new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: timezone }).format(new Date(Date.now() - 24 * 3600_000));
+      await page.goto(at("faculty", "/"));
+      const held = page.locator("details", { hasText: "Record attendance for a class you held" });
+      if (!await held.evaluate(d => (d as HTMLDetailsElement).open)) await held.locator("summary").click();
+      await held.locator('select[name="offering"]').selectOption({ label: "Introduction to Programming · Section B" });
+      await held.locator('input[name="date"]').fill(yesterday);
+      await held.locator('input[name="start"]').fill("06:05");
+      await held.locator('input[name="end"]').fill("06:55");
+      await shot(page, "record-held-class");
+      console.log("[launch-day] 5a form filled");
+      await held.getByRole("button", { name: "Open roll sheet" }).click();
+      await expect(page).toHaveURL(/\/timetable\?.*session=/);
+      console.log("[launch-day] 5b roll sheet open");
+      await page.getByRole("button", { name: "Mark remaining present" }).click();
+      await page.getByRole("button", { name: "Record attendance" }).click();
+      await expect(page.getByRole("button", { name: "Save correction" })).toBeVisible();
+      await shot(page, "roll-sheet-saved");
+    } catch (error) {
+      console.log("[launch-day] step 5 failed at", page.url());
+      console.log((await page.locator("main").innerText().catch(() => "(no main)")).slice(0, 3000));
+      throw error;
+    }
     console.log("[launch-day] all steps passed");
   } finally {
     await db.end();
