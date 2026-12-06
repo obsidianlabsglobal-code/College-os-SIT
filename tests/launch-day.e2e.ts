@@ -103,6 +103,9 @@ test("a teacher joins by the faculty link, the office approves, the teacher appr
       const { rows: [{ timezone }] } = await db.query("SELECT timezone FROM institution WHERE id=$1", [f.institution]);
       const yesterday = new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: timezone }).format(new Date(Date.now() - 24 * 3600_000));
       await page.goto(at("faculty", "/"));
+      // A new teacher first sees the short welcome tour; skip it as a teacher would.
+      const skip = page.getByRole("button", { name: "Skip" });
+      if (await skip.isVisible().catch(() => false)) await skip.click();
       const held = page.locator("details", { hasText: "Record attendance for a class you held" });
       if (!await held.evaluate(d => (d as HTMLDetailsElement).open)) await held.locator("summary").click();
       await held.locator('select[name="offering"]').selectOption({ label: "Introduction to Programming · Section B" });
