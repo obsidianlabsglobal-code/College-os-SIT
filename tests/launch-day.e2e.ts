@@ -25,7 +25,9 @@ test("a teacher joins by the faculty link, the office approves, the teacher appr
   const codeSignInVia = async (path: string, email: string) => {
     await signOut();
     await page.goto(path);
-    await expect(page).toHaveURL(/\/login\/code\?next=/);
+    // Join links send a signed-out visitor to the code page and back; workspace pages go to the sign-in page.
+    if (path.startsWith("/join/")) await expect(page).toHaveURL(/\/login\/code\?next=/);
+    else await page.goto(`/login/code?next=${encodeURIComponent(path)}`);
     await page.getByLabel("Email").fill(email);
     const before = await sent(email);
     await page.getByRole("button", { name: "Email me a code" }).click();
