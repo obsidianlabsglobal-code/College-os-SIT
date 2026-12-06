@@ -13,7 +13,7 @@ type InstitutionChange =
   | { operation: "term"; name: string; scheme: string }
   | { operation: "grant"; account: string; role: DelegatedRole; department?: string }
   | { operation: "end"; membership: string }
-  | { operation: "add-staff"; name: string; email?: string; role: TransportStaffRole };
+  | { operation: "add-staff"; name: string; email?: string; phone?: string; role: TransportStaffRole };
 
 export async function institutionCatalog(current: Scope) {
   if (current.role !== "admin") throw new WorkflowError("This action is unavailable.");
@@ -76,6 +76,8 @@ export async function changeInstitution(current: Scope, input: InstitutionChange
           [institution, account, input.role],
         );
         if (!result.rows[0]) throw new WorkflowError(`This person already has the ${input.role === "driver" ? "driver" : "transport office"} role.`);
+        if (input.phone) await client.query(`INSERT INTO person_detail (institution_id,account_id,phone) VALUES ($1,$2,$3)
+          ON CONFLICT (institution_id,account_id) DO UPDATE SET phone=EXCLUDED.phone,updated_at=clock_timestamp()`, [institution, account, input.phone]);
         break;
       }
       case "end":

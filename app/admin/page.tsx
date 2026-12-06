@@ -109,6 +109,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
             <label>Full name<input name="name" required minLength={2} maxLength={120} autoComplete="off" /></label>
             <Choices label="Role" field="grant-role" options={transportStaffRoles.map(role => ({ id: role, name: roleName(role) }))} />
             <label>Email (required for the transport office, optional for a driver)<input name="email" type="email" maxLength={254} autoComplete="off" /></label>
+            <label>Phone number (shown to riders as a call button while the driver’s trip runs)<input name="phone" type="tel" inputMode="tel" pattern="\+?[0-9 ]{7,16}" maxLength={16} autoComplete="off" /></label>
           </ActionForm>
         </details>
         <ul className="items">{setup.grants.map(grant => <li key={grant.id}>

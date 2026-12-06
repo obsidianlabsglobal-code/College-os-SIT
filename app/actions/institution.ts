@@ -13,13 +13,15 @@ const change = z.discriminatedUnion("operation",[
   z.object({ operation: z.literal("term"), name, scheme: z.uuid() }),
   z.object({ operation: z.literal("grant"), account: z.string().min(1).max(128), role: z.enum(delegatedRoles), department: z.uuid().optional() }),
   z.object({ operation: z.literal("end"), membership: z.uuid() }),
-  z.object({ operation: z.literal("add-staff"), name: z.string().trim().min(2).max(120), email: z.email().max(254).optional(), role: z.enum(transportStaffRoles) }),
+  z.object({ operation: z.literal("add-staff"), name: z.string().trim().min(2).max(120), email: z.email().max(254).optional(),
+    phone: z.string().trim().regex(/^\+?[0-9 ]{7,16}$/).optional(), role: z.enum(transportStaffRoles) }),
 ]);
 
 export async function institution(_state: ActionState, form: FormData): Promise<ActionState> {
   const current = await scope(form.get("institution"),form.get("role"));
   const input = change.safeParse({ ...Object.fromEntries(form), role: form.get("grant-role"), department: form.get("department") || undefined,
-    email: typeof form.get("email") === "string" && String(form.get("email")).trim() ? String(form.get("email")).trim() : undefined });
+    email: typeof form.get("email") === "string" && String(form.get("email")).trim() ? String(form.get("email")).trim() : undefined,
+    phone: typeof form.get("phone") === "string" && String(form.get("phone")).trim() ? String(form.get("phone")).trim() : undefined });
   if (!input.success) return { error: "Check the form and try again." };
   try {
     await changeInstitution(current,input.data);

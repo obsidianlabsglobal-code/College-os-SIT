@@ -112,6 +112,7 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
       {selected && stop ? <p>{routeName(selected)} · {stop.label}</p> : <p className="empty-state">No bus or stop selected.</p>}
       <p className="meta">Scheduled times are not live arrival predictions.</p>
       {active && <p><strong>{active.mode==="simulated"?"Simulated active trip":"Active trip"}</strong>: {active.route} · {active.vehicle} · {active.stop} at {active.scheduled_at} IST (scheduled)</p>}
+      {active?.driver_phone && <p><a className="button" href={"tel:"+active.driver_phone.replace(/\s/g,"")}>Call driver{active.driver?` · ${active.driver}`:""}</a></p>}
     </section>}
     {!office && !firstRun && selected && stop && <RiderSchedule scope={s}/>}
     {!office && !firstRun && selected && stop && process.env.NEXUS_TRANSPORT_SIMULATION_ENABLED === "true" && <section className="panel stack" aria-labelledby="demo-pass">

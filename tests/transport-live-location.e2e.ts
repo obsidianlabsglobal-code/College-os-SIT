@@ -23,6 +23,7 @@ test("a driver runs a live trip from the phone's location and the student sees t
   const {rows:[savedChoice]}=await owner.query("SELECT route_id,stop_id FROM transport_choice WHERE institution_id=$1 AND student_id=$2",[f.institution,student.account]);
   const tag=randomUUID().slice(0,7),code="LIVE"+tag,title="Fictional live bus "+tag;
   let trip="",vehicle="";
+  let restorePhone=async()=>{};
   try{
     const route=await changeTransportCatalog(office,{operation:"create-route",code,title:"Fictional live route "+tag,direction:"inbound"});
     const stops=fictionalTransportRoutes[0].stops.slice(0,3).map((s,i)=>({...s,offset:i*5}));
@@ -75,6 +76,12 @@ test("a driver runs a live trip from the phone's location and the student sees t
       JOIN transport_position p ON (p.institution_id,p.id)=(l.institution_id,l.position_id) WHERE l.institution_id=$1 AND l.trip_id=$2`,
       [f.institution,trip])).rows[0]?.lat,{timeout:20_000}).toBeCloseTo(ahead,5);
     console.log("bus moved");
+    const {rows:[savedPhone]}=await owner.query("SELECT phone FROM person_detail WHERE institution_id=$1 AND account_id=$2",[f.institution,driver]);
+    restorePhone=async()=>{
+      if(savedPhone)await owner.query("UPDATE person_detail SET phone=$3 WHERE institution_id=$1 AND account_id=$2",[f.institution,driver,savedPhone.phone]);
+      else await owner.query("DELETE FROM person_detail WHERE institution_id=$1 AND account_id=$2",[f.institution,driver]);
+    };
+    await changeTransportTrip(office,{operation:"driver-phone",driver,phone:"+91 90000 33333"});
     // The student's My Bus shows the live trip with a time at their stop.
     const rider=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:"block",
       extraHTTPHeaders:{"x-forwarded-for":`198.18.${Math.floor(Math.random()*250)+1}.${Math.floor(Math.random()*250)+1}`}});
@@ -89,10 +96,12 @@ test("a driver runs a live trip from the phone's location and the student sees t
     const stopName=pickup.label.replace(/[.*+?^$()|[\]\\{}]/g,"\\$&");
     await expect(sheet.getByText(new RegExp(`^(Arrives|Now arriving) at ${stopName} at \\d{1,2}:\\d{2}`))).toBeVisible({timeout:15_000});
     await expect(sheet.getByText("No live ETA",{exact:true})).toHaveCount(0);
+    await expect(sp.getByRole("link",{name:/^Call driver/})).toHaveAttribute("href","tel:+919000033333");
     expect(await sp.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
     await sp.screenshot({path:info.outputPath("student-my-bus-live-390.png"),fullPage:true});
     await Promise.all([phone.close(),rider.close()]);
   }finally{
+    await restorePhone();
     if(trip){
       for(const t of ["transport_driver_command","transport_driver_check","transport_pickup_alert","transport_boarding","transport_latest_position","transport_position","transport_trip_rider"])
         await owner.query(`DELETE FROM ${t} WHERE institution_id=$1 AND trip_id=$2`,[f.institution,trip]).catch(()=>undefined);

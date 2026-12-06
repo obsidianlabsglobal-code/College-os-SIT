@@ -9,7 +9,7 @@ import {demoEmail,fixtures as f} from "../scripts/fixtures";
 import type {Scope} from "../lib/scope";
 import {changeInstitution} from "../lib/institution";
 import {changeTransportCatalog} from "../lib/transport/catalog";
-import {changeTransportTrip} from "../lib/transport/trips";
+import {changeTransportTrip,officeTripList,studentActiveTrip} from "../lib/transport/trips";
 import {fictionalTransportRoutes} from "../lib/transport/demo-fixtures";
 import {configureDriverPhone,enrollDriverPhone,unlockDriverPhone} from "../lib/transport/driver-phone";
 import {applyDriverCommand,checklist,driverToday} from "../lib/transport/driver-workspace";
@@ -34,6 +34,7 @@ after(async()=>{
     for(const table of ["transport_disruption","transport_driver_command","transport_driver_check","transport_driver_end_note","transport_driver_message","transport_latest_position","transport_position","transport_trip_rider","transport_pickup_alert","transport_speed_alert"])
       await owner.query(`DELETE FROM ${table} WHERE institution_id=$1 AND trip_id=ANY($2::uuid[])`,[tenant,trips]).catch(()=>undefined);
     await owner.query("DELETE FROM transport_trip WHERE institution_id=$1 AND id=ANY($2::uuid[])",[tenant,trips]);
+    if(people.length)await owner.query("DELETE FROM person_detail WHERE institution_id=$1 AND account_id=ANY($2::text[])",[tenant,people]);
     for(const table of ["transport_device","transport_driver_reminder","transport_driver_phone","transport_maintenance"])
       await owner.query(`DELETE FROM ${table} WHERE institution_id=$1 AND vehicle_id=ANY($2::uuid[])`,[tenant,vehicles]);
     if(people.length){
@@ -49,11 +50,12 @@ test("the office adds transport staff and drivers, creates a week of live trips,
   const tag=randomUUID().slice(0,8);
 
   // An admin adds a bus driver without an email and a transport office person with one; others cannot.
-  await changeInstitution(admin,{operation:"add-staff",name:"Fictional Driver "+tag,role:"driver"});
+  await changeInstitution(admin,{operation:"add-staff",name:"Fictional Driver "+tag,role:"driver",phone:"+91 90000 11111"});
   const {rows:[driverRow]}=await owner.query<{id:string;email:string}>(`SELECT u.id,u.email FROM "user" u JOIN membership m ON m.account_id=u.id
     WHERE m.institution_id=$1 AND m.role='driver' AND u.name=$2`,[f.institution,"Fictional Driver "+tag]);
   assert.ok(driverRow);people.push(driverRow.id);
   assert.match(driverRow.email,/^driver-[0-9a-f-]+@drivers\.nexus\.invalid$/);
+  assert.equal((await owner.query<{phone:string}>("SELECT phone FROM person_detail WHERE institution_id=$1 AND account_id=$2",[f.institution,driverRow.id])).rows[0]?.phone,"+91 90000 11111");
   await assert.rejects(()=>changeInstitution(admin,{operation:"add-staff",name:"Fictional Office "+tag,role:"transport"}),/email/);
   const officeEmail=`office-${tag}@nexus.example.invalid`;
   await changeInstitution(admin,{operation:"add-staff",name:"Fictional Office "+tag,email:officeEmail,role:"transport"});
@@ -136,6 +138,17 @@ test("the office adds transport staff and drivers, creates a week of live trips,
   const parked=await driverToday(phone,session);
   assert.equal(parked?.trip?.stopped,true);
   assert.equal(parked?.trip?.gpsMissing,false);
+  // The office saves the driver's number; the rider on this running trip and the office get it for the call button.
+  await assert.rejects(()=>changeTransportTrip(office,{operation:"driver-phone",driver:studentAccount,phone:"9000022222"}));
+  await assert.rejects(()=>changeTransportTrip(rider,{operation:"driver-phone",driver,phone:"9000022222"}));
+  await assert.rejects(async()=>changeTransportTrip(office,{operation:"driver-phone",driver,phone:"call me"}));
+  await changeTransportTrip(office,{operation:"driver-phone",driver,phone:"9000022222"});
+  const riding=await studentActiveTrip(rider);
+  assert.equal(riding?.id,trip);
+  assert.equal(riding?.driver_phone,"9000022222");
+  assert.equal(riding?.driver,"Fictional Driver "+tag);
+  assert.equal((await officeTripList(office)).trips.find(x=>x.id===trip)?.operator_phone,"9000022222");
+  assert.equal((await officeTripList(rider)).trips.length,0);
   // The student sees the live bus, and a delay the parked driver reports reaches them.
   const seen=await studentTimeline(rider);
   assert.equal(seen?.trip,trip);

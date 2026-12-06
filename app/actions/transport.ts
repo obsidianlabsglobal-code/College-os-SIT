@@ -122,6 +122,11 @@ export async function transportAction(_prior:ActionState,form:FormData):Promise<
       revalidatePath("/transport");
       return {message:"Driver assigned."};
     }
+    if (operation==="driver-phone"){
+      await changeTransportTrip(s,{operation,driver:form.get("driver"),phone:form.get("phone")});
+      revalidatePath("/transport");
+      return {message:"Driver phone number saved."};
+    }
     if (operation==="create-week-trips"){
       const made=Number(await changeTransportTrip(s,{operation}));
       revalidatePath("/transport");

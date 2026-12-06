@@ -37,6 +37,7 @@ export async function OfficeOperations({current,catalog,ops,devices}:{
       <p><strong>{t.route}</strong> · {t.vehicle}</p>
       <p>{t.day} {t.departure} IST · {t.mode==="simulated"?"Simulated":"Live"} · {transportLabel(t.service_state)}</p>
       <p className="meta">{t.operator?`Assigned driver: ${t.operator}`:"No driver assigned"}</p>
+      {t.operator_phone&&(t.state==="active"||t.state==="scheduled")&&<p><a className="button secondary" href={"tel:"+t.operator_phone.replace(/\s/g,"")}>Call {t.operator}</a></p>}
       {t.state==="scheduled" && t.service_state==="scheduled" && ops.drivers.length>0 && <ActionForm action={transportAction} context={current} operation="assign-driver" label={t.operator?"Change driver":"Assign driver"} secondary>
         {hidden("trip",t.id)}
         <label>Driver for {t.vehicle} on {t.day}<select name="driver" required defaultValue=""><option value="" disabled>Choose a driver</option>
@@ -70,6 +71,15 @@ export async function OfficeOperations({current,catalog,ops,devices}:{
         </ActionForm>}
       </li>)}</ul>}
     </details>
+    {ops.drivers.length>0&&<details><summary>Driver phone numbers</summary>
+      <p className="meta">Riders on a running trip and the office get a one-tap call button for its driver.</p>
+      <ActionForm action={transportAction} context={current} operation="driver-phone" label="Save phone number">
+        <label>Driver<select name="driver" required defaultValue=""><option value="" disabled>Choose a driver</option>
+          {ops.drivers.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+        <label>Phone number<input name="phone" type="tel" inputMode="tel" required pattern="\+?[0-9 ]{7,16}" maxLength={16} autoComplete="off"/></label>
+      </ActionForm>
+      <ul className="items">{ops.drivers.map(d=><li key={d.id}>{d.name} · {d.phone?<a href={"tel:"+d.phone.replace(/\s/g,"")}>{d.phone}</a>:"No number saved"}</li>)}</ul>
+    </details>}
     <details><summary>Set up a NEXUS Driver phone</summary>
       <ActionForm action={transportAction} context={current} operation="bind-driver-phone" label="Issue driver phone enrollment code">
         <label>Bus<select name="vehicle" required defaultValue=""><option value="" disabled>Select bus</option>

@@ -14,6 +14,7 @@ const input=z.discriminatedUnion("operation",[
   z.object({operation:z.enum(["start-trip","complete-trip","cancel-trip"]),trip:z.uuid()}),
   z.object({operation:z.literal("assign-driver"),trip:z.uuid(),driver:z.string().trim().min(1).max(100)}),
   z.object({operation:z.literal("create-week-trips")}),
+  z.object({operation:z.literal("driver-phone"),driver:z.string().trim().min(1).max(100),phone:z.string().trim().regex(/^\+?[0-9 ]{7,16}$/)}),
 ]);
 export function changeTransportTrip(s:Scope,raw:unknown) {
   const i=input.parse(raw);
@@ -21,6 +22,14 @@ export function changeTransportTrip(s:Scope,raw:unknown) {
   return transaction(async c=>{
     await holdTransportMember(c,s,"transport");
     try {
+      if(i.operation==="driver-phone"){
+        // The number riders and the office call from a running trip. Only for a current driver of this college.
+        if(!(await c.query(`${transportMemberSql("$2","'driver'")} FOR SHARE`,[tenant,i.driver])).rowCount) throw unavailable();
+        await c.query(`INSERT INTO person_detail(institution_id,account_id,phone) VALUES($1,$2,$3)
+          ON CONFLICT(institution_id,account_id) DO UPDATE SET phone=EXCLUDED.phone,updated_at=clock_timestamp()`,[tenant,i.driver,i.phone]);
+        await audit(c,s,i.driver,"transport.driver_phone_number_set");
+        return i.driver;
+      }
       if(i.operation==="create-week-trips"){
         // One step for the office: today's and the next six days' live trips from every active weekly schedule, each with
         // the main driver of that bus's NEXUS Driver phone when one is set up. Trips that already exist are left alone.
@@ -122,10 +131,13 @@ export async function closeTransportTrip(c:PoolClient,tenant:string,trip:string,
       await c.query("DELETE FROM transport_backup_fix WHERE institution_id=$1 AND trip_id=$2",[tenant,trip]);
 }
 
-export type RiderTrip={id:string;route:string;vehicle:string;stop:string;scheduled_at:string;mode:"live"|"simulated"};
+export type RiderTrip={id:string;route:string;vehicle:string;stop:string;scheduled_at:string;mode:"live"|"simulated";driver:string|null;driver_phone:string|null};
 export async function studentActiveTrip(s:Scope){
   if(s.role!=="student")return null;
+  // The driver's name and phone go only to a rider on this running trip, for the call button.
   const {rows:[row]}=await db.query<RiderTrip>(`SELECT t.id,a.label AS route,v.label AS vehicle,r.label AS stop,t.mode,
+    (SELECT u.name FROM "user" u WHERE u.id=t.driver_id) AS driver,
+    (SELECT d.phone FROM person_detail d WHERE d.institution_id=t.institution_id AND d.account_id=t.driver_id) AS driver_phone,
     to_char((t.scheduled_departure_at+make_interval(mins=>r.arrival_offset_min::int)) AT TIME ZONE 'Asia/Kolkata','HH24:MI') AS scheduled_at
     FROM transport_trip t JOIN transport_trip_rider p ON (p.institution_id,p.trip_id)=(t.institution_id,t.id)
     JOIN transport_route a ON (a.institution_id,a.id)=(t.institution_id,t.route_id)
@@ -141,16 +153,18 @@ export async function officeTripList(s:Scope){
   if(s.role!=="transport")return {trips:[],drivers:[]};
   const args=[s.institution,s.account];
   const [trips,drivers]=await Promise.all([
-    db.query<{id:string;route:string;vehicle:string;day:string;departure:string;mode:"live"|"simulated";state:RecordedTripState;service_state:TripServiceState;operator:string|null}>(`
+    db.query<{id:string;route:string;vehicle:string;day:string;departure:string;mode:"live"|"simulated";state:RecordedTripState;service_state:TripServiceState;operator:string|null;operator_phone:string|null}>(`
       SELECT t.id,r.label AS route,v.label AS vehicle,to_char(t.service_on,'YYYY-MM-DD') AS day,
         to_char(t.scheduled_departure_at AT TIME ZONE 'Asia/Kolkata','HH24:MI') AS departure,t.mode,t.state,
-        u.name AS operator,${tripServiceStateSql("t")} AS service_state
+        u.name AS operator,(SELECT d.phone FROM person_detail d WHERE d.institution_id=t.institution_id AND d.account_id=t.driver_id) AS operator_phone,
+        ${tripServiceStateSql("t")} AS service_state
       FROM transport_trip t JOIN transport_route r ON (r.institution_id,r.id)=(t.institution_id,t.route_id)
       JOIN transport_vehicle v ON (v.institution_id,v.id)=(t.institution_id,t.vehicle_id)
       LEFT JOIN "user" u ON u.id=t.driver_id
       WHERE t.institution_id=$1 AND EXISTS (${transportMemberSql("$2","'transport'")})
       ORDER BY (t.state='active') DESC,t.service_on DESC,t.id LIMIT 60`,args),
-    db.query<{id:string;name:string}>(`SELECT DISTINCT u.id,u.name FROM membership m JOIN "user" u ON u.id=m.account_id
+    db.query<{id:string;name:string;phone:string|null}>(`SELECT DISTINCT u.id,u.name,
+      (SELECT d.phone FROM person_detail d WHERE d.institution_id=m.institution_id AND d.account_id=u.id) AS phone FROM membership m JOIN "user" u ON u.id=m.account_id
       WHERE m.institution_id=$1 AND m.role='driver' AND m.ended_at IS NULL AND EXISTS (${transportMemberSql("$2","'transport'")})
       ORDER BY u.name,u.id`,args)
   ]);
