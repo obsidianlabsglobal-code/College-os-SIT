@@ -138,8 +138,8 @@ test("LE-018: the fee scenario refuses other roles, other colleges, unknown fees
 });
 
 test("LE-018: the fee scenario states its assumptions and its source plainly", () => {
-  assert.match(feeScenarioSource, /not yet reconciled with the college's own accounts/);
-  assert.match(feeScenarioSource, /fictional/);
+  assert.match(feeScenarioSource, /not reconciled with the college's own accounts/);
+  assert.doesNotMatch(feeScenarioSource, /fictional/i, "a real college's own fee records are not called fictional");
   assert.ok(feeAssumptions.some(a => /no late-fee rule/.test(a)));
   assert.ok(feeAssumptions.some(a => /Nothing is changed/.test(a)));
   for (const line of [feeScenarioSource, ...feeAssumptions]) assert.doesNotMatch(line, /\b[a-z]+_[a-z_]+\b|undefined|null|NaN/);
