@@ -73,7 +73,9 @@ export function requestStaffJoin(user: Applicant, raw: unknown) {
     }
     const { rowCount: held } = await client.query(`SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL
       AND ($3<>'hod' OR department_id=$4)`, [input.institution, user.id, input.role, input.department ?? null]);
-    if (held) throw new WorkflowError(`You already have the ${staffRoleName[input.role]} role here. Open NEXUS and switch to it.`);
+    // A current teacher may ask again to add classes (the office approves the new classes the same way).
+    if (held && !(input.role === "faculty" && input.sections.length))
+      throw new WorkflowError(`You already have the ${staffRoleName[input.role]} role here. Open NEXUS and switch to it.`);
     try {
       const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO staff_join_request
         (institution_id,account_id,role,name,designation,department_id,sections,mentor_section_id,phone) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,

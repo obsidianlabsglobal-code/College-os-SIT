@@ -91,6 +91,11 @@ test("staff join links: faculty, HOD, principal and office ask for a role and ge
   assert.deepEqual(await heldRoles(office, i), [], "a rejected request grants nothing");
   assert.equal((await myStaffRequests(office, i))[0].reason, "Not on the office staff list.");
   await rejects(() => requestStaffJoin(teacher, { ...base, role: "faculty" }), /already have the Faculty role/);
+  // A current teacher can ask to add a class; the office approves it the same way.
+  const more = await requestStaffJoin(teacher, { ...base, role: "faculty", sections: [fixtures.section] });
+  await decideStaffRequests(admin, { requests: [more], decision: "approved" });
+  assert.equal((await owner.query("SELECT 1 FROM roster WHERE institution_id=$1 AND account_id=$2 AND offering_id=$3 AND role='faculty' AND ended_at IS NULL",
+    [i, teacher.id, fixtures.offering])).rowCount, 1);
   const { rows: [audited] } = await owner.query("SELECT count(*)::int AS n FROM audit_event WHERE institution_id=$1 AND entity_id IN ($2,$3,$4) AND action LIKE 'staff_join.%'",
     [i, asked, hodAsk, officeAsk]);
   assert.equal(audited.n, 6, "three requests and three decisions are audited");

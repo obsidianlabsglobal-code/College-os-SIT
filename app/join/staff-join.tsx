@@ -36,8 +36,8 @@ export async function StaffJoin({ role, institution: asked }: { role: StaffJoinR
         <ul className="items">{mine.map(r => <li key={r.id}><strong>{staffRoleName[r.role]}</strong> · {stateText[r.state]}{r.reason ? ` · ${r.reason}` : ""}</li>)}</ul>
       </section>}
       {has && <section className="panel stack"><p>You have the {staffRoleName[role]} role here.</p><p><Link href="/" className="button">Open NEXUS</Link></p></section>}
-      {college && !waiting && !has && <section className="panel stack" aria-labelledby="join-form">
-        <h2 id="join-form">Your details</h2>
+      {college && !waiting && (!has || role === "faculty") && <section className="panel stack" aria-labelledby="join-form">
+        <h2 id="join-form">{has ? "Add classes you teach" : "Your details"}</h2>
         <ActionForm action={requestStaffJoinAction} label="Send request">
           <input type="hidden" name="institution" value={institution} />
           <input type="hidden" name="role" value={role} />
