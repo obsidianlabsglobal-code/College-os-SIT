@@ -3,6 +3,7 @@ import { MentorAttendance } from "../attendance/mentor-attendance";
 import { MentorshipRequests } from "./requests";
 import { ResumeReviewQueue } from "../careers/career-records";
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
@@ -30,6 +31,7 @@ export default async function Mentoring({ searchParams }: { searchParams: Promis
         : current.role === "faculty" ? "Your current mentees. Goals and follow-ups you record are visible to the student."
         : "Your mentor’s goals and follow-ups. Mark a goal agreed once you have discussed it."} />
     <MentorAttendance current={current} />
+    {current.role === "faculty" && pairs.length > 0 && <p><Link className="button secondary" href={`/marks?${query}`}>Mentees’ internal marks</Link></p>}
     <MentorDiscovery current={current} selected={params.mentorPage} />
     <MentorshipRequests current={current} />
     <ResumeReviewQueue actor={current} />

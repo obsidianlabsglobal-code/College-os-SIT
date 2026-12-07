@@ -1,0 +1,294 @@
+import type { PoolClient } from "pg";
+import { z } from "zod";
+import { audit, WorkflowError } from "./assignments";
+import { db, transaction } from "./db";
+import { csv } from "./exports";
+import type { Scope } from "./scope";
+import { studentName } from "./student-name";
+
+// SA-015 (marks): per-student internal (CIE) marks. lib/cie.ts holds the department-approved scheme (weights); this module
+// records the marks themselves. A current teacher of an offering defines an assessment (IA-1, out of 30, optional weight and
+// date), enters each rostered student's marks or "AB" for absent, and publishes it to students with confirmation. Until then
+// marks are visible only to the course's teachers. After publication a change needs a reason and becomes a new revision;
+// earlier revisions stay as the correction trail. Students see their own published marks; mentors see their current mentees'
+// published marks; the course's department head sees published averages and distributions. Nobody else reads them.
+
+/** A published score below this share of the maximum is flagged to the mentor. */
+export const LOW_MARKS_PERCENT = 40;
+const unavailable = () => new WorkflowError("This action is unavailable.");
+
+export type Entry = { marks: number | null; absent: boolean };
+/** Parses one grid cell: blank is "not entered", AB (any case) is absent, otherwise a mark in steps of 0.5 from 0 to max. */
+export function parseCell(raw: string, max: number): Entry | null | "invalid" {
+  const text = raw.trim();
+  if (!text) return null;
+  if (/^(ab|absent)$/i.test(text)) return { marks: null, absent: true };
+  if (!/^\d{1,3}(\.\d)?$/.test(text)) return "invalid";
+  const marks = Number(text);
+  return marks <= max && Number.isInteger(marks * 2) ? { marks, absent: false } : "invalid";
+}
+export const cellText = (e: Entry | undefined | null) => !e ? "" : e.absent ? "AB" : String(e.marks);
+
+export type Scored = { max_marks: number; weight: number | null; marks: number | null; absent: boolean };
+/**
+ * The internal score from entered marks. Absent counts as 0 out of the maximum; components with no entry are left out.
+ * When every counted component has a weight, the weighted score is also given (each component's share times its weight,
+ * over the weights counted).
+ */
+export function internalScore(items: Scored[]) {
+  const counted = items.filter(i => i.absent || i.marks !== null);
+  const scored = counted.reduce((sum, i) => sum + (i.marks ?? 0), 0);
+  const max = counted.reduce((sum, i) => sum + i.max_marks, 0);
+  const weights = counted.reduce((sum, i) => sum + (i.weight ?? 0), 0);
+  const weighted = counted.length && counted.every(i => i.weight) ? Math.round(1000 * counted.reduce((sum, i) => sum + (i.marks ?? 0) / i.max_marks * i.weight!, 0) / weights) / 10 : null;
+  return { counted: counted.length, scored, max, percent: max ? Math.round(1000 * scored / max) / 10 : null, weighted };
+}
+export const isLow = (marks: number | null, max: number) => (marks ?? 0) * 100 < LOW_MARKS_PERCENT * max;
+
+// The teacher holds a current faculty membership, a current faculty roster place on the offering, and its department is on.
+const teaching = (offering: string) => `EXISTS (SELECT 1 FROM roster t JOIN membership tm USING (institution_id,account_id,role)
+  JOIN offering tof ON (tof.institution_id,tof.id)=(t.institution_id,t.offering_id) JOIN course tc ON (tc.institution_id,tc.id)=(tof.institution_id,tof.course_id)
+  JOIN department td ON (td.institution_id,td.id)=(tc.institution_id,tc.department_id) AND td.active
+  WHERE t.institution_id=$1 AND t.offering_id=${offering} AND t.account_id=$2 AND t.role='faculty' AND t.ended_at IS NULL AND tm.ended_at IS NULL)`;
+const rostered = (offering: string, student: string) => `EXISTS (SELECT 1 FROM roster sr JOIN membership sm USING (institution_id,account_id,role)
+  WHERE sr.institution_id=$1 AND sr.offering_id=${offering} AND sr.account_id=${student} AND sr.role='student' AND sr.ended_at IS NULL AND sm.ended_at IS NULL)`;
+const latest = `(SELECT DISTINCT ON (m.student_id) m.* FROM internal_mark m WHERE m.institution_id=$1 AND m.assessment_id=a.id ORDER BY m.student_id,m.revision DESC)`;
+
+async function lockTeacher(client: PoolClient, scope: Scope, offering: string) {
+  if (scope.role !== "faculty") throw unavailable();
+  const { rowCount } = await client.query(`SELECT 1 FROM roster t JOIN membership tm USING (institution_id,account_id,role)
+    WHERE t.institution_id=$1 AND t.offering_id=$3 AND t.account_id=$2 AND t.role='faculty' AND t.ended_at IS NULL AND tm.ended_at IS NULL
+      AND ${teaching("$3")} FOR SHARE OF t,tm`, [scope.institution, scope.account, offering]);
+  if (!rowCount) throw unavailable();
+}
+async function lockAssessment(client: PoolClient, scope: Scope, assessment: string) {
+  const { rows: [row] } = await client.query<{ offering_id: string; max_marks: number; published: boolean }>(
+    "SELECT offering_id,max_marks,published_at IS NOT NULL AS published FROM internal_assessment WHERE institution_id=$1 AND id=$2 FOR UPDATE",
+    [scope.institution, assessment]);
+  if (!row) throw unavailable();
+  await lockTeacher(client, scope, row.offering_id);
+  return row;
+}
+
+const day = z.iso.date();
+const createInput = z.object({
+  offering: z.uuid(), name: z.string().trim().min(1, "Give the assessment a name, for example IA-1.").max(60),
+  max_marks: z.coerce.number().int().min(1, "Maximum marks must be from 1 to 200.").max(200, "Maximum marks must be from 1 to 200."),
+  weight: z.coerce.number().int().min(1).max(100).optional(), held_on: day.optional(),
+});
+
+/** A current teacher of the offering defines an assessment. Names are unique per offering, ignoring case. */
+export function createAssessment(scope: Scope, raw: unknown) {
+  const input = createInput.parse(raw);
+  return transaction(async client => {
+    await lockTeacher(client, scope, input.offering);
+    try {
+      const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO internal_assessment (institution_id,offering_id,name,max_marks,weight,held_on,created_by)
+        VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`, [scope.institution, input.offering, input.name, input.max_marks, input.weight ?? null, input.held_on ?? null, scope.account]);
+      await audit(client, scope, row.id, "internal_marks.assessment_created", 1);
+      return row.id;
+    } catch (error) {
+      if ((error as { code?: string }).code !== "23505") throw error;
+      throw new WorkflowError("This course already has an assessment with that name.");
+    }
+  });
+}
+
+/** A teacher deletes an unpublished assessment and its draft marks. Published assessments are kept. */
+export function deleteAssessment(scope: Scope, raw: unknown) {
+  const { assessment } = z.object({ assessment: z.uuid() }).parse(raw);
+  return transaction(async client => {
+    const row = await lockAssessment(client, scope, assessment);
+    if (row.published) throw new WorkflowError("A published assessment cannot be deleted.");
+    await client.query("DELETE FROM internal_mark WHERE institution_id=$1 AND assessment_id=$2", [scope.institution, assessment]);
+    await client.query("DELETE FROM internal_assessment WHERE institution_id=$1 AND id=$2", [scope.institution, assessment]);
+    await audit(client, scope, assessment, "internal_marks.assessment_deleted");
+  });
+}
+
+const saveInput = z.object({
+  assessment: z.uuid(), reason: z.string().trim().max(300).optional(),
+  entries: z.array(z.object({ student: z.string().min(1).max(100), value: z.string().max(10) })).max(400),
+});
+
+/**
+ * Saves the grid for one assessment. Before publication: entries are drafts (a blank cell clears a draft). After publication:
+ * only changed cells are written, each as a new revision carrying the reason; a published mark cannot be blanked.
+ * Every student must be on the offering's roster now; every mark is checked against the maximum. Returns the number changed.
+ */
+export function saveMarks(scope: Scope, raw: unknown) {
+  const input = saveInput.parse(raw);
+  return transaction(async client => {
+    const row = await lockAssessment(client, scope, input.assessment);
+    const students = [...new Set(input.entries.map(e => e.student))];
+    if (students.length !== input.entries.length) throw new WorkflowError("Each student can appear only once.");
+    const { rows: allowed } = await client.query<{ id: string }>(`SELECT u.id FROM "user" u WHERE u.id=ANY($3) AND ${rostered("$2", "u.id")}`,
+      [scope.institution, row.offering_id, students]);
+    if (allowed.length !== students.length) throw new WorkflowError("Marks can be entered only for students currently on this course.");
+    const { rows: current } = await client.query<{ student_id: string; revision: number; marks: string | null; absent: boolean }>(
+      `SELECT DISTINCT ON (student_id) student_id,revision,marks,absent FROM internal_mark WHERE institution_id=$1 AND assessment_id=$2 AND student_id=ANY($3)
+       ORDER BY student_id,revision DESC`, [scope.institution, input.assessment, students]);
+    const now = new Map(current.map(c => [c.student_id, { revision: c.revision, entry: { marks: c.marks === null ? null : Number(c.marks), absent: c.absent } }]));
+    const changes: { student: string; entry: Entry | null; revision: number }[] = [];
+    for (const e of input.entries) {
+      const entry = parseCell(e.value, row.max_marks);
+      if (entry === "invalid") throw new WorkflowError(`Enter marks from 0 to ${row.max_marks} (halves allowed), AB for absent, or leave the cell blank.`);
+      const before = now.get(e.student);
+      if (cellText(entry) === cellText(before?.entry)) continue;
+      if (row.published && !entry) throw new WorkflowError("A published mark can be corrected but not removed.");
+      changes.push({ student: e.student, entry, revision: before?.revision ?? 0 });
+    }
+    if (!changes.length) return 0;
+    if (row.published && changes.some(c => c.revision) && !input.reason) throw new WorkflowError("Give a reason for correcting published marks.");
+    for (const c of changes) {
+      if (!c.entry) await client.query("DELETE FROM internal_mark WHERE institution_id=$1 AND assessment_id=$2 AND student_id=$3", [scope.institution, input.assessment, c.student]);
+      else if (!row.published && c.revision === 1) await client.query(`UPDATE internal_mark SET marks=$4,absent=$5,recorded_by=$6,recorded_at=clock_timestamp()
+        WHERE institution_id=$1 AND assessment_id=$2 AND student_id=$3 AND revision=1`, [scope.institution, input.assessment, c.student, c.entry.marks, c.entry.absent, scope.account]);
+      else await client.query(`INSERT INTO internal_mark (institution_id,assessment_id,student_id,revision,marks,absent,reason,recorded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [scope.institution, input.assessment, c.student, c.revision + 1, c.entry.marks, c.entry.absent, c.revision ? input.reason : null, scope.account]);
+    }
+    const corrected = row.published && changes.some(c => c.revision);
+    await audit(client, scope, input.assessment, corrected ? "internal_marks.corrected" : "internal_marks.saved");
+    return changes.length;
+  });
+}
+
+/** Publishes an assessment to the students on the course. Needs at least one entered mark and an explicit confirmation. */
+export function publishAssessment(scope: Scope, raw: unknown) {
+  const { assessment } = z.object({ assessment: z.uuid(), confirm: z.literal("yes", "Tick the box to confirm the marks are checked.") }).parse(raw);
+  return transaction(async client => {
+    const row = await lockAssessment(client, scope, assessment);
+    if (row.published) throw new WorkflowError("These marks are already published.");
+    const { rowCount } = await client.query("SELECT 1 FROM internal_mark WHERE institution_id=$1 AND assessment_id=$2 LIMIT 1", [scope.institution, assessment]);
+    if (!rowCount) throw new WorkflowError("Enter at least one student's marks before publishing.");
+    await client.query("UPDATE internal_assessment SET published_by=$3,published_at=clock_timestamp() WHERE institution_id=$1 AND id=$2", [scope.institution, assessment, scope.account]);
+    await audit(client, scope, assessment, "internal_marks.published");
+  });
+}
+
+export type Assessment = { id: string; name: string; max_marks: number; weight: number | null; held_on: string | null; published_at: Date | null };
+export type Revision = { revision: number; marks: number | null; absent: boolean; reason: string | null; recorded_at: Date; by: string };
+export type GridStudent = { id: string; name: string; usn: string | null; entries: Record<string, Entry & { revisions: Revision[] }> };
+export type TeacherCourse = { offering_id: string; course: string; section: string; term: string };
+
+/** Offerings the reader currently teaches. */
+export async function teachingCourses(scope: Scope): Promise<TeacherCourse[]> {
+  if (scope.role !== "faculty") return [];
+  return (await db.query<TeacherCourse>(`SELECT o.id AS offering_id,c.name AS course,s.name AS section,t.name AS term FROM offering o
+    JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
+    JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id)
+    WHERE o.institution_id=$1 AND ${teaching("o.id")} ORDER BY c.name,s.name`, [scope.institution, scope.account])).rows;
+}
+
+/** The teacher's grid: the offering's current roster, every assessment (drafts too) and each entry with its revision trail. */
+export async function teacherGrid(scope: Scope, offering: string): Promise<{ course: TeacherCourse; assessments: Assessment[]; students: GridStudent[] } | null> {
+  if (scope.role !== "faculty" || !z.uuid().safeParse(offering).success) return null;
+  const course = (await teachingCourses(scope)).find(c => c.offering_id === offering);
+  if (!course) return null;
+  const args = [scope.institution, scope.account, offering];
+  const [{ rows: assessments }, { rows: students }, { rows: marks }] = await Promise.all([
+    db.query<Assessment>(`SELECT a.id,a.name,a.max_marks,a.weight,to_char(a.held_on,'YYYY-MM-DD') AS held_on,a.published_at
+      FROM internal_assessment a WHERE a.institution_id=$1 AND a.offering_id=$3 AND ${teaching("$3")} ORDER BY a.held_on NULLS LAST,a.created_at`, args),
+    db.query<{ id: string; name: string; usn: string | null }>(`SELECT u.id,${studentName("$1", "u.id")} AS name,p.usn FROM roster r JOIN "user" u ON u.id=r.account_id
+      LEFT JOIN person_detail p ON (p.institution_id,p.account_id)=(r.institution_id,r.account_id)
+      WHERE r.institution_id=$1 AND r.offering_id=$3 AND r.role='student' AND ${rostered("$3", "r.account_id")} AND ${teaching("$3")} ORDER BY p.usn NULLS LAST,name`, args),
+    db.query<{ assessment_id: string; student_id: string } & Omit<Revision, "marks"> & { marks: string | null }>(`SELECT m.assessment_id,m.student_id,m.revision,m.marks,m.absent,m.reason,m.recorded_at,u.name AS by
+      FROM internal_mark m JOIN internal_assessment a ON (a.institution_id,a.id)=(m.institution_id,m.assessment_id) JOIN "user" u ON u.id=m.recorded_by
+      WHERE m.institution_id=$1 AND a.offering_id=$3 AND ${teaching("$3")} ORDER BY m.revision DESC`, args),
+  ]);
+  return { course, assessments, students: students.map(s => {
+    const entries: GridStudent["entries"] = {};
+    for (const m of marks.filter(m => m.student_id === s.id)) {
+      const revision = { ...m, marks: m.marks === null ? null : Number(m.marks) };
+      if (entries[m.assessment_id]) entries[m.assessment_id].revisions.push(revision);
+      else entries[m.assessment_id] = { marks: revision.marks, absent: m.absent, revisions: [revision] };
+    }
+    return { ...s, entries };
+  }) };
+}
+
+/** CSV class sheet for a teacher of the offering: every student and assessment, with each assessment's status. */
+export async function marksSheet(scope: Scope, offering: string) {
+  const grid = await teacherGrid(scope, offering);
+  if (!grid) return null;
+  await transaction(async client => { await lockTeacher(client, scope, offering); await audit(client, scope, offering, "internal_marks.exported"); });
+  const head = grid.assessments.map(a => `${a.name} (out of ${a.max_marks}${a.weight ? `, ${a.weight}%` : ""}${a.published_at ? "" : ", draft"})`);
+  return { name: `${grid.course.course}-${grid.course.section}`.replace(/[^\w-]+/g, "-").toLowerCase(), body: csv([["Student", "USN", ...head, "Total", "Out of", "Percent"],
+    ...grid.students.map(s => {
+      const score = internalScore(grid.assessments.map(a => ({ ...a, marks: s.entries[a.id]?.marks ?? null, absent: s.entries[a.id]?.absent ?? false })));
+      return [s.name, s.usn, ...grid.assessments.map(a => cellText(s.entries[a.id])), score.counted ? score.scored : null, score.counted ? score.max : null, score.percent];
+    })]) };
+}
+
+export type PublishedCourse = TeacherCourse & { items: (Assessment & { marks: number | null; absent: boolean; entered: boolean; corrected: { reason: string | null; at: Date } | null })[] };
+
+// Published assessments of the given offerings with one student's latest entry.
+async function publishedFor(institution: string, student: string, offerings: TeacherCourse[]): Promise<PublishedCourse[]> {
+  if (!offerings.length) return [];
+  const { rows } = await db.query<Assessment & { offering_id: string; marks: string | null; absent: boolean | null; revision: number | null; reason: string | null; recorded_at: Date | null }>(
+    `SELECT a.offering_id,a.id,a.name,a.max_marks,a.weight,to_char(a.held_on,'YYYY-MM-DD') AS held_on,a.published_at,l.marks,l.absent,l.revision,l.reason,l.recorded_at
+     FROM internal_assessment a LEFT JOIN LATERAL (SELECT m.* FROM internal_mark m WHERE (m.institution_id,m.assessment_id)=(a.institution_id,a.id) AND m.student_id=$2
+       ORDER BY m.revision DESC LIMIT 1) l ON true
+     WHERE a.institution_id=$1 AND a.offering_id=ANY($3) AND a.published_at IS NOT NULL ORDER BY a.held_on NULLS LAST,a.published_at`,
+  [institution, student, offerings.map(o => o.offering_id)]);
+  return offerings.map(o => ({ ...o, items: rows.filter(r => r.offering_id === o.offering_id).map(r => ({ id: r.id, name: r.name, max_marks: r.max_marks, weight: r.weight,
+    held_on: r.held_on, published_at: r.published_at, marks: r.marks === null ? null : Number(r.marks), absent: !!r.absent, entered: r.revision !== null,
+    corrected: r.revision && r.revision > 1 ? { reason: r.reason, at: r.recorded_at! } : null })) }));
+}
+const enrolled = (student: string) => `SELECT o.id AS offering_id,c.name AS course,s.name AS section,t.name AS term FROM offering o
+  JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
+  JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id)
+  JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id) AND d.active
+  WHERE o.institution_id=$1 AND ${rostered("o.id", student)} ORDER BY c.name`;
+
+/** A student's own published marks on the courses they are enrolled on now. */
+export async function ownMarks(scope: Scope): Promise<PublishedCourse[]> {
+  if (scope.role !== "student") return [];
+  const { rows } = await db.query<TeacherCourse>(enrolled("$2"), [scope.institution, scope.account]);
+  return publishedFor(scope.institution, scope.account, rows);
+}
+
+/** A mentor's current mentees, each with their published marks per course. */
+export async function menteeMarks(scope: Scope): Promise<{ student_id: string; name: string; usn: string | null; courses: PublishedCourse[] }[]> {
+  if (scope.role !== "faculty") return [];
+  const { rows: mentees } = await db.query<{ student_id: string; name: string; usn: string | null }>(`SELECT a.student_id,${studentName("$1", "a.student_id")} AS name,p.usn
+    FROM mentor_assignment a JOIN "user" u ON u.id=a.student_id LEFT JOIN person_detail p ON (p.institution_id,p.account_id)=(a.institution_id,a.student_id)
+    WHERE a.institution_id=$1 AND a.mentor_id=$2 AND a.ended_at IS NULL
+      AND EXISTS (SELECT 1 FROM membership x WHERE x.institution_id=$1 AND x.account_id=$2 AND x.role='faculty' AND x.ended_at IS NULL)
+      AND EXISTS (SELECT 1 FROM membership x WHERE x.institution_id=$1 AND x.account_id=a.student_id AND x.role='student' AND x.ended_at IS NULL)
+    ORDER BY name`, [scope.institution, scope.account]);
+  return Promise.all(mentees.map(async m => ({ ...m,
+    courses: await publishedFor(scope.institution, m.student_id, (await db.query<TeacherCourse>(enrolled("$2"), [scope.institution, m.student_id])).rows) })));
+}
+
+/** Histogram bands of the maximum, in percent. */
+export const BANDS = ["0–39%", "40–59%", "60–74%", "75–89%", "90–100%"] as const;
+export const band = (marks: number, max: number) => { const p = 100 * marks / max; return p < 40 ? 0 : p < 60 ? 1 : p < 75 ? 2 : p < 90 ? 3 : 4; };
+export type DepartmentAssessment = Assessment & { entered: number; absent: number; average: number | null; bands: number[] };
+
+/** The department head: published assessments on their department's offerings, with the average and distribution. */
+export async function departmentMarks(scope: Scope): Promise<(TeacherCourse & { assessments: DepartmentAssessment[] })[]> {
+  if (scope.role !== "hod") return [];
+  const { rows: courses } = await db.query<TeacherCourse>(`SELECT o.id AS offering_id,c.name AS course,s.name AS section,t.name AS term FROM offering o
+    JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
+    JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id)
+    WHERE o.institution_id=$1 AND EXISTS (SELECT 1 FROM membership h WHERE h.institution_id=$1 AND h.account_id=$2 AND h.role='hod'
+      AND h.department_id=c.department_id AND h.ended_at IS NULL)
+      AND EXISTS (SELECT 1 FROM internal_assessment a WHERE (a.institution_id,a.offering_id)=(o.institution_id,o.id) AND a.published_at IS NOT NULL)
+    ORDER BY c.name,s.name`, [scope.institution, scope.account]);
+  if (!courses.length) return [];
+  // Students who have since left the course are not counted, so the figures match the class list.
+  const { rows } = await db.query<Assessment & { offering_id: string; marks: (string | null)[] }>(`SELECT a.offering_id,a.id,a.name,a.max_marks,a.weight,
+      to_char(a.held_on,'YYYY-MM-DD') AS held_on,a.published_at,coalesce(array_agg(l.marks) FILTER (WHERE l.student_id IS NOT NULL),'{}') AS marks
+    FROM internal_assessment a LEFT JOIN LATERAL ${latest} l ON ${rostered("a.offering_id", "l.student_id")}
+    WHERE a.institution_id=$1 AND a.offering_id=ANY($2) AND a.published_at IS NOT NULL
+    GROUP BY a.institution_id,a.id ORDER BY a.held_on NULLS LAST,a.published_at`, [scope.institution, courses.map(c => c.offering_id)]);
+  return courses.map(c => ({ ...c, assessments: rows.filter(r => r.offering_id === c.offering_id).map(({ marks, offering_id, ...a }) => {
+    void offering_id;
+    const scored = marks.filter(m => m !== null).map(Number);
+    const bands = BANDS.map(() => 0);
+    for (const m of scored) bands[band(m, a.max_marks)]++;
+    return { ...a, entered: marks.length, absent: marks.length - scored.length,
+      average: scored.length ? Math.round(10 * scored.reduce((x, y) => x + y, 0) / scored.length) / 10 : null, bands };
+  }) }));
+}
