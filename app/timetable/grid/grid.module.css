@@ -65,8 +65,19 @@
 
 .periods summary { display: grid; gap: var(--space-1); cursor: pointer; }
 .periods summary h2 { margin: 0; display: inline; }
-.periodRows { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
-.periodRows li { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); align-items: end;
-  padding-bottom: var(--space-3); border-bottom: 1px solid var(--border); }
+/* Period times: cards on phones, one table with a single header row on laptops. */
+.periodRows { width: 100%; border-collapse: collapse; }
 .periodRows input, .periodRows select { width: 100%; min-width: 0; }
-@media (min-width: 55rem) { .periodRows li { grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)) auto; } }
+.periodRows th { text-align: start; font-size: var(--text-meta); color: var(--muted); padding: 0 var(--space-2) var(--space-1); }
+.periodRows td { padding: var(--space-2); border-top: 1px solid var(--border); vertical-align: middle; }
+.periodRows th:first-child, .periodRows td:first-child { padding-inline-start: 0; }
+.periodRows th:last-child, .periodRows td:last-child { padding-inline-end: 0; width: 1%; white-space: nowrap; }
+@media (min-width: 55rem) { .fieldName { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
+@media (max-width: 54.99rem) {
+  .periodRows thead { display: none; }
+  .periodRows, .periodRows tbody { display: grid; gap: var(--space-3); }
+  .periodRows tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); align-items: end;
+    padding-bottom: var(--space-3); border-bottom: 1px solid var(--border); }
+  .periodRows td { display: block; padding: 0; border: 0; min-width: 0; }
+  .periodRows td:last-child { width: auto; }
+}

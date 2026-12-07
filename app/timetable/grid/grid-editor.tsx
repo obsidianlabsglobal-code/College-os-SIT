@@ -161,24 +161,34 @@ function CellForm({ context, grid, periods, cell, onDone, onCancel }: {
   </div>;
 }
 
-export function PeriodsForm({ context, periods, revision, suggested }: { context: Context; periods: Period[]; revision: number; suggested: Period[] }) {
+/** The college's period times. Open until first saved; it stays open after a save in this visit so the confirmation shows. */
+export function PeriodsForm({ context, periods, revision, suggested, saved, className }: { context: Context; periods: Period[]; revision: number;
+  suggested: Period[]; saved: boolean; className: string }) {
+  const [open, setOpen] = useState(!saved);
   const [rows, setRows] = useState(periods.map((p, i) => ({ ...p, key: i })));
   const [notice, setNotice] = useState("");
   const save = useResult(setNotice);
   const next = useRef(periods.length);
   const add = () => { const last = rows.at(-1); setRows([...rows, { label: `P${rows.filter(r => r.kind === "class").length + 1}`, start: last?.end ?? "09:00", end: last?.end ?? "09:55", kind: "class", key: next.current++ }]); };
-  return <form className="form" aria-busy={save.pending} onSubmit={event => { event.preventDefault(); setNotice(""); save.submit(event.currentTarget); }}>
+  return <details className={className} open={open} onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary><h2>Period times</h2><span className="meta">{saved ? "Saved for the whole college" : "Suggested times — check and save them once for the whole college"}</span></summary>
+    <form className="form" aria-busy={save.pending} onSubmit={event => { event.preventDefault(); setNotice(""); save.submit(event.currentTarget); }}>
     <input type="hidden" name="institution" value={context.institution} /><input type="hidden" name="role" value={context.role} />
     <input type="hidden" name="operation" value="periods" /><input type="hidden" name="revision" value={revision} />
     <fieldset disabled={save.pending} className="form-fields">
-      <ol className={styles.periodRows}>{rows.map((row, i) => <li key={row.key}>
-        <label>Name<input name="label" required maxLength={24} defaultValue={row.label} /></label>
-        <label>Starts<input type="time" name="start" required defaultValue={row.start} /></label>
-        <label>Ends<input type="time" name="end" required defaultValue={row.end} /></label>
-        <label>Type<select name="kind" defaultValue={row.kind}><option value="class">Class</option><option value="break">Break</option></select></label>
-        <button type="button" className="button secondary" onClick={() => setRows(rows.filter((_, j) => j !== i))} disabled={rows.length === 1}
-          aria-label={`Remove ${row.label}`}>Remove</button>
-      </li>)}</ol>
+      {/* A table with one header row on laptops; each row becomes a card on phones. Every field keeps its own label, shown
+          on phones and visually hidden under the column header on laptops. */}
+      <table className={styles.periodRows} aria-label="Period times">
+        <thead><tr><th scope="col">Name</th><th scope="col">Starts</th><th scope="col">Ends</th><th scope="col">Type</th><th scope="col"><span className="sr-only">Remove</span></th></tr></thead>
+        <tbody>{rows.map((row, i) => <tr key={row.key}>
+          <td><label><span className={styles.fieldName}>Name</span><input name="label" required maxLength={24} defaultValue={row.label} /></label></td>
+          <td><label><span className={styles.fieldName}>Starts</span><input type="time" name="start" required defaultValue={row.start} /></label></td>
+          <td><label><span className={styles.fieldName}>Ends</span><input type="time" name="end" required defaultValue={row.end} /></label></td>
+          <td><label><span className={styles.fieldName}>Type</span><select name="kind" defaultValue={row.kind}><option value="class">Class</option><option value="break">Break</option></select></label></td>
+          <td><button type="button" className="button secondary" onClick={() => setRows(rows.filter((_, j) => j !== i))} disabled={rows.length === 1}
+            aria-label={`Remove ${row.label}`}>Remove</button></td>
+        </tr>)}</tbody>
+      </table>
       <div className="row">
         <button type="button" className="button secondary" onClick={add} disabled={rows.length >= 16}>Add a period</button>
         <button type="button" className="button secondary" onClick={() => setRows(suggested.map(p => ({ ...p, key: next.current++ })))}>Use the suggested times</button>
@@ -188,5 +198,5 @@ export function PeriodsForm({ context, periods, revision, suggested }: { context
     </fieldset>
     {!save.pending && save.state.error && <p className="error" role="alert">{save.state.error}</p>}
     {!save.pending && notice && <p className="success" role="status">{notice}</p>}
-  </form>;
+  </form></details>;
 }

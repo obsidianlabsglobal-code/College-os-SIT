@@ -26,6 +26,30 @@ export function saveWalkthrough(scope: Scope, raw: unknown) {
   });
 }
 
+// The "Start here" card on a staff member's Today, hidden for good per member, college and role. No table of its own: the
+// choice is the metadata-only audit event on one of the member's memberships in that role (append-only, never pruned).
+// shortcut: reads the audit log as the record; move to a column of its own if more per-role "seen" flags appear.
+const firstStepsHiddenEvent = "guide.first_steps_hidden";
+
+/** True once the member hid the card in this role (in any membership of that role, current or ended). */
+export async function firstStepsHidden(scope: Scope) {
+  const { rows: [row] } = await db.query<{ hidden: boolean }>(`SELECT EXISTS (SELECT 1 FROM membership m JOIN audit_event a
+    ON a.institution_id=m.institution_id AND a.entity_id=m.id AND a.action=$4 AND a.actor_id=m.account_id
+    WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3) AS hidden`, [scope.institution, scope.account, scope.role, firstStepsHiddenEvent]);
+  return row.hidden;
+}
+
+const hideInput = z.object({ hide: z.literal(true) });
+export function hideFirstSteps(scope: Scope, raw: unknown) {
+  hideInput.parse(raw);
+  return transaction(async client => {
+    const { rows: [membership] } = await client.query<{ id: string }>(`SELECT id FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3
+      AND ended_at IS NULL ORDER BY id LIMIT 1 FOR SHARE`, [scope.institution, scope.account, scope.role]);
+    if (!membership) throw new WorkflowError("This action is unavailable.");
+    await audit(client, scope, membership.id, firstStepsHiddenEvent, undefined, scope.account);
+  });
+}
+
 // ID-017: the NEXUS Driver bus-phone tour. The phone has no NEXUS web session: the driver is the one who unlocked this
 // bound phone (resolveDriverPhone checks the phone and session cookies and the active driver membership).
 /** True while this driver has not finished, skipped or turned off the bus-phone tour, and has not turned tours off on the web. */

@@ -65,10 +65,7 @@ async function Planner({ current, params, plan, query }: { current: Awaited<Retu
         <GridEditor key={grid.id} context={context} grid={grid} periods={plan.periods} />
       </section>}
     </>}
-    <details className={`panel ${styles.periods}`} open={!plan.saved}>
-      <summary><h2>Period times</h2><span className="meta">{plan.saved ? "Saved for the whole college" : "Suggested times — check and save them once for the whole college"}</span></summary>
-      <PeriodsForm context={context} periods={plan.periods} revision={plan.revision} suggested={defaultPeriods} />
-    </details>
+    <PeriodsForm className={`panel ${styles.periods}`} context={context} periods={plan.periods} revision={plan.revision} suggested={defaultPeriods} saved={plan.saved} />
   </>;
 }
 
