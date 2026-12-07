@@ -117,6 +117,9 @@ test("the HOD sets period times, fills three slots and publishes the week; the s
       await page.screenshot({ path: info.outputPath(`timetable-grid-student-week-${width}.png`), fullPage: true });
     }
   } finally {
+    const mine = "SELECT id FROM class_session WHERE institution_id=$1 AND section_id=$2 UNION SELECT $2::uuid";
+    await db.query(`DELETE FROM job WHERE event_id IN (SELECT id FROM audit_event WHERE institution_id=$1 AND entity_id IN (${mine}))`, [f.institution, section]);
+    await db.query(`DELETE FROM audit_event WHERE institution_id=$1 AND entity_id IN (${mine})`, [f.institution, section]);
     await db.query("DELETE FROM class_session WHERE institution_id=$1 AND section_id=$2", [f.institution, section]);
     await db.query("DELETE FROM roster WHERE institution_id=$1 AND offering_id=$2", [f.institution, offering]);
     await db.query("DELETE FROM offering WHERE institution_id=$1 AND id=$2", [f.institution, offering]);

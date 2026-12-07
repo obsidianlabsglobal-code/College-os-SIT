@@ -42,6 +42,10 @@ before(async () => {
 after(async () => {
   try {
     const sections = [A.section, B.section], offerings = [A.offering, B.offering];
+    // Published and cancelled classes queue notification jobs; remove them with their audit events so other tests see a quiet queue.
+    const mine = `SELECT id FROM class_session WHERE institution_id=$1 AND section_id=ANY($2::uuid[]) UNION SELECT unnest($2::uuid[])`;
+    await owner.query(`DELETE FROM job WHERE event_id IN (SELECT id FROM audit_event WHERE institution_id=$1 AND entity_id IN (${mine}))`, [f.institution, sections]);
+    await owner.query(`DELETE FROM audit_event WHERE institution_id=$1 AND entity_id IN (${mine})`, [f.institution, sections]);
     await owner.query("DELETE FROM class_session WHERE institution_id=$1 AND section_id=ANY($2::uuid[])", [f.institution, sections]);
     await owner.query("DELETE FROM campus_resource WHERE institution_id=$1 AND (name=$2 OR name LIKE $3)", [f.institution, typedRoom, `Grid _ ${tag}%`]);
     await owner.query("DELETE FROM roster WHERE institution_id=$1 AND offering_id=ANY($2::uuid[])", [f.institution, offerings]);
