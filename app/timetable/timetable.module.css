@@ -72,7 +72,6 @@
 .state[data-state="conducted"] { background: var(--sage); color: var(--success); }
 .state[data-state="draft"] { background: var(--peach); color: var(--warning); }
 .session[data-live] .state { background: var(--accent); color: var(--on-accent); }
-.empty { color: var(--muted); padding: var(--space-4); border: 1px dashed var(--border); border-radius: var(--radius-panel); text-align: center; }
 @media (max-width: 30rem) { .session { grid-template-columns: 4.6rem minmax(0,1fr); } .session time strong { font-size: .85rem; } .state { grid-column: 2; justify-self: start; max-width: 100%; white-space: normal; overflow-wrap: anywhere; } }
 .hero { display:flex; justify-content:space-between; align-items:end; flex-wrap:wrap; gap:var(--space-3); }
 .hero h1 { line-height:1.1; letter-spacing:-.04em; }
@@ -113,7 +112,6 @@
 .week > li { border-radius: var(--radius-control); }
 .week ul li { border-inline-start: 3px solid var(--chart-1); border-radius: 0 6px 6px 0; background: color-mix(in srgb, var(--chart-1) 8%, var(--surface)); }
 .page .week ul a { background: transparent; }
-.empty { border-color: var(--border-strong); }
 @media (prefers-reduced-motion: no-preference) {
   .page .segmented a, .page .strip a { transition: background-color var(--motion-swap) var(--motion-easing), color var(--motion-swap) var(--motion-easing), border-color var(--motion-swap) var(--motion-easing); }
   .days { animation: day-swap var(--motion-swap) var(--motion-easing) both; }
@@ -128,7 +126,7 @@
 .next a { width: fit-content; color: var(--slab-text); font: 700 clamp(1.5rem, 3.6vw, 2.5rem)/1.05 var(--font-display); letter-spacing: -.035em; text-decoration: none; }
 .next a:hover { text-decoration: underline; text-decoration-color: var(--volt); text-decoration-thickness: 2px; }
 .next :global(.meta) { margin: 0; color: var(--slab-muted); font: 500 .875rem/1.4 var(--font-mono); }
-.session { border: 1px solid var(--border); border-inline-start: 1px solid var(--border); border-radius: 18px; background: var(--surface); }
+.session { border: 1px solid var(--border); border-inline-start: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
 .session time strong { font: 600 .9375rem/1.2 var(--font-mono); }
 .session[data-state="conducted"], .session[data-state="cancelled"] { border-inline-start-color: var(--border); }
 .session[data-state="draft"] { border-style: dashed; }

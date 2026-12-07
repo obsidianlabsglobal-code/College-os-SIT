@@ -8,7 +8,7 @@
 @media (max-width: 54.99rem) {
   .sheet thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .sheet, .sheet tbody, .sheet tr, .sheet td, .sheet th { display: block; }
-  .sheet tr { margin-block: .75rem; padding: .875rem 1rem; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); }
+  .sheet tr { margin-block: .75rem; padding: .875rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
   .sheet td, .sheet th { padding: .25rem 0; border: 0; }
   .sheet td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); font-size: var(--text-meta); }
   .sheet td.entry::before { content: none; }
@@ -35,6 +35,6 @@
 .histogram .count { text-align: right; font-variant-numeric: tabular-nums; }
 .courses { display: grid; gap: 1rem; }
 @media (min-width: 55rem) { .courses { grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr)); } }
-.course { display: grid; gap: .875rem; align-content: start; padding: 1rem 1.125rem; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); min-width: 0; }
+.course { display: grid; gap: .875rem; align-content: start; padding: 1rem 1.125rem; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); min-width: 0; }
 .course h3 { margin: 0; }
 .trail { margin: .25rem 0 0; padding-left: 1rem; color: var(--muted); font-size: var(--text-meta); }

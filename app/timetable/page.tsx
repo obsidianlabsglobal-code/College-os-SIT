@@ -140,7 +140,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
               <span className={styles.state} data-state={item.state}>{live ? "Now" : stateLabel[item.state]}{item.attendance ? ` · ${({"present":"Present","absent":"Absent","late":"Arrived late","bus delay excuse":"Bus delay excuse"})[item.attendance]}` : ""}</span>
             </li>;
           })}</ol>
-        </section>)}</div> : <p className={styles.empty}>No classes in this period.</p>}
+        </section>)}</div> : <p className="empty-state">No classes in this period.</p>}
       </section>
     {current.role==="hod" && <section id="planning" className="panel stack" tabIndex={-1} aria-labelledby="planning-title">
       <h2 id="planning-title">Draft classes for your department</h2>
