@@ -147,7 +147,7 @@ async function CourseFiles({ current, query }: { current: Parameters<typeof cour
   if (!files.length) return null;
   return <section className="panel stack" aria-labelledby="course-files-title">
     <h2 id="course-files-title">Course files</h2>
-    <p className="meta">Each course's plan, delivery, materials, outcomes and marks in one printable record, with your sign-off.</p>
+    <p className="meta">Each course’s plan, delivery, materials, outcomes and marks in one printable record, with your sign-off.</p>
     <ul className={styles.picker}>{files.map(f => <li key={f.offering_id}><Link href={`/courses/${f.offering_id}/file?${query}`}>
       {f.course} · {f.section}{f.signed ? " · signed off" : ""}</Link></li>)}</ul>
   </section>;
