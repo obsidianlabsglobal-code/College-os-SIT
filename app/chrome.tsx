@@ -19,6 +19,8 @@ import { preferences } from "../lib/preferences";
 import { collegeBranding } from "../lib/institution-profile";
 import { consentNeeded } from "../lib/consent";
 import { unreadNotices } from "../lib/connected";
+import { pendingStudentCount } from "../lib/student-admission";
+import { pendingStaffCount } from "../lib/staff-join";
 import { transportRoutesPublished } from "../lib/transport/catalog";
 import { redirect } from "next/navigation";
 
@@ -148,8 +150,10 @@ export async function Chrome({ user, current, section = "/", children, skipConse
 }) {
   // A college that requires the privacy notice shows it before any workspace page.
   if (current && !skipConsent && await consentNeeded(current)) redirect(`/consent?${workspaceQuery(current)}`);
-  const [options, cookieJar, chosen, branding, unread, routes] = await Promise.all([workspaces(user.id), cookies(), current ? preferences(current) : null,
-    current ? collegeBranding(current) : null, current ? unreadNotices(current) : 0, current ? transportRoutesPublished(current.institution) : false]);
+  const [options, cookieJar, chosen, branding, unread, routes, studentsWaiting, staffWaiting] = await Promise.all([workspaces(user.id), cookies(), current ? preferences(current) : null,
+    current ? collegeBranding(current) : null, current ? unreadNotices(current) : 0, current ? transportRoutesPublished(current.institution) : false,
+    // Waiting join requests badge the approvals links for the HOD and the office (the same counts as Today's "Needs you today").
+    current && (current.role === "hod" || current.role === "admin") ? pendingStudentCount(current) : 0, current ? pendingStaffCount(current) : 0]);
   const selected = options.find(option => option.id === current?.institution && option.role === current.role);
   const query = current ? workspaceQuery(current) : "";
   const home = query ? `/?${query}` : "/";
@@ -227,7 +231,8 @@ export async function Chrome({ user, current, section = "/", children, skipConse
         group: groupOf[destination],
         active: destination === section,
         tier: plan?.dock.includes(destination) ? "dock" as const : !plan || plan.menu.includes(destination) ? "menu" as const : "more" as const,
-        badge: destination === "/notices" ? unread : undefined,
+        badge: destination === "/notices" ? unread : destination === "/approvals/students" ? studentsWaiting : destination === "/approvals/staff" ? staffWaiting : undefined,
+        badgeLabel: destination.startsWith("/approvals/") ? "waiting" : undefined,
       }))} />}
       <div className="nx-account">
         <PhoneMoreSlot>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { workspaceQuery, type Scope } from "../../lib/scope";
-import { sectionRequests } from "../../lib/student-admission";
+import { pendingStudentCount } from "../../lib/student-admission";
 import { pendingStaffCount } from "../../lib/staff-join";
 import { departmentInsights } from "../attendance/hod-attendance";
 import styles from "./boards.module.css";
@@ -11,9 +11,8 @@ type Task = { key: string; count?: number; title: string; detail: string; href: 
  * and one button, then the pages they set up every week. Counts come from the same queries as the pages they open. */
 export async function NeedsYou({ current }: { current: Scope }) {
   const query = workspaceQuery(current);
-  const [students, staff, insights] = await Promise.all([sectionRequests(current), pendingStaffCount(current),
+  const [waiting, staff, insights] = await Promise.all([pendingStudentCount(current), pendingStaffCount(current),
     current.role === "hod" ? departmentInsights(current) : null]);
-  const waiting = students.filter(row => row.state === "pending").length;
   const unmarked = insights?.unmarked.reduce((n, t) => n + t.classes.length, 0) ?? 0;
   const tasks: Task[] = [
     { key: "students", count: waiting, title: waiting ? `${waiting === 1 ? "student" : "students"} waiting to join` : "No student is waiting to join",

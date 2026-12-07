@@ -176,6 +176,13 @@ export async function sectionRequests(scope: Scope) {
     ORDER BY (r.state='pending') DESC,s.name,name LIMIT 500`, [scope.institution, scope.account, scope.role])).rows;
 }
 
+/** How many students wait for this approver's decision: the same rule as sectionRequests, for Today and the menu badge. */
+export async function pendingStudentCount(scope: Scope) {
+  if (!studentApproverRoles.includes(scope.role)) return 0;
+  return (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM signup_request r
+    WHERE r.institution_id=$1 AND r.state='pending' AND ${approvesAs("r.section_id", "$3::text")}`, [scope.institution, scope.account, scope.role])).rows[0].n;
+}
+
 const decision = z.object({ requests: z.array(z.uuid()).min(1).max(300), decision: z.enum(["approved", "rejected"]), reason: z.string().trim().max(300).optional() });
 /** Approve or reject one or many requests the approver may decide; all succeed or none do. */
 export function decideJoinRequests(scope: Scope, raw: unknown) {

@@ -59,3 +59,26 @@ test("principal Today shows attendance across departments right after the focus 
   expect(compare).toBeGreaterThan(attendance);
   await noOverflow(page, "principal-today", testInfo);
 });
+
+test("laptop menu reaches every item above the account card, and approvals carry a waiting count", async ({ page }) => {
+  for (const person of ["hod", "admin"]) {
+    await signIn(page, person);
+    // The link's name stays the page name; a waiting count, when there is one, is its description ("3 waiting").
+    const approvals = page.getByRole("navigation", { name: "Campus workflows" }).getByRole("link", { name: "Student approvals", exact: true });
+    await expect(approvals).toBeVisible();
+    const described = await approvals.getAttribute("aria-describedby");
+    if (described) await expect(page.locator(`[id="${described}"]`)).toHaveText(/^\d+ waiting$/);
+    for (const [width, height] of [[1280, 720], [1366, 768]]) {
+      await page.setViewportSize({ width, height });
+      const items = page.locator("#workspace-navigation a:visible, #workspace-navigation button:visible");
+      for (let i = 0; i < await items.count(); i++) {
+        const item = items.nth(i);
+        await item.focus();
+        expect(await item.evaluate(el => {
+          const r = el.getBoundingClientRect(), card = document.querySelector(".nx-account")!.getBoundingClientRect();
+          return r.top >= 0 && r.bottom <= innerHeight && (r.bottom <= card.top || r.top >= card.bottom);
+        }), `${person} item ${i} visible when focused at ${width}`).toBe(true);
+      }
+    }
+  }
+});
