@@ -195,19 +195,32 @@ export async function recordRegistration(scope: Scope, raw: unknown) {
   const input = registrationInput.parse(raw);
   return transaction(async client => {
     await requireAdmin(client, scope);
-    const { rows: [sitting] } = await client.query<{ offering_id: string }>(
-      "SELECT offering_id FROM exam_sitting WHERE institution_id=$1 AND id=$2 AND kind='external' AND state='published' FOR SHARE", [scope.institution, input.sitting]);
-    if (!sitting) throw unavailable();
-    // Only students currently on the sitting's course roster.
-    const { rowCount } = await client.query(`INSERT INTO exam_registration (institution_id,sitting_id,student_id,status,note,updated_by)
-      SELECT $1,$2,r.account_id,$4,$5,$6 FROM roster r JOIN membership m USING (institution_id,account_id,role)
-      WHERE r.institution_id=$1 AND r.offering_id=$7 AND r.role='student' AND r.ended_at IS NULL AND m.ended_at IS NULL AND r.account_id=ANY($3)
-      ON CONFLICT (institution_id,sitting_id,student_id) DO UPDATE SET status=EXCLUDED.status,note=EXCLUDED.note,updated_by=EXCLUDED.updated_by,updated_at=clock_timestamp()`,
-      [scope.institution, input.sitting, input.students, input.status, input.note || null, scope.account, sitting.offering_id]);
-    if (rowCount !== new Set(input.students).size) throw new WorkflowError("Some students are not on this course. Refresh and try again.");
-    await audit(client, scope, input.sitting, "exam.registration_recorded");
-    return rowCount;
+    return writeRegistrations(client, scope, input);
   });
+}
+
+/** Records one status for students currently on an external, published sitting's course roster. The caller has already
+ * authorized the actor inside `client`'s transaction: the exam cell (recordRegistration) or the course's department head
+ * freezing SEE eligibility (lib/see-eligibility.ts). A student the frozen eligibility list found not eligible cannot be
+ * recorded as registered, fee paid or holding a hall ticket. */
+export async function writeRegistrations(client: PoolClient, scope: Scope, input: { sitting: string; students: string[]; status: keyof typeof registrationLabels; note?: string }) {
+  const { rows: [sitting] } = await client.query<{ offering_id: string }>(
+    "SELECT offering_id FROM exam_sitting WHERE institution_id=$1 AND id=$2 AND kind='external' AND state='published' FOR SHARE", [scope.institution, input.sitting]);
+  if (!sitting) throw unavailable();
+  if (input.status !== "not_eligible") {
+    const { rows: [frozen] } = await client.query<{ n: number }>(`SELECT count(*)::int AS n FROM see_eligibility_entry
+      WHERE institution_id=$1 AND offering_id=$2 AND student_id=ANY($3) AND status='not_eligible'`, [scope.institution, sitting.offering_id, input.students]);
+    if (frozen.n) throw new WorkflowError(`${frozen.n === 1 ? "One of these students was" : `${frozen.n} of these students were`} found not eligible when the department head froze the eligibility list.`);
+  }
+  // Only students currently on the sitting's course roster.
+  const { rowCount } = await client.query(`INSERT INTO exam_registration (institution_id,sitting_id,student_id,status,note,updated_by)
+    SELECT $1,$2,r.account_id,$4,$5,$6 FROM roster r JOIN membership m USING (institution_id,account_id,role)
+    WHERE r.institution_id=$1 AND r.offering_id=$7 AND r.role='student' AND r.ended_at IS NULL AND m.ended_at IS NULL AND r.account_id=ANY($3)
+    ON CONFLICT (institution_id,sitting_id,student_id) DO UPDATE SET status=EXCLUDED.status,note=EXCLUDED.note,updated_by=EXCLUDED.updated_by,updated_at=clock_timestamp()`,
+    [scope.institution, input.sitting, input.students, input.status, input.note || null, scope.account, sitting.offering_id]);
+  if (rowCount !== new Set(input.students).size) throw new WorkflowError("Some students are not on this course. Refresh and try again.");
+  await audit(client, scope, input.sitting, "exam.registration_recorded");
+  return rowCount;
 }
 
 export type Registration = { student_id: string; name: string; status: keyof typeof registrationLabels | null; note: string | null };
