@@ -11,8 +11,7 @@
   .progress::before { width: 100%; opacity: .6; }
 }
 
-/* Above the phone dock and clear of the header's controls; it never takes a tap. */
-.note { position: fixed; z-index: 60; left: 50%; bottom: calc(6.25rem + env(safe-area-inset-bottom)); transform: translateX(-50%); pointer-events: none;
+/* Over the top bar, where the install card and the phone dock never are; it never takes a tap, so nothing under it is blocked. */
+.note { position: fixed; z-index: 60; left: 50%; top: max(.5rem, env(safe-area-inset-top)); transform: translateX(-50%); pointer-events: none;
   width: min(calc(100% - 2rem), 28rem); box-sizing: border-box; padding: .75rem 1rem; border-radius: 1rem; background: var(--slab);
   color: var(--slab-text); box-shadow: var(--elevation-overlay); font-size: .875rem; line-height: 1.35; text-align: center; }
-@media (min-width: 55rem) { .note { bottom: 1.5rem; } }
