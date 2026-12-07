@@ -20,6 +20,17 @@ export async function signInCodesThisHour(email: string) {
   return count;
 }
 
+/** The sign-in page sends a new code at most once a minute per email; its "Send a new code" button counts down the same minute. */
+export const NEW_CODE_AFTER_SECONDS = 60;
+
+/** Whole seconds until this email may be sent a new code from the sign-in page (0 when it may be sent now), and when the last went. */
+export async function secondsUntilNewCode(email: string) {
+  const { rows: [row] } = await db.query<{ wait: number | null; last: string | null }>(
+    `SELECT ceil(extract(epoch FROM max(requested_at) + make_interval(secs => $2) - clock_timestamp()))::int AS wait, max(requested_at)::text AS last
+     FROM sign_in_code_request WHERE email=$1`, [email.trim().toLowerCase(), NEW_CODE_AFTER_SECONDS]);
+  return { seconds: Math.min(NEW_CODE_AFTER_SECONDS, Math.max(0, row.wait ?? 0)), sentAt: row.last };
+}
+
 /**
  * "Continue with Google": on only when the deployment has a Google OAuth client (GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET).
  * Google confirms the email address, so a Google sign-in reaches the same NEXUS account as an email code for that address,

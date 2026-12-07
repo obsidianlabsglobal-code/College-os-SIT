@@ -20,7 +20,7 @@ export default async function Marks({ searchParams }: { searchParams: Promise<Re
     student: "Your internal marks as your teachers publish them, for each subject you take now.",
     hod: "Published internal marks across your department: class averages and how marks are spread. Teachers enter and correct marks." }[current.role as string]
     ?? "Internal marks are shown to course teachers, students, their mentors and department heads.";
-  return <Chrome user={user} current={current} section="/exams">
+  return <Chrome user={user} current={current} section="/marks">
     <PageHeader title="Internal marks" parent={{ href: `/exams?${query}`, label: "Examinations" }} context={context} />
     <DoneNotice done={params.done} messages={{ published: "Published. Students on this course can now see their marks.", deleted: "Draft assessment deleted." }} />
     {current.role === "faculty" && <>

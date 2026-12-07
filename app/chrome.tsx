@@ -32,9 +32,10 @@ export const roleLabels = {
   driver: "Driver",
 } satisfies Record<Scope["role"], string>;
 
-type Destination = "/subjects" | "/guardians" | "/aura/agents" | "/learning" | "/search" | "/approvals/students" | "/approvals/staff" | "/transport" | "/outcomes" | "/facilities" | "/careers" | "/sports" | "/settings" | "/support" | "/meetings" | "/decisions" | "/certificates" | "/groups" | "/profile" | "/work" | "/growth" | "/policies" | "/questions" | "/exams" | "/improvement" | "/accreditation" | "/partnerships" | "/cases" | "/mentoring" | "/calendar" | "/catalog" | "/history" | "/audit" | "/automation" | "/fees" | "/letters" | "/opportunities" | "/" | "/grading" | "/notices" | "/requests" | "/admin" | "/clubverse" | "/aura" | "/timetable" | "/scholarships" | "/procurement" | "/finance" | "/indicators" | "/sustainability" | "/budgets" | "/volunteering" | "/help";
+type Destination = "/subjects" | "/marks" | "/guardians" | "/aura/agents" | "/learning" | "/search" | "/approvals/students" | "/approvals/staff" | "/transport" | "/outcomes" | "/facilities" | "/careers" | "/sports" | "/settings" | "/support" | "/meetings" | "/decisions" | "/certificates" | "/groups" | "/profile" | "/work" | "/growth" | "/policies" | "/questions" | "/exams" | "/improvement" | "/accreditation" | "/partnerships" | "/cases" | "/mentoring" | "/calendar" | "/catalog" | "/history" | "/audit" | "/automation" | "/fees" | "/letters" | "/opportunities" | "/" | "/grading" | "/notices" | "/requests" | "/admin" | "/clubverse" | "/aura" | "/timetable" | "/scholarships" | "/procurement" | "/finance" | "/indicators" | "/sustainability" | "/budgets" | "/volunteering" | "/help";
 const labels: Record<Destination, string> = {
   "/subjects": "Class subjects",
+  "/marks": "Internal marks",
   "/guardians": "Guardian access",
   "/fees": "Fees & dues", "/finance": "Finance",
   "/opportunities": "Opportunities",
@@ -89,7 +90,7 @@ const labels: Record<Destination, string> = {
 };
 
 const icons: Record<Destination, ComponentProps<typeof Icon>["name"]> = {
-  "/subjects": "book", "/": "home", "/timetable": "calendar", "/transport": "bus", "/notices": "notice", "/aura": "spark", "/aura/agents": "cpu",
+  "/subjects": "book", "/marks": "chart", "/": "home", "/timetable": "calendar", "/transport": "bus", "/notices": "notice", "/aura": "spark", "/aura/agents": "cpu",
   "/work": "inbox", "/grading": "grade", "/calendar": "clock", "/learning": "learn", "/history": "history", "/catalog": "library",
   "/exams": "exam", "/questions": "question", "/groups": "people", "/mentoring": "mentor", "/certificates": "award",
   "/outcomes": "target", "/clubverse": "hash", "/sports": "trophy", "/volunteering": "heart", "/careers": "briefcase",
@@ -104,7 +105,7 @@ const icons: Record<Destination, ComponentProps<typeof Icon>["name"]> = {
 // NEXUS Ink (4 Dec): the menu is grouped, so 25 to 40 destinations read as five short lists instead of one long one.
 type Group = "Daily" | "Learning" | "Campus life" | "Services" | "Office and insight" | "You";
 const groupOf: Record<Destination, Group> = {
-  "/subjects": "Learning",
+  "/subjects": "Learning", "/marks": "Learning",
   "/": "Daily", "/timetable": "Daily", "/transport": "Daily", "/notices": "Daily", "/aura": "Daily", "/work": "Daily",
   "/grading": "Daily", "/calendar": "Daily", "/approvals/students": "Daily", "/approvals/staff": "Daily",
   "/learning": "Learning", "/history": "Learning", "/catalog": "Learning", "/exams": "Learning", "/questions": "Learning",
@@ -129,9 +130,9 @@ export const transportBuilt = true;
 // department's records from day one. Every other page the role may open stays reachable under "More pages" in the More sheet
 // and in Find a page (Ctrl K), and by its address; nothing is removed.
 const plans: Record<Scope["role"], { dock: Destination[]; menu: Destination[] }> = {
-  student: { dock: ["/", "/timetable", "/notices", "/learning"], menu: ["/history", "/requests", "/cases", "/transport", "/profile", "/search", "/settings", "/help"] },
-  faculty: { dock: ["/", "/timetable", "/notices", "/grading"], menu: ["/work", "/approvals/students", "/cases", "/meetings", "/search", "/settings", "/help"] },
-  hod: { dock: ["/", "/timetable", "/notices", "/approvals/students"], menu: ["/work", "/cases", "/meetings", "/search", "/settings", "/help"] },
+  student: { dock: ["/", "/timetable", "/notices", "/learning"], menu: ["/marks", "/history", "/requests", "/cases", "/transport", "/profile", "/search", "/settings", "/help"] },
+  faculty: { dock: ["/", "/timetable", "/notices", "/grading"], menu: ["/marks", "/work", "/approvals/students", "/cases", "/meetings", "/search", "/settings", "/help"] },
+  hod: { dock: ["/", "/timetable", "/notices", "/approvals/students"], menu: ["/marks", "/work", "/cases", "/meetings", "/search", "/settings", "/help"] },
   principal: { dock: ["/", "/notices", "/work"], menu: ["/cases", "/meetings", "/automation", "/search", "/settings", "/help"] },
   admin: { dock: ["/", "/approvals/students", "/admin", "/notices"], menu: ["/approvals/staff", "/requests", "/work", "/timetable", "/cases", "/automation", "/audit", "/search", "/settings", "/help"] },
   transport: { dock: ["/", "/transport", "/cases", "/notices"], menu: ["/aura/agents", "/support", "/settings", "/help"] },
@@ -167,6 +168,7 @@ export async function Chrome({ user, current, section = "/", children, skipConse
   // GU-001 to GU-011: the office's switch and checks, a student's guardian links and grants, a teacher's guardian messages.
   if (current && ["student", "faculty", "hod", "admin"].includes(current.role)) destinations.push("/guardians");
   if (current) destinations.push("/cases", "/exams");
+  if (current && ["student", "faculty", "hod"].includes(current.role)) destinations.push("/marks");
   if (current && current.role !== "student") destinations.push("/improvement");
   if (current && ["hod", "admin", "principal"].includes(current.role)) destinations.push("/accreditation");
   if (current && current.role !== "student") destinations.push("/partnerships");
