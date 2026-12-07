@@ -466,7 +466,7 @@ export async function automationOverview(current: Scope) {
       "SELECT count(*) FILTER (WHERE seen_at>clock_timestamp()-interval '30 seconds')::int AS live, max(seen_at) AS seen_at FROM worker_heartbeat"),
     effortSummary(current),
     db.query<{ id: string; rule_key: string; status: string; run_after: Date }>(
-      "SELECT id::text,rule_key,status,run_after FROM job WHERE institution_id=$1 AND status IN ('queued','running') ORDER BY run_after,id LIMIT 10", [current.institution]),
+      "SELECT id::text,rule_key,status,run_after FROM job WHERE institution_id=$1 AND status IN ('queued','running') ORDER BY (status='running') DESC,run_after,id LIMIT 10", [current.institution]),
     db.query<{ key: string; title: string; every_minutes: number; next_run_at: Date; last_finished_at: Date | null; last_outcome: string | null; last_count: number | null }>(
       "SELECT key,title,(extract(epoch FROM every)/60)::int AS every_minutes,next_run_at,last_finished_at,last_outcome,last_count FROM worker_schedule ORDER BY key"),
   ]);
