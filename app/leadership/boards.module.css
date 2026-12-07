@@ -42,3 +42,33 @@
   color: var(--slab-text); font-size: .8125rem; font-weight: 550; text-decoration: none; }
 .hero > p:has(> a) a:hover { border-color: var(--volt); color: var(--volt); }
 .hero > p:has(> a) a:first-child:only-child, .hero > p:first-of-type:has(> a) a { }
+
+/* Ease-of-use pass (7 Dec 2026). The slab's link rows are pills, but a real button on the slab keeps its volt colours. */
+.hero :global(.row) a:global(.button) { color: var(--volt-ink); }
+/* A column pair whose other half has nothing to show (an empty inbox) takes the full width instead of leaving a hole. */
+.columns > :only-child { grid-column: 1 / -1; }
+/* Whatever follows a board on Today (the welcome steps) keeps the board's spacing instead of touching it. */
+.board + * { margin-top: 1.25rem; }
+/* "Needs you today": one tile per daily job, a count where there is one, and one button. Tiles flow 1 → 2 → 3 → 6 across. */
+.tasks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .75rem; margin: .75rem 0 0; padding: 0; list-style: none; }
+.tasks > li { display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--canvas); }
+.tasks > li[data-attention] { border-color: var(--warning-solid); background: var(--peach); }
+.tasks > li > :global(.meta) { margin: 0 0 .5rem; }
+.tasks > li > :global(.button) { margin-top: auto; min-height: 44px; }
+.count { display: block; margin-bottom: .25rem; font: 700 2.25rem/1 var(--font-display); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.tasks > li[data-attention] .count { color: var(--warning); }
+/* Tools that are not the day's decisions: a calm wrapped row of links under the board. */
+.tools { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0 0; }
+.tools a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; border: 1px solid var(--border); border-radius: 999px; font-size: .875rem; font-weight: 550; text-decoration: none; }
+.tools a:hover { border-color: var(--text); }
+/* On phones the board's report tables become labelled rows instead of a sideways-scrolling box. */
+@media (max-width: 47.99rem) {
+  .stacked table, .stacked tbody, .stacked tr, .stacked th, .stacked td { display: block; width: auto; }
+  .stacked thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .stacked tr { padding: .75rem 0; border-top: 1px solid var(--border); }
+  .stacked tbody th { padding: 0 0 .25rem; border: 0; }
+  .stacked td { display: grid; grid-template-columns: minmax(7rem, 42%) minmax(0, 1fr); gap: .75rem; padding: .125rem 0; border: 0; text-align: start; }
+  .stacked td::before { content: attr(data-label); color: var(--muted); }
+}
+/* Leaders' Today on a 1920 screen: the dashboard uses the width instead of an 82rem column with empty margins. */
+@media (min-width: 100rem) { :global(.app-main):has(.board) { max-width: 108rem; } }

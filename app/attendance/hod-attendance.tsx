@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { hodInsights } from "../../lib/attendance-insights";
 import type { Scope } from "../../lib/scope";
 import { viewerLocale } from "../../lib/locale-format";
@@ -19,9 +20,12 @@ export function GroupTable({ rows, heading, first }: { rows: Group[]; heading: s
   </>;
 }
 
+/** One query per request: Today's "Needs you" strip and the attendance panel share it. */
+export const departmentInsights = cache(hodInsights);
+
 /** HOD: attendance in their departments by class and by subject, the named shortage list, and classes held today without marks. */
 export async function HodAttendance({ current, timezone }: { current: Scope; timezone: string }) {
-  const data = await hodInsights(current);
+  const data = await departmentInsights(current);
   if (!data) return null;
   const time = new Intl.DateTimeFormat(viewerLocale(), { timeStyle: "short", timeZone: timezone });
   const students = new Set(data.shortage.map(r => r.student)).size;
@@ -38,7 +42,7 @@ export async function HodAttendance({ current, timezone }: { current: Scope; tim
     {data.unmarked.length ? <ul className={styles.people} aria-label="Classes not marked today">{data.unmarked.map(t => <li key={t.teacher}>
       <strong>{t.teacher}</strong>
       <span className={styles.meta}>{t.classes.map(c => `${c.course} · ${c.section} at ${time.format(c.start)}`).join("; ")}</span></li>)}</ul>
-      : <p className={styles.meta}>Every class held so far today has attendance.</p>}
+      : <p className={styles.meta}>No class held so far today is missing attendance.</p>}
     {data.byClass.length ? <>
       <h3>By class</h3><GroupTable rows={data.byClass} heading="Attendance by class" first="Class" />
       <h3>By subject</h3><GroupTable rows={data.bySubject} heading="Attendance by subject" first="Subject" />

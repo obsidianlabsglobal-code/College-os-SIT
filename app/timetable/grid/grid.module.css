@@ -44,7 +44,9 @@
 .grid tbody th { width: 7.5rem; text-align: start; font-size: .9rem; }
 .grid thead th:first-child { width: 7.5rem; }
 .grid [data-break] { width: 2.75rem; background: var(--canvas); }
-.grid thead th[data-break] span, .grid thead th[data-break] small { writing-mode: vertical-rl; transform: rotate(180deg); font-size: .7rem; }
+.grid thead th[data-break] span { writing-mode: vertical-rl; transform: rotate(180deg); font-size: .7rem; }
+/* A break's times stay for screen readers; on screen the narrow column shows only its name (times are listed under Period times). */
+.grid thead th[data-break] small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .grid tr[data-today] th { color: var(--accent-text); }
 
 .offGrid { display: grid; gap: var(--space-2); }
