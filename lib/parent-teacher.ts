@@ -32,18 +32,20 @@ export async function meetingSections(scope: Scope) {
 
 export type MeetingStudent = { id: string; name: string; status: Outcome | null; note: string | null };
 export type ParentMeeting = { id: string; section: string; starts_at: Date; place: string; agenda: string; scheduler: string; upcoming: boolean;
-  students: MeetingStudent[] };
+  changed: boolean; cancelled: boolean; cancel_reason: string | null; students: MeetingStudent[] };
+const state = "p.changed_at IS NOT NULL AS changed,p.cancelled_at IS NOT NULL AS cancelled,p.cancel_reason";
 
-/** Staff: meetings for sections they run (upcoming first, then the last 120 days) with each student's outcome. Students: upcoming meetings for their sections. */
+/** Staff: meetings for sections they run (upcoming first, then the last 120 days) with each student's outcome. Students: upcoming meetings for their
+ * sections, including cancelled ones so they see "Cancelled". */
 export async function parentMeetings(scope: Scope): Promise<ParentMeeting[]> {
   if (scope.role === "student") {
-    return (await db.query<ParentMeeting>(`SELECT p.id,s.name AS section,p.starts_at,p.place,p.agenda,u.name AS scheduler,true AS upcoming,'[]'::json AS students
+    return (await db.query<ParentMeeting>(`SELECT p.id,s.name AS section,p.starts_at,p.place,p.agenda,u.name AS scheduler,true AS upcoming,${state},'[]'::json AS students
       FROM parent_teacher_meeting p JOIN section s ON (s.institution_id,s.id)=(p.institution_id,p.section_id) JOIN "user" u ON u.id=p.scheduled_by
       WHERE p.institution_id=$1 AND p.starts_at >= clock_timestamp() - interval '3 hours' AND ${onRoll("p.section_id", "$2")}
       ORDER BY p.starts_at LIMIT 5`, [scope.institution, scope.account])).rows;
   }
   if (scope.role !== "faculty" && scope.role !== "hod") return [];
-  return (await db.query<ParentMeeting>(`SELECT p.id,s.name AS section,p.starts_at,p.place,p.agenda,u.name AS scheduler,p.starts_at >= clock_timestamp() AS upcoming,
+  return (await db.query<ParentMeeting>(`SELECT p.id,s.name AS section,p.starts_at,p.place,p.agenda,u.name AS scheduler,p.starts_at >= clock_timestamp() AS upcoming,${state},
       coalesce((SELECT json_agg(json_build_object('id',st.id,'name',st.name,'status',o.status,'note',o.note) ORDER BY st.name,st.id)
         FROM (SELECT DISTINCT r.account_id AS id,${studentName("$1", "r.account_id", "su.name")} AS name FROM roster r
           JOIN offering ro ON (ro.institution_id,ro.id)=(r.institution_id,r.offering_id) JOIN "user" su ON su.id=r.account_id
@@ -93,7 +95,7 @@ export async function recordParentMeetingOutcome(scope: Scope, raw: unknown) {
   return transaction(async client => {
     await lockActor(client, scope);
     const { rows: [meeting] } = await client.query<{ started: boolean }>(`SELECT p.starts_at <= clock_timestamp() AS started FROM parent_teacher_meeting p
-      WHERE p.institution_id=$1 AND p.id=$4 AND ${runs("p.section_id")} AND ${onRoll("p.section_id", "$5")}`,
+      WHERE p.institution_id=$1 AND p.id=$4 AND p.cancelled_at IS NULL AND ${runs("p.section_id")} AND ${onRoll("p.section_id", "$5")}`,
     [scope.institution, scope.account, scope.role, input.meeting, input.student]);
     if (!meeting) throw unavailable();
     if (input.status !== "rescheduled" && !meeting.started) throw new WorkflowError("Record attendance once the meeting has started.");
@@ -102,5 +104,43 @@ export async function recordParentMeetingOutcome(scope: Scope, raw: unknown) {
       SET status=EXCLUDED.status,note=EXCLUDED.note,revision=parent_teacher_outcome.revision+1,recorded_by=EXCLUDED.recorded_by,recorded_at=clock_timestamp()
       RETURNING revision`, [scope.institution, input.meeting, input.student, input.status, input.note, scope.account]);
     await audit(client, scope, input.meeting, "ptm.outcome_recorded", row.revision);
+  });
+}
+
+// Lock a meeting the actor runs that has not started and is not cancelled; anything else is refused before a write.
+async function lockChangeable(client: PoolClient, scope: Scope, meeting: string) {
+  await lockActor(client, scope);
+  const { rows: [row] } = await client.query<{ started: boolean; cancelled: boolean }>(`SELECT p.starts_at <= clock_timestamp() AS started,
+      p.cancelled_at IS NOT NULL AS cancelled FROM parent_teacher_meeting p WHERE p.institution_id=$1 AND p.id=$4 AND ${runs("p.section_id")} FOR UPDATE OF p`,
+  [scope.institution, scope.account, scope.role, meeting]);
+  if (!row) throw unavailable();
+  if (row.cancelled) throw new WorkflowError("This meeting was cancelled.");
+  if (row.started) throw new WorkflowError("This meeting has already started, so it can no longer be changed.");
+}
+
+const editInput = scheduleInput.omit({ section: true }).extend({ meeting: z.uuid() });
+/** Move or edit a meeting before it starts. Students see the new date, time and place with a "Time changed" note. */
+export async function editParentMeeting(scope: Scope, raw: unknown) {
+  const input = editInput.parse(raw);
+  return transaction(async client => {
+    await lockChangeable(client, scope, input.meeting);
+    const { rowCount } = await client.query(`UPDATE parent_teacher_meeting p SET starts_at=($3::date+$4::time) AT TIME ZONE i.timezone,place=$5,agenda=$6,
+      changed_at=clock_timestamp() FROM institution i WHERE i.id=p.institution_id AND p.institution_id=$1 AND p.id=$2
+      AND ($3::date+$4::time) AT TIME ZONE i.timezone > clock_timestamp()`,
+    [scope.institution, input.meeting, input.date, input.time, input.place, input.agenda]);
+    if (!rowCount) throw new WorkflowError("Choose a date and time in the future.");
+    await audit(client, scope, input.meeting, "ptm.changed");
+  });
+}
+
+const cancelInput = z.object({ meeting: z.uuid(), reason: z.string().trim().min(1, "Say why the meeting is cancelled.").max(500) });
+/** Cancel a meeting before it starts, with a reason students see. The reason stays on the meeting; the audit event has none. */
+export async function cancelParentMeeting(scope: Scope, raw: unknown) {
+  const input = cancelInput.parse(raw);
+  return transaction(async client => {
+    await lockChangeable(client, scope, input.meeting);
+    await client.query(`UPDATE parent_teacher_meeting SET cancelled_at=clock_timestamp(),cancelled_by=$3,cancel_reason=$4 WHERE institution_id=$1 AND id=$2`,
+      [scope.institution, input.meeting, scope.account, input.reason]);
+    await audit(client, scope, input.meeting, "ptm.cancelled");
   });
 }

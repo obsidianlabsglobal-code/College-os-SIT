@@ -284,6 +284,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
           <p className="meta">Record what you observed. Nothing changes until the teacher or the office accepts a delay for a recorded late arrival or absence; an accepted absence is left out of attendance like an approved exception. The original mark is kept.</p>
         </section>}
         {current.role==="faculty" && (detail.row.state==="published" || detail.row.state==="conducted") && detail.row.finish<=new Date() && detail.learners.length>0 &&
+          (!detail.row.substitute_id || detail.row.substitute_id===current.account) &&
           <AttendanceForm key={`${detail.row.id}:${detail.row.revision}`} current={{institution:current.institution,role:current.role}} session={detail.row.id}
             revision={detail.row.revision} learners={detail.learners} correction={detail.row.state==="conducted"} />}
         {current.role==="faculty" && detail.row.state==="published" && (detail.row.finish>new Date() || !detail.learners.length)

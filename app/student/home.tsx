@@ -143,7 +143,7 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
           <div className={styles.sectionHead}><h2 id="student-ptm-title"><Icon name="calendar" />Parent–teacher meeting</h2>
             <p>Please let your parents know.</p></div>
           <ul className={styles.list}>{ptms.map(m=><li key={m.id}><div>
-            <Link className={styles.record} href={`/mentoring/ptm?${query}`}>{fmt.dayMonth(m.starts_at)} · {m.place}</Link>
+            <Link className={styles.record} href={`/mentoring/ptm?${query}`}>{m.cancelled ? "Cancelled: " : m.changed ? "Time changed: " : ""}{fmt.dayMonth(m.starts_at)} · {m.place}</Link>
             <p>{m.section} · {m.agenda}</p>
           </div></li>)}</ul>
         </section>}

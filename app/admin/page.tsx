@@ -13,7 +13,7 @@ import { delegatedRoles, institutionCatalog, transportStaffRoles } from "../../l
 import { planningAction } from "../actions/planning";
 import { catalogHistory, catalogRetirements } from "../../lib/academics";
 import { catalogRetirementAction } from "../actions/catalog-retirement";
-import { calendarEntries } from "../../lib/calendar";
+import { calendarEntries, withdrawnHolidayClasses } from "../../lib/calendar";
 import { delegateOptions, delegations, dutyLabel, labOptions } from "../../lib/delegation";
 import { departmentSwitches } from "../../lib/active-departments";
 import { institutionProfile } from "../../lib/institution-profile";
@@ -37,8 +37,9 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const current = await scope(selection.institution,selection.role);
   if (current.role !== "admin") notFound();
   const preview = onboardingPreviewEnabled();
-  const [data, setup, admissions, history, dates, lent, delegates, switches, consent, college, ends, labs] = await Promise.all([
+  const [data, setup, admissions, history, dates, unholidayed, lent, delegates, switches, consent, college, ends, labs] = await Promise.all([
     adminCatalog(current), institutionCatalog(current), preview ? studentAdmissions(current) : [], catalogHistory(current), calendarEntries(current),
+    withdrawnHolidayClasses(current),
     delegations(current), delegateOptions(current), departmentSwitches(current), consentStatus(current), institutionProfile(current), scheduledEnds(current), labOptions(current),
   ]);
   const [retirements, suspended] = await Promise.all([catalogRetirements(current), suspensions(current)]);
@@ -221,6 +222,11 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         </ActionForm>
         {dates.length > 0 && <ul className="items">{dates.map(d => <li key={d.id}><div className="row spread"><span>{d.title} · {d.starts_on}{d.ends_on !== d.starts_on && ` to ${d.ends_on}`}</span>
           <ActionForm action={planningAction} context={current} operation="calendar-withdraw" label="Withdraw" secondary><input type="hidden" name="entry" value={d.id} /></ActionForm></div></li>)}</ul>}
+        {unholidayed.map(h => <div key={h.id} className="stack" role="note" aria-labelledby={`withdrawn-${h.id}`}>
+          <h3 id={`withdrawn-${h.id}`}>{h.title} was withdrawn: {h.classes.length} {h.classes.length === 1 ? "class is" : "classes are"} still cancelled</h3>
+          <p className="meta">These classes were cancelled for the holiday and are not restored automatically. If they should run, add them back on the timetable.</p>
+          <ul className="items">{h.classes.map(c => <li key={c.id}>{c.starts} · {c.course} · {c.section}</li>)}</ul>
+        </div>)}
       </section>
       <section className="panel stack" aria-labelledby="rename-title">
         <h2 id="rename-title">Catalog name corrections</h2>

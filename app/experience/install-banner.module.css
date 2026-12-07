@@ -1,0 +1,2 @@
+/* The banner's look lives in nexus.css (.install-banner); an invitation to install never belongs on paper. */
+@media print { .banner { display: none; } }

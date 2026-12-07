@@ -6,10 +6,11 @@ import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { db } from "../lib/db";
 import { changeClass, seriesWeeks, timetable, usableSlots } from "../lib/academic-day";
-import { addCalendarEntry } from "../lib/calendar";
+import { addCalendarEntry, withdrawCalendarEntry, withdrawnHolidayClasses } from "../lib/calendar";
 import { notifications } from "../lib/automation";
 import { assignCover, coverPlan, decideLeave, departmentLeave, endCover, leavePolicy, leaveQueue, myLeave, recordAbsence, requestLeave, saveLeavePolicy } from "../lib/staff-leave";
 import { setTermEnd, termEnds } from "../lib/term-end";
+import { firstClash } from "../lib/timetable-grid";
 import type { Scope } from "../lib/scope";
 import { demoEmail, fixtures as f } from "../scripts/fixtures";
 
@@ -157,6 +158,17 @@ test("cover: only free teachers, the substitute is told and may mark that one cl
   await assert.rejects(assignCover(hod, { leave: leave.id, session: s2, substitute: sub.account }), /not free/);
   assert.equal(await assignCover(hod, { leave: leave.id, session: s1, substitute: sub.account }), "Rohan Roy");
 
+  // Drafting a new class for the substitute at the covered time clashes with the cover; another teacher stays free.
+  const NIL = "00000000-0000-0000-0000-000000000000";
+  const { rows: [{ slot }] } = await owner.query("SELECT slot::text FROM class_session WHERE institution_id=$1 AND id=$2", [f.institution, s1]);
+  const client = await db.connect();
+  try {
+    const draft = (faculty: string) => firstClash(client, f.institution, { slots: [slot], section: NIL, faculty, room: NIL, batch: null, skip: [], states: ["draft", "published", "conducted"] });
+    const clash = await draft(sub.account);
+    assert.deepEqual([clash?.kind, clash?.teacher], ["teacher", "Rohan Roy"]);
+    assert.equal(await draft(id.get("principal")!), undefined);
+  } finally { client.release(); }
+
   // The substitute is told, and sees the class; the class's students see who takes it.
   assert.ok((await notifications(sub)).some(n => n.kind === "cover" && n.entity_id === s1));
   assert.ok((await timetable(sub, day, 1)).some(s => s.id === s1));
@@ -170,6 +182,7 @@ test("cover: only free teachers, the substitute is told and may mark that one cl
     marks: [{ student: id.get("student")!, status: "present" }] });
   await assert.rejects(mark(sub, s2, 0), /unavailable/);
   await assert.rejects(mark(as("replacement", "faculty", f.otherInstitution), s1, 0), /unavailable/);
+  await assert.rejects(mark(as("faculty", "faculty"), s1, 0), /covering this class/, "the absent teacher cannot mark a covered class");
   await mark(sub, s1, 0);
   const { rows: [held] } = await owner.query("SELECT state,revision FROM class_session WHERE institution_id=$1 AND id=$2", [f.institution, s1]);
   assert.equal(held.state, "conducted");
@@ -181,6 +194,9 @@ test("cover: only free teachers, the substitute is told and may mark that one cl
     marks: [{ student: id.get("student")!, status: "absent" }] }), /unavailable/);
   assert.ok(!(await notifications(sub)).some(n => n.entity_id === s1));
   assert.ok(!(await timetable(sub, day, 1)).some(s => s.id === s1));
+  // With the cover ended, the class's own teacher may correct it again.
+  await changeClass(as("faculty", "faculty"), { operation: "attendance", session: s1, revision: held.revision, reason: "Back from leave",
+    marks: [{ student: id.get("student")!, status: "absent" }] });
 });
 
 test("the HOD records a single absence for a teacher of the department", async () => {
@@ -213,7 +229,7 @@ test("term end and holidays: new weekly classes stop and skip; existing ones wit
   assert.deepEqual(await termEnds(as("student", "student")), []);
   assert.deepEqual(await setTermEnd(hod, { term: T.term, ends }), { cancelled: 1, removed: 1 });
 
-  await addCalendarEntry(admin, { title: `Harvest holiday ${tag}`, kind: "holiday", from: holiday, to: holiday });
+  const harvest = await addCalendarEntry(admin, { title: `Harvest holiday ${tag}`, kind: "holiday", from: holiday, to: holiday });
   const states = new Map((await owner.query<{ id: string; state: string; change_reason: string | null }>(
     "SELECT id,state,change_reason FROM class_session WHERE institution_id=$1 AND offering_id=$2", [f.institution, T.offering])).rows.map(r => [r.id, r]));
   assert.equal(states.get(held)?.state, "conducted", "a class with attendance is kept");
@@ -234,4 +250,13 @@ test("term end and holidays: new weekly classes stop and skip; existing ones wit
   const kept = await usableSlots(db, f.institution, T.offering, dates.map(d => at(d, "04:00", "04:40")));
   assert.deepEqual(kept.length, dates.filter(d => d <= ends && d !== holiday).length);
   assert.ok(dates.includes(holiday), "the holiday falls on one of these weekly dates");
+
+  // Withdrawing the holiday restores nothing; the office is shown which classes it had cancelled.
+  assert.equal((await withdrawnHolidayClasses(admin)).some(h => h.id === harvest), false);
+  await withdrawCalendarEntry(admin, harvest);
+  assert.equal((await owner.query("SELECT state FROM class_session WHERE institution_id=$1 AND id=$2", [f.institution, onHoliday])).rows[0].state, "cancelled");
+  const shown = (await withdrawnHolidayClasses(admin)).find(h => h.id === harvest);
+  assert.deepEqual(shown?.classes.map(c => [c.id, c.starts]), [[onHoliday, `${holiday} 04:00`]]);
+  for (const who of [as("faculty", "faculty"), as("student", "student"), as("admin", "admin", f.otherInstitution)])
+    assert.equal((await withdrawnHolidayClasses(who)).some(h => h.id === harvest), false);
 });

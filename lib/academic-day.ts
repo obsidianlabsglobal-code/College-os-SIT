@@ -349,6 +349,11 @@ export async function changeClass(scope:Scope,raw:unknown) {
       if (input.operation==="attendance") {
         if (!session.ended || (session.state!=="published" && session.state!=="conducted")) throw unavailable();
         if (!covering) await lockFaculty(client,institution,session.offering_id,scope.account);
+        // While a cover stands, the substitute records this class, not the absent teacher.
+        if (!covering && (await client.query(`SELECT 1 FROM class_substitution cs JOIN staff_leave cl ON (cl.institution_id,cl.id)=(cs.institution_id,cs.leave_id)
+          WHERE cs.institution_id=$1 AND cs.session_id=$2 AND cs.ended_at IS NULL AND cl.state='approved' FOR SHARE OF cs,cl`,[institution,session.id])).rowCount) {
+          throw new WorkflowError("Another teacher is covering this class, so they record its attendance.");
+        }
         const learners = await roll(client,scope,session.id,session.offering_id,true);
         const marks = new Map(input.marks.map(mark=>[mark.student,mark.status]));
         if (input.marks.length!==learners.length || marks.size!==learners.length || learners.some(learner=>!marks.has(learner.student))) {

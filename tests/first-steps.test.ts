@@ -27,6 +27,7 @@ before(async () => {
 after(async () => {
   const ids = [lead, other, leaver];
   await owner.query("DELETE FROM audit_event WHERE actor_id=ANY($1)", [ids]);
+  await owner.query("DELETE FROM guide_first_steps WHERE account_id=ANY($1)", [ids]);
   await owner.query("DELETE FROM membership WHERE account_id=ANY($1)", [ids]);
   await owner.query('DELETE FROM "user" WHERE id=ANY($1)', [ids]);
   await Promise.all([db.end(), owner.end()]);
@@ -39,6 +40,10 @@ test("hiding the card is saved for that member and role only, and audited withou
   assert.equal(await firstStepsHidden(as(lead, "admin")), false, "the member's other role still shows it");
   assert.equal(await firstStepsHidden(as(other, "faculty")), false, "another member is unaffected");
   assert.equal(await firstStepsHidden(as(lead, "faculty", fixtures.otherInstitution)), false, "another college is unaffected");
+  await hideFirstSteps(as(lead, "faculty"), { hide: true });
+  const stored = (await owner.query("SELECT institution_id,role FROM guide_first_steps WHERE account_id=$1", [lead])).rows;
+  assert.deepEqual(stored, [{ institution_id: i, role: "faculty" }], "one stored row; hiding twice is harmless");
+  assert.equal((await audits(lead)).length, 1, "audited once");
   const [row] = await audits(lead);
   const membership = (await owner.query("SELECT id FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='faculty'", [i, lead])).rows[0].id;
   assert.deepEqual(row, { entity_id: membership, action: "guide.first_steps_hidden", subject_id: lead, ref: null, revision: null }, "metadata only");
@@ -53,4 +58,5 @@ test("only the member's own active role in this college can hide it", async () =
   await rejects(() => hideFirstSteps(as(leaver, "faculty"), { hide: true }));
   assert.equal(await firstStepsHidden(as(leaver, "faculty")), false);
   assert.deepEqual([...await audits(other), ...await audits(leaver)], [], "nothing was written by a refused hide");
+  assert.equal((await owner.query("SELECT 1 FROM guide_first_steps WHERE account_id=ANY($1)", [[other, leaver]])).rowCount, 0);
 });
