@@ -1,0 +1,203 @@
+import { z } from "zod";
+import { audit, WorkflowError } from "./assignments";
+import { db, transaction } from "./db";
+import type { Scope } from "./scope";
+import { studentName } from "./student-name";
+import { classesNeeded, classesSpare } from "./attendance-math";
+
+// Attendance insights for every role, from conducted classes' latest marks (db/930 views). Each subject is measured against its
+// planning target when the office set one, else the college minimum (built-in 75%). Present marks over recorded marks, as the
+// student's Today page has always counted; formal eligibility (exceptions, excused absences) stays in lib/policies.ts.
+
+export const BUILT_IN_MINIMUM = 75;
+export const isBelow = (present: number, recorded: number, target: number) => recorded > 0 && 100 * present < target * recorded;
+
+/** What to tell someone about one subject, in plain words. */
+export function standingAdvice(present: number, recorded: number, target: number) {
+  if (!recorded) return "No classes recorded yet.";
+  const needed = classesNeeded(present, recorded, target);
+  if (needed === null) return `${target}% can no longer be reached this term.`;
+  if (needed > 0) return `Attend the next ${needed} class${needed === 1 ? "" : "es"} to reach ${target}%.`;
+  const spare = classesSpare(present, recorded, target);
+  return spare ? `You can miss ${spare} class${spare === 1 ? "" : "es"} and stay at ${target}% or above.` : `At ${target}% or above. Missing the next class would take you below.`;
+}
+
+export async function attendanceMinimum(scope: Scope) {
+  const { rows: [row] } = await db.query<{ percent: number; revision: number }>(
+    "SELECT percent,revision FROM attendance_minimum WHERE institution_id=$1 ORDER BY revision DESC LIMIT 1", [scope.institution]);
+  return row ? { ...row, builtIn: false } : { percent: BUILT_IN_MINIMUM, revision: 0, builtIn: true };
+}
+
+const minimumInput = z.object({ percent: z.coerce.number().int().min(1).max(100), revision: z.coerce.number().int().min(0).max(2147483646) });
+const editors = ["admin", "principal"];
+
+/** The office or principal sets the college minimum. Audited (metadata only); a stale revision is refused. */
+export async function saveAttendanceMinimum(scope: Scope, raw: unknown) {
+  const input = minimumInput.parse(raw);
+  const denied = () => new WorkflowError("Only the office or the principal can change the attendance minimum.");
+  if (!editors.includes(scope.role)) throw denied();
+  await transaction(async client => {
+    const member = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL FOR SHARE",
+      [scope.institution, scope.account, scope.role]);
+    if (!member.rowCount) throw denied();
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`attendance-minimum:${scope.institution}`]);
+    const { rows: [current] } = await client.query<{ revision: number }>(
+      "SELECT coalesce(max(revision),0) AS revision FROM attendance_minimum WHERE institution_id=$1", [scope.institution]);
+    if (current.revision !== input.revision) throw new WorkflowError("The attendance minimum changed. Refresh and review the current value.");
+    await client.query("INSERT INTO attendance_minimum (institution_id,revision,percent,actor_id) VALUES ($1,$2,$3,$4)",
+      [scope.institution, input.revision + 1, input.percent, scope.account]);
+    await audit(client, scope, scope.institution, "attendance.minimum", input.revision + 1);
+  });
+}
+
+const active = (role: string) => `EXISTS (SELECT 1 FROM membership am WHERE am.institution_id=$1 AND am.account_id=$2 AND am.role='${role}' AND am.ended_at IS NULL)`;
+// Which offerings and students each role may see. Aliases: o offering, c course, r the student's active roster row.
+const reach = {
+  student: `${active("student")} AND r.account_id=$2`,
+  teacher: `${active("faculty")} AND EXISTS (SELECT 1 FROM roster f WHERE f.institution_id=$1 AND f.offering_id=o.id AND f.account_id=$2
+    AND f.role='faculty' AND f.ended_at IS NULL)`,
+  mentor: `${active("faculty")} AND EXISTS (SELECT 1 FROM section_mentor sm WHERE sm.institution_id=$1 AND sm.section_id=o.section_id
+    AND sm.account_id=$2 AND sm.ended_at IS NULL)`,
+  hod: `c.department_id IN (SELECT department_id FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='hod' AND ended_at IS NULL)`,
+  principal: active("principal"),
+} as const;
+type Reach = keyof typeof reach;
+
+export type Standing = { student: string; name: string; offering: string; course: string; section: string; department: string;
+  present: number; recorded: number; target: number; college_minimum: boolean };
+export type Week = { student: string; offering: string; week: string; present: number; recorded: number };
+
+const scoped = `FROM roster r JOIN membership m ON (m.institution_id,m.account_id,m.role)=(r.institution_id,r.account_id,'student') AND m.ended_at IS NULL
+  JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id)
+  JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+  JOIN section sec ON (sec.institution_id,sec.id)=(o.institution_id,o.section_id)
+  JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id)
+  JOIN "user" u ON u.id=r.account_id`;
+
+async function standings(scope: Scope, who: Reach) {
+  return (await db.query<Standing>(`SELECT r.account_id AS student,${studentName("$1", "r.account_id")} AS name,o.id AS offering,c.name AS course,
+      sec.name AS section,d.name AS department,s.present,s.recorded,t.target,t.college_minimum
+    ${scoped}
+    JOIN attendance_standing s ON (s.institution_id,s.offering_id,s.student_id)=(r.institution_id,r.offering_id,r.account_id)
+    JOIN attendance_offering_target t ON (t.institution_id,t.offering_id)=(o.institution_id,o.id)
+    WHERE r.institution_id=$1 AND r.role='student' AND r.ended_at IS NULL AND ${reach[who]}
+    ORDER BY c.name,sec.name,name,r.account_id`, [scope.institution, scope.account])).rows;
+}
+
+/** Present and recorded per student, offering and college-local week (Monday), for the current and previous seven weeks. */
+async function weeks(scope: Scope, who: Reach) {
+  return (await db.query<Week>(`SELECT r.account_id AS student,o.id AS offering,to_char(w.week,'YYYY-MM-DD') AS week,
+      count(*) FILTER (WHERE l.status='present')::int AS present,count(*)::int AS recorded
+    ${scoped}
+    JOIN institution i ON i.id=r.institution_id
+    JOIN attendance_latest_mark l ON (l.institution_id,l.offering_id,l.student_id)=(r.institution_id,r.offering_id,r.account_id)
+    CROSS JOIN LATERAL (SELECT date_trunc('week',l.held_at AT TIME ZONE i.timezone)::date AS week) w
+    WHERE r.institution_id=$1 AND r.role='student' AND r.ended_at IS NULL AND ${reach[who]}
+      AND w.week >= date_trunc('week',clock_timestamp() AT TIME ZONE i.timezone)::date - 49
+    GROUP BY r.account_id,o.id,w.week ORDER BY w.week`, [scope.institution, scope.account])).rows;
+}
+
+/** Sum weeks into a time-ordered series (oldest first), optionally for one student and/or offering. */
+export function series(rows: readonly Week[], filter: { student?: string; offering?: string } = {}) {
+  const totals = new Map<string, { present: number; recorded: number }>();
+  for (const row of rows) {
+    if ((filter.student && row.student !== filter.student) || (filter.offering && row.offering !== filter.offering)) continue;
+    const t = totals.get(row.week) ?? { present: 0, recorded: 0 };
+    t.present += row.present; t.recorded += row.recorded;
+    totals.set(row.week, t);
+  }
+  return [...totals].sort(([a], [b]) => a.localeCompare(b)).map(([week, t]) => ({ week, ...t }));
+}
+
+export async function studentInsights(scope: Scope) {
+  if (scope.role !== "student") return null;
+  const [subjects, trend, minimum] = await Promise.all([standings(scope, "student"), weeks(scope, "student"), attendanceMinimum(scope)]);
+  return { subjects, trend: series(trend), minimum: minimum.percent };
+}
+
+/** The teacher's own classes: per-student standing, the latest ten conducted classes' marks, and who is below. */
+export async function teacherInsights(scope: Scope) {
+  if (scope.role !== "faculty") return [];
+  const [rows, sessions] = await Promise.all([standings(scope, "teacher"), db.query<{ offering: string; session: string; held_at: Date; student: string; status: string }>(
+    `SELECT x.offering_id AS offering,x.id AS session,x.held_at,l.student_id AS student,l.status
+     FROM (SELECT s.offering_id,s.id,lower(s.slot) AS held_at,row_number() OVER (PARTITION BY s.offering_id ORDER BY lower(s.slot) DESC,s.id) AS n
+       FROM class_session s JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+       WHERE s.institution_id=$1 AND s.state='conducted' AND ${reach.teacher}) x
+     LEFT JOIN attendance_latest_mark l ON (l.institution_id,l.session_id)=($1,x.id)
+     WHERE x.n<=10 ORDER BY x.held_at,x.id`, [scope.institution, scope.account])]);
+  const offerings = new Map<string, { offering: string; label: string; target: number; college_minimum: boolean; students: Standing[];
+    sessions: { id: string; held_at: Date }[]; marks: Record<string, Record<string, string>> }>();
+  for (const row of rows) {
+    const entry = offerings.get(row.offering) ?? { offering: row.offering, label: `${row.course} · ${row.section}`, target: row.target,
+      college_minimum: row.college_minimum, students: [], sessions: [], marks: {} };
+    entry.students.push(row);
+    offerings.set(row.offering, entry);
+  }
+  for (const mark of sessions.rows) {
+    const entry = offerings.get(mark.offering);
+    if (!entry) continue;
+    if (!entry.sessions.some(s => s.id === mark.session)) entry.sessions.push({ id: mark.session, held_at: mark.held_at });
+    if (mark.student) (entry.marks[mark.student] ??= {})[mark.session] = mark.status;
+  }
+  return [...offerings.values()].map(entry => ({ ...entry,
+    atRisk: entry.students.filter(s => isBelow(s.present, s.recorded, s.target))
+      .map(s => ({ ...s, needed: classesNeeded(s.present, s.recorded, s.target) }))
+      .sort((a, b) => a.present / a.recorded - b.present / b.recorded) }));
+}
+
+/** A class mentor's mentees: every student on the roll of an offering in a section they mentor, per subject with weekly trend. */
+export async function mentorInsights(scope: Scope) {
+  if (scope.role !== "faculty") return [];
+  const [rows, trend] = await Promise.all([standings(scope, "mentor"), weeks(scope, "mentor")]);
+  const mentees = new Map<string, { student: string; name: string; section: string; subjects: (Standing & { trend: ReturnType<typeof series> })[] }>();
+  for (const row of rows) {
+    const entry = mentees.get(row.student) ?? { student: row.student, name: row.name, section: row.section, subjects: [] };
+    entry.subjects.push({ ...row, trend: series(trend, { student: row.student, offering: row.offering }) });
+    mentees.set(row.student, entry);
+  }
+  return [...mentees.values()].map(m => ({ ...m, trend: series(trend, { student: m.student }),
+    below: m.subjects.filter(s => isBelow(s.present, s.recorded, s.target)).length }))
+    .sort((a, b) => b.below - a.below || a.name.localeCompare(b.name));
+}
+
+type Group = { key: string; label: string; students: number; present: number; recorded: number; shortage: number };
+function group(rows: readonly Standing[], key: (row: Standing) => string, label: (row: Standing) => string): Group[] {
+  const groups = new Map<string, Group & { ids: Set<string>; short: Set<string> }>();
+  for (const row of rows) {
+    const g = groups.get(key(row)) ?? { key: key(row), label: label(row), students: 0, present: 0, recorded: 0, shortage: 0, ids: new Set(), short: new Set() };
+    g.ids.add(row.student); g.present += row.present; g.recorded += row.recorded;
+    if (isBelow(row.present, row.recorded, row.target)) g.short.add(row.student);
+    groups.set(g.key, g);
+  }
+  return [...groups.values()].map(({ ids, short, ...g }) => ({ ...g, students: ids.size, shortage: short.size }));
+}
+
+/** HOD: their departments by class and by subject, the named shortage list, and held classes still without attendance today. */
+export async function hodInsights(scope: Scope) {
+  if (scope.role !== "hod") return null;
+  const [rows, unmarked] = await Promise.all([standings(scope, "hod"), db.query<{ teacher: string; course: string; section: string; start: Date }>(
+    `SELECT u.name AS teacher,c.name AS course,sec.name AS section,lower(s.slot) AS start
+     FROM class_session s JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id)
+     JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section sec ON (sec.institution_id,sec.id)=(s.institution_id,s.section_id)
+     JOIN "user" u ON u.id=s.faculty_id JOIN institution i ON i.id=s.institution_id
+     WHERE s.institution_id=$1 AND ${reach.hod} AND s.state='published' AND upper(s.slot)<=clock_timestamp()
+       AND lower(s.slot)>=date_trunc('day',clock_timestamp() AT TIME ZONE i.timezone) AT TIME ZONE i.timezone
+       AND EXISTS (SELECT 1 FROM roster sr JOIN membership sm ON (sm.institution_id,sm.account_id,sm.role)=(sr.institution_id,sr.account_id,'student') AND sm.ended_at IS NULL
+         WHERE (sr.institution_id,sr.offering_id)=(s.institution_id,s.offering_id) AND sr.role='student' AND sr.ended_at IS NULL)
+     ORDER BY u.name,lower(s.slot)`, [scope.institution, scope.account])]);
+  const byTeacher = new Map<string, typeof unmarked.rows>();
+  for (const row of unmarked.rows) byTeacher.set(row.teacher, [...(byTeacher.get(row.teacher) ?? []), row]);
+  return {
+    byClass: group(rows, r => `${r.department}|${r.section}`, r => r.section),
+    bySubject: group(rows, r => r.offering, r => `${r.course} · ${r.section}`),
+    shortage: rows.filter(r => isBelow(r.present, r.recorded, r.target)).map(r => ({ ...r, needed: classesNeeded(r.present, r.recorded, r.target) })),
+    unmarked: [...byTeacher].map(([teacher, classes]) => ({ teacher, classes })),
+  };
+}
+
+/** Principal: department KPIs and the college's weekly trend. */
+export async function principalInsights(scope: Scope) {
+  if (scope.role !== "principal") return null;
+  const [rows, trend] = await Promise.all([standings(scope, "principal"), weeks(scope, "principal")]);
+  return { departments: group(rows, r => r.department, r => r.department), college: group(rows, () => "college", () => "College")[0] ?? null, trend: series(trend) };
+}

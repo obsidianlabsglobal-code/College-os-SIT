@@ -61,13 +61,14 @@ test("due schedules run once per interval across concurrent workers, as the work
 });
 
 test("the real retention and access-end schedules run from the table and show in the Automation Centre", async () => {
-  await owner.query("UPDATE worker_schedule SET next_run_at=clock_timestamp() WHERE key IN ('retention','scheduled-ends')");
+  await owner.query("UPDATE worker_schedule SET next_run_at=clock_timestamp() WHERE key IN ('retention','scheduled-ends','attendance-shortage')");
   const ran = await runSchedules(worker);
   assert.equal(typeof ran.retention, "number");
   assert.equal(typeof ran["scheduled-ends"], "number");
+  assert.equal(typeof ran["attendance-shortage"], "number");
   const overview = await automationOverview(as("admin", "admin"));
   assert.deepEqual(overview!.schedules.filter(s => !s.key.startsWith("test-")).map(s => [s.key, s.last_outcome, s.every_minutes]),
-    [["retention", "succeeded", 60], ["scheduled-ends", "succeeded", 60]]);
+    [["attendance-shortage", "succeeded", 60], ["retention", "succeeded", 60], ["scheduled-ends", "succeeded", 60]]);
 });
 
 test("an admin cancels a running job; the worker is fenced and never re-claims it; others are denied", async () => {

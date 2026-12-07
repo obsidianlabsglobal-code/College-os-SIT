@@ -16,6 +16,7 @@ import { assignmentStatus, formatDate, href, plural } from "./format";
 import { ProgressLine } from "./progress-line";
 import { Icon } from "../experience/workspace-icon";
 import styles from "./mission-control.module.css";
+import { TeacherAttendance } from "../attendance/teacher-attendance";
 
 // Faculty home. Every count below is read from PostgreSQL for the caller's current teaching roster.
 export async function MissionControl({ current, timezone }: { current: Scope; timezone: string }) {
@@ -91,6 +92,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
         </ActionForm>
       </details>}
     </section>
+    <TeacherAttendance current={current} timezone={timezone} />
     <Inbox items={inbox} current={current} query={query} title="Prepared for you" timezone={timezone} className="panel" />
     <div className={styles.columns}>
     <div className="stack">

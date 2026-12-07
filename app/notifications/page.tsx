@@ -11,7 +11,7 @@ import { phoneHistory, type PhoneDelivery } from "../../lib/push";
 import { formats, type Formats } from "../../lib/locale-format";
 
 // SL-011: the member's own notifications: what they receive on each channel, and what was delivered to them.
-const kindLabel: Record<string, string> = { assignment: "New assignments", reminder: "Due-date reminders", result: "Published results", class: "Class changes",
+const kindLabel: Record<string, string> = { attendance_shortage: "Attendance below the minimum", attendance_digest: "Mentee attendance digest", assignment: "New assignments", reminder: "Due-date reminders", result: "Published results", class: "Class changes",
   correction: "Attendance corrections", case: "Cases and requests", attendance: "Attendance to record", request: "Service requests", followup: "Request follow-ups",
   escalation: "Escalations", sport: "Team selection decisions", partnership: "Agreement renewals", meeting: "Meetings moved by the organizer",
   bus: "Bus approaching your stop, delays, cancellations and replacement buses", transport: "Transport alerts (SOS, driver reports, overdue updates)",

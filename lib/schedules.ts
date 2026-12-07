@@ -8,6 +8,8 @@ export const scheduleHandlers: Record<string, Handler> = {
   retention: async pool => Object.values(await runRetention(pool)).reduce((sum, count) => sum + count, 0),
   // ID-009: the same hourly run ends scheduled access and lifts suspensions whose end date has come.
   "scheduled-ends": async pool => await runScheduledEnds(pool) + await runSuspensionLifts(pool),
+  // Attendance insights (db/930): shortage alerts to students on each fall below the minimum, and a daily mentor digest.
+  "attendance-shortage": async pool => (await pool.query<{ sent: number }>("SELECT public.attendance_shortage_scan() AS sent")).rows[0].sent,
 };
 
 /** AI-013: run each due recurring schedule once. The claim moves next_run_at forward in the same statement, so a
