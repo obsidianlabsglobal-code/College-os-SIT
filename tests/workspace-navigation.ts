@@ -8,6 +8,8 @@ export async function openWorkflow(page:Page, name:string | RegExp) {
     await primary.click();
     return;
   }
-  await nav.getByRole("button",{name:"More",exact:true}).click();
+  // Phones open the More sheet from the dock; laptops open the same sheet from "More pages" in the side menu.
+  const more = nav.getByRole("button",{name:"More",exact:true});
+  await (await more.isVisible() ? more : page.getByRole("button",{name:"More pages",exact:true})).click();
   await page.getByRole("dialog").getByRole("link",{name,exact:true}).click();
 }

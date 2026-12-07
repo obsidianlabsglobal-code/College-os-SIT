@@ -124,7 +124,7 @@ test("a course notice and enrollment letter request reach the right users", asyn
   const title = `Course notice ${unique}`;
   const request = `Scholarship application ${unique}`;
   await signIn(page,"faculty");
-  await page.getByRole("link",{ name:"Notices", exact:true }).click();
+  await openWorkflow(page,"Notices");
   await expect(page.getByRole("heading",{ name:"Notices", exact:true })).toBeVisible();
   await page.getByRole("textbox",{ name:"Title", exact:true }).fill(title);
   await page.getByLabel("Notice",{ exact:true }).fill("Bring your lab notebook.");
@@ -528,7 +528,7 @@ test("student home uses responsive layout, keyboard navigation and reduced motio
 test("an unrelated institution receives the empty priority and a keyboard course shortcut", async ({ page }) => {
   await signIn(page, "tenant");
   const priority = page.getByRole("region", { name: "Assignments", exact:true });
-  await expect(priority.getByText("No assignments awaiting submission")).toBeVisible();
+  await expect(priority.getByText("No assignments yet")).toBeVisible();
   await priority.getByRole("link", { name: "See my courses" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("region", { name: "My courses" })).toBeFocused();
