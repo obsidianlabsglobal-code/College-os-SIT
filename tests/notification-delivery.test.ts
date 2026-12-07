@@ -54,7 +54,7 @@ test("subscriptions are saved per kind and per channel for the member's own role
   await saveSubscriptions(student, roleKinds.student, { in_app: roleKinds.student.filter(k => k !== "case"), phone: [] });
   const saved = await preferences(student);
   assert.deepEqual(saved.muted_kinds, ["case", "partnership"], "the case mute is added and a kind of another role is kept");
-  assert.deepEqual(saved.muted_push_kinds, ["bus"]);
+  assert.deepEqual(saved.muted_push_kinds, ["bus", "fee"]);
   await saveSubscriptions(student, roleKinds.student, { in_app: [...roleKinds.student], phone: [] });
   assert.deepEqual((await preferences(student)).muted_kinds, ["partnership"], "turning case back on removes only that mute");
   await rejects(() => saveSubscriptions(student, roleKinds.student, { in_app: ["escalation"], phone: [] }), /not sent to your role/);
@@ -121,7 +121,7 @@ test("each member reads only their own delivery history, in this workspace and r
   await owner.query("INSERT INTO notification (institution_id,recipient_id,event_id,kind,entity_id,title) VALUES ($1,$2,$3,'case',$4,$5)",
     [i, student.account, event.id, id, `Letter received ${tag}`]);
   assert.equal((await inAppHistory(student)).find(n => n.entity_id === id)?.muted, false);
-  await saveSubscriptions(student, roleKinds.student, { in_app: roleKinds.student.filter(k => k !== "case"), phone: ["bus"] });
+  await saveSubscriptions(student, roleKinds.student, { in_app: roleKinds.student.filter(k => k !== "case"), phone: ["bus", "fee"] });
   assert.equal((await inAppHistory(student)).find(n => n.entity_id === id)?.muted, true, "history still lists a muted kind, marked muted");
   assert.ok(!(await notifications(student)).some(n => n.entity_id === id), "the inbox hides it");
   assert.deepEqual((await preferences(student)).muted_push_kinds, [], "keeping phone alerts on while muting in-app");

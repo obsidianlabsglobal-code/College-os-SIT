@@ -353,7 +353,7 @@ export async function runJobs({ worker = "local", limit = 20, leaseSeconds = 60 
 }
 
 export const roleKinds: Record<Scope["role"], string[]> = {
-  student: ["assignment", "reminder", "result", "class", "correction", "case", "sport", "attendance_shortage"],
+  student: ["assignment", "reminder", "result", "class", "correction", "case", "sport", "attendance_shortage", "fee"],
   faculty: ["attendance", "correction", "case", "meeting", "attendance_digest"],
   admin: ["request", "followup", "case", "partnership", "meeting"], principal: ["escalation", "case", "partnership", "meeting"], hod: ["case", "meeting"], transport: ["case"], driver: ["case"],
 };
@@ -407,6 +407,9 @@ async function notificationRows(current: Scope, includeMuted: boolean, limit: nu
            AND r.account_id=n.recipient_id AND r.role='student' AND r.ended_at IS NULL)
          WHEN n.kind='attendance_digest' THEN EXISTS (SELECT 1 FROM section_mentor sm WHERE sm.institution_id=n.institution_id
            AND sm.account_id=n.recipient_id AND sm.ended_at IS NULL)
+         -- AD-013 (db/971): a fee due reminder while the fee is still the student's approved fee.
+         WHEN n.kind='fee' THEN EXISTS (SELECT 1 FROM fee_record f WHERE f.institution_id=n.institution_id AND f.id=n.entity_id
+           AND f.student_id=n.recipient_id AND f.state='approved')
          -- AD-023: the office's notice that email reached its limit (db/820). Policy, like the safety page: not mutable.
          WHEN n.kind='mail_limit' THEN $3='admin' AND n.entity_id=n.institution_id
          WHEN n.kind='partnership' THEN $3 IN ('admin','principal') AND EXISTS (
