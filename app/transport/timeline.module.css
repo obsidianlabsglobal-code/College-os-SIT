@@ -110,7 +110,7 @@
 .stopHeading strong { font-weight: 650; }
 .sheetAction { border: 0; border-radius: 999px; background: var(--ink); color: var(--canvas); }
 .sheetAction:hover { box-shadow: 0 0 0 4px var(--volt); }
-.incident { border-radius: 18px; }
+.incident { border-radius: var(--radius-card); }
 @media (prefers-reduced-motion: no-preference) {
   @keyframes stop-pulse { from { filter: drop-shadow(0 0 0 var(--volt)); } to { filter: drop-shadow(0 0 8px transparent); } }
 }

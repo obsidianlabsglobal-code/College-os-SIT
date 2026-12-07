@@ -12,7 +12,7 @@
 .subjects { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
 @media (min-width: 40rem) { .subjects { grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); } }
 .subject { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .25rem .875rem; align-items: center; padding: .875rem;
-  border: 1px solid var(--border); border-radius: 18px; background: var(--surface); }
+  border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
 .subject h3 { margin: 0; font-size: 1rem; }
 .subject p { margin: 0; color: var(--muted); font-size: .875rem; }
 .subject > div { display: grid; gap: .25rem; min-width: 0; }
@@ -39,7 +39,7 @@
 .cell[data-mark="none"] { color: var(--muted); }
 
 .people { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
-.people > li { display: grid; gap: .5rem; padding: .875rem; border: 1px solid var(--border); border-radius: 18px; }
+.people > li { display: grid; gap: .5rem; padding: .875rem; border: 1px solid var(--border); border-radius: var(--radius-card); }
 .people h3 { margin: 0; font-size: 1rem; }
 .row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .75rem; align-items: center; }
 .chips { display: grid; gap: .375rem; margin: 0; padding: 0; list-style: none; }

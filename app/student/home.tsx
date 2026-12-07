@@ -99,10 +99,10 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
           : <><strong>No assignments yet</strong><p>When a teacher posts one, it appears here with its due date.</p><a className={styles.secondary} href="#student-courses">See my courses</a></>}
       </section>
     <div className={`stat-tiles ${styles.attendanceTiles}`} role="group" aria-label="Attendance this semester">
-      <Link className="stat-tile" href={`/timetable?${query}#attendance`}><Icon name="calendar" /><strong>{recorded ? `${attendancePercentage(present,recorded)}%` : "None yet"}</strong><span>Attendance this semester</span></Link>
+      <Link className="stat-tile" href={`/timetable?${query}#attendance`}><Icon name="calendar" /><strong data-kind={recorded ? undefined : "word"}>{recorded ? `${attendancePercentage(present,recorded)}%` : "None yet"}</strong><span>Attendance this semester</span></Link>
       {/* No false green: until a class is marked there is nothing to be on track with. */}
       {recorded ? <Link className="stat-tile" data-tone={below ? "warning" : "success"} href={`/timetable?${query}#attendance`}><Icon name={below ? "notice" : "check"} /><strong>{below}</strong><span>{below === 1 ? "Subject" : "Subjects"} below the minimum</span></Link>
-        : <Link className="stat-tile" href={`/timetable?${query}#attendance`}><Icon name="clock" /><strong>Not started</strong><span>Attendance begins when your teachers mark a class</span></Link>}
+        : <Link className="stat-tile" href={`/timetable?${query}#attendance`}><Icon name="clock" /><strong data-kind="word">Not started</strong><span>Attendance begins when your teachers mark a class</span></Link>}
     </div>
     <div className={styles.timeline} data-focus-secondary><ClassTimeline current={current} timezone={timezone} /></div>
       <nav className={`stat-tiles ${styles.summary}`} aria-label="Academic summary" data-focus-secondary>
@@ -121,16 +121,16 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
             <p>Open assignments are ordered by deadline.</p>
           </div>
           {assignments.length ? <>
-            {open.length ? assignmentList(open) : <p className={styles.empty}>No assignments awaiting submission.</p>}
+            {open.length ? assignmentList(open) : <p className="empty-state">No assignments awaiting submission.</p>}
             {history.length>0 && <details className={styles.history}><summary>Submitted and past assignments ({history.length})</summary>{assignmentList(history)}<Link href={`/history?${query}`}>Full assessment history</Link></details>}
-          </> : <p className={styles.empty}>No assignments have been published for your courses yet.</p>}
+          </> : <p className="empty-state">No assignments have been published for your courses yet.</p>}
         </section>
 
         <section id="student-courses" tabIndex={-1} className={styles.panel} aria-labelledby="student-courses-title">
           <div className={styles.sectionHead}><h2 id="student-courses-title"><Icon name="book" />My courses</h2></div>
           {courses.length ? <ul className={styles.list}>{courses.map(course=><li key={course.id}>
             <Link className={styles.record} href={`/courses/${course.id}?${query}`}>{course.label}</Link>
-          </li>)}</ul> : <p className={styles.empty}>You don’t have any active course enrollments.</p>}
+          </li>)}</ul> : <p className="empty-state">You don’t have any active course enrollments.</p>}
         </section>
       </div>
 
@@ -142,7 +142,7 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
               <Link className={styles.record} href={`/notices?${query}&filter=published#notice-${notice.id}`}>{notice.title}</Link>
               <p>{notice.audience}</p>
             </div>
-          </li>)}</ul> : <p className={styles.empty}>No notices yet. When your teachers or the college post one, it appears here.</p>}
+          </li>)}</ul> : <p className="empty-state">No notices yet. When your teachers or the college post one, it appears here.</p>}
           <Link className={styles.secondary} href={`/notices?${query}`}>View all campus notices <span aria-hidden="true">→</span></Link>
         </section>
         <section className={styles.panel} aria-labelledby="student-attendance-title">

@@ -59,7 +59,7 @@
 .avatar { border-radius: 0; clip-path: var(--nx-hex-shape); width: 36px; height: 40px; background: var(--volt); color: var(--volt-ink); box-shadow: none; }
 .marks button { border-radius: 999px; }
 .marks button[aria-pressed="true"][data-status="present"] { background: var(--ink); color: var(--canvas); box-shadow: inset 0 0 0 2px var(--volt); }
-.roll { border-radius: 22px; }
+.roll { border-radius: var(--radius-card); }
 .undo { background: var(--volt-tint); border-color: transparent; }
 .bulk summary { color: var(--ink); text-decoration: underline; text-decoration-color: var(--volt-strong); text-decoration-thickness: 2px; }
 .review { box-shadow: inset 3px 0 0 var(--volt-strong); }
