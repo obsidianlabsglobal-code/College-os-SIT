@@ -69,7 +69,7 @@ test("attendance insights for the student, teacher, mentor, HOD and principal, a
       await page.goto(at("faculty"));
       const panel = page.getByRole("region", { name: "Class attendance" });
       const cls = panel.locator("details").filter({ hasText: "Fictional Power Systems" });
-      if (!(await cls.getAttribute("open"))) await cls.locator("summary").click();
+      if ((await cls.getAttribute("open")) === null) await cls.locator("summary").click();
       await expect(cls.getByRole("list", { name: /Students below 75%/ })).toContainText("needs the next 8 classes");
       const heat = cls.getByRole("region", { name: /Attendance marks for Fictional Power Systems/ });
       await expect(heat.getByRole("table")).toBeVisible();
@@ -105,7 +105,7 @@ test("attendance insights for the student, teacher, mentor, HOD and principal, a
       await page.goto(at("principal"));
       const panel = page.getByRole("region", { name: "Attendance across departments" });
       await expect(panel.getByText("Average attendance").first()).toBeVisible();
-      await expect(panel.getByText("Electronics and Communication Engineering").first()).toBeVisible();
+      await expect(panel.getByText("Electronics and Communication Engineering").filter({ visible: true }).first()).toBeVisible();
       await noOverflow(page, width);
       await panel.screenshot({ path: `${evidence}/principal-${width}.png` });
     }

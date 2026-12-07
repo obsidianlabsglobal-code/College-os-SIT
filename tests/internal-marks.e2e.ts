@@ -14,7 +14,7 @@ async function signIn(page: Page, person: string) {
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
 }
-const at = (role: string) => `/marks?institution=${f.institution}&role=${role}`;
+const at = (role: string) => `/marks?institution=${f.institution}&role=${role}${role === "faculty" ? `&offering=${f.offering}` : ""}`;
 const fits = async (page: Page, width: number) => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 
 test("a teacher adds IA-1, enters marks from the keyboard and publishes; the student sees them on phone and laptop", async ({ page }) => {
@@ -95,7 +95,8 @@ test("a teacher adds IA-1, enters marks from the keyboard and publishes; the stu
 
     await signIn(page, "replacement");
     await page.goto(at("faculty"));
-    await expect(page.getByText("You are not teaching a course this term")).toBeVisible();
+    // Another browser test may give this teacher a class of their own, so check only that this course stays closed to them.
+    await expect(page.getByRole("button", { name: "Save marks" })).toHaveCount(0);
     expect((await page.request.get(`/marks/export?institution=${f.institution}&role=faculty&offering=${f.offering}`)).status()).toBe(404);
   } finally {
     await clean();
