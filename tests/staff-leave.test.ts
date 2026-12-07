@@ -170,6 +170,7 @@ test("cover: only free teachers, the substitute is told and may mark that one cl
     marks: [{ student: id.get("student")!, status: "present" }] });
   await assert.rejects(mark(sub, s2, 0), /unavailable/);
   await assert.rejects(mark(as("replacement", "faculty", f.otherInstitution), s1, 0), /unavailable/);
+  await assert.rejects(mark(as("faculty", "faculty"), s1, 0), /covering this class/, "the absent teacher cannot mark a covered class");
   await mark(sub, s1, 0);
   const { rows: [held] } = await owner.query("SELECT state,revision FROM class_session WHERE institution_id=$1 AND id=$2", [f.institution, s1]);
   assert.equal(held.state, "conducted");
@@ -181,6 +182,9 @@ test("cover: only free teachers, the substitute is told and may mark that one cl
     marks: [{ student: id.get("student")!, status: "absent" }] }), /unavailable/);
   assert.ok(!(await notifications(sub)).some(n => n.entity_id === s1));
   assert.ok(!(await timetable(sub, day, 1)).some(s => s.id === s1));
+  // With the cover ended, the class's own teacher may correct it again.
+  await changeClass(as("faculty", "faculty"), { operation: "attendance", session: s1, revision: held.revision, reason: "Back from leave",
+    marks: [{ student: id.get("student")!, status: "absent" }] });
 });
 
 test("the HOD records a single absence for a teacher of the department", async () => {
