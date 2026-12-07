@@ -21,10 +21,13 @@ a:hover { text-decoration-thickness: 2px; }
 .brand { font-size: 1.05rem; font-weight: 750; letter-spacing: .16em; text-decoration: none; }
 .meta { color: var(--muted); font-size: var(--text-meta); }
 .hero { padding-block: var(--space-5) var(--space-4); }
+/* The back link is a 44 px target without moving the heading: padding grows the hit area, the negative margin gives the space back. */
+.hero > nav[aria-label="Breadcrumb"] a { display: inline-block; padding-block: 13px; margin-block: -13px; }
 .panel { background: var(--surface); border: 1px solid var(--border); box-shadow: var(--elevation-panel); border-radius: var(--radius-panel); padding: clamp(1rem, 3vw, 1.65rem); min-width: 0; }
 .grid { display: grid; gap: 1.1rem; align-items: start; }
 @media (min-width: 55rem) { .grid { grid-template-columns: 1.25fr 1fr; } }
-.stack { display: grid; gap: 1rem; }
+/* minmax(0,1fr): a wide child (a scrolling table) scrolls inside its box instead of widening the page. */
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .row { display: flex; gap: .75rem; flex-wrap: wrap; align-items: center; }
 .items { display: grid; gap: .65rem; }
 .items li { border-top: 1px solid var(--border); padding-block: .75rem .25rem; overflow-wrap: anywhere; }
@@ -47,6 +50,8 @@ form[aria-busy="true"] .button:disabled { cursor: wait; }
 .success { color: var(--accent-text); }
 .prose-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .table-scroll { overflow-x: auto; }
+/* Inside a scrolling table, words wrap only at spaces; the table scrolls sideways instead of splitting "Programming" into letters. */
+.table-scroll :is(th, td) { overflow-wrap: normal; }
 table { width: 100%; border-collapse: collapse; text-align: left; }
 th, td { padding: .65rem; border-bottom: 1px solid var(--border); }
 .login { max-width: 31rem; margin-inline: auto; }
@@ -233,7 +238,7 @@ summary.touch { min-height: 44px; padding-block: .6rem; cursor: pointer; }
   .guide-card { transition: top var(--motion-drawer) var(--motion-easing), left var(--motion-drawer) var(--motion-easing); }
   [data-motion=reduce] .guide-spotlight, [data-motion=reduce] .guide-card { transition: none; }
 }
-.help-guide ol { margin: 0; padding-inline-start: 1.25rem; display: grid; gap: var(--space-2); }
+.help-guide ol { margin: 0; padding-inline-start: 1.5rem; display: grid; gap: var(--space-2); list-style: decimal; }
 
 /* Class subjects (app/subjects): subject cards on phones, the table on laptops, teacher chips and 44 px pickers. */
 .subject-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
@@ -251,5 +256,5 @@ summary.touch { min-height: 44px; padding-block: .6rem; cursor: pointer; }
 .add-subject > summary { display: inline-flex; list-style: none; }
 .add-subject > summary::-webkit-details-marker { display: none; }
 .add-subject[open] { padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--sunken); }
-.steps { display: grid; gap: var(--space-2); margin: 0; padding-left: 1.25rem; }
+.steps { display: grid; gap: var(--space-2); margin: 0; padding-left: 1.5rem; list-style: decimal; }
 .subject-note { margin: 0; }
