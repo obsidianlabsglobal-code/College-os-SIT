@@ -4,7 +4,7 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { defaultPeriods, placeSlot, weekdays, type Period } from "./timetable-periods";
-import { insertDraftSeries, lockFaculty, lockSchedule, publishSeries, scheduleConflict, scheduleSlots } from "./academic-day";
+import { insertDraftSeries, lockFaculty, lockSchedule, publishSeries, scheduleConflict, scheduleSlots, seriesWeeks, usableSlots } from "./academic-day";
 
 // Weekly timetable grid (Mon–Sat × the college's periods) per section, for the office and the HOD of the section's
 // department. Each filled cell is a weekly class_session series, drafted through the same slot, DST and roster checks as
@@ -12,8 +12,7 @@ import { insertDraftSeries, lockFaculty, lockSchedule, publishSeries, scheduleCo
 // department that owns most of its subjects (ties: lowest department id).
 
 export { defaultPeriods, placeSlot, weekdays, type Period } from "./timetable-periods";
-// shortcut: no term end date is recorded anywhere yet, so every new slot runs 16 weeks; use the term end once terms carry dates.
-const termWeeks = 16;
+// New slots run to the offering's term end (academic_term.ends_on), skipping holidays; 16 weeks while no term end is recorded.
 const NOT_SET = "Not recorded";
 
 const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time like 09:00.");
@@ -147,7 +146,7 @@ async function roomFor(client: PoolClient, institution: string, typed: string | 
 }
 
 type Clash = { kind: "teacher" | "section" | "room"; teacher: string; section: string; course: string; room: string; state: string; weekday: number; starts: string; ends: string };
-async function firstClash(client: PoolClient, institution: string, c: { slots: string[]; section: string; faculty: string; room: string; batch: number | null;
+export async function firstClash(client: PoolClient, institution: string, c: { slots: string[]; section: string; faculty: string; room: string; batch: number | null;
   skip: string[]; states: string[] }) {
   const { rows: [row] } = await client.query<Clash>(`SELECT CASE WHEN o.section_id=$3 THEN 'section' WHEN o.faculty_id=$4 THEN 'teacher' ELSE 'room' END AS kind,
       u.name AS teacher,sec.name AS section,co.name AS course,r.name AS room,o.state,
@@ -230,8 +229,9 @@ export async function saveSlot(scope: Scope, raw: unknown) {
           CROSS JOIN LATERAL generate_series((now() AT TIME ZONE i.timezone)::date,(now() AT TIME ZONE i.timezone)::date+7,interval '1 day') d
           WHERE i.id=$1 AND extract(isodow FROM d)=$2 AND d::date+$3::time > now() AT TIME ZONE i.timezone ORDER BY d LIMIT 1`, [institution, day, first.start]);
         const start = `${next.date}T${first.start}`, end = `${next.date}T${last.end}`;
-        await check(await scheduleSlots(client, institution, start, end, termWeeks), v.series ? [v.series] : []);
-        await insertDraftSeries(client, scope, { offering: v.offering, faculty: v.faculty, room, start, end, weeks: termWeeks, batch: v.batch });
+        const weeks = await seriesWeeks(client, institution, v.offering, next.date);
+        await check(await usableSlots(client, institution, v.offering, await scheduleSlots(client, institution, start, end, weeks)), v.series ? [v.series] : []);
+        await insertDraftSeries(client, scope, { offering: v.offering, faculty: v.faculty, room, start, end, weeks, batch: v.batch });
         created++;
       }
       return { created };
