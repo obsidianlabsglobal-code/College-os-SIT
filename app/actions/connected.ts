@@ -11,14 +11,19 @@ export async function connected(_state: ActionState, form: FormData): Promise<Ac
   const current = await scope(form.get("institution"),form.get("role"));
   try {
     switch (form.get("operation")) {
-      case "draft-notice":
+      case "draft-notice": {
+        // Audience: "college", "department:<id>", "offering:<id>", "section:<id>" or "building:<name>". The service checks who may use it.
+        const [, to, value] = z.string().regex(/^(college|department|offering|section|building)(?::(.{1,120}))?$/).parse(form.get("audience") ?? "college")
+          .match(/^([a-z]+)(?::(.*))?$/)!;
         await draftNotice(current,z.string().trim().min(1).max(160).parse(form.get("title")),
           z.string().trim().min(1).max(8000).parse(form.get("body")),
-          z.uuid().optional().parse(form.get("target") ?? undefined),
+          to === "department" || to === "offering" ? z.uuid().parse(value) : undefined,
           { kind: z.enum(["general","operational"]).parse(form.get("kind") ?? "general"), expires: z.iso.date().optional().parse(form.get("expires") || undefined),
-            building: z.string().trim().min(1).max(120).optional().parse(form.get("building") || undefined),
+            building: to === "building" ? z.string().trim().min(1).max(120).parse(value) : undefined,
+            section: to === "section" ? z.uuid().parse(value) : undefined,
             forGuardians: form.get("for-guardians") === "on" });
         break;
+      }
       case "publish-notice":
         await publishNotice(current,z.uuid().parse(form.get("id")));
         break;
