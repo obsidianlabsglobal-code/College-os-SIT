@@ -39,6 +39,7 @@ export const tours: Record<Role, TourStep[]> = {
   ],
   hod: [
     { title: "Welcome to NEXUS", text: "This is your department's Today page. This short tour points out the main parts." },
+    { title: "Needs you today", text: "Students waiting to join and classes not marked today, each with a button. Then the timetable, subjects and marks.", target: "[aria-labelledby='needs-you-title']" },
     { title: "What needs attention", text: "What to look at first: marking, attendance and sections below target.", target: "[aria-labelledby='hod-focus']" },
     { title: "Department activity", text: "Assignments, submissions and published results for your department.", target: "[aria-labelledby='activity-title']" },
     { title: "Course plans", text: "Approve course plans here and see how much of each plan has been taught.", target: "[aria-labelledby='delivery-title']" },
@@ -48,6 +49,7 @@ export const tours: Record<Role, TourStep[]> = {
   ],
   admin: [
     { title: "Welcome to NEXUS", text: "This is the college office Today page. This short tour points out the main parts." },
+    { title: "Needs you today", text: "Students and staff waiting to join, each with a button. Then the timetable, subjects and pilot health.", target: "[aria-labelledby='needs-you-title']" },
     { title: "Requests waiting", text: "Open requests and those with no owner. Its button opens the waiting requests.", target: "[aria-labelledby='admin-focus']" },
     { title: "Sent to you", text: "Items that need the office, newest first. Open one to act on it.", target: "[aria-labelledby='inbox-title']" },
     { title: "Office shortcuts", text: "Set up courses and access, open the request queue, check who changed what, and publish notices.", target: "[aria-labelledby='admin-tools']" },

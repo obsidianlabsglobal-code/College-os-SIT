@@ -11,7 +11,7 @@ export async function AttendanceMinimumForm({ current }: { current: Scope }) {
     <p className="meta">{minimum.builtIn ? `${minimum.percent}%, the university norm, until the college sets its own.` : `${minimum.percent}%, set by the college.`} Students, mentors and the HOD see shortages against it. A subject with its own planning target uses that instead.</p>
     <ActionForm action={attendanceMinimumAction} context={current} label="Save minimum" secondary>
       <input type="hidden" name="revision" value={minimum.revision} />
-      <label>Minimum attendance (%)<input name="percent" type="number" inputMode="numeric" min={1} max={100} step={1} required defaultValue={minimum.percent} /></label>
+      <label style={{ maxWidth: "12rem" }}>Minimum attendance (%)<input name="percent" type="number" inputMode="numeric" min={1} max={100} step={1} required defaultValue={minimum.percent} /></label>
     </ActionForm>
   </section>;
 }

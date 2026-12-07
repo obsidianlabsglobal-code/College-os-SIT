@@ -69,6 +69,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
       </section>
     </Chrome>;
   }
+  const leader = current?.role === "hod" || current?.role === "admin" || current?.role === "principal";
   const zone = workspace?.timezone ?? "Asia/Kolkata";
   const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: zone }).format(new Date()));
   const firstName = user.name.trim().split(/\s+/)[0];
@@ -83,15 +84,16 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
         current?.role === "transport" ? "Run routes, buses and transport reports for the departments that are switched on." :
         current?.role === "driver" ? "Your trips and transport reports." : undefined} />
     {!current && <p className="panel">Your account has no active institutional workspace.</p>}
-    {current && current.role !== "faculty" && <FirstSteps current={current} college={workspace?.name ?? ""} />}
-    {current?.role === "principal" && <PrincipalBoard current={current} timezone={workspace?.timezone ?? "Asia/Kolkata"} />}
-    {current?.role === "principal" && <PrincipalAttendance current={current} />}
-    {current?.role === "admin" && <AdminBoard current={current} timezone={workspace?.timezone ?? "Asia/Kolkata"} />}
-    {current?.role === "admin" && <AttendanceMinimumForm current={current} />}
-    {current?.role === "hod" && <HodBoard current={current} />}
-    {current?.role === "hod" && <HodAttendance current={current} timezone={workspace?.timezone ?? "Asia/Kolkata"} />}
+    {current && !leader && current.role !== "faculty" && <FirstSteps current={current} college={workspace?.name ?? ""} />}
+    {/* Leaders: the day's decisions first, attendance right under the focus slab, settings last. */}
+    {current?.role === "principal" && <PrincipalBoard current={current} timezone={workspace?.timezone ?? "Asia/Kolkata"}
+      attendance={<PrincipalAttendance current={current} />} />}
+    {current?.role === "admin" && <AdminBoard current={current} timezone={workspace?.timezone ?? "Asia/Kolkata"}
+      settings={<AttendanceMinimumForm current={current} />} />}
+    {current?.role === "hod" && <HodBoard current={current}
+      attendance={<HodAttendance current={current} timezone={workspace?.timezone ?? "Asia/Kolkata"} />} />}
     {current?.role === "faculty" && <MissionControl current={current} timezone={workspace?.timezone ?? "Asia/Kolkata"} />}
-    {/* A teacher's classes and attendance come first; the welcome steps follow below them. */}
-    {current?.role === "faculty" && <FirstSteps current={current} college={workspace?.name ?? ""} />}
+    {/* A teacher's and a leader's daily work comes first; the welcome steps follow below it. */}
+    {current && (leader || current.role === "faculty") && <FirstSteps current={current} college={workspace?.name ?? ""} />}
   </Chrome>;
 }

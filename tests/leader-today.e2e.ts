@@ -1,0 +1,61 @@
+// Ease-of-use pass for leaders (7 Dec 2026): the HOD's and the office's Today opens with "Needs you today", the day's counts each
+// with one button; attendance sits right under the focus slab; nothing overflows at 390, 1366 or 1920 px.
+import "../scripts/environment";
+import { expect, test, type Page } from "@playwright/test";
+import { demoEmail, demoPassword } from "../scripts/fixtures";
+
+async function signIn(page: Page, person: string) {
+  if (await page.getByRole("button", { name: "Sign out" }).isVisible()) await page.getByRole("button", { name: "Sign out" }).click();
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(demoEmail(person));
+  await page.getByLabel("Password").fill(demoPassword);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+}
+
+async function noOverflow(page: Page, name: string, testInfo: import("@playwright/test").TestInfo) {
+  for (const [width, height] of [[390, 844], [1366, 768], [1920, 1080]]) {
+    await page.setViewportSize({ width, height });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    await page.screenshot({ path: testInfo.outputPath(`${name}-${width}.png`), fullPage: true });
+  }
+}
+
+test("HOD Today starts with what needs them and keeps attendance under the focus slab", async ({ page }, testInfo) => {
+  await signIn(page, "hod");
+  const needs = page.getByRole("region", { name: "Needs you today" });
+  await expect(needs.getByRole("link", { name: /Review students|Student approvals/ })).toBeVisible();
+  await expect(needs.getByRole("link", { name: "See attendance" })).toBeVisible();
+  await expect(needs.getByRole("link", { name: "Open timetable" })).toHaveAttribute("href", /\/timetable\/grid\?/);
+  await expect(needs.getByRole("link", { name: "Set up subjects" })).toHaveAttribute("href", /\/subjects\?/);
+  await expect(needs.getByRole("link", { name: "See marks" })).toHaveAttribute("href", /\/marks\?/);
+  const order = await page.evaluate(() => ["needs-you-title", "hod-focus", "hod-attendance-title", "activity-title"]
+    .map(id => document.getElementById(id)!.getBoundingClientRect().top));
+  expect([...order].sort((a, b) => a - b)).toEqual(order);
+  await expect(page.getByRole("link", { name: "Ask for a department briefing" })).toBeVisible();
+  // Keyboard: the first tile's button takes focus with a visible outline.
+  await needs.getByRole("link").first().focus();
+  expect(await needs.getByRole("link").first().evaluate(el => getComputedStyle(el).outlineStyle)).not.toBe("none");
+  expect((await needs.getByRole("link").first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await noOverflow(page, "hod-today", testInfo);
+});
+
+test("office Today counts students and staff waiting and links pilot health", async ({ page }, testInfo) => {
+  await signIn(page, "admin");
+  const needs = page.getByRole("region", { name: "Needs you today" });
+  await expect(needs.getByRole("link", { name: /Review staff|Staff approvals/ })).toHaveAttribute("href", /\/approvals\/staff\?/);
+  await expect(needs.getByRole("link", { name: "Check pilot health" })).toHaveAttribute("href", /\/admin\/pilot-health\?/);
+  // The queue button on the slab keeps its own colours (it used to inherit the slab's link colour and vanish).
+  const queue = page.getByRole("link", { name: /Open my queue|Assign waiting requests/ });
+  expect(await queue.evaluate(el => getComputedStyle(el).color)).not.toBe(await queue.evaluate(el => getComputedStyle(el).backgroundColor));
+  await noOverflow(page, "admin-today", testInfo);
+});
+
+test("principal Today shows attendance across departments right after the focus slab", async ({ page }, testInfo) => {
+  await signIn(page, "principal");
+  const [focus, attendance, compare] = await page.evaluate(() => ["principal-focus", "principal-attendance-title", "compare-title"]
+    .map(id => document.getElementById(id)?.getBoundingClientRect().top ?? -1));
+  expect(attendance).toBeGreaterThan(focus);
+  expect(compare).toBeGreaterThan(attendance);
+  await noOverflow(page, "principal-today", testInfo);
+});

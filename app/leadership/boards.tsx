@@ -15,6 +15,8 @@ import { SegmentedBar } from "../experience/segmented-bar";
 import { Inbox } from "../experience/inbox";
 import { plural } from "../faculty/format";
 import styles from "./boards.module.css";
+import { NeedsYou } from "./needs-you";
+import type { ReactNode } from "react";
 import { cohortIndicators, indicatorDirection } from "../../lib/indicators";
 import { viewerLocale } from "../../lib/locale-format";
 
@@ -39,7 +41,7 @@ function WeeklyDigest({ digest, timezone }: { digest: Digest | null; timezone: s
 }
 
 /** HOD board: what needs department attention first, then who carries which work, then each section's record. */
-export async function HodBoard({ current }: { current: Scope }) {
+export async function HodBoard({ current, attendance }: { current: Scope; attendance?: ReactNode }) {
   const [summary, faculty, sections, delivery] = await Promise.all([departmentSummary(current), departmentFaculty(current), departmentSections(current),
     departmentDelivery(current)]);
   const [proposals, allocation, schemes, compliance, clubs] = await Promise.all([allocationProposals(current), allocationOptions(current), departmentSchemes(current),
@@ -50,6 +52,7 @@ export async function HodBoard({ current }: { current: Scope }) {
   const unrecorded = faculty.reduce((n, row) => n + row.unrecorded, 0);
   const below = sections.filter(row => row.target !== null && row.marked > 0 && 100 * row.present / row.marked < row.target);
   return <div className={styles.board}>
+    <NeedsYou current={current} />
     <section className={`panel nx-slab ${styles.hero}`} aria-labelledby="hod-focus">
       <p className={styles.eyebrow}>Department focus</p>
       <h2 id="hod-focus">{pending + awaiting + unrecorded + below.length === 0 ? "Department records are up to date"
@@ -63,19 +66,15 @@ export async function HodBoard({ current }: { current: Scope }) {
         <div><dt>Classes without attendance (7 days)</dt><dd>{unrecorded}</dd></div>
       </dl>
       <p><Link href={`/attendance-exceptions?${workspaceQuery(current)}`}>{exceptions ? `${plural(exceptions, "attendance exception")} to decide` : "Attendance exceptions"}</Link></p>
-      <p className="row"><Link href={`/aura/agents/department-briefing?${workspaceQuery(current)}`}>Ask for a department briefing</Link>
-        <Link href={`/department/dependencies?${workspaceQuery(current)}`}>Waiting on other offices</Link>
-        <Link href={`/facilities/labs?${workspaceQuery(current)}`}>Department laboratories</Link></p>
-      <p className="row"><Link href={`/aura/agents?${workspaceQuery(current)}`}>AURA agents</Link><Link href={`/innovation?${workspaceQuery(current)}`}>Innovation lab</Link>
-        <Link href={`/sports/department?${workspaceQuery(current)}`}>Department sports</Link></p>
     </section>
+    {attendance}
 
     <section className="panel" aria-labelledby="activity-title">
       <h2 id="activity-title">Department activity</h2>
       <p className="meta">All recorded activity in your assigned departments. Turnaround measures the average time from submission to first publication.</p>
-      {summary.length ? <div className="table-scroll department-report" role="region" aria-label="Department reports" tabIndex={0}><table>
+      {summary.length ? <div className={`table-scroll department-report ${styles.stacked}`} role="region" aria-label="Department reports" tabIndex={0}><table>
         <thead><tr><th scope="col">Department</th><th scope="col">Published assignments</th><th scope="col">Submissions</th><th scope="col">Published results</th><th scope="col">Average turnaround</th><th scope="col">Results progress</th></tr></thead>
-        <tbody>{summary.map(row => <tr key={row.name}><th scope="row">{row.name}</th><td>{row.assignments}</td><td>{row.submissions}</td><td>{row.results}</td><td>{row.hours === null ? "—" : `${row.hours.toFixed(1)} h`}</td><td><SegmentedBar label={`${row.name} published results`} total={row.submissions}
+        <tbody>{summary.map(row => <tr key={row.name}><th scope="row">{row.name}</th><td data-label="Published assignments">{row.assignments}</td><td data-label="Submissions">{row.submissions}</td><td data-label="Published results">{row.results}</td><td data-label="Average turnaround">{row.hours === null ? "—" : `${row.hours.toFixed(1)} h`}</td><td data-label="Results progress"><SegmentedBar label={`${row.name} published results`} total={row.submissions}
           rest="awaiting results" parts={[{ label: "published", value: row.results, tone: 1 }]} /></td></tr>)}</tbody>
       </table></div> : <p className="empty-state">No departments are assigned to this workspace.</p>}
     </section>
@@ -102,11 +101,11 @@ export async function HodBoard({ current }: { current: Scope }) {
           <label>Reason<input name="reason" required maxLength={500} /></label>
         </ActionForm>
       </details>)}
-      {delivery.length ? <div className={`table-scroll ${styles.compare}`} role="region" aria-label="Course delivery" tabIndex={0}><table>
+      {delivery.length ? <div className={`table-scroll ${styles.compare} ${styles.stacked}`} role="region" aria-label="Course delivery" tabIndex={0}><table>
         <thead><tr><th scope="col">Course</th><th scope="col">Plan</th><th scope="col">Topics covered</th><th scope="col">Classes logged</th></tr></thead>
         <tbody>{delivery.map(row => <tr key={row.offering}><th scope="row">{row.course} · {row.section}</th>
-          <td>{{ none: "No plan", draft: "Draft", submitted: "Awaiting decision", approved: "Approved", returned: "Returned" }[row.plan]}</td>
-          <td>{row.plan === "approved" ? `${row.covered} of ${row.topics}` : "—"}</td><td>{row.logged} of {row.held}</td></tr>)}</tbody>
+          <td data-label="Plan">{{ none: "No plan", draft: "Draft", submitted: "Awaiting decision", approved: "Approved", returned: "Returned" }[row.plan]}</td>
+          <td data-label="Topics covered">{row.plan === "approved" ? `${row.covered} of ${row.topics}` : "—"}</td><td data-label="Classes logged">{row.logged} of {row.held}</td></tr>)}</tbody>
       </table></div> : <p className="empty-state">No offerings in your departments.</p>}
     </section>
 
@@ -170,11 +169,19 @@ export async function HodBoard({ current }: { current: Scope }) {
         </li>)}</ul> : <p className="empty-state">No sections in your departments.</p>}
       </section>
     </div>
+    <section className="panel" aria-labelledby="hod-tools">
+      <h2 id="hod-tools">More for your department</h2>
+      <p className={styles.tools}><Link href={`/aura/agents/department-briefing?${workspaceQuery(current)}`}>Ask for a department briefing</Link>
+        <Link href={`/department/dependencies?${workspaceQuery(current)}`}>Waiting on other offices</Link>
+        <Link href={`/facilities/labs?${workspaceQuery(current)}`}>Department laboratories</Link>
+        <Link href={`/aura/agents?${workspaceQuery(current)}`}>AURA agents</Link><Link href={`/innovation?${workspaceQuery(current)}`}>Innovation lab</Link>
+        <Link href={`/sports/department?${workspaceQuery(current)}`}>Department sports</Link></p>
+    </section>
   </div>;
 }
 
 /** Principal board: escalations and decisions first, then institution totals, then a like-for-like department comparison. */
-export async function PrincipalBoard({ current, timezone }: { current: Scope; timezone: string }) {
+export async function PrincipalBoard({ current, timezone, attendance }: { current: Scope; timezone: string; attendance?: ReactNode }) {
   const [overview, departments, escalations, inbox, digest, cohorts, quality, estate, rooms] = await Promise.all([institutionSummary(current), departmentComparison(current),
     escalatedRequests(current), notifications(current), latestDigest(current), cohortIndicators(current), qualityIndicators(current),
     campusOperations(current), resourcePlanning(current)]);
@@ -187,7 +194,6 @@ export async function PrincipalBoard({ current, timezone }: { current: Scope; ti
       <p className={styles.eyebrow}>Institution focus</p>
       <h2 id="principal-focus">{open.length ? `${open.length} escalated ${open.length === 1 ? "request is" : "requests are"} still open` : "No open escalations"}</h2>
       <p className="meta">Escalations come from the service-request rule after 48 hours without review. Decisions stay with the administrative office.</p>
-      <p><Link href={`/innovation?${query}`}>Innovation lab</Link></p>
       {overview.map(row => <dl className={styles.kpis} key={row.name}>
         <div><dt>Departments</dt><dd>{departments.length}</dd></div>
         <div><dt>Students enrolled</dt><dd>{departments.reduce((n, d) => n + d.students, 0)}</dd></div>
@@ -195,6 +201,7 @@ export async function PrincipalBoard({ current, timezone }: { current: Scope; ti
         <div><dt>Open escalations</dt><dd>{open.length}</dd></div>
       </dl>)}
     </section>
+    {attendance}
 
     <div className={styles.columns}>
       <Inbox items={inbox} current={current} query={query} title="Escalations" timezone={timezone} className="panel" />
@@ -208,7 +215,7 @@ export async function PrincipalBoard({ current, timezone }: { current: Scope; ti
         {grievances.length > 0 && <><h3>Grievances open more than 7 days</h3><ul className={styles.people}>{grievances.map(g => <li key={g.id}>
           <div className={styles.head}><h3>{g.title}</h3><span className="tag tag-attention">{g.state === "open" ? "Open" : "In progress"}</span></div>
           <p className="meta">Opened {when.format(g.created_at)} · {g.assignee ? `Owner ${g.assignee}` : "No owner yet"} · decision stays with the office</p></li>)}</ul></>}
-        <Link href={`/automation?${query}`}>Automation Centre</Link>
+        <p className={styles.tools}><Link href={`/automation?${query}`}>Automation Centre</Link><Link href={`/innovation?${query}`}>Innovation lab</Link></p>
       </section>
     </div>
 
@@ -234,10 +241,10 @@ export async function PrincipalBoard({ current, timezone }: { current: Scope; ti
         <button className="button secondary">Download for these dates</button>
       </form>
       <p className="meta">Each measure uses the same definition in every department: active rosters, published assignments, submissions with a published result, and present marks in each class’s latest attendance record.</p>
-      {departments.length ? <div className={`table-scroll ${styles.compare}`} role="region" aria-label="Department comparison" tabIndex={0}><table>
+      {departments.length ? <div className={`table-scroll ${styles.compare} ${styles.stacked}`} role="region" aria-label="Department comparison" tabIndex={0}><table>
         <thead><tr><th scope="col">Department</th><th scope="col">Offerings</th><th scope="col">Faculty</th><th scope="col">Students</th><th scope="col">Published assignments</th><th scope="col">Results published</th><th scope="col">Attendance</th></tr></thead>
-        <tbody>{departments.map(row => <tr key={row.id}><th scope="row">{row.name}</th><td>{row.offerings}</td><td>{row.faculty}</td><td>{row.students}</td><td>{row.assignments}</td>
-          <td>{rate(row.results, row.submissions)}</td><td>{rate(row.present, row.marked)}</td></tr>)}</tbody>
+        <tbody>{departments.map(row => <tr key={row.id}><th scope="row">{row.name}</th><td data-label="Offerings">{row.offerings}</td><td data-label="Faculty">{row.faculty}</td><td data-label="Students">{row.students}</td><td data-label="Published assignments">{row.assignments}</td>
+          <td data-label="Results published">{rate(row.results, row.submissions)}</td><td data-label="Attendance">{rate(row.present, row.marked)}</td></tr>)}</tbody>
       </table></div> : <p className="empty-state">No departments are configured.</p>}
     </section>
 
@@ -281,9 +288,9 @@ export async function PrincipalBoard({ current, timezone }: { current: Scope; ti
     <section className="panel" aria-labelledby="quality-title">
       <h2 id="quality-title">Quality indicators</h2>
       <p className="meta">Each measure is computed from records with the definition shown. Read the limitation before comparing periods.</p>
-      <div className={`table-scroll ${styles.compare}`} role="region" aria-label="Quality indicator table" tabIndex={0}><table>
+      <div className={`table-scroll ${styles.compare} ${styles.stacked}`} role="region" aria-label="Quality indicator table" tabIndex={0}><table>
         <thead><tr><th scope="col">Measure</th><th scope="col">Value</th><th scope="col">Definition</th><th scope="col">Limitation</th></tr></thead>
-        <tbody>{quality.map(q => <tr key={q.name}><th scope="row">{q.name}</th><td>{q.value}</td><td>{q.definition}</td><td>{q.limitation}</td></tr>)}</tbody>
+        <tbody>{quality.map(q => <tr key={q.name}><th scope="row">{q.name}</th><td data-label="Value">{q.value}</td><td data-label="Definition">{q.definition}</td><td data-label="Limitation">{q.limitation}</td></tr>)}</tbody>
       </table></div>
     </section>
     <WeeklyDigest digest={digest} timezone={timezone} />
@@ -291,7 +298,7 @@ export async function PrincipalBoard({ current, timezone }: { current: Scope; ti
 }
 
 /** Admin board: the office's open work first, then routed items and tools, then the 30-day operations record. */
-export async function AdminBoard({ current, timezone }: { current: Scope; timezone: string }) {
+export async function AdminBoard({ current, timezone, settings }: { current: Scope; timezone: string; settings?: ReactNode }) {
   const [summary, inbox, ops, digest, proposals] = await Promise.all([adminRequestSummary(current), notifications(current), operationsReport(current),
     latestDigest(current), allocationProposals(current)]);
   const waiting = proposals.filter(p => p.state === "proposed");
@@ -299,13 +306,13 @@ export async function AdminBoard({ current, timezone }: { current: Scope; timezo
   const query = workspaceQuery(current);
   const open = counts.submitted + counts.in_review;
   return <div className={styles.board}>
+    <NeedsYou current={current} />
     <section className={`panel nx-slab ${styles.hero}`} aria-labelledby="admin-focus">
       <p className={styles.eyebrow}>Office focus</p>
       <h2 id="admin-focus">{open === 0 ? "No open service requests" : [plural(open, "open request"),
         ops?.unassigned ? `${ops.unassigned} without an owner` : null,
         ops?.oldest_open_hours != null ? `oldest waiting ${ops.oldest_open_hours} h` : null].filter(Boolean).join(" · ")}</h2>
       <p className="meta">Current enrollment-letter requests in this institution. Starting review claims an unassigned request for you.</p>
-      <p><Link href={`/innovation?${query}`}>Innovation lab</Link></p>
       <dl className={styles.kpis} aria-label="Enrollment-letter queue">
         <div><dt>Awaiting review</dt><dd>{counts.submitted}</dd></div>
         <div><dt>In review</dt><dd>{counts.in_review}</dd></div>
@@ -326,6 +333,7 @@ export async function AdminBoard({ current, timezone }: { current: Scope; timezo
           <li><Link href={`/requests?${query}&view=mine`}>Requests assigned to me</Link><p className="meta">Your owned queue; unassigned requests are claimed when you start review.</p></li>
           <li><Link href={`/audit?${query}`}>Search the audit log</Link><p className="meta">Who changed which record and when, without record contents.</p></li>
           <li><Link href={`/notices?${query}`}>Manage institution notices</Link><p className="meta">Publish notices for this institution.</p></li>
+          <li><Link href={`/innovation?${query}`}>Innovation lab</Link><p className="meta">New ways of working the college is testing, compared with how things work today.</p></li>
         </ul>
       </section>
     </div>
@@ -356,5 +364,6 @@ export async function AdminBoard({ current, timezone }: { current: Scope; timezo
       </li>)}</ul>
     </section>}
     <WeeklyDigest digest={digest} timezone={timezone} />
+    {settings}
   </div>;
 }
