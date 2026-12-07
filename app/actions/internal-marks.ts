@@ -1,10 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
 import { createAssessment, deleteAssessment, publishAssessment, saveMarks } from "../../lib/internal-marks";
-import { scope } from "../../lib/scope";
+import { scope, workspaceQuery } from "../../lib/scope";
 import type { ActionState } from "./workflow";
 
 /** SA-015 internal marks writes. Authorization and validation live in lib/internal-marks. Grid cells arrive as m:<student>. */
@@ -36,5 +37,9 @@ export async function internalMarksAction(_state: ActionState, form: FormData): 
     return { error: "Could not confirm the change. Refresh to check the current record." };
   }
   revalidatePath("/marks");
+  // Publishing or deleting removes the form that holds the message, so say it on the page instead.
+  const offering = encodeURIComponent(value("offering") ?? "");
+  if (operation === "marks-publish") redirect(`/marks?${workspaceQuery(current)}&offering=${offering}&assessment=${encodeURIComponent(value("assessment") ?? "")}&done=published`);
+  if (operation === "marks-delete") redirect(`/marks?${workspaceQuery(current)}&offering=${offering}&done=deleted`);
   return { message };
 }

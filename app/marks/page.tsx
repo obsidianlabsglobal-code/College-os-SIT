@@ -1,3 +1,4 @@
+import { DoneNotice } from "../done-notice";
 import Link from "next/link";
 import { Chrome } from "../chrome";
 import { PageHeader } from "../page-header";
@@ -21,6 +22,7 @@ export default async function Marks({ searchParams }: { searchParams: Promise<Re
     ?? "Internal marks are shown to course teachers, students, their mentors and department heads.";
   return <Chrome user={user} current={current} section="/exams">
     <PageHeader title="Internal marks" parent={{ href: `/exams?${query}`, label: "Examinations" }} context={context} />
+    <DoneNotice done={params.done} messages={{ published: "Published. Students on this course can now see their marks.", deleted: "Draft assessment deleted." }} />
     {current.role === "faculty" && <>
       <TeacherView current={current} query={query} offering={params.offering} assessment={params.assessment} />
       <MenteeView mentees={await menteeMarks(current)} />
@@ -59,14 +61,14 @@ async function TeacherView({ current, query, offering, assessment }: { current: 
           <td className={styles.entry}>{a.id === selected?.id ? <span className="meta">Open below</span> : <Link href={link({ offering: chosen.offering_id, assessment: a.id })}>Enter marks<span className="sr-only"> for {a.name}</span></Link>}</td>
         </tr>)}</tbody>
       </table> : <p className="empty-state">No assessments yet. Add the first one, for example IA-1 out of 30.</p>}
-      <details open={!grid.assessments.length}><summary>Add an assessment</summary>
+      <h3>Add an assessment</h3>
         <ActionForm action={internalMarksAction} context={current} operation="marks-create" label="Add assessment">
           <input type="hidden" name="offering" value={chosen.offering_id} />
           <label>Name<input name="name" required maxLength={60} placeholder="IA-1" /></label>
           <label>Out of (maximum marks)<input name="max_marks" type="number" inputMode="numeric" min={1} max={200} required /></label>
           <label>Weight in internal marks, % (optional)<input name="weight" type="number" inputMode="numeric" min={1} max={100} /></label>
           <label>Date held (optional)<input name="held_on" type="date" /></label>
-        </ActionForm></details>
+        </ActionForm>
     </section>
 
     {selected && <MarksEntry current={current} grid={grid} selected={selected} label={label} day={day} />}
@@ -106,12 +108,12 @@ function MarksEntry({ current, grid, selected, label, day }: { current: Paramete
     </ActionForm> : <p className="empty-state">No students are on this course yet.</p>}
     {!published && values.length > 0 && <ActionForm action={internalMarksAction} context={current} operation="marks-publish" label="Publish to students"
       confirmationTitle={`Publish ${selected.name} marks?`} confirmationLabel="Publish" confirmation={`Students on ${label} will see their ${selected.name} marks (${values.length} of ${grid.students.length} entered). After publishing, a change needs a reason and the earlier mark is kept.`}>
-      <input type="hidden" name="assessment" value={selected.id} /><input type="hidden" name="confirm" value="yes" />
+      <input type="hidden" name="assessment" value={selected.id} /><input type="hidden" name="offering" value={grid.course.offering_id} /><input type="hidden" name="confirm" value="yes" />
     </ActionForm>}
     {!published && <details><summary>Delete this draft assessment</summary>
       <ActionForm action={internalMarksAction} context={current} operation="marks-delete" label={`Delete ${selected.name}`} secondary
         confirmationTitle={`Delete ${selected.name}?`} confirmationLabel="Delete" confirmation="The draft and any marks entered in it will be removed. This cannot be undone.">
-        <input type="hidden" name="assessment" value={selected.id} />
+        <input type="hidden" name="assessment" value={selected.id} /><input type="hidden" name="offering" value={grid.course.offering_id} />
       </ActionForm></details>}
     <TeacherTotals grid={grid} />
   </section>;

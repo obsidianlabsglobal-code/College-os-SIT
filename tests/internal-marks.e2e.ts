@@ -37,7 +37,7 @@ test("a teacher adds IA-1, enters marks from the keyboard and publishes; the stu
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.goto(at("faculty"));
     await expect(page.getByText("No assessments yet")).toBeVisible();
-    await page.getByLabel("Name").fill("IA-1");
+    await page.getByLabel("Name", { exact: true }).fill("IA-1");
     await page.getByLabel("Out of (maximum marks)").fill("30");
     await page.getByLabel("Weight in internal marks, % (optional)").fill("40");
     await page.getByRole("button", { name: "Add assessment" }).click();
