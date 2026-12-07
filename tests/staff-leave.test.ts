@@ -10,6 +10,7 @@ import { addCalendarEntry } from "../lib/calendar";
 import { notifications } from "../lib/automation";
 import { assignCover, coverPlan, decideLeave, departmentLeave, endCover, leavePolicy, leaveQueue, myLeave, recordAbsence, requestLeave, saveLeavePolicy } from "../lib/staff-leave";
 import { setTermEnd, termEnds } from "../lib/term-end";
+import { firstClash } from "../lib/timetable-grid";
 import type { Scope } from "../lib/scope";
 import { demoEmail, fixtures as f } from "../scripts/fixtures";
 
@@ -156,6 +157,17 @@ test("cover: only free teachers, the substitute is told and may mark that one cl
   await assert.rejects(assignCover(hod, { leave: leave.id, session: s1, substitute: id.get("student")! }), /teacher of your department/);
   await assert.rejects(assignCover(hod, { leave: leave.id, session: s2, substitute: sub.account }), /not free/);
   assert.equal(await assignCover(hod, { leave: leave.id, session: s1, substitute: sub.account }), "Rohan Roy");
+
+  // Drafting a new class for the substitute at the covered time clashes with the cover; another teacher stays free.
+  const NIL = "00000000-0000-0000-0000-000000000000";
+  const { rows: [{ slot }] } = await owner.query("SELECT slot::text FROM class_session WHERE institution_id=$1 AND id=$2", [f.institution, s1]);
+  const client = await db.connect();
+  try {
+    const draft = (faculty: string) => firstClash(client, f.institution, { slots: [slot], section: NIL, faculty, room: NIL, batch: null, skip: [], states: ["draft", "published", "conducted"] });
+    const clash = await draft(sub.account);
+    assert.deepEqual([clash?.kind, clash?.teacher], ["teacher", "Rohan Roy"]);
+    assert.equal(await draft(id.get("principal")!), undefined);
+  } finally { client.release(); }
 
   // The substitute is told, and sees the class; the class's students see who takes it.
   assert.ok((await notifications(sub)).some(n => n.kind === "cover" && n.entity_id === s1));

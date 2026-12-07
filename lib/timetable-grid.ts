@@ -4,7 +4,7 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { defaultPeriods, placeSlot, weekdays, type Period } from "./timetable-periods";
-import { insertDraftSeries, lockFaculty, lockSchedule, publishSeries, scheduleConflict, scheduleSlots, seriesWeeks, usableSlots } from "./academic-day";
+import { activeCover, insertDraftSeries, lockFaculty, lockSchedule, publishSeries, scheduleConflict, scheduleSlots, seriesWeeks, usableSlots } from "./academic-day";
 
 // Weekly timetable grid (Mon–Sat × the college's periods) per section, for the office and the HOD of the section's
 // department. Each filled cell is a weekly class_session series, drafted through the same slot, DST and roster checks as
@@ -148,8 +148,10 @@ async function roomFor(client: PoolClient, institution: string, typed: string | 
 type Clash = { kind: "teacher" | "section" | "room"; teacher: string; section: string; course: string; room: string; state: string; weekday: number; starts: string; ends: string };
 export async function firstClash(client: PoolClient, institution: string, c: { slots: string[]; section: string; faculty: string; room: string; batch: number | null;
   skip: string[]; states: string[] }) {
-  const { rows: [row] } = await client.query<Clash>(`SELECT CASE WHEN o.section_id=$3 THEN 'section' WHEN o.faculty_id=$4 THEN 'teacher' ELSE 'room' END AS kind,
-      u.name AS teacher,sec.name AS section,co.name AS course,r.name AS room,o.state,
+  // A class another teacher's leave handed to this teacher (an active cover) is their busy time too.
+  const covers = activeCover("o.institution_id", "o.id", "$4");
+  const { rows: [row] } = await client.query<Clash>(`SELECT CASE WHEN o.section_id=$3 THEN 'section' WHEN o.faculty_id=$4 OR ${covers} THEN 'teacher' ELSE 'room' END AS kind,
+      CASE WHEN o.faculty_id<>$4 AND ${covers} THEN (SELECT name FROM "user" WHERE id=$4) ELSE u.name END AS teacher,sec.name AS section,co.name AS course,r.name AS room,o.state,
       extract(isodow FROM lower(o.slot) AT TIME ZONE i.timezone)::int AS weekday,to_char(lower(o.slot) AT TIME ZONE i.timezone,'HH24:MI') AS starts,
       to_char(upper(o.slot) AT TIME ZONE i.timezone,'HH24:MI') AS ends
     FROM class_session o JOIN institution i ON i.id=o.institution_id JOIN "user" u ON u.id=o.faculty_id
@@ -157,8 +159,8 @@ export async function firstClash(client: PoolClient, institution: string, c: { s
     JOIN offering f ON (f.institution_id,f.id)=(o.institution_id,o.offering_id) JOIN course co ON (co.institution_id,co.id)=(f.institution_id,f.course_id)
     JOIN campus_resource r ON (r.institution_id,r.id)=(o.institution_id,o.room_id)
     WHERE o.institution_id=$1 AND o.state=ANY($8::text[]) AND NOT (o.series_id=ANY($7::uuid[])) AND o.slot && ANY($2::tstzrange[])
-      AND (o.faculty_id=$4 OR o.room_id=$5 OR (o.section_id=$3 AND (o.batch_number IS NULL OR $6::smallint IS NULL OR o.batch_number=$6)))
-    ORDER BY (o.section_id=$3) DESC,(o.faculty_id=$4) DESC,lower(o.slot) LIMIT 1`,
+      AND (o.faculty_id=$4 OR o.room_id=$5 OR (o.section_id=$3 AND (o.batch_number IS NULL OR $6::smallint IS NULL OR o.batch_number=$6)) OR ${covers})
+    ORDER BY (o.section_id=$3) DESC,(o.faculty_id=$4 OR ${covers}) DESC,lower(o.slot) LIMIT 1`,
   [institution, c.slots, c.section, c.faculty, c.room, c.batch, c.skip, c.states]);
   return row;
 }
