@@ -1,0 +1,76 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Chrome } from "../../chrome";
+import { ActionForm } from "../../forms";
+import { PageHeader } from "../../page-header";
+import { studentCareAction } from "../../actions/student-care";
+import { account, scope, workspaceQuery } from "../../../lib/scope";
+import { meetingSections, outcomeLabels, parentMeetings, type MeetingStudent, type ParentMeeting } from "../../../lib/parent-teacher";
+import { viewerLocale } from "../../../lib/locale-format";
+import type { Scope } from "../../../lib/scope";
+import styles from "../care.module.css";
+
+function OutcomeForm({ current, meeting, student }: { current: Scope; meeting: ParentMeeting; student: MeetingStudent }) {
+  return <ActionForm action={studentCareAction} context={current} operation="ptm-outcome" label="Save" secondary>
+    <input type="hidden" name="meeting" value={meeting.id} /><input type="hidden" name="student" value={student.id} />
+    <label>Outcome for {student.name}<select name="status" required defaultValue={student.status ?? (meeting.upcoming ? "rescheduled" : "attended")}>
+      {Object.entries(outcomeLabels).filter(([key]) => !meeting.upcoming || key === "rescheduled").map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+    </select></label>
+    <label>Note (optional)<input name="note" maxLength={500} defaultValue={student.note ?? ""} /></label>
+  </ActionForm>;
+}
+
+export default async function ParentTeacherMeetings({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const [params, user] = await Promise.all([searchParams, account()]);
+  const current = await scope(params.institution, params.role);
+  if (!["faculty", "hod", "student"].includes(current.role)) notFound();
+  const [meetings, sections] = await Promise.all([parentMeetings(current), meetingSections(current)]);
+  const query = workspaceQuery(current);
+  const when = new Intl.DateTimeFormat(viewerLocale(), { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date());
+  const student = current.role === "student";
+  return <Chrome user={user} current={current} section="/mentoring">
+    <PageHeader title="Parent–teacher meetings" parent={current.role === "hod" ? { href: `/?${query}`, label: "Today" } : { href: `/mentoring?${query}`, label: "Mentoring" }}
+      context={student ? "Meetings your department has arranged with parents for your section. Please let your parents know the date, time and place."
+        : "Schedule a meeting with parents for a section, then record who attended. Students in the section see upcoming meetings on Today."} />
+    {!student && sections.length > 0 && <section className="panel stack" aria-labelledby="ptm-schedule">
+      <h2 id="ptm-schedule">Schedule a meeting</h2>
+      <ActionForm action={studentCareAction} context={current} operation="ptm-schedule" label="Schedule meeting">
+        <label>Section<select name="section" required defaultValue={sections.length === 1 ? sections[0].id : ""}>
+          {sections.length > 1 && <option value="" disabled>Choose a section</option>}
+          {sections.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+        <label>Date<input type="date" name="date" required min={today} /></label>
+        <label>Time<input type="time" name="time" required /></label>
+        <label>Place<input name="place" required maxLength={160} placeholder="e.g. Seminar hall, EEE block" /></label>
+        <label>Agenda<textarea name="agenda" required maxLength={1000} /></label>
+      </ActionForm>
+    </section>}
+    {!student && !sections.length && <p className="panel">You can schedule meetings for a section you are class mentor of, or as HOD for sections your department teaches.
+      None is set up for you yet. <Link href={`/mentoring/diary?${query}`}>Proctor diary</Link></p>}
+    <section className="panel stack" aria-labelledby="ptm-list">
+      <h2 id="ptm-list">{student ? "Upcoming meetings" : "Meetings"}</h2>
+      {meetings.length ? <ul className="items">{meetings.map(m => <li key={m.id} className="stack" aria-label={`${m.section}, ${when.format(m.starts_at)}`}>
+        <div className="row spread"><strong>{when.format(m.starts_at)}</strong><span className="tag">{m.section}</span></div>
+        <p>{m.place}</p>
+        <p className={styles.wrap}>{m.agenda}</p>
+        <p className="meta">Arranged by {m.scheduler}{!student && !m.upcoming ? " · held" : ""}</p>
+        {!student && <details className="stack"><summary className="touch">{m.upcoming ? "Students and reschedules" : "Record attendance"} ({m.students.filter(s => s.status).length} of {m.students.length} recorded)</summary>
+          {m.upcoming && <p className="meta">Attended and did not attend can be recorded once the meeting has started.</p>}
+          {m.students.length ? <>
+            <ul className="items only-phone">{m.students.map(s => <li key={s.id} className="stack">
+              <div className="row spread"><strong>{s.name}</strong><span className="tag">{s.status ? outcomeLabels[s.status] : "Not recorded"}</span></div>
+              <OutcomeForm current={current} meeting={m} student={s} />
+            </li>)}</ul>
+            <div className="table-scroll only-laptop"><table>
+              <thead><tr><th scope="col">Student</th><th scope="col">Outcome</th><th scope="col">Note</th><th scope="col">Record</th></tr></thead>
+              <tbody>{m.students.map(s => <tr key={s.id}>
+                <th scope="row">{s.name}</th><td>{s.status ? outcomeLabels[s.status] : "Not recorded"}</td><td className={styles.wrap}>{s.note ?? ""}</td>
+                <td><OutcomeForm current={current} meeting={m} student={s} /></td>
+              </tr>)}</tbody>
+            </table></div>
+          </> : <p className="empty-state">No students are on this section’s rolls.</p>}
+        </details>}
+      </li>)}</ul> : <p className="empty-state">{student ? "No parent–teacher meeting is scheduled for your section." : "No meetings scheduled in the last four months."}</p>}
+    </section>
+  </Chrome>;
+}

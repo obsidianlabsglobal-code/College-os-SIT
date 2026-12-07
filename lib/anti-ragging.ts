@@ -79,7 +79,7 @@ export type RaggingReport = { id: string; anonymous: boolean; reporter: string |
 /** Committee members and the principal: every report. The reporter is named only on named reports (and, for the principal, revealed ones). */
 export async function raggingReports(scope: Scope): Promise<RaggingReport[]> {
   if (!isStaff(scope.role)) return [];
-  const { rows } = await db.query<RaggingReport & { named_reporter_id: string | null }>(`SELECT k.id,k.anonymous,k.named_reporter_id,
+  const { rows } = await db.query<RaggingReport>(`SELECT k.id,k.anonymous,
       ${studentName("k.institution_id", "k.named_reporter_id", "nu.name")} AS reporter,k.what_happened,k.where_when,k.state,k.outcome,k.created_at,k.closed_at,
       EXISTS (SELECT 1 FROM ragging_reveal v WHERE (v.institution_id,v.report_id)=(k.institution_id,k.id)) AS revealed,
       coalesce((SELECT json_agg(json_build_object('author',au.name,'body',n.body,'created_at',n.created_at) ORDER BY n.created_at)
@@ -87,10 +87,10 @@ export async function raggingReports(scope: Scope): Promise<RaggingReport[]> {
     FROM ragging_report k LEFT JOIN "user" nu ON nu.id=k.named_reporter_id
     WHERE k.institution_id=$1 AND (${onCommittee} OR ${principal})
     ORDER BY (k.state<>'closed') DESC,k.created_at DESC LIMIT 200`, [scope.institution, scope.account, scope.role]);
-  if (scope.role !== "principal" || !rows.some(r => r.revealed)) return rows.map(({ named_reporter_id: _, ...r }) => r);
+  if (scope.role !== "principal" || !rows.some(r => r.revealed)) return rows;
   const revealed = new Map((await db.query<{ report_id: string; name: string }>(`SELECT x.report_id,${studentName("$1", "x.reporter_id", "u.name")} AS name
     FROM ragging_revealed_reporters($1,$2) x JOIN "user" u ON u.id=x.reporter_id`, [scope.institution, scope.account])).rows.map(r => [r.report_id, r.name]));
-  return rows.map(({ named_reporter_id: _, ...r }) => ({ ...r, reporter: r.reporter ?? revealed.get(r.id) ?? null }));
+  return rows.map(r => ({ ...r, reporter: r.reporter ?? revealed.get(r.id) ?? null }));
 }
 
 /** Whether the viewer is on the committee (and so can act on reports). */

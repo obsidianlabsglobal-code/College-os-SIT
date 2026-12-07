@@ -1,6 +1,6 @@
 import { defaultInstitution, myStaffRequests, staffRoleName } from "../lib/staff-join";
 import { MissionControl } from "./faculty/mission-control";
-import { account, scope, workspaces } from "../lib/scope";
+import { account, scope, workspaceQuery, workspaces } from "../lib/scope";
 import { AdminBoard, HodBoard, PrincipalBoard } from "./leadership/boards";
 import { HodAttendance } from "./attendance/hod-attendance";
 import { PrincipalAttendance } from "./attendance/principal-attendance";
@@ -92,6 +92,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
       settings={<AttendanceMinimumForm current={current} />} />}
     {current?.role === "hod" && <HodBoard current={current}
       attendance={<HodAttendance current={current} timezone={workspace?.timezone ?? "Asia/Kolkata"} />} />}
+    {current?.role === "hod" && <nav className="panel row" aria-label="Student care">
+      <Link className="button secondary" href={`/mentoring/diary?${workspaceQuery(current)}`}>Proctor records</Link>
+      <Link className="button secondary" href={`/mentoring/ptm?${workspaceQuery(current)}`}>Parent–teacher meetings</Link>
+      <Link className="button secondary" href={`/cases/anti-ragging?${workspaceQuery(current)}`}>Anti-ragging</Link>
+    </nav>}
     {current?.role === "faculty" && <MissionControl current={current} timezone={workspace?.timezone ?? "Asia/Kolkata"} />}
     {/* A teacher's and a leader's daily work comes first; the welcome steps follow below it. */}
     {current && (leader || current.role === "faculty") && <FirstSteps current={current} college={workspace?.name ?? ""} />}
