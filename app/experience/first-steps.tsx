@@ -1,15 +1,19 @@
 import Link from "next/link";
 import { hasPublishedNotice } from "../../lib/connected";
 import { offerings } from "../../lib/assignments";
+import { firstStepsHidden } from "../../lib/guide";
 import { workspaceQuery, type Scope } from "../../lib/scope";
+import { hideFirstStepsAction } from "../actions/guide";
 import { roleLabels } from "../chrome";
+import { ActionForm } from "../forms";
 
 type Step = { title: string; detail: string; href: string; action: string };
 
 /** Today for a brand-new staff member: who they are here and the first three things to do. Shown until they publish their
- * first notice in this role. shortcut: one signal for "new", upgrade to a per-step checklist if staff ask for one. */
+ * first notice in this role or hide it ("Got it, hide this"). shortcut: one signal for "new", upgrade to a per-step checklist if staff ask for one. */
 export async function FirstSteps({ current, college }: { current: Scope; college: string }) {
-  if (!["faculty", "hod", "principal", "admin"].includes(current.role) || await hasPublishedNotice(current)) return null;
+  if (!["faculty", "hod", "principal", "admin"].includes(current.role)) return null;
+  if ((await Promise.all([hasPublishedNotice(current), firstStepsHidden(current)])).some(Boolean)) return null;
   const query = workspaceQuery(current);
   const phone: Step = { title: "Turn on phone alerts", detail: "So approvals and replies reach you even when NEXUS is closed.", href: `/settings?${query}#phone-alerts`, action: "Phone alerts" };
   const courses = current.role === "faculty" ? (await offerings(current)).length : 0;
@@ -39,5 +43,6 @@ export async function FirstSteps({ current, college }: { current: Scope; college
       <div><strong>{step.title}</strong><p className="meta">{step.detail}</p></div>
       <Link className="button secondary" href={step.href}>{step.action}</Link>
     </li>)}</ol>
+    <ActionForm action={hideFirstStepsAction} context={current} label="Got it, hide this" secondary />
   </section>;
 }
