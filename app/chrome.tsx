@@ -219,7 +219,7 @@ export async function Chrome({ user, current, section = "/", children, skipConse
 
   const initials = user.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() ?? "").join("") || "·";
   const collegeName = selected ? (branding?.short_name || selected.name) : null;
-  const signOutForm = (place: "rail" | "top") => <form action={signOut} className={`sign-out-form sign-out-${place}`}>
+  const signOutForm = (place: "rail" | "top") => <form action={signOut} className={`sign-out-form sign-out-${place}`} data-sign-out>
     <button className="button secondary sign-out" aria-label="Sign out"><Icon name="logout" size={18} /><span>Sign out</span></button>
   </form>;
 

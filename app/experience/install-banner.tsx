@@ -31,7 +31,7 @@ export function InstallBanner({ installableOnly = false }: { installableOnly?: b
   const canInstall = useSyncExternalStore(subscribe, () => offer !== null, () => false);
   const [closed, setClosed] = useState(false);
   // The browser only offers installation once the page's service worker is registered.
-  useEffect(() => { if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => undefined); }, []);
+  useEffect(() => { if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => undefined); }, []);
   if (!eligible || closed || (installableOnly && !canInstall)) return null;
   const install = async () => {
     const event = offer;

@@ -5,6 +5,7 @@ import { Bricolage_Grotesque, Geist, Geist_Mono, Instrument_Serif, Noto_Sans_Kan
 import "./styles.css";
 import "./nexus.css";
 import { UpdateWatcher } from "./experience/update-watcher";
+import { OfflineCopies } from "./experience/offline-copies";
 
 // NEXUS Ink (4 Dec): Geist for the interface, Bricolage Grotesque for display headlines, Instrument Serif for the
 // editorial accent, Geist Mono for times and figures. All downloaded at build time and served from this app.
@@ -23,5 +24,5 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, them
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const theme = themePreference((await cookies()).get("nexus_theme")?.value);
-  return <html lang="en" data-theme={theme} className={`${geist.variable} ${display.variable} ${serif.variable} ${kannada.variable} ${mono.variable}`}><body><a className="skip" href="#main">Skip to content</a>{children}<UpdateWatcher /></body></html>;
+  return <html lang="en" data-theme={theme} className={`${geist.variable} ${display.variable} ${serif.variable} ${kannada.variable} ${mono.variable}`}><body><a className="skip" href="#main">Skip to content</a>{children}<UpdateWatcher /><OfflineCopies /></body></html>;
 }

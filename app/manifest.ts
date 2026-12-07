@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-// Installable app shell for phones. Records are never cached; see public/sw.js.
+// Installable app shell for phones. Offline, a page shows its last copy seen on this device, wiped at sign-out; see public/sw.js.
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "NEXUS College OS",
