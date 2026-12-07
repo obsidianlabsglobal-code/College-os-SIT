@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Chrome } from "../../chrome";
 import { ActionForm } from "../../forms";
+import { DoneNotice } from "../../done-notice";
 import { PageHeader } from "../../page-header";
 import { studentCareAction } from "../../actions/student-care";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
@@ -20,6 +21,24 @@ function OutcomeForm({ current, meeting, student }: { current: Scope; meeting: P
   </ActionForm>;
 }
 
+const localDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" });
+const localTime = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+function ChangeMeeting({ current, meeting, today }: { current: Scope; meeting: ParentMeeting; today: string }) {
+  return <details className="stack"><summary className="touch">Change or cancel</summary>
+    <ActionForm action={studentCareAction} context={current} operation="ptm-edit" label="Save changes" secondary>
+      <input type="hidden" name="meeting" value={meeting.id} />
+      <label>Date<input type="date" name="date" required min={today} defaultValue={localDate.format(meeting.starts_at)} /></label>
+      <label>Time<input type="time" name="time" required defaultValue={localTime.format(meeting.starts_at)} /></label>
+      <label>Place<input name="place" required maxLength={160} defaultValue={meeting.place} /></label>
+      <label>Agenda<textarea name="agenda" required maxLength={1000} defaultValue={meeting.agenda} /></label>
+    </ActionForm>
+    <ActionForm action={studentCareAction} context={current} operation="ptm-cancel" label="Cancel meeting" secondary>
+      <input type="hidden" name="meeting" value={meeting.id} />
+      <label>Reason for cancelling (students see this)<input name="reason" required maxLength={500} /></label>
+    </ActionForm>
+  </details>;
+}
+
 export default async function ParentTeacherMeetings({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
@@ -33,6 +52,7 @@ export default async function ParentTeacherMeetings({ searchParams }: { searchPa
     <PageHeader title="Parent–teacher meetings" parent={current.role === "hod" ? { href: `/?${query}`, label: "Today" } : { href: `/mentoring?${query}`, label: "Mentoring" }}
       context={student ? "Meetings your department has arranged with parents for your section. Please let your parents know the date, time and place."
         : "Schedule a meeting with parents for a section, then record who attended. Students in the section see upcoming meetings on Today."} />
+    <DoneNotice done={params.done} messages={{ cancelled: "Meeting cancelled. Students in the section see it as cancelled with your reason." }} />
     {!student && sections.length > 0 && <section className="panel stack" aria-labelledby="ptm-schedule">
       <h2 id="ptm-schedule">Schedule a meeting</h2>
       <ActionForm action={studentCareAction} context={current} operation="ptm-schedule" label="Schedule meeting">
@@ -51,10 +71,12 @@ export default async function ParentTeacherMeetings({ searchParams }: { searchPa
       <h2 id="ptm-list">{student ? "Upcoming meetings" : "Meetings"}</h2>
       {meetings.length ? <ul className="items">{meetings.map(m => <li key={m.id} className="stack" aria-label={`${m.section}, ${when.format(m.starts_at)}`}>
         <div className="row spread"><strong>{when.format(m.starts_at)}</strong><span className="tag">{m.section}</span></div>
+        {m.cancelled ? <p><span className="tag">Cancelled</span> {m.cancel_reason}</p> : m.changed && <p><span className="tag">Time changed</span> These are the new details.</p>}
         <p>{m.place}</p>
         <p className={styles.wrap}>{m.agenda}</p>
-        <p className="meta">Arranged by {m.scheduler}{!student && !m.upcoming ? " · held" : ""}</p>
-        {!student && <details className="stack"><summary className="touch">{m.upcoming ? "Students and reschedules" : "Record attendance"} ({m.students.filter(s => s.status).length} of {m.students.length} recorded)</summary>
+        <p className="meta">Arranged by {m.scheduler}{!student && !m.upcoming && !m.cancelled ? " · held" : ""}</p>
+        {!student && m.upcoming && !m.cancelled && <ChangeMeeting current={current} meeting={m} today={today} />}
+        {!student && !m.cancelled && <details className="stack"><summary className="touch">{m.upcoming ? "Students and reschedules" : "Record attendance"} ({m.students.filter(s => s.status).length} of {m.students.length} recorded)</summary>
           {m.upcoming && <p className="meta">Attended and did not attend can be recorded once the meeting has started.</p>}
           {m.students.length ? <>
             <ul className="items only-phone">{m.students.map(s => <li key={s.id} className="stack">

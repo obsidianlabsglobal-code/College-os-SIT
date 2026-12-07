@@ -5,7 +5,7 @@ import { after, before, test } from "node:test";
 import { Pool } from "pg";
 import { db } from "../lib/db";
 import { addProctorMeeting, proctorRecord, proctorRecords, saveProctorSummary } from "../lib/proctor-diary";
-import { meetingSections, parentMeetings, recordParentMeetingOutcome, scheduleParentMeeting } from "../lib/parent-teacher";
+import { cancelParentMeeting, editParentMeeting, meetingSections, parentMeetings, recordParentMeetingOutcome, scheduleParentMeeting } from "../lib/parent-teacher";
 import { addRaggingNote, changeCommittee, closeRaggingReport, committee, committeeCandidates, ownRaggingReports, raggingReports,
   recordUndertaking, reportRagging, revealRaggingReporter, undertakings } from "../lib/anti-ragging";
 import type { Scope } from "../lib/scope";
@@ -137,6 +137,55 @@ test("the class mentor or HOD schedules a section PTM, records outcomes; student
   } finally {
     await owner.query("DELETE FROM audit_event WHERE institution_id=$1 AND entity_id=ANY($2::uuid[])", [i, made]);
     await owner.query("DELETE FROM parent_teacher_outcome WHERE institution_id=$1 AND meeting_id=ANY($2::uuid[])", [i, made]);
+    await owner.query("DELETE FROM parent_teacher_meeting WHERE institution_id=$1 AND id=ANY($2::uuid[])", [i, made]);
+    await owner.query("DELETE FROM section_mentor WHERE institution_id=$1 AND section_id=$2 AND account_id=$3", [i, f.section, riya.account]);
+  }
+});
+
+test("the people who schedule a PTM can change or cancel it before it starts; students see the change; others are refused", async () => {
+  const riya = as("faculty", "faculty"), rohan = as("replacement", "faculty"), hod = as("hod", "hod");
+  await owner.query("INSERT INTO section_mentor (institution_id,section_id,account_id,assigned_by) VALUES ($1,$2,$3,$4)", [i, f.section, riya.account, id.get("admin")]);
+  const day = (offset: number) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date(Date.now() + offset * 86400000));
+  const made: string[] = [];
+  try {
+    made.push(await scheduleParentMeeting(riya, { section: f.section, date: day(2), time: "10:30", place: "Seminar hall", agenda: "Mid-semester progress" }));
+    made.push(await scheduleParentMeeting(hod, { section: f.otherSection, date: day(2), time: "11:00", place: "Room 12", agenda: "Section B progress" }));
+    const edit = { meeting: made[0], date: day(3), time: "14:00", place: "EEE seminar hall", agenda: "Progress and attendance" };
+    // Denials: a teacher who does not mentor the section, wrong roles, other college, ended membership, another section's meeting, the past, bad input.
+    for (const who of [rohan, as("student", "student"), as("admin", "admin"), as("faculty", "faculty", f.otherInstitution)]) {
+      await assert.rejects(editParentMeeting(who, edit), /unavailable/);
+      await assert.rejects(cancelParentMeeting(who, { meeting: made[0], reason: "Clash with exams" }), /unavailable/);
+    }
+    await endMembership("faculty", "faculty", async () => {
+      await assert.rejects(editParentMeeting(riya, edit), /unavailable/);
+      await assert.rejects(cancelParentMeeting(riya, { meeting: made[0], reason: "Clash with exams" }), /unavailable/);
+    });
+    await assert.rejects(editParentMeeting(riya, { ...edit, meeting: made[1] }), /unavailable/, "another section's meeting");
+    await assert.rejects(editParentMeeting(riya, { ...edit, date: "2020-01-01" }), /future/);
+    await assert.rejects(cancelParentMeeting(riya, { meeting: made[0], reason: "  " }));
+    assert.equal((await owner.query("SELECT changed_at FROM parent_teacher_meeting WHERE id=$1", [made[0]])).rows[0].changed_at, null, "nothing changed by a refusal");
+
+    await editParentMeeting(riya, edit);
+    const [moved] = await parentMeetings(as("student", "student"));
+    assert.deepEqual([moved.id, moved.place, moved.changed, moved.cancelled], [made[0], "EEE seminar hall", true, false]);
+    assert.equal(new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata", dateStyle: "short", timeStyle: "short" }).format(moved.starts_at), `${day(3)} 14:00`);
+
+    await cancelParentMeeting(hod, { meeting: made[0], reason: "Clash with the university exam timetable" });
+    const [cancelled] = await parentMeetings(as("student", "student"));
+    assert.deepEqual([cancelled.id, cancelled.cancelled, cancelled.cancel_reason], [made[0], true, "Clash with the university exam timetable"], "students see Cancelled with the reason");
+    await assert.rejects(editParentMeeting(riya, edit), /cancelled/);
+    await assert.rejects(cancelParentMeeting(riya, { meeting: made[0], reason: "Again" }), /cancelled/);
+    await assert.rejects(recordParentMeetingOutcome(riya, { meeting: made[0], student: id.get("student"), status: "rescheduled" }), /unavailable/, "no outcomes on a cancelled meeting");
+
+    await owner.query("UPDATE parent_teacher_meeting SET starts_at=clock_timestamp()-interval '1 hour' WHERE id=$1", [made[1]]);
+    await assert.rejects(editParentMeeting(hod, { ...edit, meeting: made[1] }), /started/);
+    await assert.rejects(cancelParentMeeting(hod, { meeting: made[1], reason: "Too late" }), /started/);
+
+    const audits = await owner.query("SELECT actor_id,action,revision,subject_id FROM audit_event WHERE institution_id=$1 AND entity_id=$2 ORDER BY id", [i, made[0]]);
+    assert.deepEqual(audits.rows.map(r => [r.actor_id, r.action, r.revision, r.subject_id]),
+      [[riya.account, "ptm.scheduled", null, null], [riya.account, "ptm.changed", null, null], [hod.account, "ptm.cancelled", null, null]], "metadata only");
+  } finally {
+    await owner.query("DELETE FROM audit_event WHERE institution_id=$1 AND entity_id=ANY($2::uuid[])", [i, made]);
     await owner.query("DELETE FROM parent_teacher_meeting WHERE institution_id=$1 AND id=ANY($2::uuid[])", [i, made]);
     await owner.query("DELETE FROM section_mentor WHERE institution_id=$1 AND section_id=$2 AND account_id=$3", [i, f.section, riya.account]);
   }

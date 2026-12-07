@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
 import { addProctorMeeting, saveProctorSummary } from "../../lib/proctor-diary";
-import { recordParentMeetingOutcome, scheduleParentMeeting } from "../../lib/parent-teacher";
+import { cancelParentMeeting, editParentMeeting, recordParentMeetingOutcome, scheduleParentMeeting } from "../../lib/parent-teacher";
 import { addRaggingNote, changeCommittee, closeRaggingReport, recordUndertaking, reportRagging, revealRaggingReporter } from "../../lib/anti-ragging";
 import { scope, workspaceQuery } from "../../lib/scope";
 import type { ActionState } from "./workflow";
@@ -13,6 +13,7 @@ import type { ActionState } from "./workflow";
 const messages: Record<string, string> = {
   "diary-meeting": "Meeting saved with today’s attendance and marks.", "diary-summary": "Semester summary saved.",
   "ptm-schedule": "Meeting scheduled. Students in the section see it on Today.", "ptm-outcome": "Outcome saved.",
+  "ptm-edit": "Meeting changed. Students in the section see the new details.",
   "ragging-report": "Thank you for telling us. Your report has reached the anti-ragging committee.",
   "committee-add": "Added to the committee.", "committee-remove": "Removed from the committee.", "ragging-note": "Note added.", undertaking: "Undertaking status saved.",
 };
@@ -29,6 +30,9 @@ export async function studentCareAction(_state: ActionState, form: FormData): Pr
     else if (operation === "diary-summary") await saveProctorSummary(current, { assignment: value("assignment"), semester: value("semester"), summary: value("summary") });
     else if (operation === "ptm-schedule") await scheduleParentMeeting(current, { section: value("section"), date: value("date"), time: value("time"),
       place: value("place"), agenda: value("agenda") });
+    else if (operation === "ptm-edit") await editParentMeeting(current, { meeting: value("meeting"), date: value("date"), time: value("time"),
+      place: value("place"), agenda: value("agenda") });
+    else if (operation === "ptm-cancel") await cancelParentMeeting(current, { meeting: value("meeting"), reason: value("reason") });
     else if (operation === "ptm-outcome") await recordParentMeetingOutcome(current, { meeting: value("meeting"), student: value("student"),
       status: value("status"), note: value("note") });
     else if (operation === "ragging-report") await reportRagging(current, { what_happened: value("what_happened"), where_when: value("where_when"),
@@ -48,6 +52,7 @@ export async function studentCareAction(_state: ActionState, form: FormData): Pr
     return { error: "Could not confirm the change. Refresh to check the current record." };
   }
   revalidatePath("/", "layout");
+  if (operation === "ptm-cancel") redirect(`/mentoring/ptm?${workspaceQuery(current)}&done=cancelled`);
   if (leaves[operation]) redirect(`/cases/anti-ragging?${workspaceQuery(current)}&done=${leaves[operation]}`);
   return { message: messages[operation] };
 }
