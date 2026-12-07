@@ -80,7 +80,7 @@ test("laptop menu reaches every item above the account card, and approvals carry
         await item.focus();
         expect(await item.evaluate(el => {
           const r = el.getBoundingClientRect(), card = document.querySelector(".nx-account")!.getBoundingClientRect();
-          return r.top >= 0 && r.bottom <= innerHeight && (r.bottom <= card.top || r.top >= card.bottom);
+          return r.top >= -1 && r.bottom <= innerHeight + 1 && (r.bottom <= card.top + 1 || r.top >= card.bottom - 1);  // 1px for sub-pixel layout
         }), `${person} item ${i} visible when focused at ${width}`).toBe(true);
       }
     }
