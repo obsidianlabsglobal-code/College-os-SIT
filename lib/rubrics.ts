@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { audit, gradeIn, WorkflowError } from "./assignments";
+import { audit, gradeIn, visibleToTeacher, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 
@@ -12,7 +12,7 @@ const unavailable = () => new WorkflowError("This action is unavailable.");
 const reads = `EXISTS (SELECT 1 FROM assignment a JOIN roster r ON (r.institution_id,r.offering_id)=(a.institution_id,a.offering_id)
     AND r.account_id=$2 AND r.role=$3 AND r.ended_at IS NULL
   JOIN membership m ON m.institution_id=r.institution_id AND m.account_id=r.account_id AND m.role=$3 AND m.ended_at IS NULL
-  WHERE a.institution_id=$1 AND a.id=$4 AND ($3='faculty' OR a.published_at IS NOT NULL))`;
+  WHERE a.institution_id=$1 AND a.id=$4 AND (($3='faculty' AND ${visibleToTeacher("a", "$2")}) OR a.published_at IS NOT NULL))`;
 
 export type Criterion = { id: string; position: number; name: string; points: number; descriptor: string };
 export async function rubric(scope: Scope, assignment: string) {

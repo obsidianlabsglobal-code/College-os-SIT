@@ -2,6 +2,7 @@ import { z } from "zod";
 import { db } from "./db";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
+import { visibleToTeacher } from "./assignments";
 
 // Read models for faculty mission control and the evaluation queue.
 // Every query starts from the caller's active faculty membership and active faculty roster,
@@ -81,7 +82,7 @@ export async function assignmentProgress(scope: Scope, filter: ProgressFilter = 
          count(w.id) FILTER (WHERE w.state IN ('published','correction'))::int AS published,
          min(w.submitted_at) FILTER (WHERE w.state='pending') AS oldest_pending
        FROM taught t
-       JOIN assignment a ON a.institution_id=t.institution_id AND a.offering_id=t.offering_id
+       JOIN assignment a ON a.institution_id=t.institution_id AND a.offering_id=t.offering_id AND ${visibleToTeacher("a", "$2")}
        JOIN offering o ON o.institution_id=a.institution_id AND o.id=a.offering_id
        JOIN course c ON c.institution_id=o.institution_id AND c.id=o.course_id
        JOIN section sec ON sec.institution_id=o.institution_id AND sec.id=o.section_id

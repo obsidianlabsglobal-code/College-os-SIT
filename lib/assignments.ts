@@ -16,6 +16,9 @@ const activeRoster = `EXISTS (
  WHERE r.institution_id=a.institution_id AND r.offering_id=a.offering_id
  AND r.account_id=$2 AND r.role=$3 AND r.ended_at IS NULL AND m.ended_at IS NULL) AND ${departmentOn("a.offering_id")}`;
 
+/** A draft is private to its author until published; drafts from before authors were recorded (no author) stay shared. */
+export const visibleToTeacher = (a: string, account: string) => `(${a}.published_at IS NOT NULL OR ${a}.author_id IS NULL OR ${a}.author_id=${account})`;
+
 async function requireRoster(client: PoolClient, scope: Scope, offering: string, role: "student" | "faculty") {
   if (scope.role !== role) throw new WorkflowError("This action is unavailable.");
   const result = await client.query(
@@ -34,7 +37,7 @@ export async function audit(client: PoolClient, scope: Scope, entity: string, ac
   );
 }
 
-type Assignment = { id: string; offering_id: string; title: string; description: string; deadline: Date; max_marks: number; rubric: string | null; published_at: Date | null; accepting: boolean; course: string; section: string; timezone: string };
+type Assignment = { id: string; offering_id: string; author_id: string | null; title: string; description: string; deadline: Date; max_marks: number; rubric: string | null; published_at: Date | null; accepting: boolean; course: string; section: string; timezone: string };
 
 export async function assignments(scope: Scope, id?: string, offering?: string) {
   if (scope.role !== "student" && scope.role !== "faculty") return [];
@@ -44,7 +47,7 @@ export async function assignments(scope: Scope, id?: string, offering?: string) 
      JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
      JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
      JOIN institution i ON i.id=a.institution_id
-     WHERE a.institution_id=$1 AND ${activeRoster} AND ($3='faculty' OR a.published_at IS NOT NULL)
+     WHERE a.institution_id=$1 AND ${activeRoster} AND (($3='faculty' AND ${visibleToTeacher("a", "$2")}) OR a.published_at IS NOT NULL)
      AND ($4::uuid IS NULL OR a.id=$4) AND ($5::uuid IS NULL OR a.offering_id=$5) ORDER BY a.deadline,a.id`,
     [scope.institution, scope.account, scope.role, id ?? null, offering ?? null],
   );
@@ -88,9 +91,10 @@ export async function studentAssignmentSummaries(scope: Scope) {
 
 export async function offerings(scope: Scope, id?: string) {
   if (scope.role !== "faculty" && scope.role !== "student") return [];
-  return (await db.query<{ id: string; label: string; course: string; course_id: string; section: string; term: string; scheme: string; timezone: string }>(
-    `SELECT a.id,c.name || ' · ' || s.name || ' · ' || t.name AS label,c.name AS course,a.course_id,s.name AS section,t.name AS term,sc.name AS scheme,i.timezone
-     FROM (SELECT id AS offering_id,id,institution_id,course_id,section_id,term_id FROM offering) a
+  return (await db.query<{ id: string; label: string; course: string; course_id: string; section: string; term: string; scheme: string; timezone: string; retired: boolean }>(
+    `SELECT a.id,c.name || ' · ' || s.name || ' · ' || t.name AS label,c.name AS course,a.course_id,s.name AS section,t.name AS term,sc.name AS scheme,i.timezone,
+       a.retired_at IS NOT NULL AS retired
+     FROM (SELECT id AS offering_id,id,institution_id,course_id,section_id,term_id,retired_at FROM offering) a
      JOIN course c ON (c.institution_id,c.id)=(a.institution_id,a.course_id)
      JOIN section s ON (s.institution_id,s.id)=(a.institution_id,a.section_id)
      JOIN academic_term t ON (t.institution_id,t.id)=(a.institution_id,a.term_id)
@@ -106,10 +110,10 @@ export function createAssignment(scope: Scope, input: { offering: string; title:
   return transaction(async client => {
     await requireRoster(client, scope, input.offering, "faculty");
     const { rows: [created] } = await client.query<{ id: string }>(
-      `INSERT INTO assignment (institution_id,offering_id,title,description,deadline,max_marks,rubric)
-       SELECT id,$2,$3,$4,$5::timestamp AT TIME ZONE timezone,$6,$7 FROM institution
+      `INSERT INTO assignment (institution_id,offering_id,title,description,deadline,max_marks,rubric,author_id)
+       SELECT id,$2,$3,$4,$5::timestamp AT TIME ZONE timezone,$6,$7,$8 FROM institution
        WHERE id=$1 AND $5::timestamp AT TIME ZONE timezone > clock_timestamp() RETURNING id`,
-      [scope.institution, input.offering, input.title, input.description, input.deadline, input.marks, input.rubric],
+      [scope.institution, input.offering, input.title, input.description, input.deadline, input.marks, input.rubric, scope.account],
     );
     if (!created) throw new WorkflowError("Choose a deadline in the future.");
     if (input.file) await saveFile(client, scope.institution, { assignment: created.id }, input.file);
@@ -143,6 +147,8 @@ async function lockAssignment(client: PoolClient, scope: Scope, id: string, role
   );
   if (!assignment) throw new WorkflowError("This action is unavailable.");
   await requireRoster(client, scope, assignment.offering_id, role);
+  // Another teacher's unpublished draft is not theirs to publish, grade or change.
+  if (!assignment.published_at && assignment.author_id && assignment.author_id !== scope.account) throw new WorkflowError("This action is unavailable.");
   return assignment;
 }
 
@@ -281,7 +287,7 @@ export async function files(scope: Scope, assignment: string, id?: string, submi
      FROM attachment f LEFT JOIN submission s ON (s.institution_id,s.id)=(f.institution_id,f.submission_id)
      JOIN assignment a ON a.institution_id=f.institution_id AND a.id=COALESCE(f.assignment_id,s.assignment_id)
      WHERE a.institution_id=$1 AND a.id=$4 AND ${activeRoster}
-     AND ($3='faculty' OR (a.published_at IS NOT NULL AND (s.id IS NULL OR s.student_id=$2)))
+     AND (($3='faculty' AND ${visibleToTeacher("a", "$2")}) OR (a.published_at IS NOT NULL AND (s.id IS NULL OR s.student_id=$2)))
      AND ($5::uuid IS NULL OR f.id=$5)
      AND ($6::uuid[] IS NULL OR f.assignment_id=a.id OR f.submission_id=ANY($6))`,
     [scope.institution, scope.account, scope.role, assignment, id ?? null, submissionIds ?? null],
