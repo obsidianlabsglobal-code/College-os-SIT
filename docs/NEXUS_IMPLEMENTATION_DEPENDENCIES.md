@@ -117,3 +117,8 @@ Department and faculty agent gaps (cc/rows-hd, migrations 330–331):
 - **Alternative times (AGHD-003):** read-only suggestions for clashing drafts; the office still moves and publishes. Alternatives for different classes are checked separately and may overlap each other.
 
 Timetable authority (DH-028, 2026-12-07): besides the office, the HOD of a section's department (the department owning most of the section's subjects) can now draft, change, remove and publish that section's weekly classes on the grid at /timetable/grid. Writes still go through the class schedule lock, roster checks and the class_session overlap constraints. Weekly series run 16 weeks until terms carry an end date.
+
+Student care authority (cc/batch-P, migrations 986–990, 2026-12-07):
+- **Proctor diary (FC-031):** only the student's current mentor (mentor_assignment, FC-016) writes meetings and semester summaries; the HOD reads records of students on a current roll in their department (including earlier mentors'); students do not read the diary. The snapshot reads attendance_standing and the internal-marks publication rules (lib/internal-marks.ts, read-only) at save time.
+- **Parent–teacher meetings (DH-029):** the section's class mentor (section_mentor) or the HOD of a department teaching the section schedules and records outcomes. Separate from guardian-requested meetings (db/840), which stay off.
+- **Anti-ragging (AD-036):** the office or principal names the committee; committee members (in a current staff role) read, note and close; the principal reads all and is the only role that can reveal an anonymous reporter, through the definer function ragging_reveal_reporter. The app role has INSERT only on ragging_reporter.

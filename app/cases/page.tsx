@@ -99,6 +99,8 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
         </article>;
   return <Chrome user={user} current={current} section="/cases">
     <PageHeader title="Cases and requests" parent={{ href: `/?${query}`, label: "Today" }} context={about[kind]} />
+    <p className="panel row spread"><span>Ragging is never acceptable. You can report it by name or anonymously.</span>
+      <Link className="button secondary" href={`/cases/anti-ragging?${query}`}>Anti-ragging help and reports</Link></p>
     {kinds.length > 1 && <nav aria-label="Case type" className="row">{kinds.map(k => <Link key={k} href={`/cases?${query}&kind=${k}`}
       aria-current={k === kind ? "page" : undefined} className={k === kind ? "button" : "button secondary"}>{kindLabel[k]}</Link>)}</nav>}
     {current.role !== "student" && <section className="panel" aria-label="Case measures">

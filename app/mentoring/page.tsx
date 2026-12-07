@@ -31,6 +31,11 @@ export default async function Mentoring({ searchParams }: { searchParams: Promis
         : current.role === "faculty" ? "Your current mentees. Goals and follow-ups you record are visible to the student."
         : "Your mentor’s goals and follow-ups. Mark a goal agreed once you have discussed it."} />
     <MentorAttendance current={current} />
+    {current.role !== "admin" && <nav className="row" aria-label="Mentoring records">
+      {current.role === "faculty" && <Link className="button secondary" href={`/mentoring/diary?${query}`}>Proctor diary</Link>}
+      <Link className="button secondary" href={`/mentoring/ptm?${query}`}>Parent–teacher meetings</Link>
+      <Link className="button secondary" href={`/cases/anti-ragging?${query}`}>Anti-ragging</Link>
+    </nav>}
     {current.role === "faculty" && pairs.length > 0 && <p><Link className="button secondary" href={`/marks?${query}`}>Mentees’ internal marks</Link></p>}
     <MentorDiscovery current={current} selected={params.mentorPage} />
     <MentorshipRequests current={current} />

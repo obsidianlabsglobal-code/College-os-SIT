@@ -17,15 +17,17 @@ import { notifications } from "../../lib/automation";
 import { Inbox } from "../experience/inbox";
 import { preferences } from "../../lib/preferences";
 import { formats } from "../../lib/locale-format";
+import { parentMeetings } from "../../lib/parent-teacher";
 
 export function StudentHomeLoading() {
   return <div className={styles.home}><PageSkeleton label="Loading your campus overview…" /></div>;
 }
 
 export async function StudentHome({current, name, timezone}:{current:Scope;name:string;timezone:string}) {
-  const [assignments, courses, updates, upcoming, attendance, opportunityCount, inbox, roomChanges, chosen] = await Promise.all([
+  const [assignments, courses, updates, upcoming, attendance, opportunityCount, inbox, roomChanges, chosen, ptms] = await Promise.all([
     studentAssignmentSummaries(current), offerings(current), notices(current,"published",3), nextClass(current),
     attendanceSummary(current), openOpportunityCount(current), notifications(current), upcomingRoomChanges(current), preferences(current),
+    parentMeetings(current),
   ]);
   const query = workspaceQuery(current);
   const fmt = formats(chosen.locale, timezone);
@@ -137,6 +139,14 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
       </div>
 
       <div className={styles.column} data-focus-secondary>
+        {ptms.length>0&&<section className={styles.panel} aria-labelledby="student-ptm-title">
+          <div className={styles.sectionHead}><h2 id="student-ptm-title"><Icon name="calendar" />Parent–teacher meeting</h2>
+            <p>Please let your parents know.</p></div>
+          <ul className={styles.list}>{ptms.map(m=><li key={m.id}><div>
+            <Link className={styles.record} href={`/mentoring/ptm?${query}`}>{fmt.dayMonth(m.starts_at)} · {m.place}</Link>
+            <p>{m.section} · {m.agenda}</p>
+          </div></li>)}</ul>
+        </section>}
         <section className={styles.panel} aria-labelledby="student-notices-title">
           <div className={styles.sectionHead}><h2 id="student-notices-title"><Icon name="notice" />Campus notices</h2></div>
           {updates.length ? <ul className={styles.list}>{updates.map(notice=><li key={notice.id}>
