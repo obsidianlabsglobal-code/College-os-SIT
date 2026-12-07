@@ -46,11 +46,13 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 768 
 
       await page.goto(`/mentoring/ptm?${q("faculty")}`);
       const tomorrow = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date(Date.now() + 86400000));
-      await page.getByLabel("Date").fill(tomorrow);
-      await page.getByLabel("Time").fill("10:30");
-      await page.getByLabel("Place").fill(`Seminar hall ${tag}`);
-      await page.getByLabel("Agenda").fill("Mid-semester progress.");
-      await page.getByRole("button", { name: "Schedule meeting" }).click();
+      // Existing meetings carry their own (collapsed) change forms with the same labels, so stay inside the schedule form.
+      const schedule = page.getByRole("region", { name: "Schedule a meeting" });
+      await schedule.getByLabel("Date").fill(tomorrow);
+      await schedule.getByLabel("Time").fill("10:30");
+      await schedule.getByLabel("Place").fill(`Seminar hall ${tag}`);
+      await schedule.getByLabel("Agenda").fill("Mid-semester progress.");
+      await schedule.getByRole("button", { name: "Schedule meeting" }).click();
       await expect(page.getByText("Meeting scheduled")).toBeVisible();
       await noOverflow(page);
 
