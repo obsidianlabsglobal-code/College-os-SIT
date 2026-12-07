@@ -12,7 +12,7 @@ import { useRouter } from "next/navigation";
  * not part of the day-to-day menu yet (only in the More sheet's "More pages" list and in Find a page). Without a tier the first
  * four are the dock. */
 type Destination = { href: string; label: string; icon: ComponentProps<typeof Icon>["name"]; group?: string; active: boolean;
-  tier?: "dock" | "menu" | "more"; badge?: number };
+  tier?: "dock" | "menu" | "more"; badge?: number; badgeLabel?: string };
 
 function DestinationLink({ item, secondary = false, onNavigate }: {
   item: Destination; secondary?: boolean; onNavigate?: () => void;
@@ -23,7 +23,7 @@ function DestinationLink({ item, secondary = false, onNavigate }: {
     className={secondary ? "nav-secondary" : undefined} onNavigate={onNavigate}>
     <Icon name={item.icon} /><span>{item.label}</span>
     {item.badge ? <span className="nx-badge" data-unread={item.badge} aria-hidden="true">{item.badge > 99 ? "99+" : item.badge}
-      <span className="sr-only" id={described}>{item.badge} unread</span></span> : null}
+      <span className="sr-only" id={described}>{item.badge} {item.badgeLabel ?? "unread"}</span></span> : null}
   </Link>;
 }
 

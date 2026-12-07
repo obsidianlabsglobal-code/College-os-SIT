@@ -59,16 +59,17 @@ kbd { padding: .05rem .4rem; border: 1px solid var(--border-strong); border-radi
   .app-shell:not(.app-shell-single) { grid-template-columns: var(--rail-width) minmax(0, 1fr); background: var(--canvas); }
   .app-shell-single { grid-template-columns: 15rem minmax(0, 1fr); }
   .nx-rail { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: .75rem; box-sizing: border-box; min-width: 0;
-    padding: 1.25rem .875rem .875rem; background: var(--slab) var(--nx-hex) 0 0 / 34.64px 60px; color: var(--slab-text); overflow: hidden;
+    padding: 1.25rem .875rem .875rem; background: var(--slab) var(--nx-hex) 0 0 / 34.64px 60px; color: var(--slab-text);
+    overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #FFFFFF26 transparent;
     border-inline-end: 1px solid light-dark(transparent, var(--border)); }
-  .nx-rail::after { content: ""; position: absolute; inset: auto 0 0; height: 9rem; pointer-events: none;
-    background: linear-gradient(transparent, var(--slab) 70%); z-index: 0; }
-  .nx-rail > * { position: relative; z-index: 1; }
+  /* 7 Dec: the rail itself scrolls and the account card follows the list, so no fade over the bottom items. */
+  .nx-rail::after { content: none; }
+  .nx-rail > * { position: relative; z-index: 1; flex-shrink: 0; }
   .nx-rail .brand { display: flex; align-items: center; min-height: 44px; padding: 0 .5rem; color: var(--slab-text); text-decoration: none; }
   .nx-rail .brand-mark { width: 28px; height: auto; color: var(--slab-text); }
   .nx-rail .brand-lockup { gap: .7rem; font: 800 1.05rem/1 var(--font-display); letter-spacing: .14em; font-variation-settings: "wdth" 110; }
   .nx-rail .brand-lockup small { margin-top: .3rem; font: 500 .62rem/1 var(--font-mono); letter-spacing: .16em; color: var(--slab-muted); }
-  .nx-rail .app-sidebar { position: static; display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 0; margin: 0; border: 0; background: none;
+  .nx-rail .app-sidebar { position: static; display: flex; flex-direction: column; flex: 1 0 auto; min-height: 0; padding: 0; margin: 0; border: 0; background: none;
     color: var(--slab-text); }
   .nx-rail-tools { display: flex; flex-direction: column; gap: .5rem; }
   .nx-rail .button.sidebar-toggle { display: flex; align-items: center; justify-content: flex-start; gap: .6rem; width: 100%; min-height: 44px; padding: 0 .75rem;
@@ -78,8 +79,7 @@ kbd { padding: .05rem .4rem; border: 1px solid var(--border-strong); border-radi
   .nx-rail .sidebar-toggle kbd { margin-inline-start: auto; border-color: var(--slab-line); background: none; color: var(--slab-muted); }
   .nx-rail .button.nx-collapse { order: 9; min-height: 44px; border: 0; background: none; justify-content: flex-start; padding: 0 .75rem; font-size: .75rem; color: #7C7C84; }
   .nx-rail-tools { order: 0; }
-  .nx-rail #workspace-navigation { display: flex; flex-direction: column; gap: 2px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
-    margin: .5rem -.375rem 0; padding: 0 .375rem 6rem; scrollbar-width: thin; scrollbar-color: #FFFFFF26 transparent; }
+  .nx-rail #workspace-navigation { display: flex; flex-direction: column; gap: 2px; flex: none; margin: .5rem -.375rem 0; padding: 0 .375rem .5rem; }
   .nx-rail .app-sidebar[data-collapsed="true"] #workspace-navigation { display: none; }
   .nx-rail .sidebar-role { display: block; margin: .5rem .75rem .375rem; color: var(--slab-muted); font: 600 .625rem/1.2 var(--font-mono);
     letter-spacing: .16em; text-transform: uppercase; }
@@ -95,7 +95,7 @@ kbd { padding: .05rem .4rem; border: 1px solid var(--border-strong); border-radi
   .nx-rail #workspace-navigation .nav-secondary { display: flex; }
   .nx-rail .more-trigger { display: none; }
   .nx-rail :focus-visible { outline-color: var(--volt); box-shadow: none; outline-offset: -2px; }
-  .nx-account { display: grid; gap: .5rem; padding: .75rem; border: 1px solid var(--slab-line); border-radius: 18px; background: #FFFFFF08; }
+  .nx-account { display: grid; gap: .5rem; margin-top: auto; flex: none; padding: .75rem; border: 1px solid var(--slab-line); border-radius: 18px; background: #FFFFFF08; }
   .nx-account .account-extra { display: grid; gap: .5rem; }
   .nx-account .theme-picker { display: flex; align-items: center; justify-content: space-between; gap: .5rem; color: var(--slab-muted); font-size: .75rem; }
   .nx-account select { min-height: 36px; width: auto; padding: 0 2rem 0 .75rem; border: 1px solid var(--slab-line); border-radius: 10px;
