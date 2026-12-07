@@ -26,16 +26,11 @@ export function saveWalkthrough(scope: Scope, raw: unknown) {
   });
 }
 
-// The "Start here" card on a staff member's Today, hidden for good per member, college and role. No table of its own: the
-// choice is the metadata-only audit event on one of the member's memberships in that role (append-only, never pruned).
-// shortcut: reads the audit log as the record; move to a column of its own if more per-role "seen" flags appear.
-const firstStepsHiddenEvent = "guide.first_steps_hidden";
-
-/** True once the member hid the card in this role (in any membership of that role, current or ended). */
+// ID-019: the "Start here" card on a staff member's Today, hidden for good per member, college and role (guide_first_steps).
+/** True once the member hid the card in this role (kept even if that membership later ends). */
 export async function firstStepsHidden(scope: Scope) {
-  const { rows: [row] } = await db.query<{ hidden: boolean }>(`SELECT EXISTS (SELECT 1 FROM membership m JOIN audit_event a
-    ON a.institution_id=m.institution_id AND a.entity_id=m.id AND a.action=$4 AND a.actor_id=m.account_id
-    WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3) AS hidden`, [scope.institution, scope.account, scope.role, firstStepsHiddenEvent]);
+  const { rows: [row] } = await db.query<{ hidden: boolean }>(`SELECT EXISTS (SELECT 1 FROM guide_first_steps
+    WHERE institution_id=$1 AND account_id=$2 AND role=$3) AS hidden`, [scope.institution, scope.account, scope.role]);
   return row.hidden;
 }
 
@@ -46,7 +41,9 @@ export function hideFirstSteps(scope: Scope, raw: unknown) {
     const { rows: [membership] } = await client.query<{ id: string }>(`SELECT id FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3
       AND ended_at IS NULL ORDER BY id LIMIT 1 FOR SHARE`, [scope.institution, scope.account, scope.role]);
     if (!membership) throw new WorkflowError("This action is unavailable.");
-    await audit(client, scope, membership.id, firstStepsHiddenEvent, undefined, scope.account);
+    const { rowCount } = await client.query(`INSERT INTO guide_first_steps (institution_id,account_id,role) VALUES ($1,$2,$3)
+      ON CONFLICT DO NOTHING`, [scope.institution, scope.account, scope.role]);
+    if (rowCount) await audit(client, scope, membership.id, "guide.first_steps_hidden", undefined, scope.account);
   });
 }
 
