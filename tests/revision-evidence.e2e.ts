@@ -44,7 +44,7 @@ test("a student schedules revision from a weak practice-quiz try and sees it mar
     await suggestion.getByLabel("Revise for a goal (optional)").selectOption({ label: `Pass signals ${tag}` });
     await suggestion.getByRole("button", { name: "Add revision to plan" }).click();
     await expect(suggestion.getByText("Revision added to your plan.")).toBeVisible();
-    await expect(suggestion.getByText(/In your plan: .* at 19:15/)).toBeVisible();
+    await expect(suggestion.getByText(/In your plan: .* at 7:15 pm/)).toBeVisible();
 
     const planned = page.getByRole("listitem").filter({ hasText: `Revise: ${title}` });
     await expect(planned.getByText(`Goal: Pass signals ${tag}`)).toBeVisible();

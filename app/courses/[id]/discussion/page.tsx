@@ -42,7 +42,7 @@ export default async function CourseDiscussion({ params, searchParams }: {
   const query = workspaceQuery(current);
   const date = new Intl.DateTimeFormat(viewerLocale(), { timeZone: course.timezone, dateStyle: "medium", timeStyle: "short" });
   const when = (d: Date) => date.format(d);
-  return <Chrome user={user} current={current}>
+  return <Chrome user={user} current={current} title="Courses">
     <PageHeader title="Course discussion" parent={{ href: `/courses/${id}?${query}`, label: course.course }}
       context={`${course.section} · Visible only to students and teachers on this course.${teacher ? " You can hide posts that break course rules." : " Teachers may remove posts that break course rules."}`} />
 

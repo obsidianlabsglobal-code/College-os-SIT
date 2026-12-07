@@ -50,3 +50,7 @@ export function localeNumberFormat(options?: Intl.NumberFormatOptions) {
   const make = () => new Intl.NumberFormat(viewerLocale(), options);
   return { format: (value: number | bigint) => make().format(value), formatToParts: (value: number | bigint) => make().formatToParts(value) };
 }
+
+/** A stored wall-clock time ("HH:MM", e.g. a period or study block) shown like every other time: "9:00 am" in the default format. */
+export const wallClock = (hhmm: string) =>
+  new Intl.DateTimeFormat(viewerLocale(), { timeZone: "UTC", timeStyle: "short" }).format(new Date(`1970-01-01T${hhmm}:00Z`));

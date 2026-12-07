@@ -8,7 +8,7 @@ import { FocusTimer } from "./focus-timer";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { myLearning } from "../../lib/learning";
 import { REVISION_LINE, revisionSuggestions } from "../../lib/revision-evidence";
-import { localeDateFormat } from "../../lib/locale-format";
+import { localeDateFormat, wallClock } from "../../lib/locale-format";
 
 const date = localeDateFormat({ dateStyle: "medium", timeZone: "Asia/Kolkata" });
 const dayName = localeDateFormat({ weekday: "long", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
@@ -30,11 +30,11 @@ export default async function MyLearning({ searchParams }: { searchParams: Promi
 
     <nav className="panel stack" aria-labelledby="tools-title">
       <h2 id="tools-title">Learning tools</h2>
-      <ul className="items">
-        <li><Link href={`/learning/suggestions?${query}`}>Suggestions</Link> <span className="meta">· what to do next, and why</span></li>
-        <li><Link href={`/learning/recovery?${query}`}>Recovery practice</Link> <span className="meta">· practise an outcome you found hard</span></li>
-        <li><Link href={`/learning/concepts?${query}`}>Concept map</Link> <span className="meta">· link ideas, materials and goals</span></li>
-        <li><Link href={`/learning/hub?${query}`}>Knowledge hub</Link> <span className="meta">· collect and search your references</span></li>
+      <ul className="items tool-links">
+        <li><Link className="queue-detail-link" href={`/learning/suggestions?${query}`}><strong>Suggestions</strong><span className="meta">What to do next, and why</span></Link></li>
+        <li><Link className="queue-detail-link" href={`/learning/recovery?${query}`}><strong>Recovery practice</strong><span className="meta">Practise an outcome you found hard</span></Link></li>
+        <li><Link className="queue-detail-link" href={`/learning/concepts?${query}`}><strong>Concept map</strong><span className="meta">Link ideas, materials and goals</span></Link></li>
+        <li><Link className="queue-detail-link" href={`/learning/hub?${query}`}><strong>Knowledge hub</strong><span className="meta">Collect and search your references</span></Link></li>
       </ul>
     </nav>
 
@@ -59,7 +59,7 @@ export default async function MyLearning({ searchParams }: { searchParams: Promi
       {data.plan.length ? [...new Set(data.plan.map(b => b.day))].map(day => <div key={day} className="stack">
         <h3>{dayName.format(new Date(`${day}T00:00:00+05:30`))}</h3>
         <ul className="items">{data.plan.filter(b => b.day === day).map(b => <li key={b.id} className="row spread">
-          <span>{b.done ? <s>{b.start} · {b.topic}</s> : <>{b.start} · {b.topic}</>} <span className="meta">· {b.minutes} min</span>
+          <span>{b.done ? <s>{wallClock(b.start)} · {b.topic}</s> : <>{wallClock(b.start)} · {b.topic}</>} <span className="meta">· {b.minutes} min</span>
             {b.goal && <> <span className="tag">Revision</span> <span className="meta">Goal: {b.goal}</span></>}
             {b.evidence && <span className="stack">
               <span className="meta">Why: {b.evidence.note}</span>
@@ -67,8 +67,8 @@ export default async function MyLearning({ searchParams }: { searchParams: Promi
                 : b.evidence.latest && <span className="meta">{b.evidence.latest}</span>}
             </span>}</span>
           <span className="row">{b.done ? <span className="tag">Done</span>
-            : <ActionForm action={learningAction} context={current} operation="plan-done" label={`Done: ${b.topic} at ${b.start}`} secondary>{hidden("block", b.id)}</ActionForm>}
-            <ActionForm action={learningAction} context={current} operation="plan-remove" label={`Remove: ${b.topic} at ${b.start}`} secondary>{hidden("block", b.id)}</ActionForm></span>
+            : <ActionForm action={learningAction} context={current} operation="plan-done" label={`Done: ${b.topic} at ${wallClock(b.start)}`} secondary>{hidden("block", b.id)}</ActionForm>}
+            <ActionForm action={learningAction} context={current} operation="plan-remove" label={`Remove: ${b.topic} at ${wallClock(b.start)}`} secondary>{hidden("block", b.id)}</ActionForm></span>
         </li>)}</ul>
       </div>) : <p className="empty-state">No study time planned yet.</p>}
       <details><summary>Plan study time</summary>
@@ -92,7 +92,7 @@ export default async function MyLearning({ searchParams }: { searchParams: Promi
         <h3>{s.kind === "outcome" ? `${s.course} · ${s.title}` : s.title} <span className="tag">{s.kind === "outcome" ? "Published marks" : "Practice quiz"}</span></h3>
         {s.detail && <p>{s.detail}</p>}
         <p>{s.evidence}</p>
-        {s.planned.length > 0 && <p className="meta">In your plan: {s.planned.map(p => `${dayName.format(new Date(`${p.day}T00:00:00+05:30`))} at ${p.start}`).join(", ")}</p>}
+        {s.planned.length > 0 && <p className="meta">In your plan: {s.planned.map(p => `${dayName.format(new Date(`${p.day}T00:00:00+05:30`))} at ${wallClock(p.start)}`).join(", ")}</p>}
         <details><summary>Schedule revision</summary>
           <ActionForm action={revisionAction} context={current} label="Add revision to plan">
             {hidden("evidence", s.key)}

@@ -141,10 +141,12 @@ const plans: Record<Scope["role"], { dock: Destination[]; menu: Destination[] }>
   driver: { dock: ["/", "/transport", "/cases", "/notices"], menu: ["/support", "/settings", "/help"] },
 };
 
-export async function Chrome({ user, current, section = "/", children, skipConsent = false }: {
+export async function Chrome({ user, current, section = "/", title, children, skipConsent = false }: {
   user: { id: string; name: string; email?: string };
   current: Scope | null;
   section?: Destination;
+  /** The header's page name when it is not the menu section's own name (a course or an assignment page). */
+  title?: string;
   children: ReactNode;
   skipConsent?: boolean;
 }) {
@@ -258,8 +260,8 @@ export async function Chrome({ user, current, section = "/", children, skipConse
     </aside>
     <div className="nx-stage">
       <header className="app-top">
-        {selected && <span className="institution-label" data-page={labels[section]}>
-          <span className="workspace-crumb"><span>{labels[section]}</span></span>
+        {selected && <span className="institution-label" data-page={title ?? labels[section]}>
+          <span className="workspace-crumb"><span>{title ?? labels[section]}</span></span>
           {/* ID-011: the college's own logo, served only to its members, beside its short name (or full name). */}
           <span className="nx-college">
             {/* eslint-disable-next-line @next/next/no-img-element */}

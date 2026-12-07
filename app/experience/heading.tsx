@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import styles from "./heading.module.css";
 
 export function ExperienceHeading({title, context, parent, greeting}:{
-  title:string; context?:ReactNode; parent?:{href:string;label:string}; greeting?:ReactNode;
+  title:ReactNode; context?:ReactNode; parent?:{href:string;label:string}; greeting?:ReactNode;
 }) {
   return <header className={styles.heading}>
     {parent && <nav aria-label="Breadcrumb"><Link href={parent.href}>{parent.label}</Link></nav>}

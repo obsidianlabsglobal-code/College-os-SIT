@@ -6,7 +6,7 @@ import { timetable } from "../../../lib/academic-day";
 import { gridSections, periodPlan, sectionGrid } from "../../../lib/timetable-grid";
 import { defaultPeriods, placeSlot, weekdays, type Period } from "../../../lib/timetable-periods";
 import { Chrome } from "../../chrome";
-import { viewerLocale } from "../../../lib/locale-format";
+import { viewerLocale, wallClock } from "../../../lib/locale-format";
 import { ActionForm } from "../../forms";
 import { timetableGridAction } from "./actions";
 import { GridEditor, PeriodsForm } from "./grid-editor";
@@ -74,7 +74,9 @@ async function Planner({ current, params, plan, query }: { current: Awaited<Retu
 
 async function MyWeek({ current, periods, timezone, query }: { current: Awaited<ReturnType<typeof scope>>; periods: Period[]; timezone: string; query: string }) {
   const day = new Intl.DateTimeFormat("sv-SE", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" });
-  const clock = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const clock = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }); // for placeSlot only
+  // Displayed times match Today: the viewer's format, 12-hour with am/pm by default ("9:00 am").
+  const shown = new Intl.DateTimeFormat(viewerLocale(), { timeZone: timezone, timeStyle: "short" });
   const today = day.format(new Date());
   const dow = new Date(Date.parse(today)).getUTCDay(); // 0 Sunday
   const monday = iso0(today, dow === 0 ? 1 : 1 - dow); // on Sunday, show the coming week
@@ -100,13 +102,13 @@ async function MyWeek({ current, periods, timezone, query }: { current: Awaited<
       return <section key={weekday} className={styles.dayCard} aria-label={weekdays[weekday]}>
         <h3>{weekdays[weekday]} <span className="meta">{dateLabel(weekday)}{iso0(monday, weekday - 1) === today ? " · Today" : ""}</span></h3>
         {list.length ? <ol className={styles.periodList}>{list.map(s => <li key={s.id}>
-          <span className={styles.periodName}>{s.place ? periods[s.place.period].label + " · " : ""}{clock.format(s.start)}–{clock.format(s.finish)}</span>
+          <span className={styles.periodName}>{s.place ? periods[s.place.period].label + " · " : ""}{shown.format(s.start)}–{shown.format(s.finish)}</span>
           <div className={styles.cellStack}>{item(s)}</div></li>)}</ol> : <p className="meta">No classes.</p>}
       </section>;
     })}</div>
     <div className={`table-scroll only-laptop ${styles.tableWrap}`}>
       <table className={styles.grid} aria-label="My week">
-        <thead><tr><th scope="col">Day</th>{periods.map((p, i) => <th scope="col" key={i} data-break={p.kind === "break" || undefined}><span>{p.label}</span><small>{p.start}–{p.end}</small></th>)}</tr></thead>
+        <thead><tr><th scope="col">Day</th>{periods.map((p, i) => <th scope="col" key={i} data-break={p.kind === "break" || undefined}><span>{p.label}</span><small>{wallClock(p.start)}–{wallClock(p.end)}</small></th>)}</tr></thead>
         <tbody>{[1, 2, 3, 4, 5, 6].map(weekday => <tr key={weekday} data-today={iso0(monday, weekday - 1) === today || undefined}>
           <th scope="row">{weekdays[weekday]}<small>{dateLabel(weekday)}</small></th>
           {periods.map((p, index) => p.kind === "break" ? <td key={index} data-break><span className="sr-only">{p.label}</span></td>
@@ -117,7 +119,7 @@ async function MyWeek({ current, periods, timezone, query }: { current: Awaited<
     </div>
     {offGrid.length > 0 && <section className={`only-laptop ${styles.offGrid}`} aria-label="Other classes this week">
       <h3>Other classes this week</h3>
-      <ul className="items">{offGrid.map(s => <li key={s.id}>{weekdays[s.weekday]} {clock.format(s.start)}–{clock.format(s.finish)} · {item(s)}</li>)}</ul>
+      <ul className="items">{offGrid.map(s => <li key={s.id}>{weekdays[s.weekday]} {shown.format(s.start)}–{shown.format(s.finish)} · {item(s)}</li>)}</ul>
     </section>}
   </section>;
 }

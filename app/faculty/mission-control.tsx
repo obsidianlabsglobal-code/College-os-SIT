@@ -1,6 +1,6 @@
 import { notifications } from "../../lib/automation";
 import { Inbox } from "../experience/inbox";
-import { facultyAttendanceWork } from "../../lib/academic-day";
+import { facultyAttendanceWork, timetable } from "../../lib/academic-day";
 import { StatusBreakdown } from "../experience/status-breakdown";
 import { QuickLookup } from "../aura/quick-lookup";
 import { ClassTimeline } from "../experience/class-timeline";
@@ -22,7 +22,7 @@ import { TeacherAttendance } from "../attendance/teacher-attendance";
 export async function MissionControl({ current, timezone }: { current: Scope; timezone: string }) {
   // Each section has its own query so a row limit in one cannot hide work in another.
   const day = new Intl.DateTimeFormat("sv-SE",{dateStyle:"short",timeZone:timezone});
-  const [totals, active, unpublished, upcoming, courses, attendanceWork, inbox, load] = await Promise.all([
+  const [totals, active, unpublished, upcoming, courses, attendanceWork, inbox, load, today] = await Promise.all([
     evaluationTotals(current),
     assignmentProgress(current, { view: "active", limit: 100 }),
     assignmentProgress(current, { view: "unpublished", limit: 20 }),
@@ -31,6 +31,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
     facultyAttendanceWork(current,day.format(new Date())),
     notifications(current),
     facultyWorkload(current),
+    timetable(current, day.format(new Date()), 1),
   ]);
   const query = workspaceQuery(current);
   // Default times for a class just held: the hour ending at the last 5-minute mark, in the college's time zone.
@@ -39,7 +40,9 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
   const clock = (minutes: number) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: timezone })
     .format(new Date(now.getTime() + minutes * 60_000));
   const waiting = attendanceWork.filter(item=>item.state==="published");
-  const teaching = courses.filter(c => !c.retired);  // retired subjects keep their records but take no new attendance
+  const teaching = courses.filter(c => !c.retired);
+  // The "class you held" form opens by itself only when nothing is queued and nothing is on today's published timetable.
+  const nothingScheduled = waiting.length === 0 && !today.some(session => session.state !== "cancelled");  // retired subjects keep their records but take no new attendance
 
   return <div className={styles.workspace}>
     <div className={styles.lead}>
@@ -81,7 +84,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
         <a href={href("/timetable",query,{day:day.format(item.start),view:"day",session:item.id})+"#class-details"}
           aria-label={`Open roll sheet for ${item.course}, ${item.section}, ${formatDate(item.start,timezone)}`}>Open roll sheet</a>
       </li>)}</ul> : <p className="empty-state">No eligible classes waiting for attendance.</p>}
-      {teaching.length > 0 && <details open={waiting.length === 0}>
+      {teaching.length > 0 && <details className={styles.heldClass} open={nothingScheduled}>
         <summary>Class not in the queue? Record attendance for a class you held</summary>
         <ActionForm action={recordHeldClassAction} context={current} label="Open roll sheet">
           <label>Subject<select name="offering" required defaultValue={teaching.length === 1 ? teaching[0].id : ""}>

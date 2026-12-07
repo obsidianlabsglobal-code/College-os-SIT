@@ -23,7 +23,7 @@ import { corrections } from "../../lib/corrections";
 import { attendanceEligibility } from "../../lib/policies";
 import { sectionBatches } from "../../lib/lab-batches";
 import { LabBatches } from "./lab-batches";
-import { ClassChanges, DutyChanges, TeachingLimits } from "./class-changes";
+import { ClassChanges, DutyChanges, TeachingLimits, wall as wallTime } from "./class-changes";
 import { classChangeRequests, dutyChangeRequests } from "../../lib/class-change-requests";
 import { hasDuty } from "../../lib/delegation";
 import { teachingLimits } from "../../lib/teaching-limits";
@@ -298,7 +298,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
         </details>}
         {proposals.length>0 && <section aria-label="Time change proposals"><h3>Time change proposals</h3><ul className="items">{proposals.map(p=><li key={p.id}>
           <strong>{p.status==="pending" ? "Awaiting office review" : p.status==="approved" ? "Approved" : "Declined"}</strong>
-          {p.start && p.end && <p>{p.start.replace("T"," ")} – {p.end.replace("T"," ")} · {timezone}</p>}<p>{p.reason}</p>
+          {p.start && p.end && <p>{wallTime(p.start)} – {wallTime(p.end)}</p>}<p>{p.reason}</p>
           {p.decision_reason && <p>Office decision · {p.decision_reason}</p>}
           {current.role==="admin" && p.status==="pending" && <p className="meta">The office decides this in Class-change requests on this page.</p>}
         </li>)}</ul></section>}

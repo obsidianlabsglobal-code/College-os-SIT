@@ -31,7 +31,7 @@ export default async function QuizPage({ params, searchParams }: {
   const [linked, bankTopics] = teacher ? await Promise.all([quizTopics(current, quiz), bankQuestions(current).then(list => [...new Set(list.map(q => q.topic))].sort())])
     : [new Map<number, string>(), [] as string[]];
   const state = data.withdrawn_at ? "Withdrawn" : data.published_at ? "Published" : "Draft";
-  return <Chrome user={user} current={current}>
+  return <Chrome user={user} current={current} title="Courses">
     <PageHeader title={data.title} parent={{ href: `/courses/${id}?${query}`, label: data.course }}
       context={teacher ? `Practice quiz · ${state} · ${data.questions.length} questions. Scores are private practice for each student and never become marks.`
         : `Practice quiz · ${data.questions.length} questions. Your score is private to you and is not a mark.`} />

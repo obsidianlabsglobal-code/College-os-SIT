@@ -59,7 +59,7 @@ export default async function CourseWorkspace({params, searchParams}: {
   const stats = new Map(progress?.rows.map(row => [row.id, row]));
   const query = workspaceQuery(actor);
   const date = new Intl.DateTimeFormat(viewerLocale(), {timeZone:course.timezone, dateStyle:"medium", timeStyle:"short"});
-  return <Chrome user={user} current={actor}>
+  return <Chrome user={user} current={actor} title="Courses">
     <PageHeader title={course.course} context={`${course.section} · ${course.term} · ${course.scheme}`}
       parent={{href:`/?${query}`,label:"My courses"}} />
     <p className="row"><Link className="button secondary" href={`/courses/${id}/discussion?${query}`}>Course discussion</Link>

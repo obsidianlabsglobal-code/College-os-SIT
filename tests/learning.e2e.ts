@@ -30,8 +30,8 @@ test("a student keeps goals, flashcards and a shared reflection in My learning a
     await expect(page.getByRole("listitem").filter({ hasText: `Network theorems ${tag}` }).getByText(`Goal: Revise sampling ${tag}`)).toBeVisible();
     await page.getByRole("button", { name: `Mark done: Revise sampling ${tag}` }).click();
     await expect(page.getByRole("button", { name: `Mark done: Revise sampling ${tag}` })).toHaveCount(0);
-    await page.getByRole("button", { name: `Done: Network theorems ${tag} at 19:30` }).click();
-    await expect(page.getByRole("button", { name: `Done: Network theorems ${tag} at 19:30` })).toHaveCount(0);
+    await page.getByRole("button", { name: `Done: Network theorems ${tag} at 7:30 pm` }).click();
+    await expect(page.getByRole("button", { name: `Done: Network theorems ${tag} at 7:30 pm` })).toHaveCount(0);
 
     await page.getByText("Add a card").click();
     await page.getByLabel("Deck").fill("Signals");

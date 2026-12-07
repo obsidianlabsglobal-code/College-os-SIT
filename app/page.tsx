@@ -73,10 +73,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
   const zone = workspace?.timezone ?? "Asia/Kolkata";
   const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: zone }).format(new Date()));
   const firstName = user.name.trim().split(/\s+/)[0];
-  const greeting = `Good ${hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening"}${firstName ? `, ${firstName}` : ""}`;
+  const partOfDay = `Good ${hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening"}`;
+  // Teachers get the same warm heading as students; the other roles keep their role as the title.
+  const teacher = current?.role === "faculty" && firstName;
+  const greeting = teacher ? partOfDay : `${partOfDay}${firstName ? `, ${firstName}` : ""}`;
   return <Chrome user={user} current={current}>
     {tour}
-    <ExperienceHeading greeting={greeting} title={current ? roleLabels[current.role] : "Your workspace"}
+    <ExperienceHeading greeting={greeting} title={teacher ? <><span className="nx-serif">Good to see you,</span> {firstName}.</> : current ? roleLabels[current.role] : "Your workspace"}
       context={current?.role === "faculty" ? "Manage assignments for the courses you teach." :
         current?.role === "hod" ? "Review academic activity for your departments." :
         current?.role === "principal" ? "Institution reporting from published academic records and service requests." :

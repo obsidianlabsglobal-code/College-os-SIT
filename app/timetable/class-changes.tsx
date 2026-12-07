@@ -7,7 +7,7 @@ import { viewerLocale } from "../../lib/locale-format";
 
 const status = { pending: "Waiting for the office", approved: "Approved, class moved", rejected: "Not approved" } as const;
 const dutyStatus = { pending: "Waiting for the exam cell", approved: "Approved, duty changed", rejected: "Not approved" } as const;
-const wall = (value: string) => new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(`${value}:00Z`));
+export const wall = (value: string) => new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(`${value}:00Z`));
 const clock = (value: string) => new Intl.DateTimeFormat(viewerLocale(), { timeStyle: "short", timeZone: "UTC" }).format(new Date(`${value}:00Z`));
 const span = (start: string | null, end: string | null) => start && end ? `${wall(start)} to ${clock(end)}` : null;
 // What the teacher asked for, in plain words: a new time, a new room or both.

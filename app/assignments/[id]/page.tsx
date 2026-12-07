@@ -50,7 +50,7 @@ export default async function Detail({ params, searchParams }: { params: Promise
     <p key={file.id}><a download href={`/files/${file.id}?assignment=${id}&${query}`}>{file.filename}</a></p>);
   const assignmentField = <input type="hidden" name="assignment" value={id} />;
 
-  return <Chrome user={user} current={current} section="/">
+  return <Chrome user={user} current={current} section="/" title="Assignments">
     <PageHeader title={assignment.title} context={`${assignment.course} · ${assignment.section}`}
       parent={{ href: `/?${query}`, label: "Assignments" }} />
     <div className="grid">
