@@ -16,6 +16,7 @@ test("a teacher hides Start here for good and sees the waiting-approvals badge",
   const clear = async () => {
     await db.query(`DELETE FROM job WHERE event_id IN (${hidden})`, [f.institution, teacher]);
     await db.query(`DELETE FROM audit_event WHERE id IN (${hidden})`, [f.institution, teacher]);
+    await db.query("DELETE FROM guide_first_steps WHERE institution_id=$1 AND account_id=$2 AND role='faculty'", [f.institution, teacher]);
   };
   await clear();
   await db.query('INSERT INTO "user"(id,name,email,"emailVerified") VALUES($1,$2,$3,true)', [waiting, "Fictional waiting student", `${waiting}@nexus.example.invalid`]);
