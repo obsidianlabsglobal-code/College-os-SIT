@@ -402,11 +402,24 @@ a.stat-tile::after { content: none; }
 .nx-live { display: inline-block; width: .55rem; height: .62rem; background: var(--volt); clip-path: var(--nx-hex-shape); }
 
 /* ---------- Banners and odds and ends ---------- */
-.install-banner { display: flex; align-items: center; gap: .75rem 1rem; margin: 1rem 0; padding: .875rem 1rem; border: 1px solid var(--border); border-radius: 18px;
-  background: var(--surface); box-shadow: none; }
-.install-banner .button { min-height: 40px; }
-.install-banner p { margin: 0; flex: 1 1 14rem; font-size: .875rem; }
-@media (max-width: 54.99rem) { .install-banner { margin: .75rem 0 0; padding: .625rem .75rem; gap: .5rem; border-radius: 16px; } .install-banner .button { min-height: 44px; padding: 0 1rem; } }
+.join-links { display: grid; gap: .25rem; }
+.join-links p { margin: 0; }
+.join-links ul { display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin: 0; padding: 0; list-style: none; }
+.join-links a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+/* The install invitation floats above the page (and above the phone dock) instead of joining the page flow, so it appears
+   after load without moving anything. The page gets matching room at its end, so nothing stays hidden behind it. */
+.install-banner { position: fixed; z-index: 29; left: auto; right: 1.5rem; bottom: calc(1.5rem + env(safe-area-inset-bottom)); width: min(27rem, calc(100% - 3rem));
+  box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin: 0; padding: .75rem .875rem;
+  border: 1px solid var(--border); border-radius: 18px; background: var(--surface-elevated); box-shadow: var(--elevation-overlay); }
+.install-banner > span { flex: 1 1 100%; font-size: .875rem; }
+.install-banner .button { min-height: 44px; padding: 0 1rem; }
+.app-main:has(> .install-banner), .login:has(> .install-banner) { padding-bottom: calc(10rem + env(safe-area-inset-bottom)); }
+@media (max-width: 54.99rem) {
+  .install-banner { left: .625rem; right: .625rem; bottom: calc(.75rem + env(safe-area-inset-bottom)); width: auto; max-width: 30rem; margin: 0 auto; padding: .625rem .75rem; border-radius: 16px; }
+  /* Above the floating dock (68 px tall, .625rem from the bottom) with a small gap. */
+  .app-shell:not(.app-shell-single) .install-banner { bottom: calc(.625rem + 68px + .5rem + env(safe-area-inset-bottom)); }
+  .app-shell:not(.app-shell-single) .app-main:has(> .install-banner) { padding-bottom: calc(7.5rem + 8.5rem + env(safe-area-inset-bottom)); }
+}
 .update-bar { position: fixed; z-index: 60; left: 50%; top: max(.75rem, env(safe-area-inset-top)); transform: translateX(-50%); width: min(calc(100% - 2rem), 26rem);
   display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .5rem .5rem .5rem 1rem; border-radius: 999px; background: var(--slab);
   color: var(--slab-text); box-shadow: var(--elevation-overlay); font-size: .875rem; }

@@ -5,6 +5,7 @@ import { ActionForm } from "../forms";
 import Link from "next/link";
 import { signIn } from "../actions/session";
 import { GoogleSignIn } from "../experience/google-sign-in";
+import { JoinLinks } from "./join-links";
 
 export default function LoginPage() {
   return <div className="shell nx-auth">
@@ -28,7 +29,7 @@ export default function LoginPage() {
           <label>Password<input type="password" name="password" autoComplete="current-password" required /></label>
         </ActionForm>
       </section>
-      <p className="meta">New student? <Link href="/join/student">Ask to join your section</Link></p>
+      <JoinLinks />
     </main>
     </div>
   </div>;

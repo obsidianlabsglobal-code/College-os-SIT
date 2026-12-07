@@ -2,7 +2,7 @@
 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { auth, CODES_PER_EMAIL_PER_HOUR, googleSignInEnabled, signInCodesThisHour } from "../../lib/auth";
+import { auth, CODES_PER_EMAIL_PER_HOUR, googleSignInEnabled, secondsUntilNewCode, signInCodesThisHour } from "../../lib/auth";
 import { signInPath } from "../../lib/sign-in-path";
 import { safeNextPath } from "../../lib/safe-next";
 import { db } from "../../lib/db";
@@ -70,6 +70,9 @@ export async function requestSignInCode(_state: ActionState, form: FormData): Pr
     // A new request voids the last emailed code, so past the hourly limit stop here and keep that code working.
     if (await signInCodesThisHour(email) >= CODES_PER_EMAIL_PER_HOUR)
       return { error: "Too many codes for this email in the last hour. Use the code in your newest NEXUS email (check Spam), or try again in an hour." };
+    // One code a minute per email: a second tap would void the code that is still on its way.
+    const { seconds: wait } = await secondsUntilNewCode(email);
+    if (wait > 0) return { error: `A code was sent less than a minute ago. Check your inbox and Spam, or send a new code in ${wait} s.` };
     // AD-002: the email is reserved from the deployment's allowance first, so a person is told plainly when email is at its
     // limit instead of waiting for a code that never comes.
     // The page to open after sign-in travels with the request, so the email's sign-in link lands there too (lib/auth.ts).
@@ -89,17 +92,22 @@ export async function requestSignInCode(_state: ActionState, form: FormData): Pr
 /** AD-002: sign in with the emailed code; it works once and expires in 10 minutes. */
 export async function signInWithCode(_state: ActionState, form: FormData): Promise<ActionState> {
   const email = emailInput(form.get("email"));
-  const otp = form.get("code");
-  if (!email || typeof otp !== "string" || !/^\d{6}$/.test(otp.trim())) return { error: "Enter the 6-digit code from the email." };
+  // A pasted "123 456" or "123-456" is the same code.
+  const typed = form.get("code");
+  const otp = typeof typed === "string" ? typed.replace(/[\s-]/g, "") : "";
+  if (!email || !/^\d{6}$/.test(otp)) return { error: "Enter the 6-digit code from the email." };
   try {
-    const response = await authPost("/sign-in/email-otp", { email, otp: otp.trim() });
+    const response = await authPost("/sign-in/email-otp", { email, otp });
     if (response.status === 429) return { error: "Too many attempts. Try again shortly." };
     if (!response.ok) {
       await recordFailure(email, "code");
-      // 403: three wrong tries used up this code. Otherwise wrong, expired after 10 minutes, or replaced by a newer code.
+      // 403: three wrong tries used up this code. OTP_EXPIRED: older than 10 minutes. Otherwise wrong or replaced by a newer code.
+      const reason = response.status === 403 ? "" : ((await response.json().catch(() => null)) as { code?: string } | null)?.code;
       return { error: response.status === 403
-        ? "Too many wrong tries for this code. Ask for a new one."
-        : "That code is wrong, expired, or replaced by a newer one. Only the code in your newest NEXUS email works." };
+        ? "Too many wrong tries for this code. Send a new code below."
+        : reason === "OTP_EXPIRED"
+          ? "This code has expired. Codes work for 10 minutes. Send a new code below."
+          : "That code is not right. Check the 6 digits in your newest NEXUS email; an older email's code stops working once a new one is sent." };
     }
     await forwardCookies(response);
   } catch {

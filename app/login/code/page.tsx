@@ -5,6 +5,12 @@ import { AuthArt } from "../../experience/auth-art";
 import { ActionForm } from "../../forms";
 import { requestSignInCode, signInWithCode } from "../../actions/session";
 import { GoogleSignIn } from "../../experience/google-sign-in";
+import { secondsUntilNewCode } from "../../../lib/auth";
+import { JoinLinks } from "../join-links";
+import { ResendCode } from "./resend-code";
+
+/** "a…@college.edu": enough to recognise the inbox without showing the whole address on screen. */
+const masked = (email: string) => { const at = email.lastIndexOf("@"); return at > 0 ? `${email[0]}…${email.slice(at)}` : `${email[0] ?? ""}…`; };
 
 export default async function CodeSignIn({ searchParams }: { searchParams: Promise<{ email?: string; next?: string; code?: string; google?: string }> }) {
   const params = await searchParams;
@@ -12,6 +18,7 @@ export default async function CodeSignIn({ searchParams }: { searchParams: Promi
   // From the email's sign-in link: the code is filled in and one tap on Sign in uses it.
   const code = params.code && /^\d{6}$/.test(params.code) ? params.code : undefined;
   const next = params.next && params.next.startsWith("/") && !params.next.startsWith("//") ? params.next.slice(0, 300) : "";
+  const resend = email ? await secondsUntilNewCode(email) : null;
   return <div className="shell nx-auth">
     <AuthArt />
     <div className="nx-auth-side">
@@ -27,15 +34,18 @@ export default async function CodeSignIn({ searchParams }: { searchParams: Promi
           <label>Email<input type="email" name="email" autoComplete="email" required maxLength={254} /></label>
         </ActionForm>
       </section> : <section className="panel stack">
-        {code ? <p>Tap <strong>Sign in</strong> to finish signing in as <strong>{email}</strong>.</p>
-          : <p>If <strong>{email}</strong> can sign in, a code is on its way. Check your inbox and spam folder. Only the newest email works.</p>}
+        {code ? <p>Tap <strong>Sign in</strong> to finish signing in as <strong>{masked(email)}</strong>.</p>
+          : <p role="status">Code sent to <strong>{masked(email)}</strong>. Check your inbox and Spam folder; only the newest email works.</p>}
         <ActionForm action={signInWithCode} label="Sign in">
           <input type="hidden" name="email" value={email} /><input type="hidden" name="next" value={next} />
-          <label>6-digit code<input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required defaultValue={code} /></label>
+          <label>6-digit code<input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\s*[0-9]{3}[\s\-]?[0-9]{3}\s*" maxLength={12} required defaultValue={code} /></label>
         </ActionForm>
-        <p className="meta"><Link href={`/login/code${next ? `?next=${encodeURIComponent(next)}` : ""}`}>Use a different email or send a new code</Link></p>
+        <div className="stack resend-code"><p className="meta">No email after a minute, or the code has expired?</p>
+          <ResendCode key={resend?.sentAt ?? "none"} email={email} next={next} wait={resend?.seconds ?? 0} /></div>
+        <p className="meta"><Link href={`/login/code${next ? `?next=${encodeURIComponent(next)}` : ""}`}>Use a different email</Link></p>
       </section>}
-      <p className="meta"><Link href="/login">Sign in with a password instead</Link> · New here? <Link href="/join/student">Students join here</Link> · <Link href="/join/faculty">Faculty join here</Link></p>
+      <p className="meta"><Link href="/login">Sign in with a password instead</Link></p>
+      <JoinLinks />
     </main>
     </div>
   </div>;
