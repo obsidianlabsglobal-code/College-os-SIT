@@ -17,8 +17,8 @@ const as = new Map<string, Scope>();
 const scheme = randomUUID(), term = randomUUID(), course = randomUUID(), offering = randomUUID(), room = randomUUID(), sitting = randomUUID();
 const sessions: string[] = [];
 let absentDay = "";
-const rejects = (run: () => Promise<unknown>, pattern?: RegExp) =>
-  assert.rejects(async () => run(), (e: unknown) => (e instanceof WorkflowError || (e as Error).name === "ZodError") && (!pattern || pattern.test((e as Error).message)));
+const rejects = (run: () => Promise<unknown>, pattern?: RegExp, message?: string) =>
+  assert.rejects(async () => run(), (e: unknown) => (e instanceof WorkflowError || (e as Error).name === "ZodError") && (!pattern || pattern.test((e as Error).message)), message);
 const rule = { cie_max_marks: 50, cie_min_percent: 40, attendance_min_percent: 85, condonation_floor_percent: 75 };
 const me = (alias: string) => as.get(alias)!;
 async function ended<T>(alias: string, run: () => Promise<T>) {

@@ -3,6 +3,7 @@ import { workspaceQuery, type Scope } from "../../lib/scope";
 import { pendingStudentCount } from "../../lib/student-admission";
 import { pendingStaffCount } from "../../lib/staff-join";
 import { departmentInsights } from "../attendance/hod-attendance";
+import { condonationQueue } from "../../lib/see-eligibility";
 import styles from "./boards.module.css";
 
 type Task = { key: string; count?: number; title: string; detail: string; href: string; action: string };
@@ -11,8 +12,9 @@ type Task = { key: string; count?: number; title: string; detail: string; href: 
  * and one button, then the pages they set up every week. Counts come from the same queries as the pages they open. */
 export async function NeedsYou({ current }: { current: Scope }) {
   const query = workspaceQuery(current);
-  const [waiting, staff, insights] = await Promise.all([pendingStudentCount(current), pendingStaffCount(current),
-    current.role === "hod" ? departmentInsights(current) : null]);
+  const [waiting, staff, insights, condonations] = await Promise.all([pendingStudentCount(current), pendingStaffCount(current),
+    current.role === "hod" ? departmentInsights(current) : null, condonationQueue(current)]);
+  const condoning = condonations.filter(c => c.state === "requested").length;
   const unmarked = insights?.unmarked.reduce((n, t) => n + t.classes.length, 0) ?? 0;
   const tasks: Task[] = [
     { key: "students", count: waiting, title: waiting ? `${waiting === 1 ? "student" : "students"} waiting to join` : "No student is waiting to join",
@@ -21,6 +23,8 @@ export async function NeedsYou({ current }: { current: Scope }) {
       detail: "Teachers and HODs who asked to join.", href: `/approvals/staff?${query}`, action: staff ? "Review staff" : "Staff approvals" }] : [],
     ...insights ? [{ key: "unmarked", count: unmarked, title: unmarked ? `${unmarked === 1 ? "class" : "classes"} not marked today` : "No class is missing attendance today",
       detail: "Classes held so far today without an attendance record.", href: "#department-attendance", action: "See attendance" }] : [],
+    ...current.role === "hod" ? [{ key: "eligibility", count: condoning, title: condoning ? `condonation ${condoning === 1 ? "request" : "requests"} waiting` : "Exam eligibility",
+      detail: "Review who can sit each semester-end exam, then freeze each course's list.", href: `/eligibility?${query}`, action: condoning ? "Review requests" : "Review eligibility" }] : [],
     { key: "timetable", title: "Weekly timetable", detail: "Build each class’s week and publish it.", href: `/timetable/grid?${query}`, action: "Open timetable" },
     { key: "subjects", title: "Class subjects", detail: "The subjects each class studies and who teaches them.", href: `/subjects?${query}`, action: "Set up subjects" },
     current.role === "hod"
