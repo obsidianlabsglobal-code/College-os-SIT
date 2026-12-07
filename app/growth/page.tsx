@@ -38,7 +38,7 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
   const openings = new Map((await departmentOpenings(current,projects.map(p=>p.id))).map(row=>[row.project_id,row]));
   const teams = new Map((await researchTeams(current,1,projects.map(project=>project.id))).map(team=>[team.project_id,team]));
   return <Chrome user={user} current={current} section="/growth">
-    <PageHeader title="Development and research" parent={{ href: `/?${query}`, label: "Workspace" }}
+    <PageHeader title="Development and research" parent={{ href: `/?${query}`, label: "Today" }}
       context={current.role === "admin" ? "Funding calls and grant applications approved inside the college. Record each funder's decision here."
         : current.role === "principal" ? "Approved research projects that departments have disclosed to the institution."
         : "Professional development records verified by the department head, and departmental research projects with milestones."} />

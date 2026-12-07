@@ -38,7 +38,7 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
   const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   const query = workspaceQuery(current);
   return <Chrome user={user} current={current} section="/facilities">
-    <PageHeader title="Rooms, labs and library" parent={{ href: `/?${query}`, label: "Workspace" }}
+    <PageHeader title="Rooms, labs and library" parent={{ href: `/?${query}`, label: "Today" }}
       context={admin ? "Decide room and lab requests, run the library and equipment desk, and see room use for the next seven days."
         : "Request a room or lab slot from the office, search the library, and see what you have borrowed."} />
     {(admin || libraryDesk || labs.length > 0) && <p><Link className="button secondary" href={`/facilities/desk?${query}`}>{admin ? "Lab and library desk" : "Open your desk duties"}</Link></p>}

@@ -26,7 +26,7 @@ export default async function Mentoring({ searchParams }: { searchParams: Promis
   const query = workspaceQuery(current);
   const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   return <Chrome user={user} current={current} section="/mentoring">
-    <PageHeader title="Mentoring" parent={{ href: `/?${query}`, label: "Workspace" }}
+    <PageHeader title="Mentoring" parent={{ href: `/?${query}`, label: "Today" }}
       context={current.role === "admin" ? "Assign each student one current faculty mentor. Earlier pairings and their notes are kept."
         : current.role === "faculty" ? "Your current mentees. Goals and follow-ups you record are visible to the student."
         : "Your mentor’s goals and follow-ups. Mark a goal agreed once you have discussed it."} />
@@ -67,6 +67,6 @@ export default async function Mentoring({ searchParams }: { searchParams: Promis
         <label>Type<select name="kind" defaultValue="goal"><option value="goal">Goal</option><option value="followup">Follow-up</option></select></label>
         <label>Note<textarea name="body" required maxLength={1000} /></label>
       </ActionForm>}
-    </section>) : <p className="panel">{current.role === "faculty" ? "No students are currently assigned to you for mentoring." : "No mentor is currently assigned to you."}</p>)}
+    </section>) : <p className="panel">{current.role === "faculty" ? "No students are assigned to you for mentoring yet. The college office assigns mentees; they appear here with their attendance and goals." : "No mentor is assigned to you yet. Your department assigns one; you can still ask a teacher listed under Find a mentor."}</p>)}
   </Chrome>;
 }

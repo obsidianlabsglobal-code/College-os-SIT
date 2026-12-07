@@ -21,6 +21,5 @@ export async function ClassTimeline({current, timezone}: {current: Scope; timezo
           <p className="meta">{session.room} · {session.state === "conducted" ? "Attendance recorded" :
             session.finish <= now ? "Ended" : session.start <= now ? "In progress" : "Upcoming"}</p></div>
       </li>)}</ol>}
-    <small className="meta">{timezone}</small>
   </section>;
 }

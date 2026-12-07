@@ -91,7 +91,7 @@ export default async function ClassSubjectsPage({ searchParams }: { searchParams
   const data = params.section ? await classSubjects(current, params.section) : null;
   const classes = data ? [] : await managedClasses(current);
   const header = <PageHeader title={data ? `${data.section.name} subjects` : "Class subjects"}
-    parent={data ? { href: `/subjects?${query}`, label: "All classes" } : { href: `/?${query}`, label: "Workspace" }}
+    parent={data ? { href: `/subjects?${query}`, label: "All classes" } : { href: `/?${query}`, label: "Today" }}
     context={data ? `${data.section.term_name}${data.department ? ` · ${data.department}` : ""}. Students of this class join every subject automatically.`
       : "Set up the real subjects each class studies this term and who teaches them. Students of the class join every subject automatically."} />;
   if (!data) return <Chrome user={user} current={current} section="/subjects">{header}

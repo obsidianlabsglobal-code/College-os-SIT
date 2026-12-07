@@ -33,7 +33,7 @@ export default async function CohortIndicators({ searchParams }: { searchParams:
   const approved = sets.find(s => s.state === "approved"), waiting = sets.find(s => s.state === "proposed");
   const returned = sets[0]?.state === "returned" ? sets[0] : undefined;
   return <Chrome user={user} current={current} section="/indicators">
-    <PageHeader title="Cohort indicators" parent={{ href: `/?${query}`, label: "Workspace" }}
+    <PageHeader title="Cohort indicators" parent={{ href: `/?${query}`, label: "Today" }}
       context="The academic indicators the principal tracks for each term and section, with their definitions and targets. The office proposes a version; the principal approves or returns it with a reason. Each indicator is computed from current records." />
 
     <section className="panel stack" aria-labelledby="approved-title">

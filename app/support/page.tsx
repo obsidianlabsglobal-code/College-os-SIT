@@ -16,7 +16,7 @@ export default async function Support({ searchParams }: { searchParams: Promise<
   const query = workspaceQuery(current);
   const chosen = serviceCategories.find(c => c === params.category);
   return <Chrome user={user} current={current} section="/support">
-    <PageHeader title="Support services" parent={{ href: `/?${query}`, label: "Workspace" }}
+    <PageHeader title="Support services" parent={{ href: `/?${query}`, label: "Today" }}
       context="Services the office has approved for this institution. Contact them directly; NEXUS does not share your visit with anyone." />
     <nav aria-label="Service category" className="row">
       <Link href={`/support?${query}`} aria-current={!chosen ? "page" : undefined} className={!chosen ? "button" : "button secondary"}>All</Link>

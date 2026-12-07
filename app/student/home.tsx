@@ -135,6 +135,16 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
       </div>
 
       <div className={styles.column} data-focus-secondary>
+        <section className={styles.panel} aria-labelledby="student-notices-title">
+          <div className={styles.sectionHead}><h2 id="student-notices-title"><Icon name="notice" />Campus notices</h2></div>
+          {updates.length ? <ul className={styles.list}>{updates.map(notice=><li key={notice.id}>
+            <div>
+              <Link className={styles.record} href={`/notices?${query}&filter=published#notice-${notice.id}`}>{notice.title}</Link>
+              <p>{notice.audience}</p>
+            </div>
+          </li>)}</ul> : <p className={styles.empty}>No notices yet. When your teachers or the college post one, it appears here.</p>}
+          <Link className={styles.secondary} href={`/notices?${query}`}>View all campus notices <span aria-hidden="true">→</span></Link>
+        </section>
         <section className={styles.panel} aria-labelledby="student-attendance-title">
           <div className={styles.sectionHead}>
             <h2 id="student-attendance-title"><Icon name="calendar" />Attendance</h2>
@@ -152,16 +162,6 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
           <Link className={styles.secondary} href={`/aura?${query}`}>Open AURA activity <span aria-hidden="true">→</span></Link>
         </section>
         <Inbox items={inbox} current={current} query={query} title="For you" timezone={timezone} className={styles.panel} />
-        <section className={styles.panel} aria-labelledby="student-notices-title">
-          <div className={styles.sectionHead}><h2 id="student-notices-title"><Icon name="notice" />Campus notices</h2></div>
-          {updates.length ? <ul className={styles.list}>{updates.map(notice=><li key={notice.id}>
-            <div>
-              <Link className={styles.record} href={`/notices?${query}&filter=published#notice-${notice.id}`}>{notice.title}</Link>
-              <p>{notice.audience}</p>
-            </div>
-          </li>)}</ul> : <p className={styles.empty}>No published notices for your workspace yet.</p>}
-          <Link className={styles.secondary} href={`/notices?${query}`}>View all campus notices <span aria-hidden="true">→</span></Link>
-        </section>
 
         <nav aria-label="Campus services" className={styles.quick}>
           <Link href={`/requests?${query}`}><Icon name="service" />Request an enrollment letter <span aria-hidden="true">→</span></Link>

@@ -42,7 +42,7 @@ export default async function Questions({ searchParams }: { searchParams: Promis
     courseOutcomes(current).then(list => list.filter(o => o.state === "approved")), courseConcepts(current).then(list => list.filter(k => k.state === "approved"))]);
   const query = workspaceQuery(current);
   return <Chrome user={user} current={current} section="/questions">
-    <PageHeader title="Question bank" parent={{ href: `/?${query}`, label: "Workspace" }}
+    <PageHeader title="Question bank" parent={{ href: `/?${query}`, label: "Today" }}
       context="Your questions and those shared in departments you teach in. Editing adds a new version; earlier versions are kept." />
     <section className="panel stack" aria-labelledby="add-title">
       <h2 id="add-title">Add a question</h2>

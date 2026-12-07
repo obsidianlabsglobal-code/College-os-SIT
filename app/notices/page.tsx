@@ -21,7 +21,7 @@ export default async function Notices({ searchParams }: { searchParams: Promise<
   const canDraft = collegeWide || targets.length + sections.length > 0;
   const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
   return <Chrome user={user} current={current} section="/notices">
-    <PageHeader title="Notices" parent={{ href: `/?${query}`, label: "Workspace" }}
+    <PageHeader title="Notices" parent={{ href: `/?${query}`, label: "Today" }}
       context={canDraft ? "Post to the people you are responsible for. Everyone in the audience is told in the app, and on their phone if they turned phone alerts on."
         : "Notices from your teachers, your department, the office and the principal."} />
       <nav className="row" aria-label="Filter notices">

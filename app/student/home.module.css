@@ -57,17 +57,15 @@ a.nowLink:hover { text-decoration: underline; text-decoration-color: var(--volt)
 .coursework { }
 .attendanceTiles { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; align-content: stretch; }
 .attendanceTiles > :global(.stat-tile) { min-height: 9rem; }
+.attendanceTiles > :global(.stat-tile) strong { font-size: clamp(1.75rem, 8vw, 2.25rem); }
 .timeline { display: grid; min-width: 0; }
 .timeline > :global(.panel) { margin: 0; height: 100%; border-radius: 24px; }
-.summary { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
-.summary > :global(.stat-tile) { min-height: 7rem; }
-@media (min-width: 55rem) {
-  .summary { grid-template-columns: minmax(0, 1fr) !important; gap: .625rem !important; }
-  .summary > :global(.stat-tile) { grid-template-columns: auto minmax(0, 1fr) auto; min-height: 0; padding: .875rem 1.125rem; align-items: center; border-radius: 18px; }
-  .summary > :global(.stat-tile) strong { grid-column: 1; grid-row: 1; font-size: 1.75rem; min-width: 2.5ch; }
-  .summary > :global(.stat-tile) span { grid-column: 2; grid-row: 1; }
-  .summary > :global(.stat-tile) svg { grid-column: 3; }
-}
+/* One row per number on every screen: three narrow tiles split words like "opportunities" on phones. */
+.summary { grid-template-columns: minmax(0, 1fr) !important; gap: .625rem !important; }
+.summary > :global(.stat-tile) { grid-template-columns: auto minmax(0, 1fr) auto; min-height: 0; padding: .875rem 1.125rem; align-items: center; border-radius: 18px; }
+.summary > :global(.stat-tile) strong { grid-column: 1; grid-row: 1; font-size: 1.75rem; min-width: 2.5ch; }
+.summary > :global(.stat-tile) span { grid-column: 2; grid-row: 1; }
+.summary > :global(.stat-tile) svg { grid-column: 3; }
 .tilesTitle { margin: 0 !important; }
 
 /* Lists below */

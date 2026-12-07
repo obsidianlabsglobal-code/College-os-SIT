@@ -23,7 +23,7 @@ export default async function AssessmentHistory({ searchParams }: { searchParams
       trend: graded.filter(r => r.max_marks > 0).map(r => r.marks! / r.max_marks).reverse() };
   });
   return <Chrome user={user} current={current} section="/history">
-    <PageHeader title="Assessment history" parent={{ href: `/?${query}`, label: "Workspace" }} />
+    <PageHeader title="Assessment history" parent={{ href: `/?${query}`, label: "Today" }} />
     <section className="panel stack" aria-labelledby="by-course">
       <h2 id="by-course">By course</h2>
       <p className="meta">Totals use published results only. Unpublished evaluations are not shown until your teacher publishes them.</p>

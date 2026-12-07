@@ -41,7 +41,7 @@ test("teacher publishes material and a plan, the department head approves it, an
     const add = materials.locator("details").filter({ hasText: "Add course material" });
     await add.getByText("Add course material").click();
     await add.getByLabel("Title").fill(title);
-    await add.getByLabel("File (PDF or TXT, 4 MiB)").setInputFiles({ name: "lab.txt", mimeType: "text/plain", buffer: Buffer.from("Fictional lab sheet") });
+    await add.getByLabel("File (PDF or TXT, 4 MB)").setInputFiles({ name: "lab.txt", mimeType: "text/plain", buffer: Buffer.from("Fictional lab sheet") });
     await add.getByRole("button", { name: "Publish material" }).click();
     await expect(materials.getByRole("link", { name: title })).toBeVisible();
 

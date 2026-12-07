@@ -26,7 +26,7 @@ export default async function AutomationCentre({ searchParams }: { searchParams:
   const wait = health.oldest_wait_seconds;
   const groups = Object.keys(workflows).map(key => [key, overview.rules.filter(rule => rule.workflow === key)] as const);
   return <Chrome user={user} current={current} section="/automation">
-    <PageHeader title="Automation Centre" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }} />
+    <PageHeader title="Automation Centre" parent={{ href: `/?${workspaceQuery(current)}`, label: "Today" }} />
     <p className={styles.worker} data-live={overview.workerLive || undefined} role="status">
       <strong>{overview.workerLive ? `Worker running (${overview.workersLive})` : "Worker not running"}</strong>
       {overview.workerLive ? ` · last check-in ${when.format(overview.workerSeenAt!)}` : overview.workerSeenAt

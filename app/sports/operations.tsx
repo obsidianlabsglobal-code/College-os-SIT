@@ -101,7 +101,7 @@ export async function SportsPlanner({current, params, tournaments, teams, venues
       ] as const).map(([key,label,options])=><label key={key}>{label}<select name={key} defaultValue={params[key]??""} required>
         <option value="">Choose</option>{options.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}
       </select></label>)}
-      <label>Day for draft<input type="date" name="planDay" defaultValue={params.planDay} required /></label><button type="submit">Find draft times</button>
+      <label>Day for draft<input type="date" name="planDay" defaultValue={params.planDay} required /></label><button className="button secondary" type="submit">Find draft times</button>
     </form>
     {params.plan==="draft" && (drafts?.length ? <ul className="items">{drafts.map(d=><li key={d.start.toISOString()}>Draft: {when.format(d.start)} to {when.format(d.end)}</li>)}</ul>
       : <p className="empty-state">No draft slots match. Check that the teams are entered in this league, then try another day or venue.</p>)}
@@ -160,7 +160,7 @@ export async function TrainingPlanner({ current, params, teams, venues }: {
       <label>Days to cover<input type="number" name="tpDays" min={1} max={14} defaultValue={params.tpDays ?? 7} required /></label>
       <label>Session length in minutes<input type="number" name="tpMinutes" min={30} max={240} defaultValue={params.tpMinutes ?? 90} required /></label>
       <label>Sessions wanted<input type="number" name="tpSessions" min={1} max={7} defaultValue={params.tpSessions ?? 3} required /></label>
-      <button type="submit">Draft training plan</button>
+      <button className="button secondary" type="submit">Draft training plan</button>
     </form>
     {params.tp === "draft" && (drafts?.length ? <ul className="items">{drafts.map(d => <li key={d.start.toISOString()}>Draft session: {when.format(d.start)} to {when.format(d.end)}</li>)}</ul>
       : <p className="empty-state">No free sessions found. Try other days, a shorter session or another venue.</p>)}

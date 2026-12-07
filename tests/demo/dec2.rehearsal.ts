@@ -168,7 +168,7 @@ test.describe.serial("Dec 2 fictional campus day", () => {
     // 2. Submit work
     await follow(page, page.getByRole("region", { name: "My assignments", exact: true }).getByRole("link", { name: "Lab 3 · Signals and sampling", exact: true }));
     await page.getByLabel("Response").fill("Sampling below the Nyquist rate folds high frequencies onto low ones.");
-    await page.getByLabel("File (PDF or TXT, 4 MiB)").setInputFiles({ name: "fictional-sampling.txt", mimeType: "text/plain", buffer: Buffer.from("Fictional sampling notes for the Dec 2 rehearsal.\n") });
+    await page.getByLabel("File (PDF or TXT, 4 MB)").setInputFiles({ name: "fictional-sampling.txt", mimeType: "text/plain", buffer: Buffer.from("Fictional sampling notes for the Dec 2 rehearsal.\n") });
     await page.getByRole("button", { name: "Submit assignment" }).click();
     await expect(page.getByRole("heading", { name: "Submitted" })).toBeVisible();
     await page.reload();

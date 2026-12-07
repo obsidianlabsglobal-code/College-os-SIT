@@ -47,7 +47,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const example = (locale: string) => { const f = formats(locale, college?.timezone ?? "Asia/Kolkata"); return `${f.dateTime(new Date("2026-11-30T10:15:00Z"))} · ${f.number(123456.5)}`; };
   const suspendedNow = new Set(suspended.filter(s => !s.lifted_at).map(s => s.account_id));
   return <Chrome user={user} current={current} section="/admin">
-    <PageHeader title="Academic setup" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }} />
+    <PageHeader title="Academic setup" parent={{ href: `/?${workspaceQuery(current)}`, label: "Today" }} />
     <nav className="section-jumps" aria-label="Academic setup sections"><a href="#admin-catalog">Courses and sections</a><a href="#admin-rosters">Course rosters</a><a href="#admin-structure">Departments, schemes and terms</a><a href="#admin-access">Role assignments</a><a href="#suspension-title">Suspend access</a>{preview && <a href="#student-admission">Student admissions preview</a>}</nav>
     <div className="grid">
       <section className="panel stack">

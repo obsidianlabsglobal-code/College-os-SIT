@@ -48,7 +48,7 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
   const achievements = portfolio.filter(p => p.source === "participation");
   const dateFormat = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "UTC" });
   return <Chrome user={user} current={current} section="/sports">
-    <PageHeader title="Sports" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }}
+    <PageHeader title="Sports" parent={{ href: `/?${workspaceQuery(current)}`, label: "Today" }}
       context="Teams, trials, fixtures and standings. Standings count completed results only; who played is verified by the match official." />
     {current.role === "hod" && <p><Link href={`/sports/department?${workspaceQuery(current)}`}>Review your department&apos;s fixtures and see who is away</Link></p>}
 
@@ -118,7 +118,7 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
           <input type="hidden" name="role" value={current.role} />
           <label>Filter by sport<select name="sport" defaultValue={sportFilter}><option value="">All sports</option>{sports.map(s => <option key={s}>{s}</option>)}</select></label>
           {student && <label><input type="checkbox" name="trials" value="eligible" defaultChecked={ready} /> Trials I can request now</label>}
-          <button type="submit">Apply filters</button><a href={`/sports?${workspaceQuery(current)}`}>Clear filters</a>
+          <button className="button secondary" type="submit">Apply filters</button><a href={`/sports?${workspaceQuery(current)}`}>Clear filters</a>
         </form>
       </div>
       {visibleTeams.length ? <ul className="items">{visibleTeams.map(t => <li key={t.id}><article aria-label={t.name} className="stack">
@@ -242,7 +242,7 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
         <input type="hidden" name="institution" value={current.institution} /><input type="hidden" name="role" value={current.role} />
         <label>Venue to check<select name="venue" defaultValue={params.venue ?? ""} required><option value="">Choose a venue</option>{rooms.map(v =>
           <option key={v.id} value={v.id}>{v.name}</option>)}</select></label>
-        <label>Day to check<input name="day" type="date" required defaultValue={params.day} /></label><button type="submit">Find free times</button>
+        <label>Day to check<input name="day" type="date" required defaultValue={params.day} /></label><button className="button secondary" type="submit">Find free times</button>
       </form>
       {availability ? <div className="stack"><h3>{availability.name}</h3><p>{availability.location}{availability.type && ` · ${venueLabel[availability.type]}`}</p>
         <ul className="items">{availability.free.map(x => <li key={x.start.toISOString()}>Free: {timeOnly.format(x.start)} to {timeOnly.format(x.end)}</li>)}</ul>

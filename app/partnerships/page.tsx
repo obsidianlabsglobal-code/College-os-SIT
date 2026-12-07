@@ -22,7 +22,7 @@ export default async function Partnerships({ searchParams }: { searchParams: Pro
   const renewals = rows.filter(a => a.renewal_due);
   const open = rows.flatMap(a => a.responsibilities.filter(r => !r.done).map(r => ({ ...r, partner: a.partner })));
   return <Chrome user={user} current={current} section="/partnerships">
-    <PageHeader title="Industry partnerships" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }}
+    <PageHeader title="Industry partnerships" parent={{ href: `/?${workspaceQuery(current)}`, label: "Today" }}
       context="Agreements the office records and the principal approves, with a named person responsible for each commitment." />
     {(admin || current.role === "principal") && renewals.length > 0 && <section className="panel stack" aria-labelledby="renewals-title">
       <h2 id="renewals-title">Renewals due</h2>

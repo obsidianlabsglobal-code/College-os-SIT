@@ -19,7 +19,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   // A fixed moment and amount, so each choice shows how it looks.
   const example = (locale: string) => { const f = formats(locale, timezone); return `${f.dateTime(new Date("2026-11-30T10:15:00Z"))} · ${f.number(123456.5)}`; };
   return <Chrome user={user} current={current} section="/settings">
-    <PageHeader title="Settings" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }}
+    <PageHeader title="Settings" parent={{ href: `/?${workspaceQuery(current)}`, label: "Today" }}
       context="Your own choices for this institution. They change what you see, never what others can do." />
     <section className="panel stack" data-art="lattice" aria-labelledby="settings-title">
       <h2 id="settings-title">Display, format and discovery</h2>

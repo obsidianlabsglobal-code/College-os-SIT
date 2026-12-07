@@ -35,7 +35,7 @@ export default async function Budgets({ searchParams }: { searchParams: Promise<
   const approved = rows.filter(b => b.state === "approved");
   const drafts = office ? rows.filter(b => b.state !== "approved") : [];
   return <Chrome user={user} current={current} section="/budgets">
-    <PageHeader title="Budgets and spending" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }}
+    <PageHeader title="Budgets and spending" parent={{ href: `/?${workspaceQuery(current)}`, label: "Today" }}
       context="Budgets the principal has approved, with what is committed by authorized purchases and what has been spent under each head. Figures are recorded in NEXUS by the office; no accounts system is connected." />
     {office && <section className="panel stack" aria-labelledby="draft-title">
       <h2 id="draft-title">Draft a budget</h2>

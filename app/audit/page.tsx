@@ -23,7 +23,7 @@ export default async function AuditLog({ searchParams }: { searchParams: Promise
   const pageLink = (page: number) => `/audit?${new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(query)),
     ...Object.fromEntries(Object.entries(filter).filter(([key, value]) => key !== "page" && value)), page: String(page) })}`;
   return <Chrome user={user} current={current} section="/audit">
-    <PageHeader title="Audit log" parent={{ href: `/?${query}`, label: "Workspace" }} />
+    <PageHeader title="Audit log" parent={{ href: `/?${query}`, label: "Today" }} />
     <section className="panel stack" aria-labelledby="audit-filter">
       <h2 id="audit-filter">Search events</h2>
       <p className="meta">Shows who changed which record and when. Record contents, marks, messages and files are never shown here.</p>

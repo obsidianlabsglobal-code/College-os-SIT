@@ -65,7 +65,7 @@ export default async function Requests({ searchParams }: { searchParams: Promise
           <RecordHistory steps={steps.get(record.id)} />
         </article>;
   return <Chrome user={user} current={current} section="/requests">
-    <PageHeader title="Service requests" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }} />
+    <PageHeader title="Service requests" parent={{ href: `/?${workspaceQuery(current)}`, label: "Today" }} />
     <div className={current.role === "student" ? "grid" : "stack"}>
       <section className="panel stack">
         <h2>{current.role === "admin" ? "Student request queue" : "Your requests"}</h2>

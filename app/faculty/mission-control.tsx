@@ -177,7 +177,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
           <label>Deadline ({timezone})<input name="deadline" type="datetime-local" required /></label>
           <label>Maximum marks<input name="marks" type="number" min={1} max={10000} required /></label>
           <label>Rubric (optional)<textarea name="rubric" maxLength={8000} /></label>
-          <label>Attachment (optional, PDF or TXT, 4 MiB)<input name="file" type="file" accept=".pdf,.txt" /></label>
+          <label>Attachment (optional, PDF or TXT, 4 MB)<input name="file" type="file" accept=".pdf,.txt" /></label>
         </ActionForm> : <p className="empty-state">No courses are currently assigned to you.</p>}
       </section>
     </div>

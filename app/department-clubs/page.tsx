@@ -23,7 +23,7 @@ export default async function DepartmentClubs({ searchParams }: { searchParams: 
   const { clubs, events, notes, teachers } = await departmentClubCoordination(current,replyPage.success?replyPage.data:{});
   const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   return <Chrome user={user} current={current} section="/">
-    <PageHeader title="Department clubs" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }}
+    <PageHeader title="Department clubs" parent={{ href: `/?${workspaceQuery(current)}`, label: "Today" }}
       context="Clubs the office has linked to your department. Your endorsement sits beside the club's own approvals; it does not approve or stop an event." />
     <DoneNotice done={params.done} messages={messages} />
     {!replyPage.success && <section className="panel"><p className="error" role="alert">Invalid reply page. Choose a page from 1 to 10000.</p><Link href={`/department-clubs?${workspaceQuery(current)}`}>Return to department clubs</Link></section>}

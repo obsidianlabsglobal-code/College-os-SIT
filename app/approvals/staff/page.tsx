@@ -19,7 +19,7 @@ export default async function StaffApprovals({ searchParams }: { searchParams: P
   const line = (r: (typeof requests)[number]) => [staffRoleName[r.role], r.name, r.designation, r.department, r.sections.length ? `teaches ${r.sections.join(", ")}` : null,
     r.mentor ? `mentor of ${r.mentor}` : null, r.email, r.phone].filter(Boolean).join(" · ");
   return <Chrome user={user} current={current} section="/approvals/staff">
-    <PageHeader title="Staff approvals" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }}
+    <PageHeader title="Staff approvals" parent={{ href: `/?${workspaceQuery(current)}`, label: "Today" }}
       context="Faculty, HOD, principal and office staff who asked to join through a join link. Approve only people you know hold that role; approval gives them that access." />
     <section className="panel stack" aria-labelledby="pending-title">
       <h2 id="pending-title">Waiting for a decision ({pending.length})</h2>

@@ -15,7 +15,7 @@ export default async function StudentApprovals({ searchParams }: { searchParams:
   const pending = requests.filter(r => r.state === "pending");
   const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   return <Chrome user={user} current={current} section="/approvals/students">
-    <PageHeader title="Student approvals" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }}
+    <PageHeader title="Student approvals" parent={{ href: `/?${workspaceQuery(current)}`, label: "Today" }}
       context={current.role === "faculty" ? "Students who asked to join the sections you teach or mentor. Check each name and USN against your class list before approving."
         : current.role === "hod" ? "Students who asked to join the sections of your department. Check each name and USN against the class list before approving."
         : "Every student who asked to join the college. Check each name and USN against the class list before approving."} />

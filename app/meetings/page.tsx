@@ -16,7 +16,7 @@ export default async function Meetings({ searchParams }: { searchParams: Promise
   const query = workspaceQuery(current);
   const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
   return <Chrome user={user} current={current} section="/meetings">
-    <PageHeader title="Meetings" parent={{ href: `/?${query}`, label: "Workspace" }}
+    <PageHeader title="Meetings" parent={{ href: `/?${query}`, label: "Today" }}
       context="Meetings you organize or were invited to. The organizer records minutes and assigns actions; each owner closes their own." />
     <section className="panel stack" aria-labelledby="schedule-title">
       <h2 id="schedule-title">Schedule a meeting</h2>

@@ -69,8 +69,8 @@ export default async function CourseWorkspace({params, searchParams}: {
         {progress && <Link href={href("/grading", query, { status: "all", offering: id })}>Evaluation queue for this course</Link>}</div>
       {work.length ? <ul className="items">{work.map(item => <li key={item.id}>
         <div className="row"><Link href={`/assignments/${item.id}?${query}`}>{item.title}</Link>
-          <span className="tag">{item.published_at ? "Published" : "Draft"}</span></div>
-        <p className="meta">Due {date.format(item.deadline)} ({course.timezone})</p>
+          {actor.role !== "student" && <span className="tag">{item.published_at ? "Published" : "Draft"}</span>}</div>
+        <p className="meta">Due {date.format(item.deadline)}</p>
         {(() => {
           const row = stats.get(item.id);
           if (!row) return null;
@@ -116,7 +116,7 @@ export default async function CourseWorkspace({params, searchParams}: {
           <ActionForm action={courseAction} context={actor} operation="resource-revise" label="Publish new version">
             <input type="hidden" name="resource" value={item.id} />
             <label>What changed<input name="note" required maxLength={500} /></label>
-            <label>File (PDF or TXT, 4 MiB)<input name="file" type="file" accept=".pdf,.txt" required /></label>
+            <label>File (PDF or TXT, 4 MB)<input name="file" type="file" accept=".pdf,.txt" required /></label>
           </ActionForm>
           <ActionForm action={courseAction} context={actor} operation="resource-withdraw" label="Withdraw material" secondary>
             <input type="hidden" name="resource" value={item.id} />
@@ -128,7 +128,7 @@ export default async function CourseWorkspace({params, searchParams}: {
           <input type="hidden" name="offering" value={id} />
           <label>Title<input name="title" required maxLength={160} /></label>
           <label>Note (optional)<input name="note" maxLength={500} /></label>
-          <label>File (PDF or TXT, 4 MiB)<input name="file" type="file" accept=".pdf,.txt" required /></label>
+          <label>File (PDF or TXT, 4 MB)<input name="file" type="file" accept=".pdf,.txt" required /></label>
         </ActionForm>
       </details>}
     </section>

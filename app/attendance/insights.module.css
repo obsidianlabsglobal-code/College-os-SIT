@@ -22,7 +22,8 @@
 .flag[data-below] { background: var(--peach); color: var(--warning); }
 
 .weeks { margin: 0; }
-.weeks summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+/* list-item keeps the fold triangle visible and lets the label wrap as one line of text. */
+.weeks summary { min-height: 44px; display: list-item; padding-block: .6rem; cursor: pointer; }
 .weeks ul { display: grid; gap: .25rem; margin: .25rem 0 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
 
 /* Heatmap: a real table that scrolls inside its own region, never the page. */
