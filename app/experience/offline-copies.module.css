@@ -1,0 +1,17 @@
+/* A thin line at the very top while the next page loads. It appears only after a short wait, so fast pages never flash it. */
+.progress { position: fixed; z-index: 70; inset: 0 0 auto 0; height: 3px; pointer-events: none; overflow: hidden; opacity: 0;
+  animation: show 0s linear .2s forwards; }
+.progress::before { content: ""; position: absolute; inset: 0; width: 40%; background: var(--accent); border-radius: 0 2px 2px 0; }
+@keyframes show { to { opacity: 1; } }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@media (prefers-reduced-motion: no-preference) {
+  .progress::before { animation: slide 1.2s ease-in-out infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .progress::before { width: 100%; opacity: .6; }
+}
+
+/* Over the top bar, where the install card and the phone dock never are; it never takes a tap, so nothing under it is blocked. */
+.note { position: fixed; z-index: 60; left: 50%; top: max(.5rem, env(safe-area-inset-top)); transform: translateX(-50%); pointer-events: none;
+  width: min(calc(100% - 2rem), 28rem); box-sizing: border-box; padding: .75rem 1rem; border-radius: 1rem; background: var(--slab);
+  color: var(--slab-text); box-shadow: var(--elevation-overlay); font-size: .875rem; line-height: 1.35; text-align: center; }

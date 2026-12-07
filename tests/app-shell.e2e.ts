@@ -15,7 +15,7 @@ async function signIn(page: Page, person: string) {
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
 }
 
-test("the app installs from a manifest, shows an offline page without caching records, and every home fits a phone", async ({ page, context, request }, testInfo) => {
+test("the app installs from a manifest, keeps only the signed-in person's last-seen pages offline, and every home fits a phone", async ({ page, context, request }, testInfo) => {
   const manifest = await (await request.get("/manifest.webmanifest")).json();
   expect(manifest).toMatchObject({ name: "NEXUS College OS", short_name: "NEXUS", display: "standalone", start_url: "/" });
   for (const icon of manifest.icons) expect((await request.get(icon.src)).status()).toBe(200);
@@ -39,12 +39,18 @@ test("the app installs from a manifest, shows an offline page without caching re
     }
     await page.screenshot({ path: testInfo.outputPath("driver-home-390.png"), fullPage: true });
 
-    // The worker controls the page after it activates; offline navigations get the static page, never a stored record.
+    // The worker controls the page after it activates. It keeps only the shell, hashed styles and fonts, and the last copy of
+    // pages this person opened (wiped at each sign-out); a page never opened here gets the static offline page.
     await page.evaluate(async () => { await navigator.serviceWorker.ready; });
     await page.reload();
     expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
-    const cached = await page.evaluate(async () => (await Promise.all((await caches.keys()).map(async key => (await (await caches.open(key)).keys()).map(r => new URL(r.url).pathname)))).flat());
-    expect(cached.sort()).toEqual(["/icons/ink/icon-192.png", "/offline.html"]);
+    const cached = () => page.evaluate(async () => Object.fromEntries(await Promise.all((await caches.keys())
+      .map(async key => [key, (await (await caches.open(key)).keys()).map(r => new URL(r.url).pathname)] as const))));
+    await expect.poll(async () => (await cached())["nexus-pages-v1"] ?? []).toContain("/");
+    const stores = await cached();
+    expect(stores["nexus-pages-v1"].every(path => path === "/"), "only the driver's own home, opened since the last sign-out").toBe(true);
+    expect(stores["nexus-shell-v4"].sort()).toEqual(["/icons/ink/icon-192.png", "/offline.html"]);
+    expect((stores["nexus-static-v1"] ?? []).every(path => path.startsWith("/_next/static/"))).toBe(true);
     await context.setOffline(true);
     await page.goto(`/timetable?institution=${f.institution}&role=driver`).catch(() => undefined);
     await expect(page.getByRole("heading", { name: "You are offline" })).toBeVisible();

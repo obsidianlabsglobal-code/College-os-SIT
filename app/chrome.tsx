@@ -150,13 +150,15 @@ export async function Chrome({ user, current, section = "/", title, children, sk
   children: ReactNode;
   skipConsent?: boolean;
 }) {
-  // A college that requires the privacy notice shows it before any workspace page.
-  if (current && !skipConsent && await consentNeeded(current)) redirect(`/consent?${workspaceQuery(current)}`);
-  const [options, cookieJar, chosen, branding, unread, routes, studentsWaiting, staffWaiting] = await Promise.all([workspaces(user.id), cookies(), current ? preferences(current) : null,
+  // A college that requires the privacy notice shows it before any workspace page. Asked alongside the menu's own reads
+  // (one round trip, not two); the redirect still happens before anything renders.
+  const [needsConsent, options, cookieJar, chosen, branding, unread, routes, studentsWaiting, staffWaiting] = await Promise.all([
+    current && !skipConsent ? consentNeeded(current) : false, workspaces(user.id), cookies(), current ? preferences(current) : null,
     current ? collegeBranding(current) : null, current ? unreadNotices(current) : 0, current ? transportRoutesPublished(current.institution) : false,
     // Waiting join requests badge the approvals link for each approver: a teacher's own sections, the HOD's department, the
     // office's college (the same rule as the approvals list; other roles count 0).
     current ? pendingStudentCount(current) : 0, current ? pendingStaffCount(current) : 0]);
+  if (current && needsConsent) redirect(`/consent?${workspaceQuery(current)}`);
   const selected = options.find(option => option.id === current?.institution && option.role === current.role);
   const query = current ? workspaceQuery(current) : "";
   const home = query ? `/?${query}` : "/";
@@ -220,7 +222,7 @@ export async function Chrome({ user, current, section = "/", title, children, sk
 
   const initials = user.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() ?? "").join("") || "·";
   const collegeName = selected ? (branding?.short_name || selected.name) : null;
-  const signOutForm = (place: "rail" | "top") => <form action={signOut} className={`sign-out-form sign-out-${place}`}>
+  const signOutForm = (place: "rail" | "top") => <form action={signOut} className={`sign-out-form sign-out-${place}`} data-sign-out>
     <button className="button secondary sign-out" aria-label="Sign out"><Icon name="logout" size={18} /><span>Sign out</span></button>
   </form>;
 

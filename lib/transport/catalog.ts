@@ -1,4 +1,5 @@
 import type { PoolClient } from "pg";
+import { cache } from "react";
 import { z } from "zod";
 import { accountInActiveDepartmentSql } from "../active-departments";
 import { audit, WorkflowError } from "../assignments";
@@ -146,6 +147,5 @@ export async function transportCatalog(s:Scope){
 
 /** Whether the college has at least one active, published bus route. Until it does, Transport stays out of the menu and the
  * "pick your bus stop" prompt is not shown (the page itself is still reachable by its address). */
-export async function transportRoutesPublished(institution: string) {
-  return (await db.query("SELECT 1 FROM transport_route WHERE institution_id=$1 AND active AND published_revision IS NOT NULL LIMIT 1", [institution])).rowCount === 1;
-}
+export const transportRoutesPublished = cache(async (institution: string) =>
+  (await db.query("SELECT 1 FROM transport_route WHERE institution_id=$1 AND active AND published_revision IS NOT NULL LIMIT 1", [institution])).rowCount === 1);

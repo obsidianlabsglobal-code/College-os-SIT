@@ -51,7 +51,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     <section className="panel stack" aria-labelledby="devices-title">
       <h2 id="devices-title">Shared or lost phone</h2>
       <p className="meta">Sessions end by themselves after 3 days. If you signed in on a shared or lost phone, end every session now; you will sign in again with an email code.</p>
-      <form action={signOutEverywhere}><button className="button secondary">End sessions on all devices</button></form>
+      <form action={signOutEverywhere} data-sign-out><button className="button secondary">End sessions on all devices</button></form>
     </section>
     {pushPublicKey() && <section className="panel stack" aria-labelledby="phone-alerts">
       <h2 id="phone-alerts">Phone alerts</h2>

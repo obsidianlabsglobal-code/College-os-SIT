@@ -31,11 +31,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
   const current = first ? await scope(params.institution ?? first.id, params.role ?? first.role) : null;
   const workspace = options.find(option => option.id === current?.institution && option.role === current?.role);
   // ID-017: the walkthrough opens on first sign-in per role until finished, skipped or turned off; Help can replay it (?tour=1).
-  const tour = current && (params.tour === "1" || await walkthroughDue(current))
+  const tourDue = current && params.tour !== "1" ? walkthroughDue(current) : Promise.resolve(Boolean(current));
+  const tourFor = (due: boolean) => current && due
     ? <Walkthrough steps={tours[current.role]} institution={current.institution} role={current.role} /> : null;
   if (current?.role === "student") {
     // The bus stop prompt only makes sense once the college has published a real route (the bus pilot is not live yet).
-    const [newlyJoined, routes] = await Promise.all([recentlyApproved(current), transportRoutesPublished(current.institution)]);
+    const [newlyJoined, routes, due] = await Promise.all([recentlyApproved(current), transportRoutesPublished(current.institution), tourDue]);
+    const tour = tourFor(due);
     return <Chrome user={user} current={current}>
       {tour}
       {newlyJoined && routes && <section className="panel stack" aria-labelledby="next-step">
@@ -69,6 +71,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
       </section>
     </Chrome>;
   }
+  const tour = tourFor(await tourDue);
   const leader = current?.role === "hod" || current?.role === "admin" || current?.role === "principal";
   const zone = workspace?.timezone ?? "Asia/Kolkata";
   const hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: zone }).format(new Date()));

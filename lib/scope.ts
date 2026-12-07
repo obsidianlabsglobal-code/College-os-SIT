@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { redirect, notFound } from "next/navigation";
+import { cache } from "react";
 import { z } from "zod";
 import { auth } from "./auth";
 import { db } from "./db";
@@ -10,20 +11,21 @@ import { signInPath } from "./sign-in-path";
 export type Role = "student" | "faculty" | "hod" | "admin" | "principal" | "transport" | "driver";
 export type Scope = { institution: string; account: string; role: Role };
 
-export async function account() {
+// Pages, Chrome and scope() each ask for these; cache() runs them once per request (a no-op outside a page render).
+export const account = cache(async function account() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect(signInPath());
   return session.user;
-}
+});
 
-export async function workspaces(accountId: string) {
+export const workspaces = cache(async function workspaces(accountId: string) {
   const { rows } = await db.query<{ id: string; name: string; role: Role; timezone: string }>(
     `SELECT DISTINCT i.id,i.name,i.timezone,m.role FROM membership m
      JOIN institution i ON i.id=m.institution_id
      WHERE account_id=$1 AND ended_at IS NULL AND ${notSuspendedSql("m.institution_id", "m.account_id")} ORDER BY i.name,m.role`, [accountId],
   );
   return rows;
-}
+});
 
 export async function scope(institution: unknown, role: unknown): Promise<Scope> {
   const user = await account();

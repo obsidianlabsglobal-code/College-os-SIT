@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
@@ -18,13 +19,14 @@ export async function preferences(scope: Scope): Promise<Preferences> {
 }
 
 /** The member's preferences with where their format comes from: `own` is null while they follow the college's format. */
-export async function localeChoice(scope: Scope) {
+// cache(): Chrome and the page read it in the same render; one query pair per request.
+export const localeChoice = cache(async function localeChoice(scope: Scope) {
   const [row, college] = await Promise.all([
     db.query<Omit<Preferences, "locale"> & { locale: FormatLocale | null }>("SELECT large_text,reduced_motion,discoverable,muted_kinds,locale,muted_push_kinds FROM account_preference WHERE institution_id=$1 AND account_id=$2",
       [scope.institution, scope.account]).then(r => r.rows[0]),
     collegeLocale(scope.institution)]);
   return { preferences: { ...defaults, ...row, locale: row?.locale ?? college } as Preferences, own: row?.locale ?? null, college };
-}
+});
 
 const member = "EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL)";
 
