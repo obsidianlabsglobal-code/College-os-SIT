@@ -1,3 +1,4 @@
+// covers: DH-029, DH-030, DH-031
 import "../scripts/environment";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";

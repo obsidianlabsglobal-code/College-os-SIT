@@ -1,3 +1,4 @@
+// covers: DH-029, DH-030
 import "../scripts/environment";
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
@@ -37,7 +38,7 @@ for (const [width, height, ahead] of [[390, 844, 210], [1366, 768, 220]]) {
         await db.query("INSERT INTO section (institution_id,id,name) VALUES ($1,$2,$3)", [f.institution, s, `Leave class ${tag} ${o === other ? "B" : "A"}`]);
         await db.query("INSERT INTO offering (institution_id,id,course_id,section_id,term_id) VALUES ($1,$2,$3,$4,$5)", [f.institution, o, f.course, s, f.term]);
       }
-      await db.query(`INSERT INTO roster (institution_id,offering_id,account_id,role) SELECT $1,CASE WHEN u.email=$5 THEN $3 ELSE $2 END,u.id,
+      await db.query(`INSERT INTO roster (institution_id,offering_id,account_id,role) SELECT $1,CASE WHEN u.email=$5 THEN $3::uuid ELSE $2::uuid END,u.id,
           CASE WHEN u.email=$6 THEN 'student' ELSE 'faculty' END FROM "user" u WHERE u.email IN ($4,$5,$6)`,
       [f.institution, offering, other, demoEmail("faculty"), demoEmail("replacement"), demoEmail("student")]);
       await db.query(`INSERT INTO class_session (institution_id,series_id,offering_id,section_id,faculty_id,room_id,slot,state,published_at,created_by)
@@ -50,7 +51,7 @@ for (const [width, height, ahead] of [[390, 844, 210], [1366, 768, 220]]) {
       await expect(page.getByRole("heading", { name: "Leave", level: 1 })).toBeVisible();
       const ask = page.getByRole("region", { name: "Ask for leave" });
       await ask.getByLabel("Kind of leave").selectOption({ index: 1 });
-      await ask.getByLabel("First day").fill(day);
+      await ask.getByLabel("First day", { exact: true }).fill(day);
       await ask.getByLabel("Reason").fill(`Family function ${tag}`);
       await ask.getByRole("button", { name: "Send request" }).click();
       await expect(page.getByRole("status").filter({ hasText: "Leave request sent" })).toBeVisible();
@@ -67,7 +68,7 @@ for (const [width, height, ahead] of [[390, 844, 210], [1366, 768, 220]]) {
       await waiting.getByRole("button", { name: "Approve", exact: true }).click();
       await expect(page.getByRole("status").filter({ hasText: "Leave approved." })).toBeVisible();
       await page.goto(at("hod", `/leave?week=${day}`));
-      await expect(page.getByRole("region", { name: /Who is away/ }).getByText("Riya Rao").first()).toBeVisible();
+      await expect(page.getByRole("region", { name: /Who is away/ })).toContainText("Riya Rao · Casual leave");
       await noOverflow(page, width);
       await page.screenshot({ path: `${evidence}/hod-week-${width}.png`, fullPage: true });
       await page.getByRole("region", { name: "Arrange cover" }).getByRole("listitem").filter({ hasText: `Family function ${tag}` })

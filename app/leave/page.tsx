@@ -110,11 +110,11 @@ async function Department({ current, f, week, timezone }: { current: Scope; f: F
         <Link href={`/leave?${query}&week=${addDays(monday, 7)}#week-title`}>Next week</Link>
       </nav>
       {people.length ? <>
-        <ul className={`${styles.dayList} only-phone`}>{dates.map(d => {
+        <div className="only-phone"><ul className={styles.dayList}>{dates.map(d => {
           const away = data.week.filter(l => on(l, d));
           return <li key={d}><h3>{f.day(d)}</h3>{away.length ? away.map(l => <span key={l.id}>{l.teacher} · {l.kind}{l.half_day ? " (half day)" : ""}
             {l.state !== "approved" ? ` · ${stateLabel[l.state].toLowerCase()}` : ""}</span>) : <span className="meta">Everyone in</span>}</li>;
-        })}</ul>
+        })}</ul></div>
         <div className="table-scroll only-laptop"><table className={styles.week} aria-label={`Department leave, week of ${f.day(monday)}`}>
           <thead><tr><th scope="col">Teacher</th>{dates.map(d => <th scope="col" key={d}>{f.day(d)}</th>)}</tr></thead>
           <tbody>{people.map(([teacherId, name]) => <tr key={teacherId}><th scope="row">{name}</th>{dates.map(d => {
