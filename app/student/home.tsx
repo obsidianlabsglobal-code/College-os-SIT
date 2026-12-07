@@ -59,7 +59,8 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
     {upcoming ? <>
       <a className={styles.nowLink} href={classHref(upcoming.id,upcoming.start)}>{upcoming.course}<Icon name="arrow" /></a>
       <p className={styles.nowMeta}><time dateTime={upcoming.start.toISOString()}>{fmt.dayMonth(upcoming.start)}</time> <b className="nx-chip"><Icon name="pin" size={14} />{upcoming.room}</b></p>
-    </> : <><strong className={styles.nowLink}>No upcoming classes</strong><p className={styles.nowMeta}>Check your timetable for published sessions.</p></>}
+    </> : courses.length ? <><strong className={styles.nowLink}>No upcoming classes</strong><p className={styles.nowMeta}>Check your timetable for published sessions.</p></>
+      : <><strong className={styles.nowLink}>Timetable coming soon</strong><p className={styles.nowMeta}>Your class teacher will publish your timetable. Your classes and rooms then appear here.</p></>}
   </section>;
   return <StudentHomeFocus timetableHref={`/timetable?${query}`} now={nowCard} heading={<>
       <p className="app-kicker">Your campus at a glance</p>
@@ -67,6 +68,20 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
       <p className={styles.date}>{fmt.weekday(new Date())} · Student workspace</p>
     </>}>
 
+    {!courses.length && !assignments.length && !recorded && <section className={styles.panel} aria-labelledby="student-welcome">
+      <div className={styles.sectionHead}><h2 id="student-welcome"><Icon name="spark" />Welcome to NEXUS{firstName ? `, ${firstName}` : ""}</h2>
+        <p>You are signed in as a student. Here is what happens next.</p></div>
+      <ol className="first-steps-list">
+        <li><span className="first-steps-n" aria-hidden="true">1</span><div><strong>Your class teacher will publish your timetable</strong>
+          <p className="meta">Your subjects, classes and rooms then appear here and in Timetable.</p></div></li>
+        <li><span className="first-steps-n" aria-hidden="true">2</span><div><strong>Read notices</strong>
+          <p className="meta">Teachers, your department and the principal post them. A badge on Notices shows what is new.</p></div>
+          <Link className="button secondary" href={`/notices?${query}`}>Notices</Link></li>
+        <li><span className="first-steps-n" aria-hidden="true">3</span><div><strong>Turn on phone alerts</strong>
+          <p className="meta">So a new notice reaches you even when NEXUS is closed.</p></div>
+          <Link className="button secondary" href={`/settings?${query}#phone-alerts`}>Phone alerts</Link></li>
+      </ol>
+    </section>}
     {roomChanges.length>0&&<section className={`${styles.panel} ${styles.roomBrief}`} aria-labelledby="student-room-updates">
       <h2 id="student-room-updates"><Icon name="notice" />Confirmed room changes</h2>
       <ul className={styles.list}>{roomChanges.map(change=><li key={change.id}><div>
@@ -80,17 +95,20 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
         {coursework ? <>
           <a className={styles.priorityLink} href={`/assignments/${coursework.id}?${query}`}>{coursework.title}<Icon name="chevron" /></a>
           <p>{coursework.course}{open[0] && <> · Due <time dateTime={open[0].deadline.toISOString()}>{fmt.dayMonth(open[0].deadline)}</time></>}</p>
-        </> : <><strong>You’re caught up</strong><p>No assignments awaiting submission.</p><a className={styles.secondary} href="#student-courses">See my courses</a></>}
+        </> : assignments.length ? <><strong>You’re caught up</strong><p>No assignments awaiting submission.</p><a className={styles.secondary} href="#student-courses">See my courses</a></>
+          : <><strong>No assignments yet</strong><p>When a teacher posts one, it appears here with its due date.</p></>}
       </section>
     <div className={`stat-tiles ${styles.attendanceTiles}`} role="group" aria-label="Attendance this semester">
       <Link className="stat-tile" href={`/timetable?${query}#attendance`}><Icon name="calendar" /><strong>{recorded ? `${attendancePercentage(present,recorded)}%` : "None yet"}</strong><span>Attendance this semester</span></Link>
-      <Link className="stat-tile" data-tone={below ? "warning" : "success"} href={`/timetable?${query}#attendance`}><Icon name={below ? "notice" : "check"} /><strong>{below}</strong><span>{below === 1 ? "Subject" : "Subjects"} below the planning target</span></Link>
+      {/* No false green: until a class is marked there is nothing to be on track with. */}
+      {recorded ? <Link className="stat-tile" data-tone={below ? "warning" : "success"} href={`/timetable?${query}#attendance`}><Icon name={below ? "notice" : "check"} /><strong>{below}</strong><span>{below === 1 ? "Subject" : "Subjects"} below the planning target</span></Link>
+        : <Link className="stat-tile" href={`/timetable?${query}#attendance`}><Icon name="clock" /><strong>Not started</strong><span>Attendance begins when your teachers mark a class</span></Link>}
     </div>
     <div className={styles.timeline} data-focus-secondary><ClassTimeline current={current} timezone={timezone} /></div>
       <nav className={`stat-tiles ${styles.summary}`} aria-label="Academic summary" data-focus-secondary>
         <h2 className={styles.tilesTitle}>At a glance</h2>
         <a className="stat-tile" href="#student-assignments"><Icon name="book" /><strong>{open.length}</strong><span>Open assignments</span></a>
-        <a className="stat-tile" data-tone="success" href={latestFeedback ? `/assignments/${latestFeedback.id}?${query}` : "#student-assignments"}><Icon name="check" /><strong>{published.length}</strong><span>Published results</span></a>
+        <a className="stat-tile" data-tone={published.length ? "success" : undefined} href={latestFeedback ? `/assignments/${latestFeedback.id}?${query}` : "#student-assignments"}><Icon name="check" /><strong>{published.length}</strong><span>Published results</span></a>
         <Link className="stat-tile" href={`/opportunities?${query}`}><Icon name="spark" /><strong>{opportunityCount}</strong><span>Open opportunities</span></Link>
       </nav>
     </div>
@@ -160,7 +178,6 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
         </section>
 
         <nav aria-label="Campus services" className={styles.quick}>
-          <Link href={`/clubverse?${query}`}><Icon name="people" />Discover communities <span aria-hidden="true">→</span></Link>
           <Link href={`/requests?${query}`}><Icon name="service" />Request an enrollment letter <span aria-hidden="true">→</span></Link>
         </nav>
       </div>

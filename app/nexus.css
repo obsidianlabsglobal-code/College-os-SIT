@@ -515,3 +515,35 @@ hr { border: 0; border-top: 1px solid var(--border); }
 .join-qr-grid li { display: grid; justify-items: center; gap: 6px; padding: 12px; border: 1px solid var(--line, #d9d9d4); border-radius: 12px; background: #fff; color: #0c0c0e; text-align: center; }
 .join-qr-grid img { width: 132px; height: 132px; display: block; }
 .join-qr-grid code { font-size: 12px; word-break: break-all; }
+
+/* Live pilot navigation: unread badge on Notices, and the laptop rail's way into "More pages". */
+.nx-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 1.25rem; height: 1.25rem; margin-inline-start: auto; padding: 0 .375rem;
+  border-radius: 999px; background: var(--volt); color: var(--volt-ink); font: 700 .6875rem/1 var(--font-body); }
+.workspace-sheet nav a[aria-current] .nx-badge { background: var(--volt-ink); color: var(--volt); }
+.nx-sheet-later .meta { margin: 0 .25rem .5rem; }
+@media (min-width: 55rem) {
+  .nx-rail #workspace-navigation .nx-all-pages { display: flex; align-items: center; gap: .75rem; min-height: 44px; margin-top: .75rem; padding: 0 .75rem; border: 0;
+    border-radius: 12px; background: none; color: #C9C9CE; font: 500 .875rem/1.2 var(--font-body); text-align: start; cursor: pointer; }
+  .nx-rail #workspace-navigation .nx-all-pages:hover { background: #FFFFFF12; color: #FFFFFF; }
+  .nx-rail .nx-all-pages .nx-more-dots { display: flex; gap: 3px; align-items: center; justify-content: center; width: 19px; }
+  .nx-rail .nx-all-pages .nx-more-dots i { width: 4.5px; height: 5px; background: currentColor; clip-path: var(--nx-hex-shape); }
+  .nx-rail #workspace-navigation a[aria-current] .nx-badge { background: var(--volt-ink); color: var(--volt); }
+}
+@media (max-width: 54.99rem) {
+  .nx-rail #workspace-navigation .nx-all-pages { display: none; }
+  .nx-rail #workspace-navigation a .nx-badge { position: absolute; top: 2px; left: calc(50% + 4px); margin: 0; min-width: 1.125rem; height: 1.125rem; font-size: .625rem;
+    box-shadow: 0 0 0 2px var(--slab); }
+}
+
+/* Today for a brand-new member: numbered first steps (cards on phones, one row per step on laptops). */
+.first-steps-list { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
+.first-steps-list li { display: grid; grid-template-columns: 2rem 1fr; gap: .25rem .75rem; align-items: start; padding: .875rem; border: 1px solid var(--border);
+  border-radius: 16px; background: var(--surface); }
+.first-steps-list li > .button { grid-column: 2; justify-self: start; min-height: 44px; }
+.first-steps-list p { margin: .125rem 0 0; }
+.first-steps-n { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--volt);
+  color: var(--volt-ink); font: 700 .875rem/1 var(--font-body); }
+@media (min-width: 55rem) {
+  .first-steps-list li { grid-template-columns: 2rem 1fr auto; align-items: center; }
+  .first-steps-list li > .button { grid-column: 3; }
+}

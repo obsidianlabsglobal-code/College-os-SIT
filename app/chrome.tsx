@@ -18,6 +18,8 @@ import { feesPreviewAvailable } from "../lib/fees-preview";
 import { preferences } from "../lib/preferences";
 import { collegeBranding } from "../lib/institution-profile";
 import { consentNeeded } from "../lib/consent";
+import { unreadNotices } from "../lib/connected";
+import { transportRoutesPublished } from "../lib/transport/catalog";
 import { redirect } from "next/navigation";
 
 export const roleLabels = {
@@ -120,7 +122,19 @@ const groupOf: Record<Destination, Group> = {
 // The transport module (codex/transport) owns app/transport; show its link once that page exists, so no build links to a 404.
 // The transport module is built (app/transport). A file check at runtime is unreliable on Vercel, where source files are not shipped.
 export const transportBuilt = true;
-const dock: Destination[] = ["/", "/timetable", "/aura", "/clubverse", "/notices", "/requests", "/opportunities"];
+
+// Live pilot (7 Dec): each role's dock (at most four places plus More) and menu hold only pages that work on a real
+// department's records from day one. Every other page the role may open stays reachable under "More pages" in the More sheet
+// and in Find a page (Ctrl K), and by its address; nothing is removed.
+const plans: Record<Scope["role"], { dock: Destination[]; menu: Destination[] }> = {
+  student: { dock: ["/", "/timetable", "/notices", "/learning"], menu: ["/history", "/requests", "/cases", "/transport", "/profile", "/search", "/settings", "/help"] },
+  faculty: { dock: ["/", "/timetable", "/notices", "/grading"], menu: ["/work", "/approvals/students", "/cases", "/meetings", "/search", "/settings", "/help"] },
+  hod: { dock: ["/", "/timetable", "/notices", "/approvals/students"], menu: ["/work", "/cases", "/meetings", "/search", "/settings", "/help"] },
+  principal: { dock: ["/", "/notices", "/work"], menu: ["/cases", "/meetings", "/automation", "/search", "/settings", "/help"] },
+  admin: { dock: ["/", "/approvals/students", "/admin", "/notices"], menu: ["/approvals/staff", "/requests", "/work", "/timetable", "/cases", "/automation", "/audit", "/search", "/settings", "/help"] },
+  transport: { dock: ["/", "/transport", "/cases", "/notices"], menu: ["/aura/agents", "/support", "/settings", "/help"] },
+  driver: { dock: ["/", "/transport", "/cases", "/notices"], menu: ["/support", "/settings", "/help"] },
+};
 
 export async function Chrome({ user, current, section = "/", children, skipConsent = false }: {
   user: { id: string; name: string; email?: string };
@@ -131,7 +145,8 @@ export async function Chrome({ user, current, section = "/", children, skipConse
 }) {
   // A college that requires the privacy notice shows it before any workspace page.
   if (current && !skipConsent && await consentNeeded(current)) redirect(`/consent?${workspaceQuery(current)}`);
-  const [options, cookieJar, chosen, branding] = await Promise.all([workspaces(user.id), cookies(), current ? preferences(current) : null, current ? collegeBranding(current) : null]);
+  const [options, cookieJar, chosen, branding, unread, routes] = await Promise.all([workspaces(user.id), cookies(), current ? preferences(current) : null,
+    current ? collegeBranding(current) : null, current ? unreadNotices(current) : 0, current ? transportRoutesPublished(current.institution) : false]);
   const selected = options.find(option => option.id === current?.institution && option.role === current.role);
   const query = current ? workspaceQuery(current) : "";
   const home = query ? `/?${query}` : "/";
@@ -160,9 +175,6 @@ export async function Chrome({ user, current, section = "/", children, skipConse
   if (current) destinations.push("/policies");
   if (current?.role === "student" || current?.role === "faculty") destinations.push("/aura");
   if (current && ["student", "faculty", "admin", "principal"].includes(current.role)) destinations.push("/aura/agents");
-  // Design Bible student dock: Today, Timetable (learn), AURA, Campus first; the rest sit under More.
-  const rank = (d: Destination) => dock.includes(d) ? dock.indexOf(d) : dock.length;  // unlisted pages follow, in insertion order
-  if (current?.role === "student") destinations.sort((a, b) => rank(a) - rank(b));
 
   if (current && current.role !== "student") destinations.splice(1, 0, "/work");
   if (current?.role === "student") destinations.push("/groups", "/profile");
@@ -189,6 +201,10 @@ export async function Chrome({ user, current, section = "/", children, skipConse
   if (current?.role === "transport" || current?.role === "driver") destinations.splice(0, destinations.length,
     ...(["/", ...(transportBuilt ? ["/transport" as const] : []), "/cases", "/notices", ...(current.role === "transport" ? ["/aura/agents" as const] : []), "/support", "/settings"] as Destination[]));
   if (current) destinations.push("/help");  // ID-017: every role's own guide, last in the menu
+  // No published bus route yet (the bus pilot is not live): Transport leaves the menu for everyone but the transport team.
+  const shown = current && !routes && current.role !== "transport" && current.role !== "driver" ? destinations.filter(d => d !== "/transport") : destinations;
+  const plan = current ? plans[current.role] : null;
+  const ordered = plan ? [...plan.dock.filter(d => shown.includes(d)), ...shown.filter(d => !plan.dock.includes(d))] : shown;
 
   const initials = user.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() ?? "").join("") || "·";
   const collegeName = selected ? (branding?.short_name || selected.name) : null;
@@ -199,12 +215,14 @@ export async function Chrome({ user, current, section = "/", children, skipConse
   return <div className={current ? "app-shell" : "app-shell app-shell-single"} data-text={chosen?.large_text ? "large" : undefined} data-motion={chosen?.reduced_motion ? "reduce" : undefined}>
     <aside className="nx-rail" aria-label="NEXUS">
       <Link href={home} className="brand"><Brand /></Link>
-      {current && <WorkspaceNavigation role={roleLabels[current.role]} items={destinations.map(destination => ({
+      {current && <WorkspaceNavigation role={roleLabels[current.role]} items={ordered.map(destination => ({
         href: `${destination}?${query}`,
         label: labels[destination],
         icon: icons[destination],
         group: groupOf[destination],
         active: destination === section,
+        tier: plan?.dock.includes(destination) ? "dock" as const : !plan || plan.menu.includes(destination) ? "menu" as const : "more" as const,
+        badge: destination === "/notices" ? unread : undefined,
       }))} />}
       <div className="nx-account">
         <PhoneMoreSlot>
