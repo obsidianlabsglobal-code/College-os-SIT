@@ -39,8 +39,8 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
     : item.kind === "class" ? `/timetable?${query}&day=${day.format(item.at)}&view=day&session=${item.id}#class-details` : null;
   const groups = [...Map.groupBy(items, item => day.format(item.at))];
   return <Chrome user={user} current={current} section="/calendar">
-    <PageHeader title="Academic calendar" parent={{ href: `/?${query}`, label: "Workspace" }}
-      context={`Deadlines and classes from your current courses, and campus events you registered for · ${timezone}`} />
+    <PageHeader title="Academic calendar" parent={{ href: `/?${query}`, label: "Today" }}
+      context={`Deadlines and classes from your current courses, and campus events you registered for`} />
     {manages && current.role !== "admin" && <section className="panel stack" aria-labelledby="manage-dates">
       <h2 id="manage-dates">Institution dates (delegated)</h2>
       <p className="meta">You hold the institution-calendar duty. Dates you publish appear in every student’s and teacher’s calendar.</p>

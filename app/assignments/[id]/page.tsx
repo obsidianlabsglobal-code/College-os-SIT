@@ -56,7 +56,7 @@ export default async function Detail({ params, searchParams }: { params: Promise
     <div className="grid">
       <section className="panel stack" style={recordTransition(current,"assignment",id)} aria-label="Assignment details">
         <div><span className="tag">{assignment.published_at ? "Published" : "Draft"}</span></div>
-        <dl><dt>Deadline</dt><dd>{deadline} ({assignment.timezone})</dd><dt>Maximum marks</dt><dd>{assignment.max_marks}</dd></dl>
+        <dl><dt>Deadline</dt><dd>{deadline}</dd><dt>Maximum marks</dt><dd>{assignment.max_marks}</dd></dl>
         <div><h2>Instructions</h2><p className="prose-text">{assignment.description}</p></div>
         {conceptCoverage.length > 0 && <section className="stack" aria-labelledby="concept-coverage-title"><h2 id="concept-coverage-title">Concept coverage</h2>
           <p className="meta">Marks for each approved concept of this course, recorded when the draft was built from the question bank.</p>
@@ -101,7 +101,7 @@ export default async function Detail({ params, searchParams }: { params: Promise
             {assignmentField}<input type="hidden" name="request" value={randomUUID()} />
             <p className="meta">Enter a response, attach a file, or do both. Submitted work is final.</p>
             <label>Response<textarea name="body" maxLength={20000} /></label>
-            <label>File (PDF or TXT, 4 MiB)<input name="file" type="file" accept=".pdf,.txt" /></label>
+            <label>File (PDF or TXT, 4 MB)<input name="file" type="file" accept=".pdf,.txt" /></label>
           </ActionForm> : <p>The submission deadline has passed.</p>)}
         {!compact && received.map(submission => {
           const revision = submission.draft?.revision ?? submission.published?.revision ?? 0;
