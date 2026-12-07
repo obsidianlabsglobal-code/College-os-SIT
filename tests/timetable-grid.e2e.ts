@@ -58,7 +58,9 @@ test("the HOD sets period times, fills three slots and publishes the week; the s
       await plan.getByLabel("Type").nth(i).selectOption("class");
     }
     await plan.getByRole("button", { name: "Save period times" }).click();
-    // The first save folds the panel away; its summary now says the times are saved.
+    // The panel stays open after the first save so the confirmation shows; its summary now says the times are saved.
+    await expect(plan.getByRole("status")).toHaveText("Period times saved.");
+    await expect(plan).toHaveAttribute("open", "");
     await expect(plan.locator("summary")).toContainText("Saved for the whole college");
     await page.reload();
 
@@ -81,6 +83,12 @@ test("the HOD sets period times, fills three slots and publishes the week; the s
     // Laptop: a real grid table; fill P2 today, and P3 on another day; a clash is explained in plain words.
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.goto(grid);
+    // On a laptop the period times are one table: the column headers name the fields once, and each field keeps its label.
+    await plan.locator("summary").click();
+    const times = plan.getByRole("table", { name: "Period times" });
+    await expect(times.getByRole("columnheader")).toHaveText(["Name", "Starts", "Ends", "Type", "Remove"]);
+    await expect(times.getByLabel("Starts")).toHaveCount(3);
+    await plan.locator("summary").click();
     const table = page.getByRole("table", { name: `${name} weekly timetable` });
     await expect(table).toBeVisible();
     await fill(table, today, "P2");
