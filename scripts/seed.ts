@@ -56,6 +56,10 @@ async function main() {
       for (const place of [f.institution, f.otherInstitution]) await client.query(`INSERT INTO guide_walkthrough (institution_id,account_id,role,outcome)
         VALUES ($1,$2,$3,'turned_off') ON CONFLICT DO NOTHING`, [place, ids.get(alias), role]);
     }
+    // SA-016: example SEE eligibility values for the fictional scheme only (CIE 40% of 50, attendance 85%, condonation band
+    // 75–85%). Stored unconfirmed: they are not the university's rule until the college records a source.
+    await client.query(`INSERT INTO see_eligibility_rule (institution_id,scheme_id,revision,cie_max_marks,cie_min_percent,attendance_min_percent,condonation_floor_percent,set_by)
+      SELECT $1,$2,1,50,40,85,75,$3 WHERE NOT EXISTS (SELECT 1 FROM see_eligibility_rule WHERE institution_id=$1 AND scheme_id=$2)`, [f.institution, f.scheme, ids.get("admin")]);
     // Labelled synthetic rehearsal evidence for the five instrumented workflows (blueprint p. 17 example volumes).
     // These are engineering estimates, never pilot measurements; real baselines need authorized, consented timing.
     if (!(await client.query("SELECT 1 FROM automation_effort_sample WHERE institution_id=$1 AND quality='synthetic'", [f.institution])).rowCount) {

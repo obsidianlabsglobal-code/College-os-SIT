@@ -9,6 +9,8 @@ export const scheduleHandlers: Record<string, Handler> = {
   // ID-009: the same hourly run ends scheduled access and lifts suspensions whose end date has come.
   "scheduled-ends": async pool => await runScheduledEnds(pool) + await runSuspensionLifts(pool),
   // Attendance insights (db/930): shortage alerts to students on each fall below the minimum, and a daily mentor digest.
+  // AD-013 (db/971): fee due reminders, status only, three days before and on the due date.
+  "fee-due-reminders": async pool => (await pool.query<{ sent: number }>("SELECT public.fee_due_reminder_scan() AS sent")).rows[0].sent,
   "attendance-shortage": async pool => (await pool.query<{ sent: number }>("SELECT public.attendance_shortage_scan() AS sent")).rows[0].sent,
 };
 

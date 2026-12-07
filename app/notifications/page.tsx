@@ -15,7 +15,7 @@ const kindLabel: Record<string, string> = { attendance_shortage: "Attendance bel
   correction: "Attendance corrections", case: "Cases and requests", attendance: "Attendance to record", request: "Service requests", followup: "Request follow-ups",
   escalation: "Escalations", sport: "Team selection decisions", partnership: "Agreement renewals", meeting: "Meetings moved by the organizer",
   bus: "Bus approaching your stop, delays, cancellations and replacement buses", transport: "Transport alerts (SOS, driver reports, overdue updates)",
-  notice: "College notices", cover: "Classes you cover for a colleague", safety: "Safety report with no owner (always sent to the office and principal)" };
+  fee: "Fee due reminders (status only, never a payment link)", notice: "College notices", cover: "Classes you cover for a colleague", safety: "Safety report with no owner (always sent to the office and principal)" };
 
 type Entry = { key: string; title: string; href: string; channel: string; at: Date; status: string; attention: boolean };
 

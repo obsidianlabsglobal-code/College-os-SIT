@@ -23,6 +23,7 @@ export default async function Marks({ searchParams }: { searchParams: Promise<Re
   return <Chrome user={user} current={current} section="/marks">
     <PageHeader title="Internal marks" parent={{ href: `/exams?${query}`, label: "Examinations" }} context={context} />
     <DoneNotice done={params.done} messages={{ published: "Published. Students on this course can now see their marks.", deleted: "Draft assessment deleted." }} />
+    <p><Link className="button secondary" href={`/eligibility?${query}`}>{current.role === "student" ? "Can I sit the semester-end exam?" : "Exam eligibility"}</Link></p>
     {current.role === "faculty" && <>
       <TeacherView current={current} query={query} offering={params.offering} assessment={params.assessment} />
       <MenteeView mentees={await menteeMarks(current)} />

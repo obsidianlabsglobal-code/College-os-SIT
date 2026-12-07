@@ -21,7 +21,7 @@ const problemLabel: Record<string, string> = {
 const channelName = { push: "Phone", email: "Email", sms: "Text" } as const;
 const roleLabel: Record<string, string> = { student: "Students", faculty: "Teachers", hod: "Department heads", admin: "Office", principal: "Principal",
   transport: "Transport office", driver: "Drivers" };
-const kindLabel = { bus: "Bus alert", transport: "Transport alert", safety: "Safety page" } as const;
+const kindLabel = { bus: "Bus alert", transport: "Transport alert", safety: "Safety page", fee: "Fee reminder" } as const;
 const outcome = (r: { phone_state: string; retrying: boolean }) => r.phone_state === "sent" ? "Sent" : r.phone_state === "no_phone" ? "No phone set up"
   : r.phone_state === "failed" ? (r.retrying ? "Failed, will try again" : "Failed") : "Not sent";
 

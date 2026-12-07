@@ -7,9 +7,9 @@ import type { Scope } from "./scope";
 import { collegeLocale } from "./institution-profile";
 
 // SL-010 / SL-011: a member's own display, locale, discovery and notification choices for one institution.
-export const notificationKinds = ["assignment", "reminder", "result", "class", "correction", "case", "attendance", "request", "followup", "escalation", "sport", "partnership", "meeting", "attendance_shortage", "attendance_digest"] as const;
+export const notificationKinds = ["assignment", "reminder", "result", "class", "correction", "case", "attendance", "request", "followup", "escalation", "sport", "partnership", "meeting", "attendance_shortage", "attendance_digest", "fee"] as const;
 /** Kinds NEXUS sends to phones (push_message.kind). */
-export const phoneKinds = ["bus", "transport"] as const;
+export const phoneKinds = ["bus", "transport", "fee"] as const;
 export type Preferences = { large_text: boolean; reduced_motion: boolean; discoverable: boolean; muted_kinds: string[]; locale: FormatLocale; muted_push_kinds: string[] };
 const defaults: Preferences = { large_text: false, reduced_motion: false, discoverable: true, muted_kinds: [], locale: defaultLocale, muted_push_kinds: [] };
 
@@ -52,11 +52,12 @@ export function savePreferences(scope: Scope, raw: unknown) {
   });
 }
 
-/** Kinds each role receives on a phone: riders get bus alerts (approaching, delays, cancellations, replacement buses);
+/** Kinds each role receives on a phone: riders get bus alerts (approaching, delays, cancellations, replacement buses) and
+ * students fee due reminders (status only);
  * transport staff and route teachers get transport alerts (SOS, driver reports, overdue updates). The office and the
  * principal get the safety page ('safety'), which is policy and cannot be muted, so it is not listed here. */
 export const rolePhoneKinds: Record<Scope["role"], readonly string[]> = {
-  student: ["bus"], faculty: ["transport"], transport: ["transport"], admin: [], principal: [], hod: [], driver: [],
+  student: ["bus", "fee"], faculty: ["transport"], transport: ["transport"], admin: [], principal: [], hod: [], driver: [],
 };
 
 const subscriptionInput = z.object({ in_app: z.array(z.enum(notificationKinds)).max(notificationKinds.length),

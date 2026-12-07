@@ -72,6 +72,11 @@ export async function attendanceExceptions(scope: Scope): Promise<AttendanceExce
   return rows;
 }
 
+/** SQL: absence mark m on conducted class s is excused (inside an approved exception, or a bus delay accepted as excused). */
+export const excusedMark = `(EXISTS (SELECT 1 FROM attendance_exception e WHERE e.institution_id=m.institution_id AND e.student_id=m.student_id AND e.state='approved'
+        AND (lower(s.slot) AT TIME ZONE 'Asia/Kolkata')::date BETWEEN e.starts_on AND e.ends_on)
+        OR ${busDelayExcusedAbsence("m")})`;
+
 /** Per offering: the caller's absences on conducted classes that fall inside an approved exception (India time), or that the
  * teacher or office accepted as excused by a bus delay (FC-030). */
 export async function excusedAbsences(scope: Scope) {
@@ -81,9 +86,7 @@ export async function excusedAbsences(scope: Scope) {
     FROM class_attendance_mark m JOIN class_session s ON (s.institution_id,s.id)=(m.institution_id,m.session_id)
     WHERE m.institution_id=$1 AND m.student_id=$2 AND m.status='absent' AND s.state='conducted'
       AND m.revision=(SELECT max(v.revision) FROM class_attendance_revision v WHERE (v.institution_id,v.session_id)=(s.institution_id,s.id))
-      AND (EXISTS (SELECT 1 FROM attendance_exception e WHERE e.institution_id=m.institution_id AND e.student_id=m.student_id AND e.state='approved'
-        AND (lower(s.slot) AT TIME ZONE 'Asia/Kolkata')::date BETWEEN e.starts_on AND e.ends_on)
-        OR ${busDelayExcusedAbsence("m")})
+      AND ${excusedMark}
     GROUP BY s.offering_id`, [scope.institution, scope.account]);
   return new Map(rows.map(r => [r.offering_id, r.excused]));
 }

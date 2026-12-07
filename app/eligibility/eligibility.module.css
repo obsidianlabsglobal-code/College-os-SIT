@@ -1,0 +1,33 @@
+/* SA-016 exam eligibility. Real tables on laptops; on phones each student becomes a card. */
+.sheet { width: 100%; border-collapse: collapse; }
+.sheet th, .sheet td { padding: .625rem .75rem; text-align: left; vertical-align: top; border-top: 1px solid var(--border); }
+.sheet thead th { border-top: 0; color: var(--muted); font-size: var(--text-meta); font-weight: 600; }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 54.99rem) {
+  .sheet thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .sheet, .sheet tbody, .sheet tr, .sheet td, .sheet th { display: block; }
+  .sheet tr { margin-block: .75rem; padding: .875rem 1rem; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); }
+  .sheet td, .sheet th { padding: .25rem 0; border: 0; }
+  .sheet td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); font-size: var(--text-meta); }
+}
+
+.picker { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.picker a { display: inline-flex; align-items: center; min-height: 44px; padding: .25rem .875rem; border: 1px solid var(--border-strong); border-radius: 999px;
+  color: var(--text); text-decoration: none; }
+.picker a[aria-current="page"] { background: var(--volt); border-color: var(--volt); color: var(--volt-ink); font-weight: 600; }
+
+.courses { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 55rem) { .courses { grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr)); } }
+.course { display: grid; gap: .625rem; align-content: start; padding: 1rem 1.125rem; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); min-width: 0;
+  overflow-wrap: anywhere; }
+.course h3 { margin: 0; }
+.course p { margin: 0; }
+.headline { font-size: 1.0625rem; font-weight: 600; }
+.figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin: 0; }
+.figures div { display: grid; gap: .125rem; }
+.figures dt { color: var(--muted); font-size: var(--text-meta); }
+.figures dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
+.next { padding: .625rem .75rem; border-radius: 12px; background: var(--sunken); }
+.summary { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin: 0; padding: 0; list-style: none; }
+.rules { display: grid; gap: 1rem; }
+@media (min-width: 55rem) { .rules { grid-template-columns: repeat(auto-fill, minmax(24rem, 1fr)); } }

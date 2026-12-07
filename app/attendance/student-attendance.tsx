@@ -1,5 +1,6 @@
 import { isBelow, standingAdvice, studentInsights } from "../../lib/attendance-insights";
-import type { Scope } from "../../lib/scope";
+import Link from "next/link";
+import { workspaceQuery, type Scope } from "../../lib/scope";
 import { ProgressRing } from "../experience/progress-ring";
 import { Flag, WeekTrend } from "./parts";
 import styles from "./insights.module.css";
@@ -32,5 +33,6 @@ export async function StudentAttendance({ current }: { current: Scope }) {
         {!s.college_minimum && <p>This subject has its own {s.target}% target.</p>}
       </div>
     </li>)}</ul>
+    <p><Link href={`/eligibility?${workspaceQuery(current)}`}>Can I sit the semester-end exams? See your exam eligibility</Link></p>
   </div>;
 }

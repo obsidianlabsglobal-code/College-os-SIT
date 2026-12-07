@@ -1,5 +1,6 @@
 import { principalInsights } from "../../lib/attendance-insights";
-import type { Scope } from "../../lib/scope";
+import Link from "next/link";
+import { workspaceQuery, type Scope } from "../../lib/scope";
 import { GroupTable } from "./hod-attendance";
 import { AttendanceMinimumForm } from "./minimum-form";
 import { percent, WeekTrend } from "./parts";
@@ -21,6 +22,7 @@ export async function PrincipalAttendance({ current }: { current: Scope }) {
         <WeekTrend weeks={data.trend} label="College weekly attendance" />
         <GroupTable rows={data.departments} heading="Attendance by department" first="Department" />
       </> : <p className="empty-state">No attendance has been recorded yet.</p>}
+      <p><Link className="button secondary" href={`/eligibility?${workspaceQuery(current)}`}>Attendance condonation requests</Link></p>
     </section>
     <AttendanceMinimumForm current={current} />
   </>;
