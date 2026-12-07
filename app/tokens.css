@@ -93,6 +93,13 @@
   --text-label: 1rem;
   --text-body: .9375rem;
   --text-kicker: .6875rem;
+  /* One type ramp for interface text (Linear/Stripe-style: few sizes, each with its own line height). Display sizes above stay for page titles. */
+  --text-xs: .75rem;     --leading-xs: 1.35;
+  --text-sm: .8125rem;   --leading-sm: 1.45;
+  --text-base: .9375rem; --leading-base: 1.55;
+  --text-md: 1rem;       --leading-md: 1.5;
+  --text-lg: 1.125rem;   --leading-lg: 1.35;
+  --text-xl: 1.375rem;   --leading-xl: 1.2;
 
   /* Space, size and shape */
   --space-1: .25rem;
@@ -110,13 +117,15 @@
   --control-shadow: none;
   --radius-tag: 999px;
   --radius-control: 14px;
-  --radius-panel: 22px;
+  --radius-panel: 18px;
+  --radius-card: var(--radius-panel);
   --radius-focus: 28px;
   --radius-sheet: 28px;
   --radius-pill: 999px;
   --header-height: 4rem;
   --rail-width: 17rem;
-  --elevation-panel: 0 1px 0 light-dark(#0C0C0E08, #00000000);
+  /* Cards: a hairline border plus a barely-there lift (Stripe-style), so surfaces separate from paper without looking heavy. */
+  --elevation-panel: 0 1px 2px light-dark(#0C0C0E0A, #00000000), 0 1px 1px light-dark(#0C0C0E05, #00000000);
   --elevation-raised: 0 1px 2px light-dark(#0C0C0E0D, #00000080), 0 12px 32px -12px light-dark(#0C0C0E29, #000000B3);
   --elevation-overlay: 0 2px 6px light-dark(#0C0C0E14, #00000080), 0 32px 80px -16px light-dark(#0C0C0E47, #000000E6);
   --glass-fill: light-dark(#F2F1ECD9, #0A0A0BD9);
@@ -141,6 +150,7 @@
   --motion-route: 600ms;
   --motion-pulse: 1600ms;
   --motion-skeleton: 1100ms;
+  --motion-arrive: 200ms;
   --motion-easing: cubic-bezier(.2,.8,.2,1);
   --motion-sheet-easing: cubic-bezier(.32,.72,0,1);
 
