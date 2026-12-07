@@ -186,7 +186,7 @@ async function roll(client:Pick<PoolClient,"query">,scope:Scope,session:string,o
 
 const unavailable = () => new WorkflowError("This class action is unavailable.");
 
-async function lockFaculty(client:PoolClient,institution:string,offering:string,faculty:string) {
+export async function lockFaculty(client:PoolClient,institution:string,offering:string,faculty:string) {
   if (!(await client.query(`SELECT 1 FROM roster r JOIN membership m USING (institution_id,account_id,role)
     WHERE r.institution_id=$1 AND r.offering_id=$2 AND r.account_id=$3 AND r.role='faculty'
       AND r.ended_at IS NULL AND m.ended_at IS NULL FOR SHARE OF r,m`,[institution,offering,faculty])).rowCount) throw unavailable();
@@ -228,10 +228,64 @@ SELECT CASE WHEN a<b AND starts::date=ends::date AND starts=a AT TIME ZONE timez
    WHERE alternate<>chosen AND (v.instant + chosen - alternate) AT TIME ZONE timezone = v.wall)
  THEN tstzrange(a,b,'[)') END::text AS slot FROM converted ORDER BY starts`;
 
-async function scheduleSlots(client:PoolClient,institution:string,start:string,end:string,weeks:number) {
+export async function scheduleSlots(client:PoolClient,institution:string,start:string,end:string,weeks:number) {
   const {rows} = await client.query<{slot:string|null}>(slots,[institution,start,end,weeks]);
   if (rows.some(row=>!row.slot)) throw new WorkflowError("Use a valid start and later end on the same institutional day. Repeated or skipped clock times are unavailable.");
   return rows.map(row=>row.slot!);
+}
+
+type DraftInput = {offering:string;faculty:string;room:string;start:string;end:string;weeks:number;batch?:string};
+/** Inserts one draft weekly series. The caller holds the actor's membership lock and the schedule lock (lockSchedule). */
+export async function insertDraftSeries(client:PoolClient,scope:Scope,input:DraftInput) {
+  const institution = scope.institution;
+  await lockFaculty(client,institution,input.offering,input.faculty);
+  const ranges = await scheduleSlots(client,institution,input.start,input.end,input.weeks);
+  if (input.batch && !(await client.query(`SELECT 1 FROM lab_batch b JOIN offering o ON (o.institution_id,o.section_id)=(b.institution_id,b.section_id)
+    WHERE b.institution_id=$1 AND b.id=$2 AND o.id=$3`,[institution,input.batch,input.offering])).rowCount) {
+    throw new WorkflowError("Choose a lab batch of this course’s section.");
+  }
+  const {rows} = await client.query<{id:string}>(`
+    WITH series AS (SELECT gen_random_uuid() AS id)
+    INSERT INTO class_session (institution_id,series_id,offering_id,section_id,faculty_id,room_id,slot,created_by,batch_id,batch_number)
+    SELECT o.institution_id,series.id,o.id,o.section_id,$3,room.id,slot,$5,lb.id,lb.number
+    FROM offering o JOIN campus_resource room ON room.institution_id=o.institution_id
+    LEFT JOIN lab_batch lb ON lb.institution_id=o.institution_id AND lb.section_id=o.section_id AND lb.id=$7
+    CROSS JOIN series CROSS JOIN unnest($6::tstzrange[]) AS slots(slot)
+    WHERE o.institution_id=$1 AND o.id=$2 AND room.id=$4 AND room.kind='room' AND ($7::uuid IS NULL OR lb.id IS NOT NULL)
+    RETURNING id`,[institution,input.offering,input.faculty,input.room,scope.account,ranges,input.batch ?? null]);
+  if (rows.length!==input.weeks) throw unavailable();
+  for (const row of rows) await audit(client,scope,row.id,"class.drafted",0);
+  return rows.map(row=>row.id);
+}
+
+/** Serializes schedule mutations in this institution, including series publication. */
+export async function lockSchedule(client:PoolClient,institution:string) {
+  await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",[`class-schedule:${institution}`]);
+}
+
+/** Publishes every draft occurrence of a series. The caller holds the actor's membership lock and the schedule lock. */
+export async function publishSeries(client:PoolClient,scope:Scope,session:Pick<Session,"series_id"|"offering_id"|"faculty_id"|"room_id">) {
+  const institution = scope.institution;
+  await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",[`booking:${institution}:${session.room_id}`]);
+  await lockFaculty(client,institution,session.offering_id,session.faculty_id);
+  // OP-001: confirmed use is a confirmed event booking or an approved room or lab booking.
+  const booking = await client.query(`SELECT 1 FROM class_session s WHERE s.institution_id=$1 AND s.series_id=$2 AND s.state='draft'
+    AND ${confirmedUse("s.room_id","s.slot")} LIMIT 1`,[institution,session.series_id]);
+  if (booking.rowCount) throw new WorkflowError("A confirmed booking overlaps the proposed class time.");
+  const {rows} = await client.query<{id:string}>(`UPDATE class_session SET state='published',published_at=now(),revision=revision+1
+    WHERE institution_id=$1 AND series_id=$2 AND state='draft' RETURNING id`,[institution,session.series_id]);
+  for (const row of rows) await audit(client,scope,row.id,"class.published",1);
+  return rows.length;
+}
+
+/** Turns an overlap refused by the class_session exclusion constraints into a plain message; rethrows anything else. */
+export function scheduleConflict(error:unknown):never {
+  const conflict = error as {code?:string;constraint?:string};
+  if (conflict.code==="23P01") {
+    const subject = {class_room_overlap:"room",class_faculty_overlap:"faculty member",class_section_overlap:"section or lab batch"}[conflict.constraint ?? ""];
+    throw new WorkflowError(subject ? `This ${subject} already has a class during part of the proposed time.` : "A published class conflicts with this time.");
+  }
+  throw error;
 }
 
 type LockedSession = Pick<Session,"id"|"series_id"|"offering_id"|"faculty_id"|"room_id"|"state"|"revision"> & {ended:boolean;future:boolean};
@@ -246,30 +300,8 @@ export async function changeClass(scope:Scope,raw:unknown) {
         WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL FOR SHARE`,
         [institution,scope.account,scope.role]);
       if (!actor.rowCount) throw unavailable();
-      // Serialize schedule mutations in this institution, including series publication.
-      if (input.operation!=="attendance") {
-        await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",[`class-schedule:${institution}`]);
-      }
-      if (input.operation==="draft") {
-        await lockFaculty(client,institution,input.offering,input.faculty);
-        const ranges = await scheduleSlots(client,institution,input.start,input.end,input.weeks);
-        if (input.batch && !(await client.query(`SELECT 1 FROM lab_batch b JOIN offering o ON (o.institution_id,o.section_id)=(b.institution_id,b.section_id)
-          WHERE b.institution_id=$1 AND b.id=$2 AND o.id=$3`,[institution,input.batch,input.offering])).rowCount) {
-          throw new WorkflowError("Choose a lab batch of this course’s section.");
-        }
-        const {rows} = await client.query<{id:string}>(`
-          WITH series AS (SELECT gen_random_uuid() AS id)
-          INSERT INTO class_session (institution_id,series_id,offering_id,section_id,faculty_id,room_id,slot,created_by,batch_id,batch_number)
-          SELECT o.institution_id,series.id,o.id,o.section_id,$3,room.id,slot,$5,lb.id,lb.number
-          FROM offering o JOIN campus_resource room ON room.institution_id=o.institution_id
-          LEFT JOIN lab_batch lb ON lb.institution_id=o.institution_id AND lb.section_id=o.section_id AND lb.id=$7
-          CROSS JOIN series CROSS JOIN unnest($6::tstzrange[]) AS slots(slot)
-          WHERE o.institution_id=$1 AND o.id=$2 AND room.id=$4 AND room.kind='room' AND ($7::uuid IS NULL OR lb.id IS NOT NULL)
-          RETURNING id`,[institution,input.offering,input.faculty,input.room,scope.account,ranges,input.batch ?? null]);
-        if (rows.length!==input.weeks) throw unavailable();
-        for (const row of rows) await audit(client,scope,row.id,"class.drafted",0);
-        return rows[0].id;
-      }
+      if (input.operation!=="attendance") await lockSchedule(client,institution);
+      if (input.operation==="draft") return (await insertDraftSeries(client,scope,input))[0];
 
       const {rows:[session]} = await client.query<LockedSession>(`
         SELECT id,series_id,offering_id,faculty_id,room_id,state,revision,upper(slot)<=now() AS ended,lower(slot)>now() AS future
@@ -301,19 +333,12 @@ export async function changeClass(scope:Scope,raw:unknown) {
         return session.id;
       }
 
-      if (input.operation==="publish" || input.operation==="move") {
+      if (input.operation==="move") {
         await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",[`booking:${institution}:${session.room_id}`]);
       }
       if (input.operation==="publish") {
         if (session.state!=="draft") throw unavailable();
-        await lockFaculty(client,institution,session.offering_id,session.faculty_id);
-        // OP-001: confirmed use is a confirmed event booking or an approved room or lab booking.
-        const booking = await client.query(`SELECT 1 FROM class_session s WHERE s.institution_id=$1 AND s.series_id=$2 AND s.state='draft'
-          AND ${confirmedUse("s.room_id","s.slot")} LIMIT 1`,[institution,session.series_id]);
-        if (booking.rowCount) throw new WorkflowError("A confirmed booking overlaps the proposed class time.");
-        const {rows} = await client.query<{id:string}>(`UPDATE class_session SET state='published',published_at=now(),revision=revision+1
-          WHERE institution_id=$1 AND series_id=$2 AND state='draft' RETURNING id`,[institution,session.series_id]);
-        for (const row of rows) await audit(client,scope,row.id,"class.published",1);
+        await publishSeries(client,scope,session);
         return session.id;
       }
 
@@ -364,11 +389,6 @@ export async function changeClass(scope:Scope,raw:unknown) {
       return session.id;
     });
   } catch (error) {
-    const conflict = error as {code?:string;constraint?:string};
-    if (conflict.code==="23P01") {
-      const subject = {class_room_overlap:"room",class_faculty_overlap:"faculty member",class_section_overlap:"section or lab batch"}[conflict.constraint ?? ""];
-      throw new WorkflowError(subject ? `This ${subject} already has a class during part of the proposed time.` : "A published class conflicts with this time.");
-    }
-    throw error;
+    scheduleConflict(error);
   }
 }

@@ -1,0 +1,68 @@
+.page { display: grid; gap: var(--space-4); padding-block: var(--space-5); min-width: 0; }
+.hero { display: grid; gap: var(--space-2); }
+.hero h1 { margin: 0; }
+.eyebrow { margin: 0; font-size: var(--text-meta); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.page a, .page button { min-height: 44px; }
+.page :is(a, button, summary, input, select):focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+.sections { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.page .sections a { display: inline-flex; align-items: center; gap: var(--space-2); padding: 0 1.1rem; border-radius: 999px; border: 1px solid var(--border);
+  background: var(--surface); text-decoration: none; font-weight: 650; color: var(--ink); }
+.page .sections a[aria-current] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.badge { font-size: .75rem; font-weight: 600; padding: .1rem .5rem; border-radius: 999px; background: var(--tint); color: var(--accent-text); }
+
+.board { display: grid; gap: var(--space-4); min-width: 0; }
+.boardHead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: var(--space-3); }
+.boardHead h2 { margin: 0; }
+.boardHead form { min-width: min(100%, 14rem); }
+
+.dayCard { display: grid; gap: var(--space-2); padding-block: var(--space-3); border-top: 1px solid var(--border); }
+.dayCard h3 { margin: 0; font-size: 1.05rem; }
+.periodList { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.periodList > li { display: grid; gap: var(--space-1); }
+.periodName { font-size: var(--text-meta); color: var(--muted); font-variant-numeric: tabular-nums; }
+.breakRow span { display: block; text-align: center; font-size: .75rem; color: var(--muted); padding: .25rem; border-block: 1px dashed var(--border); }
+.cellStack { display: grid; gap: var(--space-1); min-width: 0; }
+
+.slot { display: grid; gap: .1rem; text-align: start; width: 100%; padding: .55rem .7rem; border-radius: var(--radius-control); border: 1px solid var(--border);
+  border-inline-start: 4px solid var(--accent); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; text-decoration: none; overflow-wrap: anywhere; }
+.slot strong { font-size: .92rem; line-height: 1.25; }
+.slot span { font-size: .78rem; color: var(--muted); }
+.slot em { justify-self: start; font-style: normal; font-size: .72rem; font-weight: 650; padding: .05rem .45rem; border-radius: 999px; background: var(--tint); color: var(--accent-text); }
+.slot[data-state="draft"] { border-style: dashed; border-inline-start-style: dashed; background: var(--canvas); }
+.slot[data-state="cancelled"] strong { text-decoration: line-through; }
+.add { width: 100%; padding: .4rem; border-radius: var(--radius-control); border: 1px dashed var(--border); background: transparent; color: var(--accent-text);
+  font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; }
+.add:hover, .slot:hover { border-color: var(--accent); }
+
+.tableWrap { overflow-x: auto; }
+.grid { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+.grid th, .grid td { padding: .4rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+.grid thead th { text-align: start; font-size: .8rem; }
+.grid thead th span { display: block; }
+.grid thead th small, .grid tbody th small { display: block; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+.grid tbody th { width: 7.5rem; text-align: start; font-size: .9rem; }
+.grid thead th:first-child { width: 7.5rem; }
+.grid [data-break] { width: 2.75rem; background: var(--canvas); }
+.grid thead th[data-break] span, .grid thead th[data-break] small { writing-mode: vertical-rl; transform: rotate(180deg); font-size: .7rem; }
+.grid tr[data-today] th { color: var(--accent-text); }
+
+.offGrid { display: grid; gap: var(--space-2); }
+.offGrid h3 { margin: 0; }
+
+.dialog { width: min(34rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; padding: var(--space-5); }
+.dialog h2 { margin: 0; font-size: 1.2rem; }
+.days { border: 0; padding: 0; margin: 0; }
+.days legend { font-weight: 600; margin-bottom: var(--space-1); }
+.days > div { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.dayChoice { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; padding: 0 .8rem; border: 1px solid var(--border); border-radius: 999px; cursor: pointer; }
+.dayChoice:has(input:checked) { background: var(--tint); border-color: var(--accent); }
+.remove { display: grid; gap: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--border); }
+
+.periods summary { display: grid; gap: var(--space-1); cursor: pointer; }
+.periods summary h2 { margin: 0; display: inline; }
+.periodRows { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.periodRows li { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); align-items: end;
+  padding-bottom: var(--space-3); border-bottom: 1px solid var(--border); }
+.periodRows input, .periodRows select { width: 100%; min-width: 0; }
+@media (min-width: 55rem) { .periodRows li { grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)) auto; } }

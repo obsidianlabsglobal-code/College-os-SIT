@@ -89,6 +89,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
   return <Chrome user={user} current={current} section="/timetable"><div className={styles.page}>
     <header className={styles.hero}>
       <div><p className={styles.eyebrow}>Campus and academics</p><h1>Timetable</h1><p className="meta">Classes and attendance · {timezone}</p></div>
+      <Link className={styles.shortcut} href={`/timetable/grid?${query}`}>{current.role==="admin" || current.role==="hod" ? "Set up weekly timetables" : "My week"}</Link>
       {current.role==="student" && <a className={styles.shortcut} href="#attendance">My attendance</a>}
     </header>
     {upcoming && <section className={`panel nx-slab ${styles.next}`} aria-labelledby="next-class">
