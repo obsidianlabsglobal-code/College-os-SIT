@@ -128,6 +128,9 @@ test("the HOD adds two subjects to a class, a student approved earlier sees both
     await expect(page.locator("#class-details")).toContainText(first);
     await page.screenshot({ path: `${evidence}/teacher-roll-sheet-1366.png`, fullPage: true });
   } finally {
+    // The demo teachers and student keep only their fixture courses, so later tests see the same Today and course lists.
+    await db.query(`UPDATE roster SET ended_at=now() WHERE institution_id=$1 AND ended_at IS NULL
+      AND offering_id IN (SELECT id FROM offering WHERE institution_id=$1 AND section_id=$2)`, [f.institution, section]);
     await db.end();
   }
 });
