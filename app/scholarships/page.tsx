@@ -28,7 +28,7 @@ export default async function Scholarships({ searchParams }: { searchParams: Pro
   const applied = new Set(applications.filter(a => a.state !== "withdrawn").map(a => a.scheme_id));
   const waiting = applications.filter(a => a.state === (current.role === "admin" ? "submitted" : "routed"));
   const others = applications.filter(a => !waiting.includes(a));
-  const parent = { href: `/?${workspaceQuery(current)}`, label: "Workspace" };
+  const parent = { href: `/?${workspaceQuery(current)}`, label: "Today" };
   return <Chrome user={user} current={current} section="/scholarships">
     <PageHeader title="Scholarships" parent={parent}
       context="NEXUS checks each application against the college record and keeps the history. The principal makes every award decision." />

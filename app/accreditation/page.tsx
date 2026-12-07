@@ -43,7 +43,7 @@ export default async function Accreditation({ searchParams }: { searchParams: Pr
         <td>{status(e)}{e.decided_by && <div className="meta">{e.decided_by}: {e.decision_reason}</div>}</td></tr>)}</tbody>
     </table></div></>;
   return <Chrome user={user} current={current} section="/accreditation">
-    <PageHeader title="Accreditation evidence" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }}
+    <PageHeader title="Accreditation evidence" parent={{ href: `/?${workspaceQuery(current)}`, label: "Today" }}
       context="Evidence is filed under criteria the principal has approved. Each item cites one approved record, checked again every time this page opens." />
     {office && <section className="panel stack" aria-labelledby="propose-title">
       <h2 id="propose-title">Propose a criterion</h2>

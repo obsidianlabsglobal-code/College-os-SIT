@@ -16,7 +16,7 @@ export default async function Groups({ searchParams }: { searchParams: Promise<R
   const [groups, courses] = await Promise.all([studyGroups(current), offerings(current)]);
   const query = workspaceQuery(current);
   return <Chrome user={user} current={current} section="/groups">
-    <PageHeader title="Study groups" parent={{ href: `/?${query}`, label: "Workspace" }}
+    <PageHeader title="Study groups" parent={{ href: `/?${query}`, label: "Today" }}
       context="Opt-in groups for your courses. Members' names are shown to classmates in the same course unless a member turns off discovery in Settings." />
     <p><Link href={`/discussions?${query}`}>Campus and club discussions</Link> · <a href="#societies-title">Academic societies</a></p>
     {courses.length > 0 && <section className="panel stack" aria-labelledby="new-group">

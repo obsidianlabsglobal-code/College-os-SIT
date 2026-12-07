@@ -45,7 +45,7 @@ export default async function Discussions({ searchParams }: { searchParams: Prom
   const when = (d: Date) => date.format(d);
   const here = club ? `/discussions?club=${club}` : "/discussions";
   return <Chrome user={user} current={current} section={current.role === "student" ? "/groups" : undefined}>
-    <PageHeader title={club ? `${name} discussion` : "Campus discussions"} parent={club ? { href: `/discussions?${query}`, label: "Campus discussions" } : { href: `/?${query}`, label: "Workspace" }}
+    <PageHeader title={club ? `${name} discussion` : "Campus discussions"} parent={club ? { href: `/discussions?${query}`, label: "Campus discussions" } : { href: `/?${query}`, label: "Today" }}
       context={club ? "Only active members of this club read and post. Club leads and officers moderate." : "Open to every current student, teacher and the office. The office moderates; report a post that breaks the rules."} />
     {(mine.length > 0 || club) && <nav aria-label="Discussion spaces" className="row">
       <Link href={`/discussions?${query}`} aria-current={!club ? "page" : undefined} className={!club ? "button" : "button secondary"}>Campus</Link>

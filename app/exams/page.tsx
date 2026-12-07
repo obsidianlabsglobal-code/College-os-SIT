@@ -27,7 +27,7 @@ export default async function Exams({ searchParams }: { searchParams: Promise<Re
   const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
   const time = new Intl.DateTimeFormat(viewerLocale(), { timeStyle: "short", timeZone: timezone });
   return <Chrome user={user} current={current} section="/exams">
-    <PageHeader title="Examinations" parent={{ href: `/?${query}`, label: "Workspace" }}
+    <PageHeader title="Examinations" parent={{ href: `/?${query}`, label: "Today" }}
       context={current.role === "admin" ? `Draft sittings with a room and invigilator, then publish. Times are in ${timezone}.`
         : "Published internal and external sittings for your courses and duties. External sittings cite their official source."} />
     {["faculty", "student", "hod"].includes(current.role) && <p><Link className="button secondary" href={`/marks?${query}`}>Internal marks</Link></p>}

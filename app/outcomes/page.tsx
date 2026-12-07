@@ -19,7 +19,7 @@ export default async function Outcomes({ searchParams }: { searchParams: Promise
     const [mine, concepts, places] = await Promise.all([myOutcomeEvidence(current), myConceptEvidence(current), workspaces(user.id)]);
     const timezone = places.find(w => w.id === current.institution && w.role === current.role)?.timezone ?? "UTC";
     return <Chrome user={user} current={current} section="/outcomes">
-      <PageHeader title="Learning outcomes" parent={{ href: `/?${query}`, label: "Workspace" }} context={rule} />
+      <PageHeader title="Learning outcomes" parent={{ href: `/?${query}`, label: "Today" }} context={rule} />
       <section className="panel stack" aria-labelledby="mine-title">
         <h2 id="mine-title">My outcome evidence</h2>
         <p className="meta">Only assessments your teachers tagged with an approved outcome count. It is evidence, not a grade.</p>
@@ -39,7 +39,7 @@ export default async function Outcomes({ searchParams }: { searchParams: Promise
   if (!["faculty", "hod", "admin", "principal"].includes(current.role)) notFound();
   const courses = [...new Map(choices.offerings.map(o => [o.course_id, o.label.split(" · ")[0]])).entries()];
   return <Chrome user={user} current={current} section="/outcomes">
-    <PageHeader title="Outcomes and attainment" parent={{ href: `/?${query}`, label: "Workspace" }} context={rule} />
+    <PageHeader title="Outcomes and attainment" parent={{ href: `/?${query}`, label: "Today" }} context={rule} />
 
     {current.role === "admin" && <section className="panel stack" aria-labelledby="po-title">
       <h2 id="po-title">Programme outcomes</h2>

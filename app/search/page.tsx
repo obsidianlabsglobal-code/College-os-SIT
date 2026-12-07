@@ -24,7 +24,7 @@ export default async function Search({ searchParams }: { searchParams: Promise<R
   for (const hit of result?.hits ?? []) groups.set(hit.kind, [...(groups.get(hit.kind) ?? []), hit]);
   const total = result?.hits.length ?? 0;
   return <Chrome user={user} current={current} section="/search">
-    <PageHeader title="Search" parent={{ href: `/?${query}`, label: "Workspace" }}
+    <PageHeader title="Search" parent={{ href: `/?${query}`, label: "Today" }}
       context="Find notices, dates, events, courses, assignments, people, cases, policies and services. Typos and related words still match. You only see what you could open on each page." />
     <section className="panel stack" aria-labelledby="search-title">
       <h2 id="search-title" className="sr-only">Search</h2>

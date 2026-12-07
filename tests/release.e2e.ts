@@ -150,7 +150,7 @@ test("a course notice and enrollment letter request reach the right users", asyn
   await page.getByRole("link",{name:title,exact:true}).click();
   await expect(page).toHaveURL(/#notice-/);
   await expect(page.getByRole("heading",{ name:title })).toBeVisible();
-  await page.getByRole("link",{ name:"Workspace" }).click();
+  await page.getByRole("navigation",{ name:"Breadcrumb" }).getByRole("link",{ name:"Today" }).click();
   await openWorkflow(page,"Service requests");
   await page.getByLabel("Purpose and delivery needs").fill(request);
   await page.getByRole("button",{ name:"Submit request" }).click();

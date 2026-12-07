@@ -31,7 +31,7 @@ export default async function Careers({ searchParams }: { searchParams: Promise<
   const requirements = new Map(await Promise.all(mine.filter(a => a.state === "saved")
     .map(async a => [a.listing_id, await applicationRequirements(current, a.listing_id)] as const)));
   return <Chrome user={user} current={current} section="/careers">
-    <PageHeader title="Careers" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }}
+    <PageHeader title="Careers" parent={{ href: `/?${workspaceQuery(current)}`, label: "Today" }}
       context={current.role === "student" ? "Track listings you saved from Opportunities. For outside listings, apply at the official source; placement drives are decided by the office."
         : "Placement-drive applicants and recorded outcomes. Only offers the office records are counted."} />
     <p><Link href={`/ventures?${workspaceQuery(current)}`}>{current.role === "student" ? "Startup ideas, incubation and invention disclosures" : "Incubation cell and invention disclosures"}</Link></p>

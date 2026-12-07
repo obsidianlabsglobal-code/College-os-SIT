@@ -17,7 +17,7 @@ export default async function Certificates({ searchParams }: { searchParams: Pro
   const query = workspaceQuery(current);
   const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   return <Chrome user={user} current={current} section="/certificates">
-    <PageHeader title="Certificates" parent={{ href: `/?${query}`, label: "Workspace" }}
+    <PageHeader title="Certificates" parent={{ href: `/?${query}`, label: "Today" }}
       context={current.role === "admin" ? "Drafts are prepared from current records and list their sources. Issuing creates a verification code anyone can check at /verify."
         : "Certificates the office has issued to you. Share the verification code with whoever needs to confirm it."} />
     {current.role === "admin" && <p><Link className="button secondary" href={`/certificates/verification?${query}`}>Check a presented certificate</Link></p>}

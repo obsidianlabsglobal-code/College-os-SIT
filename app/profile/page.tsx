@@ -33,7 +33,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const portfolioUrl = (role: "student" | "faculty") =>
     `/profile?${new URLSearchParams({institution:current.institution,role,student:current.account})}#portfolio-title`;
   return <Chrome user={user} current={current} section="/profile">
-    <PageHeader title={own ? "My profile" : `${profile!.name}’s profile`} parent={{ href: `/?${query}`, label: "Workspace" }}
+    <PageHeader title={own ? "My profile" : `${profile!.name}’s profile`} parent={{ href: `/?${query}`, label: "Today" }}
       context={own ? "Choose who can read this. Teachers include your current teachers and mentor; classmates are students in your current courses." : undefined} />
     <section className="panel stack" aria-labelledby="profile-title">
       <h2 id="profile-title">{own ? "Edit profile" : "About"}</h2>

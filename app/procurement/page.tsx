@@ -67,7 +67,7 @@ export default async function Procurement({ searchParams }: { searchParams: Prom
   if (!["faculty", "hod", "admin", "principal"].includes(current.role)) notFound();
   const [requests, departments] = await Promise.all([purchaseRequests(current), requestDepartments(current)]);
   return <Chrome user={user} current={current} section="/procurement">
-    <PageHeader title="Purchase requests" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }}
+    <PageHeader title="Purchase requests" parent={{ href: `/?${workspaceQuery(current)}`, label: "Today" }}
       context={`The office compares at least ${MIN_PROPOSALS} vendor proposals for each request. The principal authorizes one, or declines, with a reason. The office then records the order it issued and the goods' receipt, and payment is recorded on the finance invoice. NEXUS sends nothing to vendors and moves no money.`} />
 
     {departments.length > 0 && <section className="panel stack" aria-labelledby="request-title">

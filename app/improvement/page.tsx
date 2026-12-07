@@ -20,7 +20,7 @@ export default async function Improvement({ searchParams }: { searchParams: Prom
   const query = workspaceQuery(current);
   const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   return <Chrome user={user} current={current} section="/improvement">
-    <PageHeader title="Improvement actions" parent={{ href: `/?${query}`, label: "Workspace" }}
+    <PageHeader title="Improvement actions" parent={{ href: `/?${query}`, label: "Today" }}
       context="Each action has one owner, a measure of success and a due date. Only the owner records progress or closes it." />
     <p><Link className="touch" href={`/improvement/plans?${query}`}>Improvement plans and progress against them</Link></p>
     <section className="panel" aria-label="Action measures">

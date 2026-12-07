@@ -98,7 +98,7 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
             {when.format(new Date(h.at))} · {kind === "transport_incident" && h.action === "case.confirmed" ? "Reporter verified resolution" : stepLabel[h.action] ?? "Updated"}{h.actor ? ` · ${h.actor}` : ""}</li>)}</ol></details>}
         </article>;
   return <Chrome user={user} current={current} section="/cases">
-    <PageHeader title="Cases and requests" parent={{ href: `/?${query}`, label: "Workspace" }} context={about[kind]} />
+    <PageHeader title="Cases and requests" parent={{ href: `/?${query}`, label: "Today" }} context={about[kind]} />
     {kinds.length > 1 && <nav aria-label="Case type" className="row">{kinds.map(k => <Link key={k} href={`/cases?${query}&kind=${k}`}
       aria-current={k === kind ? "page" : undefined} className={k === kind ? "button" : "button secondary"}>{kindLabel[k]}</Link>)}</nav>}
     {current.role !== "student" && <section className="panel" aria-label="Case measures">

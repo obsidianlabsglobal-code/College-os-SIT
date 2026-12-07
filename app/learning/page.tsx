@@ -25,7 +25,7 @@ export default async function MyLearning({ searchParams }: { searchParams: Promi
   const due = data.cards.filter(c => c.due);
   const decks = [...new Set(data.cards.map(c => c.deck))];
   return <Chrome user={user} current={current} section="/learning">
-    <PageHeader title="My learning" parent={{ href: `/?${query}`, label: "Workspace" }}
+    <PageHeader title="My learning" parent={{ href: `/?${query}`, label: "Today" }}
       context="Your own goals, study plan, saved materials, flashcards, focus sessions and reflections. Only you see them; a reflection reaches your mentor only if you share it." />
 
     <nav className="panel stack" aria-labelledby="tools-title">

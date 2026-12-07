@@ -22,7 +22,7 @@ export default async function Communities({ searchParams }: { searchParams: Prom
   const version = /^[1-9][0-9]{0,4}$/.test(params.version ?? "") ? params.version : null;
   const done = <DoneNotice done={params.done} messages={{ ...groupMessages, existing: "Already invited or a member.", saved: "Saved.",
     ...(version ? { release: `Released as version ${version}.`, already_released: `Already released as version ${version}.` } : {}) }} />;
-  const parent = current.role === "admin" ? { href: `/?${query}`, label: "Workspace" } : { href: `/growth?${query}`, label: "Development and research" };
+  const parent = current.role === "admin" ? { href: `/?${query}`, label: "Today" } : { href: `/growth?${query}`, label: "Development and research" };
   if (current.role !== "faculty") {
     const groups = await groupDirectory(current);
     return <Chrome user={user} current={current} section={current.role === "admin" ? "/" : "/growth"}>

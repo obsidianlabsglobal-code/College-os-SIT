@@ -23,7 +23,7 @@ export default async function Policies({ searchParams }: { searchParams: Promise
   const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   const drafts = versions.filter(v => v.state === "draft");
   return <Chrome user={user} current={current} section="/policies">
-    <PageHeader title="Policies and services" parent={{ href: `/?${query}`, label: "Workspace" }}
+    <PageHeader title="Policies and services" parent={{ href: `/?${query}`, label: "Today" }}
       context="Approved institutional policies and office services. Each shows the version in force and when it was approved." />
     {["principal", "hod", "faculty", "admin"].includes(current.role) && <p><Link href={`/approvals/delegated?${query}`}>Delegated approvals</Link></p>}
     {current.role === "principal" && drafts.length > 0 && <section className="panel stack" aria-labelledby="decide-title">

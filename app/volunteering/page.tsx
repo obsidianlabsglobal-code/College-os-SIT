@@ -44,7 +44,7 @@ export default async function Volunteering({ searchParams }: { searchParams: Pro
   const verified = view.mine.filter(e => e.state === "verified").reduce((sum, e) => sum + e.hours, 0);
   const canPublish = office ? choices.teachers.length > 0 : choices.clubs.length > 0;
   return <Chrome user={user} current={current} section="/volunteering">
-    <PageHeader title="Volunteering" parent={{ href: `/?${query}`, label: "Workspace" }}
+    <PageHeader title="Volunteering" parent={{ href: `/?${query}`, label: "Today" }}
       context={student ? "Find service activities, log the hours you served and see what your coordinator verified. Your hours are private; verified hours show on your profile only to the people you share it with."
         : "Service activities and the hours students log. Each activity's coordinator verifies or declines hours with a reason."} />
 

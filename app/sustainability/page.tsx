@@ -33,7 +33,7 @@ export default async function Sustainability({ searchParams }: { searchParams: P
   const office = current.role === "admin";
   const provenance = (v: ResourceEntry["versions"][number]) => `${sourceKinds[v.source_kind]} ${v.source_ref}, dated ${day(v.read_on)}`;
   return <Chrome user={user} current={current} section="/sustainability">
-    <PageHeader title="Resource use" parent={{ href: `/?${query}`, label: "Workspace" }}
+    <PageHeader title="Resource use" parent={{ href: `/?${query}`, label: "Today" }}
       context="Electricity, water, fuel and waste per building and month. Every figure names its source, its date and who recorded it; a correction is a new version with a reason, and earlier versions stay visible." />
 
     {office && <section className="panel stack" aria-labelledby="record-title">

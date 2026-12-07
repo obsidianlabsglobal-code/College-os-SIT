@@ -52,7 +52,7 @@ export default async function Decisions({ searchParams }: { searchParams: Promis
     r.teacher_clash && "the teacher is busy", r.students_clashing > 0 && `${r.students_clashing} student${r.students_clashing === 1 ? " has" : "s have"} another class`].filter(Boolean).join("; ") || "No clash";
   const current_ = rows[0]?.current ?? null;
   return <Chrome user={user} current={current} section="/decisions">
-    <PageHeader title="Decision simulation" parent={{ href: `/?${query}`, label: "Workspace" }}
+    <PageHeader title="Decision simulation" parent={{ href: `/?${query}`, label: "Today" }}
       context="Compare proposed changes with current rules on the same records before deciding. Nothing here changes any record." />
     <section className="panel stack" aria-labelledby="scenario-title">
       <h2 id="scenario-title">Attendance minimum scenario</h2>

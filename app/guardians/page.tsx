@@ -29,7 +29,7 @@ export default async function Guardians({ searchParams }: { searchParams: Promis
   const when = (d: Date) => new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(d);
   const day = (d: Date) => new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: timezone }).format(d);
   const policy = await guardianPolicy(current);
-  const header = <PageHeader title="Guardian access" parent={{ href: `/?${workspaceQuery(current)}`, label: "Workspace" }}
+  const header = <PageHeader title="Guardian access" parent={{ href: `/?${workspaceQuery(current)}`, label: "Today" }}
     context="Nothing is shared with a guardian unless the college switched this on, the relationship is verified and the student allows it." />;
   const status = <section className="panel stack" aria-labelledby="guardian-switch">
     <h2 id="guardian-switch">{policy.on ? "Guardian access is on" : "Guardian access is off"}</h2>

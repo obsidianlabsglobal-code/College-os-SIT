@@ -17,7 +17,7 @@ export default async function Catalog({ searchParams }: { searchParams: Promise<
   const courses = [...new Map(entries.map(e => [e.course_id, e])).values()];
   const facts = (row: (typeof entries)[number]) => `${row.credits ? `${Number(row.credits)} credits` : "Credits not recorded"}${row.prerequisites.length ? ` · Needs ${row.prerequisites.join(", ")}` : ""}`;
   return <Chrome user={user} current={current} section="/catalog">
-    <PageHeader title="Course catalog" parent={{ href: `/?${query}`, label: "Workspace" }}
+    <PageHeader title="Course catalog" parent={{ href: `/?${query}`, label: "Today" }}
       context="Every offering configured for this institution, with its scheme, term, section and current teacher." />
     <section className="panel stack" aria-labelledby="catalog-title">
       <h2 id="catalog-title">Offerings by department</h2>

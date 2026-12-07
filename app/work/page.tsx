@@ -16,7 +16,7 @@ export default async function Work({ searchParams }: { searchParams: Promise<Rec
   const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   const groups = [...Map.groupBy(items, i => i.source)];
   return <Chrome user={user} current={current} section="/work">
-    <PageHeader title="My work" parent={{ href: `/?${query}`, label: "Workspace" }}
+    <PageHeader title="My work" parent={{ href: `/?${query}`, label: "Today" }}
       context="Everything waiting on you across requests, cases, approvals and reviews, oldest first. Each item opens in its own workflow." />
     <section className="panel stack" aria-labelledby="work-title">
       <h2 id="work-title">{items.length ? `${items.length} ${items.length === 1 ? "item needs" : "items need"} your action` : "Nothing is waiting on you"}</h2>
