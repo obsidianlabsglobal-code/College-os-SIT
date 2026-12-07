@@ -31,10 +31,10 @@ export default async function MyLearning({ searchParams }: { searchParams: Promi
     <nav className="panel stack" aria-labelledby="tools-title">
       <h2 id="tools-title">Learning tools</h2>
       <ul className="items tool-links">
-        <li><Link className="queue-detail-link" href={`/learning/suggestions?${query}`}><strong>Suggestions</strong><span className="meta">What to do next, and why</span></Link></li>
-        <li><Link className="queue-detail-link" href={`/learning/recovery?${query}`}><strong>Recovery practice</strong><span className="meta">Practise an outcome you found hard</span></Link></li>
-        <li><Link className="queue-detail-link" href={`/learning/concepts?${query}`}><strong>Concept map</strong><span className="meta">Link ideas, materials and goals</span></Link></li>
-        <li><Link className="queue-detail-link" href={`/learning/hub?${query}`}><strong>Knowledge hub</strong><span className="meta">Collect and search your references</span></Link></li>
+        <li><Link className="queue-detail-link" href={`/learning/suggestions?${query}`}><strong>Suggestions</strong><span className="sr-only">: </span><span className="meta">What to do next, and why</span></Link></li>
+        <li><Link className="queue-detail-link" href={`/learning/recovery?${query}`}><strong>Recovery practice</strong><span className="sr-only">: </span><span className="meta">Practise an outcome you found hard</span></Link></li>
+        <li><Link className="queue-detail-link" href={`/learning/concepts?${query}`}><strong>Concept map</strong><span className="sr-only">: </span><span className="meta">Link ideas, materials and goals</span></Link></li>
+        <li><Link className="queue-detail-link" href={`/learning/hub?${query}`}><strong>Knowledge hub</strong><span className="sr-only">: </span><span className="meta">Collect and search your references</span></Link></li>
       </ul>
     </nav>
 
