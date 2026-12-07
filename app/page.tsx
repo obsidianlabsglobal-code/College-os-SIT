@@ -2,6 +2,9 @@ import { defaultInstitution, myStaffRequests, staffRoleName } from "../lib/staff
 import { MissionControl } from "./faculty/mission-control";
 import { account, scope, workspaces } from "../lib/scope";
 import { AdminBoard, HodBoard, PrincipalBoard } from "./leadership/boards";
+import { HodAttendance } from "./attendance/hod-attendance";
+import { PrincipalAttendance } from "./attendance/principal-attendance";
+import { AttendanceMinimumForm } from "./attendance/minimum-form";
 import { Suspense } from "react";
 import { ExperienceHeading } from "./experience/heading";
 import { StudentHome, StudentHomeLoading } from "./student/home";
@@ -78,8 +81,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
         current?.role === "driver" ? "Your trips and transport reports." : undefined} />
     {!current && <p className="panel">Your account has no active institutional workspace.</p>}
     {current?.role === "principal" && <PrincipalBoard current={current} timezone={workspace?.timezone ?? "Asia/Kolkata"} />}
+    {current?.role === "principal" && <PrincipalAttendance current={current} />}
     {current?.role === "admin" && <AdminBoard current={current} timezone={workspace?.timezone ?? "Asia/Kolkata"} />}
+    {current?.role === "admin" && <AttendanceMinimumForm current={current} />}
     {current?.role === "hod" && <HodBoard current={current} />}
+    {current?.role === "hod" && <HodAttendance current={current} timezone={workspace?.timezone ?? "Asia/Kolkata"} />}
     {current?.role === "faculty" && <MissionControl current={current} timezone={workspace?.timezone ?? "Asia/Kolkata"} />}
   </Chrome>;
 }

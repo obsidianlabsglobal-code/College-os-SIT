@@ -11,8 +11,8 @@ import { workspaceQuery, type Scope } from "../../lib/scope";
 import { Icon } from "../experience/workspace-icon";
 import styles from "./home.module.css";
 import { StudentHomeFocus } from "./home-focus";
-import { ProgressRing } from "../experience/progress-ring";
-import { classesNeeded, classesSpare } from "../../lib/attendance-math";
+import { classesNeeded } from "../../lib/attendance-math";
+import { StudentAttendance } from "../attendance/student-attendance";
 import { notifications } from "../../lib/automation";
 import { Inbox } from "../experience/inbox";
 import { preferences } from "../../lib/preferences";
@@ -32,7 +32,7 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
   const open = assignments.filter(item=>item.accepting && !item.submitted);
   const recorded = attendance.reduce((sum,row) => sum + row.recorded, 0);
   const present = attendance.reduce((sum,row) => sum + row.present, 0);
-  const below = attendance.filter(row => row.target != null && classesNeeded(row.present,row.recorded,row.target) !== 0).length;
+  const below = attendance.filter(row => classesNeeded(row.present,row.recorded,row.target) !== 0).length;
   const published = assignments.flatMap(item => item.result_published_at
     ? [{ id: item.id, title: item.title, course: item.course, publishedAt: item.result_published_at }]
     : []);
@@ -84,7 +84,7 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
       </section>
     <div className={`stat-tiles ${styles.attendanceTiles}`} role="group" aria-label="Attendance this semester">
       <Link className="stat-tile" href={`/timetable?${query}#attendance`}><Icon name="calendar" /><strong>{recorded ? `${attendancePercentage(present,recorded)}%` : "None yet"}</strong><span>Attendance this semester</span></Link>
-      <Link className="stat-tile" data-tone={below ? "warning" : "success"} href={`/timetable?${query}#attendance`}><Icon name={below ? "notice" : "check"} /><strong>{below}</strong><span>{below === 1 ? "Subject" : "Subjects"} below the planning target</span></Link>
+      <Link className="stat-tile" data-tone={!recorded ? undefined : below ? "warning" : "success"} href={`/timetable?${query}#attendance`}><Icon name={!recorded ? "calendar" : below ? "notice" : "check"} /><strong>{recorded ? below : "No classes yet"}</strong><span>{below === 1 ? "Subject" : "Subjects"} below the minimum</span></Link>
     </div>
     <div className={styles.timeline} data-focus-secondary><ClassTimeline current={current} timezone={timezone} /></div>
       <nav className={`stat-tiles ${styles.summary}`} aria-label="Academic summary" data-focus-secondary>
@@ -120,23 +120,9 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
         <section className={styles.panel} aria-labelledby="student-attendance-title">
           <div className={styles.sectionHead}>
             <h2 id="student-attendance-title"><Icon name="calendar" />Attendance</h2>
-            <p>Present marks divided by classes with a recorded mark. Official eligibility follows institutional policy.</p>
+            <p>Present marks divided by classes with a recorded mark, against the college minimum unless a subject has its own target. Official eligibility follows institutional policy.</p>
           </div>
-          <div className={styles.attendance}>
-            <ProgressRing value={present} total={recorded} label="Recorded attendance" />
-            {attendance.length ? <ul className={styles.courseBars}>{attendance.map(row => {
-              const needed = row.target != null ? classesNeeded(row.present,row.recorded,row.target) : null;
-              const spare = row.target != null && needed === 0 ? classesSpare(row.present,row.recorded,row.target) : null;
-              return <li key={row.offering_id}>
-                <span className={styles.courseName}>{row.course}</span>
-                <span className={styles.courseFigure}>{row.present}/{row.recorded} · {attendancePercentage(row.present,row.recorded)}%</span>
-                <span className={styles.bar} aria-hidden="true"><i style={{width:`${row.recorded ? 100*row.present/row.recorded : 0}%`}} />{row.target != null && <b style={{left:`${row.target}%`}} />}</span>
-                {row.target != null && <small>{needed === null ? `A ${row.target}% planning target can no longer be reached.` : needed > 0
-                  ? `Attend the next ${needed} consecutive class${needed === 1 ? "" : "es"} to reach the ${row.target}% planning target.`
-                  : `At or above the ${row.target}% planning target${spare ? ` · ${spare} class${spare === 1 ? "" : "es"} of margin` : ""}.`}</small>}
-              </li>;
-            })}</ul> : <p className={styles.empty}>No attendance has been recorded for your classes yet.</p>}
-          </div>
+          <StudentAttendance current={current} />
           <Link className={styles.secondary} href={`/timetable?${query}#attendance`}>Attendance details and what-if <span aria-hidden="true">→</span></Link>
         </section>
         <section className={`${styles.panel} ${styles.aura}`} aria-labelledby="student-aura-title">

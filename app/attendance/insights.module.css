@@ -1,0 +1,62 @@
+/* Attendance insights. Phones first: one column of cards; tables appear from laptop width. Every figure is printed as text
+   beside its drawing, so colour is never the only signal. */
+.stack { display: grid; gap: 1rem; min-width: 0; margin-top: 1rem; }
+.lede { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; align-items: center; }
+.trend { display: grid; gap: .25rem; flex: 1 1 12rem; min-width: 0; }
+.trend :global(.sparkline) { width: 100%; max-width: 16rem; height: 2.5rem; }
+.trend p, .meta { margin: 0; color: var(--muted); font-size: .875rem; }
+.warning { display: grid; gap: .25rem; padding: .875rem 1rem; border-radius: 16px; background: var(--peach); color: var(--ink); }
+.warning strong { color: var(--warning); }
+.warning p { margin: 0; }
+
+.subjects { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 40rem) { .subjects { grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); } }
+.subject { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .25rem .875rem; align-items: center; padding: .875rem;
+  border: 1px solid var(--border); border-radius: 18px; background: var(--surface); }
+.subject h3 { margin: 0; font-size: 1rem; }
+.subject p { margin: 0; color: var(--muted); font-size: .875rem; }
+.subject > div { display: grid; gap: .25rem; min-width: 0; }
+
+.flag { justify-self: start; display: inline-flex; align-items: center; gap: .25rem; padding: .125rem .5rem; border-radius: 999px;
+  background: var(--sage); color: var(--success); font-size: .75rem; font-weight: 600; }
+.flag[data-below] { background: var(--peach); color: var(--warning); }
+
+.weeks { margin: 0; }
+.weeks summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+.weeks ul { display: grid; gap: .25rem; margin: .25rem 0 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+
+/* Heatmap: a real table that scrolls inside its own region, never the page. */
+.heat { max-width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; }
+.heat:focus-visible { outline: 3px solid var(--focus, var(--accent)); outline-offset: 2px; }
+.heat table { border-collapse: collapse; font-variant-numeric: tabular-nums; min-width: 100%; }
+.heat th, .heat td { padding: .375rem .5rem; border-bottom: 1px solid var(--border); text-align: center; white-space: nowrap; font-size: .8125rem; }
+.heat th[scope="row"] { position: sticky; left: 0; z-index: 1; background: var(--surface); text-align: left; max-width: 11rem; overflow: hidden; text-overflow: ellipsis; }
+.heat thead th { font-weight: 600; color: var(--muted); }
+.cell { display: inline-grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 6px; font-weight: 700; }
+.cell[data-mark="present"] { background: var(--sage); color: var(--success); }
+.cell[data-mark="absent"] { background: var(--peach); color: var(--warning); }
+.cell[data-mark="none"] { color: var(--muted); }
+
+.people { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
+.people > li { display: grid; gap: .5rem; padding: .875rem; border: 1px solid var(--border); border-radius: 18px; }
+.people h3 { margin: 0; font-size: 1rem; }
+.row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .75rem; align-items: center; }
+.chips { display: grid; gap: .375rem; margin: 0; padding: 0; list-style: none; }
+.chips li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: .5rem; align-items: center; font-size: .875rem; }
+.chips :global(.sparkline) { width: 4rem; height: 1.25rem; }
+
+/* Cards on phones, tables on laptops. */
+.cards { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; }
+.cards > li { display: grid; gap: .25rem; padding: .875rem; border: 1px solid var(--border); border-radius: 16px; }
+.cards dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .25rem; margin: 0; }
+.cards dt { color: var(--muted); font-size: .75rem; }
+.cards dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.table { display: none; }
+@media (min-width: 55rem) {
+  .cards { display: none; }
+  .table { display: block; max-width: 100%; overflow-x: auto; }
+  .table table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .table th, .table td { padding: .5rem .625rem; border-bottom: 1px solid var(--border); text-align: left; }
+  .table td { white-space: nowrap; }
+}
+

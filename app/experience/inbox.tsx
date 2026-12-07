@@ -16,7 +16,9 @@ export const notificationLink = (item: Pick<Item, "kind" | "entity_id">, query: 
   : item.kind === "partnership" ? `/partnerships?${query}`
   : item.kind === "meeting" ? `/meetings?${query}`
   : item.kind === "escalation" ? `/automation?${query}`
-  : item.kind === "mail_limit" ? `/admin/channels?${query}` : `/requests?${query}`;
+  : item.kind === "mail_limit" ? `/admin/channels?${query}`
+  : item.kind === "attendance_shortage" ? `/timetable?${query}#attendance`
+  : item.kind === "attendance_digest" ? `/mentoring?${query}#mentee-attendance` : `/requests?${query}`;
 
 /** Automation inbox shared by every role. Items are already access-checked by `notifications()`. */
 export async function Inbox({ items, current, query, title, timezone, className }: {
