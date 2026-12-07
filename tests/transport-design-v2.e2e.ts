@@ -136,8 +136,8 @@ test("My Bus shows on-time, delayed and breakdown states at phone and laptop wid
     if(await bannerDismiss.isVisible()) await bannerDismiss.click();
     await expect(page.getByText(code,{exact:false})).toHaveCount(0);
     await expect(bus.getByText("Campus Bus 90",{exact:false})).toHaveCount(0);
-    await bus.getByRole("button",{name:"Stops"}).click();
-    await expect(bus.getByRole("heading",{name:"Stop timeline"})).toBeFocused();
+    // The dev server can paint before hydration attaches the click handler; retry the click until it moves focus.
+    await expect(async()=>{ await bus.getByRole("button",{name:"Stops"}).click(); await expect(bus.getByRole("heading",{name:"Stop timeline"})).toBeFocused({timeout:1000}); }).toPass({timeout:15000});
     await bus.getByRole("button",{name:"Map"}).click();
     await expect(bus.getByRole("heading",{name:"Route map"})).toBeFocused();
     await capture("on-time","On time");
@@ -146,8 +146,8 @@ test("My Bus shows on-time, delayed and breakdown states at phone and laptop wid
     await page.reload();
     await expect(bus.getByText(/Pickup reminder recorded in My Bus/)).toHaveCount(0);
     // Initial labels render on the server; prove the reloaded client's click handlers are active before polling.
-    await bus.getByRole("button",{name:"Stops"}).click();
-    await expect(bus.getByRole("heading",{name:"Stop timeline"})).toBeFocused();
+    // The dev server can paint before hydration attaches the click handler; retry the click until it moves focus.
+    await expect(async()=>{ await bus.getByRole("button",{name:"Stops"}).click(); await expect(bus.getByRole("heading",{name:"Stop timeline"})).toBeFocused({timeout:1000}); }).toPass({timeout:15000});
     const pollPattern="**/api/transport/timeline?*";
     const visibilityPoll=()=>Promise.all([
       page.waitForRequest(req=>new URL(req.url()).pathname==="/api/transport/timeline"),
