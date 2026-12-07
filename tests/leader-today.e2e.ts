@@ -34,7 +34,11 @@ test("HOD Today starts with what needs them and keeps attendance under the focus
   expect([...order].sort((a, b) => a - b)).toEqual(order);
   await expect(page.getByRole("link", { name: "Ask for a department briefing" })).toBeVisible();
   // Keyboard: the first tile's button takes focus with a visible outline.
+  // Focus by keyboard, so the browser shows the keyboard focus outline.
   await needs.getByRole("link").first().focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(needs.getByRole("link").first()).toBeFocused();
   expect(await needs.getByRole("link").first().evaluate(el => getComputedStyle(el).outlineStyle)).not.toBe("none");
   expect((await needs.getByRole("link").first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await noOverflow(page, "hod-today", testInfo);

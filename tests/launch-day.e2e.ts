@@ -29,6 +29,8 @@ test("a teacher joins by the faculty link, the office approves, the teacher appr
     if (path.startsWith("/join/")) await expect(page).toHaveURL(/\/login\/code\?next=/);
     else await page.goto(`/login/code?next=${encodeURIComponent(path)}`);
     await page.getByLabel("Email").fill(email);
+    // The server holds a second code back for a minute; this test signs the same person in again sooner.
+    await db.query("UPDATE sign_in_code_request SET requested_at=requested_at-interval '1 minute' WHERE email=lower($1)", [email]);
     const before = await sent(email);
     await page.getByRole("button", { name: "Email me a code" }).click();
     await expect.poll(() => sent(email)).toBeGreaterThan(before);

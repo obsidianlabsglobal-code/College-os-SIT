@@ -24,6 +24,8 @@ test("the office imports a teacher, a new student joins by email code, the teach
     }
     await page.goto("/login/code");
     await page.getByLabel("Email").fill(email);
+    // The server holds a second code back for a minute; this test signs the same person in again sooner.
+    await db.query("UPDATE sign_in_code_request SET requested_at=requested_at-interval '1 minute' WHERE email=lower($1)", [email]);
     const before = await sent(email);
     await page.getByRole("button", { name: "Email me a code" }).click();
     await page.getByLabel("6-digit code").fill(await latestCode(email, before));
@@ -52,6 +54,8 @@ test("the office imports a teacher, a new student joins by email code, the teach
     await page.goto(`/join/student?institution=${f.institution}`);
     await expect(page).toHaveURL(/\/login\/code\?next=/);
     await page.getByLabel("Email").fill(studentEmail);
+    // The server holds a second code back for a minute; this test signs the same person in again sooner.
+    await db.query("UPDATE sign_in_code_request SET requested_at=requested_at-interval '1 minute' WHERE email=lower($1)", [studentEmail]);
     await page.getByRole("button", { name: "Email me a code" }).click();
     await page.getByLabel("6-digit code").fill(await latestCode(studentEmail));
     await page.getByRole("button", { name: "Sign in" }).click();

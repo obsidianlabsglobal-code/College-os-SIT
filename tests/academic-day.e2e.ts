@@ -35,7 +35,7 @@ test("admin publishes a timetable and faculty posts a corrected attendance recor
     const course = "Introduction to Programming";
     const path = (role:string,day:string,session="") => `/timetable?institution=${f.institution}&role=${role}&day=${day}${session}`;
     await signIn(page,"admin");
-    await page.getByRole("link",{name:"Timetable"}).click();
+    await page.getByRole("link",{name:"Timetable",exact:true}).click();
     const policy = page.locator("details").filter({has:page.locator("summary").filter({hasText:course+" · Section A · Term 1"})}).first();
     await policy.locator("summary").click();
     await policy.getByLabel("Target percentage").fill("80");

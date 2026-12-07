@@ -42,6 +42,8 @@ test("the office switches guardian access on, a student invites and grants, the 
     await page.goto(path);
     await expect(page).toHaveURL(/\/login\/code\?next=/);
     await page.getByLabel("Email").fill(guardianEmail);
+    // The server holds a second code back for a minute; this test signs the same person in again sooner.
+    await db.query("UPDATE sign_in_code_request SET requested_at=requested_at-interval '1 minute' WHERE email=lower($1)", [guardianEmail]);
     const before = await sent();
     await page.getByRole("button", { name: "Email me a code" }).click();
     await expect.poll(sent).toBeGreaterThan(before);
@@ -164,6 +166,8 @@ test("a guardian writes to a current teacher, asks for a meeting and raises a de
     await signOut(page);
     await page.goto(path);
     await page.getByLabel("Email").fill(guardianEmail);
+    // The server holds a second code back for a minute; this test signs the same person in again sooner.
+    await db.query("UPDATE sign_in_code_request SET requested_at=requested_at-interval '1 minute' WHERE email=lower($1)", [guardianEmail]);
     const before = await sent();
     await page.getByRole("button", { name: "Email me a code" }).click();
     await expect.poll(sent).toBeGreaterThan(before);
