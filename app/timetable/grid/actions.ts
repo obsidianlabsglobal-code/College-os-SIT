@@ -5,6 +5,7 @@ import { z } from "zod";
 import { WorkflowError } from "../../../lib/assignments";
 import { scope } from "../../../lib/scope";
 import { clearSlot, publishSection, savePeriods, saveSlot } from "../../../lib/timetable-grid";
+import { setTermEnd } from "../../../lib/term-end";
 import type { ActionState } from "../../actions/workflow";
 
 const text = (form: FormData, name: string) => { const value = form.get(name); return typeof value === "string" && value.trim() ? value.trim() : undefined; };
@@ -33,6 +34,11 @@ export async function timetableGridAction(_state: ActionState, form: FormData): 
     } else if (operation === "publish") {
       const result = await publishSection(current, { section: form.get("section") });
       message = `Published ${result?.series} weekly class${result?.series === 1 ? "" : "es"}. Students and teachers see them now.`;
+    } else if (operation === "term-end") {
+      const result = await setTermEnd(current, { term: form.get("term"), ends: text(form, "ends") ?? null });
+      message = result.cancelled || result.removed
+        ? `Term end saved. ${result.cancelled} class${result.cancelled === 1 ? "" : "es"} after it cancelled${result.removed ? `, ${result.removed} draft${result.removed === 1 ? "" : "s"} removed` : ""}. Classes with attendance are kept.`
+        : "Term end saved. New weekly classes stop on this date.";
     } else return { error: "This timetable action is unavailable." };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };

@@ -34,7 +34,7 @@ export const roleLabels = {
   driver: "Driver",
 } satisfies Record<Scope["role"], string>;
 
-type Destination = "/subjects" | "/marks" | "/guardians" | "/aura/agents" | "/learning" | "/search" | "/approvals/students" | "/approvals/staff" | "/transport" | "/outcomes" | "/facilities" | "/careers" | "/sports" | "/settings" | "/support" | "/meetings" | "/decisions" | "/certificates" | "/groups" | "/profile" | "/work" | "/growth" | "/policies" | "/questions" | "/exams" | "/improvement" | "/accreditation" | "/partnerships" | "/cases" | "/mentoring" | "/calendar" | "/catalog" | "/history" | "/audit" | "/automation" | "/fees" | "/letters" | "/opportunities" | "/" | "/grading" | "/notices" | "/requests" | "/admin" | "/clubverse" | "/aura" | "/timetable" | "/scholarships" | "/procurement" | "/finance" | "/indicators" | "/sustainability" | "/budgets" | "/volunteering" | "/help";
+type Destination = "/subjects" | "/marks" | "/guardians" | "/aura/agents" | "/learning" | "/search" | "/approvals/students" | "/approvals/staff" | "/transport" | "/outcomes" | "/facilities" | "/careers" | "/sports" | "/settings" | "/support" | "/meetings" | "/decisions" | "/certificates" | "/groups" | "/profile" | "/work" | "/growth" | "/policies" | "/questions" | "/exams" | "/improvement" | "/accreditation" | "/partnerships" | "/cases" | "/mentoring" | "/calendar" | "/catalog" | "/history" | "/audit" | "/automation" | "/fees" | "/letters" | "/opportunities" | "/" | "/grading" | "/notices" | "/requests" | "/admin" | "/clubverse" | "/aura" | "/timetable" | "/scholarships" | "/procurement" | "/finance" | "/indicators" | "/sustainability" | "/budgets" | "/volunteering" | "/help" | "/leave";
 const labels: Record<Destination, string> = {
   "/subjects": "Class subjects",
   "/marks": "Internal marks",
@@ -89,6 +89,7 @@ const labels: Record<Destination, string> = {
   "/budgets": "Budgets and spending",
   "/volunteering": "Volunteering",
   "/help": "Help",
+  "/leave": "Leave",
 };
 
 const icons: Record<Destination, ComponentProps<typeof Icon>["name"]> = {
@@ -101,7 +102,7 @@ const icons: Record<Destination, ComponentProps<typeof Icon>["name"]> = {
   "/approvals/students": "usercheck", "/approvals/staff": "usercheck", "/admin": "sliders", "/automation": "bolt", "/audit": "scroll", "/indicators": "chart",
   "/sustainability": "leaf", "/budgets": "pie", "/procurement": "cart", "/accreditation": "badge", "/improvement": "trend",
   "/partnerships": "link", "/growth": "flask", "/decisions": "branch", "/meetings": "video", "/policies": "scale",
-  "/profile": "user", "/settings": "gear", "/search": "search", "/help": "help",
+  "/profile": "user", "/settings": "gear", "/search": "search", "/help": "help", "/leave": "clock",
 };
 
 // NEXUS Ink (4 Dec): the menu is grouped, so 25 to 40 destinations read as five short lists instead of one long one.
@@ -115,7 +116,7 @@ const groupOf: Record<Destination, Group> = {
   "/clubverse": "Campus life", "/sports": "Campus life", "/volunteering": "Campus life", "/careers": "Campus life",
   "/opportunities": "Campus life", "/facilities": "Campus life", "/scholarships": "Campus life",
   "/requests": "Services", "/cases": "Services", "/support": "Services", "/letters": "Services", "/fees": "Services",
-  "/finance": "Services", "/guardians": "Services", "/meetings": "Services",
+  "/finance": "Services", "/guardians": "Services", "/meetings": "Services", "/leave": "Services",
   "/admin": "Office and insight", "/automation": "Office and insight", "/audit": "Office and insight",
   "/indicators": "Office and insight", "/sustainability": "Office and insight", "/budgets": "Office and insight",
   "/procurement": "Office and insight", "/accreditation": "Office and insight", "/improvement": "Office and insight",
@@ -133,9 +134,9 @@ export const transportBuilt = true;
 // and in Find a page (Ctrl K), and by its address; nothing is removed.
 const plans: Record<Scope["role"], { dock: Destination[]; menu: Destination[] }> = {
   student: { dock: ["/", "/timetable", "/notices", "/learning"], menu: ["/marks", "/history", "/requests", "/cases", "/transport", "/profile", "/search", "/settings", "/help"] },
-  faculty: { dock: ["/", "/timetable", "/notices", "/grading"], menu: ["/marks", "/work", "/approvals/students", "/cases", "/meetings", "/search", "/settings", "/help"] },
-  hod: { dock: ["/", "/timetable", "/notices", "/approvals/students"], menu: ["/marks", "/work", "/cases", "/meetings", "/search", "/settings", "/help"] },
-  principal: { dock: ["/", "/notices", "/work"], menu: ["/cases", "/meetings", "/automation", "/search", "/settings", "/help"] },
+  faculty: { dock: ["/", "/timetable", "/notices", "/grading"], menu: ["/marks", "/work", "/approvals/students", "/cases", "/meetings", "/leave", "/search", "/settings", "/help"] },
+  hod: { dock: ["/", "/timetable", "/notices", "/approvals/students"], menu: ["/marks", "/work", "/cases", "/meetings", "/leave", "/search", "/settings", "/help"] },
+  principal: { dock: ["/", "/notices", "/work"], menu: ["/cases", "/meetings", "/leave", "/automation", "/search", "/settings", "/help"] },
   admin: { dock: ["/", "/approvals/students", "/admin", "/notices"], menu: ["/approvals/staff", "/requests", "/work", "/timetable", "/cases", "/automation", "/audit", "/search", "/settings", "/help"] },
   transport: { dock: ["/", "/transport", "/cases", "/notices"], menu: ["/aura/agents", "/support", "/settings", "/help"] },
   driver: { dock: ["/", "/transport", "/cases", "/notices"], menu: ["/support", "/settings", "/help"] },
@@ -188,6 +189,7 @@ export async function Chrome({ user, current, section = "/", children, skipConse
   if (current && current.role !== "student") destinations.splice(1, 0, "/work");
   if (current?.role === "student") destinations.push("/groups", "/profile");
   if (current && current.role !== "student") destinations.push("/meetings");
+  if (current && ["faculty", "hod", "principal"].includes(current.role)) destinations.push("/leave");
   if (current?.role === "principal") destinations.push("/decisions");
   if (current?.role === "admin" || current?.role === "principal") destinations.push("/indicators", "/sustainability");
   if (current?.role === "student" || current?.role === "admin") destinations.push("/certificates");

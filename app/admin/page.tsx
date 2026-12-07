@@ -213,7 +213,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
       </section>
       <section className="panel stack" aria-labelledby="calendar-title">
         <h2 id="calendar-title">Institution calendar</h2>
-        <p className="meta">Term dates, holidays and institution events appear in every student’s and teacher’s calendar.</p>
+        <p className="meta">Term dates, holidays and institution events appear in every student’s and teacher’s calendar. A holiday cancels that day’s classes that have no attendance yet.</p>
         <ActionForm action={planningAction} context={current} operation="calendar-add" label="Publish date">
           <label>Title<input name="title" required maxLength={160} /></label>
           <label>Type<select name="kind" defaultValue="holiday"><option value="term">Term dates</option><option value="holiday">Holiday</option><option value="event">Event</option><option value="deadline">Deadline</option></select></label>

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { account, scope, workspaceQuery, workspaces } from "../../../lib/scope";
 import { timetable } from "../../../lib/academic-day";
 import { gridSections, periodPlan, sectionGrid } from "../../../lib/timetable-grid";
+import { termEnds } from "../../../lib/term-end";
 import { defaultPeriods, placeSlot, weekdays, type Period } from "../../../lib/timetable-periods";
 import { Chrome } from "../../chrome";
 import { viewerLocale } from "../../../lib/locale-format";
@@ -36,7 +37,7 @@ export default async function TimetableGrid({ searchParams }: { searchParams: Pr
 
 async function Planner({ current, params, plan, query }: { current: Awaited<ReturnType<typeof scope>>; params: Record<string, string | undefined>;
   plan: { periods: Period[]; revision: number; saved: boolean }; query: string }) {
-  const sections = await gridSections(current);
+  const [sections, terms] = await Promise.all([gridSections(current), termEnds(current)]);
   const chosen = z.uuid().safeParse(params.section).data;
   if (params.section && !chosen) notFound();
   const selected = sections.find(s => s.id === chosen) ?? sections[0];
@@ -65,6 +66,14 @@ async function Planner({ current, params, plan, query }: { current: Awaited<Retu
         <GridEditor key={grid.id} context={context} grid={grid} periods={plan.periods} />
       </section>}
     </>}
+    {terms.length > 0 && <details className={`panel ${styles.periods}`} open={terms.some(t => !t.ends_on)}>
+      <summary><h2>Term end</h2><span className="meta">{terms.every(t => t.ends_on) ? "Weekly classes stop on each term's last day" : "Not set for every term — weekly classes run 16 weeks until it is"}</span></summary>
+      <p className="meta">Weekly classes stop on this day and skip the holidays in the college calendar. Saving cancels classes after it that have no attendance yet; held classes are kept.</p>
+      {terms.map(t => <ActionForm key={t.id} action={timetableGridAction} context={context} operation="term-end" label={`Save ${t.name} end`} secondary>
+        <input type="hidden" name="term" value={t.id} />
+        <label>{t.name}: last teaching day<input name="ends" type="date" required defaultValue={t.ends_on ?? ""} /></label>
+      </ActionForm>)}
+    </details>}
     <details className={`panel ${styles.periods}`} open={!plan.saved}>
       <summary><h2>Period times</h2><span className="meta">{plan.saved ? "Saved for the whole college" : "Suggested times — check and save them once for the whole college"}</span></summary>
       <PeriodsForm context={context} periods={plan.periods} revision={plan.revision} suggested={defaultPeriods} />

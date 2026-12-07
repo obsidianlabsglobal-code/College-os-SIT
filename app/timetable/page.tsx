@@ -134,7 +134,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
             return <li className={styles.session} key={item.id} data-state={item.state} data-live={live || undefined}>
               <time dateTime={item.start.toISOString()}><strong>{time.format(item.start)}</strong><span>{time.format(item.finish)}</span></time>
               <div><Link href={sessionLink(item.id)}>{item.course}</Link>
-                <p className="meta">{item.section} · {item.room} · {item.teacher}</p>
+                <p className="meta">{item.section} · {item.room} · {item.substitute ? (item.substitute_id === current.account ? `You are covering for ${item.teacher}` : `Taken by ${item.substitute}`) : item.teacher}</p>
                 {item.change_reason && <p className="meta">Change: {item.change_reason}</p>}
               </div>
               <span className={styles.state} data-state={item.state}>{live ? "Now" : stateLabel[item.state]}{item.attendance ? ` · ${({"present":"Present","absent":"Absent","late":"Arrived late","bus delay excuse":"Bus delay excuse"})[item.attendance]}` : ""}</span>
@@ -228,6 +228,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
         <h2 id="class-detail-title">{detail.row.course} class</h2>
         <p><time dateTime={detail.row.start.toISOString()}>{periodLabel.format(new Date(date.format(detail.row.start)))} · {time.format(detail.row.start)}</time> – {time.format(detail.row.finish)} · <strong>{detail.row.room}</strong></p>
         <p className="meta">{stateLabel[detail.row.state]}{detail.row.change_reason ? ` · ${detail.row.change_reason}` : ""}</p>
+        {detail.row.substitute && <p>{detail.row.substitute_id === current.account ? `You are covering this class for ${detail.row.teacher}.` : `Taken by ${detail.row.substitute}, covering for ${detail.row.teacher}.`}</p>}
         {changes[0]&&<aside aria-label="Verified room change">
           <h3>Verified room change</h3>
           <p>Moved from {changes[0].from_room_name} to {changes[0].to_room_name}. Go to {changes[0].current_room} at the displayed time.</p>
