@@ -329,7 +329,8 @@ export async function runJobs({ worker = "local", limit = 20, leaseSeconds = 60 
 }
 
 export const roleKinds: Record<Scope["role"], string[]> = {
-  student: ["assignment", "reminder", "result", "class", "correction", "case", "sport"], faculty: ["attendance", "correction", "case", "meeting"],
+  student: ["assignment", "reminder", "result", "class", "correction", "case", "sport", "attendance_shortage"],
+  faculty: ["attendance", "correction", "case", "meeting", "attendance_digest"],
   admin: ["request", "followup", "case", "partnership", "meeting"], principal: ["escalation", "case", "partnership", "meeting"], hod: ["case", "meeting"], transport: ["case"], driver: ["case"],
 };
 
@@ -374,6 +375,11 @@ async function notificationRows(current: Scope, includeMuted: boolean, limit: nu
              AND (k.assigned_to=n.recipient_id OR k.opened_by=n.recipient_id OR (k.kind='safety' AND $3 IN ('admin','principal'))))
          WHEN n.kind='meeting' THEN EXISTS (
            SELECT 1 FROM meeting_participant mp WHERE mp.institution_id=n.institution_id AND mp.meeting_id=n.entity_id AND mp.account_id=n.recipient_id)
+         -- Attendance insights (db/930): a student's shortage alert while still on that subject's roll; a mentor's digest while still a class mentor.
+         WHEN n.kind='attendance_shortage' THEN EXISTS (SELECT 1 FROM roster r WHERE r.institution_id=n.institution_id AND r.offering_id=n.entity_id
+           AND r.account_id=n.recipient_id AND r.role='student' AND r.ended_at IS NULL)
+         WHEN n.kind='attendance_digest' THEN EXISTS (SELECT 1 FROM section_mentor sm WHERE sm.institution_id=n.institution_id
+           AND sm.account_id=n.recipient_id AND sm.ended_at IS NULL)
          -- AD-023: the office's notice that email reached its limit (db/820). Policy, like the safety page: not mutable.
          WHEN n.kind='mail_limit' THEN $3='admin' AND n.entity_id=n.institution_id
          WHEN n.kind='partnership' THEN $3 IN ('admin','principal') AND EXISTS (
