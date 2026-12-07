@@ -37,7 +37,7 @@ test("a teacher adds an experiment and marks conduct, record and viva; the stude
     await expect(page.getByText("Experiment added")).toBeVisible();
     await page.getByRole("textbox", { name: /Conduct for Asha Sen/ }).fill("11");
     await page.getByRole("button", { name: /Save marks/ }).click();
-    await expect(page.getByRole("alert")).toContainText("Enter conduct out of 10");
+    await expect(page.locator("p.error[role=alert]")).toContainText("Enter conduct out of 10");
     await page.getByRole("textbox", { name: /Conduct for Asha Sen/ }).fill("8");
     await page.getByRole("textbox", { name: /Record for Asha Sen/ }).fill("9.5");
     await page.getByRole("textbox", { name: /Viva for Asha Sen/ }).fill("4");

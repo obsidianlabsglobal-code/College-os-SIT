@@ -19,6 +19,10 @@ test("a teacher hides Start here for good and sees the waiting-approvals badge",
     await db.query("DELETE FROM guide_first_steps WHERE institution_id=$1 AND account_id=$2 AND role='faculty'", [f.institution, teacher]);
   };
   await clear();
+  // The card also retires once the teacher has published a notice; earlier tests may have, so unpublish those for this test only.
+  const notices = (await db.query("SELECT id, published_at AS at FROM notice WHERE institution_id=$1 AND author_id=$2 AND author_role='faculty' AND published_at IS NOT NULL",
+    [f.institution, teacher])).rows as { id: string; at: Date }[];
+  await db.query("UPDATE notice SET published_at=NULL WHERE id=ANY($1)", [notices.map(n => n.id)]);
   await db.query('INSERT INTO "user"(id,name,email,"emailVerified") VALUES($1,$2,$3,true)', [waiting, "Fictional waiting student", `${waiting}@nexus.example.invalid`]);
   await db.query("INSERT INTO signup_request (institution_id,account_id,name,usn,semester,section_id,term_id) VALUES ($1,$2,'Fictional waiting student','FSE2E0001',3,$3,$4)",
     [f.institution, waiting, f.section, f.term]);
@@ -49,6 +53,7 @@ test("a teacher hides Start here for good and sees the waiting-approvals badge",
     await expect(page.getByRole("region", { name: /Start here/ })).toHaveCount(0);
     expect((await db.query(hidden, [f.institution, teacher])).rowCount).toBe(1);
   } finally {
+    for (const n of notices) await db.query("UPDATE notice SET published_at=$2 WHERE id=$1", [n.id, n.at]);
     await clear();
     await db.query("DELETE FROM signup_request WHERE account_id=$1", [waiting]);
     await db.query('DELETE FROM "user" WHERE id=$1', [waiting]);
