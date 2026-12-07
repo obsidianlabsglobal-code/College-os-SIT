@@ -3,6 +3,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { defaultPeriods, placeSlot, weekdays, type Period } from "./timetable-periods";
 import { insertDraftSeries, lockFaculty, lockSchedule, publishSeries, scheduleConflict, scheduleSlots } from "./academic-day";
 
 // Weekly timetable grid (Mon–Sat × the college's periods) per section, for the office and the HOD of the section's
@@ -10,19 +11,7 @@ import { insertDraftSeries, lockFaculty, lockSchedule, publishSeries, scheduleCo
 // the office's weekly drafts and published through the same series publication. A section's department is the
 // department that owns most of its subjects (ties: lowest department id).
 
-export type Period = { label: string; start: string; end: string; kind: "class" | "break" };
-export const weekdays = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] as const;
-export const defaultPeriods: Period[] = [
-  { label: "P1", start: "09:00", end: "09:55", kind: "class" },
-  { label: "P2", start: "09:55", end: "10:50", kind: "class" },
-  { label: "Short break", start: "10:50", end: "11:05", kind: "break" },
-  { label: "P3", start: "11:05", end: "12:00", kind: "class" },
-  { label: "P4", start: "12:00", end: "12:55", kind: "class" },
-  { label: "Lunch", start: "12:55", end: "13:45", kind: "break" },
-  { label: "P5", start: "13:45", end: "14:40", kind: "class" },
-  { label: "P6", start: "14:40", end: "15:35", kind: "class" },
-  { label: "P7", start: "15:35", end: "16:30", kind: "class" },
-];
+export { defaultPeriods, placeSlot, weekdays, type Period } from "./timetable-periods";
 // shortcut: no term end date is recorded anywhere yet, so every new slot runs 16 weeks; use the term end once terms carry dates.
 const termWeeks = 16;
 const NOT_SET = "Not recorded";
@@ -47,14 +36,6 @@ const sectionInput = z.object({ section: z.uuid() });
 
 const unavailable = () => new WorkflowError("This timetable action is unavailable.");
 const planner = (scope: Scope) => scope.role === "admin" || scope.role === "hod";
-
-/** Where a class sits on the period grid: the period it starts in and how many periods it covers, or null when off-grid. */
-export function placeSlot(periods: readonly Period[], start: string, end: string) {
-  const first = periods.findIndex(p => p.kind === "class" && p.start === start);
-  const last = periods.findIndex(p => p.end === end);
-  if (first < 0 || last < first || periods.slice(first, last + 1).some(p => p.kind !== "class")) return null;
-  return { period: first, span: last - first + 1 };
-}
 
 // $1 institution, $2 account, $3 role; `sec` is the section row.
 const manages = `(($3='admin' AND EXISTS (SELECT 1 FROM membership a WHERE a.institution_id=$1 AND a.account_id=$2 AND a.role='admin' AND a.ended_at IS NULL))

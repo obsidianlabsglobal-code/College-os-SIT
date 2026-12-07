@@ -59,7 +59,7 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
     {upcoming ? <>
       <a className={styles.nowLink} href={classHref(upcoming.id,upcoming.start)}>{upcoming.course}<Icon name="arrow" /></a>
       <p className={styles.nowMeta}><time dateTime={upcoming.start.toISOString()}>{fmt.dayMonth(upcoming.start)}</time> <b className="nx-chip"><Icon name="pin" size={14} />{upcoming.room}</b></p>
-    </> : <><strong className={styles.nowLink}>No upcoming classes</strong><p className={styles.nowMeta}>Check your timetable for published sessions.</p></>}
+    </> : <><strong className={styles.nowLink}>Timetable not set up yet</strong><p className={styles.nowMeta}>Your HOD or the college office sets up your class&rsquo;s week. Your classes appear here once it is published.</p></>}
   </section>;
   return <StudentHomeFocus timetableHref={`/timetable?${query}`} now={nowCard} heading={<>
       <p className="app-kicker">Your campus at a glance</p>
