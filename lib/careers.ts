@@ -278,7 +278,7 @@ export async function opportunityReach(scope: Scope, raw: { listing?: string | n
         EXISTS (SELECT 1 FROM notice n JOIN institution ni ON ni.id=n.institution_id WHERE n.institution_id=$1 AND n.published_at IS NOT NULL
           AND (n.expires_on IS NULL OR n.expires_on >= (clock_timestamp() AT TIME ZONE ni.timezone)::date)
           AND strpos(lower(n.title||' '||n.body),lower(l.title))>0
-          AND ((n.department_id IS NULL AND n.offering_id IS NULL) OR n.department_id IN (${courseDepartments("s.student")})
+          AND ((n.department_id IS NULL AND n.offering_id IS NULL AND n.section_id IS NULL) OR n.department_id IN (${courseDepartments("s.student")})
             OR n.offering_id IN (SELECT nr.offering_id FROM roster nr WHERE nr.institution_id=$1 AND nr.account_id=s.student AND nr.role='student' AND nr.ended_at IS NULL))) AS noticed,
         EXISTS (SELECT 1 FROM opportunity_application a WHERE a.institution_id=$1 AND a.listing_id=l.id AND a.student_id=s.student
           AND a.state IN ('submitted','shortlisted','offered','rejected')) AS applied,

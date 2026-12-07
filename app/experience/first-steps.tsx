@@ -1,0 +1,43 @@
+import Link from "next/link";
+import { hasPublishedNotice } from "../../lib/connected";
+import { offerings } from "../../lib/assignments";
+import { workspaceQuery, type Scope } from "../../lib/scope";
+import { roleLabels } from "../chrome";
+
+type Step = { title: string; detail: string; href: string; action: string };
+
+/** Today for a brand-new staff member: who they are here and the first three things to do. Shown until they publish their
+ * first notice in this role. shortcut: one signal for "new", upgrade to a per-step checklist if staff ask for one. */
+export async function FirstSteps({ current, college }: { current: Scope; college: string }) {
+  if (!["faculty", "hod", "principal", "admin"].includes(current.role) || await hasPublishedNotice(current)) return null;
+  const query = workspaceQuery(current);
+  const phone: Step = { title: "Turn on phone alerts", detail: "So approvals and replies reach you even when NEXUS is closed.", href: `/settings?${query}#phone-alerts`, action: "Phone alerts" };
+  const courses = current.role === "faculty" ? (await offerings(current)).length : 0;
+  const steps: Step[] = current.role === "faculty" ? [
+    { title: "Check your classes", detail: courses ? `You teach ${courses} ${courses === 1 ? "course" : "courses"} here. Attendance is taken from each class in Timetable.`
+      : "Your department assigns your courses. They appear in Timetable once the timetable is published.", href: `/timetable?${query}`, action: "Timetable" },
+    { title: "Post your first notice", detail: "Tell one of your classes about a lab, a test or a change. They are told in the app.", href: `/notices?${query}`, action: "Notices" },
+    phone,
+  ] : current.role === "hod" ? [
+    { title: "Approve people joining", detail: "Students and teachers who ask to join your department wait for your decision.", href: `/approvals/students?${query}`, action: "Approvals" },
+    { title: "Post to your department or one class", detail: "Everyone in the audience is told in the app.", href: `/notices?${query}`, action: "Notices" },
+    phone,
+  ] : current.role === "principal" ? [
+    { title: "Post your first notice", detail: "Reach the whole college, one department or one class. You see how many people opened it.", href: `/notices?${query}`, action: "Notices" },
+    { title: "See what is waiting on you", detail: "Escalations and decisions that need the principal, oldest first.", href: `/work?${query}`, action: "My work" },
+    phone,
+  ] : [
+    { title: "Set up classes, subjects and roles", detail: "Departments, classes and teachers come first; timetables and attendance build on them.", href: `/admin?${query}`, action: "Academic setup" },
+    { title: "Approve people joining", detail: "Students and staff who asked to join wait here.", href: `/approvals/students?${query}`, action: "Approvals" },
+    { title: "Post a notice", detail: "Reach the whole college, one class or the people using one building.", href: `/notices?${query}`, action: "Notices" },
+  ];
+  return <section className="panel stack first-steps" aria-labelledby="first-steps-title">
+    <p className="app-kicker">Welcome{college ? ` to ${college}` : ""}</p>
+    <h2 id="first-steps-title">You are signed in as {roleLabels[current.role].toLowerCase()}. Start here.</h2>
+    <ol className="first-steps-list">{steps.map((step, n) => <li key={step.title}>
+      <span className="first-steps-n" aria-hidden="true">{n + 1}</span>
+      <div><strong>{step.title}</strong><p className="meta">{step.detail}</p></div>
+      <Link className="button secondary" href={step.href}>{step.action}</Link>
+    </li>)}</ol>
+  </section>;
+}

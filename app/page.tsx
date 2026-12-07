@@ -9,7 +9,9 @@ import { Suspense } from "react";
 import { ExperienceHeading } from "./experience/heading";
 import { StudentHome, StudentHomeLoading } from "./student/home";
 import { cookies } from "next/headers";
-import { Chrome, roleLabels, transportBuilt } from "./chrome";
+import { Chrome, roleLabels } from "./chrome";
+import { transportRoutesPublished } from "../lib/transport/catalog";
+import { FirstSteps } from "./experience/first-steps";
 import Link from "next/link";
 import { myJoinRequests, recentlyApproved } from "../lib/student-admission";
 import { mySuspensions } from "../lib/lifecycle";
@@ -32,13 +34,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
   const tour = current && (params.tour === "1" || await walkthroughDue(current))
     ? <Walkthrough steps={tours[current.role]} institution={current.institution} role={current.role} /> : null;
   if (current?.role === "student") {
-    const newlyJoined = await recentlyApproved(current);
+    // The bus stop prompt only makes sense once the college has published a real route (the bus pilot is not live yet).
+    const [newlyJoined, routes] = await Promise.all([recentlyApproved(current), transportRoutesPublished(current.institution)]);
     return <Chrome user={user} current={current}>
       {tour}
-      {newlyJoined && <section className="panel stack" aria-labelledby="next-step">
-        <h2 id="next-step">{transportBuilt ? "Next: pick your bus stop" : "Pick your bus stop (coming soon)"}</h2>
-        <p className="meta">{transportBuilt ? "Choose the route and stop you use, so you see your bus and get its 5-minute alert." : "Choosing your route and stop opens here soon. You will then see your bus and get its 5-minute alert."}</p>
-        {transportBuilt && <div><Link className="button" href={`/transport?institution=${current.institution}&role=student`}>Pick my route and stop</Link></div>}
+      {newlyJoined && routes && <section className="panel stack" aria-labelledby="next-step">
+        <h2 id="next-step">Next: pick your bus stop</h2>
+        <p className="meta">Choose the route and stop you use, so you see your bus and get its 5-minute alert.</p>
+        <div><Link className="button" href={`/transport?institution=${current.institution}&role=student`}>Pick my route and stop</Link></div>
       </section>}
       <Suspense fallback={<StudentHomeLoading />}>
         <StudentHome current={current} name={user.name} timezone={workspace?.timezone ?? "UTC"} />
@@ -80,6 +83,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
         current?.role === "transport" ? "Run routes, buses and transport reports for the departments that are switched on." :
         current?.role === "driver" ? "Your trips and transport reports." : undefined} />
     {!current && <p className="panel">Your account has no active institutional workspace.</p>}
+    {current && <FirstSteps current={current} college={workspace?.name ?? ""} />}
     {current?.role === "principal" && <PrincipalBoard current={current} timezone={workspace?.timezone ?? "Asia/Kolkata"} />}
     {current?.role === "principal" && <PrincipalAttendance current={current} />}
     {current?.role === "admin" && <AdminBoard current={current} timezone={workspace?.timezone ?? "Asia/Kolkata"} />}

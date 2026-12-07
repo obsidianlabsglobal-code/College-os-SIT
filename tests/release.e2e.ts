@@ -283,12 +283,12 @@ test("workspace navigation is scoped, keyboard-operable and responsive", async (
   await expect(navigation).toBeHidden();
   await expect(page.getByRole("button", { name: "Show navigation" })).toHaveAttribute("aria-expanded", "false");
   await page.setViewportSize({ width: 390, height: 844 });
-  const aura = navigation.getByRole("link", { name: "AURA" });
-  await expect(aura).toBeVisible();
-  expect(await aura.evaluate(link => getComputedStyle(link).transitionDuration)).toBe("0s");
+  const timetable = navigation.getByRole("link", { name: "Timetable" });
+  await expect(timetable).toBeVisible();
+  expect(await timetable.evaluate(link => getComputedStyle(link).transitionDuration)).toBe("0s");
   await navigation.getByRole("button", { name: "More" }).click();
-  await page.getByRole("navigation", { name: "More workflows" }).getByRole("link", { name: "Notices" }).click();
-  await expect(page).toHaveURL(/\/notices\?/);
+  await page.getByRole("navigation", { name: "More workflows" }).getByRole("link", { name: "Service requests" }).click();
+  await expect(page).toHaveURL(/\/requests\?/);
   await expect(navigation.getByRole("button", { name: "More" })).toHaveAttribute("data-current", "true");
   await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);

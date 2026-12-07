@@ -5,17 +5,25 @@ import { useClientReady } from "./experience/use-client-ready";
 import { Icon } from "./experience/workspace-icon";
 import type { ComponentProps } from "react";
 import Link from "next/link";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-type Destination = { href: string; label: string; icon: ComponentProps<typeof Icon>["name"]; group?: string; active: boolean };
+/** tier: "dock" places (phones show them in the dock), "menu" pages (laptop rail and the More sheet), and "more" pages that are
+ * not part of the day-to-day menu yet (only in the More sheet's "More pages" list and in Find a page). Without a tier the first
+ * four are the dock. */
+type Destination = { href: string; label: string; icon: ComponentProps<typeof Icon>["name"]; group?: string; active: boolean;
+  tier?: "dock" | "menu" | "more"; badge?: number };
 
 function DestinationLink({ item, secondary = false, onNavigate }: {
   item: Destination; secondary?: boolean; onNavigate?: () => void;
 }) {
-  return <Link href={item.href} aria-current={item.active ? "page" : undefined}
+  // The count is the link's description, so its name stays the page name ("Notices") for voice control and tests.
+  const described = useId();
+  return <Link href={item.href} aria-current={item.active ? "page" : undefined} aria-describedby={item.badge ? described : undefined}
     className={secondary ? "nav-secondary" : undefined} onNavigate={onNavigate}>
     <Icon name={item.icon} /><span>{item.label}</span>
+    {item.badge ? <span className="nx-badge" data-unread={item.badge} aria-hidden="true">{item.badge > 99 ? "99+" : item.badge}
+      <span className="sr-only" id={described}>{item.badge} unread</span></span> : null}
   </Link>;
 }
 
@@ -38,8 +46,10 @@ export function WorkspaceNavigation({ role, items }: { role: string; items: Dest
   const palette = useRef<HTMLDialogElement>(null);
   const [search, setSearch] = useState("");
   const router = useRouter();
-  const primary = items.slice(0, 4);
-  const secondary = items.slice(4);
+  const tiered = items.some(item => item.tier);
+  const primary = tiered ? items.filter(item => item.tier === "dock") : items.slice(0, 4);
+  const secondary = tiered ? items.filter(item => item.tier === "menu") : items.slice(4);
+  const later = items.filter(item => item.tier === "more");
   const sections = grouped(secondary);
   const matches = items.filter(item => item.label.toLowerCase().includes(search.trim().toLowerCase()));
   const openPalette = () => { sheet.current?.close(); setSearch(""); palette.current?.showModal(); };
@@ -66,8 +76,10 @@ export function WorkspaceNavigation({ role, items }: { role: string; items: Dest
         <p className="nx-group" aria-hidden="true">{group}</p>
         {list.map(item => <DestinationLink key={item.href} item={item} secondary />)}
       </Fragment>)}
+      {later.length > 0 && <button type="button" className="nx-all-pages" aria-haspopup="dialog" disabled={!ready}
+        onClick={() => sheet.current?.showModal()}><span className="nx-more-dots" aria-hidden="true"><i /><i /><i /></span>More pages</button>}
       <button type="button" className="more-trigger" aria-haspopup="dialog" disabled={!ready}
-        data-current={secondary.some(item=>item.active)} onClick={() => sheet.current?.showModal()}>
+        data-current={[...secondary, ...later].some(item=>item.active)} onClick={() => sheet.current?.showModal()}>
         <span className="nx-more-dots" aria-hidden="true"><i /><i /><i /></span>More
       </button>
     </nav>
@@ -75,11 +87,16 @@ export function WorkspaceNavigation({ role, items }: { role: string; items: Dest
       <div className="row spread nx-sheet-head"><h2 id="workspace-menu-title">{role} workspace</h2>
         <form method="dialog"><button className="button secondary">Close</button></form></div>
       <button type="button" className="button secondary nx-sheet-find" onClick={openPalette}><Icon name="search" size={18} />Find a page</button>
-      {secondary.length > 0 && <nav aria-label="More workflows" className="nx-sheet-nav">{sections.map(([group, list]) =>
+      {secondary.length + later.length > 0 && <nav aria-label="More workflows" className="nx-sheet-nav">{sections.map(([group, list]) =>
         <section key={group} className="nx-sheet-group"><h3>{group}</h3>
           <div className="nx-sheet-grid">{list.map(item =>
             <DestinationLink key={item.href} item={item} onNavigate={() => sheet.current?.close()} />)}</div>
-        </section>)}</nav>}
+        </section>)}
+        {later.length > 0 && <section className="nx-sheet-group nx-sheet-later"><h3>More pages</h3>
+          <p className="meta">Pages your college has not started using yet. They open when you need them.</p>
+          <div className="nx-sheet-grid">{later.map(item =>
+            <DestinationLink key={item.href} item={item} onNavigate={() => sheet.current?.close()} />)}</div>
+        </section>}</nav>}
       <div id="more-account" className="more-account" />
     </dialog>
     <dialog ref={palette} aria-labelledby="palette-title" className="workspace-sheet palette">
