@@ -15,11 +15,19 @@ import { ProgressLine } from "../../faculty/progress-line";
 import { rubric, rubricScores } from "../../../lib/rubrics";
 import { viewerLocale } from "../../../lib/locale-format";
 import { assessmentConcepts } from "../../../lib/question-bank";
+import { DoneNotice } from "../../done-notice";
+import { dueIn } from "../../../lib/todo";
+
+const doneMessages = {
+  created: "Draft saved. Students see it only after you publish it.",
+  published: "Assignment published. Students on this course can see it now.",
+  submitted: "Work submitted. Your teacher will see it in their evaluation queue.",
+};
 
 // Above this many submissions the faculty view lists submissions and grades one at a time.
 const inlineGradingLimit = 20;
 
-export default async function Detail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ institution?: string; role?: string; submission?: string }> }) {
+export default async function Detail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ institution?: string; role?: string; submission?: string; done?: string }> }) {
   const [{ id }, selection, user] = await Promise.all([params, searchParams, account()]);
   if (!z.uuid().safeParse(id).success) notFound();
   const current = await scope(selection.institution, selection.role);
@@ -52,7 +60,8 @@ export default async function Detail({ params, searchParams }: { params: Promise
 
   return <Chrome user={user} current={current} section="/" title="Assignments">
     <PageHeader title={assignment.title} context={`${assignment.course} · ${assignment.section}`}
-      parent={{ href: `/?${query}`, label: "Assignments" }} />
+      parent={{ href: `/courses/${assignment.offering_id}?${query}`, label: assignment.course }} />
+    <DoneNotice done={selection.done} messages={doneMessages} />
     <div className="grid">
       <section className="panel stack" style={recordTransition(current,"assignment",id)} aria-label="Assignment details">
         <div><span className="tag">{assignment.published_at ? "Published" : "Draft"}</span></div>
@@ -76,6 +85,13 @@ export default async function Detail({ params, searchParams }: { params: Promise
       </section>
       <section className="panel stack">
         <h2>{isFaculty ? "Submissions" : "Your submission"}</h2>
+        {!isFaculty && !compact && <p className="row">{(() => {
+          const mine = received[0];
+          if (mine?.published) return <><span className="tag">Marked</span> {mine.published.marks} of {assignment.max_marks}</>;
+          if (mine) return <><span className="tag">Submitted</span> Waiting for your teacher&rsquo;s marks</>;
+          if (assignment.accepting) return <><span className="tag tag-attention">To do</span> {dueIn(assignment.deadline, new Date(), assignment.timezone)}</>;
+          return <><span className="tag tag-attention">Missing</span> The deadline passed without a submission</>;
+        })()}</p>}
         {summary && <div className="stack">
           <ProgressLine row={summary} query={query} links={false} />
           {summary.published > 0 && <p className="meta">{summary.published} with a published result</p>}
