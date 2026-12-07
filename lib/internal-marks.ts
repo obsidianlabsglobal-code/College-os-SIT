@@ -283,7 +283,8 @@ export async function departmentMarks(scope: Scope): Promise<(TeacherCourse & { 
     FROM internal_assessment a LEFT JOIN LATERAL ${latest} l ON ${rostered("a.offering_id", "l.student_id")}
     WHERE a.institution_id=$1 AND a.offering_id=ANY($2) AND a.published_at IS NOT NULL
     GROUP BY a.institution_id,a.id ORDER BY a.held_on NULLS LAST,a.published_at`, [scope.institution, courses.map(c => c.offering_id)]);
-  return courses.map(c => ({ ...c, assessments: rows.filter(r => r.offering_id === c.offering_id).map(({ marks, offering_id: _, ...a }) => {
+  return courses.map(c => ({ ...c, assessments: rows.filter(r => r.offering_id === c.offering_id).map(({ marks, offering_id, ...a }) => {
+    void offering_id;
     const scored = marks.filter(m => m !== null).map(Number);
     const bands = BANDS.map(() => 0);
     for (const m of scored) bands[band(m, a.max_marks)]++;

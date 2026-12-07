@@ -2,6 +2,7 @@ import { MentorDiscovery } from "./discovery";
 import { MentorshipRequests } from "./requests";
 import { ResumeReviewQueue } from "../careers/career-records";
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
@@ -28,6 +29,7 @@ export default async function Mentoring({ searchParams }: { searchParams: Promis
       context={current.role === "admin" ? "Assign each student one current faculty mentor. Earlier pairings and their notes are kept."
         : current.role === "faculty" ? "Your current mentees. Goals and follow-ups you record are visible to the student."
         : "Your mentor’s goals and follow-ups. Mark a goal agreed once you have discussed it."} />
+    {current.role === "faculty" && pairs.length > 0 && <p><Link className="button secondary" href={`/marks?${query}`}>Mentees’ internal marks</Link></p>}
     <MentorDiscovery current={current} selected={params.mentorPage} />
     <MentorshipRequests current={current} />
     <ResumeReviewQueue actor={current} />

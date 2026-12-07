@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
@@ -29,6 +30,7 @@ export default async function Exams({ searchParams }: { searchParams: Promise<Re
     <PageHeader title="Examinations" parent={{ href: `/?${query}`, label: "Workspace" }}
       context={current.role === "admin" ? `Draft sittings with a room and invigilator, then publish. Times are in ${timezone}.`
         : "Published internal and external sittings for your courses and duties. External sittings cite their official source."} />
+    {["faculty", "student", "hod"].includes(current.role) && <p><Link className="button secondary" href={`/marks?${query}`}>Internal marks</Link></p>}
     {(current.role === "admin" || current.role === "principal") && <section className="panel" aria-labelledby="issues-title">
       <h2 id="issues-title">Unresolved operational issues</h2>
       {issues.length ? <ul className="items">{issues.map(({ exam, issue }) => <li key={exam.id + issue}><strong>{exam.course} · {exam.title}</strong> · {when.format(exam.start)} — {issue}</li>)}</ul>
