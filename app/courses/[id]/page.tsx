@@ -78,7 +78,9 @@ export default async function CourseWorkspace({params, searchParams}: {
       {teacher && <a href="#delivery-title">Delivery log</a>}
     </nav>
     <p className="row"><Link className="button secondary" href={`/courses/${id}/discussion?${query}`}>Course discussion</Link>
-      {(teacher || actor.role === "student") && <Link className="button secondary" href={`/marks?${query}${teacher ? `&offering=${id}` : ""}`}>Internal marks</Link>}</p>
+      {(teacher || actor.role === "student") && <Link className="button secondary" href={`/marks?${query}${teacher ? `&offering=${id}` : ""}`}>Internal marks</Link>}
+      {(teacher || actor.role === "student") && <Link className="button secondary" href={`/marks/lab?${query}${teacher ? `&offering=${id}` : ""}`}>Lab record</Link>}
+      {(teacher || actor.role === "hod") && <Link className="button secondary" href={`/courses/${id}/file?${query}`}>Course file</Link>}</p>
     <section className="panel" id="classwork" tabIndex={-1} aria-labelledby="classwork-title">
       <div className="row spread"><h2 id="classwork-title">Course assignments</h2>
         {progress && <Link href={href("/grading", query, { status: "all", offering: id })}>Evaluation queue for this course</Link>}</div>

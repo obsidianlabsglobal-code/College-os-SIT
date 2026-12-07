@@ -38,3 +38,6 @@
 .course { display: grid; gap: .875rem; align-content: start; padding: 1rem 1.125rem; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); min-width: 0; }
 .course h3 { margin: 0; }
 .trail { margin: .25rem 0 0; padding-left: 1rem; color: var(--muted); font-size: var(--text-meta); }
+
+/* Lab records: the students × experiments sheet scrolls inside its panel when a course has many experiments. */
+.scroll { overflow-x: auto; max-width: 100%; }
