@@ -32,11 +32,13 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
     facultyWorkload(current),
   ]);
   const query = workspaceQuery(current);
-  // Default times for a class just held: the last hour, in the college's time zone.
-  const now = new Date();
+  // Default times for a class just held: the hour ending at the last 5-minute mark, in the college's time zone.
+  const rightNow = new Date();
+  const now = new Date(rightNow.getTime() - rightNow.getTime() % 300_000);
   const clock = (minutes: number) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: timezone })
     .format(new Date(now.getTime() + minutes * 60_000));
   const waiting = attendanceWork.filter(item=>item.state==="published");
+  const teaching = courses.filter(c => !c.retired);  // retired subjects keep their records but take no new attendance
 
   return <div className={styles.workspace}>
     <div className={styles.lead}>
@@ -46,7 +48,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
         <p className="meta">{totals.pending > 0 ? `${plural(totals.pending, "submission")} awaiting evaluation.` :
           totals.awaiting > 0 ? `${plural(totals.awaiting, "feedback draft")} ready for review before publication.` :
           courses.length ? "No evaluations are waiting. View today’s classes or create an assignment." :
-          "Your workspace has no active teaching assignments."}</p>
+          "You are set up as a teacher here. Your subjects appear once your head of department or the college office assigns them."}</p>
         {load && <p className="meta" aria-label="Your workload">Workload · {plural(load.offerings.length, "section")} · {plural(load.upcoming, "class", "classes")} in the next 7 days · {load.unrecorded} without attendance this week · {plural(load.mentees, "mentee")}</p>}
         <div className={styles.actions}>{totals.pending > 0 || totals.awaiting > 0
           ? <Link className="button" href={href("/grading", query, { status: totals.pending > 0 ? "pending" : "awaiting" })}>Go to evaluation queue</Link>
@@ -78,11 +80,11 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
         <a href={href("/timetable",query,{day:day.format(item.start),view:"day",session:item.id})+"#class-details"}
           aria-label={`Open roll sheet for ${item.course}, ${item.section}, ${formatDate(item.start,timezone)}`}>Open roll sheet</a>
       </li>)}</ul> : <p className="empty-state">No eligible classes waiting for attendance.</p>}
-      {courses.length > 0 && <details open={waiting.length === 0}>
+      {teaching.length > 0 && <details open={waiting.length === 0}>
         <summary>Class not in the queue? Record attendance for a class you held</summary>
         <ActionForm action={recordHeldClassAction} context={current} label="Open roll sheet">
-          <label>Class<select name="offering" required defaultValue={courses.length === 1 ? courses[0].id : ""}>
-            <option value="" disabled>Choose your class</option>{courses.map(c => <option key={c.id} value={c.id}>{c.course} · {c.section}</option>)}</select></label>
+          <label>Subject<select name="offering" required defaultValue={teaching.length === 1 ? teaching[0].id : ""}>
+            <option value="" disabled>Choose the subject you taught</option>{teaching.map(c => <option key={c.id} value={c.id}>{c.course} · {c.section}</option>)}</select></label>
           <label>Date<input type="date" name="date" required defaultValue={day.format(new Date())} max={day.format(new Date())} /></label>
           <label>Started at<input type="time" name="start" required defaultValue={clock(-60)} /></label>
           <label>Ended at<input type="time" name="end" required defaultValue={clock(0)} /></label>
@@ -95,7 +97,9 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
       <section className={`panel ${styles.priority}`} aria-labelledby="next-work">
         <p className={styles.eyebrow}>Evaluation and publishing</p>
         <h2 id="next-work" tabIndex={-1}>What needs your attention</h2>
-        {!courses.length ? <p className="empty-state">You have no active teaching assignments in this workspace. An institution administrator assigns courses.</p> :
+        {!courses.length ? <div className="empty-state stack" role="note"><p><strong>No subjects assigned to you yet.</strong></p>
+          <p>Your head of department or the college office assigns each teacher to the subjects they teach, on the Class subjects page. Once they do, your
+            classes, attendance and assignments appear here. If it has been more than a day, ask your head of department.</p></div> :
           <ul className="work-list">
             <li>
               <p className="work-count">{totals.pending ? <Link href={href("/grading", query, { status: "pending" })}>{plural(totals.pending, "submission")} awaiting evaluation</Link> : "No submissions are awaiting evaluation"}</p>

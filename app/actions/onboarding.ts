@@ -139,7 +139,8 @@ export async function decideStaffJoinAction(_state: ActionState, form: FormData)
   const decision = form.get("decision") === "rejected" ? "rejected" : "approved";
   if (!requests.length) return { error: "Select at least one request." };
   try {
-    const count = await decideStaffRequests(current, { requests, decision, reason: String(form.get("reason") ?? "").trim() || undefined });
+    const count = await decideStaffRequests(current, { requests, decision, reason: String(form.get("reason") ?? "").trim() || undefined,
+      subjects: form.getAll("subject").map(String).filter(Boolean) });
     revalidatePath("/", "layout");
     return { message: `${count} ${count === 1 ? "request" : "requests"} ${decision}.` };
   } catch (error) { return fail(error); }

@@ -6,12 +6,14 @@ import { decideStaffJoinAction } from "../../actions/onboarding";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { staffRequests, staffRoleName } from "../../../lib/staff-join";
 import { viewerLocale } from "../../../lib/locale-format";
+import { pendingSubjectChoices } from "../../../lib/class-subjects";
+import Link from "next/link";
 
 export default async function StaffApprovals({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
   if (current.role !== "admin") notFound();
-  const requests = await staffRequests(current);
+  const [requests, subjects] = await Promise.all([staffRequests(current), pendingSubjectChoices(current)]);
   const pending = requests.filter(r => r.state === "pending");
   const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   const line = (r: (typeof requests)[number]) => [staffRoleName[r.role], r.name, r.designation, r.department, r.sections.length ? `teaches ${r.sections.join(", ")}` : null,
@@ -25,6 +27,12 @@ export default async function StaffApprovals({ searchParams }: { searchParams: P
         confirmation="Approve the selected people with the roles shown? They get that access straight away." confirmationTitle="Approve staff access" confirmationLabel="Approve">
         <input type="hidden" name="decision" value="approved" />
         <fieldset><legend>Select people</legend>{pending.map(r => <label key={r.id}><input type="checkbox" name="request" value={r.id} /> {line(r)}</label>)}</fieldset>
+        {pending.some(r => r.role === "faculty" && r.sections.length > 0) && (subjects.length
+          ? <fieldset className="pick-chips"><legend>Subjects they teach (optional)</legend>
+            {subjects.map(s => <label key={s.id}><input type="checkbox" name="subject" value={s.id} /> {s.subject} · {s.section}</label>)}
+            <p className="meta">Each selected teacher gets the ticked subjects of the classes they asked for. Leave all unticked to assign subjects later on <Link href={`/subjects?${workspaceQuery(current)}`}>Class subjects</Link>.</p>
+          </fieldset>
+          : <p className="meta">The classes these teachers asked for have no subjects yet. Approve them, then assign subjects on <Link href={`/subjects?${workspaceQuery(current)}`}>Class subjects</Link>.</p>)}
       </ActionForm> : <p className="empty-state">No requests are waiting.</p>}
       {pending.length > 0 && <details><summary>Reject selected with a reason</summary>
         <ActionForm action={decideStaffJoinAction} context={current} label="Reject selected">

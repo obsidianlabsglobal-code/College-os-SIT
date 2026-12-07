@@ -30,8 +30,9 @@ export const roleLabels = {
   driver: "Driver",
 } satisfies Record<Scope["role"], string>;
 
-type Destination = "/guardians" | "/aura/agents" | "/learning" | "/search" | "/approvals/students" | "/approvals/staff" | "/transport" | "/outcomes" | "/facilities" | "/careers" | "/sports" | "/settings" | "/support" | "/meetings" | "/decisions" | "/certificates" | "/groups" | "/profile" | "/work" | "/growth" | "/policies" | "/questions" | "/exams" | "/improvement" | "/accreditation" | "/partnerships" | "/cases" | "/mentoring" | "/calendar" | "/catalog" | "/history" | "/audit" | "/automation" | "/fees" | "/letters" | "/opportunities" | "/" | "/grading" | "/notices" | "/requests" | "/admin" | "/clubverse" | "/aura" | "/timetable" | "/scholarships" | "/procurement" | "/finance" | "/indicators" | "/sustainability" | "/budgets" | "/volunteering" | "/help";
+type Destination = "/subjects" | "/guardians" | "/aura/agents" | "/learning" | "/search" | "/approvals/students" | "/approvals/staff" | "/transport" | "/outcomes" | "/facilities" | "/careers" | "/sports" | "/settings" | "/support" | "/meetings" | "/decisions" | "/certificates" | "/groups" | "/profile" | "/work" | "/growth" | "/policies" | "/questions" | "/exams" | "/improvement" | "/accreditation" | "/partnerships" | "/cases" | "/mentoring" | "/calendar" | "/catalog" | "/history" | "/audit" | "/automation" | "/fees" | "/letters" | "/opportunities" | "/" | "/grading" | "/notices" | "/requests" | "/admin" | "/clubverse" | "/aura" | "/timetable" | "/scholarships" | "/procurement" | "/finance" | "/indicators" | "/sustainability" | "/budgets" | "/volunteering" | "/help";
 const labels: Record<Destination, string> = {
+  "/subjects": "Class subjects",
   "/guardians": "Guardian access",
   "/fees": "Fees & dues", "/finance": "Finance",
   "/opportunities": "Opportunities",
@@ -86,7 +87,7 @@ const labels: Record<Destination, string> = {
 };
 
 const icons: Record<Destination, ComponentProps<typeof Icon>["name"]> = {
-  "/": "home", "/timetable": "calendar", "/transport": "bus", "/notices": "notice", "/aura": "spark", "/aura/agents": "cpu",
+  "/subjects": "book", "/": "home", "/timetable": "calendar", "/transport": "bus", "/notices": "notice", "/aura": "spark", "/aura/agents": "cpu",
   "/work": "inbox", "/grading": "grade", "/calendar": "clock", "/learning": "learn", "/history": "history", "/catalog": "library",
   "/exams": "exam", "/questions": "question", "/groups": "people", "/mentoring": "mentor", "/certificates": "award",
   "/outcomes": "target", "/clubverse": "hash", "/sports": "trophy", "/volunteering": "heart", "/careers": "briefcase",
@@ -101,6 +102,7 @@ const icons: Record<Destination, ComponentProps<typeof Icon>["name"]> = {
 // NEXUS Ink (4 Dec): the menu is grouped, so 25 to 40 destinations read as five short lists instead of one long one.
 type Group = "Daily" | "Learning" | "Campus life" | "Services" | "Office and insight" | "You";
 const groupOf: Record<Destination, Group> = {
+  "/subjects": "Learning",
   "/": "Daily", "/timetable": "Daily", "/transport": "Daily", "/notices": "Daily", "/aura": "Daily", "/work": "Daily",
   "/grading": "Daily", "/calendar": "Daily", "/approvals/students": "Daily", "/approvals/staff": "Daily",
   "/learning": "Learning", "/history": "Learning", "/catalog": "Learning", "/exams": "Learning", "/questions": "Learning",
@@ -156,6 +158,7 @@ export async function Chrome({ user, current, section = "/", children, skipConse
   if (current?.role === "faculty") destinations.push("/questions", "/approvals/students");
   if (current?.role === "hod" || current?.role === "admin") destinations.push("/approvals/students");
   if (current?.role === "admin") destinations.push("/approvals/staff");
+  if (current?.role === "hod" || current?.role === "admin") destinations.push("/subjects");
   if (current && ["faculty", "hod", "principal", "admin"].includes(current.role)) destinations.push("/growth");
   if (current) destinations.push("/policies");
   if (current?.role === "student" || current?.role === "faculty") destinations.push("/aura");

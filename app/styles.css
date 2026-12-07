@@ -235,3 +235,20 @@ summary.touch { min-height: 44px; padding-block: .6rem; cursor: pointer; }
 }
 .help-guide ol { margin: 0; padding-inline-start: 1.25rem; display: grid; gap: var(--space-2); }
 
+/* Class subjects (app/subjects): subject cards on phones, the table on laptops, teacher chips and 44 px pickers. */
+.subject-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.subject-cards > li { display: grid; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface); min-width: 0; overflow-wrap: anywhere; }
+.subject-cards .button { justify-self: start; }
+.subject-card-link { display: grid; gap: .25rem; min-height: 44px; color: var(--ink); text-decoration: none; }
+.chip-list { display: flex; flex-wrap: wrap; gap: .375rem; list-style: none; margin: 0; padding: 0; }
+.pick-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); border: 0; margin: 0; padding: 0; min-width: 0; }
+.pick-chips legend { width: 100%; margin-bottom: var(--space-2); font-weight: 650; font-size: .9rem; }
+.pick-chips label { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; padding: 0 .875rem; border: 1px solid var(--border-strong); border-radius: 999px; cursor: pointer; font-weight: 550; }
+.pick-chips label:has(input:checked) { background: var(--lilac); border-color: var(--accent-text); color: var(--accent-text); }
+.pick-chips label:has(input:focus-visible) { outline: 2px solid var(--focus, var(--accent-text)); outline-offset: 2px; }
+.table-action { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; }
+.add-subject > summary { display: inline-flex; list-style: none; }
+.add-subject > summary::-webkit-details-marker { display: none; }
+.add-subject[open] { padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--sunken); }
+.steps { display: grid; gap: var(--space-2); margin: 0; padding-left: 1.25rem; }
+.subject-note { margin: 0; }

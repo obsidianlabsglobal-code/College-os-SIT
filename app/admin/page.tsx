@@ -52,6 +52,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
     <div className="grid">
       <section className="panel stack">
         <h2 id="admin-catalog" tabIndex={-1}>Courses and sections</h2>
+        <p className="meta">To set up the real subjects of a class and who teaches them, use <Link href={`/subjects?${workspaceQuery(current)}`}>Class subjects</Link>.</p>
         <ActionForm action={catalog} context={current} operation="course" label="Add course">
           <Choices label="Department" field="department" options={data.departments} />
           <label>Course name<input name="name" maxLength={120} required /></label>
