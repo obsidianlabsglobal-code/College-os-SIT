@@ -39,13 +39,16 @@ export async function workflow(_state: ActionState, form: FormData): Promise<Act
         rubric: z.string().trim().max(8000).parse(form.get("rubric")) || undefined,
         file: await upload(form.get("file")),
       });
-      destination = `/assignments/${created}?${workspaceQuery(current)}`;
+      destination = `/assignments/${created}?${workspaceQuery(current)}&done=created`;
     } else {
       const assignment = id.parse(form.get("assignment"));
       if (operation === "publish") {
         await publishAssignment(current, assignment);
+        destination = `/assignments/${assignment}?${workspaceQuery(current)}&done=published`;
       } else if (operation === "submit") {
         await submitAssignment(current, assignment, id.parse(form.get("request")), z.string().trim().max(20000).parse(form.get("body")), await upload(form.get("file")));
+        // The form gives way to the submitted work once the page refreshes, so the confirmation travels in the address.
+        destination = `/assignments/${assignment}?${workspaceQuery(current)}&done=submitted`;
       } else if (operation === "rubric") {
         await setRubric(current, { assignment, criteria: parseCriteria(String(form.get("criteria") ?? "")) });
       } else if (operation === "grade" && [...form.keys()].some(key => key.startsWith("score:"))) {
