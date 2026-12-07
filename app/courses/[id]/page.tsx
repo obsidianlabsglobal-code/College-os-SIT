@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { assignments, offerings } from "../../../lib/assignments";
+import { assignments, offerings, studentAssignmentSummaries } from "../../../lib/assignments";
+import { workflow } from "../../actions/workflow";
+import { dueGroup, dueIn } from "../../../lib/todo";
+import styles from "./course.module.css";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { Chrome } from "../../chrome";
 import { PageHeader } from "../../page-header";
@@ -32,11 +35,13 @@ export default async function CourseWorkspace({params, searchParams}: {
   const actor = await scope(selection.institution, selection.role);
   const [course] = await offerings(actor, id);
   if (!course) notFound();
-  const [work, progress, materials, plan, sessions] = await Promise.all([
+  const [work, progress, materials, plan, sessions, mine] = await Promise.all([
     assignments(actor, undefined, id),
     actor.role === "faculty" ? assignmentProgress(actor, { offering: id, limit: 200 }) : null,
-    courseResources(actor, id), coursePlan(actor, id), deliverySessions(actor, id),
+    courseResources(actor, id), coursePlan(actor, id), deliverySessions(actor, id), studentAssignmentSummaries(actor),
   ]);
+  const myWork = new Map(mine.map(row => [row.id, row]));
+  const now = new Date();
   const projects = await projectTeams(actor, id);
   const saved = await savedResources(actor, materials.map(m => m.id));
   const available = await unteamedStudents(actor, id);
@@ -61,15 +66,44 @@ export default async function CourseWorkspace({params, searchParams}: {
   const date = new Intl.DateTimeFormat(viewerLocale(), {timeZone:course.timezone, dateStyle:"medium", timeStyle:"short"});
   return <Chrome user={user} current={actor}>
     <PageHeader title={course.course} context={`${course.section} · ${course.term} · ${course.scheme}`}
-      parent={{href:`/?${query}`,label:"My courses"}} />
+      parent={{href:`/?${query}#${teacher ? "my-courses" : "student-courses"}`,label:"My courses"}} />
+    {/* Google Classroom splits a class into Stream, Classwork and People; here one page keeps every section and this bar jumps to each. */}
+    <nav className={styles.sections} aria-label="Course sections">
+      <a href="#classwork">Classwork <span>{work.length}</span></a>
+      {roster && <a href="#class-title">People <span>{roster.members.length}</span></a>}
+      <a href="#materials-title">Materials <span>{materials.length}</span></a>
+      {(teacher || quizzes.length > 0) && <a href="#quizzes-title">Quizzes <span>{quizzes.length}</span></a>}
+      {plan && (teacher || plan.state === "approved") && <a href="#plan-title">Plan</a>}
+      {(teacher || projects.teams.length > 0) && <a href="#teams-title">{teacher ? "Teams" : "My team"}</a>}
+      {teacher && <a href="#delivery-title">Delivery log</a>}
+    </nav>
     <p className="row"><Link className="button secondary" href={`/courses/${id}/discussion?${query}`}>Course discussion</Link>
       {(teacher || actor.role === "student") && <Link className="button secondary" href={`/marks?${query}${teacher ? `&offering=${id}` : ""}`}>Internal marks</Link>}</p>
-    <section className="panel">
-      <div className="row spread"><h2>Course assignments</h2>
+    <section className="panel" id="classwork" tabIndex={-1} aria-labelledby="classwork-title">
+      <div className="row spread"><h2 id="classwork-title">Course assignments</h2>
         {progress && <Link href={href("/grading", query, { status: "all", offering: id })}>Evaluation queue for this course</Link>}</div>
+      {teacher && <details className={styles.compose}><summary>New assignment</summary>
+        <ActionForm action={workflow} context={actor} operation="create" label="Create draft">
+          <input type="hidden" name="offering" value={id} />
+          <label>Title<input name="title" required maxLength={160} /></label>
+          <label>Instructions<textarea name="description" required maxLength={10000} /></label>
+          <label>Deadline ({course.timezone})<input name="deadline" type="datetime-local" required /></label>
+          <label>Maximum marks<input name="marks" type="number" min={1} max={10000} required /></label>
+          <label>Rubric (optional)<textarea name="rubric" maxLength={8000} /></label>
+          <label>Attachment (optional, PDF or TXT, 4 MB)<input name="file" type="file" accept=".pdf,.txt" /></label>
+          <p className="meta">Saved as a draft only you can see. Publish it from the next page when students should get it.</p>
+        </ActionForm>
+      </details>}
       {work.length ? <ul className="items">{work.map(item => <li key={item.id}>
         <div className="row"><Link href={`/assignments/${item.id}?${query}`}>{item.title}</Link>
-          {actor.role !== "student" && <span className="tag">{item.published_at ? "Published" : "Draft"}</span>}</div>
+          {actor.role !== "student" && <span className="tag">{item.published_at ? "Published" : "Draft"}</span>}
+          {(() => {
+            const row = myWork.get(item.id);
+            if (!row) return null;
+            const group = dueGroup(row, now);
+            return <span className={group === "overdue" || group === "week" ? "tag tag-attention" : "tag"}>
+              {group === "done" ? (row.result_published_at ? "Marked" : "Submitted") : group === "overdue" ? "Missing" : dueIn(row.deadline, now, row.timezone)}</span>;
+          })()}</div>
         <p className="meta">Due {date.format(item.deadline)}</p>
         {(() => {
           const row = stats.get(item.id);
