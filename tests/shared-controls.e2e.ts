@@ -3,7 +3,7 @@ import {demoEmail,demoPassword} from "../scripts/fixtures";
 
 test("shared controls are readable and keyboard-operable on five fictional role entry points",async ({browser})=>{
   const roles=[
-    {name:"student",heading:"Good to see you, Asha."},{name:"faculty",heading:"Faculty"},
+    {name:"student",heading:"Good to see you, Asha."},{name:"faculty",heading:"Good to see you, Riya."},
     {name:"hod",heading:"Department head"},{name:"admin",heading:"Institution admin"},{name:"principal",heading:"Principal"},
   ];
   for (const [index,{name,heading}] of roles.entries()){

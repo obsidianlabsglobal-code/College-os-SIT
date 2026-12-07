@@ -64,7 +64,9 @@ for (const [width, height] of [[390, 844], [1366, 768]] as const) {
     else await expect(week.getByRole("table")).toBeHidden();
     // Keyboard: the summary jumps to its group with visible focus.
     const jump = page.getByRole("navigation", { name: "To-do summary" }).getByRole("link", { name: /Due this week/ });
-    await jump.focus();
+    // Reach it from the keyboard so :focus-visible applies (a scripted focus after mouse clicks does not show the ring).
+    await jump.focus(); await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Tab");
+    await expect(jump).toBeFocused();
     expect(await jump.evaluate(node => getComputedStyle(node).outlineStyle)).not.toBe("none");
     await week.getByRole("link", { name: title, exact: true }).locator("visible=true").click();
     await expect(page.getByText("To do", { exact: true })).toBeVisible();
