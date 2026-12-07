@@ -15,3 +15,6 @@
 .note { position: fixed; z-index: 60; left: 50%; top: max(.5rem, env(safe-area-inset-top)); transform: translateX(-50%); pointer-events: none;
   width: min(calc(100% - 2rem), 28rem); box-sizing: border-box; padding: .75rem 1rem; border-radius: 1rem; background: var(--slab);
   color: var(--slab-text); box-shadow: var(--elevation-overlay); font-size: .875rem; line-height: 1.35; text-align: center; }
+
+/* A printed page is a record of the page, not of this device's connection. */
+@media print { .progress, .note { display: none; } }

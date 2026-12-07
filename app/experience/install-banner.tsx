@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import styles from "./install-banner.module.css";
 
 // ID-016: whenever College OS runs in a browser tab rather than the installed app, invite the person to install it.
 // Where the browser allows it (Android Chrome, Edge, desktop Chrome) the banner has a one-tap "Install NEXUS" button that
@@ -41,7 +42,7 @@ export function InstallBanner({ installableOnly = false }: { installableOnly?: b
     offer = null; notify();
     if (outcome === "accepted") setClosed(true);
   };
-  return <aside className="install-banner row" aria-label="Install College OS">
+  return <aside className={`install-banner row ${styles.banner}`} aria-label="Install College OS">
     <span>Get NEXUS as an app for alerts and one-tap access.</span>
     {canInstall ? <button type="button" className="button" onClick={install}>Install NEXUS</button>
       : <Link className="button" href="/get-app">How to install</Link>}
