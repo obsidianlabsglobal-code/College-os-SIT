@@ -61,8 +61,8 @@ export async function removePushSubscriptions(scope: Scope) {
   await db.query("DELETE FROM push_subscription WHERE institution_id=$1 AND account_id=$2", [scope.institution, scope.account]);
 }
 
-export type PushKind = "bus" | "transport" | "safety";
-export type PushNote = { title: string; body: string; url: string; kind?: Exclude<PushKind, "safety"> };
+export type PushKind = "bus" | "transport" | "safety" | "notice";
+export type PushNote = { title: string; body: string; url: string; kind?: Exclude<PushKind, "safety" | "notice"> };
 type Fetcher = (url: string, init: { method: string; headers: Record<string, string>; redirect: "manual"; signal: AbortSignal }) => Promise<{ status: number }>;
 type Env = Record<string, string | undefined>;
 type Queryable = { query: typeof db.query };

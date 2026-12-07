@@ -143,3 +143,9 @@ export async function transportCatalog(s:Scope){
   ]);
   return {routes:routes.rows,vehicles:vehicles.rows,choice:choice.rows[0]??null};
 }
+
+/** Whether the college has at least one active, published bus route. Until it does, Transport stays out of the menu and the
+ * "pick your bus stop" prompt is not shown (the page itself is still reachable by its address). */
+export async function transportRoutesPublished(institution: string) {
+  return (await db.query("SELECT 1 FROM transport_route WHERE institution_id=$1 AND active AND published_revision IS NOT NULL LIMIT 1", [institution])).rowCount === 1;
+}

@@ -3,6 +3,9 @@ import { WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { batchVisible } from "./lab-batches";
+import { noticeAudience } from "./connected";
+import { pushStatus } from "./push";
+import { notSuspendedSql } from "./suspension-sql";
 
 type Job = { id: string; institution_id: string; event_id: string; rule_key: string; attempt: number; lease_token: string;
   entity_id: string; revision: number | null; occurred_at: Date };
@@ -39,7 +42,28 @@ async function sportDecision(client: PoolClient, job: Job, state: string, title:
      JOIN team_player p ON (p.institution_id,p.team_id)=(t.institution_id,t.id) AND p.student_id=e.subject_id AND p.state=$5
      WHERE e.id=$3 AND t.institution_id=$1 AND t.id=$2 ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, job.event_id, title, state]);
 }
+// Everyone a published notice is addressed to (current, unsuspended members; never its author), one row per membership.
+const noticeMembers = `FROM notice n JOIN membership m ON m.institution_id=n.institution_id AND m.ended_at IS NULL AND m.account_id<>n.author_id
+  WHERE n.institution_id=$1 AND n.id=$2 AND n.published_at IS NOT NULL AND ${notSuspendedSql("m.institution_id", "m.account_id")}
+    AND ${noticeAudience("n", "m.account_id", "m.role", false)}`;
 const handlers: Record<string, (client: PoolClient, job: Job) => Promise<Result>> = {
+  /** One inbox item per member of the audience, and, when this server has phone alert keys, a phone wake-up for members who
+   * turned phone alerts on. Never e-mail. Both inserts are idempotent, so a retried job tells nobody twice. */
+  async "notice-published-notify"(client, job) {
+    const live = await client.query("SELECT 1 FROM notice WHERE institution_id=$1 AND id=$2 AND published_at IS NOT NULL", [job.institution_id, job.entity_id]);
+    if (!live.rowCount) return { skip: "state_changed" };
+    const result = await notify(client, `INSERT INTO notification (institution_id,recipient_id,event_id,kind,entity_id,title)
+      SELECT DISTINCT n.institution_id,m.account_id,$3::bigint,'notice',n.id,left('New notice: '||n.title,300) ${noticeMembers}
+      ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, job.event_id]);
+    if (pushStatus().state === "live") await client.query(`INSERT INTO push_message (institution_id,account_id,title,body,url,kind)
+      SELECT DISTINCT ON (m.account_id) n.institution_id,m.account_id,left('New notice: '||n.title,120),left(n.body,300),
+        '/notices?institution='||n.institution_id||'&role='||m.role||'#notice-'||n.id,'notice' ${noticeMembers}
+        AND EXISTS (SELECT 1 FROM push_subscription ps WHERE ps.institution_id=n.institution_id AND ps.account_id=m.account_id)
+        AND NOT EXISTS (SELECT 1 FROM push_message pm WHERE pm.institution_id=n.institution_id AND pm.account_id=m.account_id AND pm.kind='notice'
+          AND pm.url LIKE '%#notice-'||n.id)
+      ORDER BY m.account_id,m.role`, [job.institution_id, job.entity_id]);
+    return result;
+  },
   async "assignment-published-notify"(client, job) {
     const live = await client.query("SELECT 1 FROM assignment WHERE institution_id=$1 AND id=$2 AND published_at IS NOT NULL", [job.institution_id, job.entity_id]);
     if (!live.rowCount) return { skip: "state_changed" };
@@ -346,7 +370,7 @@ async function notificationRows(current: Scope, includeMuted: boolean, limit: nu
     `SELECT n.id,n.kind,n.entity_id,n.title,n.created_at,n.read_at,
        EXISTS (SELECT 1 FROM account_preference p WHERE p.institution_id=n.institution_id AND p.account_id=n.recipient_id AND n.kind = ANY(p.muted_kinds)) AS muted
      FROM notification n
-     WHERE n.institution_id=$1 AND n.recipient_id=$2 AND (n.kind = ANY($4) OR (n.kind='mail_limit' AND $3='admin'))
+     WHERE n.institution_id=$1 AND n.recipient_id=$2 AND (n.kind = ANY($4) OR n.kind='notice' OR (n.kind='mail_limit' AND $3='admin'))
        AND ($5 OR NOT EXISTS (SELECT 1 FROM account_preference p WHERE p.institution_id=n.institution_id AND p.account_id=n.recipient_id AND n.kind = ANY(p.muted_kinds)))
        AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=n.institution_id AND m.account_id=n.recipient_id AND m.role=$3 AND m.ended_at IS NULL)
        AND CASE
@@ -372,6 +396,9 @@ async function notificationRows(current: Scope, includeMuted: boolean, limit: nu
          WHEN n.kind='case' THEN EXISTS (
            SELECT 1 FROM case_record k WHERE k.institution_id=n.institution_id AND k.id=n.entity_id
              AND (k.assigned_to=n.recipient_id OR k.opened_by=n.recipient_id OR (k.kind='safety' AND $3 IN ('admin','principal'))))
+         -- College notices reach every role and cannot be turned off (like the mail-limit notice below).
+         WHEN n.kind='notice' THEN EXISTS (SELECT 1 FROM notice nt WHERE nt.institution_id=n.institution_id AND nt.id=n.entity_id
+           AND nt.published_at IS NOT NULL AND ${noticeAudience("nt", "n.recipient_id", "$3", false)})
          WHEN n.kind='meeting' THEN EXISTS (
            SELECT 1 FROM meeting_participant mp WHERE mp.institution_id=n.institution_id AND mp.meeting_id=n.entity_id AND mp.account_id=n.recipient_id)
          -- AD-023: the office's notice that email reached its limit (db/820). Policy, like the safety page: not mutable.

@@ -14,30 +14,65 @@ async function lockMembership(client: PoolClient, current: Scope, department?: s
   if (!result.rowCount) throw new WorkflowError("This action is unavailable.");
 }
 
-async function lockNoticeScope(client: PoolClient, current: Scope, target?: string) {
-  if (current.role === "admin" && !target) {
+type NoticeTo = { department?: string | null; offering?: string | null; section?: string | null };
+const unavailable = () => new WorkflowError("This audience is unavailable.");
+
+/** Locks the author's membership for the audience. Whole college: office or principal. A department: its head or the principal.
+ * A course: its current teacher. A class (section): the office, the principal, or the head of a department that teaches it. */
+async function lockNoticeScope(client: PoolClient, current: Scope, { department, offering, section }: NoticeTo) {
+  if ([department, offering, section].filter(Boolean).length > 1) throw unavailable();
+  if (section) {
+    if (current.role === "admin" || current.role === "principal") {
+      await lockMembership(client,current);
+      if (!(await client.query("SELECT 1 FROM section WHERE institution_id=$1 AND id=$2", [current.institution,section])).rowCount) throw unavailable();
+    } else if (current.role === "hod") {
+      const head = await client.query(`SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='hod' AND m.ended_at IS NULL
+        AND EXISTS (SELECT 1 FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+          WHERE o.institution_id=$1 AND o.section_id=$3 AND c.department_id=m.department_id) FOR SHARE OF m`, [current.institution,current.account,section]);
+      if (!head.rowCount) throw unavailable();
+    } else throw unavailable();
+  } else if (current.role === "admin" && !department && !offering) {
     await lockMembership(client,current);
-  } else if (current.role === "hod" && target) {
-    await lockMembership(client,current,target);
-  } else if (current.role === "faculty" && target) {
+  } else if (current.role === "principal" && !offering) {
+    await lockMembership(client,current);
+    if (department && !(await client.query("SELECT 1 FROM department WHERE institution_id=$1 AND id=$2", [current.institution,department])).rowCount) throw unavailable();
+  } else if (current.role === "hod" && department) {
+    await lockMembership(client,current,department);
+  } else if (current.role === "faculty" && offering) {
     await lockMembership(client,current);
     const roster = await client.query(
       "SELECT 1 FROM roster WHERE institution_id=$1 AND offering_id=$2 AND account_id=$3 AND role='faculty' AND ended_at IS NULL FOR SHARE",
-      [current.institution,target,current.account],
+      [current.institution,offering,current.account],
     );
-    if (!roster.rowCount) throw new WorkflowError("This audience is unavailable.");
+    if (!roster.rowCount) throw unavailable();
   } else {
-    throw new WorkflowError("This audience is unavailable.");
+    throw unavailable();
   }
 }
 
 export async function noticeTargets(current: Scope) {
   if (current.role === "faculty") return (await offerings(current)).map(row => ({ id: row.id, name: row.label }));
-  if (current.role !== "hod") return [];
+  if (current.role !== "hod" && current.role !== "principal") return [];
   return (await db.query<{ id: string; name: string }>(
-    `SELECT d.id,d.name FROM membership m JOIN department d ON (d.institution_id,d.id)=(m.institution_id,m.department_id)
-     WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='hod' AND m.ended_at IS NULL ORDER BY d.name`,
-     [current.institution,current.account],
+    `SELECT DISTINCT d.id,d.name FROM membership m JOIN department d ON d.institution_id=m.institution_id AND (m.role='principal' OR d.id=m.department_id)
+     WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL ORDER BY d.name`,
+     [current.institution,current.account,current.role],
+  )).rows;
+}
+
+/** Classes (sections) the member can address: every class for the office and the principal, classes taught in a head's departments. */
+export async function noticeSections(current: Scope) {
+  if (!["admin", "principal", "hod"].includes(current.role)) return [];
+  return (await db.query<{ id: string; name: string }>(
+    `SELECT s.id,s.name||coalesce(' · '||string_agg(DISTINCT d.name,', '),'') AS name FROM section s
+     JOIN membership m ON m.institution_id=s.institution_id AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL
+     LEFT JOIN offering o ON (o.institution_id,o.section_id)=(s.institution_id,s.id)
+     LEFT JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+     LEFT JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id)
+     WHERE s.institution_id=$1 GROUP BY s.id,s.name
+     HAVING $3<>'hod' OR bool_or(EXISTS (SELECT 1 FROM membership h WHERE h.institution_id=$1 AND h.account_id=$2 AND h.role='hod'
+       AND h.ended_at IS NULL AND h.department_id=c.department_id)) ORDER BY 2`,
+    [current.institution,current.account,current.role],
   )).rows;
 }
 
@@ -51,81 +86,124 @@ export async function noticeBuildings(current: Scope) {
 
 // OP-010: someone is in a building's audience when they have a class (as a student in its batch, its teacher, or the head of its
 // department) or an approved booking (as requester or supervisor) in one of its rooms between yesterday and 14 days ahead.
-const inBuilding = `EXISTS (SELECT 1 FROM campus_resource br WHERE br.institution_id=n.institution_id AND br.kind='room' AND br.location=n.building AND (
+// `n` is the notice alias; `account` and `role` are SQL expressions for the member.
+const inBuilding = (n: string, account: string, role: string) => `EXISTS (SELECT 1 FROM campus_resource br WHERE br.institution_id=${n}.institution_id AND br.kind='room' AND br.location=${n}.building AND (
     EXISTS (SELECT 1 FROM class_session s JOIN offering so ON (so.institution_id,so.id)=(s.institution_id,s.offering_id)
       JOIN course sc ON (sc.institution_id,sc.id)=(so.institution_id,so.course_id)
       WHERE (s.institution_id,s.room_id)=(br.institution_id,br.id) AND s.state IN ('published','conducted')
         AND s.slot && tstzrange(clock_timestamp()-interval '1 day',clock_timestamp()+interval '14 days') AND (
-        ($3='faculty' AND (s.faculty_id=$2 OR EXISTS (SELECT 1 FROM roster fr WHERE (fr.institution_id,fr.offering_id)=(s.institution_id,s.offering_id)
-          AND fr.account_id=$2 AND fr.role='faculty' AND fr.ended_at IS NULL)))
-        OR ($3='student' AND EXISTS (SELECT 1 FROM roster sr WHERE (sr.institution_id,sr.offering_id)=(s.institution_id,s.offering_id)
-          AND sr.account_id=$2 AND sr.role='student' AND sr.ended_at IS NULL) AND ${batchVisible("s","$2")})
-        OR ($3='hod' AND EXISTS (SELECT 1 FROM membership hm WHERE hm.institution_id=s.institution_id AND hm.account_id=$2 AND hm.role='hod'
+        (${role}='faculty' AND (s.faculty_id=${account} OR EXISTS (SELECT 1 FROM roster fr WHERE (fr.institution_id,fr.offering_id)=(s.institution_id,s.offering_id)
+          AND fr.account_id=${account} AND fr.role='faculty' AND fr.ended_at IS NULL)))
+        OR (${role}='student' AND EXISTS (SELECT 1 FROM roster sr WHERE (sr.institution_id,sr.offering_id)=(s.institution_id,s.offering_id)
+          AND sr.account_id=${account} AND sr.role='student' AND sr.ended_at IS NULL) AND ${batchVisible("s",account)})
+        OR (${role}='hod' AND EXISTS (SELECT 1 FROM membership hm WHERE hm.institution_id=s.institution_id AND hm.account_id=${account} AND hm.role='hod'
           AND hm.department_id=sc.department_id AND hm.ended_at IS NULL))))
     OR EXISTS (SELECT 1 FROM facility_booking b WHERE (b.institution_id,b.resource_id)=(br.institution_id,br.id) AND b.state='approved'
-      AND (b.requester_id=$2 OR b.supervisor_id=$2) AND b.slot && tstzrange(clock_timestamp()-interval '1 day',clock_timestamp()+interval '14 days'))))`;
+      AND (b.requester_id=${account} OR b.supervisor_id=${account}) AND b.slot && tstzrange(clock_timestamp()-interval '1 day',clock_timestamp()+interval '14 days'))))`;
 
+// A class (section): its students and teachers on any of its offerings, and its class mentors. Approving a student into a
+// section rosters them on its offerings, so admitted students are covered without reading accounts.
+const inSection = (n: string, account: string, role: string) => `(EXISTS (SELECT 1 FROM roster sr JOIN offering so ON (so.institution_id,so.id)=(sr.institution_id,sr.offering_id)
+    WHERE sr.institution_id=${n}.institution_id AND so.section_id=${n}.section_id AND sr.account_id=${account} AND sr.role=${role} AND sr.ended_at IS NULL)
+  OR (${role}='faculty' AND EXISTS (SELECT 1 FROM section_mentor sm WHERE sm.institution_id=${n}.institution_id AND sm.section_id=${n}.section_id
+    AND sm.account_id=${account} AND sm.ended_at IS NULL))
+  OR (${role}='hod' AND EXISTS (SELECT 1 FROM membership hm JOIN offering ho ON ho.institution_id=hm.institution_id AND ho.section_id=${n}.section_id
+    JOIN course hc ON (hc.institution_id,hc.id)=(ho.institution_id,ho.course_id) AND hc.department_id=hm.department_id
+    WHERE hm.institution_id=${n}.institution_id AND hm.account_id=${account} AND hm.role='hod' AND hm.ended_at IS NULL)))`;
+
+/** Whether a member (`account`, `role`: SQL expressions) is in notice `n`'s audience. With `oversight`, the office and the
+ * principal also read every notice (as before); without it, only the people the notice is addressed to (who get the alert). */
+export const noticeAudience = (n: string, account: string, role: string, oversight: boolean) => `(
+  num_nonnulls(${n}.department_id,${n}.offering_id,${n}.section_id,${n}.building)=0
+  ${oversight ? `OR ${role} IN ('admin','principal')` : ""}
+  OR (${n}.building IS NOT NULL AND ${inBuilding(n, account, role)})
+  OR (${n}.section_id IS NOT NULL AND ${inSection(n, account, role)})
+  OR (${role}='hod' AND EXISTS (SELECT 1 FROM membership hm WHERE hm.institution_id=${n}.institution_id AND hm.account_id=${account} AND hm.role='hod'
+    AND hm.ended_at IS NULL AND hm.department_id=coalesce(${n}.department_id,(SELECT hc.department_id FROM offering ho
+      JOIN course hc ON (hc.institution_id,hc.id)=(ho.institution_id,ho.course_id) WHERE ho.institution_id=${n}.institution_id AND ho.id=${n}.offering_id))))
+  OR (${role} IN ('faculty','student') AND (${n}.offering_id IS NOT NULL OR ${n}.department_id IS NOT NULL) AND EXISTS (
+    SELECT 1 FROM roster r JOIN offering ro ON (ro.institution_id,ro.id)=(r.institution_id,r.offering_id)
+    JOIN course rc ON (rc.institution_id,rc.id)=(ro.institution_id,ro.course_id)
+    WHERE r.institution_id=${n}.institution_id AND r.account_id=${account} AND r.role=${role} AND r.ended_at IS NULL
+    AND (r.offering_id=${n}.offering_id OR rc.department_id=${n}.department_id))))`;
+
+export type NoticeRecord = { id: string; title: string; body: string; author: string; audience: string; published_at: Date | null; kind: string;
+  expires_on: string | null; for_guardians: boolean; mine: boolean; reached: number; opened: number; unread: boolean };
 export async function notices(current: Scope, filter: "all" | "published" | "draft", limit?: number) {
-  return (await db.query<{ id: string; title: string; body: string; author: string; audience: string; published_at: Date | null; kind: string; expires_on: string | null; for_guardians: boolean }>(
+  return (await db.query<NoticeRecord>(
     `SELECT n.id,n.title,n.body,u.name AS author,n.published_at,n.kind,to_char(n.expires_on,'YYYY-MM-DD') AS expires_on,n.for_guardians,
-      COALESCE(d.name,c.name || ' · ' || s.name,n.building,'Institution') AS audience
+      COALESCE(d.name,c.name || ' · ' || s.name,sn.name,n.building,'Whole college') AS audience,
+      (n.author_id=$2 AND n.author_role=$3) AS mine,
+      -- Reach (counts only, for the author): members told in the app, and how many have opened it.
+      CASE WHEN n.author_id=$2 AND n.author_role=$3 THEN (SELECT count(*) FROM notification nf WHERE nf.institution_id=n.institution_id AND nf.kind='notice' AND nf.entity_id=n.id) ELSE 0 END::int AS reached,
+      CASE WHEN n.author_id=$2 AND n.author_role=$3 THEN (SELECT count(*) FROM notification nf WHERE nf.institution_id=n.institution_id AND nf.kind='notice' AND nf.entity_id=n.id AND nf.read_at IS NOT NULL) ELSE 0 END::int AS opened,
+      EXISTS (SELECT 1 FROM notification nf WHERE nf.institution_id=n.institution_id AND nf.kind='notice' AND nf.entity_id=n.id AND nf.recipient_id=$2 AND nf.read_at IS NULL) AS unread
       FROM notice n JOIN "user" u ON u.id=n.author_id
       LEFT JOIN department d ON (d.institution_id,d.id)=(n.institution_id,n.department_id)
       LEFT JOIN offering o ON (o.institution_id,o.id)=(n.institution_id,n.offering_id)
       LEFT JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
       LEFT JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
+      LEFT JOIN section sn ON (sn.institution_id,sn.id)=(n.institution_id,n.section_id)
       WHERE n.institution_id=$1
       AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)
       AND ($4='all' OR ($4='draft' AND n.published_at IS NULL) OR ($4='published' AND n.published_at IS NOT NULL))
       AND (n.expires_on IS NULL OR n.author_id=$2 OR n.expires_on >= (clock_timestamp() AT TIME ZONE (SELECT timezone FROM institution WHERE id=$1))::date)
-      AND (
-        (n.published_at IS NOT NULL AND n.department_id IS NULL AND n.offering_id IS NULL AND n.building IS NULL)
-        OR (n.building IS NOT NULL AND (n.author_id=$2 OR (n.published_at IS NOT NULL AND ($3 IN ('admin','principal') OR ${inBuilding}))))
-        OR (n.building IS NULL AND ((n.published_at IS NOT NULL OR (n.author_id=$2 AND n.author_role=$3)) AND (
-          $3 IN ('admin','principal') OR
-          ($3='hod' AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3
-             AND m.ended_at IS NULL AND m.department_id=COALESCE(n.department_id,c.department_id))) OR
-          ($3 IN ('faculty','student') AND EXISTS (
-            SELECT 1 FROM roster r JOIN offering ro ON (ro.institution_id,ro.id)=(r.institution_id,r.offering_id)
-            JOIN course rc ON (rc.institution_id,rc.id)=(ro.institution_id,ro.course_id)
-            WHERE r.institution_id=$1 AND r.account_id=$2 AND r.role=$3 AND r.ended_at IS NULL
-            AND (r.offering_id=n.offering_id OR rc.department_id=n.department_id)))
-        )))
-      ) ORDER BY n.published_at DESC NULLS FIRST,n.id LIMIT $5`,
+      AND ((n.author_id=$2 AND n.author_role=$3) OR (n.published_at IS NOT NULL AND ${noticeAudience("n", "$2", "$3", true)}))
+      ORDER BY n.published_at DESC NULLS FIRST,n.id LIMIT $5`,
     [current.institution,current.account,current.role,filter,limit ?? null],
   )).rows;
 }
 
+/** Unread notice alerts for the member in this workspace (the Notices badge). */
+export async function unreadNotices(current: Scope) {
+  const { rows: [row] } = await db.query<{ count: number }>(`SELECT count(*)::int AS count FROM notification nf JOIN notice n ON (n.institution_id,n.id)=(nf.institution_id,nf.entity_id)
+    WHERE nf.institution_id=$1 AND nf.recipient_id=$2 AND nf.kind='notice' AND nf.read_at IS NULL AND n.published_at IS NOT NULL
+      AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)
+      AND ${noticeAudience("n", "$2", "$3", false)}`, [current.institution,current.account,current.role]);
+  return row?.count ?? 0;
+}
+
+/** Opening Notices marks the member's notice alerts there as read (this is what the author's reach counts). */
+export async function markNoticesRead(current: Scope) {
+  await db.query(`UPDATE notification nf SET read_at=clock_timestamp() WHERE nf.institution_id=$1 AND nf.recipient_id=$2 AND nf.kind='notice' AND nf.read_at IS NULL
+    AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)`,
+  [current.institution,current.account,current.role]);
+}
+
 export function draftNotice(current: Scope, title: string, body: string, target?: string,
-  extra: { kind?: "general" | "operational"; expires?: string; building?: string; forGuardians?: boolean } = {}) {
+  extra: { kind?: "general" | "operational"; expires?: string; building?: string; forGuardians?: boolean; section?: string } = {}) {
   return transaction(async client => {
-    await lockNoticeScope(client,current,target);
+    if (current.role === "admin" && target) throw unavailable();
+    const to: NoticeTo = { department: current.role === "hod" || current.role === "principal" ? target : null,
+      offering: current.role === "faculty" ? target : null, section: extra.section ?? null };
+    await lockNoticeScope(client,current,to);
     // GU-007: only a whole-college office notice can also be shared with guardians (docs/GUARDIAN_POLICY_PROPOSAL.md).
-    if (extra.forGuardians && (current.role !== "admin" || extra.building)) throw new WorkflowError("Only a notice from the office to the whole college can be shared with guardians.");
+    if (extra.forGuardians && (current.role !== "admin" || extra.building || extra.section)) throw new WorkflowError("Only a notice from the office to the whole college can be shared with guardians.");
     if (extra.building) {
-      if (current.role !== "admin" || extra.kind !== "operational") throw new WorkflowError("Only maintenance or closure notices from the office can go to one building.");
+      if (current.role !== "admin" || extra.kind !== "operational" || extra.section) throw new WorkflowError("Only maintenance or closure notices from the office can go to one building.");
       if (!(await client.query("SELECT 1 FROM campus_resource WHERE institution_id=$1 AND kind='room' AND location=$2", [current.institution,extra.building])).rowCount)
         throw new WorkflowError("Choose a building from the list.");
     }
     if (extra.expires && !(await client.query("SELECT 1 FROM institution WHERE id=$1 AND $2::date >= (clock_timestamp() AT TIME ZONE timezone)::date",
       [current.institution,extra.expires])).rowCount) throw new WorkflowError("Choose an end date from today onwards.");
     const { rows: [notice] } = await client.query<{ id: string }>(
-      "INSERT INTO notice (institution_id,author_id,author_role,department_id,offering_id,title,body,kind,expires_on,building,for_guardians) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::date,$10,$11) RETURNING id",
-      [current.institution,current.account,current.role,current.role === "hod" ? target : null,current.role === "faculty" ? target : null,title,body,extra.kind ?? "general",extra.expires ?? null,extra.building ?? null,extra.forGuardians === true],
+      "INSERT INTO notice (institution_id,author_id,author_role,department_id,offering_id,section_id,title,body,kind,expires_on,building,for_guardians) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::date,$11,$12) RETURNING id",
+      [current.institution,current.account,current.role,to.department,to.offering,to.section,title,body,extra.kind ?? "general",extra.expires ?? null,extra.building ?? null,extra.forGuardians === true],
     );
     await audit(client,current,notice.id,"notice.drafted");
     return notice.id;
   });
 }
 
+/** Publishing writes the notice.published audit event; the worker then tells the audience (rule notice-published-notify). */
 export function publishNotice(current: Scope, id: string) {
   return transaction(async client => {
-    const { rows: [notice] } = await client.query<{ department_id: string | null; offering_id: string | null; published_at: Date | null }>(
-      "SELECT department_id,offering_id,published_at FROM notice WHERE institution_id=$1 AND id=$2 AND author_id=$3 AND author_role=$4 FOR UPDATE",
+    const { rows: [notice] } = await client.query<{ department_id: string | null; offering_id: string | null; section_id: string | null; published_at: Date | null }>(
+      "SELECT department_id,offering_id,section_id,published_at FROM notice WHERE institution_id=$1 AND id=$2 AND author_id=$3 AND author_role=$4 FOR UPDATE",
       [current.institution,id,current.account,current.role],
     );
     if (!notice) throw new WorkflowError("This notice is unavailable.");
-    await lockNoticeScope(client,current,notice.department_id ?? notice.offering_id ?? undefined);
+    await lockNoticeScope(client,current,{ department: notice.department_id, offering: notice.offering_id, section: notice.section_id });
     if (notice.published_at) return;
     await client.query("UPDATE notice SET published_at=clock_timestamp() WHERE institution_id=$1 AND id=$2", [current.institution,id]);
     await audit(client,current,id,"notice.published");
@@ -307,4 +385,10 @@ export async function rerouteRequest(current: Scope, raw: unknown) {
     if (!rowCount) throw new WorkflowError("This request is closed or already on that desk.");
     await audit(client,current,input.id,"service_request.rerouted");
   });
+}
+
+/** Whether the member has published a notice in this role (the staff "first steps" card on Today stops showing after that). */
+export async function hasPublishedNotice(current: Scope) {
+  return (await db.query("SELECT 1 FROM notice WHERE institution_id=$1 AND author_id=$2 AND author_role=$3 AND published_at IS NOT NULL LIMIT 1",
+    [current.institution,current.account,current.role])).rowCount === 1;
 }

@@ -43,8 +43,8 @@ test("department notices reach only the HOD's department audience after publicat
 
 test("institution announcements are drafted by admins and readable by every member, including leadership", async () => {
   const title = `Institution notice ${randomUUID()}`;
-  await assert.rejects(draftNotice(as.get("principal")!, title, "Fictional"), /unavailable/);
   await assert.rejects(draftNotice(as.get("faculty")!, title, "Fictional"), /unavailable/);
+  await assert.rejects(draftNotice(as.get("hod")!, title, "Fictional"), /unavailable/);
   await draftNotice(as.get("admin")!, title, "Fictional campus closure");
   assert.ok(!(await titles("principal")).includes(title));
   await publishNotice(as.get("admin")!, await idOf(title));
