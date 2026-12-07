@@ -59,7 +59,7 @@ test("the to-do source shows only the student's own published roster work and mo
   const teacher = viewer("faculty", "faculty"), student = viewer("student", "student");
   const deadline = new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Kolkata" })
     .format(new Date(Date.now() + 2 * 86_400_000)).replace(" ", "T");
-  const id = await createAssignment(teacher, { offering: f.offering, title: `To-do ${randomUUID()}`, description: "Work.", deadline, marks: 10, file: null });
+  const id = await createAssignment(teacher, { offering: f.offering, title: `To-do ${randomUUID().slice(0, 8)}`, description: "Work.", deadline, marks: 10, file: null });
   const mine = async (who: Scope) => (await studentAssignmentSummaries(who)).find(row => row.id === id);
   assert.equal(await mine(student), undefined, "drafts stay off the to-do");
   await publishAssignment(teacher, id);

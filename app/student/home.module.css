@@ -128,3 +128,4 @@ a.nowLink:hover { text-decoration: underline; text-decoration-color: var(--volt)
 .home[data-focus="on"] .content { grid-template-columns: minmax(0, 1fr); }
 .home[data-focus="on"] .bento > [data-span="due"] { grid-column: 1 / -1; }
 .overline { color: var(--muted); font: 600 .6875rem/1.2 var(--font-mono); letter-spacing: .14em; text-transform: uppercase; }
+.overdue { color: var(--danger); }

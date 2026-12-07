@@ -72,9 +72,9 @@ export async function studentAssignmentSummaries(scope: Scope) {
   if (scope.role !== "student") return [];
   const { rows } = await db.query<{
     id: string; title: string; course: string; section: string; deadline: Date; accepting: boolean;
-    submitted: boolean; result_published_at: Date | null;
+    submitted: boolean; result_published_at: Date | null; offering_id: string; timezone: string;
   }>(
-    `SELECT a.id,a.title,c.name AS course,sec.name AS section,a.deadline,
+    `SELECT a.id,a.title,c.name AS course,sec.name AS section,a.deadline,a.offering_id,i.timezone,
        a.deadline >= clock_timestamp() AS accepting,s.id IS NOT NULL AS submitted,
        (SELECT max(g.published_at) FROM grade g
         WHERE (g.institution_id,g.submission_id)=(s.institution_id,s.id)) AS result_published_at
@@ -82,6 +82,7 @@ export async function studentAssignmentSummaries(scope: Scope) {
      JOIN offering o ON (o.institution_id,o.id)=(a.institution_id,a.offering_id)
      JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
      JOIN section sec ON (sec.institution_id,sec.id)=(o.institution_id,o.section_id)
+     JOIN institution i ON i.id=a.institution_id
      LEFT JOIN submission s ON (s.institution_id,s.assignment_id,s.student_id)=(a.institution_id,a.id,$2)
      WHERE a.institution_id=$1 AND ${activeRoster} AND a.published_at IS NOT NULL
      ORDER BY a.deadline,a.id`, [scope.institution,scope.account,scope.role],

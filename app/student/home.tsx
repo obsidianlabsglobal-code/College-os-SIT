@@ -52,6 +52,7 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
       <span className={styles.status} data-tone={item.submitted ? "complete" : item.accepting ? "open" : "neutral"}>{status}</span>
     </li>;
   })}</ul>;
+  const overdue = assignments.filter(item=>!item.accepting && !item.submitted).length;
   const history = assignments.filter(item=>!item.accepting || item.submitted);
   const live = upcoming && upcoming.start <= new Date();
   const nowCard = <section className={styles.now} style={upcoming ? recordTransition(current,"session",upcoming.id) : undefined} aria-label="Next class">
@@ -118,7 +119,8 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
         <section id="student-assignments" tabIndex={-1} className={styles.panel} aria-labelledby="student-actions-title">
           <div className={styles.sectionHead}>
             <h2 id="student-actions-title"><Icon name="check" />My assignments</h2>
-            <p>Open assignments are ordered by deadline.</p>
+            <p>{open.length ? `${open.length} open, ordered by deadline.` : "Open assignments are ordered by deadline."}{overdue > 0 && <strong className={styles.overdue}> {overdue} overdue.</strong>}</p>
+            <Link className={styles.secondary} href={`/assignments?${query}`}>Open To-do <span aria-hidden="true">→</span></Link>
           </div>
           {assignments.length ? <>
             {open.length ? assignmentList(open) : <p className={styles.empty}>No assignments awaiting submission.</p>}
