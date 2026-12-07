@@ -84,8 +84,9 @@ async function check(client: PoolClient | typeof db, scope: Scope, rows: Teacher
       // The newest term's offering of that course and section in the row's department.
       const { rows: [o] } = await client.query<{ id: string }>(`SELECT o.id FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
         JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
-        WHERE o.institution_id=$1 AND lower(c.name)=lower($2) AND lower(s.name)=lower($3) AND c.department_id=$4
-        ORDER BY o.term_id DESC LIMIT 1`, [scope.institution, t.course, t.section, dept.id]);
+        JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id)
+        WHERE o.institution_id=$1 AND lower(c.name)=lower($2) AND lower(s.name)=lower($3) AND c.department_id=$4 AND o.retired_at IS NULL
+        ORDER BY t.created_at DESC,t.id DESC LIMIT 1`, [scope.institution, t.course, t.section, dept.id]);
       if (!o) row.errors.push(`No class "${t.course} / ${t.section}" in ${row.department}.`); else row.offerings.push(o.id);
     }
     row.mentor_sections = [];

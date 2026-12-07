@@ -3,11 +3,12 @@ import { db, transaction } from "./db";
 import { audit, WorkflowError } from "./assignments";
 import type { Scope } from "./scope";
 import { joinOptions } from "./student-admission";
+import { newestTerm } from "./class-subjects";
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Staff join links (one QR code per role). A person signs in with their own account (email code or Google), then asks to
 // join the college as faculty, HOD, principal or office staff. Nothing is granted until a current office member (admin)
-// approves; approval creates the role and, for faculty, the classes they teach and mentor. Rejection needs a reason.
+// approves; approval creates the role and, for faculty, the subjects the office picks and the class they mentor. Rejection needs a reason.
 // ---------------------------------------------------------------------------------------------------------------------
 export const staffJoinRoles = ["faculty", "hod", "principal", "admin"] as const;
 export type StaffJoinRole = (typeof staffJoinRoles)[number];
@@ -113,7 +114,8 @@ export async function pendingStaffCount(scope: Scope) {
   return (await db.query<{ n: number }>("SELECT count(*)::int AS n FROM staff_join_request WHERE institution_id=$1 AND state='pending'", [scope.institution])).rows[0].n;
 }
 
-const decision = z.object({ requests: z.array(z.uuid()).min(1).max(100), decision: z.enum(["approved", "rejected"]), reason: z.string().trim().max(300).optional() });
+const decision = z.object({ requests: z.array(z.uuid()).min(1).max(100), decision: z.enum(["approved", "rejected"]), reason: z.string().trim().max(300).optional(),
+  subjects: z.array(z.uuid()).max(200).default([]) });
 
 /** The office approves or rejects one or many requests; all succeed or none do. */
 export function decideStaffRequests(scope: Scope, raw: unknown) {
@@ -124,6 +126,7 @@ export function decideStaffRequests(scope: Scope, raw: unknown) {
     const { rowCount: admin } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL FOR SHARE",
       [scope.institution, scope.account]);
     if (!admin) throw new WorkflowError("This action is unavailable.");
+    const assigned = new Set<string>();
     for (const id of [...new Set(input.requests)]) {
       const { rows: [r] } = await client.query<{ state: string; account_id: string; role: StaffJoinRole; department_id: string | null; sections: string[];
         mentor_section_id: string | null; phone: string | null; name: string }>(`SELECT state,account_id,role,department_id,sections,mentor_section_id,phone,name
@@ -139,14 +142,17 @@ export function decideStaffRequests(scope: Scope, raw: unknown) {
       await client.query(`INSERT INTO membership (institution_id,account_id,role,department_id) VALUES ($1,$2,$3,$4)
         ON CONFLICT (institution_id,account_id,role,department_id) DO UPDATE SET ended_at=NULL`,
       [scope.institution, r.account_id, r.role, r.role === "hod" ? r.department_id : null]);
-      if (r.role === "faculty" && r.sections.length) {
-        // Teacher of every switched-on class of those sections in their newest term (the same classes students join).
-        await client.query(`INSERT INTO roster (institution_id,offering_id,account_id,role)
-          SELECT o.institution_id,o.id,$2,'faculty' FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+      if (r.role === "faculty" && r.sections.length && input.subjects.length) {
+        // Teacher of the subjects the office picked, among the current subjects of the classes they asked for. Without a pick
+        // they teach nothing yet; the HOD or the office assigns subjects on the class subjects page.
+        const { rows } = await client.query<{ offering_id: string }>(`INSERT INTO roster (institution_id,offering_id,account_id,role)
+          SELECT o.institution_id,o.id,$2,'faculty' FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) AND c.retired_at IS NULL
             JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id) AND d.active
-          WHERE o.institution_id=$1 AND o.section_id=ANY($3::uuid[])
-            AND o.term_id=(SELECT o2.term_id FROM offering o2 WHERE o2.institution_id=$1 AND o2.section_id=o.section_id ORDER BY o2.term_id DESC LIMIT 1)
-          ON CONFLICT (institution_id,offering_id,account_id,role) DO UPDATE SET ended_at=NULL`, [scope.institution, r.account_id, r.sections]);
+          WHERE o.institution_id=$1 AND o.id=ANY($4::uuid[]) AND o.section_id=ANY($3::uuid[]) AND o.retired_at IS NULL
+            AND o.term_id=${newestTerm("$1", "o.section_id")}
+          ON CONFLICT (institution_id,offering_id,account_id,role) DO UPDATE SET ended_at=NULL RETURNING offering_id`,
+        [scope.institution, r.account_id, r.sections, input.subjects]);
+        rows.forEach(row => assigned.add(row.offering_id));
       }
       if (r.role === "faculty" && r.mentor_section_id) await client.query(`INSERT INTO section_mentor (institution_id,section_id,account_id,assigned_by)
         VALUES ($1,$2,$3,$4) ON CONFLICT (institution_id,section_id,account_id) DO UPDATE SET ended_at=NULL`, [scope.institution, r.mentor_section_id, r.account_id, scope.account]);
@@ -158,6 +164,8 @@ export function decideStaffRequests(scope: Scope, raw: unknown) {
         [scope.institution, id, scope.account]);
       await audit(client, scope, id, "staff_join.approved", undefined, r.account_id);
     }
+    if (input.decision === "approved" && input.subjects.some(subject => !assigned.has(subject)))
+      throw new WorkflowError("Choose subjects of the classes the selected teachers asked for.");
     return input.requests.length;
   });
 }

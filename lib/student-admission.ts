@@ -3,6 +3,7 @@ import { db, transaction } from "./db";
 import { audit, WorkflowError } from "./assignments";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
+import { lockSectionRoster } from "./class-subjects";
 
 const previewEmail = z.string().trim().toLowerCase().max(254).regex(/^[a-z0-9][a-z0-9._+-]{0,63}@nexus\.example\.invalid$/);
 const approval = z.object({ email: previewEmail, section: z.uuid(), term: z.uuid() }).strict();
@@ -99,7 +100,7 @@ export async function joinOptions(institution: string) {
     FROM section s JOIN offering o ON (o.institution_id,o.section_id)=(s.institution_id,s.id)
     JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id) AND d.active
     JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id)
-    WHERE s.institution_id=$1 ORDER BY s.id,o.term_id DESC`, [id.data])).rows.sort((a, b) => a.label.localeCompare(b.label));
+    WHERE s.institution_id=$1 AND o.retired_at IS NULL AND c.retired_at IS NULL ORDER BY s.id,t.created_at DESC,t.id DESC`, [id.data])).rows.sort((a, b) => a.label.localeCompare(b.label));
 }
 
 export async function institutionName(institution: string) {
@@ -223,19 +224,20 @@ export async function recentlyApproved(scope: Scope) {
 }
 
 /** Grants a student access to a section and term: the admission record (the office can revoke it), the student membership,
- * rosters for the section's switched-on offerings, and their details. Shared by teacher approval and the office import. */
+ * rosters for the section's current subjects (switched-on, not retired), and their details. Shared by teacher approval and the office import. */
 export async function admitStudent(client: import("pg").PoolClient, a: { institution: string; account: string; email: string; section: string; term: string;
   approvedBy: string; usn: string; semester: number; phone: string | null }) {
   const { rows: [admission] } = await client.query<{ id: string }>(`INSERT INTO student_admission (institution_id,email,section_id,term_id,approved_by)
     VALUES ($1,$2,$3,$4,$5) ON CONFLICT (institution_id,email) WHERE revoked_at IS NULL DO NOTHING RETURNING id`,
   [a.institution, a.email, a.section, a.term, a.approvedBy]);
   if (!admission) throw new WorkflowError(`${a.email} already has an active admission.`);
+  await lockSectionRoster(client, a.institution, a.section);
   await client.query(`INSERT INTO membership (institution_id,account_id,role) VALUES ($1,$2,'student')
     ON CONFLICT (institution_id,account_id,role,department_id) DO UPDATE SET ended_at=NULL`, [a.institution, a.account]);
   await client.query(`INSERT INTO roster (institution_id,offering_id,account_id,role)
     SELECT o.institution_id,o.id,$3,'student' FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
       JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id) AND d.active
-    WHERE o.institution_id=$1 AND o.section_id=$2 AND o.term_id=$4
+    WHERE o.institution_id=$1 AND o.section_id=$2 AND o.term_id=$4 AND o.retired_at IS NULL AND c.retired_at IS NULL
     ON CONFLICT (institution_id,offering_id,account_id,role) DO UPDATE SET ended_at=NULL`, [a.institution, a.section, a.account, a.term]);
   await client.query(`INSERT INTO person_detail (institution_id,account_id,phone,usn,semester) VALUES ($1,$2,$3,$4,$5)
     ON CONFLICT (institution_id,account_id) DO UPDATE SET phone=EXCLUDED.phone,usn=EXCLUDED.usn,semester=EXCLUDED.semester,updated_at=clock_timestamp()`,

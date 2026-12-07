@@ -76,7 +76,9 @@ test("staff join links: faculty, HOD, principal and office ask for a role and ge
   assert.ok(listed.some(r => r.id === asked && r.sections.length === 1 && r.mentor && r.role === "faculty"));
   await rejects(() => decideStaffRequests(admin, { requests: [officeAsk], decision: "rejected" }), /reason/);
   await decideStaffRequests(admin, { requests: [officeAsk], decision: "rejected", reason: "Not on the office staff list." });
-  await decideStaffRequests(admin, { requests: [asked, hodAsk], decision: "approved" });
+  // Subjects picked must belong to the classes the teacher asked for.
+  await rejects(() => decideStaffRequests(admin, { requests: [asked], decision: "approved", subjects: [fixtures.offering] }), /classes the selected teachers asked for/);
+  await decideStaffRequests(admin, { requests: [asked, hodAsk], decision: "approved", subjects: [fixtures.otherOffering] });
   await rejects(() => decideStaffRequests(admin, { requests: [asked], decision: "approved" }), /already decided/);
 
   const { rows: [t] } = await owner.query(`SELECT
@@ -96,9 +98,10 @@ test("staff join links: faculty, HOD, principal and office ask for a role and ge
   await owner.query("INSERT INTO section (institution_id,id,name) VALUES ($1,$2,$3)", [i, extraSection, `Join extra ${tag}`]);
   await owner.query("INSERT INTO offering (institution_id,id,course_id,section_id,term_id) VALUES ($1,$2,$3,$4,$5)", [i, extraOffering, fixtures.course, extraSection, fixtures.term]);
   const more = await requestStaffJoin(teacher, { ...base, role: "faculty", sections: [extraSection] });
+  // Approved without a subject pick: they belong to the class but teach nothing until a subject is assigned.
   await decideStaffRequests(admin, { requests: [more], decision: "approved" });
   assert.equal((await owner.query("SELECT 1 FROM roster WHERE institution_id=$1 AND account_id=$2 AND offering_id=$3 AND role='faculty' AND ended_at IS NULL",
-    [i, teacher.id, extraOffering])).rowCount, 1);
+    [i, teacher.id, extraOffering])).rowCount, 0);
   const { rows: [audited] } = await owner.query("SELECT count(*)::int AS n FROM audit_event WHERE institution_id=$1 AND entity_id IN ($2,$3,$4) AND action LIKE 'staff_join.%'",
     [i, asked, hodAsk, officeAsk]);
   assert.equal(audited.n, 6, "three requests and three decisions are audited");
@@ -124,7 +127,7 @@ test("a teacher records attendance for a class that is not on the timetable", as
   };
   await rejects(() => recordHeldClass(faculty, { offering, date: at(-12 * 24 * 60).day, start: "09:00", end: "10:00" }), /last 7 days/);
   await rejects(() => recordHeldClass(faculty, { offering, date: at(60).day, start: at(-30).time, end: at(60).time }), /after the class ends|end after/);
-  await rejects(() => recordHeldClass(faculty, { offering: fixtures.otherOffering, date: at(0).day, start: "09:00", end: "10:00" }), /classes you teach/);
+  await rejects(() => recordHeldClass(faculty, { offering: fixtures.otherOffering, date: at(0).day, start: "09:00", end: "10:00" }), /subjects you teach/);
   await rejects(() => recordHeldClass(learner, { offering, date: at(0).day, start: "09:00", end: "10:00" }));
   // Three days ago, 50 minutes inside one hour, so it has ended on any clock and is within the last 7 days.
   const past = at(-3 * 24 * 60);
