@@ -152,8 +152,9 @@ export async function Chrome({ user, current, section = "/", children, skipConse
   if (current && !skipConsent && await consentNeeded(current)) redirect(`/consent?${workspaceQuery(current)}`);
   const [options, cookieJar, chosen, branding, unread, routes, studentsWaiting, staffWaiting] = await Promise.all([workspaces(user.id), cookies(), current ? preferences(current) : null,
     current ? collegeBranding(current) : null, current ? unreadNotices(current) : 0, current ? transportRoutesPublished(current.institution) : false,
-    // Waiting join requests badge the approvals links for the HOD and the office (the same counts as Today's "Needs you today").
-    current && (current.role === "hod" || current.role === "admin") ? pendingStudentCount(current) : 0, current ? pendingStaffCount(current) : 0]);
+    // Waiting join requests badge the approvals link for each approver: a teacher's own sections, the HOD's department, the
+    // office's college (the same rule as the approvals list; other roles count 0).
+    current ? pendingStudentCount(current) : 0, current ? pendingStaffCount(current) : 0]);
   const selected = options.find(option => option.id === current?.institution && option.role === current.role);
   const query = current ? workspaceQuery(current) : "";
   const home = query ? `/?${query}` : "/";

@@ -8,8 +8,8 @@ import { pendingStudentCount, sectionRequests } from "../lib/student-admission";
 import { fixtures as f, demoEmail, personas } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
 
-// The waiting-approvals count on Today and on the menu badge uses the same rule as the approvals list: the HOD counts only
-// their department's sections, the office the whole college; other roles, another college and an ended membership count 0.
+// The waiting-approvals count on Today and on the menu badge uses the same rule as the approvals list: a teacher counts only
+// sections they teach or mentor, the HOD their department's sections, the office the whole college; other roles, another college and an ended membership count 0.
 const owner = new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL });
 const as = new Map<string, Scope>();
 const people = [randomUUID(), randomUUID()];
@@ -35,7 +35,7 @@ after(async () => {
 });
 
 test("pending student count matches the approvals list and is denied outside the approver's scope", async () => {
-  for (const alias of ["hod", "admin"]) {
+  for (const alias of ["faculty", "hod", "admin"]) {
     const scope = as.get(alias)!;
     const listed = (await sectionRequests(scope)).filter(r => r.state === "pending").length;
     assert.equal(await pendingStudentCount(scope), listed, `${alias} count equals the list`);
@@ -51,5 +51,24 @@ test("pending student count matches the approvals list and is denied outside the
   } finally {
     await owner.query(`UPDATE membership SET ended_at=NULL WHERE institution_id=$1 AND account_id=$2 AND role='hod'
       AND ended_at=(SELECT max(ended_at) FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='hod')`, [f.institution, hod.account]);
+  }
+});
+
+test("a teacher's count covers only sections they teach or mentor, and stops with their membership", async () => {
+  const replacement = as.get("replacement")!;
+  const taught = (await owner.query(`SELECT EXISTS (SELECT 1 FROM roster r JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id)
+    WHERE r.institution_id=$1 AND r.account_id=$2 AND r.role='faculty' AND r.ended_at IS NULL AND o.section_id=$3)
+    OR EXISTS (SELECT 1 FROM section_mentor WHERE institution_id=$1 AND account_id=$2 AND section_id=$3 AND ended_at IS NULL) AS yes`,
+  [f.institution, replacement.account, f.section])).rows[0].yes;
+  assert.equal(await pendingStudentCount(replacement), (await sectionRequests(replacement)).filter(r => r.state === "pending").length, "the other teacher's count equals their list");
+  if (!taught) assert.ok(!(await sectionRequests(replacement)).some(r => r.typed_name === `Waiting ${tag}`), "a teacher of other sections does not count these requests");
+  const faculty = as.get("faculty")!;
+  assert.equal(await pendingStudentCount({ ...faculty, institution: f.otherInstitution }), 0, "another college");
+  await owner.query("UPDATE membership SET ended_at=now() WHERE institution_id=$1 AND account_id=$2 AND role='faculty' AND ended_at IS NULL", [f.institution, faculty.account]);
+  try {
+    assert.equal(await pendingStudentCount(faculty), 0, "ended membership counts nothing");
+  } finally {
+    await owner.query(`UPDATE membership SET ended_at=NULL WHERE institution_id=$1 AND account_id=$2 AND role='faculty'
+      AND ended_at=(SELECT max(ended_at) FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='faculty')`, [f.institution, faculty.account]);
   }
 });
