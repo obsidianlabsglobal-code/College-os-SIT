@@ -7,6 +7,7 @@ import { internalMarksAction } from "../actions/internal-marks";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { cellText, departmentMarks, internalScore, menteeMarks, ownMarks, teacherGrid, teachingCourses } from "../../lib/internal-marks";
 import { viewerLocale } from "../../lib/locale-format";
+import { courseFileOfferings } from "../../lib/course-file";
 import { GridKeys } from "./grid-keys";
 import { DepartmentView, MenteeView, StudentView } from "./views";
 import styles from "./marks.module.css";
@@ -23,13 +24,17 @@ export default async function Marks({ searchParams }: { searchParams: Promise<Re
   return <Chrome user={user} current={current} section="/marks">
     <PageHeader title="Internal marks" parent={{ href: `/exams?${query}`, label: "Examinations" }} context={context} />
     <DoneNotice done={params.done} messages={{ published: "Published. Students on this course can now see their marks.", deleted: "Draft assessment deleted." }} />
-    <p><Link className="button secondary" href={`/eligibility?${query}`}>{current.role === "student" ? "Can I sit the semester-end exam?" : "Exam eligibility"}</Link></p>
+    <p><Link className="button secondary" href={`/eligibility?${query}`}>{current.role === "student" ? "Can I sit the semester-end exam?" : "Exam eligibility"}</Link>
+      {current.role === "student" && <> <Link className="button secondary" href={`/marks/lab?${query}`}>My lab record</Link></>}</p>
     {current.role === "faculty" && <>
       <TeacherView current={current} query={query} offering={params.offering} assessment={params.assessment} />
       <MenteeView mentees={await menteeMarks(current)} />
     </>}
     {current.role === "student" && <StudentView courses={await ownMarks(current)} />}
-    {current.role === "hod" && <DepartmentView courses={await departmentMarks(current)} />}
+    {current.role === "hod" && <>
+      <CourseFiles current={current} query={query} />
+      <DepartmentView courses={await departmentMarks(current)} />
+    </>}
   </Chrome>;
 }
 
@@ -49,7 +54,9 @@ async function TeacherView({ current, query, offering, assessment }: { current: 
 
     <section className="panel stack" aria-labelledby="assessments-title">
       <div className="row spread"><h2 id="assessments-title">Assessments · {label}</h2>
-        {grid.assessments.length > 0 && <a className="button secondary" href={`/marks/export?${query}&offering=${chosen.offering_id}`} download>Download marks sheet (CSV)</a>}</div>
+        <div className="row">{grid.assessments.length > 0 && <a className="button secondary" href={`/marks/export?${query}&offering=${chosen.offering_id}`} download>Download marks sheet (CSV)</a>}
+          <Link className="button secondary" href={`/marks/lab?${query}&offering=${chosen.offering_id}`}>Lab records</Link>
+          <Link className="button secondary" href={`/courses/${chosen.offering_id}/file?${query}`}>Course file</Link></div></div>
       {grid.assessments.length ? <table className={styles.sheet} aria-label={`Assessments for ${label}`}>
         <thead><tr><th scope="col">Assessment</th><th scope="col">Out of</th><th scope="col">Weight</th><th scope="col">Date</th><th scope="col">Entered</th><th scope="col">Status</th><th scope="col"><span className="sr-only">Open</span></th></tr></thead>
         <tbody>{grid.assessments.map(a => <tr key={a.id}>
@@ -132,4 +139,16 @@ function TeacherTotals({ grid }: { grid: NonNullable<Awaited<ReturnType<typeof t
     </table>
     <p className="meta">Absent counts as 0. Assessments not yet marked for a student are left out of their total. Drafts are included here but not shown to students.</p>
   </details>;
+}
+
+// The department head opens any course file of their department here to read and sign it off.
+async function CourseFiles({ current, query }: { current: Parameters<typeof courseFileOfferings>[0]; query: string }) {
+  const files = await courseFileOfferings(current);
+  if (!files.length) return null;
+  return <section className="panel stack" aria-labelledby="course-files-title">
+    <h2 id="course-files-title">Course files</h2>
+    <p className="meta">Each course's plan, delivery, materials, outcomes and marks in one printable record, with your sign-off.</p>
+    <ul className={styles.picker}>{files.map(f => <li key={f.offering_id}><Link href={`/courses/${f.offering_id}/file?${query}`}>
+      {f.course} · {f.section}{f.signed ? " · signed off" : ""}</Link></li>)}</ul>
+  </section>;
 }
