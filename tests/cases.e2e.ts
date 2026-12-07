@@ -23,7 +23,7 @@ test("a student grievance is assigned, resolved by its owner, and the student se
     await page.setExtraHTTPHeaders({ "x-forwarded-for": "198.19.202.61" });
     await signIn(page, "student");
     await page.goto(cases("student"));
-    await page.getByLabel("Subject").fill(title);
+    await page.getByLabel("Subject", { exact: true }).fill(title);
     await page.getByLabel("Details").fill("The library closed early three days in a row.");
     await page.getByRole("button", { name: "Submit grievance" }).click();
     await expect(page.getByRole("article", { name: title })).toContainText("Open");
@@ -69,7 +69,7 @@ test("the department head opens a support case for a teacher, and the principal 
     await signIn(page, "hod");
     await page.goto(cases("hod"));
     await page.locator("select[name=subject]").selectOption({ index: 1 });
-    await page.getByLabel("Subject").fill(title);
+    await page.getByLabel("Subject", { exact: true }).fill(title);
     await page.getByLabel("Details").fill("Missed two practicals.");
     await page.getByRole("button", { name: "Open case" }).click();
     const record = page.getByRole("article", { name: title });

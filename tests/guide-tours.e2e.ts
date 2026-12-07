@@ -21,6 +21,9 @@ async function walk(page: Page, role: Role, width: number) {
   await page.goto(`/?institution=${f.institution}&role=${role}&tour=1`);
   const tour = page.locator("dialog.guide-tour");
   await expect(tour.getByRole("heading", { name: tours[role][0].title })).toBeVisible();
+  // For its first 2.5 seconds the tour counts every step as coming (Today fills in as it loads); then steps whose part is
+  // not on this page (for example Transport before any route is published) drop out of the count.
+  await page.waitForTimeout(2600);
   const counter = tour.getByText(/^Step \d+ of \d+$/);
   const titles = new Set(tours[role].map(step => step.title));
   let shot = false;

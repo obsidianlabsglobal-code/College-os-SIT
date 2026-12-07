@@ -81,6 +81,8 @@ test("a teacher joins by the faculty link, the office approves, the teacher appr
     await expect(page.getByRole("img", { name: "QR code to join as Faculty" })).toBeVisible();
     await page.goto(at("admin", "/approvals/staff"));
     await page.getByRole("checkbox", { name: new RegExp(`Kavya Rao ${tag}`) }).first().check();
+    // The office ticks the subject the teacher will take in Section B.
+    await page.getByRole("checkbox", { name: "Introduction to Programming · Section B" }).check();
     await shot(page, "staff-approvals");
     await page.getByRole("button", { name: "Approve selected" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Approve" }).click();

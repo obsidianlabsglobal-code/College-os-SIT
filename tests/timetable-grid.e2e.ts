@@ -58,7 +58,8 @@ test("the HOD sets period times, fills three slots and publishes the week; the s
       await plan.getByLabel("Type").nth(i).selectOption("class");
     }
     await plan.getByRole("button", { name: "Save period times" }).click();
-    await expect(plan.getByRole("status")).toHaveText("Period times saved.");
+    // The first save folds the panel away; its summary now says the times are saved.
+    await expect(plan.locator("summary")).toContainText("Saved for the whole college");
     await page.reload();
 
     const fill = async (scope: ReturnType<Page["locator"]>, day: string, period: string, also?: string) => {

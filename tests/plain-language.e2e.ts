@@ -36,7 +36,7 @@ for (const [person, role] of people) test(`${person} pages show plain language, 
     for (const width of shapes.get(shape) === 1 ? [390, 1366] : [1366]) {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 768 });
       const response = await page.goto(path);
-      if (!response || response.status() !== 200) break;
+      if (!response || response.status() !== 200 || !(response.headers()["content-type"] ?? "").includes("text/html")) break;
       const text = await page.evaluate(() => {
         const copy = document.body.cloneNode(true) as HTMLElement;
         copy.querySelectorAll("code, kbd, pre, script, style, template, [hidden]").forEach(node => node.remove());
@@ -48,7 +48,8 @@ for (const [person, role] of people) test(`${person} pages show plain language, 
       }
     }
     for (const href of await page.$$eval("a[href]", links => links.map(link => link.getAttribute("href") ?? "")))
-      if (href.startsWith("/") && !/^\/(api|login|files|resources|records\/export|driver)/.test(href) && !href.includes("download")) queue.push(href);
+      if (href.startsWith("/") && !/^\/(api|login|files|resources|records\/export|driver)/.test(href) && !href.includes("download")
+        && !/\.(ics|csv|pdf)(\?|$)|\/export(\?|\/|$)/.test(href)) queue.push(href);
   }
   expect([...new Set(found)]).toEqual([]);
 });

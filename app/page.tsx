@@ -83,7 +83,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
         current?.role === "transport" ? "Run routes, buses and transport reports for the departments that are switched on." :
         current?.role === "driver" ? "Your trips and transport reports." : undefined} />
     {!current && <p className="panel">Your account has no active institutional workspace.</p>}
-    {current && <FirstSteps current={current} college={workspace?.name ?? ""} />}
+    {current && current.role !== "faculty" && <FirstSteps current={current} college={workspace?.name ?? ""} />}
     {current?.role === "principal" && <PrincipalBoard current={current} timezone={workspace?.timezone ?? "Asia/Kolkata"} />}
     {current?.role === "principal" && <PrincipalAttendance current={current} />}
     {current?.role === "admin" && <AdminBoard current={current} timezone={workspace?.timezone ?? "Asia/Kolkata"} />}
@@ -91,5 +91,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
     {current?.role === "hod" && <HodBoard current={current} />}
     {current?.role === "hod" && <HodAttendance current={current} timezone={workspace?.timezone ?? "Asia/Kolkata"} />}
     {current?.role === "faculty" && <MissionControl current={current} timezone={workspace?.timezone ?? "Asia/Kolkata"} />}
+    {/* A teacher's classes and attendance come first; the welcome steps follow below them. */}
+    {current?.role === "faculty" && <FirstSteps current={current} college={workspace?.name ?? ""} />}
   </Chrome>;
 }
