@@ -4,6 +4,8 @@ import { audit, WorkflowError } from "./assignments";
 import { hasDuty, holdsDuty } from "./delegation";
 import type { Scope } from "./scope";
 import { batchVisible } from "./lab-batches";
+import { lockSchedule } from "./academic-day";
+import { applyTeachingCalendar } from "./term-end";
 
 // SA-010: institution dates published by the office, and one month of dated records the caller can already see — assignment deadlines, classes and published
 // examinations in their current rosters (and invigilation duties), and campus events they registered for. Nothing here is a separate calendar store; dates come from the records.
@@ -77,6 +79,11 @@ export function addCalendarEntry(scope: Scope, raw: unknown) {
     [scope.institution, scope.account, scope.role, input.title, input.kind, input.from, input.to]);
     if (!row) throw new WorkflowError("This action is unavailable.");
     await audit(client, scope, row.id, "calendar.published");
+    // A holiday cancels the classes on those days that have no attendance yet (lib/term-end.ts).
+    if (input.kind === "holiday") {
+      await lockSchedule(client, scope.institution);
+      await applyTeachingCalendar(client, scope);
+    }
     return row.id;
   });
 }

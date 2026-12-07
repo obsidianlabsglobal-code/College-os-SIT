@@ -43,7 +43,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
       context={`Deadlines and classes from your current courses, and campus events you registered for`} />
     {manages && current.role !== "admin" && <section className="panel stack" aria-labelledby="manage-dates">
       <h2 id="manage-dates">Institution dates (delegated)</h2>
-      <p className="meta">You hold the institution-calendar duty. Dates you publish appear in every student’s and teacher’s calendar.</p>
+      <p className="meta">You hold the institution-calendar duty. Dates you publish appear in every student’s and teacher’s calendar. A holiday cancels that day’s classes that have no attendance yet.</p>
       <ActionForm action={planningAction} context={current} operation="calendar-add" label="Publish date">
         <label>Title<input name="title" required maxLength={160} /></label>
         <label>Type<select name="kind" defaultValue="event"><option value="term">Term dates</option><option value="holiday">Holiday</option><option value="event">Event</option><option value="deadline">Deadline</option></select></label>

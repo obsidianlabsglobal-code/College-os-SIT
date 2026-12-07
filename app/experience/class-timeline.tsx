@@ -19,7 +19,8 @@ export async function ClassTimeline({current, timezone}: {current: Scope; timezo
         <time dateTime={session.start.toISOString()}>{clock.format(session.start)}</time>
         <div><Link href={`${schedule}&session=${session.id}#class-details`}>{session.course}</Link>
           <p className="meta">{session.room} · {session.state === "conducted" ? "Attendance recorded" :
-            session.finish <= now ? "Ended" : session.start <= now ? "In progress" : "Upcoming"}</p></div>
+            session.finish <= now ? "Ended" : session.start <= now ? "In progress" : "Upcoming"}</p>
+          {session.substitute && <p className="meta">{session.substitute_id === current.account ? `You are covering for ${session.teacher}` : `Taken by ${session.substitute}`}</p>}</div>
       </li>)}</ol>}
   </section>;
 }

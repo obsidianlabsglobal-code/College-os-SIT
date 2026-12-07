@@ -62,7 +62,8 @@ test("institution dates published by the office appear in calendars and can be w
   const admin = as.get("admin")!;
   await rejects(() => addCalendarEntry(as.get("faculty")!, { title: `x ${tag}`, kind: "holiday", from: local(), to: local() }));
   await rejects(() => addCalendarEntry(admin, { title: `x ${tag}`, kind: "holiday", from: local(2), to: local(1) }), /end date/);
-  const id = await addCalendarEntry(admin, { title: `Founders day ${tag}`, kind: "holiday", from: local(), to: local() });
+  // An event, not a holiday: a holiday today would cancel every class today that has no attendance yet (lib/term-end.ts).
+  const id = await addCalendarEntry(admin, { title: `Founders day ${tag}`, kind: "event", from: local(), to: local() });
   const month = local().slice(0, 7);
   for (const alias of ["student", "faculty"]) assert.ok((await calendar(as.get(alias)!, { month, kind: "institution" })).some(e => e.id === id));
   assert.ok(!(await calendar(as.get("tenant")!, { month })).some(e => e.id === id));
