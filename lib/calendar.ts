@@ -4,7 +4,7 @@ import { audit, WorkflowError } from "./assignments";
 import { hasDuty, holdsDuty } from "./delegation";
 import type { Scope } from "./scope";
 import { batchVisible } from "./lab-batches";
-import { lockSchedule } from "./academic-day";
+import { holidayOn, lockSchedule } from "./academic-day";
 import { applyTeachingCalendar } from "./term-end";
 
 // SA-010: institution dates published by the office, and one month of dated records the caller can already see — assignment deadlines, classes and published
@@ -69,6 +69,23 @@ export async function calendarEntries(scope: Scope) {
       to_char(e.starts_on,'YYYY-MM-DD') AS starts_on,to_char(e.ends_on,'YYYY-MM-DD') AS ends_on FROM calendar_entry e
     WHERE e.institution_id=$1 AND e.withdrawn_at IS NULL ORDER BY e.starts_on`, [scope.institution])).rows;
 }
+export type WithdrawnHoliday = { id: string; title: string; classes: { id: string; course: string; section: string; starts: string }[] };
+/** Office: holidays withdrawn in the last 30 days whose cancelled future classes are still cancelled, so they can be restored by hand.
+ * Read only: nothing is restored automatically. A day still inside another published holiday is left out. */
+export async function withdrawnHolidayClasses(scope: Scope): Promise<WithdrawnHoliday[]> {
+  if (!(await hasDuty(scope, "calendar"))) return [];
+  return (await db.query<WithdrawnHoliday>(`SELECT e.id,e.title,json_agg(json_build_object('id',s.id,'course',c.name,'section',sec.name,
+      'starts',to_char(lower(s.slot) AT TIME ZONE i.timezone,'YYYY-MM-DD HH24:MI')) ORDER BY lower(s.slot),sec.name) AS classes
+    FROM calendar_entry e JOIN institution i ON i.id=e.institution_id
+    JOIN class_session s ON s.institution_id=e.institution_id AND s.state='cancelled' AND s.change_reason='Holiday: '||e.title AND lower(s.slot)>clock_timestamp()
+      AND (lower(s.slot) AT TIME ZONE i.timezone)::date BETWEEN e.starts_on AND e.ends_on
+    JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+    JOIN section sec ON (sec.institution_id,sec.id)=(s.institution_id,s.section_id)
+    WHERE e.institution_id=$1 AND e.kind='holiday' AND e.withdrawn_at > clock_timestamp()-interval '30 days'
+      AND ${holidayOn("(lower(s.slot) AT TIME ZONE i.timezone)::date")} IS NULL
+    GROUP BY e.id,e.title,e.withdrawn_at ORDER BY e.withdrawn_at DESC LIMIT 10`, [scope.institution])).rows;
+}
+
 const entryInput = z.object({ title: z.string().trim().min(1).max(160), kind: z.enum(["term", "holiday", "event", "deadline"]), from: z.iso.date(), to: z.iso.date() })
   .refine(v => v.to >= v.from, { message: "The end date must not be before the start date." });
 export function addCalendarEntry(scope: Scope, raw: unknown) {

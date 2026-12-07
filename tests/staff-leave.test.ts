@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { db } from "../lib/db";
 import { changeClass, seriesWeeks, timetable, usableSlots } from "../lib/academic-day";
-import { addCalendarEntry } from "../lib/calendar";
+import { addCalendarEntry, withdrawCalendarEntry, withdrawnHolidayClasses } from "../lib/calendar";
 import { notifications } from "../lib/automation";
 import { assignCover, coverPlan, decideLeave, departmentLeave, endCover, leavePolicy, leaveQueue, myLeave, recordAbsence, requestLeave, saveLeavePolicy } from "../lib/staff-leave";
 import { setTermEnd, termEnds } from "../lib/term-end";
@@ -229,7 +229,7 @@ test("term end and holidays: new weekly classes stop and skip; existing ones wit
   assert.deepEqual(await termEnds(as("student", "student")), []);
   assert.deepEqual(await setTermEnd(hod, { term: T.term, ends }), { cancelled: 1, removed: 1 });
 
-  await addCalendarEntry(admin, { title: `Harvest holiday ${tag}`, kind: "holiday", from: holiday, to: holiday });
+  const harvest = await addCalendarEntry(admin, { title: `Harvest holiday ${tag}`, kind: "holiday", from: holiday, to: holiday });
   const states = new Map((await owner.query<{ id: string; state: string; change_reason: string | null }>(
     "SELECT id,state,change_reason FROM class_session WHERE institution_id=$1 AND offering_id=$2", [f.institution, T.offering])).rows.map(r => [r.id, r]));
   assert.equal(states.get(held)?.state, "conducted", "a class with attendance is kept");
@@ -250,4 +250,13 @@ test("term end and holidays: new weekly classes stop and skip; existing ones wit
   const kept = await usableSlots(db, f.institution, T.offering, dates.map(d => at(d, "04:00", "04:40")));
   assert.deepEqual(kept.length, dates.filter(d => d <= ends && d !== holiday).length);
   assert.ok(dates.includes(holiday), "the holiday falls on one of these weekly dates");
+
+  // Withdrawing the holiday restores nothing; the office is shown which classes it had cancelled.
+  assert.equal((await withdrawnHolidayClasses(admin)).some(h => h.id === harvest), false);
+  await withdrawCalendarEntry(admin, harvest);
+  assert.equal((await owner.query("SELECT state FROM class_session WHERE institution_id=$1 AND id=$2", [f.institution, onHoliday])).rows[0].state, "cancelled");
+  const shown = (await withdrawnHolidayClasses(admin)).find(h => h.id === harvest);
+  assert.deepEqual(shown?.classes.map(c => [c.id, c.starts]), [[onHoliday, `${holiday} 04:00`]]);
+  for (const who of [as("faculty", "faculty"), as("student", "student"), as("admin", "admin", f.otherInstitution)])
+    assert.equal((await withdrawnHolidayClasses(who)).some(h => h.id === harvest), false);
 });
