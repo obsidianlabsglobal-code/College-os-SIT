@@ -31,7 +31,7 @@ test("faculty mission control leads from pending work through the evaluation que
   await signIn(page, "faculty");
   await page.setViewportSize({width:390,height:844});
   await expect(page.getByRole("heading", { name: "What needs your attention" })).toBeVisible();
-  const create = page.getByRole("link", { name: "Create assignment", exact:true });
+  const create = page.getByRole("link", { name: "Give an assignment", exact:true });
   await expect(create).toBeInViewport();
   await create.press("Enter");
   await expect(page.getByRole("heading", {name:"Create assignment",exact:true})).toBeFocused();

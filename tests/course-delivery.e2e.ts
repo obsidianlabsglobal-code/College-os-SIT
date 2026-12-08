@@ -98,8 +98,8 @@ test("an administrator assigns a mentor; the mentor sets a goal and the student 
     await signIn(page, "admin");
     await page.goto(`/mentoring?institution=${f.institution}&role=admin`);
     await page.locator("select[name=student]").selectOption({ label: "Asha Sen" });
-    await page.getByLabel("Faculty mentor").selectOption({ label: "Riya Rao" });
-    await page.getByRole("button", { name: "Assign mentor" }).click();
+    await page.locator("form", { has: page.locator("select[name=student]") }).getByLabel("Faculty mentor").selectOption({ label: "Riya Rao" });
+    await page.getByRole("button", { name: "Assign mentor", exact: true }).click();
     await expect(page.getByText("Asha Sen · mentored by Riya Rao")).toBeVisible();
 
     await signIn(page, "faculty");

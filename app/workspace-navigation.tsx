@@ -26,7 +26,7 @@ function DestinationLink({ item, secondary = false, compact = false, onNavigate 
   return <Link href={item.href} aria-current={item.active ? "page" : undefined} aria-describedby={describedBy}
     className={secondary ? "nav-secondary" : undefined} onNavigate={onNavigate}>
     <Icon name={item.icon} /><span className="nx-link-text"><span>{item.label}</span>
-      {item.hint && !compact && <span className="nx-hint" id={hinted}>{item.hint}</span>}</span>
+      {item.hint && !compact && <span className="nx-hint" id={hinted} aria-hidden="true">{item.hint}</span>}</span>
     {item.badge ? <span className="nx-badge" data-unread={item.badge} aria-hidden="true">{item.badge > 99 ? "99+" : item.badge}
       <span className="sr-only" id={described}>{item.badge} {item.badgeLabel ?? "unread"}</span></span> : null}
   </Link>;
@@ -93,7 +93,7 @@ export function WorkspaceNavigation({ role, items, action }: { role: string; ite
       <div className="row spread nx-sheet-head"><h2 id="workspace-menu-title">{role} menu</h2>
         <form method="dialog"><button className="button secondary">Close</button></form></div>
       {action && <Link className="nx-menu-action nx-sheet-action" href={action.href} onNavigate={() => sheet.current?.close()}>
-        <Icon name="check" size={24} /><span className="nx-link-text"><span>{action.label}</span><span className="nx-hint">{action.hint}</span></span></Link>}
+        <Icon name="check" size={24} /><span className="nx-link-text"><span>{action.label}</span><span className="nx-hint" aria-hidden="true">{action.hint}</span></span></Link>}
       <button type="button" className="button secondary nx-sheet-find" onClick={openPalette}><Icon name="search" size={18} />Find a page</button>
       {secondary.length + later.length > 0 && <nav aria-label="More workflows" className="nx-sheet-nav">{sections.map(([group, list]) =>
         <section key={group} className="nx-sheet-group"><h3>{group}</h3>
