@@ -103,7 +103,7 @@ for (const [person, dock] of Object.entries(docks)) {
     expect((await more.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     // Everything else is one tap away: the More sheet lists the menu and the pages not in daily use yet, and Find a page searches all.
     await more.click();
-    const sheet = page.getByRole("dialog", { name: /workspace/ });
+    const sheet = page.getByRole("dialog", { name: /menu/ });
     await expect(sheet.getByRole("heading", { name: "More pages" })).toBeVisible();
     await expect(sheet.getByRole("link", { name: "Help", exact: true })).toBeVisible();
     await shots(page, `${person}-more-sheet`);
