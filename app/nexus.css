@@ -601,4 +601,4 @@ hr { border: 0; border-top: 1px solid var(--border); }
 .workspace-sheet .nx-sheet-action { margin-bottom: .625rem; }
 .nx-rail #workspace-navigation .nx-menu-action { margin: .25rem 0 .5rem; color: var(--volt-ink); }
 /* On phones the side menu becomes the dock, which keeps its five places; the big button lives in the More sheet there. */
-@media (max-width: 54.99rem) { #workspace-navigation .nx-menu-action { display: none; } }
+@media (max-width: 54.99rem) { .nx-rail #workspace-navigation .nx-menu-action, #workspace-navigation .nx-menu-action { display: none !important; } }
