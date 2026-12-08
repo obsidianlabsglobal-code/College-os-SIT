@@ -46,3 +46,12 @@ test("the office menu leaves out Transport, which has no office page", async ({ 
   await expect(page.getByRole("navigation", { name: "Campus workflows" })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Campus workflows" }).getByRole("link", { name: "Transport", exact: true })).toHaveCount(0);
 });
+
+test("teachers see Take attendance at the top of Today", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, "faculty");
+  await page.goto(`/?institution=${f.institution}&role=faculty`);
+  await page.getByRole("link", { name: "Take attendance" }).first().click();
+  await expect(page.getByRole("region", { name: "Take attendance" })).toBeVisible();
+  await expect(page.getByText("Record attendance for a class you held")).toBeVisible();
+});

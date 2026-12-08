@@ -54,7 +54,8 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
           courses.length ? "No evaluations are waiting. View today’s classes or create an assignment." :
           "You are set up as a teacher here. Your subjects appear once your head of department or the college office assigns them."}</p>
         {load && <p className="meta" aria-label="Your workload">Workload · {plural(load.offerings.length, "section")} · {plural(load.upcoming, "class", "classes")} in the next 7 days · {load.unrecorded} without attendance this week · {plural(load.mentees, "mentee")}</p>}
-        <div className={styles.actions}>{totals.pending > 0 || totals.awaiting > 0
+        <div className={styles.actions}>{teaching.length > 0 && <a className="button" href="#attendance-workbench">Take attendance</a>}
+          {totals.pending > 0 || totals.awaiting > 0
           ? <Link className="button" href={href("/grading", query, { status: totals.pending > 0 ? "pending" : "awaiting" })}>Go to evaluation queue</Link>
           : null}
           <Link className={totals.pending || totals.awaiting ? "button secondary" : "button"}
@@ -73,8 +74,8 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
       <a className="stat-tile" href="#my-courses"><Icon name="people" /><strong>{courses.length}</strong><span>Active teaching assignments</span></a>
     </nav>
     <section className={`panel ${styles.attendanceWork}`} id="attendance-workbench" tabIndex={-1} aria-labelledby="attendance-work-title">
-      <div><p className="app-kicker">Class records</p><h2 id="attendance-work-title">Attendance queue</h2>
-        <p className="meta">Your eligible classes that ended today or on the preceding six calendar days.</p></div>
+      <div><p className="app-kicker">Attendance</p><h2 id="attendance-work-title">Take attendance</h2>
+        <p className="meta">Timetable classes that ended in the last seven days wait here. For any other class you held, use “Record attendance for a class you held” below.</p></div>
       <StatusBreakdown label="Class attendance records" segments={[
         {label:"To record",count:waiting.length,tone:"attention"},
         {label:"Recorded",count:attendanceWork.length-waiting.length,tone:"primary"},

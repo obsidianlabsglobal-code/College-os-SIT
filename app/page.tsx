@@ -91,6 +91,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
         current?.role === "driver" ? "Your trips and transport reports." : undefined} />
     {!current && <p className="panel">Your account has no active institutional workspace.</p>}
     {current && !leader && current.role !== "faculty" && <FirstSteps current={current} college={workspace?.name ?? ""} />}
+    {/* Office, HOD and principal accounts that also teach here land on their leader home (it sorts first), which has no roll
+        sheet: point them straight to their teacher workspace's attendance. */}
+    {current && leader && options.some(o => o.id === current.institution && o.role === "faculty") &&
+      <section className="panel row" aria-label="You also teach here">
+        <p><strong>You also teach here.</strong> Attendance for your classes is in your teacher workspace.</p>
+        <Link className="button" href={`/?institution=${current.institution}&role=faculty#attendance-workbench`}>Take attendance</Link>
+      </section>}
     {/* Leaders: the day's decisions first, attendance right under the focus slab, settings last. */}
     {current?.role === "principal" && <PrincipalBoard current={current} timezone={workspace?.timezone ?? "Asia/Kolkata"}
       attendance={<PrincipalAttendance current={current} />} />}

@@ -61,7 +61,7 @@ test("a teacher records a 60-student roll on a phone inside 45 seconds at a huma
 
     await page.setViewportSize({width:390,height:844});
     await signIn(page,"faculty");
-    const rollLink=page.getByRole("region",{name:"Attendance queue"}).getByRole("link",{name:/Open roll sheet for Introduction to Programming/}).first();
+    const rollLink=page.getByRole("region",{name:"Take attendance"}).getByRole("link",{name:/Open roll sheet for Introduction to Programming/}).first();
     await rollLink.scrollIntoViewIfNeeded();
     const started=Date.now();
     await page.waitForTimeout(pause);
