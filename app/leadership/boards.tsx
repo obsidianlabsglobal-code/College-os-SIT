@@ -168,7 +168,7 @@ export async function HodBoard({ current, attendance }: { current: Scope; attend
             {c.below ? <strong>{c.below} of {c.measured}</strong> : `0 of ${c.measured}`} students below the {c.threshold}% minimum{c.scheme_rule && c.scheme ? ` for ${c.scheme}` : ""} in {c.policy} (version {c.version}), counted as student eligibility is</p>; })()}
           {row.marked > 0 && <SegmentedBar label={`${row.course} ${row.section} attendance`} total={row.marked} rest="absent"
             parts={[{ label: "present", value: row.present, tone: 1 }]} />}
-          <details><summary>Students · {plural(row.students.length, "student")}</summary>
+          <details><summary>Class list · {plural(row.students.length, "student")}</summary>
             {row.students.length ? <ul className={styles.roster}>{row.students.map(name => <li key={name}>{name}</li>)}</ul> : <p className="empty-state">No enrolled students.</p>}
           </details>
         </li>)}</ul> : <p className="empty-state">No classes in your departments yet.</p>}

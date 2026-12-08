@@ -22,8 +22,8 @@ test("HOD and principal boards show responsibilities, rosters and department com
   await expect(riya.getByText("Awaiting evaluation")).toBeVisible();
   const sections = page.getByRole("region", { name: "Sections and attendance" });
   // Other tests can leave sections that sort first, so open the roster of the section Asha Sen is enrolled in.
-  const section = sections.getByRole("listitem").filter({ has: page.getByText("Asha Sen", { exact: true }) }).filter({ has: page.getByText(/^Roster · \d+ students?$/) }).first();
-  await section.getByText(/^Roster · \d+ students?$/).click();
+  const section = sections.getByRole("listitem").filter({ has: page.getByText("Asha Sen", { exact: true }) }).filter({ has: page.getByText(/^Class list · \d+ students?$/) }).first();
+  await section.getByText(/^Class list · \d+ students?$/).click();
   await expect(section.getByText("Asha Sen", { exact: true }).first()).toBeVisible();
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });

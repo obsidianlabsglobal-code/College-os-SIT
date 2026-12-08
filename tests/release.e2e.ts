@@ -180,7 +180,7 @@ test("a course notice and enrollment letter request reach the right users", asyn
 test("administrators configure academic records and manage delegated roles", async ({ page }) => {
   const suffix = randomUUID().slice(0,8);
   await signIn(page,"admin");
-  await page.getByRole("link",{ name:"College setup" }).click();
+  await page.locator("#main").getByRole("link",{ name:"College setup" }).click();
   await page.getByLabel("Department name").fill(`Engineering ${suffix}`);
   await page.getByRole("button",{ name:"Add department" }).click();
   const department = page.getByRole("combobox",{ name:"Department", exact:true });
