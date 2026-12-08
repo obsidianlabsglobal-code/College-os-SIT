@@ -65,6 +65,16 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
   const configuredTiles=process.env.NEXUS_TRANSPORT_TILE_TEMPLATE??"https://tile.openstreetmap.org/{z}/{x}/{y}.png";
   const tiles=process.env.NEXUS_TRANSPORT_TILES_ENABLED==="true" && /^https:\/\/[a-z0-9.-]+\/[a-zA-Z0-9/e_.{}-]+$/.test(configuredTiles) &&
     ["{z}","{x}","{y}"].every(x=>configuredTiles.includes(x)) ? configuredTiles : null;
+  // Students before the college publishes a bus route: say so plainly instead of an empty route picker.
+  if(!office && catalog && catalog.routes.length===0) return <Chrome user={user} current={s} section="/transport">
+    <PageHeader title="My bus" parent={{href:`/?${workspaceQuery(s)}`,label:"Today"}} context="Bus routes, stops and live bus tracking for your college." />
+    <section className="panel stack" aria-label="Bus routes not published yet">
+      <h2>Bus routes aren’t published yet</h2>
+      <p>Your college’s transport office hasn’t added its bus routes to NEXUS yet. When your route is published, you’ll choose your bus and pickup stop here, and see your bus live on trip days.</p>
+      <p className="meta">Nothing to do for now. Questions about the college bus go to the transport office.</p>
+    </section>
+    <p className="nx-page-links"><Link className="button secondary" href={`/transport/safety?${workspaceQuery(s)}`}>Transport safety guidance</Link></p>
+  </Chrome>;
   const choice=catalog?.choice;
   const selected=catalog?.routes.find(r=>r.id===choice?.route_id);
   const stop=selected?.stops.find(t=>t.id===choice?.stop_id);

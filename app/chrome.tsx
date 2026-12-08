@@ -21,7 +21,6 @@ import { consentNeeded } from "../lib/consent";
 import { unreadNotices } from "../lib/connected";
 import { pendingStudentCount } from "../lib/student-admission";
 import { pendingStaffCount } from "../lib/staff-join";
-import { transportRoutesPublished } from "../lib/transport/catalog";
 import { redirect } from "next/navigation";
 
 export const roleLabels = {
@@ -153,9 +152,9 @@ export async function Chrome({ user, current, section = "/", title, children, sk
 }) {
   // A college that requires the privacy notice shows it before any workspace page. Asked alongside the menu's own reads
   // (one round trip, not two); the redirect still happens before anything renders.
-  const [needsConsent, options, cookieJar, chosen, branding, unread, routes, studentsWaiting, staffWaiting] = await Promise.all([
+  const [needsConsent, options, cookieJar, chosen, branding, unread, studentsWaiting, staffWaiting] = await Promise.all([
     current && !skipConsent ? consentNeeded(current) : false, workspaces(user.id), cookies(), current ? preferences(current) : null,
-    current ? collegeBranding(current) : null, current ? unreadNotices(current) : 0, current ? transportRoutesPublished(current.institution) : false,
+    current ? collegeBranding(current) : null, current ? unreadNotices(current) : 0,
     // Waiting join requests badge the approvals link for each approver: a teacher's own sections, the HOD's department, the
     // office's college (the same rule as the approvals list; other roles count 0).
     current ? pendingStudentCount(current) : 0, current ? pendingStaffCount(current) : 0]);
@@ -217,8 +216,10 @@ export async function Chrome({ user, current, section = "/", title, children, sk
   if (current?.role === "transport" || current?.role === "driver") destinations.splice(0, destinations.length,
     ...(["/", ...(transportBuilt ? ["/transport" as const] : []), "/cases", "/notices", ...(current.role === "transport" ? ["/aura/agents" as const] : []), "/support", "/settings"] as Destination[]));
   if (current) destinations.push("/help");  // ID-017: every role's own guide, last in the menu
-  // No published bus route yet (the bus pilot is not live): Transport leaves the menu for everyone but the transport team.
-  const shown = current && !routes && current.role !== "transport" && current.role !== "driver" ? destinations.filter(d => d !== "/transport") : destinations;
+  // Transport stays in the menu for students, teachers, the principal and the transport team, with or without a published bus
+  // route (the page says when no route is published yet). The office and HOD have no Transport page (it answers 404), so their
+  // menus leave it out; the office adds transport staff under Academic setup.
+  const shown = current && (current.role === "admin" || current.role === "hod") ? destinations.filter(d => d !== "/transport") : destinations;
   const plan = current ? plans[current.role] : null;
   const ordered = plan ? [...plan.dock.filter(d => shown.includes(d)), ...shown.filter(d => !plan.dock.includes(d))] : shown;
 
