@@ -32,7 +32,7 @@ async function workerPass() {
   const worker = new Pool({ connectionString: process.env.WORKER_DATABASE_URL });
   try { await routeDatabase(worker, () => runJobs({ worker: "notices-nav-e2e", limit: 200 })); } finally { await worker.end(); }
 }
-const dockLabels = (page: Page) => page.getByRole("navigation", { name: "Campus workflows" }).locator("a:visible")
+const dockLabels = (page: Page) => page.getByRole("navigation", { name: "Campus workflows" }).locator("a:visible:not(.nx-menu-action)")
   .evaluateAll(links => links.map(link => link.querySelector("span")?.textContent ?? ""));
 
 test("the principal posts to a class; a student there sees the unread badge, reads it, and the principal sees the reach", async ({ page }) => {

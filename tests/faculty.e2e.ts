@@ -79,7 +79,7 @@ test("faculty mission control leads from pending work through the evaluation que
   await expect(progress.getByText(/1 of \d+ enrolled students? submitted/)).toBeVisible();
   await progress.getByRole("link", { name: "1 awaiting evaluation" }).click();
   await expect(page.getByRole("heading", { name: "Check work" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Campus workflows" }).getByRole("link", { name: "Check work" })).toHaveAttribute("aria-current", "page");
+  await expect(page.locator('#workspace-navigation a[href^="/grading"]')).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("navigation", { name: "Queue status" }).getByRole("link", { name: /Awaiting evaluation/ })).toHaveAttribute("aria-current", "page");
   const row = page.getByRole("listitem").filter({ hasText: "Asha Sen" });
   await expect(row).toHaveCount(1);
