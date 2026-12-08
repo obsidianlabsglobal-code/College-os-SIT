@@ -43,7 +43,7 @@ test("admin publishes a timetable and faculty posts a corrected attendance recor
     await policy.getByRole("button",{name:"Save planning target"}).click();
     await expect(policy.locator("summary")).toContainText("80%");
     const draft = async (day:string) => {
-      const form = page.getByRole("heading",{name:"Draft a weekly series"}).locator("..");
+      const form = page.getByRole("heading",{name:"Draft a weekly series in a room"}).locator("..");
       await form.getByLabel("Course and instructor").selectOption({label:`${course} · Section A · Term 1 · Riya Rao`});
       await form.getByLabel("Room").selectOption(room);
       await form.getByLabel("First start").fill(`${day}T10:00`);

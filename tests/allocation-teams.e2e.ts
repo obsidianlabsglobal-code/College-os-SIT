@@ -35,7 +35,7 @@ test("allocation goes from the department head to the office, and teams submit m
     await allocation.getByLabel("Reason").fill("Second lab batch");
     await allocation.getByRole("button", { name: "Propose allocation" }).click();
     await expect(allocation.getByText("Awaiting the office")).toBeVisible();
-    await expect(page.getByRole("region", { name: "Schemes and cohorts" })).toContainText("Introduction to Programming");
+    await expect(page.getByRole("region", { name: "Subjects by scheme and term" })).toContainText("Introduction to Programming");
 
     await signIn(page, "admin");
     const decisions = page.getByRole("region", { name: "Teaching allocation proposals" });

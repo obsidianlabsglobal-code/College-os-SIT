@@ -5,14 +5,14 @@ import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
 import { addResource, decidePlan, recordDelivery, reviseResource, savePlan, submitPlan, withdrawResource } from "../../lib/course-delivery";
 import { parseUpload } from "../../lib/files";
-import { addMentoringRecord, agreeGoal, assignMentor } from "../../lib/mentoring";
+import { addMentoringRecord, agreeGoal, assignClassMentor, assignMentor } from "../../lib/mentoring";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
 
 const messages: Record<string, string> = {
   "resource-add": "Material published to the course.", "resource-revise": "New version published.", "resource-withdraw": "Material withdrawn.",
   "plan-save": "Plan draft saved.", "plan-submit": "Plan sent to the department head.", "plan-decide": "Decision recorded.",
-  delivery: "Class delivery recorded.", "mentor-assign": "Mentor assigned.", "mentor-record": "Mentoring note recorded.", "goal-agree": "Goal marked agreed.",
+  delivery: "Class delivery recorded.", "mentor-assign": "Mentor assigned.", "mentor-assign-class": "Mentor assigned to the class.", "mentor-record": "Mentoring note recorded.", "goal-agree": "Goal marked agreed.",
 };
 
 /** Course delivery and mentoring writes. Authorization and validation live in the domain services. */
@@ -32,6 +32,7 @@ export async function courseAction(_state: ActionState, form: FormData): Promise
       case "plan-decide": await decidePlan(current, { offering: value("offering"), decision: value("decision"), reason: value("reason") }); break;
       case "delivery": await recordDelivery(current, { session: value("session"), item: value("item") || undefined, summary: value("summary") }); break;
       case "mentor-assign": await assignMentor(current, { student: value("student"), mentor: value("mentor") }); break;
+      case "mentor-assign-class": await assignClassMentor(current, { section: value("section"), mentor: value("mentor"), replace: form.get("replace") === "on" }); break;
       case "mentor-record": await addMentoringRecord(current, { assignment: value("assignment"), kind: value("kind"), body: value("body") }); break;
       case "goal-agree": await agreeGoal(current, value("record")); break;
       default: return { error: "This action is unavailable." };

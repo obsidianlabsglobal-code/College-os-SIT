@@ -202,8 +202,13 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
       {(examCell || dutyRequests.length>0) && <DutyChanges requests={dutyRequests} current={current} timezone={timezone} office={examCell} />}
       {current.role==="admin" && <TeachingLimits limits={limits} current={current} />}
       {current.role==="admin" && <LabBatches sections={batches} current={current} />}
-      {current.role==="admin" && <section className="panel">
-        <h2>Draft a weekly series</h2>
+      {current.role==="admin" && <section className="panel stack">
+        <h2>Weekly timetable</h2>
+        <p>Build and publish each class’s week on the weekly timetable. A room is optional there.</p>
+        <p><Link className="button" href={`/timetable/grid?${query}`}>Open weekly timetable</Link></p>
+      </section>}
+      {current.role==="admin" && options.staff.length > 0 && options.rooms.length > 0 && <section className="panel">
+        <h2>Draft a weekly series in a room</h2>
         {options.staff.length && options.rooms.length ? <ActionForm action={timetableAction} context={current} operation="draft" label="Create class draft">
           <label>Course and instructor<select name="teaching" required>{options.staff.map(item=><option key={`${item.offering}|${item.faculty}`} value={`${item.offering}|${item.faculty}`}>{item.label}</option>)}</select></label>
           <label>Room<select name="room" required>{options.rooms.map(room=><option key={room.id} value={room.id}>{room.label}</option>)}</select></label>

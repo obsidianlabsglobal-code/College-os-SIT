@@ -37,7 +37,8 @@ export async function mentorOptions(scope: Scope) {
     db.query<{ id: string; mentor: string; student: string }>(`SELECT a.id,mu.name AS mentor,${studentName("a.institution_id", "a.student_id", "su.name")} AS student FROM mentor_assignment a
       JOIN "user" mu ON mu.id=a.mentor_id JOIN "user" su ON su.id=a.student_id
       WHERE a.institution_id=$1 AND a.ended_at IS NULL AND ${active("a", "$2", "admin")} ORDER BY student`, [scope.institution, scope.account])]);
-  return { students: students.rows, faculty: faculty.rows, pairs: pairs.rows };
+  const sections = await db.query<{ id: string; name: string }>("SELECT id,name FROM section WHERE institution_id=$1 ORDER BY name,id", [scope.institution]);
+  return { students: students.rows, faculty: faculty.rows, pairs: pairs.rows, sections: sections.rows };
 }
 
 const assignInput = z.object({ student: z.string().min(1).max(100), mentor: z.string().min(1).max(100) });
@@ -63,6 +64,43 @@ export function assignMentor(scope: Scope, raw: unknown) {
       VALUES ($1,$2,$3,$4) RETURNING id`, [scope.institution, input.mentor, input.student, scope.account]);
     await audit(client, scope, created.id, "mentor.assigned");
     return created.id;
+  });
+}
+
+const classInput = z.object({ section: z.uuid(), mentor: z.string().min(1).max(100), replace: z.boolean() });
+/** Admin assigns one mentor to a whole class (8 Dec: one student per form meant ~250 forms). Students of the class are those on a
+ * current student roster of any of its subjects. By default only students without a current mentor are paired; with replace, every
+ * student's previous pairing ends (records kept). Returns how many students were paired. */
+export function assignClassMentor(scope: Scope, raw: unknown) {
+  const input = classInput.parse(raw);
+  if (scope.role !== "admin") throw unavailable();
+  return transaction(async client => {
+    const { rows } = await client.query<{ role: string }>(`SELECT role FROM membership
+      WHERE institution_id=$1 AND ended_at IS NULL AND ((account_id=$2 AND role='admin') OR (account_id=$3 AND role='faculty')) FOR SHARE`,
+    [scope.institution, scope.account, input.mentor]);
+    if (!rows.some(r => r.role === "admin")) throw unavailable();
+    if (!rows.some(r => r.role === "faculty")) throw new WorkflowError("Choose a current faculty member.");
+    const { rows: students } = await client.query<{ student: string; current: string | null; current_mentor: string | null }>(`SELECT DISTINCT r.account_id AS student,
+        a.id AS current,a.mentor_id AS current_mentor
+      FROM roster r JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id)
+      JOIN membership m ON m.institution_id=r.institution_id AND m.account_id=r.account_id AND m.role='student' AND m.ended_at IS NULL
+      LEFT JOIN mentor_assignment a ON a.institution_id=r.institution_id AND a.student_id=r.account_id AND a.ended_at IS NULL
+      WHERE r.institution_id=$1 AND o.section_id=$2 AND r.role='student' AND r.ended_at IS NULL`, [scope.institution, input.section]);
+    if (!students.length) throw new WorkflowError("This class has no approved students yet.");
+    let paired = 0;
+    for (const s of students) {
+      if (s.current_mentor === input.mentor) continue;
+      if (s.current && !input.replace) continue;
+      if (s.current) {
+        await client.query("UPDATE mentor_assignment SET ended_at=clock_timestamp() WHERE institution_id=$1 AND id=$2", [scope.institution, s.current]);
+        await audit(client, scope, s.current, "mentor.ended");
+      }
+      const { rows: [created] } = await client.query<{ id: string }>(`INSERT INTO mentor_assignment (institution_id,mentor_id,student_id,assigned_by)
+        VALUES ($1,$2,$3,$4) RETURNING id`, [scope.institution, input.mentor, s.student, scope.account]);
+      await audit(client, scope, created.id, "mentor.assigned");
+      paired++;
+    }
+    return paired;
   });
 }
 
