@@ -15,13 +15,15 @@ export async function connected(_state: ActionState, form: FormData): Promise<Ac
         // Audience: "college", "department:<id>", "offering:<id>", "section:<id>" or "building:<name>". The service checks who may use it.
         const [, to, value] = z.string().regex(/^(college|department|offering|section|building)(?::(.{1,120}))?$/).parse(form.get("audience") ?? "college")
           .match(/^([a-z]+)(?::(.*))?$/)!;
-        await draftNotice(current,z.string().trim().min(1).max(160).parse(form.get("title")),
+        const id = await draftNotice(current,z.string().trim().min(1).max(160).parse(form.get("title")),
           z.string().trim().min(1).max(8000).parse(form.get("body")),
           to === "department" || to === "offering" ? z.uuid().parse(value) : undefined,
           { kind: z.enum(["general","operational"]).parse(form.get("kind") ?? "general"), expires: z.iso.date().optional().parse(form.get("expires") || undefined),
             building: to === "building" ? z.string().trim().min(1).max(120).parse(value) : undefined,
             section: to === "section" ? z.uuid().parse(value) : undefined,
             forGuardians: form.get("for-guardians") === "on" });
+        // Publish straight away unless the author asked to keep it as a draft (8 Dec: drafts went unnoticed).
+        if (form.get("draft-only") !== "on") await publishNotice(current,id);
         break;
       }
       case "publish-notice":

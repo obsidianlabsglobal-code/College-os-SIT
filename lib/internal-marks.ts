@@ -169,15 +169,15 @@ export function publishAssessment(scope: Scope, raw: unknown) {
 export type Assessment = { id: string; name: string; max_marks: number; weight: number | null; held_on: string | null; published_at: Date | null };
 export type Revision = { revision: number; marks: number | null; absent: boolean; reason: string | null; recorded_at: Date; by: string };
 export type GridStudent = { id: string; name: string; usn: string | null; entries: Record<string, Entry & { revisions: Revision[] }> };
-export type TeacherCourse = { offering_id: string; course: string; section: string; term: string };
+export type TeacherCourse = { offering_id: string; course: string; section: string; term: string; retired?: boolean };
 
-/** Offerings the reader currently teaches. */
+/** Offerings the reader currently teaches; retired subjects (still readable) come last. */
 export async function teachingCourses(scope: Scope): Promise<TeacherCourse[]> {
   if (scope.role !== "faculty") return [];
-  return (await db.query<TeacherCourse>(`SELECT o.id AS offering_id,c.name AS course,s.name AS section,t.name AS term FROM offering o
+  return (await db.query<TeacherCourse>(`SELECT o.id AS offering_id,c.name AS course,s.name AS section,t.name AS term,o.retired_at IS NOT NULL AS retired FROM offering o
     JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
     JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id)
-    WHERE o.institution_id=$1 AND ${teaching("o.id")} ORDER BY c.name,s.name`, [scope.institution, scope.account])).rows;
+    WHERE o.institution_id=$1 AND ${teaching("o.id")} ORDER BY o.retired_at IS NOT NULL,c.name,s.name`, [scope.institution, scope.account])).rows;
 }
 
 /** The teacher's grid: the offering's current roster, every assessment (drafts too) and each entry with its revision trail. */

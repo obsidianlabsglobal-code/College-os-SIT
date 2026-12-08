@@ -4,6 +4,7 @@ import { pendingStudentCount } from "../../lib/student-admission";
 import { pendingStaffCount } from "../../lib/staff-join";
 import { departmentInsights } from "../attendance/hod-attendance";
 import { condonationQueue } from "../../lib/see-eligibility";
+import { weeklyTimetablePublished } from "../../lib/timetable-grid";
 import styles from "./boards.module.css";
 
 type Task = { key: string; count?: number; title: string; detail: string; href: string; action: string };
@@ -12,8 +13,8 @@ type Task = { key: string; count?: number; title: string; detail: string; href: 
  * and one button, then the pages they set up every week. Counts come from the same queries as the pages they open. */
 export async function NeedsYou({ current }: { current: Scope }) {
   const query = workspaceQuery(current);
-  const [waiting, staff, insights, condonations] = await Promise.all([pendingStudentCount(current), pendingStaffCount(current),
-    current.role === "hod" ? departmentInsights(current) : null, condonationQueue(current)]);
+  const [waiting, staff, insights, condonations, scheduled] = await Promise.all([pendingStudentCount(current), pendingStaffCount(current),
+    current.role === "hod" ? departmentInsights(current) : null, condonationQueue(current), weeklyTimetablePublished(current.institution)]);
   const condoning = condonations.filter(c => c.state === "requested").length;
   const unmarked = insights?.unmarked.reduce((n, t) => n + t.classes.length, 0) ?? 0;
   const tasks: Task[] = [
@@ -21,8 +22,11 @@ export async function NeedsYou({ current }: { current: Scope }) {
       detail: "Check each name and USN against the class list.", href: `/approvals/students?${query}`, action: waiting ? "Review students" : "Student approvals" },
     ...current.role === "admin" ? [{ key: "staff", count: staff, title: staff ? `staff ${staff === 1 ? "request" : "requests"} waiting` : "No staff request is waiting",
       detail: "Teachers and HODs who asked to join.", href: `/approvals/staff?${query}`, action: staff ? "Review staff" : "Staff approvals" }] : [],
-    ...insights ? [{ key: "unmarked", count: unmarked, title: unmarked ? `${unmarked === 1 ? "class" : "classes"} not marked today` : "No class is missing attendance today",
-      detail: "Classes held so far today without an attendance record.", href: "#department-attendance", action: "See attendance" }] : [],
+    ...insights ? [scheduled
+      ? { key: "unmarked", count: unmarked, title: unmarked ? `${unmarked === 1 ? "class" : "classes"} not marked today` : "No class is missing attendance today",
+        detail: "Classes held so far today without an attendance record.", href: "#department-attendance", action: "See attendance" }
+      : { key: "unmarked", title: "Missed attendance shows once the timetable is published",
+        detail: "Until each class’s week is on the weekly timetable, NEXUS cannot tell which classes went unmarked.", href: `/timetable/grid?${query}`, action: "Open weekly timetable" }] : [],
     ...current.role === "hod" ? [{ key: "eligibility", count: condoning, title: condoning ? `condonation ${condoning === 1 ? "request" : "requests"} waiting` : "Exam eligibility",
       detail: "Review who can sit each semester-end exam, then freeze each course's list.", href: `/eligibility?${query}`, action: condoning ? "Review requests" : "Review eligibility" }] : [],
     { key: "timetable", title: "Weekly timetable", detail: "Build each class’s week and publish it.", href: `/timetable/grid?${query}`, action: "Open timetable" },

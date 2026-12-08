@@ -85,7 +85,9 @@ test("the HOD adds real subjects; every approved student joins them, withdrawn s
   const { rows: [o] } = await owner.query("SELECT o.term_id,c.code,c.department_id FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) WHERE o.institution_id=$1 AND o.id=$2", [i, circuits]);
   assert.deepEqual([o.term_id, o.code, o.department_id], [newTerm, "EE31", fixtures.department]);
   await rejects(() => addSubject(hod, { section, name: `circuits ${tag}`, teachers: [] }), /already has this subject/);
-  await rejects(() => addSubject(hod, { section, name: `Machines ${tag}`, teachers: [people.outsiderTeacher] }), /this class’s list/);
+  // Any current teacher of the college may be put on a class's subject (8 Dec); someone who is not a teacher may not.
+  await rejects(() => addSubject(hod, { section, name: `Machines ${tag}`, teachers: [people.early] }), /teacher list/);
+  assert.ok((await classSubjects(hod, section))?.teachers.some(t => t.id === people.outsiderTeacher && !t.own), "a teacher of another class is offered, after this class's own");
   await rejects(() => addSubject(hod, { section, name: `Machines ${tag}`, code: "no codes!" }));
   machines = (await addSubject(scopeOf("admin", "admin"), { section, name: `Machines ${tag}`, teachers: [people.teacherA, people.teacherB] })).offering;
   assert.ok(await rostered(people.early, machines));
@@ -94,7 +96,8 @@ test("the HOD adds real subjects; every approved student joins them, withdrawn s
   const view = await classSubjects(hod, section);
   assert.deepEqual(view?.subjects.filter(s => !s.retired).map(s => [s.name, s.teachers.length, s.students]).sort(),
     [[`Circuits ${tag}`, 1, 1], [`Class Z all subjects ${tag}`, 0, 1], [`Machines ${tag}`, 2, 1]]);
-  assert.deepEqual(view?.teachers.map(t => t.id).sort(), [people.teacherA, people.teacherB].sort());
+  assert.deepEqual(view?.teachers.filter(t => t.own).map(t => t.id).sort(), [people.teacherA, people.teacherB].sort(), "this class's own teachers are marked and listed first");
+  assert.ok(view!.teachers.findIndex(t => !t.own) >= view!.teachers.filter(t => t.own).length);
   const { rows: [audited] } = await owner.query("SELECT count(*)::int AS n FROM audit_event WHERE institution_id=$1 AND entity_id IN ($2,$3) AND action='class.subject_added'", [i, circuits, machines]);
   assert.equal(audited.n, 2);
 });

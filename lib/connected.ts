@@ -79,7 +79,7 @@ export async function noticeSections(current: Scope) {
 /** OP-010: buildings the office can address, taken from where its rooms are. */
 export async function noticeBuildings(current: Scope) {
   if (current.role !== "admin") return [];
-  return (await db.query<{ name: string }>(`SELECT DISTINCT r.location AS name FROM campus_resource r WHERE r.institution_id=$1 AND r.kind='room'
+  return (await db.query<{ name: string }>(`SELECT DISTINCT r.location AS name FROM campus_resource r WHERE r.institution_id=$1 AND r.kind='room' AND r.location<>'Not recorded'
     AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='admin' AND m.ended_at IS NULL) ORDER BY 1`,
   [current.institution,current.account])).rows.map(r => r.name);
 }

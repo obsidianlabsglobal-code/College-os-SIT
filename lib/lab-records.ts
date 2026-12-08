@@ -152,7 +152,7 @@ export async function labCourses(scope: Scope): Promise<LabCourse[]> {
   if (scope.role !== "faculty") return [];
   return (await db.query<LabCourse>(`SELECT o.id AS offering_id,c.name AS course,s.name AS section FROM offering o
     JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
-    WHERE o.institution_id=$1 AND ${teaches("o.id")} ORDER BY c.name,s.name`, [scope.institution, scope.account])).rows;
+    WHERE o.institution_id=$1 AND ${teaches("o.id")} ORDER BY o.retired_at IS NOT NULL,c.name,s.name`, [scope.institution, scope.account])).rows;
 }
 
 /** The teacher's lab sheet: scheme, experiments, the section's lab batches and every rostered student's marks. */

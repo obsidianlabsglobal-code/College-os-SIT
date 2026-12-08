@@ -50,7 +50,7 @@ export default async function Notices({ searchParams }: { searchParams: Promise<
       </section>
       {canDraft && <section className="panel">
         <h2>Create notice</h2>
-        <ActionForm action={connected} context={current} label="Save notice draft" operation="draft-notice">
+        <ActionForm action={connected} context={current} label="Post notice" operation="draft-notice">
           <label>Audience<select name="audience" required>
             {collegeWide && <option value="college">Whole college</option>}
             {targets.length > 0 && <optgroup label={current.role === "faculty" ? "Your courses" : "One department"}>{targets.map(target =>
@@ -66,7 +66,8 @@ export default async function Notices({ searchParams }: { searchParams: Promise<
           <label>Show until (optional)<input type="date" name="expires" /></label>
           {current.role === "admin" && <><label><input type="checkbox" name="for-guardians" /> Also share with guardians</label>
             <p className="meta">Only for a notice to the whole college. Guardians see it only while guardian access is switched on and a student allows notices.</p></>}
-          <p className="meta">Saved as a draft first. Nobody is told until you publish it. Notices are never sent by email.</p>
+          <label><input type="checkbox" name="draft-only" /> Save as a draft instead (nobody is told until you publish it)</label>
+          <p className="meta">Publishing tells the audience in the app straight away. Notices are never sent by email.</p>
         </ActionForm>
       </section>}
     </div>

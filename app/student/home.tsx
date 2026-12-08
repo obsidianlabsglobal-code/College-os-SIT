@@ -62,7 +62,7 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
     {upcoming ? <>
       <a className={styles.nowLink} href={classHref(upcoming.id,upcoming.start)}>{upcoming.course}<Icon name="arrow" /></a>
       <p className={styles.nowMeta}><time dateTime={upcoming.start.toISOString()}>{fmt.dayMonth(upcoming.start)}</time> <b className="nx-chip"><Icon name="pin" size={14} />{upcoming.room}</b></p>
-    </> : courses.length ? <><strong className={styles.nowLink}>No upcoming classes</strong><p className={styles.nowMeta}>Check your timetable for published sessions.</p></>
+    </> : courses.length ? <><strong className={styles.nowLink}>No upcoming classes</strong><p className={styles.nowMeta}>Nothing else is scheduled on your timetable yet.</p></>
       : <><strong className={styles.nowLink}>Timetable not set up yet</strong><p className={styles.nowMeta}>Your HOD or the college office sets up your class&rsquo;s week. Your classes appear here once it is published.</p></>}
   </section>;
   return <StudentHomeFocus timetableHref={`/timetable?${query}`} now={nowCard} heading={<>
@@ -75,7 +75,7 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
       <div className={styles.sectionHead}><h2 id="student-welcome"><Icon name="spark" />Welcome to NEXUS{firstName ? `, ${firstName}` : ""}</h2>
         <p>You are signed in as a student. Here is what happens next.</p></div>
       <ol className="first-steps-list">
-        <li><span className="first-steps-n" aria-hidden="true">1</span><div><strong>Your class teacher will publish your timetable</strong>
+        <li><span className="first-steps-n" aria-hidden="true">1</span><div><strong>Your HOD or the college office will publish your timetable</strong>
           <p className="meta">Your subjects, classes and rooms then appear here and in Timetable.</p></div></li>
         <li><span className="first-steps-n" aria-hidden="true">2</span><div><strong>Read notices</strong>
           <p className="meta">Teachers, your department and the principal post them. A badge on Notices shows what is new.</p></div>

@@ -16,6 +16,7 @@ import { Inbox } from "../experience/inbox";
 import { plural } from "../faculty/format";
 import styles from "./boards.module.css";
 import { NeedsYou } from "./needs-you";
+import { weeklyTimetablePublished } from "../../lib/timetable-grid";
 import type { ReactNode } from "react";
 import { cohortIndicators, indicatorDirection } from "../../lib/indicators";
 import { viewerLocale } from "../../lib/locale-format";
@@ -55,7 +56,8 @@ export async function HodBoard({ current, attendance }: { current: Scope; attend
     <NeedsYou current={current} />
     <section className={`panel nx-slab ${styles.hero}`} aria-labelledby="hod-focus">
       <p className={styles.eyebrow}>Department focus</p>
-      <h2 id="hod-focus">{pending + awaiting + unrecorded + below.length === 0 ? "Department records are up to date"
+      <h2 id="hod-focus">{pending + awaiting + unrecorded + below.length === 0 ? (await weeklyTimetablePublished(current.institution)
+          ? "Department records are up to date" : "Publish the weekly timetable to track missed attendance")
         : [pending && `${pending} awaiting evaluation`, awaiting && `${plural(awaiting, "feedback draft")} unpublished`,
           unrecorded && `${plural(unrecorded, "class", "classes")} without attendance`, below.length && `${plural(below.length, "section")} below target`].filter(Boolean).join(" · ")}</h2>
       <p className="meta">Counts come from submissions, grades, classes and attendance records in your assigned departments. Attendance uses each class’s latest correction.</p>
@@ -328,7 +330,7 @@ export async function AdminBoard({ current, timezone, settings }: { current: Sco
       <section className="panel" aria-labelledby="admin-tools">
         <h2 id="admin-tools">Institution operations</h2>
         <ul className="items">
-          <li><Link href={`/admin?${query}`}>Manage catalog and access</Link><p className="meta">Set up academic offerings, rosters and delegated roles.</p></li>
+          <li><Link href={`/admin?${query}`}>Manage catalog and access</Link><p className="meta">Set up departments, classes and staff roles.</p></li>
           <li><Link href={`/requests?${query}`}>Review the request queue</Link><p className="meta">Process student enrollment-letter requests.</p></li>
           <li><Link href={`/requests?${query}&view=mine`}>Requests assigned to me</Link><p className="meta">Your owned queue; unassigned requests are claimed when you start review.</p></li>
           <li><Link href={`/audit?${query}`}>Search the audit log</Link><p className="meta">Who changed which record and when, without record contents.</p></li>

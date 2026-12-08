@@ -30,7 +30,8 @@ test("the office sends a closure notice to one building and only people with a c
     await page.getByLabel("Title").fill(`Water off ${tag}`);
     await page.getByLabel("Notice", { exact: true }).fill("No water on Friday morning.");
     await page.getByLabel("Kind").selectOption("operational");
-    await page.getByRole("button", { name: "Save notice draft" }).click();
+    await page.getByLabel(/Save as a draft instead/).check();
+  await page.getByRole("button", { name: "Post notice" }).click();
     const notice = page.getByRole("article").filter({ hasText: `Water off ${tag}` });
     await notice.getByRole("button", { name: "Publish notice" }).click();
     await expect(notice).toContainText(building);

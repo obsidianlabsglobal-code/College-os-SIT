@@ -83,7 +83,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
   return <Chrome user={user} current={current}>
     {tour}
     <ExperienceHeading greeting={greeting} title={teacher ? <><span className="nx-serif">Good to see you,</span> {firstName}.</> : current ? roleLabels[current.role] : "Your workspace"}
-      context={current?.role === "faculty" ? "Manage assignments for the courses you teach." :
+      context={current?.role === "faculty" ? "Take attendance, enter marks and post notices for the subjects you teach." :
         current?.role === "hod" ? "Review academic activity for your departments." :
         current?.role === "principal" ? "Institution reporting from published academic records and service requests." :
         current?.role === "admin" ? "Review service requests, configure courses and manage access." :
