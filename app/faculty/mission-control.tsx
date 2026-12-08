@@ -53,7 +53,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
           totals.awaiting > 0 ? `${plural(totals.awaiting, "feedback draft")} written but not yet sent to students.` :
           courses.length ? "Nothing to check right now. Take attendance for a class, or give your class an assignment." :
           "You are set up as a teacher here. Your subjects appear here once your head of department or the college office gives them to you."}</p>
-        {load && <p className="meta" aria-label="Your workload">Workload · {plural(load.offerings.length, "section")} · {plural(load.upcoming, "class", "classes")} in the next 7 days · {load.unrecorded} without attendance this week · {plural(load.mentees, "mentee")}</p>}
+        {load && <p className="meta" aria-label="Your workload">Your week · {plural(load.offerings.length, "section")} you teach · {plural(load.upcoming, "class", "classes")} coming up · {load.unrecorded} still need attendance · {plural(load.mentees, "mentee")}</p>}
         <div className={styles.actions}>
           {/* One main button (8 Dec): attendance is the job a teacher opens the app for. */}
           {courses.length>0 && <a className="button" href="#attendance-workbench">Take attendance</a>}

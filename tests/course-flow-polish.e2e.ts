@@ -48,7 +48,7 @@ for (const [width, height] of [[390, 844], [1366, 768]] as const) {
     await expect(page.getByRole("status").filter({ hasText: "Assignment published." })).toBeVisible();
     // Teachers opening To-do land on their own to-do, the evaluation queue.
     await page.goto(`/assignments?${workspace("faculty")}`);
-    await expect(page.getByRole("heading", { name: "Evaluation queue" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Check work" })).toBeVisible();
     await signOut(page);
 
     await signIn(page, "student");

@@ -41,7 +41,7 @@ export default async function EvaluationQueue({ searchParams }: { searchParams: 
   const conflictingFilters = selected && queue.offering && selected.offering_id !== queue.offering;
 
   return <Chrome user={user} current={current} section="/grading">
-    <PageHeader title="Evaluation queue" context="Submitted work in the courses you currently teach. Students see marks and feedback only after you publish them."
+    <PageHeader title="Check work" context="Submitted work in the courses you currently teach. Students see marks and feedback only after you publish them."
       parent={{ href: `/?${query}`, label: "Overview" }} />
     <div className="stack">
       <nav aria-label="Queue status" className="status-tabs">

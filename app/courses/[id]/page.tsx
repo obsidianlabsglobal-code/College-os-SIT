@@ -83,7 +83,7 @@ export default async function CourseWorkspace({params, searchParams}: {
       {(teacher || actor.role === "hod") && <Link className="button secondary" href={`/courses/${id}/file?${query}`}>Course file</Link>}</p>
     <section className="panel" id="classwork" tabIndex={-1} aria-labelledby="classwork-title">
       <div className="row spread"><h2 id="classwork-title">Course assignments</h2>
-        {progress && <Link href={href("/grading", query, { status: "all", offering: id })}>Evaluation queue for this course</Link>}</div>
+        {progress && <Link href={href("/grading", query, { status: "all", offering: id })}>Check work for this course</Link>}</div>
       {teacher && <details className={styles.compose}><summary>New assignment</summary>
         <ActionForm action={workflow} context={actor} operation="create" label="Create draft">
           <input type="hidden" name="offering" value={id} />

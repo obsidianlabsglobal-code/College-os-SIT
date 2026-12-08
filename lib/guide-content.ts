@@ -32,7 +32,7 @@ export const tours: Record<Role, TourStep[]> = {
     { title: "Start here", text: "What is waiting for you. Its buttons open the evaluation queue and today's timetable.", target: "[aria-labelledby='faculty-priority']" },
     { title: "Take attendance", text: "Classes that still need attendance. Choose Open roll sheet to mark who came.", target: "#attendance-workbench" },
     { title: "Make an assignment", text: "Fill in this form to make an assignment draft. Students see it only after you publish it.", target: "[aria-labelledby='create-assignment']" },
-    { title: "Evaluation queue", text: "Mark submitted work and publish feedback when it is ready.", menu: "/grading" },
+    { title: "Check work", text: "Mark submitted work and publish feedback when it is ready.", menu: "/grading" },
     { title: "Timetable", text: "Your classes by day or week, with rooms and students.", menu: "/timetable" },
     { title: "Notices", text: "College news and messages from the office.", menu: "/notices" },
     helpStep,
@@ -117,7 +117,7 @@ export const help: Record<Role, HelpSection[]> = {
   faculty: [
     { title: "Take attendance", steps: ["On Today, find the Attendance queue.", "Choose Open roll sheet for the class.", "Mark each student and choose Record attendance.", "To fix a mistake, open the same class and choose Correct recorded attendance."] },
     { title: "Make and publish an assignment", steps: ["On Today, fill in Create assignment: course, title, instructions, deadline and marks.", "Choose Create draft.", "Open the draft and choose Publish assignment. Students see it only then."] },
-    { title: "Mark work and publish feedback", steps: ["Open Evaluation queue in the menu.", "Open a submission, give marks and feedback, and choose Save grade draft.", "Choose Publish feedback when you are ready. Students see marks only after this."] },
+    { title: "Mark work and publish feedback", steps: ["Open Check work in the menu.", "Open a submission, give marks and feedback, and choose Save grade draft.", "Choose Publish feedback when you are ready. Students see marks only after this."] },
     { title: "See your timetable", steps: ["Open Timetable in the menu.", "Switch between Day view and Week view.", "Open a class to see its room and students."] },
     { title: "Approve new students", steps: ["Open Student approvals in the menu.", "Tick the students who belong in your section.", "Choose Approve selected or Reject selected."] },
     { title: "Notices and AURA", steps: ["Open Notices for college news.", "On Today, ask AURA about your schedule or marking queue."] },
