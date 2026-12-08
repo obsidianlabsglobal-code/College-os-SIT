@@ -29,8 +29,11 @@ export function recordHeldClass(scope: Scope, raw: unknown) {
     if (!own) throw new WorkflowError("Choose one of the subjects you teach.");
     const { rows: [slot] } = await client.query<{ slot: string | null; problem: string | null }>(`WITH t AS (
         SELECT ($1::date + $2::time) AT TIME ZONE $4 AS a, ($1::date + $3::time) AT TIME ZONE $4 AS b)
-      SELECT CASE WHEN b <= a THEN 'order' WHEN b - a > interval '4 hours' THEN 'long' WHEN b > clock_timestamp() + interval '1 minute' THEN 'future'
-        WHEN a < clock_timestamp() - interval '7 days' THEN 'old' END AS problem, tstzrange(a, least(b, clock_timestamp()), '[)')::text AS slot FROM t`,
+      SELECT CASE WHEN b <= a THEN 'order' WHEN b - a > interval '4 hours' THEN 'long'
+        WHEN b > clock_timestamp() + interval '1 minute' OR a >= clock_timestamp() THEN 'future'
+        WHEN a < clock_timestamp() - interval '7 days' THEN 'old' END AS problem,
+        -- Only build the range for a class that has started, so a future day gets the plain message, not a database error.
+        CASE WHEN a < least(b, clock_timestamp()) THEN tstzrange(a, least(b, clock_timestamp()), '[)')::text END AS slot FROM t`,
     [v.date, v.start, v.end, own.timezone]);
     if (slot.problem === "order") throw new WorkflowError("The class must end after it starts.");
     if (slot.problem === "long") throw new WorkflowError("A class can be at most 4 hours.");
