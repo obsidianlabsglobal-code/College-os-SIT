@@ -65,11 +65,11 @@ Welcome tour: Welcome to NEXUS · Your next class · Work that is due · Your at
 
 ## Teacher
 
-Welcome tour: Welcome to NEXUS · Start here · Take attendance · Make an assignment · Evaluation queue · Timetable · Notices · Help is always here.
+Welcome tour: Welcome to NEXUS · Start here · Take attendance · Make an assignment · Check work · Timetable · Notices · Help is always here.
 
 ### Take attendance
 
-1. On Today, find the Attendance queue.
+1. On Today, tap Take attendance.
 2. Choose Open roll sheet for the class.
 3. Mark each student and choose Record attendance.
 4. To fix a mistake, open the same class and choose Correct recorded attendance.
@@ -82,7 +82,7 @@ Welcome tour: Welcome to NEXUS · Start here · Take attendance · Make an assig
 
 ### Mark work and publish feedback
 
-1. Open Evaluation queue in the menu.
+1. Open Check work in the menu.
 2. Open a submission, give marks and feedback, and choose Save grade draft.
 3. Choose Publish feedback when you are ready. Students see marks only after this.
 
@@ -146,7 +146,7 @@ Welcome tour: Welcome to NEXUS · Requests waiting · Sent to you · Office shor
 
 ### Set up courses and people
 
-1. Open Academic setup and roles in the menu.
+1. Open College setup in the menu.
 2. Add courses, sections, rosters and staff roles there.
 3. Use the roster import to add many teachers or students from a sheet.
 
