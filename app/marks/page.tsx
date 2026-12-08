@@ -50,7 +50,7 @@ async function TeacherView({ current, query, offering, assessment }: { current: 
   const entered = (id: string) => grid.students.filter(s => s.entries[id]).length;
   return <>
     {courses.length > 1 && <nav aria-label="Your courses" className="panel"><ul className={styles.picker}>{courses.map(c =>
-      <li key={c.offering_id}><Link href={link({ offering: c.offering_id })} aria-current={c.offering_id === chosen.offering_id ? "page" : undefined}>{c.course} · {c.section}</Link></li>)}</ul></nav>}
+      <li key={c.offering_id}><Link href={link({ offering: c.offering_id })} aria-current={c.offering_id === chosen.offering_id ? "page" : undefined}>{c.course} · {c.section}{c.retired ? " (retired)" : ""}</Link></li>)}</ul></nav>}
 
     <section className="panel stack" aria-labelledby="assessments-title">
       <div className="row spread"><h2 id="assessments-title">Assessments · {label}</h2>

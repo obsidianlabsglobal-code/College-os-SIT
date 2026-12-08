@@ -47,8 +47,8 @@ async function Planner({ current, params, plan, query }: { current: Awaited<Retu
   const context = { institution: current.institution, role: current.role };
   return <>
     {!sections.length ? <section className="panel"><h2>No classes to set up yet</h2>
-      <p className="empty-state">{current.role === "hod" ? "None of your department's classes have subjects yet. The office adds subjects and teachers in Courses, then you can set up each class's week here."
-        : "No class has subjects yet. Add subjects and teachers in Courses, then set up each class's week here."}</p></section> : <>
+      <p className="empty-state">{current.role === "hod" ? "None of your department's classes have subjects yet. Add each class's subjects and teachers on Class subjects (in your menu), then set up each class's week here."
+        : "No class has subjects yet. Add subjects and teachers on Class subjects (in your menu), then set up each class's week here."}</p></section> : <>
       <nav className={styles.sections} aria-label="Choose a class">{sections.map(s => <Link key={s.id} href={`/timetable/grid?${query}&section=${s.id}`}
         aria-current={s.id === selected.id ? "page" : undefined}>{s.name}{s.drafts > 0 && <span className={styles.badge}>{s.drafts} draft{s.drafts === 1 ? "" : "s"}</span>}</Link>)}</nav>
       {grid && <section className={`panel ${styles.board}`} aria-labelledby="grid-title">
@@ -62,7 +62,7 @@ async function Planner({ current, params, plan, query }: { current: Awaited<Retu
             <input type="hidden" name="section" value={grid.id} />
           </ActionForm>}
         </div>
-        {!grid.offerings.length && <p className="empty-state">{grid.name} has no subjects yet. The office adds subjects and teachers in Courses.</p>}
+        {!grid.offerings.length && <p className="empty-state">{grid.name} has no subjects yet. Add them with their teachers on Class subjects (in your menu).</p>}
         <GridEditor key={grid.id} context={context} grid={grid} periods={plan.periods} />
       </section>}
     </>}

@@ -109,7 +109,7 @@ export async function sectionGrid(scope: Scope, section: string): Promise<Sectio
           WHERE (r.institution_id,r.offering_id)=(o.institution_id,o.id) AND r.role='faculty' AND r.ended_at IS NULL AND m.ended_at IS NULL),'[]') AS teachers
       FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
       JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id) AND d.active
-      WHERE o.institution_id=$1 AND o.section_id=$2 AND c.retired_at IS NULL ORDER BY c.name,o.id`, [scope.institution, section]),
+      WHERE o.institution_id=$1 AND o.section_id=$2 AND c.retired_at IS NULL AND o.retired_at IS NULL ORDER BY c.name,o.id`, [scope.institution, section]),
     db.query<{ id: string; name: string }>("SELECT id,name FROM lab_batch WHERE institution_id=$1 AND section_id=$2 ORDER BY number", [scope.institution, section]),
     db.query<GridSlot>(`SELECT * FROM (SELECT DISTINCT ON (s.series_id) s.series_id AS series,s.state,s.offering_id AS offering,c.name AS course,
         s.faculty_id AS faculty,u.name AS teacher,CASE WHEN r.location='${NOT_SET}' AND r.name LIKE '%(room not recorded)' THEN NULL ELSE r.name END AS room,
@@ -188,7 +188,7 @@ export async function saveSlot(scope: Scope, raw: unknown) {
       const sectionName = await managedSection(client, scope, v.section);
       const offered = await client.query(`SELECT 1 FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
         JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id) AND d.active
-        WHERE o.institution_id=$1 AND o.id=$2 AND o.section_id=$3 AND c.retired_at IS NULL`, [institution, v.offering, v.section]);
+        WHERE o.institution_id=$1 AND o.id=$2 AND o.section_id=$3 AND c.retired_at IS NULL AND o.retired_at IS NULL`, [institution, v.offering, v.section]);
       if (!offered.rowCount) throw new WorkflowError("Choose a subject of this class.");
       await lockFaculty(client, institution, v.offering, v.faculty).catch(() => { throw new WorkflowError("Choose a teacher who is assigned to this subject."); });
       const { rows: [batch] } = v.batch ? await client.query<{ number: number; name: string }>(
@@ -295,4 +295,11 @@ export async function publishSection(scope: Scope, raw: unknown) {
   } catch (error) {
     scheduleConflict(error);
   }
+}
+
+/** Whether the college has any class on a published weekly timetable (one-off "class you held" records do not count). Until it
+ * does, "no class is missing attendance" would be a false all-clear, so the HOD and office pages say what to do instead. */
+export async function weeklyTimetablePublished(institution: string): Promise<boolean> {
+  return (await db.query("SELECT 1 FROM class_session WHERE institution_id=$1 AND state IN ('published','conducted') AND NOT recorded_after LIMIT 1",
+    [institution])).rowCount === 1;
 }

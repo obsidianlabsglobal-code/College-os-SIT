@@ -47,15 +47,18 @@ export async function syncSectionRoster(client: Query, institution: string, sect
   return rowCount ?? 0;
 }
 
-/** SQL: current teachers who belong to a section: approved for it on a staff join request, teaching one of its offerings, or its mentor. */
-const sectionTeachers = (institution: string, section: string) => `SELECT u.id,u.name FROM membership m JOIN "user" u ON u.id=m.account_id
-  WHERE m.institution_id=${institution} AND m.role='faculty' AND m.ended_at IS NULL AND (
+/** SQL: every current teacher of the college who can be put on a section's subjects. "own" marks those who already belong to the
+ * section (approved for it on a staff join request, teaching one of its offerings, or its mentor), so they list first; a teacher
+ * of another class can be added too (8 Dec: a teacher approved for EEE A who also teaches EEE C had no way onto EEE C). */
+const sectionTeachers = (institution: string, section: string) => `SELECT u.id,u.name,(
     EXISTS (SELECT 1 FROM staff_join_request q WHERE q.institution_id=m.institution_id AND q.account_id=m.account_id AND q.role='faculty'
       AND q.state='approved' AND ${section}=ANY(q.sections))
     OR EXISTS (SELECT 1 FROM roster tr JOIN offering tro ON (tro.institution_id,tro.id)=(tr.institution_id,tr.offering_id)
       WHERE tr.institution_id=m.institution_id AND tr.account_id=m.account_id AND tr.role='faculty' AND tr.ended_at IS NULL AND tro.section_id=${section})
     OR EXISTS (SELECT 1 FROM section_mentor sm WHERE sm.institution_id=m.institution_id AND sm.account_id=m.account_id AND sm.section_id=${section}
-      AND sm.ended_at IS NULL))`;
+      AND sm.ended_at IS NULL)) AS own
+  FROM membership m JOIN "user" u ON u.id=m.account_id
+  WHERE m.institution_id=${institution} AND m.role='faculty' AND m.ended_at IS NULL`;
 
 type Manager = { department: string | null };
 /** The caller's current office or HOD membership (locked for writes); an HOD manages only their own department. */
@@ -118,7 +121,7 @@ export async function managedClasses(scope: Scope): Promise<ClassSummary[]> {
 
 export type Subject = { id: string; name: string; code: string | null; retired: boolean; shared: number; students: number;
   teachers: { id: string; name: string }[] };
-export type ClassSubjects = { section: ManagedSection; department: string | null; subjects: Subject[]; teachers: { id: string; name: string }[] };
+export type ClassSubjects = { section: ManagedSection; department: string | null; subjects: Subject[]; teachers: { id: string; name: string; own: boolean }[] };
 /** One class's subjects in its newest term (an HOD sees their department's), and the teachers who can be assigned. */
 export async function classSubjects(scope: Scope, section: string): Promise<ClassSubjects | null> {
   if (!z.uuid().safeParse(section).success) return null;
@@ -135,7 +138,7 @@ export async function classSubjects(scope: Scope, section: string): Promise<Clas
       FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
       WHERE o.institution_id=$1 AND o.section_id=$2 AND o.term_id=$3 AND ($4::text<>'hod' OR c.department_id=$5)
       ORDER BY (o.retired_at IS NOT NULL),c.name,o.id`, [scope.institution, section, managed.term, scope.role, managed.department]),
-    db.query<{ id: string; name: string }>(`${sectionTeachers("$1", "$2")} ORDER BY u.name,u.id`, [scope.institution, section]),
+    db.query<{ id: string; name: string; own: boolean }>(`SELECT id,name,own FROM (${sectionTeachers("$1", "$2")}) t ORDER BY own DESC,name,id`, [scope.institution, section]),
     db.query<{ name: string }>("SELECT name FROM department WHERE institution_id=$1 AND id=$2", [scope.institution, managed.department]),
   ]);
   return { section: managed, department: department.rows[0]?.name ?? null, subjects: subjects.rows, teachers: teachers.rows };
@@ -156,7 +159,7 @@ async function setTeachers(client: Query, institution: string, section: string, 
   if (teachers.length) {
     const { rows: [{ n }] } = await client.query<{ n: number }>(`SELECT count(*)::int AS n FROM (${sectionTeachers("$1", "$2")}) p WHERE p.id=ANY($3::text[])`,
       [institution, section, teachers]);
-    if (n !== teachers.length) throw new WorkflowError("Choose teachers from this class’s list.");
+    if (n !== teachers.length) throw new WorkflowError("Choose teachers from this college’s teacher list.");
   }
   await client.query(`INSERT INTO roster (institution_id,offering_id,account_id,role) SELECT $1,$2,x,'faculty' FROM unnest($3::text[]) x
     ON CONFLICT (institution_id,offering_id,account_id,role) DO UPDATE SET ended_at=NULL WHERE roster.ended_at IS NOT NULL`, [institution, offering, teachers]);

@@ -16,6 +16,8 @@ import { Inbox } from "../experience/inbox";
 import { plural } from "../faculty/format";
 import styles from "./boards.module.css";
 import { NeedsYou } from "./needs-you";
+import { weeklyTimetablePublished } from "../../lib/timetable-grid";
+import { pendingNameCorrections } from "../../lib/student-records";
 import type { ReactNode } from "react";
 import { cohortIndicators, indicatorDirection } from "../../lib/indicators";
 import { viewerLocale } from "../../lib/locale-format";
@@ -55,7 +57,8 @@ export async function HodBoard({ current, attendance }: { current: Scope; attend
     <NeedsYou current={current} />
     <section className={`panel nx-slab ${styles.hero}`} aria-labelledby="hod-focus">
       <p className={styles.eyebrow}>Department focus</p>
-      <h2 id="hod-focus">{pending + awaiting + unrecorded + below.length === 0 ? "Department records are up to date"
+      <h2 id="hod-focus">{pending + awaiting + unrecorded + below.length === 0 ? (await weeklyTimetablePublished(current.institution)
+          ? "Department records are up to date" : "Publish the weekly timetable to track missed attendance")
         : [pending && `${pending} awaiting evaluation`, awaiting && `${plural(awaiting, "feedback draft")} unpublished`,
           unrecorded && `${plural(unrecorded, "class", "classes")} without attendance`, below.length && `${plural(below.length, "section")} below target`].filter(Boolean).join(" · ")}</h2>
       <p className="meta">Counts come from submissions, grades, classes and attendance records in your assigned departments. Attendance uses each class’s latest correction.</p>
@@ -106,15 +109,17 @@ export async function HodBoard({ current, attendance }: { current: Scope; attend
         <tbody>{delivery.map(row => <tr key={row.offering}><th scope="row">{row.course} · {row.section}</th>
           <td data-label="Plan">{{ none: "No plan", draft: "Draft", submitted: "Awaiting decision", approved: "Approved", returned: "Returned" }[row.plan]}</td>
           <td data-label="Topics covered">{row.plan === "approved" ? `${row.covered} of ${row.topics}` : "—"}</td><td data-label="Classes logged">{row.logged} of {row.held}</td></tr>)}</tbody>
-      </table></div> : <p className="empty-state">No offerings in your departments.</p>}
+      </table></div> : <p className="empty-state">No subjects in your departments yet. Add them on Class subjects.</p>}
     </section>
 
     <div className={styles.columns}>
       <section className="panel" aria-labelledby="allocation-title">
         <h2 id="allocation-title">Teaching allocation</h2>
-        <p className="meta">Propose a teacher for an offering. The office approves it, which adds them to the course.</p>
+        <p>You can put teachers on each class&rsquo;s subjects yourself on Class subjects.</p>
+        <p><Link className="button" href={`/subjects?${workspaceQuery(current)}`}>Open Class subjects</Link></p>
+        <p className="meta">Or propose a teacher here and let the office decide; approval adds them to the subject.</p>
         {allocation && <ActionForm action={planningAction} context={current} operation="allocation-propose" label="Propose allocation">
-          <label>Offering<select name="offering" required defaultValue=""><option value="" disabled>Choose</option>
+          <label>Subject and class<select name="offering" required defaultValue=""><option value="" disabled>Choose</option>
             {allocation.offerings.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}</select></label>
           <label>Teacher<select name="faculty" required defaultValue=""><option value="" disabled>Choose</option>
             {allocation.faculty.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
@@ -127,10 +132,10 @@ export async function HodBoard({ current, attendance }: { current: Scope; attend
         </li>)}</ul>}
       </section>
       <section className="panel" aria-labelledby="schemes-title">
-        <h2 id="schemes-title">Schemes and cohorts</h2>
-        <p className="meta">Each course offered in your departments, by scheme and term, with the sections it is mapped to.</p>
+        <h2 id="schemes-title">Subjects by scheme and term</h2>
+        <p className="meta">Each subject taught in your departments, by scheme and term, with the classes that take it.</p>
         {schemes.length ? <ul className={styles.people}>{schemes.map(row => <li key={`${row.scheme}|${row.term}|${row.course}`}>
-          <h3>{row.course}</h3><p className="meta">{row.scheme} · {row.term} · {row.sections.join(", ")}</p></li>)}</ul> : <p className="empty-state">No offerings mapped yet.</p>}
+          <h3>{row.course}</h3><p className="meta">{row.scheme} · {row.term} · {row.sections.join(", ")}</p></li>)}</ul> : <p className="empty-state">No subjects added to any class yet. Add them on Class subjects.</p>}
       </section>
     </div>
 
@@ -185,11 +190,15 @@ export async function PrincipalBoard({ current, timezone, attendance }: { curren
   const [overview, departments, escalations, inbox, digest, cohorts, quality, estate, rooms] = await Promise.all([institutionSummary(current), departmentComparison(current),
     escalatedRequests(current), notifications(current), latestDigest(current), cohortIndicators(current), qualityIndicators(current),
     campusOperations(current), resourcePlanning(current)]);
-  const grievances = (await cases(current, "grievance")).filter(g => g.escalated);
+  const [grievances, names] = await Promise.all([cases(current, "grievance").then(list => list.filter(g => g.escalated)), pendingNameCorrections(current)]);
   const query = workspaceQuery(current);
   const open = escalations.filter(row => row.status === "submitted" || row.status === "in_progress");
   const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
   return <div className={styles.board}>
+    {names.length > 0 && <section className="panel row spread" aria-label="Name corrections waiting">
+      <p><strong>{names.length} student name {names.length === 1 ? "correction is" : "corrections are"} waiting for your decision.</strong></p>
+      <Link className="button" href={`/approvals/delegated?${query}#names-title`}>Review name corrections</Link>
+    </section>}
     <section className={`panel nx-slab ${styles.hero}`} aria-labelledby="principal-focus">
       <p className={styles.eyebrow}>College at a glance</p>
       <h2 id="principal-focus">{open.length ? `${open.length} ${open.length === 1 ? "request has" : "requests have"} waited too long` : "Nothing has waited too long"}</h2>
@@ -328,7 +337,7 @@ export async function AdminBoard({ current, timezone, settings }: { current: Sco
       <section className="panel" aria-labelledby="admin-tools">
         <h2 id="admin-tools">Institution operations</h2>
         <ul className="items">
-          <li><Link href={`/admin?${query}`}>Manage catalog and access</Link><p className="meta">Set up academic offerings, rosters and delegated roles.</p></li>
+          <li><Link href={`/admin?${query}`}>Manage catalog and access</Link><p className="meta">Set up departments, classes and staff roles.</p></li>
           <li><Link href={`/requests?${query}`}>Review the request queue</Link><p className="meta">Process student enrollment-letter requests.</p></li>
           <li><Link href={`/requests?${query}&view=mine`}>Requests assigned to me</Link><p className="meta">Your owned queue; unassigned requests are claimed when you start review.</p></li>
           <li><Link href={`/audit?${query}`}>Search the audit log</Link><p className="meta">Who changed which record and when, without record contents.</p></li>

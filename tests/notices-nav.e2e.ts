@@ -44,7 +44,8 @@ test("the principal posts to a class; a student there sees the unread badge, rea
   await page.getByLabel("Audience").selectOption(`section:${f.section}`);
   await page.getByLabel("Title").fill(title);
   await page.getByLabel("Notice", { exact: true }).fill("Bring closed shoes to Thursday's lab.");
-  await page.getByRole("button", { name: "Save notice draft" }).click();
+  await page.getByLabel(/Save as a draft instead/).check();
+  await page.getByRole("button", { name: "Post notice" }).click();
   const notice = page.getByRole("article").filter({ hasText: title });
   await expect(notice).toContainText("Draft");
   await notice.getByRole("button", { name: "Publish notice" }).click();

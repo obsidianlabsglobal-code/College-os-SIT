@@ -1,6 +1,7 @@
 import { notifications } from "../../lib/automation";
 import { Inbox } from "../experience/inbox";
 import { facultyAttendanceWork, timetable } from "../../lib/academic-day";
+import { weeklyTimetablePublished } from "../../lib/timetable-grid";
 import { StatusBreakdown } from "../experience/status-breakdown";
 import { QuickLookup } from "../aura/quick-lookup";
 import { ClassTimeline } from "../experience/class-timeline";
@@ -22,7 +23,7 @@ import { TeacherAttendance } from "../attendance/teacher-attendance";
 export async function MissionControl({ current, timezone }: { current: Scope; timezone: string }) {
   // Each section has its own query so a row limit in one cannot hide work in another.
   const day = new Intl.DateTimeFormat("sv-SE",{dateStyle:"short",timeZone:timezone});
-  const [totals, active, unpublished, upcoming, courses, attendanceWork, inbox, load, today] = await Promise.all([
+  const [totals, active, unpublished, upcoming, courses, attendanceWork, inbox, load, today, scheduled] = await Promise.all([
     evaluationTotals(current),
     assignmentProgress(current, { view: "active", limit: 100 }),
     assignmentProgress(current, { view: "unpublished", limit: 20 }),
@@ -32,6 +33,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
     notifications(current),
     facultyWorkload(current),
     timetable(current, day.format(new Date()), 1),
+    weeklyTimetablePublished(current.institution),
   ]);
   const query = workspaceQuery(current);
   // Default times for a class just held: the hour ending at the last 5-minute mark, in the college's time zone.
@@ -72,8 +74,8 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
     <nav className="stat-tiles" aria-label="Teaching overview">
       <Link className="stat-tile" data-tone={totals.pending ? "warning" : "success"} href={href("/grading", query, { status: "pending" })}><Icon name="check" /><strong>{totals.pending}</strong><span>Pending evaluations · to check</span></Link>
       <Link className="stat-tile" href={href("/grading", query, { status: "awaiting" })}><Icon name="book" /><strong>{totals.awaiting}</strong><span>Private feedback drafts · not sent yet</span></Link>
-      <a className="stat-tile" data-tone={waiting.length ? "warning" : "success"} href="#attendance-workbench"><Icon name="calendar" /><strong>{waiting.length}</strong><span>Classes needing attendance</span></a>
-      <a className="stat-tile" href="#my-courses"><Icon name="people" /><strong>{courses.length}</strong><span>Classes you teach</span></a>
+      <a className="stat-tile" data-tone={waiting.length ? "warning" : scheduled ? "success" : undefined} href="#attendance-workbench"><Icon name="calendar" /><strong>{waiting.length}</strong><span>Classes needing attendance</span></a>
+      <a className="stat-tile" href="#my-courses"><Icon name="people" /><strong>{teaching.length}</strong><span>Subjects you teach</span></a>
     </nav>
     <section className={`panel ${styles.attendanceWork}`} id="attendance-workbench" tabIndex={-1} aria-labelledby="attendance-work-title">
       <div><p className="app-kicker">Attendance</p><h2 id="attendance-work-title">Take attendance</h2>
@@ -177,7 +179,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
       <section className="panel" aria-labelledby="create-assignment">
         <h2 id="create-assignment" tabIndex={-1}>Create assignment</h2>
         {courses.length ? <ActionForm action={workflow} context={current} operation="create" label="Create draft">
-          <label>Course and section<select name="offering" required>{courses.map(course => <option key={course.id} value={course.id}>{course.label}</option>)}</select></label>
+          <label>Subject and class<select name="offering" required>{teaching.map(course => <option key={course.id} value={course.id}>{course.label}</option>)}</select></label>
           <label>Title<input name="title" required maxLength={160} /></label>
           <label>Instructions<textarea name="description" required maxLength={10000} /></label>
           <label>Deadline ({timezone})<input name="deadline" type="datetime-local" required /></label>

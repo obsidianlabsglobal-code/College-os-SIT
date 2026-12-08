@@ -1,5 +1,6 @@
 import { recordTransition } from "../experience/record-transition";
 import Link from "next/link";
+import { attendanceMinimum } from "../../lib/attendance-insights";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { account,scope,workspaceQuery,workspaces } from "../../lib/scope";
@@ -48,6 +49,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
     attendanceSummary(current),timetableOptions(current),selectedID.success ? sessionDetail(current,selectedID.data) : null,planningOptions(current),
     corrections(current),
   ]);
+  const minimum = current.role==="student" ? await attendanceMinimum(current) : null;
   const [eligibility,busDelays,drafts,batches,changeRequests,limits,dutyRequests,examCell] = await Promise.all([attendanceEligibility(current),
     detail ? busDelayReview(current,detail.row.id) : Promise.resolve([]), departmentDrafts(current), sectionBatches(current),
     classChangeRequests(current), teachingLimits(current), dutyChangeRequests(current), hasDuty(current,"exam_cell")]);
@@ -140,11 +142,12 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
               <span className={styles.state} data-state={item.state}>{live ? "Now" : stateLabel[item.state]}{item.attendance ? ` · ${({"present":"Present","absent":"Absent","late":"Arrived late","bus delay excuse":"Bus delay excuse"})[item.attendance]}` : ""}</span>
             </li>;
           })}</ol>
-        </section>)}</div> : <p className="empty-state">No classes in this period.</p>}
+        </section>)}</div> : <div className="empty-state stack"><p>No classes in this period.</p>
+          {current.role==="faculty" && <p>Held a class that isn’t on the timetable? <Link href={`/attendance?institution=${current.institution}`}>Take attendance for it</Link>.</p>}</div>}
       </section>
     {current.role==="hod" && <section id="planning" className="panel stack" tabIndex={-1} aria-labelledby="planning-title">
       <h2 id="planning-title">Draft classes for your department</h2>
-      <p className="meta">The office&apos;s drafts that are not published yet, checked against published classes and confirmed room bookings. The office publishes; tell them about any clash.</p>
+      <p className="meta">Drafts that are not published yet, checked against published classes and confirmed room bookings. Build and publish each class’s week on the weekly timetable.</p>
       {drafts.length ? <>
         <ul className="items only-phone">{drafts.map(d=><li key={d.id} className="stack">
           <strong>{d.course} · {d.section}</strong>
@@ -162,7 +165,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
     {current.role==="student" && <section id="attendance" className={`panel ${styles.attendance}`} tabIndex={-1} aria-labelledby="attendance-title">
       <h2 id="attendance-title">My attendance</h2>
       <p className="meta">Present marks divided by classes with a recorded mark for you. Cancelled and unrecorded classes are excluded.
-        {!eligibility && " No attendance policy is published, so eligibility is not shown."}</p>
+        {!eligibility && minimum && ` The college minimum is ${minimum.percent}%.`}</p>
       {summary.length ? <ul className="items">{summary.map(row=><li key={row.offering_id}>
         <div className={styles.attendanceRow}>
           <ProgressRing value={row.present} total={row.recorded} target={row.target} label={`${row.course} attendance`} size={96} />
@@ -199,8 +202,13 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
       {(examCell || dutyRequests.length>0) && <DutyChanges requests={dutyRequests} current={current} timezone={timezone} office={examCell} />}
       {current.role==="admin" && <TeachingLimits limits={limits} current={current} />}
       {current.role==="admin" && <LabBatches sections={batches} current={current} />}
-      {current.role==="admin" && <section className="panel">
-        <h2>Draft a weekly series</h2>
+      {current.role==="admin" && <section className="panel stack">
+        <h2>Weekly timetable</h2>
+        <p>Build and publish each class’s week on the weekly timetable. A room is optional there.</p>
+        <p><Link className="button" href={`/timetable/grid?${query}`}>Open weekly timetable</Link></p>
+      </section>}
+      {current.role==="admin" && options.staff.length > 0 && options.rooms.length > 0 && <section className="panel">
+        <h2>Draft a weekly series in a room</h2>
         {options.staff.length && options.rooms.length ? <ActionForm action={timetableAction} context={current} operation="draft" label="Create class draft">
           <label>Course and instructor<select name="teaching" required>{options.staff.map(item=><option key={`${item.offering}|${item.faculty}`} value={`${item.offering}|${item.faculty}`}>{item.label}</option>)}</select></label>
           <label>Room<select name="room" required>{options.rooms.map(room=><option key={room.id} value={room.id}>{room.label}</option>)}</select></label>

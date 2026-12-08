@@ -41,7 +41,16 @@ export default async function Mentoring({ searchParams }: { searchParams: Promis
     <MentorshipRequests current={current} />
     <ResumeReviewQueue actor={current} />
     {options && <section className="panel stack" aria-labelledby="assign-title">
-      <h2 id="assign-title">Assign a mentor</h2>
+      <h2 id="assign-title">Assign a mentor to a whole class</h2>
+      <ActionForm action={courseAction} context={current} operation="mentor-assign-class" label="Assign mentor to class">
+        <label>Class<select name="section" required defaultValue=""><option value="" disabled>Choose a class</option>
+          {options.sections.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+        <label>Faculty mentor<select name="mentor" required defaultValue=""><option value="" disabled>Choose a faculty member</option>
+          {options.faculty.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+        <label><input type="checkbox" name="replace" /> Also replace students who already have a mentor</label>
+        <p className="meta">Every approved student of the class gets this mentor. Earlier pairings and their notes are kept.</p>
+      </ActionForm>
+      <h3>Or one student</h3>
       <ActionForm action={courseAction} context={current} operation="mentor-assign" label="Assign mentor">
         <label>Student<select name="student" required defaultValue=""><option value="" disabled>Choose a student</option>
           {options.students.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>

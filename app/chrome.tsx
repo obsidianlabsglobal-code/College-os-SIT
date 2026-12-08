@@ -160,11 +160,11 @@ export const transportBuilt = true;
 // department's records from day one. Every other page the role may open stays reachable under "More pages" in the More sheet
 // and in Find a page (Ctrl K), and by its address; nothing is removed.
 const plans: Record<Scope["role"], { dock: Destination[]; menu: Destination[] }> = {
-  student: { dock: ["/", "/timetable", "/notices", "/learning"], menu: ["/marks", "/history", "/requests", "/cases", "/transport", "/profile", "/search", "/settings", "/help"] },
-  faculty: { dock: ["/", "/timetable", "/notices", "/grading"], menu: ["/marks", "/work", "/approvals/students", "/cases", "/meetings", "/leave", "/search", "/settings", "/help"] },
-  hod: { dock: ["/", "/timetable", "/notices", "/approvals/students"], menu: ["/marks", "/work", "/cases", "/meetings", "/leave", "/search", "/settings", "/help"] },
+  student: { dock: ["/", "/timetable", "/notices", "/marks"], menu: ["/learning", "/history", "/requests", "/cases", "/transport", "/profile", "/search", "/settings", "/help"] },
+  faculty: { dock: ["/", "/timetable", "/notices", "/marks"], menu: ["/grading", "/work", "/approvals/students", "/mentoring", "/cases", "/meetings", "/leave", "/search", "/settings", "/help"] },
+  hod: { dock: ["/", "/timetable", "/notices", "/approvals/students"], menu: ["/subjects", "/marks", "/work", "/cases", "/meetings", "/leave", "/search", "/settings", "/help"] },
   principal: { dock: ["/", "/notices", "/work"], menu: ["/cases", "/meetings", "/leave", "/automation", "/search", "/settings", "/help"] },
-  admin: { dock: ["/", "/approvals/students", "/admin", "/notices"], menu: ["/approvals/staff", "/requests", "/work", "/timetable", "/cases", "/automation", "/audit", "/search", "/settings", "/help"] },
+  admin: { dock: ["/", "/approvals/students", "/admin", "/notices"], menu: ["/approvals/staff", "/subjects", "/timetable", "/mentoring", "/requests", "/work", "/leave", "/cases", "/automation", "/audit", "/search", "/settings", "/help"] },
   transport: { dock: ["/", "/transport", "/cases", "/notices"], menu: ["/aura/agents", "/support", "/settings", "/help"] },
   driver: { dock: ["/", "/transport", "/cases", "/notices"], menu: ["/support", "/settings", "/help"] },
 };
@@ -221,7 +221,7 @@ export async function Chrome({ user, current, section = "/", title, children, sk
   if (current && current.role !== "student") destinations.splice(1, 0, "/work");
   if (current?.role === "student") destinations.push("/groups", "/profile");
   if (current && current.role !== "student") destinations.push("/meetings");
-  if (current && ["faculty", "hod", "principal"].includes(current.role)) destinations.push("/leave");
+  if (current && ["faculty", "hod", "principal", "admin"].includes(current.role)) destinations.push("/leave");
   if (current?.role === "principal") destinations.push("/decisions");
   if (current?.role === "admin" || current?.role === "principal") destinations.push("/indicators", "/sustainability");
   if (current?.role === "student" || current?.role === "admin") destinations.push("/certificates");

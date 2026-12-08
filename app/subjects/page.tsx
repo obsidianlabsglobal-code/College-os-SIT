@@ -12,9 +12,9 @@ import { classSubjects, managedClasses, type ClassSubjects, type Subject } from 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 function TeacherPicks({ teachers, chosen = [] }: { teachers: ClassSubjects["teachers"]; chosen?: string[] }) {
-  if (!teachers.length) return <p className="meta">No teachers have joined this class yet. You can add teachers to the subject once they do.</p>;
+  if (!teachers.length) return <p className="meta">No teachers have joined the college yet. You can add teachers to the subject once they do.</p>;
   return <fieldset className="pick-chips"><legend>Teachers</legend>
-    {teachers.map(t => <label key={t.id}><input type="checkbox" name="teacher" value={t.id} defaultChecked={chosen.includes(t.id)} /> {t.name}</label>)}
+    {teachers.map(t => <label key={t.id}><input type="checkbox" name="teacher" value={t.id} defaultChecked={chosen.includes(t.id)} /> {t.name}{!t.own && <span className="meta"> · other class</span>}</label>)}
   </fieldset>;
 }
 
@@ -112,7 +112,7 @@ export default async function ClassSubjectsPage({ searchParams }: { searchParams
         <li><strong>Retire the old single entry</strong>{active[0] ? ` (${active[0].name})` : ""} once the real subjects are in. Its attendance stays readable.</li>
       </ol>
     </section>}
-    {!data.teachers.length && <p className="panel subject-note" role="note">No teachers have joined {data.section.name} yet. Teachers ask to join with the staff join link; once the office approves them for {data.section.name}, they appear here.</p>}
+    {!data.teachers.length && <p className="panel subject-note" role="note">No teachers have joined the college yet. Teachers ask to join with the staff join link; once the office approves them, they appear here.</p>}
 
     <section className="panel stack" aria-labelledby="subjects-title">
       <div className="row spread"><h2 id="subjects-title">Subjects this term ({active.length})</h2></div>

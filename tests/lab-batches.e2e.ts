@@ -41,7 +41,7 @@ test("the office creates a lab batch, places a student and schedules a batch cla
       await page.getByRole("region", { name: "Lab batches" }).screenshot({ path: info.outputPath(`lab-batches-${width}.png`) });
     }
 
-    const form = page.getByRole("heading", { name: "Draft a weekly series" }).locator("..");
+    const form = page.getByRole("heading", { name: "Draft a weekly series in a room" }).locator("..");
     await form.getByLabel("Course and instructor").selectOption({ label: "Introduction to Programming · Section A · Term 1 · Riya Rao" });
     await form.getByLabel("Room").selectOption(room);
     await form.getByLabel("First start").fill(`${day}T15:00`);

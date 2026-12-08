@@ -186,12 +186,12 @@ export async function resourcePlanning(scope: Scope) {
         (SELECT max(n) FROM (SELECT count(*)::int AS n FROM class_session cs JOIN roster ro ON (ro.institution_id,ro.offering_id)=(cs.institution_id,cs.offering_id)
           AND ro.role='student' AND ro.ended_at IS NULL WHERE cs.institution_id=r.institution_id AND cs.room_id=r.id AND cs.state='published'
           AND upper(cs.slot) > clock_timestamp() GROUP BY cs.id) s) AS largest
-      FROM campus_resource r WHERE r.institution_id=$1 AND r.kind='room' ORDER BY hours DESC,r.name LIMIT 50`, [scope.institution]),
+      FROM campus_resource r WHERE r.institution_id=$1 AND r.kind='room' AND r.location<>'Not recorded' ORDER BY hours DESC,r.name LIMIT 50`, [scope.institution]),
     db.query<{ course: string; section: string; students: number }>(`SELECT c.name AS course,s.name AS section,count(*)::int AS students
       FROM roster r JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
       JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
       WHERE r.institution_id=$1 AND r.role='student' AND r.ended_at IS NULL GROUP BY o.id,c.name,s.name
-      HAVING count(*) > coalesce((SELECT max(capacity) FROM campus_resource WHERE institution_id=$1 AND kind='room'),0)
+      HAVING count(*) > (SELECT max(capacity) FROM campus_resource WHERE institution_id=$1 AND kind='room' AND location<>'Not recorded')
       ORDER BY students DESC`, [scope.institution])]);
   return { rooms: rooms.rows, oversized: oversized.rows };
 }
