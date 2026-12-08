@@ -126,7 +126,7 @@ test("faculty mission control leads from pending work through the evaluation que
   expect(unrostered?.status()).toBe(404);
   await page.goto(`/grading?${workspace("faculty")}&status=all`);
   await expect(page.getByText(title)).toHaveCount(0);
-  await expect(page.getByText("You have no active teaching assignments in this workspace.")).toBeVisible();
+  await expect(page.getByText("No subjects are assigned to you yet. Your HOD or the college office adds you on Class subjects.")).toBeVisible();
 });
 
 test("the evaluation queue rejects malformed filters without failing", async ({ page }) => {
