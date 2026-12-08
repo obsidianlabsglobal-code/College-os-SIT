@@ -191,14 +191,14 @@ export async function PrincipalBoard({ current, timezone, attendance }: { curren
   const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
   return <div className={styles.board}>
     <section className={`panel nx-slab ${styles.hero}`} aria-labelledby="principal-focus">
-      <p className={styles.eyebrow}>Institution focus</p>
-      <h2 id="principal-focus">{open.length ? `${open.length} escalated ${open.length === 1 ? "request is" : "requests are"} still open` : "No open escalations"}</h2>
-      <p className="meta">Escalations come from the service-request rule after 48 hours without review. Decisions stay with the administrative office.</p>
+      <p className={styles.eyebrow}>College at a glance</p>
+      <h2 id="principal-focus">{open.length ? `${open.length} ${open.length === 1 ? "request has" : "requests have"} waited too long` : "Nothing has waited too long"}</h2>
+      <p className="meta">A request lands here when the office has not looked at it for 48 hours. The office still decides it.</p>
       {overview.map(row => <dl className={styles.kpis} key={row.name}>
         <div><dt>Departments</dt><dd>{departments.length}</dd></div>
         <div><dt>Students enrolled</dt><dd>{departments.reduce((n, d) => n + d.students, 0)}</dd></div>
         <div><dt>Results published</dt><dd>{rate(row.results, row.submissions)}</dd></div>
-        <div><dt>Open escalations</dt><dd>{open.length}</dd></div>
+        <div><dt>Waited too long</dt><dd>{open.length}</dd></div>
       </dl>)}
     </section>
     {attendance}

@@ -136,7 +136,7 @@ const hints: Record<Destination, string> = {
   "/learning": "Your goals, notes and study plan", "/history": "Your past marks and feedback", "/catalog": "All courses in the college",
   "/exams": "Exam dates, rooms and hall details", "/questions": "Questions saved for tests", "/groups": "Study with classmates",
   "/mentoring": "Your mentor and mentor notes", "/certificates": "Certificates you earned", "/outcomes": "What each course should teach",
-  "/subjects": "Subjects taught in each class", "/marks": "Enter or see marks for each subject",
+  "/subjects": "Subjects taught in each class", "/marks": "Internal assessment marks, subject by subject",
   "/clubverse": "Clubs and campus groups", "/sports": "Teams, matches and practice", "/volunteering": "Ways to help and hours served",
   "/careers": "Jobs, internships and placement", "/opportunities": "Events, competitions and programmes", "/facilities": "Book rooms and labs, borrow books",
   "/scholarships": "Scholarships you can apply for",
