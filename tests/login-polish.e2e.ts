@@ -95,10 +95,8 @@ for (const [width, height] of sizes) {
     expect(await top()).toBe(before);
 
     const nav = page.getByRole("navigation", { name: "Campus workflows" });
-    if (width === 390) {
-      await nav.getByRole("button", { name: "More", exact: true }).click();
-      await page.getByRole("dialog", { name: /workspace/ }).getByRole("link", { name: "Internal marks" }).click();
-    } else await nav.getByRole("link", { name: "Internal marks" }).click();
+    // Internal marks sits in the student's dock on phones and in the side menu on laptops.
+    await nav.getByRole("link", { name: "Internal marks", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/marks\\?institution=${f.institution}&role=student`));
     await expect(page.locator('#workspace-navigation a[href^="/marks"]')).toHaveAttribute("aria-current", "page");
     await page.screenshot({ path: `${evidence}/marks-${width}.png`, fullPage: true });
