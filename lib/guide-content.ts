@@ -115,7 +115,7 @@ export const help: Record<Role, HelpSection[]> = {
     { title: "Notices, clubs and settings", steps: ["Open Notices for college news.", "Open CLUBVERSE to find clubs and events.", "Open Settings for bigger text and phone alerts."] },
   ],
   faculty: [
-    { title: "Take attendance", steps: ["On Today, find the Attendance queue.", "Choose Open roll sheet for the class.", "Mark each student and choose Record attendance.", "To fix a mistake, open the same class and choose Correct recorded attendance."] },
+    { title: "Take attendance", steps: ["On Today, tap Take attendance.", "Choose Open roll sheet for the class.", "Mark each student and choose Record attendance.", "To fix a mistake, open the same class and choose Correct recorded attendance."] },
     { title: "Make and publish an assignment", steps: ["On Today, fill in Create assignment: course, title, instructions, deadline and marks.", "Choose Create draft.", "Open the draft and choose Publish assignment. Students see it only then."] },
     { title: "Mark work and publish feedback", steps: ["Open Check work in the menu.", "Open a submission, give marks and feedback, and choose Save grade draft.", "Choose Publish feedback when you are ready. Students see marks only after this."] },
     { title: "See your timetable", steps: ["Open Timetable in the menu.", "Switch between Day view and Week view.", "Open a class to see its room and students."] },

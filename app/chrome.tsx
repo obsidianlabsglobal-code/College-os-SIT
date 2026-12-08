@@ -261,7 +261,7 @@ export async function Chrome({ user, current, section = "/", title, children, sk
     <aside className="nx-rail" aria-label="NEXUS">
       <Link href={home} className="brand"><Brand /></Link>
       {current && <WorkspaceNavigation role={roleLabels[current.role]}
-        action={current.role === "faculty" ? { href: `/?${query}#attendance-workbench`, label: "Take attendance", hint: "Mark who is present in your class" } : undefined}
+        action={current.role === "faculty" ? { href: `/attendance?institution=${current.institution}`, label: "Take attendance", hint: "Mark who is present in your class" } : undefined}
         items={ordered.map(destination => ({
         href: `${destination}?${query}`,
         label: labels[destination],

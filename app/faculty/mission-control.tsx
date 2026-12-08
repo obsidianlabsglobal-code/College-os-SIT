@@ -56,7 +56,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
         {load && <p className="meta" aria-label="Your workload">Your week · {plural(load.offerings.length, "section")} you teach · {plural(load.upcoming, "class", "classes")} coming up · {load.unrecorded} still need attendance · {plural(load.mentees, "mentee")}</p>}
         <div className={styles.actions}>
           {/* One main button (8 Dec): attendance is the job a teacher opens the app for. */}
-          {courses.length>0 && <a className="button" href="#attendance-workbench">Take attendance</a>}
+          {teaching.length>0 && <a className="button" href="#attendance-workbench">Take attendance</a>}
           {totals.pending > 0 || totals.awaiting > 0
           ? <Link className={courses.length ? "button secondary" : "button"} href={href("/grading", query, { status: totals.pending > 0 ? "pending" : "awaiting" })}>
             {totals.pending > 0 ? `Check ${plural(totals.pending, "submission")}` : "Send feedback"}</Link>
@@ -88,7 +88,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
           aria-label={`Open roll sheet for ${item.course}, ${item.section}, ${formatDate(item.start,timezone)}`}>Open roll sheet</a>
       </li>)}</ul> : <p className="empty-state">All done. No class is waiting for attendance. Taught a class that is not listed? Use the form just below.</p>}
       {teaching.length > 0 && <details className={styles.heldClass} open={nothingScheduled}>
-        <summary>Class not listed? Take attendance for a class you taught</summary>
+        <summary>Class not listed? Record attendance for a class you held</summary>
         <ActionForm action={recordHeldClassAction} context={current} label="Open roll sheet">
           <label>Subject<select name="offering" required defaultValue={teaching.length === 1 ? teaching[0].id : ""}>
             <option value="" disabled>Choose the subject you taught</option>{teaching.map(c => <option key={c.id} value={c.id}>{c.course} · {c.section}</option>)}</select></label>
