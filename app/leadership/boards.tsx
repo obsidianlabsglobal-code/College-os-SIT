@@ -168,10 +168,10 @@ export async function HodBoard({ current, attendance }: { current: Scope; attend
             {c.below ? <strong>{c.below} of {c.measured}</strong> : `0 of ${c.measured}`} students below the {c.threshold}% minimum{c.scheme_rule && c.scheme ? ` for ${c.scheme}` : ""} in {c.policy} (version {c.version}), counted as student eligibility is</p>; })()}
           {row.marked > 0 && <SegmentedBar label={`${row.course} ${row.section} attendance`} total={row.marked} rest="absent"
             parts={[{ label: "present", value: row.present, tone: 1 }]} />}
-          <details><summary>Roster · {plural(row.students.length, "student")}</summary>
+          <details><summary>Students · {plural(row.students.length, "student")}</summary>
             {row.students.length ? <ul className={styles.roster}>{row.students.map(name => <li key={name}>{name}</li>)}</ul> : <p className="empty-state">No enrolled students.</p>}
           </details>
-        </li>)}</ul> : <p className="empty-state">No sections in your departments.</p>}
+        </li>)}</ul> : <p className="empty-state">No classes in your departments yet.</p>}
       </section>
     </div>
     <section className="panel" aria-labelledby="hod-tools">
@@ -337,11 +337,11 @@ export async function AdminBoard({ current, timezone, settings }: { current: Sco
       <section className="panel" aria-labelledby="admin-tools">
         <h2 id="admin-tools">Institution operations</h2>
         <ul className="items">
-          <li><Link href={`/admin?${query}`}>Manage catalog and access</Link><p className="meta">Set up departments, classes and staff roles.</p></li>
+          <li><Link href={`/admin?${query}`}>College setup</Link><p className="meta">Set up departments, classes and staff roles.</p></li>
           <li><Link href={`/requests?${query}`}>Review the request queue</Link><p className="meta">Process student enrollment-letter requests.</p></li>
           <li><Link href={`/requests?${query}&view=mine`}>Requests assigned to me</Link><p className="meta">Your owned queue; unassigned requests are claimed when you start review.</p></li>
           <li><Link href={`/audit?${query}`}>Search the audit log</Link><p className="meta">Who changed which record and when, without record contents.</p></li>
-          <li><Link href={`/notices?${query}`}>Manage institution notices</Link><p className="meta">Publish notices for this institution.</p></li>
+          <li><Link href={`/notices?${query}`}>Notices</Link><p className="meta">Post notices to the whole college, a department or one class.</p></li>
           <li><Link href={`/innovation?${query}`}>Innovation lab</Link><p className="meta">New ways of working the college is testing, compared with how things work today.</p></li>
         </ul>
       </section>

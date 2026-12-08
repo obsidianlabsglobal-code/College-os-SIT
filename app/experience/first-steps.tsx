@@ -18,12 +18,12 @@ export async function FirstSteps({ current, college }: { current: Scope; college
   const phone: Step = { title: "Turn on phone alerts", detail: "So approvals and replies reach you even when NEXUS is closed.", href: `/settings?${query}#phone-alerts`, action: "Phone alerts" };
   const courses = current.role === "faculty" ? (await offerings(current)).length : 0;
   const steps: Step[] = current.role === "faculty" ? [
-    { title: "Check your classes", detail: courses ? `You teach ${courses} ${courses === 1 ? "course" : "courses"} here. Attendance is taken from each class in Timetable.`
-      : "Your department assigns your courses. They appear in Timetable once the timetable is published.", href: `/timetable?${query}`, action: "Timetable" },
+    { title: "Take attendance", detail: courses ? `You teach ${courses} ${courses === 1 ? "subject" : "subjects"} here. Tap Take attendance after any class you held.`
+      : "Your HOD or the college office adds you to your subjects on Class subjects. Then Take attendance works for your classes.", href: `/attendance?institution=${current.institution}`, action: "Take attendance" },
     { title: "Post your first notice", detail: "Tell one of your classes about a lab, a test or a change. They are told in the app.", href: `/notices?${query}`, action: "Notices" },
     phone,
   ] : current.role === "hod" ? [
-    { title: "Approve people joining", detail: "Students and teachers who ask to join your department wait for your decision.", href: `/approvals/students?${query}`, action: "Approvals" },
+    { title: "Approve people joining", detail: "Students who ask to join your department's classes wait for your decision.", href: `/approvals/students?${query}`, action: "Approvals" },
     { title: "Post to your department or one class", detail: "Everyone in the audience is told in the app.", href: `/notices?${query}`, action: "Notices" },
     phone,
   ] : current.role === "principal" ? [

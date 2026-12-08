@@ -104,7 +104,7 @@ export default async function ClassSubjectsPage({ searchParams }: { searchParams
   const base = `/subjects?${query}&section=${data.section.id}`;
   const manage = (s: Subject) => `${base}&subject=${s.id}#manage`;
   return <Chrome user={user} current={current} section="/subjects">{header}
-    {active.length <= 1 && <section className="panel nx-slab stack" aria-labelledby="first-steps">
+    {active.length <= 1 && !data.subjects.some(x => x.retired) && <section className="panel nx-slab stack" aria-labelledby="first-steps">
       <h2 id="first-steps">Set up this class in three steps</h2>
       <ol className="steps">
         <li><strong>Add each subject</strong> this class studies this term, with its teachers.</li>

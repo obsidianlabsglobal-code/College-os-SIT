@@ -110,7 +110,13 @@ Welcome tour: Welcome to NEXUS · What needs attention · Department activity ·
 ### Check your department
 
 1. Open Today. The first box tells you what needs attention.
-2. Read the counts: teachers, sections, work to mark and classes without attendance.
+2. Read the counts: teachers, classes, work to mark and classes without attendance.
+
+### Approve new students
+
+1. Open Student approvals in the menu.
+2. Check each name and USN against the class list.
+3. Approve the right ones, or reject with a reason.
 
 ### Decide attendance exceptions
 
@@ -123,11 +129,11 @@ Welcome tour: Welcome to NEXUS · What needs attention · Department activity ·
 2. Open a plan waiting for you and record your decision.
 3. The table shows how much of each plan is taught.
 
-### Propose who teaches what
+### Choose who teaches what
 
-1. On Today, go to Teaching allocation.
-2. Choose the teacher and the class, give a reason and choose Propose allocation.
-3. The office makes the final decision.
+1. Open Class subjects in the menu and pick a class.
+2. Tick the teachers on each subject and choose Save teachers.
+3. Teachers from other classes are listed after the class's own.
 
 ### Watch sections
 
@@ -147,14 +153,14 @@ Welcome tour: Welcome to NEXUS · Requests waiting · Sent to you · Office shor
 ### Set up courses and people
 
 1. Open College setup in the menu.
-2. Add courses, sections, rosters and staff roles there.
+2. Add departments, classes and staff roles there. Subjects and their teachers go on Class subjects.
 3. Use the roster import to add many teachers or students from a sheet.
 
 ### Publish a notice
 
 1. Open Notices in the menu.
-2. Fill in Create notice and choose Save notice draft.
-3. Choose Publish notice when it is ready.
+2. Fill in Create notice and choose Post notice.
+3. To keep it back, tick Save as a draft instead and choose Publish notice later.
 
 ### Check who changed what
 

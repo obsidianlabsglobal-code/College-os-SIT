@@ -12,7 +12,7 @@ test("mobile themes, scoped More menu and a confirmed direct academic lookup", a
   await expect(page.getByRole("heading",{name:"Good to see you, Asha."})).toBeVisible();
   // Phones keep one 56 px top row; Appearance lives in the More sheet (Living Geometry, 3 Dec).
   const more=page.getByRole("button",{name:"More",exact:true});
-  const theme=page.getByRole("dialog",{name:"Student workspace"}).getByLabel("Appearance");
+  const theme=page.getByRole("dialog",{name:"Student menu"}).getByLabel("Appearance");
   await more.click();
   await theme.selectOption("light");
   await page.reload();
@@ -22,7 +22,7 @@ test("mobile themes, scoped More menu and a confirmed direct academic lookup", a
   await page.keyboard.press("Escape");
   await more.focus();
   await page.keyboard.press("Enter");
-  const menu=page.getByRole("dialog",{name:"Student workspace"});
+  const menu=page.getByRole("dialog",{name:"Student menu"});
   await expect(menu.getByRole("link",{name:"Opportunities"})).toBeVisible();
   expect(await menu.evaluate(node=>getComputedStyle(node).animationName)).toBe("none");
   await page.keyboard.press("Escape");

@@ -94,7 +94,7 @@ export default async function EvaluationQueue({ searchParams }: { searchParams: 
         {!queue.page ? <p>That page number is invalid. <Link href={href("/grading", query, { ...filters, page: 1 })}>Go to page 1</Link></p>
           : conflictingFilters ? <p>The selected assignment belongs to a different course. <Link href={href("/grading", query, { ...filters, assignment: undefined, page: 1 })}>Clear assignment filter</Link></p>
           : queue.assignment && !selected ? <p>The selected assignment is unavailable.</p>
-          : !courses.length ? <p className="empty-state">You have no active teaching assignments in this workspace.</p>
+          : !courses.length ? <p className="empty-state">No subjects are assigned to you yet. Your HOD or the college office adds you on Class subjects.</p>
           : queue.total === 0 && queue.page === 1 ? <EmptyState status={queue.status} awaiting={totals.awaiting} query={query} filters={filters} filtered={Boolean(queue.offering || queue.assignment)} />
           : queue.items.length === 0 ? <p>This page is past the end of the results. <Link href={href("/grading", query, { ...filters, page: pages })}>Go to the last page</Link></p>
           : <ol className="queue" start={start + 1}>{queue.items.map(item => <li key={item.submission}>

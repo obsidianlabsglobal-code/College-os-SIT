@@ -34,7 +34,7 @@ test("the office suspends and reinstates a teacher's access", async ({ page }, t
     await page.setViewportSize({ width: 1366, height: 768 });
 
     await signIn(page, "replacement");
-    await expect(page.getByRole("heading", { name: "No workspace yet" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Not joined yet" })).toBeVisible();
     await expect(page.getByText(/is suspended/)).toBeVisible();
     // The home page shows "No workspace yet" to anyone without one; a page that resolves the workspace refuses it.
     expect((await page.goto(`/timetable?institution=${f.institution}&role=faculty`))?.status()).toBe(404);
@@ -45,7 +45,7 @@ test("the office suspends and reinstates a teacher's access", async ({ page }, t
     await page.getByRole("dialog").getByRole("button", { name: "Reinstate access" }).click();
     await expect(page.getByRole("status")).toContainText("Access reinstated");
     await signIn(page, "replacement");
-    await expect(page.getByRole("heading", { name: "No workspace yet" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Not joined yet" })).toHaveCount(0);
   } finally {
     await db.query("UPDATE account_suspension SET lifted_at=clock_timestamp() WHERE lifted_at IS NULL AND account_id=(SELECT id FROM \"user\" WHERE email=$1)", [demoEmail("replacement")]);
     await db.end();

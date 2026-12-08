@@ -19,6 +19,7 @@ export const notificationLink = (item: Pick<Item, "kind" | "entity_id">, query: 
   : item.kind === "escalation" ? `/automation?${query}`
   : item.kind === "mail_limit" ? `/admin/channels?${query}`
   : item.kind === "fee" ? `/fees?${query}`
+  : item.kind === "sport" ? `/sports?${query}`
   : item.kind === "attendance_shortage" ? `/timetable?${query}#attendance`
   : item.kind === "attendance_digest" ? `/mentoring?${query}#mentee-attendance` : `/requests?${query}`;
 

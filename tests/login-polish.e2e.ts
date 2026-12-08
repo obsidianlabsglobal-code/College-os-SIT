@@ -60,7 +60,7 @@ for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height });
     await page.goto("/login");
     const join = page.getByRole("navigation", { name: "Join NEXUS" });
-    for (const [name, href] of [["Joining as a student?", "/join/student"], ["Joining as a teacher?", "/join/faculty"], ["Joining as staff?", "/join/admin"]]) {
+    for (const [name, href] of [["Joining as a student?", "/join/student"], ["Joining as a teacher?", "/join/faculty"], ["Joining as a head of department?", "/join/hod"], ["Joining as college office staff?", "/join/admin"]]) {
       const link = join.getByRole("link", { name });
       await expect(link).toHaveAttribute("href", href);
       expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);

@@ -7,7 +7,8 @@ export function JoinLinks() {
     <ul>
       <li><Link href="/join/student">Joining as a student?</Link></li>
       <li><Link href="/join/faculty">Joining as a teacher?</Link></li>
-      <li><Link href="/join/admin">Joining as staff?</Link></li>
+      <li><Link href="/join/hod">Joining as a head of department?</Link></li>
+      <li><Link href="/join/admin">Joining as college office staff?</Link></li>
     </ul>
   </nav>;
 }

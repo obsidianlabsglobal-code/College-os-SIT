@@ -591,7 +591,7 @@ test("student home shows a loading state and recovers after a database timeout",
     await lock.query("LOCK TABLE assignment IN ACCESS EXCLUSIVE MODE");
     await page.reload({waitUntil:"commit"});
     await expect(page.getByRole("status").filter({hasText:"Loading your campus overview"})).toBeVisible();
-    await expect(page.getByRole("heading",{name:"Workspace unavailable"})).toBeVisible({timeout:12000});
+    await expect(page.getByRole("heading",{name:"This page didn’t load"})).toBeVisible({timeout:12000});
   } finally {
     await lock.query("ROLLBACK").finally(()=>lock.end());
   }

@@ -46,6 +46,8 @@ test("the office pairs a whole class with one mentor, keeps existing mentors unl
   assert.equal(await assignClassMentor(as("admin", "admin"), { section: f.section, mentor: id.get("faculty"), replace: true }), 1, "replace pairs the remaining one");
   assert.equal(await mentorOf(students[0]), id.get("faculty"));
   assert.equal(await assignClassMentor(as("admin", "admin"), { section: f.section, mentor: id.get("faculty"), replace: true }), 0, "repeating changes nothing");
+  assert.equal((await owner.query("SELECT 1 FROM section_mentor WHERE institution_id=$1 AND section_id=$2 AND account_id=$3 AND ended_at IS NULL",
+    [i, f.section, id.get("faculty")])).rowCount, 1, "the mentor also becomes the class mentor");
   await assert.rejects(async () => assignClassMentor(as("faculty", "faculty"), { section: f.section, mentor: id.get("faculty"), replace: false }), /unavailable/);
   await assert.rejects(async () => assignClassMentor(as("admin", "admin"), { section: f.section, mentor: students[0], replace: false }), /current faculty member/);
 });

@@ -71,7 +71,7 @@ test("the office imports a teacher, a new student joins by email code, the teach
     await page.getByRole("button", { name: "Send request" }).click();
     await expect(page.getByText("Waiting for your class mentor or a teacher of your section")).toBeVisible();
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "No workspace yet" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Not joined yet" })).toBeVisible();
     await expect(page.getByText("Waiting for your teacher's approval")).toBeVisible();
 
     // The imported teacher signs in with a code and approves.

@@ -18,16 +18,17 @@ import { Inbox } from "../experience/inbox";
 import { preferences } from "../../lib/preferences";
 import { formats } from "../../lib/locale-format";
 import { parentMeetings } from "../../lib/parent-teacher";
+import { weeklyTimetablePublished } from "../../lib/timetable-grid";
 
 export function StudentHomeLoading() {
   return <div className={styles.home}><PageSkeleton label="Loading your campus overview…" /></div>;
 }
 
 export async function StudentHome({current, name, timezone}:{current:Scope;name:string;timezone:string}) {
-  const [assignments, courses, updates, upcoming, attendance, opportunityCount, inbox, roomChanges, chosen, ptms] = await Promise.all([
+  const [assignments, courses, updates, upcoming, attendance, opportunityCount, inbox, roomChanges, chosen, ptms, scheduled] = await Promise.all([
     studentAssignmentSummaries(current), offerings(current), notices(current,"published",3), nextClass(current),
     attendanceSummary(current), openOpportunityCount(current), notifications(current), upcomingRoomChanges(current), preferences(current),
-    parentMeetings(current),
+    parentMeetings(current), weeklyTimetablePublished(current.institution),
   ]);
   const query = workspaceQuery(current);
   const fmt = formats(chosen.locale, timezone);
@@ -62,7 +63,7 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
     {upcoming ? <>
       <a className={styles.nowLink} href={classHref(upcoming.id,upcoming.start)}>{upcoming.course}<Icon name="arrow" /></a>
       <p className={styles.nowMeta}><time dateTime={upcoming.start.toISOString()}>{fmt.dayMonth(upcoming.start)}</time> <b className="nx-chip"><Icon name="pin" size={14} />{upcoming.room}</b></p>
-    </> : courses.length ? <><strong className={styles.nowLink}>No upcoming classes</strong><p className={styles.nowMeta}>Nothing else is on your timetable this week. Tap My timetable to see the full week.</p></>
+    </> : courses.length && scheduled ? <><strong className={styles.nowLink}>No upcoming classes</strong><p className={styles.nowMeta}>Nothing else is on your timetable this week. Tap My timetable to see the full week.</p></>
       : <><strong className={styles.nowLink}>Timetable not set up yet</strong><p className={styles.nowMeta}>Your HOD or the college office sets up your class&rsquo;s week. Your classes appear here once it is published.</p></>}
   </section>;
   return <StudentHomeFocus timetableHref={`/timetable?${query}`} now={nowCard} heading={<>

@@ -81,6 +81,6 @@ export default async function Mentoring({ searchParams }: { searchParams: Promis
         <label>Type<select name="kind" defaultValue="goal"><option value="goal">Goal</option><option value="followup">Follow-up</option></select></label>
         <label>Note<textarea name="body" required maxLength={1000} /></label>
       </ActionForm>}
-    </section>) : <p className="panel">{current.role === "faculty" ? "No students are assigned to you for mentoring yet. The college office assigns mentees; they appear here with their attendance and goals." : "No mentor is assigned to you yet. Your department assigns one; you can still ask a teacher listed under Find a mentor."}</p>)}
+    </section>) : <p className="panel">{current.role === "faculty" ? "No students are assigned to you for mentoring yet. The college office assigns mentees; they appear here with their attendance and goals." : "No mentor is assigned to you yet. The college office assigns one; you can still ask a teacher listed under Find a mentor."}</p>)}
   </Chrome>;
 }

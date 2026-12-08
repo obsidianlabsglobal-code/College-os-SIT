@@ -174,7 +174,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
                 {[work.pending && `${work.pending} awaiting evaluation`, work.awaiting && `${work.awaiting} awaiting publication`].filter(Boolean).join(" · ")}
               </Link></p>}
           </li>;
-        })}</ul> : <p className="empty-state">No active course assignments are available for this workspace.</p>}
+        })}</ul> : <p className="empty-state">No subjects are assigned to you yet. Your HOD or the college office adds you on Class subjects.</p>}
       </section>
       <section className="panel" aria-labelledby="create-assignment">
         <h2 id="create-assignment" tabIndex={-1}>Create assignment</h2>

@@ -90,7 +90,7 @@ export function WorkspaceNavigation({ role, items, action }: { role: string; ite
       </button>
     </nav>
     <dialog ref={sheet} aria-labelledby="workspace-menu-title" className="workspace-sheet">
-      <div className="row spread nx-sheet-head"><h2 id="workspace-menu-title">{role} workspace</h2>
+      <div className="row spread nx-sheet-head"><h2 id="workspace-menu-title">{role} menu</h2>
         <form method="dialog"><button className="button secondary">Close</button></form></div>
       {action && <Link className="nx-menu-action nx-sheet-action" href={action.href} onNavigate={() => sheet.current?.close()}>
         <Icon name="check" size={24} /><span className="nx-link-text"><span>{action.label}</span><span className="nx-hint">{action.hint}</span></span></Link>}

@@ -100,6 +100,9 @@ export function assignClassMentor(scope: Scope, raw: unknown) {
       await audit(client, scope, created.id, "mentor.assigned");
       paired++;
     }
+    // The class's mentor too, so parent–teacher meetings, join approvals and the mentee attendance panel know them.
+    await client.query(`INSERT INTO section_mentor (institution_id,section_id,account_id,assigned_by) VALUES ($1,$2,$3,$4)
+      ON CONFLICT (institution_id,section_id,account_id) DO UPDATE SET ended_at=NULL`, [scope.institution, input.section, input.mentor, scope.account]);
     return paired;
   });
 }

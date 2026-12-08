@@ -60,10 +60,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
     const day = (iso: string) => new Intl.DateTimeFormat(viewerLocale(), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
     return <Chrome user={user} current={null}>
       <section className="panel stack" aria-labelledby="no-workspace">
-        <h1 id="no-workspace">No workspace yet</h1>
+        <h1 id="no-workspace">Not joined yet</h1>
         {held.map(h => <p key={h.institution}>Your access to {h.institution} is suspended{h.until ? ` until ${day(h.until)}` : ""}. Ask the college office if you think this is a mistake.</p>)}
         {requests.length ? <ul className="items">{requests.map(r => <li key={r.id}>{r.institution} · {r.section} · {r.state === "pending" ? "Waiting for your teacher's approval" : r.state === "approved" ? "Approved" : `Not approved: ${r.reason}`}</li>)}</ul>
-          : !staffAsks.length && <p>Your account is not part of a college workspace yet. Open the join link for your role.</p>}
+          : !staffAsks.length && <p>Your account has not joined a college yet. Open the join link for your role.</p>}
         {staffAsks.length > 0 && <ul className="items">{staffAsks.map(r => <li key={r.id}>{staffRoleName[r.role]} · {r.state === "pending" ? "Waiting for the college office to approve" : r.state === "approved" ? "Approved" : `Not approved: ${r.reason}`}</li>)}</ul>}
         {!requests.length && !staffAsks.length && <p className="row"><Link className="button" href="/join/student">Student</Link>
           <Link className="button secondary" href="/join/faculty">Faculty</Link><Link className="button secondary" href="/join/hod">HOD</Link>
