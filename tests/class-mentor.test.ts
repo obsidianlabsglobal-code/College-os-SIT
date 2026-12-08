@@ -14,6 +14,7 @@ const i = f.institution;
 const as = (alias: string, role: Scope["role"]): Scope => ({ institution: i, account: id.get(alias)!, role });
 let students: string[] = [];
 let saved: { id: string; ended_at: Date | null }[] = [];
+let classMentors: { account_id: string; ended_at: Date | null }[] = [];
 
 before(async () => {
   for (const alias of ["student", "faculty", "replacement", "admin"])
@@ -22,6 +23,7 @@ before(async () => {
     JOIN membership m ON m.institution_id=r.institution_id AND m.account_id=r.account_id AND m.role='student' AND m.ended_at IS NULL
     WHERE r.institution_id=$1 AND o.section_id=$2 AND r.role='student' AND r.ended_at IS NULL`, [i, f.section])).rows.map(r => r.id);
   saved = (await owner.query("SELECT id,ended_at FROM mentor_assignment WHERE institution_id=$1 AND student_id=ANY($2)", [i, students])).rows;
+  classMentors = (await owner.query("SELECT account_id,ended_at FROM section_mentor WHERE institution_id=$1 AND section_id=$2", [i, f.section])).rows;
 });
 after(async () => {
   const keep = saved.map(s => s.id);
@@ -29,6 +31,9 @@ after(async () => {
   await owner.query("DELETE FROM audit_event WHERE institution_id=$1 AND entity_id=ANY($2::uuid[])", [i, [...made, ...keep]]);
   await owner.query("DELETE FROM mentor_assignment WHERE institution_id=$1 AND id=ANY($2::uuid[])", [i, made]);
   for (const s of saved) await owner.query("UPDATE mentor_assignment SET ended_at=$3 WHERE institution_id=$1 AND id=$2", [i, s.id, s.ended_at]);
+  // Leave the fixture class's class mentors exactly as they were, so other suites can add their own.
+  await owner.query("DELETE FROM section_mentor WHERE institution_id=$1 AND section_id=$2 AND account_id<>ALL($3::text[])", [i, f.section, classMentors.map(m => m.account_id)]);
+  for (const m of classMentors) await owner.query("UPDATE section_mentor SET ended_at=$4 WHERE institution_id=$1 AND section_id=$2 AND account_id=$3", [i, f.section, m.account_id, m.ended_at]);
   await Promise.all([db.end(), owner.end()]);
 });
 
