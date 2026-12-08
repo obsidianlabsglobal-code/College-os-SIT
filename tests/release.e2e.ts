@@ -179,7 +179,7 @@ test("a course notice and enrollment letter request reach the right users", asyn
 test("administrators configure academic records and manage delegated roles", async ({ page }) => {
   const suffix = randomUUID().slice(0,8);
   await signIn(page,"admin");
-  await page.getByRole("link",{ name:"Academic setup and roles" }).click();
+  await page.getByRole("link",{ name:"College setup" }).click();
   await page.getByLabel("Department name").fill(`Engineering ${suffix}`);
   await page.getByRole("button",{ name:"Add department" }).click();
   const department = page.getByRole("combobox",{ name:"Department", exact:true });
@@ -276,7 +276,7 @@ test("workspace navigation is scoped, keyboard-operable and responsive", async (
   await signIn(page, "student");
   const navigation = page.getByRole("navigation", { name: "Campus workflows" });
   await expect(navigation.getByRole("link", { name: "Today" })).toHaveAttribute("aria-current", "page");
-  await expect(navigation.getByRole("link", { name: "Academic setup and roles" })).toHaveCount(0);
+  await expect(navigation.getByRole("link", { name: "College setup" })).toHaveCount(0);
   const toggle = page.getByRole("button", { name: "Hide navigation" });
   await toggle.focus();
   await page.keyboard.press("Enter");

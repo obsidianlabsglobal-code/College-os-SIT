@@ -31,7 +31,7 @@ export async function FirstSteps({ current, college }: { current: Scope; college
     { title: "See what is waiting on you", detail: "Escalations and decisions that need the principal, oldest first.", href: `/work?${query}`, action: "My work" },
     phone,
   ] : [
-    { title: "Set up classes, subjects and roles", detail: "Departments, classes and teachers come first; timetables and attendance build on them.", href: `/admin?${query}`, action: "Academic setup" },
+    { title: "Set up classes, subjects and roles", detail: "Departments, classes and teachers come first; timetables and attendance build on them.", href: `/admin?${query}`, action: "College setup" },
     { title: "Approve people joining", detail: "Students and staff who asked to join wait here.", href: `/approvals/students?${query}`, action: "Approvals" },
     { title: "Post a notice", detail: "Reach the whole college, one class or the people using one building.", href: `/notices?${query}`, action: "Notices" },
   ];

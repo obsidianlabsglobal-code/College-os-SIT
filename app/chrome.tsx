@@ -27,7 +27,7 @@ export const roleLabels = {
   student: "Student",
   faculty: "Faculty",
   hod: "Department head",
-  admin: "Institution admin",
+  admin: "College office",
   principal: "Principal",
   transport: "Transport office",
   driver: "Driver",
@@ -82,7 +82,7 @@ const labels: Record<Destination, string> = {
   "/accreditation": "Accreditation evidence",
   "/partnerships": "Industry partnerships",
   "/catalog": "Course catalog",
-  "/admin": "Academic setup and roles",
+  "/admin": "College setup",
   "/scholarships": "Scholarships",
   "/procurement": "Purchase requests",
   "/budgets": "Budgets and spending",
@@ -246,7 +246,7 @@ export async function Chrome({ user, current, section = "/", title, children, sk
   if (current) destinations.push("/help");  // ID-017: every role's own guide, last in the menu
   // Transport stays in the menu for students, teachers, the principal and the transport team, with or without a published bus
   // route (the page says when no route is published yet). The office and HOD have no Transport page (it answers 404), so their
-  // menus leave it out; the office adds transport staff under Academic setup.
+  // menus leave it out; the office adds transport staff under College setup.
   const shown = current && (current.role === "admin" || current.role === "hod") ? destinations.filter(d => d !== "/transport") : destinations;
   const plan = current ? plans[current.role] : null;
   const ordered = plan ? [...plan.dock.filter(d => shown.includes(d)), ...shown.filter(d => !plan.dock.includes(d))] : shown;

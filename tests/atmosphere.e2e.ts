@@ -30,7 +30,7 @@ test("mobile themes, scoped More menu and a confirmed direct academic lookup", a
   await more.press("Enter");
   expect(await menu.evaluate(node=>getComputedStyle(node).animationName)).toBe("sheet-arrive");
   await page.emulateMedia({reducedMotion:"reduce"});
-  await expect(menu.getByRole("link",{name:"Academic setup and roles"})).toHaveCount(0);
+  await expect(menu.getByRole("link",{name:"College setup"})).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(more).toBeFocused();
   const open=page.getByRole("button",{name:"Ask AURA"});

@@ -131,7 +131,7 @@ export const help: Record<Role, HelpSection[]> = {
   ],
   admin: [
     { title: "Handle requests", steps: ["On Today, choose Assign waiting requests or Open my queue.", "Open a request and choose Start review.", "Choose Record outcome when it is done."] },
-    { title: "Set up courses and people", steps: ["Open Academic setup and roles in the menu.", "Add courses, sections, rosters and staff roles there.", "Use the roster import to add many teachers or students from a sheet."] },
+    { title: "Set up courses and people", steps: ["Open College setup in the menu.", "Add courses, sections, rosters and staff roles there.", "Use the roster import to add many teachers or students from a sheet."] },
     { title: "Publish a notice", steps: ["Open Notices in the menu.", "Fill in Create notice and choose Save notice draft.", "Choose Publish notice when it is ready."] },
     { title: "Check who changed what", steps: ["Open Audit log in the menu.", "Filter by area or date. It shows who acted and when, not the record itself."] },
     { title: "Help your staff", steps: ["Every person has Help in their menu with their own guide.", "Below you can read the guide for every role."] },

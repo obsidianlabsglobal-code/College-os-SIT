@@ -175,7 +175,7 @@ export function addSubject(scope: Scope, raw: unknown) {
     const { rows: [existing] } = await client.query<{ id: string; retired: boolean }>(`SELECT id,retired_at IS NOT NULL AS retired FROM course
       WHERE institution_id=$1 AND department_id=$2 AND lower(name)=lower($3) ORDER BY retired_at NULLS FIRST,id LIMIT 1 FOR UPDATE`,
     [scope.institution, section.department, input.name]);
-    if (existing?.retired) throw new WorkflowError("A retired course has this name. Ask the office to restore it in Academic setup, or use another name.");
+    if (existing?.retired) throw new WorkflowError("A retired course has this name. Ask the office to restore it in College setup, or use another name.");
     let course = existing?.id;
     if (course) {
       if (input.code) await client.query("UPDATE course SET code=$3 WHERE institution_id=$1 AND id=$2 AND code IS NULL", [scope.institution, course, input.code]);

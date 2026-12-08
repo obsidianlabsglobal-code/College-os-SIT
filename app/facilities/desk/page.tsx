@@ -38,7 +38,7 @@ export default async function Desk({ searchParams }: { searchParams: Promise<Rec
 
     {admin && <section className="panel stack" aria-labelledby="place-title">
       <h2 id="place-title">Place equipment in a lab</h2>
-      <p className="meta">Lab staff look after only the equipment placed in their lab. Lend the lab staff duty from Academic setup.</p>
+      <p className="meta">Lab staff look after only the equipment placed in their lab. Lend the lab staff duty from College setup.</p>
       <ActionForm action={deskAction} context={current} operation="lab-place" label="Place equipment">
         <label>Equipment<select name="equipment" required defaultValue=""><option value="" disabled>Choose</option>
           {placement.map(e => <option key={e.id} value={e.id}>{e.name}{e.lab ? ` · now in ${e.lab}` : ""}</option>)}</select></label>

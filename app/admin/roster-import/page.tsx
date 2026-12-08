@@ -16,7 +16,7 @@ export default async function RosterImport({ searchParams }: { searchParams: Pro
   const students = params.students ? await studentImport(current, params.students).catch(() => null) : null;
   const studentErrors = students?.rows.filter(r => r.errors.length).length ?? 0;
   return <Chrome user={user} current={current} section="/admin">
-    <PageHeader title="Import teachers and students" parent={{ href: `/admin?${workspaceQuery(current)}`, label: "Academic setup" }}
+    <PageHeader title="Import teachers and students" parent={{ href: `/admin?${workspaceQuery(current)}`, label: "College setup" }}
       context="Upload the college's sheets as CSV. You see every row checked first; nothing is added until you confirm." />
     <p><Link href={`/admin/reconcile?${workspaceQuery(current)}`}>Compare an outside student list with NEXUS</Link></p>
     <section className="panel stack" aria-labelledby="upload-title">

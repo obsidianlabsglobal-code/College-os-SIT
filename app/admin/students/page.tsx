@@ -21,7 +21,7 @@ export default async function StudentRecords({ searchParams }: { searchParams: P
     pendingNameCorrections(current)]);
   const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   return <Chrome user={user} current={current} section="/admin">
-    <PageHeader title="Student records" parent={{ href: `/admin?${query}`, label: "Academic setup" }}
+    <PageHeader title="Student records" parent={{ href: `/admin?${query}`, label: "College setup" }}
       context="Find a student by name, email or USN. Corrections need a reason and keep the previous value." />
     <section className="panel stack" aria-labelledby="export-title">
       <h2 id="export-title">Download for other college systems</h2>

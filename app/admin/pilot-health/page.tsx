@@ -29,7 +29,7 @@ export default async function PilotHealth({ searchParams }: { searchParams: Prom
     ["courses", "Give every course a teacher", "/admin"], ["students", "Share the join link so students join", "/admin"],
     ["timetable", "Publish the timetable", "/timetable"], ["attendance", "Get the attendance policy approved", "/policies"]];
   return <Chrome user={user} current={current} section="/admin">
-    <PageHeader title="Pilot health" parent={{ href: `/admin?${query}`, label: "Academic setup" }}
+    <PageHeader title="Pilot health" parent={{ href: `/admin?${query}`, label: "College setup" }}
       context="Who is waiting, who has not accepted the privacy notice, who cannot sign in, and how many phones get bus alerts." />
     <section className="panel" aria-label="Pilot summary">
       <dl className="metrics">

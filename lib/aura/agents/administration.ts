@@ -462,8 +462,8 @@ export const accountLifecycle = defineAgent({
           href: w.requests ? `/requests?${query}` : `/cases?${query}`, tone: owed(w) ? "attention" : "ok" },
         isAdmin ? { title: "Administrator post", detail: "Administrator posts are ended by the platform operator, not by the office or a scheduled end.", tone: "attention" }
           : { title: end ? "End of access already scheduled" : "Choose how access ends",
-            detail: end ? `Scheduled for ${formatDate(end.ends_on)}: ${short(oneLine(end.reason), 160)}. Change or cancel it on Academic setup if needed.`
-              : "On Academic setup, schedule an end of access for a future date, or offboard the person now.", href: setup, tone: "info" },
+            detail: end ? `Scheduled for ${formatDate(end.ends_on)}: ${short(oneLine(end.reason), 160)}. Change or cancel it on College setup if needed.`
+              : "On College setup, schedule an end of access for a future date, or offboard the person now.", href: setup, tone: "info" },
         { title: "Their records stay", detail: "Ending access keeps their records and history; only posts, course rosters and mentoring end.", tone: "info" },
       ] });
       draft = { title: `Access change request · ${name}`, body: [
@@ -471,7 +471,7 @@ export const accountLifecycle = defineAgent({
         `Scheduled end of access: ${end ? `${formatDate(end.ends_on)} (${oneLine(end.reason)})` : "none scheduled"}`,
         `Open work to reassign first: ${plural(w.requests, "service request")}, ${plural(w.cases, "office case")}`,
         `Requested change: ${isAdmin ? "end of the administrator post (platform operator)" : end ? "keep or change the scheduled end" : "schedule an end of access, or offboard"}`,
-        "Reason: ", "", "Prepared from current records. Nothing has changed yet; the office makes any access change on Academic setup.",
+        "Reason: ", "", "Prepared from current records. Nothing has changed yet; the office makes any access change on College setup.",
       ].join("\n") };
     }
     const stillOwed = ended.filter(x => owed(x.w)).length;

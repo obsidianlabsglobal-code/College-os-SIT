@@ -87,7 +87,7 @@ const docks = {
   faculty: ["Today", "Timetable", "Notices", "Check work"],
   hod: ["Today", "Timetable", "Notices", "Student approvals"],
   principal: ["Today", "Notices", "My work"],
-  admin: ["Today", "Student approvals", "Academic setup and roles", "Notices"],
+  admin: ["Today", "Student approvals", "College setup", "Notices"],
 } as const;
 
 for (const [person, dock] of Object.entries(docks)) {
