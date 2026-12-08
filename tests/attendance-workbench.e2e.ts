@@ -34,8 +34,8 @@ test("a 60-person fictional roll sheet preserves exceptions, undo, scope and sav
     await page.setViewportSize({width:390,height:844});
     await page.emulateMedia({reducedMotion:"reduce"});
     await signIn(page,"faculty");
-    const queue=page.getByRole("region",{name:"Attendance queue"});
-    const reviewQueue=page.getByRole("link",{name:"Review attendance queue"});
+    const queue=page.getByRole("region",{name:"Take attendance"});
+    const reviewQueue=page.getByRole("main").getByRole("link",{name:"Take attendance",exact:true});
     await reviewQueue.press("Enter");
     await expect(queue).toBeFocused();
     await expect(queue.getByRole("figure",{name:"Class attendance records"})).toContainText("1 To record");

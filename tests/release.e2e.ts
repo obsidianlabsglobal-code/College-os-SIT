@@ -508,7 +508,7 @@ test("student home uses responsive layout, keyboard navigation and reduced motio
   await page.emulateMedia({reducedMotion:"reduce",colorScheme:"dark"});
   await signIn(page,"student");
   await expect(page.getByRole("heading",{name:"Good to see you, Asha."})).toBeVisible();
-  const shortcut = page.getByRole("navigation",{name:"Academic summary"}).getByRole("link",{name:/Open assignments/});
+  const shortcut = page.getByRole("navigation",{name:"Academic summary"}).getByRole("link",{name:/Assignments to do/});
   await shortcut.focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/#student-assignments$/);
@@ -562,7 +562,7 @@ test("Student Today links to the most recently released feedback", async ({ page
     await signIn(page, "tenant");
     const priority = page.getByRole("region", {name:"Feedback is ready", exact:true});
     await expect(priority).toContainText("Latest released feedback");
-    await expect(page.getByRole("link", {name:/Published results/})).toHaveAttribute("href", new RegExp(latest));
+    await expect(page.getByRole("link", {name:/Marked and returned/})).toHaveAttribute("href", new RegExp(latest));
     await priority.getByRole("link", {name:"Latest released feedback"}).click();
     await expect(page.getByRole("heading", {name:"Published result · 8/10"})).toBeVisible();
     await expect(page.getByText("Private correction draft")).toHaveCount(0);

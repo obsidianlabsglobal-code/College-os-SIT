@@ -47,34 +47,37 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
   return <div className={styles.workspace}>
     <div className={styles.lead}>
       <section className={`panel nx-slab ${styles.hero}`} aria-labelledby="faculty-priority">
-        <p className={styles.eyebrow}>Your teaching workspace</p>
-        <h2 id="faculty-priority">Teaching priorities</h2>
-        <p className="meta">{totals.pending > 0 ? `${plural(totals.pending, "submission")} awaiting evaluation.` :
-          totals.awaiting > 0 ? `${plural(totals.awaiting, "feedback draft")} ready for review before publication.` :
-          courses.length ? "No evaluations are waiting. View today’s classes or create an assignment." :
-          "You are set up as a teacher here. Your subjects appear once your head of department or the college office assigns them."}</p>
+        <p className={styles.eyebrow}>Start here</p>
+        <h2 id="faculty-priority">What to do today</h2>
+        <p className="meta">{totals.pending > 0 ? `${plural(totals.pending, "submission")} to check.` :
+          totals.awaiting > 0 ? `${plural(totals.awaiting, "feedback draft")} written but not yet sent to students.` :
+          courses.length ? "Nothing to check right now. Take attendance for a class, or give your class an assignment." :
+          "You are set up as a teacher here. Your subjects appear here once your head of department or the college office gives them to you."}</p>
         {load && <p className="meta" aria-label="Your workload">Workload · {plural(load.offerings.length, "section")} · {plural(load.upcoming, "class", "classes")} in the next 7 days · {load.unrecorded} without attendance this week · {plural(load.mentees, "mentee")}</p>}
-        <div className={styles.actions}>{totals.pending > 0 || totals.awaiting > 0
-          ? <Link className="button" href={href("/grading", query, { status: totals.pending > 0 ? "pending" : "awaiting" })}>Go to evaluation queue</Link>
+        <div className={styles.actions}>
+          {/* One main button (8 Dec): attendance is the job a teacher opens the app for. */}
+          {courses.length>0 && <a className="button" href="#attendance-workbench">Take attendance</a>}
+          {totals.pending > 0 || totals.awaiting > 0
+          ? <Link className={courses.length ? "button secondary" : "button"} href={href("/grading", query, { status: totals.pending > 0 ? "pending" : "awaiting" })}>
+            {totals.pending > 0 ? `Check ${plural(totals.pending, "submission")}` : "Send feedback"}</Link>
           : null}
-          <Link className={totals.pending || totals.awaiting ? "button secondary" : "button"}
+          <Link className={courses.length || totals.pending || totals.awaiting ? "button secondary" : "button"}
             href={href("/timetable", query, { view: "day" })}>Today’s timetable</Link>
-          {waiting.length>0 && <a className="button secondary" href="#attendance-workbench">Review attendance queue</a>}
-          {courses.length>0 && <a className="button secondary" href="#create-assignment">Create assignment</a>}
+          {courses.length>0 && <a className="button secondary" href="#create-assignment">Give an assignment</a>}
           {courses.length>0 && <a className="button secondary" href={`/records/export?${query}`} download>Download teaching report</a>}
         </div>
       </section>
       <div className={styles.timeline}><ClassTimeline current={current} timezone={timezone} /></div>
     </div>
     <nav className="stat-tiles" aria-label="Teaching overview">
-      <Link className="stat-tile" data-tone={totals.pending ? "warning" : "success"} href={href("/grading", query, { status: "pending" })}><Icon name="check" /><strong>{totals.pending}</strong><span>Pending evaluations</span></Link>
-      <Link className="stat-tile" href={href("/grading", query, { status: "awaiting" })}><Icon name="book" /><strong>{totals.awaiting}</strong><span>Private feedback drafts</span></Link>
-      <a className="stat-tile" data-tone={waiting.length ? "warning" : "success"} href="#attendance-workbench"><Icon name="calendar" /><strong>{waiting.length}</strong><span>Classes to record attendance</span></a>
-      <a className="stat-tile" href="#my-courses"><Icon name="people" /><strong>{courses.length}</strong><span>Active teaching assignments</span></a>
+      <Link className="stat-tile" data-tone={totals.pending ? "warning" : "success"} href={href("/grading", query, { status: "pending" })}><Icon name="check" /><strong>{totals.pending}</strong><span>Pending evaluations · to check</span></Link>
+      <Link className="stat-tile" href={href("/grading", query, { status: "awaiting" })}><Icon name="book" /><strong>{totals.awaiting}</strong><span>Private feedback drafts · not sent yet</span></Link>
+      <a className="stat-tile" data-tone={waiting.length ? "warning" : "success"} href="#attendance-workbench"><Icon name="calendar" /><strong>{waiting.length}</strong><span>Classes needing attendance</span></a>
+      <a className="stat-tile" href="#my-courses"><Icon name="people" /><strong>{courses.length}</strong><span>Classes you teach</span></a>
     </nav>
     <section className={`panel ${styles.attendanceWork}`} id="attendance-workbench" tabIndex={-1} aria-labelledby="attendance-work-title">
-      <div><p className="app-kicker">Class records</p><h2 id="attendance-work-title">Attendance queue</h2>
-        <p className="meta">Your eligible classes that ended today or on the preceding six calendar days.</p></div>
+      <div><p className="app-kicker">Attendance</p><h2 id="attendance-work-title">Take attendance</h2>
+        <p className="meta">Classes you taught in the last 7 days that still need attendance. Tap Open roll sheet, mark each student present or absent, then save.</p></div>
       <StatusBreakdown label="Class attendance records" segments={[
         {label:"To record",count:waiting.length,tone:"attention"},
         {label:"Recorded",count:attendanceWork.length-waiting.length,tone:"primary"},
@@ -83,9 +86,9 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
         <div><h3>{item.course} · {item.section}</h3><p className="meta">{formatDate(item.start,timezone)} · {item.room}</p></div>
         <a href={href("/timetable",query,{day:day.format(item.start),view:"day",session:item.id})+"#class-details"}
           aria-label={`Open roll sheet for ${item.course}, ${item.section}, ${formatDate(item.start,timezone)}`}>Open roll sheet</a>
-      </li>)}</ul> : <p className="empty-state">No eligible classes waiting for attendance.</p>}
+      </li>)}</ul> : <p className="empty-state">All done. No class is waiting for attendance. Taught a class that is not listed? Use the form just below.</p>}
       {teaching.length > 0 && <details className={styles.heldClass} open={nothingScheduled}>
-        <summary>Class not in the queue? Record attendance for a class you held</summary>
+        <summary>Class not listed? Take attendance for a class you taught</summary>
         <ActionForm action={recordHeldClassAction} context={current} label="Open roll sheet">
           <label>Subject<select name="offering" required defaultValue={teaching.length === 1 ? teaching[0].id : ""}>
             <option value="" disabled>Choose the subject you taught</option>{teaching.map(c => <option key={c.id} value={c.id}>{c.course} · {c.section}</option>)}</select></label>

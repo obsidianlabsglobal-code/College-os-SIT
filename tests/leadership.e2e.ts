@@ -44,5 +44,5 @@ test("HOD and principal boards show responsibilities, rosters and department com
 
   await signIn(page, "faculty");
   await expect(page.getByLabel("Your workload")).toContainText(/Workload · \d+ sections? · /);
-  await expect(page.getByRole("heading", { name: "Teaching priorities" })).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "What to do today" })).toHaveCount(1);
 });

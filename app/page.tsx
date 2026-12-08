@@ -83,10 +83,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
   return <Chrome user={user} current={current}>
     {tour}
     <ExperienceHeading greeting={greeting} title={teacher ? <><span className="nx-serif">Good to see you,</span> {firstName}.</> : current ? roleLabels[current.role] : "Your workspace"}
-      context={current?.role === "faculty" ? "Manage assignments for the courses you teach." :
-        current?.role === "hod" ? "Review academic activity for your departments." :
-        current?.role === "principal" ? "Institution reporting from published academic records and service requests." :
-        current?.role === "admin" ? "Review service requests, configure courses and manage access." :
+      context={current?.role === "faculty" ? "Take attendance, give assignments and check your students’ work." :
+        current?.role === "hod" ? "Approve people joining, check attendance and post notices for your department." :
+        current?.role === "principal" ? "See how the college is doing, decide what is waiting for you and post notices." :
+        current?.role === "admin" ? "Approve people joining, set up classes and subjects, and post notices." :
         current?.role === "transport" ? "Run routes, buses and transport reports for the departments that are switched on." :
         current?.role === "driver" ? "Your trips and transport reports." : undefined} />
     {!current && <p className="panel">Your account has no active institutional workspace.</p>}

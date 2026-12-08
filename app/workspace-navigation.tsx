@@ -12,16 +12,21 @@ import { useRouter } from "next/navigation";
  * not part of the day-to-day menu yet (only in the More sheet's "More pages" list and in Find a page). Without a tier the first
  * four are the dock. */
 type Destination = { href: string; label: string; icon: ComponentProps<typeof Icon>["name"]; group?: string; active: boolean;
-  tier?: "dock" | "menu" | "more"; badge?: number; badgeLabel?: string };
+  tier?: "dock" | "menu" | "more"; badge?: number; badgeLabel?: string; hint?: string };
+/** The one big button a role's menu opens with (8 Dec): teachers get "Take attendance". */
+type MenuAction = { href: string; label: string; hint: string };
 
-function DestinationLink({ item, secondary = false, onNavigate }: {
-  item: Destination; secondary?: boolean; onNavigate?: () => void;
+function DestinationLink({ item, secondary = false, compact = false, onNavigate }: {
+  item: Destination; secondary?: boolean; compact?: boolean; onNavigate?: () => void;
 }) {
   // The count is the link's description, so its name stays the page name ("Notices") for voice control and tests.
-  const described = useId();
-  return <Link href={item.href} aria-current={item.active ? "page" : undefined} aria-describedby={item.badge ? described : undefined}
+  const described = useId(), hinted = useId();
+  // The hint is the link's description, not part of its name, so "Cases" stays "Cases" for voice control and tests.
+  const describedBy = [item.hint && !compact ? hinted : "", item.badge ? described : ""].filter(Boolean).join(" ") || undefined;
+  return <Link href={item.href} aria-current={item.active ? "page" : undefined} aria-describedby={describedBy}
     className={secondary ? "nav-secondary" : undefined} onNavigate={onNavigate}>
-    <Icon name={item.icon} /><span>{item.label}</span>
+    <Icon name={item.icon} /><span className="nx-link-text"><span>{item.label}</span>
+      {item.hint && !compact && <span className="nx-hint" id={hinted}>{item.hint}</span>}</span>
     {item.badge ? <span className="nx-badge" data-unread={item.badge} aria-hidden="true">{item.badge > 99 ? "99+" : item.badge}
       <span className="sr-only" id={described}>{item.badge} {item.badgeLabel ?? "unread"}</span></span> : null}
   </Link>;
@@ -39,7 +44,7 @@ function grouped(items: Destination[]) {
 
 // NEXUS Ink (4 Dec): laptops show the four main places, then every other destination in short labelled groups.
 // Phones show the four main places in the dock and the rest, grouped, in the More sheet.
-export function WorkspaceNavigation({ role, items }: { role: string; items: Destination[] }) {
+export function WorkspaceNavigation({ role, items, action }: { role: string; items: Destination[]; action?: MenuAction }) {
   const ready = useClientReady();
   const [collapsed, setCollapsed] = useState(false);
   const sheet = useRef<HTMLDialogElement>(null);
@@ -71,10 +76,11 @@ export function WorkspaceNavigation({ role, items }: { role: string; items: Dest
     </div>
     <nav id="workspace-navigation" aria-label="Campus workflows">
       <p className="sidebar-role">{role}</p>
-      {primary.map(item => <DestinationLink key={item.href} item={item} />)}
+      {action && <Link className="nx-menu-action" href={action.href}><Icon name="check" size={22} /><span>{action.label}</span></Link>}
+      {primary.map(item => <DestinationLink key={item.href} item={item} compact />)}
       {sections.map(([group, list]) => <Fragment key={group}>
         <p className="nx-group" aria-hidden="true">{group}</p>
-        {list.map(item => <DestinationLink key={item.href} item={item} secondary />)}
+        {list.map(item => <DestinationLink key={item.href} item={item} secondary compact />)}
       </Fragment>)}
       {later.length > 0 && <button type="button" className="nx-all-pages" aria-haspopup="dialog" disabled={!ready}
         onClick={() => sheet.current?.showModal()}><span className="nx-more-dots" aria-hidden="true"><i /><i /><i /></span>More pages</button>}
@@ -86,6 +92,8 @@ export function WorkspaceNavigation({ role, items }: { role: string; items: Dest
     <dialog ref={sheet} aria-labelledby="workspace-menu-title" className="workspace-sheet">
       <div className="row spread nx-sheet-head"><h2 id="workspace-menu-title">{role} workspace</h2>
         <form method="dialog"><button className="button secondary">Close</button></form></div>
+      {action && <Link className="nx-menu-action nx-sheet-action" href={action.href} onNavigate={() => sheet.current?.close()}>
+        <Icon name="check" size={24} /><span className="nx-link-text"><span>{action.label}</span><span className="nx-hint">{action.hint}</span></span></Link>}
       <button type="button" className="button secondary nx-sheet-find" onClick={openPalette}><Icon name="search" size={18} />Find a page</button>
       {secondary.length + later.length > 0 && <nav aria-label="More workflows" className="nx-sheet-nav">{sections.map(([group, list]) =>
         <section key={group} className="nx-sheet-group"><h3>{group}</h3>
@@ -93,7 +101,7 @@ export function WorkspaceNavigation({ role, items }: { role: string; items: Dest
             <DestinationLink key={item.href} item={item} onNavigate={() => sheet.current?.close()} />)}</div>
         </section>)}
         {later.length > 0 && <section className="nx-sheet-group nx-sheet-later"><h3>More pages</h3>
-          <p className="meta">Pages your college has not started using yet. They open when you need them.</p>
+          <p className="meta">Pages your college has not started using yet. Each one still opens if you need it.</p>
           <div className="nx-sheet-grid">{later.map(item =>
             <DestinationLink key={item.href} item={item} onNavigate={() => sheet.current?.close()} />)}</div>
         </section>}</nav>}

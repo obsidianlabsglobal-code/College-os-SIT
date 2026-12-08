@@ -106,6 +106,9 @@ const icons: Record<Destination, ComponentProps<typeof Icon>["name"]> = {
 
 // NEXUS Ink (4 Dec): the menu is grouped, so 25 to 40 destinations read as five short lists instead of one long one.
 type Group = "Daily" | "Learning" | "Campus life" | "Services" | "Office and insight" | "You";
+// Plain names a first-time user recognises (8 Dec). The keys stay; only what people read changes.
+const groupNames: Record<Group, string> = { "Daily": "Every day", "Learning": "Marks and learning", "Campus life": "Campus life",
+  "Services": "Requests and help", "Office and insight": "Office", "You": "You and settings" };
 const groupOf: Record<Destination, Group> = {
   "/subjects": "Learning", "/marks": "Learning",
   "/": "Daily", "/timetable": "Daily", "/transport": "Daily", "/notices": "Daily", "/aura": "Daily", "/work": "Daily",
@@ -122,6 +125,31 @@ const groupOf: Record<Destination, Group> = {
   "/partnerships": "Office and insight", "/growth": "Office and insight", "/decisions": "Office and insight",
   "/policies": "Office and insight", "/aura/agents": "Office and insight",
   "/profile": "You", "/settings": "You", "/search": "You", "/help": "You",
+};
+
+// One plain line under each menu item (8 Dec), so anyone can tell what a page is for before opening it.
+const hints: Record<Destination, string> = {
+  "/": "Your day at a glance", "/timetable": "Your classes this week", "/transport": "Your bus and pickup stop",
+  "/notices": "Messages from your college", "/aura": "Ask a question about your studies", "/aura/agents": "Assistants that help the office",
+  "/work": "Things waiting for you to do", "/grading": "Check and mark what students submitted", "/calendar": "Dates, events and deadlines",
+  "/approvals/students": "Students asking to join, waiting for a yes", "/approvals/staff": "Staff asking to join, waiting for a yes",
+  "/learning": "Your goals, notes and study plan", "/history": "Your past marks and feedback", "/catalog": "All courses in the college",
+  "/exams": "Exam dates, rooms and hall details", "/questions": "Questions saved for tests", "/groups": "Study with classmates",
+  "/mentoring": "Your mentor and mentor notes", "/certificates": "Certificates you earned", "/outcomes": "What each course should teach",
+  "/subjects": "Subjects taught in each class", "/marks": "Internal marks for each subject",
+  "/clubverse": "Clubs and campus groups", "/sports": "Teams, matches and practice", "/volunteering": "Ways to help and hours served",
+  "/careers": "Jobs, internships and placement", "/opportunities": "Events, competitions and programmes", "/facilities": "Book rooms and labs, borrow books",
+  "/scholarships": "Scholarships you can apply for",
+  "/requests": "Ask the office for something", "/cases": "Problems you reported and their replies", "/support": "Help and counselling services",
+  "/letters": "Write a letter to the office", "/fees": "What you have paid and still owe", "/finance": "Payments and receipts",
+  "/guardians": "What parents can see", "/meetings": "Meetings, minutes and actions", "/leave": "Ask for leave and see replies",
+  "/admin": "Departments, classes, subjects and staff", "/automation": "Messages and jobs the app runs by itself", "/audit": "Who changed what, and when",
+  "/indicators": "Key numbers for each class and term", "/sustainability": "Electricity, water and waste", "/budgets": "Money planned and spent",
+  "/procurement": "Ask to buy something", "/accreditation": "Proof for inspections", "/improvement": "Fixes with an owner and a date",
+  "/partnerships": "Agreements with companies", "/growth": "Research and funding", "/decisions": "Try a rule change before making it",
+  "/policies": "College rules in force",
+  "/profile": "What others can see about you", "/settings": "Alerts, text size and language", "/search": "Find a person, class or record",
+  "/help": "How to use NEXUS, step by step",
 };
 
 // The transport module (codex/transport) owns app/transport; show its link once that page exists, so no build links to a 404.
@@ -232,11 +260,14 @@ export async function Chrome({ user, current, section = "/", title, children, sk
   return <div className={current ? "app-shell" : "app-shell app-shell-single"} data-text={chosen?.large_text ? "large" : undefined} data-motion={chosen?.reduced_motion ? "reduce" : undefined}>
     <aside className="nx-rail" aria-label="NEXUS">
       <Link href={home} className="brand"><Brand /></Link>
-      {current && <WorkspaceNavigation role={roleLabels[current.role]} items={ordered.map(destination => ({
+      {current && <WorkspaceNavigation role={roleLabels[current.role]}
+        action={current.role === "faculty" ? { href: `/?${query}#attendance-workbench`, label: "Take attendance", hint: "Mark who is present in your class" } : undefined}
+        items={ordered.map(destination => ({
         href: `${destination}?${query}`,
         label: labels[destination],
         icon: icons[destination],
-        group: groupOf[destination],
+        group: groupNames[groupOf[destination]],
+        hint: hints[destination],
         active: destination === section,
         tier: plan?.dock.includes(destination) ? "dock" as const : !plan || plan.menu.includes(destination) ? "menu" as const : "more" as const,
         badge: destination === "/notices" ? unread : destination === "/approvals/students" ? studentsWaiting : destination === "/approvals/staff" ? staffWaiting : undefined,

@@ -62,11 +62,11 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
     {upcoming ? <>
       <a className={styles.nowLink} href={classHref(upcoming.id,upcoming.start)}>{upcoming.course}<Icon name="arrow" /></a>
       <p className={styles.nowMeta}><time dateTime={upcoming.start.toISOString()}>{fmt.dayMonth(upcoming.start)}</time> <b className="nx-chip"><Icon name="pin" size={14} />{upcoming.room}</b></p>
-    </> : courses.length ? <><strong className={styles.nowLink}>No upcoming classes</strong><p className={styles.nowMeta}>Check your timetable for published sessions.</p></>
+    </> : courses.length ? <><strong className={styles.nowLink}>No upcoming classes</strong><p className={styles.nowMeta}>Nothing else is on your timetable this week. Tap My timetable to see the full week.</p></>
       : <><strong className={styles.nowLink}>Timetable not set up yet</strong><p className={styles.nowMeta}>Your HOD or the college office sets up your class&rsquo;s week. Your classes appear here once it is published.</p></>}
   </section>;
   return <StudentHomeFocus timetableHref={`/timetable?${query}`} now={nowCard} heading={<>
-      <p className="app-kicker">Your campus at a glance</p>
+      <p className="app-kicker">Your day, in one place</p>
       <h1>{firstName ? <><span className="nx-serif">Good to see you,</span> {firstName}.</> : "Welcome back."}</h1>
       <p className={styles.date}>{fmt.weekday(new Date())} · Student workspace</p>
     </>}>
@@ -110,9 +110,9 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
     <div className={styles.timeline} data-focus-secondary><ClassTimeline current={current} timezone={timezone} /></div>
       <nav className={`stat-tiles ${styles.summary}`} aria-label="Academic summary" data-focus-secondary>
         <h2 className={styles.tilesTitle}>At a glance</h2>
-        <a className="stat-tile" href="#student-assignments"><Icon name="book" /><strong>{open.length}</strong><span>Open assignments</span></a>
-        <a className="stat-tile" data-tone={published.length ? "success" : undefined} href={latestFeedback ? `/assignments/${latestFeedback.id}?${query}` : "#student-assignments"}><Icon name="check" /><strong>{published.length}</strong><span>Published results</span></a>
-        <Link className="stat-tile" href={`/opportunities?${query}`}><Icon name="spark" /><strong>{opportunityCount}</strong><span>Open opportunities</span></Link>
+        <a className="stat-tile" href="#student-assignments"><Icon name="book" /><strong>{open.length}</strong><span>Assignments to do</span></a>
+        <a className="stat-tile" data-tone={published.length ? "success" : undefined} href={latestFeedback ? `/assignments/${latestFeedback.id}?${query}` : "#student-assignments"}><Icon name="check" /><strong>{published.length}</strong><span>Marked and returned</span></a>
+        <Link className="stat-tile" href={`/opportunities?${query}`}><Icon name="spark" /><strong>{opportunityCount}</strong><span>Events and opportunities</span></Link>
       </nav>
     </div>
 
