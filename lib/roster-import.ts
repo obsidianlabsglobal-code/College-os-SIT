@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { normalizeUsn } from "./usn";
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
@@ -214,7 +215,7 @@ export async function previewStudentImport(scope: Scope, csv: unknown, mode: unk
   if (table.length > MAX_ROWS) throw new WorkflowError(`Import at most ${MAX_ROWS} students at a time.`);
   const rows: StudentRow[] = table.map((cells, index) => {
     const [name = "", email = "", usn = "", semester = "", section = "", phone = ""] = cells.map(c => c.trim());
-    return { line: index + 2, name, email: email.toLowerCase(), usn: usn.toUpperCase(), semester: Number(semester), section, phone: phone || null, errors: [] };
+    return { line: index + 2, name, email: email.toLowerCase(), usn: normalizeUsn(usn), semester: Number(semester), section, phone: phone || null, errors: [] };
   });
   await checkStudents(db, scope, rows);
   const { rows: [saved] } = await db.query<{ id: string }>(`INSERT INTO roster_import (institution_id,kind,mode,rows,created_by,source_system,authorized_by)

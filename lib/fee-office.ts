@@ -1,4 +1,5 @@
 import type { PoolClient } from "pg";
+import { normalizeUsn, usnField } from "./usn";
 import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
@@ -39,7 +40,7 @@ const currentStudent = (who: string) => `EXISTS (SELECT 1 FROM membership sm WHE
 const reconciled = (r: string) => `coalesce((SELECT sum(l.amount_paise) FROM fee_import_line l WHERE l.institution_id=${r}.institution_id
   AND ((l.result='matched' AND l.fee_record_id=${r}.id) OR (l.resolution='applied' AND l.applied_record_id=${r}.id))),0)::float8`;
 const code = z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9-]{1,39}$/, "Use letters, digits and hyphens for the fee code.");
-const usn = z.string().trim().toUpperCase().regex(/^[A-Z0-9]{6,16}$/, "Enter the student's USN.");
+const usn = usnField;
 const amount = z.string().trim().transform((value, ctx) => {
   const paise = paiseFrom(value);
   if (paise === null || paise < 100) { ctx.addIssue({ code: "custom", message: "Enter an amount in rupees." }); return z.NEVER; }
@@ -116,7 +117,7 @@ export function parseFeeTransactions(text: string): { rows: FeeTransaction[]; er
     const line = index + 2;
     const fields = record.split(",").map(value => value.trim());
     const [reference, student, fee, rupees, paidOn] = fields;
-    const parsed = { reference: (reference ?? "").toUpperCase(), usn: (student ?? "").toUpperCase(), code: (fee ?? "").toUpperCase(), amount: paiseFrom(rupees ?? ""), paidOn: paidOn ?? "" };
+    const parsed = { reference: (reference ?? "").toUpperCase(), usn: normalizeUsn(student ?? ""), code: (fee ?? "").toUpperCase(), amount: paiseFrom(rupees ?? ""), paidOn: paidOn ?? "" };
     if (fields.length !== 5) errors.push(`Line ${line}: expected 5 values separated by commas.`);
     else if (!/^[A-Z0-9][A-Z0-9/_-]{1,63}$/.test(parsed.reference)) errors.push(`Line ${line}: check the transaction reference.`);
     else if (!/^[A-Z0-9]{6,16}$/.test(parsed.usn)) errors.push(`Line ${line}: check the USN.`);

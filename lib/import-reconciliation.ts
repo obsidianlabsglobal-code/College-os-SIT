@@ -1,4 +1,5 @@
 import type { PoolClient } from "pg";
+import { normalizeUsn } from "./usn";
 import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
@@ -38,7 +39,7 @@ export function parseOutsideList(text: string): OutsideRow[] {
   const emails = new Map<string, number>(), usns = new Map<string, number>(), problems: string[] = [];
   const rows = table.map((cells, index) => {
     const line = index + 2;
-    const row = { line, name: tidy(cells[at.name] ?? ""), email: (cells[at.email] ?? "").trim().toLowerCase(), usn: (cells[at.usn] ?? "").trim().toUpperCase() };
+    const row = { line, name: tidy(cells[at.name] ?? ""), email: (cells[at.email] ?? "").trim().toLowerCase(), usn: normalizeUsn(cells[at.usn] ?? "") };
     const errors: string[] = [];
     if (row.name.length < 2 || row.name.length > 120) errors.push("name must be 2–120 characters");
     if (!emailSchema.safeParse(row.email).success) errors.push("email is not valid");

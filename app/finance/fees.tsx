@@ -87,7 +87,7 @@ export async function OfficeFees({ actor }: { actor: Scope }) {
     <p className="meta">Record each student&apos;s fee for the principal to approve, then import the fee system&apos;s transaction file. NEXUS matches each line to a student and an approved fee; anything else waits here for you to apply or exclude with a reason. No money moves in NEXUS.</p>
     <details><summary>Record a fee</summary>
       <ActionForm action={financeAction} context={actor} operation="fee-record" label="Send to the principal">
-        <label>Student USN<input name="usn" required pattern="[A-Za-z0-9]{6,16}" maxLength={16} /></label>
+        <label>Student USN<input name="usn" required maxLength={24} autoCapitalize="characters" autoCorrect="off" spellCheck={false} /></label>
         <label>Fee code<input name="code" required maxLength={40} placeholder="TUITION-2026" /></label>
         <label>Fee name<input name="label" required maxLength={120} /></label>
         <label>Amount in rupees<input name="amount" required inputMode="decimal" pattern="\d{1,9}(\.\d{1,2})?" /></label>

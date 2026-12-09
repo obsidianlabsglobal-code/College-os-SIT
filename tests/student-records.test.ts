@@ -38,7 +38,7 @@ test("the office finds students and corrects details with a reason and history; 
   assert.deepEqual(await findStudents(as.get("faculty")!, "asha"), []);
   assert.deepEqual(await findStudents({ ...as.get("tenant")!, role: "admin" }, "asha"), [], "another college finds nothing");
   await rejects(() => correctRecord(as.get("faculty")!, { account: student.account, field: "usn", value: usn, reason: "x" }));
-  await rejects(() => correctRecord(admin, { account: student.account, field: "usn", value: "bad usn", reason: "x" }));
+  await rejects(() => correctRecord(admin, { account: student.account, field: "usn", value: "bad-usn!", reason: "x" }));
   await rejects(() => correctRecord(admin, { account: student.account, field: "usn", value: `${usn}9`, reason: "x" }), /another student/);
   await rejects(() => correctRecord(admin, { account: as.get("faculty")!.account, field: "phone", value: "+91 98450 00000", reason: "x" }), /unavailable/);
   await correctRecord(admin, { account: student.account, field: "usn", value: usn.toLowerCase(), reason: "Typed wrongly at sign-up" });

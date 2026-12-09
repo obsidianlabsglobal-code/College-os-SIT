@@ -146,8 +146,10 @@ test("students ask to join a switched-on section; only that section's teachers d
   const form = (usn: string, section = fixtures.otherSection) => ({ institution: i, name: "Fictional Student", usn, semester: 3, section });
   await rejects(() => requestToJoin({ ...priya, emailVerified: false }, form(`4SI${tag}01`)), /Confirm your email/);
   await rejects(() => requestToJoin(priya, form(`4SI${tag}01`, ids.mechSection)), /open for sign-up/);
-  await rejects(() => requestToJoin(priya, { ...form(`4SI${tag}01`), usn: "bad usn" }));
-  const first = await requestToJoin(priya, form(`4si${tag}01`));
+  await rejects(() => requestToJoin(priya, { ...form(`4SI${tag}01`), usn: "bad-usn!" }), /as it is on your college ID card/);
+  // Phone keyboards add spaces (a trailing one after autocomplete); the USN is kept exactly, letters and digits unchanged.
+  const first = await requestToJoin(priya, form(` 4si ${tag}01 \u200b`));
+  assert.equal((await owner.query("SELECT usn FROM signup_request WHERE id=$1", [first])).rows[0].usn, `4SI${tag}01`.toUpperCase());
   await rejects(() => requestToJoin(priya, form(`4SI${tag}02`)), /already have a request/);
   await rejects(() => requestToJoin(ravi, form(`4SI${tag}01`)), /already has a request/);
   const second = await requestToJoin(ravi, form(`4SI${tag}02`));

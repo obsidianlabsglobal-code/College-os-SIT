@@ -52,7 +52,7 @@ test("AD-013: the fee-system file is parsed strictly and amounts are exact paise
   assert.deepEqual(["Paid", "Part paid", "Not paid yet"], [paymentStatus(100, 100), paymentStatus(100, 40), paymentStatus(100, 0)]);
   assert.match(parseFeeTransactions("ref,usn\nA,B").errors[0], /first line must be exactly/);
   assert.match(parseFeeTransactions(feeTemplate).errors[0], /1 to 200/);
-  const bad = parseFeeTransactions(`${feeTemplate}\nREF-1,4FE0000001A,TUITION,100,2026-11-01\nREF-2,4FE0000001A,TUITION,12.345,2026-11-01\nREF-3,bad usn,X,1,2026-11-01\nREF-4,4FE0000001A,TUITION,5,2026-13-40`);
+  const bad = parseFeeTransactions(`${feeTemplate}\nREF-1,4FE0000001A,TUITION,100,2026-11-01\nREF-2,4FE0000001A,TUITION,12.345,2026-11-01\nREF-3,bad-usn!,X,1,2026-11-01\nREF-4,4FE0000001A,TUITION,5,2026-13-40`);
   assert.deepEqual(bad.rows, [], "one bad line rejects the whole file");
   assert.deepEqual(bad.errors, ["Line 3: enter a positive amount in rupees.", "Line 4: check the USN.", "Line 5: write the payment date as year-month-day."]);
   const good = parseFeeTransactions(`${feeTemplate}\nref-1, 4fe0000001a ,tuition,100.5,2026-11-01`);

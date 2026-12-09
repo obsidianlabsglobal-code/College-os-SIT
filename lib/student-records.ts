@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { usnField } from "./usn";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
@@ -116,7 +117,7 @@ export async function studentRecords(scope: Scope, raw: unknown) {
   return (await db.query<StudentRecord>(`${record(`u.id=ANY($3::text[]) AND ${office}`)} ORDER BY coalesce(rn.name,u.name)`, [scope.institution, scope.account, [...new Set(accounts)]])).rows;
 }
 
-const fields = { usn: z.string().trim().toUpperCase().regex(/^[A-Z0-9]{6,16}$/), semester: z.coerce.number().int().min(1).max(10),
+const fields = { usn: usnField, semester: z.coerce.number().int().min(1).max(10),
   phone: z.string().trim().regex(/^\+?[0-9 ]{7,16}$/) };
 const correction = z.object({ account: z.string().min(1).max(100), field: z.enum(["usn", "semester", "phone"]), value: z.string().trim().max(20), reason: z.string().trim().min(1).max(300) });
 

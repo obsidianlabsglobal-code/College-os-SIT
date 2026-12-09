@@ -38,7 +38,7 @@ export default async function JoinStudent({ searchParams }: { searchParams: Prom
         <ActionForm action={requestJoinAction} label="Send request">
           <input type="hidden" name="institution" value={institution} />
           <label>Full name<input name="name" required minLength={2} maxLength={120} defaultValue={session.user.name !== session.user.email ? session.user.name : ""} /></label>
-          <label>USN<input name="usn" required pattern="[A-Za-z0-9]{6,16}" maxLength={16} autoCapitalize="characters" /></label>
+          <label>USN<input name="usn" required maxLength={24} autoCapitalize="characters" autoCorrect="off" autoComplete="off" spellCheck={false} /></label>
           <label>Semester<input type="number" name="semester" required min={1} max={10} /></label>
           <label>Class<select name="section" required defaultValue={picked?.section_id ?? ""}><option value="" disabled>Choose your class</option>
             {options.map(o => <option key={o.section_id} value={o.section_id}>{o.label}</option>)}</select></label>
