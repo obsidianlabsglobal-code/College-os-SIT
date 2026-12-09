@@ -25,6 +25,7 @@ const periods: Period[] = [
   { label: "P3", start: "06:30", end: "07:10", kind: "class" },
 ];
 const tag = randomUUID().slice(0, 6);
+let addedPrincipal: string | null = null;
 const A = { section: randomUUID(), offering: randomUUID(), name: `Upload A ${tag}` };
 const B = { section: randomUUID(), offering: randomUUID(), name: `Upload B ${tag}` };
 const C = { section: randomUUID(), offering: randomUUID(), name: `Upload C ${tag}` };
@@ -50,8 +51,9 @@ before(async () => {
   // Riya Rao teaches A and B; Rohan Roy teaches only B.
   await owner.query("INSERT INTO roster (institution_id,offering_id,account_id,role) VALUES ($1,$2,$3,'faculty'),($1,$4,$3,'faculty'),($1,$4,$5,'faculty')",
     [f.institution, A.offering, id.get("faculty"), B.offering, id.get("replacement")]);
-  if (!(await owner.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='principal' AND ended_at IS NULL", [f.institution, id.get("principal")])).rowCount)
-    await owner.query("INSERT INTO membership (institution_id,account_id,role) VALUES ($1,$2,'principal')", [f.institution, id.get("principal")]);
+  if (!(await owner.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='principal' AND ended_at IS NULL", [f.institution, id.get("principal")])).rowCount) {
+    addedPrincipal = (await owner.query<{ id: string }>("INSERT INTO membership (institution_id,account_id,role) VALUES ($1,$2,'principal') RETURNING id", [f.institution, id.get("principal")])).rows[0].id;
+  }
 });
 after(async () => {
   try {
@@ -72,6 +74,7 @@ after(async () => {
     await owner.query("DELETE FROM course WHERE institution_id=$1 AND (code=$2 OR name LIKE $3)", [f.institution, code, `% ${tag}`]);
     await owner.query("DELETE FROM section WHERE institution_id=$1 AND id=ANY($2::uuid[])", [f.institution, sections]);
     await owner.query("DELETE FROM timetable_period_plan WHERE institution_id=$1", [f.institution]);
+    if (addedPrincipal) await owner.query("DELETE FROM membership WHERE institution_id=$1 AND id=$2", [f.institution, addedPrincipal]);
   } finally {
     await Promise.all([db.end(), owner.end()]);
   }
