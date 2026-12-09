@@ -1,4 +1,5 @@
 import type { PoolClient } from "pg";
+import { phoneField } from "../phone";
 import { z } from "zod";
 import { audit,WorkflowError } from "../assignments";
 import { accountInActiveDepartmentSql } from "../active-departments";
@@ -14,7 +15,7 @@ const input=z.discriminatedUnion("operation",[
   z.object({operation:z.enum(["start-trip","complete-trip","cancel-trip"]),trip:z.uuid()}),
   z.object({operation:z.literal("assign-driver"),trip:z.uuid(),driver:z.string().trim().min(1).max(100)}),
   z.object({operation:z.literal("create-week-trips")}),
-  z.object({operation:z.literal("driver-phone"),driver:z.string().trim().min(1).max(100),phone:z.string().trim().regex(/^\+?[0-9 ]{7,16}$/)}),
+  z.object({operation:z.literal("driver-phone"),driver:z.string().trim().min(1).max(100),phone:phoneField}),
 ]);
 export function changeTransportTrip(s:Scope,raw:unknown) {
   const i=input.parse(raw);

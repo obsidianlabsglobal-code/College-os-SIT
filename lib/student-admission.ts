@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { optionalPhone } from "./phone";
 import { usnField } from "./usn";
 import { z } from "zod";
 import { db, transaction } from "./db";
@@ -111,7 +112,7 @@ export async function institutionName(institution: string) {
 }
 
 const joinInput = z.object({ institution: z.uuid(), name: z.string().trim().min(2).max(120), usn: usnField,
-  semester: z.coerce.number().int().min(1).max(10), section: z.uuid(), phone: z.string().trim().regex(/^\+?[0-9 ]{7,16}$/).optional() });
+  semester: z.coerce.number().int().min(1).max(10), section: z.uuid(), phone: optionalPhone });
 
 export type JoinRequest = { id: string; institution: string; section: string; state: string; reason: string | null; created_at: Date };
 export async function myJoinRequests(user: { id: string }) {

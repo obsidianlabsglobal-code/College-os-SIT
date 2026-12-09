@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
 import { usnMessage } from "../../lib/usn";
+import { phoneMessage } from "../../lib/phone";
 import { applyStudentImport, applyTeacherImport, previewStudentImport, previewTeacherImport } from "../../lib/roster-import";
 import { decideJoinRequests, requestToJoin } from "../../lib/student-admission";
 import { decideStaffRequests, requestStaffJoin, staffJoinRole } from "../../lib/staff-join";
@@ -15,7 +16,7 @@ import type { ActionState } from "./workflow";
 const fail = (error: unknown, fallback = "Check the required fields."): ActionState => {
   if (error instanceof WorkflowError) return { error: error.message };
   // A USN the server could not read gets its own plain message, not the generic one.
-  if (error instanceof z.ZodError) return { error: error.issues.some(i => i.path[0] === "usn") ? usnMessage : fallback };
+  if (error instanceof z.ZodError) return { error: error.issues.some(i => i.path[0] === "usn") ? usnMessage : error.issues.some(i => i.path[0] === "phone") ? phoneMessage : fallback };
   console.error("Onboarding write failed", { code: (error as { code?: string }).code ?? "unknown" });
   return { error: "Could not confirm the change. Refresh to check the current record." };
 };

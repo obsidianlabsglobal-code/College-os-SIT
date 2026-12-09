@@ -42,7 +42,7 @@ export default async function JoinStudent({ searchParams }: { searchParams: Prom
           <label>Semester<input type="number" name="semester" required min={1} max={10} /></label>
           <label>Class<select name="section" required defaultValue={picked?.section_id ?? ""}><option value="" disabled>Choose your class</option>
             {options.map(o => <option key={o.section_id} value={o.section_id}>{o.label}</option>)}</select></label>
-          <label>Phone (optional)<input type="tel" name="phone" pattern="\+?[0-9 ]{7,16}" maxLength={16} /></label>
+          <label>Phone (optional)<input type="tel" name="phone" inputMode="tel" maxLength={24} autoComplete="tel" /></label>
         </ActionForm>
       </section> : <p className="panel">No sections are open for sign-up at this college yet.</p>)}
     </main>

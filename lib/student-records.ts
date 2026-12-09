@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { phoneField } from "./phone";
 import { usnField } from "./usn";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
@@ -118,8 +119,8 @@ export async function studentRecords(scope: Scope, raw: unknown) {
 }
 
 const fields = { usn: usnField, semester: z.coerce.number().int().min(1).max(10),
-  phone: z.string().trim().regex(/^\+?[0-9 ]{7,16}$/) };
-const correction = z.object({ account: z.string().min(1).max(100), field: z.enum(["usn", "semester", "phone"]), value: z.string().trim().max(20), reason: z.string().trim().min(1).max(300) });
+  phone: phoneField };
+const correction = z.object({ account: z.string().min(1).max(100), field: z.enum(["usn", "semester", "phone"]), value: z.string().trim().max(30), reason: z.string().trim().min(1).max(300) });
 
 export function correctRecord(scope: Scope, raw: unknown) {
   const input = correction.parse(raw);

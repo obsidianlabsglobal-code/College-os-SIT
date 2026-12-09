@@ -17,7 +17,7 @@ export async function PlacementEmployers({ actor }: { actor: Scope }) {
         <label>Sector<input name="sector" required maxLength={80} /></label>
         <label>Contact person<input name="contactName" required maxLength={120} /></label>
         <label>Contact email<input name="contactEmail" type="email" required maxLength={200} /></label>
-        <label>Contact phone (optional)<input name="contactPhone" type="tel" maxLength={16} /></label>
+        <label>Contact phone (optional)<input name="contactPhone" type="tel" maxLength={24} /></label>
       </ActionForm>
     </details>}
     {office && employers.length > 0 && drives.length > 0 && <details><summary>Link a placement drive to an employer</summary>
@@ -47,7 +47,7 @@ export async function PlacementEmployers({ actor }: { actor: Scope }) {
           <label>Sector<input name="sector" required maxLength={80} defaultValue={e.sector} /></label>
           <label>Contact person<input name="contactName" required maxLength={120} defaultValue={e.contact_name} /></label>
           <label>Contact email<input name="contactEmail" type="email" required maxLength={200} defaultValue={e.contact_email} /></label>
-          <label>Contact phone (optional)<input name="contactPhone" type="tel" maxLength={16} defaultValue={e.contact_phone ?? ""} /></label>
+          <label>Contact phone (optional)<input name="contactPhone" type="tel" maxLength={24} defaultValue={e.contact_phone ?? ""} /></label>
         </ActionForm>
         <ActionForm action={employerAction} context={actor} operation="archive" label={`Archive ${e.name}`} secondary
           confirmation="The employer leaves the list. Drives keep their history." confirmationTitle="Archive this employer?" confirmationLabel="Archive">

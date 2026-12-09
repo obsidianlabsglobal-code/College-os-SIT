@@ -105,7 +105,7 @@ function MarksEntry({ current, grid, selected, label, day }: { current: Paramete
             <th scope="row">{s.name}</th>
             <td className={styles.entry}><label><span className={styles.cellLabel}>Marks out of {selected.max_marks}</span>
               <input className={styles.cell} name={`m:${s.id}`} data-cell defaultValue={cellText(entry)} inputMode="decimal" autoComplete="off" maxLength={6}
-                pattern="\s*(\d{1,3}(\.\d)?|[Aa][Bb])?\s*" aria-label={`Marks for ${s.name}`} aria-describedby="entry-hint" /></label></td>
+                pattern="\s*(\d{1,3}(\.\d{1,2})?|[Aa][Bb]|[Aa][Bb][Ss][Ee][Nn][Tt])?\s*" aria-label={`Marks for ${s.name}`} aria-describedby="entry-hint" /></label></td>
             {published && <td data-label="Changes">{entry && entry.revisions.length > 1 ? <ul className={styles.trail}>{entry.revisions.slice(0, -1).map(r =>
               <li key={r.revision}>{day.format(r.recorded_at)}: changed from {cellText(entry.revisions.find(p => p.revision === r.revision - 1))} to {cellText(r)} by {r.by}: {r.reason}</li>)}</ul>
               : <span className="meta">None</span>}</td>}

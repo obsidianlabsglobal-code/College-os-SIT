@@ -76,7 +76,7 @@ export async function OfficeOperations({current,catalog,ops,devices}:{
       <ActionForm action={transportAction} context={current} operation="driver-phone" label="Save phone number">
         <label>Driver<select name="driver" required defaultValue=""><option value="" disabled>Choose a driver</option>
           {ops.drivers.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
-        <label>Phone number<input name="phone" type="tel" inputMode="tel" required pattern="\+?[0-9 ]{7,16}" maxLength={16} autoComplete="off"/></label>
+        <label>Phone number<input name="phone" type="tel" inputMode="tel" required maxLength={24} autoComplete="off"/></label>
       </ActionForm>
       <ul className="items">{ops.drivers.map(d=><li key={d.id}>{d.name} · {d.phone?<a href={"tel:"+d.phone.replace(/\s/g,"")}>{d.phone}</a>:"No number saved"}</li>)}</ul>
     </details>}

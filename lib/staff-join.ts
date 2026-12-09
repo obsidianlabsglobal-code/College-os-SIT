@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { optionalPhone } from "./phone";
 import { db, transaction } from "./db";
 import { audit, WorkflowError } from "./assignments";
 import type { Scope } from "./scope";
@@ -36,7 +37,7 @@ const joinInput = z.object({
   institution: z.uuid(), role: z.enum(staffJoinRoles), name: z.string().trim().min(2).max(120),
   designation: z.preprocess(v => typeof v === "string" && v.trim() === "" ? undefined : v, z.string().trim().min(1).max(80).optional()),
   department: optionalId, sections: z.array(z.uuid()).max(12).default([]), mentor: optionalId,
-  phone: z.preprocess(v => typeof v === "string" && v.trim() === "" ? undefined : v, z.string().trim().regex(/^\+?[0-9 ]{7,16}$/).optional()),
+  phone: optionalPhone,
 });
 
 export type StaffRequest = { id: string; role: StaffJoinRole; state: string; reason: string | null; created_at: Date };

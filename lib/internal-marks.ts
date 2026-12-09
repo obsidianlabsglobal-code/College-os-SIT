@@ -23,7 +23,7 @@ export function parseCell(raw: string, max: number): Entry | null | "invalid" {
   const text = raw.trim();
   if (!text) return null;
   if (/^(ab|absent)$/i.test(text)) return { marks: null, absent: true };
-  if (!/^\d{1,3}(\.\d)?$/.test(text)) return "invalid";
+  if (!/^\d{1,3}(\.\d{1,2})?$/.test(text)) return "invalid";
   const marks = Number(text);
   return marks <= max && Number.isInteger(marks * 2) ? { marks, absent: false } : "invalid";
 }

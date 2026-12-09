@@ -51,7 +51,7 @@ export async function StaffJoin({ role, institution: asked }: { role: StaffJoinR
             <label>Class you mentor (optional)<select name="mentor" defaultValue=""><option value="">None</option>
               {classes.map(c => <option key={c.section_id} value={c.section_id}>{c.label}</option>)}</select></label>
           </> : <p className="meta">No classes are open yet. The office can add your classes after approving you.</p>)}
-          <label>Phone (optional)<input type="tel" name="phone" pattern="\+?[0-9 ]{7,16}" maxLength={16} autoComplete="tel" /></label>
+          <label>Phone (optional)<input type="tel" name="phone" inputMode="tel" maxLength={24} autoComplete="tel" /></label>
         </ActionForm>
       </section>}
       <p className="meta">Wrong role? <Link href="/join/student">Students</Link> · <Link href="/join/faculty">Faculty</Link> · <Link href="/join/hod">HOD</Link> · <Link href="/join/principal">Principal</Link> · <Link href="/join/admin">Administration</Link></p>

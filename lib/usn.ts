@@ -3,7 +3,7 @@
 // uppercase, and never change a letter or digit.
 import { z } from "zod";
 
-export const normalizeUsn = (raw: string) => raw.replace(/[\s​-‍⁠﻿]+/g, "").toUpperCase();
+export const normalizeUsn = (raw: string) => raw.replace(/[\s\u200B-\u200D\u2060\uFEFF]+/g, "").toUpperCase();
 export const usnShape = /^[A-Z0-9]{6,16}$/;
 export const usnMessage = "Enter your USN as it is on your college ID card, letters and numbers only (like 4PQ24EE003).";
 export const usnField = z.string().transform(normalizeUsn).pipe(z.string().regex(usnShape, usnMessage));

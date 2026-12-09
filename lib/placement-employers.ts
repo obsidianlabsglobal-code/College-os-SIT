@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { phoneField } from "./phone";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
@@ -57,7 +58,7 @@ export async function linkableDrives(scope: Scope) {
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 const phone = z.preprocess(value => typeof value === "string" && value.trim() === "" ? null : value ?? null,
-  z.string().trim().regex(/^\+?[0-9 ]{7,16}$/, "Enter a phone number of 7 to 16 digits.").nullable());
+  phoneField.nullable());
 const email = z.string().trim().max(200).pipe(z.email("Enter a valid email address."));
 const input = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("create"), name: text(140), sector: text(80), contactName: text(120), contactEmail: email, contactPhone: phone }),

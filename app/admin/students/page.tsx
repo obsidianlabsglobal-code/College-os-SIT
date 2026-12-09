@@ -63,7 +63,7 @@ export default async function StudentRecords({ searchParams }: { searchParams: P
         <ActionForm action={correctRecordAction} context={current} label="Save correction">
           <input type="hidden" name="account" value={chosen.account_id} />
           <label>Detail<select name="field" defaultValue="usn">{Object.entries(fieldLabel).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
-          <label>Correct value<input name="value" required maxLength={20} /></label>
+          <label>Correct value<input name="value" required maxLength={30} /></label>
           <label>Reason<input name="reason" required maxLength={300} placeholder="e.g. USN typed wrongly at sign-up" /></label>
         </ActionForm></details>
       <details><summary>Correct the name on college records</summary>

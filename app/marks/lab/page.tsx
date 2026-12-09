@@ -83,7 +83,7 @@ async function TeacherLab({ current, query, offering, experiment, batch }: { cur
               {([["c", "conduct", "Conduct", lab.scheme.conduct_max], ["r", "record", "Record", lab.scheme.record_max], ["v", "viva", "Viva", lab.scheme.viva_max]] as const).map(([key, part, name, max]) =>
                 <td key={key} className={styles.entry}><label><span className={styles.cellLabel}>{name} out of {max}</span>
                   <input className={styles.cell} name={`${key}:${s.id}`} data-cell defaultValue={m ? m.absent ? "AB" : cellText({ marks: m[part], absent: false }) : ""}
-                    inputMode="decimal" autoComplete="off" maxLength={6} pattern="\s*(\d{1,3}(\.\d)?|[Aa][Bb])?\s*" aria-label={`${name} for ${s.name}, out of ${max}`} aria-describedby="lab-hint" /></label></td>)}
+                    inputMode="decimal" autoComplete="off" maxLength={6} pattern="\s*(\d{1,3}(\.\d{1,2})?|[Aa][Bb]|[Aa][Bb][Ss][Ee][Nn][Tt])?\s*" aria-label={`${name} for ${s.name}, out of ${max}`} aria-describedby="lab-hint" /></label></td>)}
             </tr>; })}</tbody>
           </table>
         </GridKeys>

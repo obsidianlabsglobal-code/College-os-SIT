@@ -45,8 +45,10 @@ async function ended<T>(alias: string, run: () => Promise<T>) {
 test("grid cells and the derived internal score", () => {
   assert.deepEqual(parseCell(" 12.5 ", 30), { marks: 12.5, absent: false });
   assert.deepEqual(parseCell("ab", 30), { marks: null, absent: true });
+  assert.deepEqual(parseCell("12.50", 30), { marks: 12.5, absent: false }, "a trailing zero is the same mark");
+  assert.deepEqual(parseCell("Absent", 30), { marks: null, absent: true });
   assert.equal(parseCell("", 30), null);
-  for (const bad of ["31", "-1", "12.3", "x", "1e1"]) assert.equal(parseCell(bad, 30), "invalid", bad);
+  for (const bad of ["31", "-1", "12.3", "12.25", "x", "1e1"]) assert.equal(parseCell(bad, 30), "invalid", bad);
   assert.deepEqual(internalScore([{ max_marks: 30, weight: 50, marks: 15, absent: false }, { max_marks: 20, weight: 50, marks: null, absent: true },
     { max_marks: 10, weight: null, marks: null, absent: false }]), { counted: 2, scored: 15, max: 50, percent: 30, weighted: 25 });
   assert.equal(internalScore([{ max_marks: 30, weight: null, marks: 30, absent: false }]).weighted, null);

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { optionalPhone } from "../../lib/phone";
 import { z } from "zod";
 import { scope } from "../../lib/scope";
 import { changeInstitution, delegatedRoles, transportStaffRoles } from "../../lib/institution";
@@ -14,7 +15,7 @@ const change = z.discriminatedUnion("operation",[
   z.object({ operation: z.literal("grant"), account: z.string().min(1).max(128), role: z.enum(delegatedRoles), department: z.uuid().optional() }),
   z.object({ operation: z.literal("end"), membership: z.uuid() }),
   z.object({ operation: z.literal("add-staff"), name: z.string().trim().min(2).max(120), email: z.email().max(254).optional(),
-    phone: z.string().trim().regex(/^\+?[0-9 ]{7,16}$/).optional(), role: z.enum(transportStaffRoles) }),
+    phone: optionalPhone, role: z.enum(transportStaffRoles) }),
 ]);
 
 export async function institution(_state: ActionState, form: FormData): Promise<ActionState> {

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { normalizePhone, phoneShape } from "./phone";
 import { normalizeUsn } from "./usn";
 import type { PoolClient } from "pg";
 import { z } from "zod";
@@ -71,7 +72,7 @@ async function check(client: PoolClient | typeof db, scope: Scope, rows: Teacher
     if (!emailSchema.safeParse(row.email).success) row.errors.push("Email is not valid.");
     else if (seen.has(row.email)) row.errors.push(`Same email as line ${seen.get(row.email)}.`);
     else seen.set(row.email, row.line);
-    if (row.phone && !/^\+?[0-9 ]{7,16}$/.test(row.phone)) row.errors.push("Phone must be 7–16 digits, optionally starting with +.");
+    if (row.phone && !phoneShape.test(row.phone)) row.errors.push("Phone must be 7–15 digits, optionally starting with +.");
     const { rows: [dept] } = await client.query<{ id: string; active: boolean }>("SELECT id,active FROM department WHERE institution_id=$1 AND lower(name)=lower($2)",
       [scope.institution, row.department]);
     if (!dept) { row.errors.push(`Department "${row.department}" does not exist.`); continue; }
@@ -112,7 +113,7 @@ export async function previewTeacherImport(scope: Scope, csv: unknown, source: u
   const rows: TeacherRow[] = table.map((cells, index) => {
     const [name = "", email = "", phone = "", department = "", teaches = "", mentor = ""] = cells.map(c => c.trim());
     const pairs = split(teaches, ";").map(p => { const [course = "", section = ""] = p.split("/").map(s => s.trim()); return { course, section }; });
-    const row: TeacherRow = { line: index + 2, name, email: email.toLowerCase(), phone: phone || null, department, teaches: pairs, mentor_of: split(mentor, ";"), errors: [] };
+    const row: TeacherRow = { line: index + 2, name, email: email.toLowerCase(), phone: normalizePhone(phone) || null, department, teaches: pairs, mentor_of: split(mentor, ";"), errors: [] };
     if (pairs.some(p => !p.course || !p.section)) row.errors.push('Write each class as "Course / Section", separated by ";".');
     return row;
   });
@@ -186,7 +187,7 @@ async function checkStudents(client: PoolClient | typeof db, scope: Scope, rows:
     else if (usns.has(row.usn)) row.errors.push(`Same USN as line ${usns.get(row.usn)}.`);
     else usns.set(row.usn, row.line);
     if (!Number.isInteger(row.semester) || row.semester < 1 || row.semester > 10) row.errors.push("Semester must be 1–10.");
-    if (row.phone && !/^\+?[0-9 ]{7,16}$/.test(row.phone)) row.errors.push("Phone must be 7–16 digits, optionally starting with +.");
+    if (row.phone && !phoneShape.test(row.phone)) row.errors.push("Phone must be 7–15 digits, optionally starting with +.");
     const open = options.filter(o => o.label.toLowerCase().startsWith(`${row.section.toLowerCase()} · `));
     if (!open.length) row.errors.push(`Section "${row.section}" has no switched-on department.`);
     else { row.section_id = open[0].section_id; row.term_id = open[0].term_id; }
@@ -215,7 +216,7 @@ export async function previewStudentImport(scope: Scope, csv: unknown, mode: unk
   if (table.length > MAX_ROWS) throw new WorkflowError(`Import at most ${MAX_ROWS} students at a time.`);
   const rows: StudentRow[] = table.map((cells, index) => {
     const [name = "", email = "", usn = "", semester = "", section = "", phone = ""] = cells.map(c => c.trim());
-    return { line: index + 2, name, email: email.toLowerCase(), usn: normalizeUsn(usn), semester: Number(semester), section, phone: phone || null, errors: [] };
+    return { line: index + 2, name, email: email.toLowerCase(), usn: normalizeUsn(usn), semester: Number(semester), section, phone: normalizePhone(phone) || null, errors: [] };
   });
   await checkStudents(db, scope, rows);
   const { rows: [saved] } = await db.query<{ id: string }>(`INSERT INTO roster_import (institution_id,kind,mode,rows,created_by,source_system,authorized_by)
