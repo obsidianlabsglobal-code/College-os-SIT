@@ -35,7 +35,7 @@ export const notReplaced = (s:string) => `NOT (${s}.state='cancelled' AND ${s}.c
 const readable = `${membership("s")} AND ${notReplaced("s")} AND ($3='admin' OR (s.state<>'draft' AND (
   ($3='hod' AND EXISTS (SELECT 1 FROM membership h WHERE h.institution_id=s.institution_id
     AND h.account_id=$2 AND h.role='hod' AND h.ended_at IS NULL AND h.department_id=c.department_id))
-  OR (${roster} AND (($3='student' AND ${batchVisible("s","$2")}) OR ($3='faculty' AND s.faculty_id=$2 AND s.teacher_pending IS NULL)))
+  OR (${roster} AND (($3='student' AND ${batchVisible("s","$2")}) OR ($3='faculty' AND s.faculty_id=$2)))
   OR ($3='faculty' AND ${activeCover("s.institution_id","s.id","$2")}))))`;
 
 type Session = {
@@ -78,13 +78,13 @@ export async function nextClass(scope:Scope) {
     ORDER BY lower(s.slot),s.id LIMIT 1`,[scope.institution,scope.account,scope.role])).rows[0];
 }
 
-// Only ended sessions for the caller’s still-authorized teaching assignment. The window
+// Sessions that have started (attendance opens at the start of class) for the caller’s still-authorized teaching assignment. The window
 // starts at local midnight six dates ago; cancelled and empty unpublished rosters are not tasks.
 export async function facultyAttendanceWork(scope:Scope, today:string) {
   if (scope.role!=="faculty") return [];
   const {rows} = await db.query<Session>(`${sessionSelect}
     JOIN institution i ON i.id=s.institution_id
-    WHERE s.institution_id=$1 AND ${readable} AND upper(s.slot)<=now()
+    WHERE s.institution_id=$1 AND ${readable} AND lower(s.slot)<=now()
       AND upper(s.slot)>=(($4::date-6)::timestamp AT TIME ZONE i.timezone)
       AND (s.state='conducted' OR (s.state='published' AND EXISTS (
         SELECT 1 FROM roster r JOIN membership m USING (institution_id,account_id,role)
@@ -350,7 +350,8 @@ export async function changeClass(scope:Scope,raw:unknown) {
       if (session.revision!==input.revision) throw new WorkflowError("This class changed. Refresh before saving.");
 
       if (input.operation==="attendance") {
-        if (!session.ended || (session.state!=="published" && session.state!=="conducted")) throw unavailable();
+        // Teachers mark attendance from the moment the class starts (9 Dec: most take the roll at the start of class).
+        if (session.future || (session.state!=="published" && session.state!=="conducted")) throw unavailable();
         if (!covering) await lockFaculty(client,institution,session.offering_id,scope.account);
         // While a cover stands, the substitute records this class, not the absent teacher.
         if (!covering && (await client.query(`SELECT 1 FROM class_substitution cs JOIN staff_leave cl ON (cl.institution_id,cl.id)=(cs.institution_id,cs.leave_id)

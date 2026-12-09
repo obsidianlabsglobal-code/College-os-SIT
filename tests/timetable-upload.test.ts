@@ -224,11 +224,10 @@ test("a teacher who hasn't joined yet: the class shows their name in every class
   await assert.rejects(saveUpload(admin, { section: C.section, draft: draft([{ day: 4, slot: 0, span: 1, entries: [entry(C.offering, "pending:")] }]) }), /Pick the teacher/);
   const grid = (await sectionGrid(admin, C.section))!;
   assert.deepEqual(grid.slots.map(s => [s.weekday, s.teacher, s.pending]).sort(), [[3, "Dr. Lokesh M (not joined yet)", "Dr. Lokesh M"], [3, "Prof. Ambika N R (not joined yet)", "Prof. Ambika N R"]].sort());
-  // Students see the sheet's teacher; the person who saved it doesn't get these classes on their own timetable.
+  // Students see the sheet's teacher.
   const wednesday = grid.slots[0].from;
   const seen = await timetable(as("student", "student"), wednesday, 7);
   assert.ok(seen.some(s => s.teacher === "Dr. Lokesh M"));
-  assert.equal((await timetable(as("admin", "faculty"), wednesday, 7)).some(s => s.teacher === "Dr. Lokesh M"), false);
 
   const list = await pendingTeachers(admin);
   const row = list.list.find(t => t.name === "Dr. Lokesh M")!;

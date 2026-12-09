@@ -300,7 +300,7 @@ export async function saveUpload(scope: Scope, raw: unknown) {
 }
 
 /** A weekly series for a teacher who hasn't joined yet, published at once. The person saving stands in as faculty_id (the
- * column can't be empty); the class shows the teacher's name and is nobody's own class until it is handed over. */
+ * column can't be empty) and can take its attendance; the class shows the teacher's name until it is handed over. */
 async function insertPendingSeries(client: PoolClient, scope: Scope, input: { offering: string; section: string; room: string; slots: string[];
   batch: { id: string; number: number } | null; teacher: string }) {
   const { rows } = await client.query<{ id: string; series_id: string }>(`WITH series AS (SELECT gen_random_uuid() AS id)
@@ -309,6 +309,10 @@ async function insertPendingSeries(client: PoolClient, scope: Scope, input: { of
     RETURNING id,series_id`, [scope.institution, input.offering, input.section, scope.account, input.room, input.batch?.id ?? null, input.batch?.number ?? null,
     input.slots, input.teacher]);
   for (const row of rows) await audit(client, scope, row.id, "class.published", 1);
+  // The person saving stands in for the teacher, so they can take the class's attendance until it is handed over.
+  await client.query(`INSERT INTO roster (institution_id,offering_id,account_id,role)
+    SELECT $1,$2,$3,'faculty' FROM membership WHERE institution_id=$1 AND account_id=$3 AND role='faculty' AND ended_at IS NULL
+    ON CONFLICT (institution_id,offering_id,account_id,role) DO UPDATE SET ended_at=NULL WHERE roster.ended_at IS NOT NULL`, [scope.institution, input.offering, scope.account]);
   return rows[0].series_id;
 }
 

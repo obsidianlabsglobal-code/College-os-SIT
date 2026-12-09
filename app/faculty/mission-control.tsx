@@ -79,7 +79,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
     </nav>
     <section className={`panel ${styles.attendanceWork}`} id="attendance-workbench" tabIndex={-1} aria-labelledby="attendance-work-title">
       <div><p className="app-kicker">Attendance</p><h2 id="attendance-work-title">Take attendance</h2>
-        <p className="meta">Classes you taught in the last 7 days that still need attendance. Tap Open roll sheet, mark each student present or absent, then save.</p></div>
+        <p className="meta">Classes that have started, today or in the last 7 days, that still need attendance. Tap Open roll sheet, mark each student present or absent, then save.</p></div>
       <StatusBreakdown label="Class attendance records" segments={[
         {label:"To record",count:waiting.length,tone:"attention"},
         {label:"Recorded",count:attendanceWork.length-waiting.length,tone:"primary"},

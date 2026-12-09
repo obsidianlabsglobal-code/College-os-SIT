@@ -26,7 +26,7 @@ export async function classRoster(scope: Scope, offering: string): Promise<{ mem
       GROUP BY u.id,u.name,p.usn ORDER BY name`, args),
     db.query<ClassActivity>(`SELECT count(*) FILTER (WHERE s.state='conducted')::int AS conducted,
         count(*) FILTER (WHERE s.state='published' AND lower(s.slot) > now())::int AS upcoming,
-        count(*) FILTER (WHERE s.state='published' AND upper(s.slot) <= now())::int AS unrecorded,
+        count(*) FILTER (WHERE s.state='published' AND lower(s.slot) <= now())::int AS unrecorded,
         count(*) FILTER (WHERE s.state='cancelled')::int AS cancelled
       FROM class_session s WHERE s.institution_id=$1 AND s.offering_id=$3 AND ${teaches}`, args),
     db.query<{ percent: number }>(`SELECT percent FROM attendance_planning_target WHERE institution_id=$1 AND offering_id=$3 AND ${teaches}
