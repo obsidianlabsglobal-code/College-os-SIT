@@ -54,7 +54,8 @@ function RuleNote({ rule }: { rule: Rule | null }) {
   if (!rule) return <p className="meta">The college has not set the eligibility values for this course&rsquo;s scheme yet.</p>;
   return <p className="meta">Needs internal marks of at least {rule.cie_min_percent}% (out of {rule.cie_max_marks}) and attendance of at least {rule.attendance_min_percent}%
     {rule.condonation_floor_percent < rule.attendance_min_percent ? `; ${rule.condonation_floor_percent}–${rule.attendance_min_percent}% can be condoned` : ""}.
-    {rule.confirmed ? ` Source: ${rule.source}.` : " These values are not yet confirmed by the college."}</p>;
+    {rule.confirmed ? ` Source: ${rule.source}.` : rule.revision === 0 ? " These are the VTU 2022 regulation values (clauses 3.7 and 4.2), not yet confirmed by the college."
+      : " These values are not yet confirmed by the college."}</p>;
 }
 
 const attendanceText = (r: EligibilityRow) => r.attendance_percent === null ? "None recorded"
@@ -173,7 +174,7 @@ async function Rules({ current }: { current: Scope }) {
     <h2 id="rules-title">Eligibility values by scheme</h2>
     <p className="meta">These values are the college&rsquo;s decision. Until someone records the source (for example the university circular), they are shown as not confirmed.</p>
     {data.schemes.length ? <div className={styles.rules}>{data.schemes.map(s => <article key={s.id} className={styles.course} aria-label={s.name}>
-      <div className="row spread"><h3>{s.name}</h3><span className={s.rule?.confirmed ? "tag" : "tag tag-attention"}>{!s.rule ? "Not set" : s.rule.confirmed ? "Confirmed" : "Not confirmed"}</span></div>
+      <div className="row spread"><h3>{s.name}</h3><span className={s.rule?.confirmed ? "tag" : "tag tag-attention"}>{!s.rule ? "Not set" : s.rule.confirmed ? "Confirmed" : s.rule.revision === 0 ? "VTU 2022 values, not confirmed" : "Not confirmed"}</span></div>
       {s.rule && <RuleNote rule={s.rule} />}
       {data.editable && <ActionForm action={eligibilityAction} context={current} operation="rule-save" label="Save values">
         <input type="hidden" name="scheme" value={s.id} /><input type="hidden" name="revision" value={s.rule?.revision ?? 0} />
@@ -181,7 +182,7 @@ async function Rules({ current }: { current: Scope }) {
         <label>Minimum internal marks, %<input name="cie_min_percent" type="number" inputMode="numeric" min={0} max={100} required defaultValue={s.rule?.cie_min_percent ?? 40} /></label>
         <label>Minimum attendance, %<input name="attendance_min_percent" type="number" inputMode="numeric" min={1} max={100} required defaultValue={s.rule?.attendance_min_percent ?? 85} /></label>
         <label>Condonation possible from attendance, %<input name="condonation_floor_percent" type="number" inputMode="numeric" min={0} max={100} required defaultValue={s.rule?.condonation_floor_percent ?? 75} /></label>
-        <label>Source, if confirmed (for example the circular number)<input name="source" maxLength={300} defaultValue={s.rule?.source ?? ""} /></label>
+        <label>Source, if confirmed (for example the circular number)<input name="source" maxLength={300} defaultValue={s.rule && s.rule.revision > 0 ? s.rule.source ?? "" : ""} /></label>
         <label className="row"><input type="checkbox" name="confirmed" value="yes" defaultChecked={s.rule?.confirmed} /> These values are confirmed by the college</label>
       </ActionForm>}
     </article>)}</div> : <p className="empty-state">No academic scheme is set up yet.</p>}

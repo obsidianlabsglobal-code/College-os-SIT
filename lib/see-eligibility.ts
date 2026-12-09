@@ -64,11 +64,21 @@ export type EligibilityRow = { student_id: string; name: string; usn: string | n
 export type EligibilityCourse = { offering_id: string; course: string; section: string; term: string; department_id: string; rule: Rule | null;
   frozen: { at: Date; by: string } | null; rows: EligibilityRow[] };
 
+/** VTU B.E./B.Tech. 2022 regulations: CIE out of 50, at least 40% of it (4.2(5)), attendance 85% per course, condonable by up
+ * to 10 points (3.7(1)). Used for a scheme whose name says VTU 2022 until the college saves its own values; never "confirmed". */
+export const VTU_2022: RuleValues = { cie_max_marks: 50, cie_min_percent: 40, attendance_min_percent: 85, condonation_floor_percent: 75 };
+export const VTU_2022_SOURCE = "Built in: VTU B.E. regulations 2022, clauses 3.7 and 4.2. Not yet confirmed by the college.";
+export const isVtu2022 = (name: string) => /vtu/i.test(name) && /2022/.test(name);
+
 async function rules(q: Q, institution: string) {
-  return (await q.query<Rule>(`SELECT DISTINCT ON (r.scheme_id) r.scheme_id,sc.name AS scheme,r.revision,r.cie_max_marks,r.cie_min_percent,r.attendance_min_percent,
+  const [saved, schemes] = await Promise.all([q.query<Rule>(`SELECT DISTINCT ON (r.scheme_id) r.scheme_id,sc.name AS scheme,r.revision,r.cie_max_marks,r.cie_min_percent,r.attendance_min_percent,
       r.condonation_floor_percent,r.confirmed,r.source,r.set_at
     FROM see_eligibility_rule r JOIN academic_scheme sc ON (sc.institution_id,sc.id)=(r.institution_id,r.scheme_id)
-    WHERE r.institution_id=$1 ORDER BY r.scheme_id,r.revision DESC`, [institution])).rows;
+    WHERE r.institution_id=$1 ORDER BY r.scheme_id,r.revision DESC`, [institution]),
+  q.query<{ id: string; name: string; created_at: Date }>("SELECT id,name,now() AS created_at FROM academic_scheme WHERE institution_id=$1", [institution])]);
+  const builtIn = schemes.rows.filter(sc => isVtu2022(sc.name) && !saved.rows.some(r => r.scheme_id === sc.id))
+    .map((sc): Rule => ({ ...VTU_2022, scheme_id: sc.id, scheme: sc.name, revision: 0, confirmed: false, source: VTU_2022_SOURCE, set_at: sc.created_at }));
+  return [...saved.rows, ...builtIn];
 }
 
 /** The read model for these offerings, optionally only for some students. Frozen offerings show the frozen snapshot. */

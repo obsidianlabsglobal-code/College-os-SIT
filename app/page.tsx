@@ -104,7 +104,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
     {current?.role === "admin" && <AdminBoard current={current} timezone={workspace?.timezone ?? "Asia/Kolkata"}
       settings={<AttendanceMinimumForm current={current} />} />}
     {current?.role === "hod" && <HodBoard current={current}
-      attendance={<HodAttendance current={current} timezone={workspace?.timezone ?? "Asia/Kolkata"} />} />}
+      attendance={<><HodAttendance current={current} timezone={workspace?.timezone ?? "Asia/Kolkata"} /><AttendanceMinimumForm current={current} /></>} />}
     {current?.role === "hod" && <nav className="panel row" aria-label="Student care">
       <Link className="button secondary" href={`/mentoring/diary?${workspaceQuery(current)}`}>Proctor records</Link>
       <Link className="button secondary" href={`/mentoring/ptm?${workspaceQuery(current)}`}>Parent–teacher meetings</Link>

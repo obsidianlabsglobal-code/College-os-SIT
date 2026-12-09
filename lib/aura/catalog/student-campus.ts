@@ -204,7 +204,7 @@ export function scholarshipChecks(text: string, facts: OwnFacts, timezone: strin
   const minimum = scheme?.min_marks_percent ?? marksMinimum(text);
   if (minimum) checks.push(marksCheck(minimum, facts.marks, Boolean(scheme?.min_marks_percent)));
   if (/cgpa|sgpa|\bgpa\b/i.test(text))
-    checks.push(cannot("Grade point average", "NEXUS does not calculate CGPA or SGPA. The sponsor checks them from your university results.", "Requirement wording", "/exams"));
+    checks.push(cannot("Grade point average", "NEXUS does not hold your official CGPA. Work it out from your VTU results on Results and SGPA; the sponsor checks your grade card.", "Requirement wording", "/results"));
   else if (!minimum && /marks|grade|merit|percentage of|aggregate/i.test(text))
     checks.push(cannot("Marks or grade criteria", "The wording names no marks percentage to compare with your published marks. The sponsor judges this.", "Requirement wording", "/exams"));
   if (/income|family|category|community|minority|domicile|resident|disab|gender|women|girls?\b|nationality|citizen/i.test(text))

@@ -1,0 +1,117 @@
+import Link from "next/link";
+import { Chrome } from "../chrome";
+import { PageHeader } from "../page-header";
+import { ActionForm } from "../forms";
+import { DoneNotice } from "../done-notice";
+import { resultsAction } from "../actions/vtu-results";
+import { account, scope, workspaceQuery } from "../../lib/scope";
+import { examTargets, myResults } from "../../lib/vtu-results";
+import { CIE_MIN, GRADE_BANDS, SEE_MIN, TOTAL_MIN } from "../../lib/vtu-grades";
+import marks from "../marks/marks.module.css";
+import styles from "./results.module.css";
+
+// VTU 2022 results: a student's own marks from the VTU results page, graded here, with SGPA, CGPA and the exam marks needed
+// this term. Other roles see what the page is for.
+export default async function Results({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const [params, user] = await Promise.all([searchParams, account()]);
+  const current = await scope(params.institution, params.role);
+  const query = workspaceQuery(current);
+  const [data, targets] = await Promise.all([myResults(current), examTargets(current)]);
+  return <Chrome user={user} current={current} section="/results">
+    <PageHeader title="Results and SGPA" parent={{ href: `/marks?${query}`, label: "Internal marks" }}
+      context={data ? "Copy your marks from the VTU results page. NEXUS works out each grade, your SGPA and your CGPA by the VTU 2022 rules. Only you can see what you type here."
+        : "Students keep their VTU results here and see their SGPA and CGPA. Only the student can see their own entries."} />
+    <DoneNotice done={params.done} messages={{ saved: "Saved. Your grades and SGPA are updated.", removed: "Removed." }} />
+    {data && <>
+      <Summary data={data} />
+      <ExamTargets targets={targets} query={query} />
+      {data.semesters.map(s => <section key={s.semester} className="panel stack" aria-labelledby={`sem-${s.semester}`}>
+        <div className="row spread"><h2 id={`sem-${s.semester}`}>Semester {s.semester}</h2>
+          <span className="tag">{s.sgpa !== null ? `SGPA ${s.sgpa.toFixed(2)} · ${s.credits} credits` : "No credits entered"}</span></div>
+        <table className={marks.sheet} aria-label={`Semester ${s.semester} results`}>
+          <thead><tr><th scope="col">Subject</th><th scope="col">Credits</th><th scope="col">Internal</th><th scope="col">Exam</th><th scope="col">Total</th><th scope="col">Grade</th><th scope="col"><span className="sr-only">Remove</span></th></tr></thead>
+          <tbody>{s.courses.map(c => <tr key={c.id}>
+            <th scope="row">{c.course_code}{c.course_name ? <span className="meta"> · {c.course_name}</span> : null}</th>
+            <td data-label="Credits" className={marks.num}>{c.credits}</td>
+            <td data-label="Internal" className={marks.num}>{c.internal_marks} / 50</td>
+            <td data-label="Exam" className={marks.num}>{c.external_marks === null ? "Absent" : `${c.external_marks} / 50`}</td>
+            <td data-label="Total" className={marks.num}>{c.total === null ? "—" : `${c.total} / 100`}</td>
+            <td data-label="Grade" className={c.passed ? marks.num : `${marks.num} ${styles.fail}`}>{c.letter} ({c.points}){c.passed ? null : <span className="meta"> · {c.reason}</span>}</td>
+            <td className="entry"><ActionForm action={resultsAction} context={current} operation="remove" label="Remove" secondary>
+              <input type="hidden" name="entry" value={c.id} /></ActionForm></td>
+          </tr>)}</tbody>
+        </table>
+        {s.failed > 0 && <p className="meta">{s.failed} subject{s.failed === 1 ? "" : "s"} to clear. A failed subject counts as grade point 0 in this SGPA until you pass it.</p>}
+      </section>)}
+      <AddForm current={current} />
+      <Rules />
+    </>}
+    {!data && <section className="panel"><p className="empty-state">Only students keep results here. Each student sees only their own.</p></section>}
+  </Chrome>;
+}
+
+function Summary({ data }: { data: NonNullable<Awaited<ReturnType<typeof myResults>>> }) {
+  if (!data.semesters.length) return <section className="panel stack"><h2>Your CGPA</h2>
+    <p className="empty-state">Add your first subject below. Your SGPA and CGPA appear as soon as you do.</p></section>;
+  const o = data.overall;
+  return <section className="panel stack" aria-labelledby="summary-title">
+    <h2 id="summary-title">Your CGPA</h2>
+    <dl className={styles.figures}>
+      <div><dt>CGPA</dt><dd>{o ? o.cgpa.toFixed(2) : "—"}</dd></div>
+      <div><dt>Percentage (CGPA × 10)</dt><dd>{o ? `${o.percent.toFixed(2)}%` : "—"}</dd></div>
+      <div><dt>Credits counted</dt><dd>{o?.credits ?? 0}</dd></div>
+      <div><dt>Subjects to clear</dt><dd>{data.backlogs.length}</dd></div>
+    </dl>
+    {o && <p className="meta">At this CGPA the class would be: <strong>{o.standing}</strong>. VTU needs a CGPA of at least 5.0 for the degree.</p>}
+    {data.backlogs.length > 0 && <p className="meta">To clear: {data.backlogs.map(b => `${b.course_code} (semester ${b.semester})`).join(", ")}.</p>}
+  </section>;
+}
+
+function ExamTargets({ targets, query }: { targets: Awaited<ReturnType<typeof examTargets>>; query: string }) {
+  if (!targets.length) return null;
+  return <section className="panel stack" aria-labelledby="targets-title">
+    <h2 id="targets-title">Marks you need in this term&rsquo;s exam</h2>
+    <p className="meta">From the internal marks your teachers have published so far, as a share of 50. Exam marks are out of 50 (the 100-mark paper halved).</p>
+    <ul className="items">{targets.map(t => <li key={t.offering_id} className="stack">
+      <strong>{t.course}</strong>
+      {t.internal === null ? <span className="meta">No internal marks published yet.</span>
+        : !t.eligible ? <span className={styles.fail}>Internal {t.internal} of 50 is below the {CIE_MIN} needed to sit the exam. <Link href={`/eligibility?${query}`}>Check eligibility</Link></span>
+        : <><span>Internal {t.internal} of 50 · to pass you need <strong>{t.pass} of 50</strong> in the exam</span>
+          <ul className={styles.targets} aria-label={`Exam marks needed for each grade in ${t.course}`}>{t.targets.map(g =>
+            <li key={g.letter}>{g.letter}: {g.needed === null ? "out of reach" : g.needed}</li>)}</ul></>}
+    </li>)}</ul>
+  </section>;
+}
+
+function AddForm({ current }: { current: Parameters<typeof ActionForm>[0]["context"] }) {
+  return <section className="panel stack" aria-labelledby="add-title">
+    <h2 id="add-title">Add or change a subject</h2>
+    <p className="meta">Type the marks as shown on results.vtu.ac.in. Saving the same subject code in the same semester again replaces it.</p>
+    <ActionForm action={resultsAction} context={current} operation="save" label="Save subject">
+      <div className={styles.fields}>
+        <label>Semester<select name="semester" required defaultValue="">
+          <option value="" disabled>Choose</option>{[1, 2, 3, 4, 5, 6, 7, 8].map(n => <option key={n} value={n}>{n}</option>)}</select></label>
+        <label>Subject code<input name="course_code" required maxLength={15} placeholder="BEE501" autoCapitalize="characters" /></label>
+        <label>Subject name (optional)<input name="course_name" maxLength={140} /></label>
+        <label>Credits<input name="credits" type="number" inputMode="decimal" min={0} max={20} step={0.5} required /></label>
+        <label>Internal marks (of 50)<input name="internal_marks" type="number" inputMode="numeric" min={0} max={50} step={1} required /></label>
+        <label>Exam marks (of 50)<input name="external_marks" type="number" inputMode="numeric" min={0} max={50} step={1} /></label>
+      </div>
+      <label className="row"><input type="checkbox" name="absent" value="yes" /> I was absent for this exam</label>
+    </ActionForm>
+  </section>;
+}
+
+function Rules() {
+  return <details className="panel">
+    <summary>How the grade is worked out (VTU 2022 rules)</summary>
+    <ul>
+      <li>To sit the exam: internal marks of at least {CIE_MIN} of 50 (regulation 4.2) and attendance of at least 85% in the subject (regulation 3.7).</li>
+      <li>To pass: at least {SEE_MIN} of 50 in the exam (35%) and at least {TOTAL_MIN} of 100 in total (regulation 6.3).</li>
+      <li>Grades by total: {GRADE_BANDS.map(b => `${b.letter} ${b.from}+ = ${b.points} points`).join(", ")}; below 40 is F = 0 points (regulation 6.2).</li>
+      <li>SGPA = sum of (credits × grade points) ÷ total credits. CGPA weighs each semester&rsquo;s SGPA by its credits. Percentage = CGPA × 10 (regulations 6.6 and 6.7).</li>
+      <li>Class: 70% and above first class with distinction, 60% first class, 50% second class, 40% pass class (regulation 6.8).</li>
+      <li>Subjects with 0 credits are graded but left out of SGPA and CGPA. Your official grade card from VTU always decides.</li>
+    </ul>
+  </details>;
+}

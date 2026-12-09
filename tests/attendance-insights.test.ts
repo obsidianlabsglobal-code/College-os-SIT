@@ -85,15 +85,15 @@ test("the maths: below, advice in plain words and weekly series", () => {
   assert.deepEqual(series(weeks, { student: "a", offering: "x" }), [{ week: "2026-11-30", present: 1, recorded: 2 }]);
 });
 
-test("the built-in 75% applies until the office or principal sets a minimum; a planning target overrides it", async () => {
+test("the built-in 85% (VTU 2022) applies until the office, HOD or principal sets a minimum; a planning target overrides it", async () => {
   const student = as("student", "student");
-  if (minimumBefore === 0) assert.deepEqual(await attendanceMinimum(student), { percent: 75, revision: 0, builtIn: true });
+  if (minimumBefore === 0) assert.deepEqual(await attendanceMinimum(student), { percent: 85, revision: 0, builtIn: true });
   let mine = (await studentInsights(student))!.subjects.find(s => s.offering === offering)!;
   assert.deepEqual([mine.present, mine.recorded, mine.college_minimum], [2, 4, true]);
   const revision = (await attendanceMinimum(student)).revision;
-  for (const who of [as("faculty", "faculty"), as("student", "student"), as("hod", "hod")])
-    await assert.rejects(saveAttendanceMinimum(who, { percent: 60, revision }), /office or the principal/);
-  await assert.rejects(saveAttendanceMinimum(as("admin", "admin", f.otherInstitution), { percent: 60, revision: 0 }), /office or the principal/, "another college");
+  for (const who of [as("faculty", "faculty"), as("student", "student")])
+    await assert.rejects(saveAttendanceMinimum(who, { percent: 60, revision }), /department head or the principal/);
+  await assert.rejects(saveAttendanceMinimum(as("admin", "admin", f.otherInstitution), { percent: 60, revision: 0 }), /department head or the principal/, "another college");
   await assert.rejects(saveAttendanceMinimum(as("admin", "admin"), { percent: 0, revision }));
   await saveAttendanceMinimum(as("principal", "principal"), { percent: 80, revision });
   await assert.rejects(saveAttendanceMinimum(as("admin", "admin"), { percent: 70, revision }), /changed/, "a stale revision is refused");
@@ -112,16 +112,21 @@ test("the built-in 75% applies until the office or principal sets a minimum; a p
   // An ended principal can no longer change it.
   await owner.query("UPDATE membership SET ended_at=now() WHERE institution_id=$1 AND account_id=$2 AND role='principal'", [f.institution, id.get("principal")]);
   try {
-    await assert.rejects(saveAttendanceMinimum(as("principal", "principal"), { percent: 70, revision: revision + 1 }), /office or the principal/);
+    await assert.rejects(saveAttendanceMinimum(as("principal", "principal"), { percent: 70, revision: revision + 1 }), /department head or the principal/);
     assert.equal(await principalInsights(as("principal", "principal")).then(d => d?.college?.students ?? 0), 0);
   } finally {
     await owner.query("UPDATE membership SET ended_at=NULL WHERE institution_id=$1 AND account_id=$2 AND role='principal'", [f.institution, id.get("principal")]);
   }
+  // A department head may set it too (SIT has to confirm 85% or 75%).
+  await saveAttendanceMinimum(as("hod", "hod"), { percent: 85, revision: revision + 1 });
+  assert.deepEqual(await attendanceMinimum(student), { percent: 85, revision: revision + 2, builtIn: false });
   await owner.query("DELETE FROM attendance_planning_target WHERE institution_id=$1 AND offering_id=$2", [f.institution, offering]);
   await owner.query("DELETE FROM attendance_minimum WHERE institution_id=$1 AND revision>$2", [f.institution, minimumBefore]);
 });
 
 test("each role sees only what it is entitled to", async () => {
+  // The remaining tests were written against a 75% college minimum; set it explicitly now that the built-in value is 85%.
+  await owner.query("INSERT INTO attendance_minimum (institution_id,revision,percent,actor_id) VALUES ($1,$2,75,$3)", [f.institution, minimumBefore + 1, id.get("admin")]);
   const student = (await studentInsights(as("student", "student")))!;
   assert.ok(student.subjects.some(s => s.offering === offering));
   assert.ok(!student.subjects.some(s => s.offering === otherOffering));

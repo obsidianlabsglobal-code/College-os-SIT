@@ -6,10 +6,10 @@ import { studentName } from "./student-name";
 import { classesNeeded, classesSpare } from "./attendance-math";
 
 // Attendance insights for every role, from conducted classes' latest marks (db/930 views). Each subject is measured against its
-// planning target when the office set one, else the college minimum (built-in 75%). Present marks over recorded marks, as the
+// planning target when the office set one, else the college minimum (built-in 85%, VTU 2022 regulation 3.7). Present marks over recorded marks, as the
 // student's Today page has always counted; formal eligibility (exceptions, excused absences) stays in lib/policies.ts.
 
-export const BUILT_IN_MINIMUM = 75;
+export const BUILT_IN_MINIMUM = 85;
 export const isBelow = (present: number, recorded: number, target: number) => recorded > 0 && 100 * present < target * recorded;
 
 /** What to tell someone about one subject, in plain words. */
@@ -29,12 +29,12 @@ export async function attendanceMinimum(scope: Scope) {
 }
 
 const minimumInput = z.object({ percent: z.coerce.number().int().min(1).max(100), revision: z.coerce.number().int().min(0).max(2147483646) });
-const editors = ["admin", "principal"];
+const editors = ["admin", "hod", "principal"];
 
-/** The office or principal sets the college minimum. Audited (metadata only); a stale revision is refused. */
+/** The office, a department head or the principal sets the college minimum. Audited (metadata only); a stale revision is refused. */
 export async function saveAttendanceMinimum(scope: Scope, raw: unknown) {
   const input = minimumInput.parse(raw);
-  const denied = () => new WorkflowError("Only the office or the principal can change the attendance minimum.");
+  const denied = () => new WorkflowError("Only the office, a department head or the principal can change the attendance minimum.");
   if (!editors.includes(scope.role)) throw denied();
   await transaction(async client => {
     const member = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL FOR SHARE",
