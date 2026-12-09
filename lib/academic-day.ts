@@ -171,16 +171,17 @@ export async function campusChangeAlternatives(scope:Scope,session:string){
   return (await db.query<RoomAlternative>(roomAlternativesQuery,[scope.institution,scope.account,scope.role,session,null])).rows;
 }
 
-type Learner = {student:string;name:string;status:z.infer<typeof status>|null;bus_excused:boolean|null};
+type Learner = {student:string;name:string;usn:string|null;status:z.infer<typeof status>|null;bus_excused:boolean|null};
 async function roll(client:Pick<PoolClient,"query">,scope:Scope,session:string,offering:string,lock=false) {
   // Current grant must also hold when reading names after resolving the session.
   const faculty = `EXISTS (SELECT 1 FROM roster f JOIN membership fm USING (institution_id,account_id,role)
     WHERE f.institution_id=$1 AND f.offering_id=$4 AND f.account_id=$3 AND f.role='faculty'
       AND f.ended_at IS NULL AND fm.ended_at IS NULL) OR ${activeCover("$1","$2","$3")}`;
   const {rows} = await client.query<Learner>(`
-    SELECT u.id AS student,${studentName("$1","u.id")} AS name,mark.status,mark.bus_excused
+    SELECT u.id AS student,${studentName("$1","u.id")} AS name,pd.usn,mark.status,mark.bus_excused
     FROM roster r JOIN membership m USING (institution_id,account_id,role)
     JOIN "user" u ON u.id=r.account_id
+    LEFT JOIN person_detail pd ON pd.institution_id=r.institution_id AND pd.account_id=r.account_id
     LEFT JOIN LATERAL (SELECT CASE WHEN m.observed_late THEN CASE WHEN m.teacher_counts_late THEN 'late-manual' ELSE 'late' END ELSE m.status END AS status,
         m.observed_late AND NOT m.teacher_counts_late AND ${hasBusExcuse("m")} AS bus_excused
       FROM class_attendance_mark m WHERE m.institution_id=$1 AND m.session_id=$2 AND m.student_id=u.id ORDER BY m.revision DESC LIMIT 1) mark ON true

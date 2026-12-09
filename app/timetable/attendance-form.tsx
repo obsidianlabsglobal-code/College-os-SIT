@@ -9,7 +9,7 @@ import styles from "./attendance-form.module.css";
 
 const initials = (name:string) => name.trim().split(/\s+/).slice(0,2).map(part=>part[0]?.toUpperCase() ?? "").join("");
 type Mark = "present"|"absent"|"late"|"late-manual"|"";
-type Learner = {student:string;name:string;status:Exclude<Mark,"">|null;bus_excused:boolean|null};
+type Learner = {student:string;name:string;usn?:string|null;status:Exclude<Mark,"">|null;bus_excused:boolean|null};
 type Edit = {marks:Record<string,Mark>;beforeBulk:Record<string,Mark>|null};
 
 export function AttendanceForm({current,session,revision,learners,correction}:{
@@ -33,7 +33,7 @@ export function AttendanceForm({current,session,revision,learners,correction}:{
   const absent = learners.filter(learner=>marks[learner.student]==="absent").length;
   const unmarked = learners.length-present-absent;
   const visible = learners.filter(learner=>
-    learner.name.normalize("NFKC").toLocaleLowerCase().includes(search.normalize("NFKC").trim().toLocaleLowerCase()) &&
+    `${learner.name} ${learner.usn ?? ""}`.normalize("NFKC").toLocaleLowerCase().includes(search.normalize("NFKC").trim().toLocaleLowerCase()) &&
     (!onlyUnmarked || !marks[learner.student]));
   const setMark = (student:string,mark:Mark) => {
     if (onlyUnmarked) nextFocus.current = true;
@@ -65,7 +65,7 @@ export function AttendanceForm({current,session,revision,learners,correction}:{
       <input type="hidden" name="revision" value={revision} />
       {learners.map(learner=><input type="hidden" key={learner.student} name={`mark:${learner.student}`} value={marks[learner.student] ?? ""}/>)}
       <div className={styles.controls}>
-        <label>Find a student<input type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Search by name" /></label>
+        <label>Find a student<input type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Search by name or USN" /></label>
         <div className={`segmented ${styles.filter}`} role="group" aria-label="Show students">
           <button type="button" aria-pressed={!onlyUnmarked} onClick={()=>setOnlyUnmarked(false)}>All {learners.length}</button>
           <button type="button" ref={filter} aria-pressed={onlyUnmarked} onClick={()=>setOnlyUnmarked(true)}>Unmarked {unmarked}</button>
@@ -86,7 +86,8 @@ export function AttendanceForm({current,session,revision,learners,correction}:{
       <p className="meta">{visible.length} of {learners.length} students shown</p>
       {visible.length ? <ul ref={roll} className={styles.roll}>{visible.map(learner=><li key={learner.student}>
         <span className={styles.avatar} aria-hidden="true">{initials(learner.name)}</span>
-        <span className={styles.student}>{learner.name}
+        <span className={styles.student}>{learner.name || learner.usn || "Name not given"}
+          {learner.usn && learner.name && <small className="meta"> · {learner.usn}</small>}
           {learner.bus_excused && marks[learner.student]==="late" && <small className="meta"> · Bus delay excuse</small>}
         </span>
         <div className={styles.marks} role="group" aria-label={learner.name}>
