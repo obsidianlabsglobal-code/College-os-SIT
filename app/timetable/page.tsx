@@ -36,8 +36,10 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
   // The principal sets up weekly timetables (like the office) but takes no attendance, so their Timetable is the weekly grid.
   if (current.role==="principal") redirect(`/timetable/grid?${workspaceQuery(current)}`);
   if (!["student","faculty","admin","hod"].includes(current.role)) notFound();
-  const workspace = (await workspaces(user.id)).find(option=>option.id===current.institution && option.role===current.role);
+  const mine = await workspaces(user.id);
+  const workspace = mine.find(option=>option.id===current.institution && option.role===current.role);
   if (!workspace) notFound();
+  const editor = current.role==="faculty" ? ["admin","hod","principal"].map(role=>mine.find(o=>o.id===current.institution && o.role===role)).find(Boolean) : undefined;
   const timezone = workspace.timezone;
   const date = new Intl.DateTimeFormat("sv-SE",{timeZone:timezone,year:"numeric",month:"2-digit",day:"2-digit"});
   const time = new Intl.DateTimeFormat(viewerLocale(),{timeZone:timezone,hour:"numeric",minute:"2-digit"});
@@ -95,6 +97,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
       <div><p className={styles.eyebrow}>Campus and academics</p><h1>Timetable</h1><p className="meta">Classes and attendance</p></div>
       <Link className={styles.shortcut} href={`/timetable/grid?${query}`}>{current.role==="admin" || current.role==="hod" ? "Set up weekly timetables" : "My week"}</Link>
       {current.role==="student" && <a className={styles.shortcut} href="#attendance">My attendance</a>}
+      {editor && <Link className={styles.shortcut} href={`/timetable/grid?${new URLSearchParams({institution:current.institution,role:editor.role})}`}>Edit class timetables</Link>}
     </header>
     {upcoming && <section className={`panel nx-slab ${styles.next}`} aria-labelledby="next-class">
       <h2 id="next-class">{upcoming.start<=new Date() ? "Class in progress" : "Next class"}</h2>

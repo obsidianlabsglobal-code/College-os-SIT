@@ -17,8 +17,11 @@ export default async function TimetableGrid({ searchParams }: { searchParams: Pr
   const params = await searchParams;
   const [user, current] = await Promise.all([account(), scope(params.institution, params.role)]);
   if (!["student", "faculty", "admin", "hod", "principal"].includes(current.role)) notFound();
-  const workspace = (await workspaces(user.id)).find(option => option.id === current.institution && option.role === current.role);
+  const options = await workspaces(user.id);
+  const workspace = options.find(option => option.id === current.institution && option.role === current.role);
   if (!workspace) notFound();
+  // A teacher who is also office staff, HOD or principal here edits class timetables from that role: link straight to it.
+  const editor = ["admin", "hod", "principal"].map(role => options.find(o => o.id === current.institution && o.role === role)).find(Boolean);
   const query = workspaceQuery(current);
   const plan = await periodPlan(current);
   const planner = current.role === "admin" || current.role === "hod" || current.role === "principal";
@@ -30,7 +33,8 @@ export default async function TimetableGrid({ searchParams }: { searchParams: Pr
         : current.role === "faculty" ? "Your classes this week across every class you teach." : "Your classes this week."}
         {" "}{current.role !== "principal" && <Link href={`/timetable?${query}`}>Day and attendance view</Link>}</p>
       {current.role !== "student" && <p><Link className="button secondary" href={`/timetable/upload?${query}${params.section ? `&section=${encodeURIComponent(params.section)}` : ""}`}>
-        {planner ? "Upload a timetable file" : "Upload your class's timetable"}</Link></p>}
+        {planner ? "Upload a timetable file" : "Upload your class's timetable"}</Link>
+        {!planner && editor && <> <Link className="button" href={`/timetable/grid?${new URLSearchParams({ institution: current.institution, role: editor.role })}`}>Edit class timetables</Link></>}</p>}
     </header>
     {planner ? <Planner current={current} params={params} plan={plan} query={query} />
       : <MyWeek current={current} periods={plan.periods} timezone={workspace.timezone} query={query} />}
