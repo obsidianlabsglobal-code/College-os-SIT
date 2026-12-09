@@ -30,7 +30,9 @@ const roster = `EXISTS (SELECT 1 FROM roster r WHERE (r.institution_id,r.offerin
 export const activeCover = (institution:string,session:string,account:string) => `EXISTS (SELECT 1 FROM class_substitution cs
   JOIN staff_leave cl ON (cl.institution_id,cl.id)=(cs.institution_id,cs.leave_id) AND cl.state='approved'
   WHERE cs.institution_id=${institution} AND cs.session_id=${session} AND cs.ended_at IS NULL AND cs.substitute_id=${account})`;
-const readable = `${membership("s")} AND ($3='admin' OR (s.state<>'draft' AND (
+// A class replaced by an uploaded week (lib/timetable-upload.ts) was never cancelled for anyone: it is hidden, not shown as "Cancelled".
+export const notReplaced = (s:string) => `NOT (${s}.state='cancelled' AND ${s}.change_reason IN ('Replaced by an uploaded timetable','Timetable upload undone'))`;
+const readable = `${membership("s")} AND ${notReplaced("s")} AND ($3='admin' OR (s.state<>'draft' AND (
   ($3='hod' AND EXISTS (SELECT 1 FROM membership h WHERE h.institution_id=s.institution_id
     AND h.account_id=$2 AND h.role='hod' AND h.ended_at IS NULL AND h.department_id=c.department_id))
   OR (${roster} AND (($3='student' AND ${batchVisible("s","$2")}) OR ($3='faculty' AND s.faculty_id=$2)))

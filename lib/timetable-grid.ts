@@ -6,7 +6,7 @@ import type { Scope } from "./scope";
 import { defaultPeriods, placeSlot, weekdays, type Period } from "./timetable-periods";
 import { activeCover, insertDraftSeries, lockFaculty, lockSchedule, publishSeries, scheduleConflict, scheduleSlots, seriesWeeks, usableSlots } from "./academic-day";
 
-// Weekly timetable grid (Mon–Sat × the college's periods) per section, for the office and the HOD of the section's
+// Weekly timetable grid (Mon–Sat × the college's periods) per section, for the office, the principal and the HOD of the section's
 // department. Each filled cell is a weekly class_session series, drafted through the same slot, DST and roster checks as
 // the office's weekly drafts and published through the same series publication. A section's department is the
 // department that owns most of its subjects (ties: lowest department id).
@@ -34,10 +34,11 @@ const clearInput = z.object({ section: z.uuid(), series: z.uuid(), reason: z.str
 const sectionInput = z.object({ section: z.uuid() });
 
 const unavailable = () => new WorkflowError("This timetable action is unavailable.");
-const planner = (scope: Scope) => scope.role === "admin" || scope.role === "hod";
+export const planner = (scope: Scope) => scope.role === "admin" || scope.role === "hod" || scope.role === "principal";
 
 // $1 institution, $2 account, $3 role; `sec` is the section row.
-const manages = `(($3='admin' AND EXISTS (SELECT 1 FROM membership a WHERE a.institution_id=$1 AND a.account_id=$2 AND a.role='admin' AND a.ended_at IS NULL))
+// The principal sets up any class's week, like the office.
+export const manages = `(($3 IN ('admin','principal') AND EXISTS (SELECT 1 FROM membership a WHERE a.institution_id=$1 AND a.account_id=$2 AND a.role=$3 AND a.ended_at IS NULL))
   OR ($3='hod' AND EXISTS (SELECT 1 FROM membership h WHERE h.institution_id=$1 AND h.account_id=$2 AND h.role='hod' AND h.ended_at IS NULL
     AND h.department_id=(SELECT c.department_id FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
       WHERE o.institution_id=sec.institution_id AND o.section_id=sec.id GROUP BY c.department_id ORDER BY count(*) DESC,c.department_id LIMIT 1))))`;
@@ -134,7 +135,7 @@ async function managedSection(client: PoolClient, scope: Scope, section: string)
 }
 
 /** A typed room is reused by name, or added as a room; no room means the section's own "room not recorded" entry. */
-async function roomFor(client: PoolClient, institution: string, typed: string | undefined, placeholder: string) {
+export async function roomFor(client: PoolClient, institution: string, typed: string | undefined, placeholder: string) {
   const name = typed || `${placeholder} (room not recorded)`;
   const find = () => client.query<{ id: string }>(`SELECT id FROM campus_resource WHERE institution_id=$1 AND kind='room' AND lower(name)=lower($2)
     ORDER BY (location='${NOT_SET}') DESC,name,id LIMIT 1`, [institution, name]);
@@ -165,7 +166,7 @@ export async function firstClash(client: PoolClient, institution: string, c: { s
   return row;
 }
 
-function clashMessage(clash: Clash, periods: readonly Period[]) {
+export function clashMessage(clash: Clash, periods: readonly Period[]) {
   const place = placeSlot(periods, clash.starts, clash.ends);
   const label = place && (place.span === 1 ? periods[place.period].label : `${periods[place.period].label}–${periods[place.period + place.span - 1].label}`);
   const when = `${label ? `in ${label}` : `at ${clash.starts}`} on ${weekdays[clash.weekday] ?? "that day"}`;

@@ -1,0 +1,20 @@
+ODD SEMESTER TIME-TABLE (A.Y. 2026-27)
+PERIOD,1,2,,3,4,,5,6,7
+TIME / DAY,9:00am - 09:55am,09:55am - 10:50am,10:50 - 11:10,11:10am - 12:05pm,12:05pm - 01:00pm,01:00 - 01:45,01:45 pm - 02:40 pm,02:40 pm - 03:35 pm,03:35 pm - 04:30 pm
+MON,BEE501,BEE503,SHORT BREAK,BEE515C,BRMK557,LUNCH BREAK,BEE586,,BPEK559
+TUE,BEE515C,BEE502,,BEE503,BRMK557,,BEE586,,BPEK559
+WED,BEE502,BEE501,,BRMK557,BEE503,,BESK508,,Mentoring
+THU,BRMK557,BEE515C,,BEE503,English,,"PE Lab (B1)/ SS & DSP Lab (B2) (HKS,SNS/GKM,SK)",,Library
+FRI,BEE501,English,,BEE515C,BEE502,,"PE Lab (B2)/ SS & DSP Lab (B1) (LM,HKS/GKM,SK)",,Mentoring
+
+Sl. No.,Course Code,Acronym,Course Title,Faculty Name,Faculty Initial
+1.,BEE501,M&E,Management,Prof. Swaroop N S,SNS
+2.,BEE502,SS & DSP,Signals & DSP,Prof. Girish K M,GKM
+3.,BEE503,PE,Power Electronics,Dr. Lokesh M,LM
+4.,BEEL504,PE Lab,Power Electronics Lab,Dr. Lokesh M/ Prof. Hemanth Kumar S,LM/HKS
+5.,BEE515C,EVF,Electric Vehicle Fundamentals,Dr. Sheila H,HS
+6.,BEE586,Mini Project,Mini Project,Prof. Swaroop N S/ Prof. Girish K M,SNS/ GKM
+7.,BRMK557,RM & IPR,Research Methodology & IPR,Prof. Girish K M,GKM
+8.,BESK508,Environmental Studies,Environmental Studies,Dr. Kiran Kumar P,KKP
+9.,BPEK559,PE,Physical Education,Dr. Raghavendra R,RR
+10.,,,English,Prof. Ambika N R,ANR
