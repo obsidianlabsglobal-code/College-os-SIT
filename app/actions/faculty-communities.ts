@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
-import { parseUpload } from "../../lib/files";
+import { parseDocument } from "../../lib/files";
 import { changeFacultyGroup } from "../../lib/faculty-communities";
 import { redirect } from "next/navigation";
 import { scope, workspaceQuery } from "../../lib/scope";
@@ -19,7 +19,7 @@ export async function facultyGroupAction(_state: ActionState, form: FormData): P
   try {
     // Posts, new drafts and revisions may carry one private PDF or text file; other forms have no file field.
     const file = ["post", "submit", "revise"].includes(String(input.operation))
-      ? await parseUpload(form.get("file")).catch((error: Error) => { throw new WorkflowError(error.message); }) : null;
+      ? await parseDocument(form.get("file")).catch((error: Error) => { throw new WorkflowError(error.message); }) : null;
     result = await changeFacultyGroup(current, input, file);
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };

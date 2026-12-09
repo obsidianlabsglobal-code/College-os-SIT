@@ -49,8 +49,8 @@ test("faculty groups keep files private, release abstract-only versions and meas
     // Private attachments: one PDF or text file on a post, written with it; anything else is refused and nothing is kept.
     await assert.rejects(async () => parseUpload(new File(["not a pdf"], "notes.pdf", { type: "application/pdf" })), /valid PDF or UTF-8 text/);
     await assert.rejects(async () => changeFacultyGroup(peer, { operation: "post", group, body: "Fictional sketch." },
-      { filename: "sketch.svg", mime: "image/svg+xml", bytes: Buffer.from("<svg/>") }), /PDF or text file/);
-    await assert.rejects(async () => changeFacultyGroup(peer, { operation: "post", group, body: "Too big." }, text("big.txt", "x".repeat(4 * 1024 * 1024 + 1))), /up to 4 MiB/);
+      { filename: "sketch.svg", mime: "image/svg+xml", bytes: Buffer.from("<svg/>") }), /PDF, Word, Excel/);
+    await assert.rejects(async () => changeFacultyGroup(peer, { operation: "post", group, body: "Too big." }, text("big.txt", "x".repeat(4 * 1024 * 1024 + 1))), /up to 4 MB/);
     await assert.rejects(async () => changeFacultyGroup(lead, { operation: "invite", group, invitee: stranger.account }, text("a.txt", "a")), /posts and drafts only/);
     await assert.rejects(async () => changeFacultyGroup(stranger, { operation: "post", group, body: "Hello" }, text("a.txt", "a")), /unavailable/);
     assert.deepEqual(await files(), []);

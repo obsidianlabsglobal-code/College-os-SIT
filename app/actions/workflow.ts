@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createAssignment, publishAssignment, submitAssignment, updateGrade, WorkflowError } from "../../lib/assignments";
-import { parseUpload } from "../../lib/files";
+import { parseDocument } from "../../lib/files";
 import { parseCriteria, scoreByRubric, setRubric } from "../../lib/rubrics";
 import { scope, workspaceQuery } from "../../lib/scope";
 
@@ -17,7 +17,7 @@ const integer = (label: string, min: number, max: number) => z.string().regex(/^
 
 async function upload(value: FormDataEntryValue | null) {
   try {
-    return await parseUpload(value);
+    return await parseDocument(value);
   } catch (error) {
     throw new WorkflowError((error as Error).message);
   }

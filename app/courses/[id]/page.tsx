@@ -25,6 +25,7 @@ import { timetableAction } from "../../timetable/actions";
 import { quizAction } from "../../actions/quizzes";
 import { QuizBuilder } from "./quiz-builder";
 import { viewerLocale } from "../../../lib/locale-format";
+import { documentAccept, documentHint } from "../../../lib/files";
 
 export default async function CourseWorkspace({params, searchParams}: {
   params: Promise<{id: string}>;
@@ -92,7 +93,7 @@ export default async function CourseWorkspace({params, searchParams}: {
           <label>Deadline ({course.timezone})<input name="deadline" type="datetime-local" required /></label>
           <label>Maximum marks<input name="marks" type="number" min={1} max={10000} required /></label>
           <label>Rubric (optional)<textarea name="rubric" maxLength={8000} /></label>
-          <label>Attachment (optional, PDF or TXT, 4 MB)<input name="file" type="file" accept=".pdf,.txt" /></label>
+          <label>Attachment (optional: {documentHint})<input name="file" type="file" accept={documentAccept} /></label>
           <p className="meta">Saved as a draft only you can see. Publish it from the next page when students should get it.</p>
         </ActionForm>
       </details>}
@@ -152,7 +153,7 @@ export default async function CourseWorkspace({params, searchParams}: {
           <ActionForm action={courseAction} context={actor} operation="resource-revise" label="Publish new version">
             <input type="hidden" name="resource" value={item.id} />
             <label>What changed<input name="note" required maxLength={500} /></label>
-            <label>File (PDF or TXT, 4 MB)<input name="file" type="file" accept=".pdf,.txt" required /></label>
+            <label>File ({documentHint})<input name="file" type="file" accept={documentAccept} required /></label>
           </ActionForm>
           <ActionForm action={courseAction} context={actor} operation="resource-withdraw" label="Withdraw material" secondary>
             <input type="hidden" name="resource" value={item.id} />
@@ -164,7 +165,7 @@ export default async function CourseWorkspace({params, searchParams}: {
           <input type="hidden" name="offering" value={id} />
           <label>Title<input name="title" required maxLength={160} /></label>
           <label>Note (optional)<input name="note" maxLength={500} /></label>
-          <label>File (PDF or TXT, 4 MB)<input name="file" type="file" accept=".pdf,.txt" required /></label>
+          <label>File ({documentHint})<input name="file" type="file" accept={documentAccept} required /></label>
         </ActionForm>
       </details>}
     </section>

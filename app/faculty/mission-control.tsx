@@ -18,6 +18,7 @@ import { ProgressLine } from "./progress-line";
 import { Icon } from "../experience/workspace-icon";
 import styles from "./mission-control.module.css";
 import { TeacherAttendance } from "../attendance/teacher-attendance";
+import { documentAccept, documentHint } from "../../lib/files";
 
 // Faculty home. Every count below is read from PostgreSQL for the caller's current teaching roster.
 export async function MissionControl({ current, timezone }: { current: Scope; timezone: string }) {
@@ -185,7 +186,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
           <label>Deadline ({timezone})<input name="deadline" type="datetime-local" required /></label>
           <label>Maximum marks<input name="marks" type="number" min={1} max={10000} required /></label>
           <label>Rubric (optional)<textarea name="rubric" maxLength={8000} /></label>
-          <label>Attachment (optional, PDF or TXT, 4 MB)<input name="file" type="file" accept=".pdf,.txt" /></label>
+          <label>Attachment (optional: {documentHint})<input name="file" type="file" accept={documentAccept} /></label>
         </ActionForm> : <p className="empty-state">No courses are currently assigned to you.</p>}
       </section>
     </div>

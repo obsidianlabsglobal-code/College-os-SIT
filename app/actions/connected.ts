@@ -5,6 +5,7 @@ import { z } from "zod";
 import { addDeskMember, advanceRequest, assignRequest, createRequest, draftNotice, publishNotice, removeDeskMember, requestCategories, rerouteRequest, setRequestRoute } from "../../lib/connected";
 import { WorkflowError } from "../../lib/assignments";
 import { scope } from "../../lib/scope";
+import { parseDocuments } from "../../lib/files";
 import type { ActionState } from "./workflow";
 
 export async function connected(_state: ActionState, form: FormData): Promise<ActionState> {
@@ -21,7 +22,8 @@ export async function connected(_state: ActionState, form: FormData): Promise<Ac
           { kind: z.enum(["general","operational"]).parse(form.get("kind") ?? "general"), expires: z.iso.date().optional().parse(form.get("expires") || undefined),
             building: to === "building" ? z.string().trim().min(1).max(120).parse(value) : undefined,
             section: to === "section" ? z.uuid().parse(value) : undefined,
-            forGuardians: form.get("for-guardians") === "on" });
+            forGuardians: form.get("for-guardians") === "on",
+            files: await parseDocuments(form.getAll("files"),3).catch((error: Error) => { throw new WorkflowError(error.message); }) });
         // Publish straight away unless the author asked to keep it as a draft (8 Dec: drafts went unnoticed).
         if (form.get("draft-only") !== "on") await publishNotice(current,id);
         break;

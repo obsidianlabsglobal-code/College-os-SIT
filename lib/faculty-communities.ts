@@ -2,7 +2,7 @@ import type { PoolClient } from "pg";
 import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
-import { maxFileBytes, type Upload } from "./files";
+import { documentHint, documentMimes, maxFileBytes, type Upload } from "./files";
 import type { Scope } from "./scope";
 
 // FC-024 / CL-005: restricted faculty groups with invitations, posts, draft review and immutable numbered releases.
@@ -20,7 +20,7 @@ const restricted = (draft: string) => `EXISTS (SELECT 1 FROM faculty_group_relea
   AND ar.kind='abstract')`;
 const circle = (account: string, draft: string, owner: string) => `(${draft}.author_id=${account} OR ${owner}=${account} OR EXISTS (SELECT 1
   FROM faculty_group_review cr WHERE (cr.institution_id,cr.draft_id)=(${draft}.institution_id,${draft}.id) AND cr.reviewer_id=${account}))`;
-const fileMimes = ["application/pdf", "text/plain"];
+const fileMimes: string[] = documentMimes;
 const accountId = z.string().min(1).max(100);
 
 const inputSchema = z.discriminatedUnion("operation", [
@@ -67,7 +67,7 @@ async function lockDraft(client: PoolClient, scope: Scope, draft: string) {
 }
 // One private file on a post or a draft revision, written in the same transaction as the post or revision.
 async function attach(client: PoolClient, scope: Scope, group: string, owner: { post: string } | { draft: string; revision: number }, file: Upload) {
-  if (!fileMimes.includes(file.mime) || !file.bytes.length || file.bytes.length > maxFileBytes) throw new WorkflowError("Attach a PDF or text file of up to 4 MiB.");
+  if (!fileMimes.includes(file.mime) || !file.bytes.length || file.bytes.length > maxFileBytes) throw new WorkflowError(`Attach a ${documentHint}.`);
   const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO faculty_group_attachment
       (institution_id,group_id,post_id,draft_id,revision,filename,mime,bytes,uploaded_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
   [scope.institution, group, "post" in owner ? owner.post : null, "draft" in owner ? owner.draft : null, "draft" in owner ? owner.revision : null,

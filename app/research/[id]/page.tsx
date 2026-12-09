@@ -6,11 +6,12 @@ import { researchRecordAction } from "../../actions/research-records";
 import { account, scope, workspaceQuery, type Scope } from "../../../lib/scope";
 import { projectWorkspace, type Contribution, type Experiment, type Milestone, type Workspace } from "../../../lib/research-records";
 import { viewerLocale } from "../../../lib/locale-format";
+import { documentAccept, documentHint } from "../../../lib/files";
 
 // CR-024 milestone outputs, CR-036 experiment records and CR-037 verified contributions for one approved research project.
 const outputState = { submitted: "Waiting for review", accepted: "Accepted", changes: "Changes requested" };
 const contributionState = { submitted: "Waiting for review", verified: "Verified", declined: "Declined" };
-const fileTypes = ".pdf,.txt,application/pdf,text/plain";
+const fileTypes = documentAccept;
 
 type Format = (value: Date | string) => string;
 
@@ -39,7 +40,7 @@ function Outputs({ actor, space, milestone, when }: { actor: Scope; space: Works
       <ActionForm action={researchRecordAction} context={actor} operation="output-submit" label="Send for review">
         <input type="hidden" name="milestone" value={milestone.id} />
         <label>What you produced<textarea name="summary" required maxLength={2000} /></label>
-        <label>File (optional, PDF or text, up to 4 MiB)<input type="file" name="file" accept={fileTypes} /></label>
+        <label>File (optional: {documentHint})<input type="file" name="file" accept={fileTypes} /></label>
       </ActionForm></details>}
   </article></li>;
 }
@@ -150,7 +151,7 @@ export default async function ResearchProject({ params, searchParams }: { params
           <input type="hidden" name="project" value={space.id} />
           <label>Contribution<input name="title" required maxLength={160} /></label>
           <label>What you did<textarea name="description" required maxLength={2000} /></label>
-          <label>File (optional, PDF or text, up to 4 MiB)<input type="file" name="file" accept={fileTypes} /></label>
+          <label>File (optional: {documentHint})<input type="file" name="file" accept={fileTypes} /></label>
           <label className="row"><input type="checkbox" name="consent" required />
             I agree that once {space.lead} verifies it, it appears in my portfolio for the people my profile is shared with.</label>
         </ActionForm></details>}

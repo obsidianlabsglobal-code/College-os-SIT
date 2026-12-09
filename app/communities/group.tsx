@@ -4,10 +4,11 @@ import { facultyGroupAction } from "../actions/faculty-communities";
 import { ActionForm } from "../forms";
 import { viewerLocale } from "../../lib/locale-format";
 import { duration } from "./duration";
+import { documentAccept, documentHint } from "../../lib/files";
 
 const reviewLabel = { comment: "Comment", approve: "Approved", changes: "Asked for changes" };
-const fileTypes = ".pdf,.txt,application/pdf,text/plain";
-const fileField = <label>File (optional, PDF or text, up to 4 MiB)<input type="file" name="file" accept={fileTypes} /></label>;
+const fileTypes = documentAccept;
+const fileField = <label>File (optional: {documentHint})<input type="file" name="file" accept={fileTypes} /></label>;
 const circleOnly = "Only the author, the owner and members who reviewed this draft can read its full text and files.";
 
 function Download({ file, query }: { file: FileLink | null; query: string }) {

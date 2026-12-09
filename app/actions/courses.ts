@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
 import { addResource, decidePlan, recordDelivery, reviseResource, savePlan, submitPlan, withdrawResource } from "../../lib/course-delivery";
-import { parseUpload } from "../../lib/files";
+import { parseDocument } from "../../lib/files";
 import { addMentoringRecord, agreeGoal, assignClassMentor, assignMentor } from "../../lib/mentoring";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
@@ -21,7 +21,7 @@ export async function courseAction(_state: ActionState, form: FormData): Promise
   const operation = String(form.get("operation"));
   const value = (name: string) => form.get(name) ?? undefined;
   try {
-    const file = async () => { try { return await parseUpload(form.get("file")); } catch (error) { throw new WorkflowError((error as Error).message); } };
+    const file = async () => { try { return await parseDocument(form.get("file")); } catch (error) { throw new WorkflowError((error as Error).message); } };
     switch (operation) {
       case "resource-add": await addResource(current, { offering: value("offering"), title: value("title"), note: value("note") || undefined }, await file()); break;
       case "resource-revise": await reviseResource(current, { resource: value("resource"), note: value("note") }, await file()); break;

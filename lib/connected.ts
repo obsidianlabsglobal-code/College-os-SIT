@@ -3,6 +3,7 @@ import { audit, offerings, WorkflowError } from "./assignments";
 import { batchVisible } from "./lab-batches";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { documentHint, documentMimes, maxFileBytes, type DocumentMime, type Upload } from "./files";
 import { z } from "zod";
 
 async function lockMembership(client: PoolClient, current: Scope, department?: string) {
@@ -127,8 +128,15 @@ export const noticeAudience = (n: string, account: string, role: string, oversig
     WHERE r.institution_id=${n}.institution_id AND r.account_id=${account} AND r.role=${role} AND r.ended_at IS NULL
     AND (r.offering_id=${n}.offering_id OR rc.department_id=${n}.department_id))))`;
 
+export type NoticeFile = { id: string; name: string; size: number };
 export type NoticeRecord = { id: string; title: string; body: string; author: string; audience: string; published_at: Date | null; kind: string;
-  expires_on: string | null; for_guardians: boolean; mine: boolean; reached: number; opened: number; unread: boolean };
+  expires_on: string | null; for_guardians: boolean; mine: boolean; reached: number; opened: number; unread: boolean; files: NoticeFile[] };
+
+// Who reads notice `n` (with $1 institution, $2 account, $3 role): its author, or, once published and not past its end date, its audience
+// (the office and the principal read every notice). Notice files follow exactly the same rule.
+const noticeReadable = (n: string) => `EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)
+      AND (${n}.expires_on IS NULL OR ${n}.author_id=$2 OR ${n}.expires_on >= (clock_timestamp() AT TIME ZONE (SELECT timezone FROM institution WHERE id=$1))::date)
+      AND ((${n}.author_id=$2 AND ${n}.author_role=$3) OR (${n}.published_at IS NOT NULL AND ${noticeAudience(n, "$2", "$3", true)}))`;
 export async function notices(current: Scope, filter: "all" | "published" | "draft", limit?: number) {
   return (await db.query<NoticeRecord>(
     `SELECT n.id,n.title,n.body,u.name AS author,n.published_at,n.kind,to_char(n.expires_on,'YYYY-MM-DD') AS expires_on,n.for_guardians,
@@ -137,7 +145,9 @@ export async function notices(current: Scope, filter: "all" | "published" | "dra
       -- Reach (counts only, for the author): members told in the app, and how many have opened it.
       CASE WHEN n.author_id=$2 AND n.author_role=$3 THEN (SELECT count(*) FROM notification nf WHERE nf.institution_id=n.institution_id AND nf.kind='notice' AND nf.entity_id=n.id) ELSE 0 END::int AS reached,
       CASE WHEN n.author_id=$2 AND n.author_role=$3 THEN (SELECT count(*) FROM notification nf WHERE nf.institution_id=n.institution_id AND nf.kind='notice' AND nf.entity_id=n.id AND nf.read_at IS NOT NULL) ELSE 0 END::int AS opened,
-      EXISTS (SELECT 1 FROM notification nf WHERE nf.institution_id=n.institution_id AND nf.kind='notice' AND nf.entity_id=n.id AND nf.recipient_id=$2 AND nf.read_at IS NULL) AS unread
+      EXISTS (SELECT 1 FROM notification nf WHERE nf.institution_id=n.institution_id AND nf.kind='notice' AND nf.entity_id=n.id AND nf.recipient_id=$2 AND nf.read_at IS NULL) AS unread,
+      (SELECT coalesce(json_agg(json_build_object('id',f.id,'name',f.filename,'size',f.size) ORDER BY f.created_at,f.id),'[]')
+        FROM notice_file f WHERE (f.institution_id,f.notice_id)=(n.institution_id,n.id)) AS files
       FROM notice n JOIN "user" u ON u.id=n.author_id
       LEFT JOIN department d ON (d.institution_id,d.id)=(n.institution_id,n.department_id)
       LEFT JOIN offering o ON (o.institution_id,o.id)=(n.institution_id,n.offering_id)
@@ -145,13 +155,20 @@ export async function notices(current: Scope, filter: "all" | "published" | "dra
       LEFT JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
       LEFT JOIN section sn ON (sn.institution_id,sn.id)=(n.institution_id,n.section_id)
       WHERE n.institution_id=$1
-      AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)
       AND ($4='all' OR ($4='draft' AND n.published_at IS NULL) OR ($4='published' AND n.published_at IS NOT NULL))
-      AND (n.expires_on IS NULL OR n.author_id=$2 OR n.expires_on >= (clock_timestamp() AT TIME ZONE (SELECT timezone FROM institution WHERE id=$1))::date)
-      AND ((n.author_id=$2 AND n.author_role=$3) OR (n.published_at IS NOT NULL AND ${noticeAudience("n", "$2", "$3", true)}))
+      AND ${noticeReadable("n")}
       ORDER BY n.published_at DESC NULLS FIRST,n.id LIMIT $5`,
     [current.institution,current.account,current.role,filter,limit ?? null],
   )).rows;
+}
+
+/** One file of a notice, for someone who may read that notice; undefined otherwise. */
+export async function noticeFile(current: Scope, id: string) {
+  const { rows: [file] } = await db.query<{ filename: string; mime: string; bytes: Buffer }>(
+    `SELECT f.filename,f.mime,f.bytes FROM notice_file f JOIN notice n ON (n.institution_id,n.id)=(f.institution_id,f.notice_id)
+      WHERE f.institution_id=$1 AND f.id=$4 AND ${noticeReadable("n")}`,
+    [current.institution,current.account,current.role,id]);
+  return file;
 }
 
 /** Unread notice alerts for the member in this workspace (the Notices badge). */
@@ -171,7 +188,7 @@ export async function markNoticesRead(current: Scope) {
 }
 
 export function draftNotice(current: Scope, title: string, body: string, target?: string,
-  extra: { kind?: "general" | "operational"; expires?: string; building?: string; forGuardians?: boolean; section?: string } = {}) {
+  extra: { kind?: "general" | "operational"; expires?: string; building?: string; forGuardians?: boolean; section?: string; files?: Upload[] } = {}) {
   return transaction(async client => {
     if (current.role === "admin" && target) throw unavailable();
     const to: NoticeTo = { department: current.role === "hod" || current.role === "principal" ? target : null,
@@ -190,6 +207,11 @@ export function draftNotice(current: Scope, title: string, body: string, target?
       "INSERT INTO notice (institution_id,author_id,author_role,department_id,offering_id,section_id,title,body,kind,expires_on,building,for_guardians) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::date,$11,$12) RETURNING id",
       [current.institution,current.account,current.role,to.department,to.offering,to.section,title,body,extra.kind ?? "general",extra.expires ?? null,extra.building ?? null,extra.forGuardians === true],
     );
+    for (const file of extra.files ?? []) {
+      if (!documentMimes.includes(file.mime as DocumentMime) || !file.bytes.length || file.bytes.length > maxFileBytes) throw new WorkflowError(`Attach a ${documentHint}.`);
+      await client.query("INSERT INTO notice_file (institution_id,notice_id,filename,mime,bytes,uploaded_by) VALUES ($1,$2,$3,$4,$5,$6)",
+        [current.institution,notice.id,file.filename,file.mime,file.bytes,current.account]);
+    }
     await audit(client,current,notice.id,"notice.drafted");
     return notice.id;
   });

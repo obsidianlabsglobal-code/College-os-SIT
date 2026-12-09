@@ -63,3 +63,78 @@ export async function parseEvidence(entry: FormDataEntryValue | null, allowPdf: 
   if (!rule.extension.test(filename) || (entry.type && !(rule.stated as readonly string[]).includes(entry.type.toLowerCase()))) throw new Error(refusal);
   return { filename, mime, bytes };
 }
+
+// Staff documents: what a teacher, HOD, principal or the office (and a student handing in work) can attach. The type comes
+// from the file's own bytes and must agree with the name's extension; the browser's stated type is ignored because phones often
+// send none. Every download is sent as an attachment with nosniff, so nothing opens inside the app.
+export const documentTypes = {
+  "application/pdf": "PDF",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "Word",
+  "application/msword": "Word",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "Excel",
+  "application/vnd.ms-excel": "Excel",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": "PowerPoint",
+  "application/vnd.ms-powerpoint": "PowerPoint",
+  "image/jpeg": "Photo",
+  "image/png": "Photo",
+  "text/csv": "CSV",
+  "text/plain": "Text",
+} as const;
+export type DocumentMime = keyof typeof documentTypes;
+export const documentMimes = Object.keys(documentTypes) as DocumentMime[];
+/** For a file picker's accept attribute. */
+export const documentAccept = ".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.csv,.txt";
+export const documentHint = "PDF, Word, Excel, PowerPoint, photo (JPG or PNG), CSV or text, up to 4 MB";
+const documentRefusal = `Attach a ${documentHint}.`;
+
+const zipStart = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
+const oleStart = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+const officeZip: [RegExp, string, DocumentMime][] = [
+  [/\.docx$/i, "word/", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
+  [/\.xlsx$/i, "xl/", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
+  [/\.pptx$/i, "ppt/", "application/vnd.openxmlformats-officedocument.presentationml.presentation"],
+];
+const officeOld: [RegExp, DocumentMime][] = [
+  [/\.doc$/i, "application/msword"], [/\.xls$/i, "application/vnd.ms-excel"], [/\.ppt$/i, "application/vnd.ms-powerpoint"],
+];
+
+/** The document type that both the bytes and the file name show, or null. */
+export function sniffDocument(filename: string, bytes: Buffer): DocumentMime | null {
+  const evidence = sniffEvidence(bytes);
+  if (evidence === "application/pdf") return /\.pdf$/i.test(filename) ? evidence : null;
+  if (evidence === "image/jpeg") return /\.jpe?g$/i.test(filename) ? evidence : null;
+  if (evidence === "image/png") return /\.png$/i.test(filename) ? evidence : null;
+  if (bytes.subarray(0, 4).equals(zipStart)) {
+    // An Office file is a zip whose entry names (stored as plain text) start with word/, xl/ or ppt/, beside [Content_Types].xml.
+    const match = officeZip.find(([extension]) => extension.test(filename));
+    const names = bytes.toString("latin1");
+    return match && names.includes("[Content_Types].xml") && names.includes(match[1]) ? match[2] : null;
+  }
+  if (bytes.subarray(0, 8).equals(oleStart)) return officeOld.find(([extension]) => extension.test(filename))?.[1] ?? null;
+  if (/\.(csv|txt)$/i.test(filename)) {
+    try {
+      const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      if (!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(text)) return /\.csv$/i.test(filename) ? "text/csv" : "text/plain";
+    } catch { /* Not UTF-8 text. */ }
+  }
+  return null;
+}
+
+export async function parseDocument(entry: FormDataEntryValue | null): Promise<Upload | null> {
+  if (!(entry instanceof File) || (entry.size === 0 && (entry.type === "application/octet-stream" || entry.type === "" || entry.name === ""))) return null;
+  if (!entry.size || entry.size > maxFileBytes) throw new Error(documentRefusal);
+  const bytes = Buffer.from(await entry.arrayBuffer());
+  const filename = entry.name.replace(/[\x00-\x1f\x7f/\\]/g, "_").slice(0, 150).toWellFormed();
+  const mime = sniffDocument(filename, bytes);
+  if (!mime) throw new Error(documentRefusal);
+  return { filename, mime, bytes };
+}
+
+/** Up to `most` documents from one form field (a multiple file picker), 4 MB in all. */
+export async function parseDocuments(entries: FormDataEntryValue[], most: number): Promise<Upload[]> {
+  const files: Upload[] = [];
+  for (const entry of entries) { const file = await parseDocument(entry); if (file) files.push(file); }
+  if (files.length > most) throw new Error(`Attach at most ${most} files.`);
+  if (files.reduce((sum, file) => sum + file.bytes.length, 0) > maxFileBytes) throw new Error("Attach files of up to 4 MB in all.");
+  return files;
+}

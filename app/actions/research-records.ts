@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { scope } from "../../lib/scope";
 import { WorkflowError } from "../../lib/assignments";
-import { parseUpload } from "../../lib/files";
+import { parseDocument } from "../../lib/files";
 import { lockExperiment, reviewContribution, reviewOutput, reviseExperiment, startExperiment, submitContribution, submitOutput,
   withdrawContribution } from "../../lib/research-records";
 import type { ActionState } from "./workflow";
@@ -24,7 +24,7 @@ export async function researchRecordAction(_state: ActionState, form: FormData):
   const number = (name: string) => Number(form.get(name));
   const record = { method: value("method"), materials: value("materials"), observations: value("observations"), evidence: value("evidence") };
   try {
-    const file = async () => { try { return await parseUpload(form.get("file")); } catch (error) { throw new WorkflowError((error as Error).message); } };
+    const file = async () => { try { return await parseDocument(form.get("file")); } catch (error) { throw new WorkflowError((error as Error).message); } };
     switch (operation) {
       case "output-submit": await submitOutput(actor, { milestone: value("milestone"), summary: value("summary") }, await file()); break;
       case "output-review": await reviewOutput(actor, { output: value("output"), decision: value("decision"), note: value("note") ?? "" }); break;

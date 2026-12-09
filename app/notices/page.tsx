@@ -6,6 +6,9 @@ import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { connected } from "../actions/connected";
 import { viewerLocale } from "../../lib/locale-format";
+import { documentAccept, documentHint } from "../../lib/files";
+
+const size = (bytes: number) => bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
 export default async function Notices({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string; filter?: string }> }) {
   const [selection,user] = await Promise.all([searchParams,account()]);
@@ -40,6 +43,8 @@ export default async function Notices({ searchParams }: { searchParams: Promise<
             {record.kind === "operational" && <span className="tag">Maintenance or closure</span>}{record.for_guardians && <span className="tag">Also shared with guardians</span>}
             <p className="meta">{record.expires_on ? `Until ${record.expires_on} · ` : ""}{record.author} · {record.audience} · {record.published_at ? when.format(record.published_at) : "Draft"}</p></div>
           <p className="prose-text">{record.body}</p>
+          {record.files.length > 0 && <ul className="stack" aria-label="Attached files">{record.files.map(file => <li key={file.id}>
+            <a href={`/notices/files/${file.id}?${query}`} download>{file.name}</a> <span className="meta">{size(file.size)}</span></li>)}</ul>}
           {record.mine && record.published_at && <p className="meta notice-reach">{record.reached
             ? `Reach: sent to ${record.reached} ${record.reached === 1 ? "person" : "people"} · ${record.opened} opened it`
             : "Reach: telling the audience in the app. This count updates within a minute."}</p>}
@@ -62,6 +67,8 @@ export default async function Notices({ searchParams }: { searchParams: Promise<
           </select>{buildings.length > 0 && <span className="meta">A building notice must be a maintenance or closure notice. It reaches people with a class or an approved booking there in the next 14 days.</span>}</label>
           <label>Title<input name="title" required maxLength={160} /></label>
           <label>Notice<textarea name="body" required maxLength={8000} /></label>
+          <label>Attach files (optional)<input type="file" name="files" multiple accept={documentAccept} />
+            <span className="meta">Up to 3 files: {documentHint} in all. Everyone who can read this notice can download them.</span></label>
           <label>Kind<select name="kind"><option value="general">General</option><option value="operational">Maintenance or closure</option></select></label>
           <label>Show until (optional)<input type="date" name="expires" /></label>
           {current.role === "admin" && <><label><input type="checkbox" name="for-guardians" /> Also share with guardians</label>

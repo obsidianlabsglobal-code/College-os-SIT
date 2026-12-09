@@ -17,6 +17,7 @@ import { viewerLocale } from "../../../lib/locale-format";
 import { assessmentConcepts } from "../../../lib/question-bank";
 import { DoneNotice } from "../../done-notice";
 import { dueIn } from "../../../lib/todo";
+import { documentAccept, documentHint } from "../../../lib/files";
 
 const doneMessages = {
   created: "Draft saved. Students see it only after you publish it.",
@@ -117,7 +118,7 @@ export default async function Detail({ params, searchParams }: { params: Promise
             {assignmentField}<input type="hidden" name="request" value={randomUUID()} />
             <p className="meta">Enter a response, attach a file, or do both. Submitted work is final.</p>
             <label>Response<textarea name="body" maxLength={20000} /></label>
-            <label>File (PDF or TXT, 4 MB)<input name="file" type="file" accept=".pdf,.txt" /></label>
+            <label>File ({documentHint})<input name="file" type="file" accept={documentAccept} /></label>
           </ActionForm> : <p>The submission deadline has passed.</p>)}
         {!compact && received.map(submission => {
           const revision = submission.draft?.revision ?? submission.published?.revision ?? 0;
