@@ -198,7 +198,7 @@ export function decideJoinRequests(scope: Scope, raw: unknown) {
     if (!active) throw unavailable();
     for (const requestId of [...new Set(input.requests)]) {
       const { rows: [r] } = await client.query<{ state: string; account_id: string; section_id: string; term_id: string; usn: string; semester: number;
-        phone: string | null; email: string; allowed: boolean; open: boolean }>(`SELECT r.state,r.account_id,r.section_id,r.term_id,r.usn,r.semester,r.phone,
+        phone: string | null; email: string; allowed: boolean; open: boolean; name: string }>(`SELECT r.state,r.account_id,r.section_id,r.term_id,r.usn,r.semester,r.phone,r.name,
           lower(u.email) AS email,${approvesAs("r.section_id", "$4::text")} AS allowed,
           EXISTS (SELECT 1 FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
             JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id) AND d.active
@@ -218,6 +218,8 @@ export function decideJoinRequests(scope: Scope, raw: unknown) {
       if (usnTaken) throw new WorkflowError(`USN ${r.usn} already belongs to another student.`);
       const admission = await admitStudent(client, { institution: scope.institution, account: r.account_id, email: r.email, section: r.section_id, term: r.term_id,
         approvedBy: scope.account, usn: r.usn, semester: r.semester, phone: r.phone });
+      // A student who signed in by email code has no account name yet: use the name they typed when asking to join.
+      await client.query(`UPDATE "user" SET name=$2,"updatedAt"=now() WHERE id=$1 AND (name IS NULL OR btrim(name)='' OR lower(name)=lower(email))`, [r.account_id, r.name]);
       await client.query("UPDATE signup_request SET state='approved',decided_by=$3,decided_at=clock_timestamp(),admission_id=$4 WHERE institution_id=$1 AND id=$2",
         [scope.institution, requestId, scope.account, admission.id]);
       await audit(client, scope, requestId, "signup.approved", undefined, r.account_id);

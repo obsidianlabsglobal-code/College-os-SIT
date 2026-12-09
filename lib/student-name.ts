@@ -9,4 +9,10 @@
  * never user input. `fallback` is the name used when no approved correction exists (the account name by default).
  */
 export const studentName = (institution: string, account: string, fallback = "u.name") =>
-  `coalesce((SELECT rn.name FROM record_name rn WHERE rn.institution_id=${institution} AND rn.account_id=${account}),${fallback})`;
+  `coalesce((SELECT rn.name FROM record_name rn WHERE rn.institution_id=${institution} AND rn.account_id=${account}),${
+    fallback === "u.name" ? accountName(institution, account) : fallback})`;
+
+// A student who signed in by email code has a blank account name until approved (9 Dec: teachers saw rows with no name
+// on the attendance roll). The name they typed when asking to join this college is the next best, then the account name.
+const accountName = (institution: string, account: string) => `coalesce(nullif(btrim(u.name),''),
+  (SELECT sr.name FROM signup_request sr WHERE sr.institution_id=${institution} AND sr.account_id=${account} ORDER BY sr.created_at DESC LIMIT 1),u.name)`;

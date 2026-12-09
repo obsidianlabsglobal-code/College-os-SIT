@@ -7,6 +7,7 @@ import { Pool } from "pg";
 import { db } from "../lib/db";
 import { auth } from "../lib/auth";
 import { WorkflowError } from "../lib/assignments";
+import { studentName } from "../lib/student-name";
 import { applyStudentImport, applyTeacherImport, previewStudentImport, previewTeacherImport, teacherImport } from "../lib/roster-import";
 import { decideJoinRequests, joinOptions, myJoinRequests, recentlyApproved, requestToJoin, revokePreviewStudent, sectionRequests } from "../lib/student-admission";
 import { acceptNotice, consentNeeded, consentStatus, NOTICE, setConsentRequired } from "../lib/consent";
@@ -168,7 +169,11 @@ test("students ask to join a switched-on section; only that section's teachers d
   await rejects(() => decideJoinRequests(teacher, { requests: [third], decision: "rejected" }), /reason/);
   await decideJoinRequests(teacher, { requests: [third], decision: "rejected", reason: "Not on the Section B list; ask the office." });
   assert.equal((await myJoinRequests(kiran))[0].reason, "Not on the Section B list; ask the office.");
+  // 9 Dec: an email-code account starts with no name; staff lists show the name typed on the join request, and approval keeps it.
+  await owner.query(`UPDATE "user" SET name='' WHERE id=$1`, [priya.id]);
+  assert.equal((await owner.query(`SELECT ${studentName("$1", "u.id")} AS name FROM "user" u WHERE u.id=$2`, [i, priya.id])).rows[0].name, "Fictional Student");
   await decideJoinRequests(teacher, { requests: [first, second], decision: "approved" });
+  assert.equal((await owner.query('SELECT name FROM "user" WHERE id=$1', [priya.id])).rows[0].name, "Fictional Student", "approval saves the typed name");
   await rejects(() => decideJoinRequests(teacher, { requests: [first], decision: "approved" }), /already decided/);
   const { rows: [access] } = await owner.query(`SELECT
       EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL) AS member,
