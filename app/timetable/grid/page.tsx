@@ -16,19 +16,21 @@ import styles from "./grid.module.css";
 export default async function TimetableGrid({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const params = await searchParams;
   const [user, current] = await Promise.all([account(), scope(params.institution, params.role)]);
-  if (!["student", "faculty", "admin", "hod"].includes(current.role)) notFound();
+  if (!["student", "faculty", "admin", "hod", "principal"].includes(current.role)) notFound();
   const workspace = (await workspaces(user.id)).find(option => option.id === current.institution && option.role === current.role);
   if (!workspace) notFound();
   const query = workspaceQuery(current);
   const plan = await periodPlan(current);
-  const planner = current.role === "admin" || current.role === "hod";
+  const planner = current.role === "admin" || current.role === "hod" || current.role === "principal";
   return <Chrome user={user} current={current} section="/timetable"><div className={styles.page}>
     <header className={styles.hero}>
       <p className={styles.eyebrow}>Campus and academics</p>
       <h1>{planner ? "Weekly timetable" : "My week"}</h1>
       <p className="meta">{planner ? "Set each class's week once. Students and teachers see it after you publish."
         : current.role === "faculty" ? "Your classes this week across every class you teach." : "Your classes this week."}
-        {" "}<Link href={`/timetable?${query}`}>Day and attendance view</Link></p>
+        {" "}{current.role !== "principal" && <Link href={`/timetable?${query}`}>Day and attendance view</Link>}</p>
+      {current.role !== "student" && <p><Link className="button secondary" href={`/timetable/upload?${query}${params.section ? `&section=${encodeURIComponent(params.section)}` : ""}`}>
+        {planner ? "Upload a timetable file" : "Upload your class's timetable"}</Link></p>}
     </header>
     {planner ? <Planner current={current} params={params} plan={plan} query={query} />
       : <MyWeek current={current} periods={plan.periods} timezone={workspace.timezone} query={query} />}

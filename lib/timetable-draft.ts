@@ -43,6 +43,10 @@ export type Draft = {
   notes: string[];
 };
 
+/** An entry's teacher who hasn't joined College OS yet: "pending:" and the name the file gives. */
+export const PENDING = "pending:";
+export const pendingName = (teacher: string) => teacher.startsWith(PENDING) ? teacher.slice(PENDING.length).trim() : null;
+
 const dayNames: [RegExp, number][] = [[/^mon/i, 1], [/^tue/i, 2], [/^wed/i, 3], [/^thu/i, 4], [/^fri/i, 5], [/^sat/i, 6]];
 export const dayOf = (text: string) => {
   const word = text.trim().split(/[\s.,:/-]+/)[0] ?? "";
@@ -113,7 +117,7 @@ export function cellEntries(text: string): { text: string; batch: string | null;
   return parts.map((part, i) => {
     const m = part.match(batchToken);
     const batch = m ? `B${m[1] ?? m[2] ?? m[3]}` : null;
-    return { text: (m ? part.replace(m[0], "") : part).replace(/\s+/g, " ").trim(), batch,
+    return { text: (m ? part.replace(m[0], "") : part).replace(/\s+/g, " ").replace(/^[\s:;,-]+|[\s:;,-]+$/g, ""), batch,
       hints: groups.length === parts.length ? groups[i] : groups.length === 1 ? groups[0] : [] };
   });
 }
@@ -180,9 +184,10 @@ export function readDraft(tables: Table[], ctx: ClassContext, fileName: string, 
     if (ordered && unique && built.length <= 16) filePeriods = built;
   }
   const collegeClass = ctx.periods.filter(p => p.kind === "class");
-  const sameTimes = filePeriods && filePeriods.filter(p => p.kind === "class").every((p, i) => collegeClass[i]?.start === p.start && collegeClass[i]?.end === p.end)
-    && filePeriods.filter(p => p.kind === "class").length === collegeClass.length;
-  if (filePeriods && sameTimes) { filePeriods = null; notes.push("The period times in the file match the college's period times."); }
+  // Every period of the file is one of the college's periods (same start and end): its classes go on those periods.
+  const onCollege = filePeriods?.filter(p => p.kind === "class").map(p => collegeClass.findIndex(c => c.start === p.start && c.end === p.end)) ?? null;
+  const slotOf = (ordinal: number) => onCollege && onCollege.every(i => i >= 0) ? onCollege[ordinal] : ordinal;
+  if (filePeriods && onCollege?.every(i => i >= 0)) { filePeriods = null; notes.push("The period times in the file match the college's period times."); }
   else if (filePeriods) notes.push("The period times in the file are different from the college's. Saving can switch the college to the file's times.");
   else notes.push(`The file has no full period times, so its ${classColumns.length} periods are placed on the college's periods in order.`);
 
@@ -204,13 +209,14 @@ export function readDraft(tables: Table[], ctx: ClassContext, fileName: string, 
     return hits.length === 1 ? hits[0] : null;
   };
   const acronym = (name: string) => name.split(/[\s&-]+/).filter(w => w && !/^(and|of|the|for|in)$/i.test(w)).map(w => w[0]).join("").toLowerCase();
-  const legendFor = (text: string) => {
+  // The file's own course list entry for a cell; "ambiguous" when the list gives the text to more than one course (two "PE"s).
+  const legendFor = (text: string): LegendItem | "ambiguous" | null => {
     const key = norm(text);
     if (!key) return null;
     for (const field of ["code", "acronym", "title"] as const) {
       const hits = legend.filter(l => l[field] && norm(l[field]!) === key);
       if (hits.length === 1) return hits[0];
-      if (hits.length > 1) return null;
+      if (hits.length > 1) return "ambiguous";
     }
     return null;
   };
@@ -235,7 +241,7 @@ export function readDraft(tables: Table[], ctx: ClassContext, fileName: string, 
   };
 
   const cells: DraftCell[] = [];
-  const classSlot = new Map(classColumns.map((c, i) => [c.index, i]));
+  const classSlot = new Map(classColumns.map((c, i) => [c.index, slotOf(i)]));
   for (const { i, day } of dayRowIndexes) {
     const row = rows[i];
     for (const c of classColumns) {
@@ -245,8 +251,10 @@ export function readDraft(tables: Table[], ctx: ClassContext, fileName: string, 
       if (covered.some(x => x.kind === "break")) { notes.push(`A class on ${["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][day]} runs across a break in the file; it is kept to one period.`); }
       const span = covered.some(x => x.kind === "break") ? 1 : covered.filter(x => x.kind === "class").length || 1;
       const entries: DraftEntry[] = cellEntries(cell.text).map(e => {
-        const item = legendFor(e.text) ?? legendFor(e.text.split(/\s+/)[0] ?? "");
-        const subject = subjectFor(e.text, item) ?? (item ? null : subjectFor(e.text.split(/\s+/)[0] ?? "", null));
+        const whole = legendFor(e.text), firstWord = e.text.split(/\s+/)[0] ?? "";
+        const found = whole ?? (firstWord !== e.text ? legendFor(firstWord) : null);
+        const item = found === "ambiguous" ? null : found;
+        const subject = found === "ambiguous" ? null : subjectFor(e.text, item) ?? (item ? null : subjectFor(firstWord, null));
         let subjectValue = subject?.id ?? "";
         if (!subject && item) {
           const key = subjectKey(item.code, item.title);
@@ -257,10 +265,16 @@ export function readDraft(tables: Table[], ctx: ClassContext, fileName: string, 
         const hints = [...e.hints, ...(item ? (e.hints.length ? [] : [...item.faculty, ...item.initials]) : [])];
         const named = [...new Map(hints.map(staffBy).filter((t): t is Teacher => !!t).map(t => [t.id, t])).values()];
         let teacher = "";
-        if (subject?.teachers.length === 1 && (!named.length || named.some(t => t.id === subject.teachers[0].id))) teacher = subject.teachers[0].id;
+        // A name or initials in the file that don't fit the subject's teacher mean someone else teaches it: never assume.
+        const fits = (t: Teacher) => hints.some(h => { const k = personKeys(h), own = personKeys(t.name); return (k.full && k.full === own.full) || h.trim().toUpperCase() === own.initials; });
+        if (subject?.teachers.length === 1 && (!hints.length || fits(subject.teachers[0]))) teacher = subject.teachers[0].id;
         else if (named.length === 1) teacher = named[0].id;
         else if (subject && named.length > 1) { const both = named.filter(t => subject.teachers.some(x => x.id === t.id)); if (both.length === 1) teacher = both[0].id; }
         const hintNames = item?.faculty.length ? item.faculty : e.hints;
+        // A teacher the file names who matches no College OS account yet: the class keeps their name until they join.
+        // When the names fit more than one account, the person chooses instead.
+        const anyone = hints.some(h => ctx.staff.some(t => { const k = personKeys(h), own = personKeys(t.name); return (k.full && k.full === own.full) || h.trim() === own.initials; }));
+        if (!teacher && hintNames.length && !anyone) teacher = `${PENDING}${hintNames.join(" / ").slice(0, 120)}`;
         let batch = "";
         if (e.batch) {
           const found = ctx.batches.filter(b => norm(b.name) === norm(e.batch!) || norm(b.name) === `batch${e.batch!.slice(1)}` || norm(b.name).endsWith(e.batch!.slice(1)) && norm(b.name).replace(/\d+$/, "") === "batch");
@@ -271,7 +285,7 @@ export function readDraft(tables: Table[], ctx: ClassContext, fileName: string, 
             batch = `new:${key}`;
           }
         }
-        return { text: e.text || cell.text, subject: subjectValue, teacher, batch, room: "", skip: false, teacherHint: teacher ? "" : hintNames.join(" / ") };
+        return { text: e.text || cell.text, subject: subjectValue, teacher, batch, room: "", skip: false, teacherHint: teacher && pendingName(teacher) === null ? "" : hintNames.join(" / ") };
       });
       cells.push({ day, slot: classSlot.get(c.index)!, span, entries });
     }
@@ -288,7 +302,7 @@ export function entryProblems(entry: DraftEntry, cell: DraftCell, draft: Pick<Dr
   const problems: string[] = [];
   const newSubject = entry.subject.startsWith("new:") ? draft.subjects.find(s => `new:${s.key}` === entry.subject) : null;
   if (!entry.subject || (entry.subject.startsWith("new:") && !newSubject?.add)) problems.push("Pick the subject");
-  if (!entry.teacher) problems.push("Pick the teacher");
+  if (!entry.teacher || pendingName(entry.teacher) === "") problems.push("Pick the teacher");
   const newBatch = entry.batch.startsWith("new:") ? draft.batches.find(b => `new:${b.key}` === entry.batch) : null;
   if (entry.batch.startsWith("new:") && !newBatch?.add) problems.push("Pick the lab batch");
   if (cell.entries.filter(e => !e.skip).length > 1 && !entry.batch) problems.push("Two classes at the same time need a lab batch each");

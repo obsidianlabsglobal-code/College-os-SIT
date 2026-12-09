@@ -35,7 +35,7 @@ export const notReplaced = (s:string) => `NOT (${s}.state='cancelled' AND ${s}.c
 const readable = `${membership("s")} AND ${notReplaced("s")} AND ($3='admin' OR (s.state<>'draft' AND (
   ($3='hod' AND EXISTS (SELECT 1 FROM membership h WHERE h.institution_id=s.institution_id
     AND h.account_id=$2 AND h.role='hod' AND h.ended_at IS NULL AND h.department_id=c.department_id))
-  OR (${roster} AND (($3='student' AND ${batchVisible("s","$2")}) OR ($3='faculty' AND s.faculty_id=$2)))
+  OR (${roster} AND (($3='student' AND ${batchVisible("s","$2")}) OR ($3='faculty' AND s.faculty_id=$2 AND s.teacher_pending IS NULL)))
   OR ($3='faculty' AND ${activeCover("s.institution_id","s.id","$2")}))))`;
 
 type Session = {
@@ -45,7 +45,7 @@ type Session = {
 };
 
 const sessionSelect = `SELECT s.id,s.offering_id,s.section_id,s.room_id,s.faculty_id,s.state,s.revision,s.series_id,s.change_reason,
-  lower(s.slot) AS start,upper(s.slot) AS finish,c.name AS course,sec.name||coalesce(' · '||lb.name,'') AS section,room.name AS room,u.name AS teacher,
+  lower(s.slot) AS start,upper(s.slot) AS finish,c.name AS course,sec.name||coalesce(' · '||lb.name,'') AS section,room.name AS room,coalesce(s.teacher_pending,u.name) AS teacher,
   mark.effective AS attendance,cover.name AS substitute,cover.id AS substitute_id
   FROM class_session s JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id)
   JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)

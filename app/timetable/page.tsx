@@ -1,7 +1,7 @@
 import { recordTransition } from "../experience/record-transition";
 import Link from "next/link";
 import { attendanceMinimum } from "../../lib/attendance-insights";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { account,scope,workspaceQuery,workspaces } from "../../lib/scope";
 import { attendancePercentage,attendanceSummary,campusChangeAlternatives,nextClass,sessionDetail,timetable,timetableOptions,upcomingRoomChanges } from "../../lib/academic-day";
@@ -33,6 +33,8 @@ import { viewerLocale } from "../../lib/locale-format";
 export default async function Timetable({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}) {
   const params = await searchParams;
   const [user,current] = await Promise.all([account(),scope(params.institution,params.role)]);
+  // The principal sets up weekly timetables (like the office) but takes no attendance, so their Timetable is the weekly grid.
+  if (current.role==="principal") redirect(`/timetable/grid?${workspaceQuery(current)}`);
   if (!["student","faculty","admin","hod"].includes(current.role)) notFound();
   const workspace = (await workspaces(user.id)).find(option=>option.id===current.institution && option.role===current.role);
   if (!workspace) notFound();

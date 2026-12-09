@@ -163,7 +163,7 @@ const plans: Record<Scope["role"], { dock: Destination[]; menu: Destination[] }>
   student: { dock: ["/", "/timetable", "/notices", "/marks"], menu: ["/learning", "/history", "/requests", "/cases", "/transport", "/profile", "/search", "/settings", "/help"] },
   faculty: { dock: ["/", "/timetable", "/notices", "/marks"], menu: ["/grading", "/work", "/approvals/students", "/mentoring", "/cases", "/meetings", "/leave", "/search", "/settings", "/help"] },
   hod: { dock: ["/", "/timetable", "/notices", "/approvals/students"], menu: ["/subjects", "/marks", "/work", "/cases", "/meetings", "/leave", "/search", "/settings", "/help"] },
-  principal: { dock: ["/", "/notices", "/work"], menu: ["/cases", "/meetings", "/leave", "/automation", "/search", "/settings", "/help"] },
+  principal: { dock: ["/", "/notices", "/work"], menu: ["/timetable", "/cases", "/meetings", "/leave", "/automation", "/search", "/settings", "/help"] },
   admin: { dock: ["/", "/approvals/students", "/admin", "/notices"], menu: ["/approvals/staff", "/subjects", "/timetable", "/mentoring", "/requests", "/work", "/leave", "/cases", "/automation", "/audit", "/search", "/settings", "/help"] },
   transport: { dock: ["/", "/transport", "/cases", "/notices"], menu: ["/aura/agents", "/support", "/settings", "/help"] },
   driver: { dock: ["/", "/transport", "/cases", "/notices"], menu: ["/support", "/settings", "/help"] },
@@ -191,7 +191,7 @@ export async function Chrome({ user, current, section = "/", title, children, sk
   const query = current ? workspaceQuery(current) : "";
   const home = query ? `/?${query}` : "/";
   const destinations: Destination[] = current?.role === "faculty" ? ["/", "/grading", "/notices"] : ["/", "/notices"];
-  if (current && ["student", "faculty", "admin", "hod"].includes(current.role)) destinations.splice(1, 0, "/timetable");
+  if (current && ["student", "faculty", "admin", "hod", "principal"].includes(current.role)) destinations.splice(1, 0, "/timetable");
   if (current && ["student", "faculty", "admin"].includes(current.role)) destinations.push("/clubverse");
   if (current?.role === "student" || current?.role === "admin") destinations.push("/requests");
   if (current?.role === "student" || current?.role === "admin") destinations.push("/opportunities");

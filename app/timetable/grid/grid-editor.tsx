@@ -120,7 +120,7 @@ function CellForm({ context, grid, periods, cell, onDone, onCancel }: {
           <option value="" disabled>Choose a subject</option>
           {grid.offerings.map(o => <option key={o.id} value={o.id}>{o.course}</option>)}</select></label>
           : <p className="empty-state">This class has no subjects yet. The office adds subjects and teachers in Courses.</p>}
-        {offering && (teachers.length ? <label>Teacher<select name="faculty" required defaultValue={slot?.offering === offering ? slot.faculty : teachers.length === 1 ? teachers[0].id : ""} key={offering}>
+        {offering && (teachers.length ? <label>Teacher<select name="faculty" required defaultValue={slot?.offering === offering && !slot.pending ? slot.faculty : teachers.length === 1 ? teachers[0].id : ""} key={offering}>
           <option value="" disabled>Choose a teacher</option>
           {teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
           : <p className="error">No teacher is assigned to this subject yet. The office assigns teachers in Courses.</p>)}

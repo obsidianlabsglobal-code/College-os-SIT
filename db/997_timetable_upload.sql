@@ -32,5 +32,5 @@ CREATE TABLE timetable_upload (
 );
 CREATE INDEX timetable_upload_section ON timetable_upload (institution_id, section_id, created_at DESC);
 GRANT SELECT, INSERT ON timetable_upload TO nexus_app;
-GRANT UPDATE (state, saved_by, saved_at, replaced, removed_drafts, created_series, previous_periods, periods_revision, closed_by, closed_at, draft)
+GRANT UPDATE (state, file_name, saved_by, saved_at, replaced, removed_drafts, created_series, previous_periods, periods_revision, closed_by, closed_at, draft)
   ON timetable_upload TO nexus_app;

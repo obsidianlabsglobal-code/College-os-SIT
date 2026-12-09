@@ -91,7 +91,7 @@ export async function gridSections(scope: Scope): Promise<GridSection[]> {
     ORDER BY sec.name,sec.id`, [scope.institution, scope.account, scope.role])).rows;
 }
 
-export type GridSlot = { series: string; state: "draft" | "published"; offering: string; course: string; faculty: string; teacher: string;
+export type GridSlot = { series: string; state: "draft" | "published"; offering: string; course: string; faculty: string; teacher: string; pending: string | null;
   room: string | null; batch: string | null; batch_name: string | null; weekday: number; starts: string; ends: string; from: string; change_reason: string | null };
 export type SectionGrid = { id: string; name: string; offerings: { id: string; course: string; teachers: { id: string; name: string }[] }[];
   batches: { id: string; name: string }[]; slots: GridSlot[] };
@@ -113,7 +113,7 @@ export async function sectionGrid(scope: Scope, section: string): Promise<Sectio
       WHERE o.institution_id=$1 AND o.section_id=$2 AND c.retired_at IS NULL AND o.retired_at IS NULL ORDER BY c.name,o.id`, [scope.institution, section]),
     db.query<{ id: string; name: string }>("SELECT id,name FROM lab_batch WHERE institution_id=$1 AND section_id=$2 ORDER BY number", [scope.institution, section]),
     db.query<GridSlot>(`SELECT * FROM (SELECT DISTINCT ON (s.series_id) s.series_id AS series,s.state,s.offering_id AS offering,c.name AS course,
-        s.faculty_id AS faculty,u.name AS teacher,CASE WHEN r.location='${NOT_SET}' AND r.name LIKE '%(room not recorded)' THEN NULL ELSE r.name END AS room,
+        s.faculty_id AS faculty,coalesce(s.teacher_pending||' (not joined yet)',u.name) AS teacher,s.teacher_pending AS pending,CASE WHEN r.location='${NOT_SET}' AND r.name LIKE '%(room not recorded)' THEN NULL ELSE r.name END AS room,
         s.batch_id AS batch,lb.name AS batch_name,extract(isodow FROM lower(s.slot) AT TIME ZONE i.timezone)::int AS weekday,
         to_char(lower(s.slot) AT TIME ZONE i.timezone,'HH24:MI') AS starts,to_char(upper(s.slot) AT TIME ZONE i.timezone,'HH24:MI') AS ends,
         to_char(lower(s.slot) AT TIME ZONE i.timezone,'YYYY-MM-DD') AS "from",s.change_reason
@@ -151,7 +151,7 @@ export async function firstClash(client: PoolClient, institution: string, c: { s
   skip: string[]; states: string[] }) {
   // A class another teacher's leave handed to this teacher (an active cover) is their busy time too.
   const covers = activeCover("o.institution_id", "o.id", "$4");
-  const { rows: [row] } = await client.query<Clash>(`SELECT CASE WHEN o.section_id=$3 THEN 'section' WHEN o.faculty_id=$4 OR ${covers} THEN 'teacher' ELSE 'room' END AS kind,
+  const { rows: [row] } = await client.query<Clash>(`SELECT CASE WHEN o.section_id=$3 THEN 'section' WHEN (o.faculty_id=$4 AND o.teacher_pending IS NULL) OR ${covers} THEN 'teacher' ELSE 'room' END AS kind,
       CASE WHEN o.faculty_id<>$4 AND ${covers} THEN (SELECT name FROM "user" WHERE id=$4) ELSE u.name END AS teacher,sec.name AS section,co.name AS course,r.name AS room,o.state,
       extract(isodow FROM lower(o.slot) AT TIME ZONE i.timezone)::int AS weekday,to_char(lower(o.slot) AT TIME ZONE i.timezone,'HH24:MI') AS starts,
       to_char(upper(o.slot) AT TIME ZONE i.timezone,'HH24:MI') AS ends
@@ -160,7 +160,7 @@ export async function firstClash(client: PoolClient, institution: string, c: { s
     JOIN offering f ON (f.institution_id,f.id)=(o.institution_id,o.offering_id) JOIN course co ON (co.institution_id,co.id)=(f.institution_id,f.course_id)
     JOIN campus_resource r ON (r.institution_id,r.id)=(o.institution_id,o.room_id)
     WHERE o.institution_id=$1 AND o.state=ANY($8::text[]) AND NOT (o.series_id=ANY($7::uuid[])) AND o.slot && ANY($2::tstzrange[])
-      AND (o.faculty_id=$4 OR o.room_id=$5 OR (o.section_id=$3 AND (o.batch_number IS NULL OR $6::smallint IS NULL OR o.batch_number=$6)) OR ${covers})
+      AND ((o.faculty_id=$4 AND o.teacher_pending IS NULL) OR o.room_id=$5 OR (o.section_id=$3 AND (o.batch_number IS NULL OR $6::smallint IS NULL OR o.batch_number=$6)) OR ${covers})
     ORDER BY (o.section_id=$3) DESC,(o.faculty_id=$4 OR ${covers}) DESC,lower(o.slot) LIMIT 1`,
   [institution, c.slots, c.section, c.faculty, c.room, c.batch, c.skip, c.states]);
   return row;
@@ -219,7 +219,7 @@ export async function saveSlot(scope: Scope, raw: unknown) {
           days.delete(v.day);
           await check(existing.map(row => row.slot), [v.series]);
           const { rows } = await client.query<{ id: string; revision: number }>(`UPDATE class_session
-            SET offering_id=$3,faculty_id=$4,room_id=$5,batch_id=$6,batch_number=$7,change_reason=$8,revision=revision+1
+            SET offering_id=$3,faculty_id=$4,teacher_pending=NULL,room_id=$5,batch_id=$6,batch_number=$7,change_reason=$8,revision=revision+1
             WHERE institution_id=$1 AND series_id=$2 AND state='published' AND lower(slot)>clock_timestamp() RETURNING id,revision`,
           [institution, v.series, v.offering, v.faculty, room, v.batch ?? null, batch?.number ?? null, v.reason || "Timetable updated"]);
           for (const row of rows) await audit(client, scope, row.id, "class.timetable_changed", row.revision);

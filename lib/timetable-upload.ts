@@ -7,7 +7,7 @@ import { insertDraftSeries, lockSchedule, publishSeries, scheduleConflict, sched
 import { newestTerm, syncSectionRoster } from "./class-subjects";
 import { clashMessage, firstClash, manages, roomFor } from "./timetable-grid";
 import { defaultPeriods, weekdays, type Period } from "./timetable-periods";
-import { entryProblems, type ClassContext, type Draft } from "./timetable-draft";
+import { entryProblems, pendingName, personKeys, type ClassContext, type Draft } from "./timetable-draft";
 
 // Timetable upload: the people who set up timetables (the office, the principal and the HOD of the class's department) check a
 // draft read from a file and save it as the class's week. A teacher of the class can upload too; their draft waits for one of
@@ -26,7 +26,7 @@ export const REPLACED = "Replaced by an uploaded timetable";
 const UNDONE = "Timetable upload undone";
 
 // $1 institution, $2 account, $3 role; `sec` is the section row. A teacher uploads for a class they teach.
-const teaches = `($3='faculty' AND EXISTS (SELECT 1 FROM roster r JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id)
+const teaches = `($3::text='faculty' AND EXISTS (SELECT 1 FROM roster r JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id)
   JOIN membership m ON (m.institution_id,m.account_id,m.role)=(r.institution_id,r.account_id,r.role)
   WHERE r.institution_id=sec.institution_id AND o.section_id=sec.id AND r.account_id=$2 AND r.role='faculty' AND r.ended_at IS NULL AND m.ended_at IS NULL
     AND o.retired_at IS NULL))`;
@@ -196,7 +196,7 @@ export async function saveUpload(scope: Scope, raw: unknown) {
       if (subjectsAdded) await syncSectionRoster(client, institution, section);
 
       const batchIds = new Map<string, { id: string; number: number; name: string }>();
-      const { rows: batches } = await client.query<{ id: string; number: number; name: string }>("SELECT id,number,name FROM lab_batch WHERE institution_id=$1 AND section_id=$2 ORDER BY number FOR SHARE",
+      const { rows: batches } = await client.query<{ id: string; number: number; name: string }>("SELECT id,number,name FROM lab_batch WHERE institution_id=$1 AND section_id=$2 ORDER BY number",
         [institution, section]);
       for (const b of batches) batchIds.set(b.id, b);
       for (const key of used("new:", e => e.batch)) {
@@ -219,11 +219,16 @@ export async function saveUpload(scope: Scope, raw: unknown) {
       for (const { cell, entry } of entries) {
         const offering = offerings.get(entry.subject);
         if (!offering) throw new WorkflowError(`${cellName(draft, periods, cell, "")}: choose a subject of ${cls.name}.`);
-        const teacher = await client.query(`SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='faculty' AND ended_at IS NULL FOR SHARE`,
-          [institution, entry.teacher]);
-        if (!teacher.rowCount) throw new WorkflowError(`${cellName(draft, periods, cell, offering.name)}: choose a teacher from the college's teachers.`);
-        await client.query(`INSERT INTO roster (institution_id,offering_id,account_id,role) VALUES ($1,$2,$3,'faculty')
-          ON CONFLICT (institution_id,offering_id,account_id,role) DO UPDATE SET ended_at=NULL WHERE roster.ended_at IS NOT NULL`, [institution, offering.id, entry.teacher]);
+        const pending = pendingName(entry.teacher);
+        if (pending !== null) {
+          if (!pending || pending.length > 120) throw new WorkflowError(`${cellName(draft, periods, cell, offering.name)}: give the teacher's name.`);
+        } else {
+          const teacher = await client.query(`SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='faculty' AND ended_at IS NULL FOR SHARE`,
+            [institution, entry.teacher]);
+          if (!teacher.rowCount) throw new WorkflowError(`${cellName(draft, periods, cell, offering.name)}: choose a teacher from the college's teachers.`);
+          await client.query(`INSERT INTO roster (institution_id,offering_id,account_id,role) VALUES ($1,$2,$3,'faculty')
+            ON CONFLICT (institution_id,offering_id,account_id,role) DO UPDATE SET ended_at=NULL WHERE roster.ended_at IS NOT NULL`, [institution, offering.id, entry.teacher]);
+        }
         if (entry.batch && !batchIds.has(entry.batch)) throw new WorkflowError(`${cellName(draft, periods, cell, offering.name)}: choose a lab batch of ${cls.name}.`);
         if (cell.slot + cell.span > classPeriods.length) throw new WorkflowError(`${cellName(draft, periods, cell, offering.name)}: the college has only ${classPeriods.length} class periods.`);
         const covered = periods.slice(classPeriods[cell.slot].index, classPeriods[cell.slot + cell.span - 1].index + 1);
@@ -256,12 +261,19 @@ export async function saveUpload(scope: Scope, raw: unknown) {
           const room = await roomFor(client, institution, entry.room || (batch ? undefined : draft.room) || undefined, batch ? `${cls.name} · ${batch.name}` : cls.name);
           const slots = await usableSlots(client, institution, offering.id, await scheduleSlots(client, institution, start, end, weeks));
           if (!slots.length) throw new WorkflowError("every one of these classes falls on a holiday or after the term ends.");
-          const clash = await firstClash(client, institution, { slots, section, faculty: entry.teacher, room, batch: batch?.number ?? null, skip: [], states: ["published", "conducted"] });
+          const pending = pendingName(entry.teacher);
+          // A teacher who hasn't joined has no other classes to clash with; the class, batch and room are still checked.
+          const clash = await firstClash(client, institution, { slots, section, faculty: pending !== null ? "" : entry.teacher, room, batch: batch?.number ?? null,
+            skip: [], states: ["published", "conducted"] });
           if (clash) throw clashMessage(clash, periods);
-          const ids = await insertDraftSeries(client, scope, { offering: offering.id, faculty: entry.teacher, room, start, end, weeks, batch: batch?.id });
-          const { rows: [series] } = await client.query<{ series_id: string }>("SELECT series_id FROM class_session WHERE institution_id=$1 AND id=$2", [institution, ids[0]]);
-          await publishSeries(client, scope, { series_id: series.series_id, offering_id: offering.id, faculty_id: entry.teacher, room_id: room });
-          created.push(series.series_id);
+          if (pending !== null) {
+            created.push(await insertPendingSeries(client, scope, { offering: offering.id, section, room, slots, batch, teacher: pending }));
+          } else {
+            const ids = await insertDraftSeries(client, scope, { offering: offering.id, faculty: entry.teacher, room, start, end, weeks, batch: batch?.id });
+            const { rows: [series] } = await client.query<{ series_id: string }>("SELECT series_id FROM class_session WHERE institution_id=$1 AND id=$2", [institution, ids[0]]);
+            await publishSeries(client, scope, { series_id: series.series_id, offering_id: offering.id, faculty_id: entry.teacher, room_id: room });
+            created.push(series.series_id);
+          }
         } catch (error) {
           if (error instanceof WorkflowError) throw new WorkflowError(`${name}: ${error.message.charAt(0).toLowerCase()}${error.message.slice(1)}`);
           const conflict = error as { code?: string };
@@ -274,7 +286,7 @@ export async function saveUpload(scope: Scope, raw: unknown) {
       const values = [institution, section, draft.fileName, JSON.stringify(draft), scope.account, cancelled.map(c => c.id), JSON.stringify(drafts.map(d => d.row)),
         created, periodsRevision ? JSON.stringify(before.periods) : null, periodsRevision];
       const { rows: [saved] } = upload
-        ? await client.query<{ id: string }>(`UPDATE timetable_upload SET state='saved',saved_by=$5,saved_at=clock_timestamp(),draft=$4,replaced=$6,removed_drafts=$7,
+        ? await client.query<{ id: string }>(`UPDATE timetable_upload SET state='saved',file_name=$3,saved_by=$5,saved_at=clock_timestamp(),draft=$4,replaced=$6,removed_drafts=$7,
             created_series=$8,previous_periods=$9,periods_revision=$10 WHERE institution_id=$1 AND section_id=$2 AND id=$11 RETURNING id`, [...values, upload])
         : await client.query<{ id: string }>(`INSERT INTO timetable_upload (institution_id,section_id,file_name,draft,state,uploaded_by,uploaded_role,saved_by,saved_at,
             replaced,removed_drafts,created_series,previous_periods,periods_revision)
@@ -284,6 +296,74 @@ export async function saveUpload(scope: Scope, raw: unknown) {
     });
   } catch (error) {
     scheduleConflict(error);
+  }
+}
+
+/** A weekly series for a teacher who hasn't joined yet, published at once. The person saving stands in as faculty_id (the
+ * column can't be empty); the class shows the teacher's name and is nobody's own class until it is handed over. */
+async function insertPendingSeries(client: PoolClient, scope: Scope, input: { offering: string; section: string; room: string; slots: string[];
+  batch: { id: string; number: number } | null; teacher: string }) {
+  const { rows } = await client.query<{ id: string; series_id: string }>(`WITH series AS (SELECT gen_random_uuid() AS id)
+    INSERT INTO class_session (institution_id,series_id,offering_id,section_id,faculty_id,room_id,slot,created_by,batch_id,batch_number,state,published_at,revision,teacher_pending)
+    SELECT $1,series.id,$2,$3,$4,$5,slot,$4,$6,$7,'published',now(),1,$9 FROM series CROSS JOIN unnest($8::tstzrange[]) AS slots(slot)
+    RETURNING id,series_id`, [scope.institution, input.offering, input.section, scope.account, input.room, input.batch?.id ?? null, input.batch?.number ?? null,
+    input.slots, input.teacher]);
+  for (const row of rows) await audit(client, scope, row.id, "class.published", 1);
+  return rows[0].series_id;
+}
+
+export type PendingTeacher = { name: string; classes: number; sections: string[]; match: string | null };
+/** Teachers named on the timetable who haven't joined yet, with their classes still to come, and the one college teacher whose
+ * name matches theirs (if exactly one does), for the office, principal or HOD to hand the classes over. */
+export async function pendingTeachers(scope: Scope): Promise<{ list: PendingTeacher[]; staff: { id: string; name: string }[] }> {
+  if (!canSave(scope)) return { list: [], staff: [] };
+  const [{ rows }, { rows: staff }] = await Promise.all([
+    db.query<{ name: string; classes: number; sections: string[] }>(`SELECT s.teacher_pending AS name,count(*)::int AS classes,array_agg(DISTINCT sec.name ORDER BY sec.name) AS sections
+      FROM class_session s JOIN section sec ON (sec.institution_id,sec.id)=(s.institution_id,s.section_id)
+      WHERE s.institution_id=$1 AND s.teacher_pending IS NOT NULL AND s.state='published' AND lower(s.slot)>now() AND ${manages}
+      GROUP BY s.teacher_pending ORDER BY s.teacher_pending`, [scope.institution, scope.account, scope.role]),
+    db.query<{ id: string; name: string }>("SELECT DISTINCT u.id,u.name FROM membership m JOIN \"user\" u ON u.id=m.account_id WHERE m.institution_id=$1 AND m.role='faculty' AND m.ended_at IS NULL",
+      [scope.institution]),
+  ]);
+  const list = rows.map(row => {
+    // "Dr. Lokesh M / Prof. Hemanth Kumar S": the first name listed is matched, like the timetable's first-listed teacher.
+    const first = personKeys(row.name.split("/")[0]).full;
+    const hits = staff.filter(t => personKeys(t.name).full === first);
+    return { ...row, match: hits.length === 1 ? hits[0].id : null };
+  });
+  return { list, staff: staff.sort((a, b) => a.name.localeCompare(b.name)) };
+}
+
+const handInput = z.object({ name: z.string().trim().min(1).max(120), teacher: z.string().min(1).max(128) });
+/** Hands every coming class of a teacher who hasn't joined over to their account, once they have joined. Their own other
+ * classes are checked for clashes first; the teacher is put on each subject. */
+export async function handOverClasses(scope: Scope, raw: unknown) {
+  const { name, teacher } = handInput.parse(raw);
+  if (!canSave(scope)) throw unavailable();
+  try {
+    return await transaction(async client => {
+      const institution = scope.institution;
+      await lockActor(client, scope);
+      await lockSchedule(client, institution);
+      const joined = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='faculty' AND ended_at IS NULL FOR SHARE", [institution, teacher]);
+      if (!joined.rowCount) throw new WorkflowError("Choose a teacher who has joined the college.");
+      const { rows } = await client.query<{ id: string; offering_id: string; revision: number }>(`SELECT s.id,s.offering_id,s.revision FROM class_session s
+        JOIN section sec ON (sec.institution_id,sec.id)=(s.institution_id,s.section_id)
+        WHERE s.institution_id=$1 AND s.teacher_pending=$4 AND s.state='published' AND lower(s.slot)>clock_timestamp() AND ${manages} FOR UPDATE OF s`,
+      [institution, scope.account, scope.role, name]);
+      if (!rows.length) throw new WorkflowError("These classes were already handed over. Refresh the page.");
+      for (const offering of new Set(rows.map(r => r.offering_id))) {
+        await client.query(`INSERT INTO roster (institution_id,offering_id,account_id,role) VALUES ($1,$2,$3,'faculty')
+          ON CONFLICT (institution_id,offering_id,account_id,role) DO UPDATE SET ended_at=NULL WHERE roster.ended_at IS NOT NULL`, [institution, offering, teacher]);
+      }
+      const { rows: moved } = await client.query<{ id: string; revision: number }>(`UPDATE class_session SET faculty_id=$3,teacher_pending=NULL,revision=revision+1
+        WHERE institution_id=$1 AND id=ANY($2::uuid[]) RETURNING id,revision`, [institution, rows.map(r => r.id), teacher]);
+      for (const row of moved) await audit(client, scope, row.id, "class.teacher_handed_over", row.revision);
+      return { classes: moved.length };
+    });
+  } catch (error) {
+    if ((error as { code?: string }).code === "23P01") throw new WorkflowError("This teacher already has another class at one of these times. Change that class first, then hand these over.");
+    throw error;
   }
 }
 
@@ -315,7 +395,7 @@ export async function uploads(scope: Scope): Promise<UploadRow[]> {
         AND later.state='saved' AND later.saved_at>t.saved_at)) AS undoable
     FROM timetable_upload t JOIN section sec ON (sec.institution_id,sec.id)=(t.institution_id,t.section_id)
     JOIN "user" u ON u.id=t.uploaded_by LEFT JOIN "user" s ON s.id=t.saved_by
-    WHERE t.institution_id=$1 AND ${mine ? "t.uploaded_by=$2 AND $3='faculty'" : manages}
+    WHERE t.institution_id=$1 AND ${mine ? "t.uploaded_by=$2 AND $3::text='faculty'" : manages}
       AND t.created_at > now() - interval '120 days'
     ORDER BY (t.state='waiting') DESC,coalesce(t.saved_at,t.created_at) DESC LIMIT 30`, [scope.institution, scope.account, scope.role])).rows;
 }
