@@ -95,10 +95,10 @@ for (const [width, height] of sizes) {
     expect(await top()).toBe(before);
 
     const nav = page.getByRole("navigation", { name: "Campus workflows" });
-    // Internal marks sits in the student's dock on phones and in the side menu on laptops.
-    await nav.getByRole("link", { name: "Internal marks", exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`/marks\\?institution=${f.institution}&role=student`));
-    await expect(page.locator('#workspace-navigation a[href^="/marks"]')).toHaveAttribute("aria-current", "page");
+    // Study materials sits in the student's dock on phones and in the side menu on laptops (10 Dec; Internal marks moved to the menu).
+    await nav.getByRole("link", { name: "Study materials", exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/materials\\?institution=${f.institution}&role=student`));
+    await expect(page.locator('#workspace-navigation a[href^="/materials"]')).toHaveAttribute("aria-current", "page");
     await page.screenshot({ path: `${evidence}/marks-${width}.png`, fullPage: true });
     await context.close();
   });

@@ -84,7 +84,7 @@ test("the principal posts to a class; a student there sees the unread badge, rea
 });
 
 const docks = {
-  student: ["Today", "Timetable", "Notices", "Internal marks"],
+  student: ["Today", "Timetable", "Study materials", "Notices"],
   faculty: ["Today", "Timetable", "Notices", "Internal marks"],
   hod: ["Today", "Timetable", "Notices", "Student approvals"],
   principal: ["Today", "Notices", "My work"],

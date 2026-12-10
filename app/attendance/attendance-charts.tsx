@@ -1,6 +1,6 @@
 import { attendanceCharts } from "../../lib/attendance-insights";
 import { db } from "../../lib/db";
-import { workspaceQuery, type Scope } from "../../lib/scope";
+import type { Scope } from "../../lib/scope";
 import { AttendanceBars, AttendanceDays, BandBar, CountBars, attendanceBands } from "../experience/charts";
 import styles from "./attendance-charts.module.css";
 
@@ -18,14 +18,12 @@ async function studentsPerClass(scope: Scope) {
 export async function AttendanceCharts({ current, timezone, heading = "Attendance at a glance" }: { current: Scope; timezone: string; heading?: string }) {
   const data = await attendanceCharts(current);
   if (!data) return null;
-  const query = workspaceQuery(current);
   const leader = current.role === "hod" || current.role === "principal" || current.role === "admin";
   const sizes = current.role === "admin" || current.role === "principal" ? await studentsPerClass(current) : [];
   const anyMarks = data.days.length > 0 || data.bySubject.some(s => s.recorded > 0);
   const subjectRows = data.bySubject.filter(s => s.recorded > 0).sort((a, b) => a.label.localeCompare(b.label)).map(s => ({
     key: s.key, label: current.role === "student" ? s.label.split(" · ")[0] : s.label, present: s.present, recorded: s.recorded, target: s.target,
     detail: current.role === "student" ? `${s.recorded} ${s.recorded === 1 ? "class" : "classes"}` : `${s.students} ${s.students === 1 ? "student" : "students"}`,
-    href: current.role === "faculty" ? `/courses/${s.key}?${query}` : undefined,
   }));
   return <section className={`panel ${styles.panel}`} aria-labelledby={`charts-${current.role}`}>
     <div className={styles.head}>

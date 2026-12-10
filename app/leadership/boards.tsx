@@ -163,8 +163,8 @@ export async function HodBoard({ current, attendance }: { current: Scope; attend
       <section className="panel" aria-labelledby="sections-title">
         <h2 id="sections-title">Sections and attendance</h2>
         <p className="meta">Verified attendance from recorded classes. Planning targets are shown as recorded; they are not eligibility decisions.</p>
-        {sections.some(row => row.classes > 0) && sections.some(row => row.classes === 0) && <p className="meta">{sections.filter(row => row.classes === 0).length} subjects with no recorded class are left out.</p>}
-        {sections.some(row => row.classes > 0) ? <ul className={styles.people}>{sections.filter(row => row.classes > 0).map(row => <li key={row.offering} id={`section-${row.offering}`}>
+        {sections.some(row => row.classes === 0) && <p className="meta">Subjects with recorded classes come first; {sections.filter(row => row.classes === 0).length} have none yet.</p>}
+        {sections.length ? <ul className={styles.people}>{[...sections].sort((a, b) => Number(b.classes > 0) - Number(a.classes > 0)).map(row => <li key={row.offering} id={`section-${row.offering}`}>
           <div className={styles.head}><h3>{row.course} · {row.section}</h3>
             {row.target !== null && row.marked > 0 && 100 * row.present / row.marked < row.target && <span className="tag tag-attention">Below planning target</span>}</div>
           <p className="meta">{row.term} · {row.faculty.join(", ") || "No faculty assigned"} · {row.classes} recorded classes · {rate(row.present, row.marked)} present
@@ -176,7 +176,7 @@ export async function HodBoard({ current, attendance }: { current: Scope; attend
           <details><summary>Class list · {plural(row.students.length, "student")}</summary>
             {row.students.length ? <ul className={styles.roster}>{row.students.map(name => <li key={name}>{name}</li>)}</ul> : <p className="empty-state">No enrolled students.</p>}
           </details>
-        </li>)}</ul> : <p className="empty-state">{sections.length ? "No class has been marked yet in your departments." : "No classes in your departments yet."}</p>}
+        </li>)}</ul> : <p className="empty-state">No classes in your departments yet.</p>}
       </section>
     </div>
     <section className="panel" aria-labelledby="hod-tools">

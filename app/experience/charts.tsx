@@ -57,11 +57,11 @@ export function AttendanceDays({ days, target, title, timezone }: { days: readon
       {span.map(iso => {
         const d = byDay.get(iso);
         const name = label(iso, { weekday: "short", day: "numeric", month: "short" });
-        if (!d || !d.recorded) return <span key={iso} className={styles.column} data-none tabIndex={0} data-tip={`${name}: no class marked`} aria-label={`${name}: no class marked`}>
+        if (!d || !d.recorded) return <span key={iso} className={styles.column} data-none role="img" tabIndex={0} data-tip={`${name}: no class marked`} aria-label={`${name}: no class marked`}>
           <span className={styles.day} aria-hidden="true">{label(iso, { day: "numeric" })}</span></span>;
         const value = pct(d.present, d.recorded), low = value < target;
         const tip = `${name}: ${fmt(value)} present (${d.present} of ${d.recorded} marks)${low ? `, below ${target}%` : ""}`;
-        return <span key={iso} className={styles.column} data-low={low || undefined} tabIndex={0} data-tip={tip} aria-label={tip}>
+        return <span key={iso} className={styles.column} data-low={low || undefined} role="img" tabIndex={0} data-tip={tip} aria-label={tip}>
           <span className={styles.bar} style={{ height: `${Math.max(value, 2)}%` }} />
           <span className={styles.day} aria-hidden="true">{label(iso, { day: "numeric" })}</span>
         </span>;
@@ -83,7 +83,7 @@ export function BandBar({ bands, title, unit }: { bands: readonly Band[]; title:
     <figcaption className={styles.title}>{title}</figcaption>
     <div className={styles.band} role="img" aria-label={`${title}: ${bands.map(b => `${b.count} ${b.label}`).join(", ")}, ${total} ${unit} in all`}>
       {bands.filter(b => b.count > 0).map(b => <span key={b.label} data-tone={b.tone} style={{ width: `${100 * b.count / total}%` }}
-        tabIndex={0} data-tip={`${b.label}: ${b.count} of ${total} ${unit}`} />)}
+        title={`${b.label}: ${b.count} of ${total} ${unit}`} />)}
     </div>
     <p className={styles.bandKey}>{bands.map(b => <span key={b.label} data-tone={b.tone}><b>{b.count}</b> {b.label}</span>)}</p>
   </figure>;
