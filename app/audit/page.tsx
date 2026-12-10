@@ -7,7 +7,7 @@ import { account, scope, workspaceQuery } from "../../lib/scope";
 import { auditEvents, parseAuditFilter } from "../../lib/reporting";
 import { viewerLocale } from "../../lib/locale-format";
 
-type Params = { institution?: string; role?: string; action?: string; actor?: string; from?: string; to?: string; page?: string };
+type Params = { institution?: string; role?: string; action?: string; actor?: string; from?: string; to?: string; page?: string; view?: string };
 
 // Audit viewer: metadata only. Records are linked by identifier; their contents stay behind each workflow's own checks.
 export default async function AuditLog({ searchParams }: { searchParams: Promise<Params> }) {
@@ -20,8 +20,8 @@ export default async function AuditLog({ searchParams }: { searchParams: Promise
   if (!result) notFound();
   const query = workspaceQuery(current);
   const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "medium", timeZone: "Asia/Kolkata" });
-  const pageLink = (page: number) => `/audit?${new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(query)),
-    ...Object.fromEntries(Object.entries(filter).filter(([key, value]) => key !== "page" && value)), page: String(page) })}`;
+  const pageLink = (page: number, view = selection.view === "timeline" ? "timeline" : "") => `/audit?${new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(query)),
+    ...Object.fromEntries(Object.entries(filter).filter(([key, value]) => key !== "page" && value)), page: String(page), ...(view ? { view } : {}) })}`;
   return <Chrome user={user} current={current} section="/audit">
     <PageHeader title="Audit log" parent={{ href: `/?${query}`, label: "Today" }} />
     <section className="panel stack" aria-labelledby="audit-filter">
@@ -40,7 +40,15 @@ export default async function AuditLog({ searchParams }: { searchParams: Promise
     </section>
     <section className="panel stack" aria-labelledby="audit-results">
       <h2 id="audit-results">Events{result.page > 1 ? ` · page ${result.page}` : ""}</h2>
-      {result.rows.length ? <div className="table-scroll" role="region" aria-label="Audit events" tabIndex={0}><table>
+      <nav className="status-tabs" aria-label="Show events as">
+        <Link href={pageLink(result.page, "")} aria-current={selection.view !== "timeline" ? "page" : undefined}>Table</Link>
+        <Link href={pageLink(result.page, "timeline")} aria-current={selection.view === "timeline" ? "page" : undefined}>Timeline</Link>
+      </nav>
+      {result.rows.length && selection.view === "timeline" ? <ol className="items nx-timeline">{result.rows.map(row => <li key={row.id}>
+        <strong>{actionLabel(row.action)}</strong> <span className="meta">· {row.ref ?? "Record"}{row.revision !== null ? ` · revision ${row.revision}` : ""}</span>
+        <p className="meta">{row.actor}{row.actor_role ? ` (${row.actor_role})` : ""} · <time dateTime={new Date(row.occurred_at).toISOString()}>{when.format(row.occurred_at)}</time></p>
+      </li>)}</ol>
+      : result.rows.length ? <div className="table-scroll" role="region" aria-label="Audit events" tabIndex={0}><table>
         <thead><tr><th scope="col">When</th><th scope="col">Action</th><th scope="col">Actor</th><th scope="col">Record</th></tr></thead>
         <tbody>{result.rows.map(row => <tr key={row.id}>
           <td>{when.format(row.occurred_at)}</td><td data-action={row.action}>{actionLabel(row.action)}</td>
