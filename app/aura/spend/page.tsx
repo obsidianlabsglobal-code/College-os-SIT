@@ -9,6 +9,7 @@ import { capTargets, differenceLabels, periods, spendFeatures, spendOverview, st
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { viewerLocale } from "../../../lib/locale-format";
 import { aiStatus } from "../../../lib/providers/ai";
+import { Meter } from "../../experience/design-charts";
 
 // AI-010: AI spending limits, this month's spend per feature, and provider statement reconciliation. Office acts; principal reads.
 const time = (value: Date) => new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(value);
@@ -38,11 +39,14 @@ export default async function Spend({ searchParams }: { searchParams: Promise<Re
         <ul className="items only-phone">{overview.caps.map(cap => <li key={`${cap.feature}-${cap.period}`} className="stack">
           <strong>{cap.label}</strong>
           <span>{periods[cap.period]}: {usd(cap.cap_micros)} · spent {usd(cap.spent_micros)}</span>
+          <Meter value={Number(cap.spent_micros)} max={Math.max(Number(cap.cap_micros), Number(cap.spent_micros))} target={Number(cap.cap_micros)}
+            family={Number(cap.spent_micros) >= Number(cap.cap_micros) ? "rose" : "mint"} label={`${cap.label}: spent ${usd(cap.spent_micros)} of ${usd(cap.cap_micros)}`} />
         </li>)}</ul>
         <div className="table-scroll only-laptop"><table aria-label="Spending limits">
           <thead><tr><th scope="col">Feature</th><th scope="col">Period</th><th scope="col">Limit</th><th scope="col">Spent so far</th><th scope="col">Set</th></tr></thead>
           <tbody>{overview.caps.map(cap => <tr key={`${cap.feature}-${cap.period}`}><td>{cap.label}</td><td>{periods[cap.period]}</td>
-            <td>{usd(cap.cap_micros)}</td><td>{usd(cap.spent_micros)}</td><td>{time(cap.set_at)}</td></tr>)}</tbody>
+            <td>{usd(cap.cap_micros)}</td><td>{usd(cap.spent_micros)}<Meter value={Number(cap.spent_micros)} max={Math.max(Number(cap.cap_micros), Number(cap.spent_micros))}
+              target={Number(cap.cap_micros)} family={Number(cap.spent_micros) >= Number(cap.cap_micros) ? "rose" : "mint"} label={`${cap.label}: spent ${usd(cap.spent_micros)} of ${usd(cap.cap_micros)}`} /></td><td>{time(cap.set_at)}</td></tr>)}</tbody>
         </table></div>
       </> : <p className="empty-state">No limits are set. Only the built-in per-call and daily limits of each AI feature apply.</p>}
       {office && <div className="grid">

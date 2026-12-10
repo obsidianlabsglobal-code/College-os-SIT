@@ -2,9 +2,10 @@ import { attendanceCharts } from "../../lib/attendance-insights";
 import { db } from "../../lib/db";
 import type { Scope } from "../../lib/scope";
 import { AttendanceBars, AttendanceDays, BandBar, attendanceBands } from "../experience/charts";
-import { AttendanceHeat, GroupedBars, Treemap, HeldMarkedArea, KpiTiles, ShortageTrend, TeachingNetwork, TrendLine, type Kpi } from "../experience/design-charts";
+import { AttendanceHeat, Donut, GroupedBars, Treemap, HeldMarkedArea, KpiTiles, ShortageTrend, TeachingNetwork, TrendLine, type Kpi } from "../experience/design-charts";
 import { classDays, teachingNetwork } from "../../lib/visual-insights";
 import styles from "./attendance-charts.module.css";
+import { workspaceQuery } from "../../lib/scope";
 
 /** Active students per class (section) in the college, for the office's and principal's class-size chart. */
 async function studentsPerClass(scope: Scope) {
@@ -30,6 +31,8 @@ export async function AttendanceCharts({ current, timezone, heading = "Attendanc
   const daysPresent = data.days.reduce((n, d) => n + d.present, 0), daysRecorded = data.days.reduce((n, d) => n + d.recorded, 0);
   const heldTotal = held.reduce((n, d) => n + d.held, 0), markedTotal = held.reduce((n, d) => n + d.marked, 0);
   const lastShort = data.shortageWeeks.at(-1);
+  const query = workspaceQuery(current);
+  const readAt = new Intl.DateTimeFormat("en-IN", { timeZone: timezone, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date());
   const kpis: Kpi[] = current.role === "student" ? [] : [
     ...(daysRecorded ? [{ label: "Present, last 14 days", value: 100 * daysPresent / daysRecorded, suffix: "%", decimals: 1,
       trend: data.days.filter(d => d.recorded).map(d => 100 * d.present / d.recorded), family: "mint" as const, trendLabel: `Daily attendance: ${data.days.filter(d => d.recorded)
@@ -37,9 +40,11 @@ export async function AttendanceCharts({ current, timezone, heading = "Attendanc
     ...(heldTotal ? [{ label: "Classes with attendance, 14 days", value: markedTotal, family: "sky" as const, trend: held.map(d => d.marked),
       trendLabel: `Classes marked per day: ${held.map(d => `${weekLabel(d.day)} ${d.marked}`).join(", ")}` },
       { label: "Held but not marked, 14 days", value: heldTotal - markedTotal, family: "apricot" as const, tone: heldTotal - markedTotal > 0 ? "low" as const : undefined,
-        trend: held.map(d => d.held - d.marked), trendLabel: `Classes held without attendance per day: ${held.map(d => `${weekLabel(d.day)} ${d.held - d.marked}`).join(", ")}` }] : []),
+        trend: held.map(d => d.held - d.marked), trendLabel: `Classes held without attendance per day: ${held.map(d => `${weekLabel(d.day)} ${d.held - d.marked}`).join(", ")}`,
+        href: current.role === "faculty" ? `/attendance?institution=${current.institution}` : `/timetable?${query}`, hrefLabel: current.role === "faculty" ? "Take attendance" : "Open timetable" }] : []),
     ...(lastShort ? [{ label: `Students below ${data.minimum}%`, value: lastShort.below, family: "rose" as const, tone: lastShort.below > 0 ? "low" as const : undefined,
-      trend: data.shortageWeeks.map(w => w.below), trendLabel: `Students below the minimum by week: ${data.shortageWeeks.map(w => `${weekLabel(w.week)} ${w.below}`).join(", ")}` }] : []),
+      trend: data.shortageWeeks.map(w => w.below), trendLabel: `Students below the minimum by week: ${data.shortageWeeks.map(w => `${weekLabel(w.week)} ${w.below}`).join(", ")}`,
+      href: current.role === "principal" ? undefined : `/eligibility?${query}`, hrefLabel: "See who" }] : []),
   ];
   const trendPoints = data.weeks.map(w => ({ key: w.week, label: weekLabel(w.week), present: w.present, recorded: w.recorded }));
   const anyMarks = data.days.length > 0 || data.bySubject.some(s => s.recorded > 0);
@@ -52,6 +57,7 @@ export async function AttendanceCharts({ current, timezone, heading = "Attendanc
       <h2 id={`charts-${current.role}`}>{heading}</h2>
       <p className="meta">{current.role === "student" ? "Your own marked classes." : current.role === "faculty" ? "Classes you teach." :
         current.role === "hod" ? "Classes in your department." : "The whole college."} Hover or tap a bar for its exact numbers.</p>
+      <p className={styles.source}>Source: attendance register and published timetable · read {readAt}</p>
     </div>
     {!anyMarks && <p className="empty-state">{current.role === "student"
       ? "No class of yours has been marked yet. Your charts appear here after your teachers take attendance."
@@ -61,6 +67,8 @@ export async function AttendanceCharts({ current, timezone, heading = "Attendanc
       <div className={styles.wide}><AttendanceDays days={data.days} target={data.minimum} timezone={timezone}
         title={current.role === "student" ? "Your attendance, day by day" : "Attendance day by day, last two weeks"} /></div>
       {current.role !== "student" && <BandBar title="Students by attendance" unit="students" bands={attendanceBands(data.students, data.minimum)} />}
+      {current.role !== "student" && <Donut title="Share of students in each band" unit={["student", "students"]}
+        parts={attendanceBands(data.students, data.minimum).map(b => ({ label: b.label, count: b.count, tone: b.tone as "ok" | "warn" | "low" }))} />}
       {leader && data.byClass.length > 1 && <AttendanceBars title="By class" empty="No class marked yet."
         rows={data.byClass.map(c => ({ key: c.key, label: c.label, present: c.present, recorded: c.recorded, target: data.minimum,
           detail: `${c.students} ${c.students === 1 ? "student" : "students"}` }))} />}

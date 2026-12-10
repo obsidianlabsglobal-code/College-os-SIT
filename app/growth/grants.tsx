@@ -46,7 +46,7 @@ function Application({ actor, item }: { actor: Scope; item: GrantApplication }) 
     <p style={{ whiteSpace: "pre-wrap" }}>{item.summary}</p>
     <Budget actor={actor} item={item} editable={applicant && item.state === "draft"} />
     {item.steps.length > 0 && <details><summary>Decision history ({item.steps.length})</summary>
-      <ol className="items">{item.steps.map(s => <li key={s.seq}>{stepLabels[s.action]} · {s.actor} · {when.format(new Date(s.at))}{s.note ? ` · ${s.note}` : ""}</li>)}</ol></details>}
+      <ol className="items nx-timeline">{item.steps.map(s => <li key={s.seq}>{stepLabels[s.action]} · {s.actor} · {when.format(new Date(s.at))}{s.note ? ` · ${s.note}` : ""}</li>)}</ol></details>}
     {applicant && item.state === "draft" && <>
       <details><summary>Edit the draft</summary>
         <ActionForm action={grantAction} context={actor} operation="edit" label="Save draft">{hidden}

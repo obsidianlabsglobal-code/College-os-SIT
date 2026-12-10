@@ -7,7 +7,7 @@ const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZon
 export function RecordHistory({ steps, label = "History" }: { steps: HistoryStep[] | undefined; label?: string }) {
   if (!steps?.length) return null;
   return <details className="record-history"><summary className="touch">{label}</summary>
-    <ol className="items">{steps.map((step, n) => <li key={n} className="meta">
+    <ol className="items nx-timeline">{steps.map((step, n) => <li key={n} className="meta">
       {when.format(new Date(step.at))} · {step.label}{step.actor ? ` · ${step.actor}` : ""}</li>)}</ol>
   </details>;
 }

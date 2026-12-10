@@ -20,6 +20,7 @@ import { careersAction } from "../actions/careers";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { applicationRequirements, myApplications, placementApplicants, placementOutcomes, resumeDraft } from "../../lib/careers";
 import { GraduateOutcomes, RequirementList, ResumeReviews, SkillMapAdmin } from "./career-records";
+import { Funnel, KanbanBoard } from "../experience/design-charts";
 
 const stateLabel: Record<string, string> = { saved: "Saved", submitted: "Submitted", shortlisted: "Shortlisted", offered: "Offer recorded", rejected: "Not selected", withdrawn: "Withdrawn" };
 
@@ -45,7 +46,13 @@ export default async function Careers({ searchParams }: { searchParams: Promise<
     {current.role === "student" && <StudentCollaborations actor={current}/>}
     {current.role === "student" && <section className="panel stack" aria-labelledby="apps-title">
       <h2 id="apps-title">My applications</h2>
-      {mine.length ? <ul className="items">{mine.map(a => <li key={a.listing_id}><article aria-label={a.title} className="stack">
+      <KanbanBoard label="My applications by stage" columns={[
+        { key: "saved", title: "Saved", family: "lavender", cards: mine.filter(a => a.state === "saved").map(a => ({ id: `app-${a.listing_id}`, title: a.title, meta: `Apply by ${a.deadline}` })) },
+        { key: "submitted", title: "Applied", family: "sky", cards: mine.filter(a => a.state === "submitted" || a.state === "shortlisted").map(a => ({ id: `app-${a.listing_id}`, title: a.title, meta: stateLabel[a.state] })) },
+        { key: "offered", title: "Offer", family: "mint", cards: mine.filter(a => a.state === "offered").map(a => ({ id: `app-${a.listing_id}`, title: a.title, meta: a.sponsor })) },
+        { key: "closed", title: "Closed", family: "rose", cards: mine.filter(a => a.state === "rejected" || a.state === "withdrawn").map(a => ({ id: `app-${a.listing_id}`, title: a.title, meta: stateLabel[a.state] })) },
+      ]} />
+      {mine.length ? <ul className="items">{mine.map(a => <li key={a.listing_id} id={`app-${a.listing_id}`}><article aria-label={a.title} className="stack">
         <div className="row spread"><h3>{a.title}</h3><span className="tag">{stateLabel[a.state]}</span></div>
         <p className="meta">{a.kind} · {a.sponsor} · Apply by {a.deadline}{a.department ? ` · ${a.department} students` : ""}</p>
         {a.team_min!==null && <p className="meta">Team requirement: {a.team_min}–{a.team_max} people.
@@ -91,7 +98,10 @@ export default async function Careers({ searchParams }: { searchParams: Promise<
       <h2 id="outcomes-title">Placement outcomes by department</h2>
       <p className="meta">Students with an office-recorded placement offer, out of students who applied to a placement drive. A student counts in each department where they take a current course.</p>
       {outcomes.length ? <table className="standings"><thead><tr><th scope="col">Department</th><th scope="col">Applied</th><th scope="col">Offers</th></tr></thead>
-        <tbody>{outcomes.map(o => <tr key={o.department}><th scope="row">{o.department}</th><td>{o.applicants}</td><td>{o.students_offered}</td></tr>)}</tbody></table> : <p className="empty-state">No placement applications yet.</p>}
+        <tbody>{outcomes.map(o => <tr key={o.department}><th scope="row">{o.department}</th><td>{o.applicants}</td><td>{o.students_offered}</td></tr>)}</tbody></table> : null}
+      {outcomes.length > 0 && <Funnel title="From application to offer" stages={[{ label: "students applied", value: outcomes.reduce((n, o) => n + o.applicants, 0) },
+        { label: "students with an offer", value: outcomes.reduce((n, o) => n + o.students_offered, 0) }]} />}
+      {outcomes.length ? null : <p className="empty-state">No placement applications yet.</p>}
     </section>}
     {(current.role === "admin" || current.role === "principal") && <GraduateOutcomes actor={current}/>}
     {current.role === "admin" && <SkillMapAdmin actor={current}/>}

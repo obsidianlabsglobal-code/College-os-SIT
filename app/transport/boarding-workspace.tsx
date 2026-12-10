@@ -12,7 +12,7 @@ export function RiderBoarding({current,active,history}:{current:Scope;active:boo
       <p className="meta">Scan the screen or sticker when you step onto your bus. The location check uses the bus’s position, never yours.</p>
       <BoardingInput/>
     </ActionForm>:<p>Boarding opens when your trip starts.</p>}
-    {history.length>0 && <details><summary>My boarding history</summary><ul className="items">{history.map(x=><li key={x.trip}>{x.day} · {x.vehicle} · {x.stop}</li>)}</ul></details>}
+    {history.length>0 && <details><summary>My boarding history</summary><ul className="items nx-timeline">{history.map(x=><li key={x.trip}>{x.day} · {x.vehicle} · {x.stop}</li>)}</ul></details>}
   </section>;
 }
 export function BoardingOffice({current,vehicles,devices,log}:{current:Scope;vehicles:{id:string;label:string}[];
@@ -40,7 +40,7 @@ export function BoardingOffice({current,vehicles,devices,log}:{current:Scope;veh
     {log.length>0&&<details><summary>Daily boarding records</summary>
       {log.map(x=><div key={x.trip} className="stack"><h3>{x.day} · {x.vehicle}</h3>
         <p>{x.route} · {transportLabel(x.state)} · {x.manifest.filter(m=>m.boarded).length} recorded check-ins</p>
-        <ul className="items">{x.manifest.map((m,i)=><li key={i}>{m.name} · {m.stop} · {m.boarded?"Boarded":"No check-in recorded"}</li>)}</ul>
+        <ul className="items nx-timeline">{x.manifest.map((m,i)=><li key={i}>{m.name} · {m.stop} · {m.boarded?"Boarded":"No check-in recorded"}</li>)}</ul>
       </div>)}
     </details>}
   </section>;

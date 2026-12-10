@@ -145,7 +145,7 @@ export function HeatGrid({ cells, title, unit = "classes" }: { cells: readonly D
 }
 
 export type Kpi = { label: string; value: number; suffix?: string; decimals?: number; trend?: readonly number[]; trendLabel?: string; tone?: "low";
-  family?: "mint" | "sky" | "apricot" | "rose" | "lavender" };
+  family?: "mint" | "sky" | "apricot" | "rose" | "lavender"; href?: string; hrefLabel?: string };
 
 /** Number tiles with a small trend line. The number counts up once on screen (visual only; the real figure is the text). */
 export function KpiTiles({ items, label }: { items: readonly Kpi[]; label: string }) {
@@ -159,6 +159,7 @@ export function KpiTiles({ items, label }: { items: readonly Kpi[]; label: strin
           data-decimals={k.decimals ?? 0} data-suffix={k.suffix ?? ""}>{text}</span>
         {k.trend && k.trend.length > 1 && <MiniTrend values={k.trend} label={k.trendLabel ?? `${k.label} trend`} />}
       </dd>
+      {k.href && <dd className={styles.kpiLink}><a href={k.href}>{k.hrefLabel ?? "Open"}<span className="sr-only">: {k.label}</span></a></dd>}
     </div>;
   })}</dl>;
 }
@@ -557,4 +558,40 @@ export function KanbanBoard({ columns, label }: { columns: readonly { key: strin
       {card.progress !== undefined && <Meter value={card.progress} max={100} family={c.family} label={`${card.title}: ${card.progress}%`} />}</li>)}</ul>
       : <p>None</p>}
   </section>)}</div>;
+}
+
+/** Bible funnel: each stage as a centred bar narrowing to the next, with the count and the share of the first stage. */
+export function Funnel({ stages, title }: { stages: readonly { label: string; value: number }[]; title: string }) {
+  const top = stages[0]?.value ?? 0;
+  if (!top) return null;
+  return <figure className={styles.figure}>
+    <figcaption className={styles.title}>{title}</figcaption>
+    <ol className={styles.funnel} aria-label={`${title}: ${stages.map(s => `${s.label} ${s.value}`).join(", ")}`}>
+      {stages.map((s, i) => <li key={s.label} data-cat={String(i % 4 + 1)}>
+        <span className={styles.funnelBar} style={{ inlineSize: `${Math.max(4, 100 * s.value / top)}%` }} />
+        <span className={styles.funnelText}><strong>{s.value}</strong> {s.label}{i > 0 && ` · ${Math.round(100 * s.value / top)}%`}</span></li>)}
+    </ol>
+  </figure>;
+}
+
+/** Bible donut: parts of one whole around a ring (mint ok, apricot warning, rose low), the total in the middle. */
+export function Donut({ parts, title, unit }: { parts: readonly { label: string; count: number; tone: "ok" | "warn" | "low" }[]; title: string; unit: [string, string] }) {
+  const total = parts.reduce((n, p) => n + p.count, 0);
+  if (!total) return null;
+  const R = 42, C = 2 * Math.PI * R;
+  const shown = parts.filter(p => p.count);
+  const starts = shown.map((_, i) => shown.slice(0, i).reduce((n, q) => n + C * q.count / total, 0));
+  return <figure className={styles.figure}>
+    <figcaption className={styles.title}>{title}</figcaption>
+    <div className={styles.donutRow}>
+      <svg viewBox="0 0 110 110" className={styles.donut} role="img" aria-label={`${title}: ${parts.map(p => `${p.count} ${p.label}`).join(", ")}; ${total} in all`}>
+        <circle cx="55" cy="55" r={R} className={styles.donutTrack} />
+        {shown.map((p, i) => { const len = C * p.count / total; return <circle key={p.label} cx="55" cy="55" r={R} data-tone={p.tone}
+          className={styles.donutPart} strokeDasharray={`${Math.max(0, len - 2)} ${C}`} strokeDashoffset={-starts[i]} transform="rotate(-90 55 55)" />; })}
+        <text x="55" y="53" textAnchor="middle" className={styles.donutTotal}>{total}</text>
+        <text x="55" y="68" textAnchor="middle" className={styles.donutUnit}>{total === 1 ? unit[0] : unit[1]}</text>
+      </svg>
+      <ul className={styles.donutKey}>{parts.map(p => <li key={p.label} data-tone={p.tone}><b>{p.count}</b> {p.label} · {Math.round(100 * p.count / total)}%</li>)}</ul>
+    </div>
+  </figure>;
 }
