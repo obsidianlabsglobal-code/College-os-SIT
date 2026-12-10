@@ -1,8 +1,8 @@
 import { attendanceCharts } from "../../lib/attendance-insights";
 import { db } from "../../lib/db";
 import type { Scope } from "../../lib/scope";
-import { AttendanceBars, AttendanceDays, BandBar, CountBars, attendanceBands } from "../experience/charts";
-import { AttendanceHeat, GroupedBars, HeldMarkedArea, KpiTiles, ShortageTrend, TeachingNetwork, TrendLine, type Kpi } from "../experience/design-charts";
+import { AttendanceBars, AttendanceDays, BandBar, attendanceBands } from "../experience/charts";
+import { AttendanceHeat, GroupedBars, Treemap, HeldMarkedArea, KpiTiles, ShortageTrend, TeachingNetwork, TrendLine, type Kpi } from "../experience/design-charts";
 import { classDays, teachingNetwork } from "../../lib/visual-insights";
 import styles from "./attendance-charts.module.css";
 
@@ -77,7 +77,7 @@ export async function AttendanceCharts({ current, timezone, heading = "Attendanc
     </div>}
     {!anyMarks && current.role !== "student" && heldTotal > 0 && <HeldMarkedArea title="Classes held and marked, last two weeks" days={held} timezone={timezone} />}
     {network && <TeachingNetwork title="Who teaches which class" data={network} />}
-    {sizes.length > 0 && <CountBars title="Students who have joined, by class" unit="students"
-      rows={sizes.map(s => ({ key: s.section, label: s.section, count: s.students }))} />}
+    {sizes.length > 0 && <Treemap title="Students who have joined, by class" unit={["student", "students"]}
+      items={sizes.map(s => ({ label: s.section, value: s.students }))} />}
   </section>;
 }

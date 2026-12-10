@@ -57,13 +57,17 @@ after(async () => {
   await Promise.all([db.end(), owner.end()]);
 });
 
-test("a decision scenario compares a proposed attendance minimum on the same records, for the principal only", async () => {
+test("a decision scenario compares a proposed attendance minimum on the same records, for the principal and (own department) the HOD", async () => {
   const strict = (await thresholdScenario(as.get("principal")!, 100))!.find(r => r.section === "Section A")!;
   const lenient = (await thresholdScenario(as.get("principal")!, 1))!.find(r => r.section === "Section A")!;
   assert.ok(strict.below_proposed >= 1, "the absent student is below a 100% minimum");
   assert.ok(lenient.below_proposed <= strict.below_proposed);
   assert.equal(await thresholdScenario(as.get("principal")!, 0), null);
-  for (const alias of ["admin", "hod", "faculty"]) assert.equal(await thresholdScenario(as.get(alias)!, 75), null);
+  for (const alias of ["admin", "faculty"]) assert.equal(await thresholdScenario(as.get(alias)!, 75), null);
+  const hodRows = (await thresholdScenario(as.get("hod")!, 75))!;
+  const allRows = (await thresholdScenario(as.get("principal")!, 75))!;
+  assert.ok(hodRows.every(h => allRows.some(r => r.course === h.course && r.section === h.section && r.below_proposed === h.below_proposed)),
+    "the HOD sees the same figures as the principal, only for their own department");
   assert.deepEqual(await thresholdScenario({ ...as.get("tenant")!, role: "principal" }, 75), []);
 });
 

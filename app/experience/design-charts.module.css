@@ -186,3 +186,31 @@
 .treeBar span { display: block; block-size: 100%; border-radius: inherit; background: var(--lavender-strong); }
 .treeMeta { color: var(--muted); font-size: .8125rem; }
 @media (max-width: 40rem) { .treeClass { grid-template-columns: 1fr auto; } .treeClass .treeMeta { grid-column: 1 / -1; } }
+/* Scatter and treemap (batch 4). */
+.svg .zone { fill: var(--apricot-tint); opacity: .6; }
+.treemap { display: flex; flex-wrap: wrap; gap: 3px; min-block-size: 9rem; }
+.tile { display: flex; flex-direction: column; justify-content: space-between; min-block-size: 4.25rem; padding: .625rem .75rem; border-radius: 10px;
+  background: color-mix(in srgb, var(--cat) 22%, var(--surface)); border: 1px solid color-mix(in srgb, var(--cat) 55%, transparent); }
+.tile[data-cat="1"] { --cat: var(--cat-1); } .tile[data-cat="2"] { --cat: var(--cat-2); } .tile[data-cat="3"] { --cat: var(--cat-3); } .tile[data-cat="4"] { --cat: var(--cat-4); }
+.tile strong { font-size: .9375rem; color: var(--ink); }
+.tile span { color: var(--muted); font: 600 .75rem/1.2 var(--font-mono); }
+.radar { display: block; inline-size: 100%; max-inline-size: 22rem; margin-inline: auto; overflow: visible; }
+.radarRing { fill: none; stroke: var(--chart-grid); stroke-width: 1; }
+.radarArea { fill: color-mix(in srgb, var(--lavender-strong) 28%, transparent); stroke: var(--lavender-strong); stroke-width: 2; }
+.radarDot { fill: var(--lavender-strong); }
+.radarLabel { fill: var(--muted); font: 600 8.5px var(--font-body); }
+.gantt { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.gantt li { display: grid; grid-template-columns: minmax(6rem, 12rem) 1fr auto; gap: .75rem; align-items: center; }
+.ganttName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; }
+.ganttTrack { position: relative; block-size: .875rem; border-radius: 999px; background: var(--chart-track); }
+.ganttBar { position: absolute; inset-block: 0; border-radius: 999px; background: var(--sky-strong); }
+.ganttBar[data-state="done"] { background: var(--mint-strong); }
+.ganttBar[data-state="late"] { background: var(--rose-strong); }
+.ganttToday { position: absolute; inset-block: -.25rem; inline-size: 2px; background: var(--ink); opacity: .6; }
+.ganttDue { color: var(--muted); font: 600 .75rem/1 var(--font-mono); white-space: nowrap; }
+@media (max-width: 40rem) { .gantt li { grid-template-columns: 1fr; gap: .25rem; } }
+.svg .flowSource { fill: var(--ink); opacity: .7; }
+.svg .flow path { fill: var(--fam); opacity: .28; }
+.svg .flow rect { fill: var(--fam); }
+.svg .flow[data-family="apricot"] { --fam: var(--apricot-strong); } .svg .flow[data-family="sky"] { --fam: var(--sky-strong); }
+.svg .flow[data-family="mint"] { --fam: var(--mint-strong); } .svg .flow[data-family="rose"] { --fam: var(--rose-strong); }

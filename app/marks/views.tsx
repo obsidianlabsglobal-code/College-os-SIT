@@ -1,6 +1,7 @@
 import { BANDS, LOW_MARKS_PERCENT, cellText, internalScore, isLow, type DepartmentAssessment, type PublishedCourse, type TeacherCourse } from "../../lib/internal-marks";
 import { viewerLocale } from "../../lib/locale-format";
 import styles from "./marks.module.css";
+import { Radar } from "../experience/design-charts";
 
 // SA-015: read-only internal marks views. Every bar has its number printed beside it; low marks also carry the word "Low".
 const day = () => new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
@@ -32,6 +33,8 @@ export function StudentView({ courses }: { courses: PublishedCourse[] }) {
         </tr>; })}</tbody>
       </table>
       <p className="meta">Totals add up published marks only. Absent counts as 0. Weighted scores appear when the teacher has given every assessment a weight.</p>
+      <Radar title="Your subjects at a glance (percent of internal marks)" axes={courses.map(c => ({ label: c.course, value: scoreOf(c).percent }))
+        .filter((a): a is { label: string; value: number } => a.value !== null)} />
     </section>
     <section className="panel stack" aria-labelledby="subjects-title">
       <h2 id="subjects-title">By subject</h2>

@@ -51,8 +51,10 @@ test("the principal compares moving a section's classes to a smaller room an hou
     await page.goto(`/decisions?institution=${f.institution}&role=principal&tt_offering=${f.offering}&tt_shift=0`);
     await expect(page.getByRole("alert").filter({ hasText: "Choose a different room" })).toBeVisible();
 
+    // Bible p18: a HOD compares attendance and support rules for their own department, but not timetable or fee changes.
     await signIn(page, "hod");
-    expect((await page.goto(`/decisions?institution=${f.institution}&role=hod`))?.status()).toBe(404);
+    expect((await page.goto(`/decisions?institution=${f.institution}&role=hod&tt_offering=${f.offering}&tt_shift=60`))?.status()).toBe(200);
+    await expect(page.getByRole("region", { name: "Room or time change scenario" })).toHaveCount(0);
   } finally {
     await db.query("DELETE FROM class_session WHERE institution_id=$1 AND room_id=ANY($2)", [f.institution, [current, small]]);
     await db.query("DELETE FROM campus_resource WHERE institution_id=$1 AND id=ANY($2)", [f.institution, [current, small]]);

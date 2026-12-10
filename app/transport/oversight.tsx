@@ -9,6 +9,7 @@ import type {TransportRoute} from "../../lib/transport/catalog";
 import {ActionForm} from "../forms";
 import {transportAction} from "../actions/transport";
 import { localeDateFormat } from "../../lib/locale-format";
+import { DisruptionHeat } from "../experience/design-charts";
 
 const when = localeDateFormat({timeZone:"Asia/Kolkata",dateStyle:"short",timeStyle:"short"});
 export function SosDesk({alerts}:{alerts:Awaited<ReturnType<typeof busSosDesk>>}){
@@ -70,6 +71,7 @@ export function TransportOversight({current,data,teachers,assignments,routes,mai
         </ActionForm>}
       </article>)}
       <h3>Reported disruption patterns, last 30 days</h3>
+      <DisruptionHeat title="Disruption reports by route and hour" items={maintenance.patterns.map(m => ({ route: m.route, hour: Number(m.hour), count: Number(m.count) }))} />
       {maintenance.patterns.length?<ul className="items">{maintenance.patterns.map((m,i)=><li key={i}>
         {m.vehicle} · {m.route} · near {m.stop} · {transportLabel(m.kind)} · around {m.hour}:00 IST · {m.count} reports
       </li>)}</ul>:<p className="empty-state">No recent recorded disruptions to compare.</p>}

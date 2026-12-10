@@ -10,6 +10,7 @@ import { recordHistories } from "../../lib/record-history";
 import { connected } from "../actions/connected";
 import { selectedItem } from "../../lib/queue-detail";
 import { StepFlow } from "../experience/step-flow";
+import { RequestFlow } from "../experience/design-charts";
 
 const statuses: Record<string,string> = { submitted: "Submitted", in_progress: "In progress", resolved: "Resolved", declined: "Declined" };
 
@@ -66,6 +67,10 @@ export default async function Requests({ searchParams }: { searchParams: Promise
         </article>;
   return <Chrome user={user} current={current} section="/requests">
     <PageHeader title="Service requests" parent={{ href: `/?${workspaceQuery(current)}`, label: "Today" }} />
+    {current.role === "admin" && view === "all" && records.length > 0 && <section className="panel" aria-label="Where requests stand">
+      <RequestFlow title="Where every request stands now" counts={{ submitted: records.filter(r => r.status === "submitted").length,
+        in_progress: records.filter(r => r.status === "in_progress").length, resolved: records.filter(r => r.status === "resolved").length,
+        declined: records.filter(r => r.status === "declined").length }} /></section>}
     <div className={current.role === "student" ? "grid" : "stack"}>
       <section className="panel stack">
         <h2>{current.role === "admin" ? "Student request queue" : "Your requests"}</h2>

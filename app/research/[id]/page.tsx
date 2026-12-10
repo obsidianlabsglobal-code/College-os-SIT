@@ -7,6 +7,7 @@ import { account, scope, workspaceQuery, type Scope } from "../../../lib/scope";
 import { projectWorkspace, type Contribution, type Experiment, type Milestone, type Workspace } from "../../../lib/research-records";
 import { viewerLocale } from "../../../lib/locale-format";
 import { documentAccept, documentHint } from "../../../lib/files";
+import { MilestoneGantt } from "../../experience/design-charts";
 
 // CR-024 milestone outputs, CR-036 experiment records and CR-037 verified contributions for one approved research project.
 const outputState = { submitted: "Waiting for review", accepted: "Accepted", changes: "Changes requested" };
@@ -122,6 +123,8 @@ export default async function ResearchProject({ params, searchParams }: { params
     <section className="panel stack" aria-labelledby="milestones-title">
       <h2 id="milestones-title">Milestones and outputs</h2>
       <p className="meta">Team members send outputs for each milestone; the supervisor accepts them or asks for changes.</p>
+      <MilestoneGantt title="Milestones on a timeline" today={new Date().toISOString().slice(0, 10)}
+        items={space.milestones.map(m => ({ id: m.id, title: m.title, due: m.due_on, done: m.done, overdue: m.overdue }))} />
       {space.milestones.length ? <ul className="items">{space.milestones.map(m => <Outputs key={m.id} actor={current} space={space} milestone={m} when={when} />)}</ul>
         : <p className="empty-state">No milestones yet. The supervisor adds them on Development and research.</p>}
     </section>

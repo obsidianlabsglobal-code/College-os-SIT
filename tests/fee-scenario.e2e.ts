@@ -65,10 +65,14 @@ test("the principal compares lowering a fee, moving its due date and waiving its
     const { rows } = await db.query("SELECT amount_paise::int AS a,to_char(due_on,'YYYY-MM-DD') AS d FROM fee_record WHERE code=$1 ORDER BY due_on", [code]);
     expect(rows).toEqual([{ a: 1000000, d: shift(-10) }, { a: 1000000, d: shift(20) }]);
 
-    for (const person of ["hod", "admin", "student"]) {
+    for (const person of ["admin", "student"]) {
       await signIn(page, person);
       expect((await page.goto(`/decisions?institution=${f.institution}&role=${person}&fee_code=${code}&fee_amount=8000`))?.status()).toBe(404);
     }
+    // Bible p18: the HOD's scenarios page has no fee scenario.
+    await signIn(page, "hod");
+    expect((await page.goto(`/decisions?institution=${f.institution}&role=hod&fee_code=${code}&fee_amount=8000`))?.status()).toBe(200);
+    await expect(page.getByRole("region", { name: "Fee change scenario" })).toHaveCount(0);
   } finally {
     await db.query("DELETE FROM fee_record WHERE code=$1", [code]);
     await db.end();

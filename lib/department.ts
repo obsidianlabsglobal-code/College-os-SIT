@@ -200,10 +200,17 @@ export async function sectionCompliance(scope: Scope) {
     GROUP BY r.offering_id,pol.title,pol.version,pol.threshold,st.threshold,sc.name`, [scope.institution, scope.account])).rows;
 }
 
+/** Who a decision scenario covers: the principal sees the whole college; a HOD (Bible p18 scenario compare) only their departments' subjects (alias c). */
+function scenarioReach(scope: Scope) {
+  return scope.role === "hod"
+    ? `c.department_id IN (SELECT department_id FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='hod' AND ended_at IS NULL)`
+    : `EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='principal' AND ended_at IS NULL)`;
+}
+
 /** LE-018: compare a proposed attendance minimum with the one in force, per section, on the same rates as eligibility.
  * Assumptions, stated on the page: rates so far, no future classes; the proposal replaces every scheme minimum. Read-only. */
 export async function thresholdScenario(scope: Scope, proposed: number) {
-  if (scope.role !== "principal" || !Number.isInteger(proposed) || proposed < 1 || proposed > 100) return null;
+  if ((scope.role !== "principal" && scope.role !== "hod") || !Number.isInteger(proposed) || proposed < 1 || proposed > 100) return null;
   const { rows } = await db.query<{ course: string; section: string; measured: number; below_current: number | null; below_proposed: number; current: number | null;
     scheme_rule: boolean }>(`WITH ${studentRates}
     SELECT c.name AS course,s.name AS section,count(*)::int AS measured,
@@ -212,7 +219,7 @@ export async function thresholdScenario(scope: Scope, proposed: number) {
     FROM rated r JOIN offering o ON (o.institution_id,o.id)=($1,r.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
     JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
     LEFT JOIN pol ON true ${offeringMinimum}
-    WHERE EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='principal' AND ended_at IS NULL)
+    WHERE ${scenarioReach(scope)}
     GROUP BY c.name,s.name ORDER BY c.name,s.name`, [scope.institution, scope.account, proposed]);
   return rows.map(r => ({ ...r, below_current: r.current === null ? null : r.below_current, scheme_rule: Boolean(r.scheme_rule) }));
 }
@@ -220,7 +227,7 @@ export async function thresholdScenario(scope: Scope, proposed: number) {
 /** LE-018: a second decision — a proposed cut-off for extra academic support. Each student's mean of their latest published results
  * per course, compared with the outcome attainment line (ATTAIN_PERCENT) and the proposed cut-off. Read-only, principal only. */
 export async function supportCutoffScenario(scope: Scope, proposed: number) {
-  if (scope.role !== "principal" || !Number.isInteger(proposed) || proposed < 1 || proposed > 100) return null;
+  if ((scope.role !== "principal" && scope.role !== "hod") || !Number.isInteger(proposed) || proposed < 1 || proposed > 100) return null;
   return (await db.query<{ course: string; section: string; assessed: number; below_line: number; below_proposed: number }>(`WITH latest AS (
       SELECT DISTINCT ON (g.submission_id) a.offering_id,sub.student_id,g.marks,a.max_marks FROM grade g
       JOIN submission sub ON (sub.institution_id,sub.id)=(g.institution_id,g.submission_id)
@@ -233,7 +240,7 @@ export async function supportCutoffScenario(scope: Scope, proposed: number) {
       count(*) FILTER (WHERE m.mean < $3)::int AS below_proposed
     FROM means m JOIN offering o ON (o.institution_id,o.id)=($1,m.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
     JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
-    WHERE m.mean IS NOT NULL AND EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='principal' AND ended_at IS NULL)
+    WHERE m.mean IS NOT NULL AND ${scenarioReach(scope)}
     GROUP BY c.name,s.name ORDER BY c.name,s.name`, [scope.institution, scope.account, proposed])).rows;
 }
 

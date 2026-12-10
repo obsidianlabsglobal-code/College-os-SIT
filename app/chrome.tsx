@@ -231,7 +231,7 @@ export async function Chrome({ user, current, section = "/", title, children, sk
   if (current?.role === "student") destinations.push("/groups", "/profile");
   if (current && current.role !== "student") destinations.push("/meetings");
   if (current && ["faculty", "hod", "principal", "admin"].includes(current.role)) destinations.push("/leave");
-  if (current?.role === "principal") destinations.push("/decisions");
+  if (current?.role === "principal" || current?.role === "hod") destinations.push("/decisions");
   if (current?.role === "admin" || current?.role === "principal") destinations.push("/indicators", "/sustainability");
   if (current?.role === "student" || current?.role === "admin") destinations.push("/certificates");
   if (current && feesPreviewAvailable(current,user)) destinations.push("/fees");

@@ -397,3 +397,125 @@ export function RequestAgeing({ data, title }: { data: { open: { under_day: numb
     </ol>}
   </figure>;
 }
+
+/** Bible scatter: attendance (across) against internal marks (up), one dot per student; the dashed lines are the attendance
+ * minimum and half marks, so the lower-left corner holds the students who need help on both. */
+export function AttendanceMarksScatter({ points, minimum, title }: { points: readonly { student: string; name: string; attendance: number; marks: number }[]; minimum: number; title: string }) {
+  if (!points.length) return <Empty title={title} text="Shows once internal marks are published for students who also have attendance." />;
+  const W = 320, H = 200, L = 30, B = 24, T = 8, R = 8;
+  const x = (v: number) => L + (W - L - R) * v / 100, y = (v: number) => T + (H - T - B) * (1 - v / 100);
+  const both = points.filter(p => p.attendance < minimum && p.marks < 50).length;
+  return <figure className={styles.figure}>
+    <figcaption className={styles.title}>{title}</figcaption>
+    <svg viewBox={`0 0 ${W} ${H}`} className={styles.svg} role="img" aria-label={`${title}: ${points.length} students; ${both} below ${minimum}% attendance and below half marks`}>
+      {[0, 50, 100].map(v => <g key={v}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} className={styles.grid} /><text x={L - 4} y={y(v) + 3} textAnchor="end" className={styles.axis}>{v}</text></g>)}
+      <rect x={L} y={y(50)} width={x(minimum) - L} height={y(0) - y(50)} className={styles.zone} />
+      <line x1={x(minimum)} x2={x(minimum)} y1={T} y2={y(0)} className={styles.target} />
+      <line x1={L} x2={W - R} y1={y(50)} y2={y(50)} className={styles.target} />
+      {points.map(p => <circle key={p.student} cx={x(p.attendance)} cy={y(p.marks)} r={4.5}
+        className={p.attendance < minimum && p.marks < 50 ? styles.dotLow : styles.dot}><title>{`${p.name}: attendance ${p.attendance}%, marks ${p.marks}%`}</title></circle>)}
+      <text x={W - R} y={H - 4} textAnchor="end" className={styles.axis}>Attendance %</text>
+      <text x={L + 2} y={T + 8} className={styles.axis}>Marks %</text>
+    </svg>
+    <p className={styles.note}>{points.length} {points.length === 1 ? "student" : "students"} · {both} below {minimum}% attendance and below half marks (shaded corner).</p>
+  </figure>;
+}
+
+/** Bible treemap: each part's share as a block whose area is its count (rows of blocks, largest first). */
+export function Treemap({ items, title, unit }: { items: readonly { label: string; value: number }[]; title: string; unit: [string, string] }) {
+  const shown = items.filter(i => i.value > 0).sort((a, b) => b.value - a.value);
+  if (!shown.length) return <Empty title={title} text={`No ${unit[1]} yet.`} />;
+  const total = shown.reduce((n, i) => n + i.value, 0);
+  return <figure className={styles.figure}>
+    <figcaption className={styles.title}>{title}</figcaption>
+    <div className={styles.treemap} role="list" aria-label={title}>
+      {shown.map((i, k) => <div key={i.label} role="listitem" className={styles.tile} data-cat={String(k % 4 + 1)}
+        style={{ flexGrow: i.value, flexBasis: `${Math.max(12, 100 * i.value / total)}%` }} title={`${i.label}: ${i.value} ${i.value === 1 ? unit[0] : unit[1]}`}>
+        <strong>{i.label}</strong><span>{i.value} {i.value === 1 ? unit[0] : unit[1]} · {Math.round(100 * i.value / total)}%</span></div>)}
+    </div>
+  </figure>;
+}
+
+/** Bible radar: one value per axis (0-100), at least three axes, with a 50% ring for reference. */
+export function Radar({ axes, title }: { axes: readonly { label: string; value: number }[]; title: string }) {
+  if (axes.length < 3) return null;
+  const C = 110, Rr = 78, n = axes.length;
+  const pt = (i: number, v: number) => { const a = -Math.PI / 2 + 2 * Math.PI * i / n; return [C + Rr * v / 100 * Math.cos(a), C + Rr * v / 100 * Math.sin(a)]; };
+  const poly = (v: (i: number) => number) => axes.map((_, i) => pt(i, v(i)).map(z => z.toFixed(1)).join(",")).join(" ");
+  return <figure className={styles.figure}>
+    <figcaption className={styles.title}>{title}</figcaption>
+    <svg viewBox="0 0 220 220" className={styles.radar} role="img" aria-label={`${title}: ${axes.map(a => `${a.label} ${a.value}%`).join(", ")}`}>
+      {[50, 100].map(r => <polygon key={r} points={poly(() => r)} className={styles.radarRing} />)}
+      {axes.map((a, i) => { const [x, y] = pt(i, 100), [lx, ly] = pt(i, 118);
+        return <g key={a.label}><line x1={C} y1={C} x2={x} y2={y} className={styles.radarRing} />
+          <text x={lx} y={ly} textAnchor={Math.abs(lx - C) < 8 ? "middle" : lx > C ? "start" : "end"} dominantBaseline="middle" className={styles.radarLabel}>{a.label.length > 14 ? `${a.label.slice(0, 13)}…` : a.label}</text></g>; })}
+      <polygon points={poly(i => axes[i].value)} className={styles.radarArea} />
+      {axes.map((a, i) => { const [x, y] = pt(i, a.value); return <circle key={a.label} cx={x} cy={y} r={3} className={styles.radarDot}><title>{`${a.label}: ${a.value}%`}</title></circle>; })}
+    </svg>
+  </figure>;
+}
+
+/** Bible Gantt: each milestone as a bar from the one before it (the first from the earliest date shown) to its due date,
+ * with today marked. Mint = done, rose = overdue, sky = still to come. */
+export function MilestoneGantt({ items, title, today }: { items: readonly { id: string; title: string; due: string; done: boolean; overdue: boolean }[]; title: string; today: string }) {
+  if (!items.length) return null;
+  const sorted = [...items].sort((a, b) => a.due.localeCompare(b.due));
+  const day = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 86_400_000;
+  const start = Math.min(day(sorted[0].due) - 7, day(today)), end = Math.max(day(sorted.at(-1)!.due), day(today)) + 3;
+  const pos = (d: number) => `${(100 * (d - start) / (end - start)).toFixed(2)}%`;
+  return <figure className={styles.figure}>
+    <figcaption className={styles.title}>{title}</figcaption>
+    <ol className={styles.gantt} aria-label={title}>
+      {sorted.map((m, i) => { const from = i ? day(sorted[i - 1].due) : day(m.due) - 7, to = day(m.due);
+        const state = m.done ? "done" : m.overdue ? "late" : "todo";
+        return <li key={m.id}><span className={styles.ganttName}>{m.title}</span>
+          <span className={styles.ganttTrack}><span className={styles.ganttBar} data-state={state} style={{ insetInlineStart: pos(from), inlineSize: `calc(${pos(to)} - ${pos(from)} + 4px)` }}
+            title={`${m.title}: due ${dayMonth(m.due)} · ${m.done ? "done" : m.overdue ? "overdue" : "to come"}`} />
+            <span className={styles.ganttToday} style={{ insetInlineStart: pos(day(today)) }} aria-hidden="true" /></span>
+          <span className={styles.ganttDue}>{dayMonth(m.due)} · {m.done ? "Done" : m.overdue ? "Overdue" : "To come"}</span></li>; })}
+    </ol>
+  </figure>;
+}
+
+/** Bible p25 heatmap: reported disruptions by route and hour of day (college time), darker = more reports. */
+export function DisruptionHeat({ items, title }: { items: readonly { route: string; hour: number; count: number }[]; title: string }) {
+  if (!items.length) return null;
+  const routes = [...new Set(items.map(i => i.route))].sort();
+  const hours = [...new Set(items.map(i => Number(i.hour)))].sort((a, b) => a - b);
+  const at = (r: string, h: number) => items.filter(i => i.route === r && Number(i.hour) === h).reduce((n, i) => n + i.count, 0);
+  const max = Math.max(...routes.flatMap(r => hours.map(h => at(r, h))));
+  return <figure className={styles.figure}>
+    <figcaption className={styles.title}>{title}</figcaption>
+    <div className={styles.heatScroll} role="region" aria-label={title} tabIndex={0}>
+      <table className={styles.heat}>
+        <thead><tr><th scope="col">Route</th>{hours.map(h => <th key={h} scope="col">{`${String(h).padStart(2, "0")}:00`}</th>)}</tr></thead>
+        <tbody>{routes.map(r => <tr key={r}><th scope="row">{r}</th>{hours.map(h => { const n = at(r, h);
+          return <td key={h} data-level={n ? Math.ceil(4 * n / max) : 0} title={`${r} around ${h}:00: ${n} ${n === 1 ? "report" : "reports"}`}>{n || <span aria-label="none">·</span>}</td>; })}</tr>)}</tbody>
+      </table>
+    </div>
+  </figure>;
+}
+
+/** Bible Sankey: every request received flows to where it stands now (waiting, being worked on, resolved, declined);
+ * ribbon width = number of requests. */
+export function RequestFlow({ counts, title }: { counts: { submitted: number; in_progress: number; resolved: number; declined: number }; title: string }) {
+  const parts = [["Waiting", counts.submitted, "apricot"], ["Being worked on", counts.in_progress, "sky"], ["Resolved", counts.resolved, "mint"], ["Declined", counts.declined, "rose"]] as const;
+  const total = parts.reduce((n, p) => n + p[1], 0);
+  if (!total) return null;
+  const H = 160, gap = 6, usable = H - gap * (parts.filter(p => p[1]).length - 1);
+  let yL = 0, yR = 0;
+  const ribbons = parts.filter(p => p[1]).map(p => { const h = usable * p[1] / total, hl = H * p[1] / total;
+    const r = { p, l0: yL, l1: yL + hl, r0: yR, r1: yR + h }; yL += hl; yR += h + gap; return r; });
+  return <figure className={styles.figure}>
+    <figcaption className={styles.title}>{title}</figcaption>
+    <svg viewBox={`0 0 320 ${H}`} className={styles.svg} role="img" aria-label={`${title}: ${total} received; ${parts.map(p => `${p[1]} ${p[0].toLowerCase()}`).join(", ")}`}>
+      <rect x={0} y={0} width={10} height={H} rx={3} className={styles.flowSource} />
+      {ribbons.map(r => <g key={r.p[0]} className={styles.flow} data-family={r.p[2]}>
+        <path d={`M10 ${r.l0} C120 ${r.l0} 120 ${r.r0} 200 ${r.r0} L200 ${r.r1} C120 ${r.r1} 120 ${r.l1} 10 ${r.l1} Z`} />
+        <rect x={200} y={r.r0} width={10} height={Math.max(2, r.r1 - r.r0)} rx={3} />
+        <text x={216} y={(r.r0 + r.r1) / 2} dominantBaseline="middle" className={styles.axis}>{r.p[0]} {r.p[1]}</text>
+      </g>)}
+    </svg>
+    <p className={styles.note}>{total} {total === 1 ? "request" : "requests"} received; the right side shows where each one stands now.</p>
+  </figure>;
+}

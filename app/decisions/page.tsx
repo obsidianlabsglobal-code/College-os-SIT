@@ -17,24 +17,25 @@ const shifts: [number, string][] = [[-1440, "One day earlier"], [-120, "2 hours 
 export default async function Decisions({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
-  if (current.role !== "principal") notFound();
+  if (current.role !== "principal" && current.role !== "hod") notFound();
+  const principalView = current.role === "principal";
   const proposed = Number(params.threshold ?? 75);
   const cutoff = Number(params.cutoff ?? 50);
   const [rows, support] = await Promise.all([thresholdScenario(current, proposed).then(r => r ?? []), supportCutoffScenario(current, cutoff).then(r => r ?? [])]);
   const query = workspaceQuery(current);
   // LE-018: the timetable scenario runs once a course and section is chosen; an invalid choice shows a plain message.
-  const options = await timetableScenarioOptions(current);
+  const options = principalView ? await timetableScenarioOptions(current) : { offerings: [], rooms: [] };
   const move = { offering: params.tt_offering, room: params.tt_room || undefined, shift: Number(params.tt_shift ?? 0) };
   let timetable: TimetableScenario | null = null, timetableError: string | null = null;
-  if (move.offering) {
+  if (principalView && move.offering) {
     try { timetable = await timetableScenario(current, move); if (!timetable) timetableError = "Choose a course and section and a room from the lists."; }
     catch { timetableError = "Choose a different room, a time shift in 15-minute steps, or both."; }
   }
   // LE-018: the fee scenario runs once a fee is chosen; an invalid proposal shows its plain message.
-  const feeOptions = await feeScenarioOptions(current);
+  const feeOptions = principalView ? await feeScenarioOptions(current) : [];
   const feeMove = { code: params.fee_code, amount: params.fee_amount ?? "", due: params.fee_due ?? "", late: params.fee_late ?? "", on: params.fee_on ?? "", waive: params.fee_waive ?? "" };
   let fee: FeeScenario | null = null, feeError: string | null = null;
-  if (feeMove.code) {
+  if (principalView && feeMove.code) {
     try { fee = await feeScenario(current, feeMove); if (!fee) feeError = "Choose a fee from the list."; }
     catch (e) { feeError = e instanceof ZodError ? e.issues[0]?.message ?? "Check the proposal." : e instanceof WorkflowError ? e.message : "Check the proposal."; }
   }
@@ -88,6 +89,7 @@ export default async function Decisions({ searchParams }: { searchParams: Promis
           <td>{r.below_line}</td><td>{r.below_proposed}</td></tr>)}</tbody>
       </table></div></> : <p className="empty-state">No results have been published yet.</p>}
     </section>
+    {principalView && <>
     <section className="panel stack" aria-labelledby="timetable-title">
       <h2 id="timetable-title">Room or time change scenario</h2>
       <p className="meta">Compare moving one course section&apos;s upcoming classes to another room or time before asking the office to change the timetable.</p>
@@ -171,5 +173,6 @@ export default async function Decisions({ searchParams }: { searchParams: Promis
         </> : <p className="empty-state">No balance falls due from today onwards.</p>}
       </div>}
     </section>
+    </>}
   </Chrome>;
 }

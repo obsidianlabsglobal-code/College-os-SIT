@@ -125,7 +125,8 @@ test("LE-018: the principal compares an attendance minimum and a support cut-off
     assert.equal(await thresholdScenario(principal, bad), null);
     assert.equal(await supportCutoffScenario(principal, bad), null);
   }
-  for (const alias of ["admin", "hod", "faculty", "student"]) assert.equal(await supportCutoffScenario(as.get(alias)!, 50), null);
+  for (const alias of ["admin", "faculty", "student"]) assert.equal(await supportCutoffScenario(as.get(alias)!, 50), null);
+  assert.ok(Array.isArray(await supportCutoffScenario(as.get("hod")!, 50)), "the HOD gets their own department's rows");
   assert.deepEqual(await supportCutoffScenario({ ...as.get("tenant")!, role: "principal" }, 50), [], "another college's principal sees no rows");
   assert.deepEqual(await supportCutoffScenario({ ...as.get("faculty")!, role: "principal" }, 50), [], "no current principal post, no rows");
 });
