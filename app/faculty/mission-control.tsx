@@ -6,8 +6,8 @@ import { StatusBreakdown } from "../experience/status-breakdown";
 import { QuickLookup } from "../aura/quick-lookup";
 import { ClassTimeline } from "../experience/class-timeline";
 import Link from "next/link";
-import { CourseMicro } from "../experience/design-charts";
-import { subjectProgress } from "../../lib/visual-insights";
+import { CourseMicro, WorkloadBars } from "../experience/design-charts";
+import { busyWeek, subjectProgress } from "../../lib/visual-insights";
 import { assignmentProgress, evaluationTotals } from "../../lib/faculty";
 import { facultyWorkload } from "../../lib/department";
 import { offerings } from "../../lib/assignments";
@@ -39,6 +39,14 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
     timetable(current, day.format(new Date()), 1),
     weeklyTimetablePublished(current.institution),
   ]);
+  const busy = await busyWeek(current);
+  const weekday = new Intl.DateTimeFormat("en-IN", { timeZone: timezone, weekday: "short", day: "numeric" });
+  const weekLoad = Array.from({ length: 7 }, (_, i) => new Date(Date.parse(`${day.format(new Date())}T12:00:00Z`) + i * 86_400_000)).map(d => {
+    const iso = d.toISOString().slice(0, 10), hours = busy.filter(c => c.day === iso);
+    return { key: iso, name: weekday.format(d), parts: [
+      { label: "Class hours", value: hours.filter(c => c.busy === "class").length, family: "sky" as const },
+      { label: "Meeting hours", value: hours.filter(c => c.busy === "meeting").length, family: "lavender" as const }] };
+  });
   const query = workspaceQuery(current);
   // Default times for a class just held: the hour ending at the last 5-minute mark, in the college's time zone.
   const rightNow = new Date();
@@ -84,6 +92,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
       <a className="stat-tile" data-tone={waiting.length ? "warning" : scheduled ? "success" : undefined} href="#attendance-workbench"><Icon name="calendar" /><strong>{waiting.length}</strong><span>Classes needing attendance</span></a>
       <a className="stat-tile" href="#my-courses"><Icon name="people" /><strong>{subjectCount}</strong><span>{subjectCount === 1 ? "Subject" : "Subjects"} you teach in {plural(classCount, "class", "classes")}</span></a>
     </nav>
+    {courses.length > 0 && <section className="panel" aria-label="Your week ahead"><WorkloadBars rows={weekLoad} title="Your next 7 days: hours of classes and meetings" /></section>}
     <section className={`panel ${styles.attendanceWork}`} id="attendance-workbench" tabIndex={-1} aria-labelledby="attendance-work-title">
       <div><p className="app-kicker">Attendance</p><h2 id="attendance-work-title">Take attendance</h2>
         <p className="meta">Classes that have started, today or in the last 7 days, that still need attendance. Tap Open roll sheet, mark each student present or absent, then save.</p></div>

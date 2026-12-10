@@ -6,6 +6,7 @@ import { ActionForm } from "../../forms";
 import { recoveryAction } from "../../actions/learning-tools";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { myRecoveries, RECOVERY_LINE, recoveryGaps } from "../../../lib/learning-recovery";
+import { Meter } from "../../experience/design-charts";
 import { localeDateFormat } from "../../../lib/locale-format";
 
 const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
@@ -29,6 +30,7 @@ export default async function RecoveryPage({ searchParams }: { searchParams: Pro
       {gaps.length ? <ul className="items">{gaps.map(g => <li key={`${g.offering_id}:${g.outcome_id}`} id={`gap-${g.outcome_id}`}><article className="stack" aria-label={`${g.course} ${g.code}`}>
         <h3>{g.course} · {g.code}</h3>
         <p>{g.statement}</p>
+        <Meter value={g.before} max={100} target={RECOVERY_LINE} family="rose" label={`${g.code}: ${g.before}% of ${RECOVERY_LINE}%`} />
         <p className="meta">Your evidence: {g.before}% from {sourceLabel[g.source]}
           {g.assessment_percent !== null && g.source !== "assessment" && ` · published marks ${g.assessment_percent}%`}
           {g.quiz_percent !== null && g.source !== "quiz" && ` · practice quizzes ${g.quiz_percent}%`}</p>
