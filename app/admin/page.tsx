@@ -114,6 +114,13 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
             <label>Phone number (shown to riders as a call button while the driver’s trip runs)<input name="phone" type="tel" inputMode="tel" maxLength={24} autoComplete="off" /></label>
           </ActionForm>
         </details>
+        {(() => { const live = setup.grants.filter(g => !g.ended_at && g.role !== "student");
+          const roles = [...new Set(live.map(g => g.role))].sort(); const people = [...new Map(live.map(g => [g.account_id, g.account_name])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+          return live.length > 0 && <div className="table-scroll"><table><caption>Staff roles at a glance</caption>
+            <thead><tr><th scope="col">Person</th>{roles.map(r => <th key={r} scope="col">{roleName(r)}</th>)}</tr></thead>
+            <tbody>{people.map(([id, name]) => <tr key={id}><th scope="row">{name}</th>{roles.map(r => { const g = live.filter(x => x.account_id === id && x.role === r);
+              return <td key={r}>{g.length ? <span className="tag">{g.map(x => x.department ?? "Yes").join(", ")}</span> : <span aria-label="no">·</span>}</td>; })}</tr>)}</tbody>
+          </table></div>; })()}
         <ul className="items">{setup.grants.map(grant => <li key={grant.id}>
           <strong>{grant.account_name}</strong> · {grant.role}{grant.department && ` · ${grant.department}`}
           {!grant.ended_at && suspendedNow.has(grant.account_id) && <> <span className="tag tag-attention">Suspended</span></>}

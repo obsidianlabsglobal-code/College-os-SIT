@@ -539,10 +539,12 @@ export function MonthGrid({ month, today, days, label }: { month: string; today:
 }
 
 /** Bible bullet bar: a value against its maximum, with an optional second segment (committed) and a target tick. */
-export function Meter({ value, max, second, target, label, family = "sky" }: { value: number; max: number; second?: number; target?: number; label: string; family?: "sky" | "mint" | "apricot" | "lavender" | "rose" }) {
+export function Meter({ value, max, second, target, label, family = "sky", decorative }: { value: number; max: number; second?: number; target?: number; label: string; family?: "sky" | "mint" | "apricot" | "lavender" | "rose"; decorative?: boolean }) {
   if (!(max > 0)) return null;
   const w = (v: number) => `${Math.min(100, Math.max(0, 100 * v / max))}%`;
-  return <span className={styles.meter} data-family={family} role="img" aria-label={label} title={label}>
+  // Every use sits beside text that states the same numbers, so the bar is hidden from screen readers (and from label lookups).
+  void decorative;
+  return <span className={styles.meter} data-family={family} aria-hidden="true" title={label}>
     <span className={styles.meterFill} style={{ inlineSize: w(value) }} />
     {second !== undefined && second > 0 && <span className={styles.meterSecond} style={{ insetInlineStart: w(value), inlineSize: w(second) }} />}
     {target !== undefined && <span className={styles.meterTick} style={{ insetInlineStart: w(target) }} />}
@@ -552,12 +554,12 @@ export function Meter({ value, max, second, target, label, family = "sky" }: { v
 /** Bible Kanban: items in columns by state, each card a link to its full record lower on the page. */
 export function KanbanBoard({ columns, label }: { columns: readonly { key: string; title: string; family: "sky" | "mint" | "apricot" | "lavender" | "rose"; cards: readonly { id: string; title: string; meta?: string; progress?: number }[] }[]; label: string }) {
   if (!columns.some(c => c.cards.length)) return null;
-  return <div className={styles.kanban} role="group" aria-label={label}>{columns.map(c => <section key={c.key} className={styles.kanbanCol} data-family={c.family} aria-label={`${c.title}: ${c.cards.length}`}>
+  return <div className={styles.kanban} role="group" aria-label={label}>{columns.map(c => <div key={c.key} className={styles.kanbanCol} data-family={c.family}>
     <h3>{c.title} <span>{c.cards.length}</span></h3>
     {c.cards.length ? <ul>{c.cards.map(card => <li key={card.id}><a href={`#${card.id}`}>{card.title}</a>{card.meta && <small>{card.meta}</small>}
-      {card.progress !== undefined && <Meter value={card.progress} max={100} family={c.family} label={`${card.title}: ${card.progress}%`} />}</li>)}</ul>
+      {card.progress !== undefined && <Meter value={card.progress} max={100} family={c.family} label={`${card.progress}% done`} decorative />}</li>)}</ul>
       : <p>None</p>}
-  </section>)}</div>;
+  </div>)}</div>;
 }
 
 /** Bible funnel: each stage as a centred bar narrowing to the next, with the count and the share of the first stage. */

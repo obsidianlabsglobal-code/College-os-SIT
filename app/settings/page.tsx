@@ -10,12 +10,14 @@ import Link from "next/link";
 import { pushPublicKey } from "../../lib/push";
 import { PushToggle } from "../experience/push-toggle";
 import { signOutEverywhere } from "../actions/session";
+import { mySessions } from "../../lib/my-sessions";
 
 export default async function Settings({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
   const [{ preferences: saved, own: ownLocale, college: collegeFormat }, profile, places] = await Promise.all([localeChoice(current), current.role === "student" ? readProfile(current, current.account) : null, workspaces(user.id)]);
   const timezone = places.find(w => w.id === current.institution && w.role === current.role)?.timezone ?? "UTC";
+  const sessions = await mySessions();
   // A fixed moment and amount, so each choice shows how it looks.
   const example = (locale: string) => { const f = formats(locale, timezone); return `${f.dateTime(new Date("2026-11-30T10:15:00Z"))} · ${f.number(123456.5)}`; };
   return <Chrome user={user} current={current} section="/settings">
@@ -51,6 +53,11 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     <section className="panel stack" aria-labelledby="devices-title">
       <h2 id="devices-title">Shared or lost phone</h2>
       <p className="meta">Sessions end by themselves after 3 days. If you signed in on a shared or lost phone, end every session now; you will sign in again with an email code.</p>
+      {sessions.length > 0 && <h3>Where you are signed in</h3>}
+      {sessions.length > 0 && <ul className="items nx-timeline">{sessions.map(x => <li key={x.id}>
+        <strong>{x.device}</strong>{x.current && <> <span className="tag">This device</span></>}
+        <p className="meta">Signed in {new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(x.started)} · last used {new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(x.active)} · ends {new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: timezone }).format(x.expires)}</p>
+      </li>)}</ul>}
       <form action={signOutEverywhere} data-sign-out><button className="button secondary">End sessions on all devices</button></form>
     </section>
     {pushPublicKey() && <section className="panel stack" aria-labelledby="phone-alerts">
