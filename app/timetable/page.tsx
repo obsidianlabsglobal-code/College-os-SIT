@@ -148,8 +148,10 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
             const live = item.state === "published" && item.start <= now && now < item.finish;
             const kind = sessionKind(item.course);
             // Bible p7: collision markers. Two of the person's own classes at the same time (parallel lab batches excepted for students).
-            const clash = (current.role === "faculty" || current.role === "student") && item.state !== "cancelled" && items.some(other => other.id !== item.id
-              && other.state !== "cancelled" && other.start < item.finish && item.start < other.finish
+            // A teacher's clash counts only classes they really take: their own (not a stand-in for a teacher who hasn't joined) or ones they cover.
+            const mine = (x: typeof item) => x.substitute_id === current.account || (x.faculty_id === current.account && x.teacher === user.name && !x.substitute);
+            const clash = (current.role === "faculty" ? mine(item) : current.role === "student") && item.state !== "cancelled" && items.some(other => other.id !== item.id
+              && other.state !== "cancelled" && other.start < item.finish && item.start < other.finish && (current.role !== "faculty" || mine(other))
               && !(current.role === "student" && kind === "lab" && sessionKind(other.course) === "lab"));
             return <li className={styles.session} key={item.id} data-state={item.state} data-live={live || undefined} data-kind={kind} data-clash={clash || undefined}>
               <time dateTime={item.start.toISOString()}><strong>{time.format(item.start)}</strong><span>{time.format(item.finish)}</span></time>

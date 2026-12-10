@@ -41,7 +41,7 @@ export function TrendLine({ points, target, title }: { points: readonly TrendPoi
           className={v < target ? styles.dotLow : styles.dot}><title>{`${shown[i].label}: ${fmt(v)} (${shown[i].present} of ${shown[i].recorded} marks present)`}</title></circle>)}
         {reached >= 0 && <g className={styles.milestone}>
           <line x1={x(reached)} x2={x(reached)} y1={y(values[reached])} y2={top + 2} />
-          <text x={Math.min(Math.max(x(reached), 70), right - 70)} y={top} textAnchor="middle">Reached {target}%</text>
+          <text x={x(reached) > right - 80 ? x(reached) - 8 : x(reached) + 8} y={top + 8} textAnchor={x(reached) > right - 80 ? "end" : "start"}>Reached {target}%</text>
         </g>}
       </svg>
       <ol className={styles.xLabels} style={{ "--n": shown.length } as CSSProperties}>{shown.map(p => <li key={p.key}>{p.label}</li>)}</ol>
@@ -99,7 +99,7 @@ export function GroupedBars({ groups, target, title }: { groups: readonly Subjec
   return <figure className={styles.figure}>
     <figcaption className={styles.title}>{title}</figcaption>
     <div className={styles.groups}>
-      <span className={styles.groupTarget} style={{ bottom: `calc(1.5rem + (100% - 1.5rem) * ${target / 100})` }} aria-hidden="true"><b>{target}%</b></span>
+      <span className={styles.groupTarget} style={{ bottom: `calc(2.75rem + (100% - 2.75rem) * ${target / 100})` }} aria-hidden="true"><b>{target}%</b></span>
       {shown.map(g => <div key={g.subject} className={styles.group}>
         <div className={styles.groupBars}>{g.classes.map(c => {
           const v = pct(c.present, c.recorded), low = v < target;
@@ -257,7 +257,7 @@ export type SubjectWeek = { offering: string; course: string; week: string; pres
 
 /** Weekly attendance heat grid (Design Bible SA-005): one row per subject, one column per week; mint at or above the minimum,
  * apricot below, the exact figure in every cell. */
-export function AttendanceHeat({ cells, title }: { cells: readonly SubjectWeek[]; title: string }) {
+export function AttendanceHeat({ cells, title, rowLabel = "Subject" }: { cells: readonly SubjectWeek[]; title: string; rowLabel?: string }) {
   const shown = cells.filter(c => c.recorded > 0);
   if (!shown.length) return <Empty title={title} text="No week has marked classes yet." />;
   const weeks = [...new Set(shown.map(c => c.week))].sort();
@@ -266,7 +266,7 @@ export function AttendanceHeat({ cells, title }: { cells: readonly SubjectWeek[]
     <figcaption className={styles.title}>{title}</figcaption>
     <div className={styles.heatScroll} role="region" aria-label={title} tabIndex={0}>
       <table className={styles.heat}>
-        <thead><tr><th scope="col">Subject</th>{weeks.map(w => <th key={w} scope="col">{dayMonth(w)}</th>)}</tr></thead>
+        <thead><tr><th scope="col">{rowLabel}</th>{weeks.map(w => <th key={w} scope="col">{dayMonth(w)}</th>)}</tr></thead>
         <tbody>{subjects.map(([offering, course]) => <tr key={offering}><th scope="row">{course}</th>{weeks.map(w => {
           const c = shown.find(x => x.offering === offering && x.week === w);
           if (!c) return <td key={w} data-level={0}><span aria-label="no class marked">·</span></td>;
@@ -353,5 +353,47 @@ export function BusyGrid({ cells, title, days }: { cells: readonly { day: string
       </table>
     </div>
     <p className={styles.key}><span data-tone="class">C class you teach</span><span data-tone="meeting">M meeting</span><span data-tone="free">· free</span></p>
+  </figure>;
+}
+
+/** Bible p19 department tree: department → class → students, subjects and teachers, with a bar for class size. */
+export function DepartmentTree({ rows, title }: { rows: readonly { department: string; section: string; students: number; subjects: number; teachers: readonly string[] }[]; title: string }) {
+  if (!rows.length) return <Empty title={title} text="No classes with subjects yet." />;
+  const departments = [...new Set(rows.map(r => r.department))];
+  const most = Math.max(1, ...rows.map(r => r.students));
+  return <figure className={styles.figure}>
+    <figcaption className={styles.title}>{title}</figcaption>
+    <ul className={styles.tree}>{departments.map(d => {
+      const classes = rows.filter(r => r.department === d);
+      const students = classes.reduce((n, r) => n + r.students, 0);
+      return <li key={d}><details open>
+        <summary><strong>{d}</strong> <span className={styles.treeMeta}>{classes.length} {classes.length === 1 ? "class" : "classes"} · {students} {students === 1 ? "student" : "students"}</span></summary>
+        <ul>{classes.map(r => <li key={r.section} className={styles.treeClass}>
+          <span className={styles.treeName}>{r.section}</span>
+          <span className={styles.treeBar} aria-hidden="true"><span style={{ inlineSize: `${100 * r.students / most}%` }} /></span>
+          <span className={styles.treeMeta}>{r.students} {r.students === 1 ? "student" : "students"} · {r.subjects} {r.subjects === 1 ? "subject" : "subjects"}
+            {r.teachers.length ? ` · ${r.teachers.join(", ")}` : " · no teacher yet"}</span>
+        </li>)}</ul>
+      </details></li>;
+    })}</ul>
+  </figure>;
+}
+
+/** Bible p19 SLA: open requests by wait (mint under a day … rose over a week) and closed per week with the median time to close. */
+export function RequestAgeing({ data, title }: { data: { open: { under_day: number; one_three: number; three_seven: number; over_week: number }; weeks: readonly { week: string; closed: number; median_hours: number | null }[] }; title: string }) {
+  const parts = [["Under a day", data.open.under_day, "mint"], ["1 to 3 days", data.open.one_three, "sky"], ["3 to 7 days", data.open.three_seven, "apricot"], ["Over a week", data.open.over_week, "rose"]] as const;
+  const open = parts.reduce((n, p) => n + p[1], 0);
+  if (!open && !data.weeks.length) return <Empty title={title} text="No service requests yet. Waiting times show here once requests come in." />;
+  const top = Math.max(1, ...data.weeks.map(w => w.closed));
+  return <figure className={styles.figure}>
+    <figcaption className={styles.title}>{title}</figcaption>
+    {open > 0 && <div className={styles.workBar} role="img" aria-label={`${open} open: ${parts.map(p => `${p[1]} ${p[0].toLowerCase()}`).join(", ")}`}>
+      {parts.filter(p => p[1]).map(p => <span key={p[0]} data-family={p[2]} style={{ flexGrow: p[1] }} title={`${p[0]}: ${p[1]}`} />)}</div>}
+    <p className={styles.key}>{parts.map(p => <span key={p[0]} className={styles.famSwatch} style={{ "--fam": `var(--${p[2]}-strong)` } as CSSProperties}>{p[0]} {p[1]}</span>)}</p>
+    {data.weeks.length > 0 && <ol className={styles.spread} style={{ gridTemplateColumns: `repeat(${data.weeks.length}, minmax(0, 1fr))` }} aria-label="Requests closed each week">
+      {data.weeks.map(w => <li key={w.week} data-tip={`Week of ${dayMonth(w.week)}: ${w.closed} closed${w.median_hours != null ? `, median ${w.median_hours} h` : ""}`}>
+        <span className={styles.spreadBar} style={{ blockSize: `${Math.max(6, 100 * w.closed / top)}%` }} />
+        <span className={styles.spreadLabel} aria-hidden="true">{dayMonth(w.week)}</span></li>)}
+    </ol>}
   </figure>;
 }

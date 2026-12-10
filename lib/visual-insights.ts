@@ -113,7 +113,7 @@ export async function busyWeek(scope: Scope): Promise<BusyCell[]> {
   return (await db.query<BusyCell>(`WITH tz AS (SELECT timezone FROM institution WHERE id=$1),
     spans AS (
       SELECT lower(s.slot) AS a, upper(s.slot) AS b, 'class' AS busy FROM class_session s
-       WHERE s.institution_id=$1 AND s.state IN ('published','conducted') AND (s.faculty_id=$2 OR EXISTS (SELECT 1 FROM class_substitution cs
+       WHERE s.institution_id=$1 AND s.state IN ('published','conducted') AND ((s.faculty_id=$2 AND s.teacher_pending IS NULL) OR EXISTS (SELECT 1 FROM class_substitution cs
          WHERE (cs.institution_id,cs.session_id)=(s.institution_id,s.id) AND cs.substitute_id=$2 AND cs.ended_at IS NULL))
       UNION ALL
       SELECT mt.starts_at, mt.starts_at + make_interval(mins => mt.duration_minutes), 'meeting' FROM meeting mt
@@ -137,4 +137,23 @@ export async function scoreSpread(scope: Scope, assignment: string): Promise<num
     WHERE a.institution_id=$1 AND a.id=$3 AND ${member("faculty")} AND EXISTS (SELECT 1 FROM roster r WHERE r.institution_id=$1
       AND r.offering_id=a.offering_id AND r.account_id=$2 AND r.role='faculty' AND r.ended_at IS NULL)`,
     [scope.institution, scope.account, assignment])).rows.map(r => r.marks);
+}
+
+export type TreeClass = { department: string; section: string; students: number; subjects: number; teachers: string[] };
+
+/** Bible p19 department tree: each department, its classes, and per class the students, subjects and teachers. Principal and office. */
+export async function departmentTree(scope: Scope): Promise<TreeClass[]> {
+  const reach = scope.role === "principal" ? principal : scope.role === "admin" ? member("admin") : null;
+  if (!reach) return [];
+  return (await db.query<TreeClass>(`SELECT d.name AS department,sec.name AS section,
+      count(DISTINCT r.account_id) FILTER (WHERE sm.account_id IS NOT NULL)::int AS students,count(DISTINCT o.id)::int AS subjects,
+      coalesce(array_agg(DISTINCT u.name) FILTER (WHERE u.name IS NOT NULL),'{}') AS teachers
+    FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+    JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id) JOIN section sec ON (sec.institution_id,sec.id)=(o.institution_id,o.section_id)
+    LEFT JOIN roster r ON (r.institution_id,r.offering_id)=(o.institution_id,o.id) AND r.role='student' AND r.ended_at IS NULL
+    LEFT JOIN membership sm ON (sm.institution_id,sm.account_id,sm.role)=(r.institution_id,r.account_id,'student') AND sm.ended_at IS NULL
+    LEFT JOIN roster f ON (f.institution_id,f.offering_id)=(o.institution_id,o.id) AND f.role='faculty' AND f.ended_at IS NULL
+    LEFT JOIN "user" u ON u.id=f.account_id
+    WHERE o.institution_id=$1 AND o.retired_at IS NULL AND ${reach}
+    GROUP BY d.name,sec.name ORDER BY d.name,sec.name`, [scope.institution, scope.account])).rows;
 }

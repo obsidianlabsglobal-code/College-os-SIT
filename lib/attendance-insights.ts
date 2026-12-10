@@ -244,7 +244,23 @@ export async function attendanceCharts(scope: Scope) {
     subjectClasses: subjectAcrossClasses(rows),
     subjectWeeks: who === "student" ? weekRows.map(w => ({ ...w, course: rows.find(r => r.offering === w.offering)?.course ?? "Subject",
       target: targetOf(w.offering) })) : [],
+    // Bible p19 heatmap: each class (section), week by week, for the HOD, principal and office.
+    classWeeks: who === "student" ? [] : classByWeek(weekRows, offering => rows.find(r => r.offering === offering)?.section, targetOf),
   };
+}
+
+/** Sum weekly marks per class (section); the target shown is the strictest subject minimum in that class. */
+export function classByWeek(rows: readonly Week[], sectionOf: (offering: string) => string | undefined, targetOf: (offering: string) => number) {
+  const cells = new Map<string, { offering: string; course: string; week: string; present: number; recorded: number; target: number }>();
+  for (const w of rows) {
+    const section = sectionOf(w.offering);
+    if (!section) continue;
+    const key = `${section}|${w.week}`;
+    const c = cells.get(key) ?? { offering: section, course: section, week: w.week, present: 0, recorded: 0, target: 0 };
+    c.present += w.present; c.recorded += w.recorded; c.target = Math.max(c.target, targetOf(w.offering));
+    cells.set(key, c);
+  }
+  return [...cells.values()];
 }
 
 /** Students below their subject's target at the end of each recorded week (running totals, so a student who recovers drops out). */

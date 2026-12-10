@@ -393,3 +393,21 @@ export async function workflowDependencies(scope: Scope, raw: unknown): Promise<
       FROM scoped GROUP BY workflow ORDER BY workflow`, args)]);
   return { edges: edges.rows.sort((a, b) => b.closed_hours + b.open_hours - (a.closed_hours + a.open_hours)), totals: totals.rows };
 }
+
+/** Bible p19 SLA: open service requests by how long they have waited, and per week (last 8) how many closed and the median hours. */
+export async function requestAgeing(scope: Scope) {
+  if (scope.role !== "admin" && scope.role !== "principal") return null;
+  const args = [scope.institution, scope.account, scope.role];
+  const access = `EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)`;
+  const [open, weeks] = await Promise.all([
+    db.query<{ under_day: number; one_three: number; three_seven: number; over_week: number }>(`SELECT
+        count(*) FILTER (WHERE age < interval '1 day')::int AS under_day, count(*) FILTER (WHERE age >= interval '1 day' AND age < interval '3 days')::int AS one_three,
+        count(*) FILTER (WHERE age >= interval '3 days' AND age < interval '7 days')::int AS three_seven, count(*) FILTER (WHERE age >= interval '7 days')::int AS over_week
+      FROM (SELECT clock_timestamp()-r.created_at AS age FROM service_request r WHERE r.institution_id=$1 AND r.status IN ('submitted','in_progress') AND ${access}) x`, args),
+    db.query<{ week: string; closed: number; median_hours: number | null }>(`SELECT to_char(date_trunc('week',r.closed_at),'YYYY-MM-DD') AS week, count(*)::int AS closed,
+        round((percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM r.closed_at-r.created_at)/3600))::numeric,1)::float8 AS median_hours
+      FROM service_request r WHERE r.institution_id=$1 AND r.closed_at > date_trunc('week',clock_timestamp()) - interval '7 weeks' AND ${access}
+      GROUP BY 1 ORDER BY 1`, args),
+  ]);
+  return { open: open.rows[0], weeks: weeks.rows };
+}

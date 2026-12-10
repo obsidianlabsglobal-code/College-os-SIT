@@ -69,6 +69,7 @@ export async function AttendanceCharts({ current, timezone, heading = "Attendanc
       <div className={styles.wide}><AttendanceBars title={current.role === "student" ? "Your attendance by subject" : "By subject"}
         empty="No subject marked yet." rows={subjectRows} /></div>
       {current.role === "student" && <div className={styles.wide}><AttendanceHeat title="Your attendance by subject and week" cells={data.subjectWeeks} /></div>}
+      {leader && data.classWeeks.length > 0 && <div className={styles.wide}><AttendanceHeat title="Each class, week by week" rowLabel="Class" cells={data.classWeeks} /></div>}
       <TrendLine title={current.role === "student" ? "Your attendance, week by week" : "Attendance, week by week"} target={data.minimum} points={trendPoints} />
       {current.role !== "student" && <HeldMarkedArea title="Classes held and marked, last two weeks" days={held} timezone={timezone} />}
       {leader && <ShortageTrend title="Students below the minimum, week by week" weeks={data.shortageWeeks} target={data.minimum} />}

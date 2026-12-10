@@ -46,7 +46,7 @@
   border-block-end: 1px solid var(--chart-grid); }
 .groupTarget { position: absolute; inset-inline: 0; border-block-start: 1.5px dashed var(--ink); opacity: .5; pointer-events: none; }
 .groupTarget b { position: absolute; inset-inline-end: 0; inset-block-end: 2px; font: 600 .625rem/1 var(--font-mono); }
-.group { display: grid; grid-template-rows: 1fr 1.5rem; flex: 1 0 auto; min-inline-size: 4.5rem; }
+.group { display: grid; grid-template-rows: 1fr 2.75rem; flex: 1 0 auto; min-inline-size: 4.5rem; }
 .groupBars { display: flex; gap: 3px; align-items: flex-end; justify-content: center; }
 .groupBar { position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; block-size: 100%; inline-size: 1.5rem; }
 .groupBar > span { display: block; inline-size: 100%; border-radius: 4px 4px 0 0; background: var(--cat, var(--chart-1)); }
@@ -83,7 +83,7 @@
 .kpi dt { color: var(--fam-text, var(--muted)); font-size: .8125rem; font-weight: 600; }
 .kpi dd { display: flex; align-items: end; justify-content: space-between; gap: .75rem; margin: 0; }
 .kpi[data-tone="low"] .countUp { color: var(--warning); }
-.countUp { font: 700 1.75rem/1 var(--font-display, var(--font-body)); font-variant-numeric: tabular-nums; color: var(--ink); }
+.countUp { font: 700 1.75rem/1 var(--font-display, var(--font-body)); font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
 .mini { inline-size: 5.5rem; block-size: 1.5rem; flex: none; overflow: visible; }
 .mini path { fill: none; stroke: var(--fam-strong, var(--chart-1)); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .mini circle { fill: var(--volt-strong); stroke: var(--ink); stroke-width: 1; }
@@ -175,3 +175,14 @@
 .key [data-tone="meeting"]::before { background: var(--lavender-strong); }
 .key [data-tone="free"]::before { background: var(--mint-tint); outline: 1px solid var(--mint-strong); }
 @media (prefers-reduced-motion: reduce) { .spreadBar { transition: none; } }
+/* Department tree (batch 3). */
+.tree, .tree ul { margin: 0; padding: 0; list-style: none; }
+.tree > li + li { margin-top: .75rem; }
+.tree summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; min-height: 44px; cursor: pointer; }
+.tree ul { margin-inline-start: .5rem; padding-inline-start: 1rem; border-inline-start: 2px solid var(--lavender-tint); }
+.treeClass { display: grid; grid-template-columns: minmax(5rem, auto) minmax(4rem, 8rem) 1fr; align-items: center; gap: .25rem .75rem; padding-block: .5rem; }
+.treeName { font-weight: 600; }
+.treeBar { display: block; block-size: .5rem; border-radius: 999px; background: var(--chart-track); overflow: hidden; }
+.treeBar span { display: block; block-size: 100%; border-radius: inherit; background: var(--lavender-strong); }
+.treeMeta { color: var(--muted); font-size: .8125rem; }
+@media (max-width: 40rem) { .treeClass { grid-template-columns: 1fr auto; } .treeClass .treeMeta { grid-column: 1 / -1; } }

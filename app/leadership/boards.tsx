@@ -1,8 +1,9 @@
-import { WorkloadBars } from "../experience/design-charts";
+import { DepartmentTree, RequestAgeing, WorkloadBars } from "../experience/design-charts";
+import { departmentTree } from "../../lib/visual-insights";
 import { attendanceExceptions } from "../../lib/attendance-exceptions";
 import Link from "next/link";
 import { sectionCompliance, departmentComparison, departmentFaculty, departmentSections, escalatedRequests } from "../../lib/department";
-import { adminRequestSummary, campusOperations, departmentSummary, institutionSummary, latestDigest, operationsReport, qualityIndicators, resourcePlanning, type Digest } from "../../lib/reporting";
+import { adminRequestSummary, campusOperations, departmentSummary, institutionSummary, latestDigest, operationsReport, qualityIndicators, requestAgeing, resourcePlanning, type Digest } from "../../lib/reporting";
 import { notifications } from "../../lib/automation";
 import { coursePlan, departmentDelivery } from "../../lib/course-delivery";
 import { allocationOptions, allocationProposals, departmentSchemes } from "../../lib/allocation";
@@ -222,6 +223,8 @@ export async function PrincipalBoard({ current, timezone, attendance }: { curren
       </dl>)}
     </section>
     {attendance}
+    <section className="panel" aria-label="Departments and classes"><DepartmentTree title="Departments and classes" rows={await departmentTree(current)} /></section>
+    {await requestAgeing(current).then(data => data && <section className="panel" aria-label="Service request waiting times"><RequestAgeing title="Service requests: how long they have waited" data={data} /></section>)}
 
     <div className={styles.columns}>
       <Inbox items={inbox} current={current} query={query} title="Escalations" timezone={timezone} className="panel" />
@@ -343,6 +346,8 @@ export async function AdminBoard({ current, timezone, settings, attendance }: { 
         {ops?.unassigned ? "Assign waiting requests" : "Open my queue"}</Link></div>
     </section>
     {attendance}
+    <section className="panel" aria-label="Departments and classes"><DepartmentTree title="Departments and classes" rows={await departmentTree(current)} /></section>
+    {await requestAgeing(current).then(data => data && <section className="panel" aria-label="Service request waiting times"><RequestAgeing title="Service requests: how long they have waited" data={data} /></section>)}
 
     <div className={styles.columns}>
       <Inbox items={inbox} current={current} query={query} title="Routed to you" timezone={timezone} className="panel" />
