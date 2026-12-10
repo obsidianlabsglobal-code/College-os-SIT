@@ -8,6 +8,7 @@ import { FocusTimer } from "./focus-timer";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { myLearning } from "../../lib/learning";
 import { REVISION_LINE, revisionSuggestions } from "../../lib/revision-evidence";
+import { WorkloadBars } from "../experience/design-charts";
 import { localeDateFormat, wallClock } from "../../lib/locale-format";
 
 const date = localeDateFormat({ dateStyle: "medium", timeZone: "Asia/Kolkata" });
@@ -56,6 +57,12 @@ export default async function MyLearning({ searchParams }: { searchParams: Promi
       <h2 id="plan-title">Study plan</h2>
       <p className="meta">Plan study time for the next two weeks. Only you see it; change it whenever you like.</p>
       <p><a href={`/learning/plan.ics?${query}`} download>Download to your calendar</a> <span className="meta">· a calendar file of your plan for your phone or laptop calendar; download it again after changes</span></p>
+      {data.plan.length > 0 && <WorkloadBars title="Study minutes per day" rows={[...new Set(data.plan.map(b => b.day))].map(day => {
+        const blocks = data.plan.filter(b => b.day === day);
+        return { key: day, name: dayName.format(new Date(`${day}T00:00:00+05:30`)), parts: [
+          { label: "Done", value: blocks.filter(b => b.done).reduce((n, b) => n + b.minutes, 0), family: "mint" as const },
+          { label: "Planned", value: blocks.filter(b => !b.done).reduce((n, b) => n + b.minutes, 0), family: "sky" as const }] };
+      })} />}
       {data.plan.length ? [...new Set(data.plan.map(b => b.day))].map(day => <div key={day} className="stack">
         <h3>{dayName.format(new Date(`${day}T00:00:00+05:30`))}</h3>
         <ul className="items">{data.plan.filter(b => b.day === day).map(b => <li key={b.id} className="row spread">

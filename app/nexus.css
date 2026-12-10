@@ -645,3 +645,10 @@ input[autocomplete="one-time-code"]:focus-visible { outline: 3px solid var(--foc
 .items.nx-timeline > li::after { content: ""; position: absolute; inset-inline-start: calc(.3rem + .3125rem - 1px); inset-block: 1.9rem -.3rem; inline-size: 2px; background: var(--chart-grid); }
 .items.nx-timeline > li:last-child::after { display: none; }
 .items.nx-timeline > li:first-child::before { background: var(--sky-strong); }
+/* Focus timer ring (Bible p15): the clock sits inside a ring that fills as the session runs. */
+.focus-ring { position: relative; display: grid; place-items: center; inline-size: 13rem; aspect-ratio: 1; }
+.focus-ring svg { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }
+.focus-ring-track { fill: none; stroke: var(--chart-track, #E5E5E9); stroke-width: 8; }
+.focus-ring-fill { fill: none; stroke: var(--mint-strong); stroke-width: 8; stroke-linecap: round; transition: stroke-dasharray 1s linear; }
+.focus-ring .focus-clock { margin: 0; font-size: 2.5rem; }
+@media (prefers-reduced-motion: reduce) { .focus-ring-fill { transition: none; } }
