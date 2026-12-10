@@ -141,9 +141,9 @@ export async function scoreSpread(scope: Scope, assignment: string): Promise<num
 
 export type TreeClass = { department: string; section: string; students: number; subjects: number; teachers: string[] };
 
-/** Bible p19 department tree: each department, its classes, and per class the students, subjects and teachers. Principal and office. */
+/** Bible p18/p19 department tree: each department, its classes, and per class the students, subjects and teachers. HOD (own departments), principal and office. */
 export async function departmentTree(scope: Scope): Promise<TreeClass[]> {
-  const reach = scope.role === "principal" ? principal : scope.role === "admin" ? member("admin") : null;
+  const reach = scope.role === "principal" ? principal : scope.role === "admin" ? member("admin") : scope.role === "hod" ? sessionReach("hod") : null;
   if (!reach) return [];
   return (await db.query<TreeClass>(`SELECT d.name AS department,sec.name AS section,
       count(DISTINCT r.account_id) FILTER (WHERE sm.account_id IS NOT NULL)::int AS students,count(DISTINCT o.id)::int AS subjects,

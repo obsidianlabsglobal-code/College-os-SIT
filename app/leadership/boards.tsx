@@ -74,6 +74,7 @@ export async function HodBoard({ current, attendance }: { current: Scope; attend
       <p><Link href={`/attendance-exceptions?${workspaceQuery(current)}`}>{exceptions ? `${plural(exceptions, "attendance exception")} to decide` : "Attendance exceptions"}</Link></p>
     </section>
     {attendance}
+    <section className="panel" aria-label="Departments and classes"><DepartmentTree title="Departments and classes" rows={await departmentTree(current)} /></section>
 
     <section className="panel" data-art="lattice" aria-labelledby="activity-title">
       <h2 id="activity-title">Department activity</h2>
