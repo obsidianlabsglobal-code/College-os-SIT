@@ -605,7 +605,8 @@ hr { border: 0; border-top: 1px solid var(--border); }
 .nx-menu-action .nx-hint { color: var(--volt-ink); opacity: .75; font-family: var(--font-body); letter-spacing: 0; }
 .nx-menu-action:hover { box-shadow: 0 0 0 3px var(--ink); }
 .workspace-sheet .nx-sheet-action { margin-bottom: .625rem; }
-.nx-rail #workspace-navigation .nx-menu-action { margin: .25rem 0 .5rem; color: var(--volt-ink); }
+.nx-rail #workspace-navigation .nx-menu-action { margin: .25rem 0 .5rem; min-height: 52px; background: var(--volt); color: var(--volt-ink); font: 700 1rem/1.2 var(--font-display); }
+.nx-rail #workspace-navigation .nx-menu-action:hover { background: var(--volt); color: var(--volt-ink); box-shadow: 0 0 0 3px #FFFFFF; }
 /* On phones the side menu becomes the dock, which keeps its five places; the big button lives in the More sheet there. */
 @media (max-width: 54.99rem) { .nx-rail #workspace-navigation .nx-menu-action, #workspace-navigation .nx-menu-action { display: none !important; } }
 
