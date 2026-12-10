@@ -129,3 +129,11 @@ a.nowLink:hover { text-decoration: underline; text-decoration-color: var(--volt)
 .home[data-focus="on"] .bento > [data-span="due"] { grid-column: 1 / -1; }
 .overline { color: var(--muted); font: 600 .6875rem/1.2 var(--font-mono); letter-spacing: .14em; text-transform: uppercase; }
 .overdue { color: var(--danger); }
+
+/* Deadline stack (design PDF): priority dot + word. Rose within a day, apricot soon, sky this week, mint later. */
+.dueDot { font-weight: 600; }
+.dueDot::before { content: ""; display: inline-block; inline-size: .5rem; block-size: .5rem; margin-inline-end: .375rem; border-radius: 50%; vertical-align: .0625rem; background: var(--dot); }
+.dueDot[data-priority="today"] { --dot: var(--rose-strong); color: var(--rose-text); }
+.dueDot[data-priority="soon"] { --dot: var(--apricot-strong); color: var(--apricot-text); }
+.dueDot[data-priority="week"] { --dot: var(--sky-strong); color: var(--sky-text); }
+.dueDot[data-priority="later"] { --dot: var(--mint-strong); color: var(--mint-text); }

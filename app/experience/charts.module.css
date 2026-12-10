@@ -25,7 +25,7 @@
 .barLabel a { color: inherit; }
 .track { grid-area: track; position: relative; display: block; block-size: .75rem; border-radius: 4px; background: var(--chart-track); }
 .fill { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 0 4px 4px 0; background: var(--chart-1); }
-.barRow[data-low] .fill { background: var(--warning); }
+.barRow[data-low] .fill { background: var(--apricot-strong); }
 .tick { position: absolute; inset-block: -3px; inline-size: 2px; margin-inline-start: -1px; background: var(--ink); opacity: .55; }
 .value { grid-area: value; justify-self: end; display: inline-flex; gap: .375rem; align-items: baseline; font: 600 .875rem/1.2 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
 .value em { font: 600 .6875rem/1 var(--font-body); font-style: normal; color: var(--warning); }
@@ -35,7 +35,7 @@
   margin-block-end: 1.25rem; border-block-end: 1px solid var(--chart-grid); }
 .column { position: relative; display: flex; flex-direction: column; justify-content: flex-end; block-size: 100%; }
 .bar { display: block; inline-size: min(100%, 1.5rem); margin-inline: auto; border-radius: 4px 4px 0 0; background: var(--chart-1); }
-.column[data-low] .bar { background: var(--warning); }
+.column[data-low] .bar { background: var(--apricot-strong); }
 .column[data-none]::before { content: ""; display: block; inline-size: 40%; block-size: 2px; margin-inline: auto; background: var(--chart-grid); }
 .column:hover .bar { filter: brightness(1.25); }
 .day { position: absolute; inset-block-end: -1.25rem; inset-inline: 0; text-align: center; font: 500 .6875rem/1.25rem var(--font-mono); color: var(--muted); }
@@ -45,9 +45,9 @@
 /* Band bar */
 .band { display: flex; gap: 2px; block-size: .875rem; border-radius: 4px; overflow: visible; }
 .band span { display: block; min-inline-size: 6px; border-radius: 4px; }
-.band [data-tone="ok"], .bandKey [data-tone="ok"]::before { background: var(--chart-1); }
-.band [data-tone="warn"], .bandKey [data-tone="warn"]::before { background: var(--chart-2); }
-.band [data-tone="low"], .bandKey [data-tone="low"]::before { background: var(--warning); }
+.band [data-tone="ok"], .bandKey [data-tone="ok"]::before { background: var(--mint-strong); }
+.band [data-tone="warn"], .bandKey [data-tone="warn"]::before { background: var(--apricot-strong); }
+.band [data-tone="low"], .bandKey [data-tone="low"]::before { background: var(--rose-strong); }
 .bandKey { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin: 0; color: var(--muted); font-size: .8125rem; }
 .bandKey span::before { content: ""; display: inline-block; inline-size: .625rem; block-size: .625rem; margin-inline-end: .375rem; border-radius: 2px; vertical-align: baseline; }
 .bandKey b { color: var(--ink); font-variant-numeric: tabular-nums; }

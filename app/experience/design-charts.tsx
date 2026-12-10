@@ -1,0 +1,318 @@
+import type { CSSProperties } from "react";
+import styles from "./design-charts.module.css";
+
+// The rest of the chart family from Krishna's "Graphs, Visuals" and "Living Geometry" PDFs (10 Dec), on real records only:
+// line with a target milestone, area, grouped bars, heat grid, number tiles with a trend line, subject progress tiles and the
+// teaching network. Same rules as charts.tsx: ink for data, the warning colour only for "below the minimum" and always with
+// words, exact figures in each mark's tooltip and accessible name, a sentence under each chart, and an honest empty state.
+
+const pct = (part: number, whole: number) => whole ? 100 * part / whole : 0;
+const fmt = (value: number) => `${value.toFixed(value === 100 || value === 0 ? 0 : 1)}%`;
+const dayMonth = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+
+function Empty({ title, text }: { title: string; text: string }) {
+  return <figure className={styles.figure}><figcaption className={styles.title}>{title}</figcaption><p className={styles.note}>{text}</p></figure>;
+}
+
+export type TrendPoint = { key: string; label: string; present: number; recorded: number };
+
+/** Line + milestone: attendance per week with the minimum as a dashed line and the week it was first reached marked. */
+export function TrendLine({ points, target, title }: { points: readonly TrendPoint[]; target: number; title: string }) {
+  const shown = points.filter(p => p.recorded > 0);
+  if (!shown.length) return <Empty title={title} text="No week has marked classes yet." />;
+  const W = 320, H = 120, top = 10, bottom = 100, left = 8, right = 312;
+  const x = (i: number) => shown.length === 1 ? (left + right) / 2 : left + (right - left) * i / (shown.length - 1);
+  const y = (v: number) => bottom - (bottom - top) * v / 100;
+  const values = shown.map(p => pct(p.present, p.recorded));
+  const line = values.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join("");
+  const area = `${line}L${x(values.length - 1).toFixed(1)} ${bottom}L${x(0).toFixed(1)} ${bottom}Z`;
+  const reached = values.findIndex(v => v >= target);
+  const last = values.at(-1)!;
+  return <figure className={styles.figure}>
+    <figcaption className={styles.title}>{title}</figcaption>
+    <div className={styles.plot}>
+      <svg viewBox={`0 0 ${W} ${H}`} className={styles.svg} role="img" aria-label={`${title}: ${shown.map((p, i) => `${p.label} ${fmt(values[i])}`).join(", ")}; minimum ${target}%`}>
+        {[0, 50, 100].map(g => <line key={g} x1={left} x2={right} y1={y(g)} y2={y(g)} className={styles.grid} />)}
+        <line x1={left} x2={right} y1={y(target)} y2={y(target)} className={styles.target} />
+        <text x={right} y={y(target) - 4} className={styles.axis} textAnchor="end">{target}%</text>
+        <path d={area} className={styles.area} />
+        <path d={line} className={styles.line} pathLength={1} />
+        {values.map((v, i) => <circle key={shown[i].key} cx={x(i)} cy={y(v)} r={i === values.length - 1 ? 4 : 3}
+          className={v < target ? styles.dotLow : styles.dot}><title>{`${shown[i].label}: ${fmt(v)} (${shown[i].present} of ${shown[i].recorded} marks present)`}</title></circle>)}
+        {reached >= 0 && <g className={styles.milestone}>
+          <line x1={x(reached)} x2={x(reached)} y1={y(values[reached])} y2={top + 2} />
+          <text x={Math.min(Math.max(x(reached), 70), right - 70)} y={top} textAnchor="middle">Reached {target}%</text>
+        </g>}
+      </svg>
+      <ol className={styles.xLabels} style={{ "--n": shown.length } as CSSProperties}>{shown.map(p => <li key={p.key}>{p.label}</li>)}</ol>
+    </div>
+    <p className={styles.note}>{shown.length === 1 ? `One week marked so far: ${fmt(last)}.` : `Latest week ${fmt(last)} · ${shown.length} weeks marked`}
+      {reached >= 0 ? ` · at or above ${target}% since the week of ${shown[reached].label}` : ` · not yet at ${target}%`}</p>
+  </figure>;
+}
+
+export type HeldDay = { day: string; held: number; marked: number };
+
+/** Area: classes held each day (light) and how many of them have attendance (ink), last two weeks. */
+export function HeldMarkedArea({ days, title, timezone }: { days: readonly HeldDay[]; title: string; timezone: string }) {
+  if (!days.some(d => d.held > 0)) return <Empty title={title} text="No timetabled class has ended in the last two weeks." />;
+  const today = new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: timezone }).format(new Date());
+  const end = new Date(`${today}T00:00:00Z`).getTime();
+  const span = Array.from({ length: 14 }, (_, i) => new Date(end - (13 - i) * 86_400_000).toISOString().slice(0, 10));
+  const byDay = new Map(days.map(d => [d.day, d]));
+  const rows = span.map(day => byDay.get(day) ?? { day, held: 0, marked: 0 });
+  const max = Math.max(...rows.map(r => r.held), 1);
+  const W = 320, H = 110, top = 8, bottom = 96, left = 6, right = 314;
+  const x = (i: number) => left + (right - left) * i / 13;
+  const y = (v: number) => bottom - (bottom - top) * v / max;
+  const shape = (pick: (r: HeldDay) => number) =>
+    `M${x(0)} ${bottom}` + rows.map((r, i) => `L${x(i).toFixed(1)} ${y(pick(r)).toFixed(1)}`).join("") + `L${x(13)} ${bottom}Z`;
+  const held = rows.reduce((n, r) => n + r.held, 0), marked = rows.reduce((n, r) => n + r.marked, 0);
+  return <figure className={styles.figure}>
+    <figcaption className={styles.title}>{title}</figcaption>
+    <div className={styles.plot}>
+      <svg viewBox={`0 0 ${W} ${H}`} className={styles.svg} role="img"
+        aria-label={`${title}: ${rows.filter(r => r.held).map(r => `${dayMonth(r.day)} ${r.marked} of ${r.held} marked`).join(", ")}`}>
+        <line x1={left} x2={right} y1={bottom} y2={bottom} className={styles.grid} />
+        <path d={shape(r => r.held)} className={styles.areaHeld} />
+        <path d={shape(r => r.marked)} className={styles.areaMarked} />
+        {rows.map((r, i) => r.held > 0 && <rect key={r.day} x={x(i) - 8} y={top} width={16} height={bottom - top} className={styles.hit}>
+          <title>{`${dayMonth(r.day)}: ${r.held} ${r.held === 1 ? "class" : "classes"} held, ${r.marked} marked`}</title></rect>)}
+        <text x={left} y={top + 8} className={styles.axis}>{max}</text>
+      </svg>
+      <div className={styles.xEnds}><span>{dayMonth(span[0])}</span><span>{dayMonth(span[13])}</span></div>
+    </div>
+    <p className={styles.key}><span data-tone="held">Classes held</span><span data-tone="marked">Attendance taken</span></p>
+    <p className={styles.note}>{marked} of {held} classes held in the last two weeks have attendance ({fmt(pct(marked, held))}).</p>
+  </figure>;
+}
+
+export type SubjectClasses = { subject: string; classes: { section: string; present: number; recorded: number; students: number }[] };
+
+/** Grouped bars: each subject with one column per class that has marked attendance, the minimum as a dashed line. */
+export function GroupedBars({ groups, target, title }: { groups: readonly SubjectClasses[]; target: number; title: string }) {
+  const shown = groups.map(g => ({ ...g, classes: g.classes.filter(c => c.recorded > 0) })).filter(g => g.classes.length > 0);
+  if (!shown.length) return <Empty title={title} text="No subject has marked attendance yet." />;
+  const short = (section: string) => section.replace(/^EEE\s+/i, "");
+  const classes = [...new Set(shown.flatMap(g => g.classes.map(c => c.section)))].sort();
+  const cat = (section: string) => String(classes.indexOf(section) % 4 + 1);
+  return <figure className={styles.figure}>
+    <figcaption className={styles.title}>{title}</figcaption>
+    <div className={styles.groups}>
+      <span className={styles.groupTarget} style={{ bottom: `calc(1.5rem + (100% - 1.5rem) * ${target / 100})` }} aria-hidden="true"><b>{target}%</b></span>
+      {shown.map(g => <div key={g.subject} className={styles.group}>
+        <div className={styles.groupBars}>{g.classes.map(c => {
+          const v = pct(c.present, c.recorded), low = v < target;
+          const tip = `${g.subject} · ${c.section}: ${fmt(v)} (${c.present} of ${c.recorded} marks, ${c.students} ${c.students === 1 ? "student" : "students"})${low ? `, below ${target}%` : ""}`;
+          return <span key={c.section} className={styles.groupBar} data-cat={cat(c.section)} data-low={low || undefined} role="img" tabIndex={0} data-tip={tip} aria-label={tip}>
+            <span style={{ height: `${Math.max(v, 2)}%` }} /><small>{short(c.section)}</small>
+          </span>;
+        })}</div>
+        <span className={styles.groupLabel}>{g.subject}</span>
+      </div>)}
+    </div>
+    <p className={styles.key}>{classes.map(c => <span key={c} className={styles.swatch} data-cat={cat(c)}>{c}</span>)}</p>
+    <p className={styles.note}>Each column is one class, with its letter under it. Dashed line = the {target}% minimum; &ldquo;!&rdquo; marks a class below it.</p>
+  </figure>;
+}
+
+export type DensityCell = { weekday: number; start: string; classes: number };
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** Heat grid: this week's timetable, classes at each weekday and start time; darker means more classes at once. */
+export function HeatGrid({ cells, title, unit = "classes" }: { cells: readonly DensityCell[]; title: string; unit?: string }) {
+  if (!cells.length) return <Empty title={title} text="Nothing is on the timetable this week." />;
+  const starts = [...new Set(cells.map(c => c.start))].sort();
+  const days = [1, 2, 3, 4, 5, 6].filter(d => d <= 5 || cells.some(c => c.weekday === d));
+  const max = Math.max(...cells.map(c => c.classes));
+  const at = (d: number, s: string) => cells.find(c => c.weekday === d && c.start === s)?.classes ?? 0;
+  const total = cells.reduce((n, c) => n + c.classes, 0);
+  const busiest = days.map(d => ({ d, n: starts.reduce((n, s) => n + at(d, s), 0) })).sort((a, b) => b.n - a.n)[0];
+  return <figure className={styles.figure}>
+    <figcaption className={styles.title}>{title}</figcaption>
+    <div className={styles.heatScroll} role="region" aria-label={title} tabIndex={0}>
+      <table className={styles.heat}>
+        <thead><tr><th scope="col"><span className="sr-only">Starts at</span></th>{days.map(d => <th key={d} scope="col">{WEEKDAYS[d - 1]}</th>)}</tr></thead>
+        <tbody>{starts.map(s => <tr key={s}><th scope="row">{s}</th>{days.map(d => {
+          const n = at(d, s);
+          return <td key={d} data-level={n ? Math.ceil(4 * n / max) : 0} title={`${WEEKDAYS[d - 1]} ${s}: ${n} ${n === 1 ? unit.replace(/es$|s$/, "") : unit}`}>
+            {n || <span aria-label="none">·</span>}</td>;
+        })}</tr>)}</tbody>
+      </table>
+    </div>
+    <p className={styles.note}>{total} {unit} this week · busiest day {WEEKDAYS[busiest.d - 1]} with {busiest.n}.</p>
+  </figure>;
+}
+
+export type Kpi = { label: string; value: number; suffix?: string; decimals?: number; trend?: readonly number[]; trendLabel?: string; tone?: "low";
+  family?: "mint" | "sky" | "apricot" | "rose" | "lavender" };
+
+/** Number tiles with a small trend line. The number counts up once on screen (visual only; the real figure is the text). */
+export function KpiTiles({ items, label }: { items: readonly Kpi[]; label: string }) {
+  if (!items.length) return null;
+  return <dl className={styles.kpis} aria-label={label}>{items.map(k => {
+    const text = `${k.value.toFixed(k.decimals ?? 0)}${k.suffix ?? ""}`;
+    return <div key={k.label} className={styles.kpi} data-tone={k.tone} data-family={k.family}>
+      <dt>{k.label}</dt>
+      <dd>
+        <span className={styles.countUp} style={{ "--to": Math.round(k.value * 10 ** (k.decimals ?? 0)) } as CSSProperties}
+          data-decimals={k.decimals ?? 0} data-suffix={k.suffix ?? ""}>{text}</span>
+        {k.trend && k.trend.length > 1 && <MiniTrend values={k.trend} label={k.trendLabel ?? `${k.label} trend`} />}
+      </dd>
+    </div>;
+  })}</dl>;
+}
+
+function MiniTrend({ values, label }: { values: readonly number[]; label: string }) {
+  const max = Math.max(...values, 1), min = Math.min(...values, 0);
+  const x = (i: number) => 2 + 96 * i / (values.length - 1);
+  const y = (v: number) => 22 - 20 * (v - min) / ((max - min) || 1);
+  return <svg className={styles.mini} viewBox="0 0 100 24" role="img" aria-label={label}>
+    <path pathLength={1} d={values.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join("")} />
+    <circle cx={x(values.length - 1)} cy={y(values.at(-1)!)} r="2.5" />
+  </svg>;
+}
+
+export type ProgressTile = { key: string; title: string; detail: string; scheduled: number; held: number; marked: number; next?: string; href?: string; kind?: string };
+
+/** Course tiles with micro progress: classes held so far against the timetable, and how many of those have attendance. */
+export function SubjectTiles({ tiles, title, empty }: { tiles: readonly ProgressTile[]; title: string; empty: string }) {
+  if (!tiles.length) return <Empty title={title} text={empty} />;
+  return <figure className={styles.figure}>
+    <figcaption className={styles.title}>{title}</figcaption>
+    <ul className={styles.tiles}>{tiles.map(t => {
+      const tip = `${t.title}: ${t.held} of ${t.scheduled} timetabled classes held, ${t.marked} with attendance`;
+      return <li key={t.key} className={styles.tile} data-kind={t.kind}>
+        <span className={styles.tileHead}>{t.href ? <a href={t.href}>{t.title}</a> : t.title}<small>{t.detail}</small></span>
+        <span className={styles.micro} role="img" aria-label={tip} title={tip}>
+          <span className={styles.microHeld} style={{ width: `${pct(t.held, t.scheduled)}%` }} />
+          <span className={styles.microMarked} style={{ width: `${pct(t.marked, t.scheduled)}%` }} />
+        </span>
+        <span className={styles.tileMeta}>{t.held} of {t.scheduled} held · {t.marked} marked{t.next && <> · next {t.next}</>}</span>
+      </li>;
+    })}</ul>
+    <p className={styles.key}><span data-tone="marked">Held with attendance</span><span data-tone="held">Held, not marked</span><span data-tone="track">Still to come</span></p>
+  </figure>;
+}
+
+export type NetworkData = { teachers: { id: string; name: string }[]; classes: { section: string; students: number }[]; links: { teacher: string; section: string; subjects: number }[] };
+
+/** Network graphic: teachers on the left, classes on the right, a line for each teacher who teaches that class (thicker = more subjects). */
+export function TeachingNetwork({ data, title }: { data: NetworkData; title: string }) {
+  if (!data.teachers.length || !data.classes.length) return <Empty title={title} text="No teacher is on a class's subjects yet." />;
+  const rowH = 34, H = Math.max(data.teachers.length, data.classes.length) * rowH + 12, W = 320;
+  const ty = (i: number) => 6 + rowH / 2 + i * rowH * (Math.max(data.classes.length, data.teachers.length) / data.teachers.length);
+  const cy = (i: number) => 6 + rowH / 2 + i * rowH * (Math.max(data.classes.length, data.teachers.length) / data.classes.length);
+  const tIndex = new Map(data.teachers.map((t, i) => [t.id, i])), cIndex = new Map(data.classes.map((c, i) => [c.section, i]));
+  const maxSubjects = Math.max(...data.links.map(l => l.subjects), 1);
+  const cat = (section: string) => String((cIndex.get(section) ?? 0) % 4 + 1);
+  const summary = data.teachers.map(t => `${t.name}: ${data.links.filter(l => l.teacher === t.id).map(l => `${l.section} (${l.subjects} ${l.subjects === 1 ? "subject" : "subjects"})`).join(", ")}`).join("; ");
+  return <figure className={styles.figure}>
+    <figcaption className={styles.title}>{title}</figcaption>
+    <div className={styles.network}>
+      <ul className={styles.nodesLeft} style={{ blockSize: `${H}px` }}>{data.teachers.map((t, i) => <li key={t.id} style={{ top: `${ty(i) - 11}px` }}>{t.name}</li>)}</ul>
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className={styles.netSvg} role="img" aria-label={`${title}. ${summary}`} style={{ blockSize: `${H}px` }}>
+        {data.links.map(l => {
+          const a = tIndex.get(l.teacher), b = cIndex.get(l.section);
+          if (a === undefined || b === undefined) return null;
+          const y1 = ty(a), y2 = cy(b);
+          return <path key={`${l.teacher}${l.section}`} data-cat={cat(l.section)} d={`M4 ${y1} C${W / 2} ${y1} ${W / 2} ${y2} ${W - 4} ${y2}`}
+            style={{ strokeWidth: 1 + 3 * l.subjects / maxSubjects }} className={styles.link} pathLength={1}>
+            <title>{`${data.teachers[a].name} teaches ${l.subjects} ${l.subjects === 1 ? "subject" : "subjects"} in ${l.section}`}</title></path>;
+        })}
+        {data.teachers.map((t, i) => <circle key={t.id} cx={4} cy={ty(i)} r={4} className={styles.node} />)}
+        {data.classes.map((c, i) => <rect key={c.section} data-cat={cat(c.section)} x={W - 9} y={cy(i) - 5} width={10} height={10} rx={2} className={styles.node} />)}
+      </svg>
+      <ul className={styles.nodesRight} style={{ blockSize: `${H}px` }}>{data.classes.map((c, i) => <li key={c.section} data-cat={cat(c.section)} style={{ top: `${cy(i) - 11}px` }}>
+        {c.section}<small>{c.students} {c.students === 1 ? "student" : "students"}</small></li>)}</ul>
+    </div>
+    <p className={styles.note}>{data.teachers.length} {data.teachers.length === 1 ? "teacher" : "teachers"} across {data.classes.length} {data.classes.length === 1 ? "class" : "classes"}. A thicker line means more subjects in that class.</p>
+  </figure>;
+}
+
+export type ShortageWeek = { week: string; below: number; students: number };
+
+/** Shortage trend: students below the minimum at the end of each marked week. */
+export function ShortageTrend({ weeks, title, target }: { weeks: readonly ShortageWeek[]; title: string; target: number }) {
+  if (!weeks.length) return <Empty title={title} text="No week has marked classes yet." />;
+  const max = Math.max(...weeks.map(w => w.students), 1);
+  const last = weeks.at(-1)!;
+  return <figure className={styles.figure}>
+    <figcaption className={styles.title}>{title}</figcaption>
+    <div className={styles.weekCols}>{weeks.map(w => {
+      const tip = `Week of ${dayMonth(w.week)}: ${w.below} of ${w.students} students below ${target}%`;
+      return <span key={w.week} role="img" tabIndex={0} data-tip={tip} aria-label={tip} className={styles.weekCol}>
+        <span className={styles.weekStack} style={{ height: `${100 * w.students / max}%` }}>
+          <span data-low style={{ height: `${pct(w.below, w.students)}%` }} />
+        </span>
+        <small>{dayMonth(w.week)}</small>
+      </span>;
+    })}</div>
+    <p className={styles.key}><span data-tone="low">Below {target}%</span><span data-tone="ok">At or above</span></p>
+    <p className={styles.note}>Week of {dayMonth(last.week)}: {last.below} of {last.students} students below {target}% in at least one subject.</p>
+  </figure>;
+}
+
+export type SubjectWeek = { offering: string; course: string; week: string; present: number; recorded: number; target: number };
+
+/** Weekly attendance heat grid (Design Bible SA-005): one row per subject, one column per week; mint at or above the minimum,
+ * apricot below, the exact figure in every cell. */
+export function AttendanceHeat({ cells, title }: { cells: readonly SubjectWeek[]; title: string }) {
+  const shown = cells.filter(c => c.recorded > 0);
+  if (!shown.length) return <Empty title={title} text="No week has marked classes yet." />;
+  const weeks = [...new Set(shown.map(c => c.week))].sort();
+  const subjects = [...new Map(shown.map(c => [c.offering, c.course])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  return <figure className={styles.figure}>
+    <figcaption className={styles.title}>{title}</figcaption>
+    <div className={styles.heatScroll} role="region" aria-label={title} tabIndex={0}>
+      <table className={styles.heat}>
+        <thead><tr><th scope="col">Subject</th>{weeks.map(w => <th key={w} scope="col">{dayMonth(w)}</th>)}</tr></thead>
+        <tbody>{subjects.map(([offering, course]) => <tr key={offering}><th scope="row">{course}</th>{weeks.map(w => {
+          const c = shown.find(x => x.offering === offering && x.week === w);
+          if (!c) return <td key={w} data-level={0}><span aria-label="no class marked">·</span></td>;
+          const v = pct(c.present, c.recorded), low = v < c.target;
+          return <td key={w} data-att={low ? "low" : "ok"} title={`${course}, week of ${dayMonth(w)}: ${c.present} of ${c.recorded} (${fmt(v)})${low ? `, below ${c.target}%` : ""}`}>
+            {Math.round(v)}%</td>;
+        })}</tr>)}</tbody>
+      </table>
+    </div>
+    <p className={styles.key}><span data-tone="ok">At or above the minimum</span><span data-tone="low">Below it</span></p>
+  </figure>;
+}
+
+/** Micro progress under a course link (Design Bible "course tile with micro progress"): classes held so far against the
+ * timetable, the part with attendance taken, and the next class. Shows nothing when the subject has no timetabled class. */
+export function CourseMicro({ held, marked, scheduled, next }: { held: number; marked: number; scheduled: number; next?: string }) {
+  if (!scheduled) return null;
+  const tip = `${held} of ${scheduled} timetabled classes held, ${marked} with attendance${next ? `, next ${next}` : ""}`;
+  return <span className={styles.courseMicro}>
+    <span className={styles.micro} role="img" aria-label={tip} title={tip}>
+      <span className={styles.microHeld} style={{ width: `${pct(held, scheduled)}%` }} />
+      <span className={styles.microMarked} style={{ width: `${pct(marked, scheduled)}%` }} />
+    </span>
+    <span className={styles.tileMeta}>{held} of {scheduled} classes held · {marked} marked{next && <> · next {next}</>}</span>
+  </span>;
+}
+
+export type WorkloadRow = { key: string; name: string; parts: { label: string; value: number; family: "sky" | "apricot" | "lavender" | "mint" | "rose" }[] };
+
+/** Workload stacked bars (Design Bible DH): one bar per teacher, each part a kind of work, named in the key and the tooltip. */
+export function WorkloadBars({ rows, title }: { rows: readonly WorkloadRow[]; title: string }) {
+  const totals = rows.map(r => r.parts.reduce((n, p) => n + p.value, 0));
+  const max = Math.max(...totals, 0);
+  if (!max) return <Empty title={title} text="No classes, evaluations or open attendance for any teacher yet." />;
+  const keys = rows[0]?.parts.map(p => ({ label: p.label, family: p.family })) ?? [];
+  return <figure className={styles.figure}>
+    <figcaption className={styles.title}>{title}</figcaption>
+    <ul className={styles.workload}>{rows.map((r, i) => {
+      const tip = `${r.name}: ${r.parts.map(p => `${p.value} ${p.label.toLowerCase()}`).join(", ")}`;
+      return <li key={r.key} tabIndex={0} data-tip={tip} aria-label={tip}>
+        <span className={styles.workName}>{r.name}</span>
+        <span className={styles.workBar} aria-hidden="true">{r.parts.filter(p => p.value > 0).map(p =>
+          <span key={p.label} data-family={p.family} style={{ width: `${100 * p.value / max}%` }} />)}</span>
+        <span className={styles.workTotal}>{totals[i]}</span>
+      </li>;
+    })}</ul>
+    <p className={styles.key}>{keys.map(k => <span key={k.label} className={styles.famSwatch} data-family={k.family}>{k.label}</span>)}</p>
+  </figure>;
+}

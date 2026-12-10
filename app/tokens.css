@@ -161,6 +161,30 @@
   --color-accent-solid: var(--accent); --color-accent-pressed: var(--accent-hover); --color-accent-subtle: var(--lilac); --color-accent-text: var(--accent-text);
   --color-success-subtle: var(--sage); --color-success-text: var(--success); --color-warning-subtle: var(--peach); --color-warning-text: var(--warning);
   --color-danger-subtle: var(--rose); --color-danger-text: var(--danger); --color-info-subtle: var(--sky); --color-info-text: var(--info);
+
+  /* Premium colour families (Design Bible p4, Krishna 10 Dec: "keep black style ... add many colors too premium").
+     Ink stays the base. Each family has a tint (backgrounds), a strong (fills, edges, chart marks) and a text tone that
+     passes 4.5:1 on its tint. Learning = lavender, progress = mint, schedule = sky, tasks = apricot, community = rose. */
+  --lavender-tint: light-dark(#EFEAFB, #221D35);
+  --lavender-strong: light-dark(#7A5BD3, #8C76E0);
+  --lavender-text: light-dark(#4E3796, #CBBEFA);
+  --mint-tint: light-dark(#E1F3E9, #11261B);
+  --mint-strong: light-dark(#2A9D6B, #3BA474);
+  --mint-text: light-dark(#17603F, #93E0BA);
+  --sky-tint: light-dark(#E2EDFA, #111C31);
+  --sky-strong: light-dark(#2F6FC4, #5E90DA);
+  --sky-text: light-dark(#1D4F8F, #AECBF4);
+  --apricot-tint: light-dark(#FBEAD7, #2B1E0F);
+  --apricot-strong: light-dark(#E0912F, #D18A3E);
+  --apricot-text: light-dark(#80430A, #F5C995);
+  --rose-tint: light-dark(#F8E2E9, #2D1520);
+  --rose-strong: light-dark(#C9466F, #E0789A);
+  --rose-text: light-dark(#8C2747, #F5B5C8);
+  /* Categorical order for charts (validated for colour-blind separation, light and dark): sky, apricot, lavender, mint. */
+  --cat-1: var(--sky-strong);
+  --cat-2: var(--apricot-strong);
+  --cat-3: var(--lavender-strong);
+  --cat-4: var(--mint-strong);
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }

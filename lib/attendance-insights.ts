@@ -226,7 +226,7 @@ export async function dailyAttendance(scope: Scope) {
 export async function attendanceCharts(scope: Scope) {
   const who = reachFor(scope.role);
   if (!who) return null;
-  const [rows, days, minimum] = await Promise.all([standings(scope, who), dailyAttendance(scope), attendanceMinimum(scope)]);
+  const [rows, days, minimum, weekRows] = await Promise.all([standings(scope, who), dailyAttendance(scope), attendanceMinimum(scope), weeks(scope, who)]);
   const perStudent = new Map<string, { present: number; recorded: number }>();
   for (const r of rows) {
     const t = perStudent.get(r.student) ?? { present: 0, recorded: 0 };
@@ -239,5 +239,41 @@ export async function attendanceCharts(scope: Scope) {
     byDepartment: group(rows, r => r.department, r => r.department),
     bySubject: group(rows, r => r.offering, r => `${r.course} · ${r.section}`).map(g => ({ ...g, target: targetOf(g.key) })),
     students: [...perStudent.values()],
+    weeks: series(weekRows),
+    shortageWeeks: shortageByWeek(weekRows, offering => targetOf(offering)),
+    subjectClasses: subjectAcrossClasses(rows),
+    subjectWeeks: who === "student" ? weekRows.map(w => ({ ...w, course: rows.find(r => r.offering === w.offering)?.course ?? "Subject",
+      target: targetOf(w.offering) })) : [],
   };
+}
+
+/** Students below their subject's target at the end of each recorded week (running totals, so a student who recovers drops out). */
+export function shortageByWeek(rows: readonly Week[], targetOf: (offering: string) => number) {
+  const weeksSeen = [...new Set(rows.map(r => r.week))].sort();
+  const running = new Map<string, { present: number; recorded: number; offering: string; student: string }>();
+  return weeksSeen.map(week => {
+    for (const r of rows.filter(r => r.week === week)) {
+      const key = `${r.student}|${r.offering}`;
+      const t = running.get(key) ?? { present: 0, recorded: 0, offering: r.offering, student: r.student };
+      t.present += r.present; t.recorded += r.recorded; running.set(key, t);
+    }
+    const below = new Set([...running.values()].filter(t => isBelow(t.present, t.recorded, targetOf(t.offering))).map(t => t.student));
+    const students = new Set([...running.values()].map(t => t.student));
+    return { week, below: below.size, students: students.size };
+  });
+}
+
+/** Each subject (by name) with its attendance in every class that takes it, for grouped bars. Only subjects marked in some class. */
+export function subjectAcrossClasses(rows: readonly Standing[]) {
+  const bySubject = new Map<string, Map<string, { present: number; recorded: number; students: Set<string> }>>();
+  for (const r of rows) {
+    const classes = bySubject.get(r.course) ?? new Map();
+    const t = classes.get(r.section) ?? { present: 0, recorded: 0, students: new Set<string>() };
+    t.present += r.present; t.recorded += r.recorded; t.students.add(r.student);
+    classes.set(r.section, t); bySubject.set(r.course, classes);
+  }
+  return [...bySubject].filter(([, classes]) => [...classes.values()].some(c => c.recorded > 0))
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([subject, classes]) => ({ subject, classes: [...classes].sort(([a], [b]) => a.localeCompare(b))
+      .map(([section, t]) => ({ section, present: t.present, recorded: t.recorded, students: t.students.size })) }));
 }

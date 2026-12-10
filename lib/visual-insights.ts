@@ -1,0 +1,106 @@
+import { db } from "./db";
+import type { Scope } from "./scope";
+
+// Real-record data for the charts in Krishna's design PDFs (10 Dec): classes held and marked per day, how busy each
+// day and period is, each subject's classes held so far, and who teaches which class. Every figure comes from the
+// timetable (class_session), attendance records and rosters; nothing is estimated.
+
+const member = (role: string) => `EXISTS (SELECT 1 FROM membership am WHERE am.institution_id=$1 AND am.account_id=$2 AND am.role='${role}' AND am.ended_at IS NULL)`;
+const principal = `EXISTS (SELECT 1 FROM membership am WHERE am.institution_id=$1 AND am.account_id=$2 AND am.role='principal' AND am.ended_at IS NULL)`;
+
+/** Which class sessions (alias s, with offering o and course c) each role sees. */
+function sessionReach(role: Scope["role"]) {
+  switch (role) {
+    case "student": return `${member("student")} AND EXISTS (SELECT 1 FROM roster sr WHERE sr.institution_id=$1 AND sr.offering_id=s.offering_id
+      AND sr.account_id=$2 AND sr.role='student' AND sr.ended_at IS NULL)`;
+    case "faculty": return `${member("faculty")} AND (s.faculty_id=$2 OR EXISTS (SELECT 1 FROM roster fr WHERE fr.institution_id=$1
+      AND fr.offering_id=s.offering_id AND fr.account_id=$2 AND fr.role='faculty' AND fr.ended_at IS NULL))`;
+    case "hod": return `c.department_id IN (SELECT department_id FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='hod' AND ended_at IS NULL)`;
+    case "principal": return principal;
+    case "admin": return member("admin");
+    default: return null;
+  }
+}
+
+const sessions = `FROM class_session s JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id)
+  JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section sec ON (sec.institution_id,sec.id)=(s.institution_id,s.section_id)
+  JOIN institution i ON i.id=s.institution_id`;
+const marked = `EXISTS (SELECT 1 FROM class_attendance_revision v WHERE (v.institution_id,v.session_id)=(s.institution_id,s.id))`;
+
+export type ClassDay = { day: string; held: number; marked: number };
+
+/** Per college day for the last 14 days: timetabled classes that have ended, and how many of them have attendance. */
+export async function classDays(scope: Scope): Promise<ClassDay[]> {
+  const reach = sessionReach(scope.role);
+  if (!reach) return [];
+  return (await db.query<ClassDay>(`SELECT to_char((lower(s.slot) AT TIME ZONE i.timezone)::date,'YYYY-MM-DD') AS day,
+      count(*)::int AS held, count(*) FILTER (WHERE ${marked})::int AS marked
+    ${sessions}
+    WHERE s.institution_id=$1 AND s.state IN ('published','conducted') AND upper(s.slot)<=clock_timestamp() AND o.retired_at IS NULL AND ${reach}
+      AND (lower(s.slot) AT TIME ZONE i.timezone)::date > (clock_timestamp() AT TIME ZONE i.timezone)::date - 14
+    GROUP BY 1 ORDER BY 1`, [scope.institution, scope.account])).rows;
+}
+
+export type DensityCell = { weekday: number; start: string; classes: number };
+
+/** This week's timetable (Monday to Sunday, college time): classes at each weekday and start time. */
+export async function weekDensity(scope: Scope): Promise<DensityCell[]> {
+  const reach = sessionReach(scope.role);
+  if (!reach) return [];
+  return (await db.query<DensityCell>(`SELECT extract(isodow FROM lower(s.slot) AT TIME ZONE i.timezone)::int AS weekday,
+      to_char(lower(s.slot) AT TIME ZONE i.timezone,'HH24:MI') AS start, count(*)::int AS classes
+    ${sessions}
+    WHERE s.institution_id=$1 AND s.state IN ('published','conducted') AND o.retired_at IS NULL AND ${reach}
+      AND date_trunc('week',lower(s.slot) AT TIME ZONE i.timezone)=date_trunc('week',clock_timestamp() AT TIME ZONE i.timezone)
+    GROUP BY 1,2 ORDER BY 2,1`, [scope.institution, scope.account])).rows;
+}
+
+export type SubjectProgress = { offering: string; course: string; section: string; scheduled: number; held: number; marked: number; next: Date | null };
+
+/** Each subject (in a class) the person takes or teaches: classes on the timetable, held so far, marked, and the next one. */
+export async function subjectProgress(scope: Scope): Promise<SubjectProgress[]> {
+  const reach = sessionReach(scope.role);
+  if (!reach) return [];
+  return (await db.query<SubjectProgress>(`SELECT o.id AS offering,c.name AS course,sec.name AS section,
+      count(*)::int AS scheduled, count(*) FILTER (WHERE upper(s.slot)<=clock_timestamp())::int AS held,
+      count(*) FILTER (WHERE upper(s.slot)<=clock_timestamp() AND ${marked})::int AS marked,
+      min(lower(s.slot)) FILTER (WHERE lower(s.slot)>clock_timestamp()) AS next
+    ${sessions}
+    WHERE s.institution_id=$1 AND s.state IN ('published','conducted') AND o.retired_at IS NULL AND ${reach}
+    GROUP BY o.id,c.name,sec.name ORDER BY c.name,sec.name`, [scope.institution, scope.account])).rows;
+}
+
+export type Network = {
+  teachers: { id: string; name: string }[];
+  classes: { section: string; students: number }[];
+  links: { teacher: string; section: string; subjects: number }[];
+};
+
+/** Who teaches which class, and how many subjects there, for the HOD (their department), principal and office (whole college). */
+export async function teachingNetwork(scope: Scope): Promise<Network | null> {
+  const reach = scope.role === "hod" ? sessionReach("hod") : scope.role === "principal" ? principal : scope.role === "admin" ? member("admin") : null;
+  if (!reach) return null;
+  const [links, classes] = await Promise.all([
+    db.query<{ teacher: string; name: string; section: string; subjects: number }>(`SELECT f.account_id AS teacher,u.name,sec.name AS section,
+        count(DISTINCT o.id)::int AS subjects
+      FROM roster f JOIN offering o ON (o.institution_id,o.id)=(f.institution_id,f.offering_id)
+      JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section sec ON (sec.institution_id,sec.id)=(o.institution_id,o.section_id)
+      JOIN "user" u ON u.id=f.account_id
+      JOIN membership fm ON (fm.institution_id,fm.account_id,fm.role)=(f.institution_id,f.account_id,'faculty') AND fm.ended_at IS NULL
+      WHERE f.institution_id=$1 AND f.role='faculty' AND f.ended_at IS NULL AND o.retired_at IS NULL AND ${reach}
+      GROUP BY f.account_id,u.name,sec.name ORDER BY u.name,sec.name`, [scope.institution, scope.account]),
+    db.query<{ section: string; students: number }>(`SELECT sec.name AS section,count(DISTINCT r.account_id) FILTER (WHERE sm.account_id IS NOT NULL)::int AS students
+      FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section sec ON (sec.institution_id,sec.id)=(o.institution_id,o.section_id)
+      LEFT JOIN roster r ON (r.institution_id,r.offering_id)=(o.institution_id,o.id) AND r.role='student' AND r.ended_at IS NULL
+      LEFT JOIN membership sm ON (sm.institution_id,sm.account_id,sm.role)=(r.institution_id,r.account_id,'student') AND sm.ended_at IS NULL
+      WHERE o.institution_id=$1 AND o.retired_at IS NULL AND ${reach}
+      GROUP BY sec.name ORDER BY sec.name`, [scope.institution, scope.account]),
+  ]);
+  const teachers = new Map<string, string>();
+  for (const l of links.rows) teachers.set(l.teacher, l.name);
+  return {
+    teachers: [...teachers].map(([id, name]) => ({ id, name })),
+    classes: classes.rows,
+    links: links.rows.map(l => ({ teacher: l.teacher, section: l.section, subjects: l.subjects })),
+  };
+}

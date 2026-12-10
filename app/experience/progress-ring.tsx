@@ -8,7 +8,7 @@ export function ProgressRing({ value, total, target, label, size = 112 }: {
   const ratio = total > 0 ? Math.min(1, value / total) : 0;
   const percent = total > 0 ? (100 * value / total).toFixed(1) : null;
   const met = percent !== null && target != null && 100 * value >= target * total;
-  return <figure className={styles.ring} style={{ width: size }} data-met={met || undefined}>
+  return <figure className={styles.ring} style={{ width: size }} data-met={met || undefined} data-below={(percent !== null && target != null && !met) || undefined}>
     <svg viewBox="0 0 100 100" role="img" aria-label={percent === null ? `${label}: no records yet` : `${label}: ${value} of ${total}, ${percent}%${target != null ? `, target ${target}%` : ""}`}>
       <circle className={styles.track} cx="50" cy="50" r={r} />
       {total > 0 && <circle className={styles.value} cx="50" cy="50" r={r} strokeDasharray={`${ratio * c} ${c}`} transform="rotate(-90 50 50)" />}

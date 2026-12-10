@@ -5,6 +5,8 @@ import { ClassTimeline } from "../experience/class-timeline";
 import { openOpportunityCount } from "../../lib/opportunities";
 import { nextClass, attendanceSummary, attendancePercentage, upcomingRoomChanges } from "../../lib/academic-day";
 import Link from "next/link";
+import { CourseMicro } from "../experience/design-charts";
+import { subjectProgress } from "../../lib/visual-insights";
 import { offerings, studentAssignmentSummaries } from "../../lib/assignments";
 import { notices } from "../../lib/connected";
 import { workspaceQuery, type Scope } from "../../lib/scope";
@@ -26,12 +28,22 @@ export function StudentHomeLoading() {
   return <div className={styles.home}><PageSkeleton label="Loading your campus overview…" /></div>;
 }
 
+// Deadline stack priority (design PDF): a coloured dot and a word from the due date alone; nothing for submitted work.
+function duePriority(deadline: Date, submitted: boolean, accepting: boolean) {
+  if (submitted || !accepting) return null;
+  const hours = (deadline.getTime() - Date.now()) / 3_600_000;
+  return hours <= 24 ? { tone: "today", label: "Due within a day" } : hours <= 72 ? { tone: "soon", label: "Due soon" }
+    : hours <= 168 ? { tone: "week", label: "This week" } : { tone: "later", label: "Later" };
+}
+
 export async function StudentHome({current, name, timezone}:{current:Scope;name:string;timezone:string}) {
   const [assignments, courses, updates, upcoming, attendance, opportunityCount, inbox, roomChanges, chosen, ptms, scheduled] = await Promise.all([
     studentAssignmentSummaries(current), offerings(current), notices(current,"published",3), nextClass(current),
     attendanceSummary(current), openOpportunityCount(current), notifications(current), upcomingRoomChanges(current), preferences(current),
     parentMeetings(current), weeklyTimetablePublished(current.institution),
   ]);
+  const progress = new Map((await subjectProgress(current)).map(p => [p.offering, p]));
+  const nextLabel = (d: Date | null) => d ? new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: timezone }).format(d) : undefined;
   const materials = (await studyMaterials(current)).slice(0, 4);
   const query = workspaceQuery(current);
   const fmt = formats(chosen.locale, timezone);
@@ -53,7 +65,8 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
       <div>
         <Link className={styles.record} href={`/assignments/${item.id}?${query}`}>{item.title}</Link>
         <p>{item.course} · {item.section}</p>
-        <p>Due <time dateTime={item.deadline.toISOString()}>{fmt.dayMonth(item.deadline)}</time></p>
+        <p>{(() => { const p = duePriority(item.deadline, item.submitted, item.accepting); return p &&
+          <span className={styles.dueDot} data-priority={p.tone}>{p.label} · </span>; })()}Due <time dateTime={item.deadline.toISOString()}>{fmt.dayMonth(item.deadline)}</time></p>
       </div>
       <span className={styles.status} data-tone={item.submitted ? "complete" : item.accepting ? "open" : "neutral"}>{status}</span>
     </li>;
@@ -148,9 +161,10 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
 
         <section id="student-courses" tabIndex={-1} className={styles.panel} aria-labelledby="student-courses-title">
           <div className={styles.sectionHead}><h2 id="student-courses-title"><Icon name="book" />My courses</h2></div>
-          {courses.length ? <ul className={styles.list}>{courses.map(course=><li key={course.id}>
+          {courses.length ? <ul className={styles.list}>{courses.map(course=>{ const p = progress.get(course.id); return <li key={course.id}><div>
             <Link className={styles.record} href={`/courses/${course.id}?${query}`}>{course.label}</Link>
-          </li>)}</ul> : <p className="empty-state">You don’t have any active course enrollments.</p>}
+            {p && <CourseMicro held={p.held} marked={p.marked} scheduled={p.scheduled} next={nextLabel(p.next)} />}
+          </div></li>; })}</ul> : <p className="empty-state">You don’t have any active course enrollments.</p>}
         </section>
       </div>
 

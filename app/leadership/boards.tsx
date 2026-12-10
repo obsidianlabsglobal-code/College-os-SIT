@@ -1,3 +1,4 @@
+import { WorkloadBars } from "../experience/design-charts";
 import { attendanceExceptions } from "../../lib/attendance-exceptions";
 import Link from "next/link";
 import { sectionCompliance, departmentComparison, departmentFaculty, departmentSections, escalatedRequests } from "../../lib/department";
@@ -147,6 +148,11 @@ export async function HodBoard({ current, attendance }: { current: Scope; attend
       <section className="panel" aria-labelledby="faculty-title">
         <h2 id="faculty-title">Faculty responsibilities</h2>
         <p className="meta">Current teaching assignments. Evaluation counts cover published assignments; classes cover the next and last seven days.</p>
+        {faculty.length > 0 && <WorkloadBars title="Workload by teacher" rows={faculty.map(row => ({ key: row.account, name: row.name, parts: [
+          { label: "Classes next 7 days", value: row.upcoming, family: "sky" as const },
+          { label: "Attendance not recorded", value: row.unrecorded, family: "apricot" as const },
+          { label: "Awaiting evaluation", value: row.pending, family: "lavender" as const },
+          { label: "Mentees", value: row.mentees, family: "rose" as const }] }))} />}
         {faculty.length ? <ul className={styles.people}>{faculty.map(row => <li key={row.account} id={`faculty-${row.account}`}>
           <h3>{row.name}</h3>
           <p className="meta">{row.offerings.join(" · ")}</p>

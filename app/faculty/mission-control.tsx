@@ -6,6 +6,8 @@ import { StatusBreakdown } from "../experience/status-breakdown";
 import { QuickLookup } from "../aura/quick-lookup";
 import { ClassTimeline } from "../experience/class-timeline";
 import Link from "next/link";
+import { CourseMicro } from "../experience/design-charts";
+import { subjectProgress } from "../../lib/visual-insights";
 import { assignmentProgress, evaluationTotals } from "../../lib/faculty";
 import { facultyWorkload } from "../../lib/department";
 import { offerings } from "../../lib/assignments";
@@ -44,6 +46,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
   const clock = (minutes: number) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: timezone })
     .format(new Date(now.getTime() + minutes * 60_000));
   const waiting = attendanceWork.filter(item=>item.state==="published");
+  const progress = new Map((await subjectProgress(current)).map(p => [p.offering, p]));
   const teaching = courses.filter(c => !c.retired);
   // Count subjects and classes, not offerings (10 Dec): ten subjects across four classes is "10 subjects in 4 classes", not 40.
   const subjectCount = new Set(teaching.map(c => c.course)).size, classCount = new Set(teaching.map(c => c.section)).size;
@@ -174,6 +177,8 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
           const work = totals.byOffering.get(course.id);
           return <li key={course.id}>
             <Link href={href(`/courses/${course.id}`, query)}>{course.label}</Link>
+            {progress.get(course.id) && (p => <CourseMicro held={p.held} marked={p.marked} scheduled={p.scheduled}
+              next={p.next ? new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: timezone }).format(p.next) : undefined} />)(progress.get(course.id)!)}
             {work && (work.pending > 0 || work.awaiting > 0) && <p className="meta">
               <Link href={href("/grading", query, { status: work.pending ? "pending" : "awaiting", offering: course.id })}>
                 {[work.pending && `${work.pending} awaiting evaluation`, work.awaiting && `${work.awaiting} awaiting publication`].filter(Boolean).join(" · ")}

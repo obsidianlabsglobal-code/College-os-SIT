@@ -19,3 +19,8 @@
   .bar { animation: sweep var(--motion-chart) var(--motion-easing) both; }
   @keyframes sweep { from { clip-path: inset(0 100% 0 0 round 6px); } to { clip-path: inset(0 0 0 0 round 6px); } }
 }
+
+/* Premium families (10 Dec): segments in the validated categorical order (sky, apricot, lavender). Each segment is named beside it. */
+.chart [data-tone="1"] { --swatch: var(--cat-1); }
+.chart [data-tone="2"] { --swatch: var(--cat-2); }
+.chart [data-tone="3"] { --swatch: var(--cat-3); }

@@ -1,3 +1,5 @@
+import { HeatGrid } from "../experience/design-charts";
+import { weekDensity } from "../../lib/visual-insights";
 import { recordTransition } from "../experience/record-transition";
 import Link from "next/link";
 import { attendanceMinimum } from "../../lib/attendance-insights";
@@ -30,6 +32,12 @@ import { hasDuty } from "../../lib/delegation";
 import { teachingLimits } from "../../lib/teaching-limits";
 import { viewerLocale } from "../../lib/locale-format";
 
+// Timetable blocks by type (design PDF): the subject's name says whether it is a lab, mentoring, the library hour or an exam.
+type SessionKind = "class" | "lab" | "mentoring" | "library" | "exam";
+const sessionKind = (course: string): SessionKind => /\blabs?\b/i.test(course) ? "lab" : /mentor/i.test(course) ? "mentoring"
+  : /library/i.test(course) ? "library" : /\b(exam|test|cie|see)\b/i.test(course) ? "exam" : "class";
+const kindLabel: Record<SessionKind, string> = { class: "Class", lab: "Lab", mentoring: "Mentoring", library: "Library", exam: "Exam" };
+
 export default async function Timetable({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}) {
   const params = await searchParams;
   const [user,current] = await Promise.all([account(),scope(params.institution,params.role)]);
@@ -53,7 +61,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
     attendanceSummary(current),timetableOptions(current),selectedID.success ? sessionDetail(current,selectedID.data) : null,planningOptions(current),
     corrections(current),
   ]);
-  const minimum = current.role==="student" ? await attendanceMinimum(current) : null;
+  const [minimum, density] = await Promise.all([current.role==="student" ? attendanceMinimum(current) : Promise.resolve(null), weekDensity(current)]);
   const [eligibility,busDelays,drafts,batches,changeRequests,limits,dutyRequests,examCell] = await Promise.all([attendanceEligibility(current),
     detail ? busDelayReview(current,detail.row.id) : Promise.resolve([]), departmentDrafts(current), sectionBatches(current),
     classChangeRequests(current), teachingLimits(current), dutyChangeRequests(current), hasDuty(current,"exam_cell")]);
@@ -138,9 +146,10 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
           {days === 7 && <h3 className={styles.dayLabel}>{label(localDay)}{localDay === today ? " · Today" : ""}</h3>}
           <ol className={styles.timeline}>{items.map(item=>{
             const live = item.state === "published" && item.start <= now && now < item.finish;
-            return <li className={styles.session} key={item.id} data-state={item.state} data-live={live || undefined}>
+            const kind = sessionKind(item.course);
+            return <li className={styles.session} key={item.id} data-state={item.state} data-live={live || undefined} data-kind={kind}>
               <time dateTime={item.start.toISOString()}><strong>{time.format(item.start)}</strong><span>{time.format(item.finish)}</span></time>
-              <div><Link href={sessionLink(item.id)}>{item.course}</Link>
+              <div><Link href={sessionLink(item.id)}>{item.course}</Link> <span className={styles.kind} data-kind={kind}>{kindLabel[kind]}</span>
                 <p className="meta">{item.section} · {item.room} · {item.substitute ? (item.substitute_id === current.account ? `You are covering for ${item.teacher}` : `Taken by ${item.substitute}`) : item.teacher}</p>
                 {item.change_reason && <p className="meta">Change: {item.change_reason}</p>}
               </div>
@@ -150,6 +159,8 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
         </section>)}</div> : <div className="empty-state stack"><p>No classes in this period.</p>
           {current.role==="faculty" && <p>Held a class that isn’t on the timetable? <Link href={`/attendance?institution=${current.institution}`}>Take attendance for it</Link>.</p>}</div>}
       </section>
+    <section className="panel" aria-labelledby="week-heat"><h2 id="week-heat" className="sr-only">This week at a glance</h2>
+      <HeatGrid title="This week at a glance: classes at each time" cells={density} /></section>
     {current.role==="hod" && <section id="planning" className="panel stack" tabIndex={-1} aria-labelledby="planning-title">
       <h2 id="planning-title">Draft classes for your department</h2>
       <p className="meta">Drafts that are not published yet, checked against published classes and confirmed room bookings. Build and publish each class’s week on the weekly timetable.</p>

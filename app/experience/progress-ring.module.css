@@ -23,3 +23,9 @@
   .target { animation: land var(--motion-reveal) var(--motion-easing) var(--motion-chart) both; }
   @keyframes land { from { opacity: 0; } }
 }
+
+/* Premium families (10 Dec): met = mint, below = apricot, on a tinted track. The figure and target tick still say it in words. */
+.track { stroke: var(--lavender-tint); }
+.value { stroke: var(--lavender-strong); }
+.ring[data-below] .value { stroke: var(--apricot-strong); }
+.ring[data-met] .value { stroke: var(--mint-strong); }

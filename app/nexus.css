@@ -379,7 +379,7 @@ a.stat-tile::after { content: none; }
 @media (max-width: 24rem) { .step-flow { flex-wrap: wrap; } }
 .sparkline { display: block; width: 100%; height: 2rem; overflow: visible; }
 .sparkline path { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.sparkline circle { fill: var(--volt); stroke: var(--ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.sparkline circle { fill: var(--volt-strong); stroke: var(--ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .skeleton { display: block; border-radius: 12px; background: var(--sunken); min-height: 1rem; }
 
 /* Class timeline: time in mono, a line of hexagon nodes, the live class in the highlighter. */
@@ -602,3 +602,13 @@ hr { border: 0; border-top: 1px solid var(--border); }
 .nx-rail #workspace-navigation .nx-menu-action { margin: .25rem 0 .5rem; color: var(--volt-ink); }
 /* On phones the side menu becomes the dock, which keeps its five places; the big button lives in the More sheet there. */
 @media (max-width: 54.99rem) { .nx-rail #workspace-navigation .nx-menu-action, #workspace-navigation .nx-menu-action { display: none !important; } }
+
+/* Design Bible "orbit entry" / Living Geometry brand morph (10 Dec): the three pieces of the hexagon N assemble once on the
+   sign-in pages, 500 ms, never delaying the form. Reduced motion shows the finished mark. */
+@media (prefers-reduced-motion: no-preference) {
+  .nx-auth-brand .brand-mark path { transform-box: fill-box; transform-origin: center; animation: nx-mark-in .5s cubic-bezier(.2, .8, .2, 1) both; }
+  .nx-auth-brand .brand-mark path:nth-child(1) { --from: translate(0, -18%) rotate(-8deg); }
+  .nx-auth-brand .brand-mark path:nth-child(2) { --from: translate(-18%, 8%) rotate(6deg); animation-delay: 80ms; }
+  .nx-auth-brand .brand-mark path:nth-child(3) { --from: translate(18%, 10%) rotate(-6deg); animation-delay: 160ms; }
+  @keyframes nx-mark-in { from { opacity: 0; transform: var(--from); } }
+}
