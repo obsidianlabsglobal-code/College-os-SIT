@@ -51,4 +51,4 @@
 .column[data-group="later"] { border-top: 4px solid var(--sky-strong); }
 .column[data-group="done"] { border-top: 4px solid var(--mint-strong); }
 .column .cards li { margin-top: .5rem; padding: .75rem; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
-@media (prefers-reduced-motion: no-preference) { .views a[aria-current] { view-transition-name: nx-seg-current; } }
+@media (prefers-reduced-motion: no-preference) { .views a[aria-current] { animation: viewIn 280ms ease-out both; } @keyframes viewIn { from { opacity: .4; transform: scaleX(.75); } } }

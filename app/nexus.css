@@ -473,14 +473,13 @@ hr { border: 0; border-top: 1px solid var(--border); }
   .skeleton { background: linear-gradient(90deg, var(--sunken), color-mix(in srgb, var(--sunken) 60%, var(--surface)), var(--sunken)) 0 0 / 200% 100%;
     animation: nx-shimmer var(--motion-skeleton) linear infinite; }
 }
-/* Bible p8 motion (11 Dec): page changes run as view transitions. The dock highlight and tab pills glide to the new place,
-   a card grows into its detail page (recordTransition names), the submission status chip morphs, and disclosures rise. */
+/* Bible p8 motion (11 Dec): the current tab pill and dock highlight grow into place when a page opens, and opened
+   disclosures rise. (Page-to-page view transitions were tried and removed: they held back form results in browser tests.) */
 @media (prefers-reduced-motion: no-preference) {
-  ::view-transition-group(*) { animation-duration: 320ms; animation-timing-function: var(--motion-easing); }
-  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 220ms; }
-  .nx-rail #workspace-navigation a[aria-current]::before { view-transition-name: nx-dock-current; }
-  .status-tabs a[aria-current] { view-transition-name: nx-tab-current; }
+  .status-tabs a[aria-current], .nx-rail #workspace-navigation a[aria-current]::before { animation: nx-pill-in 280ms var(--motion-easing) both; }
   .app-main details[open] > :not(summary) { animation: nx-rise 260ms var(--motion-easing) backwards; }
+}
+@keyframes nx-pill-in { from { opacity: .4; transform: scaleX(.7); } }
 }
 @media (prefers-reduced-motion: no-preference) and (min-width: 55rem) {
   .workspace-sheet[open] { animation: nx-pop 240ms var(--motion-easing); }

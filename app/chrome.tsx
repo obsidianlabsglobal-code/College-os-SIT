@@ -1,4 +1,3 @@
-import { ViewTransition } from "react";
 import { cookies } from "next/headers";
 import { Brand } from "./experience/brand";
 import { ThemePicker } from "./experience/theme";
@@ -34,7 +33,7 @@ export const roleLabels = {
   driver: "Driver",
 } satisfies Record<Scope["role"], string>;
 
-type Destination = "/materials" | "/activity-points" | "/internships" | "/subjects" | "/marks" | "/results" | "/guardians" | "/aura/agents" | "/learning" | "/search" | "/approvals/students" | "/approvals/staff" | "/transport" | "/outcomes" | "/facilities" | "/careers" | "/sports" | "/settings" | "/support" | "/meetings" | "/decisions" | "/certificates" | "/groups" | "/profile" | "/work" | "/growth" | "/policies" | "/questions" | "/exams" | "/improvement" | "/accreditation" | "/partnerships" | "/cases" | "/mentoring" | "/calendar" | "/catalog" | "/history" | "/audit" | "/automation" | "/fees" | "/letters" | "/opportunities" | "/" | "/grading" | "/notices" | "/requests" | "/admin" | "/clubverse" | "/aura" | "/timetable" | "/scholarships" | "/procurement" | "/finance" | "/indicators" | "/sustainability" | "/budgets" | "/volunteering" | "/help" | "/leave";
+type Destination = "/materials" | "/activity-points" | "/internships" | "/subjects" | "/marks" | "/results" | "/guardians" | "/aura/agents" | "/learning" | "/search" | "/approvals/students" | "/approvals/staff" | "/transport" | "/outcomes" | "/facilities" | "/careers" | "/sports" | "/settings" | "/support" | "/meetings" | "/decisions" | "/innovation" | "/certificates" | "/groups" | "/profile" | "/work" | "/growth" | "/policies" | "/questions" | "/exams" | "/improvement" | "/accreditation" | "/partnerships" | "/cases" | "/mentoring" | "/calendar" | "/catalog" | "/history" | "/audit" | "/automation" | "/fees" | "/letters" | "/opportunities" | "/" | "/grading" | "/notices" | "/requests" | "/admin" | "/clubverse" | "/aura" | "/timetable" | "/scholarships" | "/procurement" | "/finance" | "/indicators" | "/sustainability" | "/budgets" | "/volunteering" | "/help" | "/leave";
 const labels: Record<Destination, string> = {
   "/materials": "Study materials",
   "/activity-points": "Activity points",
@@ -78,6 +77,7 @@ const labels: Record<Destination, string> = {
   "/learning": "My learning",
   "/support": "Support services",
   "/decisions": "Decision simulation",
+  "/innovation": "Innovation lab",
   "/indicators": "Cohort indicators",
   "/sustainability": "Resource use",
   "/groups": "Study groups",
@@ -105,7 +105,7 @@ const icons: Record<Destination, ComponentProps<typeof Icon>["name"]> = {
   "/support": "buoy", "/letters": "mail", "/fees": "wallet", "/finance": "rupee", "/guardians": "shield",
   "/approvals/students": "usercheck", "/approvals/staff": "usercheck", "/admin": "sliders", "/automation": "bolt", "/audit": "scroll", "/indicators": "chart",
   "/sustainability": "leaf", "/budgets": "pie", "/procurement": "cart", "/accreditation": "badge", "/improvement": "trend",
-  "/partnerships": "link", "/growth": "flask", "/decisions": "branch", "/meetings": "video", "/policies": "scale",
+  "/partnerships": "link", "/growth": "flask", "/decisions": "branch", "/innovation": "flask", "/meetings": "video", "/policies": "scale",
   "/profile": "user", "/settings": "gear", "/search": "search", "/help": "help", "/leave": "clock",
 };
 
@@ -128,7 +128,7 @@ const groupOf: Record<Destination, Group> = {
   "/admin": "Office and insight", "/automation": "Office and insight", "/audit": "Office and insight",
   "/indicators": "Office and insight", "/sustainability": "Office and insight", "/budgets": "Office and insight",
   "/procurement": "Office and insight", "/accreditation": "Office and insight", "/improvement": "Office and insight",
-  "/partnerships": "Office and insight", "/growth": "Office and insight", "/decisions": "Office and insight",
+  "/partnerships": "Office and insight", "/growth": "Office and insight", "/decisions": "Office and insight", "/innovation": "Office and insight",
   "/policies": "Office and insight", "/aura/agents": "Office and insight",
   "/profile": "You", "/settings": "You", "/search": "You", "/help": "You",
 };
@@ -154,7 +154,7 @@ const hints: Record<Destination, string> = {
   "/admin": "Departments, classes, subjects and staff", "/automation": "Messages and jobs the app runs by itself", "/audit": "Who changed what, and when",
   "/indicators": "Key numbers for each class and term", "/sustainability": "Electricity, water and waste", "/budgets": "Money planned and spent",
   "/procurement": "Ask to buy something", "/accreditation": "Proof for inspections", "/improvement": "Fixes with an owner and a date",
-  "/partnerships": "Agreements with companies", "/growth": "Research and funding", "/decisions": "Try a rule change before making it",
+  "/partnerships": "Agreements with companies", "/growth": "Research and funding", "/decisions": "Try a rule change before making it", "/innovation": "New ways of working, compared with today",
   "/policies": "College rules in force",
   "/profile": "What others can see about you", "/settings": "Alerts, text size and language", "/search": "Find a person, class or record",
   "/help": "How to use NEXUS, step by step",
@@ -232,6 +232,7 @@ export async function Chrome({ user, current, section = "/", title, children, sk
   if (current && current.role !== "student") destinations.push("/meetings");
   if (current && ["faculty", "hod", "principal", "admin"].includes(current.role)) destinations.push("/leave");
   if (current?.role === "principal" || current?.role === "hod") destinations.push("/decisions");
+  if (current && ["hod", "admin", "principal"].includes(current.role)) destinations.push("/innovation");
   if (current?.role === "admin" || current?.role === "principal") destinations.push("/indicators", "/sustainability");
   if (current?.role === "student" || current?.role === "admin") destinations.push("/certificates");
   if (current && feesPreviewAvailable(current,user)) destinations.push("/fees");
@@ -317,7 +318,7 @@ export async function Chrome({ user, current, section = "/", title, children, sk
         {current && <GlobalSearch institution={current.institution} role={current.role} />}
         <div className="account-tools">{signOutForm("top")}</div>
       </header>
-      <main className="app-main" id="main" tabIndex={-1}><InstallBanner /><ViewTransition>{children}</ViewTransition></main>
+      <main className="app-main" id="main" tabIndex={-1}><InstallBanner />{children}</main>
     </div>
   </div>;
 }

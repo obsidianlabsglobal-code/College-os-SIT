@@ -91,10 +91,10 @@ export default async function Detail({ params, searchParams }: { params: Promise
         <h2>{isFaculty ? "Submissions" : "Your submission"}</h2>
         {!isFaculty && !compact && <p className="row">{(() => {
           const mine = received[0];
-          if (mine?.published) return <><span className="tag" style={{ viewTransitionName: "submission-state" }}>Marked</span> {mine.published.marks} of {assignment.max_marks}</>;
-          if (mine) return <><span className="tag" style={{ viewTransitionName: "submission-state" }}>Submitted</span> Waiting for your teacher&rsquo;s marks</>;
-          if (assignment.accepting) return <><span className="tag tag-attention" style={{ viewTransitionName: "submission-state" }}>To do</span> {dueIn(assignment.deadline, new Date(), assignment.timezone)}</>;
-          return <><span className="tag tag-attention" style={{ viewTransitionName: "submission-state" }}>Missing</span> The deadline passed without a submission</>;
+          if (mine?.published) return <><span className="tag">Marked</span> {mine.published.marks} of {assignment.max_marks}</>;
+          if (mine) return <><span className="tag">Submitted</span> Waiting for your teacher&rsquo;s marks</>;
+          if (assignment.accepting) return <><span className="tag tag-attention">To do</span> {dueIn(assignment.deadline, new Date(), assignment.timezone)}</>;
+          return <><span className="tag tag-attention">Missing</span> The deadline passed without a submission</>;
         })()}</p>}
         {summary && <div className="stack">
           <ProgressLine row={summary} query={query} links={false} />
