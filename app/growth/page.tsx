@@ -98,7 +98,7 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
             <label>Time to set aside (h)<input name="hours" type="number" min={0.5} max={500} step={0.5} required /></label>
           </ActionForm></details>}
       </>}
-      {records.length ? <ul className="items">{records.map(r => <li key={r.id}><article aria-label={r.title} className="stack">
+      {records.length ? <ul className="items nx-timeline">{records.map(r => <li key={r.id}><article aria-label={r.title} className="stack">
         <div className="row spread"><h3>{r.title}</h3><span className={r.state === "submitted" ? "tag tag-attention" : "tag"}>{devState[r.state]}</span></div>
         <p className="meta">{r.faculty} · {r.department} · {r.completed_on} · {r.hours} h · {r.evidence}{r.decision_reason && ` · ${r.decision_reason}`}</p>
         {current.role === "hod" && r.state === "submitted" && <ActionForm action={planningAction} context={current} operation="dev-decide" label="Record verification">
@@ -123,7 +123,7 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
         {(p.state === "approved" || p.state === "completed") && (current.role === "hod" || p.lead_id === current.account) &&
           <p><Link href={`/research/${p.id}?${query}`}>Open the project workspace for {p.title}</Link></p>}
         {current.role === "faculty" && p.lead_id === current.account && <LeadResearchTeam actor={current} project={p.id} team={teams.get(p.id)} approved={p.state==="approved"}/>}
-        {p.milestones.length > 0 && <ul className="items">{p.milestones.map(m => <li key={m.id}>
+        {p.milestones.length > 0 && <ul className="items nx-timeline">{p.milestones.map(m => <li key={m.id}>
           <p>{m.title} · due {m.due_on} · {m.done_at ? `done — ${m.evidence}` : "open"}</p>
           {p.lead_id === current.account && !m.done_at && p.state === "approved" && <ActionForm action={planningAction} context={current} operation="research-done" label="Mark milestone done" secondary>
             <input type="hidden" name="milestone" value={m.id} /><label>Evidence<input name="evidence" required maxLength={1000} /></label></ActionForm>}

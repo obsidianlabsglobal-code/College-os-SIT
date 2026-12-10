@@ -5,6 +5,7 @@ import { ActionForm } from "../forms";
 import { oversightAction } from "../actions/oversight";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { budgetDepartments, budgets, chargeableRequests, rupees, type Budget } from "../../lib/budgets";
+import { Meter } from "../experience/design-charts";
 
 const stateLabel: Record<Budget["state"], string> = { submitted: "Awaiting the principal", approved: "Approved", returned: "Returned for changes" };
 const HEAD_ROWS = 8;
@@ -80,12 +81,16 @@ export default async function Budgets({ searchParams }: { searchParams: Promise<
         <div className="row spread"><strong>{h.name}</strong>{h.over && <span className="tag tag-attention">Over budget</span>}</div>
         <span className="meta">{h.department ?? "Whole college"}</span>
         <span>Allocated {rupees(h.allocated_paise)} · Committed {rupees(h.committed_paise)} · Spent {rupees(h.spent_paise)} · Remaining {rupees(h.remaining_paise)}</span>
+        <Meter value={Number(h.spent_paise)} second={Number(h.committed_paise)} max={Math.max(Number(h.allocated_paise), Number(h.spent_paise) + Number(h.committed_paise))} target={Number(h.allocated_paise)}
+          family={h.over ? "rose" : "mint"} label={`${h.name}: spent ${rupees(h.spent_paise)} and committed ${rupees(h.committed_paise)} of ${rupees(h.allocated_paise)}`} />
       </li>)}</ul>
       <div className="table-scroll only-laptop"><table aria-label={`Budget heads for ${b.title}`}>
         <thead><tr><th scope="col">Head</th><th scope="col">Department</th><th scope="col">Allocated</th><th scope="col">Committed</th><th scope="col">Spent</th><th scope="col">Remaining</th></tr></thead>
         <tbody>{b.heads.map(h => <tr key={h.id}><td>{h.name}</td><td>{h.department ?? "Whole college"}</td><td>{rupees(h.allocated_paise)}</td>
           <td>{rupees(h.committed_paise)}</td><td>{rupees(h.spent_paise)}</td>
-          <td>{rupees(h.remaining_paise)}{h.over && <> <span className="tag tag-attention">Over budget</span></>}</td></tr>)}</tbody>
+          <td>{rupees(h.remaining_paise)}{h.over && <> <span className="tag tag-attention">Over budget</span></>}
+            <Meter value={Number(h.spent_paise)} second={Number(h.committed_paise)} max={Math.max(Number(h.allocated_paise), Number(h.spent_paise) + Number(h.committed_paise))} target={Number(h.allocated_paise)}
+              family={h.over ? "rose" : "mint"} label={`${h.name}: spent ${rupees(h.spent_paise)} and committed ${rupees(h.committed_paise)} of ${rupees(h.allocated_paise)}`} /></td></tr>)}</tbody>
       </table></div>
       {b.heads.map(h => <details key={h.id}><summary className="touch">Where the figures for {h.name} come from</summary>
         <section className="stack" aria-label={`Sources for ${h.name}`}>

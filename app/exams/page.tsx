@@ -54,7 +54,7 @@ export default async function Exams({ searchParams }: { searchParams: Promise<Re
     </section>}
     <section className="panel stack" aria-labelledby="sittings-title">
       <h2 id="sittings-title">Sittings</h2>
-      {rows.length ? <ul className="items">{rows.map(e => <li key={e.id}><article aria-label={`${e.course} ${e.title}`} className="stack">
+      {rows.length ? <ul className="items nx-timeline">{rows.map(e => <li key={e.id}><article aria-label={`${e.course} ${e.title}`} className="stack">
         <div className="row spread"><h3>{e.course} · {e.title}</h3><span className={e.state === "draft" ? "tag tag-attention" : "tag"}>{e.kind === "external" ? "External" : "Internal"} · {stateLabel[e.state]}</span></div>
         <p className="meta">{when.format(e.start)} – {time.format(e.finish)} · {e.room} · {e.section} · Invigilator {e.invigilator}
           {e.invigilator_id === current.account && " (your duty)"}</p>

@@ -1,4 +1,4 @@
-import { DepartmentTree, RequestAgeing, WorkloadBars } from "../experience/design-charts";
+import { DepartmentTree, Meter, RequestAgeing, WorkloadBars } from "../experience/design-charts";
 import { departmentTree } from "../../lib/visual-insights";
 import { attendanceExceptions } from "../../lib/attendance-exceptions";
 import Link from "next/link";
@@ -115,7 +115,7 @@ export async function HodBoard({ current, attendance }: { current: Scope; attend
         <thead><tr><th scope="col">Course</th><th scope="col">Plan</th><th scope="col">Topics covered</th><th scope="col">Classes logged</th></tr></thead>
         <tbody>{delivery.filter(row => row.plan !== "none" || row.logged > 0).map(row => <tr key={row.offering}><th scope="row">{row.course} · {row.section}</th>
           <td data-label="Plan">{{ none: "No plan", draft: "Draft", submitted: "Awaiting decision", approved: "Approved", returned: "Returned" }[row.plan]}</td>
-          <td data-label="Topics covered">{row.plan === "approved" ? `${row.covered} of ${row.topics}` : "—"}</td><td data-label="Classes logged">{row.logged} of {row.held}</td></tr>)}</tbody>
+          <td data-label="Topics covered">{row.plan === "approved" ? <>{`${row.covered} of ${row.topics}`}<Meter value={row.covered} max={row.topics} family="mint" label={`${row.covered} of ${row.topics} topics covered`} /></> : "—"}</td><td data-label="Classes logged">{row.logged} of {row.held}</td></tr>)}</tbody>
       </table></div> : <p className="empty-state">{delivery.length ? "No teacher has written a course plan or logged a class yet. Teachers do this on each subject's page." : "No subjects in your departments yet. Add them on Class subjects."}</p>}
     </section>
 
@@ -305,7 +305,8 @@ export async function PrincipalBoard({ current, timezone, attendance }: { curren
         <p className="meta">Scheduled hours from published classes, exams and confirmed bookings, against seats.</p>
         {rooms.rooms.length ? <ul className={styles.people}>{rooms.rooms.slice(0, 8).map(r => <li key={r.name}>
           <div className={styles.head}><h3>{r.name}</h3>{r.capacity !== null && r.largest !== null && r.largest > r.capacity && <span className="tag tag-attention">Over capacity</span>}</div>
-          <p className="meta">{r.hours} h booked · {r.capacity ?? "unknown"} seats{r.largest !== null && ` · largest class ${r.largest}`}</p></li>)}</ul> : <p className="empty-state">No rooms are configured.</p>}
+          <p className="meta">{r.hours} h booked · {r.capacity ?? "unknown"} seats{r.largest !== null && ` · largest class ${r.largest}`}</p>
+          {r.capacity !== null && r.largest !== null && <Meter value={r.largest} max={Math.max(r.capacity, r.largest)} target={r.capacity} family={r.largest > r.capacity ? "rose" : "sky"} label={`Largest class ${r.largest} against ${r.capacity} seats`} />}</li>)}</ul> : <p className="empty-state">No rooms are configured.</p>}
         {rooms.oversized.length > 0 && <p className="meta">Sections larger than any room: {rooms.oversized.map(o => `${o.course} · ${o.section} (${o.students})`).join(", ")}</p>}
       </section>}
     </div>

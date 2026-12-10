@@ -9,6 +9,7 @@ import { ActionForm } from "../forms";
 import { planningAction } from "../actions/planning";
 import { offerings } from "../../lib/assignments";
 import { viewerLocale } from "../../lib/locale-format";
+import { MonthGrid } from "../experience/design-charts";
 
 const kindLabel = { deadline: "Deadline", class: "Class", event: "Campus event", exam: "Examination", institution: "Institution" } as const;
 const stateLabel: Record<string, string> = { cancelled: "Cancelled", conducted: "Attendance recorded", completed: "Completed", term: "Term dates", holiday: "Holiday" };
@@ -65,7 +66,8 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
           <option value="">Everything</option><option value="deadline">Deadlines</option><option value="class">Classes</option><option value="exam">Examinations</option><option value="institution">Institution dates</option><option value="event">Campus events</option></select></label>
         <button className="button secondary">Apply</button>
       </form>
-      {groups.length ? <ol className="items" aria-label="Calendar entries">{groups.map(([date, entries]) => <li key={date}>
+      <MonthGrid month={selection.month} today={today} label={`${title} at a glance`} days={Object.fromEntries(groups.map(([date, entries]) => [date, entries.map(e => e.kind)]))} />
+      {groups.length ? <ol className="items" aria-label="Calendar entries">{groups.map(([date, entries]) => <li key={date} id={`day-${date}`}>
         <h3><time dateTime={date}>{dayLabel.format(entries[0].at)}</time>{date === today && " · Today"}</h3>
         <ul className="items">{entries.map(item => { const target = href(item); return <li key={`${item.kind}:${item.id}`}>
           <p><span className={item.kind === "deadline" ? "tag tag-attention" : "tag"}>{kindLabel[item.kind]}</span>{" "}

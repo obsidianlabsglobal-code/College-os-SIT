@@ -207,7 +207,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
         <h2 id="corrections-title">{current.role==="student" ? "Attendance corrections" : "Attendance correction requests"}</h2>
         <p className="meta">{current.role==="student" ? "Open a recorded class where you are marked absent to request a correction. Your teacher records the decision and reason."
           : "Accepting writes a new attendance revision that marks the student present. Both decisions are recorded with your reason and sent to the student."}</p>
-        {requests.length ? <ul className="items">{requests.map(row=><li key={row.id}>
+        {requests.length ? <ul className="items nx-timeline">{requests.map(row=><li key={row.id}>
           <div className="row spread"><h3>{row.course} · {row.section} · {date.format(row.start)} {time.format(row.start)}</h3>
             <span className={row.status==="submitted" ? "tag tag-attention" : "tag"}>{{submitted:"Awaiting decision",accepted:"Accepted",declined:"Declined"}[row.status]}</span></div>
           <p className="meta">{current.role==="faculty" && `${row.student} · `}Requested {date.format(row.created_at)}</p>

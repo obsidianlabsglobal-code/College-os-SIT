@@ -41,7 +41,7 @@ export default async function MyAdoption({ searchParams }: { searchParams: Promi
 
     <section className="panel stack" aria-labelledby="invites-title">
       <h2 id="invites-title">Your training</h2>
-      {data.invitations.length ? <ul className="items">{data.invitations.map(i => <li key={i.session_id} className="row spread">
+      {data.invitations.length ? <ul className="items nx-timeline">{data.invitations.map(i => <li key={i.session_id} className="row spread">
         <span>{i.topic} <span className="meta">· {day(i.held_on)} · run by {i.run_by}</span></span>
         <span className="tag">{i.attendance === "attended" ? "Attended" : i.attendance === "missed" ? "Missed" : "Invited"}</span>
       </li>)}</ul> : <p>You have not been invited to a training session yet.</p>}

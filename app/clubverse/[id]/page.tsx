@@ -30,6 +30,7 @@ import { ActionForm } from "../../forms";
 import { clubEventAction } from "../../actions/club-events";
 import { ClubForm, EventFields, stateText } from "../controls";
 import { viewerLocale } from "../../../lib/locale-format";
+import { Meter } from "../../experience/design-charts";
 
 const actions: Record<string, readonly string[]> = {
   draft:["pending_approval","cancelled"], approved:["published","cancelled"], published:["registration_open","cancelled"],
@@ -168,6 +169,8 @@ export default async function ClubHome({ params,searchParams }: {
               {event.activity_kind !== "general" && <p className="meta">{clubActivityLabels[event.activity_kind]}</p>}
               <p>{event.location} · {date.format(event.starts_at)} – {date.format(event.ends_at)}</p>
               <p className="meta">Capacity {event.capacity} · {event.audience === "club" ? "Members only" : "Eligible students"}</p>
+              {attendance.length > 0 && event.capacity > 0 && <Meter value={attendance.length} max={event.capacity} family={attendance.length >= event.capacity ? "apricot" : "lavender"}
+                label={`${attendance.length} of ${event.capacity} places registered`} />}
               {(() => { const position = departmentRecords?.endorsements.get(event.id); return position && <p><span className={position.decision === "returned" ? "tag tag-attention" : "tag"}>
                 {position.decision === "endorsed" ? "Endorsed by the department" : "Returned by the department"}</span>{" "}
                 <span className="meta">{position.decided_by} · {date.format(new Date(position.decided_at))}{position.reason && ` · ${position.reason}`}</span></p>; })()}

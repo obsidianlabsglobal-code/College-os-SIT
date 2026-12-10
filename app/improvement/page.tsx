@@ -10,6 +10,7 @@ import { account, scope, workspaceQuery } from "../../lib/scope";
 import { actionMeasures, actionOwners, improvementActions } from "../../lib/improvement";
 import { linkableGoals } from "../../lib/improvement-plans";
 import { viewerLocale } from "../../lib/locale-format";
+import { KanbanBoard } from "../experience/design-charts";
 
 export default async function Improvement({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
@@ -43,7 +44,13 @@ export default async function Improvement({ searchParams }: { searchParams: Prom
     </section>}
     <section className="panel stack" aria-labelledby="actions-title">
       <h2 id="actions-title">Actions</h2>
-      {rows.length ? <ul className="items">{rows.map(a => <li key={a.id}><article aria-label={a.title} className="stack">
+      <KanbanBoard label="Actions by state" columns={[
+        { key: "overdue", title: "Overdue", family: "rose", cards: rows.filter(a => a.state === "open" && a.overdue).map(a => ({ id: `action-${a.id}`, title: a.title, meta: `Due ${a.due_on} · ${a.owner}`, progress: a.progress })) },
+        { key: "open", title: "In progress", family: "sky", cards: rows.filter(a => a.state === "open" && !a.overdue).map(a => ({ id: `action-${a.id}`, title: a.title, meta: `Due ${a.due_on} · ${a.owner}`, progress: a.progress })) },
+        { key: "done", title: "Done", family: "mint", cards: rows.filter(a => a.state === "done").map(a => ({ id: `action-${a.id}`, title: a.title, meta: a.owner })) },
+        { key: "dropped", title: "Dropped", family: "lavender", cards: rows.filter(a => a.state !== "open" && a.state !== "done").map(a => ({ id: `action-${a.id}`, title: a.title, meta: a.owner })) },
+      ]} />
+      {rows.length ? <ul className="items">{rows.map(a => <li key={a.id} id={`action-${a.id}`}><article aria-label={a.title} className="stack">
         <div className="row spread"><h3>{a.title}</h3><span className={a.overdue ? "tag tag-attention" : "tag"}>
           {a.state === "open" ? (a.overdue ? "Overdue" : `${a.progress}%`) : a.state === "done" ? "Done" : "Dropped"}</span></div>
         <p className="meta">{a.department ?? "Institution"} · Owner {a.owner} · Due {a.due_on}</p>
@@ -56,7 +63,7 @@ export default async function Improvement({ searchParams }: { searchParams: Prom
               {goals.map(g => <option key={g.goal} value={`${g.plan}|${g.goal}`}>{g.label}</option>)}</select></label>
           </ActionForm></details>}
         {a.milestones.length > 0 && <section className="stack" aria-label={`Milestones for ${a.title}`}><h4>Milestones</h4>
-          <ul className="items">{a.milestones.map(m => <li key={m.id} className="row spread">
+          <ul className="items nx-timeline">{a.milestones.map(m => <li key={m.id} className="row spread">
             <span><strong>{m.title}</strong> · Due {m.due_on}{m.done_on ? ` · Met ${m.done_on}` : ""}</span>
             <span className="row"><span className={m.overdue ? "tag tag-attention" : "tag"}>{m.done_on ? (m.on_time ? "Met on time" : "Met late") : m.overdue ? "Overdue" : "Pending"}</span>
               {!m.done_on && a.owner_id === current.account && a.state === "open" && <ActionForm action={leadershipAction} context={current} operation="milestone-done" label="Mark met" secondary>

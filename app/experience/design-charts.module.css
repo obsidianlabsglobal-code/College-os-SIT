@@ -214,3 +214,38 @@
 .svg .flow rect { fill: var(--fam); }
 .svg .flow[data-family="apricot"] { --fam: var(--apricot-strong); } .svg .flow[data-family="sky"] { --fam: var(--sky-strong); }
 .svg .flow[data-family="mint"] { --fam: var(--mint-strong); } .svg .flow[data-family="rose"] { --fam: var(--rose-strong); }
+/* Month grid (batch 5). */
+.month { display: grid; gap: 4px; }
+.monthHead, .monthDays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.monthHead span { color: var(--muted); font: 600 .6875rem/1 var(--font-mono); text-align: center; text-transform: uppercase; }
+.monthDays > span { min-block-size: 3rem; border-radius: 10px; background: var(--sunken); }
+.monthDays > span:empty { background: transparent; }
+.monthDays a, .monthDays em { display: flex; flex-direction: column; justify-content: space-between; block-size: 100%; min-block-size: 3rem; padding: .375rem .5rem;
+  border-radius: 10px; color: var(--ink); font: 600 .8125rem/1 var(--font-mono); font-style: normal; text-decoration: none; }
+.monthDays a { background: var(--surface); border: 1px solid var(--border); }
+.monthDays a:hover { border-color: var(--ink); }
+.monthDays em { color: var(--muted); }
+.monthDays > span[data-today] { outline: 2px solid var(--ink); outline-offset: 1px; }
+.monthDays i { display: flex; gap: 3px; }
+.monthDays b { inline-size: 6px; block-size: 6px; border-radius: 50%; background: var(--sky-strong); }
+.monthDays b[data-kind="deadline"] { background: var(--apricot-strong); } .monthDays b[data-kind="exam"] { background: var(--rose-strong); }
+.monthDays b[data-kind="event"] { background: var(--lavender-strong); } .monthDays b[data-kind="institution"] { background: var(--mint-strong); }
+/* Meter (bullet bar). */
+.meter { position: relative; display: block; inline-size: 100%; min-inline-size: 5rem; block-size: .5rem; margin-block: .375rem .125rem; border-radius: 999px; background: var(--chart-track); }
+.meter[data-family="sky"] { --fam: var(--sky-strong); } .meter[data-family="mint"] { --fam: var(--mint-strong); } .meter[data-family="apricot"] { --fam: var(--apricot-strong); }
+.meter[data-family="lavender"] { --fam: var(--lavender-strong); } .meter[data-family="rose"] { --fam: var(--rose-strong); }
+.meterFill { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 999px; background: var(--fam); }
+.meterSecond { position: absolute; inset-block: 0; background: color-mix(in srgb, var(--fam) 40%, transparent); border-radius: 0 999px 999px 0; }
+.meterTick { position: absolute; inset-block: -.25rem; inline-size: 2px; background: var(--ink); opacity: .7; }
+/* Kanban board. */
+.kanban { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); align-items: start; }
+.kanbanCol { padding: .75rem; border-radius: 16px; background: var(--sunken); border-top: 4px solid var(--fam); }
+.kanbanCol[data-family="sky"] { --fam: var(--sky-strong); } .kanbanCol[data-family="mint"] { --fam: var(--mint-strong); } .kanbanCol[data-family="apricot"] { --fam: var(--apricot-strong); }
+.kanbanCol[data-family="lavender"] { --fam: var(--lavender-strong); } .kanbanCol[data-family="rose"] { --fam: var(--rose-strong); }
+.kanbanCol h3 { display: flex; justify-content: space-between; margin: 0 0 .5rem; font-size: .9375rem; }
+.kanbanCol h3 span { color: var(--muted); font: 600 .75rem/1.4 var(--font-mono); }
+.kanbanCol ul { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.kanbanCol li { display: grid; gap: .125rem; padding: .625rem .75rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.kanbanCol li a { color: var(--ink); font-weight: 600; text-decoration: none; min-block-size: 24px; }
+.kanbanCol li a:hover { text-decoration: underline; }
+.kanbanCol small, .kanbanCol p { color: var(--muted); font-size: .8125rem; margin: 0; }

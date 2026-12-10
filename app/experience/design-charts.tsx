@@ -519,3 +519,42 @@ export function RequestFlow({ counts, title }: { counts: { submitted: number; in
     <p className={styles.note}>{total} {total === 1 ? "request" : "requests"} received; the right side shows where each one stands now.</p>
   </figure>;
 }
+
+/** Bible month calendar: a Monday-first month grid with a coloured dot per kind of entry on each day (sky class,
+ * apricot deadline, rose exam, lavender event, mint college date); each day jumps to its entries in the list below. */
+export function MonthGrid({ month, today, days, label }: { month: string; today: string; days: Record<string, readonly string[]>; label: string }) {
+  const [y, m] = month.split("-").map(Number);
+  const first = new Date(Date.UTC(y, m - 1, 1)), count = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const lead = (first.getUTCDay() + 6) % 7;
+  const cells = [...Array(lead).fill(null), ...Array.from({ length: count }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`)];
+  return <div className={styles.month} role="group" aria-label={label}>
+    <div className={styles.monthHead} aria-hidden="true">{WEEKDAYS.map(d => <span key={d}>{d}</span>)}<span>Sun</span></div>
+    <div className={styles.monthDays}>{cells.map((d, i) => d === null ? <span key={`x${i}`} aria-hidden="true" /> :
+      <span key={d} data-today={d === today || undefined}>
+        {days[d]?.length ? <a href={`#day-${d}`} aria-label={`${d}: ${days[d].length} ${days[d].length === 1 ? "entry" : "entries"}`}>{Number(d.slice(8))}
+          <i>{[...new Set(days[d])].slice(0, 4).map(k => <b key={k} data-kind={k} />)}</i></a> : <em aria-hidden="true">{Number(d.slice(8))}</em>}
+      </span>)}</div>
+  </div>;
+}
+
+/** Bible bullet bar: a value against its maximum, with an optional second segment (committed) and a target tick. */
+export function Meter({ value, max, second, target, label, family = "sky" }: { value: number; max: number; second?: number; target?: number; label: string; family?: "sky" | "mint" | "apricot" | "lavender" | "rose" }) {
+  if (!(max > 0)) return null;
+  const w = (v: number) => `${Math.min(100, Math.max(0, 100 * v / max))}%`;
+  return <span className={styles.meter} data-family={family} role="img" aria-label={label} title={label}>
+    <span className={styles.meterFill} style={{ inlineSize: w(value) }} />
+    {second !== undefined && second > 0 && <span className={styles.meterSecond} style={{ insetInlineStart: w(value), inlineSize: w(second) }} />}
+    {target !== undefined && <span className={styles.meterTick} style={{ insetInlineStart: w(target) }} />}
+  </span>;
+}
+
+/** Bible Kanban: items in columns by state, each card a link to its full record lower on the page. */
+export function KanbanBoard({ columns, label }: { columns: readonly { key: string; title: string; family: "sky" | "mint" | "apricot" | "lavender" | "rose"; cards: readonly { id: string; title: string; meta?: string; progress?: number }[] }[]; label: string }) {
+  if (!columns.some(c => c.cards.length)) return null;
+  return <div className={styles.kanban} role="group" aria-label={label}>{columns.map(c => <section key={c.key} className={styles.kanbanCol} data-family={c.family} aria-label={`${c.title}: ${c.cards.length}`}>
+    <h3>{c.title} <span>{c.cards.length}</span></h3>
+    {c.cards.length ? <ul>{c.cards.map(card => <li key={card.id}><a href={`#${card.id}`}>{card.title}</a>{card.meta && <small>{card.meta}</small>}
+      {card.progress !== undefined && <Meter value={card.progress} max={100} family={c.family} label={`${card.title}: ${card.progress}%`} />}</li>)}</ul>
+      : <p>None</p>}
+  </section>)}</div>;
+}

@@ -639,3 +639,10 @@ input[autocomplete="one-time-code"]:focus-visible { outline: 3px solid var(--foc
 /* Bible p7 data tables: long tables scroll inside their card with the column headings kept in view. */
 .table-scroll:has(tbody tr:nth-child(16)) { max-block-size: min(72vh, 44rem); overflow: auto; }
 .table-scroll:has(tbody tr:nth-child(16)) thead th { position: sticky; inset-block-start: 0; z-index: 1; background: var(--surface); box-shadow: inset 0 -1px 0 var(--border); }
+/* Bible timelines (batch 5): any record list marked nx-timeline reads as a dated sequence, a dot per entry on one line. */
+.items.nx-timeline > li { position: relative; padding-inline-start: 1.75rem; border-top: 0; }
+.items.nx-timeline > li::before { content: ""; position: absolute; inset-inline-start: .3rem; inset-block-start: 1.05rem; inline-size: .625rem; block-size: .625rem;
+  border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 2px var(--sky-strong); }
+.items.nx-timeline > li::after { content: ""; position: absolute; inset-inline-start: calc(.3rem + .3125rem - 1px); inset-block: 1.9rem -.3rem; inline-size: 2px; background: var(--chart-grid); }
+.items.nx-timeline > li:last-child::after { display: none; }
+.items.nx-timeline > li:first-child::before { background: var(--sky-strong); }

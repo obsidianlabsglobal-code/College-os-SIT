@@ -13,6 +13,7 @@ import { viewerLocale } from "../../../lib/locale-format";
 import { Chrome } from "../../chrome";
 import { ActionForm } from "../../forms";
 import { guardianSelf } from "../../actions/guardian";
+import { Meter } from "../../experience/design-charts";
 
 const categoryLabel: Record<RequestCategory, string> = { enrollment_letter: "Enrollment letter", examinations: "Examinations", fees: "Fees and payments",
   library: "Library", transport: "Transport", other: "Something else" };
@@ -63,14 +64,15 @@ async function section(actor: GuardianActor, link: string, type: RecordType, whe
   switch (type) {
     case "progress": {
       const p = await guardianProgress(actor, link);
-      return p.results ? <p>{p.percent}% overall: {p.marks} of {p.max} marks from {p.results} published result{p.results === 1 ? "" : "s"} in {p.courses.join(", ")}.</p>
+      return p.results ? <><p>{p.percent}% overall: {p.marks} of {p.max} marks from {p.results} published result{p.results === 1 ? "" : "s"} in {p.courses.join(", ")}.</p>
+        <Meter value={p.marks} max={p.max} family="lavender" label={`${p.percent}% of marks so far`} /></>
         : <p className="empty-state">No published results on current courses yet.</p>;
     }
     case "attendance": {
       const rows = await guardianAttendance(actor, link);
       const present = rows.filter(r => r.status === "present").length;
       return <>{rows.length ? <p>Present in {present} of {rows.length} recorded classes in the last 60 days.</p> : <p className="empty-state">No classes recorded in the last 60 days.</p>}
-        <ul className="items">{rows.map((r, i) => <li key={i}>{r.day} {r.time} · {r.course} · <strong>{r.status === "present" ? "Present" : "Absent"}</strong></li>)}</ul></>;
+        <ul className="items nx-timeline">{rows.map((r, i) => <li key={i}>{r.day} {r.time} · {r.course} · <strong>{r.status === "present" ? "Present" : "Absent"}</strong></li>)}</ul></>;
     }
     case "notices": {
       const rows = await guardianNotices(actor, link);
@@ -94,7 +96,7 @@ async function section(actor: GuardianActor, link: string, type: RecordType, whe
         </ActionForm>
         <h3>Requests you sent</h3>
         {!r.requests.length && <p>None yet.</p>}
-        <ul className="items">{r.requests.map(q => <li key={q.id}><strong>{categoryLabel[q.category]}</strong> · {requestStatus[q.status]} · <span className="meta">{when(q.created_at)}</span>
+        <ul className="items nx-timeline">{r.requests.map(q => <li key={q.id}><strong>{categoryLabel[q.category]}</strong> · {requestStatus[q.status]} · <span className="meta">{when(q.created_at)}</span>
           <p className="prose-text">{q.description}</p>{q.outcome && <p className="prose-text">Outcome: {q.outcome}</p>}</li>)}</ul></>;
     }
     case "messages": {

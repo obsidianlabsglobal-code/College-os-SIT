@@ -94,7 +94,7 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
           {kind === "facility" && row.state === "resolved" && row.opened_by === current.account && !row.confirmed_at && <details><summary>Not fixed? Reopen</summary>
             <ActionForm action={caseAction} context={current} operation="reopen" label="Reopen repair">
               <input type="hidden" name="case" value={row.id} /><label>What is still wrong<textarea name="reason" required maxLength={2000} /></label></ActionForm></details>}
-          {row.history.length > 0 && <details><summary>History</summary><ol className="items">{row.history.map((h, n) => <li key={n} className="meta">
+          {row.history.length > 0 && <details><summary>History</summary><ol className="items nx-timeline">{row.history.map((h, n) => <li key={n} className="meta">
             {when.format(new Date(h.at))} · {kind === "transport_incident" && h.action === "case.confirmed" ? "Reporter verified resolution" : stepLabel[h.action] ?? "Updated"}{h.actor ? ` · ${h.actor}` : ""}</li>)}</ol></details>}
         </article>;
   return <Chrome user={user} current={current} section="/cases">
