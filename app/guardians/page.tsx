@@ -117,6 +117,15 @@ export default async function Guardians({ searchParams }: { searchParams: Promis
         </ActionForm>
       </section>}
       {!links.length && <p className="panel">You have no guardian links.</p>}
+      {links.some(l => l.state === "active") && <section className="panel stack" aria-labelledby="sharing-now">
+        <h2 id="sharing-now">What each guardian can see now</h2>
+        <div className="table-scroll" tabIndex={0}><table><caption className="meta">Shared now (✓) or not shared (·), from your active grants</caption>
+          <thead><tr><th scope="col">Record</th>{links.filter(l => l.state === "active").map(l => <th key={l.id} scope="col">{l.guardian_name ?? l.guardian_email}</th>)}</tr></thead>
+          <tbody>{recordTypes.map(t => <tr key={t}><th scope="row">{recordLabel[t]}</th>
+            {links.filter(l => l.state === "active").map(l => { const on = l.grants.some(g => g.live && g.record_types.includes(t));
+              return <td key={l.id}>{on ? <><span aria-hidden="true">✓</span><span className="sr-only">Shared</span></> : <><span aria-hidden="true">·</span><span className="sr-only">Not shared</span></>}</td>; })}</tr>)}</tbody>
+        </table></div>
+      </section>}
       {links.map(l => <section key={l.id} className="panel stack" aria-label={`Guardian ${l.guardian_name ?? l.guardian_email}`}>
         <h2>{l.guardian_name ?? l.guardian_email} · {relationshipLabel[l.relationship]}</h2>
         <p className="meta">{l.guardian_email} · {stateLabel[l.state]}</p>
