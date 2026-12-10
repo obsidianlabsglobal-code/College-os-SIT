@@ -5,6 +5,7 @@ import { AdminBoard, HodBoard, PrincipalBoard } from "./leadership/boards";
 import { HodAttendance } from "./attendance/hod-attendance";
 import { PrincipalAttendance } from "./attendance/principal-attendance";
 import { AttendanceMinimumForm } from "./attendance/minimum-form";
+import { AttendanceCharts } from "./attendance/attendance-charts";
 import { Suspense } from "react";
 import { ExperienceHeading } from "./experience/heading";
 import { StudentHome, StudentHomeLoading } from "./student/home";
@@ -100,11 +101,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
       </section>}
     {/* Leaders: the day's decisions first, attendance right under the focus slab, settings last. */}
     {current?.role === "principal" && <PrincipalBoard current={current} timezone={workspace?.timezone ?? "Asia/Kolkata"}
-      attendance={<PrincipalAttendance current={current} />} />}
+      attendance={<><AttendanceCharts current={current} timezone={workspace?.timezone ?? "Asia/Kolkata"} heading="College attendance at a glance" /><PrincipalAttendance current={current} /></>} />}
     {current?.role === "admin" && <AdminBoard current={current} timezone={workspace?.timezone ?? "Asia/Kolkata"}
+      attendance={<AttendanceCharts current={current} timezone={workspace?.timezone ?? "Asia/Kolkata"} heading="College attendance at a glance" />}
       settings={<AttendanceMinimumForm current={current} />} />}
     {current?.role === "hod" && <HodBoard current={current}
-      attendance={<><HodAttendance current={current} timezone={workspace?.timezone ?? "Asia/Kolkata"} /><AttendanceMinimumForm current={current} /></>} />}
+      attendance={<><AttendanceCharts current={current} timezone={workspace?.timezone ?? "Asia/Kolkata"} heading="Department attendance at a glance" /><HodAttendance current={current} timezone={workspace?.timezone ?? "Asia/Kolkata"} /><AttendanceMinimumForm current={current} /></>} />}
     {current?.role === "hod" && <nav className="panel row" aria-label="Student care">
       <Link className="button secondary" href={`/mentoring/diary?${workspaceQuery(current)}`}>Proctor records</Link>
       <Link className="button secondary" href={`/mentoring/ptm?${workspaceQuery(current)}`}>Parent–teacher meetings</Link>

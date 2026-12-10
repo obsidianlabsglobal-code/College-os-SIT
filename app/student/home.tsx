@@ -19,6 +19,8 @@ import { preferences } from "../../lib/preferences";
 import { formats } from "../../lib/locale-format";
 import { parentMeetings } from "../../lib/parent-teacher";
 import { weeklyTimetablePublished } from "../../lib/timetable-grid";
+import { AttendanceCharts } from "../attendance/attendance-charts";
+import { fileKind, studyMaterials } from "../../lib/study-materials";
 
 export function StudentHomeLoading() {
   return <div className={styles.home}><PageSkeleton label="Loading your campus overview…" /></div>;
@@ -30,6 +32,7 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
     attendanceSummary(current), openOpportunityCount(current), notifications(current), upcomingRoomChanges(current), preferences(current),
     parentMeetings(current), weeklyTimetablePublished(current.institution),
   ]);
+  const materials = (await studyMaterials(current)).slice(0, 4);
   const query = workspaceQuery(current);
   const fmt = formats(chosen.locale, timezone);
   const open = assignments.filter(item=>item.accepting && !item.submitted);
@@ -117,6 +120,8 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
       </nav>
     </div>
 
+    {recorded > 0 && <AttendanceCharts current={current} timezone={timezone} heading="Your attendance at a glance" />}
+
     <div className={styles.content}>
       <div className={styles.column}>
         <section id="student-assignments" tabIndex={-1} className={styles.panel} aria-labelledby="student-actions-title">
@@ -129,6 +134,16 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
             {open.length ? assignmentList(open) : <p className="empty-state">No assignments awaiting submission.</p>}
             {history.length>0 && <details className={styles.history}><summary>Submitted and past assignments ({history.length})</summary>{assignmentList(history)}<Link href={`/history?${query}`}>Full assessment history</Link></details>}
           </> : <p className="empty-state">No assignments have been published for your courses yet.</p>}
+        </section>
+
+        <section className={styles.panel} aria-labelledby="student-materials-title">
+          <div className={styles.sectionHead}><h2 id="student-materials-title"><Icon name="library" />Study materials</h2>
+            <p>Notes, slides and question papers your teachers shared.</p></div>
+          {materials.length ? <ul className={styles.list}>{materials.map(item => <li key={item.id}><div>
+            <a className={styles.record} href={`/resources/${item.id}?${query}`} download>{item.title}</a>
+            <p>{item.subject} · {fileKind(item.mime, item.filename)} · {fmt.dayMonth(item.uploaded_at)}</p>
+          </div></li>)}</ul> : <p className="empty-state">Nothing shared yet. Files your teachers share for your subjects appear here.</p>}
+          <Link className={styles.secondary} href={`/materials?${query}`}>All study materials <span aria-hidden="true">→</span></Link>
         </section>
 
         <section id="student-courses" tabIndex={-1} className={styles.panel} aria-labelledby="student-courses-title">

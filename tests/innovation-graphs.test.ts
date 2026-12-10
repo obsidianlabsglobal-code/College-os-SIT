@@ -322,10 +322,10 @@ test("INV-002 knowledge graph: linked authorized sources with versions against u
   assert.match(office.sections[0].items[1].detail, /names/);
   assert.ok(!JSON.stringify(office).includes("draft wording") && !JSON.stringify(office).includes(`Fictional unpublished ${tag}`), "drafts and unpublished notices never appear");
   assert.ok(office.guardrails.slice(0, 3).every(row => row.ok === true));
-  // The office cannot read course materials, so choosing a course adds none.
+  // Study materials (10 Dec): the office may now read and share course materials, so choosing a course includes them.
   const withCourse = (await measure(admin, "knowledge-graph", { query, offering: f.offering })).result;
-  assert.equal(withCourse.comparisons[1].prototype.value, 0);
-  assert.match(withCourse.guardrails[3].detail, /cannot read materials/);
+  assert.equal(withCourse.comparisons[1].prototype.value, 1);
+  assert.match(withCourse.guardrails[3].detail, /materials were readable/);
   // The department head reads the course's materials, linked by shared rare terms.
   const head = (await measure(hod, "knowledge-graph", { query, offering: f.offering })).result;
   assert.deepEqual(values(head), [[1, 3], [0, 1], [100, 100], [0, 2]]);

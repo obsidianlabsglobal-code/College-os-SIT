@@ -60,6 +60,7 @@ const reach = {
     AND sm.account_id=$2 AND sm.ended_at IS NULL)`,
   hod: `c.department_id IN (SELECT department_id FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='hod' AND ended_at IS NULL)`,
   principal: active("principal"),
+  office: active("admin"),
 } as const;
 type Reach = keyof typeof reach;
 
@@ -200,4 +201,43 @@ export async function principalInsights(scope: Scope) {
   if (scope.role !== "principal") return null;
   const [rows, trend] = await Promise.all([standings(scope, "principal"), weeks(scope, "principal")]);
   return { departments: group(rows, r => r.department, r => r.department), college: group(rows, () => "college", () => "College")[0] ?? null, trend: series(trend) };
+}
+
+// ---- Charts (10 Dec): the same records, shaped for the role home pages' charts. ----
+
+const reachFor = (role: Scope["role"]): Reach | null =>
+  role === "student" ? "student" : role === "faculty" ? "teacher" : role === "hod" ? "hod" : role === "principal" ? "principal" : role === "admin" ? "office" : null;
+
+/** Present and recorded marks per college-local day for the last 14 days, over what this role may see. */
+export async function dailyAttendance(scope: Scope) {
+  const who = reachFor(scope.role);
+  if (!who) return [];
+  return (await db.query<{ day: string; present: number; recorded: number }>(`SELECT to_char((l.held_at AT TIME ZONE i.timezone)::date,'YYYY-MM-DD') AS day,
+      count(*) FILTER (WHERE l.status='present')::int AS present,count(*)::int AS recorded
+    ${scoped}
+    JOIN institution i ON i.id=r.institution_id
+    JOIN attendance_latest_mark l ON (l.institution_id,l.offering_id,l.student_id)=(r.institution_id,r.offering_id,r.account_id)
+    WHERE r.institution_id=$1 AND r.role='student' AND r.ended_at IS NULL AND ${reach[who]}
+      AND (l.held_at AT TIME ZONE i.timezone)::date > (clock_timestamp() AT TIME ZONE i.timezone)::date - 14
+    GROUP BY 1 ORDER BY 1`, [scope.institution, scope.account])).rows;
+}
+
+/** Everything a home page's attendance charts need: by class, by subject, per-student totals (for bands) and the minimum. */
+export async function attendanceCharts(scope: Scope) {
+  const who = reachFor(scope.role);
+  if (!who) return null;
+  const [rows, days, minimum] = await Promise.all([standings(scope, who), dailyAttendance(scope), attendanceMinimum(scope)]);
+  const perStudent = new Map<string, { present: number; recorded: number }>();
+  for (const r of rows) {
+    const t = perStudent.get(r.student) ?? { present: 0, recorded: 0 };
+    t.present += r.present; t.recorded += r.recorded; perStudent.set(r.student, t);
+  }
+  const targetOf = (offering: string) => rows.find(r => r.offering === offering)?.target ?? minimum.percent;
+  return {
+    minimum: minimum.percent, days,
+    byClass: group(rows, r => `${r.department}|${r.section}`, r => r.section),
+    byDepartment: group(rows, r => r.department, r => r.department),
+    bySubject: group(rows, r => r.offering, r => `${r.course} · ${r.section}`).map(g => ({ ...g, target: targetOf(g.key) })),
+    students: [...perStudent.values()],
+  };
 }

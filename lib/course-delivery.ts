@@ -5,6 +5,7 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Upload } from "./files";
 import type { Scope } from "./scope";
+import { notifyStudents, readableSql, requireManage } from "./study-materials";
 
 const unavailable = () => new WorkflowError("This action is unavailable.");
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -33,7 +34,7 @@ export async function courseResources(scope: Scope, offering: string) {
     FROM course_resource cr JOIN offering o ON (o.institution_id,o.id)=(cr.institution_id,cr.offering_id)
     JOIN LATERAL (SELECT version,filename,note,uploaded_at FROM course_resource_version x
       WHERE (x.institution_id,x.resource_id)=(cr.institution_id,cr.id) ORDER BY version DESC LIMIT 1) v ON true
-    WHERE cr.institution_id=$1 AND cr.offering_id=$4 AND cr.withdrawn_at IS NULL AND ${readable}
+    WHERE cr.institution_id=$1 AND cr.offering_id=$4 AND cr.withdrawn_at IS NULL AND ${readableSql}
     ORDER BY cr.title,cr.id`, [scope.institution, scope.account, scope.role, offering])).rows;
 }
 
@@ -42,8 +43,8 @@ export async function resourceFile(scope: Scope, resource: string, version?: num
   return (await db.query<{ filename: string; mime: string; bytes: Buffer }>(`SELECT v.filename,v.mime,v.bytes
     FROM course_resource cr JOIN offering o ON (o.institution_id,o.id)=(cr.institution_id,cr.offering_id)
     JOIN course_resource_version v ON (v.institution_id,v.resource_id)=(cr.institution_id,cr.id)
-    WHERE cr.institution_id=$1 AND cr.id=$4 AND cr.withdrawn_at IS NULL AND ${readable}
-      AND v.version = CASE WHEN $3='faculty' AND $5::int IS NOT NULL THEN $5::int
+    WHERE cr.institution_id=$1 AND cr.id=$4 AND cr.withdrawn_at IS NULL AND ${readableSql}
+      AND v.version = CASE WHEN $3<>'student' AND $5::int IS NOT NULL THEN $5::int
         ELSE (SELECT max(version) FROM course_resource_version x WHERE (x.institution_id,x.resource_id)=(cr.institution_id,cr.id)) END`,
   [scope.institution, scope.account, scope.role, resource, version ?? null])).rows[0] ?? null;
 }
@@ -51,15 +52,19 @@ export async function resourceFile(scope: Scope, resource: string, version?: num
 const resourceInput = z.object({ offering: z.uuid(), title: text(160), note: z.string().trim().max(500).optional() });
 export function addResource(scope: Scope, raw: unknown, file: Upload | null) {
   const input = resourceInput.parse(raw);
-  if (!file) throw new WorkflowError("Choose a PDF or text file.");
+  if (!file) throw new WorkflowError("Choose a file to share.");
   return transaction(async client => {
-    await teaches(client, scope, input.offering);
+    // Study materials (10 Dec): the subject's teacher, the department's HOD, the principal or the office.
+    await requireManage(client, scope, input.offering);
     const { rows: [row] } = await client.query<{ id: string }>(
       "INSERT INTO course_resource (institution_id,offering_id,title,created_by) VALUES ($1,$2,$3,$4) RETURNING id",
       [scope.institution, input.offering, input.title, scope.account]);
     await client.query(`INSERT INTO course_resource_version (institution_id,resource_id,version,filename,mime,bytes,note,uploaded_by)
       VALUES ($1,$2,1,$3,$4,$5,$6,$7)`, [scope.institution, row.id, file.filename, file.mime, file.bytes, input.note || null, scope.account]);
-    await audit(client, scope, row.id, "course_resource.added", 1);
+    const { rows: [event] } = await client.query<{ id: string }>(
+      "INSERT INTO audit_event (institution_id,actor_id,entity_id,action,revision) VALUES ($1,$2,$3,'course_resource.added',1) RETURNING id",
+      [scope.institution, scope.account, row.id]);
+    await notifyStudents(client, scope, row.id, event.id);
     return row.id;
   });
 }
@@ -68,12 +73,12 @@ async function lockResource(client: PoolClient, scope: Scope, resource: string) 
   const { rows: [row] } = await client.query<{ offering_id: string }>(
     "SELECT offering_id FROM course_resource WHERE institution_id=$1 AND id=$2 AND withdrawn_at IS NULL FOR UPDATE", [scope.institution, resource]);
   if (!row) throw unavailable();
-  await teaches(client, scope, row.offering_id);
+  await requireManage(client, scope, row.offering_id);
 }
 
 export function reviseResource(scope: Scope, raw: unknown, file: Upload | null) {
   const input = z.object({ resource: z.uuid(), note: text(500) }).parse(raw);
-  if (!file) throw new WorkflowError("Choose a PDF or text file.");
+  if (!file) throw new WorkflowError("Choose a file to share.");
   return transaction(async client => {
     await lockResource(client, scope, input.resource);
     const { rows: [row] } = await client.query<{ version: number }>(`INSERT INTO course_resource_version

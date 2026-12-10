@@ -18,6 +18,7 @@ import { ProgressLine } from "./progress-line";
 import { Icon } from "../experience/workspace-icon";
 import styles from "./mission-control.module.css";
 import { TeacherAttendance } from "../attendance/teacher-attendance";
+import { AttendanceCharts } from "../attendance/attendance-charts";
 import { documentAccept, documentHint } from "../../lib/files";
 
 // Faculty home. Every count below is read from PostgreSQL for the caller's current teaching roster.
@@ -44,6 +45,8 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
     .format(new Date(now.getTime() + minutes * 60_000));
   const waiting = attendanceWork.filter(item=>item.state==="published");
   const teaching = courses.filter(c => !c.retired);
+  // Count subjects and classes, not offerings (10 Dec): ten subjects across four classes is "10 subjects in 4 classes", not 40.
+  const subjectCount = new Set(teaching.map(c => c.course)).size, classCount = new Set(teaching.map(c => c.section)).size;
   // The "class you held" form opens by itself only when nothing is queued and nothing is on today's published timetable.
   const nothingScheduled = waiting.length === 0 && !today.some(session => session.state !== "cancelled");  // retired subjects keep their records but take no new attendance
 
@@ -56,7 +59,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
           totals.awaiting > 0 ? `${plural(totals.awaiting, "feedback draft")} written but not yet sent to students.` :
           courses.length ? "Nothing to check right now. Take attendance for a class, or give your class an assignment." :
           "You are set up as a teacher here. Your subjects appear here once your head of department or the college office gives them to you."}</p>
-        {load && <p className="meta" aria-label="Your workload">Your week · {plural(load.offerings.length, "section")} you teach · {plural(load.upcoming, "class", "classes")} coming up · {load.unrecorded} still need attendance · {plural(load.mentees, "mentee")}</p>}
+        {load && <p className="meta" aria-label="Your workload">Your week · {plural(subjectCount, "subject")} in {plural(classCount, "class", "classes")} · {plural(load.upcoming, "class", "classes")} coming up · {load.unrecorded} still need attendance · {plural(load.mentees, "mentee")}</p>}
         <div className={styles.actions}>
           {/* One main button (8 Dec): attendance is the job a teacher opens the app for. */}
           {teaching.length>0 && <a className="button" href="#attendance-workbench">Take attendance</a>}
@@ -76,7 +79,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
       <Link className="stat-tile" data-tone={totals.pending ? "warning" : "success"} href={href("/grading", query, { status: "pending" })}><Icon name="check" /><strong>{totals.pending}</strong><span>Pending evaluations · to check</span></Link>
       <Link className="stat-tile" href={href("/grading", query, { status: "awaiting" })}><Icon name="book" /><strong>{totals.awaiting}</strong><span>Private feedback drafts · not sent yet</span></Link>
       <a className="stat-tile" data-tone={waiting.length ? "warning" : scheduled ? "success" : undefined} href="#attendance-workbench"><Icon name="calendar" /><strong>{waiting.length}</strong><span>Classes needing attendance</span></a>
-      <a className="stat-tile" href="#my-courses"><Icon name="people" /><strong>{teaching.length}</strong><span>Subjects you teach</span></a>
+      <a className="stat-tile" href="#my-courses"><Icon name="people" /><strong>{subjectCount}</strong><span>{subjectCount === 1 ? "Subject" : "Subjects"} you teach in {plural(classCount, "class", "classes")}</span></a>
     </nav>
     <section className={`panel ${styles.attendanceWork}`} id="attendance-workbench" tabIndex={-1} aria-labelledby="attendance-work-title">
       <div><p className="app-kicker">Attendance</p><h2 id="attendance-work-title">Take attendance</h2>
@@ -101,6 +104,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
         </ActionForm>
       </details>}
     </section>
+    <AttendanceCharts current={current} timezone={timezone} heading="Your classes' attendance at a glance" />
     <TeacherAttendance current={current} timezone={timezone} />
     <Inbox items={inbox} current={current} query={query} title="Prepared for you" timezone={timezone} className="panel" />
     <div className={styles.columns}>

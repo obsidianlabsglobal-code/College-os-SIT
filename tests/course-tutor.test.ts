@@ -59,6 +59,7 @@ after(async () => {
   await owner.query("DELETE FROM concept_note WHERE institution_id=$1 AND concept LIKE $2", [i, `${tag}%`]);
   await owner.query("DELETE FROM course_resource_version WHERE institution_id=$1 AND resource_id=ANY($2::uuid[])", [i, resources]);
   await owner.query("DELETE FROM course_resource WHERE institution_id=$1 AND id=ANY($2::uuid[])", [i, resources]);
+  await owner.query("DELETE FROM notification WHERE recipient_id=$1", [temp.student]);
   await owner.query("DELETE FROM audit_event WHERE actor_id=$1", [temp.student]);
   await owner.query("DELETE FROM roster WHERE account_id=$1", [temp.student]);
   await owner.query("DELETE FROM membership WHERE account_id=$1", [temp.student]);

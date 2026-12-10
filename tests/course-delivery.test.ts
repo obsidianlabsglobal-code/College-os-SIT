@@ -56,7 +56,8 @@ after(async () => {
 test("course materials are versioned; students get the latest only and outsiders get nothing", async () => {
   const faculty = as.get("faculty")!, student = as.get("student")!;
   const title = `Delivery test ${randomUUID().slice(0, 8)}`;
-  for (const alias of ["student", "replacement", "hod", "admin"]) await rejects(() => addResource(as.get(alias)!, { offering, title }, file("x")));
+  // Study materials (10 Dec): the department head, the office and the principal may share too; a student or another teacher may not.
+  for (const alias of ["student", "replacement", "outsider", "tenant"]) await rejects(() => addResource(as.get(alias)!, { offering, title }, file("x")));
   await rejects(() => addResource(faculty, { offering, title }, null));
   const id = await addResource(faculty, { offering, title, note: "Week 1" }, file("version one"));
   assert.equal(await reviseResource(faculty, { resource: id, note: "Fixed a typo" }, file("version two")), 2);
@@ -67,7 +68,8 @@ test("course materials are versioned; students get the latest only and outsiders
   assert.equal((await resourceFile(student, id, 1))?.bytes.toString(), "version two", "students cannot pick an earlier version");
   assert.equal((await resourceFile(faculty, id, 1))?.bytes.toString(), "version one");
   assert.ok((await courseResources(as.get("hod")!, offering)).some(r => r.id === id), "the department head can read it");
-  for (const alias of ["outsider", "tenant", "admin", "principal", "replacement"]) {
+  for (const alias of ["admin", "principal"]) assert.equal((await resourceFile(as.get(alias)!, id))?.bytes.toString(), "version two", `${alias} can read it`);
+  for (const alias of ["outsider", "tenant", "replacement"]) {
     assert.equal(await resourceFile(as.get(alias)!, id), null);
     assert.ok(!(await courseResources(as.get(alias)!, offering)).some(r => r.id === id));
   }

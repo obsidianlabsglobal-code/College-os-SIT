@@ -64,7 +64,8 @@ export async function HodBoard({ current, attendance }: { current: Scope; attend
       <p className="meta">Counts come from submissions, grades, classes and attendance records in your assigned departments. Attendance uses each class’s latest correction.</p>
       <dl className={styles.kpis}>
         <div><dt>Faculty teaching</dt><dd>{faculty.length}</dd></div>
-        <div><dt>Sections</dt><dd>{sections.length}</dd></div>
+        <div><dt>Classes</dt><dd>{new Set(sections.map(row => row.section)).size}</dd></div>
+        <div><dt>Subjects</dt><dd>{new Set(sections.map(row => row.course)).size}</dd></div>
         <div><dt>Awaiting evaluation</dt><dd>{pending}</dd></div>
         <div><dt>Classes without attendance (7 days)</dt><dd>{unrecorded}</dd></div>
       </dl>
@@ -77,8 +78,8 @@ export async function HodBoard({ current, attendance }: { current: Scope; attend
       <p className="meta">All recorded activity in your assigned departments. Turnaround measures the average time from submission to first publication.</p>
       {summary.length ? <div className={`table-scroll department-report ${styles.stacked}`} role="region" aria-label="Department reports" tabIndex={0}><table>
         <thead><tr><th scope="col">Department</th><th scope="col">Published assignments</th><th scope="col">Submissions</th><th scope="col">Published results</th><th scope="col">Average turnaround</th><th scope="col">Results progress</th></tr></thead>
-        <tbody>{summary.map(row => <tr key={row.name}><th scope="row">{row.name}</th><td data-label="Published assignments">{row.assignments}</td><td data-label="Submissions">{row.submissions}</td><td data-label="Published results">{row.results}</td><td data-label="Average turnaround">{row.hours === null ? "—" : `${row.hours.toFixed(1)} h`}</td><td data-label="Results progress"><SegmentedBar label={`${row.name} published results`} total={row.submissions}
-          rest="awaiting results" parts={[{ label: "published", value: row.results, tone: 1 }]} /></td></tr>)}</tbody>
+        <tbody>{summary.map(row => <tr key={row.name}><th scope="row">{row.name}</th><td data-label="Published assignments">{row.assignments}</td><td data-label="Submissions">{row.submissions}</td><td data-label="Published results">{row.results}</td><td data-label="Average turnaround">{row.hours === null ? "—" : `${row.hours.toFixed(1)} h`}</td><td data-label="Results progress">{row.submissions > 0 ? <SegmentedBar label={`${row.name} published results`} total={row.submissions}
+          rest="awaiting results" parts={[{ label: "published", value: row.results, tone: 1 }]} /> : "No submissions yet"}</td></tr>)}</tbody>
       </table></div> : <p className="empty-state">No departments are assigned to this workspace.</p>}
     </section>
 
@@ -104,12 +105,15 @@ export async function HodBoard({ current, attendance }: { current: Scope; attend
           <label>Reason<input name="reason" required maxLength={500} /></label>
         </ActionForm>
       </details>)}
-      {delivery.length ? <div className={`table-scroll ${styles.compare} ${styles.stacked}`} role="region" aria-label="Course delivery" tabIndex={0}><table>
+      {delivery.length > 0 && <p className="meta"><strong>{delivery.filter(row => row.plan !== "none").length} of {delivery.length}</strong> subjects have a course plan
+        {" · "}{delivery.filter(row => row.plan === "approved").length} approved{" · "}{delivery.reduce((n, row) => n + row.logged, 0)} of {delivery.reduce((n, row) => n + row.held, 0)} held classes logged.
+        {delivery.some(row => row.plan === "none" && row.logged === 0) && " Subjects with no plan and nothing logged are left out of the table below."}</p>}
+      {delivery.some(row => row.plan !== "none" || row.logged > 0) ? <div className={`table-scroll ${styles.compare} ${styles.stacked}`} role="region" aria-label="Course delivery" tabIndex={0}><table>
         <thead><tr><th scope="col">Course</th><th scope="col">Plan</th><th scope="col">Topics covered</th><th scope="col">Classes logged</th></tr></thead>
-        <tbody>{delivery.map(row => <tr key={row.offering}><th scope="row">{row.course} · {row.section}</th>
+        <tbody>{delivery.filter(row => row.plan !== "none" || row.logged > 0).map(row => <tr key={row.offering}><th scope="row">{row.course} · {row.section}</th>
           <td data-label="Plan">{{ none: "No plan", draft: "Draft", submitted: "Awaiting decision", approved: "Approved", returned: "Returned" }[row.plan]}</td>
           <td data-label="Topics covered">{row.plan === "approved" ? `${row.covered} of ${row.topics}` : "—"}</td><td data-label="Classes logged">{row.logged} of {row.held}</td></tr>)}</tbody>
-      </table></div> : <p className="empty-state">No subjects in your departments yet. Add them on Class subjects.</p>}
+      </table></div> : <p className="empty-state">{delivery.length ? "No teacher has written a course plan or logged a class yet. Teachers do this on each subject's page." : "No subjects in your departments yet. Add them on Class subjects."}</p>}
     </section>
 
     <div className={styles.columns}>
@@ -159,7 +163,8 @@ export async function HodBoard({ current, attendance }: { current: Scope; attend
       <section className="panel" aria-labelledby="sections-title">
         <h2 id="sections-title">Sections and attendance</h2>
         <p className="meta">Verified attendance from recorded classes. Planning targets are shown as recorded; they are not eligibility decisions.</p>
-        {sections.length ? <ul className={styles.people}>{sections.map(row => <li key={row.offering} id={`section-${row.offering}`}>
+        {sections.some(row => row.classes > 0) && sections.some(row => row.classes === 0) && <p className="meta">{sections.filter(row => row.classes === 0).length} subjects with no recorded class are left out.</p>}
+        {sections.some(row => row.classes > 0) ? <ul className={styles.people}>{sections.filter(row => row.classes > 0).map(row => <li key={row.offering} id={`section-${row.offering}`}>
           <div className={styles.head}><h3>{row.course} · {row.section}</h3>
             {row.target !== null && row.marked > 0 && 100 * row.present / row.marked < row.target && <span className="tag tag-attention">Below planning target</span>}</div>
           <p className="meta">{row.term} · {row.faculty.join(", ") || "No faculty assigned"} · {row.classes} recorded classes · {rate(row.present, row.marked)} present
@@ -171,7 +176,7 @@ export async function HodBoard({ current, attendance }: { current: Scope; attend
           <details><summary>Class list · {plural(row.students.length, "student")}</summary>
             {row.students.length ? <ul className={styles.roster}>{row.students.map(name => <li key={name}>{name}</li>)}</ul> : <p className="empty-state">No enrolled students.</p>}
           </details>
-        </li>)}</ul> : <p className="empty-state">No classes in your departments yet.</p>}
+        </li>)}</ul> : <p className="empty-state">{sections.length ? "No class has been marked yet in your departments." : "No classes in your departments yet."}</p>}
       </section>
     </div>
     <section className="panel" aria-labelledby="hod-tools">
@@ -307,7 +312,7 @@ export async function PrincipalBoard({ current, timezone, attendance }: { curren
 }
 
 /** Admin board: the office's open work first, then routed items and tools, then the 30-day operations record. */
-export async function AdminBoard({ current, timezone, settings }: { current: Scope; timezone: string; settings?: ReactNode }) {
+export async function AdminBoard({ current, timezone, settings, attendance }: { current: Scope; timezone: string; settings?: ReactNode; attendance?: ReactNode }) {
   const [summary, inbox, ops, digest, proposals] = await Promise.all([adminRequestSummary(current), notifications(current), operationsReport(current),
     latestDigest(current), allocationProposals(current)]);
   const waiting = proposals.filter(p => p.state === "proposed");
@@ -331,6 +336,7 @@ export async function AdminBoard({ current, timezone, settings }: { current: Sco
       <div className="row"><Link className="button" href={`/requests?${query}&view=${ops?.unassigned ? "unassigned" : "mine"}`}>
         {ops?.unassigned ? "Assign waiting requests" : "Open my queue"}</Link></div>
     </section>
+    {attendance}
 
     <div className={styles.columns}>
       <Inbox items={inbox} current={current} query={query} title="Routed to you" timezone={timezone} className="panel" />
@@ -347,7 +353,7 @@ export async function AdminBoard({ current, timezone, settings }: { current: Sco
       </section>
     </div>
 
-    {ops && <section className="panel" aria-labelledby="ops-title">
+    {ops && (ops.unassigned || ops.resolved_30d || ops.declined_30d || ops.attendance_corrections_30d || ops.grade_corrections_30d || ops.reopened_30d || ops.oldest_open_hours !== null) && <section className="panel" aria-labelledby="ops-title">
       <h2 id="ops-title">Operations · last 30 days</h2>
       <p className="meta">Resolution time runs from submission to the recorded outcome. Corrections count new revisions of attendance and published results.</p>
       <dl className="metrics" aria-label="Operations report">
