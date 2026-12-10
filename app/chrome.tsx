@@ -1,3 +1,4 @@
+import { ViewTransition } from "react";
 import { cookies } from "next/headers";
 import { Brand } from "./experience/brand";
 import { ThemePicker } from "./experience/theme";
@@ -316,7 +317,7 @@ export async function Chrome({ user, current, section = "/", title, children, sk
         {current && <GlobalSearch institution={current.institution} role={current.role} />}
         <div className="account-tools">{signOutForm("top")}</div>
       </header>
-      <main className="app-main" id="main" tabIndex={-1}><InstallBanner />{children}</main>
+      <main className="app-main" id="main" tabIndex={-1}><InstallBanner /><ViewTransition>{children}</ViewTransition></main>
     </div>
   </div>;
 }

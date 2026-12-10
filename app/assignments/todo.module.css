@@ -39,3 +39,16 @@
 .panel details > summary::-webkit-details-marker { display: none; }
 .panel details > summary::after { content: "Show"; margin-inline-start: auto; color: var(--muted); font-size: .875rem; text-decoration: underline; }
 .panel details[open] > summary::after { content: "Hide"; }
+/* Board view (Bible p14 kanban): one column per due state, cards stacked inside. */
+.views { display: inline-flex; gap: .25rem; justify-self: start; padding: .25rem; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); }
+.views a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; border-radius: 999px; color: var(--muted); font-weight: 600; text-decoration: none; }
+.views a[aria-current="page"] { background: var(--ink); color: var(--surface); }
+.board { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); align-items: start; }
+.column { min-width: 0; padding: 1rem; border: 1px solid var(--border); border-radius: 20px; background: var(--sunken); }
+.column h2 { display: flex; align-items: center; gap: .5rem; margin: 0; font-size: 1rem; font-weight: 650; }
+.column[data-group="overdue"] { border-top: 4px solid var(--rose-strong); }
+.column[data-group="week"] { border-top: 4px solid var(--apricot-strong); }
+.column[data-group="later"] { border-top: 4px solid var(--sky-strong); }
+.column[data-group="done"] { border-top: 4px solid var(--mint-strong); }
+.column .cards li { margin-top: .5rem; padding: .75rem; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+@media (prefers-reduced-motion: no-preference) { .views a[aria-current] { view-transition-name: nx-seg-current; } }

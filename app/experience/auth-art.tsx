@@ -4,6 +4,7 @@ import { BrandMark } from "./brand";
 // Decorative and informational only; the form beside it carries every control.
 export function AuthArt() {
   return <aside className="nx-auth-art" aria-label="About NEXUS">
+    <span className="nx-orbit" data-art="orbital" aria-hidden="true" />
     <div className="nx-auth-brand"><BrandMark size={34} /><span>NEXUS<small>College OS</small></span></div>
     <div className="nx-auth-copy">
       <p className="nx-auth-kicker">One campus. One place.</p>

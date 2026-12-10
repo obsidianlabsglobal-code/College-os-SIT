@@ -28,7 +28,7 @@ const statusLabel: Record<string, string> = { submitted: "Awaiting review", in_p
 
 /** AD-024: the latest weekly digest written by the worker. */
 function WeeklyDigest({ digest, timezone }: { digest: Digest | null; timezone: string }) {
-  return <section className="panel" aria-labelledby="digest-title">
+  return <section className="panel" data-art="lattice" aria-labelledby="digest-title">
     <h2 id="digest-title">Weekly operations digest</h2>
     {digest ? <>
       <p className="meta">Week starting {digest.period_start} · prepared automatically {new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(digest.generated_at)}</p>
@@ -74,7 +74,7 @@ export async function HodBoard({ current, attendance }: { current: Scope; attend
     </section>
     {attendance}
 
-    <section className="panel" aria-labelledby="activity-title">
+    <section className="panel" data-art="lattice" aria-labelledby="activity-title">
       <h2 id="activity-title">Department activity</h2>
       <p className="meta">All recorded activity in your assigned departments. Turnaround measures the average time from submission to first publication.</p>
       {summary.length ? <div className={`table-scroll department-report ${styles.stacked}`} role="region" aria-label="Department reports" tabIndex={0}><table>

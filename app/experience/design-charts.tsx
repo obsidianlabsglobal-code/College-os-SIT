@@ -316,3 +316,42 @@ export function WorkloadBars({ rows, title }: { rows: readonly WorkloadRow[]; ti
     <p className={styles.key}>{keys.map(k => <span key={k.label} className={styles.famSwatch} data-family={k.family}>{k.label}</span>)}</p>
   </figure>;
 }
+
+/** Bible p17: how a class scored on one assignment. Ten bands of the maximum; published results only. */
+export function ScoreSpread({ marks, max, title }: { marks: readonly number[]; max: number; title: string }) {
+  if (!marks.length || max <= 0) return <Empty title={title} text="The spread appears once you publish marks for this assignment." />;
+  const bins = Array.from({ length: 10 }, (_, i) => marks.filter(m => Math.min(9, Math.floor(10 * m / max)) === i).length);
+  const top = Math.max(...bins);
+  const sorted = [...marks].sort((a, b) => a - b);
+  const median = sorted.length % 2 ? sorted[(sorted.length - 1) / 2] : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2;
+  return <figure className={styles.figure}>
+    <figcaption className={styles.title}>{title}</figcaption>
+    <ol className={styles.spread} aria-label={`${title}: ${bins.map((n, i) => `${i * 10}–${i === 9 ? 100 : i * 10 + 9}%: ${n}`).join(", ")}`}>
+      {bins.map((n, i) => <li key={i} data-tip={`${i * 10}–${i === 9 ? 100 : i * 10 + 9}% of ${max}: ${n} ${n === 1 ? "student" : "students"}`} data-low={i < 4 || undefined}>
+        <span className={styles.spreadBar} style={{ blockSize: `${n ? Math.max(6, 100 * n / top) : 0}%` }} />
+        <span className={styles.spreadLabel} aria-hidden="true">{i * 10}</span></li>)}
+    </ol>
+    <p className={styles.note}>{marks.length} published · median {Math.round(10 * median) / 10} of {max} · lowest {sorted[0]}, highest {sorted.at(-1)}.</p>
+  </figure>;
+}
+
+/** Bible p17 / FC-027: the next six days hour by hour, so a meeting can go where everyone is free. */
+export function BusyGrid({ cells, title, days }: { cells: readonly { day: string; hour: number; busy: "class" | "meeting" }[]; title: string; days: readonly { iso: string; label: string }[] }) {
+  const hours = [...new Set([8, 9, 10, 11, 12, 13, 14, 15, 16, 17, ...cells.map(c => c.hour)])].sort((a, b) => a - b);
+  const at = (d: string, h: number) => cells.find(c => c.day === d && c.hour === h)?.busy;
+  const label = (h: number) => `${((h + 11) % 12) + 1}${h < 12 ? "am" : "pm"}`;
+  return <figure className={styles.figure}>
+    <figcaption className={styles.title}>{title}</figcaption>
+    <div className={styles.heatScroll} role="region" aria-label={title} tabIndex={0}>
+      <table className={styles.heat}>
+        <thead><tr><th scope="col"><span className="sr-only">Hour</span></th>{days.map(d => <th key={d.iso} scope="col">{d.label}</th>)}</tr></thead>
+        <tbody>{hours.map(h => <tr key={h}><th scope="row">{label(h)}</th>{days.map(d => {
+          const b = at(d.iso, h);
+          return <td key={d.iso} data-busy={b ?? "free"} title={`${d.label} ${label(h)}: ${b === "class" ? "class" : b === "meeting" ? "meeting" : "free"}`}>
+            {b === "class" ? "C" : b === "meeting" ? "M" : <span aria-label="free">·</span>}</td>;
+        })}</tr>)}</tbody>
+      </table>
+    </div>
+    <p className={styles.key}><span data-tone="class">C class you teach</span><span data-tone="meeting">M meeting</span><span data-tone="free">· free</span></p>
+  </figure>;
+}

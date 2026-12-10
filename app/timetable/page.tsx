@@ -147,10 +147,15 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
           <ol className={styles.timeline}>{items.map(item=>{
             const live = item.state === "published" && item.start <= now && now < item.finish;
             const kind = sessionKind(item.course);
-            return <li className={styles.session} key={item.id} data-state={item.state} data-live={live || undefined} data-kind={kind}>
+            // Bible p7: collision markers. Two of the person's own classes at the same time (parallel lab batches excepted for students).
+            const clash = (current.role === "faculty" || current.role === "student") && item.state !== "cancelled" && items.some(other => other.id !== item.id
+              && other.state !== "cancelled" && other.start < item.finish && item.start < other.finish
+              && !(current.role === "student" && kind === "lab" && sessionKind(other.course) === "lab"));
+            return <li className={styles.session} key={item.id} data-state={item.state} data-live={live || undefined} data-kind={kind} data-clash={clash || undefined}>
               <time dateTime={item.start.toISOString()}><strong>{time.format(item.start)}</strong><span>{time.format(item.finish)}</span></time>
               <div><Link href={sessionLink(item.id)}>{item.course}</Link> <span className={styles.kind} data-kind={kind}>{kindLabel[kind]}</span>
                 <p className="meta">{item.section} · {item.room} · {item.substitute ? (item.substitute_id === current.account ? `You are covering for ${item.teacher}` : `Taken by ${item.substitute}`) : item.teacher}</p>
+                {clash && <p className={styles.clash}>Clash: another of your classes is at this time</p>}
                 {item.change_reason && <p className="meta">Change: {item.change_reason}</p>}
               </div>
               <span className={styles.state} data-state={item.state}>{live ? "Now" : stateLabel[item.state]}{item.attendance ? ` · ${({"present":"Present","absent":"Absent","late":"Arrived late","bus delay excuse":"Bus delay excuse"})[item.attendance]}` : ""}</span>

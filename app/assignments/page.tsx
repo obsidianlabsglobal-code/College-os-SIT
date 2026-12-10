@@ -20,7 +20,7 @@ const hints: Record<DueGroup, string> = {
 
 // Student To-do (Google Classroom's To-do, Linear's "My issues"): every published assignment on the student's current
 // rosters, grouped by due state with counts. Teachers have the evaluation queue instead.
-export default async function ToDo({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string }> }) {
+export default async function ToDo({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string; view?: string }> }) {
   const [selection, user] = await Promise.all([searchParams, account()]);
   const current = await scope(selection.institution, selection.role);
   const query = workspaceQuery(current);
@@ -34,14 +34,16 @@ export default async function ToDo({ searchParams }: { searchParams: Promise<{ i
   const status = (row: Row, group: DueGroup) => group === "done" ? (row.result_published_at ? "Marked" : "Submitted")
     : group === "overdue" ? "Missing" : dueIn(row.deadline, now, row.timezone);
   const open = groups.overdue.length + groups.week.length + groups.later.length;
+  const board = selection.view === "board";
+  const card = (row: Row, group: DueGroup) => <li key={row.id} data-group={group}>
+    <Link className={styles.title} href={`/assignments/${row.id}?${query}`}>{row.title}</Link>
+    <p className={styles.meta}>{row.course} · {row.section}</p>
+    <p className={styles.due}><span className={styles.tag} data-group={group}>{status(row, group)}</span>
+      <time dateTime={row.deadline.toISOString()}>{fmt.dayMonth(row.deadline)}</time></p>
+  </li>;
 
   const list = (group: DueGroup) => <>
-    <ul className={`${styles.cards} only-phone`}>{groups[group].map(row => <li key={row.id}>
-      <Link className={styles.title} href={`/assignments/${row.id}?${query}`}>{row.title}</Link>
-      <p className={styles.meta}>{row.course} · {row.section}</p>
-      <p className={styles.due}><span className={styles.tag} data-group={group}>{status(row, group)}</span>
-        <time dateTime={row.deadline.toISOString()}>{fmt.dayMonth(row.deadline)}</time></p>
-    </li>)}</ul>
+    <ul className={`${styles.cards} only-phone`}>{groups[group].map(row => card(row, group))}</ul>
     <div className="table-scroll only-laptop"><table className={styles.table} aria-label={`${dueGroupLabels[group]} assignments`}>
       <thead><tr><th scope="col">Assignment</th><th scope="col">Course</th><th scope="col">Due</th><th scope="col">Status</th></tr></thead>
       <tbody>{groups[group].map(row => <tr key={row.id}>
@@ -60,7 +62,16 @@ export default async function ToDo({ searchParams }: { searchParams: Promise<{ i
         {dueGroups.map(group => <a key={group} href={`#todo-${group}`} data-group={group} data-empty={groups[group].length ? undefined : "true"}>
           <strong>{groups[group].length}</strong><span>{dueGroupLabels[group]}</span></a>)}
       </nav>
-      {!rows.length ? <section className={styles.panel} aria-label="Nothing assigned yet">
+      {rows.length > 0 && <nav className={styles.views} aria-label="To-do view">
+        <Link href={`/assignments?${query}`} aria-current={board ? undefined : "page"}>List</Link>
+        <Link href={`/assignments?${query}&view=board`} aria-current={board ? "page" : undefined}>Board</Link>
+      </nav>}
+      {rows.length > 0 && board ? <div className={styles.board}>{dueGroups.map(group =>
+        <section key={group} id={`todo-${group}`} tabIndex={-1} className={styles.column} data-group={group} aria-labelledby={`board-${group}`}>
+          <h2 id={`board-${group}`}>{dueGroupLabels[group]} <span className={styles.count}>{groups[group].length}</span></h2>
+          {groups[group].length ? <ul className={styles.cards}>{groups[group].map(row => card(row, group))}</ul>
+            : <p className={styles.meta}>{group === "done" ? "Work you submit moves here." : "Nothing here."}</p>}
+        </section>)}</div> : !rows.length ? <section className={styles.panel} aria-label="Nothing assigned yet">
         <h2>Nothing assigned yet</h2>
         <p className={styles.meta}>When a teacher publishes an assignment in one of your courses, it appears here with its due date.</p>
       </section> : <>

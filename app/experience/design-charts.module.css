@@ -161,3 +161,17 @@
 .workBar [data-family="mint"], .famSwatch[data-family="mint"] { --fam: var(--mint-strong); }
 .workBar [data-family="rose"], .famSwatch[data-family="rose"] { --fam: var(--rose-strong); }
 .key .famSwatch::before { background: var(--fam); }
+
+/* Batch 2: score spread (teacher) and free/busy grid (meetings). */
+.spread { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); align-items: end; gap: 4px; block-size: 8rem; margin: 0; padding: 0 0 1.25rem; list-style: none; }
+.spread li { position: relative; display: flex; align-items: flex-end; block-size: 100%; }
+.spreadBar { inline-size: 100%; border-radius: 4px 4px 0 0; background: var(--lavender-strong); transition: block-size .35s ease; }
+.spread li[data-low] .spreadBar { background: var(--apricot-strong); }
+.spreadLabel { position: absolute; inset-block-end: -1.125rem; inset-inline: 0; color: var(--muted); font: 600 .6875rem/1 var(--font-mono); text-align: center; }
+.heat td[data-busy="free"] { background: var(--mint-tint); color: var(--mint-text); }
+.heat td[data-busy="class"] { background: var(--sky-strong); color: #fff; }
+.heat td[data-busy="meeting"] { background: var(--lavender-strong); color: #fff; }
+.key [data-tone="class"]::before { background: var(--sky-strong); }
+.key [data-tone="meeting"]::before { background: var(--lavender-strong); }
+.key [data-tone="free"]::before { background: var(--mint-tint); outline: 1px solid var(--mint-strong); }
+@media (prefers-reduced-motion: reduce) { .spreadBar { transition: none; } }

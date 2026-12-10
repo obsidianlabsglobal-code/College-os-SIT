@@ -6,13 +6,19 @@ import { planningAction } from "../actions/planning";
 import { account, scope, workspaceQuery, workspaces } from "../../lib/scope";
 import { meetingInvitees, meetings } from "../../lib/meetings";
 import { viewerLocale } from "../../lib/locale-format";
+import { busyWeek } from "../../lib/visual-insights";
+import { BusyGrid } from "../experience/design-charts";
 
 export default async function Meetings({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
   if (current.role === "student") notFound();
   const timezone = (await workspaces(user.id)).find(w => w.id === current.institution && w.role === current.role)?.timezone ?? "UTC";
-  const [rows, invitees] = await Promise.all([meetings(current), meetingInvitees(current)]);
+  const [rows, invitees, busy] = await Promise.all([meetings(current), meetingInvitees(current), busyWeek(current)]);
+  const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" });
+  const dayName = new Intl.DateTimeFormat(viewerLocale(), { timeZone: timezone, weekday: "short", day: "numeric" });
+  const today = new Date();
+  const week = Array.from({ length: 7 }, (_, i) => new Date(today.getTime() + i * 86_400_000)).map(d => ({ iso: dayKey.format(d), label: dayName.format(d) }));
   const query = workspaceQuery(current);
   const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
   return <Chrome user={user} current={current} section="/meetings">
@@ -20,6 +26,7 @@ export default async function Meetings({ searchParams }: { searchParams: Promise
       context="Meetings you organize or were invited to. The organizer records minutes and assigns actions; each owner closes their own." />
     <section className="panel stack" aria-labelledby="schedule-title">
       <h2 id="schedule-title">Schedule a meeting</h2>
+      <BusyGrid cells={busy} days={week} title="Your next 7 days: when you are free" />
       <ActionForm action={planningAction} context={current} operation="meeting-schedule" label="Schedule meeting">
         <label>Title<input name="title" required maxLength={160} /></label>
         <label>Starts ({timezone})<input name="start" type="datetime-local" required /></label>

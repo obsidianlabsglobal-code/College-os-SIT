@@ -18,6 +18,8 @@ import { assessmentConcepts } from "../../../lib/question-bank";
 import { DoneNotice } from "../../done-notice";
 import { dueIn } from "../../../lib/todo";
 import { documentAccept, documentHint } from "../../../lib/files";
+import { ScoreSpread } from "../../experience/design-charts";
+import { scoreSpread } from "../../../lib/visual-insights";
 
 const doneMessages = {
   created: "Draft saved. Students see it only after you publish it.",
@@ -36,11 +38,12 @@ export default async function Detail({ params, searchParams }: { params: Promise
   if (!assignment) notFound();
   const isFaculty = current.role === "faculty";
   const focus = isFaculty && z.uuid().safeParse(selection.submission).success ? selection.submission : undefined;
-  const [preview, progress, next, conceptCoverage] = await Promise.all([
+  const [preview, progress, next, conceptCoverage, spread] = await Promise.all([
     isFaculty && !focus ? submissionPreview(current, id, inlineGradingLimit + 1) : [],
     isFaculty ? assignmentProgress(current, { assignment: id }) : null,
     focus ? nextAwaitingEvaluation(current, id, focus) : null,
     isFaculty ? assessmentConcepts(current, id) : [],
+    isFaculty ? scoreSpread(current, id) : [],
   ]);
   const [summary] = progress?.rows ?? [];
   const compact = preview.length > inlineGradingLimit;
@@ -88,14 +91,15 @@ export default async function Detail({ params, searchParams }: { params: Promise
         <h2>{isFaculty ? "Submissions" : "Your submission"}</h2>
         {!isFaculty && !compact && <p className="row">{(() => {
           const mine = received[0];
-          if (mine?.published) return <><span className="tag">Marked</span> {mine.published.marks} of {assignment.max_marks}</>;
-          if (mine) return <><span className="tag">Submitted</span> Waiting for your teacher&rsquo;s marks</>;
-          if (assignment.accepting) return <><span className="tag tag-attention">To do</span> {dueIn(assignment.deadline, new Date(), assignment.timezone)}</>;
-          return <><span className="tag tag-attention">Missing</span> The deadline passed without a submission</>;
+          if (mine?.published) return <><span className="tag" style={{ viewTransitionName: "submission-state" }}>Marked</span> {mine.published.marks} of {assignment.max_marks}</>;
+          if (mine) return <><span className="tag" style={{ viewTransitionName: "submission-state" }}>Submitted</span> Waiting for your teacher&rsquo;s marks</>;
+          if (assignment.accepting) return <><span className="tag tag-attention" style={{ viewTransitionName: "submission-state" }}>To do</span> {dueIn(assignment.deadline, new Date(), assignment.timezone)}</>;
+          return <><span className="tag tag-attention" style={{ viewTransitionName: "submission-state" }}>Missing</span> The deadline passed without a submission</>;
         })()}</p>}
         {summary && <div className="stack">
           <ProgressLine row={summary} query={query} links={false} />
           {summary.published > 0 && <p className="meta">{summary.published} with a published result</p>}
+          {spread.length > 0 && <ScoreSpread marks={spread} max={assignment.max_marks} title="How the class scored" />}
           {summary.submitted > 0 && <p className="submission-nav">
             {focus && <Link href={href(`/assignments/${id}`, query)}>All submissions for this assignment</Link>}
             <Link href={href("/grading", query, { status: "all", assignment: id })}>Open in evaluation queue</Link>

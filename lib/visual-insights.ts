@@ -104,3 +104,37 @@ export async function teachingNetwork(scope: Scope): Promise<Network | null> {
     links: links.rows.map(l => ({ teacher: l.teacher, section: l.section, subjects: l.subjects })),
   };
 }
+
+export type BusyCell = { day: string; hour: number; busy: "class" | "meeting" };
+
+/** Today and the next six days, hour by hour (college time): when the person teaches, covers a class or has a meeting. Staff only. */
+export async function busyWeek(scope: Scope): Promise<BusyCell[]> {
+  if (scope.role === "student") return [];
+  return (await db.query<BusyCell>(`WITH tz AS (SELECT timezone FROM institution WHERE id=$1),
+    spans AS (
+      SELECT lower(s.slot) AS a, upper(s.slot) AS b, 'class' AS busy FROM class_session s
+       WHERE s.institution_id=$1 AND s.state IN ('published','conducted') AND (s.faculty_id=$2 OR EXISTS (SELECT 1 FROM class_substitution cs
+         WHERE (cs.institution_id,cs.session_id)=(s.institution_id,s.id) AND cs.substitute_id=$2 AND cs.ended_at IS NULL))
+      UNION ALL
+      SELECT mt.starts_at, mt.starts_at + make_interval(mins => mt.duration_minutes), 'meeting' FROM meeting mt
+       WHERE mt.institution_id=$1 AND (mt.organizer_id=$2 OR EXISTS (SELECT 1 FROM meeting_participant mp
+         WHERE (mp.institution_id,mp.meeting_id)=(mt.institution_id,mt.id) AND mp.account_id=$2)))
+    SELECT to_char(h AT TIME ZONE tz.timezone,'YYYY-MM-DD') AS day, extract(hour FROM h AT TIME ZONE tz.timezone)::int AS hour,
+      CASE WHEN bool_or(sp.busy='class') THEN 'class' ELSE 'meeting' END AS busy
+    FROM tz, generate_series(date_trunc('day',clock_timestamp() AT TIME ZONE tz.timezone) AT TIME ZONE tz.timezone,
+      (date_trunc('day',clock_timestamp() AT TIME ZONE tz.timezone) AT TIME ZONE tz.timezone) + interval '7 days' - interval '1 hour', interval '1 hour') h
+    JOIN spans sp ON sp.a < h + interval '1 hour' AND sp.b > h
+    GROUP BY 1,2 ORDER BY 1,2`, [scope.institution, scope.account])).rows;
+}
+
+/** Published marks on one assignment, for the teacher who teaches it: the latest published result per submission. */
+export async function scoreSpread(scope: Scope, assignment: string): Promise<number[]> {
+  if (scope.role !== "faculty") return [];
+  return (await db.query<{ marks: number }>(`SELECT p.marks FROM assignment a
+      JOIN submission s ON (s.institution_id,s.assignment_id)=(a.institution_id,a.id)
+      JOIN LATERAL (SELECT g.marks FROM grade g WHERE (g.institution_id,g.submission_id)=(s.institution_id,s.id) AND g.published_at IS NOT NULL
+        ORDER BY g.revision DESC LIMIT 1) p ON true
+    WHERE a.institution_id=$1 AND a.id=$3 AND ${member("faculty")} AND EXISTS (SELECT 1 FROM roster r WHERE r.institution_id=$1
+      AND r.offering_id=a.offering_id AND r.account_id=$2 AND r.role='faculty' AND r.ended_at IS NULL)`,
+    [scope.institution, scope.account, assignment])).rows.map(r => r.marks);
+}
