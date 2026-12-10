@@ -38,6 +38,10 @@ export default async function Clubverse({ searchParams }: { searchParams: Promis
             {options.categories.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
           <div><button className="button secondary">Apply filters</button></div>
         </form>
+        <nav aria-label="Club types" className="status-tabs">
+          {[{ id: "", label: "All" }, ...options.categories].map(item => <Link key={item.id || "all"} aria-current={category === item.id ? "page" : undefined}
+            href={`/clubverse?${new URLSearchParams({ institution: current.institution, role: current.role, ...(search ? { q: search } : {}), ...(item.id ? { category: item.id } : {}) })}#community-directory`}>{item.label}</Link>)}
+        </nav>
         {!recognized.length && <p className="empty-state">No recognized clubs match this view.</p>}
         <ul className="record-cards">{recognized.map(club => <li key={club.id}>
           <div className="row"><Link href={`/clubverse/${club.id}?${query}`}>{club.name}</Link><span className="tag">{club.club_state}</span></div>

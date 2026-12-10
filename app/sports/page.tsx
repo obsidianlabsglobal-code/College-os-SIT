@@ -147,7 +147,8 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
               <label>Decision<select name="decision" defaultValue="selected"><option value="selected">Select</option><option value="declined">Do not select</option></select></label>
               <label>Reason<input name="reason" required maxLength={500} /></label></ActionForm></details>)}
         </>}
-        {t.requests.some(r => r.state === "selected") && <p className="meta">Squad: {t.requests.filter(r => r.state === "selected").map(r => r.name).join(", ")}</p>}
+        {t.requests.some(r => r.state === "selected") && <div className="stack"><p className="meta">Squad</p>
+          <ul className="row" style={{ listStyle: "none", padding: 0, flexWrap: "wrap" }}>{t.requests.filter(r => r.state === "selected").map(r => <li key={r.name} className="tag">{r.name}</li>)}</ul></div>}
         {t.training.length > 0 && <ul className="items">{t.training.map(x => <li key={x.id} className="meta">Training · {when.format(new Date(x.starts_at))} · {x.venue}{reviews.has(x.id) && ` · Department review: ${reviewText(x.id)}`}</li>)}</ul>}
         {t.announcements.length > 0 && <ul className="items">{t.announcements.map((a, i) => <li key={i}><p>{a.body}</p><p className="meta">{a.author} · {when.format(new Date(a.created_at))}</p></li>)}</ul>}
       </article></li>)}</ul> : <p>{internal.length ? "No teams match these filters." : "No teams yet."}</p>}
@@ -189,7 +190,7 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
 
     <section className="panel stack" aria-labelledby="sport-season-title">
       <h2 id="sport-season-title">Season calendar</h2>
-      {dates.length ? <ul className="items">{dates.map(d => <li key={d.id}>
+      {dates.length ? <ul className="items nx-timeline">{dates.map(d => <li key={d.id}>
         <h3>{d.title}</h3><p><time className={styles.date} dateTime={d.day}>{dateFormat.format(new Date(d.day))}</time> · {d.tournament}</p>
         {admin && <ActionForm action={sportsAction} context={current} operation="dropdate" label="Unpublish date" secondary><input type="hidden" name="date" value={d.id} /></ActionForm>}
       </li>)}</ul> : <p className="empty-state">No season dates have been published.</p>}
@@ -294,7 +295,7 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
 
     <section className="panel stack" aria-labelledby="fixtures-title">
       <h2 id="fixtures-title">Fixtures and results</h2>
-      {fixtures.length ? <ul className="items">{fixtures.map(f => <li key={f.id}><article aria-label={`${f.home} v ${f.away}`} className="stack">
+      {fixtures.length ? <ul className="items nx-timeline">{fixtures.map(f => <li key={f.id}><article aria-label={`${f.home} v ${f.away}`} className="stack">
         <div className="row spread"><h3>{f.home} v {f.away}</h3><span className="tag">{f.state === "completed" ? `${f.home_score}–${f.away_score}` : "Scheduled"}</span></div>
         <p className="meta">{f.tournament} · {when.format(f.starts_at)} · {f.venue} · Official {f.official}{f.revision > 1 ? ` · revised: ${f.result_reason}` : ""}</p>
         {f.tiebreak_home !== null && f.tiebreak_rule && <p className="meta">Level after full time · {tiebreakLabel[f.tiebreak_rule]} {f.tiebreak_home}–{f.tiebreak_away}</p>}

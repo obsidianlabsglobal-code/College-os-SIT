@@ -74,7 +74,7 @@ test("the office sets up a league, a coach selects a student, the official recor
     await team.getByText("Decide trial: Asha Sen").click();
     await team.getByLabel("Reason").fill("Quick raider");
     await team.getByRole("button", { name: "Record decision" }).click();
-    await expect(team).toContainText("Squad: Asha Sen");
+    await expect(team).toContainText(/Squad\s*Asha Sen/);
 
     await signIn(page, "admin");
     await page.goto(at("admin", "/sports"));
