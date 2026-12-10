@@ -105,9 +105,9 @@ export async function HodBoard({ current, attendance }: { current: Scope; attend
           <label>Reason<input name="reason" required maxLength={500} /></label>
         </ActionForm>
       </details>)}
-      {delivery.length > 0 && <p className="meta"><strong>{delivery.filter(row => row.plan !== "none").length} of {delivery.length}</strong> subjects have a course plan
+      {delivery.length > 0 && <p className="meta"><strong>{delivery.filter(row => row.plan !== "none").length} of {delivery.length}</strong> class subjects have a course plan
         {" · "}{delivery.filter(row => row.plan === "approved").length} approved{" · "}{delivery.reduce((n, row) => n + row.logged, 0)} of {delivery.reduce((n, row) => n + row.held, 0)} held classes logged.
-        {delivery.some(row => row.plan === "none" && row.logged === 0) && " Subjects with no plan and nothing logged are left out of the table below."}</p>}
+        {delivery.some(row => row.plan === "none" && row.logged === 0) && " Class subjects with no plan and nothing logged are left out of the table below."}</p>}
       {delivery.some(row => row.plan !== "none" || row.logged > 0) ? <div className={`table-scroll ${styles.compare} ${styles.stacked}`} role="region" aria-label="Course delivery" tabIndex={0}><table>
         <thead><tr><th scope="col">Course</th><th scope="col">Plan</th><th scope="col">Topics covered</th><th scope="col">Classes logged</th></tr></thead>
         <tbody>{delivery.filter(row => row.plan !== "none" || row.logged > 0).map(row => <tr key={row.offering}><th scope="row">{row.course} · {row.section}</th>

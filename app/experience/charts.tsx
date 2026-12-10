@@ -97,7 +97,7 @@ export function CountBars({ rows, title, unit }: { rows: readonly { key: string;
   return <figure className={styles.figure}>
     <figcaption className={styles.title}>{title}</figcaption>
     <ul className={styles.bars}>{shown.map(r => {
-      const tip = `${r.label}: ${r.count} ${unit}`;
+      const tip = `${r.label}: ${r.count} ${r.count === 1 ? unit.replace(/s$/, "") : unit}`;
       return <li key={r.key} className={styles.barRow} tabIndex={0} data-tip={tip} aria-label={tip}>
         <span className={styles.barLabel}>{r.label}</span>
         <span className={styles.track} aria-hidden="true"><span className={styles.fill} style={{ width: `${Math.max(100 * r.count / max, 1.5)}%` }} /></span>
