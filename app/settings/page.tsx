@@ -52,7 +52,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     </section>}
     <section className="panel stack" aria-labelledby="devices-title">
       <h2 id="devices-title">Shared or lost phone</h2>
-      <p className="meta">Sessions end by themselves after 3 days. If you signed in on a shared or lost phone, end every session now; you will sign in again with an email code.</p>
+      <p className="meta">Sessions end by themselves 30 days after they were last used. If you signed in on a shared or lost phone, end every session now; you will sign in again with an email code.</p>
       {sessions.length > 0 && <h3>Where you are signed in</h3>}
       {sessions.length > 0 && <ul className="items nx-timeline">{sessions.map(x => <li key={x.id}>
         <strong>{x.device}</strong>{x.current && <> <span className="tag">This device</span></>}

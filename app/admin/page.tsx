@@ -119,7 +119,8 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           return live.length > 0 && <div className="table-scroll"><table><caption>Staff roles at a glance</caption>
             <thead><tr><th scope="col">Person</th>{roles.map(r => <th key={r} scope="col">{roleName(r)}</th>)}</tr></thead>
             <tbody>{people.map(([id, name]) => <tr key={id}><th scope="row">{name}</th>{roles.map(r => { const g = live.filter(x => x.account_id === id && x.role === r);
-              return <td key={r}>{g.length ? <span className="tag">{g.map(x => x.department ?? "Yes").join(", ")}</span> : <span aria-label="no">·</span>}</td>; })}</tr>)}</tbody>
+              const deps = g.map(x => x.department).filter(Boolean).join(", ");
+              return <td key={r}>{g.length ? <><span className="tag">Yes</span>{deps && <span className="meta" style={{ display: "block", minInlineSize: "9rem" }}>{deps}</span>}</> : <><span aria-hidden="true">·</span><span className="sr-only">No</span></>}</td>; })}</tr>)}</tbody>
           </table></div>; })()}
         <ul className="items">{setup.grants.map(grant => <li key={grant.id}>
           <strong>{grant.account_name}</strong> · {grant.role}{grant.department && ` · ${grant.department}`}
