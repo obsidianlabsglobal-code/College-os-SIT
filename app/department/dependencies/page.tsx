@@ -7,6 +7,7 @@ import { WorkflowError } from "../../../lib/assignments";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { departmentDependencies, dependencyLabels, type DependencyLink } from "../../../lib/department-dependencies";
 import { localeDateFormat } from "../../../lib/locale-format";
+import { WaitNetwork } from "../../experience/design-charts";
 
 // DH-026: where the department's requests wait on other offices, and where other people's requests wait on the
 // department, from the records' own timestamps. Counts and times only; a link shows where time passed, not why.
@@ -62,6 +63,7 @@ export default async function DepartmentDependencies({ searchParams }: { searchP
           <div><dt>Waiting on other offices</dt><dd>{waitingOut}</dd></div>
           <div><dt>Waiting on your department</dt><dd>{waitingIn}</dd></div>
         </dl>
+        <WaitNetwork title="Who waits on whom" links={data.links.map(l => ({ from: l.from_unit, to: l.to_unit, records: l.records, waiting: l.waiting, what: dependencyLabels[l.workflow] ?? l.workflow }))} />
       </section>
 
       <section className="panel stack" aria-labelledby="outgoing-title">

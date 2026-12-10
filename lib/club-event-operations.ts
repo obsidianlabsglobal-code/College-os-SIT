@@ -145,8 +145,12 @@ export async function eventOperations(scope: Scope, club: string, events: string
 
 export async function clubEventAnalytics(scope: Scope, club: string) {
   if (!["student","faculty","admin"].includes(scope.role)) return null;
-  const {rows:[summary]}=await db.query<{ completed:number; registered:number; verified:number; service:number; reports:number }>(`
+  const {rows:[summary]}=await db.query<{ completed:number; registered:number; verified:number; service:number; reports:number; attendance:{ events:number; members:number }[] }>(`
     SELECT count(e.id)::int AS completed,
+      (SELECT COALESCE(json_agg(json_build_object('events',h.events,'members',h.members) ORDER BY h.events),'[]') FROM (
+        SELECT LEAST(x.n,5) AS events,count(*)::int AS members FROM (SELECT r.account_id,count(*)::int AS n FROM club_event e2
+          JOIN club_registration r ON (r.institution_id,r.event_id)=(e2.institution_id,e2.id) AND r.verified_at IS NOT NULL
+          WHERE (e2.institution_id,e2.club_id)=($1,$4) AND e2.state='completed' GROUP BY r.account_id) x GROUP BY 1) h) AS attendance,
       COALESCE(sum(stats.registrations),0)::int AS registered,COALESCE(sum(stats.verified),0)::int AS verified,
       count(e.id) FILTER (WHERE e.activity_kind='service')::int AS service,
       count(outcome.event_id)::int AS reports

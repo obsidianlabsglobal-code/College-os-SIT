@@ -597,3 +597,60 @@ export function Donut({ parts, title, unit }: { parts: readonly { label: string;
     </div>
   </figure>;
 }
+
+/** Bible p19 objective tree: each plan, its goals under it, and how many of each goal's actions are done
+ * (bar = done ÷ actions; rose when any action is overdue). */
+export function ObjectiveTree({ plans, title }: { plans: readonly { id: string; title: string; state: string; goals: readonly { id: string; position: number; goal: string; actions: number; done: number; overdue: number }[] }[]; title: string }) {
+  if (!plans.length) return null;
+  return <figure className={styles.figure}>
+    <figcaption className={styles.title}>{title}</figcaption>
+    <ul className={styles.tree}>{plans.map(p => <li key={p.id}><details open>
+      <summary><strong>{p.title}</strong> <span className={styles.treeMeta}>{p.goals.length} {p.goals.length === 1 ? "goal" : "goals"} · {p.state === "approved" ? "approved" : p.state === "returned" ? "returned" : "awaiting decision"}</span></summary>
+      <ul>{p.goals.map(g => <li key={g.id} className={styles.treeClass}>
+        <span className={styles.treeName}>Goal {g.position}</span>
+        <span className={styles.treeBar} data-late={g.overdue ? "" : undefined} aria-hidden="true"><span style={{ inlineSize: `${pct(g.done, g.actions)}%` }} /></span>
+        <span className={styles.treeMeta}>{g.goal} · {g.actions ? `${g.done} of ${g.actions} ${g.actions === 1 ? "action" : "actions"} done` : "no actions yet"}{g.overdue ? ` · ${g.overdue} overdue` : ""}</span>
+      </li>)}</ul>
+    </details></li>)}</ul>
+  </figure>;
+}
+
+/** Bible p19 waterfall: the allocated total, a drop for what each head has spent and committed, and what remains. */
+export function Waterfall({ total, steps, title, money }: { total: number; steps: readonly { label: string; spent: number; committed: number }[]; title: string; money: (paise: number) => string }) {
+  const used = steps.reduce((n, s) => n + s.spent + s.committed, 0), remaining = total - used, top = Math.max(total, used, 1);
+  const drops = steps.filter(s => s.spent + s.committed > 0);
+  const bars = drops.map((s, i) => { const from = total - drops.slice(0, i).reduce((n, d) => n + d.spent + d.committed, 0); return { ...s, from, to: from - s.spent - s.committed }; });
+  const pos = (v: number) => `${(100 * Math.max(0, v) / top).toFixed(2)}%`;
+  return <figure className={styles.figure}>
+    <figcaption className={styles.title}>{title}</figcaption>
+    <ol className={styles.fall} aria-label={title}>
+      <li><span className={styles.fallName}>Allocated</span><span className={styles.fallTrack}><span className={styles.fallBar} data-kind="total" style={{ insetInlineStart: 0, inlineSize: pos(total) }} /></span><span className={styles.fallValue}>{money(total)}</span></li>
+      {bars.map(b => <li key={b.label}><span className={styles.fallName}>{b.label}</span>
+        <span className={styles.fallTrack}><span className={styles.fallBar} data-kind="drop" style={{ insetInlineStart: pos(b.to), inlineSize: `calc(${pos(b.from)} - ${pos(b.to)})` }} title={`${b.label}: spent ${money(b.spent)}, committed ${money(b.committed)}`} /></span>
+        <span className={styles.fallValue}>−{money(b.spent + b.committed)}</span></li>)}
+      <li><span className={styles.fallName}>Remaining</span><span className={styles.fallTrack}><span className={styles.fallBar} data-kind={remaining < 0 ? "over" : "left"} style={{ insetInlineStart: 0, inlineSize: pos(Math.abs(remaining)) }} /></span><span className={styles.fallValue}>{money(remaining)}</span></li>
+    </ol>
+    <p className={styles.note}>{bars.length ? `Each drop is what one head has spent and committed so far.` : "Nothing spent or committed yet."}{remaining < 0 ? " Spending is over the allocation." : ""}</p>
+  </figure>;
+}
+
+/** Bible p18 impact network: who waits on whom. A line from the office that sent requests to the office they wait on,
+ * thicker for more records; the number on the right is how many are still waiting. */
+export function WaitNetwork({ links, title }: { links: readonly { from: string; to: string; records: number; waiting: number; what: string }[]; title: string }) {
+  if (!links.length) return null;
+  const left = [...new Set(links.map(l => l.from))], right = [...new Set(links.map(l => l.to))];
+  const H = Math.max(left.length, right.length, 2) * 44, y = (list: string[], name: string) => (list.indexOf(name) + .5) * H / list.length;
+  const most = Math.max(1, ...links.map(l => l.records));
+  return <figure className={styles.figure}>
+    <figcaption className={styles.title}>{title}</figcaption>
+    <svg viewBox={`0 0 380 ${H}`} className={styles.svg} role="img" aria-label={`${title}: ${links.map(l => `${l.what}, ${l.from} waits on ${l.to}: ${l.records} ${l.records === 1 ? "record" : "records"}, ${l.waiting} still waiting`).join("; ")}`}>
+      {links.map(l => { const a = y(left, l.from), b = y(right, l.to);
+        return <path key={`${l.what}|${l.from}|${l.to}`} d={`M130 ${a} C190 ${a} 190 ${b} 250 ${b}`} className={styles.waitLink} data-waiting={l.waiting ? "" : undefined}
+          style={{ strokeWidth: 2 + 8 * l.records / most }}><title>{`${l.what}: ${l.from} → ${l.to}, ${l.records} ${l.records === 1 ? "record" : "records"}, ${l.waiting} still waiting`}</title></path>; })}
+      {left.map(n => <text key={n} x={124} y={y(left, n)} textAnchor="end" dominantBaseline="middle" className={styles.axis}>{n}</text>)}
+      {right.map(n => { const waiting = links.filter(l => l.to === n).reduce((s, l) => s + l.waiting, 0);
+        return <text key={n} x={256} y={y(right, n)} dominantBaseline="middle" className={styles.axis}>{n}{waiting ? ` · ${waiting} waiting` : ""}</text>; })}
+    </svg>
+    <p className={styles.note}>Left: who sent the requests. Right: who they wait on. A thicker line means more records; amber lines still have requests waiting.</p>
+  </figure>;
+}

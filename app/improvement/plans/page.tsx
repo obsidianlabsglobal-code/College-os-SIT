@@ -6,6 +6,7 @@ import { ActionForm } from "../../forms";
 import { oversightAction } from "../../actions/oversight";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { improvementPlans, planDepartments, type Plan, type PlanMeasures } from "../../../lib/improvement-plans";
+import { ObjectiveTree } from "../../experience/design-charts";
 
 const stateLabel: Record<Plan["state"], string> = { submitted: "Awaiting the principal", approved: "Approved", returned: "Returned for changes" };
 const GOAL_ROWS = 5;
@@ -68,6 +69,8 @@ export default async function ImprovementPlans({ searchParams }: { searchParams:
     </section>}
     <section className="panel stack" aria-labelledby="plans-title">
       <h2 id="plans-title">Plans</h2>
+      <ObjectiveTree title="Plans, their goals and actions done" plans={plans.map(p => ({ id: p.id, title: p.title, state: p.state,
+        goals: p.goals.map(g => ({ id: g.id, position: g.position, goal: g.goal, actions: g.measures.actions, done: g.measures.done, overdue: g.measures.overdue })) }))} />
       {plans.length ? <ul className="items">{plans.map(p => <li key={p.id}><article className="stack" aria-label={p.title}>
         <div className="row spread"><h3>{p.title}</h3><span className={p.state === "approved" ? "tag" : "tag tag-attention"}>
           {stateLabel[p.state]}{p.state === "approved" ? (p.in_period ? " · in its period" : " · outside its period") : ""}</span></div>

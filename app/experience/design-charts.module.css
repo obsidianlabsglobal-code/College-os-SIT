@@ -271,3 +271,16 @@
 .donutKey li[data-tone="warn"]::before { background: var(--apricot-strong); } .donutKey li[data-tone="low"]::before { background: var(--rose-strong); }
 .donutKey b { color: var(--ink); }
 @media (prefers-reduced-motion: no-preference) { .donut { animation: donutIn .5s ease-out both; } @keyframes donutIn { from { opacity: 0; transform: rotate(-30deg) scale(.92); } } }
+.treeBar[data-late] span { background: var(--rose-strong); }
+.fall { display: grid; gap: .375rem; margin: 0; padding: 0; list-style: none; }
+.fall li { display: grid; grid-template-columns: minmax(6rem, 10rem) 1fr minmax(5rem, auto); align-items: center; gap: .75rem; }
+.fallName { font-size: .875rem; font-weight: 550; }
+.fallTrack { position: relative; display: block; block-size: 1.125rem; border-radius: 4px; background: var(--chart-track); }
+.fallBar { position: absolute; inset-block: 0; border-radius: 4px; }
+.fallBar[data-kind="total"] { background: var(--sky-strong); }
+.fallBar[data-kind="drop"] { background: var(--apricot-strong); }
+.fallBar[data-kind="left"] { background: var(--mint-strong); }
+.fallBar[data-kind="over"] { background: var(--rose-strong); }
+.fallValue { font: 600 .8125rem/1 var(--font-mono); text-align: end; font-variant-numeric: tabular-nums; }
+.waitLink { fill: none; stroke: var(--lavender-strong); stroke-linecap: round; opacity: .75; }
+.waitLink[data-waiting] { stroke: var(--apricot-strong); }

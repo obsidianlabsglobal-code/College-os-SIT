@@ -5,7 +5,7 @@ import { ActionForm } from "../forms";
 import { oversightAction } from "../actions/oversight";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { budgetDepartments, budgets, chargeableRequests, rupees, type Budget } from "../../lib/budgets";
-import { Meter } from "../experience/design-charts";
+import { Meter, Waterfall } from "../experience/design-charts";
 
 const stateLabel: Record<Budget["state"], string> = { submitted: "Awaiting the principal", approved: "Approved", returned: "Returned for changes" };
 const HEAD_ROWS = 8;
@@ -77,6 +77,8 @@ export default async function Budgets({ searchParams }: { searchParams: Promise<
       <dl className="metrics" aria-label={`Totals for ${b.title}`}>
         <div><dt>Allocated</dt><dd>{rupees(b.totals.allocated)}</dd></div><div><dt>Committed</dt><dd>{rupees(b.totals.committed)}</dd></div>
         <div><dt>Spent</dt><dd>{rupees(b.totals.spent)}</dd></div><div><dt>Remaining</dt><dd>{rupees(b.totals.remaining)}</dd></div></dl>
+      <Waterfall title={`Where the ${b.title} money has gone`} total={Number(b.totals.allocated)} money={v => rupees(BigInt(Math.round(v)))}
+        steps={b.heads.map(h => ({ label: h.name, spent: Number(h.spent_paise), committed: Number(h.committed_paise) }))} />
       <ul className="items only-phone" aria-label={`Heads of ${b.title}`}>{b.heads.map(h => <li key={h.id} className="stack">
         <div className="row spread"><strong>{h.name}</strong>{h.over && <span className="tag tag-attention">Over budget</span>}</div>
         <span className="meta">{h.department ?? "Whole college"}</span>

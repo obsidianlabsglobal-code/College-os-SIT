@@ -4,6 +4,7 @@ import { clubProjectAction } from "../actions/club-projects";
 import type { Scope } from "../../lib/scope";
 import type { clubProjects } from "../../lib/club-projects";
 import styles from "./event-operations.module.css";
+import { MilestoneGantt } from "../experience/design-charts";
 
 type Data=Awaited<ReturnType<typeof clubProjects>>;
 const kindLabels:Record<string,string>={project:"Club project",research:"Private research circle",temporary:"Temporary team"};
@@ -17,6 +18,7 @@ export function ClubProjects({current,club,category,officer,data,partners}:{
       {children}
     </ActionForm>;
   if (!officer && !data.projects.length && !data.offers.length) return null;
+  const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata"}).format(new Date());
   return <section className="panel stack" aria-label="Club projects and teams">
     <h2>Projects and teams</h2>
     {data.offers.length>0 && <details className={styles.detail}>
@@ -34,6 +36,8 @@ export function ClubProjects({current,club,category,officer,data,partners}:{
       return <article key={project.id} className={`stack ${styles.detail}`}>
         <h3>{project.title}</h3><p>{kindLabels[project.kind]} · {project.open?"Active":project.archived?"Archived":"Ended, read-only"}</p>
         <p>{project.purpose}</p>{project.ends_on&&<p>Team ends on {project.ends_on}</p>}
+        <MilestoneGantt title="Milestones over time" today={today} items={data.milestones.filter(m=>m.project_id===project.id)
+          .map(m=>({id:m.id,title:m.title,due:String(m.due_on).slice(0,10),done:m.done,overdue:!m.done&&String(m.due_on).slice(0,10)<today}))}/>
         <details><summary>Project team and milestones</summary>
           <ul className="items">{data.people.filter(p=>p.project_id===project.id).map(person=><li key={person.account_id}>
             <strong>{person.name}</strong>

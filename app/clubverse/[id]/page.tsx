@@ -1,3 +1,4 @@
+import { CountBars } from "../../experience/charts";
 import { DepartmentReplies } from "../../department-clubs/replies";
 import { departmentClubAction } from "../../actions/department-oversight";
 import Link from "next/link";
@@ -156,7 +157,9 @@ export default async function ClubHome({ params,searchParams }: {
             <dt>Verified attendance</dt><dd>{analytics.verified} of {analytics.registered} registrations</dd>
             <dt>Completed community service events</dt><dd>{analytics.service}</dd>
             <dt>Published outcome reports</dt><dd>{analytics.reports}</dd>
-          </dl></details>}
+          </dl>
+          <CountBars title="Members by how many events they attended" unit="members"
+            rows={analytics.attendance.map(h => ({ key: String(h.events), label: h.events >= 5 ? "5 or more events" : `${h.events} ${h.events === 1 ? "event" : "events"}`, count: h.members }))} /></details>}
           {!events.length && <p className="empty-state">No events are available in this view.</p>}
           {events.map(event => {
             const values = { ...key,id:event.id,revision:event.revision };
