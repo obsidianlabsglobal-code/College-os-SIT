@@ -480,7 +480,6 @@ hr { border: 0; border-top: 1px solid var(--border); }
   .app-main details[open] > :not(summary) { animation: nx-rise 260ms var(--motion-easing) backwards; }
 }
 @keyframes nx-pill-in { from { opacity: .4; transform: scaleX(.7); } }
-}
 @media (prefers-reduced-motion: no-preference) and (min-width: 55rem) {
   .workspace-sheet[open] { animation: nx-pop 240ms var(--motion-easing); }
 }
