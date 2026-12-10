@@ -23,7 +23,7 @@ export default async function Clubverse({ searchParams }: { searchParams: Promis
     <section className="panel stack" aria-labelledby="upcoming-events">
       <h2 id="upcoming-events" tabIndex={-1}>Upcoming events</h2>
       {!upcoming.length ? <p className="empty-state">No upcoming club events you can join right now.</p> :
-        <ul className="items">{upcoming.map(event => <li key={event.id}>
+        <ul className="items nx-timeline">{upcoming.map(event => <li key={event.id}>
           <Link href={`/clubverse/${event.club_id}?${query}#event-${event.id}`}>{event.title}</Link>
           <span className="meta"> · {event.club} · {event.starts} · {event.location}</span>
         </li>)}</ul>}

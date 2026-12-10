@@ -181,7 +181,7 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
     {student && <section className="panel stack" aria-labelledby="sport-achievement-title">
       <h2 id="sport-achievement-title">My verified sporting achievements</h2>
       <p className="meta">Match officials verify who played. You choose which results appear in your portfolio.</p>
-      {achievements.length ? <ul className="items">{achievements.map(p => <li key={p.source_id}>
+      {achievements.length ? <ul className="items record-cards">{achievements.map(p => <li key={p.source_id}>
         <h3>{p.title}</h3><p>{p.detail}</p>
         <ActionForm action={sportsAction} context={current} operation="achievement" label={p.included ? "Remove from my portfolio" : "Add to my portfolio"} secondary>
           <input type="hidden" name="fixture" value={p.source_id} /><input type="hidden" name="include" value={String(!p.included)} />
