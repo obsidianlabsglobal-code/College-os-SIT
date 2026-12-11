@@ -285,7 +285,7 @@ test("layout audit: signed out (login and driver phone)", async ({ page }) => {
   test.setTimeout(10 * 60_000);
   await page.emulateMedia({ reducedMotion: "reduce" });
   const issues: Issue[] = [], visits: Visit[] = [];
-  const pages = ["/login", "/driver"];
+  const pages = ["/login", "/driver", "/driver/get-app"];
   for (const [width, height] of widths) {
     await page.setViewportSize({ width, height });
     for (const path of pages) await auditPage(page, path, width, height, "signed-out", issues, visits);

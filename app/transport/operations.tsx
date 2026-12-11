@@ -87,6 +87,7 @@ export async function OfficeOperations({current,catalog,ops,devices}:{
       <ul className="items">{ops.drivers.map(d=><li key={d.id}>{d.name} · {d.phone?<a href={"tel:"+d.phone.replace(/\s/g,"")}>{d.phone}</a>:"No number saved"}</li>)}</ul>
     </details>}
     <details id="trip-operations-drivers"><summary>Set up a NEXUS Driver phone</summary>
+      <p><a href="/driver/get-app">Driver app download and guide</a> · Kannada and English steps to put the NEXUS Driver app on the bus phone.</p>
       <ActionForm action={transportAction} context={current} operation="bind-driver-phone" label="Issue driver phone enrollment code">
         <label>Bus<select name="vehicle" required defaultValue=""><option value="" disabled>Select bus</option>
           {catalog.vehicles.map(v=><option key={v.id} value={v.id}>{v.label}</option>)}</select></label>

@@ -13,6 +13,7 @@ import {changeMaintenance} from "../lib/transport/maintenance";
 import {fictionalTransportRoutes} from "../lib/transport/demo-fixtures";
 import {configureDriverPhone,enrollDriverPhone,unlockDriverPhone} from "../lib/transport/driver-phone";
 import {applyDriverCommand,checklist,driverToday} from "../lib/transport/driver-workspace";
+import {driverTodayTrips} from "../lib/transport/driver-today-trips";
 import {acceptStockOsmAnd,issueTransportDevice} from "../lib/transport/telemetry";
 import {driverOfficeAction,driverOwnRecords,officeDriverQueue,requestDriverLeave} from "../lib/transport/driver-office";
 import {clearTransportFixture,grantFakeTransportOffice,scheduledTransportTestPool} from "./transport-fixture";
@@ -99,6 +100,11 @@ test("bound phone, role and bus isolation, checklist, active telemetry boundary,
   assert.deepEqual(view?.reminders?.map(x=>x.lead_minutes).sort((a,b)=>a-b),[15,10080]);
   assert.equal(view?.trip?.id,assigned.trip);
   assert.doesNotMatch(JSON.stringify(view),/outsider|primary_driver|latitude/);
+  // The bus phone's "Today's trips" list: this bus and today only, never another bus's trip, nothing about the driver.
+  const todayList=await driverTodayTrips(phone,session);
+  assert.deepEqual(todayList?.trips.map(t=>[t.id,t.state,t.simulated]),[[assigned.trip,"scheduled",false]]);
+  assert.doesNotMatch(JSON.stringify(todayList),/outsider|primary_driver|latitude/);
+  assert.equal(await driverTodayTrips(phone,"A".repeat(43)),null);
   await assert.rejects(()=>applyDriverCommand(phone,"A".repeat(43),x("start")));
   await assert.rejects(()=>applyDriverCommand(phone,session,x("end")));
   await assert.rejects(()=>applyDriverCommand(phone,session,x("start",other.trip)));
@@ -116,6 +122,7 @@ test("bound phone, role and bus isolation, checklist, active telemetry boundary,
   await changeMaintenance(office,{operation:"maintenance-clear",maintenance:fault,day,note:"Fictional tyre inspected and cleared."});
   await applyDriverCommand(phone,session,start);
   assert.deepEqual(await applyDriverCommand(phone,session,start),{duplicate:true});
+  assert.deepEqual((await driverTodayTrips(phone,session))?.trips.map(t=>t.state),["active"]);
   await assert.rejects(()=>applyDriverCommand(phone,session,x("start")));
   await owner.query("UPDATE transport_trip SET started_at=clock_timestamp()-interval '91 seconds' WHERE institution_id=$1 AND id=$2",[f.institution,assigned.trip]);
   // covers: TO-020 explicit tracker-loss state

@@ -126,7 +126,8 @@ test("NEXUS Driver bus phone shows its tour once, keeps an offline choice, and n
     expect((await owner.query("SELECT action,subject_id FROM audit_event WHERE actor_id=$1 AND action LIKE 'guide.%'",[driver])).rows)
       .toEqual([{action:"guide.phone_walkthrough_turned_off",subject_id:driver}]);
     await page.reload();
-    await expect(page.locator(".driver-checklist")).toBeVisible();
+    // The simple screen: the one big button now leads to the pre-trip check (the check sits behind it).
+    await expect(page.locator(".driver-go")).toBeVisible();
     await expect(tour).toHaveCount(0);
 
     // 1366, Kannada (the app's first language after a reload): walk to the end, step back, then skip with no connection.

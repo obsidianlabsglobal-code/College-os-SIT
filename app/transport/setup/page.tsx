@@ -67,6 +67,7 @@ export default async function TransportSetup({ searchParams }: { searchParams: P
       </ActionForm>
     </details> : published.length ? <p className="meta">Add a bus first.</p> : null,
     drivers: ops.drivers.length && catalog.vehicles.length ? <details><summary>Set up a NEXUS Driver phone</summary>
+      <p><Link href="/driver/get-app">Driver app download and guide</Link> · Kannada and English steps to put the NEXUS Driver app on the bus phone.</p>
       <ActionForm action={transportAction} context={s} operation="bind-driver-phone" label="Issue driver phone enrollment code">
         <label>Bus<select name="vehicle" required defaultValue=""><option value="" disabled>Select bus</option>{vehicleOptions}</select></label>
         <label>Driver<select name="driver" required defaultValue=""><option value="" disabled>Select driver</option>{driverOptions}</select></label>
