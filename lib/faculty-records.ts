@@ -167,12 +167,13 @@ export type Project = { id: string; title: string; summary: string; department: 
   references: { id: string; citation: string; link: string | null }[] };
 /** Lead: own projects. Department teachers: approved projects in their departments. HOD: all in their departments.
  * Principal: approved or completed projects disclosed to the institution (LE-012). */
+const projectReader = {
+  faculty: `(p.lead_id=$2 OR (p.state IN ('approved','completed') AND p.department_id IN (${teachesIn})))`,
+  hod: `p.department_id IN (${hodDepartments})`,
+  principal: `p.state IN ('approved','completed') AND p.disclosure='institution' AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='principal' AND m.ended_at IS NULL)`,
+};
 export async function researchProjects(scope: Scope) {
-  const visible = {
-    faculty: `(p.lead_id=$2 OR (p.state IN ('approved','completed') AND p.department_id IN (${teachesIn})))`,
-    hod: `p.department_id IN (${hodDepartments})`,
-    principal: `p.state IN ('approved','completed') AND p.disclosure='institution' AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='principal' AND m.ended_at IS NULL)`,
-  }[scope.role as "faculty" | "hod" | "principal"];
+  const visible = projectReader[scope.role as keyof typeof projectReader];
   if (!visible) return [];
   return (await db.query<Project>(`SELECT p.id,p.title,p.summary,d.name AS department,u.name AS lead,p.lead_id,p.state,p.disclosure,p.decision_reason,p.created_at,
       coalesce((SELECT json_agg(json_build_object('id',m.id,'title',m.title,'due_on',to_char(m.due_on,'YYYY-MM-DD'),'done_at',m.done_at,'evidence',m.evidence) ORDER BY m.due_on)
@@ -181,6 +182,18 @@ export async function researchProjects(scope: Scope) {
         FROM research_reference x WHERE (x.institution_id,x.project_id)=(p.institution_id,p.id)),'[]') AS references
     FROM research_project p JOIN "user" u ON u.id=p.lead_id JOIN department d ON (d.institution_id,d.id)=(p.institution_id,p.department_id)
     WHERE p.institution_id=$1 AND ${visible} ORDER BY (p.state='proposed') DESC,p.created_at DESC LIMIT 100`, [scope.institution, scope.account])).rows;
+}
+
+export type PortfolioCell = { department_id: string; department: string; state: Project["state"]; projects: number };
+/** Design Bible row 128 portfolio matrix: how many research projects each department has in each state, counted over exactly the
+ * projects researchProjects shows the caller (no limit). Principal: approved or completed projects disclosed to the institution.
+ * HOD: every project in their departments. Nobody else. */
+export async function researchPortfolio(scope: Scope) {
+  if (scope.role !== "principal" && scope.role !== "hod") return [];
+  return (await db.query<PortfolioCell>(`SELECT d.id AS department_id,d.name AS department,p.state,count(*)::int AS projects
+    FROM research_project p JOIN department d ON (d.institution_id,d.id)=(p.institution_id,p.department_id)
+    WHERE p.institution_id=$1 AND ${projectReader[scope.role]} GROUP BY d.id,d.name,p.state ORDER BY d.name,d.id,p.state`,
+  [scope.institution, scope.account])).rows;
 }
 
 const proposeInput = z.object({ department: z.uuid(), title: z.string().trim().min(1).max(200), summary: z.string().trim().min(1).max(2000) });

@@ -6,6 +6,8 @@ import { ActionForm } from "../../forms";
 import { hubAction } from "../../actions/learning-tools";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { hubChoices, knowledgeHub } from "../../../lib/knowledge-hub";
+import { myConceptEvidence, myTopicTree } from "../../../lib/concepts";
+import { TopicTree } from "../../experience/design-charts";
 
 const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
 
@@ -13,14 +15,28 @@ const hidden = (name: string, value: string) => <input type="hidden" name={name}
 export default async function KnowledgeHubPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
-  const [hub, choices] = await Promise.all([knowledgeHub(current, { q: params.q, tag: params.tag }), hubChoices(current)]);
+  const [hub, choices, topics, evidence] = await Promise.all([knowledgeHub(current, { q: params.q, tag: params.tag }), hubChoices(current), myTopicTree(current), myConceptEvidence(current)]);
   if (!hub) notFound();
   const query = workspaceQuery(current);
+  const seen = new Map(evidence.map(e => [e.concept_id, e]));
+  const courses: { id: string; name: string; outcomes: { id: string; code: string; statement: string; concepts: { id: string; name: string; answers: number; correct: number }[] }[] }[] = [];
+  for (const t of topics) {
+    let course = courses.find(c => c.id === t.course_id);
+    if (!course) courses.push(course = { id: t.course_id, name: t.course, outcomes: [] });
+    let outcome = course.outcomes.find(o => o.id === t.outcome_id);
+    if (!outcome) course.outcomes.push(outcome = { id: t.outcome_id, code: t.code, statement: t.statement, concepts: [] });
+    if (t.concept_id) outcome.concepts.push({ id: t.concept_id, name: t.concept!, answers: seen.get(t.concept_id)?.answers ?? 0, correct: seen.get(t.concept_id)?.correct ?? 0 });
+  }
   const picks = [...choices.materials.map(m => ({ value: `material:${m.id}`, label: `Course material · ${m.title} · ${m.course}` })),
     ...choices.notices.map(n => ({ value: `notice:${n.id}`, label: `Notice · ${n.title}` })), ...choices.policies.map(p => ({ value: `policy:${p.id}`, label: `Policy · ${p.title}` }))];
   return <Chrome user={user} current={current} section="/learning">
     <PageHeader title="Knowledge hub" parent={{ href: `/learning?${query}`, label: "My learning" }}
       context="Keep course materials, notices, policies and your own links in collections. Only you see your hub. Each item is checked again every time you open this page, so anything you can no longer read is hidden." />
+
+    {courses.length > 0 && <section className="panel stack" aria-labelledby="topics-title">
+      <h2 id="topics-title">Topics in your subjects</h2>
+      <TopicTree courses={courses} title="Each subject, its course outcomes and the topics your teachers added under them. Open a subject to see more." />
+    </section>}
 
     <section className="panel stack" aria-labelledby="search-title">
       <h2 id="search-title">Search your hub</h2>

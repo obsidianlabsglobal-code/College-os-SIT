@@ -284,3 +284,6 @@
 .fallValue { font: 600 .8125rem/1 var(--font-mono); text-align: end; font-variant-numeric: tabular-nums; }
 .waitLink { fill: none; stroke: var(--lavender-strong); stroke-linecap: round; opacity: .75; }
 .waitLink[data-waiting] { stroke: var(--apricot-strong); }
+/* Topic tree (batch 15). */
+.treeLeaf { padding-block: .5rem; }
+.treeLeaf > ul { margin-top: .25rem; }

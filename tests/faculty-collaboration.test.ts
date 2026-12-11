@@ -6,7 +6,7 @@ import { after, test } from "node:test";
 import { ZodError } from "zod";
 import { db } from "../lib/db";
 import { withdrawResource } from "../lib/course-delivery";
-import { changeCollaboration, collaboratorOptions, shareableItems, sharedItem, sharedMaterialFile, sharedWithMe, sharesAwaitingApproval,
+import { changeCollaboration, collaborationNetwork, collaboratorOptions, shareableItems, sharedItem, sharedMaterialFile, sharedWithMe, sharesAwaitingApproval,
   sharesByMe } from "../lib/faculty-collaboration";
 import { fixtures as f } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
@@ -84,6 +84,11 @@ test("a teacher shares one item with approved colleagues, who read only that ite
       assert.deepEqual(view.milestones, [{ title: "Fictional bench test", due_on: "2027-01-15", done: false }]);
     }
     assert.deepEqual((await sharedWithMe(colleague)).map(s => s.id).sort(), [shared.share, raced[0].share].sort());
+    const link = async (who: Scope, other: string) => (await collaborationNetwork(who)).find(p => p.id === other);
+    assert.deepEqual([(await link(lead, same))?.shared_by_me, (await link(lead, same))?.shared_with_me], [2, 0]);
+    assert.deepEqual([(await link(colleague, lead.account))?.shared_by_me, (await link(colleague, lead.account))?.shared_with_me], [0, 2]);
+    for (const reader of [hod, office, student, tenant]) assert.deepEqual(await collaborationNetwork(reader), []);
+    assert.equal(await link(peer, lead.account), undefined);
     // No leakage: other people, the owner, other roles and tenants read nothing through the share.
     for (const reader of [peer, outside, lead, hod, office, student, tenant]) {
       assert.equal(await sharedItem(reader, shared.share), null);
@@ -152,6 +157,7 @@ test("a teacher shares one item with approved colleagues, who read only that ite
     assert.equal((await sharedWithMe(colleague)).some(s => s.id === shared.share), false);
     await assert.rejects(async () => changeCollaboration(lead, revoke), /unavailable/);
     assert.equal((await sharesByMe(lead)).find(s => s.id === shared.share)?.state, "revoked");
+    assert.equal((await link(lead, same))?.shared_by_me, 1, "a revoked share leaves the network");
 
     // Withdrawn material is no longer readable through an approved share.
     await withdrawResource(lead, resource);

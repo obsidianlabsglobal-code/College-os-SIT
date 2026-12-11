@@ -151,6 +151,21 @@ export async function sharedWithMe(scope: Scope) {
     ORDER BY s.created_at DESC,s.id LIMIT 200`, [scope.institution, scope.account])).rows;
 }
 
+export type NetworkPerson = { id: string; name: string; shared_by_me: number; shared_with_me: number };
+/** Design Bible row 92 research network: the colleagues the caller works with now, one row per person, counting items the caller
+ * currently shares with them (active, item still the caller's, colleague still on the faculty) and items they share with the caller
+ * (exactly what sharedWithMe reads). Busiest first, at most 24 people. Teachers only. */
+export async function collaborationNetwork(scope: Scope) {
+  if (scope.role !== "faculty") return [];
+  return (await db.query<NetworkPerson>(`SELECT u.id,u.name,sum(x.by_me)::int AS shared_by_me,sum(x.with_me)::int AS shared_with_me FROM (
+      SELECT s.collaborator_id AS person,1 AS by_me,0 AS with_me FROM collaboration_share s
+        WHERE s.institution_id=$1 AND s.owner_id=$2 AND s.state='active' AND ${activeFaculty("$2")} AND ${activeFaculty("s.collaborator_id")} AND ${available}
+          AND EXISTS (SELECT 1 FROM department d WHERE d.institution_id=$1 AND d.id=s.department_id AND d.active)
+      UNION ALL
+      SELECT s.owner_id,0,1 FROM collaboration_share s WHERE ${readable}
+    ) x JOIN "user" u ON u.id=x.person GROUP BY u.id,u.name ORDER BY count(*) DESC,u.name,u.id LIMIT 24`, [scope.institution, scope.account])).rows;
+}
+
 export type SharedItem =
   | { kind: "project"; title: string; owner: string; department: string; summary: string; state: string;
       milestones: { title: string; due_on: string; done: boolean }[] }

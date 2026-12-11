@@ -1,0 +1,32 @@
+/* Club page visuals (Design Bible p22): milestone board and collaboration graph. Same look as the shared Kanban board. */
+.figure, .boardWrap { display: grid; gap: .625rem; margin: 0; min-width: 0; }
+.title { margin: 0; font-weight: 600; font-size: .9375rem; color: var(--ink); }
+.note { margin: 0; color: var(--muted); font-size: .8125rem; }
+
+/* Project Kanban */
+.board { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); align-items: start; }
+.col { display: grid; gap: .5rem; padding: .75rem; border-radius: 16px; background: var(--sunken); border-top: 4px solid var(--fam); }
+.col[data-family="sky"] { --fam: var(--sky-strong); }
+.col[data-family="rose"] { --fam: var(--rose-strong); }
+.col[data-family="mint"] { --fam: var(--mint-strong); }
+.col h4 { display: flex; justify-content: space-between; margin: 0; font-size: .9375rem; }
+.col h4 span { color: var(--muted); font: 600 .75rem/1.4 var(--font-mono); }
+.col ul { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.col li { display: grid; gap: .125rem; padding: .625rem .75rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.col li a { color: var(--ink); font-weight: 600; text-decoration: none; min-block-size: 24px; overflow-wrap: anywhere; }
+.col li a:hover { text-decoration: underline; }
+.col small, .col p { color: var(--muted); font-size: .8125rem; margin: 0; }
+
+/* Collaboration graph */
+.graph { inline-size: 100%; max-inline-size: 30rem; block-size: auto; }
+.edge { stroke: var(--border-strong); stroke-linecap: round; }
+.count circle { fill: var(--surface); stroke: var(--lavender-strong); stroke-width: 1.5; }
+.count text { fill: var(--ink); font: 700 10px var(--font-mono); text-anchor: middle; }
+.hub circle { fill: var(--sky-strong); }
+.hub text { fill: var(--on-accent); font: 700 13px var(--font-body); text-anchor: middle; }
+.node circle { fill: var(--surface); stroke: var(--mint-strong); stroke-width: 2.5; }
+.node text { fill: var(--ink); font: 700 10px var(--font-body); }
+.node .name { fill: var(--muted); font: 600 11px var(--font-body); }
+.partners { display: grid; gap: .25rem; margin: 0; padding: 0; list-style: none; font-size: .875rem; }
+.partners li { color: var(--muted); }
+.partners strong { color: var(--ink); }

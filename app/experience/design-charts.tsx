@@ -654,3 +654,26 @@ export function WaitNetwork({ links, title }: { links: readonly { from: string; 
     <p className={styles.note}>Left: who sent the requests. Right: who they wait on. A thicker line means more records; amber lines still have requests waiting.</p>
   </figure>;
 }
+
+/** Bible p15 topic tree: subject, then course outcome, then concepts, with the student's own right answers where they have some. */
+export function TopicTree({ courses, title }: { title: string;
+  courses: readonly { id: string; name: string; outcomes: readonly { id: string; code: string; statement: string; concepts: readonly { id: string; name: string; answers: number; correct: number }[] }[] }[] }) {
+  if (!courses.length) return null;
+  return <figure className={styles.figure}>
+    <figcaption className={styles.title}>{title}</figcaption>
+    <ul className={styles.tree}>{courses.map(c => {
+      const topics = c.outcomes.reduce((n, o) => n + o.concepts.length, 0);
+      return <li key={c.id}><details>
+        <summary><strong>{c.name}</strong> <span className={styles.treeMeta}>{c.outcomes.length} {c.outcomes.length === 1 ? "outcome" : "outcomes"} · {topics} {topics === 1 ? "topic" : "topics"}</span></summary>
+        <ul>{c.outcomes.map(o => <li key={o.id} className={styles.treeLeaf}>
+          <span><strong>{o.code}</strong> {o.statement}</span>
+          {o.concepts.length > 0 ? <ul>{o.concepts.map(k => <li key={k.id} className={styles.treeClass}>
+            <span className={styles.treeName}>{k.name}</span>
+            <span className={styles.treeBar} aria-hidden="true"><span style={{ inlineSize: `${pct(k.correct, k.answers)}%` }} /></span>
+            <span className={styles.treeMeta}>{k.answers ? `${k.correct} of ${k.answers} of your answers right` : "no practice answers yet"}</span>
+          </li>)}</ul> : <span className={styles.treeMeta}> · no topics added yet</span>}
+        </li>)}</ul>
+      </details></li>;
+    })}</ul>
+  </figure>;
+}

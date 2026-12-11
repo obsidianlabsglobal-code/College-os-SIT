@@ -203,3 +203,17 @@ export async function classroomConceptEvidence(scope: Scope, offering: string): 
   [scope.institution, scope.account, offering, CLASS_CONCEPT_MIN_LEARNERS]);
   return rows;
 }
+
+export type TopicRow = { course_id: string; course: string; outcome_id: string; code: string; statement: string; concept_id: string | null; concept: string | null };
+/** Bible p15 topic tree: approved outcomes and approved concepts of the courses the student is enrolled on now. */
+export async function myTopicTree(scope: Scope): Promise<TopicRow[]> {
+  if (scope.role !== "student") return [];
+  return (await db.query<TopicRow>(`SELECT c.id AS course_id,c.name AS course,co.id AS outcome_id,co.code,co.statement,k.id AS concept_id,k.name AS concept
+    FROM course_outcome co JOIN course c ON (c.institution_id,c.id)=(co.institution_id,co.course_id)
+    LEFT JOIN course_concept k ON (k.institution_id,k.course_outcome_id)=(co.institution_id,co.id) AND k.state='approved'
+    WHERE co.institution_id=$1 AND co.state='approved'
+      AND EXISTS (SELECT 1 FROM membership me WHERE me.institution_id=$1 AND me.account_id=$2 AND me.role='student' AND me.ended_at IS NULL)
+      AND EXISTS (SELECT 1 FROM roster r JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id)
+        WHERE r.institution_id=$1 AND r.account_id=$2 AND r.role='student' AND r.ended_at IS NULL AND o.course_id=co.course_id)
+    ORDER BY c.name,co.code,k.name LIMIT 400`, [scope.institution, scope.account])).rows;
+}

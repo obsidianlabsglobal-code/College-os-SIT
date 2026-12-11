@@ -10,7 +10,12 @@ import { quizAction } from "../../../../actions/quizzes";
 import { recoveryAction } from "../../../../actions/learning-tools";
 import { quizOutcomeTags } from "../../../../../lib/learning-recovery";
 import { bankQuestions, quizTopics } from "../../../../../lib/question-bank";
+import { Meter } from "../../../../experience/design-charts";
+import { localeDateFormat } from "../../../../../lib/locale-format";
+
 import { quizTopicAction } from "../../../../actions/quiz-topics";
+
+const tryDate = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
 
 const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
 
@@ -57,6 +62,14 @@ export default async function QuizPage({ params, searchParams }: {
       <p className="meta">Read the explanations below, then try again whenever you like. Only you see this score.</p>
     </section>}
 
+    {!teacher && data.attempts.length > 0 && <section className="panel stack" aria-labelledby="attempts-title">
+      <h2 id="attempts-title">Your tries so far</h2>
+      <ol className="items">{data.attempts.map((a, i) => <li key={a.id} className="stack">
+        <span><Link href={`/courses/${id}/quizzes/${quiz}?${query}&attempt=${a.id}`}>Try {i + 1}</Link> · {a.score} of {a.total} right <span className="meta">· {tryDate.format(a.created_at)}</span></span>
+        <Meter value={a.score} max={Math.max(1, a.total)} family={a.score === a.total ? "mint" : "sky"} label={`Try ${i + 1}: ${a.score} of ${a.total}`} />
+      </li>)}</ol>
+      <p className="meta">Only you can see these. They are practice and never become marks.</p>
+    </section>}
     {teacher || data.result ? <section className="panel stack" aria-labelledby="review-title">
       <h2 id="review-title">{teacher ? "Answer key" : "Review your answers"}</h2>
       <ol className="items">{data.questions.map(q => <li key={q.position} className="stack">

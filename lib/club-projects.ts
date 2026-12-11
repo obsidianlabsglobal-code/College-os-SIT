@@ -138,7 +138,7 @@ export async function clubProjects(scope:Scope,club:string) {
   type Milestone={project_id:string;id:string;title:string;due_on:string;done:boolean};
   type Participant={project_id:string;account_id:string;name:string;ours:boolean};
   type Submission={project_id:string;id:string;title:string;manuscript:string;author:string;mine:boolean;review:string|null};
-  type Offer={project_id:string;title:string;peer:string;partner:string;responsibility:string;decision:string|null;incoming:boolean};
+  type Offer={project_id:string;title:string;peer:string;peer_id:string;partner:string;responsibility:string;decision:string|null;incoming:boolean};
   const access=`
     WITH local_club AS (
       SELECT c.institution_id,c.id,
@@ -180,7 +180,7 @@ export async function clubProjects(scope:Scope,club:string) {
       FROM permitted p JOIN club_research_submission s ON (s.institution_id,s.project_id)=(p.institution_id,p.id)
       JOIN "user" u ON u.id=s.submitted_by WHERE p.kind='research' AND (p.reviewer OR s.submitted_by=$2)
       ORDER BY s.submitted_at DESC LIMIT 20`,params),
-    db.query<Offer>(`${access} SELECT p.id AS project_id,p.title,peer.name AS peer,o.partner_club_id AS partner,
+    db.query<Offer>(`${access} SELECT p.id AS project_id,p.title,peer.name AS peer,peer.id AS peer_id,o.partner_club_id AS partner,
       o.responsibility,o.decision,o.partner_club_id=$4 AS incoming
       FROM local_club c JOIN club_project_collaboration o ON o.institution_id=c.institution_id
       JOIN club_project p ON (p.institution_id,p.id)=(o.institution_id,o.project_id)

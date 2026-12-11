@@ -7,7 +7,7 @@ import { Pool } from "pg";
 import { db } from "../lib/db";
 import { WorkflowError } from "../lib/assignments";
 import { addDevelopmentRecord, addResearchMilestone, completeResearchMilestone, decideDevelopmentRecord, decideProject, developmentRecords,
-  proposeProject, researchProjects } from "../lib/faculty-records";
+  proposeProject, researchPortfolio, researchProjects } from "../lib/faculty-records";
 import { campusOperations, resourcePlanning } from "../lib/reporting";
 import { catalogHistory, renameCatalog } from "../lib/academics";
 import { closeCase, assignCase, openCase, reopenCase } from "../lib/cases";
@@ -57,6 +57,8 @@ test("development records are verified by an HOD of a department the teacher tea
 
 test("research projects: HOD approval, disclosure to the institution, milestones with evidence, completion", async () => {
   const faculty = as.get("faculty")!, hod = as.get("hod")!, principal = as.get("principal")!;
+  const cell = async (who: Scope, state: string) => (await researchPortfolio(who)).find(c => c.department_id === fixtures.department && c.state === state)?.projects ?? 0;
+  const before = { principal: await cell(principal, "approved"), hod: await cell(hod, "approved"), done: await cell(principal, "completed") };
   await rejects(() => proposeProject(faculty, { department: fixtures.otherDepartment, title: `x ${tag}`, summary: "x" }));
   const internal = await proposeProject(faculty, { department: fixtures.department, title: `Edge sensing ${tag}`, summary: "Fictional low-cost sensors" });
   const shared = await proposeProject(faculty, { department: fixtures.department, title: `Campus energy ${tag}`, summary: "Fictional metering study" });
@@ -65,11 +67,15 @@ test("research projects: HOD approval, disclosure to the institution, milestones
   await decideProject(hod, { project: shared, decision: "approve", reason: "In scope", disclosure: "institution" });
   const seen = (await researchProjects(principal)).map(p => p.id);
   assert.ok(seen.includes(shared) && !seen.includes(internal), "only institution-disclosed projects reach the principal");
+  assert.deepEqual([await cell(principal, "approved") - before.principal, await cell(hod, "approved") - before.hod], [1, 2],
+    "the portfolio matrix counts exactly the projects each reader may see");
+  for (const alias of ["faculty", "student", "admin"]) assert.deepEqual(await researchPortfolio(as.get(alias)!), []);
   await rejects(() => addResearchMilestone(as.get("replacement")!, { project: shared, title: "Not lead", due: today() }));
   await addResearchMilestone(faculty, { project: shared, title: "Sensor survey", due: today() });
   const milestone = (await researchProjects(faculty)).find(p => p.id === shared)!.milestones[0];
   await completeResearchMilestone(faculty, { milestone: milestone.id, evidence: "Fictional survey report" });
   assert.equal((await researchProjects(principal)).find(p => p.id === shared)?.state, "completed");
+  assert.equal(await cell(principal, "completed") - before.done, 1);
   assert.deepEqual(await researchProjects(as.get("student")!), []);
 });
 

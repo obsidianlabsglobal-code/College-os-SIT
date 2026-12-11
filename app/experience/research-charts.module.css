@@ -1,0 +1,43 @@
+/* Research visuals (Design Bible rows 92 and 128): real counts as visible text, colour only as a second signal. */
+.figure { display: grid; gap: .625rem; margin: 0; min-inline-size: 0; max-inline-size: 100%; }
+.title { font-weight: 600; font-size: .9375rem; color: var(--ink); text-align: start; }
+.note { margin: 0; color: var(--muted); font-size: .8125rem; font-variant-numeric: tabular-nums; }
+
+/* Portfolio matrix */
+.scroll { overflow-x: auto; max-inline-size: 100%; border-radius: 8px; }
+.scroll:focus-visible { outline: 3px solid var(--focus, var(--ink)); outline-offset: 2px; }
+.matrix { border-collapse: separate; border-spacing: 3px; font-variant-numeric: tabular-nums; }
+.matrix caption { caption-side: top; padding-block-end: .375rem; }
+.matrix th { padding: .25rem .375rem; color: var(--muted); font: 600 .75rem/1.25 var(--font-body); text-align: center; vertical-align: bottom; }
+.matrix thead th { max-inline-size: 5.5rem; }
+.matrix th[scope="row"] { max-inline-size: 9rem; color: var(--ink); text-align: start; vertical-align: middle; overflow-wrap: anywhere; }
+.matrix td { min-inline-size: 2.5rem; block-size: 2rem; padding-inline: .375rem; border-radius: 6px; text-align: center;
+  font: 700 .8125rem/1 var(--font-mono); color: var(--ink); }
+.matrix td[data-level="0"] { background: var(--chart-track); color: var(--muted); font-weight: 500; }
+.matrix td[data-level="1"] { background: color-mix(in srgb, var(--lavender-strong) 15%, var(--lavender-tint)); }
+.matrix td[data-level="2"] { background: color-mix(in srgb, var(--lavender-strong) 35%, var(--lavender-tint)); }
+.matrix td[data-level="3"] { background: color-mix(in srgb, var(--lavender-strong) 55%, var(--lavender-tint)); }
+.matrix td[data-level="4"] { background: color-mix(in srgb, var(--lavender-strong) 75%, var(--lavender-tint)); }
+.matrix td[data-total] { background: transparent; box-shadow: inset 1px 0 0 var(--border-strong); }
+@media (max-width: 30rem) { .matrix th[scope="row"] { max-inline-size: 6.5rem; } .matrix td { min-inline-size: 2rem; } }
+
+/* Research network */
+.net { display: block; inline-size: 100%; max-inline-size: 26rem; block-size: auto; justify-self: center; }
+.net [data-kind="mine"] { --edge: var(--sky-strong); --edge-text: var(--sky-text); }
+.net [data-kind="theirs"] { --edge: var(--mint-strong); --edge-text: var(--mint-text); }
+.link { stroke: var(--edge); stroke-linecap: round; opacity: .85; }
+.badge { fill: var(--surface); stroke: var(--edge); stroke-width: 1.25; }
+.count { fill: var(--edge-text); font: 700 9px var(--font-mono); text-anchor: middle; dominant-baseline: central; }
+.person { fill: var(--surface); stroke: var(--border-strong); stroke-width: 1.5; }
+.number { fill: var(--ink); font: 700 9.5px var(--font-mono); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.you { fill: var(--ink); }
+.youText { fill: var(--surface); font: 700 9.5px var(--font-body); text-anchor: middle; dominant-baseline: central; }
+.key { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin: 0; color: var(--muted); font-size: .8125rem; }
+.key span::before { content: ""; display: inline-block; inline-size: .875rem; block-size: .1875rem; margin-inline-end: .375rem; border-radius: 2px;
+  vertical-align: middle; background: var(--edge); }
+.key [data-kind="mine"] { --edge: var(--sky-strong); }
+.key [data-kind="theirs"] { --edge: var(--mint-strong); }
+.people { display: grid; gap: .25rem; margin: 0; padding-inline-start: 1.5rem; font-size: .875rem; color: var(--ink); }
+.people li::marker { font: 700 .8125rem var(--font-mono); color: var(--muted); }
+.people span { color: var(--muted); }
+.people strong { overflow-wrap: anywhere; }

@@ -5,11 +5,12 @@ import type { Scope } from "../../lib/scope";
 import type { clubProjects } from "../../lib/club-projects";
 import styles from "./event-operations.module.css";
 import { MilestoneGantt } from "../experience/design-charts";
+import { CollaborationGraph,MilestoneBoard } from "../experience/club-charts";
 
 type Data=Awaited<ReturnType<typeof clubProjects>>;
 const kindLabels:Record<string,string>={project:"Club project",research:"Private research circle",temporary:"Temporary team"};
-export function ClubProjects({current,club,category,officer,data,partners}:{
-  current:Scope; club:string; category:string; officer:boolean;data:Data;partners:{id:string;name:string}[];
+export function ClubProjects({current,club,clubName,category,officer,data,partners}:{
+  current:Scope; club:string; clubName:string; category:string; officer:boolean;data:Data;partners:{id:string;name:string}[];
 }) {
   const form=(operation:string,label:string,children:ReactNode,fields:Record<string,string>={})=>
     <ActionForm action={clubProjectAction} context={current} operation={operation} label={label} secondary>
@@ -19,8 +20,19 @@ export function ClubProjects({current,club,category,officer,data,partners}:{
     </ActionForm>;
   if (!officer && !data.projects.length && !data.offers.length) return null;
   const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata"}).format(new Date());
+  const projectNames=new Map(data.projects.map(p=>[p.id,p.title]));
+  const board=data.milestones.filter(m=>projectNames.has(m.project_id)).map(m=>({id:m.id,title:m.title,projectId:m.project_id,
+    project:projectNames.get(m.project_id)!,due:String(m.due_on).slice(0,10),done:m.done}));
+  // One line per partner club, counting the projects whose collaboration was accepted.
+  const shared=new Map<string,{id:string;name:string;projects:number}>();
+  for (const offer of data.offers) if (offer.decision==="accepted") {
+    const entry=shared.get(offer.peer_id)??{id:offer.peer_id,name:offer.peer,projects:0};
+    entry.projects+=1; shared.set(offer.peer_id,entry);
+  }
   return <section className="panel stack" aria-label="Club projects and teams">
     <h2>Projects and teams</h2>
+    <MilestoneBoard items={board} today={today}/>
+    {officer && <CollaborationGraph club={clubName} partners={[...shared.values()]}/>}
     {data.offers.length>0 && <details className={styles.detail}>
       <summary>Collaboration offers</summary>
       {data.offers.map(offer=><article key={`${offer.project_id}:${offer.partner}`} className="stack">
@@ -33,7 +45,7 @@ export function ClubProjects({current,club,category,officer,data,partners}:{
     </details>}
     {data.projects.map(project=>{
       const fields={project:project.id};
-      return <article key={project.id} className={`stack ${styles.detail}`}>
+      return <article key={project.id} id={`project-${project.id}`} className={`stack ${styles.detail}`}>
         <h3>{project.title}</h3><p>{kindLabels[project.kind]} · {project.open?"Active":project.archived?"Archived":"Ended, read-only"}</p>
         <p>{project.purpose}</p>{project.ends_on&&<p>Team ends on {project.ends_on}</p>}
         <MilestoneGantt title="Milestones over time" today={today} items={data.milestones.filter(m=>m.project_id===project.id)

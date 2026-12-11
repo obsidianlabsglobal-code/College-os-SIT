@@ -7,9 +7,10 @@ import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { collaborationAction } from "../actions/faculty-collaboration";
 import { account, scope, workspaceQuery } from "../../lib/scope";
-import { collaboratorOptions, itemKindLabel, shareableItems, sharedItem, sharedWithMe, sharesAwaitingApproval, sharesByMe,
+import { collaborationNetwork, collaboratorOptions, itemKindLabel, shareableItems, sharedItem, sharedWithMe, sharesAwaitingApproval, sharesByMe,
   shareStateLabel } from "../../lib/faculty-collaboration";
 import { viewerLocale } from "../../lib/locale-format";
+import { ResearchNetwork } from "../experience/research-charts";
 
 // FC-023: share selected work with approved collaborators.
 export default async function Collaboration({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -41,12 +42,17 @@ export default async function Collaboration({ searchParams }: { searchParams: Pr
       </section>
     </Chrome>;
   }
-  const [items, colleagues, mine, incoming] = await Promise.all([shareableItems(current), collaboratorOptions(current), sharesByMe(current), sharedWithMe(current)]);
+  const [items, colleagues, mine, incoming, network] = await Promise.all([shareableItems(current), collaboratorOptions(current), sharesByMe(current),
+    sharedWithMe(current), collaborationNetwork(current)]);
   const details = await Promise.all(incoming.map(share => sharedItem(current, share.id)));
   return <Chrome user={user} current={current} section="/growth">
     <PageHeader title="Shared work" parent={parent}
       context="Share one of your research projects, course materials or questions with a named colleague. Colleagues outside the item's department need the department head's approval first." />
     <DoneNotice done={params.done} messages={doneMessages} />
+    {network.length > 0 && <section className="panel stack" aria-labelledby="network-title">
+      <h2 id="network-title">Your research network</h2>
+      <ResearchNetwork people={network} title="Colleagues you share work with" />
+    </section>}
     <section className="panel stack" aria-labelledby="shared-with-me">
       <h2 id="shared-with-me">Shared with me</h2>
       {incoming.length ? <ul className="items">{incoming.map((share, n) => {

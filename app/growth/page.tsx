@@ -16,7 +16,8 @@ import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { planningAction } from "../actions/planning";
 import { account, scope, workspaceQuery } from "../../lib/scope";
-import { developmentPlans, developmentRecords, nominationChoices, researchProjects, teachingDepartments, trainingCoordination } from "../../lib/faculty-records";
+import { developmentPlans, developmentRecords, nominationChoices, researchPortfolio, researchProjects, teachingDepartments, trainingCoordination } from "../../lib/faculty-records";
+import { PortfolioMatrix } from "../experience/research-charts";
 import { trainingAction } from "../actions/training";
 
 const devState = { submitted: "Awaiting verification", verified: "Verified", returned: "Returned" };
@@ -28,7 +29,7 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
   if (!["faculty", "hod", "principal", "admin"].includes(current.role)) notFound();
   const [records, projects, departments, plans, calls, headed] = await Promise.all([developmentRecords(current), researchProjects(current), teachingDepartments(current),
     developmentPlans(current), researchCalls(current), callDepartments(current)]);
-  const [nominees, trainings] = await Promise.all([nominationChoices(current), trainingCoordination(current)]);
+  const [nominees, trainings, portfolio] = await Promise.all([nominationChoices(current), trainingCoordination(current), researchPortfolio(current)]);
   const [feeds, feedChoices, suggestions] = await Promise.all([researchFeeds(current), feedDepartments(current), feedSuggestions(current)]);
   const headedDepartments = [...new Map(nominees.map(n => [n.department_id, n.department]))];
   const open = plans.filter(p => p.state === "planned");
@@ -110,6 +111,10 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
     {current.role !== "admin" && <section className="panel stack" aria-labelledby="research-title">
       <h2 id="research-title">Research projects</h2>
       <p className="meta"><Link href={`/publications?${query}`}>Search and cite the department publication library</Link></p>
+      {(current.role === "principal" || current.role === "hod") && <PortfolioMatrix counts={portfolio}
+        title={current.role === "principal" ? "Projects disclosed to the institution, by department and status" : "Projects in your departments, by status"}
+        states={(current.role === "principal" ? ["approved", "completed"] as const : ["proposed", "approved", "returned", "completed"] as const)
+          .map(key => ({ key, label: projectState[key] }))} />}
       {current.role === "faculty" && departments.length > 0 && <details><summary>Propose a project</summary>
         <ActionForm action={planningAction} context={current} operation="research-propose" label="Send proposal">
           <label>Department<select name="department" required defaultValue={departments[0].id}>{departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>

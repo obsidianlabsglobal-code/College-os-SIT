@@ -121,7 +121,11 @@ export async function quizDetail(scope: Scope, quiz: string, attempt?: string) {
     "SELECT position,prompt,options,answer,explanation FROM practice_question WHERE institution_id=$1 AND quiz_id=$2 ORDER BY position", [scope.institution, quiz]);
   const questions: QuizQuestion[] = rows.map((q, i) => ({ position: q.position, prompt: q.prompt, options: q.options,
     answer: reveal ? q.answer : null, explanation: reveal ? q.explanation : null, chosen: mine ? mine.answers[i] ?? null : null }));
-  return { ...head, questions, result: mine ? { score: mine.score, total: mine.total } : null };
+  // PL Bible "attempt distribution": a student's own attempts at this quiz, oldest first (never anyone else's).
+  const attempts = scope.role === "student" ? (await db.query<{ id: string; score: number; total: number; created_at: Date }>(
+    "SELECT id,score,total,created_at FROM quiz_attempt WHERE institution_id=$1 AND quiz_id=$2 AND student_id=$3 ORDER BY created_at LIMIT 50",
+    [scope.institution, quiz, scope.account])).rows : [];
+  return { ...head, questions, result: mine ? { score: mine.score, total: mine.total } : null, attempts };
 }
 
 // `topic` (AGFT-005) is the question-bank topic a teacher linked to the question, or null.

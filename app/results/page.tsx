@@ -25,7 +25,11 @@ export default async function Results({ searchParams }: { searchParams: Promise<
     {data && <>
       <Summary data={data} />
       <ExamTargets targets={targets} query={query} />
-      {data.semesters.map(s => <section key={s.semester} className="panel stack" aria-labelledby={`sem-${s.semester}`}>
+      {data.semesters.length > 1 && <nav className="status-tabs" aria-label="Choose a semester">
+        <Link href={`/results?${query}`} aria-current={!params.sem ? "page" : undefined}>All semesters</Link>
+        {data.semesters.map(s => <Link key={s.semester} href={`/results?${query}&sem=${s.semester}`} aria-current={params.sem === String(s.semester) ? "page" : undefined}>Semester {s.semester}</Link>)}
+      </nav>}
+      {data.semesters.filter(s => !params.sem || String(s.semester) === params.sem).map(s => <section key={s.semester} className="panel stack" aria-labelledby={`sem-${s.semester}`}>
         <div className="row spread"><h2 id={`sem-${s.semester}`}>Semester {s.semester}</h2>
           <span className="tag">{s.sgpa !== null ? `SGPA ${s.sgpa.toFixed(2)} · ${s.credits} credits` : "No credits entered"}</span></div>
         <table className={marks.sheet} aria-label={`Semester ${s.semester} results`}>

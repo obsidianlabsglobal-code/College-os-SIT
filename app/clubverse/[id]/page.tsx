@@ -244,7 +244,7 @@ export default async function ClubHome({ params,searchParams }: {
           </ClubForm>
         </section>}
         <ClubRecords current={current} club={id} officer={officer} member={member} data={records} timezone={club.timezone}/>
-        <ClubProjects current={current} club={id} category={club.category_id} officer={officer} data={projects} partners={partners}/>
+        <ClubProjects current={current} club={id} clubName={club.name} category={club.category_id} officer={officer} data={projects} partners={partners}/>
         <ClubFinancePanel current={current} club={id} officer={officer} records={finance}/>
         <ClubGovernance current={current} club={id} timezone={club.timezone} record={governance} data={elections}
           lead={lead} policyAllowsElections={recognition?.policy?.elections_allowed??false} people={people}/>

@@ -20,6 +20,8 @@ import { Composer } from "./composer";
 import styles from "./aura.module.css";
 import { ActionCapsule } from "./capsule";
 import { viewerLocale } from "../../lib/locale-format";
+import { plans } from "../../lib/aura/orchestrator";
+import { PlanGraph, type PlanGraphStep } from "../experience/aura-charts";
 
 const suggestions = { student: ["Brief me", "My assignments", "My results", "Latest notices", "My requests"], faculty: ["Brief me", "Pending grading", "My assignments", "Latest notices", "Clubs"] };
 const time = (value: Date | string) => new Intl.DateTimeFormat(viewerLocale(), { timeStyle: "short", dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(new Date(value));
@@ -62,6 +64,18 @@ function Evidence({ request }: { request: AuraRequest }) {
 
 const stepStatus: Record<string, string> = { failed: "Could not be read this time.", skipped: "Skipped because the step before it could not be read.",
   unavailable: "No longer available to you." };
+
+type ShownStep = { tool: string; label: string; status: string; summary?: string; items?: CapabilityItem[] };
+
+/** The plan graph's edges come from the declared plan the request ran (request.capability is its name). Old requests whose
+ *  recorded steps no longer match the declared plan get no graph, rather than arrows that may be wrong. */
+function planSteps(request: AuraRequest, steps: ShownStep[]): PlanGraphStep[] | null {
+  const plan = Object.values(plans).find(item => item.name === request.capability);
+  if (!plan || plan.steps.length !== steps.length) return null;
+  const declared = new Map<string, readonly string[]>(plan.steps.map(step => [step.tool, "needs" in step ? [step.needs] : []]));
+  if (!steps.every(step => declared.has(step.tool))) return null;
+  return steps.map(step => ({ key: step.tool, label: step.label, status: step.status, needs: declared.get(step.tool)! }));
+}
 
 function Items({ items }: { items: CapabilityItem[] }) {
   if (!items.length) return null;
@@ -132,7 +146,9 @@ function RequestCard({ request, current, query, task }: { request: AuraRequest; 
     {kind === "read" && <><p>{String(result.summary)}</p><Items items={result.items as CapabilityItem[]} /></>}
     {kind === "plan" && Array.isArray(result.steps) && <section className="stack" aria-label={String(result.label)}>
       <h3>{String(result.label)}</h3>
-      <ol className="stack">{(result.steps as { tool: string; label: string; status: string; summary?: string; items?: CapabilityItem[] }[]).map(step => <li key={step.tool}>
+      {(() => { const graph = planSteps(request, result.steps as ShownStep[]);
+        return graph && <PlanGraph id={request.id} title={`${String(result.label)}, steps and what each waits for`} steps={graph} />; })()}
+      <ol className="stack">{(result.steps as ShownStep[]).map(step => <li key={step.tool}>
         <strong>{step.label}</strong>
         {step.summary ? <><p>{step.summary}</p><Items items={step.items ?? []} /></>
           : <p className="meta">{stepStatus[step.status] ?? "Not shown"}</p>}
