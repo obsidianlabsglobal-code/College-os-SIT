@@ -292,3 +292,6 @@
 .treemap > .tile { container-type: inline-size; min-inline-size: 0; }
 @container (max-width: 5rem) { .treemap > .tile > strong, .treemap > .tile > span { display: none; } }
 @media (max-width: 40rem) { .nodesRight small { display: none; } }
+
+/* 11 Dec phone check: column headings keep whole words. */
+.heat th { overflow-wrap: normal; word-break: normal; }

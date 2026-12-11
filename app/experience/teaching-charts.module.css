@@ -186,3 +186,6 @@
   .figure[data-multi] .calendar { --row: 5.5rem; }
   .block strong { font-size: .875rem; }
 }
+
+/* 11 Dec phone check: column headings keep whole words; the table scrolls sideways inside its box instead. */
+.preview th { overflow-wrap: normal; word-break: normal; }

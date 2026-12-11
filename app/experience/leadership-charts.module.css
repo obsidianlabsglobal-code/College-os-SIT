@@ -101,3 +101,6 @@
 .slider { display: grid; gap: .375rem; }
 .slider input[type="range"] { inline-size: 100%; min-block-size: 44px; accent-color: var(--sky-strong); }
 .live { margin: 0; color: var(--ink); font-size: .875rem; font-variant-numeric: tabular-nums; }
+
+/* 11 Dec phone check: column headings keep whole words; the table scrolls sideways inside its box instead. */
+.matrix th, .heat th { overflow-wrap: normal; word-break: normal; }
