@@ -12,6 +12,8 @@ import {disruptionKinds,renderDisruption,type NoticeDraft} from "./disruption-co
 
 import {expiredDisruptionCopy} from "./expired-notice";
 import {queueRiderPhoneAlerts} from "./rider-phone-alerts";
+import {fanOutBusNotice,wakeBusPhones} from "./bus-alerts";
+import {transportLabel} from "./display-labels";
 
 const roleProblem=()=>new WorkflowError("This transport incident is not available to this workspace.");
 const text=(n:number)=>z.string().trim().min(1).max(n);
@@ -26,9 +28,11 @@ const input=z.discriminatedUnion("operation",[
 ]);
 export function changeDisruption(s:Scope,raw:unknown,boardKey?:string){
   const i=input.parse(raw);
-  return transaction(c=>writeDisruption(c,s,i,boardKey?{boardKey}:undefined));
+  // Phone alerts of a published notice are woken straight after commit: hosts without an always-on worker never wait.
+  const wake:string[]=[];
+  return transaction(c=>writeDisruption(c,s,i,boardKey?{boardKey}:undefined,wake)).then(async id=>{await wakeBusPhones(wake);return id;});
 }
-async function writeDisruption(c:PoolClient,s:Scope,i:z.infer<typeof input>,driver?:{boardKey:string}|{stopped:true}){
+async function writeDisruption(c:PoolClient,s:Scope,i:z.infer<typeof input>,driver?:{boardKey:string}|{stopped:true},wake:string[]=[]){
     const tenant=s.institution;
     if(i.operation==="report-bus"||i.operation==="read-disruption"){
       await holdTransportMember(c,s,"student",true);
@@ -145,8 +149,8 @@ async function writeDisruption(c:PoolClient,s:Scope,i:z.infer<typeof input>,driv
          WHERE EXISTS (${transportMemberSql("s.student_id","'student'")}) AND ${accountInActiveDepartmentSql("s.student_id")}`,
         [tenant,id,seq,tripId,routeId,state]);
     }
-    await queueRiderPhoneAlerts(c,{tenant,incident:id,sequence:seq,mode,
-      topic:stage==="all_clear"?"all_clear":act.kind==="replacement"?"replacement":kind,bodies:{en,kn,aboardEn:enA,aboardKn:knA}});
+    const topic=stage==="all_clear"?"all_clear":act.kind==="replacement"?"replacement":kind;
+    const queued=await queueRiderPhoneAlerts(c,{tenant,incident:id,sequence:seq,mode,topic,bodies:{en,kn,aboardEn:enA,aboardKn:knA}});
     await c.query(`UPDATE transport_disruption SET latest_sequence=$3,update_by=$4,state=$5,
       resolution_at=CASE WHEN $5='resolved' THEN clock_timestamp() END WHERE institution_id=$1 AND id=$2`,
       [tenant,id,seq,deadline,stage==="all_clear"?"resolved":"open"]);
@@ -160,6 +164,14 @@ async function writeDisruption(c:PoolClient,s:Scope,i:z.infer<typeof input>,driv
       await applyBusDelayExcuses(c,s,{incident:id});
     }
     await audit(c,s,id,`transport.disruption_${stage}`,seq);
+    // Bus alerts: every rider of the bus (students on the trip, students and teachers on the bus list of a bus on this route)
+    // and every linked parent of a student rider, in the app and on the phone, once each (lib/transport/bus-alerts.ts).
+    const {rows:[event]}=await c.query<{id:string}>(`SELECT max(id)::text AS id FROM audit_event WHERE institution_id=$1 AND entity_id=$2 AND action=$3 AND revision=$4`,
+      [tenant,id,`transport.disruption_${stage}`,seq]);
+    const practice=mode==="simulated"?"SIMULATED. ":"";
+    const fanned=await fanOutBusNotice(c,{tenant,trip:tripId,incident:id,sequence:seq,event:event.id,mode,alreadyQueued:queued.accounts,
+      text:{en:{title:`${practice}Bus update: ${transportLabel(topic,"en")}`,body:en},kn:{title:`${practice}ಬಸ್ ಮಾಹಿತಿ: ${transportLabel(topic,"kn")}`,body:kn}}});
+    if(mode==="live")wake.push(...queued.ids,...fanned);
     if(stage==="initial" && s.role==="driver"){
       await c.query(`INSERT INTO push_message(institution_id,account_id,title,body,url)
         SELECT DISTINCT m.institution_id,m.account_id,'Driver report',$2,'/transport?institution='||m.institution_id::text||'&role=transport'
@@ -168,11 +180,11 @@ async function writeDisruption(c:PoolClient,s:Scope,i:z.infer<typeof input>,driv
     }
     return id;
 }
-export function writeStoppedDriverReport(c:PoolClient,s:Scope,raw:unknown) {
+export function writeStoppedDriverReport(c:PoolClient,s:Scope,raw:unknown,wake:string[]=[]) {
   if(s.role!=="driver")throw roleProblem();
   const i=input.parse(raw);
   if(i.operation!=="open-disruption")throw roleProblem();
-  return writeDisruption(c,s,i,{stopped:true});
+  return writeDisruption(c,s,i,{stopped:true},wake);
 }
 export async function riderDisruptions(s:Scope){
   if(s.role!=="student")return [];

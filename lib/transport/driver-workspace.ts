@@ -11,6 +11,7 @@ import {stoppedFromBusFixes} from "./driver-disruptions";
 import {activateTransportTrip,closeTransportTrip} from "./trips";
 import {screenCode} from "./boarding";
 import {writeStoppedDriverReport} from "./disruptions";
+import {wakeBusPhones} from "./bus-alerts";
 import {disruptionKinds} from "./disruption-copy";
 import {computeTransportEta} from "./eta";
 import {driverPhoneTourDue} from "../guide";
@@ -103,6 +104,7 @@ export type DriverView=Awaited<ReturnType<typeof driverToday>>;
 export function applyDriverCommand(phone:unknown,session:unknown,raw:unknown) {
   const i=command.parse(raw);
   const payloadHash=createHash("sha256").update(JSON.stringify(i)).digest("hex");
+  const wake:string[]=[];
   return transaction(async c=>{
     const b=await resolveDriverPhone(c,phone,session,true);
     if(!b)throw unavailable();
@@ -172,7 +174,7 @@ export function applyDriverCommand(phone:unknown,session:unknown,raw:unknown) {
       if(!near)throw unavailable();
       const detail=i.reason?reasonCopy[i.reason]:[];
       const disruption=await writeStoppedDriverReport(c,s,{operation:"open-disruption",trip:t.id,stop:near.stop_id,kind:i.kind,
-        clock:"update",when:new Date(t.now.getTime()+600_000).toISOString(),action:"await_staff",noteEn:detail[0],noteKn:detail[1]});
+        clock:"update",when:new Date(t.now.getTime()+600_000).toISOString(),action:"await_staff",noteEn:detail[0],noteKn:detail[1]},wake);
       if(i.photo){
         const jpeg=Buffer.from(i.photo,"base64");
         if(jpeg.length<100||jpeg.length>110000||jpeg[0]!==255||jpeg[1]!==216||jpeg[2]!==255||jpeg.at(-2)!==255||jpeg.at(-1)!==217)throw unavailable();
@@ -205,5 +207,5 @@ export function applyDriverCommand(phone:unknown,session:unknown,raw:unknown) {
     }
     if(i.operation!=="sos")await audit(c,s,t.id,`transport.driver_${i.operation}`);
     return {duplicate:false};
-  });
+  }).then(async r=>{await wakeBusPhones(wake);return r;});
 }

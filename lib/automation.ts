@@ -4,7 +4,7 @@ import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { batchVisible } from "./lab-batches";
 import { noticeAudience } from "./connected";
-import { pushStatus } from "./push";
+import { currentPushStatus } from "./push";
 import { notSuspendedSql } from "./suspension-sql";
 
 type Job = { id: string; institution_id: string; event_id: string; rule_key: string; attempt: number; lease_token: string;
@@ -55,7 +55,7 @@ const handlers: Record<string, (client: PoolClient, job: Job) => Promise<Result>
     const result = await notify(client, `INSERT INTO notification (institution_id,recipient_id,event_id,kind,entity_id,title)
       SELECT DISTINCT n.institution_id,m.account_id,$3::bigint,'notice',n.id,left('New notice: '||n.title,300) ${noticeMembers}
       ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, job.event_id]);
-    if (pushStatus().state === "live") await client.query(`INSERT INTO push_message (institution_id,account_id,title,body,url,kind)
+    if ((await currentPushStatus({ pool: client })).state === "live") await client.query(`INSERT INTO push_message (institution_id,account_id,title,body,url,kind)
       SELECT DISTINCT ON (m.account_id) n.institution_id,m.account_id,left('New notice: '||n.title,120),left(n.body,300),
         '/notices?institution='||n.institution_id||'&role='||m.role||'#notice-'||n.id,'notice' ${noticeMembers}
         AND EXISTS (SELECT 1 FROM push_subscription ps WHERE ps.institution_id=n.institution_id AND ps.account_id=m.account_id)
@@ -371,7 +371,8 @@ async function notificationRows(current: Scope, includeMuted: boolean, limit: nu
     `SELECT n.id,n.kind,n.entity_id,n.title,n.created_at,n.read_at,
        EXISTS (SELECT 1 FROM account_preference p WHERE p.institution_id=n.institution_id AND p.account_id=n.recipient_id AND n.kind = ANY(p.muted_kinds)) AS muted
      FROM notification n
-     WHERE n.institution_id=$1 AND n.recipient_id=$2 AND (n.kind = ANY($4) OR n.kind='notice' OR (n.kind='mail_limit' AND $3='admin') OR (n.kind='cover' AND $3='faculty'))
+     WHERE n.institution_id=$1 AND n.recipient_id=$2 AND (n.kind = ANY($4) OR n.kind='notice' OR (n.kind='mail_limit' AND $3='admin') OR (n.kind='cover' AND $3='faculty')
+         OR (n.kind IN ('bus','bus_eta') AND $3 IN ('student','faculty')))
        AND ($5 OR NOT EXISTS (SELECT 1 FROM account_preference p WHERE p.institution_id=n.institution_id AND p.account_id=n.recipient_id AND n.kind = ANY(p.muted_kinds)))
        AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=n.institution_id AND m.account_id=n.recipient_id AND m.role=$3 AND m.ended_at IS NULL)
        AND CASE
@@ -413,6 +414,9 @@ async function notificationRows(current: Scope, includeMuted: boolean, limit: nu
          -- AD-013 (db/971): a fee due reminder while the fee is still the student's approved fee.
          WHEN n.kind='fee' THEN EXISTS (SELECT 1 FROM fee_record f WHERE f.institution_id=n.institution_id AND f.id=n.entity_id
            AND f.student_id=n.recipient_id AND f.state='approved')
+         -- Bus alerts (lib/transport/bus-alerts.ts): a bus notice for a week, a countdown heads-up only while it can still matter.
+         WHEN n.kind='bus' THEN n.created_at>clock_timestamp()-interval '7 days'
+         WHEN n.kind='bus_eta' THEN n.created_at>clock_timestamp()-interval '3 hours'
          -- AD-023: the office's notice that email reached its limit (db/820). Policy, like the safety page: not mutable.
          WHEN n.kind='mail_limit' THEN $3='admin' AND n.entity_id=n.institution_id
          WHEN n.kind='partnership' THEN $3 IN ('admin','principal') AND EXISTS (

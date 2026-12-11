@@ -6,7 +6,8 @@ import { audit,WorkflowError } from "../assignments";
 import type { Scope } from "../scope";
 import { holdTransportMember,transportMemberSql } from "./catalog";
 import { recordSpeedAlert } from "./oversight";
-import { recordPickupAlerts,wakePickupPhones } from "./pickup-alerts";
+import { recordPickupAlerts } from "./pickup-alerts";
+import { recordCountdownAlerts,wakeBusPhones } from "./bus-alerts";
 import { differenceInMotion } from "./telemetry-rules";
 import { distanceMeters,observation,type Observation } from "./osmand";
 import { resolveDriverPhone } from "./driver-phone";
@@ -94,13 +95,15 @@ export function acceptOsmAnd(token:string,reportedId:string,raw:unknown):Promise
     if(!t)return "no-trip";
     const result=await writePosition(c,d.institution_id,t,"live",d.id,fix,d.now);
     if(result!=="accepted") return result;
-    const wake=await recordPickupAlerts(c,d.institution_id,t.id,fix,d.now);
+    await recordPickupAlerts(c,d.institution_id,t.id,fix,d.now);
+    // The 15/10/5/2 minute heads-ups (lib/transport/bus-alerts.ts) carry the phone alert, including the 5-minute one.
+    const wake=await recordCountdownAlerts(c,d.institution_id,t.id,fix,d.now);
     if(d.now.getTime()-Date.parse(fix.observedAt)<=30_000) await recordSpeedAlert(c,d.institution_id,t.id,fix.speedKmh);
-    return { result, tenant:d.institution_id, trip:t.id, wake };
+    return { result, wake };
   }).then(async r=>{
     if(typeof r==="string")return r;
-    // Position and the modal-independent in-app receipt survived commit. External push is best effort.
-    try { await wakePickupPhones(r.tenant,r.trip,r.wake); } catch { /* keep the in-app receipt */ }
+    // Position and the in-app alerts survived commit. Phone wake-ups are best effort and stay queued on failure.
+    await wakeBusPhones(r.wake);
     return r.result;
   });
 }
@@ -148,12 +151,13 @@ export function acceptDriverPhonePosition(phone:unknown,session:unknown,raw:unkn
     }
     const result=await writePosition(c,b.institution_id,t,"live",d.id,fix,t.now);
     if(result!=="accepted")return result;
-    const wake=await recordPickupAlerts(c,b.institution_id,t.id,fix,t.now);
+    await recordPickupAlerts(c,b.institution_id,t.id,fix,t.now);
+    const wake=await recordCountdownAlerts(c,b.institution_id,t.id,fix,t.now);
     await recordSpeedAlert(c,b.institution_id,t.id,fix.speedKmh);
-    return {result,tenant:b.institution_id,trip:t.id,wake};
+    return {result,wake};
   }).then(async r=>{
     if(typeof r==="string")return r;
-    try { await wakePickupPhones(r.tenant,r.trip,r.wake); } catch { /* keep the in-app receipt */ }
+    await wakeBusPhones(r.wake);
     return r.result;
   });
 }
@@ -172,6 +176,7 @@ export function publishFictionalTransportPosition(s:Scope,raw:unknown){
     const result=await writePosition(c,s.institution,t,"simulated",null,i.fix,t.now);
     if(result==="accepted") {
       await recordPickupAlerts(c,s.institution,t.id,i.fix,t.now);
+      await recordCountdownAlerts(c,s.institution,t.id,i.fix,t.now);
       await audit(c,s,t.id,"transport.simulation_fix_accepted");
     }
     return result;

@@ -61,6 +61,13 @@ export const linkActiveSql = (l: string) => `(${l}.ended_at IS NULL AND ${l}.gua
 const grantLiveSql = (g: string, type: string) => `(${g}.revoked_at IS NULL AND clock_timestamp() >= ${g}.starts_at
   AND clock_timestamp() < ${g}.expires_at AND ${type}=ANY(${g}.record_types))`;
 
+/** SQL: `guardian` holds an active link at `institution` with a live transport grant (bus alerts on their phone), optionally
+ * for one `student`. The same checks as holdTransportAccess in lib/transport/guardian-map.ts, without the read audit. */
+export const guardianTransportSql = (institution: string, guardian: string, student?: string) => `EXISTS (SELECT 1 FROM guardian_link gtl
+  JOIN guardian_grant gtg ON (gtg.institution_id,gtg.link_id)=(gtl.institution_id,gtl.id)
+  WHERE gtl.institution_id=${institution} AND gtl.guardian_id=${guardian}${student ? ` AND gtl.student_id=${student}` : ""}
+    AND ${linkActiveSql("gtl")} AND ${grantLiveSql("gtg", "'transport'")})`;
+
 /** SQL: `account` is one of the student's authorized teachers: their current mentor or a current teacher of a course they are on. */
 export const authorizedFacultySql = (institution: string, student: string, account: string) => `(EXISTS (SELECT 1 FROM membership fm
     WHERE fm.institution_id=${institution} AND fm.account_id=${account} AND fm.role IN ('faculty','hod') AND fm.ended_at IS NULL

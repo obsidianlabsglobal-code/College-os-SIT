@@ -53,6 +53,11 @@ function gmailUser(env: Env) {
   const user = (env.NEXUS_GMAIL_USER ?? "").trim().toLowerCase();
   return address.test(user) && user.length <= 254 ? user : null;
 }
+/** The address mail goes out from, when one is configured: the Gmail account with the gmail provider, else the address in
+ * NEXUS_MAIL_FROM. Used as the phone alert contact (lib/push.ts) when NEXUS_PUSH_SUBJECT is not set. */
+export function mailSenderAddress(env: Env = process.env) {
+  return ((env.NEXUS_MAIL_PROVIDER ?? "").trim() === "gmail" ? gmailUser(env) : null) ?? sender(env);
+}
 /** A Google app password is 16 letters; Google shows it in groups of four with spaces, which are dropped. */
 function gmailPassword(env: Env) {
   const password = (env.NEXUS_GMAIL_APP_PASSWORD ?? "").replace(/\s+/g, "");

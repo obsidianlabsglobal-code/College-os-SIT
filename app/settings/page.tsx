@@ -15,7 +15,7 @@ import { mySessions } from "../../lib/my-sessions";
 export default async function Settings({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
-  const [{ preferences: saved, own: ownLocale, college: collegeFormat }, profile, places] = await Promise.all([localeChoice(current), current.role === "student" ? readProfile(current, current.account) : null, workspaces(user.id)]);
+  const [{ preferences: saved, own: ownLocale, college: collegeFormat }, profile, places, publicKey] = await Promise.all([localeChoice(current), current.role === "student" ? readProfile(current, current.account) : null, workspaces(user.id), pushPublicKey()]);
   const timezone = places.find(w => w.id === current.institution && w.role === current.role)?.timezone ?? "UTC";
   const sessions = await mySessions();
   // A fixed moment and amount, so each choice shows how it looks.
@@ -60,10 +60,10 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       </li>)}</ul>}
       <form action={signOutEverywhere} data-sign-out><button className="button secondary">End sessions on all devices</button></form>
     </section>
-    {pushPublicKey() && <section className="panel stack" aria-labelledby="phone-alerts">
+    {publicKey && <section className="panel stack" aria-labelledby="phone-alerts">
       <h2 id="phone-alerts">Phone alerts</h2>
-      <p className="meta">Get a notification on this phone when your bus is about 5 minutes from your stop, or when the transport office posts a delay. The notification service never sees the message; your phone fetches it from NEXUS.</p>
-      <PushToggle publicKey={pushPublicKey()!} context={{ institution: current.institution, role: current.role }} />
+      <p className="meta">Get a notification on this phone when your bus is about 15, 10, 5 and 2 minutes from your stop, or when the transport office posts a notice about it. The notification service never sees the message; your phone fetches it from NEXUS.</p>
+      <PushToggle publicKey={publicKey} context={{ institution: current.institution, role: current.role }} />
     </section>}
   </Chrome>;
 }

@@ -6,7 +6,7 @@ import { ChannelError, type Env, type FetchLike } from "./channel-transport";
 import { mailStatus, sendMail } from "./email";
 import { mailCaps, mailRoom, mailUsage, nextReset, noticeOffice, notTaken, returnMail, takeMail, type MailLimit } from "./email/quota";
 import { e164, sendSms, smsStatus } from "./sms";
-import { pushStatus } from "./push";
+import { currentPushStatus, pushStatus } from "./push";
 import type { Scope } from "./scope";
 
 // AD-023 and OP-011: the worker step that sends staff email and the safety text page. The notification trigger
@@ -215,7 +215,7 @@ export async function channelOverview(current: Scope, env: Env = process.env) {
   const { last_sent: lastSent = null, last_failed: lastFailed = null, ...pushTotals } = pushCounts.rows[0] ?? {} as Partial<(typeof pushCounts.rows)[number]>;
   const perRole = pushRoles.map(role => ({ role, members: subscribed.rows.find(r => r.role === role)?.n ?? 0 }));
   return { setting: setting.rows[0], email: { status: mailStatus(env), counts: of("email") }, sms: { status: smsStatus(env), counts: of("sms") },
-    push: { status: pushStatus(env), counts: Object.assign({ ...empty, no_phone: 0, muted: 0 }, pushTotals) as PushCounts, subscribed: perRole, recent: recent.rows,
+    push: { status: env === process.env ? await currentPushStatus() : pushStatus(env), counts: Object.assign({ ...empty, no_phone: 0, muted: 0 }, pushTotals) as PushCounts, subscribed: perRole, recent: recent.rows,
       lastSent, lastFailed, safetyReach: paging.rows.filter(r => r.push).length },
     problems: [...problems.rows, ...pushProblems.rows.map(r => ({ channel: "push" as const, ...r }))].sort((a, b) => b.n - a.n).slice(0, 12),
     paging: { people: paging.rows.length, withPhone: paging.rows.filter(r => e164(r.phone)).length }, allowance };

@@ -1,7 +1,9 @@
-import { createPrivateKey, createPublicKey, randomUUID, sign, verify } from "node:crypto";
+import { createPrivateKey, createPublicKey, generateKeyPairSync, randomUUID, sign, verify } from "node:crypto";
 import { z } from "zod";
 import { WorkflowError } from "./assignments";
 import { db } from "./db";
+import { mailSenderAddress } from "./email";
+import { guardianTransportSql, type GuardianActor } from "./guardian";
 import { notSuspendedSql } from "./suspension-sql";
 import type { Scope } from "./scope";
 
@@ -9,13 +11,85 @@ import type { Scope } from "./scope";
 // then sends an empty Web Push "wake-up" signed with VAPID (RFC 8292). The service worker fetches the member's own unread
 // messages from /api/push with their session (public/sw.js). Keys: NEXUS_PUSH_PUBLIC_KEY (base64url, 65-byte uncompressed
 // P-256 point), NEXUS_PUSH_PRIVATE_KEY (base64url, 32 bytes), NEXUS_PUSH_SUBJECT (mailto: or https: contact).
+// When the two key settings are missing, the server makes one P-256 pair itself, once, and keeps it in the server-only
+// push_key table (db/999_zzzzzzzzz_push_keys.sql); the settings still win when present. The private key is only ever read
+// here, to sign a wake-up: it is never sent to a browser, a log or a page.
 
-export const pushPublicKey = () => process.env.NEXUS_PUSH_PUBLIC_KEY || null;
+type Env = Record<string, string | undefined>;
+type Queryable = { query: typeof db.query };
+export type PushKeys = { publicKey: string; privateKey: string; subject: string | undefined; source: "settings" | "stored" };
 
 const b64 = (value: Buffer) => value.toString("base64url");
+const validPair = (publicKey: string | undefined, privateKey: string | undefined) => {
+  const point = publicKey ? Buffer.from(publicKey, "base64url") : Buffer.alloc(0);
+  const secret = privateKey ? Buffer.from(privateKey, "base64url") : Buffer.alloc(0);
+  return point.length === 65 && point[0] === 4 && secret.length === 32;
+};
+const subjectPattern = /^(mailto:[^\s@]+@[^\s@]+|https:\/\/\S+)$/;
+
+/** The contact the push services see: NEXUS_PUSH_SUBJECT, else mailto: the app's own sending address (the one sign-in codes
+ * come from), else the app's https address. Undefined when none is known. */
+export function pushSubject(env: Env = process.env) {
+  const set = env.NEXUS_PUSH_SUBJECT?.trim();
+  if (set) return set;
+  const mail = mailSenderAddress(env);
+  if (mail) return `mailto:${mail}`;
+  for (const candidate of [env.BETTER_AUTH_URL, env.VERCEL_PROJECT_PRODUCTION_URL && `https://${env.VERCEL_PROJECT_PRODUCTION_URL}`]) {
+    try {
+      const url = new URL(candidate?.trim() ?? "");
+      if (url.protocol === "https:" && !url.username && !url.password) return url.origin;
+    } catch { /* not an address */ }
+  }
+  return undefined;
+}
+
+/** A new P-256 key pair as base64url: the 65-byte uncompressed public point and the 32-byte private scalar. */
+export function newPushKeyPair() {
+  const jwk = generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ format: "jwk" });
+  return { publicKey: b64(Buffer.concat([Buffer.from([4]), Buffer.from(jwk.x!, "base64url"), Buffer.from(jwk.y!, "base64url")])), privateKey: jwk.d! };
+}
+
+// The stored pair never changes once made, so one read per server process is enough.
+let stored: { publicKey: string; privateKey: string } | null = null;
+/** Tests only: forget the stored pair this process read. */
+export const forgetStoredPushKeys = () => { stored = null; };
+
+/**
+ * The keys this server signs with and the browser subscribes with (always the same pair). The settings win when both keys
+ * are set; otherwise the pair in push_key, made here once (with `create`) when there is none yet. Concurrent first calls
+ * are safe: one insert wins and everyone reads that row. Null when there is no pair and none may be made now.
+ */
+export async function resolvePushKeys({ pool = db, env = process.env, create = true }: { pool?: Queryable; env?: Env; create?: boolean } = {}): Promise<PushKeys | null> {
+  const publicKey = env.NEXUS_PUSH_PUBLIC_KEY?.trim(), privateKey = env.NEXUS_PUSH_PRIVATE_KEY?.trim();
+  if (publicKey || privateKey) return publicKey && privateKey ? { publicKey, privateKey, subject: pushSubject(env), source: "settings" } : null;
+  if (!stored) {
+    const read = async () => (await pool.query<{ public_key: string; private_key: string }>("SELECT public_key,private_key FROM push_key WHERE id")).rows[0];
+    let row = await read();
+    if (!row && create) {
+      const pair = newPushKeyPair();
+      await pool.query("INSERT INTO push_key (id,public_key,private_key) VALUES (true,$1,$2) ON CONFLICT (id) DO NOTHING", [pair.publicKey, pair.privateKey]);
+      row = await read();
+    }
+    if (!row || !validPair(row.public_key, row.private_key)) return null;
+    stored = { publicKey: row.public_key, privateKey: row.private_key };
+  }
+  return { ...stored, subject: pushSubject(env), source: "stored" };
+}
+
+/** The public key a browser subscribes with (safe to send to a page), or null when phone alerts cannot work here. */
+export async function pushPublicKey(env: Env = process.env) {
+  try {
+    const keys = await resolvePushKeys({ env });
+    return keys && keyStatus(keys).state === "live" ? keys.publicKey : null;
+  } catch (error) {
+    console.error("Phone alert keys are unavailable", { code: (error as { code?: string })?.code ?? "unknown" });
+    return null;
+  }
+}
+
 /** A VAPID Authorization header value for one push service origin, valid for 12 hours. */
-export function vapidAuthorization(endpoint: string, keys = { publicKey: process.env.NEXUS_PUSH_PUBLIC_KEY, privateKey: process.env.NEXUS_PUSH_PRIVATE_KEY,
-  subject: process.env.NEXUS_PUSH_SUBJECT }, now = Date.now()) {
+export function vapidAuthorization(endpoint: string, keys: { publicKey?: string; privateKey?: string; subject?: string } = {
+  publicKey: process.env.NEXUS_PUSH_PUBLIC_KEY, privateKey: process.env.NEXUS_PUSH_PRIVATE_KEY, subject: process.env.NEXUS_PUSH_SUBJECT }, now = Date.now()) {
   if (!keys.publicKey || !keys.privateKey || !keys.subject) throw new Error("Push keys are not configured.");
   const point = Buffer.from(keys.publicKey, "base64url");
   if (point.length !== 65 || point[0] !== 4) throw new Error("NEXUS_PUSH_PUBLIC_KEY must be an uncompressed P-256 point.");
@@ -61,32 +135,58 @@ export async function removePushSubscriptions(scope: Scope) {
   await db.query("DELETE FROM push_subscription WHERE institution_id=$1 AND account_id=$2", [scope.institution, scope.account]);
 }
 
+/** A linked parent turns bus alerts on for this phone from their guardian page: stored for the link's college while the
+ * link is active with a live transport grant (a guardian holds no membership of the college). */
+export async function saveGuardianPushSubscription(actor: GuardianActor, link: unknown, raw: unknown) {
+  const { endpoint } = subscriptionInput.parse(raw);
+  const id = z.uuid().parse(link);
+  const { rows: [held] } = await db.query<{ institution_id: string }>(`SELECT l.institution_id FROM guardian_link l WHERE l.id=$1 AND l.guardian_id=$2
+    AND ${guardianTransportSql("l.institution_id", "l.guardian_id", "l.student_id")}`, [id, actor.id]);
+  if (!held) throw new WorkflowError("Bus alerts are unavailable for this link.");
+  await db.query("INSERT INTO push_subscription (institution_id,account_id,endpoint) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING",
+    [held.institution_id, actor.id, endpoint]);
+}
+export async function removeGuardianPushSubscriptions(actor: GuardianActor, link: unknown) {
+  const id = z.uuid().parse(link);
+  await db.query(`DELETE FROM push_subscription s USING guardian_link l WHERE l.id=$1 AND l.guardian_id=$2
+    AND (s.institution_id,s.account_id)=(l.institution_id,l.guardian_id)`, [id, actor.id]);
+}
+
 export type PushKind = "bus" | "transport" | "safety" | "notice" | "fee";
 export type PushNote = { title: string; body: string; url: string; kind?: Exclude<PushKind, "safety" | "notice" | "fee"> };
 type Fetcher = (url: string, init: { method: string; headers: Record<string, string>; redirect: "manual"; signal: AbortSignal }) => Promise<{ status: number }>;
-type Env = Record<string, string | undefined>;
-type Queryable = { query: typeof db.query };
-
 const keysFrom = (env: Env) => ({ publicKey: env.NEXUS_PUSH_PUBLIC_KEY?.trim() || undefined, privateKey: env.NEXUS_PUSH_PRIVATE_KEY?.trim() || undefined,
-  subject: env.NEXUS_PUSH_SUBJECT?.trim() || undefined });
+  subject: pushSubject(env) });
 /** The command an operator runs to make a key pair (scripts/generate-vapid-keys.ts). */
 export const vapidKeyCommand = "npx tsx scripts/generate-vapid-keys.ts";
 /** The same with Node alone: a P-256 key pair, printed as base64url (65-byte public point, 32-byte private scalar). */
 export const vapidNodeOneLiner = `node -e "const k=require('node:crypto').generateKeyPairSync('ec',{namedCurve:'prime256v1'});` +
   `console.log('NEXUS_PUSH_PUBLIC_KEY='+k.publicKey.export({type:'spki',format:'der'}).subarray(-65).toString('base64url'));` +
   `console.log('NEXUS_PUSH_PRIVATE_KEY='+k.privateKey.export({format:'jwk'}).d)"`;
-/** Whether this server can send free Web Push wake-ups. Safe to show: never includes a key. */
-export function pushStatus(env: Env = process.env): { state: "not_configured" | "live"; provider: "web_push"; detail: string } {
-  const { publicKey, privateKey, subject } = keysFrom(env);
-  const point = publicKey ? Buffer.from(publicKey, "base64url") : Buffer.alloc(0);
-  const secret = privateKey ? Buffer.from(privateKey, "base64url") : Buffer.alloc(0);
+/** Whether these keys can sign wake-ups. Safe to show: never includes a key. */
+function keyStatus(keys: { publicKey?: string; privateKey?: string; subject?: string; source?: PushKeys["source"] }):
+  { state: "not_configured" | "live"; provider: "web_push"; detail: string } {
+  const { publicKey, privateKey, subject } = keys;
   if (!publicKey || !privateKey || !subject)
-    return { state: "not_configured", provider: "web_push", detail: "Not configured: this server has no phone alert keys (NEXUS_PUSH_PUBLIC_KEY, NEXUS_PUSH_PRIVATE_KEY, NEXUS_PUSH_SUBJECT)." };
-  if (point.length !== 65 || point[0] !== 4 || secret.length !== 32)
+    return { state: "not_configured", provider: "web_push", detail: publicKey && privateKey
+      ? "Not configured: no contact for the push services. Set NEXUS_PUSH_SUBJECT, a sending address (NEXUS_MAIL_FROM) or an https BETTER_AUTH_URL."
+      : "Not configured: this server has no phone alert keys (NEXUS_PUSH_PUBLIC_KEY, NEXUS_PUSH_PRIVATE_KEY, NEXUS_PUSH_SUBJECT)." };
+  if (!validPair(publicKey, privateKey))
     return { state: "not_configured", provider: "web_push", detail: "Not configured: the phone alert keys are not a P-256 key pair in base64url." };
-  if (!/^(mailto:[^\s@]+@[^\s@]+|https:\/\/\S+)$/.test(subject))
+  if (!subjectPattern.test(subject))
     return { state: "not_configured", provider: "web_push", detail: "Not configured: NEXUS_PUSH_SUBJECT must be a mailto: address or an https: link." };
-  return { state: "live", provider: "web_push", detail: "Free browser push. Wake-ups carry no content; phones fetch the alert from NEXUS." };
+  return { state: "live", provider: "web_push", detail: keys.source === "stored"
+    ? "Free browser push, with a key pair this server made and keeps itself. Wake-ups carry no content; phones fetch the alert from NEXUS."
+    : "Free browser push. Wake-ups carry no content; phones fetch the alert from NEXUS." };
+}
+/** Whether the settings alone let this server send free Web Push wake-ups. Safe to show: never includes a key. */
+export function pushStatus(env: Env = process.env) {
+  return keyStatus(keysFrom(env));
+}
+/** The same for the keys this server actually uses (the settings, else its stored pair). Reads, never makes, a pair. */
+export async function currentPushStatus({ pool = db, env = process.env }: { pool?: Queryable; env?: Env } = {}) {
+  const keys = await resolvePushKeys({ pool, env, create: false }).catch(() => null);
+  return keys ? keyStatus(keys) : pushStatus(env);
 }
 
 export const MAX_PUSH_ATTEMPTS = 5;
@@ -130,7 +230,9 @@ export async function deliverPush({ pool = db, env = process.env, fetch: fetcher
     AND EXISTS (SELECT 1 FROM channel_setting s WHERE s.institution_id=p.institution_id AND NOT s.web_push)`);
   summary.skipped += await count(`UPDATE push_message p SET ${close("skipped", "seen_in_app")} WHERE ${due} AND p.fetched_at IS NOT NULL`);
   summary.skipped += await count(`UPDATE push_message p SET ${close("skipped", "expired")} WHERE ${due} AND p.created_at<clock_timestamp()-${freshFor}`);
-  const configured = pushStatus(env).state === "live";
+  // The server's own settings may fall back to its stored pair; an explicit env (a test, a tool) is used as given.
+  const keys = env === process.env ? await resolvePushKeys({ pool, env, create: false }).catch(() => null) : keysFrom(env);
+  const configured = Boolean(keys) && keyStatus(keys!).state === "live";
   if (!configured) summary.skipped += await count(`UPDATE push_message p SET ${close("skipped", "not_configured")} WHERE ${due}`);
   if (!configured) return summary;
 
@@ -141,8 +243,12 @@ export async function deliverPush({ pool = db, env = process.env, fetch: fetcher
      FROM next WHERE (p.institution_id,p.id)=(next.institution_id,next.id)
      RETURNING p.institution_id,p.id::text,p.account_id,p.kind,p.attempts,
        -- Re-read at send time: still a current, unsuspended member, in the role the message is addressed to.
-       EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=p.institution_id AND m.account_id=p.account_id AND m.ended_at IS NULL
-         AND m.role=coalesce(substring(p.url from '[?&]role=([a-z_]+)'),m.role) AND ${notSuspendedSql("m.institution_id", "m.account_id")}) AS member,
+       (EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=p.institution_id AND m.account_id=p.account_id AND m.ended_at IS NULL
+         AND m.role=coalesce(substring(p.url from '[?&]role=([a-z_]+)'),m.role) AND ${notSuspendedSql("m.institution_id", "m.account_id")})
+         -- A linked parent's bus alert (its link opens their guardian page) while they still hold a link at the college. The
+         -- wake-up carries nothing; the phone gets the words only under the full link and grant check (takeAllPushMessages).
+         OR (p.kind='bus' AND p.url LIKE '/guardian/%' AND EXISTS (SELECT 1 FROM guardian_link gl WHERE gl.institution_id=p.institution_id
+           AND gl.guardian_id=p.account_id AND gl.ended_at IS NULL))) AS member,
        p.case_id IS NULL OR EXISTS (SELECT 1 FROM case_record k WHERE k.institution_id=p.institution_id AND k.id=p.case_id
          AND k.kind='safety' AND k.state='open' AND k.assigned_to IS NULL) AS open`,
     [only, limit, leaseSeconds, token]);
@@ -166,7 +272,6 @@ export async function deliverPush({ pool = db, env = process.env, fetch: fetcher
     `SELECT s.institution_id,s.account_id,s.endpoint FROM push_subscription s
      JOIN unnest($1::uuid[],$2::text[]) AS w(institution_id,account_id) ON (s.institution_id,s.account_id)=(w.institution_id,w.account_id)`,
     [groups.map(g => g[0].institution_id), groups.map(g => g[0].account_id)])).rows;
-  const keys = keysFrom(env);
 
   for (const group of groups) {
     const [{ institution_id: institution, account_id: account }] = group;
@@ -176,7 +281,7 @@ export async function deliverPush({ pool = db, env = process.env, fetch: fetcher
     for (const endpoint of endpoints) {
       try {
         const response = await fetcher(endpoint, { method: "POST", redirect: "manual", signal: AbortSignal.timeout(5000), headers: {
-          Authorization: vapidAuthorization(endpoint, keys), TTL: group.some(r => r.kind !== "bus") ? "3600" : "300", Urgency: "high", "Content-Length": "0" } });
+          Authorization: vapidAuthorization(endpoint, keys!), TTL: group.some(r => r.kind !== "bus") ? "3600" : "300", Urgency: "high", "Content-Length": "0" } });
         if (response.status >= 200 && response.status < 300) { results.push({ wake: "ok", category: null }); summary.woken++; }
         else if (response.status === 404 || response.status === 410) {
           await pool.query("DELETE FROM push_subscription WHERE institution_id=$1 AND account_id=$2 AND endpoint=$3", [institution, account, endpoint]);
@@ -247,9 +352,11 @@ export async function takeAllPushMessages(account: string) {
   return (await db.query<PushNote & { id: string }>(`UPDATE push_message p SET fetched_at=clock_timestamp()
     WHERE p.account_id=$1 AND p.fetched_at IS NULL AND p.created_at > clock_timestamp()-interval '1 day'
       AND p.phone_state<>'muted' AND NOT ${mutedNow("p")}
-      AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=p.institution_id AND m.account_id=$1 AND m.ended_at IS NULL AND ${notSuspendedSql("m.institution_id", "m.account_id")}
+      AND (EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=p.institution_id AND m.account_id=$1 AND m.ended_at IS NULL AND ${notSuspendedSql("m.institution_id", "m.account_id")}
         -- A notice addressed to one role (its link names it) is delivered only while that role is still held.
         AND m.role=coalesce(substring(p.url from '[?&]role=([a-z_]+)'),m.role))
+        -- A linked parent's bus alert, while the link and its transport grant hold.
+        OR (p.kind='bus' AND p.url LIKE '/guardian/%' AND ${guardianTransportSql("p.institution_id", "$1")}))
     RETURNING p.id,p.title,p.body,p.url`, [account])).rows;
 }
 

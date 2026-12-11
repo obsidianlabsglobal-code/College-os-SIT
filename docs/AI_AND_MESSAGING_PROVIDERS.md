@@ -182,7 +182,8 @@ safety page for free.
 | State | Settings |
 | --- | --- |
 | Live | `NEXUS_PUSH_PUBLIC_KEY` (base64url, 65-byte uncompressed P-256 point), `NEXUS_PUSH_PRIVATE_KEY` (base64url, 32 bytes), `NEXUS_PUSH_SUBJECT` (`mailto:` or `https:` contact for the push services) |
-| Not configured | any of the three missing or malformed; phone wake-ups are recorded as skipped and every alert still arrives in the app |
+| Live, self-made keys (11 Dec) | both key settings empty: the web server makes one P-256 pair the first time a page needs it and keeps it in the server-only `push_key` table (`db/999_zzzzzzzzz_push_keys.sql`); browsers subscribe with that public key and wake-ups are signed with it. The settings win when set. Subject: `NEXUS_PUSH_SUBJECT`, else `mailto:` the sending address (`NEXUS_MAIL_FROM`, or `NEXUS_GMAIL_USER` with the gmail provider), else the `https` `BETTER_AUTH_URL` (or `VERCEL_PROJECT_PRODUCTION_URL`) |
+| Not configured | a key or the subject malformed, or no subject can be found; phone wake-ups are recorded as skipped and every alert still arrives in the app |
 
 Make the key pair once per deployment and keep the private key on the server:
 

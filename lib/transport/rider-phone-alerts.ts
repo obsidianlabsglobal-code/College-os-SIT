@@ -21,13 +21,14 @@ export async function queueRiderPhoneAlerts(c:PoolClient,{tenant,incident,sequen
   {tenant:string;incident:string;sequence:number;mode:string;topic:RiderAlertTopic;bodies:NoticeBodies}){
   const practice=mode==="simulated"?"SIMULATED. ":"";
   const en=clip(`${practice}Bus update: ${transportLabel(topic,"en")}`,120),kn=clip(`${practice}ಬಸ್ ಮಾಹಿತಿ: ${transportLabel(topic,"kn")}`,120);
-  const {rowCount}=await c.query(`INSERT INTO push_message(institution_id,account_id,title,body,url,kind)
+  const {rows}=await c.query<{id:string;account_id:string}>(`INSERT INTO push_message(institution_id,account_id,title,body,url,kind)
     SELECT r.institution_id,r.student_id,CASE r.locale WHEN 'kn' THEN $4 ELSE $5 END,
       CASE WHEN r.audience='aboard' THEN CASE r.locale WHEN 'kn' THEN $9 ELSE $8 END ELSE CASE r.locale WHEN 'kn' THEN $7 ELSE $6 END END,
       '/transport?institution='||r.institution_id::text||'&role=student','bus'
     FROM transport_disruption_receipt r
     JOIN transport_rider_preference p ON (p.institution_id,p.student_id)=(r.institution_id,r.student_id) AND p.phone_alerts
-    WHERE r.institution_id=$1 AND r.disruption_id=$2 AND r.notice_sequence=$3`,
+    WHERE r.institution_id=$1 AND r.disruption_id=$2 AND r.notice_sequence=$3 RETURNING id::text,account_id`,
     [tenant,incident,sequence,kn,en,clip(bodies.en,300),clip(bodies.kn,300),clip(bodies.aboardEn,300),clip(bodies.aboardKn,300)]);
-  return rowCount??0;
+  // The queued messages, so the caller can wake them after commit and tell nobody twice (lib/transport/bus-alerts.ts).
+  return {ids:rows.map(r=>r.id),accounts:rows.map(r=>r.account_id)};
 }

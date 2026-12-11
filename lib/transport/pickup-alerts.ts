@@ -2,7 +2,6 @@ import type {PoolClient} from "pg";
 import {z} from "zod";
 import {audit} from "../assignments";
 import {db,transaction} from "../db";
-import {sendPush} from "../push";
 import type {Scope} from "../scope";
 import {accountInActiveDepartmentSql} from "../active-departments";
 import {holdRiderDepartment,holdTransportMember,transportMemberSql} from "./catalog";
@@ -67,26 +66,4 @@ export async function recordPickupAlerts(c:PoolClient,tenant:string,trip:string,
     SELECT i.student_id AS account,p.notice_language AS locale FROM inserted i JOIN transport_rider_preference p
     ON (p.institution_id,p.student_id)=(i.institution_id,i.student_id) WHERE p.phone_alerts AND $4='live'`,[tenant,trip,eligible.map(s=>s.id),data.mode])).rows;
 }
-export async function wakePickupPhones(tenant:string,trip:string,wake:PendingPhoneAlert[]){
-  if(process.env.NEXUS_TRANSPORT_PUSH_ENABLED!=="true"||!wake.length)return;
-  // Re-check consent, membership and the trip state at dispatch time. The in-app receipt was saved even if a phone cannot be woken.
-  const scope=(await db.query<PendingPhoneAlert>(`SELECT r.student_id AS account,p.notice_language AS locale FROM transport_trip_rider r
-    JOIN transport_trip t ON (t.institution_id,t.id)=(r.institution_id,r.trip_id) JOIN transport_rider_preference p
-    ON (p.institution_id,p.student_id)=(r.institution_id,r.student_id)
-    WHERE r.institution_id=$1 AND r.trip_id=$2 AND r.student_id=ANY($3::text[]) AND r.released_at IS NULL AND p.arrival_reminders AND p.phone_alerts
-    AND EXISTS (SELECT 1 FROM transport_pickup_alert a WHERE (a.institution_id,a.trip_id,a.student_id)=(r.institution_id,r.trip_id,r.student_id)
-      AND a.alerted_at>clock_timestamp()-interval '5 minutes')
-    AND NOT EXISTS (SELECT 1 FROM transport_boarding b WHERE (b.institution_id,b.trip_id,b.student_id)=(r.institution_id,r.trip_id,r.student_id))
-    AND t.state='active' AND t.mode='live'
-    AND NOT EXISTS (SELECT 1 FROM transport_stop_event e WHERE (e.institution_id,e.trip_id,e.stop_id)=(r.institution_id,r.trip_id,r.stop_id))
-    AND NOT EXISTS (SELECT 1 FROM transport_disruption d WHERE (d.institution_id,d.trip_id)=(t.institution_id,t.id)
-      AND d.state='open' AND d.kind IN ('breakdown','puncture','accident_injury','accident_no_injuries','route_diverted'))
-    AND EXISTS (${transportMemberSql("r.student_id","'student'")})
-    AND ${accountInActiveDepartmentSql("r.student_id")}`,[tenant,trip,wake.map(x=>x.account)])).rows;
-  for(const lang of ["en","kn"] as const) {
-    const ids=scope.filter(t=>t.locale===lang).map(t=>t.account);
-    const note=lang==="en"?{title:"Your college bus is approaching",body:"Estimated at about five minutes. Check your stop and the latest update."}
-      :{title:"ನಿಮ್ಮ ಕಾಲೇಜು ಬಸ್ ಸಮೀಪಿಸುತ್ತಿದೆ",body:"ಸುಮಾರು ಐದು ನಿಮಿಷದಲ್ಲಿ ಬರುವ ನಿರೀಕ್ಷೆಯಿದೆ. ನಿಮ್ಮ ನಿಲ್ದಾಣ ಮತ್ತು ಹೊಸ ಮಾಹಿತಿಯನ್ನು ನೋಡಿ."};
-    await sendPush(tenant,ids,{...note,kind:"bus",url:`/transport?institution=${encodeURIComponent(tenant)}&role=student`});
-  }
-}
+// The phone alert for an approaching bus is sent by the 15/10/5/2 minute countdown (lib/transport/bus-alerts.ts).
