@@ -204,9 +204,24 @@ export function ExamCalendar({ sittings, timezone }: { sittings: readonly Calend
   </div>;
 }
 
-export type CalendarEntry = { id: string; title: string; detail: string; start: Date; finish: Date; kind: string; cancelled: boolean; clash: boolean; href: string };
-/** Board 03 "academic day": the timetable as a day or week grid of hours, each class placed at its real start and length. */
-export function DayCalendar({ days, entries, timezone, label }: { days: readonly string[]; entries: readonly CalendarEntry[]; timezone: string; label: string }) {
+export type CalendarEntry = { id: string; title: string; detail: string; start: Date; finish: Date; kind: string; cancelled: boolean; clash: boolean; href: string;
+  group?: string; who?: string };
+const MAX_GROUPS = 8;
+/** Overlap lanes for one set of entries: each entry gets the first lane that is free by its start. */
+function laneFor<T extends { id: string; from: number; to: number }>(list: readonly T[]) {
+  const ends: number[] = [];
+  const lane = new Map([...list].sort((a, b) => a.from - b.from || a.to - b.to).map(e => {
+    let i = ends.findIndex(end => end <= e.from);
+    if (i < 0) { i = ends.length; ends.push(0); }
+    ends[i] = e.to;
+    return [e.id, i] as const;
+  }));
+  return { lane, count: Math.max(1, ends.length) };
+}
+/** Board 03 "academic day": the timetable as a day or week grid of hours, each class placed at its real start and length.
+ *  When the classes belong to several class sections, a row of chips picks one section; on a phone one section always shows
+ *  (the reader's own first), and on wider screens "All classes" lays the sections side by side in labelled columns. */
+export function DayCalendar({ days, entries, timezone, label, prefer }: { days: readonly string[]; entries: readonly CalendarEntry[]; timezone: string; label: string; prefer?: string }) {
   if (!entries.length) return null;
   const day = localDay(timezone);
   const placed = entries.map(e => ({ ...e, day: day.format(e.start), from: minutesOf(e.start, timezone),
@@ -216,31 +231,49 @@ export function DayCalendar({ days, entries, timezone, label }: { days: readonly
   const head = new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", timeZone: "UTC" });
   const time = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: timezone });
   const today = day.format(new Date());
-  return <div className={styles.figure}>
+  const named = [...new Set(placed.map(e => e.group).filter((g): g is string => Boolean(g)))].sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
+  const groups = prefer && named.includes(prefer) ? [prefer, ...named.filter(g => g !== prefer)] : named;
+  const multi = groups.length > 1 && groups.length <= MAX_GROUPS;
+  const g = (e: { group?: string }) => (e.group ? groups.indexOf(e.group) : -1);
+  const kinds = [...new Set(placed.map(e => e.kind))];
+  const kindWords: Record<string, string> = { class: "Class", lab: "Lab", mentoring: "Mentoring", library: "Library", exam: "Exam" };
+  const name = `cal-${days[0]}-${days.length}`;
+  const byColumns = multi && days.length === 1;
+  const block = (e: (typeof placed)[number], lane: number, lanes: number, glane: number, glanes: number) =>
+    <Link key={e.id} href={e.href} className={styles.block} data-g={multi ? g(e) : undefined}
+      data-kind={e.kind} data-cancelled={e.cancelled || undefined} data-clash={e.clash || undefined}
+      style={{ "--top": (e.from - first * 60) / 60, "--len": (e.to - e.from) / 60, "--lane": lane, "--lanes": lanes, "--glane": glane, "--glanes": glanes } as CSSProperties}>
+      <small className={styles.blockTime}>{time.format(e.start)}–{time.format(e.finish)}{e.cancelled ? " · cancelled" : ""}</small>
+      <strong>{e.title}</strong><small>{e.detail}</small>{e.who && <small>{e.who}</small>}
+    </Link>;
+  const columns = byColumns ? groups.map((name, i) => ({ key: `g${i}`, head: name, g: i, list: placed.filter(e => g(e) === i), today: true }))
+    : days.map(d => ({ key: d, head: head.format(new Date(`${d}T00:00:00Z`)), g: undefined, list: placed.filter(e => e.day === d), today: d === today }));
+  return <div className={styles.figure} data-multi={multi || undefined} data-columns={byColumns || undefined}>
+    {multi && <div className={styles.picker} role="radiogroup" aria-label="Which class to show">
+      <label className={styles.chip} data-all=""><input className={styles.pick} type="radio" name={name} value="all" defaultChecked aria-label="All classes side by side" /><span data-name="All classes" aria-hidden="true" /></label>
+      {groups.map((group, i) => <label key={group} className={styles.chip} data-g={i}>
+        <input className={styles.pick} type="radio" name={name} value={String(i)} aria-label={`Only ${group}`} /><span data-name={group} aria-hidden="true" /></label>)}
+    </div>}
     <div className={styles.scroll} role="region" aria-label={label} tabIndex={0}>
-      <div className={styles.calendar} data-days={days.length} style={{ "--days": days.length, "--hours": hours.length } as CSSProperties}>
+      <div className={styles.calendar} data-days={days.length} style={{ "--cols": columns.length, "--hours": hours.length } as CSSProperties}>
         <span className={styles.corner} aria-hidden="true" />
-        {days.map(d => <span key={d} className={styles.calHead} data-today={d === today || undefined}>{head.format(new Date(`${d}T00:00:00Z`))}</span>)}
+        {columns.map(c => <span key={c.key} className={styles.calHead} data-g={c.g} data-today={(!byColumns && c.today) || undefined}
+          data-name={byColumns ? c.head : undefined}>{byColumns ? null : c.head}</span>)}
         <div className={styles.hours} aria-hidden="true">{hours.map(h => <span key={h}>{clock(h * 60)}</span>)}</div>
-        {days.map(d => {
-          const list = placed.filter(e => e.day === d).sort((a, b) => a.from - b.from);
-          const lanes: number[] = [];
-          const lane = new Map(list.map(e => {
-            let i = lanes.findIndex(end => end <= e.from);
-            if (i < 0) { i = lanes.length; lanes.push(0); }
-            lanes[i] = e.to;
-            return [e.id, i] as const;
-          }));
-          return <div key={d} className={styles.calDay}>{list.map(e => <Link key={e.id} href={e.href} className={styles.block}
-            data-kind={e.kind} data-cancelled={e.cancelled || undefined} data-clash={e.clash || undefined}
-            style={{ "--top": (e.from - first * 60) / 60, "--len": (e.to - e.from) / 60, "--lane": lane.get(e.id), "--lanes": lanes.length } as CSSProperties}>
-            <small>{time.format(e.start)}–{time.format(e.finish)}{e.cancelled ? " · cancelled" : ""}</small>
-            <strong>{e.title}</strong><small>{e.detail}</small>
-          </Link>)}</div>;
+        {columns.map(c => {
+          const all = laneFor(c.list);
+          const per = new Map(groups.map((_, i) => [i, laneFor(c.list.filter(e => g(e) === i))]));
+          return <div key={c.key} className={styles.calDay} data-g={c.g}>{c.list.map(e => {
+            const own = per.get(g(e));
+            return block(e, all.lane.get(e.id) ?? 0, all.count, own?.lane.get(e.id) ?? 0, own?.count ?? 1);
+          })}</div>;
         })}
       </div>
     </div>
-    <p className={styles.note}>Sky is a class, mint a lab, lavender mentoring, apricot the library hour and rose an exam. A rose outline marks a clash; cancelled classes are struck through.</p>
+    {/* Key words drawn by CSS so they never repeat a status word the page already shows. */}
+    <p className={styles.legend} role="img" aria-label={`Colour key: ${kinds.map(k => kindWords[k] ?? k).join(", ")}; a rose outline marks a clash; cancelled classes are struck through.`}>
+      {kinds.map(k => <span key={k} data-kind={k} data-name={kindWords[k] ?? k} />)}
+      <span data-mark="clash" data-name="Clash" /><span data-mark="cancelled" data-name="Cancelled" /></p>
   </div>;
 }
 

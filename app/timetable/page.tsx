@@ -113,7 +113,9 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
   // Board 03 academic day: the same timetable rows placed on a day or week grid of hours.
   const calendarEntries = (current.role === "student" || current.role === "faculty") ? sessions.map(item => ({ id: item.id, title: item.course,
     detail: `${item.room} · ${item.section}`, start: item.start, finish: item.finish, kind: sessionKind(item.course), cancelled: item.state === "cancelled",
-    clash: clashFor(item, groups.find(([d]) => d === date.format(item.start))?.[1] ?? []), href: sessionLink(item.id) })) : [];
+    clash: clashFor(item, groups.find(([d]) => d === date.format(item.start))?.[1] ?? []), href: sessionLink(item.id),
+    group: item.section, who: item.substitute ?? item.teacher })) : [];
+  const preferSection = current.role === "faculty" ? sessions.find(ownClass)?.section : sessions[0]?.section;
   return <Chrome user={user} current={current} section="/timetable"><div className={styles.page}>
     <header className={styles.hero}>
       <div><p className={styles.eyebrow}>Campus and academics</p><h1>Timetable</h1><p className="meta">Classes and attendance</p></div>
@@ -156,7 +158,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
             </li>;
           })}
         </ol>}
-        {calendarEntries.length > 0 && <DayCalendar days={Array.from({ length: days }, (_, i) => offset(i))} entries={calendarEntries} timezone={timezone}
+        {calendarEntries.length > 0 && <DayCalendar days={Array.from({ length: days }, (_, i) => offset(i))} entries={calendarEntries} timezone={timezone} prefer={preferSection}
           label={days === 7 ? "Classes laid out by day and hour" : "Classes laid out by hour"} />}
         {sessions.length ? <div className={styles.days}>{groups.map(([localDay, items]) => <section key={localDay} aria-label={label(localDay)}>
           {days === 7 && <h3 className={styles.dayLabel}>{label(localDay)}{localDay === today ? " · Today" : ""}</h3>}
