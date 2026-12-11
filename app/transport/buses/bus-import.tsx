@@ -21,7 +21,7 @@ export function BusImport({ institution, role }: { institution: string; role: st
     <p>Add every bus with its driver, route in-charge, pickup points and riders from the college’s sheet. Importing a bus again replaces its pickup points and the riders listed on the sheet; riders who chose a bus in the app stay.</p>
     <details><summary className={styles.summary}>Columns the sheet needs</summary>
       <p className="meta">One row per rider. The first row names the columns. Route, name and pickup point are needed; area, driver, driver phone, in-charge, in-charge phone, number, year and time are used when present. Times can be written 7.45 AM or 7:45 AM. Year “Faculty” marks a teacher.</p>
-      <p className={styles.code}>{header}</p>
+      <p className={styles.code}><code>{header}</code></p>
       <p className="meta">From Excel or Google Sheets, select the cells with the column names and paste them below, or save as CSV and choose the file.</p>
     </details>
     <label>Choose a CSV or TSV file<input type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" disabled={busy} onChange={e => {
