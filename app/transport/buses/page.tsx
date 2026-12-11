@@ -40,10 +40,11 @@ export default async function BusList({ searchParams }: { searchParams: Promise<
         <p>{b.plate ? <>Number plate <strong>{b.plate}</strong></> : "Number plate not added yet"}{b.route ? <> · runs as <strong>{b.route}</strong></> : ""}</p>
         <p>{b.riders.length} riders · {b.linked} linked · {b.waiting} waiting to link</p>
         <BusContacts bus={b} />
-        <BusRail stops={railStops(b)} counts label={`Stops of ${b.code}`} />
+        <BusRail stops={railStops(b)} counts label={`Stops of ${b.code}`} title={`${b.code} · ${b.area}`} plate={b.plate}
+          editHref={list.write ? (b.routeId ? `/transport/setup/map?${workspaceQuery(s)}&route=${b.routeId}` : `#bus-${b.id}-details`) : null} />
       </div>
       <div className="panel stack">
-        {list.write && <details><summary className={styles.summary}>Number plate and live route</summary>
+        {list.write && <details id={`bus-${b.id}-details`}><summary className={styles.summary}>Number plate and live route</summary>
           <ActionForm action={busListAction} context={s} operation="set-bus-details" label="Save bus details">
             <input type="hidden" name="bus" value={b.id} />
             <label>Number plate<input name="plate" maxLength={20} defaultValue={b.plate ?? ""} autoCapitalize="characters" placeholder="KA 09 AB 1234" /></label>

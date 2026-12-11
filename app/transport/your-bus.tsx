@@ -1,9 +1,10 @@
-import Link from "next/link";
 import type { Scope } from "../../lib/scope";
 import type { BusChoice, BusView, MyBus } from "../../lib/transport/bus-list";
 import { mergeLive, twelveHour, type RailStop } from "../../lib/transport/bus-list-sheet";
 import { busListAction } from "../actions/bus-list";
 import { BusRail } from "../experience/bus-rail";
+import { RememberBusView } from "../experience/bus-rail-client";
+import { AlertsPrompt } from "./alerts-prompt";
 import { ActionForm } from "../forms";
 import styles from "./your-bus.module.css";
 
@@ -26,25 +27,35 @@ export function BusContacts({ bus }: { bus: BusView }) {
   </ul>;
 }
 
-/** The bus at a glance on the ink slab: code and area, number plate, the pickup stop, contacts and the stop rail. */
-export function BusSlab({ heading, headingId, data, live, stopLabel, level = 2 }: { heading: string; headingId: string; data: MyBus;
-  live?: readonly LiveStop[] | null; stopLabel: string; level?: 2 | 3 }) {
+/** The bus at a glance on the ink slab: contacts, then the journey line (bus, plate, pickup line, stops and live times). */
+export function BusSlab({ heading, headingId, data, live, stopLabel, level = 2, updatedAt = null, mapHref = null, share = true, owner = "Your" }: { heading: string;
+  headingId: string; data: MyBus; live?: readonly LiveStop[] | null; stopLabel: string; level?: 2 | 3; updatedAt?: string | null;
+  mapHref?: string | null; share?: boolean; owner?: string }) {
   const Heading = level === 3 ? "h3" : "h2";
   const { bus } = data;
   const stop = bus.stops.find(s => s.id === data.stop);
   return <div className={`panel stack nx-slab ${styles.slab}`}>
     <Heading id={headingId}>{heading}</Heading>
-    <p className={styles.code}><strong>{bus.code}</strong> · {bus.area}</p>
-    <p>{bus.plate ? <>Number plate <strong>{bus.plate}</strong></> : "Number plate not added yet"}</p>
-    <p>{stop ? <>{stopLabel} <strong>{stop.label}</strong>{stop.time !== null && <> · pickup {twelveHour(stop.time)}</>}</> : "No pickup stop chosen yet."}</p>
+    {!stop && <p>{`${stopLabel}: none chosen yet.`}</p>}
+    <BusRail stops={railStops(bus, live)} mine={data.stop} live={Boolean(live?.length)} counts label={`Stops of ${bus.code}`}
+      title={`${bus.code} · ${bus.area}`} plate={bus.plate} updatedAt={updatedAt} mapHref={mapHref} share={share} owner={owner} />
+    {!bus.plate && <p className="meta">Number plate not added yet.</p>}
     <BusContacts bus={bus} />
-    <BusRail stops={railStops(bus, live)} mine={data.stop} live={Boolean(live?.length)} counts label={`Stops of ${bus.code}`} />
   </div>;
 }
 
-/** "Your bus" for a student or teacher on /transport: the slab, the live map one tap away, and the change form. */
-export function YourBus({ scope, data, choices, live, liveHref }: { scope: Scope; data: MyBus | null; choices: BusChoice[];
-  live?: readonly LiveStop[] | null; liveHref?: string | null }) {
+export type BusViewChoice = "stops" | "map";
+/** Two full views of the bus, chosen at the top and remembered: the stop line, or the map. */
+export function BusViewSwitch({ view, base }: { view: BusViewChoice; base: string }) {
+  const link = (v: BusViewChoice, text: string) => <a className={styles.tab} aria-current={view === v ? "page" : undefined}
+    href={`${base}${base.includes("?") ? "&" : "?"}view=${v}`}>{text}</a>;
+  return <nav className={styles.tabs} aria-label="How to see your bus">{link("stops", "Stops")}{link("map", "Map")}<RememberBusView view={view} /></nav>;
+}
+
+/** "Your bus" for a student or teacher on /transport: Stops or Map, the change form and the bus alerts. */
+export function YourBus({ scope, data, choices, live, liveHref, view = "stops", base, updatedAt = null, publicKey = null }: { scope: Scope;
+  data: MyBus | null; choices: BusChoice[]; live?: readonly LiveStop[] | null; liveHref?: string | null; view?: BusViewChoice; base: string;
+  updatedAt?: string | null; publicKey?: string | null }) {
   const form = choices.length ? <details className={styles.change}><summary className={styles.summary}>Change bus or stop</summary>
     <ActionForm action={busListAction} context={scope} operation="change-my-bus" label="Save bus and stop">
       <label>Bus and stop<select name="choice" required defaultValue={data?.stop ? `${data.bus.id}:${data.stop}` : ""}>
@@ -57,18 +68,31 @@ export function YourBus({ scope, data, choices, live, liveHref }: { scope: Scope
     </ActionForm>
   </details> : <p className="meta">The transport office hasn’t added the college bus list yet.</p>;
   const parents = process.env.NEXUS_GUARDIAN_BUS_MAP_ENABLED === "true" && scope.role === "student";
+  const alerts = <AlertsPrompt publicKey={publicKey} target={{ institution: scope.institution, role: scope.role }} />;
   if (!data) return <section className="panel stack" aria-labelledby="your-bus-heading">
     <h2 id="your-bus-heading">Your bus</h2>
     <p>You’re not on a bus list yet.</p>
     {form}
   </section>;
+  const own = data.bus.stops.find(s => s.id === data.stop);
   return <section className={styles.card} aria-label="Your bus">
-    <BusSlab heading="Your bus" headingId="your-bus-heading" data={data} live={live} stopLabel="Your stop" />
+    <BusViewSwitch view={view} base={base} />
+    {view === "stops"
+      ? <BusSlab heading="Your bus" headingId="your-bus-heading" data={data} live={live} stopLabel="Your stop" updatedAt={updatedAt}
+          mapHref={`${base}${base.includes("?") ? "&" : "?"}view=map`} />
+      : <div className={`panel stack nx-slab ${styles.slab}`}>
+          <h2 id="your-bus-heading">Your bus on the map</h2>
+          <p><strong>{data.bus.code}</strong> · {data.bus.area}{data.bus.plate ? ` · ${data.bus.plate}` : ""}</p>
+          {liveHref ? <p><a className="button" href={liveHref}>Go to the live map</a></p> : <p>{noMap}</p>}
+          {own && <p><a className="button secondary" target="_blank" rel="noreferrer"
+            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${own.label}, Mysuru`)}`}>Find your stop, {own.label}, on Google Maps</a></p>}
+          <BusContacts bus={data.bus} />
+        </div>}
     <div className="panel stack">
-      {liveHref ? <p><Link className="button" href={liveHref}>Live map</Link></p> : <p className="meta">{noMap}</p>}
       {parents && <p className="meta">Your parents can see your bus during trips.</p>}
       {form}
     </div>
+    {alerts}
   </section>;
 }
 

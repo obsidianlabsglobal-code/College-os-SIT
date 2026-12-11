@@ -40,6 +40,13 @@ import { ActionForm } from "../forms";
 import { PageHeader } from "../page-header";
 import { busChoices, myBus } from "../../lib/transport/bus-list";
 import { YourBus } from "./your-bus";
+import { cookies } from "next/headers";
+import { pushPublicKey } from "../../lib/push";
+/** Stops or Map: the link's choice, else the one remembered from last time, else Stops. */
+async function busView(param?:string):Promise<"stops"|"map">{
+  if(param==="map"||param==="stops")return param;
+  return (await cookies()).get("nexus_bus_view")?.value==="map"?"map":"stops";
+}
 
 const day=["","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
 const routeName=(r:TransportRoute)=>r.label;
@@ -65,15 +72,20 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
   </Chrome>;
   if(s.role==="faculty") {
     const [assigned,bus,choices]=await Promise.all([busSosDesk(s),myBus(s),busChoices(s)]);
-    return <Chrome user={user} current={s} section="/transport"><YourBus scope={s} data={bus} choices={choices}/><SosDesk alerts={assigned}/></Chrome>;
+    return <Chrome user={user} current={s} section="/transport"><YourBus scope={s} data={bus} choices={choices} view={await busView(p.view)}
+      base={`/transport?${workspaceQuery(s)}`} publicKey={await pushPublicKey()}/><SosDesk alerts={assigned}/></Chrome>;
   }
   if(s.role!=="transport" && s.role!=="student") notFound();
   const office=s.role==="transport";
   const [catalog,ops,active,devices,timeline,riderPrefs,incidents,notices,feedback,boardDevices,boardLog,boardingHistory,bus,busList]=await Promise.all([transportCatalog(s),officeTripList(s),studentActiveTrip(s),transportDevices(s),studentTimeline(s),riderTransportPreferences(s),officeDisruptions(s),riderDisruptions(s),officeEtaFeedback(s),officeBoardingDevices(s),officeBoardingLog(s),riderBoardingHistory(s),office?null:myBus(s),office?[]:busChoices(s)]);
   // The college's own bus list (no map positions needed): shown to students first, even before routes are on the map.
   // Live times join only when the bus runs as a published route and the student's active trip is on that route.
-  const yourBus=(liveHref:string|null)=>office?null:<YourBus scope={s} data={bus} choices={busList}
+  const view=await busView(p.view), publicKey=office?null:await pushPublicKey();
+  const yourBus=(liveHref:string|null)=>office?null:<YourBus scope={s} data={bus} choices={busList} view={view} base={`/transport?${workspaceQuery(s)}`}
+    publicKey={publicKey} updatedAt={timeline?.observedAt??null}
     live={bus?.liveTrip&&timeline?.trip===bus.liveTrip?timeline.timeline:null} liveHref={liveHref}/>;
+  // With a bus on the college list, the live map is the Map view; the Stops view already carries the live times.
+  const showLiveMap=!bus||view==="map";
   const configuredTiles=process.env.NEXUS_TRANSPORT_TILE_TEMPLATE??"https://tile.openstreetmap.org/{z}/{x}/{y}.png";
   const tiles=process.env.NEXUS_TRANSPORT_TILES_ENABLED==="true" && /^https:\/\/[a-z0-9.-]+\/[a-zA-Z0-9/e_.{}-]+$/.test(configuredTiles) &&
     ["{z}","{x}","{y}"].every(x=>configuredTiles.includes(x)) ? configuredTiles : null;
@@ -136,7 +148,7 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
       <p className="meta">If none of these routes is yours, contact the transport office before choosing one.</p>
     </section>}
     {catalog && !office && !firstRun && <RiderMyBus scope={s} live={Boolean(timeline)}/>}
-    {timeline && !firstRun && <BusTimeline key={`${timeline.trip}:${timeline.boarded}:${backup?.opted??false}`} initial={timeline} institution={s.institution} tiles={tiles} backupOpted={Boolean(backup?.opted)} noticeExpiries={noticeExpiries} />}
+    {timeline && !firstRun && showLiveMap && <BusTimeline key={`${timeline.trip}:${timeline.boarded}:${backup?.opted??false}`} initial={timeline} institution={s.institution} tiles={tiles} backupOpted={Boolean(backup?.opted)} noticeExpiries={noticeExpiries} />}
     {catalog && !office && !firstRun && <section className="panel stack nx-slab nx-trip" aria-label="Next trip preference">
       <h2>Your next trip preference</h2>
       {selected && stop ? <p>{routeName(selected)} · {stop.label}</p> : <p className="empty-state">No bus or stop selected.</p>}

@@ -1,38 +1,59 @@
-/* Train-style stop rail on the ink slab: a vertical line of stops, passed ones dimmed, the rider's stop in volt and the
-   bus between the last passed stop and the next. Every selector starts from a local class. */
+/* Bus journey, train-timetable style, on the ink slab: planned time | line | stop | live time. Every selector starts from a
+   local class. */
 .wrap { display: grid; gap: var(--space-3); min-width: 0; color: var(--slab-text); }
-.wrap .summary {
-  margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); background: var(--slab-2);
-  color: var(--slab-text); font-weight: 600; line-height: 1.4; overflow-wrap: break-word;
-}
+.head { display: grid; gap: var(--space-2); }
+.title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; font-size: 1.125rem; line-height: 1.3; }
+.plate { display: inline-flex; align-items: center; min-height: 26px; padding: 0 var(--space-2); border: 1.5px solid var(--slab-text);
+  border-radius: 6px; font: 700 .8125rem/1 var(--font-mono); letter-spacing: .04em; }
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.chip { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 var(--space-4); border-radius: var(--radius-pill);
+  background: var(--slab-2); color: var(--slab-text); border: 0; font: 600 .9375rem/1 var(--font-body, inherit); text-decoration: none; cursor: pointer; }
+.pickup { margin: 0; padding: var(--space-3); border-radius: var(--radius-control); background: var(--slab-2); font-weight: 650; line-height: 1.4;
+  overflow-wrap: break-word; border-left: 4px solid var(--volt); }
+.pickup[data-live="true"] { border-left-color: var(--mint-strong); }
+.bar { display: grid; grid-template-columns: 4.75rem minmax(0, 1fr) 4.75rem; align-items: center; min-height: 40px; padding: 0 var(--space-2);
+  background: #000; color: #fff; border-radius: var(--radius-control); font-weight: 650; font-size: .875rem; }
+.barDay { text-align: center; }
+.bar span:last-child { text-align: right; }
 .rail { list-style: none; margin: 0; padding: 0; display: grid; min-width: 0; }
-.stop, .bus { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: var(--space-3); min-height: 52px; min-width: 0; }
+.stop, .busRow { display: grid; grid-template-columns: 4.25rem 28px minmax(0, 1fr) 4.25rem; column-gap: var(--space-2); min-width: 0; }
+.stop { min-height: 64px; }
+.planned, .live { align-self: center; font: 600 .875rem/1.2 var(--font-mono); white-space: nowrap; }
+.planned { color: var(--slab-text); }
+.live { text-align: right; color: var(--mint-strong); }
+.live[data-late="late"] { color: var(--apricot-strong); }
+.live[data-late="verylate"] { color: var(--rose-strong); }
 .track { position: relative; display: grid; place-items: center; }
-.track::before {
-  content: ""; position: absolute; left: 13px; top: 0; bottom: 0; width: 2px; background: var(--slab-muted); opacity: .5;
-}
+.track::before { content: ""; position: absolute; left: 11px; top: 0; bottom: 0; width: 6px; border-radius: 3px; background: var(--slab-2); }
+.filled .track::before { background: var(--sky-strong); }
 .rail > li:first-child .track::before { top: 50%; }
 .rail > li:last-child .track::before { bottom: 50%; }
-.dot {
-  position: relative; z-index: 1; width: 12px; height: 12px; border-radius: 50%;
-  background: var(--slab); border: 2px solid var(--slab-muted);
-}
+.dot { position: relative; z-index: 1; width: 14px; height: 14px; border-radius: 50%; background: var(--slab); border: 3px solid var(--slab-muted); }
+.filled .dot { border-color: var(--sky-strong); background: var(--sky-strong); }
 .body { align-self: center; min-width: 0; padding-block: var(--space-2); }
-.name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; overflow-wrap: break-word; }
+.name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1, 4px); margin: 0; overflow-wrap: break-word; }
 .name strong { font-weight: 650; min-width: 0; }
-.times, .count { margin: 0; color: var(--slab-muted); font-size: 14px; line-height: 20px; overflow-wrap: break-word; }
-.expected { color: var(--slab-text); font-weight: 650; }
-.badge {
-  display: inline-flex; align-items: center; min-height: 24px; padding: 0 var(--space-2); border-radius: var(--radius-pill);
-  background: var(--volt); color: var(--volt-ink); font: 600 .6875rem/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase;
-}
-.passed .body { opacity: .55; }
-.passed .dot { width: 10px; height: 10px; border: 0; background: var(--slab-muted); }
-.mine .dot { width: 20px; height: 20px; border: 4px solid var(--volt); background: var(--slab); }
-.mine .name strong { color: var(--slab-text); }
-.bus { min-height: 36px; }
-.busMark {
-  position: relative; z-index: 1; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
-  background: var(--slab-text); color: var(--slab);
-}
-.busText { align-self: center; color: var(--slab-text); font: 600 .6875rem/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; }
+.edit { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; margin-block: -10px; color: var(--slab-muted); }
+.mineRow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-1, 4px) 0 0; }
+.directions { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-pill);
+  background: var(--slab-2); color: var(--sky-strong); font-weight: 650; text-decoration: none; }
+.count { margin: 0; color: var(--slab-muted); font-size: 13px; line-height: 18px; }
+.badge { display: inline-flex; align-items: center; min-height: 24px; padding: 0 var(--space-2); border-radius: var(--radius-pill);
+  background: var(--volt); color: var(--volt-ink); font: 600 .6875rem/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; }
+.passed .body, .passed .planned { opacity: .5; }
+.mine .dot { width: 22px; height: 22px; border: 5px solid var(--volt); background: var(--slab); }
+.mine .name strong { color: var(--volt); }
+.busRow { min-height: 40px; }
+.busRow .track::before { background: var(--sky-strong); }
+.busMark { position: relative; z-index: 1; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--sky-strong); color: #fff; box-shadow: 0 0 0 4px color-mix(in srgb, var(--sky-strong) 30%, transparent); }
+.mapButton { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-4); border-radius: var(--radius-pill);
+  background: var(--slab-text); color: var(--slab); font-weight: 650; text-decoration: none; }
+.status { position: sticky; bottom: calc(env(safe-area-inset-bottom, 0px) + 6rem); z-index: 2; display: flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-3); border-radius: var(--radius-control); background: var(--slab-2); }
+.statusText { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.statusText strong { color: var(--mint-strong); overflow-wrap: break-word; }
+.statusText span { color: var(--slab-muted); font-size: .8125rem; }
+.refresh { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 50%; border: 0; background: var(--sky-strong);
+  color: #fff; cursor: pointer; }
+@media (min-width: 64rem) { .status { bottom: var(--space-3); } }

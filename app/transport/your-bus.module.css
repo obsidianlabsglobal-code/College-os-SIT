@@ -15,3 +15,6 @@
 .contacts .contact .call:focus-visible { outline: 3px solid var(--volt); outline-offset: 2px; }
 .change { min-width: 0; }
 .summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: var(--radius-pill); background: var(--surface-elevated); border: 1px solid var(--border); }
+.tabs .tab { display: grid; place-items: center; min-height: 44px; border-radius: var(--radius-pill); font-weight: 650; text-decoration: none; color: var(--ink); }
+.tabs .tab[aria-current="page"] { background: var(--ink); color: var(--canvas); }

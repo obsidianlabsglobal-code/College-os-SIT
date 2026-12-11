@@ -21,6 +21,10 @@ import { GuardianBusMapCard } from "../../experience/guardian-bus";
 import { guardianBusMap } from "../../../lib/transport/guardian-map";
 import { guardianBus } from "../../../lib/transport/bus-list";
 import { BusSlab, parentNoMapLine } from "../../transport/your-bus";
+import { AlertsPrompt } from "../../transport/alerts-prompt";
+import { pushPublicKey } from "../../../lib/push";
+import { guardianBusAlerts } from "../../../lib/transport/bus-alerts";
+import { wallTime, clockTime as wallClock } from "../../../lib/time-format";
 
 const ZONE = "Asia/Kolkata";
 const isoDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: ZONE }).format(d);
@@ -124,22 +128,25 @@ async function section(actor: GuardianActor, link: string, type: RecordType, whe
         <p className="prose-text">{n.body}</p></article>) : <p className="empty-state">No notices for guardians right now.</p>;
     }
     case "transport": {
-      const [t, bus] = await Promise.all([guardianTransport(actor, link), guardianBus(actor, link)]);
+      const [t, bus, alerts] = await Promise.all([guardianTransport(actor, link), guardianBus(actor, link), guardianBusAlerts(actor, link)]);
       // Row 147: the bus on the map, only during the student's own trip in progress (and only when the college's
       // NEXUS_GUARDIAN_BUS_MAP_ENABLED switch is on). Before and after the trip it is null and only the status card shows.
       const map = t.route ? await guardianBusMap(actor, link) : null;
       // The college's bus list: the child's bus, stop and pickup time with the stop rail; the live map stays one tap away.
       const card = bus && <div className="stack">
         <BusSlab heading={`${student}’s bus`} headingId="guardian-bus-list" level={3} data={bus} stopLabel="Pickup stop"
-          live={bus.liveTrip && map ? map.stops : null} />
-        {map ? <p><a className="button" href="#guardian-bus-heading">Live map</a></p> : <p className="meta">{parentNoMapLine}</p>}
+          live={bus.liveTrip && map ? map.stops : null} owner={`${student}’s`} share={false} mapHref={map ? "#guardian-bus-heading" : null} />
+        {!map && <p className="meta">{parentNoMapLine}</p>}
+        <AlertsPrompt publicKey={await pushPublicKey()} target={{ guardianLink: link }} />
+        {alerts.length > 0 && <section className="panel stack" aria-labelledby="guardian-bus-alerts"><h3 id="guardian-bus-alerts">Bus alerts today</h3>
+          <ul className="items">{alerts.map(a => <li key={a.id}>{a.title} · {wallClock(a.at)}</li>)}</ul></section>}
       </div>;
       if (!t.route) return card ?? <p>The student has not chosen a bus route.</p>;
       // Row 146: a status card per trip with its times and state.
       return <>{card}<p>Route: <strong>{t.route}</strong></p>
         {map && <GuardianBusMapCard map={map} student={student} refreshHref={`/guardian/${link}?view=transport`} />}
         <GuardianTripCards route={t.route} trips={t.trips} />
-        {t.trips.length ? <ul className="items">{t.trips.map((trip, i) => <li key={i}>Leaves {trip.departs} · reaches college {trip.arrives} · <strong>{tripStatus[trip.status] ?? trip.status}</strong></li>)}</ul>
+        {t.trips.length ? <ul className="items">{t.trips.map((trip, i) => <li key={i}>Leaves {wallTime(trip.departs)} · reaches college {wallTime(trip.arrives)} · <strong>{tripStatus[trip.status] ?? trip.status}</strong></li>)}</ul>
           : <p className="empty-state">No trips on this route today.</p>}</>;
     }
     case "service_requests": {
