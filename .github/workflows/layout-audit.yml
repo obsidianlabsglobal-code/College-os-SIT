@@ -1,0 +1,62 @@
+name: Layout audit
+on:
+  push:
+    branches: [claude/project-thread-xd3qn5]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: ci-db-only
+          POSTGRES_DB: nexus
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d nexus"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://nexus_app:ci-app-only@127.0.0.1:5432/nexus
+      MIGRATION_DATABASE_URL: postgresql://postgres:ci-db-only@127.0.0.1:5432/nexus
+      WORKER_DATABASE_URL: postgresql://nexus_worker:ci-worker-only@127.0.0.1:5432/nexus
+      BETTER_AUTH_URL: http://127.0.0.1:3000
+      BETTER_AUTH_SECRET: ci-only-not-used-for-a-deployed-application
+      NEXUS_DEMO_SEED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Create restricted runtime roles
+        run: |
+          node --input-type=module <<'JS'
+          import pg from "pg";
+          const client = new pg.Client({ connectionString: process.env.MIGRATION_DATABASE_URL });
+          await client.connect();
+          await client.query("CREATE ROLE nexus_app LOGIN PASSWORD 'ci-app-only'");
+          await client.query("CREATE ROLE nexus_worker LOGIN PASSWORD 'ci-worker-only'");
+          await client.end();
+          JS
+      - run: npm run db:migrate && npm run db:migrate && npm run db:seed
+      # Fictional routes, stops, buses and rider choices so the transport pages show records (production server, live off).
+      - run: node --import tsx lib/transport/seed-demo.ts
+        continue-on-error: true
+        env:
+          NEXUS_TRANSPORT_DEMO_SEED: '1'
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test tests/layout-audit.e2e.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: layout-audit
+          path: test-results/layout-audit/
+          if-no-files-found: ignore
