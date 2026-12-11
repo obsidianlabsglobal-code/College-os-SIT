@@ -1,0 +1,72 @@
+/* /marks class chooser. Ink base; each subject carries one colour family from app/tokens.css. Phone first, 2-3 columns on laptops. */
+.chooser { display: grid; gap: 1rem; min-width: 0; }
+
+.tools { display: grid; gap: .75rem; min-width: 0; }
+.switcher { display: flex; flex-wrap: wrap; gap: .375rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.legend { float: left; margin: 0 .25rem 0 0; padding: 0; color: var(--muted); font: 600 .625rem/44px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; }
+/* The radio fills its chip, so the whole chip is the touch target and nothing sits outside the page width. */
+.switch { position: relative; display: inline-flex; align-items: center; gap: 0; min-height: 44px; padding: 0 .875rem; border: 1px solid var(--border-strong);
+  border-radius: 999px; background: var(--surface); color: var(--ink); font: 600 .8125rem/1 var(--font-body); white-space: nowrap; cursor: pointer; }
+.switch > input[type=radio] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; border-radius: inherit; opacity: 0; cursor: pointer; }
+.switch:has(> input:checked) { border-color: var(--ink); background: var(--ink); color: var(--canvas); }
+.switch:has(> input:focus-visible) { outline: var(--focus-width) solid var(--ink); outline-offset: 2px; }
+.switch:hover { border-color: var(--ink); }
+
+.group { display: grid; gap: .625rem; min-width: 0; }
+.group:not(:has(.card:not([data-filtered]))) { display: none; }
+.groupHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .75rem; }
+.groupHead h3 { margin: 0; color: var(--muted); font: 600 .6875rem/1.2 var(--font-mono); letter-spacing: .14em; text-transform: uppercase; }
+.groupHead p { margin: 0; }
+
+.cards { display: grid; gap: .75rem; margin: 0; padding: 0; list-style: none; min-width: 0; }
+@media (min-width: 48rem) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 80rem) { .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+.card { --fam: var(--sky-strong); --fam-tint: var(--sky-tint); --fam-text: var(--sky-text);
+  position: relative; display: grid; gap: .75rem; align-content: start; min-width: 0; padding: .875rem .875rem 1rem 1.125rem; overflow: hidden;
+  border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
+.card::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: 4px; background: var(--fam); }
+.card[data-filtered] { display: none; }
+.card[data-family="mint"] { --fam: var(--mint-strong); --fam-tint: var(--mint-tint); --fam-text: var(--mint-text); }
+.card[data-family="apricot"] { --fam: var(--apricot-strong); --fam-tint: var(--apricot-tint); --fam-text: var(--apricot-text); }
+.card[data-family="lavender"] { --fam: var(--lavender-strong); --fam-tint: var(--lavender-tint); --fam-text: var(--lavender-text); }
+.card[data-family="rose"] { --fam: var(--rose-strong); --fam-tint: var(--rose-tint); --fam-text: var(--rose-text); }
+
+.cardHead { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: .625rem; }
+.mark { inline-size: 2rem; block-size: 2rem; margin-top: .125rem; border-radius: 10px; background: var(--fam-tint);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fam) 45%, transparent); position: relative; }
+.mark::after { content: ""; position: absolute; inset: .625rem; background: var(--fam); clip-path: var(--nx-hex-shape, circle(50%)); }
+.titles { display: grid; gap: .125rem; min-width: 0; }
+.code { justify-self: start; color: var(--fam-text); font: 600 .6875rem/1.3 var(--font-mono); letter-spacing: .06em; }
+.subject { margin: 0; font-size: 1rem; font-weight: 640; line-height: 1.3; letter-spacing: -.01em; overflow-wrap: normal; word-break: normal; hyphens: manual; }
+.count { color: var(--muted); font: 500 .6875rem/1.6 var(--font-mono); white-space: nowrap; }
+
+.chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.25rem), 1fr)); gap: .5rem; margin: 0; padding: 0; list-style: none; min-width: 0; }
+.chip { position: relative; display: grid; gap: .3rem; align-content: start; min-width: 0; min-height: 44px; padding: .625rem .75rem;
+  border: 1px solid var(--border); border-radius: 14px; background: var(--sunken); transition: border-color .15s ease, background .15s ease; }
+.chip:hover { border-color: var(--fam); }
+.chip:has(.link:focus-visible) { outline: var(--focus-width) solid var(--ink); outline-offset: 2px; }
+.chip[data-current] { border-color: var(--ink); background: var(--surface-elevated); box-shadow: inset 0 0 0 1px var(--ink); }
+.chipTop { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; }
+.link { color: var(--ink); font: 700 .9375rem/1.25 var(--font-body); letter-spacing: -.01em; text-decoration: none; }
+/* The whole chip opens the class. */
+.link::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.link:focus-visible { outline: none; box-shadow: none; }
+.open { padding: .125rem .5rem; border-radius: 999px; background: var(--volt); color: var(--volt-ink); font: 650 .625rem/1.3 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; }
+.retired { padding: .125rem .5rem; border-radius: 999px; background: var(--surface); color: var(--muted); font: 600 .625rem/1.3 var(--font-mono); text-transform: uppercase; }
+.progress { display: grid; min-width: 0; }
+.line { color: var(--muted); font-size: .75rem; line-height: 1.35; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.tags { display: flex; flex-wrap: wrap; gap: .25rem; }
+.tag { display: inline-flex; align-items: center; min-height: 20px; padding: 0 .4375rem; border-radius: 999px; font: 600 .6875rem/1.2 var(--font-body); }
+.tag[data-tone="done"] { background: var(--mint-tint); color: var(--mint-text); }
+.tag[data-tone="draft"] { background: var(--apricot-tint); color: var(--apricot-text); }
+.tag[data-tone="plain"] { background: var(--surface); color: var(--muted); }
+
+/* Search box (added by the page's client component). */
+.search { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem .75rem; min-width: 0; }
+.search label { flex: 1 1 14rem; min-width: 0; }
+.search input { min-width: 0; min-height: 44px; box-sizing: border-box; }
+.searchCount { color: var(--muted); font: 500 .75rem/44px var(--font-mono); white-space: nowrap; }
+.none { margin: 0; color: var(--muted); }
+
+@media (prefers-reduced-motion: reduce) { .chip { transition: none; } }

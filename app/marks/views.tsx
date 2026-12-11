@@ -2,6 +2,7 @@ import { BANDS, LOW_MARKS_PERCENT, cellText, internalScore, isLow, type Departme
 import { viewerLocale } from "../../lib/locale-format";
 import styles from "./marks.module.css";
 import { Radar } from "../experience/design-charts";
+import { familyFor } from "../experience/marks-kit";
 
 // SA-015: read-only internal marks views. Every bar has its number printed beside it; low marks also carry the word "Low".
 const day = () => new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
@@ -38,7 +39,7 @@ export function StudentView({ courses }: { courses: PublishedCourse[] }) {
     </section>
     <section className="panel stack" aria-labelledby="subjects-title">
       <h2 id="subjects-title">By subject</h2>
-      <div className={styles.courses}>{marked.map(c => { const s = scoreOf(c); return <article key={c.offering_id} className={styles.course} aria-label={`Internal marks for ${c.course}`}>
+      <div className={styles.courses}>{marked.map(c => { const s = scoreOf(c); return <article key={c.offering_id} className={styles.course} data-family={familyFor(c.course)} aria-label={`Internal marks for ${c.course}`}>
         <div><h3>{c.course}</h3><p className="meta">{c.section} · {c.term}{s.counted ? ` · ${s.scored} of ${s.max} (${s.percent}%)` : ""}</p></div>
         <ul className={styles.components}>{c.items.map(i => <li key={i.id}>
           <div className={styles.head}><strong>{i.name}</strong><span className="meta">{[heldOn(i.held_on), i.weight ? `${i.weight}% weight` : null].filter(Boolean).join(" · ")}</span></div>
@@ -76,7 +77,7 @@ export function DepartmentView({ courses }: { courses: (TeacherCourse & { assess
     <h2 id="department-title">Published internal marks by class and subject</h2>
     <p className="meta">Averages leave out absent students. Students who have left a course are not counted.</p>
     <div className={styles.courses}>{courses.flatMap(c => c.assessments.map(a => { const most = Math.max(1, ...a.bands);
-      return <article key={a.id} className={styles.course} aria-label={`${a.name} for ${c.course} ${c.section}`}>
+      return <article key={a.id} className={styles.course} data-family={familyFor(c.course)} aria-label={`${a.name} for ${c.course} ${c.section}`}>
         <div><h3>{c.course} · {a.name}</h3><p className="meta">{c.section} · {c.term}{heldOn(a.held_on) ? ` · ${heldOn(a.held_on)}` : ""}</p></div>
         <p className={styles.num}><strong>{a.average !== null ? `Average ${a.average} of ${a.max_marks}` : "No marks yet"}</strong>
           <span className="meta"> · {a.entered} marked · {a.absent} absent</span></p>

@@ -37,6 +37,13 @@
 @media (min-width: 55rem) { .courses { grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr)); } }
 .course { display: grid; gap: .875rem; align-content: start; padding: 1rem 1.125rem; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); min-width: 0; }
 .course h3 { margin: 0; }
+/* Subject colour (same family as the class chooser): a stripe on the card and its bars; low marks keep the warning colour. */
+.course[data-family] { --fam: var(--sky-strong); position: relative; overflow: hidden; padding-inline-start: 1.375rem; }
+.course[data-family]::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: 4px; background: var(--fam); }
+.course[data-family="mint"] { --fam: var(--mint-strong); } .course[data-family="apricot"] { --fam: var(--apricot-strong); }
+.course[data-family="lavender"] { --fam: var(--lavender-strong); } .course[data-family="rose"] { --fam: var(--rose-strong); }
+.course[data-family] .fill:not(.low) { background: var(--fam); }
+.course[data-family] .track { background: var(--chart-track); }
 .trail { margin: .25rem 0 0; padding-left: 1rem; color: var(--muted); font-size: var(--text-meta); }
 
 /* Lab records: the students × experiments sheet scrolls inside its panel when a course has many experiments. */

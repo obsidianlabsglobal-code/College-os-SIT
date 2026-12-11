@@ -9,6 +9,9 @@ import { cellText } from "../../../lib/internal-marks";
 import { labCourses, labTotal, type LabMark, type LabScheme, ownLab, teacherLab } from "../../../lib/lab-records";
 import { GridKeys } from "../grid-keys";
 import styles from "../marks.module.css";
+import { SubjectChooser, ownFirst } from "../../experience/marks-kit";
+import { classStatuses, type ClassStatus } from "../../../lib/marks-chooser";
+import { SubjectSearch } from "../subject-search";
 
 // Lab records: teachers keep experiments and mark conduct, record and viva per lab batch; students see their own record.
 export default async function LabRecords({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -23,6 +26,17 @@ export default async function LabRecords({ searchParams }: { searchParams: Promi
     {current.role === "faculty" && <TeacherLab current={current} query={query} offering={params.offering} experiment={params.experiment} batch={params.batch} />}
     {current.role === "student" && <StudentLab current={current} />}
   </Chrome>;
+}
+
+// The teacher's lab courses grouped by subject, own classes first, each with how many students are on it now.
+function LabPicker({ courses, statuses, chosen, query }: { courses: Awaited<ReturnType<typeof labCourses>>; statuses: Map<string, ClassStatus>; chosen: string; query: string }) {
+  const { groups, subjects } = ownFirst(courses.map(c => { const st = statuses.get(c.offering_id); return { own: !!st?.own, course: c.course, code: st?.code, chip: {
+    key: c.offering_id, href: `/marks/lab?${query}&offering=${c.offering_id}`, name: `${c.course} · ${c.section}`, section: c.section, current: c.offering_id === chosen,
+    lines: st ? [`${st.students} student${st.students === 1 ? "" : "s"}`] : undefined } }; }));
+  return <nav aria-label="Your courses" className="panel stack">
+    <h2>Choose a class</h2>
+    <SubjectChooser id="lab-classes" groups={groups} search={<SubjectSearch target="lab-classes" total={subjects} />} />
+  </nav>;
 }
 
 const schemeText = (s: LabScheme) => `conduct ${s.conduct_max}, record ${s.record_max}, viva ${s.viva_max}`;
@@ -40,8 +54,7 @@ async function TeacherLab({ current, query, offering, experiment, batch }: { cur
   const marking = group ? lab.students.filter(s => s.batch_id === group.id) : lab.students;
   const per = lab.scheme.conduct_max + lab.scheme.record_max + lab.scheme.viva_max;
   return <>
-    {courses.length > 1 && <nav aria-label="Your courses" className="panel"><ul className={styles.picker}>{courses.map(c =>
-      <li key={c.offering_id}><Link href={`/marks/lab?${query}&offering=${c.offering_id}`} aria-current={c.offering_id === chosen.offering_id ? "page" : undefined}>{c.course} · {c.section}</Link></li>)}</ul></nav>}
+    {courses.length > 1 && <LabPicker courses={courses} statuses={await classStatuses(current)} chosen={chosen.offering_id} query={query} />}
 
     <section className="panel stack" aria-labelledby="experiments-title">
       <h2 id="experiments-title">Experiments · {label}</h2>

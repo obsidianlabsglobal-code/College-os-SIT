@@ -730,3 +730,24 @@ form:has(> label[for="aura-message"]) > p[role="status"].meta:not(:empty)::befor
 
 /* A fieldset is as wide as its widest line by default; let it shrink to the phone instead (11 Dec, join form at 390 px). */
 fieldset { min-inline-size: 0; }
+
+/* ---------- List rows (11 Dec, list-design-rules.md) ----------
+   A link that is a row's main content (the first thing in a list item, or the only link in its title) reads as the row's title: ink, semibold,
+   no underline, and the whole row tints on hover and focus. Links inside a sentence (li > p > a) keep their underline. Status pills in rows
+   are small and quiet; only toned ones (attention, danger, info, done) keep their colour. CSS only, so every list page follows it. */
+:is(.items > li > a:first-child, .items > li > :is(strong, b, h3, h4) > a:only-child, .items > li > .row > a:first-child,
+  .items > li > .row > :is(strong, b, h3, h4) > a:only-child, .items > li > article > a:first-child, .items > li > article > :is(h3, h4) > a:only-child,
+  .items > li > article > .row > :is(strong, b, h3, h4) > a:only-child):not([href^="tel:"], [href^="mailto:"]) {
+  color: var(--ink); font-weight: 620; text-decoration: none; }
+.items > li:has(> a:first-child, > :is(strong, b, h3, h4) > a:only-child, > .row > a:first-child, > .row > :is(strong, b, h3, h4) > a:only-child,
+  > article > a:first-child, > article > :is(h3, h4) > a:only-child, > article > .row > :is(strong, b, h3, h4) > a:only-child) {
+  --nx-row-tint: color-mix(in srgb, var(--sunken) 70%, var(--surface)); border-radius: 8px; }
+.items > li:has(> a:first-child, > :is(strong, b, h3, h4) > a:only-child, > .row > a:first-child, > .row > :is(strong, b, h3, h4) > a:only-child,
+  > article > a:first-child, > article > :is(h3, h4) > a:only-child, > article > .row > :is(strong, b, h3, h4) > a:only-child):is(:hover, :focus-within) {
+  border-top-color: transparent; background: var(--nx-row-tint); box-shadow: -.5rem 0 0 0 var(--nx-row-tint), .5rem 0 0 0 var(--nx-row-tint); }
+@media (prefers-reduced-motion: no-preference) {
+  .items > li { transition: background-color var(--motion-hover) var(--motion-easing), box-shadow var(--motion-hover) var(--motion-easing); }
+}
+.items > li .tag { min-height: 20px; gap: .3rem; padding: 0 .5rem; font-size: .65625rem; letter-spacing: .03em; vertical-align: .0625rem; }
+.items > li .tag::before { width: .375rem; height: .42rem; }
+.items > li .tag:not([data-tone], .tag-attention, .tag-danger, .tag-info) { border-color: transparent; background: var(--sunken); color: var(--muted); }

@@ -10,8 +10,11 @@ import { planningAction } from "../actions/planning";
 import { offerings } from "../../lib/assignments";
 import { viewerLocale } from "../../lib/locale-format";
 import { MonthGrid } from "../experience/design-charts";
+import { GroupedList, ListGroup, ListRow, RowNote, SlotRow, TimeSlot, supersede, type ListTone } from "../experience/list-kit";
 
 const kindLabel = { deadline: "Deadline", class: "Class", event: "Campus event", exam: "Examination", institution: "Institution", opportunity: "Apply by" } as const;
+// Colour families as in the month grid: class sky, deadline apricot, exam rose, event lavender, institution date mint.
+const tone: Record<keyof typeof kindLabel, ListTone> = { class: "sky", deadline: "apricot", opportunity: "apricot", exam: "rose", event: "lavender", institution: "mint" };
 const stateLabel: Record<string, string> = { cancelled: "Cancelled", conducted: "Attendance recorded", completed: "Completed", term: "Term dates", holiday: "Holiday" };
 
 export default async function Calendar({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -40,7 +43,26 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
     : item.kind === "class" ? `/timetable?${query}&day=${day.format(item.at)}&view=day&session=${item.id}#class-details`
     : item.kind === "event" && item.ref ? `/clubverse/${item.ref}?${query}`
     : item.kind === "opportunity" ? `/opportunities?${query}&query=${encodeURIComponent(item.title.split(" · ")[0].slice(0, 120))}#listing-${item.id}` : null;
-  const groups = [...Map.groupBy(items, item => day.format(item.at))];
+  type Item = (typeof items)[number];
+  type Entry = { item: Item; replaces: boolean };
+  // A subject's class once per time: a live class covers a cancelled twin at the same time (an old cancelled class left under a newly
+  // published one), and identical cancelled twins show once. Nothing is deleted; the cancelled record stays on the class page.
+  const visible = supersede(items, item => item.kind === "class" ? `class|${item.title}|${item.at.getTime()}|${item.finish?.getTime()}` : `${item.kind}|${item.id}`,
+    item => item.kind === "class" && item.state === "cancelled");
+  const groups = [...Map.groupBy(visible, ({ item }) => day.format(item.at))];
+  const allDay = (item: Item) => item.kind === "institution" || item.kind === "opportunity";
+  // Entries arrive in time order, so slots keep it; all-day dates come first.
+  const slots = (entries: Entry[]) => [...Map.groupBy(entries, ({ item }) => allDay(item) ? "all-day" : time.format(item.at))]
+    .sort(([a], [b]) => Number(b === "all-day") - Number(a === "all-day"));
+  const section = (item: Item) => item.course && item.title.startsWith(`${item.course} · `) ? item.title.slice(item.course.length + 3) : item.title;
+  // One row per subject in a time slot: the same course for several classes shares a row with a chip per class.
+  const rows = (slot: Entry[]) => [...Map.groupBy(slot, ({ item }) => item.kind === "class" && item.course
+    ? `class|${item.course}|${item.finish?.getTime()}` : `${item.kind}|${item.id}`).values()];
+  const entry = ({ item, replaces }: Entry) => <ListRow key={`${item.kind}:${item.id}`} href={href(item) ?? undefined} tone={tone[item.kind]}
+    cancelled={item.state === "cancelled"} title={item.kind === "class" && item.course ? item.course : item.title}
+    subtitle={item.kind === "opportunity" ? "Last day to apply, at the official source"
+      : [kindLabel[item.kind], item.kind === "class" ? section(item) : item.course].filter(Boolean).join(" · ")}
+    meta={stateLabel[item.state]} notes={replaces && <RowNote>Replaces a cancelled class</RowNote>} />;
   return <Chrome user={user} current={current} section="/calendar">
     <PageHeader title="Academic calendar" parent={{ href: `/?${query}`, label: "Today" }}
       context={`Deadlines and classes from your current courses, and campus events you registered for`} />
@@ -69,16 +91,22 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
         <button className="button secondary">Apply</button>
       </form>
       <p className="meta">Campus events include those of clubs you are an active member of.{current.role === "student" && " Apply-by dates are the last application day of open opportunities you can see."}</p>
-      <MonthGrid month={selection.month} today={today} label={`${title} at a glance`} days={Object.fromEntries(groups.map(([date, entries]) => [date, entries.map(e => e.kind === "opportunity" ? "deadline" : e.kind)]))} />
-      {groups.length ? <ol className="items" aria-label="Calendar entries">{groups.map(([date, entries]) => <li key={date} id={`day-${date}`}>
-        <h3><time dateTime={date}>{dayLabel.format(entries[0].at)}</time>{date === today && " · Today"}</h3>
-        <ul className="items">{entries.map(item => { const target = href(item); return <li key={`${item.kind}:${item.id}`}>
-          <p><span className={item.kind === "deadline" ? "tag tag-attention" : "tag"}>{kindLabel[item.kind]}</span>{" "}
-            {target ? <Link href={target}>{item.title}</Link> : item.title}</p>
-          <p className="meta">{item.kind === "institution" ? "All day" : item.kind === "opportunity" ? "Last day to apply, at the official source" : item.kind === "deadline" ? `Due ${time.format(item.at)}` : `${time.format(item.at)} – ${item.finish ? time.format(item.finish) : ""}`}
-            {item.course && item.kind === "deadline" && ` · ${item.course}`}{stateLabel[item.state] && ` · ${stateLabel[item.state]}`}</p>
-        </li>; })}</ul>
-      </li>)}</ol> : <p className="empty-state">Nothing scheduled in {title} for this filter.</p>}
+      <MonthGrid month={selection.month} today={today} label={`${title} at a glance`} days={Object.fromEntries(groups.map(([date, entries]) => [date, entries.map(({ item: e }) => e.kind === "opportunity" ? "deadline" : e.kind)]))} />
+      {groups.length ? <GroupedList label="Calendar entries">{groups.map(([date, entries]) => <ListGroup key={date} id={`day-${date}`}
+        title={<><time dateTime={date}>{dayLabel.format(entries[0].item.at)}</time>{date === today && " · Today"}</>}>
+        {slots(entries).map(([key, slot]) => { const whole = key === "all-day";
+          const ends = new Set(slot.map(({ item }) => item.finish?.getTime() ?? null));
+          const end = !whole && ends.size === 1 && slot[0].item.finish ? time.format(slot[0].item.finish) : undefined;
+          return <TimeSlot key={key} start={whole ? "All day" : time.format(slot[0].item.at)} end={end} dateTime={whole ? undefined : slot[0].item.at.toISOString()}>
+            {rows(slot).map(row => row.length > 1
+              ? <SlotRow key={row[0].item.id} id={`subject-${row[0].item.id}`} tone="sky" title={row[0].item.course}
+                  subtitle={["Class", new Set(row.map(r => section(r.item))).size > 1 && `${new Set(row.map(r => section(r.item))).size} sections`].filter(Boolean).join(" · ")}
+                  chips={row.map(({ item }) => ({ key: item.id, href: href(item)!, label: section(item), cancelled: item.state === "cancelled" }))
+                    .sort((a, b) => a.label.localeCompare(b.label, "en", { numeric: true }))}
+                  notes={row.some(r => r.replaces) && <RowNote>{[...new Set(row.filter(r => r.replaces).map(r => section(r.item)))].join(", ")} replaces a cancelled class</RowNote>} />
+              : entry(row[0]))}
+          </TimeSlot>; })}
+      </ListGroup>)}</GroupedList> : <p className="empty-state">Nothing scheduled in {title} for this filter.</p>}
     </section>
   </Chrome>;
 }

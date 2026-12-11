@@ -1,0 +1,74 @@
+/* List kit: grouped, calm rows (see list-design-rules.md). Phone first; nothing here can widen the page. */
+.groups, .slots, .rows, .chips { list-style: none; margin: 0; padding: 0; }
+.groups { display: grid; gap: 1.25rem; }
+.group { display: grid; gap: .25rem; min-width: 0; scroll-margin-top: 4rem; }
+@media (min-width: 55rem) { .group { scroll-margin-top: 5rem; } }
+
+/* A header stays pinned under the app bar while its group scrolls past. */
+.head { position: sticky; top: 3.5rem; z-index: 2; margin: 0; padding: .625rem 0 .5rem; background: var(--surface);
+  border-bottom: 1px solid var(--border); color: var(--ink); font: 620 .8125rem/1.3 var(--font-body); letter-spacing: .01em; }
+@media (min-width: 55rem) { .head { top: 4.25rem; } }
+
+.slots { display: grid; }
+.slot { display: grid; grid-template-columns: 4.25rem minmax(0, 1fr); gap: .75rem; padding-block: .5rem; min-width: 0; }
+.slot + .slot { border-top: 1px solid var(--border); }
+.time { display: grid; align-content: start; gap: .125rem; margin: 0; padding-top: .7rem; font: 600 .8125rem/1.2 var(--font-mono); color: var(--ink);
+  font-variant-numeric: tabular-nums; white-space: nowrap; }
+.end { font-weight: 500; font-size: .75rem; color: var(--muted); }
+.rows { display: grid; gap: .25rem; min-width: 0; }
+
+/* A row: coloured type bar on the left, title over subtitle, quiet status on the right. The title link stretches over the row. */
+.row { --tone: var(--sky-strong); position: relative; display: flex; align-items: center; gap: .75rem; min-height: 44px; min-width: 0;
+  padding: .5rem .625rem .5rem .875rem; border-radius: var(--radius-control); overflow-wrap: anywhere; }
+.row::before { content: ""; position: absolute; inset-block: .5rem; inset-inline-start: 0; inline-size: 3px; border-radius: 2px; background: var(--tone); }
+.row[data-tone="lavender"] { --tone: var(--lavender-strong); }
+.row[data-tone="rose"] { --tone: var(--rose-strong); }
+.row[data-tone="mint"] { --tone: var(--mint-strong); }
+.row[data-tone="apricot"] { --tone: var(--apricot-strong); }
+.row[data-tone="neutral"] { --tone: var(--border-strong); }
+.row:has(a.title):hover, .row:focus-within { background: color-mix(in srgb, var(--tone) 9%, var(--surface)); }
+.row[data-emphasis="live"] { background: var(--volt-tint); }
+.row[data-emphasis="clash"] { box-shadow: inset 0 0 0 1px var(--rose-strong); }
+
+.body { flex: 1 1 auto; min-width: 0; display: grid; gap: .125rem; }
+.titleLine { margin: 0; }
+.title { color: var(--ink); font: 620 .9375rem/1.35 var(--font-body); letter-spacing: -.005em; text-decoration: none; }
+a.title::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+a.title:hover { text-decoration: none; }
+a.title:focus-visible { outline: none; box-shadow: none; }
+.row:has(a.title:focus-visible) { outline: var(--focus-width) solid var(--ink); outline-offset: 1px; }
+.sub { margin: 0; color: var(--muted); font-size: .8125rem; line-height: 1.4; }
+.note { margin: .125rem 0 0; color: var(--muted); font-size: .75rem; line-height: 1.4; }
+.note[data-tone="danger"] { color: var(--rose-text); font-weight: 600; }
+
+.meta { flex: none; max-width: 45%; color: var(--muted); font: 550 .75rem/1.3 var(--font-body); text-align: end; }
+.meta[data-tone="live"] { padding: .125rem .5rem; border-radius: var(--radius-pill); background: var(--volt); color: var(--volt-ink); font-weight: 650; }
+.meta[data-tone="success"] { color: var(--mint-text); }
+.meta[data-tone="danger"], .meta[data-tone="attention"] { color: var(--rose-text); font-weight: 600; }
+
+/* Cancelled: dimmed and struck through, still in its place. */
+.row[data-cancelled] { opacity: .62; }
+.row[data-cancelled] .title { text-decoration: line-through; text-decoration-thickness: 1.5px; text-decoration-color: color-mix(in srgb, var(--ink) 55%, transparent); }
+.row[data-cancelled]::before { background: var(--border-strong); }
+
+/* Classes as chips: the visible pill is small, the target around it is 44 px tall. */
+.chips { display: flex; flex-wrap: wrap; gap: 0 .375rem; margin-top: .125rem; }
+.chip { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; color: var(--ink); }
+.chip > span { display: inline-flex; align-items: center; gap: .25rem; min-height: 1.75rem; padding: 0 .625rem; border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill); background: var(--surface); font: 600 .75rem/1 var(--font-body); font-variant-numeric: tabular-nums; }
+.chip:hover > span { border-color: var(--tone); background: color-mix(in srgb, var(--tone) 12%, var(--surface)); }
+.chip:focus-visible { outline: none; box-shadow: none; }
+.chip:focus-visible > span { outline: var(--focus-width) solid var(--ink); outline-offset: 2px; }
+.chip[data-cancelled] > span { color: var(--muted); border-style: dashed; text-decoration: line-through; }
+.chip small { font-size: .6875rem; font-weight: 500; }
+.row[data-slot][data-cancelled] .chip > span { text-decoration: line-through; }
+
+@media (max-width: 24rem) {
+  .slot { grid-template-columns: 3.5rem minmax(0, 1fr); gap: .5rem; }
+  .row { flex-wrap: wrap; gap: .125rem .75rem; }
+  .meta { max-width: 100%; text-align: start; flex-basis: 100%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .row { transition: background-color var(--motion-hover, 120ms) var(--motion-easing, ease); }
+}
+@media (forced-colors: active) { .row::before { forced-color-adjust: none; background: CanvasText; } }

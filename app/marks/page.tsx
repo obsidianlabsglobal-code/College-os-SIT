@@ -12,6 +12,9 @@ import { GridKeys } from "./grid-keys";
 import { DepartmentView, MenteeView, StudentView } from "./views";
 import styles from "./marks.module.css";
 import { AttendanceMarksScatter } from "../experience/design-charts";
+import { SubjectChooser, assessmentTags, bySubject, ownFirst, type ClassChip } from "../experience/marks-kit";
+import { classStatuses, type ClassStatus } from "../../lib/marks-chooser";
+import { SubjectSearch } from "./subject-search";
 import { attendanceVsMarks } from "../../lib/visual-insights";
 import { attendanceMinimum } from "../../lib/attendance-insights";
 
@@ -45,9 +48,9 @@ export default async function Marks({ searchParams }: { searchParams: Promise<Re
 }
 
 async function TeacherView({ current, query, offering, assessment }: { current: Parameters<typeof teacherGrid>[0]; query: string; offering?: string; assessment?: string }) {
-  const courses = await teachingCourses(current);
+  const [courses, statuses] = await Promise.all([teachingCourses(current), classStatuses(current)]);
   if (!courses.length) return <section className="panel"><p className="empty-state">You are not teaching a course this term, so there are no marks to enter.</p></section>;
-  const chosen = courses.find(c => c.offering_id === offering) ?? courses[0];
+  const chosen = courses.find(c => c.offering_id === offering) ?? courses.find(c => statuses.get(c.offering_id)?.own) ?? courses[0];
   const grid = (await teacherGrid(current, chosen.offering_id))!;
   const selected = grid.assessments.find(a => a.id === assessment) ?? grid.assessments.find(a => !a.published_at) ?? grid.assessments[0];
   const day = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
@@ -55,8 +58,7 @@ async function TeacherView({ current, query, offering, assessment }: { current: 
   const label = `${chosen.course} · ${chosen.section}`;
   const entered = (id: string) => grid.students.filter(s => s.entries[id]).length;
   return <>
-    {courses.length > 1 && <nav aria-label="Your courses" className="panel"><ul className={styles.picker}>{courses.map(c =>
-      <li key={c.offering_id}><Link href={link({ offering: c.offering_id })} aria-current={c.offering_id === chosen.offering_id ? "page" : undefined}>{c.course} · {c.section}{c.retired ? " (retired)" : ""}</Link></li>)}</ul></nav>}
+    {courses.length > 1 && <ClassPicker courses={courses} statuses={statuses} chosen={chosen.offering_id} href={id => link({ offering: id })} />}
 
     <section className="panel stack" aria-labelledby="assessments-title">
       <div className="row spread"><h2 id="assessments-title">Assessments · {label}</h2>
@@ -149,12 +151,44 @@ function TeacherTotals({ grid }: { grid: NonNullable<Awaited<ReturnType<typeof t
 
 // The department head opens any course file of their department here to read and sign it off.
 async function CourseFiles({ current, query }: { current: Parameters<typeof courseFileOfferings>[0]; query: string }) {
-  const files = await courseFileOfferings(current);
+  const [files, statuses] = await Promise.all([courseFileOfferings(current), classStatuses(current)]);
   if (!files.length) return null;
+  const subjects = bySubject(files.map(f => {
+    const st = statuses.get(f.offering_id);
+    return { course: f.course, code: st?.code, chip: { key: f.offering_id, href: `/courses/${f.offering_id}/file?${query}`,
+      name: `${f.course} · ${f.section}${f.signed ? " · signed off" : ""}`, section: f.section, ...classStatus(st, ""),
+      tags: [{ text: f.signed ? "Signed off" : "Not signed off", tone: f.signed ? "done" : "plain" } as const, ...assessmentTags(st?.assessments ?? [], "")] } };
+  }));
   return <section className="panel stack" aria-labelledby="course-files-title">
     <h2 id="course-files-title">Course files</h2>
     <p className="meta">Each course’s plan, delivery, materials, outcomes and marks in one printable record, with your sign-off.</p>
-    <ul className={styles.picker}>{files.map(f => <li key={f.offering_id}><Link href={`/courses/${f.offering_id}/file?${query}`}>
-      {f.course} · {f.section}{f.signed ? " · signed off" : ""}</Link></li>)}</ul>
+    <SubjectChooser id="course-file-classes" groups={[{ subjects }]} search={<SubjectSearch target="course-file-classes" total={subjects.length} />} />
   </section>;
+}
+
+const shortDay = () => new Intl.DateTimeFormat(viewerLocale(), { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+// A class's status line from real records only: students now on it, how many are marked in its latest assessment, which
+// assessments exist (published only, for a department head) and when anything was last saved. Missing figures are left out.
+function classStatus(st: ClassStatus | undefined, publishedWord: string): Pick<ClassChip, "progress" | "lines" | "tags"> {
+  if (!st) return {};
+  const latest = st.assessments.at(-1);
+  const progress = latest && st.students > 0 ? { done: latest.entered, total: st.students, label: `${latest.name}: ${latest.entered} of ${st.students} marked` } : undefined;
+  return { progress, tags: assessmentTags(st.assessments, publishedWord),
+    lines: [...(progress ? [] : [plural(st.students, "student")]), ...(st.assessments.length ? [] : [publishedWord ? "No tests added" : "No tests published"]),
+      ...(st.updated ? [`Updated ${shortDay().format(st.updated)}`] : [])] };
+}
+
+// The teacher's classes grouped by subject: the classes they teach or cover on the timetable first, then the rest of their list.
+function ClassPicker({ courses, statuses, chosen, href }: { courses: Awaited<ReturnType<typeof teachingCourses>>; statuses: Map<string, ClassStatus>;
+  chosen: string; href: (offering: string) => string }) {
+  const rows = courses.map(c => ({ own: !!statuses.get(c.offering_id)?.own, course: c.course, code: statuses.get(c.offering_id)?.code, chip: {
+    key: c.offering_id, href: href(c.offering_id), name: `${c.course} · ${c.section}${c.retired ? " (retired)" : ""}`, section: c.section,
+    current: c.offering_id === chosen, retired: c.retired, ...classStatus(statuses.get(c.offering_id), "published") } }));
+  const { groups, subjects, own } = ownFirst(rows);
+  return <nav aria-label="Your courses" className="panel stack">
+    <div><h2>Choose a class</h2><p className="meta">{plural(subjects, "subject")} · {courses.length} {courses.length === 1 ? "class" : "classes"}{own ? ` · ${own} on your timetable` : ""}</p></div>
+    <SubjectChooser id="teacher-classes" groups={groups} search={<SubjectSearch target="teacher-classes" total={subjects} />} />
+  </nav>;
 }

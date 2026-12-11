@@ -4,7 +4,7 @@ import { audit, WorkflowError } from "./assignments";
 import { hasDuty, holdsDuty } from "./delegation";
 import type { Scope } from "./scope";
 import { batchVisible } from "./lab-batches";
-import { holidayOn, lockSchedule } from "./academic-day";
+import { holidayOn, lockSchedule, notReplaced } from "./academic-day";
 import { applyTeachingCalendar } from "./term-end";
 import { listingEligible } from "./opportunities";
 
@@ -13,6 +13,8 @@ import { listingEligible } from "./opportunities";
 // Rows 189 and 246 (11 Dec): club events of clubs the caller is an active member of (the same visibility a member has on the club page), and for
 // students the apply-by day of open opportunity listings they can see on /opportunities (lib/opportunities.ts rules). ref is the club id for an
 // event and null otherwise.
+// 11 Dec: a class cancelled because an uploaded timetable replaced it is hidden here as on the timetable (notReplaced), so the calendar
+// no longer shows it as "Cancelled" beside the new class at the same time.
 export type CalendarItem = { kind: "deadline" | "class" | "event" | "exam" | "institution" | "opportunity"; id: string; title: string; course: string | null;
   offering_id: string | null; at: Date; finish: Date | null; state: string; ref: string | null };
 
@@ -43,7 +45,7 @@ export async function calendar(scope: Scope, input: CalendarFilter) {
       FROM class_session s CROSS JOIN i JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id)
       JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
       JOIN section sec ON (sec.institution_id,sec.id)=(s.institution_id,s.section_id) ${roster}
-      WHERE s.institution_id=$1 AND s.state<>'draft' AND (($3='student' AND ${batchVisible("s","$2")}) OR s.faculty_id=$2) AND ${span} && s.slot
+      WHERE s.institution_id=$1 AND s.state<>'draft' AND ${notReplaced("s")} AND (($3='student' AND ${batchVisible("s","$2")}) OR s.faculty_id=$2) AND ${span} && s.slot
       UNION ALL
       SELECT 'exam',e.id,e.title||' · '||room.name,c.name,o.id,lower(e.slot),upper(e.slot),e.state,NULL
       FROM exam_sitting e CROSS JOIN i JOIN offering o ON (o.institution_id,o.id)=(e.institution_id,e.offering_id)
