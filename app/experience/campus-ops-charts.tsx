@@ -34,7 +34,7 @@ export function WalletPass({ tone, starts, ends, today, children }: { tone: "val
 
 export type EtaChange = { at: string; expected: string };
 
-/** How the pickup estimate moved while the page was open: one row per change, with the minutes it moved by. */
+/** How the pickup estimate moved during this trip: one row per change, with the minutes it moved by. */
 export function EtaHistory({ scheduled, changes }: { scheduled: string; changes: readonly EtaChange[] }) {
   if (changes.length < 2) return null;
   const shown = changes.slice(-6);
@@ -52,7 +52,7 @@ export function EtaHistory({ scheduled, changes }: { scheduled: string; changes:
         </li>;
       })}
     </ol>
-    <p className={styles.note}>Changes seen since you opened this page.</p>
+    <p className={styles.note}>Worked out from where the bus was at each time on this trip.</p>
   </div>;
 }
 

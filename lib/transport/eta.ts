@@ -45,3 +45,17 @@ export function computeTransportEta(i:EtaInput){
     closeToPickup:state==="fresh" && !pickup?.passed && toPickup!==null && toPickup>0 && toPickup<=5};
 }
 export type TransportEta=ReturnType<typeof computeTransportEta>;
+/** Pickup estimate as it stood at each stored bus position of this trip (oldest first), one row per move of a minute or more.
+ * Rebuilt from positions the trip already keeps, so the history survives a page reload without storing anything new. */
+export function pickupEtaHistory(i:Omit<EtaInput,"fix"|"now">,fixes:readonly Fix[],limit=12){
+  const out:{at:string;expected:string}[]=[];
+  for(const fix of [...fixes].sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt))){
+    const at=new Date(Math.max(Date.parse(fix.observedAt),Date.parse(fix.receivedAt)));
+    const pickup=computeTransportEta({...i,fix,now:at}).timeline.find(t=>t.pickup);
+    if(!pickup?.expected||pickup.passed)continue;
+    const last=out.at(-1);
+    if(last&&Math.abs(Date.parse(last.expected)-Date.parse(pickup.expected))<60_000)continue;
+    out.push({at:at.toISOString(),expected:pickup.expected});
+  }
+  return out.slice(-limit);
+}

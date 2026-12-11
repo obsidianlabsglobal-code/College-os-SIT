@@ -64,7 +64,7 @@ function Schematic({data,tiles,state,pulse}:{data:StudentTimeline;tiles:string|n
 export function BusTimeline({initial,institution,tiles,backupOpted,noticeExpiries}:{initial:StudentTimeline;institution:string;tiles:string|null;backupOpted:boolean;noticeExpiries:number[]}){
   const router=useRouter();
   const [data,setData]=useState<StudentTimeline|null>(initial);
-  const [estimates,setEstimates]=useState<EtaChange[]>(()=>addEstimate([],initial));
+  const [estimates,setEstimates]=useState<EtaChange[]>(()=>addEstimate(initial?.etaHistory??[],initial));
   const mapHeading=useRef<HTMLHeadingElement>(null), stopsHeading=useRef<HTMLHeadingElement>(null);
   const [offline,setOffline]=useState(false);
   useEffect(()=>{

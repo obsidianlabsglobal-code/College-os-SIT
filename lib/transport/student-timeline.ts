@@ -4,7 +4,7 @@ import {accountInActiveDepartmentSql} from "../active-departments";
 import {transportMemberSql} from "./catalog";
 import {expiredDisruptionCopy} from "./expired-notice";
 import {riderReplacements} from "./incident-responses";
-import {computeTransportEta,type RoutePoint} from "./eta";
+import {computeTransportEta,pickupEtaHistory,type RoutePoint} from "./eta";
 export async function studentTimeline(s:Scope){
   if(s.role!=="student")return null;
   const allowLive=process.env.NEXUS_TRANSPORT_LIVE_ENABLED==="true";
@@ -12,6 +12,7 @@ export async function studentTimeline(s:Scope){
   const {rows:[row]}=await db.query<{
     id:string;route:string;vehicle:string;mode:"live"|"simulated";departure:Date;service_day:string;direction:"inbound"|"outbound";pickup:string;
     stops:(RoutePoint & {arrival:string|null;departure:string|null})[]; notice:{id:string;kind:"breakdown"|"delayed";body:string;locale:"kn"|"en";expired:boolean;expiresAt:string|null}|null; alerted_at:Date|null; seats:number|null; permitted_capacity:number; boarded:number; boarded_at:Date|null; occupancy:{count:number;at:string;corrected:boolean}|null; backup:{lat:number;lon:number;observedAt:string;receivedAt:string}|null; fix:{lat:number;lon:number;observedAt:string;receivedAt:string}|null;
+    history:{lat:number;lon:number;observedAt:string;receivedAt:string}[];
   }>(`SELECT t.id,r.label AS route,v.label AS vehicle,t.mode,t.scheduled_departure_at AS departure,p.stop_id AS pickup,t.seats_at_start AS seats,
     to_char(t.service_on,'YYYY-MM-DD') AS service_day,r.direction,v.permitted_capacity,
     (SELECT jsonb_build_object('count',o.rider_count,'at',o.observed_at,'corrected',o.supersedes IS NOT NULL)
@@ -42,6 +43,13 @@ export async function studentTimeline(s:Scope){
       WHERE (l.institution_id,l.trip_id)=(t.institution_id,t.id)
         AND (x.trip_id,x.vehicle_id)=(t.id,t.vehicle_id) AND x.source=t.mode AND NOT x.quarantined
         AND x.observed_at>=t.started_at AND x.observed_at>clock_timestamp()-interval '168 hours') AS fix,
+    COALESCE((SELECT jsonb_agg(h ORDER BY h->>'observedAt') FROM (
+      SELECT DISTINCT ON (date_trunc('minute',x.observed_at))
+        jsonb_build_object('lat',x.latitude,'lon',x.longitude,'observedAt',x.observed_at,'receivedAt',x.received_at) AS h
+      FROM transport_position x
+      WHERE (x.institution_id,x.trip_id,x.vehicle_id)=(t.institution_id,t.id,t.vehicle_id) AND x.source=t.mode AND NOT x.quarantined
+        AND x.observed_at>=t.started_at AND x.observed_at>clock_timestamp()-interval '6 hours'
+      ORDER BY date_trunc('minute',x.observed_at),x.observed_at DESC) minute_fix),'[]') AS history,
     (SELECT jsonb_build_object('lat',round(b.latitude::numeric,3),'lon',round(b.longitude::numeric,3),'observedAt',b.sampled_at,'receivedAt',b.sampled_at)
       FROM transport_backup_fix b JOIN transport_backup_consent c ON (c.institution_id,c.trip_id,c.student_id)=(b.institution_id,b.trip_id,b.student_id)
       WHERE $4::boolean AND b.institution_id=t.institution_id AND b.trip_id=t.id AND b.sampled_at>=clock_timestamp()-interval '30 seconds'
@@ -56,6 +64,8 @@ export async function studentTimeline(s:Scope){
   const context={departure:row.departure.toISOString(),stops:row.stops,pickup:row.pickup,now:new Date()};
   const main=computeTransportEta({...context,fix:row.fix});
   const usedBackup=Boolean(main.state==="no-signal"&&row.backup);
+  // Estimates the trip's own stored positions produced so far; never from rider backup fixes.
+  const etaHistory=pickupEtaHistory(context,row.history);
   const projection=usedBackup
     // A single rider fix can inform coarse progress, not a coordinate, timestamp,
     // distance or precise ETA in the shared response.
@@ -72,6 +82,6 @@ export async function studentTimeline(s:Scope){
   });
   return {trip:row.id,route:row.route,vehicle:row.vehicle,mode:row.mode,alertedAt:row.alerted_at?.toISOString()??null,
     serviceDay:row.service_day,direction:row.direction,seats:row.seats,capacity:row.permitted_capacity,occupancy:row.occupancy,boarded:row.boarded,boardedAt:row.boarded_at?.toISOString()??null,usedBackup,disruption:row.notice?.kind??null, notice:row.notice?{body:row.notice.expired?expiredDisruptionCopy(row.notice.locale):row.notice.body,locale:row.notice.locale,expiresAt:row.notice.expiresAt}:null,
-    replacement:replacement?{vehicle:replacement.vehicle,stop:replacement.stop,expected:replacement.expected,simulated:replacement.mode==="simulated"}:null,estimatedAt:context.now.toISOString(),...projection,timeline,closeToPickup:projection.closeToPickup&&!timeline.some(stop=>stop.pickup&&stop.arrival)};
+    replacement:replacement?{vehicle:replacement.vehicle,stop:replacement.stop,expected:replacement.expected,simulated:replacement.mode==="simulated"}:null,estimatedAt:context.now.toISOString(),etaHistory,...projection,timeline,closeToPickup:projection.closeToPickup&&!timeline.some(stop=>stop.pickup&&stop.arrival)};
 }
 export type StudentTimeline=NonNullable<Awaited<ReturnType<typeof studentTimeline>>>;

@@ -75,7 +75,8 @@ export async function timetable(scope:Scope, day:string, days:1|7) {
 export async function nextClass(scope:Scope) {
   return (await db.query<Session>(`${sessionSelect}
     WHERE s.institution_id=$1 AND ${readable} AND s.state='published' AND upper(s.slot)>now()
-    ORDER BY lower(s.slot),s.id LIMIT 1`,[scope.institution,scope.account,scope.role])).rows[0];
+    -- Same start time across classes: the caller's own (or covered) class first, then by class name, so it reads EEE A before EEE B.
+    ORDER BY lower(s.slot),(s.faculty_id=$2 OR cover.id=$2) DESC,sec.name,lb.name NULLS FIRST,s.id LIMIT 1`,[scope.institution,scope.account,scope.role])).rows[0];
 }
 
 // Sessions that have started (attendance opens at the start of class) for the caller’s still-authorized teaching assignment. The window
