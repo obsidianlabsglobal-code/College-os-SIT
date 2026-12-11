@@ -13,6 +13,9 @@ import { mentorOptions, mentorships } from "../../lib/mentoring";
 import { sharedReflections } from "../../lib/learning";
 import { menteeBusDelays } from "../../lib/bus-delay";
 import { viewerLocale } from "../../lib/locale-format";
+import { internalScore, isLow, menteeMarks } from "../../lib/internal-marks";
+import { mentorInsights } from "../../lib/attendance-insights";
+import { EvidenceCard } from "../experience/campus3-charts";
 
 export default async function Mentoring({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
@@ -21,6 +24,14 @@ export default async function Mentoring({ searchParams }: { searchParams: Promis
   const [pairs, options] = await Promise.all([mentorships(current), mentorOptions(current)]);
   const [reflections, delays] = await Promise.all([Promise.all(pairs.map(p => sharedReflections(current, p.student_id))),
     Promise.all(pairs.map(p => menteeBusDelays(current, p.student_id)))]);
+  // Row 87: evidence per mentee from the mentor's own reads (published marks of their mentees; attendance of the sections they mentor).
+  const [marks, insight] = current.role === "faculty" && pairs.length ? await Promise.all([menteeMarks(current), mentorInsights(current)]) : [[], []];
+  const evidence = (student: string) => {
+    const courses = marks.find(m => m.student_id === student)?.courses ?? [];
+    const subjects = courses.flatMap(c => { const s = internalScore(c.items.filter(i => i.entered));
+      return s.counted && s.max ? [{ key: c.offering_id, course: c.course, scored: s.scored, max: s.max, low: isLow(s.scored, s.max) }] : []; });
+    return { subjects, weeks: insight.find(i => i.student === student)?.trend ?? null };
+  };
   const day = new Intl.DateTimeFormat(viewerLocale(), { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
   const clock = new Intl.DateTimeFormat(viewerLocale(), { timeStyle: "short", timeZone: "Asia/Kolkata" });
   const query = workspaceQuery(current);
@@ -63,6 +74,7 @@ export default async function Mentoring({ searchParams }: { searchParams: Promis
     {current.role !== "admin" && (pairs.length ? pairs.map((pair, n) => <section key={pair.id} className="panel stack" aria-label={current.role === "faculty" ? pair.student : "Your mentor"}>
       <h2>{current.role === "faculty" ? pair.student : `Mentor: ${pair.mentor}`}</h2>
       <p className="meta">Since {when.format(pair.started_at)}</p>
+      {current.role === "faculty" && <EvidenceCard name={pair.student} {...evidence(pair.student_id)} />}
       {pair.records.length ? <ul className="items">{pair.records.map(record => <li key={record.id}>
         <div className="row spread"><strong>{record.kind === "goal" ? "Goal" : "Follow-up"}</strong>
           {record.kind === "goal" && <span className={record.agreed_at ? "tag" : "tag tag-attention"}>{record.agreed_at ? `Agreed ${when.format(record.agreed_at)}` : "Not yet agreed"}</span>}</div>

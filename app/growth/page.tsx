@@ -18,6 +18,7 @@ import { planningAction } from "../actions/planning";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { developmentPlans, developmentRecords, nominationChoices, researchPortfolio, researchProjects, teachingDepartments, trainingCoordination } from "../../lib/faculty-records";
 import { PortfolioMatrix } from "../experience/research-charts";
+import { HubSummary, PortfolioCards } from "../experience/campus3-charts";
 import { trainingAction } from "../actions/training";
 
 const devState = { submitted: "Awaiting verification", verified: "Verified", returned: "Returned" };
@@ -115,6 +116,23 @@ export default async function Growth({ searchParams }: { searchParams: Promise<R
         title={current.role === "principal" ? "Projects disclosed to the institution, by department and status" : "Projects in your departments, by status"}
         states={(current.role === "principal" ? ["approved", "completed"] as const : ["proposed", "approved", "returned", "completed"] as const)
           .map(key => ({ key, label: projectState[key] }))} />}
+      {(current.role === "principal" || current.role === "hod") && (() => {
+        // Rows 107 and 361: the research hub in figures, then one card per project, from the same projects listed below.
+        const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+        const milestones = projects.flatMap(p => p.state === "approved" || p.state === "completed" ? p.milestones : []);
+        const done = milestones.filter(m => m.done_at).length, late = milestones.filter(m => !m.done_at && m.due_on < today).length;
+        return <>
+          <HubSummary title="Research hub at a glance" bar={{ done, total: milestones.length, label: "Milestones done on approved and completed projects" }} figures={[
+            { label: "Projects", value: projects.length },
+            { label: "Awaiting approval", value: projects.filter(p => p.state === "proposed").length, tone: "attention" },
+            { label: "Approved", value: projects.filter(p => p.state === "approved").length },
+            { label: "Completed", value: projects.filter(p => p.state === "completed").length },
+            { label: "Milestones past due", value: late, tone: "attention" },
+            { label: "References", value: projects.reduce((n, p) => n + p.references.length, 0) }]} />
+          <PortfolioCards title="Project portfolio" today={today} states={projectState}
+            projects={projects.map(p => ({ id: p.id, title: p.title, department: p.department, lead: p.lead, state: p.state, references: p.references.length, milestones: p.milestones }))} />
+        </>;
+      })()}
       {current.role === "faculty" && departments.length > 0 && <details><summary>Propose a project</summary>
         <ActionForm action={planningAction} context={current} operation="research-propose" label="Send proposal">
           <label>Department<select name="department" required defaultValue={departments[0].id}>{departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>

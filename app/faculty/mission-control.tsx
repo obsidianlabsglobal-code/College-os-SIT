@@ -24,6 +24,7 @@ import { AttendanceCharts } from "../attendance/attendance-charts";
 import { documentAccept, documentHint } from "../../lib/files";
 import { ReportPreviewTable } from "../experience/teaching-charts";
 import { teachingReportPreview } from "../../lib/teaching-visuals";
+import { Provenance } from "../experience/ui-kit";
 
 // Faculty home. Every count below is read from PostgreSQL for the caller's current teaching roster.
 export async function MissionControl({ current, timezone }: { current: Scope; timezone: string }) {
@@ -50,6 +51,8 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
       { label: "Meeting hours", value: hours.filter(c => c.busy === "meeting").length, family: "lavender" as const }] };
   });
   const query = workspaceQuery(current);
+  // Row 377: each card says where its figures come from; they are read live for this page, so "as of" is this moment.
+  const readAt = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: timezone }).format(new Date());
   // Default times for a class just held: the hour ending at the last 5-minute mark, in the college's time zone.
   const rightNow = new Date();
   const now = new Date(rightNow.getTime() - rightNow.getTime() % 300_000);
@@ -85,6 +88,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
           {courses.length>0 && <a className="button secondary" href="#create-assignment">Give an assignment</a>}
           {courses.length>0 && <a className="button secondary" href={`/records/export?${query}`} download>Download teaching report</a>}
         </div>
+        <Provenance className={styles.slabSource} source="your submissions, grades, classes and timetable" word="as of" time={readAt} />
       </section>
       <div className={styles.timeline}><ClassTimeline current={current} timezone={timezone} /></div>
     </div>
@@ -102,6 +106,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
         {label:"To record",count:waiting.length,tone:"attention"},
         {label:"Recorded",count:attendanceWork.length-waiting.length,tone:"primary"},
       ]} />
+      <Provenance source="your published timetable and the attendance you recorded" word="as of" time={readAt} />
       {waiting.length ? <ul className={styles.attendanceList}>{waiting.map(item=><li key={item.id}>
         <div><h3>{item.course} · {item.section}</h3><p className="meta">{formatDate(item.start,timezone)} · {item.room}</p></div>
         <a href={href("/timetable",query,{day:day.format(item.start),view:"day",session:item.id})+"#class-details"}
@@ -151,6 +156,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
               {unpublished.truncated && <p className="meta">Showing the {unpublished.rows.length} earliest deadlines. Open a course to see the rest.</p>}
             </li>
           </ul>}
+        {courses.length > 0 && <Provenance source="your students' submissions and your feedback drafts" word="as of" time={readAt} />}
       </section>
 
       {courses.length > 0 && <section className="panel" aria-labelledby="assignment-progress">
@@ -165,6 +171,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
           </li>;
         })}</ul> : <p className="empty-state">No assignments need attention. Create one below or open a course.</p>}
         {active.truncated && <p className="meta">Showing the first {active.rows.length} assignments. Open a course to see the rest.</p>}
+        <Provenance source="your assignments and their submissions" word="as of" time={readAt} />
       </section>}
 
       {upcoming.rows.length > 0 && <section className="panel" aria-labelledby="upcoming">

@@ -24,6 +24,8 @@ import { weeklyTimetablePublished } from "../../lib/timetable-grid";
 import { AttendanceCharts } from "../attendance/attendance-charts";
 import { fileKind, studyMaterials } from "../../lib/study-materials";
 import { Provenance } from "../experience/ui-kit";
+import { Unfold, UnfoldFacts } from "../experience/learn-tutor";
+import unfold from "../experience/learn-tutor.module.css";
 
 export function StudentHomeLoading() {
   return <div className={styles.home}><PageSkeleton label="Loading your campus overview…" /></div>;
@@ -83,6 +85,16 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
     {upcoming ? <>
       <a className={styles.nowLink} href={classHref(upcoming.id,upcoming.start)}>{upcoming.course}<Icon name="arrow" /></a>
       <p className={styles.nowMeta}><time dateTime={upcoming.start.toISOString()}>{fmt.dayMonth(upcoming.start)}</time> <b className="nx-chip"><Icon name="pin" size={14} />{upcoming.room}</b></p>
+      {/* Bible row 293: the card unfolds in place with the rest of the class's published details (the room is already above). */}
+      <Unfold summary="Class details" tone="slab" overlay>
+        <UnfoldFacts rows={[
+          { label: "When", value: <>{fmt.weekday(upcoming.start)} · <time dateTime={upcoming.start.toISOString()}>{fmt.time(upcoming.start)}</time> to <time dateTime={upcoming.finish.toISOString()}>{fmt.time(upcoming.finish)}</time></> },
+          { label: "Teacher", value: upcoming.substitute ? `${upcoming.substitute}, covering for ${upcoming.teacher}` : upcoming.teacher },
+          { label: "Section", value: upcoming.section },
+          ...(upcoming.change_reason ? [{ label: "Change", value: upcoming.change_reason }] : []),
+        ]} />
+        <a className={unfold.unfoldLink} href={classHref(upcoming.id,upcoming.start)}>Open the full class page <span aria-hidden="true">→</span></a>
+      </Unfold>
     </> : courses.length && scheduled ? <><strong className={styles.nowLink}>No upcoming classes</strong><p className={styles.nowMeta}>Nothing else is on your timetable this week. Tap My timetable to see the full week.</p></>
       : <><strong className={styles.nowLink}>Timetable not set up yet</strong><p className={styles.nowMeta}>Your HOD or the college office sets up your class&rsquo;s week. Your classes appear here once it is published.</p></>}
   </section>;
@@ -119,6 +131,21 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
         {coursework ? <>
           <a className={styles.priorityLink} href={`/assignments/${coursework.id}?${query}`}>{coursework.title}<Icon name="chevron" /></a>
           <p>{coursework.course}{open[0] && <> · Due <time dateTime={open[0].deadline.toISOString()}>{fmt.dayMonth(open[0].deadline)}</time></>}</p>
+          {/* Bible row 293: unfold in place for the full due time, the section and what is due after it. */}
+          <Unfold summary="Assignment details">
+            <UnfoldFacts rows={open[0] ? [
+              { label: "Due", value: <time dateTime={open[0].deadline.toISOString()}>{fmt.weekday(open[0].deadline)}, {fmt.time(open[0].deadline)}</time> },
+              { label: "Section", value: open[0].section },
+              { label: "Status", value: "Ready to submit" },
+              ...(open.length > 1 ? [{ label: "After this", value: <ul className={unfold.unfoldList}>{open.slice(1, 3).map(item => <li key={item.id}>
+                {item.title} · {item.course} · due <time dateTime={item.deadline.toISOString()}>{fmt.dayMonth(item.deadline)}</time></li>)}
+                {open.length > 3 && <li>and {open.length - 3} more in My assignments</li>}</ul> }] : []),
+            ] : latestFeedback ? [
+              { label: "Returned", value: <time dateTime={latestFeedback.publishedAt.toISOString()}>{fmt.dateTime(latestFeedback.publishedAt)}</time> },
+              { label: "Marked so far", value: `${published.length} ${published.length === 1 ? "assignment" : "assignments"} returned to you` },
+            ] : []} />
+            <a className={unfold.unfoldLink} href={`/assignments/${coursework.id}?${query}`}>{open[0] ? "Open the assignment to submit" : "Read the feedback"} <span aria-hidden="true">→</span></a>
+          </Unfold>
         </> : assignments.length ? <><strong>You’re caught up</strong><p>No assignments awaiting submission.</p><a className={styles.secondary} href="#student-courses">See my courses</a></>
           : <><strong>No assignments yet</strong><p>When a teacher posts one, it appears here with its due date.</p><a className={styles.secondary} href="#student-courses">See my courses</a></>}
         {!open[0] && latestFeedback ? <Provenance source="marks your teachers returned" time={fmt.dayMonth(latestFeedback.publishedAt)} />

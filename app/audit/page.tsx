@@ -6,6 +6,7 @@ import { Chrome } from "../chrome";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { auditEvents, parseAuditFilter } from "../../lib/reporting";
 import { viewerLocale } from "../../lib/locale-format";
+import { ColumnPicker } from "../experience/ui-kit";
 
 type Params = { institution?: string; role?: string; action?: string; actor?: string; from?: string; to?: string; page?: string; view?: string };
 
@@ -48,14 +49,15 @@ export default async function AuditLog({ searchParams }: { searchParams: Promise
         <strong>{actionLabel(row.action)}</strong> <span className="meta">· {row.ref ?? "Record"}{row.revision !== null ? ` · revision ${row.revision}` : ""}</span>
         <p className="meta">{row.actor}{row.actor_role ? ` (${row.actor_role})` : ""} · <time dateTime={new Date(row.occurred_at).toISOString()}>{when.format(row.occurred_at)}</time></p>
       </li>)}</ol>
-      : result.rows.length ? <div className="table-scroll" role="region" aria-label="Audit events" tabIndex={0}><table>
+      // Bible p7 (row 380): the office can hide columns it does not need; the choice is kept on this phone.
+      : result.rows.length ? <ColumnPicker storageKey="audit-events" columns={["When", "Action", "Actor", "Record"]}><div className="table-scroll" role="region" aria-label="Audit events" tabIndex={0}><table>
         <thead><tr><th scope="col">When</th><th scope="col">Action</th><th scope="col">Actor</th><th scope="col">Record</th></tr></thead>
         <tbody>{result.rows.map(row => <tr key={row.id}>
           <td>{when.format(row.occurred_at)}</td><td data-action={row.action}>{actionLabel(row.action)}</td>
           <td>{row.actor}{row.actor_role && <span className="meta"> · {row.actor_role}</span>}</td>
           <td data-record={row.entity_id}>{row.ref ?? "Record"}{row.revision !== null && <span className="meta"> · revision {row.revision}</span>}</td>
         </tr>)}</tbody>
-      </table></div> : <p className="empty-state">No events match these filters.</p>}
+      </table></div></ColumnPicker> : <p className="empty-state">No events match these filters.</p>}
       <nav className="row" aria-label="Audit pages">
         {result.page > 1 && <Link href={pageLink(result.page - 1)}>Newer events</Link>}
         {result.more && <Link href={pageLink(result.page + 1)}>Older events</Link>}

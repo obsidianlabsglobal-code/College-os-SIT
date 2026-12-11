@@ -41,3 +41,5 @@
   .heldClass :global(.form-fields) { grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); align-items: end; }
   .heldClass :global(.form-fields) > div:last-child { grid-column: 1 / -1; }
 }
+/* Row 377: the provenance line on the ink slab reads in the slab's own quiet colour. */
+.hero .slabSource { margin-top: .25rem; color: var(--slab-muted); }

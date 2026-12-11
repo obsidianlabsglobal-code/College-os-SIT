@@ -72,3 +72,5 @@
 }
 /* Leaders' Today on a 1920 screen: the dashboard uses the width instead of an 82rem column with empty margins. */
 @media (min-width: 100rem) { :global(.app-main):has(.board) { max-width: 108rem; } }
+/* Row 377: the provenance line on the ink slab reads in the slab's own quiet colour. */
+.hero .slabSource { margin-top: .125rem; color: var(--slab-muted); }

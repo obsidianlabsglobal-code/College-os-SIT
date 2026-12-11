@@ -5,7 +5,7 @@ import { useClientReady } from "./experience/use-client-ready";
 import { startTransition, useActionState, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { Scope } from "../lib/scope";
 import type { ActionState } from "./actions/workflow";
-import { DraftStatus, draftKey, useChoiceFilters, useFormDraft } from "./experience/ui-kit";
+import { DraftStatus, draftKey, useChoiceChips, useChoiceFilters, useFormDraft } from "./experience/ui-kit";
 
 // Bible p7 (row 382): long forms whose typed words are kept on this phone until they are sent. Opt in with the draft prop,
 // or by operation here (the student service request and a teacher's research proposal).
@@ -40,6 +40,7 @@ export function ActionForm({
   const keep = (draft ?? draftOperations.has(operation ?? "")) && !confirmation;
   const { savedAt, clear: clearDraft } = useFormDraft(form, keep ? draftKey([context?.account, context?.institution, context?.role, operation]) : null);
   useChoiceFilters(form, ready);
+  useChoiceChips(form, ready);
   // The action is dispatched from onSubmit rather than <form action>, because React resets every field after a form
   // action finishes. A refused submission keeps what was typed; only a successful one clears the form, as before.
   useEffect(() => {

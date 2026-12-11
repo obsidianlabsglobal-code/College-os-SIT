@@ -9,6 +9,7 @@ import {riderPresentation} from "../../lib/transport/rider-presentation";
 import styles from "./timeline.module.css";
 import {EtaHistory,type EtaChange} from "../experience/campus-ops-charts";
 import type {StudentTimeline} from "../../lib/transport/student-timeline";
+import {pulseStyles} from "../experience/campus3-charts";
 const fmt=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 const time=(v:string)=>fmt.format(new Date(v));
 const serviceDate=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",day:"numeric",month:"long",year:"numeric"});
@@ -21,7 +22,11 @@ function addEstimate(list:EtaChange[],data:StudentTimeline|null):EtaChange[]{
   if(last&&Math.abs(Date.parse(last.expected)-Date.parse(pickup.expected))<60_000)return list;
   return [...list,{at:data.estimatedAt,expected:pickup.expected}].slice(-12);
 }
-function Schematic({data,tiles,state}:{data:StudentTimeline;tiles:string|null;state:string}){
+// Row 296: a gentle pulse at the bus's last accepted position while the signal is live; a still, dashed ring once it is only
+// recently updated. The small label follows the page's own signal decision (live, simulated, recently updated), so the map
+// never claims more than the status line; offline, backup-only and breakdown show no pulse.
+type Pulse={kind:"live"|"stale";label:string};
+function Schematic({data,tiles,state,pulse}:{data:StudentTimeline;tiles:string|null;state:string;pulse?:Pulse|null}){
   const layout=tiles?transportMapLayout(data.timeline):null;
   const lats=data.timeline.map(t=>t.lat),lons=data.timeline.map(t=>t.lon);
   const minLa=Math.min(...lats),maxLa=Math.max(...lats),minLo=Math.min(...lons),maxLo=Math.max(...lons);
@@ -42,10 +47,14 @@ function Schematic({data,tiles,state}:{data:StudentTimeline;tiles:string|null;st
         <polyline className={styles.routeLine} pathLength={1} points={path} fill="none" strokeWidth="6" strokeLinejoin="round" strokeLinecap="round"/>
         {data.timeline.map((p)=>{const [x,y]=pt(p);return <g key={p.id}><title>{p.label}</title>
           <circle className={styles.mapStop} cx={x} cy={y} r={p.pickup?9:4} strokeWidth={p.pickup?4:2}/></g>;})}
+        {bus && pulse && <circle className={pulseStyles.ring} data-signal={pulse.kind} cx={bus[0]} cy={bus[1]} r="22" aria-hidden="true"/>}
         {bus && <g className={styles.marker} transform={`translate(${bus[0]} ${bus[1]})`}>
           <circle r="17" stroke="var(--surface)" strokeWidth="3"/>
           {state==="delayed"?<path d="M0-8a8 8 0 1 0 .01 0 M0-5v5l4 2"/>:state==="breakdown"?<path d="m-6 6 8-8m-6-6a5 5 0 0 0 6 6 5 5 0 0 0 6-6L4-4 0-8z"/>:<path d="M-8 4V-5q0-3 3-3H5q3 0 3 3v9zM-8 0H8M-5 4v3m10-3v3"/>}
         </g>}
+        {bus && pulse && (()=>{const w=Math.round(pulse.label.length*5.2+14),x=Math.min(316-w,Math.max(4,bus[0]-w/2)),y=bus[1]>196?bus[1]-46:bus[1]+24;
+          return <g aria-hidden="true"><rect className={pulseStyles.label} x={x} y={y} width={w} height={16} rx={8}/>
+            <text className={pulseStyles.labelText} x={x+w/2} y={y+8} textAnchor="middle" dy="0.35em">{pulse.label}</text></g>;})()}
       </svg>
     </div>
     <p className={styles.mapCaption}>{layout? <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>:"Route schematic · Not street navigation"}</p>
@@ -120,7 +129,9 @@ export function BusTimeline({initial,institution,tiles,backupOpted,noticeExpirie
       </h2>
       <a className={styles.bell} href="#bus-notices" aria-label="Bus notices"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M18 8a6 6 0 0 0-12 0c0 7-2 7-2 9h16c0-2-2-2-2-9m-8 12a2 2 0 0 0 4 0" strokeLinecap="round" strokeLinejoin="round"/></svg>
         {data.notice&&status!=="offline"&&<span className={styles.noticeDot} aria-hidden="true"/>}</a>
-      <Schematic state={status} data={offline?{...data,next:null,position:null}:data} tiles={offline||data.mode==="simulated"?null:tiles}/>
+      <Schematic state={status} data={offline?{...data,next:null,position:null}:data} tiles={offline||data.mode==="simulated"?null:tiles}
+        pulse={offline||data.usedBackup||status==="breakdown"?null:data.state==="fresh"?{kind:"live",label:data.mode==="simulated"?"Simulated position":"Live position"}
+          :data.state==="recent"?{kind:"stale",label:"Position not recent"}:null}/>
     </div>
     <div className={styles.sheet}>
       <div className={styles.handle} aria-hidden="true"/>

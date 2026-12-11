@@ -16,6 +16,7 @@ import { guardianSelf } from "../../actions/guardian";
 import { Meter } from "../../experience/design-charts";
 import { WeekBars } from "../../experience/services-charts";
 import { SlotPicker, type Slot } from "./slot-picker";
+import { GuardianTripCards } from "../../experience/campus3-charts";
 
 const ZONE = "Asia/Kolkata";
 const isoDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: ZONE }).format(d);
@@ -121,7 +122,9 @@ async function section(actor: GuardianActor, link: string, type: RecordType, whe
     case "transport": {
       const t = await guardianTransport(actor, link);
       if (!t.route) return <p>The student has not chosen a bus route.</p>;
+      // Row 146: a status card per trip with its times and state. Never a bus location, position or map.
       return <><p>Route: <strong>{t.route}</strong></p>
+        <GuardianTripCards route={t.route} trips={t.trips} />
         {t.trips.length ? <ul className="items">{t.trips.map((trip, i) => <li key={i}>Leaves {trip.departs} · reaches college {trip.arrives} · <strong>{tripStatus[trip.status] ?? trip.status}</strong></li>)}</ul>
           : <p className="empty-state">No trips on this route today.</p>}</>;
     }

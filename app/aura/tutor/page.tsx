@@ -6,6 +6,8 @@ import { PageHeader } from "../../page-header";
 import { ActionForm } from "../../forms";
 import { tutorAction } from "../../actions/course-tutor";
 import { GuidedBuilder } from "./guided-builder";
+import { ReadingNav, SourceChips } from "../../experience/learn-tutor";
+import reading from "../../experience/learn-tutor.module.css";
 import { WorkflowError } from "../../../lib/assignments";
 import { askCourseMaterial, conceptNotes, explainConcept, linkableMaterials, savedTutorQuestions, tutorCourses, type Passage, type TutorAnswer,
   type Explanation } from "../../../lib/course-tutor";
@@ -28,7 +30,7 @@ async function attempt<T>(run: () => Promise<T>): Promise<{ value: T | null; err
 }
 
 function Passages({ passages, query }: { passages: Passage[]; query: string }) {
-  return <ol className="items">{passages.map(p => <li key={p.ref} className="stack">
+  return <ol className={`items ${reading.reading}`}>{passages.map(p => <li key={p.ref} className={`stack ${reading.passage}`}>
     <blockquote className="prose-text">{p.text}</blockquote>
     <p className="meta">Source: <Link href={`/courses/${p.offering}?${query}`}>{p.citation}</Link> · Matched: {p.matched.join(", ")}</p>
   </li>)}</ol>;
@@ -57,9 +59,18 @@ export default async function CourseTutor({ searchParams }: { searchParams: Prom
     selected && teacher ? linkableMaterials(current, selected.id) : [], savedTutorQuestions(current),
   ]);
   const context = { institution: current.institution, role: current.role };
+  // Bible row 38: section anchors for the reading page, only for sections that are on screen now.
+  const sections = [
+    ...(courses.length ? [{ id: "ask-title", label: "Ask" }] : []),
+    ...(asked?.value ? [{ id: "answer", label: "Answer" }] : []),
+    ...(explained?.value ? [{ id: "explanation", label: "Explanation" }] : []),
+    ...(selected ? [{ id: "teacher-explanations", label: "Teacher explanations" }, { id: "guided-questions", label: "Guided questions" }] : []),
+    ...(kept.length ? [{ id: "kept-title", label: "Kept questions" }] : []),
+  ];
   return <Chrome user={user} current={current} section="/aura">
     <PageHeader title="Course tutor" parent={{ href: `/aura?${query}`, label: "AURA" }}
       context="Ask about your course materials and read your teachers' explanations. Every passage is quoted from a material you can open now, with where it came from." />
+    <ReadingNav sections={sections} />
     {!courses.length && <section className="panel"><p>You are not on any current course, so there are no course materials to ask about.</p></section>}
 
     {courses.length > 0 && <section className="panel stack" aria-labelledby="ask-title">
@@ -71,7 +82,7 @@ export default async function CourseTutor({ searchParams }: { searchParams: Prom
         <div><button className="button">Search my materials</button></div>
       </form>
       {asked?.error && <p className="error" role="alert">{asked.error}</p>}
-      {asked?.value && <div className="stack" id="answer" aria-label="Passages that answer your question">
+      {asked?.value && <div className={`stack ${reading.reading}`} id="answer" aria-label="Passages that answer your question">
         <h3>{asked.value.passages.length ? `${plural(asked.value.passages.length, "passage")} from your course materials` : "Nothing in your course materials answers this yet"}</h3>
         <ModelNote text={asked.value.needsModel} />
         {asked.value.passages.length > 0 && <Passages passages={asked.value.passages} query={query} />}
@@ -95,13 +106,13 @@ export default async function CourseTutor({ searchParams }: { searchParams: Prom
         <div><button className="button">Explain</button></div>
       </form>
       {explained?.error && <p className="error" role="alert">{explained.error}</p>}
-      {explained?.value && <div className="stack" id="explanation" aria-label="Explanation with sources">
+      {explained?.value && <div className={`stack ${reading.reading}`} id="explanation" aria-label="Explanation with sources">
         <ModelNote text={explained.value.needsModel} />
-        {explained.value.notes.map(n => <article key={n.id} className="stack" aria-label={`Teacher's explanation: ${n.concept}`}>
+        {explained.value.notes.map(n => <article key={n.id} className={`stack ${reading.passage}`} aria-label={`Teacher's explanation: ${n.concept}`}>
           <h3>Your teacher’s explanation: {n.concept}</h3>
-          <p className="prose-text">{n.explanation}</p>
+          <p className={`prose-text ${reading.prose}`}>{n.explanation}</p>
           <p className="meta">Written by {n.author} · revision {n.revision} · updated {date.format(n.updated_at)}
-            {n.sources.length > 0 && <> · Read more: {n.sources.map(s => `${s.title} (version ${s.version})`).join(", ")}</>}</p>
+            {n.sources.length > 0 && <> · <SourceChips lead="Read more:" sources={n.sources.map(s => ({ ...s, href: `/resources/${s.id}?${query}` }))} /></>}</p>
         </article>)}
         {!explained.value.notes.length && <p>Your teacher has not published an explanation of this concept yet.</p>}
         {explained.value.passages.length > 0 ? <><h3>From the course materials</h3><Passages passages={explained.value.passages} query={query} /></>
@@ -111,11 +122,11 @@ export default async function CourseTutor({ searchParams }: { searchParams: Prom
         </ActionForm>}
       </div>}
 
-      <h3>Teacher explanations</h3>
-      {notes.length ? <ul className="items">{notes.map(n => <li key={n.id} className="stack">
+      <h3 id="teacher-explanations">Teacher explanations</h3>
+      {notes.length ? <ul className={`items ${reading.reading}`}>{notes.map(n => <li key={n.id} className="stack">
         <div className="row spread"><strong>{n.concept}</strong>
           {teacher && <span className={n.published_at && !n.withdrawn_at ? "tag" : "tag tag-attention"}>{n.withdrawn_at ? "Withdrawn" : n.published_at ? "Published" : "Draft"}</span>}</div>
-        <p className="prose-text">{n.explanation}</p>
+        <p className={`prose-text ${reading.prose}`}>{n.explanation}</p>
         <p className="meta">By {n.author} · revision {n.revision}{n.sources.length > 0 && ` · Linked: ${n.sources.map(s => s.title).join(", ")}`}</p>
         {teacher && !n.withdrawn_at && <>
           {/* One form in one place, so its confirmation stays on screen when publishing turns it into the withdraw control. */}
@@ -142,7 +153,7 @@ export default async function CourseTutor({ searchParams }: { searchParams: Prom
         </ActionForm>
       </details>}
 
-      <h3>Guided questions</h3>
+      <h3 id="guided-questions">Guided questions</h3>
       <p className="meta">{teacher ? "Students answer one step at a time and see which key points their answer covered. You see how many answers missed each point, not the answers."
         : "Answer one step at a time. After each answer you see which key points you covered and which you missed. Your answers are private to you."}</p>
       {sets.length ? <ul className="items">{sets.map(s => <li key={s.id} className="row spread">
@@ -165,7 +176,7 @@ export default async function CourseTutor({ searchParams }: { searchParams: Prom
       <p className="meta">Only you see these. Sources are checked again each time, so withdrawn or replaced material is not shown.</p>
       <ul className="items">{kept.map(k => <li key={k.id} className="stack">
         <div className="row spread"><strong>{k.question}</strong><span className="meta">{k.kind === "concept" ? "Concept" : "Question"}{k.course && ` · ${k.course}`} · {date.format(k.created_at)}</span></div>
-        {k.written && <p className="prose-text">{k.written}</p>}
+        {k.written && <p className={`prose-text ${reading.prose}`}>{k.written}</p>}
         {k.writtenNote && <p className="meta">{k.writtenNote}</p>}
         <ul className="stack">{k.citations.map(c => <li key={c.ref} className="meta">{c.state === "current" ? c.citation : savedState[c.state]}</li>)}</ul>
         <ActionForm action={tutorAction} context={context} operation="forget" label="Remove" secondary>{hidden("question", k.id)}</ActionForm>

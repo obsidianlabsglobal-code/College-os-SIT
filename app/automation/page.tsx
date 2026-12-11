@@ -9,12 +9,15 @@ import { account, scope, workspaceQuery } from "../../lib/scope";
 import { SegmentedBar } from "../experience/segmented-bar";
 import styles from "./automation.module.css";
 import { viewerLocale } from "../../lib/locale-format";
+import { RuleFlow } from "../experience/campus3-charts";
 
 const authority: Record<string, string> = { L0: "Read only", L1: "Prepares drafts only", L2: "Runs after confirmation", L3: "Pre-authorized, low risk" };
 const workflows: Record<string, string> = { attendance: "Attendance communication", assignments: "Assignment coordination",
   results: "Results communication", requests: "Administrative requests", timetable: "Timetable change coordination", cases: "Cases and grievances", sports: "Sports team decisions",
   partnerships: "Industry agreements" };
 const stateLabel: Record<string, string> = { active: "Active", paused: "Paused · work is held", disabled: "Disabled · new events ignored" };
+// Row 355: the checks each stored rule passes before its action, in words (never the exact status tag text above).
+const stateCheck: Record<string, string> = { active: "Rule switched on", paused: "Rule paused, so work waits", disabled: "Rule switched off, so events are ignored" };
 
 export default async function AutomationCentre({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string }> }) {
   const [selection, user] = await Promise.all([searchParams, account()]);
@@ -65,6 +68,8 @@ export default async function AutomationCentre({ searchParams }: { searchParams:
             <span className="tag" data-state={rule.state}>{stateLabel[rule.state]}</span>
           </div>
           <p className="meta">When: {actionLabel(rule.event_type)} · {rule.authority} {authority[rule.authority]} · {rule.last_run ? `last run ${when.format(rule.last_run)}` : "not run yet"}</p>
+          <RuleFlow trigger={actionLabel(rule.event_type)} checks={[stateCheck[rule.state] ?? rule.state, `${authority[rule.authority] ?? rule.authority} (${rule.authority})`]}
+            action={rule.title} outcome={total ? `${rule.succeeded} of ${total} runs completed` : "No runs yet"} />
           <SegmentedBar label={`${rule.title} runs`} total={total} parts={[
             { label: "completed", value: rule.succeeded, tone: 1 },
             { label: "scheduled or waiting", value: rule.scheduled + rule.waiting, tone: 2 },

@@ -18,6 +18,8 @@ import { bookableRooms } from "../../lib/operations";
 import { nextRequestStart, roomWeek } from "../../lib/facilities-week";
 import { ResourceCards, SlotDrawer, WeekTrack } from "../experience/campus-ops-charts";
 import { ConditionGrid } from "../experience/campus-extra-charts";
+import { campusTwin } from "../../lib/campus-twin";
+import { CampusTwin } from "../experience/campus3-charts";
 
 const stateLabel: Record<string, string> = { requested: "Requested", approved: "Approved", declined: "Declined", cancelled: "Cancelled" };
 const roomTypeLabel: Record<string, string> = { classroom: "Classroom", lab: "Lab", seminar_hall: "Seminar hall", auditorium: "Auditorium" };
@@ -29,6 +31,7 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
   const [booked, books, myLoans, use, choices, equipment, waiting, libraryDesk, labs] = await Promise.all([bookings(current), holdings(current, params.q ?? ""), loans(current), roomUse(current),
     operationChoices(current), equipmentStatus(current), holds(current), hasDuty(current, "library"), current.role === "faculty" || current.role === "hod" ? myLabs(current) : []]);
   const moves = admin ? await equipmentMoves(current) : [];
+  const twin = await campusTwin(current);
   const maintenance = await maintenanceSchedule(current);
   const [requestable, equipmentAsks, register, fitting] = await Promise.all([requestableEquipment(current), equipmentRequests(current), equipmentLifecycle(current),
     allocationOptions(current)]);
@@ -99,6 +102,11 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
         href: `/facilities?${query}&room=${r.id}&date=${check?.date ?? today}#week-title`,
         lines: [r.location, r.capacity ? `${r.capacity} seats` : "Seats not recorded"], tag: r.id === weekRoom?.id ? "Shown above" : undefined }))} />
       {roomCards.length > 24 && <p className="meta">Showing 24 of {roomCards.length}. Use the room check above for the rest.</p>}
+    </section>}
+
+    {twin.length > 0 && <section className="panel stack" aria-labelledby="twin-title">
+      <h2 id="twin-title">Rooms right now</h2>
+      <CampusTwin title="Every room by location, in use or free" rooms={twin} />
     </section>}
 
     <LabSafety actor={current} rooms={choices.rooms} />

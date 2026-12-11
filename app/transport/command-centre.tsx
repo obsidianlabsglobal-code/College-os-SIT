@@ -3,13 +3,20 @@ import type {Scope} from "../../lib/scope";
 import {transportCommandCentre} from "../../lib/transport/command-centre";
 import {punctualityTrend} from "../../lib/transport/campus-ops";
 import {PunctualityTrend} from "../experience/campus-ops-charts";
+import {fleetMap} from "../../lib/transport/fleet-map";
+import {officeTripStatus} from "../../lib/transport/trips";
+import {DispatchBoard,FleetMap} from "../experience/campus3-charts";
 const clock=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 const label={receiving:"Receiving positions",stale:"Signal is stale",waiting:"Waiting for first position"};
 
 export async function CommandCentre({scope}:{scope:Scope}){
-  const [data,trend]=await Promise.all([transportCommandCentre(scope),punctualityTrend(scope)]);
-  if(!data)return null;
   const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata"}).format(new Date());
+  const [data,trend,fleet,board]=await Promise.all([transportCommandCentre(scope),punctualityTrend(scope),fleetMap(scope),officeTripStatus(scope,today)]);
+  if(!data)return null;
+  // Row 363: today's trips by state, only for the modes the counts above show (live when enabled, fictional when rehearsals are on).
+  const shownMode=(mode:string)=>mode==="live"?data.liveEnabled:process.env.NEXUS_TRANSPORT_SIMULATION_ENABLED==="true";
+  const trips=board.filter(t=>shownMode(t.mode)).map(t=>({id:t.id,route:t.route,vehicle:t.vehicle,mode:t.mode,service_state:t.service_state,
+    departure:t.departure,started_at:t.started_at,ended_at:t.ended_at,last_position:t.state==="active"?t.position?.receivedAt??null:null}));
   return <section className="panel stack" aria-label="Transport command centre">
     <h2>Service health</h2>
     <p className="meta">Active trips now and today’s scheduled, completed and cancelled trips in IST. No student or driver records in this summary.</p>
@@ -30,6 +37,8 @@ export async function CommandCentre({scope}:{scope:Scope}){
           : "No estimates matched to a staff-confirmed arrival in the last 30 days."} Only forecasts made within five minutes are counted.</p>
       </>}
     </div>)}</div>
+    {fleet&&<FleetMap map={fleet} title={scope.role==="transport"?"Fleet map: routes, stops and each active bus":"Fleet map: published routes and stops"}/>}
+    {scope.role==="transport"&&<DispatchBoard trips={trips} title="Today’s trips by state"/>}
     {scope.role==="transport"&&<div>
       <h3>Active bus signals</h3>
       {data.buses.length?<ul className="items">{data.buses.map(b=><li key={b.mode+":"+b.vehicle+":"+b.route}>

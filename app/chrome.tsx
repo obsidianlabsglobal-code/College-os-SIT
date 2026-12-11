@@ -7,7 +7,7 @@ import { PhoneMoreSlot } from "./experience/phone-more-slot";
 import { InstallBanner } from "./experience/install-banner";
 import { themePreference } from "./experience/theme-preference";
 import { Icon } from "./experience/workspace-icon";
-import { ForgetDraftsOnSignOut } from "./experience/ui-kit";
+import { ForgetDraftsOnSignOut, StatusMorph, TabGlide } from "./experience/ui-kit";
 import type { ComponentProps } from "react";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -332,7 +332,7 @@ export async function Chrome({ user, current, section = "/", title, children, sk
               <input type="hidden" name="workspace" value={value} /><button className="nx-role-chip">{name}</button></form>;
         })}
       </nav>}
-      <ForgetDraftsOnSignOut />
+      <ForgetDraftsOnSignOut /><StatusMorph /><TabGlide />
       <main className="app-main" id="main" tabIndex={-1}><InstallBanner />{children}</main>
     </div>
   </div>;

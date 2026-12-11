@@ -8,6 +8,7 @@ import { projectWorkspace, type Contribution, type Experiment, type Milestone, t
 import { viewerLocale } from "../../../lib/locale-format";
 import { documentAccept, documentHint } from "../../../lib/files";
 import { MilestoneGantt } from "../../experience/design-charts";
+import { HubSummary } from "../../experience/campus3-charts";
 
 // CR-024 milestone outputs, CR-036 experiment records and CR-037 verified contributions for one approved research project.
 const outputState = { submitted: "Waiting for review", accepted: "Accepted", changes: "Changes requested" };
@@ -120,6 +121,18 @@ export default async function ResearchProject({ params, searchParams }: { params
   return <Chrome user={user} current={current} section={current.role === "student" ? "/careers" : "/growth"}>
     <PageHeader title={space.title} parent={parent}
       context={`${space.department} · Supervisor ${space.lead}${space.state === "completed" ? " · Completed, read only" : ""}. Only the team, the supervisor and the department head can read this.`} />
+    <section className="panel stack" aria-labelledby="hub-title">
+      <h2 id="hub-title">Project at a glance</h2>
+      {/* Row 361: this project's hub in figures, from the same records listed below. */}
+      <HubSummary title="Milestones, outputs, experiments and contributions" bar={{ done: space.milestones.filter(m => m.done).length, total: space.milestones.length, label: "Milestones done" }}
+        figures={[
+          { label: "Milestones", value: space.milestones.length },
+          { label: "Past due", value: space.milestones.filter(m => m.overdue && !m.done).length, tone: "attention" },
+          { label: "Outputs waiting for review", value: space.milestones.reduce((n, m) => n + m.outputs.filter(o => o.state === "submitted").length, 0), tone: "attention" },
+          { label: "Experiment records", value: space.experiments.length, detail: `${space.experiments.filter(e => e.locked).length} locked` },
+          { label: "Verified contributions", value: space.contributions.filter(c => c.state === "verified" && !c.withdrawn).length }]} />
+      {space.milestones.length + space.experiments.length + space.contributions.length === 0 && <p className="empty-state">Nothing recorded on this project yet.</p>}
+    </section>
     <section className="panel stack" aria-labelledby="milestones-title">
       <h2 id="milestones-title">Milestones and outputs</h2>
       <p className="meta">Team members send outputs for each milestone; the supervisor accepts them or asks for changes.</p>
