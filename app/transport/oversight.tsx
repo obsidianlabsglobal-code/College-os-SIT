@@ -12,10 +12,11 @@ import { localeDateFormat } from "../../lib/locale-format";
 import { DisruptionHeat } from "../experience/design-charts";
 import { RepairTimeline } from "../experience/campus-ops-charts";
 import type { RepairRow } from "../../lib/transport/campus-ops";
+import { MergeCompare } from "../experience/transport-ops";
 
 const when = localeDateFormat({timeZone:"Asia/Kolkata",dateStyle:"short",timeStyle:"short"});
 export function SosDesk({alerts}:{alerts:Awaited<ReturnType<typeof busSosDesk>>}){
-  return <section className="panel stack" aria-label="Bus assistance requests">
+  return <section className="panel stack" id="bus-sos-desk" aria-label="Bus assistance requests">
     <h2>Bus assistance requests</h2>
     {!alerts.length&&<p className="empty-state">No transport assistance requests are assigned to you.</p>}
     {alerts.map(s=><article className="stack" key={s.id}>
@@ -74,12 +75,14 @@ export function TransportOversight({current,data,teachers,assignments,routes,mai
           <label>Clearance note<input name="note" maxLength={300} required /></label>
         </ActionForm>}
       </article>)}
+    </details>
+    <div className="stack">
       <h3>Reported disruption patterns, last 30 days</h3>
       <DisruptionHeat title="Disruption reports by route and hour" items={maintenance.patterns.map(m => ({ route: m.route, hour: Number(m.hour), count: Number(m.count) }))} />
       {maintenance.patterns.length?<ul className="items">{maintenance.patterns.map((m,i)=><li key={i}>
         {m.vehicle} · {m.route} · near {m.stop} · {transportLabel(m.kind)} · around {m.hour}:00 IST · {m.count} reports
-      </li>)}</ul>:<p className="empty-state">No recent recorded disruptions to compare.</p>}
-    </details>
+      </li>)}</ul>:<p className="empty-state">No recent recorded disruptions to compare. Disruptions published under <a href="#disruptions">Bus disruptions</a> appear here by route and hour.</p>}
+    </div>
     <details><summary>Route insights, last 30 days</summary>
       <p className="meta">Based on recorded boardings, not student or driver location histories. No check-in is not proof that nobody rode.</p>
       {data.insights.map(r=><article key={r.id} className="stack">
@@ -89,6 +92,7 @@ export function TransportOversight({current,data,teachers,assignments,routes,mai
       </article>)}
       <h3>Route merge screening</h3>
       <RouteComparison locale={viewerLocale()} />
+      <MergeCompare pairs={data.merge} title="Route pairs that could share a bus"/>
       {data.merge.length?<ul className="items">{data.merge.map(m=><li key={m.routes}>{m.routes}: {m.shared} shared named stops, {m.a}/{m.sa} and {m.b}/{m.sb} recorded boardings per available seats. Review geography and demand before any change.</li>)}</ul>
         :<p className="empty-state">No route pairs meet the current screening criteria.</p>}
     </details>

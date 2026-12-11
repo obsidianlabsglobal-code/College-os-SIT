@@ -123,3 +123,40 @@
 .driver-console .driver-progress::-moz-progress-bar { background: var(--ink); }
 :root .driver-console .driver-sos { border-top: 1px solid var(--border); }
 .driver-console:lang(kn) .driver-trip-summary h2 { font-family: var(--font-kannada); letter-spacing: 0; text-transform: none; font-size: .875rem; }
+
+/* 11 Dec, rows 243-244: trip state rail and the low-distraction moving screen. Layout and look only; every control, the
+   lock rule and GPS sending are unchanged. No motion anywhere (row 427). */
+.driver-console .driver-rail { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-1); margin: var(--space-2) 0 var(--space-3); padding: 0; list-style: none; }
+.driver-console .driver-rail li { display: flex; align-items: center; gap: var(--space-2); min-width: 0; min-height: 44px; padding: var(--space-1) var(--space-2);
+  border-radius: 14px; background: var(--sunken); color: var(--muted); font-weight: 650; font-size: .9375rem; overflow-wrap: anywhere; }
+.driver-console .driver-rail li span { display: inline-grid; place-items: center; flex: none; inline-size: 1.75rem; block-size: 1.75rem; border-radius: 50%;
+  border: 2px solid var(--border-strong); font: 700 .8125rem/1 var(--font-mono); }
+.driver-console .driver-rail li[data-step="done"] { color: var(--ink); }
+.driver-console .driver-rail li[data-step="done"] span { background: var(--ink); border-color: var(--ink); color: var(--canvas); }
+.driver-console .driver-rail li[data-step="now"] { background: var(--volt); color: var(--volt-ink); }
+.driver-console .driver-rail li[data-step="now"] span { border-color: var(--volt-ink); }
+@media (max-width: 420px) { .driver-console .driver-rail li { flex-direction: column; justify-content: center; text-align: center; font-size: .8125rem; gap: 2px; } }
+
+/* While the bus moves (controls locked): black screen, the next stop in very large type, SOS as the one action. Other
+   details step back; the locked tiles stay in place, disabled, so the driver sees nothing has moved. */
+:root .driver-console[data-locked] { background: var(--volt-ink); color: var(--slab-text); }
+:root .driver-console[data-locked] :is(h1, h2) { color: var(--slab-text); }
+.driver-console[data-locked] .driver-top p, .driver-console[data-locked] .driver-seat-count,
+.driver-console[data-locked] .driver-trip-metrics > div:nth-child(2) { display: none; }
+:root .driver-console[data-locked] h1 { font-size: 1.25rem; }
+:root .driver-console[data-locked] section:not(.driver-journey, .driver-sos) { background: var(--slab); border-color: var(--slab-line); color: var(--slab-text); }
+:root .driver-console[data-locked] .driver-rail li { background: var(--slab); color: var(--slab-muted); }
+:root .driver-console[data-locked] .driver-rail li[data-step="now"] { background: var(--volt); color: var(--volt-ink); }
+:root .driver-console[data-locked] .driver-lockbar { background: var(--slab); color: var(--volt); border-inline-start-color: var(--volt); font-weight: 700; }
+:root .driver-console[data-locked] .driver-trip-summary { padding: var(--space-6) var(--space-5); border: 1px solid var(--slab-line); }
+.driver-console[data-locked] .driver-trip-summary .driver-next { font-size: clamp(2.5rem, 12vw, 4.5rem); line-height: 1.05; margin-block-end: var(--space-5); }
+.driver-console[data-locked]:lang(kn) .driver-trip-summary .driver-next { line-height: 1.3; }
+.driver-console[data-locked] .driver-trip-metrics time { font-size: clamp(2.25rem, 10vw, 3.5rem); }
+.driver-console[data-locked] .driver-trip-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-1); }
+:root .driver-console[data-locked] .driver-trip-tile:disabled { min-height: 48px; padding: var(--space-1); justify-content: center; text-align: center;
+  background: transparent; color: var(--slab-muted); border: 1px solid var(--slab-line); font-size: .75rem; }
+.driver-console[data-locked] .driver-trip-tile:disabled small { display: none; }
+:root .driver-console[data-locked] .driver-sos { background: var(--volt-ink); border-top-color: var(--slab-line); box-shadow: none; }
+:root .driver-console[data-locked] .driver-warn { background: var(--slab); color: var(--slab-text); }
+:root .driver-console[data-locked] .driver-action:not(.driver-danger, :disabled) { background: var(--slab-text); color: var(--volt-ink); }
+.driver-console[data-locked] .driver-duty { display: none; }

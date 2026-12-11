@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
+import finder from "../experience/rider-charts.module.css";
 type NativeDetector={
   new (settings:{formats:string[]}):{detect(video:HTMLVideoElement):Promise<{rawValue:string}[]>};
   getSupportedFormats?:()=>Promise<string[]>;
@@ -62,7 +63,8 @@ export function BoardingInput(){
   return <>
     <label>Boarding code<input name="boardingCode" maxLength={160} autoComplete="off" value={code} onChange={e=>setCode(e.target.value)} required/></label>
     <button type="button" className="button secondary" onClick={()=>{setStatus("");setCamera(!camera);}}>{camera?"Turn camera off":"Scan bus QR"}</button>
-    {camera&&<video ref={ref} muted playsInline aria-label="QR scanner camera" style={{maxWidth:"100%",display:"block"}}/>}
-    {status&&<p role="status">{status}</p>}
+    {/* Row 219: the camera sits in a framed viewfinder, and the status line says what the scanner is doing while it looks. */}
+    {camera&&<div className={finder.finder}><video ref={ref} muted playsInline aria-label="QR scanner camera" style={{maxWidth:"100%",display:"block"}}/><span aria-hidden="true"/></div>}
+    {(status||camera)&&<p role="status" className={camera&&!status?finder.scanning:undefined}>{status||"Camera on. Hold the QR code on your bus inside the frame."}</p>}
   </>;
 }

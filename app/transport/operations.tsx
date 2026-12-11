@@ -7,6 +7,7 @@ import { transportAction } from "../actions/transport";
 import { officeDriverQueue } from "../../lib/transport/driver-office";
 import { driverPhoneList } from "../../lib/transport/driver-phone";
 import { ActionForm } from "../forms";
+import { DriverBoard,RehearsalZone } from "../experience/transport-ops";
 
 const hidden=(name:string,value:string)=><input type="hidden" name={name} value={value}/>;
 export async function OfficeOperations({current,catalog,ops,devices}:{
@@ -16,9 +17,13 @@ export async function OfficeOperations({current,catalog,ops,devices}:{
   const [phones,driverQueue]=await Promise.all([driverPhoneList(current),officeDriverQueue(current)]);
   const schedules=catalog.routes.flatMap(r=>r.schedules.map(s=>({...s,route:r.label})));
   const enabled=process.env.NEXUS_TRANSPORT_LIVE_ENABLED==="true";
-  return <section className="panel stack" aria-label="Trip and device operations">
+  const rehearsal=process.env.NEXUS_TRANSPORT_SIMULATION_ENABLED==="true";
+  const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata"}).format(new Date());
+  return <section className="panel stack" id="trip-operations" aria-label="Trip and device operations">
     <h2>Trip and device operations</h2>
     <p className="meta">Live operation is {enabled?"enabled for authorized devices":"off"}.</p>
+    <DriverBoard trips={ops.trips} drivers={ops.drivers.length} today={today} title="Who drives each trip, next 7 days"/>
+    {(rehearsal||ops.trips.some(t=>t.mode==="simulated"&&(t.state==="active"||t.state==="scheduled")))&&<RehearsalZone on={rehearsal}/>}
     {enabled&&schedules.length>0&&<ActionForm action={transportAction} context={current} operation="create-week-trips" label="Create trips for the next 7 days">
       <p className="meta">Adds a live trip for every weekly service from today to the next 7 days, with each bus phone’s main driver. Existing trips are kept.</p>
     </ActionForm>}
@@ -48,14 +53,14 @@ export async function OfficeOperations({current,catalog,ops,devices}:{
       {t.state==="active" && <ActionForm action={transportAction} context={current} operation="complete-trip" label="Complete trip">
         {hidden("trip",t.id)}</ActionForm>}
       {(t.state==="active"||t.state==="scheduled") && <p><a href="#disruptions">Cancel trip with a rider notice</a></p>}
-      {t.state==="active" && t.mode==="simulated" && process.env.NEXUS_TRANSPORT_SIMULATION_ENABLED==="true" && <details><summary>Publish fictional position</summary>
+      {t.state==="active" && t.mode==="simulated" && process.env.NEXUS_TRANSPORT_SIMULATION_ENABLED==="true" && <RehearsalZone on><details><summary>Publish fictional position</summary>
         <ActionForm action={transportAction} context={current} operation="simulated-position" label="Publish simulated location">
           {hidden("trip",t.id)}
           <label>Fixture latitude<input name="lat" type="number" step="any" min="-90" max="90" required/></label>
           <label>Fixture longitude<input name="lon" type="number" step="any" min="-180" max="180" required/></label>
           <label>Fixture bus speed (km/h, optional)<input name="speed" type="number" min={0} max={150} step="any"/></label>
         </ActionForm>
-      </details>}
+      </details></RehearsalZone>}
     </li>)}</ul>:<p className="empty-state">No dated trips yet.</p>}
     <details><summary>Bind a telemetry phone</summary>
       {catalog.vehicles.length>0 ? <ActionForm action={transportAction} context={current} operation="issue-device" label="Issue one-time telemetry token">
@@ -80,7 +85,7 @@ export async function OfficeOperations({current,catalog,ops,devices}:{
       </ActionForm>
       <ul className="items">{ops.drivers.map(d=><li key={d.id}>{d.name} · {d.phone?<a href={"tel:"+d.phone.replace(/\s/g,"")}>{d.phone}</a>:"No number saved"}</li>)}</ul>
     </details>}
-    <details><summary>Set up a NEXUS Driver phone</summary>
+    <details id="trip-operations-drivers"><summary>Set up a NEXUS Driver phone</summary>
       <ActionForm action={transportAction} context={current} operation="bind-driver-phone" label="Issue driver phone enrollment code">
         <label>Bus<select name="vehicle" required defaultValue=""><option value="" disabled>Select bus</option>
           {catalog.vehicles.map(v=><option key={v.id} value={v.id}>{v.label}</option>)}</select></label>

@@ -236,7 +236,10 @@ export function DriverConsole(){
   function action(label:string,glyph:string,onClick:()=>void,child?:ReactNode,tour?:string){
     return <button type="button" className="driver-action" data-driver-tour={tour} disabled={busy||Boolean(locked)} onClick={onClick}>{icon(glyph)} {label}{child}</button>;
   }
-  return <main className="driver-console" data-trip-state={active?"on-trip":"ready"} lang={english?"en-IN":"kn-IN"}>
+  // Row 243: where this trip stands, as four fixed steps. Words only, no motion (row 427: nothing animates on this screen).
+  const step=active?2:trip?.checked?1:0;
+  const rail=[["ಪರಿಶೀಲನೆ","Check"],["ಆರಂಭ","Start"],["ಪ್ರಯಾಣ","Drive"],["ಮುಗಿಸಿ","End"]] as const;
+  return <main className="driver-console" data-trip-state={active?"on-trip":"ready"} data-locked={active&&locked||undefined} lang={english?"en-IN":"kn-IN"}>
     <header className="driver-row driver-top"><div><p>{tx("ಸಾರಿಗೆ ಸೇವೆ","Transport service")}</p><h1>NEXUS Driver</h1></div>
       {!locked&&action(tx("English","ಕನ್ನಡ"),"◉",()=>language(!english),undefined,"language")}
     </header>
@@ -254,6 +257,9 @@ export function DriverConsole(){
       <button className="driver-action" disabled={busy}>{icon("➜")} {tx("ಪ್ರವೇಶಿಸಿ","Unlock")}</button></form></section>}
     {view&&!trip&&<section><h2>{tx("ಇಂದು","Today")}</h2><p>{tx("ನಿಮ್ಮ ಬಸ್‌ಗೆ ಯಾವುದೇ ಸೇವೆ ನಿಗದಿಯಾಗಿಲ್ಲ.","No assigned duty for this bus today.")}</p></section>}
     {trip&&<>
+      <ol className="driver-rail" aria-label={tx("ಪ್ರಯಾಣದ ಹಂತಗಳು","Trip steps")}>{rail.map(([kn,en],i)=>
+        <li key={en} data-step={i<step?"done":i===step?"now":"later"} aria-current={i===step?"step":undefined}>
+          <span aria-hidden="true">{i<step?"✓":i+1}</span>{tx(kn,en)}</li>)}</ol>
       <section className="driver-duty"><p className="driver-kicker">{active?tx("ಪ್ರಯಾಣ ನಡೆಯುತ್ತಿದೆ","On trip"):tx("ಇಂದಿನ ಸೇವೆ","Today’s duty")}</p><h2>{tx("ಇಂದು","Today")}</h2><p className="driver-vehicle"><strong>{trip.vehicle}</strong> · {trip.route}</p>
         <p>{tx("ಸೇವೆಯ ಸಮಯ","Duty start")}: {time(trip.departure)} IST {trip.simulated&&tx("· ಕಲ್ಪಿತ ಪರೀಕ್ಷೆ","· Simulation")}</p>
         {!active&&now>0&&<p>{Math.max(0,Math.ceil((Date.parse(trip.departure)-now)/60000))} {tx("ನಿಮಿಷ ಉಳಿದಿವೆ","min to duty")}</p>}

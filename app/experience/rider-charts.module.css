@@ -1,0 +1,108 @@
+/* Student My bus hero (Design Bible p24-25, Living Geometry). Glass card on the dark canvas, the pickup time as the
+   largest figure, one family colour per state: sky on time, apricot late, rose stopped. Motion is one gentle pulse,
+   off under reduced motion. */
+.hero { --tone: var(--sky-strong); --tone-tint: var(--sky-tint); --tone-text: var(--sky-text);
+  display: grid; gap: 1rem; min-width: 0; padding: 1.25rem; border-radius: var(--radius-sheet); color: var(--ink);
+  border: 1px solid var(--glass-stroke); box-shadow: var(--elevation-raised); font-variant-numeric: tabular-nums;
+  background: radial-gradient(120% 80% at 100% 0, color-mix(in srgb, var(--tone) 22%, transparent), transparent 62%),
+    linear-gradient(170deg, color-mix(in srgb, var(--tone) 8%, var(--surface)), var(--surface) 72%); }
+.hero[data-tone="late"] { --tone: var(--apricot-strong); --tone-tint: var(--apricot-tint); --tone-text: var(--apricot-text); }
+.hero[data-tone="stopped"] { --tone: var(--rose-strong); --tone-tint: var(--rose-tint); --tone-text: var(--rose-text); }
+.hero p, .hero h2, .hero figure { margin: 0; }
+
+.head { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; align-items: flex-end; justify-content: space-between; }
+.where { display: grid; gap: .25rem; flex: 1 1 14rem; min-width: 0; }
+.eyebrow { color: var(--muted); font: 600 .6875rem/1.2 var(--font-mono); letter-spacing: .14em; text-transform: uppercase; }
+.stop { font: 650 1.75rem/1.15 var(--font-display); letter-spacing: -.02em; overflow-wrap: anywhere; }
+.route { color: var(--muted); font-size: .875rem; line-height: 1.35; overflow-wrap: anywhere; }
+.when { display: grid; gap: .25rem; justify-items: start; min-width: 0; }
+@media (min-width: 640px) { .when { justify-items: end; text-align: end; } }
+.eta { color: var(--muted); font-size: 1.125rem; font-weight: 600; }
+.eta strong { color: var(--ink); font: 650 2.75rem/1 var(--font-display); letter-spacing: -.03em; }
+.etaWord { font: 650 1.375rem/1.2 var(--font-display); letter-spacing: -.01em; }
+.window { color: var(--muted); font-size: .8125rem; }
+
+.fresh { display: inline-flex; align-items: center; gap: .375rem; min-height: 1.75rem; padding: 0 .625rem; border-radius: var(--radius-pill);
+  border: 1px solid var(--glass-stroke); background: var(--glass-fill); color: var(--muted); font-size: .8125rem; font-weight: 600; }
+.fresh > span { inline-size: .5rem; block-size: .5rem; border-radius: 50%; background: var(--tertiary); }
+.fresh[data-tone="live"] > span { background: var(--mint-strong); }
+.fresh[data-tone="recent"] > span { background: var(--apricot-strong); }
+.fresh[data-tone="plan"] > span { background: var(--lavender-strong); }
+
+.alert { display: flex; gap: .75rem; padding: .875rem 1rem; border-radius: var(--radius-panel); background: var(--tone-tint); color: var(--tone-text); }
+.alert > span { flex: 0 0 1.75rem; block-size: 1.75rem; display: grid; place-items: center; border-radius: .5rem; background: var(--surface); font-weight: 700; }
+.alert > div { display: grid; gap: .25rem; min-width: 0; }
+.alert p { color: var(--ink); font-size: .875rem; line-height: 1.45; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.alert p:lang(kn) { font-family: var(--font-kannada); line-height: 1.6; }
+.alert a { justify-self: start; color: inherit; font-weight: 650; }
+
+/* Trip state rail: four steps, the current one ringed. */
+.rail { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.rail li { position: relative; display: grid; justify-items: center; gap: .375rem; text-align: center; color: var(--muted); font-size: .75rem; line-height: 1.25; }
+.rail li::before { content: ""; position: absolute; inset-block-start: .4375rem; inset-inline: -50% 50%; block-size: 2px; background: var(--chart-track); }
+.rail li:first-child::before { display: none; }
+.rail li > span { position: relative; z-index: 1; inline-size: 1rem; block-size: 1rem; border-radius: 50%; background: var(--surface); border: 2px solid var(--border-strong); }
+.rail li[data-step="done"], .rail li[data-step="now"] { color: var(--ink); }
+.rail li[data-step="done"]::before, .rail li[data-step="now"]::before { background: var(--tone); }
+.rail li[data-step="done"] > span { background: var(--tone); border-color: var(--tone); }
+.rail li[data-step="now"] > span { border: 4px solid var(--tone); box-shadow: 0 0 0 4px color-mix(in srgb, var(--tone) 24%, transparent); }
+.rail li[data-step="now"] { font-weight: 650; }
+
+/* Route line: stop order only. */
+.line { display: grid; gap: .25rem; min-width: 0; }
+.lineSvg { display: block; inline-size: 100%; block-size: auto; overflow: visible; }
+.track { stroke: var(--chart-track); stroke-width: 4; stroke-linecap: round; }
+.travelled { stroke: var(--tone); stroke-width: 4; stroke-linecap: round; }
+.dot { fill: var(--surface); stroke: var(--border-strong); stroke-width: 2; }
+.dot[data-passed] { fill: var(--tone); stroke: var(--tone); }
+.dot[data-pickup] { fill: var(--surface); stroke: var(--lavender-strong); stroke-width: 3.5; }
+.bus rect { fill: var(--ink); stroke: var(--surface); stroke-width: 2; }
+.ends { display: flex; justify-content: space-between; gap: 1rem; color: var(--muted); font: 500 .6875rem/1.3 var(--font-mono); }
+.ends span { max-inline-size: 48%; overflow-wrap: anywhere; }
+.ends span:last-child { text-align: end; }
+
+.seats { display: grid; gap: .125rem; }
+.seats p:first-child { font-size: .9375rem; }
+.seats strong { font: 650 1.125rem/1 var(--font-display); }
+.note, .hint { color: var(--muted); font-size: .8125rem; line-height: 1.4; }
+.hint { text-align: center; }
+.action { display: grid; place-items: center; min-block-size: 48px; padding: 0 1rem; border-radius: var(--radius-control); background: var(--accent); color: var(--on-accent);
+  font-weight: 650; text-decoration: none; }
+.action:hover { background: var(--accent-hover); }
+.action:focus-visible { outline: var(--focus-width) solid var(--focus); outline-offset: 3px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .fresh[data-tone="live"] > span { animation: rider-live var(--motion-pulse, 2s) ease-in-out infinite; }
+  .dot[data-pickup] { transform-box: fill-box; transform-origin: center; animation: rider-pickup var(--motion-reveal, .6s) var(--motion-easing, ease-out) 1 backwards; }
+}
+@keyframes rider-live { 50% { opacity: .35; } }
+@keyframes rider-pickup { from { transform: scale(.4); opacity: 0; } }
+
+/* Secondary cards: your route timetable and stop list. */
+.table { inline-size: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: .875rem; }
+.table th, .table td { padding: .5rem .5rem; text-align: start; border-block-end: 1px solid var(--border); white-space: nowrap; }
+.table thead th { white-space: normal; vertical-align: bottom; color: var(--muted); font: 600 .6875rem/1.2 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; }
+.table tr[data-today] th { color: var(--ink); }
+.today { color: var(--sky-text); font-weight: 600; }
+.table td[data-mine] { color: var(--ink); font-weight: 650; }
+.scroll { overflow-x: auto; min-width: 0; }
+.stops { display: grid; margin: 0; padding: 0; list-style: none; }
+.stops li { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr) auto; align-items: center; gap: .75rem; min-block-size: 2.75rem; overflow-wrap: anywhere; }
+.stops li > span:first-child { position: relative; display: grid; place-items: center; align-self: stretch; }
+.stops li > span:first-child::before { content: ""; position: absolute; inset-block: 0; inline-size: 2px; background: var(--chart-track); }
+.stops li:first-child > span:first-child::before { inset-block-start: 50%; }
+.stops li:last-child > span:first-child::before { inset-block-end: 50%; }
+.stops li > span:first-child::after { content: ""; position: relative; inline-size: .625rem; block-size: .625rem; border-radius: 50%; background: var(--surface); border: 2px solid var(--border-strong); }
+.stops li[data-mine] > span:first-child::after { inline-size: 1rem; block-size: 1rem; border: 4px solid var(--lavender-strong); }
+.mine { display: inline-block; margin-inline-start: .5rem; padding: .125rem .5rem; border-radius: var(--radius-pill); background: var(--lavender-tint); color: var(--lavender-text); font-size: .75rem; font-weight: 650; }
+.stops small { color: var(--muted); font: 500 .75rem/1 var(--font-mono); }
+.grid { display: grid; gap: var(--space-4, 1rem); grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); align-items: start; }
+
+/* Boarding scanner (row 219): a framed viewfinder and a quiet "looking" status. Scanning logic is unchanged. */
+.finder { position: relative; inline-size: fit-content; max-inline-size: 100%; border-radius: var(--radius-panel); overflow: hidden; background: var(--sunken); }
+.finder > span { position: absolute; inset: 12%; border-radius: 14px; pointer-events: none;
+  box-shadow: 0 0 0 999px color-mix(in srgb, var(--canvas) 45%, transparent); border: 2px solid var(--sky-strong); }
+.scanning { display: inline-flex; align-items: center; gap: .5rem; color: var(--muted); }
+.scanning::before { content: ""; inline-size: .5rem; block-size: .5rem; border-radius: 50%; background: var(--sky-strong); }
+@media (prefers-reduced-motion: no-preference) { .scanning::before { animation: rider-live var(--motion-pulse, 2s) ease-in-out infinite; } }

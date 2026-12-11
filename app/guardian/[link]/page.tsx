@@ -17,6 +17,8 @@ import { Meter } from "../../experience/design-charts";
 import { WeekBars } from "../../experience/services-charts";
 import { SlotPicker, type Slot } from "./slot-picker";
 import { GuardianTripCards } from "../../experience/campus3-charts";
+import { GuardianBusMapCard } from "../../experience/guardian-bus";
+import { guardianBusMap } from "../../../lib/transport/guardian-map";
 
 const ZONE = "Asia/Kolkata";
 const isoDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: ZONE }).format(d);
@@ -79,7 +81,7 @@ export default async function GuardianStudent({ params, searchParams }: { params
   const when = (d: Date) => new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(d);
   let body: ReactNode;
   try {
-    body = await section(actor, overview.link, chosen, when);
+    body = await section(actor, overview.link, chosen, when, overview.student);
   } catch (error) {
     if (!(error instanceof WorkflowError)) throw error;
     body = <p>This is no longer shared with you.</p>;
@@ -99,7 +101,7 @@ export default async function GuardianStudent({ params, searchParams }: { params
   </Chrome>;
 }
 
-async function section(actor: GuardianActor, link: string, type: RecordType, when: (d: Date) => string): Promise<ReactNode> {
+async function section(actor: GuardianActor, link: string, type: RecordType, when: (d: Date) => string, student: string): Promise<ReactNode> {
   switch (type) {
     case "progress": {
       const p = await guardianProgress(actor, link);
@@ -122,8 +124,12 @@ async function section(actor: GuardianActor, link: string, type: RecordType, whe
     case "transport": {
       const t = await guardianTransport(actor, link);
       if (!t.route) return <p>The student has not chosen a bus route.</p>;
-      // Row 146: a status card per trip with its times and state. Never a bus location, position or map.
+      // Row 147: the bus on the map, only during the student's own trip in progress (and only when the college's
+      // NEXUS_GUARDIAN_BUS_MAP_ENABLED switch is on). Before and after the trip it is null and only the status card shows.
+      const map = await guardianBusMap(actor, link);
+      // Row 146: a status card per trip with its times and state.
       return <><p>Route: <strong>{t.route}</strong></p>
+        {map && <GuardianBusMapCard map={map} student={student} refreshHref={`/guardian/${link}?view=transport`} />}
         <GuardianTripCards route={t.route} trips={t.trips} />
         {t.trips.length ? <ul className="items">{t.trips.map((trip, i) => <li key={i}>Leaves {trip.departs} · reaches college {trip.arrives} · <strong>{tripStatus[trip.status] ?? trip.status}</strong></li>)}</ul>
           : <p className="empty-state">No trips on this route today.</p>}</>;

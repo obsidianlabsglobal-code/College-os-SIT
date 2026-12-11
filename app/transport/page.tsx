@@ -1,6 +1,9 @@
 import {RouteGeometry} from "./route-geometry";
+import {SetupProgress} from "./setup/progress";
+import {routeDrafts,routeSetupStatus} from "../../lib/transport/route-setup-store";
 import {transportStoredGeometry} from "../../lib/transport/route-geometry";
 import {LostItems} from "./lost-items";
+import { RiderMyBus, RiderRoute, RiderSafety } from "../experience/rider";
 import {CommandCentre} from "./command-centre";
 import {OfficeOccupancy} from "./occupancy";
 import {OfficePasses,RiderPass} from "./passes";
@@ -83,6 +86,8 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
   const [backup,oversight,sos,teachers,routeTeachers,accidents,replacements,maintenance,geometries,repairs]=await Promise.all([timeline?backupView(s,timeline.trip):null,
     transportOversight(s),busSosDesk(s),availableRouteTeachers(s),routeTeacherAssignments(s),officeAccidentResponses(s),riderReplacements(s),maintenanceDesk(s),transportStoredGeometry(s,catalog?.routes.map(r=>r.id)??[]),officeRepairTimeline(s)]);
   const firstRun=!office && Boolean(catalog) && !stop;
+  // Transport office setup: the "Get buses running" checklist counts and any route drafts waiting to be published.
+  const [setup,drafts]=office&&catalog?await Promise.all([routeSetupStatus(s),routeDrafts(s)]):[null,null];
   const noticeExpiries=notices.flatMap(n=>!n.expired&&n.expires_at?[n.expires_at.getTime()]:[]);
   return <Chrome user={user} current={s} section="/transport">
     <PageHeader title={office?"Transport office":firstRun?"Choose your bus and stop":"My bus"} parent={timeline&&!firstRun?undefined:{href:`/?${workspaceQuery(s)}`,label:"Today"}}
@@ -98,6 +103,7 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
     {catalog && office && <FleetImport institution={s.institution}/>}
     {catalog && office && <section className="panel stack">
       <h2>Transport setup</h2>
+      {setup && <SetupProgress status={setup} query={workspaceQuery(s)}/>}
       <details><summary>Add a route</summary>
         <ActionForm action={transportAction} context={s} operation="create-route" label="Create route">
           <label>Route code<input name="code" required maxLength={30} /></label>
@@ -119,6 +125,7 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
       <p>Review the routes below, choose the stop you use, then save. A full route isn’t open to new riders.</p>
       <p className="meta">If none of these routes is yours, contact the transport office before choosing one.</p>
     </section>}
+    {catalog && !office && !firstRun && <RiderMyBus scope={s} live={Boolean(timeline)}/>}
     {timeline && !firstRun && <BusTimeline key={`${timeline.trip}:${timeline.boarded}:${backup?.opted??false}`} initial={timeline} institution={s.institution} tiles={tiles} backupOpted={Boolean(backup?.opted)} noticeExpiries={noticeExpiries} />}
     {catalog && !office && !firstRun && <section className="panel stack nx-slab nx-trip" aria-label="Next trip preference">
       <h2>Your next trip preference</h2>
@@ -128,6 +135,7 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
       {active?.driver_phone && <p><a className="button" href={"tel:"+active.driver_phone.replace(/\s/g,"")}>Call driver{active.driver?` · ${active.driver}`:""}</a></p>}
     </section>}
     {!office && !firstRun && selected && stop && <RiderSchedule scope={s}/>}
+    {catalog && !office && !firstRun && <RiderRoute scope={s}/>}
     {!office && !firstRun && selected && stop && process.env.NEXUS_TRANSPORT_SIMULATION_ENABLED === "true" && <section className="panel stack" aria-labelledby="demo-pass">
       <h2 id="demo-pass">Fictional bus pass</h2>
       <p><strong>{active?.mode === "simulated" ? "Valid for this simulated trip" : "Not valid: no active simulated trip"}</strong></p>
@@ -178,6 +186,9 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
         {day[t.day]} {t.departure} IST · {t.vehicle}
         {office && <ActionForm action={transportAction} context={s} operation="retire-schedule" label="Retire schedule" secondary>{h("schedule",t.id)}</ActionForm>}
       </li>)}</ul>:<p className="empty-state">No scheduled service yet.</p>}
+      {office && <p className="row"><Link className="button secondary" href={`/transport/setup/map?${workspaceQuery(s)}&route=${r.id}#map-editor`}>
+        {drafts?.get(r.id)?.draft?"Review the waiting map draft":r.stops.length?"Edit stops on the map":"Place stops on the map"}</Link></p>}
+      {office && drafts?.get(r.id)?.draft && <p className="meta">A map draft with {drafts.get(r.id)!.draft!.stops.length} stops is waiting to be published. Riders still see the stops above.</p>}
       {office && <details><summary>Publish route stops</summary>
         <ActionForm action={transportAction} context={s} operation="publish-stops" label="Save ordered stop list">
           {h("route",r.id)}{h("expected",r.published_revision??0)}
@@ -205,6 +216,7 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
         </ActionForm>}
     </section>)}
     {catalog && !firstRun && <LostItems scope={s}/>}
+    {catalog && !office && !firstRun && <RiderSafety scope={s}/>}
     {catalog && office && <OfficeOccupancy scope={s}/>}
     {catalog && office && <StopEvents scope={s} />}
     {catalog && office && <DisruptionOffice current={s} data={incidents} routes={catalog.routes} responses={accidents} />}

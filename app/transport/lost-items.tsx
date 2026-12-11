@@ -2,11 +2,17 @@ import type {Scope} from "../../lib/scope";
 import {itemCategories,transportLostItems} from "../../lib/transport/lost-items";
 import {ActionForm} from "../forms";
 import {transportAction} from "../actions/transport";
+import {StepFlow} from "../experience/step-flow";
 const labels={bag:"Bag",electronics:"Electronics",clothing:"Clothing",documents:"Documents",other:"Other"};
 export async function LostItems({scope}:{scope:Scope}){
   const {trips,items}=await transportLostItems(scope);
   const office=scope.role==="transport";
-  if(!trips.length&&!items.length)return null;
+  // Row 226: riders always see where to report; the office card stays hidden until there is something to handle.
+  if(!trips.length&&!items.length)return office?null:<section className="panel stack" aria-label="Bus lost and found">
+    <h2>Bus lost and found</h2>
+    <p className="empty-state">Nothing reported. If you leave something on a bus, report it here for any trip you were on in the last 30 days.</p>
+    <p className="meta">The report form appears after your first trip. The transport office reviews reports privately.</p>
+  </section>;
   return <section className="panel stack" aria-label="Bus lost and found">
     <h2>Bus lost and found</h2>
     <p className="meta">{office?"Compare reports privately. Mark an item returned only after verifying ownership and handing it over.":"The transport office reviews your report privately. Do not include passwords, card numbers, or identity document numbers."}</p>
@@ -24,6 +30,7 @@ export async function LostItems({scope}:{scope:Scope}){
       const trip=trips.find(t=>t.id===i.trip);
       return <article key={i.id} className="stack">
         <h3>{labels[i.category]} · {i.closed?"Returned":"Awaiting review"}</h3>
+        <StepFlow steps={["Reported","Reviewing","Returned"]} current={i.closed?2:1} outcome={i.closed?"resolved":undefined}/>
         <p>{i.details}</p>
         {trip&&<p className="meta">{trip.label} · {trip.day}</p>}
         {!i.closed&&matches.length>0&&<ActionForm action={transportAction} context={scope} operation="resolve-lost-item" label="Record verified return"

@@ -1,4 +1,5 @@
-import type {Scope} from "../../lib/scope";
+import {workspaceQuery,type Scope} from "../../lib/scope";
+import Link from "next/link";
 import {officeTransportPasses,riderTransportPass} from "../../lib/transport/passes";
 import {transportAction} from "../actions/transport";
 import {ActionForm} from "../forms";
@@ -12,7 +13,13 @@ const todayIst=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata"}).fo
 
 export async function RiderPass({scope}:{scope:Scope}){
   const p=await riderTransportPass(scope);
-  if(!p)return null;
+  // Row 217: no pass yet. Say what to do instead of showing nothing; the request goes through the existing requests form.
+  if(!p)return scope.role!=="student"?null:<section className="panel stack" aria-label="Bus pass">
+    <h2>Bus pass</h2>
+    <p className="empty-state">You don’t have a bus pass in NEXUS yet. The transport office issues it for the route you chose here.</p>
+    <p className="meta">Ask at the transport office, or send a request: choose Transport as the kind of request and name your route and stop.</p>
+    <p><Link className="button secondary" href={`/requests?${workspaceQuery(scope)}`}>Request a bus pass</Link></p>
+  </section>;
   return <section className="panel stack" aria-label="Your transport pass">
     <h2>Your transport pass</h2>
     <WalletPass tone={p.status==="valid"?"valid":p.status==="pending"?"waiting":"ended"} starts={p.starts} ends={p.ends} today={todayIst()}>

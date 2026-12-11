@@ -10,6 +10,7 @@ import styles from "./timeline.module.css";
 import {EtaHistory,type EtaChange} from "../experience/campus-ops-charts";
 import type {StudentTimeline} from "../../lib/transport/student-timeline";
 import {pulseStyles} from "../experience/campus3-charts";
+import {MyBusHero,tripHeroView} from "../experience/rider-charts";
 const fmt=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 const time=(v:string)=>fmt.format(new Date(v));
 const serviceDate=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",day:"numeric",month:"long",year:"numeric"});
@@ -122,7 +123,9 @@ export function BusTimeline({initial,institution,tiles,backupOpted,noticeExpirie
   const age=data.observedAt?Math.max(0,Date.parse(data.estimatedAt)-Date.parse(data.observedAt)):null;
   const upper=minutes!==null&&age!==null&&pickup?.expected?Math.max(minutes,Math.ceil((Date.parse(pickup.expected)+age-Date.parse(data.estimatedAt))/60_000)):null;
   const etaCopy=status==="breakdown"?(replacement?`${replacement.vehicle} is coming for you`:"Waiting for an update"):minutes===null?"No live ETA":minutes===0?"Due now":null;
-  return <section className={styles.workspace} aria-label="Active bus trip">
+  // Row 362: the rider's bus at a glance above the live map, drawn from this same polled record (outside the live sheet's region).
+  return <><MyBusHero view={tripHeroView(data,{offline,status,minutes,upper,replacement:replacement?.vehicle??null})}/>
+  <section className={styles.workspace} aria-label="Active bus trip">
     <div className={styles.map} aria-labelledby="bus-map-heading">
       <h2 id="bus-map-heading" className={styles.mapTitle} aria-label="Route map" tabIndex={-1} ref={mapHeading}>
         <span aria-hidden="true">◈</span> {data.vehicle} · {data.route}
@@ -199,5 +202,5 @@ export function BusTimeline({initial,institution,tiles,backupOpted,noticeExpirie
         <button type="button" className="button secondary" onClick={()=>mapHeading.current?.focus()}>Map</button>
       </nav>
     </div>
-  </section>;
+  </section></>;
 }

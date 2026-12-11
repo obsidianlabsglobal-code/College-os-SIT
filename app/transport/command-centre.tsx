@@ -1,18 +1,23 @@
 import styles from "./command-centre.module.css";
-import type {Scope} from "../../lib/scope";
+import {workspaceQuery,type Scope} from "../../lib/scope";
 import {transportCommandCentre} from "../../lib/transport/command-centre";
 import {punctualityTrend} from "../../lib/transport/campus-ops";
 import {PunctualityTrend} from "../experience/campus-ops-charts";
 import {fleetMap} from "../../lib/transport/fleet-map";
 import {officeTripStatus} from "../../lib/transport/trips";
 import {DispatchBoard,FleetMap} from "../experience/campus3-charts";
+import {officeClock,officePassRegister,officeTriage,officeVehicleStatus} from "../../lib/transport/ops-overview";
+import {FreshnessBars,PassRegisterView,TriageBoard,VehicleStatusBoard} from "../experience/transport-ops";
 const clock=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 const label={receiving:"Receiving positions",stale:"Signal is stale",waiting:"Waiting for first position"};
 
 export async function CommandCentre({scope}:{scope:Scope}){
   const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata"}).format(new Date());
-  const [data,trend,fleet,board]=await Promise.all([transportCommandCentre(scope),punctualityTrend(scope),fleetMap(scope),officeTripStatus(scope,today)]);
+  const office=scope.role==="transport";
+  const [data,trend,fleet,board,triage,vehicles,passes]=await Promise.all([transportCommandCentre(scope),punctualityTrend(scope),fleetMap(scope),officeTripStatus(scope,today),
+    office?officeTriage(scope):[],office?officeVehicleStatus(scope):[],office?officePassRegister(scope,today):null]);
   if(!data)return null;
+  const now=officeClock();
   // Row 363: today's trips by state, only for the modes the counts above show (live when enabled, fictional when rehearsals are on).
   const shownMode=(mode:string)=>mode==="live"?data.liveEnabled:process.env.NEXUS_TRANSPORT_SIMULATION_ENABLED==="true";
   const trips=board.filter(t=>shownMode(t.mode)).map(t=>({id:t.id,route:t.route,vehicle:t.vehicle,mode:t.mode,service_state:t.service_state,
@@ -38,13 +43,17 @@ export async function CommandCentre({scope}:{scope:Scope}){
       </>}
     </div>)}</div>
     {fleet&&<FleetMap map={fleet} title={scope.role==="transport"?"Fleet map: routes, stops and each active bus":"Fleet map: published routes and stops"}/>}
+    {office&&<TriageBoard items={triage} title="Incident queue by urgency"/>}
     {scope.role==="transport"&&<DispatchBoard trips={trips} title="Today’s trips by state"/>}
+    {office&&<VehicleStatusBoard rows={vehicles} now={now} title="Vehicle status now" setupHref={`/transport/setup?${workspaceQuery(scope)}`}/>}
     {scope.role==="transport"&&<div>
       <h3>Active bus signals</h3>
+      <FreshnessBars title="Time since each bus’s last position" now={now} buses={data.buses.map(b=>({key:b.mode+":"+b.vehicle+":"+b.route,label:`${b.vehicle}${b.mode==="simulated"?" (fictional)":""}`,received:b.last_received}))}/>
       {data.buses.length?<ul className="items">{data.buses.map(b=><li key={b.mode+":"+b.vehicle+":"+b.route}>
         <strong>{b.vehicle}</strong> · {b.route} · {b.mode==="simulated"?"Fictional":"Live"} · {label[b.signal]}
         {b.last_received&&<> · Last received {clock.format(b.last_received)} IST</>}
       </li>)}</ul>:<p className="empty-state">No active trips.</p>}
     </div>}
+    {office&&passes&&<PassRegisterView data={passes} title="Pass register"/>}
   </section>;
 }
