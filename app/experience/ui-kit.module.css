@@ -12,7 +12,7 @@
 
 /* Row 376: filter box above a long native list. */
 .filter { display: flex; align-items: center; gap: .5rem; min-width: 0; margin-bottom: -.25rem; }
-.filter input { flex: 1 1 auto; min-width: 0; min-height: 40px; }
+.filter input { flex: 1 1 auto; min-width: 0; min-height: 44px; box-sizing: border-box; }
 .filterCount { flex: none; color: var(--muted); font: 500 .75rem/1 var(--font-mono); white-space: nowrap; }
 
 /* Row 380: column picker above a long table. */
