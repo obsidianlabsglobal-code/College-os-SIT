@@ -10,3 +10,7 @@
 .change { display: grid; gap: var(--space-1); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-card); overflow-wrap: break-word; }
 .change p { margin: 0; }
 .unseen { border-inline-start: 6px solid var(--volt); background: var(--volt-tint); }
+
+/* Clip instead of hidden so the bus status bar can stick to the bottom of the screen. */
+.slab { min-width: 0; }
+@supports (overflow: clip) { .slab:not(#none) { overflow: clip; } }

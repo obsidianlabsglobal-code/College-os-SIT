@@ -90,8 +90,8 @@ export function AlertsPrompt({ publicKey, target }: { publicKey: string | null; 
   return <section id="bus-alerts" className={styles.panel} aria-labelledby="bus-alerts-title" aria-busy={state === "checking" || state === "working"}>
     <h2 id="bus-alerts-title" className={styles.title}>Bus alerts</h2>
     <p className={styles.reason}>
-      {parent ? `Bus alerts: notices about your child's bus, and a heads-up 15, 10, 5 and 2 minutes before it reaches ${stop}.`
-        : "Bus alerts: notices about your bus, and a heads-up 15, 10, 5 and 2 minutes before it reaches your stop."}
+      {parent ? `Get notices about your child's bus, and a heads-up 15, 10, 5 and 2 minutes before it reaches ${stop}.`
+        : "Get notices about your bus, and a heads-up 15, 10, 5 and 2 minutes before it reaches your stop."}
     </p>
     <div className={styles.body} aria-live="polite">
       {state === "checking" && <p className={styles.note}>Checking this phone…</p>}

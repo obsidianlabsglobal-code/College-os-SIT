@@ -47,8 +47,9 @@
 .busRow .track::before { background: var(--sky-strong); }
 .busMark { position: relative; z-index: 1; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
   background: var(--sky-strong); color: #fff; box-shadow: 0 0 0 4px color-mix(in srgb, var(--sky-strong) 30%, transparent); }
+/* Outlined on the slab: the slab's own link colour (.nx-slab a) wins over a single class, so this keeps that light text. */
 .mapButton { justify-self: start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-4); border-radius: var(--radius-pill);
-  background: var(--slab-text); color: var(--slab); font-weight: 650; text-decoration: none; }
+  border: 1px solid color-mix(in srgb, var(--slab-text) 35%, transparent); background: var(--slab-2); font-weight: 650; text-decoration: none; }
 .status { position: sticky; bottom: calc(env(safe-area-inset-bottom, 0px) + 6rem); z-index: 2; display: flex; align-items: center; gap: var(--space-3);
   padding: var(--space-3); border-radius: var(--radius-control); background: var(--slab-2); }
 .statusText { display: grid; gap: 2px; min-width: 0; flex: 1; }

@@ -35,7 +35,7 @@ export default async function BusList({ searchParams }: { searchParams: Promise<
       <p>{list.write ? "Import the college’s route sheet above. Riders see their bus as soon as it is saved." : "The transport office hasn’t imported the college’s route sheet yet."}</p>
     </section>}
     {list.buses.map(b => <section key={b.id} className={styles.bus} aria-labelledby={`bus-${b.id}`}>
-      <div className="panel stack nx-slab">
+      <div className={`panel stack nx-slab ${styles.slab}`}>
         <h2 id={`bus-${b.id}`}>{b.code} · {b.area}</h2>
         <p>{b.plate ? <>Number plate <strong>{b.plate}</strong></> : "Number plate not added yet"}{b.route ? <> · runs as <strong>{b.route}</strong></> : ""}</p>
         <p>{b.riders.length} riders · {b.linked} linked · {b.waiting} waiting to link</p>
