@@ -31,12 +31,12 @@
   padding: .625rem .75rem; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--muted); font-size: .8125rem; }
 
 /* Row 376: how many are chosen, and the chosen ones as chips, under a group of ticked choices. */
-.chips { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .5rem; min-width: 0; margin: .25rem 0 .5rem; }
+.chips { box-sizing: border-box; max-inline-size: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .5rem; min-width: 0; margin: .25rem 0 .5rem; }
 .chipCount { flex: none; display: inline-flex; align-items: center; min-height: 26px; padding: 0 .625rem; border-radius: 999px; background: var(--volt);
   color: var(--volt-ink); font: 650 .6875rem/1 var(--font-mono); letter-spacing: .04em; font-variant-numeric: tabular-nums; }
 .chips[data-empty="true"] .chipCount { background: var(--sunken); color: var(--muted); }
 .chipList { display: contents; }
-.chip { display: inline-flex; align-items: center; max-width: min(100%, 18rem); min-height: 26px; padding: 0 .625rem; border: 1px solid var(--border-strong); border-radius: 999px;
+.chip { display: inline-flex; align-items: center; max-width: min(100%, 18rem); min-width: 0; overflow: hidden; min-height: 26px; padding: 0 .625rem; border: 1px solid var(--border-strong); border-radius: 999px;
   background: var(--surface); color: var(--ink); font: 550 .75rem/1.2 var(--font-body); }
 .chip::before { content: attr(data-chip); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chipMore { border-style: dashed; color: var(--muted); }

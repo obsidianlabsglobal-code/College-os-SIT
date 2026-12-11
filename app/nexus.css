@@ -727,3 +727,6 @@ form:has(> label[for="aura-message"]) > p[role="status"].meta:not(:empty)::befor
   .segmented[data-glide="on"]::after, [role="tablist"][data-glide="on"]::after {
     transition: transform 300ms var(--motion-easing), inline-size 300ms var(--motion-easing), inset-block-start 300ms var(--motion-easing); }
 }
+
+/* A fieldset is as wide as its widest line by default; let it shrink to the phone instead (11 Dec, join form at 390 px). */
+fieldset { min-inline-size: 0; }
