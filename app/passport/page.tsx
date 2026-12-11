@@ -9,6 +9,9 @@ import { passportAction } from "../actions/passport";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { myPassports, passportCandidates, passportLimits, statusLabel } from "../../lib/passport";
 import { EvidenceMosaic } from "../experience/learning-charts";
+import { Dossier } from "../experience/campus-extra-charts";
+import { PrintButton } from "../mentoring/print-button";
+import { collegeName } from "../../lib/campus-extra";
 
 const stateLabel = { active: "Active", expired: "Expired", revoked: "Revoked" } as const;
 const validity = { 7: "1 week", 30: "30 days", 90: "90 days", 365: "1 year" } as const;
@@ -18,12 +21,16 @@ export default async function PassportPage({ searchParams }: { searchParams: Pro
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
   if (current.role !== "student") notFound();
-  const [candidates, passports] = await Promise.all([passportCandidates(current), myPassports(current)]);
+  const [candidates, passports, college] = await Promise.all([passportCandidates(current), myPassports(current), collegeName(current)]);
+  const printed = new Intl.DateTimeFormat("en-IN", { dateStyle: "long", timeZone: "Asia/Kolkata" }).format(new Date());
   const query = workspaceQuery(current);
   return <Chrome user={user} current={current} section="/profile">
     <PageHeader title="Achievement passport" parent={{ href: `/profile?${query}`, label: "My profile" }}
       context="Share records the college has already verified through one link. Anyone with the link can check it without signing in until it expires or you revoke it." />
     <DoneNotice done={params.done} messages={{ revoked: "Passport revoked. The link now shows no records." }} />
+    {/* Row 261: a one-page placement dossier of the same verified, still-valid records; printing shows only this sheet. */}
+    {candidates.length > 0 && <Dossier name={user.name} college={college} printed={printed} action={<PrintButton />}
+      records={candidates.map(c => ({ key: c.value, kind: c.source, title: c.title, detail: c.detail, issuer: c.issuer, when: c.issued_on }))} />}
     <section className="panel stack" aria-labelledby="build-title">
       <h2 id="build-title">Build a passport</h2>
       <EvidenceMosaic title="Your verified records, by type" items={candidates.map(c => ({ key: c.value, kind: c.source, title: c.title, detail: c.detail, issuer: c.issuer, when: c.issued_on }))} />

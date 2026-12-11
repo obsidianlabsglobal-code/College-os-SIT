@@ -246,7 +246,7 @@
 .kanbanCol h3 span { color: var(--muted); font: 600 .75rem/1.4 var(--font-mono); }
 .kanbanCol ul { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
 .kanbanCol li { display: grid; gap: .125rem; padding: .625rem .75rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
-.kanbanCol li a { color: var(--ink); font-weight: 600; text-decoration: none; min-block-size: 24px; }
+.kanbanCol li a { display: flex; align-items: center; color: var(--ink); font-weight: 600; text-decoration: none; min-block-size: 44px; }
 .kanbanCol li a:hover { text-decoration: underline; }
 .kanbanCol small, .kanbanCol p { color: var(--muted); font-size: .8125rem; margin: 0; }
 /* Funnel. */

@@ -5,12 +5,19 @@ import { useClientReady } from "./experience/use-client-ready";
 import { startTransition, useActionState, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { Scope } from "../lib/scope";
 import type { ActionState } from "./actions/workflow";
+import { DraftStatus, draftKey, useChoiceFilters, useFormDraft } from "./experience/ui-kit";
+
+// Bible p7 (row 382): long forms whose typed words are kept on this phone until they are sent. Opt in with the draft prop,
+// or by operation here (the student service request and a teacher's research proposal).
+const draftOperations = new Set(["create-request", "research-propose"]);
 
 export function ActionForm({
   action, context, operation, children, label, secondary = false, confirmation, confirmationTitle = "Review access change", confirmationLabel = "Confirm change", submissionDisabled = false,
+  draft,
 }: {
   action: (state: ActionState, form: FormData) => Promise<ActionState>;
-  context?: Pick<Scope, "institution" | "role">;
+  /** Pages pass the whole scope; the account (when present) keeps one person's draft away from another's on a shared phone. */
+  context?: Pick<Scope, "institution" | "role"> & { account?: string };
   operation?: string;
   children?: ReactNode;
   label: string;
@@ -19,6 +26,8 @@ export function ActionForm({
   confirmationTitle?: string;
   confirmationLabel?: string;
   submissionDisabled?: boolean;
+  /** Keep a draft of this form on this phone (also on for the operations listed above). */
+  draft?: boolean;
 }) {
   const ready = useClientReady();
   const [state, invoke, pending] = useActionState(action, {});
@@ -28,13 +37,16 @@ export function ActionForm({
   const reviewId = useId();
   const form = useRef<HTMLFormElement>(null);
   const settled = useRef(state);
+  const keep = (draft ?? draftOperations.has(operation ?? "")) && !confirmation;
+  const { savedAt, clear: clearDraft } = useFormDraft(form, keep ? draftKey([context?.account, context?.institution, context?.role, operation]) : null);
+  useChoiceFilters(form, ready);
   // The action is dispatched from onSubmit rather than <form action>, because React resets every field after a form
   // action finishes. A refused submission keeps what was typed; only a successful one clears the form, as before.
   useEffect(() => {
     if (state === settled.current) return;
     settled.current = state;
-    if (!state.error) form.current?.reset();
-  }, [state]);
+    if (!state.error) { form.current?.reset(); clearDraft(); }
+  }, [state, clearDraft]);
   return (
     <form ref={form} className="form" aria-busy={pending} onSubmit={event => {
       event.preventDefault();
@@ -53,6 +65,7 @@ export function ActionForm({
       {operation && <input type="hidden" name="operation" value={operation} />}
       <fieldset disabled={!ready || pending} className="form-fields">
         {children}
+        {keep && <DraftStatus savedAt={savedAt} onDiscard={() => { clearDraft(); form.current?.reset(); }} />}
         <div><button disabled={submissionDisabled} className={secondary ? "button secondary" : "button"}>{pending ? "Saving…" : label}</button></div>
       </fieldset>
       {confirmation && <dialog className="review-dialog" ref={review} aria-labelledby={reviewId}>

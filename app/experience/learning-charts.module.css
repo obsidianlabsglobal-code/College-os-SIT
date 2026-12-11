@@ -162,6 +162,7 @@
 @media (max-width: 30rem) { .tile[data-wide] { grid-column: auto; } }
 .tileKind { color: var(--fam-text); font: 700 .6875rem/1.2 var(--font-body); letter-spacing: .04em; text-transform: uppercase; }
 .tileTitle { color: var(--ink); overflow-wrap: anywhere; }
+.tileTitle::before { content: attr(data-title); }
 .tileMeta { color: var(--muted); font-size: .8125rem; overflow-wrap: anywhere; }
 
 @media (prefers-reduced-motion: reduce) { .weekDone { animation: none; } }

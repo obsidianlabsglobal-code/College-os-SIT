@@ -8,6 +8,7 @@ import { sportOversightAction } from "../../actions/department-oversight";
 import { sportOversight, studentsAwayForSport } from "../../../lib/sport-oversight";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { viewerLocale } from "../../../lib/locale-format";
+import { EventMonths } from "../../experience/campus-extra-charts";
 
 // DH-021: the HOD reviews sports activity for teams in their department's scope and sees who is away on a day.
 const messages = { reviewed: "Marked as reviewed.", concern: "Concern recorded. The office, the coaches and the match official see it on the sports page." };
@@ -53,10 +54,20 @@ export default async function DepartmentSports({ searchParams }: { searchParams:
     </section>
 
     {current.role === "hod" && <>
+    {activities.length > 0 && <section className="panel stack" aria-labelledby="sports-calendar-title">
+      <h2 id="sports-calendar-title">Fixtures and training by month</h2>
+      <p className="meta">The same upcoming fixtures and training as the review list below. Tap a marked day to jump to it.</p>
+      <EventMonths id="sports-day" title="Month calendar of fixtures and training" today={today()} locale={viewerLocale()}
+        legend={[{ kind: "fixture", label: "Fixture", family: "sky" }, { kind: "training", label: "Training", family: "mint" }]}
+        items={activities.map(a => ({ key: `${a.kind}-${a.id}-${a.department_id}`, kind: a.kind, family: a.kind === "fixture" ? "sky" as const : "mint" as const,
+          day: new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date(a.starts_at)), time: time.format(new Date(a.starts_at)),
+          title: a.title, detail: `${a.venue}${a.clashes.length ? ` · ${a.clashes.length === 1 ? "1 clash" : `${a.clashes.length} clashes`}` : ""}`,
+          href: `#activity-${a.kind}-${a.id}-${a.department_id}` }))} />
+    </section>}
     <section className="panel stack" aria-labelledby="review-title">
       <h2 id="review-title">Upcoming fixtures and training to review</h2>
       <p className="meta">Clashes list your department&apos;s selected players with a published class or exam at the same time.</p>
-      {activities.length ? <ul className="items">{activities.map(activity => <li key={`${activity.kind}-${activity.id}-${activity.department_id}`}>
+      {activities.length ? <ul className="items">{activities.map(activity => <li key={`${activity.kind}-${activity.id}-${activity.department_id}`} id={`activity-${activity.kind}-${activity.id}-${activity.department_id}`}>
         <article className="stack" aria-label={activity.title}>
           <div className="row spread"><h3>{activity.title}</h3><span className="tag">{activity.kind === "fixture" ? "Fixture" : "Training"}</span></div>
           <p className="meta">{activity.detail} · {when.format(new Date(activity.starts_at))} · {activity.venue} · {activity.department}</p>

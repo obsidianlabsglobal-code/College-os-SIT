@@ -109,7 +109,7 @@
 .cards { display: grid; gap: .625rem; margin: 0; padding: 0; list-style: none; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr)); }
 .cards li { display: grid; align-content: start; gap: .25rem; padding: .75rem .875rem; border: 1px solid var(--border); border-radius: 14px; background: var(--sunken); min-inline-size: 0; }
 .cards li[data-current] { border-color: var(--sky-strong); box-shadow: inset 0 3px 0 var(--sky-strong); }
-.cards a, .cards strong { color: var(--ink); font-weight: 650; overflow-wrap: anywhere; min-block-size: 24px; }
+.cards a, .cards strong { display: flex; align-items: center; color: var(--ink); font-weight: 650; overflow-wrap: anywhere; min-block-size: 44px; }
 .cardLine { color: var(--muted); font-size: .8125rem; overflow-wrap: anywhere; }
 .cardTag { justify-self: start; padding: .0625rem .5rem; border-radius: var(--radius-pill); background: var(--mint-tint); color: var(--mint-text); font-size: .75rem; font-weight: 600; }
 

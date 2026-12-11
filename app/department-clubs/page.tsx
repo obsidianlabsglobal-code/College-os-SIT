@@ -10,8 +10,10 @@ import { departmentReplyPage, departmentClubCoordination } from "../../lib/club-
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { stateText } from "../clubverse/controls";
 import { viewerLocale } from "../../lib/locale-format";
+import { EventMonths, type Family } from "../experience/campus-extra-charts";
 
 // DH-020: the HOD coordinates clubs the office linked to their department.
+const palette: readonly Family[] = ["lavender", "sky", "mint", "apricot", "rose"];
 const messages = { coordinator: "Faculty coordinator saved.", coordinator_cleared: "Faculty coordinator removed.", endorsed: "Event endorsed. The club leads see it on the club page.",
   returned: "Event returned with your reason. The club leads see it on the club page.", note: "Sent to the club leads." };
 
@@ -29,6 +31,16 @@ export default async function DepartmentClubs({ searchParams }: { searchParams: 
     {!replyPage.success && <section className="panel"><p className="error" role="alert">Invalid reply page. Choose a page from 1 to 10000.</p><Link href={`/department-clubs?${workspaceQuery(current)}`}>Return to department clubs</Link></section>}
     {replyPage.success && replyPage.data.note && !notes.some(n=>n.id===replyPage.data.note) && <p role="alert">The requested department note is unavailable.</p>}
     {!clubs.length && <section className="panel"><p>No clubs are linked to your department yet. The office links a club from its club page.</p></section>}
+    {events.length > 0 && <section className="panel stack" aria-labelledby="club-calendar-title">
+      <h2 id="club-calendar-title">Department event calendar</h2>
+      <p className="meta">Upcoming events of the clubs below, by month. Each club has its own colour; tap a marked day to jump to that day.</p>
+      <EventMonths id="club-day" title="Month calendar of club events" today={new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date())} locale={viewerLocale()}
+        legend={clubs.map((club, index) => ({ kind: club.id, label: club.name, family: palette[index % palette.length] }))}
+        items={events.map(event => ({ key: event.id, kind: event.club_id, family: palette[Math.max(0, clubs.findIndex(c => c.id === event.club_id)) % palette.length],
+          day: new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date(event.starts_at)),
+          time: new Intl.DateTimeFormat(viewerLocale(), { timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(event.starts_at)),
+          title: event.title, detail: `${event.location} · ${stateText(event.state)}${event.endorsement ? "" : " · not yet endorsed"}`, href: `#event-${event.id}` }))} />
+    </section>}
     {clubs.map(club => {
       const clubEvents = events.filter(event => event.club_id === club.id);
       const clubNotes = notes.filter(note => note.club_id === club.id);
@@ -50,7 +62,7 @@ export default async function DepartmentClubs({ searchParams }: { searchParams: 
 
         <h3>Upcoming events</h3>
         {!clubEvents.length && <p className="empty-state">No upcoming events submitted by this club.</p>}
-        <ul className="items">{clubEvents.map(event => <li key={event.id}><article className="stack" aria-label={event.title}>
+        <ul className="items">{clubEvents.map(event => <li key={event.id} id={`event-${event.id}`}><article className="stack" aria-label={event.title}>
           <div className="row spread"><strong>{event.title}</strong><span className="tag">{stateText(event.state)}</span></div>
           <p className="meta">{event.location} · {when.format(new Date(event.starts_at))} – {when.format(new Date(event.ends_at))}</p>
           {event.endorsement ? <p><span className={event.endorsement.decision === "returned" ? "tag tag-attention" : "tag"}>{event.endorsement.decision === "endorsed" ? "Endorsed" : "Returned"}</span>{" "}

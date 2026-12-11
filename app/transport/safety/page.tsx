@@ -7,6 +7,9 @@ import {Chrome} from "../../chrome";
 import {ActionForm} from "../../forms";
 import {PageHeader} from "../../page-header";
 import Link from "next/link";
+import {verifiedEmergency} from "../../../lib/campus-extra";
+import {FactSheet} from "../../experience/campus-extra-charts";
+import {localeDateFormat} from "../../../lib/locale-format";
 
 const channel={in_app:"Open Transport incidents in NEXUS",transport_desk:"Visit the campus transport desk"};
 export default async function TransportSafety({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
@@ -14,7 +17,8 @@ export default async function TransportSafety({searchParams}:{searchParams:Promi
   const s=await scope(p.institution,p.role);
   if(!["student","driver","transport","principal"].includes(s.role))notFound();
   if(s.role==="student"&&!await transportCatalog(s))notFound();
-  const [guidance,crew]=await Promise.all([transportGuidance(s),transportCrew(s)]);
+  const [guidance,crew,verified]=await Promise.all([transportGuidance(s),transportCrew(s),verifiedEmergency(s)]);
+  const approvedOn=localeDateFormat({dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"});
   const current=guidance.find(x=>x.approved),pending=guidance.find(x=>!x.approved);
   const scheduled=crew.trips.filter(t=>t.state==="scheduled"),recent=crew.trips.filter(t=>t.state!=="scheduled");
   return <Chrome user={user} current={s} section="/transport">
@@ -23,6 +27,13 @@ export default async function TransportSafety({searchParams}:{searchParams:Promi
     <section className="panel stack" aria-label="Emergency guidance">
       <h2>Emergency guidance</h2>
       <p className="meta">This page does not send an emergency alert or call for help.</p>
+      {/* Row 227: only the principal-approved record; no phone number or contact is added here. */}
+      {current&&verified&&verified.id===current.id&&<article className="panel stack">
+        <h3>Verified emergency information</h3>
+        <FactSheet facts={[["Approved by",`${verified.approved_by}, principal`],["Approved on",`${approvedOn.format(verified.approved_at)} IST`],
+          ["Where to get help",channel[verified.channel]],["Checked by","Written by the transport office, then approved by the principal"]]}/>
+        <p className="meta">The steps below are the approved text, word for word. NEXUS keeps no verified emergency phone number, so none is shown. Use the channel above; in immediate danger, seek emergency help directly when safe.</p>
+      </article>}
       {current?<><p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{current.procedure}</p>
         {current.channel==="in_app" && s.role!=="principal"
           ?<Link className="button secondary" href={`/cases?kind=transport_incident&${workspaceQuery(s)}`}>{channel[current.channel]}</Link>

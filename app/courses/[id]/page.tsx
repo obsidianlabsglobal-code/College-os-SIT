@@ -28,6 +28,8 @@ import { viewerLocale } from "../../../lib/locale-format";
 import { documentAccept, documentHint } from "../../../lib/files";
 import { PrerequisiteLadder, TopicCards } from "../../experience/learning-charts";
 import { prerequisiteLadders } from "../../../lib/learning-visuals";
+import { courseOutcomeMap } from "../../../lib/campus-extra";
+import { TopicMap } from "../../experience/campus-extra-charts";
 
 export default async function CourseWorkspace({params, searchParams}: {
   params: Promise<{id: string}>;
@@ -48,7 +50,8 @@ export default async function CourseWorkspace({params, searchParams}: {
   const projects = await projectTeams(actor, id);
   const saved = await savedResources(actor, materials.map(m => m.id));
   const available = await unteamedStudents(actor, id);
-  const [quizzes, roster, split, [ladder]] = await Promise.all([courseQuizzes(actor, id), classRoster(actor, id), classBatches(actor, id), prerequisiteLadders(actor, id)]);
+  const [quizzes, roster, split, [ladder], outcomes] = await Promise.all([courseQuizzes(actor, id), classRoster(actor, id), classBatches(actor, id), prerequisiteLadders(actor, id),
+    courseOutcomeMap(actor, id)]);
   const rate = (m: { present: number; recorded: number }) => m.recorded ? Math.round(1000 * m.present / m.recorded) / 10 : null;
   const below = (m: { present: number; recorded: number }) => roster?.target != null && m.recorded > 0 && rate(m)! < roster.target;
   const members = roster ? [...roster.members].sort((a, b) => Number(below(b)) - Number(below(a)) || a.name.localeCompare(b.name)) : [];
@@ -203,6 +206,22 @@ export default async function CourseWorkspace({params, searchParams}: {
           <input type="hidden" name="offering" value={id} />
         </ActionForm>}
       </>}
+    </section>}
+
+    {/* Row 341: course outcomes, plan topics and materials of this course, from the records each section above already reads. */}
+    {(outcomes.length > 0 || materials.length > 0 || (plan && (teacher || plan.state === "approved") && plan.items.length > 0)) && <section className="panel stack" aria-labelledby="topic-map-title">
+      <h2 id="topic-map-title">Topic map</h2>
+      <p className="meta">What this course should achieve, what is taught in order, and what to read, side by side.</p>
+      <TopicMap title="Outcomes, plan topics and materials" note="The college's records do not yet link an outcome to a plan topic, or a material to a topic, so each column stands on its own. Concepts and tagged assignments come from the outcome; classes delivered come from the delivery log."
+        columns={[
+          { key: "outcomes", title: "Course outcomes", family: "lavender", empty: "No approved course outcomes yet. The teacher proposes them and the department head approves.",
+            nodes: outcomes.map(o => ({ key: o.id, title: `${o.code} · ${o.statement}`, detail: o.assessments ? `${o.assessments} published ${o.assessments === 1 ? "assignment measures" : "assignments measure"} it` : "No published assignment tagged yet", chips: o.concepts })) },
+          { key: "plan", title: "Plan topics", family: "sky", empty: plan && (teacher || plan.state === "approved") ? "No topics yet." : "Topics show here once the department approves the course plan.",
+            nodes: plan && (teacher || plan.state === "approved") ? plan.items.map(item => ({ key: item.id, title: `${item.sequence}. ${item.topic}`,
+              detail: item.delivered ? `${item.delivered} ${item.delivered === 1 ? "class" : "classes"} delivered` : "Not delivered yet" })) : [] },
+          { key: "materials", title: "Materials", family: "mint", empty: "No course materials yet.",
+            nodes: materials.map(item => ({ key: item.id, title: item.title, detail: `Version ${item.version} · download it under Course materials` })) },
+        ]} />
     </section>}
 
     {ladder && <section className="panel stack" aria-labelledby="ladder-title">

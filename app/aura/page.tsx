@@ -179,10 +179,10 @@ function RequestCard({ request, current, query, task, moments, timezone }: { req
     </div>
     <ActionCapsule request={request} />
     {kind === "read" && <><p>{String(result.summary)}</p><Items items={result.items as CapabilityItem[]} /></>}
+    {kind === "plan" && Array.isArray(result.steps) && (() => { const graph = planSteps(request, result.steps as ShownStep[]);
+      return graph && <PlanGraph id={request.id} title={`${String(result.label)}, steps and what each waits for`} steps={graph} />; })()}
     {kind === "plan" && Array.isArray(result.steps) && <section className="stack" aria-label={String(result.label)}>
       <h3>{String(result.label)}</h3>
-      {(() => { const graph = planSteps(request, result.steps as ShownStep[]);
-        return graph && <PlanGraph id={request.id} title={`${String(result.label)}, steps and what each waits for`} steps={graph} />; })()}
       <ol className="stack">{(result.steps as ShownStep[]).map(step => <li key={step.tool}>
         <strong>{step.label}</strong>
         {step.summary ? <><p>{step.summary}</p><Items items={step.items ?? []} /></>

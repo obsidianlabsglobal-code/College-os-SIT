@@ -17,6 +17,7 @@ import { viewerLocale } from "../../lib/locale-format";
 import { bookableRooms } from "../../lib/operations";
 import { nextRequestStart, roomWeek } from "../../lib/facilities-week";
 import { ResourceCards, SlotDrawer, WeekTrack } from "../experience/campus-ops-charts";
+import { ConditionGrid } from "../experience/campus-extra-charts";
 
 const stateLabel: Record<string, string> = { requested: "Requested", approved: "Approved", declined: "Declined", cancelled: "Cancelled" };
 const roomTypeLabel: Record<string, string> = { classroom: "Classroom", lab: "Lab", seminar_hall: "Seminar hall", auditorium: "Auditorium" };
@@ -177,6 +178,7 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
 
     {equipment.length > 0 && <section className="panel stack" aria-labelledby="equipment-title">
       <h2 id="equipment-title">Equipment status</h2>
+      <ConditionGrid title="Condition grid: every item by status" items={equipment} />
       <ul className="items">{equipment.map(e => <li key={e.id} className="row spread"><span><strong>{e.name}</strong> · {e.location}{e.last_condition ? ` · last returned ${e.last_condition}` : ""}</span>
         <span className={e.state === "available" || e.state === "on loan" ? "tag" : "tag tag-attention"}>{e.state === "available" ? "Available" : e.state === "overdue" ? `Overdue since ${e.due_on}`
           : e.state === "on loan" ? `On loan until ${e.due_on}` : e.state === "under repair" ? "Under repair" : e.state === "retired" ? "Retired" : "Disposed"}</span></li>)}</ul>

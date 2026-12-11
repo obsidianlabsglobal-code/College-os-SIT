@@ -274,7 +274,8 @@ export function EvidenceMosaic({ items, title }: { items: readonly MosaicItem[];
     <div className={styles.mosaic}>{kinds.flatMap(k => items.filter(i => i.kind === k)).map(i =>
       <div key={i.key} className={styles.tile} data-family={kindFamily[i.kind] ?? "sky"} data-wide={i.kind === "certificate" || undefined}>
         <span className={styles.tileKind}>{kindLabel[i.kind] ?? i.kind}</span>
-        <strong className={styles.tileTitle}>{i.title}</strong>
+        {/* Title drawn by CSS: the list below the mosaic stays the one text copy of each record. */}
+        <strong className={styles.tileTitle} data-title={i.title} aria-hidden="true" />
         <span className={styles.tileMeta}>{[i.detail, i.issuer, i.when].filter(Boolean).join(" · ")}</span>
       </div>)}</div>
   </figure>;

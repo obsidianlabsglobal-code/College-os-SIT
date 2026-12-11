@@ -12,6 +12,9 @@ import { agentRunCalls, approvalDiff } from "../../../../lib/aura/receipts";
 import { ApprovalDiff, MomentTimeline, SourceDrawer, type Moment } from "../../../experience/services-charts";
 import { DoneNotice } from "../../../done-notice";
 import { viewerLocale } from "../../../../lib/locale-format";
+import { agentVisuals } from "../../../../lib/aura/agent-visuals";
+import { AgentCharts } from "../../../experience/agent-charts";
+import { AgentRunCapsule } from "../../capsule";
 
 const states: Record<string, string> = { answered: "Answered", awaiting_confirmation: "Waiting for your confirmation", confirming: "Saving",
   confirmed: "Saved", cancelled: "Discarded", failed: "Stopped, nothing saved" };
@@ -57,6 +60,9 @@ export default async function AgentPage({ params, searchParams }: { params: Prom
       tone: item.state === "confirmed" ? "done" as const : "stop" as const }] : []),
     ...(item.state === "awaiting_confirmation" && !item.expired ? [{ at: item.expires_at, text: "Draft closes if not decided", tone: "wait" as const }] : []),
   ];
+  // Rows 315-321: the run's own figures drawn as a chart; the cited list below stays the full answer.
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: timezone, dateStyle: "short" }).format(new Date());
+  const visuals = run?.preview ? agentVisuals(agent.id, run.preview.sections, today) : [];
   const sources = run?.preview ? [...run.preview.sections.flatMap(section => section.items.map(item => item.source))
     .reduce((counts, name) => counts.set(name, (counts.get(name) ?? 0) + 1), new Map<string, number>())]
     .map(([name, lines]) => ({ name, lines })) : [];
@@ -77,6 +83,7 @@ export default async function AgentPage({ params, searchParams }: { params: Prom
     {run && <section className="stack" id="result" aria-labelledby="result-title">
       <div className="panel stack">
         <h2 id="result-title">Result</h2>
+        <AgentRunCapsule state={run.state} />
         <p><span className="tag">{states[run.state] ?? run.state}</span> <span className="meta">Checked {time(run.created_at)} · {run.tool_calls} record lookups · {run.model_calls ? `${run.model_calls} AI model call` : "No AI model used"}</span></p>
         {run.preview ? <p className="work-count">{run.preview.summary}</p> : <p>This result is older than 30 minutes, so its records are no longer shown. Run the agent again for current records.</p>}
         <DoneNotice done={search.done} messages={{ confirmed: run.state === "confirmed" ? run.result_message ?? "Saved." : "", cancelled: run.state === "cancelled" ? "Draft discarded. Nothing was saved." : "" }} />
@@ -86,6 +93,7 @@ export default async function AgentPage({ params, searchParams }: { params: Prom
           <MomentTimeline moments={receipt(run)} label="What this run did, in order" timezone={timezone} locale={viewerLocale()} />
         </details>
       </div>
+      <AgentCharts visuals={visuals} today={today} locale={viewerLocale()} />
       {run.preview?.needsModel && <div className="panel"><p><span className="tag tag-attention">Needs an approved AI model</span></p><p>{run.preview.needsModel}</p></div>}
       {run.preview?.generated && <div className="panel stack" aria-label="Written by the AI model">
         <h3>Written by the AI model from the sources below</h3>

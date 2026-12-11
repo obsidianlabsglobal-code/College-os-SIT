@@ -13,7 +13,7 @@
 .col h4 span { color: var(--muted); font: 600 .75rem/1.4 var(--font-mono); }
 .col ul { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
 .col li { display: grid; gap: .125rem; padding: .625rem .75rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
-.col li a { color: var(--ink); font-weight: 600; text-decoration: none; min-block-size: 24px; overflow-wrap: anywhere; }
+.col li a { display: flex; align-items: center; color: var(--ink); font-weight: 600; text-decoration: none; min-block-size: 44px; overflow-wrap: anywhere; }
 .col li a:hover { text-decoration: underline; }
 .col small, .col p { color: var(--muted); font-size: .8125rem; margin: 0; }
 

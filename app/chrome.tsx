@@ -7,6 +7,7 @@ import { PhoneMoreSlot } from "./experience/phone-more-slot";
 import { InstallBanner } from "./experience/install-banner";
 import { themePreference } from "./experience/theme-preference";
 import { Icon } from "./experience/workspace-icon";
+import { ForgetDraftsOnSignOut } from "./experience/ui-kit";
 import type { ComponentProps } from "react";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -262,6 +263,7 @@ export async function Chrome({ user, current, section = "/", title, children, sk
   const ordered = plan ? [...plan.dock.filter(d => shown.includes(d)), ...shown.filter(d => !plan.dock.includes(d))] : shown;
 
   const initials = user.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() ?? "").join("") || "·";
+  const colleges = new Set(options.map(option => option.id)).size;
   const collegeName = selected ? (branding?.short_name || selected.name) : null;
   const signOutForm = (place: "rail" | "top") => <form action={signOut} className={`sign-out-form sign-out-${place}`} data-sign-out>
     <button className="button secondary sign-out" aria-label="Sign out"><Icon name="logout" size={18} /><span>Sign out</span></button>
@@ -318,6 +320,19 @@ export async function Chrome({ user, current, section = "/", title, children, sk
         {current && <GlobalSearch institution={current.institution} role={current.role} />}
         <div className="account-tools">{signOutForm("top")}</div>
       </header>
+      {/* Bible p13 role carousel: an account with two or more roles switches with one tap, through the same switch as the
+          Workspace list (each chip is a plain form, so it works before the page's scripts load). */}
+      {options.length > 1 && <nav className="nx-roles" aria-label="Your roles">
+        {options.map(option => {
+          const value = new URLSearchParams({ institution: option.id, role: option.role }).toString();
+          const name = colleges > 1 ? `${roleLabels[option.role]} · ${option.name}` : roleLabels[option.role];
+          return option.id === current?.institution && option.role === current.role
+            ? <span key={value} className="nx-role-chip" aria-current="true">{name}</span>
+            : <form key={value} action={chooseWorkspace} className="nx-role-form">
+              <input type="hidden" name="workspace" value={value} /><button className="nx-role-chip">{name}</button></form>;
+        })}
+      </nav>}
+      <ForgetDraftsOnSignOut />
       <main className="app-main" id="main" tabIndex={-1}><InstallBanner />{children}</main>
     </div>
   </div>;

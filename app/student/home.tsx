@@ -23,6 +23,7 @@ import { parentMeetings } from "../../lib/parent-teacher";
 import { weeklyTimetablePublished } from "../../lib/timetable-grid";
 import { AttendanceCharts } from "../attendance/attendance-charts";
 import { fileKind, studyMaterials } from "../../lib/study-materials";
+import { Provenance } from "../experience/ui-kit";
 
 export function StudentHomeLoading() {
   return <div className={styles.home}><PageSkeleton label="Loading your campus overview…" /></div>;
@@ -59,6 +60,9 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
   const classHref = (id:string,start:Date) =>
     `/timetable?${query}&day=${new Intl.DateTimeFormat("sv-SE",{dateStyle:"short",timeZone:timezone}).format(start)}&view=day&session=${id}#class-details`;
   const firstName = name.trim().split(/\s+/)[0];
+  // Bible p6 bento provenance: each home card says where its numbers come from, and when they last changed (a record's own
+  // time) or when they were read (this page's time).
+  const readAt = fmt.time(new Date());
   const assignmentList = (items:typeof assignments) => <ul className={styles.list}>{items.map(item=>{
     const status = item.result_published_at ? "Result published" : item.submitted ? "Submitted" : item.accepting ? "Ready to submit" : "Deadline passed";
     return <li key={item.id} id={`student-assignment-${item.id}`} tabIndex={-1}>
@@ -117,12 +121,15 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
           <p>{coursework.course}{open[0] && <> · Due <time dateTime={open[0].deadline.toISOString()}>{fmt.dayMonth(open[0].deadline)}</time></>}</p>
         </> : assignments.length ? <><strong>You’re caught up</strong><p>No assignments awaiting submission.</p><a className={styles.secondary} href="#student-courses">See my courses</a></>
           : <><strong>No assignments yet</strong><p>When a teacher posts one, it appears here with its due date.</p><a className={styles.secondary} href="#student-courses">See my courses</a></>}
+        {!open[0] && latestFeedback ? <Provenance source="marks your teachers returned" time={fmt.dayMonth(latestFeedback.publishedAt)} />
+          : <Provenance source="assignments your teachers posted" word="as of" time={readAt} />}
       </section>
     <div className={`stat-tiles ${styles.attendanceTiles}`} role="group" aria-label="Attendance this semester">
       <Link className="stat-tile" href={`/timetable?${query}#attendance`}><Icon name="calendar" /><strong data-kind={recorded ? undefined : "word"}>{recorded ? `${attendancePercentage(present,recorded)}%` : "None yet"}</strong><span>Attendance this semester</span></Link>
       {/* No false green: until a class is marked there is nothing to be on track with. */}
       {recorded ? <Link className="stat-tile" data-tone={below ? "warning" : "success"} href={`/timetable?${query}#attendance`}><Icon name={below ? "notice" : "check"} /><strong>{below}</strong><span>{below === 1 ? "Subject" : "Subjects"} below the minimum</span></Link>
         : <Link className="stat-tile" href={`/timetable?${query}#attendance`}><Icon name="clock" /><strong data-kind="word">Not started</strong><span>Attendance begins when your teachers mark a class</span></Link>}
+      {recorded > 0 && <Provenance source={`${recorded} classes your teachers marked`} word="as of" time={readAt} />}
     </div>
     <div className={styles.timeline} data-focus-secondary><ClassTimeline current={current} timezone={timezone} /></div>
       <nav className={`stat-tiles ${styles.summary}`} aria-label="Academic summary" data-focus-secondary>
@@ -185,6 +192,7 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
               <p>{notice.audience}</p>
             </div>
           </li>)}</ul> : <p className="empty-state">No notices yet. When your teachers or the college post one, it appears here.</p>}
+          {updates[0]?.published_at && <Provenance source="published notices" time={fmt.dayMonth(updates[0].published_at)} />}
           <Link className={styles.secondary} href={`/notices?${query}`}>View all campus notices <span aria-hidden="true">→</span></Link>
         </section>
         <section className={styles.panel} aria-labelledby="student-attendance-title">

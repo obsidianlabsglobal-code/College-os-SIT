@@ -1,4 +1,5 @@
 import styles from "./charts.module.css";
+import bullet from "./campus-extra-charts.module.css";
 
 // Charts for real records (10 Dec). Plain HTML drawn on the server, so they show on any phone with no script to load.
 // Rules: one measure per chart, one ink colour for the data, the status colour only for "below the minimum" and always with
@@ -8,22 +9,32 @@ import styles from "./charts.module.css";
 const pct = (present: number, recorded: number) => recorded ? 100 * present / recorded : 0;
 const fmt = (value: number) => `${value.toFixed(value === 100 || value === 0 ? 0 : 1)}%`;
 
-export type BarRow = { key: string; label: string; present: number; recorded: number; target: number; href?: string; detail?: string };
+export type BarRow = { key: string; label: string; present: number; recorded: number; target: number; href?: string; detail?: string;
+  /** Lowest attendance that can still be condoned (row 305 bullet band). Defaults to ten points below the target, as attendanceBands does. */
+  floor?: number };
 
-/** Horizontal bars: attendance (present over recorded) per subject, class or department, with the minimum as a tick. */
-export function AttendanceBars({ rows, title, empty, note }: { rows: readonly BarRow[]; title: string; empty: string; note?: string }) {
+/** The default period of attendance_standing: every marked class of the current course offering. */
+export const TERM_SO_FAR = "All marked classes so far this term";
+
+/** Horizontal bullet bars: attendance (present over recorded) per subject, class or department, drawn over qualitative bands
+ *  (below the condonation floor, below the minimum, safe), with the minimum as a tick and the period named under the chart. */
+export function AttendanceBars({ rows, title, empty, note, period = TERM_SO_FAR }: { rows: readonly BarRow[]; title: string; empty: string; note?: string; period?: string }) {
   const shown = rows.filter(r => r.recorded > 0);
   if (!shown.length) return <figure className={styles.figure}><figcaption className={styles.title}>{title}</figcaption><p className={styles.empty}>{empty}</p></figure>;
   const below = shown.filter(r => pct(r.present, r.recorded) < r.target).length;
+  const floorOf = (r: BarRow) => Math.min(r.target, Math.max(0, r.floor ?? r.target - 10));
+  const floors = [...new Set(shown.map(floorOf))], targets = [...new Set(shown.map(r => r.target))];
   return <figure className={styles.figure}>
     <figcaption className={styles.title}>{title}</figcaption>
     <ul className={styles.bars}>{shown.map(r => {
-      const value = pct(r.present, r.recorded), low = value < r.target;
-      const tip = `${r.label}: ${fmt(value)} (${r.present} of ${r.recorded} marks present), minimum ${r.target}%${low ? ", below the minimum" : ""}`;
+      const value = pct(r.present, r.recorded), low = value < r.target, floor = floorOf(r), under = value < floor;
+      const tip = `${r.label}: ${fmt(value)} (${r.present} of ${r.recorded} marks present), minimum ${r.target}%${low ? ", below the minimum" : ""}`
+        + (under ? `, under the ${floor}% condonation floor` : low ? `, within the ${floor}–${r.target}% condonation band` : ", in the safe band");
       const label = r.href ? <a href={r.href}>{r.label}</a> : r.label;
       return <li key={r.key} className={styles.barRow} data-low={low || undefined} tabIndex={0} data-tip={tip} aria-label={tip}>
         <span className={styles.barLabel}>{label}{r.detail && <small>{r.detail}</small>}</span>
         <span className={styles.track} aria-hidden="true">
+          <span className={bullet.zones}><span data-zone="low" style={{ inlineSize: `${floor}%` }} /><span data-zone="warn" style={{ inlineSize: `${r.target - floor}%` }} /><span data-zone="ok" /></span>
           <span className={styles.fill} style={{ width: `${Math.max(value, 1.5)}%` }} />
           <span className={styles.tick} style={{ left: `${r.target}%` }} />
         </span>
@@ -32,6 +43,12 @@ export function AttendanceBars({ rows, title, empty, note }: { rows: readonly Ba
     })}</ul>
     <p className={styles.legend}><span className={styles.keyTick} aria-hidden="true" /> {note ?? `Line = the ${shown[0].target}% minimum`}
       {" · "}{below ? `${below} of ${shown.length} below it` : `All ${shown.length} at or above it`}</p>
+    <p className={bullet.zoneKey}>
+      <span data-zone="low">Below {floors.length === 1 ? `${floors[0]}%` : "the floor"}: cannot be condoned</span>
+      <span data-zone="warn">{floors.length === 1 && targets.length === 1 ? `${floors[0]}–${targets[0]}%` : "Floor to minimum"}: below the minimum, can be condoned</span>
+      <span data-zone="ok">{targets.length === 1 ? `${targets[0]}% or more` : "At the minimum or more"}: safe</span>
+    </p>
+    <p className={styles.empty}>Period: {period} · Source: attendance register (present marks over marked classes)</p>
   </figure>;
 }
 

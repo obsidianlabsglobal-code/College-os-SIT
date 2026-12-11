@@ -9,6 +9,8 @@ import type {TransportRoute} from "../../lib/transport/catalog";
 import {ActionForm} from "../forms";
 import {transportAction} from "../actions/transport";
 import { localeDateFormat } from "../../lib/locale-format";
+import { riderAlternateRoutes } from "../../lib/campus-extra";
+import { RouteCard } from "../experience/campus-extra-charts";
 const hidden=(name:string,value:string|number)=><input type="hidden" name={name} value={value}/>;
 const kinds:Record<typeof disruptionKinds[number],string>={
   puncture:"Flat tyre",breakdown:"Breakdown",road_block:"Road closure",accident_no_injuries:"Accident; no injuries reported",
@@ -77,9 +79,12 @@ export function DisruptionOffice({current,data,routes,responses}:{current:Scope;
     </section>)}
   </section>;
 }
-export function DisruptionRider({current,notices,trip,replacements,fallbackExpiries}:{current:Scope;notices:Awaited<ReturnType<typeof riderDisruptions>>;trip?:string;
+export async function DisruptionRider({current,notices,trip,replacements,fallbackExpiries}:{current:Scope;notices:Awaited<ReturnType<typeof riderDisruptions>>;trip?:string;
   replacements:Awaited<ReturnType<typeof riderReplacements>>;fallbackExpiries:number[]}){
   if(!notices.length&&!trip)return null;
+  // Row 224: an alternate route sheet per open disruption, built only from the notice's stored fields (route, stop, delay, promised update,
+  // announced replacement route and its meeting stop). It disappears with the notice when the notice expires.
+  const sheets=notices.length?await riderAlternateRoutes(current):[];
   const expiry=(notice:typeof notices[number]|undefined)=>notice?.expires_at?.toISOString()??null;
   return <section className="panel stack" id="bus-notices" aria-label="Bus notices">
     <RefreshNoticesOnReconnect expiries={fallbackExpiries}/>
@@ -88,6 +93,15 @@ export function DisruptionRider({current,notices,trip,replacements,fallbackExpir
       <p>Meeting stop: {r.stop} · {r.expected?`Estimated ${time.format(new Date(r.expected))} IST`:"No live estimate"}</p>
       {r.updated&&<p className="meta">Last position update {time.format(new Date(r.updated))} IST</p>}
     </section></NoticeFreshness>)}
+    {sheets.map(a=><NoticeFreshness key={`sheet:${a.incident}`} expiry={a.expires_at?.toISOString()??null}>
+      <RouteCard title={`Alternate route sheet · ${a.route}`} tag={a.alternative?"Replacement announced":"Read the notice below"} tone="attention"
+        from={{label:"Your route",place:a.route,time:`${kinds[a.kind as keyof typeof kinds]??transportLabel(a.kind)} near ${a.stop}`}}
+        to={a.alternative?{label:"Take instead",place:a.alternative,time:`Board at ${a.board_at}`}:{label:"Other bus",place:"None announced yet"}}
+        facts={[["Expected delay",a.delay_minutes?`About ${a.delay_minutes} minutes${a.delayed_eta?`, arriving ${time.format(a.delayed_eta)} IST`:""}`:null],
+          ["Next update",a.update_by?`${a.update_overdue?"Was due":"By"} ${time.format(a.update_by)} IST`:null],
+          ["Notice ends",a.expires_at?`${time.format(a.expires_at)} IST`:null],
+          ["Mode",a.mode==="simulated"?"Simulated trip (practice)":null]]} />
+    </NoticeFreshness>)}
     {notices.map(n=><div className="stack" key={`${n.id}:${n.seq}`}>
       <NoticeFreshness expiry={n.expired?null:expiry(n)} locale={n.locale}>
       <p lang={n.locale}>{n.body}</p>

@@ -9,6 +9,7 @@ import { agentStudio } from "../../../lib/aura/studio";
 import { AiModelStatus } from "../ai-model-status";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { localeDateFormat } from "../../../lib/locale-format";
+import { CountBars } from "../../experience/charts";
 
 const date = localeDateFormat({ dateStyle: "medium", timeZone: "Asia/Kolkata" });
 const yesNo = (value: boolean) => value ? "Yes" : "No";
@@ -69,6 +70,14 @@ export default async function AgentStudio({ searchParams }: { searchParams: Prom
         </li>)}</ul>
       </>}
     </section>
+
+    {studio.agents.some(a => a.runs.total > 0) && <section className="panel stack" aria-labelledby="use-title">
+      <h2 id="use-title">How much each area is used</h2>
+      {/* Rows 315-321: agent runs recorded here in the last 30 days, grouped by the area each agent serves. */}
+      <CountBars title={`Agent runs since ${date.format(studio.since)}, by area`} unit="runs"
+        rows={[...studio.agents.reduce((areas, a) => areas.set(a.area, (areas.get(a.area) ?? 0) + a.runs.total), new Map<string, number>())]
+          .sort((x, y) => y[1] - x[1]).map(([area, count]) => ({ key: area, label: area.charAt(0).toUpperCase() + area.slice(1), count }))} />
+    </section>}
 
     <section className="panel stack only-laptop" aria-labelledby="table-title">
       <h2 id="table-title">All agents</h2>

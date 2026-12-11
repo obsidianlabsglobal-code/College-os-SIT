@@ -8,6 +8,7 @@ import { GoogleSignIn } from "../../experience/google-sign-in";
 import { secondsUntilNewCode } from "../../../lib/auth";
 import { JoinLinks } from "../join-links";
 import { ResendCode } from "./resend-code";
+import { CodeInput } from "../../experience/ui-kit";
 
 /** "a…@college.edu": enough to recognise the inbox without showing the whole address on screen. */
 const masked = (email: string) => { const at = email.lastIndexOf("@"); return at > 0 ? `${email[0]}…${email.slice(at)}` : `${email[0] ?? ""}…`; };
@@ -38,7 +39,7 @@ export default async function CodeSignIn({ searchParams }: { searchParams: Promi
           : <p role="status">Code sent to <strong>{masked(email)}</strong>. Check your inbox and Spam folder; only the newest email works.</p>}
         <ActionForm action={signInWithCode} label="Sign in">
           <input type="hidden" name="email" value={email} /><input type="hidden" name="next" value={next} />
-          <label>6-digit code<input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\s*[0-9]{3}[\s\-]?[0-9]{3}\s*" maxLength={12} required defaultValue={code} /></label>
+          <label>6-digit code<CodeInput name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\s*[0-9]{3}[\s\-]?[0-9]{3}\s*" maxLength={12} required defaultValue={code} /></label>
         </ActionForm>
         <div className="stack resend-code"><p className="meta">No email after a minute, or the code has expired?</p>
           <ResendCode key={resend?.sentAt ?? "none"} email={email} next={next} wait={resend?.seconds ?? 0} /></div>

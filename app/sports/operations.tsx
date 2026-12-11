@@ -5,6 +5,9 @@ import { eligibleResultShares, externalOpponents, opponentCheckLabel, sportOpera
 import type { Scope } from "../../lib/scope";
 import styles from "./sports.module.css";
 import { localeDateFormat } from "../../lib/locale-format";
+import { collegeName } from "../../lib/campus-extra";
+import { RequestBoard, RouteCard, type Family } from "../experience/campus-extra-charts";
+import { Funnel } from "../experience/design-charts";
 
 const when = localeDateFormat({dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"});
 const labels: Record<string,string> = { requested:"Awaiting a decision", approved:"Approved",declined:"Declined",issued:"Checked out",returned:"Returned" };
@@ -15,7 +18,10 @@ export async function SportsOperations({ current, teams, fixtures }: { current: 
   const coached=teams.filter(t=>t.coach_id===current.account);
   const ids=new Set(coached.map(t=>t.id));
   const future = fixtures.filter(f=>f.state==="scheduled" && f.starts_at>new Date() && (ids.has(f.home_team_id) || ids.has(f.away_team_id)));
-  const [ops,shares,shareable]=await Promise.all([sportOperations(current),sportSharedResults(current),eligibleResultShares(current)]);
+  const [ops,shares,shareable,college]=await Promise.all([sportOperations(current),sportSharedResults(current),eligibleResultShares(current),collegeName(current)]);
+  // Rows 209 and 313: the requests as a board by state, and how far they got (every request counts once, at its current state).
+  const kitColumns:{key:string;family:Family}[]=[{key:"requested",family:"apricot"},{key:"approved",family:"sky"},{key:"issued",family:"lavender"},{key:"returned",family:"mint"},{key:"declined",family:"rose"}];
+  const kitIn=(...states:string[])=>ops.kit.filter(k=>states.includes(k.state)).length;
   if (!admin && coached.length===0) return null;
   const teamOptions=coached.map(t=><option key={t.id} value={t.id}>{t.name}</option>);
   return <>
@@ -31,7 +37,12 @@ export async function SportsOperations({ current, teams, fixtures }: { current: 
         </ActionForm></details> : <p>The office has not listed equipment for reservation.</p>)}
       {ops.held.length>0 && <details><summary>Times when equipment is already taken</summary><ul className="items">{ops.held.map((h,n)=>
         <li key={n} className="meta">{h.item} · taken {when.format(h.starts)} to {when.format(h.ends)}</li>)}</ul></details>}
-      {ops.kit.length ? <ul className="items">{ops.kit.map(k=><li key={k.id}><h3>{k.item}</h3><p>{k.team} · {labels[k.state]}</p>
+      <RequestBoard title="Resource sheet: requests by state" columns={kitColumns.map(c=>({key:c.key,title:labels[c.key],family:c.family,
+        cards:ops.kit.filter(k=>k.state===c.key).map(k=>({id:`kit-${k.id}`,title:k.item,meta:`${k.team} · ${when.format(k.starts)}`}))}))} />
+      {ops.kit.length>0 && <Funnel title="How far the requests got" stages={[{label:"asked",value:ops.kit.length},{label:"approved",value:kitIn("approved","issued","returned")},
+        {label:"checked out",value:kitIn("issued","returned")},{label:"back in the store",value:kitIn("returned")}]} />}
+      {ops.kit.length>0 && <p className="meta">Shares are of all {ops.kit.length} {ops.kit.length===1?"request":"requests"} shown here (the latest 100{admin?"":" for teams you coach"}), each counted at its current state: {kitIn("requested")} still {kitIn("requested")===1?"waits":"wait"} for a decision and {kitIn("declined")} {kitIn("declined")===1?"was":"were"} declined or cancelled.</p>}
+      {ops.kit.length ? <ul className="items">{ops.kit.map(k=><li key={k.id} id={`kit-${k.id}`}><h3>{k.item}</h3><p>{k.team} · {labels[k.state]}</p>
         <p>{when.format(k.starts)} to {when.format(k.ends)}</p>{k.note && <p>{k.note}</p>}
         {admin && ["requested","approved","issued"].includes(k.state) && <ActionForm action={sportsAction} operation="kitmove" context={current} label="Save equipment status" secondary>
           <input type="hidden" name="id" value={k.id} />
@@ -55,7 +66,9 @@ export async function SportsOperations({ current, teams, fixtures }: { current: 
           <label>Return at<input type="datetime-local" name="end" required /></label>
           <p className="meta">The sports office reviews your request and, if it approves, assigns one of the college&apos;s own vehicles. Nothing is booked with outside companies.</p>
         </ActionForm></details>}
-      {ops.travel.length ? <ul className="items">{ops.travel.map(t=><li key={t.id}><h3>{t.destination}</h3>
+      {ops.travel.length ? <ul className="items">{ops.travel.map(t=><li key={t.id}><RouteCard title={t.destination} tag={labels[t.state]} tone={t.state==="requested"?"attention":"calm"}
+        from={{label:"From",place:college ?? "The college",time:`Leaves ${when.format(t.depart_at)}`}} to={{label:"To",place:t.destination,time:`Back ${when.format(t.return_at)}`}}
+        facts={[["Squad",`${t.seats} seats`],["Vehicle",t.vehicle ?? (t.state==="requested"?"Office assigns on approval":"None assigned")]]}>
         <p>{t.team} · {t.seats} seats · {labels[t.state]}</p><p>{when.format(t.depart_at)} to {when.format(t.return_at)}</p>
         {t.vehicle && <p>College vehicle: {t.vehicle}</p>}{t.note && <p>{t.note}</p>}
         {admin && t.state==="requested" && <ActionForm action={sportsAction} operation="traveldecide" context={current} label="Record travel decision" secondary>
@@ -64,7 +77,7 @@ export async function SportsOperations({ current, teams, fixtures }: { current: 
             {ops.vehicles.filter(x=>x.seats>=t.seats).map(x=><option key={x.id} value={x.id}>{x.label} · {x.seats} seats</option>)}</select></label>
           <label>Reason<input name="note" required maxLength={200} /></label>
         </ActionForm>}
-      </li>)}</ul> : <p className="empty-state">No travel requests.</p>}
+      </RouteCard></li>)}</ul> : <p className="empty-state">No travel requests.</p>}
     </section>
     {admin && <section className="panel stack" aria-labelledby="sports-sharing-title">
       <h2 id="sports-sharing-title">Intercollege result sharing</h2>
