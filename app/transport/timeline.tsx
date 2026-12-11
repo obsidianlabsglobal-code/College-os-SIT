@@ -1,7 +1,8 @@
 "use client";
 import {useRouter} from "next/navigation";
 import {BackupSignal} from "./backup";
-import {transportMapLayout} from "../../lib/transport/map-layout";
+import {schematicFrame,transportMapLayout} from "../../lib/transport/map-layout";
+import {isPlaced} from "../../lib/transport/eta";
 import {useEffect,useRef,useState} from "react";
 import {NoticeFreshness,useNoticeExpired} from "./refresh-on-notice-expiry";
 import {SeatAvailability} from "./seat-availability";
@@ -28,11 +29,13 @@ function addEstimate(list:EtaChange[],data:StudentTimeline|null):EtaChange[]{
 // never claims more than the status line; offline, backup-only and breakdown show no pulse.
 type Pulse={kind:"live"|"stale";label:string};
 function Schematic({data,tiles,state,pulse}:{data:StudentTimeline;tiles:string|null;state:string;pulse?:Pulse|null}){
-  const layout=tiles?transportMapLayout(data.timeline):null;
-  const lats=data.timeline.map(t=>t.lat),lons=data.timeline.map(t=>t.lon);
-  const minLa=Math.min(...lats),maxLa=Math.max(...lats),minLo=Math.min(...lons),maxLo=Math.max(...lons);
-  const pt=(p:{lat:number;lon:number})=>layout?.trans(p)??[32+(p.lon-minLo)/Math.max(.001,maxLo-minLo)*256,206-(p.lat-minLa)/Math.max(.001,maxLa-minLa)*172];
-  const path=data.timeline.map(p=>pt(p).join(",")).join(" ");
+  // Only stops with a position are drawn; the bus is part of the frame, so it shows even before any stop is placed.
+  const placed=data.timeline.filter(isPlaced);
+  const frame=[...placed,...(data.position?[data.position]:[])];
+  const layout=tiles&&frame.length?transportMapLayout(frame):null;
+  const plain=schematicFrame(frame);
+  const pt=(p:{lat:number;lon:number})=>layout?.trans(p)??plain(p);
+  const path=placed.map(p=>pt(p).join(",")).join(" ");
   const bus=data.position?pt(data.position):null;
   return <div className={styles.mapContent} data-state={state}>
     <div className={styles.mapFigure}>
@@ -46,7 +49,7 @@ function Schematic({data,tiles,state,pulse}:{data:StudentTimeline;tiles:string|n
       <svg role="img" aria-label={data.next?`Bus before ${data.next.name}`:"Ordered route stops"} viewBox="0 0 320 240" className={styles.schematic}>
         <polyline className={styles.routeCasing} points={path} fill="none" strokeWidth="11" strokeLinejoin="round" strokeLinecap="round"/>
         <polyline className={styles.routeLine} pathLength={1} points={path} fill="none" strokeWidth="6" strokeLinejoin="round" strokeLinecap="round"/>
-        {data.timeline.map((p)=>{const [x,y]=pt(p);return <g key={p.id}><title>{p.label}</title>
+        {placed.map((p)=>{const [x,y]=pt(p);return <g key={p.id}><title>{p.label}</title>
           <circle className={styles.mapStop} cx={x} cy={y} r={p.pickup?9:4} strokeWidth={p.pickup?4:2}/></g>;})}
         {bus && pulse && <circle className={pulseStyles.ring} data-signal={pulse.kind} cx={bus[0]} cy={bus[1]} r="22" aria-hidden="true"/>}
         {bus && <g className={styles.marker} transform={`translate(${bus[0]} ${bus[1]})`}>

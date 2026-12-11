@@ -1,3 +1,4 @@
+import type React from "react";
 import type { Scope } from "../../lib/scope";
 import type { BusChoice, BusView, MyBus } from "../../lib/transport/bus-list";
 import { mergeLive, twelveHour, type RailStop } from "../../lib/transport/bus-list-sheet";
@@ -5,15 +6,16 @@ import { busListAction } from "../actions/bus-list";
 import { BusRail } from "../experience/bus-rail";
 import { RememberBusView } from "../experience/bus-rail-client";
 import { AlertsPrompt } from "./alerts-prompt";
+import { SaveStopPlace } from "./stop-place";
 import { ActionForm } from "../forms";
 import styles from "./your-bus.module.css";
 
-type LiveStop = { label: string; passed: boolean; expected: string | null };
+type LiveStop = { id?: string; label: string; passed: boolean; expected: string | null };
 export const railStops = (bus: BusView, live?: readonly LiveStop[] | null): RailStop[] => {
-  const stops = bus.stops.map(s => ({ id: s.id, label: s.label, planned: s.time, expected: null, passed: false, riders: s.riders }));
+  const stops = bus.stops.map(s => ({ id: s.id, label: s.label, planned: s.time, expected: null, passed: false, riders: s.riders, routeStop: s.routeStop }));
   return live?.length ? mergeLive(stops, live) : stops;
 };
-const noMap = "The map shows the bus once the office places your stops on the map and the driver starts the trip.";
+const noMap = "The live map shows the bus while the driver is on a trip. Stops show on it once their place is saved.";
 
 /** Driver and route in-charge, each with a Call button when a phone is listed. */
 export function BusContacts({ bus }: { bus: BusView }) {
@@ -28,17 +30,20 @@ export function BusContacts({ bus }: { bus: BusView }) {
 }
 
 /** The bus at a glance on the ink slab: contacts, then the journey line (bus, plate, pickup line, stops and live times). */
-export function BusSlab({ heading, headingId, data, live, stopLabel, level = 2, updatedAt = null, mapHref = null, share = true, owner = "Your" }: { heading: string;
+export function BusSlab({ heading, headingId, data, live, stopLabel, level = 2, updatedAt = null, mapHref = null, share = true, owner = "Your", placeHere = null }: { heading: string;
   headingId: string; data: MyBus; live?: readonly LiveStop[] | null; stopLabel: string; level?: 2 | 3; updatedAt?: string | null;
-  mapHref?: string | null; share?: boolean; owner?: string }) {
+  mapHref?: string | null; share?: boolean; owner?: string; placeHere?: React.ReactNode }) {
   const Heading = level === 3 ? "h3" : "h2";
   const { bus } = data;
   const stop = bus.stops.find(s => s.id === data.stop);
+  // The rider's own live trip (with the map) when there is one; otherwise the bus's running trip, stop by stop.
+  const stops = live?.length ? live : data.live?.stops ?? null;
+  const updated = live?.length ? updatedAt : data.live?.updatedAt ?? null;
   return <div className={`panel stack nx-slab ${styles.slab}`}>
     <Heading id={headingId}>{heading}</Heading>
     {!stop && <p>{`${stopLabel}: none chosen yet.`}</p>}
-    <BusRail stops={railStops(bus, live)} mine={data.stop} live={Boolean(live?.length)} counts label={`Stops of ${bus.code}`}
-      title={`${bus.code} · ${bus.area}`} plate={bus.plate} updatedAt={updatedAt} mapHref={mapHref} share={share} owner={owner} />
+    <BusRail stops={railStops(bus, stops)} mine={data.stop} live={Boolean(stops?.length)} counts label={`Stops of ${bus.code}`}
+      title={`${bus.code} · ${bus.area}`} plate={bus.plate} updatedAt={updated} mapHref={mapHref} share={share} owner={owner} mineExtra={placeHere} />
     {!bus.plate && <p className="meta">Number plate not added yet.</p>}
     <BusContacts bus={bus} />
   </div>;
@@ -75,15 +80,18 @@ export function YourBus({ scope, data, choices, live, liveHref, view = "stops", 
     {form}
   </section>;
   const own = data.bus.stops.find(s => s.id === data.stop);
+  // Own stop runs as a route stop with no place on the map yet: the rider can save it while standing there.
+  const placeHere = own?.routeStop && own.placed === false ? <SaveStopPlace institution={scope.institution} role={scope.role} stop={own.label} /> : null;
   return <section className={styles.card} aria-label="Your bus">
     <BusViewSwitch view={view} base={base} />
     {view === "stops"
       ? <BusSlab heading="Your bus" headingId="your-bus-heading" data={data} live={live} stopLabel="Your stop" updatedAt={updatedAt}
-          mapHref={`${base}${base.includes("?") ? "&" : "?"}view=map`} />
+          mapHref={`${base}${base.includes("?") ? "&" : "?"}view=map`} placeHere={placeHere} />
       : <div className={`panel stack nx-slab ${styles.slab}`}>
           <h2 id="your-bus-heading">Your bus on the map</h2>
           <p><strong>{data.bus.code}</strong> · {data.bus.area}{data.bus.plate ? ` · ${data.bus.plate}` : ""}</p>
           {liveHref ? <p><a className="button" href={liveHref}>Go to the live map</a></p> : <p>{noMap}</p>}
+          {placeHere}
           {own && <p><a className="button secondary" target="_blank" rel="noreferrer"
             href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${own.label}, Mysuru`)}`}>Find your stop, {own.label}, on Google Maps</a></p>}
           <BusContacts bus={data.bus} />
@@ -96,4 +104,4 @@ export function YourBus({ scope, data, choices, live, liveHref, view = "stops", 
   </section>;
 }
 
-export const parentNoMapLine = "The map shows the bus once the office places the stops on the map and the driver starts the trip.";
+export const parentNoMapLine = "The live map shows the bus while the driver is on a trip. Stops show on it once their place is saved.";

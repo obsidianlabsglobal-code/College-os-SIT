@@ -54,6 +54,10 @@ export function configureDriverPhone(scope:Scope,raw:unknown) {
       (institution_id,vehicle_id,primary_driver,backup_driver,primary_pin_hash,backup_pin_hash,enrollment_digest)
       VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id`,[tenant,i.vehicle,i.driver,i.backup??null,hashPin(i.primaryPin),i.backupPin?hashPin(i.backupPin):null,digest(enrollment)]);
     await audit(c,scope,phone.id,"transport.driver_phone_bound");
+    // Trips already created for this bus with no driver named go to the phone's main driver, so the phone shows them.
+    const {rows:filled}=await c.query<{id:string}>(`UPDATE transport_trip SET driver_id=$3 WHERE institution_id=$1 AND vehicle_id=$2
+      AND state='scheduled' AND driver_id IS NULL AND service_on>=(clock_timestamp() AT TIME ZONE 'Asia/Kolkata')::date RETURNING id`,[tenant,i.vehicle,i.driver]);
+    for(const t of filled)await audit(c,scope,t.id,"transport.trip_driver_assigned");
     return enrollment;
   });
 }

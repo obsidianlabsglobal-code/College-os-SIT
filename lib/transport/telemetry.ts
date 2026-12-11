@@ -193,7 +193,7 @@ export function purgeTransportHistory(s:Scope) {
 }
 
 export type OfficeTrack={id:string;route_id:string;code:string;route:string;departure:Date;
-  stops:{id:string;label:string;lat:number;lon:number;offset:number}[];
+  stops:{id:string;label:string;lat:number|null;lon:number|null;offset:number}[];
   positions:{lat:number;lon:number;observedAt:string;receivedAt:string}[]};
 /**
  * Transport office: started trips of the last `days` service days (positions are kept seven days) with their route stops and

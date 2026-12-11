@@ -21,6 +21,12 @@ const ops = z.discriminatedUnion("operation",[
   z.object({operation:z.literal("student-choice"),route:z.uuid(),stop:z.uuid()}),
 ]);
 export const transportMemberSql = (account:string, role:string) => `SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=${account} AND m.role=${role} AND m.ended_at IS NULL AND ${notSuspendedSql("m.institution_id","m.account_id")}`;
+/** ORDER BY for "the route stop nearest this bus position" (alias the route stop table): placed stops by distance; on a
+ * route with no placed stop, the stop of the trip's newest recorded arrival, else the first stop. */
+export const nearestStopOrderSql = (stop:string, trip:string, lat:string, lon:string) => `(${stop}.lat IS NULL),
+  power(${stop}.lat::float-${lat}::float,2)+power(${stop}.lon::float-${lon}::float,2),
+  (SELECT e.recorded_at FROM transport_stop_event e WHERE (e.institution_id,e.trip_id,e.stop_id,e.event_kind)=(${stop}.institution_id,${trip}::uuid,${stop}.stop_id,'arrival')) DESC NULLS LAST,
+  ${stop}.stop_order`;
 export async function holdTransportMember(c:PoolClient,s:Scope,role:Scope["role"],exclusive=false) {
   if(s.role!==role || !(await c.query(`${transportMemberSql("$2","$3")} FOR ${exclusive?"UPDATE":"SHARE"}`,[s.institution,s.account,role])).rowCount) throw unavailable();
 }

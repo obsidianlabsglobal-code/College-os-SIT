@@ -20,7 +20,7 @@ import { clip } from "./rider-phone-alerts";
 //    that produced it (lib/transport/telemetry.ts). Each threshold at most once per person, trip and rider followed
 //    (transport_bus_countdown). No fresh position, no countdown: nothing is guessed from the timetable.
 // Riders of a trip are its students (transport_trip_rider) plus the students and teachers on the bus list
-// (transport_bus_rider) of every bus the office linked to the trip's route; bus-list stops are matched by name.
+// (transport_bus_rider) of every bus the office linked to the trip's route; bus-list stops are matched by their linked route stop, else by name.
 // Simulated trips write the in-app items only (marked SIMULATED.), never a phone wake-up.
 
 export const COUNTDOWN_THRESHOLDS = [15, 10, 5, 2] as const;
@@ -87,7 +87,7 @@ async function tripRiders(c: Q, tenant: string, trip: string): Promise<BusRider[
       LEFT JOIN transport_rider_preference p ON (p.institution_id,p.student_id)=(r.institution_id,r.student_id)
       WHERE EXISTS (${transportMemberSql("r.student_id", "'student'")}) AND ${accountInActiveDepartmentSql("r.student_id")}
       UNION ALL
-      SELECT 2,br.account_id,br.kind,u.name,st.label,NULL,b.code,COALESCE(p.notice_language,'en'),COALESCE(p.phone_alerts,true),COALESCE(p.arrival_reminders,true)
+      SELECT 2,br.account_id,br.kind,u.name,st.label,st.route_stop_id::text,b.code,COALESCE(p.notice_language,'en'),COALESCE(p.phone_alerts,true),COALESCE(p.arrival_reminders,true)
       FROM t JOIN transport_bus b ON (b.institution_id,b.route_id)=(t.institution_id,t.route_id)
       JOIN transport_bus_rider br ON (br.institution_id,br.bus_id)=(b.institution_id,b.id) AND br.active AND br.account_id IS NOT NULL
       JOIN "user" u ON u.id=br.account_id

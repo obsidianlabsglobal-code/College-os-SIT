@@ -1,0 +1,248 @@
+// Bus trips from the bus list (db/999_zzzzzzzzzzz_bus_trips.sql) against PostgreSQL: "Get these buses ready for trips"
+// (preview, signed confirm, idempotent), the week's trips with the bus-list driver, the driver's "Reached stop" placing a
+// stop from a fresh fix, rider and parent progress from arrivals with stops that have no position, a rider saving their
+// stop's place, and the office checking pins. Every name, phone and position is invented.
+import "../scripts/environment";
+import { after, test } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { Pool } from "pg";
+import { db } from "../lib/db";
+import { demoEmail, fixtures as f } from "../scripts/fixtures";
+import type { Scope } from "../lib/scope";
+import { importBusSheet, myBus, officeBusList, officeStopPlaces, placeRouteStop, prepareBusTrips, saveMyStopPlace,
+  type BusImportPreview, type BusTripPreview, type BusTripResult } from "../lib/transport/bus-list";
+import { changeTransportTrip } from "../lib/transport/trips";
+import { configureDriverPhone, enrollDriverPhone, unlockDriverPhone } from "../lib/transport/driver-phone";
+import { applyDriverCommand, checklist, driverReachedStop, driverToday } from "../lib/transport/driver-workspace";
+import { acceptDriverPhonePosition } from "../lib/transport/telemetry";
+import { studentTimeline } from "../lib/transport/student-timeline";
+import { grantFakeTransportOffice } from "./transport-fixture";
+
+const owner = new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL });
+const tag = randomUUID().slice(0, 8);
+const codes = [`B${tag}-1`, `B${tag}-2`];
+const people: string[] = [];
+let office: Awaited<ReturnType<typeof grantFakeTransportOffice>> | undefined;
+let studentChoice: { route_id: string; stop_id: string } | null | undefined;
+let student = "";
+const liveBefore = process.env.NEXUS_TRANSPORT_LIVE_ENABLED;
+
+after(async () => {
+  try {
+    const i = f.institution;
+    const buses = "SELECT id FROM transport_bus WHERE institution_id=$1 AND code=ANY($2)";
+    const routes = "SELECT id FROM transport_route WHERE institution_id=$1 AND code=ANY($2)";
+    const trips = `SELECT id FROM transport_trip WHERE institution_id=$1 AND route_id IN (${routes})`;
+    const vehicles = "SELECT id FROM transport_vehicle WHERE institution_id=$1 AND label LIKE ANY($2)";
+    const args = [i, codes], vargs = [i, codes.map(c => `${c}%`)];
+    for (const table of ["transport_stop_event", "transport_driver_check", "transport_driver_command", "transport_trip_rider", "transport_pickup_alert",
+      "transport_bus_countdown", "transport_stop_forecast", "transport_latest_position", "transport_position", "transport_backup_fix"])
+      await owner.query(`DELETE FROM ${table} WHERE institution_id=$1 AND trip_id IN (${trips})`, args);
+    await owner.query(`DELETE FROM transport_trip WHERE institution_id=$1 AND route_id IN (${routes})`, args);
+    await owner.query(`DELETE FROM transport_device WHERE institution_id=$1 AND vehicle_id IN (${vehicles})`, vargs);
+    await owner.query(`DELETE FROM transport_driver_phone WHERE institution_id=$1 AND vehicle_id IN (${vehicles})`, vargs);
+    await owner.query(`DELETE FROM transport_schedule WHERE institution_id=$1 AND route_id IN (${routes})`, args);
+    await owner.query(`DELETE FROM transport_stop_place_tap WHERE institution_id=$1 AND route_id IN (${routes})`, args);
+    await owner.query(`DELETE FROM transport_choice WHERE institution_id=$1 AND route_id IN (${routes})`, args);
+    if (studentChoice) await owner.query(`INSERT INTO transport_choice(institution_id,student_id,route_id,stop_id) VALUES($1,$2,$3,$4)
+      ON CONFLICT (institution_id,student_id) DO UPDATE SET route_id=EXCLUDED.route_id,stop_id=EXCLUDED.stop_id`, [i, student, studentChoice.route_id, studentChoice.stop_id]);
+    await owner.query(`DELETE FROM transport_bus_change WHERE institution_id=$1 AND to_bus IN (${buses})`, args);
+    await owner.query(`DELETE FROM transport_bus_rider WHERE institution_id=$1 AND bus_id IN (${buses})`, args);
+    await owner.query(`DELETE FROM transport_bus_stop WHERE institution_id=$1 AND bus_id IN (${buses})`, args);
+    await owner.query("DELETE FROM transport_bus WHERE institution_id=$1 AND code=ANY($2)", args);
+    await owner.query(`UPDATE transport_route SET published_revision=NULL WHERE institution_id=$1 AND code=ANY($2)`, args);
+    for (const table of ["transport_route_stop", "transport_route_revision", "transport_stop"])
+      await owner.query(`DELETE FROM ${table} WHERE institution_id=$1 AND route_id IN (${routes})`, args);
+    await owner.query("DELETE FROM transport_route WHERE institution_id=$1 AND code=ANY($2)", args);
+    await owner.query("DELETE FROM transport_vehicle WHERE institution_id=$1 AND label LIKE ANY($2)", vargs);
+    const drivers = (await owner.query<{ id: string }>(`SELECT u.id FROM "user" u WHERE u.name LIKE $1`, [`%Driver ${tag}`])).rows.map(r => r.id);
+    const everyone = [...people, ...drivers];
+    if (everyone.length) {
+      await owner.query("DELETE FROM person_detail WHERE institution_id=$1 AND account_id=ANY($2::text[])", [i, everyone]);
+      await owner.query("DELETE FROM membership WHERE institution_id=$1 AND account_id=ANY($2::text[])", [i, everyone]);
+      await owner.query(`DELETE FROM audit_event WHERE actor_id=ANY($1::text[])`, [everyone]);
+      await owner.query(`DELETE FROM "user" WHERE id=ANY($1::text[])`, [everyone]);
+    }
+    if (office?.granted) await owner.query("DELETE FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='transport'", [i, office.account]);
+  } finally {
+    if (liveBefore === undefined) delete process.env.NEXUS_TRANSPORT_LIVE_ENABLED; else process.env.NEXUS_TRANSPORT_LIVE_ENABLED = liveBefore;
+    await Promise.all([db.end(), owner.end()]);
+  }
+});
+
+async function fictional(name: string, role: "faculty" | "driver", phone?: string) {
+  const id = `bus-trips-${randomUUID()}`;
+  await owner.query(`INSERT INTO "user"(id,name,email,"emailVerified") VALUES($1,$2,$3,true)`, [id, name, `${id}@nexus.example.invalid`]);
+  await owner.query("INSERT INTO membership(institution_id,account_id,role) VALUES($1,$2,$3)", [f.institution, id, role]);
+  if (phone) await owner.query("INSERT INTO person_detail(institution_id,account_id,phone) VALUES($1,$2,$3)", [f.institution, id, phone]);
+  people.push(id);
+  return { institution: f.institution, account: id, role } as Scope;
+}
+const accountOf = async (alias: string) => (await owner.query<{ id: string }>('SELECT id FROM "user" WHERE email=$1', [demoEmail(alias)])).rows[0].id;
+/** "h:mm AM" in Asia/Kolkata, `minutes` from now. */
+function clockIn(minutes: number) {
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .formatToParts(new Date(Date.now() + minutes * 60_000));
+  const h = Number(parts.find(p => p.type === "hour")!.value), m = Number(parts.find(p => p.type === "minute")!.value);
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+}
+
+test("bus-list buses get ready for trips, run live with unplaced stops, and learn stop places from phones", async () => {
+  office = await grantFakeTransportOffice(owner);
+  process.env.NEXUS_TRANSPORT_LIVE_ENABLED = "true";
+  const i = f.institution;
+  const transport: Scope = { institution: i, account: office.account, role: "transport" };
+  const admin: Scope = { institution: i, account: await accountOf("admin"), role: "admin" };
+  student = await accountOf("student");
+  const studentScope: Scope = { institution: i, account: student, role: "student" };
+  studentChoice = (await owner.query<{ route_id: string; stop_id: string }>("SELECT route_id,stop_id FROM transport_choice WHERE institution_id=$1 AND student_id=$2",
+    [i, student])).rows[0] ?? null;
+  const digits = String(Date.now()).slice(-8);
+  const knownPhone = `91${digits}`, newPhone = `92${digits}`;
+  const known = await fictional(`Known Driver ${tag}`, "driver", `+91 ${knownPhone.slice(0, 5)} ${knownPhone.slice(5)}`);
+  const teacher = await fictional(`Fictional Teacher ${tag}`, "faculty");
+
+  const head = "route\tarea\tdriver\tdriver_phone\tincharge\tincharge_phone\tno\tname\tpickup\tyear\ttime";
+  const sheet = [head,
+    `${codes[0]}\tFictional North\tNew Driver ${tag}\t${newPhone}\t\t\t1\tRider One ${tag}\tFirst Gate\t1st year\t${clockIn(20)}`,
+    `${codes[0]}\t\t\t\t\t\t2\tRider Two ${tag}\tSecond Cross\t2nd year\t${clockIn(30)}`,
+    `${codes[0]}\t\t\t\t\t\t3\tFictional Teacher ${tag}\tThird Circle\tFaculty\t${clockIn(40)}`,
+    `${codes[0]}\t\t\t\t\t\t4\tRider Four ${tag}\tFourth Main\t3rd year\t${clockIn(50)}`,
+    `${codes[1]}\tFictional South\tSame Driver ${tag}\t${knownPhone}\t\t\t1\tRider Five ${tag}\tSouth Gate\t1st year\t${clockIn(25)}`,
+    `${codes[1]}\t\t\t\t\t\t2\tRider Six ${tag}\tRiver Bend\t1st year\t`,
+    `${codes[1]}\t\t\t\t\t\t3\tRider Seven ${tag}\tLast Stop\t1st year\t${clockIn(45)}`,
+  ].join("\n");
+  const imported = await importBusSheet(transport, sheet) as BusImportPreview;
+  assert.ok(imported.token, imported.problems.join(" "));
+  await importBusSheet(transport, sheet, imported.token);
+  // The demo student rides bus 1 from its first stop; the teacher claims their own row.
+  const bus1 = (await owner.query<{ id: string }>("SELECT id FROM transport_bus WHERE institution_id=$1 AND code=$2", [i, codes[0]])).rows[0].id;
+  await owner.query("UPDATE transport_bus_rider SET account_id=NULL WHERE institution_id=$1 AND account_id=$2 AND active", [i, student]);
+  await owner.query("UPDATE transport_bus_rider SET account_id=$3 WHERE institution_id=$1 AND bus_id=$2 AND name=$4", [i, bus1, student, `Rider One ${tag}`]);
+  await owner.query("UPDATE transport_bus_rider SET account_id=$3 WHERE institution_id=$1 AND bus_id=$2 AND name=$4", [i, bus1, teacher.account, `Fictional Teacher ${tag}`]);
+
+  // Preview: only the office; nothing written; the second bus reuses the driver with the same phone and fills a missing time.
+  await assert.rejects(() => prepareBusTrips(studentScope, { seats: 40, days: [1, 2, 3, 4, 5, 6, 7] }));
+  await assert.rejects(() => prepareBusTrips(transport, { seats: 0, days: [1] }));
+  const preview = await prepareBusTrips(transport, { seats: 40, days: [1, 2, 3, 4, 5, 6, 7] }) as BusTripPreview;
+  const p1 = preview.plan.find(p => p.code === codes[0])!, p2 = preview.plan.find(p => p.code === codes[1])!;
+  assert.deepEqual([p1.ready, p1.stops, p1.driver, p1.newVehicle, p1.vehicle], [true, 4, "new", true, codes[0]]);
+  assert.deepEqual([p2.ready, p2.driver], [true, "existing"]);
+  assert.ok(p2.notes.some(n => n.includes("no time")), p2.notes.join(" "));
+  assert.ok(preview.token);
+  assert.equal((await owner.query("SELECT 1 FROM transport_route WHERE institution_id=$1 AND code=ANY($2)", [i, codes])).rowCount, 0);
+  await assert.rejects(() => prepareBusTrips(transport, { seats: 40, days: [1, 2, 3, 4, 5, 6, 7] }, "1.abc"), /Preview again/);
+  await assert.rejects(() => prepareBusTrips(transport, { seats: 41, days: [1, 2, 3, 4, 5, 6, 7] }, preview.token), /preview expired or the bus list changed/);
+
+  await assert.rejects(() => prepareBusTrips(admin, { seats: 40, days: [1, 2, 3, 4, 5, 6, 7] }, preview.token), /preview expired/, "a preview is the previewer's own");
+  const done = await prepareBusTrips(transport, { seats: 40, days: [1, 2, 3, 4, 5, 6, 7] }, preview.token) as BusTripResult;
+  assert.ok(done.buses >= 2);
+  assert.ok(done.drivers >= 1 && done.reused >= 1);
+  const { rows: made } = await owner.query<{ code: string; route_id: string; driver_id: string | null; stops: number; placed: number; schedules: number;
+    seats: number; published: number; linked: number }>(`
+    SELECT b.code,b.route_id,b.driver_id,
+      (SELECT count(*)::int FROM transport_route_stop x WHERE x.institution_id=b.institution_id AND x.route_id=b.route_id AND x.revision=1) AS stops,
+      (SELECT count(*)::int FROM transport_route_stop x WHERE x.institution_id=b.institution_id AND x.route_id=b.route_id AND x.lat IS NOT NULL) AS placed,
+      (SELECT count(*)::int FROM transport_schedule x WHERE x.institution_id=b.institution_id AND x.route_id=b.route_id AND x.active) AS schedules,
+      (SELECT v.seat_capacity FROM transport_schedule x JOIN transport_vehicle v ON (v.institution_id,v.id)=(x.institution_id,x.vehicle_id)
+        WHERE x.institution_id=b.institution_id AND x.route_id=b.route_id LIMIT 1) AS seats,
+      (SELECT published_revision FROM transport_route r WHERE (r.institution_id,r.id)=(b.institution_id,b.route_id)) AS published,
+      (SELECT count(*)::int FROM transport_bus_stop s WHERE (s.institution_id,s.bus_id)=(b.institution_id,b.id) AND s.route_stop_id IS NOT NULL) AS linked
+    FROM transport_bus b WHERE b.institution_id=$1 AND b.code=ANY($2) ORDER BY b.code`, [i, codes]);
+  assert.deepEqual(made.map(m => [m.code, m.stops, m.placed, m.schedules, m.seats, m.published, m.linked]),
+    [[codes[0], 4, 0, 7, 40, 1, 4], [codes[1], 3, 0, 7, 40, 1, 3]]);
+  assert.equal(made[1].driver_id, known.account, "the driver with the same phone is reused");
+  const driver = made[0].driver_id!;
+  assert.ok(driver && driver !== known.account);
+  assert.equal((await owner.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='driver' AND ended_at IS NULL", [i, driver])).rowCount, 1);
+  assert.deepEqual((await owner.query("SELECT stop_id FROM transport_choice WHERE institution_id=$1 AND student_id=$2 AND route_id=$3", [i, student, made[0].route_id])).rowCount, 1,
+    "the linked student rides the route from their own stop");
+  // Offsets from the first stop's time; the stop with no time takes the one before.
+  const { rows: offsets } = await owner.query<{ offset: number }>(`SELECT arrival_offset_min AS offset FROM transport_route_stop
+    WHERE institution_id=$1 AND route_id=$2 AND revision=1 ORDER BY stop_order`, [i, made[1].route_id]);
+  assert.deepEqual(offsets.map(o => o.offset), [0, 0, 20]);
+
+  // Doing it again changes nothing for these buses.
+  const again = await prepareBusTrips(transport, { seats: 40, days: [1] }) as BusTripPreview;
+  assert.equal(again.plan.some(p => codes.includes(p.code)), false);
+
+  // The week's trips: every service day, with the bus list's driver until a bus phone is set up.
+  await changeTransportTrip(transport, { operation: "create-week-trips" });
+  const { rows: trips } = await owner.query<{ route_id: string; n: number; drivers: string[] }>(`SELECT route_id,count(*)::int AS n,array_agg(DISTINCT driver_id) AS drivers
+    FROM transport_trip WHERE institution_id=$1 AND route_id=ANY($2::uuid[]) GROUP BY route_id`, [i, made.map(m => m.route_id)]);
+  assert.equal(trips.length, 2);
+  for (const t of trips) {
+    assert.ok(t.n >= 6, `a week of trips for ${t.route_id}`);
+    assert.deepEqual(t.drivers, [t.route_id === made[0].route_id ? driver : known.account]);
+  }
+
+  // The bus phone, then today's trip on bus 1 with no stop placed.
+  const vehicle = (await owner.query<{ vehicle_id: string }>("SELECT vehicle_id FROM transport_schedule WHERE institution_id=$1 AND route_id=$2 LIMIT 1", [i, made[0].route_id])).rows[0].vehicle_id;
+  const phone = (await enrollDriverPhone(await configureDriverPhone(transport, { operation: "bind-driver-phone", vehicle, driver, primaryPin: "4821" })))!;
+  const session = (await unlockDriverPhone(phone, "4821"))!;
+  const today = await driverToday(phone, session);
+  assert.ok(today?.trip, "today's trip shows on the bus phone");
+  const trip = today.trip!.id;
+  await applyDriverCommand(phone, session, { id: randomUUID(), trip, operation: "check", results: Object.fromEntries(checklist.map(x => [x, true])) });
+  await applyDriverCommand(phone, session, { id: randomUUID(), trip, operation: "start" });
+  const running = (await driverToday(phone, session))!.trip!;
+  assert.deepEqual(running.stops.map(s => [s.label, s.passed, s.placed]), [["First Gate", false, false], ["Second Cross", false, false],
+    ["Third Circle", false, false], ["Fourth Main", false, false]]);
+  assert.ok(running.stops.every(s => /^[0-9a-f-]{36}$/.test(s.id)));
+  assert.doesNotMatch(JSON.stringify(running), /latitude/);
+
+  // "Reached stop": no fresh fix, so no place; then a fresh, close fix places the next stop (unconfirmed).
+  assert.deepEqual(await driverReachedStop(phone, session, { stopId: running.stops[0].id }), { result: "recorded", placed: false });
+  assert.equal(await acceptDriverPhonePosition(phone, session, { observedAt: new Date().toISOString(), lat: 12.311111, lon: 76.644444, accuracy: 15 }), "accepted");
+  assert.deepEqual(await driverReachedStop(phone, session, { stopId: running.stops[1].id }), { result: "recorded", placed: true });
+  assert.equal((await driverReachedStop(phone, session, { stopId: running.stops[0].id })).result, "already");
+  assert.equal((await driverReachedStop(phone, session, { stopId: randomUUID() })).result, "not-on-trip");
+  assert.equal((await driverReachedStop(phone, session, { stopId: "nope" })).result, "not-on-trip");
+  await assert.rejects(() => driverReachedStop(phone, "A".repeat(43), { stopId: running.stops[2].id }));
+  const { rows: [second] } = await owner.query<{ lat: string; lon: string; placed_by: string; confirmed: boolean }>(`SELECT lat,lon,placed_by,confirmed
+    FROM transport_route_stop WHERE institution_id=$1 AND route_id=$2 AND stop_id=$3 AND revision=1`, [i, made[0].route_id, running.stops[1].id]);
+  assert.deepEqual([Number(second.lat), Number(second.lon), second.placed_by, second.confirmed], [12.311111, 76.644444, "driver", false]);
+  const progressed = (await driverToday(phone, session))!.trip!;
+  assert.deepEqual(progressed.stops.map(s => [s.passed, s.arrived, s.placed]), [[true, true, false], [true, true, true], [false, false, false], [false, false, false]]);
+
+  // Riders and parents: progress from arrivals, live times after, no crash with stops that have no position.
+  const mine = (await myBus(studentScope))!;
+  assert.equal(mine.live?.trip, trip);
+  assert.deepEqual(mine.live?.stops.map(s => s.passed), [true, true, false, false]);
+  assert.ok(mine.live?.stops[2].expected, "a later stop has a live time");
+  const timeline = (await studentTimeline(studentScope))!;
+  assert.equal(timeline?.trip, trip, "the linked student rides the trip");
+  assert.deepEqual(timeline.timeline.map(s => s.passed), [true, true, false, false]);
+  assert.ok(timeline.position, "the bus is drawn even though most stops have no place");
+  assert.equal(timeline.next?.name, "Third Circle");
+
+  // A teacher at their stop saves its place: exact enough, once, a few times a day.
+  await assert.rejects(() => saveMyStopPlace(teacher, { lat: 12.3, lon: 76.6, accuracy: 100 }), /not exact enough/);
+  await assert.rejects(() => saveMyStopPlace(admin, { lat: 12.3, lon: 76.6, accuracy: 10 }));
+  assert.equal(await saveMyStopPlace(teacher, { lat: 12.322222, lon: 76.655555, accuracy: 25 }), true);
+  await assert.rejects(() => saveMyStopPlace(teacher, { lat: 12.3, lon: 76.6, accuracy: 10 }), /already has a place/);
+  const teacherBus = (await myBus(teacher))!;
+  assert.equal(teacherBus.bus.stops.find(s => s.id === teacherBus.stop)?.placed, true);
+  await owner.query("INSERT INTO transport_stop_place_tap(institution_id,account_id,route_id,stop_id) VALUES($1,$2,$3,$4),($1,$2,$3,$4)",
+    [i, teacher.account, made[0].route_id, running.stops[2].id]);
+  await assert.rejects(() => saveMyStopPlace(teacher, { lat: 12.3, lon: 76.6, accuracy: 10 }), /3 times a day/);
+
+  // The office sees what to place and check, and fixes pins; the change reaches the running trip at once.
+  const places = (await officeStopPlaces(admin))!.find(r => r.route === made[0].route_id)!;
+  assert.deepEqual([places.unplaced, places.unchecked], [2, 2]);
+  assert.deepEqual(places.stops.map(s => s.placedBy), [null, "driver", "rider", null]);
+  assert.equal((await officeBusList(transport))!.unchecked >= 2, true);
+  assert.equal(await officeStopPlaces(studentScope), null);
+  await assert.rejects(() => placeRouteStop(studentScope, { operation: "confirm", route: made[0].route_id, stop: running.stops[1].id }));
+  await placeRouteStop(admin, { operation: "confirm", route: made[0].route_id, stop: running.stops[1].id });
+  await placeRouteStop(transport, { operation: "place", route: made[0].route_id, stop: running.stops[0].id, lat: 12.300001, lon: 76.633333 });
+  await placeRouteStop(admin, { operation: "clear", route: made[0].route_id, stop: running.stops[2].id });
+  await assert.rejects(() => placeRouteStop(admin, { operation: "confirm", route: made[0].route_id, stop: running.stops[2].id }), /changed/);
+  const after = (await officeStopPlaces(transport))!.find(r => r.route === made[0].route_id)!;
+  assert.deepEqual(after.stops.map(s => [s.placedBy, s.confirmed, s.lat === null]),
+    [["office", true, false], ["driver", true, false], [null, true, true], [null, true, true]]);
+  assert.deepEqual([after.unplaced, after.unchecked], [2, 0]);
+  const withPins = (await studentTimeline(studentScope))!;
+  assert.deepEqual(withPins.timeline.map(s => s.lat === null), [false, false, true, true]);
+});

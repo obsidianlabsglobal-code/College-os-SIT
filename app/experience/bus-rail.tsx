@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import { railPosition, railSummary, twelveHour, twelveHourAt, type RailStop } from "../../lib/transport/bus-list-sheet";
 import { lateness, minutesLate, pickupLine, todayLabel, updatedLine } from "../../lib/transport/bus-view";
 import { RefreshButton, ShareButton } from "./bus-rail-client";
@@ -13,9 +13,11 @@ const directions = (stop: string) => `https://www.google.com/maps/search/?api=1&
  * Plain props, so riders, parents and the office share it.
  */
 export function BusRail({ stops, mine = null, live = false, counts = false, label, title, plate, updatedAt = null, mapHref = null,
-  editHref = null, share = false, owner = "Your" }: {
+  editHref = null, share = false, owner = "Your", mineExtra = null }: {
   stops: RailStop[]; mine?: string | null; live?: boolean; counts?: boolean; label: string; title?: string; plate?: string | null;
   updatedAt?: string | null; mapHref?: string | null; editHref?: string | null; share?: boolean; owner?: string;
+  /** Shown under the rider's own stop, such as "save its place" while the stop has none on the map. */
+  mineExtra?: ReactNode;
 }) {
   if (!stops.length) return <p className="empty-state">No pickup points are listed for this bus yet.</p>;
   const at = live ? railPosition(stops) : -1;
@@ -48,6 +50,7 @@ export function BusRail({ stops, mine = null, live = false, counts = false, labe
             </p>
             {own && <p className={styles.mineRow}><span className={styles.badge}>{owner === "Your" ? "Your stop" : "Pickup stop"}</span>
               <a className={styles.directions} href={directions(s.label)} target="_blank" rel="noreferrer">Get directions</a></p>}
+            {own && mineExtra}
             {counts && s.riders != null && <p className={styles.count}>{s.riders} {s.riders === 1 ? "rider" : "riders"}</p>}
             {s.passed && <p className={styles.count}>Passed</p>}
           </div>

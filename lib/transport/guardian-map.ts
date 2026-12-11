@@ -22,7 +22,7 @@ import { tripServiceStateSql } from "./service-state";
 export const guardianBusMapEnabled = () => process.env.NEXUS_GUARDIAN_BUS_MAP_ENABLED === "true";
 
 export type GuardianBusSignal = "fresh" | "recent" | "no-signal";
-export type GuardianBusStop = { id: string; label: string; lat: number; lon: number; mine: boolean; passed: boolean;
+export type GuardianBusStop = { id: string; label: string; lat: number | null; lon: number | null; mine: boolean; passed: boolean;
   scheduled: string; expected: string | null; arrived: string | null };
 export type GuardianBusMap = {
   route: string; direction: "inbound" | "outbound"; mode: "live" | "simulated"; status: "active" | "paused" | "delayed";

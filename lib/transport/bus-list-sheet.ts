@@ -217,7 +217,9 @@ export const sheetTimeText = (t: number | null) => (t === null ? null : clockTex
 
 // ---------- Stop rail wording, shared by the rider, parent and office views ----------
 
-export type RailStop = { id: string; label: string; planned: number | null; expected: string | null; passed: boolean; riders?: number | null };
+export type RailStop = { id: string; label: string; planned: number | null; expected: string | null; passed: boolean; riders?: number | null;
+  /** The route stop this pickup point runs as, when the bus is set up for trips: live stops match it before the name. */
+  routeStop?: string | null };
 
 /** Index of the last passed stop (-1 when none has been passed yet). */
 export const railPosition = (stops: readonly RailStop[]) => stops.reduce((last, s, i) => (s.passed ? i : last), -1);
@@ -232,11 +234,13 @@ export function railSummary(stops: readonly RailStop[], live: boolean, now = new
   return at >= 0 ? `Reached ${stops[at].label}, next ${next.label}${when}` : `On the way to ${next.label}${when}`;
 }
 
-/** Live trip stops matched to the sheet's pickup points by name: passed and expected times where a name matches. */
-export function mergeLive(stops: readonly RailStop[], live: readonly { label: string; passed: boolean; expected: string | null }[]): RailStop[] {
+/** Live trip stops matched to the sheet's pickup points, by the linked route stop when there is one, else by name:
+ * passed and expected times where one matches. */
+export function mergeLive(stops: readonly RailStop[], live: readonly { id?: string; label: string; passed: boolean; expected: string | null }[]): RailStop[] {
   const byKey = new Map(live.map(t => [stopKey(t.label), t]));
+  const byId = new Map(live.flatMap(t => t.id ? [[t.id, t] as const] : []));
   const merged = stops.map(s => {
-    const t = byKey.get(stopKey(s.label));
+    const t = (s.routeStop ? byId.get(s.routeStop) : undefined) ?? byKey.get(stopKey(s.label));
     return t ? { ...s, passed: t.passed, expected: t.passed ? null : t.expected } : s;
   });
   // A stop with no live match counts as passed when a later stop has been passed.

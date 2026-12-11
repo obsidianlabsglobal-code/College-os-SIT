@@ -14,3 +14,5 @@
 /* Clip instead of hidden so the bus status bar can stick to the bottom of the screen. */
 .slab { min-width: 0; }
 @supports (overflow: clip) { .slab:not(#none) { overflow: clip; } }
+.days { display: flex; flex-wrap: wrap; gap: var(--space-2); border: 0; padding: 0; margin: 0; }
+.days .day { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 44px; min-width: 64px; }

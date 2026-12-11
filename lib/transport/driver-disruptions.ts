@@ -3,7 +3,7 @@ import type {PoolClient} from "pg";
 import {db} from "../db";
 import type {Scope} from "../scope";
 import {distanceMeters} from "./osmand";
-import {transportMemberSql} from "./catalog";
+import {nearestStopOrderSql,transportMemberSql} from "./catalog";
 
 const digest=(token:string)=>createHash("sha256").update(token).digest("hex");
 const valid=(token:string)=>/^[A-Za-z0-9_-]{43}$/.test(token);
@@ -30,9 +30,9 @@ export async function stoppedIncidentTarget(dbClient:Pick<PoolClient,"query">,s:
     FROM transport_position WHERE institution_id=$1 AND trip_id=$2 AND source=$3 AND NOT quarantined
     ORDER BY observed_at DESC LIMIT 2`,[s.institution,trip,t.mode])).rows;
   if(!stoppedFromBusFixes(fixes,t.now))return null;
-  return (await dbClient.query<{id:string}>(`SELECT stop_id AS id FROM transport_route_stop WHERE institution_id=$1 AND route_id=$2 AND revision=$3
-      ORDER BY power(lat::float-$4,2)+power(lon::float-$5,2),stop_order LIMIT 1`,
-    [s.institution,t.route_id,t.revision,fixes[0].latitude,fixes[0].longitude])).rows[0]?.id??null;
+  return (await dbClient.query<{id:string}>(`SELECT x.stop_id AS id FROM transport_route_stop x WHERE x.institution_id=$1 AND x.route_id=$2 AND x.revision=$3
+      ORDER BY ${nearestStopOrderSql("x","$6","$4","$5")} LIMIT 1`,
+    [s.institution,t.route_id,t.revision,fixes[0].latitude,fixes[0].longitude,trip])).rows[0]?.id??null;
 }
 export async function boardDriverContext(token:string){
   if(!valid(token))return null;

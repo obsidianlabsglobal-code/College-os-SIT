@@ -1,0 +1,8 @@
+/* Office stop pins on the bus-list map. Every selector starts from a local class. */
+.pin .dot { fill: var(--apricot-strong); stroke: var(--surface); stroke-width: 3; }
+.unchecked .dot { fill: var(--surface); stroke: var(--apricot-strong); stroke-width: 3; stroke-dasharray: 4 3; }
+.pending .dot { fill: var(--volt, var(--sky-strong)); stroke: var(--ink); stroke-width: 3; }
+.num { fill: var(--ink); font-size: 11px; font-weight: 700; pointer-events: none; }
+.pin .num { fill: var(--on-accent); }
+.actions { display: grid; gap: var(--space-2); min-width: 0; }
+.actions button { min-height: 44px; }

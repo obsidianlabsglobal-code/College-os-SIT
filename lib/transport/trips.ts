@@ -39,8 +39,11 @@ export function changeTransportTrip(s:Scope,raw:unknown) {
         const {rows}=await c.query<{id:string}>(`INSERT INTO transport_trip(institution_id,schedule_id,route_id,revision,vehicle_id,service_on,
             scheduled_departure_at,mode,driver_id,created_by)
           SELECT x.institution_id,x.id,x.route_id,x.revision,x.vehicle_id,d.day,(d.day+x.departure) AT TIME ZONE 'Asia/Kolkata','live',
-            (SELECT p.primary_driver FROM transport_driver_phone p WHERE p.institution_id=x.institution_id AND p.vehicle_id=x.vehicle_id
-              AND p.revoked_at IS NULL AND EXISTS (${transportMemberSql("p.primary_driver","'driver'")}) ORDER BY p.id LIMIT 1),$2
+            COALESCE((SELECT p.primary_driver FROM transport_driver_phone p WHERE p.institution_id=x.institution_id AND p.vehicle_id=x.vehicle_id
+              AND p.revoked_at IS NULL AND EXISTS (${transportMemberSql("p.primary_driver","'driver'")}) ORDER BY p.id LIMIT 1),
+            -- A bus from the college's bus list with no driver phone yet: the driver the bus list names (db/999_zzzzzzzzzzz_bus_trips.sql).
+            (SELECT b.driver_id FROM transport_bus b WHERE b.institution_id=x.institution_id AND b.route_id=x.route_id
+              AND b.driver_id IS NOT NULL AND EXISTS (${transportMemberSql("b.driver_id","'driver'")}) ORDER BY b.sort,b.code LIMIT 1)),$2
           FROM transport_schedule x
           JOIN transport_vehicle v ON (v.institution_id,v.id)=(x.institution_id,x.vehicle_id)
           JOIN transport_route r ON (r.institution_id,r.id)=(x.institution_id,x.route_id)
@@ -175,7 +178,7 @@ export async function officeTripList(s:Scope){
 export type OfficeTripStatus={id:string;route_id:string;code:string;route:string;vehicle:string;mode:"live"|"simulated";state:RecordedTripState;service_state:TripServiceState;
   departure:Date;started_at:Date|null;ended_at:Date|null;
   position:{lat:number;lon:number;observedAt:string;receivedAt:string}|null;
-  stops:{id:string;label:string;lat:number;lon:number;offset:number}[];
+  stops:{id:string;label:string;lat:number|null;lon:number|null;offset:number}[];
   disruptions:{kind:string;state:string;created_at:string;overdue:boolean}[]};
 /** Transport office day board: the trips of one service day with their recorded state, latest accepted position and disruptions. */
 export async function officeTripStatus(s:Scope,day:string){

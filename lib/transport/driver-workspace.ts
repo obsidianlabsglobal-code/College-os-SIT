@@ -5,7 +5,7 @@ import type {PoolClient} from "pg";
 import {audit,WorkflowError} from "../assignments";
 import {db,transaction} from "../db";
 import type {Scope} from "../scope";
-import {holdTransportMember,transportMemberSql} from "./catalog";
+import {holdTransportMember,nearestStopOrderSql,transportMemberSql} from "./catalog";
 import {resolveDriverPhone} from "./driver-phone";
 import {stoppedFromBusFixes} from "./driver-disruptions";
 import {activateTransportTrip,closeTransportTrip} from "./trips";
@@ -83,11 +83,17 @@ export async function driverToday(phone:unknown,session:unknown) {
   const received=fixes[0]?.received_at??trip.started_at;
   const gpsMissing=Boolean(trip.state==="active"&&received&&trip.now.getTime()-received.getTime()>=90_000);
   const stopped=trip.state!=="active"||stoppedFromBusFixes(fixes,trip.now);
-  const stopRows=trip.state==="active"?(await db.query<{id:string;label:string;lat:number;lon:number;offset:number;riders:number}>(`
+  // Riders per stop: the trip's own riders, plus bus-list riders whose pickup point is linked to this stop (not counted twice).
+  const stopRows=trip.state==="active"?(await db.query<{id:string;label:string;lat:number|null;lon:number|null;offset:number;riders:number;arrival:string|null}>(`
     SELECT r.stop_id AS id,r.label,r.lat::float,r.lon::float,r.arrival_offset_min AS offset,
-      (SELECT count(*)::int FROM transport_trip_rider p WHERE p.institution_id=$1 AND p.trip_id=$4 AND p.stop_id=r.stop_id AND p.released_at IS NULL) AS riders
+      (SELECT e.recorded_at FROM transport_stop_event e WHERE (e.institution_id,e.trip_id,e.stop_id,e.event_kind)=(r.institution_id,$4::uuid,r.stop_id,'arrival')) AS arrival,
+      (SELECT count(*)::int FROM transport_trip_rider p WHERE p.institution_id=$1 AND p.trip_id=$4 AND p.stop_id=r.stop_id AND p.released_at IS NULL)
+      + (SELECT count(*)::int FROM transport_bus_stop bs JOIN transport_bus_rider br ON (br.institution_id,br.stop_id)=(bs.institution_id,bs.id) AND br.active
+          JOIN transport_bus bb ON (bb.institution_id,bb.id,bb.route_id)=(bs.institution_id,bs.bus_id,bs.route_id)
+          WHERE bs.institution_id=$1 AND bs.route_id=$2 AND bs.route_stop_id=r.stop_id AND bs.stop_order IS NOT NULL
+            AND NOT EXISTS (SELECT 1 FROM transport_trip_rider p WHERE p.institution_id=$1 AND p.trip_id=$4 AND p.student_id=br.account_id AND p.released_at IS NULL)) AS riders
     FROM transport_route_stop r WHERE r.institution_id=$1 AND r.route_id=$2 AND r.revision=$3 ORDER BY r.stop_order`,
-    [b.institution_id,trip.route_id,trip.revision,trip.id])).rows:[];
+    [b.institution_id,trip.route_id,trip.revision,trip.id])).rows.map(r=>({...r,arrival:r.arrival?new Date(r.arrival).toISOString():null})):[];
   const f=fixes[0];
   const timing=computeTransportEta({departure:trip.departure.toISOString(),stops:stopRows,pickup:"",now:trip.now,
     fix:f?{lat:f.latitude,lon:f.longitude,observedAt:f.observed_at.toISOString(),receivedAt:f.received_at.toISOString()}:null});
@@ -97,9 +103,63 @@ export async function driverToday(phone:unknown,session:unknown) {
     FROM transport_driver_message WHERE institution_id=$1 AND trip_id=$2 ORDER BY issued_at DESC LIMIT 6`,[b.institution_id,trip.id])).rows;
   return {reminders,queueTag,tour:tour&&trip.state!=="active",trip:{id:trip.id,vehicle:trip.vehicle,route:trip.route,departure:trip.departure.toISOString(),state:trip.state,
     simulated:trip.mode==="simulated",seats:trip.seats,boarded:trip.boarded||null,checked:trip.checked,contact:trip.contact,stopped,gpsMissing,qrCode,messages,
-    stops:timing.timeline.map((row,index)=>({label:row.label,scheduled:row.scheduled,passed:row.passed,riders:stopRows[index].riders}))}};
+    stops:timing.timeline.map((row,index)=>({id:row.id,label:row.label,scheduled:row.scheduled,passed:row.passed,riders:stopRows[index].riders,
+      arrived:Boolean(stopRows[index].arrival),placed:stopRows[index].lat!==null}))}};
 }
 export type DriverView=Awaited<ReturnType<typeof driverToday>>;
+
+const reachedInput=z.object({stopId:z.uuid()});
+export type ReachedResult="recorded"|"already"|"not-on-trip";
+/**
+ * "Reached stop" from the bus phone: only the driver who unlocked it, on the active trip they are driving. Records the
+ * arrival at that stop (transport_stop_event), which moves the trip along for riders and parents even when no stop has a
+ * position. A stop with no position yet takes the bus's latest fix as its position, if that fix is fresh (60 seconds or
+ * newer) and close (accuracy 100 m or better), marked as placed by the driver's phone and waiting for the office to check.
+ * A stop with an arrival recorded at it or at any later stop is "already".
+ */
+export function driverReachedStop(phone:unknown,session:unknown,raw:unknown):Promise<{result:ReachedResult;placed?:boolean}>{
+  const parsed=reachedInput.safeParse(raw);
+  if(!parsed.success)return Promise.resolve({result:"not-on-trip"});
+  const stopId=parsed.data.stopId;
+  return transaction(async c=>{
+    const b=await resolveDriverPhone(c,phone,session,true);
+    if(!b)throw unavailable();
+    const s=identity(b),tenant=s.institution;
+    await holdTransportMember(c,s,"driver");
+    const {rows:[t]}=await c.query<{id:string;route_id:string;revision:number;mode:string;published:number|null}>(`
+      SELECT t.id,t.route_id,t.revision,t.mode,r.published_revision AS published FROM transport_trip t
+      JOIN transport_vehicle v ON (v.institution_id,v.id)=(t.institution_id,t.vehicle_id)
+      JOIN transport_route r ON (r.institution_id,r.id)=(t.institution_id,t.route_id)
+      WHERE t.institution_id=$1 AND t.vehicle_id=$2 AND t.driver_id=$3 AND t.state='active' AND v.active FOR UPDATE OF t`,
+      [tenant,b.vehicle_id,s.account]);
+    if(!t||!allowed(t.mode))return {result:"not-on-trip" as const};
+    const {rows:[stop]}=await c.query<{stop_order:number;placed:boolean}>(`SELECT stop_order,lat IS NOT NULL AS placed FROM transport_route_stop
+      WHERE institution_id=$1 AND route_id=$2 AND revision=$3 AND stop_id=$4`,[tenant,t.route_id,t.revision,stopId]);
+    if(!stop)return {result:"not-on-trip" as const};
+    const {rowCount:done}=await c.query(`SELECT 1 FROM transport_stop_event e
+      JOIN transport_route_stop x ON (x.institution_id,x.route_id,x.revision,x.stop_id)=(e.institution_id,e.route_id,e.revision,e.stop_id)
+      WHERE e.institution_id=$1 AND e.trip_id=$2 AND e.event_kind='arrival' AND x.stop_order>=$3 LIMIT 1`,[tenant,t.id,stop.stop_order]);
+    if(done)return {result:"already" as const};
+    const {rowCount:saved}=await c.query(`INSERT INTO transport_stop_event(institution_id,trip_id,route_id,revision,stop_id,event_kind,recorded_by)
+      VALUES($1,$2,$3,$4,$5,'arrival',$6) ON CONFLICT DO NOTHING`,[tenant,t.id,t.route_id,t.revision,stopId,s.account]);
+    if(!saved)return {result:"already" as const};
+    let placed=false;
+    // Only a real bus position places a stop: never a simulated one.
+    if(!stop.placed&&t.mode==="live"){
+      const {rows:[fix]}=await c.query<{latitude:number;longitude:number}>(`SELECT p.latitude,p.longitude FROM transport_latest_position l
+        JOIN transport_position p ON (p.institution_id,p.id)=(l.institution_id,l.position_id)
+        WHERE l.institution_id=$1 AND l.trip_id=$2 AND p.source='live' AND NOT p.quarantined AND p.accuracy_m IS NOT NULL AND p.accuracy_m<=100
+          AND p.observed_at>=clock_timestamp()-interval '60 seconds' AND p.received_at>=clock_timestamp()-interval '60 seconds'`,[tenant,t.id]);
+      if(fix) placed=Boolean((await c.query(`UPDATE transport_route_stop SET lat=round($5::numeric,6),lon=round($6::numeric,6),placed_by='driver',
+          placed_at=clock_timestamp(),confirmed=false
+        WHERE institution_id=$1 AND route_id=$2 AND stop_id=$3 AND revision IN ($4,COALESCE($7::smallint,$4)) AND lat IS NULL`,
+        [tenant,t.route_id,stopId,t.revision,fix.latitude,fix.longitude,t.published])).rowCount);
+    }
+    await audit(c,s,t.id,"transport.driver_reached_stop",stop.stop_order);
+    if(placed)await audit(c,s,t.route_id,"transport.stop_placed_by_driver",stop.stop_order);
+    return {result:"recorded" as const,placed};
+  });
+}
 
 export function applyDriverCommand(phone:unknown,session:unknown,raw:unknown) {
   const i=command.parse(raw);
@@ -168,9 +228,9 @@ export function applyDriverCommand(phone:unknown,session:unknown,raw:unknown) {
         WHERE institution_id=$1 AND trip_id=$2 AND id=$3`,[tenant,t.id,i.message,s.account])).rowCount)throw unavailable();
     }
     if(i.operation==="report"){
-      const {rows:[near]}=await c.query<{stop_id:string}>(`SELECT stop_id FROM transport_route_stop
-        WHERE institution_id=$1 AND route_id=$2 AND revision=$3 ORDER BY power(lat::float-$4,2)+power(lon::float-$5,2),stop_order LIMIT 1`,
-        [tenant,t.route_id,t.revision,fixes[0].latitude,fixes[0].longitude]);
+      const {rows:[near]}=await c.query<{stop_id:string}>(`SELECT x.stop_id FROM transport_route_stop x
+        WHERE x.institution_id=$1 AND x.route_id=$2 AND x.revision=$3 ORDER BY ${nearestStopOrderSql("x","$6","$4","$5")} LIMIT 1`,
+        [tenant,t.route_id,t.revision,fixes[0].latitude,fixes[0].longitude,t.id]);
       if(!near)throw unavailable();
       const detail=i.reason?reasonCopy[i.reason]:[];
       const disruption=await writeStoppedDriverReport(c,s,{operation:"open-disruption",trip:t.id,stop:near.stop_id,kind:i.kind,
@@ -186,8 +246,8 @@ export function applyDriverCommand(phone:unknown,session:unknown,raw:unknown) {
       const {rows:[vehicle]}=await c.query<{label:string}>(`SELECT label FROM transport_vehicle
         WHERE institution_id=$1 AND id=$2`,[tenant,b.vehicle_id]);
       const lastFix=(await fixesFor(c,tenant,t.id,t.mode))[0];
-      const {rows:[position]}=lastFix?await c.query<{label:string}>(`SELECT label FROM transport_route_stop WHERE institution_id=$1 AND route_id=$2 AND revision=$3
-        ORDER BY power(lat::float-$4,2)+power(lon::float-$5,2),stop_order LIMIT 1`,[tenant,t.route_id,t.revision,lastFix.latitude,lastFix.longitude]):{rows:[]};
+      const {rows:[position]}=lastFix?await c.query<{label:string}>(`SELECT x.label FROM transport_route_stop x WHERE x.institution_id=$1 AND x.route_id=$2 AND x.revision=$3
+        ORDER BY ${nearestStopOrderSql("x","$6","$4","$5")} LIMIT 1`,[tenant,t.route_id,t.revision,lastFix.latitude,lastFix.longitude,t.id]):{rows:[]};
       const alert=`${t.mode==="simulated"?"SIMULATED. ":""}${vehicle.label}: driver requested urgent assistance.${position?` Last bus fix near ${position.label}.`:" Bus position not available."}`.slice(0,300);
       const {rows:[last]}=await c.query<{quiet:boolean}>(`SELECT signal_at<clock_timestamp()-interval '60 seconds' AS quiet
         FROM transport_driver_sos WHERE institution_id=$1 AND trip_id=$2 FOR UPDATE`,[tenant,t.id]);

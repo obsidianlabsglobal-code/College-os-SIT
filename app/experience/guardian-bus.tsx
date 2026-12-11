@@ -1,5 +1,7 @@
 import { clockTime } from "../../lib/time-format";
 import type { GuardianBusMap } from "../../lib/transport/guardian-map";
+import { isPlaced } from "../../lib/transport/eta";
+import { schematicFrame } from "../../lib/transport/map-layout";
 import timeline from "../transport/timeline.module.css";
 import { pulseStyles } from "./campus3-charts";
 import styles from "./guardian-bus.module.css";
@@ -30,11 +32,10 @@ export function GuardianBusMapCard({ map, student, refreshHref }: { map: Guardia
     : { kind: "stale", label: "Position not recent" };
 
   // The rider schematic's projection: stops fitted into a 320 x 240 box, north up.
-  const lats = map.stops.map(s => s.lat), lons = map.stops.map(s => s.lon);
-  const minLa = Math.min(...lats), maxLa = Math.max(...lats), minLo = Math.min(...lons), maxLo = Math.max(...lons);
-  const pt = (p: { lat: number; lon: number }) => [32 + (p.lon - minLo) / Math.max(.001, maxLo - minLo) * 256,
-    206 - (p.lat - minLa) / Math.max(.001, maxLa - minLa) * 172] as const;
-  const path = map.stops.map(s => pt(s).join(",")).join(" ");
+  // Stops still waiting for a position are listed below but not drawn; the bus is drawn wherever it is.
+  const placed = map.stops.filter(isPlaced);
+  const pt = schematicFrame([...placed, ...(map.position ? [map.position] : [])]);
+  const path = placed.map(s => pt(s).join(",")).join(" ");
   const bus = map.position ? pt(map.position) : null;
   const next = map.stops.find(s => !s.passed);
   const etaText = paused ? "The bus is stopped for safety. Waiting for an update."
@@ -53,7 +54,7 @@ export function GuardianBusMapCard({ map, student, refreshHref }: { map: Guardia
       <svg role="img" aria-label={description} viewBox="0 0 320 240" className={timeline.schematic}>
         <polyline className={timeline.routeCasing} points={path} fill="none" strokeWidth="11" strokeLinejoin="round" strokeLinecap="round" />
         <polyline className={timeline.routeLine} points={path} fill="none" strokeWidth="6" strokeLinejoin="round" strokeLinecap="round" />
-        {map.stops.map(s => { const [x, y] = pt(s); return <g key={s.id}><title>{s.label}</title>
+        {placed.map(s => { const [x, y] = pt(s); return <g key={s.id}><title>{s.label}</title>
           <circle className={timeline.mapStop} cx={x} cy={y} r={s.mine ? 9 : 4} strokeWidth={s.mine ? 4 : 2} />
           {s.mine && <circle className={styles.mine} cx={x} cy={y} r={14} />}</g>; })}
         {bus && pulse && <circle className={pulseStyles.ring} data-signal={pulse.kind} cx={bus[0]} cy={bus[1]} r="22" aria-hidden="true" />}

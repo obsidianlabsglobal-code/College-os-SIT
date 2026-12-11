@@ -41,16 +41,12 @@ export async function fleetMap(s:Scope):Promise<FleetMap|null>{
     SELECT r.id,r.code,r.label,r.direction,
       (SELECT count(*)::int FROM transport_trip t WHERE (t.institution_id,t.route_id)=(r.institution_id,r.id) AND t.state='active' AND ${modeScope}) AS active,
       (SELECT jsonb_agg(jsonb_build_object('label',x.label,'lat',x.lat,'lon',x.lon) ORDER BY x.stop_order) FROM transport_route_stop x
-        WHERE (x.institution_id,x.route_id,x.revision)=(r.institution_id,r.id,r.published_revision)) AS stops
+        WHERE (x.institution_id,x.route_id,x.revision)=(r.institution_id,r.id,r.published_revision) AND x.lat IS NOT NULL) AS stops
     FROM transport_route r WHERE r.institution_id=$1 AND r.active AND r.published_revision IS NOT NULL AND ${access}
     ORDER BY r.code,r.direction,r.id LIMIT 40`,args);
+  // Stops still waiting for a position are not drawn. A route needs two placed stops to draw its line.
   const drawn=routes.filter(r=>(r.stops?.length??0)>=2);
-  const project=fleetProjection(drawn.flatMap(r=>r.stops));
-  if(!project)return null;
-  const out:FleetRoute[]=drawn.map(r=>({id:r.id,code:r.code,label:r.label,direction:r.direction,active:r.active,
-    stops:r.stops.map(t=>{const p=project(t);return {label:t.label,x:p.x,y:p.y};})}));
-  if(s.role!=="transport")return {routes:out,buses:null,waiting:0};
-  const {rows}=await db.query<{key:string;route_id:string;route:string;vehicle:string;mode:"live"|"simulated";lat:number|null;lon:number|null;received:Date|null;stale:boolean}>(`
+  const {rows}=s.role!=="transport"?{rows:[]}:await db.query<{key:string;route_id:string;route:string;vehicle:string;mode:"live"|"simulated";lat:number|null;lon:number|null;received:Date|null;stale:boolean}>(`
     SELECT t.id AS key,t.route_id,r.label AS route,v.label AS vehicle,t.mode,p.latitude AS lat,p.longitude AS lon,p.received_at AS received,
       COALESCE(least(p.received_at,p.observed_at)<clock_timestamp()-interval '90 seconds',false) AS stale
     FROM transport_trip t JOIN transport_vehicle v ON (v.institution_id,v.id)=(t.institution_id,t.vehicle_id)
@@ -59,6 +55,13 @@ export async function fleetMap(s:Scope):Promise<FleetMap|null>{
     LEFT JOIN transport_position p ON (p.institution_id,p.id)=(l.institution_id,l.position_id)
       AND NOT p.quarantined AND p.source=t.mode AND p.received_at>=clock_timestamp()-interval '7 days'
     WHERE t.institution_id=$1 AND t.state='active' AND ${access} AND ${modeScope} ORDER BY t.mode,v.label LIMIT 60`,args);
+  // With no route drawable yet (stops not placed), the buses alone set the frame, so a running bus is still drawn.
+  const stopPoints=drawn.flatMap(r=>r.stops);
+  const project=fleetProjection(stopPoints.length?stopPoints:rows.flatMap(b=>b.lat===null||b.lon===null||!b.received?[]:[{lat:Number(b.lat),lon:Number(b.lon)}]));
+  if(!project)return null;
+  const out:FleetRoute[]=drawn.map(r=>({id:r.id,code:r.code,label:r.label,direction:r.direction,active:r.active,
+    stops:r.stops.map(t=>{const p=project(t);return {label:t.label,x:p.x,y:p.y};})}));
+  if(s.role!=="transport")return {routes:out,buses:null,waiting:0};
   const buses:FleetBus[]=[];
   let waiting=0;
   for(const b of rows){

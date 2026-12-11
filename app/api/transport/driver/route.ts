@@ -1,6 +1,6 @@
 import {NextRequest,NextResponse} from "next/server";
 import {z} from "zod";
-import {driverToday,applyDriverCommand} from "../../../../lib/transport/driver-workspace";
+import {driverToday,applyDriverCommand,driverReachedStop} from "../../../../lib/transport/driver-workspace";
 import {driverOwnRecords,requestDriverLeave} from "../../../../lib/transport/driver-office";
 import {db} from "../../../../lib/db";
 import {enrollDriverPhone,unlockDriverPhone,resolveDriverPhone} from "../../../../lib/transport/driver-phone";
@@ -81,6 +81,11 @@ export async function POST(r:NextRequest){
       const {operation:_,...fix}=raw;void _;
       const result=await acceptDriverPhonePosition(p,s,fix);
       return answer({result},result==="unauthorized"?403:200);
+    }
+    // "Reached stop": records the arrival on the running trip; a stop with no position yet may take the bus's fresh fix.
+    if(i.operation==="reached"){
+      const {result}=await driverReachedStop(p,s,raw);
+      return answer({result});
     }
     return answer(await applyDriverCommand(p,s,raw));
   }catch{return answer(null,409);}

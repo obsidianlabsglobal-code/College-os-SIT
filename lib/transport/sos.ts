@@ -2,7 +2,7 @@ import {z} from "zod";
 import {audit,WorkflowError} from "../assignments";
 import {transaction,db} from "../db";
 import type {Scope} from "../scope";
-import {holdRiderDepartment,holdTransportMember,transportMemberSql} from "./catalog";
+import {holdRiderDepartment,holdTransportMember,nearestStopOrderSql,transportMemberSql} from "./catalog";
 import { localeDateFormat } from "../locale-format";
 const notAvailable=()=>new WorkflowError("This action is not available for your current trip.");
 
@@ -31,8 +31,8 @@ export function signalBusSos(s:Scope,raw:unknown) {
       WHERE t.institution_id=$1 AND t.id=$2 AND b.student_id=$3 AND t.state='active' FOR UPDATE OF t`,[tenant,i.trip,s.account]);
     if(!trip || (trip.mode==="live"?process.env.NEXUS_TRANSPORT_LIVE_ENABLED!=="true":process.env.NEXUS_TRANSPORT_SIMULATION_ENABLED!=="true"))throw notAvailable();
     const {rows:[near]}=trip.lat===null || trip.lon===null ? {rows:[]} : await c.query<{label:string}>(`
-      SELECT label FROM transport_route_stop WHERE institution_id=$1 AND route_id=$2 AND revision=$3
-      ORDER BY power(lat::float-$4,2)+power(lon::float-$5,2) LIMIT 1`,[tenant,trip.route_id,trip.revision,trip.lat,trip.lon]);
+      SELECT x.label FROM transport_route_stop x WHERE x.institution_id=$1 AND x.route_id=$2 AND x.revision=$3
+      ORDER BY ${nearestStopOrderSql("x","$6","$4","$5")} LIMIT 1`,[tenant,trip.route_id,trip.revision,trip.lat,trip.lon,trip.id]);
     const {rows:[existing]}=await c.query<{id:string;quiet:boolean}>("SELECT id,latest_signal_at<clock_timestamp()-interval '60 seconds' AS quiet FROM transport_sos WHERE institution_id=$1 AND trip_id=$2 AND student_id=$3 FOR UPDATE",
       [tenant,i.trip,s.account]);
     let id:string;

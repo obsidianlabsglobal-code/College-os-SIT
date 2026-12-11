@@ -25,3 +25,15 @@ export function transportMapLayout(points:Coordinate[]){
   }
   return {trans,tiles};
 }
+
+/**
+ * The plain route schematic (no street tiles): placed stops and the bus fitted into a 320 x 240 box, north up. Stops still
+ * waiting for a position are left out; the bus is part of the frame, so it is drawn even when no stop is placed yet.
+ */
+export function schematicFrame(points:readonly {lat:number|null;lon:number|null}[]){
+  const valid=points.filter((p):p is Coordinate=>p.lat!==null&&p.lon!==null&&Number.isFinite(p.lat)&&Number.isFinite(p.lon));
+  const lats=valid.map(t=>t.lat),lons=valid.map(t=>t.lon);
+  const minLa=Math.min(...lats),maxLa=Math.max(...lats),minLo=Math.min(...lons),maxLo=Math.max(...lons);
+  return (p:Coordinate)=>[valid.length<2?160:32+(p.lon-minLo)/Math.max(.001,maxLo-minLo)*256,
+    valid.length<2?120:206-(p.lat-minLa)/Math.max(.001,maxLa-minLa)*172] as const;
+}

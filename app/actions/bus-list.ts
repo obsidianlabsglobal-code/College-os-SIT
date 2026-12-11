@@ -3,7 +3,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
 import { scope } from "../../lib/scope";
-import { changeMyBus, importBusSheet, markBusChangesSeen, setBusDetails, type BusImportPreview } from "../../lib/transport/bus-list";
+import { changeMyBus, importBusSheet, markBusChangesSeen, placeRouteStop, prepareBusTrips, saveMyStopPlace, setBusDetails, type BusImportPreview,
+  type BusTripPreview } from "../../lib/transport/bus-list";
 import type { ActionState } from "./workflow";
 
 const refresh = () => { revalidatePath("/transport"); revalidatePath("/transport/buses"); };
@@ -56,4 +57,50 @@ export async function importBusListAction(_prior: BusImportState, form: FormData
     const out = failure(e, "Bus list import failed");
     return out.error === "Check the form and try again." ? { error: "Check the sheet and preview it again before saving." } : out;
   }
+}
+
+export type BusTripsState = { preview?: BusTripPreview; message?: string; error?: string };
+/** "Get these buses ready for trips": preview first, then do it with the signed preview token. Admin or transport office. */
+export async function busTripsAction(_prior: BusTripsState, form: FormData): Promise<BusTripsState> {
+  const s = await scope(form.get("institution"), form.get("role"));
+  const intent = form.get("intent");
+  try {
+    if (intent !== "preview" && intent !== "confirm") return { error: "Choose preview or confirm." };
+    const input = { seats: form.get("seats"), days: form.getAll("days") };
+    const result = await prepareBusTrips(s, input, intent === "confirm" ? (form.get("token") ?? "") : null);
+    if ("plan" in result) return { preview: result };
+    refresh();
+    revalidatePath("/transport/setup");
+    const n = (x: number, one: string, many = one + "s") => `${x} ${x === 1 ? one : many}`;
+    return { message: [`Ready: ${n(result.buses, "bus", "buses")} now run as routes, with ${n(result.stops, "stop")} (no map places yet) and ${n(result.schedules, "weekly service")}.`,
+      `${n(result.vehicles, "vehicle")} and ${n(result.drivers, "driver")} added${result.reused ? `, ${n(result.reused, "driver")} already in NEXUS` : ""}; ${n(result.choices, "student")} will ride from their own stop.`,
+      result.noDriver.length ? `No driver for ${result.noDriver.join(", ")}: choose one when setting up the bus phone.` : "",
+      result.skipped.length ? `Not done: ${result.skipped.join(", ")} (see the preview notes).` : "",
+      "Next: set up each bus phone, then create trips for the next 7 days."].filter(Boolean).join(" ") };
+  } catch (e) {
+    const out = failure(e, "Getting buses ready failed");
+    return out.error === "Check the form and try again." ? { error: "Enter the seats per bus and tick at least one day." } : out;
+  }
+}
+
+/** A rider's "I'm at my stop now": one fix saved as their own stop's place. Student or teacher. */
+export async function saveStopPlaceAction(institution: string, role: string, fix: { lat: number; lon: number; accuracy: number }): Promise<ActionState> {
+  const s = await scope(institution, role);
+  try {
+    await saveMyStopPlace(s, fix);
+    refresh();
+    return { message: "Saved. Your stop is on the map now. The transport office will check it." };
+  } catch (e) { return failure(e, "Stop place save failed"); }
+}
+
+/** The office places, confirms or clears a bus-list stop's pin. Admin or transport office. */
+export async function stopPinAction(institution: string, role: string, input: { operation: "place" | "confirm" | "clear"; route: string; stop: string;
+  lat?: number; lon?: number }): Promise<ActionState> {
+  const s = await scope(institution, role);
+  try {
+    await placeRouteStop(s, input);
+    refresh();
+    revalidatePath("/transport/buses/places");
+    return { message: input.operation === "place" ? "Pin saved." : input.operation === "confirm" ? "Pin confirmed." : "Pin removed." };
+  } catch (e) { return failure(e, "Stop pin change failed"); }
 }

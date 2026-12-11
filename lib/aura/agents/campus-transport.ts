@@ -328,8 +328,10 @@ export function replayTrackEstimates(track: OfficeTrack) {
   const estimates: Measure[] = [], timetable: Measure[] = [];
   const route = `${track.code} ${track.route}`;
   for (const [index, stop] of track.stops.entries()) {
-    if (index === 0) continue;
-    const arrival = track.positions.find(p => distanceMeters(p.lat, p.lon, stop.lat, stop.lon) <= ARRIVAL_METERS);
+    // A stop still waiting for its position (bus-list routes) has no arrival to measure.
+    if (index === 0 || stop.lat === null || stop.lon === null) continue;
+    const { lat, lon } = stop;
+    const arrival = track.positions.find(p => distanceMeters(p.lat, p.lon, lat, lon) <= ARRIVAL_METERS);
     if (!arrival) continue;
     const actual = Date.parse(arrival.observedAt);
     const before = estimates.length;

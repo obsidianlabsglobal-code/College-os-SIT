@@ -1,4 +1,4 @@
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import { audit, WorkflowError } from "../assignments";
@@ -7,6 +7,7 @@ import type { GuardianActor } from "../guardian";
 import type { Scope } from "../scope";
 import { notSuspendedSql } from "../suspension-sql";
 import { transportMemberSql } from "./catalog";
+import { computeTransportEta, type RoutePoint } from "./eta";
 import { holdTransportAccess } from "./guardian-map";
 import { nameKey, parseBusSheet, pickLinks, sheetTimeText, stopKey, timeMinutes, type BusSheet, type OddRow } from "./bus-list-sheet";
 
@@ -33,7 +34,9 @@ async function isMember(s: Scope, roles: readonly string[]) {
   return roles.includes(s.role) && Boolean((await db.query(transportMemberSql("$2", "$3"), [s.institution, s.account, s.role])).rowCount);
 }
 
-export type BusStopView = { id: string; label: string; time: number | null; riders: number };
+/** routeStop: the stable route stop this pickup point runs as (once the office got the bus ready for trips); placed: whether
+ * that stop has a position on the map yet (null when not linked). */
+export type BusStopView = { id: string; label: string; time: number | null; riders: number; routeStop: string | null; placed: boolean | null };
 export type BusView = { id: string; code: string; area: string; plate: string | null; driverName: string | null; driverPhone: string | null;
   inchargeName: string | null; inchargePhone: string | null; routeId: string | null; stops: BusStopView[] };
 type BusRow = { id: string; code: string; area: string; plate: string | null; driver_name: string | null; driver_phone: string | null;
@@ -41,13 +44,20 @@ type BusRow = { id: string; code: string; area: string; plate: string | null; dr
 const busColumns = "b.id,b.code,b.area,b.plate,b.driver_name,b.driver_phone,b.incharge_name,b.incharge_phone,b.route_id";
 
 async function stopsOf(c: Pick<PoolClient, "query">, institution: string, buses: string[]) {
-  const { rows } = await c.query<{ bus_id: string; id: string; label: string; time: string | null; riders: number }>(`
+  const { rows } = await c.query<{ bus_id: string; id: string; label: string; time: string | null; riders: number; route_stop: string | null; placed: boolean | null }>(`
     SELECT s.bus_id,s.id,s.label,to_char(s.pickup_time,'HH24:MI') AS time,
+      -- Linked only while the bus still runs as that route (the office can point a bus at another route later).
+      CASE WHEN EXISTS (SELECT 1 FROM transport_bus b WHERE (b.institution_id,b.id,b.route_id)=(s.institution_id,s.bus_id,s.route_id))
+        THEN s.route_stop_id END AS route_stop,
+      (SELECT x.lat IS NOT NULL FROM transport_route r JOIN transport_route_stop x
+        ON (x.institution_id,x.route_id,x.revision)=(r.institution_id,r.id,r.published_revision)
+        WHERE (r.institution_id,r.id)=(s.institution_id,s.route_id) AND x.stop_id=s.route_stop_id) AS placed,
       (SELECT count(*)::int FROM transport_bus_rider r WHERE (r.institution_id,r.bus_id,r.stop_id)=(s.institution_id,s.bus_id,s.id) AND r.active) AS riders
     FROM transport_bus_stop s WHERE s.institution_id=$1 AND s.bus_id=ANY($2::uuid[]) AND s.stop_order IS NOT NULL
     ORDER BY s.bus_id,s.stop_order`, [institution, buses]);
   const out = new Map<string, BusStopView[]>();
-  for (const r of rows) out.set(r.bus_id, [...(out.get(r.bus_id) ?? []), { id: r.id, label: r.label, time: timeMinutes(r.time), riders: r.riders }]);
+  for (const r of rows) out.set(r.bus_id, [...(out.get(r.bus_id) ?? []), { id: r.id, label: r.label, time: timeMinutes(r.time), riders: r.riders,
+    routeStop: r.route_stop, placed: r.route_stop ? Boolean(r.placed) : null }]);
   return out;
 }
 const view = (b: BusRow, stops: Map<string, BusStopView[]>): BusView => ({ id: b.id, code: b.code, area: b.area, plate: b.plate,
@@ -65,14 +75,43 @@ async function liveTripOf(c: Pick<PoolClient, "query">, institution: string, stu
   return t?.id ?? null;
 }
 
-export type MyBus = { bus: BusView; stop: string | null; liveTrip: string | null };
+/** Progress of the bus's running trip, for the stop rail of everyone on this bus: passed and expected times per stop only
+ * (no position, no other riders). From the bus position on the placed stops and from recorded arrivals. */
+export type BusLive = { trip: string; updatedAt: string | null; stops: { id: string; label: string; passed: boolean; expected: string | null }[] };
+async function busLiveOf(c: Pick<PoolClient, "query">, institution: string, route: string | null): Promise<BusLive | null> {
+  if (!route) return null;
+  const { rows: [t] } = await c.query<{ id: string; departure: Date; stops: RoutePoint[];
+    fix: { lat: number; lon: number; observedAt: string; receivedAt: string } | null }>(`
+    SELECT t.id,t.scheduled_departure_at AS departure,
+      COALESCE((SELECT jsonb_agg(jsonb_build_object('id',rs.stop_id,'label',rs.label,'lat',rs.lat,'lon',rs.lon,'offset',rs.arrival_offset_min,
+          'arrival',arr.recorded_at) ORDER BY rs.stop_order)
+        FROM transport_route_stop rs
+        LEFT JOIN transport_stop_event arr ON (arr.institution_id,arr.trip_id,arr.stop_id,arr.event_kind)=(t.institution_id,t.id,rs.stop_id,'arrival')
+        WHERE (rs.institution_id,rs.route_id,rs.revision)=(t.institution_id,t.route_id,t.revision)),'[]') AS stops,
+      (SELECT jsonb_build_object('lat',x.latitude,'lon',x.longitude,'observedAt',x.observed_at,'receivedAt',x.received_at)
+        FROM transport_latest_position l JOIN transport_position x ON (x.institution_id,x.id)=(l.institution_id,l.position_id)
+        WHERE (l.institution_id,l.trip_id)=(t.institution_id,t.id) AND (x.trip_id,x.vehicle_id)=(t.id,t.vehicle_id) AND x.source=t.mode
+          AND NOT x.quarantined AND x.observed_at>=t.started_at) AS fix
+    FROM transport_trip t WHERE t.institution_id=$1 AND t.route_id=$2 AND t.state='active' AND t.started_at IS NOT NULL
+      AND (t.mode='simulated' OR $3::boolean) ORDER BY t.started_at DESC LIMIT 1`,
+  [institution, route, process.env.NEXUS_TRANSPORT_LIVE_ENABLED === "true"]);
+  if (!t) return null;
+  const eta = computeTransportEta({ departure: t.departure.toISOString(), stops: t.stops, pickup: "", fix: t.fix, now: new Date() });
+  const arrived = t.stops.flatMap(x => x.arrival ? [Date.parse(x.arrival)] : []);
+  const updated = Math.max(t.fix ? Date.parse(t.fix.observedAt) : 0, ...arrived);
+  return { trip: t.id, updatedAt: updated > 0 ? new Date(updated).toISOString() : null,
+    stops: eta.timeline.map(x => ({ id: x.id, label: x.label, passed: x.passed, expected: x.expected })) };
+}
+
+export type MyBus = { bus: BusView; stop: string | null; liveTrip: string | null; live: BusLive | null };
 async function busOfAccount(c: Pick<PoolClient, "query">, institution: string, account: string, student: boolean): Promise<MyBus | null> {
   const { rows: [b] } = await c.query<BusRow & { stop_id: string | null }>(`SELECT ${busColumns},r.stop_id FROM transport_bus_rider r
     JOIN transport_bus b ON (b.institution_id,b.id)=(r.institution_id,r.bus_id)
     WHERE r.institution_id=$1 AND r.account_id=$2 AND r.active LIMIT 1`, [institution, account]);
   if (!b) return null;
   const stops = await stopsOf(c, institution, [b.id]);
-  return { bus: view(b, stops), stop: b.stop_id, liveTrip: student ? await liveTripOf(c, institution, account, b.route_id) : null };
+  return { bus: view(b, stops), stop: b.stop_id, liveTrip: student ? await liveTripOf(c, institution, account, b.route_id) : null,
+    live: await busLiveOf(c, institution, b.route_id) };
 }
 
 /** The signed-in student's or teacher's own bus, or null when they are not on a bus list. */
@@ -103,7 +142,9 @@ export type OfficeRider = { id: string; name: string; year: string | null; kind:
   linked: boolean; source: "sheet" | "self"; note: string | null; listNo: number | null };
 export type OfficeBus = BusView & { notes: string[]; riders: OfficeRider[]; linked: number; waiting: number; route: string | null };
 export type OfficeChange = { id: string; who: string; from: string | null; to: string; at: Date; seen: boolean };
-export type OfficeBusList = { buses: OfficeBus[]; changes: OfficeChange[]; unseen: number; routes: { id: string; label: string }[]; write: boolean };
+export type OfficeBusList = { buses: OfficeBus[]; changes: OfficeChange[]; unseen: number; routes: { id: string; label: string }[]; write: boolean;
+  /** Stops of the buses' routes placed by a phone and not checked by the office yet. */
+  unchecked: number };
 
 /** Everything the transport office sees: buses, stops, riders, import notes and riders' changes. Admin, transport (and
  * principal, read-only). Null for anyone else. */
@@ -137,8 +178,11 @@ export async function officeBusList(s: Scope): Promise<OfficeBusList | null> {
   for (const r of riders.rows) byBus.set(r.bus_id, [...(byBus.get(r.bus_id) ?? []), { id: r.id, name: r.name, year: r.year, kind: r.kind, stop: r.stop,
     linked: r.linked, source: r.source, note: r.note, listNo: r.list_no }]);
   const place = (bus: string | null, stop: string | null) => bus ? `${bus}${stop ? ` · ${stop}` : ""}` : null;
-  const { rows: [{ unseen }] } = await db.query<{ unseen: number }>(
-    "SELECT count(*)::int AS unseen FROM transport_bus_change WHERE institution_id=$1 AND seen_at IS NULL", [s.institution]);
+  const { rows: [{ unseen, unchecked }] } = await db.query<{ unseen: number; unchecked: number }>(`
+    SELECT (SELECT count(*)::int FROM transport_bus_change WHERE institution_id=$1 AND seen_at IS NULL) AS unseen,
+      (SELECT count(*)::int FROM transport_bus b JOIN transport_route r ON (r.institution_id,r.id)=(b.institution_id,b.route_id)
+        JOIN transport_route_stop x ON (x.institution_id,x.route_id,x.revision)=(r.institution_id,r.id,r.published_revision)
+        WHERE b.institution_id=$1 AND x.lat IS NOT NULL AND NOT x.confirmed) AS unchecked`, [s.institution]);
   return {
     buses: buses.map(b => {
       const list = byBus.get(b.id) ?? [];
@@ -146,7 +190,7 @@ export async function officeBusList(s: Scope): Promise<OfficeBusList | null> {
         linked: list.filter(r => r.linked).length, waiting: list.filter(r => !r.linked).length };
     }),
     changes: changes.rows.map(c => ({ id: c.id, who: c.who, from: place(c.from_bus, c.from_stop), to: place(c.to_bus, c.to_stop)!, at: c.at, seen: c.seen })),
-    unseen, routes: routes.rows, write: canManageBusList(s),
+    unseen, unchecked, routes: routes.rows, write: canManageBusList(s),
   };
 }
 
@@ -298,6 +342,7 @@ export async function changeMyBus(s: Scope, raw: unknown) {
     await c.query(`INSERT INTO transport_bus_change(institution_id,account_id,rider_id,from_bus,from_stop,to_bus,to_stop)
       VALUES($1,$2,$3,$4,$5,$6,$7)`, [s.institution, s.account, rider, current?.bus_id ?? null, current?.stop_id ?? null, i.bus, i.stop]);
     await audit(c, s, i.bus, "transport.bus_list_rider_changed");
+    if (s.role === "student") await syncRouteChoice(c, s, i.stop);
     return rider!;
   });
 }
@@ -312,5 +357,284 @@ export async function markBusChangesSeen(s: Scope, raw: unknown) {
       WHERE institution_id=$1 AND seen_at IS NULL AND ($3::uuid IS NULL OR id=$3::uuid)`, [s.institution, s.account, i.change || null]);
     await audit(c, s, i.change || s.institution, "transport.bus_list_changes_seen", rowCount ?? 0);
     return rowCount ?? 0;
+  });
+}
+
+// ---------- Live trips from the bus list (db/999_zzzzzzzzzzz_bus_trips.sql) ----------
+// "Get these buses ready for trips" turns each bus with no route into what the trip system needs: a driver account, a
+// vehicle, a route with its stops in order (no positions yet), a published revision and weekly services. "Create trips for
+// the next 7 days" then makes the trips. Stop positions are learned later: the driver's "Reached stop", a rider's "I'm at my
+// stop now", or the office placing a pin; phone-placed positions wait for the office to confirm them.
+
+/** Route stop rows whose position a change should reach: the published revision and any revision a scheduled or running
+ * trip uses. The stop id is the same in each, so riders and trips keep it. */
+const liveRevisionsSql = (route: string) => `(revision IN (SELECT r.published_revision FROM transport_route r WHERE r.institution_id=$1 AND r.id=${route}
+  AND r.published_revision IS NOT NULL) OR revision IN (SELECT t.revision FROM transport_trip t WHERE t.institution_id=$1 AND t.route_id=${route}
+  AND t.state IN ('scheduled','active')))`;
+
+/** A student's route choice follows their bus-list stop: the linked route stop when the bus runs a route, otherwise none
+ * (only a choice on a bus-list route is removed; a choice the student made on another route stays). */
+async function syncRouteChoice(c: PoolClient, s: Scope, busStop: string) {
+  const { rows: [t] } = await c.query<{ route_id: string | null; route_stop_id: string | null; ok: boolean }>(`
+    SELECT bs.route_id,bs.route_stop_id,EXISTS (SELECT 1 FROM transport_route r JOIN transport_route_stop x
+      ON (x.institution_id,x.route_id,x.revision)=(r.institution_id,r.id,r.published_revision)
+      WHERE (r.institution_id,r.id)=(bs.institution_id,bs.route_id) AND r.active AND x.stop_id=bs.route_stop_id) AS ok
+    FROM transport_bus_stop bs JOIN transport_bus b ON (b.institution_id,b.id)=(bs.institution_id,bs.bus_id) AND b.route_id=bs.route_id
+    WHERE bs.institution_id=$1 AND bs.id=$2`, [s.institution, busStop]);
+  if (t?.route_id && t.route_stop_id && t.ok) {
+    await c.query(`INSERT INTO transport_choice(institution_id,student_id,route_id,stop_id) VALUES($1,$2,$3,$4)
+      ON CONFLICT(institution_id,student_id) DO UPDATE SET route_id=EXCLUDED.route_id,stop_id=EXCLUDED.stop_id,changed_at=clock_timestamp()`,
+    [s.institution, s.account, t.route_id, t.route_stop_id]);
+    await audit(c, s, t.route_id, "transport.choice_updated", undefined, s.account);
+  } else if ((await c.query(`DELETE FROM transport_choice c WHERE c.institution_id=$1 AND c.student_id=$2
+      AND EXISTS (SELECT 1 FROM transport_bus b WHERE b.institution_id=c.institution_id AND b.route_id=c.route_id)`, [s.institution, s.account])).rowCount)
+    await audit(c, s, s.institution, "transport.choice_cleared", undefined, s.account);
+}
+
+const tripsInput = z.object({ seats: z.coerce.number().int().min(1).max(250),
+  days: z.array(z.coerce.number().int().min(1).max(7)).min(1).max(7).transform(d => [...new Set(d)].sort()) });
+export type BusTripPlan = { code: string; area: string; stops: number; departure: number | null; driver: "new" | "existing" | "none" | "unclear";
+  driverName: string | null; vehicle: string; newVehicle: boolean; ready: boolean; problems: string[]; notes: string[] };
+export type BusTripPreview = { plan: BusTripPlan[]; seats: number; days: number[]; token?: string };
+export type BusTripResult = { buses: number; routes: number; stops: number; schedules: number; vehicles: number; drivers: number;
+  reused: number; choices: number; noDriver: string[]; skipped: string[] };
+
+type PlanBus = { id: string; code: string; area: string; plate: string | null; driver_name: string | null; driver_phone: string | null;
+  stops: { id: string; label: string; time: string | null }[] };
+type Planned = BusTripPlan & { bus: PlanBus; offsets: number[]; driverId: string | null; vehicleId: string | null; phoneKey: string | null };
+
+const phoneKeySql = (v: string) => `right(regexp_replace(${v},'\\D','','g'),10)`;
+/** What getting the buses ready would do, bus by bus. Reads only; the same plan is rebuilt and compared when saving. */
+async function busTripPlan(c: Pick<PoolClient, "query">, s: Scope, lock: boolean): Promise<Planned[]> {
+  const { rows: buses } = await c.query<PlanBus>(`SELECT b.id,b.code,b.area,b.plate,b.driver_name,b.driver_phone,
+      COALESCE((SELECT jsonb_agg(jsonb_build_object('id',x.id,'label',x.label,'time',to_char(x.pickup_time,'HH24:MI')) ORDER BY x.stop_order)
+        FROM transport_bus_stop x WHERE (x.institution_id,x.bus_id)=(b.institution_id,b.id) AND x.stop_order IS NOT NULL),'[]') AS stops
+    FROM transport_bus b WHERE b.institution_id=$1 AND b.route_id IS NULL ORDER BY b.sort,b.code LIMIT 60${lock ? " FOR UPDATE OF b" : ""}`, [s.institution]);
+  const out: Planned[] = [];
+  const runDrivers = new Map<string, string>();
+  for (const b of buses) {
+    const problems: string[] = [], notes: string[] = [];
+    const times = b.stops.map(x => timeMinutes(x.time));
+    if (b.stops.length < 2) problems.push("Needs at least two pickup points.");
+    if (b.stops.length > 100) problems.push("Has more than 100 pickup points.");
+    if (times[0] === null || times[0] === undefined) problems.push("The first pickup point has no time, so the bus has no departure time.");
+    if ((await c.query("SELECT 1 FROM transport_route WHERE institution_id=$1 AND code=$2 AND direction='inbound'", [s.institution, b.code])).rowCount)
+      problems.push(`A route with the code ${b.code} already exists. Choose it under “Number plate and live route” instead.`);
+    // Minutes after the first stop. A stop with no time, or a time earlier than the stop before it, takes the stop before's.
+    const offsets: number[] = [];
+    let untimed = 0, backwards = 0;
+    for (const [n, t] of times.entries()) {
+      const before = offsets[n - 1] ?? 0;
+      if (n === 0) offsets.push(0);
+      else if (t === null || times[0] === null) { untimed++; offsets.push(before); }
+      else if (t - times[0]! < before) { backwards++; offsets.push(before); }
+      else offsets.push(Math.min(1439, t - times[0]!));
+    }
+    if (untimed) notes.push(`${untimed} ${untimed === 1 ? "pickup point has" : "pickup points have"} no time and will use the time of the point before.`);
+    if (backwards) notes.push(`${backwards} ${backwards === 1 ? "time is" : "times are"} earlier than the point before; the time before is used.`);
+    // Driver: an active driver of this college with the same phone (last 10 digits) is reused; otherwise one is added.
+    let driver: Planned["driver"] = "none", driverId: string | null = null;
+    const phoneKey = b.driver_phone ? b.driver_phone.slice(-10) : null;
+    const nameKey = b.driver_name ? `name:${nameKeyOf(b.driver_name)}` : null;
+    if (b.driver_name || b.driver_phone) {
+      const runKey = phoneKey ? `phone:${phoneKey}` : nameKey;
+      const earlier = runKey ? runDrivers.get(runKey) : undefined;
+      if (earlier) { driver = earlier === "new" ? "new" : "existing"; driverId = earlier === "new" ? null : earlier; }
+      else if (phoneKey) {
+        const { rows: found } = await c.query<{ id: string }>(`SELECT DISTINCT m.account_id AS id FROM membership m
+          JOIN person_detail d ON (d.institution_id,d.account_id)=(m.institution_id,m.account_id)
+          WHERE m.institution_id=$1 AND m.role='driver' AND m.ended_at IS NULL AND ${notSuspendedSql("m.institution_id", "m.account_id")}
+            AND d.phone IS NOT NULL AND ${phoneKeySql("d.phone")}=$2 ORDER BY 1`, [s.institution, phoneKey]);
+        if (found.length > 1) { driver = "unclear"; notes.push("Two drivers in NEXUS share this driver’s phone, so no driver is set. Choose one when setting up the bus phone."); }
+        else if (found.length === 1) { driver = "existing"; driverId = found[0].id; }
+        else if (b.driver_name) driver = "new";
+        else { driver = "none"; notes.push("The bus list has a driver phone but no driver name, so no driver is added."); }
+      } else driver = "new";
+      // Only a bus that will be made ready shares its driver with later buses of the same run.
+      if (runKey && !problems.length && driver !== "unclear" && driver !== "none") runDrivers.set(runKey, driverId ?? "new");
+    }
+    if (driver === "none" && !b.driver_name && !b.driver_phone) notes.push("No driver is listed for this bus.");
+    const vehicle = `${b.code}${b.plate ? ` · ${b.plate}` : ""}`.slice(0, 80);
+    const { rows: [v] } = await c.query<{ id: string }>("SELECT id FROM transport_vehicle WHERE institution_id=$1 AND label=$2 AND active", [s.institution, vehicle]);
+    const { rows: [retired] } = v ? { rows: [] } : await c.query<{ id: string }>("SELECT id FROM transport_vehicle WHERE institution_id=$1 AND label=$2", [s.institution, vehicle]);
+    if (retired) problems.push(`A retired vehicle is named ${vehicle}. Rename or reactivate it first.`);
+    out.push({ code: b.code, area: b.area, stops: b.stops.length, departure: times[0] ?? null, driver, driverName: b.driver_name,
+      vehicle, newVehicle: !v, ready: !problems.length, problems, notes, bus: b, offsets, driverId, vehicleId: v?.id ?? null, phoneKey });
+  }
+  return out;
+}
+const nameKeyOf = (v: string) => nameKey(v) || v.trim().toLowerCase();
+const publicPlan = (p: Planned[]): BusTripPlan[] => p.map(x => ({ code: x.code, area: x.area, stops: x.stops, departure: x.departure, driver: x.driver,
+  driverName: x.driverName, vehicle: x.vehicle, newVehicle: x.newVehicle, ready: x.ready, problems: x.problems, notes: x.notes }));
+const tripsDigest = (s: Scope, until: number, seats: number, days: number[], plan: Planned[]) => {
+  const secret = process.env.BETTER_AUTH_SECRET;
+  if (!secret || secret.length < 32) return fail("Getting buses ready is unavailable until the server signing key is configured.");
+  return createHmac("sha256", secret).update(JSON.stringify(["transport-bus-trips-v1", s.institution, s.account, until, seats, days,
+    plan.map(p => [p.bus.id, p.bus.code, p.bus.area, p.bus.stops, p.offsets, p.driver, p.driverId, p.vehicle, p.vehicleId, p.ready])])).digest("hex");
+};
+
+/**
+ * Preview (token null) or do "Get these buses ready for trips" for every bus with no route yet. Admin or transport office.
+ * One transaction; a bus that already runs a route is left alone, so doing it twice changes nothing the second time.
+ * Seats go only to new vehicles (an existing vehicle with the bus's name keeps its own). Nothing here invents a position.
+ */
+export async function prepareBusTrips(s: Scope, raw: unknown, token: unknown = null): Promise<BusTripPreview | BusTripResult> {
+  const i = tripsInput.parse(raw);
+  return transaction(async c => {
+    await holdMember(c, s, officeWrite);
+    if (token === null) {
+      const plan = await busTripPlan(c, s, false);
+      const until = Date.now() + 15 * 60_000;
+      return { plan: publicPlan(plan), seats: i.seats, days: i.days, token: plan.some(p => p.ready) ? `${until}.${tripsDigest(s, until, i.seats, i.days, plan)}` : undefined };
+    }
+    const checked = z.string().regex(/^\d{13}\.[a-f0-9]{64}$/).safeParse(token);
+    if (!checked.success) return fail("Preview again before getting the buses ready.");
+    const plan = await busTripPlan(c, s, true);
+    const [time, proof] = checked.data.split(".");
+    if (Number(time) <= Date.now() || !timingSafeEqual(Buffer.from(proof, "hex"), Buffer.from(tripsDigest(s, Number(time), i.seats, i.days, plan), "hex")))
+      return fail("The preview expired or the bus list changed. Preview again.");
+    const tenant = s.institution;
+    const result: BusTripResult = { buses: 0, routes: 0, stops: 0, schedules: 0, vehicles: 0, drivers: 0, reused: 0, choices: 0, noDriver: [], skipped: [] };
+    const madeDrivers = new Map<string, string>();
+    for (const p of plan) {
+      if (!p.ready) { result.skipped.push(p.code); continue; }
+      const b = p.bus;
+      // Driver: reuse, or add a driver account with no email (drivers unlock the bus phone with a PIN, see lib/institution.ts).
+      let driverId = p.driverId;
+      const runKey = p.phoneKey ? `phone:${p.phoneKey}` : b.driver_name ? `name:${nameKeyOf(b.driver_name)}` : null;
+      if (p.driver === "new" && runKey && madeDrivers.has(runKey)) driverId = madeDrivers.get(runKey)!;
+      else if (p.driver === "new" && b.driver_name?.trim()) {
+        const account = randomUUID();
+        await c.query(`INSERT INTO "user" (id,name,email,"emailVerified","createdAt","updatedAt") VALUES ($1,$2,$3,false,now(),now())`,
+          [account, b.driver_name!.trim().slice(0, 120), `driver-${randomUUID()}@drivers.nexus.invalid`]);
+        const { rows: [m] } = await c.query<{ id: string }>("INSERT INTO membership (institution_id,account_id,role) VALUES ($1,$2,'driver') RETURNING id", [tenant, account]);
+        if (b.driver_phone) await c.query(`INSERT INTO person_detail (institution_id,account_id,phone) VALUES ($1,$2,$3)
+          ON CONFLICT (institution_id,account_id) DO UPDATE SET phone=EXCLUDED.phone,updated_at=clock_timestamp()`, [tenant, account, b.driver_phone]);
+        await audit(c, s, m.id, "transport.bus_list_driver_added");
+        driverId = account;
+        if (runKey) madeDrivers.set(runKey, account);
+        result.drivers++;
+      } else if (driverId) result.reused++;
+      if (!driverId) result.noDriver.push(p.code);
+      let vehicle = p.vehicleId;
+      if (!vehicle) {
+        vehicle = (await c.query<{ id: string }>(`INSERT INTO transport_vehicle(institution_id,label,seat_capacity,permitted_capacity)
+          VALUES($1,$2,$3,$3) RETURNING id`, [tenant, p.vehicle, i.seats])).rows[0].id;
+        await audit(c, s, vehicle, "transport.vehicle_created");
+        result.vehicles++;
+      }
+      const route = (await c.query<{ id: string }>("INSERT INTO transport_route(institution_id,code,label,direction) VALUES($1,$2,$3,'inbound') RETURNING id",
+        [tenant, b.code, b.area.slice(0, 120)])).rows[0].id;
+      await audit(c, s, route, "transport.route_created");
+      await c.query("INSERT INTO transport_route_revision(institution_id,route_id,revision,published_at) VALUES($1,$2,1,clock_timestamp())", [tenant, route]);
+      for (const [n, stop] of b.stops.entries()) {
+        const id = (await c.query<{ id: string }>("INSERT INTO transport_stop(institution_id,route_id) VALUES($1,$2) RETURNING id", [tenant, route])).rows[0].id;
+        await c.query(`INSERT INTO transport_route_stop(institution_id,route_id,revision,stop_id,stop_order,label,lat,lon,arrival_offset_min)
+          VALUES($1,$2,1,$3,$4,$5,NULL,NULL,$6)`, [tenant, route, id, n + 1, stop.label, p.offsets[n]]);
+        await c.query("UPDATE transport_bus_stop SET route_id=$3,route_stop_id=$4 WHERE institution_id=$1 AND id=$2", [tenant, stop.id, route, id]);
+      }
+      await c.query("UPDATE transport_route SET published_revision=1 WHERE institution_id=$1 AND id=$2", [tenant, route]);
+      await audit(c, s, route, "transport.stops_published", 1);
+      for (const day of i.days) {
+        const schedule = (await c.query<{ id: string }>(`INSERT INTO transport_schedule(institution_id,route_id,revision,vehicle_id,weekday,departure)
+          VALUES($1,$2,1,$3,$4,$5::time) RETURNING id`, [tenant, route, vehicle, day, sheetTimeText(p.departure)])).rows[0].id;
+        await audit(c, s, schedule, "transport.schedule_created");
+        result.schedules++;
+      }
+      await c.query("UPDATE transport_bus SET route_id=$3,driver_id=$4 WHERE institution_id=$1 AND id=$2", [tenant, b.id, route, driverId]);
+      // Students linked on the bus list ride this route from their own stop, so trips carry them (alerts, parents' view).
+      const { rowCount } = await c.query(`INSERT INTO transport_choice(institution_id,student_id,route_id,stop_id)
+        SELECT DISTINCT ON (r.account_id) r.institution_id,r.account_id,bs.route_id,bs.route_stop_id FROM transport_bus_rider r
+        JOIN transport_bus_stop bs ON (bs.institution_id,bs.id)=(r.institution_id,r.stop_id) AND bs.route_id=$3
+        WHERE r.institution_id=$1 AND r.bus_id=$2 AND r.active AND r.kind='student' AND r.account_id IS NOT NULL
+          AND EXISTS (${transportMemberSql("r.account_id", "'student'")})
+        ORDER BY r.account_id
+        ON CONFLICT(institution_id,student_id) DO UPDATE SET route_id=EXCLUDED.route_id,stop_id=EXCLUDED.stop_id,changed_at=clock_timestamp()`,
+      [tenant, b.id, route]);
+      result.choices += rowCount ?? 0;
+      await audit(c, s, b.id, "transport.bus_trips_ready", rowCount ?? 0);
+      result.buses++; result.routes++; result.stops += b.stops.length;
+    }
+    if (!result.buses) return fail("No bus is ready to get trips. Check the notes in the preview.");
+    return result;
+  });
+}
+
+// ---------- Stop places ----------
+
+const placeInput = z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180), accuracy: z.number().min(0).max(5000) });
+export const riderPlaceAccuracy = 60, riderPlacesPerDay = 3;
+/**
+ * A student or teacher standing at their own pickup point saves it as the stop's place, when it has none yet. One fix,
+ * 60 m accuracy or better; at most three taps a day. Only the stop's place is kept (on the stop), not where the person was.
+ */
+export async function saveMyStopPlace(s: Scope, raw: unknown) {
+  const i = placeInput.parse(raw);
+  if (i.accuracy > riderPlaceAccuracy) fail(`Your phone’s location is not exact enough yet (about ${Math.round(i.accuracy)} m). Try again outside, away from buildings.`);
+  return transaction(async c => {
+    await holdMember(c, s, riderRoles);
+    const { rows: [mine] } = await c.query<{ route_id: string | null; route_stop_id: string | null }>(`SELECT bs.route_id,bs.route_stop_id
+      FROM transport_bus_rider r JOIN transport_bus_stop bs ON (bs.institution_id,bs.id)=(r.institution_id,r.stop_id) AND bs.stop_order IS NOT NULL
+      JOIN transport_bus b ON (b.institution_id,b.id)=(bs.institution_id,bs.bus_id) AND b.route_id=bs.route_id
+      WHERE r.institution_id=$1 AND r.account_id=$2 AND r.active FOR SHARE OF r`, [s.institution, s.account]);
+    if (!mine?.route_id || !mine.route_stop_id) return fail("Your stop isn’t on a running bus route yet.");
+    const { rows: [{ taps }] } = await c.query<{ taps: number }>(`SELECT count(*)::int AS taps FROM transport_stop_place_tap
+      WHERE institution_id=$1 AND account_id=$2 AND tapped_at>clock_timestamp()-interval '1 day'`, [s.institution, s.account]);
+    if (taps >= riderPlacesPerDay) fail(`You can save a stop’s place ${riderPlacesPerDay} times a day. Try again tomorrow.`);
+    await c.query("SELECT 1 FROM transport_route WHERE institution_id=$1 AND id=$2 FOR UPDATE", [s.institution, mine.route_id]);
+    const { rowCount } = await c.query(`UPDATE transport_route_stop SET lat=round($4::numeric,6),lon=round($5::numeric,6),placed_by='rider',
+        placed_at=clock_timestamp(),confirmed=false
+      WHERE institution_id=$1 AND route_id=$2 AND stop_id=$3 AND lat IS NULL AND ${liveRevisionsSql("$2")}`,
+    [s.institution, mine.route_id, mine.route_stop_id, i.lat, i.lon]);
+    if (!rowCount) return fail("Your stop already has a place on the map. Ask the transport office if it looks wrong.");
+    await c.query("INSERT INTO transport_stop_place_tap(institution_id,account_id,route_id,stop_id) VALUES($1,$2,$3,$4)",
+      [s.institution, s.account, mine.route_id, mine.route_stop_id]);
+    await audit(c, s, mine.route_id, "transport.stop_placed_by_rider");
+    return true;
+  });
+}
+
+export type StopPlace = { id: string; order: number; label: string; lat: number | null; lon: number | null; placedBy: "office" | "driver" | "rider" | null;
+  placedAt: Date | null; confirmed: boolean };
+export type BusPlaces = { route: string; code: string; area: string; bus: string; stops: StopPlace[]; unplaced: number; unchecked: number };
+/** Every bus-list route with its stops' places, for the office to place and check pins. Admin or transport office. */
+export async function officeStopPlaces(s: Scope): Promise<BusPlaces[] | null> {
+  if (!(await isMember(s, officeWrite))) return null;
+  const { rows } = await db.query<Omit<BusPlaces, "unplaced" | "unchecked">>(`SELECT r.id AS route,r.code,r.label AS area,b.code AS bus,
+      COALESCE((SELECT jsonb_agg(jsonb_build_object('id',x.stop_id,'order',x.stop_order,'label',x.label,'lat',x.lat,'lon',x.lon,
+        'placedBy',x.placed_by,'placedAt',x.placed_at,'confirmed',x.confirmed) ORDER BY x.stop_order)
+        FROM transport_route_stop x WHERE (x.institution_id,x.route_id,x.revision)=(r.institution_id,r.id,r.published_revision)),'[]') AS stops
+    FROM transport_bus b JOIN transport_route r ON (r.institution_id,r.id)=(b.institution_id,b.route_id)
+    WHERE b.institution_id=$1 AND r.active AND r.published_revision IS NOT NULL ORDER BY b.sort,b.code LIMIT 60`, [s.institution]);
+  return rows.map(r => {
+    const stops = r.stops.map(x => ({ ...x, lat: x.lat === null ? null : Number(x.lat), lon: x.lon === null ? null : Number(x.lon),
+      placedAt: x.placedAt ? new Date(x.placedAt) : null }));
+    return { ...r, stops, unplaced: stops.filter(x => x.lat === null).length, unchecked: stops.filter(x => x.lat !== null && !x.confirmed).length };
+  });
+}
+
+const pinInput = z.discriminatedUnion("operation", [
+  z.object({ operation: z.literal("place"), route: z.uuid(), stop: z.uuid(), lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) }),
+  z.object({ operation: z.literal("confirm"), route: z.uuid(), stop: z.uuid() }),
+  z.object({ operation: z.literal("clear"), route: z.uuid(), stop: z.uuid() }),
+]);
+/** The office places or moves a bus-list stop's pin (confirmed), confirms a pin a phone placed, or clears a wrong one.
+ * The change reaches the published stops and any scheduled or running trip at once. Admin or transport office. */
+export async function placeRouteStop(s: Scope, raw: unknown) {
+  const i = pinInput.parse(raw);
+  return transaction(async c => {
+    await holdMember(c, s, officeWrite);
+    if (!(await c.query(`SELECT 1 FROM transport_route r WHERE r.institution_id=$1 AND r.id=$2 AND r.active
+      AND EXISTS (SELECT 1 FROM transport_bus b WHERE b.institution_id=r.institution_id AND b.route_id=r.id) FOR UPDATE`, [s.institution, i.route])).rowCount)
+      fail("Choose a bus route from the bus list.");
+    const where = `institution_id=$1 AND route_id=$2 AND stop_id=$3 AND ${liveRevisionsSql("$2")}`;
+    const { rowCount } = i.operation === "place"
+      ? await c.query(`UPDATE transport_route_stop SET lat=round($4::numeric,6),lon=round($5::numeric,6),placed_by='office',placed_at=clock_timestamp(),
+          confirmed=true WHERE ${where}`, [s.institution, i.route, i.stop, i.lat, i.lon])
+      : i.operation === "confirm"
+        ? await c.query(`UPDATE transport_route_stop SET confirmed=true WHERE ${where} AND lat IS NOT NULL`, [s.institution, i.route, i.stop])
+        : await c.query(`UPDATE transport_route_stop SET lat=NULL,lon=NULL,placed_by=NULL,placed_at=NULL,confirmed=true WHERE ${where}`, [s.institution, i.route, i.stop]);
+    if (!rowCount) fail("This stop changed. Refresh the page and try again.");
+    await audit(c, s, i.route, `transport.stop_place_${i.operation === "place" ? "set" : i.operation === "confirm" ? "confirmed" : "cleared"}`);
   });
 }

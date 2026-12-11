@@ -23,9 +23,10 @@ const stopInput = z.object({ id: z.uuid().optional(), label: z.string().trim().m
 const saveInput = z.object({ route: z.uuid(), after: z.number().int().min(0).max(draftTop), stops: z.array(stopInput).min(2).max(100) });
 const draftInput = z.object({ route: z.uuid(), draft: z.number().int().min(draftFloor).max(draftTop) });
 
-type StopRow = { stop_id: string; label: string; lat: string | number; lon: string | number; offset: number };
+type StopRow = { stop_id: string; label: string; lat: string | number | null; lon: string | number | null; offset: number };
 const asStops = (rows: StopRow[]): (DraftStop & { id: string })[] =>
-  rows.map(r => ({ id: r.stop_id, label: r.label, lat: Number(r.lat), lon: Number(r.lon), offset: r.offset }));
+  // A stop still waiting for its position reads as NaN, so the stop-list rules ask for one instead of reading 0, 0.
+  rows.map(r => ({ id: r.stop_id, label: r.label, lat: r.lat === null ? NaN : Number(r.lat), lon: r.lon === null ? NaN : Number(r.lon), offset: r.offset }));
 const stopRows = (c: Pick<PoolClient, "query">, tenant: string, route: string, revision: number) =>
   c.query<StopRow>(`SELECT stop_id,label,lat,lon,arrival_offset_min AS offset FROM transport_route_stop
     WHERE institution_id=$1 AND route_id=$2 AND revision=$3 ORDER BY stop_order`, [tenant, route, revision]).then(r => asStops(r.rows));

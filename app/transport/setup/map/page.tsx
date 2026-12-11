@@ -21,6 +21,8 @@ export default async function RouteMap({ searchParams }: { searchParams: Promise
   const route = catalog.routes.find(r => r.id === p.route) ?? null;
   const state = route ? drafts.get(route.id) : undefined;
   const waiting = state?.draft ?? null;
+  // A bus-list route may wait for stop places; the draft editor needs every stop placed, so those go to the stop places page.
+  const unplaced = route?.stops.filter(t => t.lat === null || t.lon === null).length ?? 0;
   const published = route?.stops.flatMap(t => t.lat !== null && t.lon !== null ? [{ id: t.id, label: t.label, lat: Number(t.lat), lon: Number(t.lon), offset: t.offset }] : []) ?? [];
   const start: EditorStart = waiting ? { stops: waiting.stops, after: state?.latest ?? 0, source: "draft" }
     : { stops: published, after: state?.latest ?? 0, source: published.length ? "published" : "empty" };
@@ -64,7 +66,12 @@ export default async function RouteMap({ searchParams }: { searchParams: Promise
         {hidden("route", route.id)}{hidden("draft", waiting.revision)}
       </ActionForm>
     </section>}
-    {route && <RouteMapEditor key={`${route.id}:${start.after}:${start.source}`} institution={s.institution}
+    {route && unplaced > 0 && <section className="panel stack" aria-labelledby="unplaced-stops">
+      <h2 id="unplaced-stops">{unplaced} {unplaced === 1 ? "stop has" : "stops have"} no place on the map yet</h2>
+      <p>This route runs from the bus list. Place its stops one by one, and check places the driver’s phone or riders saved, on the stop places page. Its trips keep running meanwhile.</p>
+      <p><Link className="button" href={`/transport/buses/places?${q}&route=${route.id}#stop-pins`}>Place and check stops</Link></p>
+    </section>}
+    {route && unplaced === 0 && <RouteMapEditor key={`${route.id}:${start.after}:${start.source}`} institution={s.institution}
       route={{ id: route.id, code: route.code, label: route.label, direction: route.direction }} start={start} base={base} tiles={transportTileTemplate()} home={home} />}
     {route && <p className="meta">Prefer typing? The coordinate list form for this route stays on the <Link href={`/transport?${q}#route-${route.id}`}>Transport page</Link> under Publish route stops.</p>}
     {!route && catalog.routes.length > 0 && <p className="empty-state">Choose a route above to place its stops.</p>}
