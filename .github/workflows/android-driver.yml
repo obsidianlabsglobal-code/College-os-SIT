@@ -1,0 +1,49 @@
+name: Android driver app
+# Builds the unsigned NEXUS Driver APK (android/). Signing happens elsewhere:
+#   java -jar apksigner.jar sign --ks <keystore> --out nexus-driver.apk nexus-driver-unsigned.apk
+# No secrets are used here.
+on:
+  push:
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-driver.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      # Android Gradle Plugin 8.7 runs on JDK 17 and needs Gradle 8.9 or newer.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Build the unsigned release APK
+        working-directory: android
+        run: gradle assembleRelease --no-daemon --stacktrace
+      - name: Collect the APK and apksigner
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$sdk" || { echo "ANDROID_HOME is not set"; exit 1; }
+          # Newest stable build-tools that has apksigner.jar (release candidates skipped).
+          tools="$(ls -1 "$sdk/build-tools" | grep -v -- '-rc' | sort -V | tail -n 1)"
+          test -f "$sdk/build-tools/$tools/lib/apksigner.jar" || { echo "apksigner.jar missing in build-tools $tools"; exit 1; }
+          apk="$(find android/app/build/outputs/apk/release -name '*.apk' | head -n 1)"
+          test -n "$apk" || { echo "No release APK was built"; exit 1; }
+          mkdir -p out
+          cp "$apk" out/nexus-driver-unsigned.apk
+          cp "$sdk/build-tools/$tools/lib/apksigner.jar" out/apksigner.jar
+          echo "build-tools $tools" > out/BUILD-TOOLS.txt
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexus-driver-unsigned
+          path: out/
+          if-no-files-found: error

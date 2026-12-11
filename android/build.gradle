@@ -1,0 +1,5 @@
+// NEXUS Driver for Android. Android Gradle Plugin 8.7.x needs Gradle 8.9 or newer and JDK 17; the CI workflow pins
+// Gradle 8.11.1 and Temurin 17. No third-party libraries: the app uses only the Android SDK.
+plugins {
+    id "com.android.application" version "8.7.3" apply false
+}
