@@ -55,6 +55,7 @@ test("a driver runs a live trip from the phone's location and the student sees t
     await page.getByRole("button",{name:"Bind phone"}).click();
     await page.getByLabel("Four-digit PIN").fill("5182");
     await page.getByRole("button",{name:"Unlock"}).click();
+    await page.getByRole("button",{name:/Check the bus first/}).click();
     await expect(page.getByRole("heading",{name:"Pre-trip check"})).toBeVisible();
     for(const item of ["Tyres","Brakes","Lights","Horn","Wipers","First-aid box","Fire extinguisher","Fuel level","Phone charging"])
       await page.getByRole("button",{name:`${item}: OK`}).click();
@@ -62,7 +63,7 @@ test("a driver runs a live trip from the phone's location and the student sees t
     await expect(page.getByRole("button",{name:"Start trip"})).toBeEnabled({timeout:15_000});
     await page.getByRole("button",{name:"Start trip"}).click();
     console.log("trip started");
-    await expect(page.getByText("✓ Sharing bus location")).toBeVisible({timeout:30_000});
+    await expect(page.locator(".driver-pill[data-sending='yes']")).toContainText("Sending location",{timeout:30_000});
     console.log("sharing shown");
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
     await page.screenshot({path:info.outputPath("driver-live-location-390.png"),fullPage:true});

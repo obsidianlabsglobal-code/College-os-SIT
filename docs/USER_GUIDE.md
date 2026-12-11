@@ -226,23 +226,23 @@ Welcome tour: Welcome to NEXUS · Transport tools · Notices · Help is always h
 
 ### Before the trip
 
-1. Do the Pre-trip check.
-2. Mark each item OK or Not OK.
+1. Choose Check the bus first to open the Pre-trip check.
+2. Mark each item OK or Not OK, choose Send check, then Start trip.
 
 ### During the trip
 
-1. Next stop shows where to go next.
-2. Use Quick reports for a delay or a problem.
-3. Hold SOS only in an emergency, or choose Call transport office.
+1. The big Reached button shows the next stop. Tap it when the bus gets there.
+2. Use Report a problem for a delay, traffic, a breakdown or an accident.
+3. Hold SOS only in an emergency, or open Emergency and call the transport office.
 
 ### End the trip
 
-1. Choose End trip.
+1. Choose End trip, then Yes, end trip.
 2. Add the odometer reading if you have it, and any problems.
 
 ### Ask for leave or a swap
 
-1. Go to Leave or swap.
+1. Open More, then Leave or swap.
 2. Pick the date, choose Leave or Swap with backup driver, and choose Send to office.
 
 ### On the web

@@ -160,3 +160,83 @@
 :root .driver-console[data-locked] .driver-warn { background: var(--slab); color: var(--slab-text); }
 :root .driver-console[data-locked] .driver-action:not(.driver-danger, :disabled) { background: var(--slab-text); color: var(--volt-ink); }
 .driver-console[data-locked] .driver-duty { display: none; }
+
+/* 11 Dec, super simple driver screen. The main screen holds only the bus and route, one status line (green: sending,
+   red: not sending), one huge button and, on a live trip, "Reached: next stop". Everything else sits behind four big
+   icon buttons. Kannada and English together on the main things, large. Lock rule, SOS and no-motion are unchanged. */
+.driver-console .driver-icon { display: inline-grid; place-items: center; flex: none; font-size: 1.6em; line-height: 1; }
+.driver-console .driver-both { display: grid; gap: 2px; min-width: 0; text-align: start; overflow-wrap: anywhere; }
+.driver-console .driver-both > span:first-child { font: 700 1.25rem/1.45 var(--font-kannada); }
+.driver-console .driver-both > span:last-child { font: 650 1.0625rem/1.35 var(--font-body); }
+.driver-console .driver-alerts { display: grid; gap: var(--space-2); margin-block: var(--space-2); }
+:root .driver-console .driver-alert { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4);
+  border-radius: 18px; border-inline-start: 6px solid var(--warning-solid); background: var(--peach); color: var(--ink); }
+.driver-console .driver-alert .driver-both { flex: 1 1 12rem; }
+.driver-console .driver-alert .driver-action { flex: none; }
+:root .driver-console .driver-setup { border: 2px solid var(--volt-strong); background: var(--volt-tint); }
+.driver-console .driver-setup h2 { margin-block-end: var(--space-2); }
+.driver-console .driver-wide { width: 100%; justify-content: start; margin-block-start: var(--space-2); }
+.driver-console .driver-get-app { margin: var(--space-2) 0; }
+.driver-console .driver-get-app a { display: flex; align-items: center; gap: var(--space-2); min-height: 48px; padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border); border-radius: 14px; color: var(--ink); background: var(--surface); text-decoration: none; font-weight: 600; }
+.driver-console .driver-get-app a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.driver-console .driver-get-app .driver-icon { font-size: 1.3rem; }
+.driver-console .driver-get-app small { display: block; color: var(--muted); }
+.driver-console .driver-home .driver-bus { margin: var(--space-1) 0 0; font: 800 clamp(2rem, 10vw, 3.25rem)/1.05 var(--font-display); letter-spacing: -.03em; overflow-wrap: anywhere; }
+.driver-console .driver-home .driver-route { margin: var(--space-1) 0; font-size: clamp(1.25rem, 5vw, 1.6rem); font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.driver-console .driver-home .driver-when { margin: 0; font-size: 1.125rem; }
+.driver-console .driver-home .driver-when time { font-weight: 800; color: var(--volt); }
+:root .driver-console .driver-home .driver-ready { margin: var(--space-2) 0 0; padding: var(--space-2) var(--space-3); border-radius: 12px; background: var(--volt); color: var(--volt-ink); font-weight: 750; }
+:root .driver-console .driver-pill { display: flex; align-items: center; gap: var(--space-3); min-height: 72px; margin: var(--space-3) 0; padding: var(--space-3) var(--space-4);
+  border-radius: 20px; background: var(--sunken); color: var(--ink); border: 2px solid var(--border-strong); }
+:root .driver-console .driver-pill[data-sending="yes"] { background: var(--success); border-color: var(--success); color: light-dark(white, #090b10); }
+:root .driver-console .driver-pill[data-sending="no"] { background: var(--danger-solid); border-color: var(--danger-solid); color: light-dark(white, #090b10); }
+.driver-console .driver-pill .driver-both > span:first-child { font-size: 1.4rem; }
+:root .driver-console .driver-action.driver-big { display: flex; width: 100%; min-height: 96px; margin-block: var(--space-3); padding: var(--space-3) var(--space-4);
+  justify-content: start; gap: var(--space-3); border-radius: 24px; font-size: 1.25rem; }
+.driver-console .driver-big .driver-both > span:first-child { font-size: clamp(1.4rem, 6vw, 1.75rem); }
+.driver-console .driver-big .driver-both > span:last-child { font-size: clamp(1.1rem, 4.5vw, 1.35rem); }
+:root .driver-console .driver-action.driver-end { background: var(--ink); color: var(--canvas); }
+:root .driver-console .driver-action.driver-quiet { background: var(--surface); color: var(--ink); border: 2px solid var(--ink); }
+:root .driver-console .driver-action.driver-reached { background: var(--volt); color: var(--volt-ink); border-color: var(--volt); }
+:root .driver-console .driver-action.driver-big:disabled { opacity: 1; background: var(--sunken); color: var(--tertiary); border: 1px solid var(--border); }
+.driver-console .driver-reached-time { margin-inline-start: auto; font: 800 1.25rem/1 var(--font-display); white-space: nowrap; }
+:root .driver-console .driver-note { padding: var(--space-3); border-radius: 14px; background: var(--sunken); color: var(--ink); }
+.driver-console .driver-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin-block: var(--space-3); }
+@media (min-width: 720px) { .driver-console .driver-tools { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+:root .driver-console .driver-action.driver-tool { flex-direction: column; justify-content: center; gap: var(--space-1); min-height: 104px; padding: var(--space-2);
+  border-radius: 20px; background: var(--surface); color: var(--ink); border: 2px solid var(--ink); }
+.driver-console .driver-tool .driver-action-label { text-align: center; justify-items: center; }
+.driver-console .driver-tool-icon { font-size: 2rem; line-height: 1; }
+:root .driver-console .driver-action.driver-tool[data-tool="emergency"] { background: var(--danger-solid); border-color: var(--danger-solid); color: light-dark(white, #090b10); }
+:root .driver-console .driver-action.driver-tool[aria-expanded="true"] { box-shadow: inset 0 0 0 4px var(--volt); }
+:root .driver-console .driver-action.driver-tool:disabled { opacity: 1; background: var(--sunken); color: var(--tertiary); border: 1px solid var(--border); }
+.driver-console .driver-panel h2 { margin-block-end: var(--space-2); }
+.driver-console .driver-panel h3 { margin: var(--space-4) 0 var(--space-1); }
+.driver-console .driver-report-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+@media (min-width: 720px) { .driver-console .driver-report-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+:root .driver-console .driver-action.driver-report { justify-content: start; gap: var(--space-3); min-height: 84px; border-radius: 20px; background: var(--warning-solid); color: light-dark(#101828, #090b10); }
+:root .driver-console .driver-action.driver-report[data-kind^="accident"] { background: var(--danger-solid); color: light-dark(white, #090b10); }
+:root .driver-console .driver-action.driver-report:disabled { opacity: 1; background: var(--sunken); color: var(--tertiary); }
+.driver-console .driver-optional { margin-block-start: var(--space-3); }
+.driver-console .driver-optional summary { display: flex; align-items: center; min-height: 48px; cursor: pointer; font-weight: 650; }
+.driver-console .driver-optional summary:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.driver-console .driver-optional .driver-row { justify-content: start; }
+:root .driver-console .driver-action.driver-call { background: var(--success); color: light-dark(white, #090b10); }
+.driver-console .driver-today { display: grid; gap: var(--space-1); list-style: none; padding: 0; margin: 0; }
+.driver-console .driver-today li { display: grid; grid-template-columns: 7rem minmax(0, 1fr); align-items: center; gap: var(--space-3); min-height: 56px;
+  padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.driver-console .driver-today li[data-current] { background: var(--volt-tint); border-radius: 14px; }
+.driver-console .driver-today li[data-state="completed"], .driver-console .driver-today li[data-state="cancelled"] { color: var(--muted); }
+.driver-console .driver-today time { font: 800 1.35rem/1.1 var(--font-display); }
+.driver-console .driver-today small { display: block; color: var(--muted); }
+.driver-console .driver-more-item + .driver-more-item { margin-block-start: var(--space-4); padding-block-start: var(--space-4); border-top: 1px solid var(--border); }
+.driver-console .driver-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+:root .driver-console[data-locked] .driver-duty { display: block; }
+.driver-console[data-locked] .driver-home .driver-when { color: var(--slab-muted); }
+:root .driver-console[data-locked] .driver-pill:not([data-sending="yes"], [data-sending="no"]) { background: var(--slab); color: var(--slab-text); border-color: var(--slab-line); }
+:root .driver-console[data-locked] .driver-action.driver-tool:disabled, :root .driver-console[data-locked] .driver-action.driver-big:disabled {
+  background: transparent; color: var(--slab-muted); border: 1px solid var(--slab-line); }
+:root .driver-console[data-locked] .driver-action.driver-tool[data-tool="emergency"] { background: var(--danger-solid); color: light-dark(white, #090b10); }
+:root .driver-console[data-locked] .driver-alert { background: var(--slab); color: var(--slab-text); }
+:root .driver-console[data-locked] .driver-note { background: var(--slab); color: var(--slab-text); }

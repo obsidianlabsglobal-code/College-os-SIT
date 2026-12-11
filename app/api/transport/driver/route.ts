@@ -6,6 +6,7 @@ import {db} from "../../../../lib/db";
 import {enrollDriverPhone,unlockDriverPhone,resolveDriverPhone} from "../../../../lib/transport/driver-phone";
 import {saveDriverPhoneWalkthrough} from "../../../../lib/guide";
 import {acceptDriverPhonePosition} from "../../../../lib/transport/telemetry";
+import {driverTodayTrips} from "../../../../lib/transport/driver-today-trips";
 
 const phone="nexus_driver_phone",session="nexus_driver_session";
 const headers={"Cache-Control":"private, no-store"};
@@ -40,6 +41,11 @@ export async function GET(r:NextRequest){
   if(r.nextUrl.protocol!=="https:"&&!local(r))return answer(null,403);
   const view=await driverToday(r.cookies.get(phone)?.value,r.cookies.get(session)?.value);
   if(!view)return answer({enrolled:r.cookies.has(phone)},401);
+  // Today's trips for this bus and driver (read only), for the "Today's trips" list and the app's trip reminders.
+  if(r.nextUrl.searchParams.get("today")==="1"){
+    const today=await driverTodayTrips(r.cookies.get(phone)?.value,r.cookies.get(session)?.value);
+    return today?answer(today):answer(null,401);
+  }
   if(r.nextUrl.searchParams.get("records")==="1"){
     if(view.inUse||view.trip?.state==="active") return answer(null,409);
     const b=await resolveDriverPhone(db,r.cookies.get(phone)?.value,r.cookies.get(session)?.value);
