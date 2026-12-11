@@ -143,7 +143,7 @@ kbd { padding: .05rem .4rem; border: 1px solid var(--border-strong); border-radi
   .app-top .global-search { order: 2; }
   .app-top .account-tools { order: 3; width: auto; flex: none; }
   .workspace-crumb { display: inline-flex !important; order: 2; margin: 0 !important; min-width: 0; overflow: hidden; color: var(--ink) !important;
-    font: 700 1.0625rem/1.25 var(--font-display); letter-spacing: -.02em; white-space: nowrap; text-overflow: ellipsis; }
+    font: 700 1.0625rem/1.25 var(--font-display); letter-spacing: -.025em; white-space: nowrap; text-overflow: ellipsis; }
   .nx-college { order: 1; display: inline-flex; align-items: center; }
   .nx-college-name, .nx-college .institution-role { display: none; }
   .college-logo { height: 1.5rem; margin: 0; }

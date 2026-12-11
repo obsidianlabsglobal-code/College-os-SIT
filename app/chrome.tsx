@@ -310,7 +310,7 @@ export async function Chrome({ user, current, section = "/", title, children, sk
     <div className="nx-stage">
       <header className="app-top">
         {selected && <span className="institution-label" data-page={title ?? labels[section]}>
-          <span className="workspace-crumb"><span>{title ?? labels[section]}</span></span>
+          <span className="workspace-crumb" title={title ?? labels[section]}><span>{title ?? labels[section]}</span></span>
           {/* ID-011: the college's own logo, served only to its members, beside its short name (or full name). */}
           <span className="nx-college">
             {/* eslint-disable-next-line @next/next/no-img-element */}
