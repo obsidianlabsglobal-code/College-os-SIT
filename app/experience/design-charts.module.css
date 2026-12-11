@@ -103,7 +103,7 @@
 .tileMeta { color: var(--muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
 
 /* Network */
-.network { display: grid; grid-template-columns: minmax(6rem, 9rem) minmax(0, 1fr) minmax(5rem, 7rem); align-items: start; }
+.network { display: grid; grid-template-columns: minmax(6rem, 9rem) minmax(0, 1fr) minmax(8rem, 13rem); align-items: start; }
 .nodesLeft, .nodesRight { position: relative; margin: 0; padding: 0; list-style: none; font-size: .8125rem; color: var(--ink); }
 .nodesLeft li, .nodesRight li { position: absolute; inset-inline: 0; line-height: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nodesLeft li { text-align: right; padding-inline-end: .5rem; }
@@ -291,4 +291,4 @@
    and a class's count under the teacher network is left out on narrow phones rather than cut off. */
 .treemap > .tile { container-type: inline-size; min-inline-size: 0; }
 @container (max-width: 5rem) { .treemap > .tile > strong, .treemap > .tile > span { display: none; } }
-@media (max-width: 30rem) { .nodesRight small { display: none; } }
+@media (max-width: 40rem) { .nodesRight small { display: none; } }
