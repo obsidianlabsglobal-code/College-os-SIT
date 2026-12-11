@@ -1,3 +1,4 @@
+import { clockTime, wallTime } from "../../time-format";
 import { z } from "zod";
 import { WorkflowError } from "../../assignments";
 import type { Scope } from "../../scope";
@@ -31,8 +32,7 @@ const kindLabels: Record<string, string> = {
 const kindLabel = (kind: string) => kindLabels[kind] ?? "disruption";
 const stageLabels: Record<string, string> = { initial: "first notice", update: "update", all_clear: "all clear", cancelled: "withdrawn" };
 
-const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-const ist = (value: Date | string | number) => clock.format(new Date(value));
+const ist = (value: Date | string | number) => clockTime(new Date(value));
 const istDay = (value: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(value);
 const minutesBetween = (from: Date | string | number, to: Date | string | number) => Math.round((new Date(to).getTime() - new Date(from).getTime()) / 60_000);
 const one = (n: number) => (Math.round(n * 10) / 10).toFixed(1);
@@ -150,8 +150,8 @@ export const routePlanning = defineAgent<z.infer<typeof planningInput>>({
     });
     for (const group of departures) {
       if (group.over >= 1 && group.full >= 2)
-        proposals.push({ title: `Add a trip near ${group.departure} or use a larger bus`,
-          detail: `${group.over} of ${plural(group.trips, "trip")} at ${group.departure} carried more riders than seats and ${group.full} were at least 90% full (highest ${group.peak} riders for ${group.seatsEach ?? "unrecorded"} seats).`,
+        proposals.push({ title: `Add a trip near ${wallTime(group.departure)} or use a larger bus`,
+          detail: `${group.over} of ${plural(group.trips, "trip")} at ${wallTime(group.departure)} carried more riders than seats and ${group.full} were at least 90% full (highest ${group.peak} riders for ${group.seatsEach ?? "unrecorded"} seats).`,
           href, tone: "attention" });
     }
     const seats = trips.reduce((sum, trip) => sum + (trip.seats ?? 0), 0), boarded = trips.reduce((sum, trip) => sum + trip.boarded, 0);
@@ -161,8 +161,8 @@ export const routePlanning = defineAgent<z.infer<typeof planningInput>>({
         detail: `Both routes ran under 40% full over 30 days and share ${plural(pair.shared, "stop")}.`, href, tone: "attention" });
       else if (departures.length > 1) {
         const quiet = [...departures].sort((a, b) => a.boarded / Math.max(1, a.seats) - b.boarded / Math.max(1, b.seats))[0];
-        proposals.push({ title: `Consider removing the ${quiet.departure} departure`,
-          detail: `The route ran ${percent(boarded, seats)}% full overall; the ${quiet.departure} trips carried ${quiet.boarded} riders in ${quiet.seats} seats.`, href, tone: "attention" });
+        proposals.push({ title: `Consider removing the ${wallTime(quiet.departure)} departure`,
+          detail: `The route ran ${percent(boarded, seats)}% full overall; the ${wallTime(quiet.departure)} trips carried ${quiet.boarded} riders in ${quiet.seats} seats.`, href, tone: "attention" });
       }
     }
     return {
@@ -174,7 +174,7 @@ export const routePlanning = defineAgent<z.infer<typeof planningInput>>({
           items: stops.map(stop => ({ title: `${stop.order}. ${stop.label}`, detail: `${plural(stop.riders, "current rider")} chose this stop · ${plural(stop.boardings, "boarding")} on completed trips`,
             tone: removals.has(stop.id) ? "attention" as const : "info" as const })) },
         { heading: "Trip loads by departure", empty: "No completed trip in this period.",
-          items: departures.map(group => ({ title: `${group.departure} departure`,
+          items: departures.map(group => ({ title: `${wallTime(group.departure)} departure`,
             detail: `${plural(group.trips, "trip")} · ${group.boarded} riders in ${group.seats} seats (${percent(group.boarded, group.seats)}%) · highest ${group.peak}`,
             tone: group.over ? "attention" as const : "ok" as const })) },
       ],
@@ -443,12 +443,12 @@ export const capacityMonitoring = defineAgent<z.infer<typeof capacityInput>>({
       summary: `${plural(trips.length, "started trip")} in the last ${plural(input.days, "day")}: ${full.length} at or above ${input.threshold}% of seats, ${over.length} with more riders than seats, ${beyond.length ? beyond.length : "none"} above permitted capacity.`,
       sections: [
         { heading: `Trips at or above ${input.threshold}% of seats`, empty: "No trip reached this level.",
-          items: full.slice(0, 20).map(trip => ({ title: `${trip.code} ${trip.route} · ${dayLabel(trip.day)} ${trip.departure}`,
+          items: full.slice(0, 20).map(trip => ({ title: `${trip.code} ${trip.route} · ${dayLabel(trip.day)} ${wallTime(trip.departure)}`,
             detail: `${trip.boarded} riders boarded for ${trip.seats} seats (${percent(trip.boarded, trip.seats!)}%), permitted capacity ${trip.capacity} · ${trip.vehicle}${trip.state === "active" ? " · still running" : ""}`,
             href, tone: trip.boarded > trip.seats! ? "attention" as const : "info" as const })) },
         { heading: "By route", items: routes, empty: "No started trip in this period." },
         { heading: "Busiest departure hours", empty: "No started trip in this period.",
-          items: peaks.map(peak => ({ title: `${peak.hour}:00 to ${peak.hour}:59`, detail: `${plural(peak.trips, "trip")} · ${peak.boarded} boardings in ${peak.seats} seats (${peak.share}%)` })) },
+          items: peaks.map(peak => ({ title: `${wallTime(`${peak.hour}:00`)} to ${wallTime(`${peak.hour}:59`)}`, detail: `${plural(peak.trips, "trip")} · ${peak.boarded} boardings in ${peak.seats} seats (${peak.share}%)` })) },
       ],
       sources: ["Trip records", "Boarding counts", "Bus seat and permitted capacity"],
       assumptions: [

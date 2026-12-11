@@ -1,3 +1,4 @@
+import { wallTime } from "../../time-format";
 import { z } from "zod";
 import { WorkflowError } from "../../assignments";
 import { caseSummary, cases, type CaseRow } from "../../cases";
@@ -12,13 +13,13 @@ import {
   count, defineAgent, formatDate, formatDateTime, localDate, optionalText, plural, text,
   type AgentPreview, type AgentTool, type CatalogAgent, type DraftText, type PreviewItem, type PreviewSection,
 } from "./types";
-import { viewerLocale } from "../../locale-format";
+import { localeDateFormat } from "../../locale-format";
 
 // AURA catalog · campus operations (AGCP). Room and lab requests, allocation conflicts, the repair backlog and research
 // coordination, each built only from records the caller's own domain readers already return.
 
 const zone = "Asia/Kolkata";
-const timeOf = (value: Date | number) => new Intl.DateTimeFormat(viewerLocale(), { timeStyle: "short", timeZone: zone }).format(new Date(value));
+const timeOf = (value: Date | number) => localeDateFormat({ timeStyle: "short", timeZone: zone }).format(new Date(value));
 const span = (from: Date | number, to: Date | number) => `${timeOf(from)}–${timeOf(to)}`;
 const quarter = 15 * 60000;
 const ceilQuarter = (ms: number) => Math.ceil(ms / quarter) * quarter;
@@ -140,7 +141,7 @@ export const laboratoryResource = defineAgent<LabInput>({
       items: found.options.map(({ room, free }): PreviewItem => ({
         title: `${room.name} · ${room.location} · ${room.capacity ? plural(room.capacity, "seat") : "seats not recorded"}`,
         detail: free.length ? `Free ${free.slice(0, 4).map(([start, end]) => span(start, end)).join(", ")}${free.length > 4 ? " and later" : ""}`
-          : `No free ${input.minutes}-minute slot between ${found.from} and ${found.until}`,
+          : `No free ${input.minutes}-minute slot between ${wallTime(found.from)} and ${wallTime(found.until)}`,
         href: `/facilities?${query}&room=${room.id}&date=${input.date}`, tone: free.length ? "ok" : "attention",
       })),
     }];
@@ -157,7 +158,7 @@ export const laboratoryResource = defineAgent<LabInput>({
           href: `/facilities?${query}`, tone: row.state === "available" ? "ok" as const : "attention" as const })) });
     }
     const assumptions = ["Times are college time (India Standard Time).",
-      `Searched from ${found.from} to ${found.until}; classes and approved bookings count as taken, and so do your own requests still waiting.`,
+      `Searched from ${wallTime(found.from)} to ${wallTime(found.until)}; classes and approved bookings count as taken, and so do your own requests still waiting.`,
       "The office decides every request and may still decline it."];
     if (found.truncated) assumptions.push(`Only the ${roomLimit} smallest rooms with enough seats were checked. Choose a room to check another.`);
     return bounded({

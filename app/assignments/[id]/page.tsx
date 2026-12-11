@@ -13,7 +13,7 @@ import { assignmentProgress, evaluationLabels, evaluationState, nextAwaitingEval
 import { actionLabels, href, plural } from "../../faculty/format";
 import { ProgressLine } from "../../faculty/progress-line";
 import { rubric, rubricScores } from "../../../lib/rubrics";
-import { viewerLocale } from "../../../lib/locale-format";
+import { localeDateFormat } from "../../../lib/locale-format";
 import { assessmentConcepts } from "../../../lib/question-bank";
 import { DoneNotice } from "../../done-notice";
 import { dueIn } from "../../../lib/todo";
@@ -59,7 +59,7 @@ export default async function Detail({ params, searchParams }: { params: Promise
   const scores = new Map(scoreRows);
   const graded = (summary?.published ?? 0) > 0 || received.some(r => r.draft || r.published);
   const query = workspaceQuery(current);
-  const deadline = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "long", timeStyle: "short", timeZone: assignment.timezone }).format(assignment.deadline);
+  const deadline = localeDateFormat({ dateStyle: "long", timeStyle: "short", timeZone: assignment.timezone }).format(assignment.deadline);
   const fileLinks = (submissionId: string | null) => attachments.filter(file => file.submission_id === submissionId).map(file =>
     <p key={file.id}><a download href={`/files/${file.id}?assignment=${id}&${query}`}>{file.filename}</a></p>);
   const assignmentField = <input type="hidden" name="assignment" value={id} />;
@@ -127,7 +127,7 @@ export default async function Detail({ params, searchParams }: { params: Promise
       const work = <>
           <div className="row"><h3>{isFaculty ? submission.name : "Submitted"}</h3>
             {isFaculty && <span className={evaluationState(submission) === "pending" ? "tag tag-attention" : "tag"}>{evaluationLabels[evaluationState(submission)]}</span>}</div>
-          <p className="meta">{new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: assignment.timezone }).format(submission.submitted_at)}</p>
+          <p className="meta">{localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: assignment.timezone }).format(submission.submitted_at)}</p>
           {submission.body && <p className="prose-text">{submission.body}</p>}
           {fileLinks(submission.id)}
           {submission.published ? <div><h3>Published result · {submission.published.marks}/{assignment.max_marks}</h3><p className="prose-text">{submission.published.feedback}</p>

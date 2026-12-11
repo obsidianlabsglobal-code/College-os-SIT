@@ -5,7 +5,7 @@ import { ActionForm } from "../forms";
 import { planningAction } from "../actions/planning";
 import { account, scope, workspaceQuery, workspaces } from "../../lib/scope";
 import { meetingInvitees, meetings } from "../../lib/meetings";
-import { viewerLocale } from "../../lib/locale-format";
+import { viewerLocale, localeDateFormat } from "../../lib/locale-format";
 import { busyWeek } from "../../lib/visual-insights";
 import { BusyGrid } from "../experience/design-charts";
 
@@ -20,7 +20,7 @@ export default async function Meetings({ searchParams }: { searchParams: Promise
   const today = new Date();
   const week = Array.from({ length: 7 }, (_, i) => new Date(today.getTime() + i * 86_400_000)).map(d => ({ iso: dayKey.format(d), label: dayName.format(d) }));
   const query = workspaceQuery(current);
-  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
+  const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: timezone });
   return <Chrome user={user} current={current} section="/meetings">
     <PageHeader title="Meetings" parent={{ href: `/?${query}`, label: "Today" }}
       context="Meetings you organize or were invited to. The organizer records minutes and assigns actions; each owner closes their own." />

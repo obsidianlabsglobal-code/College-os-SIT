@@ -1,3 +1,4 @@
+import { wallTime } from "../../lib/time-format";
 import {RouteGeometry} from "./route-geometry";
 import {SetupProgress} from "./setup/progress";
 import {routeDrafts,routeSetupStatus} from "../../lib/transport/route-setup-store";
@@ -140,7 +141,7 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
       <h2>Your next trip preference</h2>
       {selected && stop ? <p>{routeName(selected)} · {stop.label}</p> : <p className="empty-state">No bus or stop selected.</p>}
       <p className="meta">Scheduled times are not live arrival predictions.</p>
-      {active && <p><strong>{active.mode==="simulated"?"Simulated active trip":"Active trip"}</strong>: {active.route} · {active.vehicle} · {active.stop} at {active.scheduled_at} IST (scheduled)</p>}
+      {active && <p><strong>{active.mode==="simulated"?"Simulated active trip":"Active trip"}</strong>: {active.route} · {active.vehicle} · {active.stop} at {wallTime(active.scheduled_at)} IST (scheduled)</p>}
       {active?.driver_phone && <p><a className="button" href={"tel:"+active.driver_phone.replace(/\s/g,"")}>Call driver{active.driver?` · ${active.driver}`:""}</a></p>}
     </section>}
     {!office && !firstRun && selected && stop && <RiderSchedule scope={s}/>}
@@ -148,7 +149,7 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
     {!office && !firstRun && selected && stop && process.env.NEXUS_TRANSPORT_SIMULATION_ENABLED === "true" && <section className="panel stack" aria-labelledby="demo-pass">
       <h2 id="demo-pass">Fictional bus pass</h2>
       <p><strong>{active?.mode === "simulated" ? "Valid for this simulated trip" : "Not valid: no active simulated trip"}</strong></p>
-      <p>{active?.mode === "simulated" ? `${active.route} · ${active.stop} · ${active.scheduled_at} IST` : `${routeName(selected)} · ${stop.label}`}</p>
+      <p>{active?.mode === "simulated" ? `${active.route} · ${active.stop} · ${wallTime(active.scheduled_at)} IST` : `${routeName(selected)} · ${stop.label}`}</p>
       <p className="meta">Demonstration only. Not a real travel pass, payment receipt or boarding code.</p>
     </section>}
     {catalog && !office && !firstRun && <RiderPass scope={s}/>}
@@ -192,7 +193,7 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
       <RouteGeometry route={r} geometry={geometries.get(r.id)}/>
       {r.stops.length>0 && <ol className="items" aria-label="Ordered route stops">{r.stops.map(t=><li key={t.id} id={`stop-${r.id}-${t.id}`} tabIndex={-1} style={{scrollMarginBlock:"var(--space-9)"}}>{t.label} · +{t.offset} min from departure</li>)}</ol>}
       {r.schedules.length>0 ? <ul className="items">{r.schedules.map(t=><li key={t.id}>
-        {day[t.day]} {t.departure} IST · {t.vehicle}
+        {day[t.day]} {wallTime(t.departure)} IST · {t.vehicle}
         {office && <ActionForm action={transportAction} context={s} operation="retire-schedule" label="Retire schedule" secondary>{h("schedule",t.id)}</ActionForm>}
       </li>)}</ul>:<p className="empty-state">No scheduled service yet.</p>}
       {office && <p className="row"><Link className="button secondary" href={`/transport/setup/map?${workspaceQuery(s)}&route=${r.id}#map-editor`}>

@@ -7,12 +7,12 @@ import {NoticeFreshness,useNoticeExpired} from "./refresh-on-notice-expiry";
 import {SeatAvailability} from "./seat-availability";
 import {riderPresentation} from "../../lib/transport/rider-presentation";
 import styles from "./timeline.module.css";
+import {clockTime} from "../../lib/time-format";
 import {EtaHistory,type EtaChange} from "../experience/campus-ops-charts";
 import type {StudentTimeline} from "../../lib/transport/student-timeline";
 import {pulseStyles} from "../experience/campus3-charts";
 import {MyBusHero,tripHeroView} from "../experience/rider-charts";
-const fmt=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
-const time=(v:string)=>fmt.format(new Date(v));
+const time=(v:string)=>clockTime(v);
 const serviceDate=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",day:"numeric",month:"long",year:"numeric"});
 
 // Pickup estimates seen while the page is open; a new row only when the estimate moves by a minute or more.

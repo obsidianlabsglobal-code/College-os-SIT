@@ -5,7 +5,7 @@ import { ActionForm } from "../../forms";
 import { decideStaffJoinAction } from "../../actions/onboarding";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { staffRequests, staffRoleName } from "../../../lib/staff-join";
-import { viewerLocale } from "../../../lib/locale-format";
+import { localeDateFormat } from "../../../lib/locale-format";
 import { pendingSubjectChoices } from "../../../lib/class-subjects";
 import Link from "next/link";
 
@@ -15,7 +15,7 @@ export default async function StaffApprovals({ searchParams }: { searchParams: P
   if (current.role !== "admin") notFound();
   const [requests, subjects] = await Promise.all([staffRequests(current), pendingSubjectChoices(current)]);
   const pending = requests.filter(r => r.state === "pending");
-  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+  const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   const line = (r: (typeof requests)[number]) => [staffRoleName[r.role], r.name, r.designation, r.department, r.sections.length ? `teaches ${r.sections.join(", ")}` : null,
     r.mentor ? `mentor of ${r.mentor}` : null, r.email, r.phone].filter(Boolean).join(" · ");
   return <Chrome user={user} current={current} section="/approvals/staff">

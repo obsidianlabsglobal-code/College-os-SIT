@@ -165,7 +165,7 @@ test("a teacher's search also shows OpenAlex results with provenance; nothing bu
   assert.equal(shown.state, "ok");
   if (shown.state !== "ok") return;
   assert.deepEqual(shown.results.map(r => [r.index_id, r.provider, r.open]), [[mapWork(work(1))!.id, "openalex", true], [mapWork(work(2))!.id, "openalex", false]]);
-  assert.match(shown.results[0].retrieved, /^\d{2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2} [AP]M$/);
+  assert.match(shown.results[0].retrieved, /^\d{2} [A-Z][a-z]{2} \d{4}, \d{1,2}:\d{2} [AP]M$/);
   assert.equal(shown.results[1].doi, null);
   assert.equal(shown.results[1].url, "https://letters.example.org/2");
   assert.equal(shown.results[0].oaUrl, "https://repository.example.org/1.pdf");

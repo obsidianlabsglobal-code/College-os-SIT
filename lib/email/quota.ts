@@ -135,5 +135,5 @@ export function claimSignInSlot(options: { env?: Env; store?: Store } = {}): Pro
 
 /** What the sign-in page says when no code could be sent because email is at its limit. */
 export const signInLimitMessage = (reason: MailLimit) => reason === "day"
-  ? "Email is at today's limit, so no code was sent. Sign in with your password, try again after 5:30 am India time, or ask the college office."
+  ? "Email is at today's limit, so no code was sent. Sign in with your password, try again after 5:30 AM India time, or ask the college office."
   : "Email is at this month's limit, so no code was sent. Sign in with your password, or ask the college office.";

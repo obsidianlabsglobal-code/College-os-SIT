@@ -9,7 +9,7 @@ import { departmentClubAction } from "../actions/department-oversight";
 import { departmentReplyPage, departmentClubCoordination } from "../../lib/club-departments";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { stateText } from "../clubverse/controls";
-import { viewerLocale } from "../../lib/locale-format";
+import { viewerLocale, localeDateFormat } from "../../lib/locale-format";
 import { EventMonths, type Family } from "../experience/campus-extra-charts";
 
 // DH-020: the HOD coordinates clubs the office linked to their department.
@@ -23,7 +23,7 @@ export default async function DepartmentClubs({ searchParams }: { searchParams: 
   if (current.role !== "hod") notFound();
   const replyPage=departmentReplyPage.safeParse({note:params.note,replyPage:params.replyPage??1});
   const { clubs, events, notes, teachers } = await departmentClubCoordination(current,replyPage.success?replyPage.data:{});
-  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+  const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   return <Chrome user={user} current={current} section="/">
     <PageHeader title="Department clubs" parent={{ href: `/?${workspaceQuery(current)}`, label: "Today" }}
       context="Clubs the office has linked to your department. Your endorsement sits beside the club's own approvals; it does not approve or stop an event." />
@@ -38,7 +38,7 @@ export default async function DepartmentClubs({ searchParams }: { searchParams: 
         legend={clubs.map((club, index) => ({ kind: club.id, label: club.name, family: palette[index % palette.length] }))}
         items={events.map(event => ({ key: event.id, kind: event.club_id, family: palette[Math.max(0, clubs.findIndex(c => c.id === event.club_id)) % palette.length],
           day: new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date(event.starts_at)),
-          time: new Intl.DateTimeFormat(viewerLocale(), { timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(event.starts_at)),
+          time: localeDateFormat({ timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(event.starts_at)),
           title: event.title, detail: `${event.location} · ${stateText(event.state)}${event.endorsement ? "" : " · not yet endorsed"}`, href: `#event-${event.id}` }))} />
     </section>}
     {clubs.map(club => {

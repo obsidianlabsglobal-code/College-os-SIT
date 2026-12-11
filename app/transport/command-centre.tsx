@@ -1,4 +1,5 @@
 import styles from "./command-centre.module.css";
+import {clockTime} from "../../lib/time-format";
 import {workspaceQuery,type Scope} from "../../lib/scope";
 import {transportCommandCentre} from "../../lib/transport/command-centre";
 import {punctualityTrend} from "../../lib/transport/campus-ops";
@@ -8,7 +9,6 @@ import {officeTripStatus} from "../../lib/transport/trips";
 import {DispatchBoard,FleetMap} from "../experience/campus3-charts";
 import {officeClock,officePassRegister,officeTriage,officeVehicleStatus} from "../../lib/transport/ops-overview";
 import {FreshnessBars,PassRegisterView,TriageBoard,VehicleStatusBoard} from "../experience/transport-ops";
-const clock=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 const label={receiving:"Receiving positions",stale:"Signal is stale",waiting:"Waiting for first position"};
 
 export async function CommandCentre({scope}:{scope:Scope}){
@@ -51,7 +51,7 @@ export async function CommandCentre({scope}:{scope:Scope}){
       <FreshnessBars title="Time since each bus’s last position" now={now} buses={data.buses.map(b=>({key:b.mode+":"+b.vehicle+":"+b.route,label:`${b.vehicle}${b.mode==="simulated"?" (fictional)":""}`,received:b.last_received}))}/>
       {data.buses.length?<ul className="items">{data.buses.map(b=><li key={b.mode+":"+b.vehicle+":"+b.route}>
         <strong>{b.vehicle}</strong> · {b.route} · {b.mode==="simulated"?"Fictional":"Live"} · {label[b.signal]}
-        {b.last_received&&<> · Last received {clock.format(b.last_received)} IST</>}
+        {b.last_received&&<> · Last received {clockTime(b.last_received)} IST</>}
       </li>)}</ul>:<p className="empty-state">No active trips.</p>}
     </div>}
     {office&&passes&&<PassRegisterView data={passes} title="Pass register"/>}

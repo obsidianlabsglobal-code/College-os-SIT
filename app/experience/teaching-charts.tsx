@@ -1,3 +1,4 @@
+import { minutesClock, twelveHourFormat } from "../../lib/time-format";
 import type { CSSProperties, ReactNode } from "react";
 import Link from "next/link";
 import type { ClassroomConceptEvidence } from "../../lib/concepts";
@@ -15,10 +16,8 @@ const minutesOf = (d: Date, timezone: string) => {
   const [h, m] = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: timezone }).format(d).split(":").map(Number);
   return h * 60 + m;
 };
-const clock = (minutes: number) => {
-  const h = Math.floor(minutes / 60), m = minutes % 60;
-  return `${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""} ${h < 12 ? "am" : "pm"}`;
-};
+/** "9 AM" on the hour, "9:30 AM" otherwise. */
+const clock = (minutes: number) => minutesClock(minutes).replace(":00 ", " ");
 
 /** Bible p17 "rubric matrix": criteria down the side, performance levels across. A level's points range is worked out from the
  * criterion's own points; for the teacher each cell also counts submissions at that level on their latest scored version. */
@@ -178,7 +177,7 @@ export function ExamCalendar({ sittings, timezone }: { sittings: readonly Calend
   const anchor = upcoming.length ? upcoming.reduce((a, b) => a.start < b.start ? a : b) : live.reduce((a, b) => a.start > b.start ? a : b);
   const firstMonth = day.format(anchor.start).slice(0, 7);
   const months = [...new Set(live.map(s => day.format(s.start).slice(0, 7)))].filter(m => m >= firstMonth).sort().slice(0, 3);
-  const time = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: timezone });
+  const time = twelveHourFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: timezone });
   const monthName = new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
   return <div className={styles.figure}>
     {months.map(month => {
@@ -229,7 +228,7 @@ export function DayCalendar({ days, entries, timezone, label, prefer }: { days: 
   const first = Math.floor(Math.min(...placed.map(e => e.from)) / 60), last = Math.ceil(Math.max(...placed.map(e => e.to)) / 60);
   const hours = Array.from({ length: Math.max(1, last - first) }, (_, i) => first + i);
   const head = new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", timeZone: "UTC" });
-  const time = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: timezone });
+  const time = twelveHourFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: timezone });
   const today = day.format(new Date());
   const named = [...new Set(placed.map(e => e.group).filter((g): g is string => Boolean(g)))].sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
   const groups = prefer && named.includes(prefer) ? [prefer, ...named.filter(g => g !== prefer)] : named;

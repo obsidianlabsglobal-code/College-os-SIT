@@ -7,7 +7,7 @@ import { channelOverview } from "../../../lib/channel-delivery";
 import { vapidKeyCommand, vapidNodeOneLiner } from "../../../lib/push";
 import { ActionForm } from "../../forms";
 import { planningAction } from "../../actions/planning";
-import { viewerLocale } from "../../../lib/locale-format";
+import { localeDateFormat } from "../../../lib/locale-format";
 
 const stateLabel = { not_configured: "Not configured", test: "Test mode", live: "Live" } as const;
 const problemLabel: Record<string, string> = {
@@ -38,7 +38,7 @@ export default async function Channels({ searchParams }: { searchParams: Promise
   const overview = await channelOverview(current);
   if (!overview) notFound();
   const query = workspaceQuery(current);
-  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+  const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   const { setting, push, email, sms, problems, paging, allowance } = overview;
   const rows = [
     { key: "push", name: "Phone alerts", kind: "Free browser push", on: setting.web_push, status: push.status, counts: push.counts },

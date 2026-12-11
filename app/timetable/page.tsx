@@ -30,7 +30,7 @@ import { ClassChanges, DutyChanges, TeachingLimits, wall as wallTime } from "./c
 import { classChangeRequests, dutyChangeRequests } from "../../lib/class-change-requests";
 import { hasDuty } from "../../lib/delegation";
 import { teachingLimits } from "../../lib/teaching-limits";
-import { viewerLocale } from "../../lib/locale-format";
+import { viewerLocale, localeDateFormat } from "../../lib/locale-format";
 import { ConflictGrid, DayCalendar } from "../experience/teaching-charts";
 import { GroupHeader, ListRow, RowNote, SlotList, SlotRow, TimeSlot, supersede, type ListTone } from "../experience/list-kit";
 
@@ -53,7 +53,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
   const editor = current.role==="faculty" ? ["admin","hod","principal"].map(role=>mine.find(o=>o.id===current.institution && o.role===role)).find(Boolean) : undefined;
   const timezone = workspace.timezone;
   const date = new Intl.DateTimeFormat("sv-SE",{timeZone:timezone,year:"numeric",month:"2-digit",day:"2-digit"});
-  const time = new Intl.DateTimeFormat(viewerLocale(),{timeZone:timezone,hour:"numeric",minute:"2-digit"});
+  const time = localeDateFormat({timeZone:timezone,hour:"numeric",minute:"2-digit"});
   const today = date.format(new Date());
   const day = z.iso.date().safeParse(params.day).data ?? today;
   const days = params.view==="week" ? 7 : 1;
@@ -338,7 +338,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
           <ul className="items">{busDelays.map(note=>{
             const choice = note.accepted ? null : note.mark==="late" ? "excused_late" : note.mark==="absent" ? "excused_absence" : null;
             return <li key={note.student_id} className="stack">
-              <span>{note.name}<span className="meta"> · delay reported {new Intl.DateTimeFormat(viewerLocale(),{timeStyle:"short",timeZone:timezone}).format(note.reported_at)}</span></span>
+              <span>{note.name}<span className="meta"> · delay reported {localeDateFormat({timeStyle:"short",timeZone:timezone}).format(note.reported_at)}</span></span>
               <span className={note.accepted ? "tag" : "tag tag-attention"}>{note.accepted==="excused_late" ? "Accepted: excused late" : note.accepted==="excused_absence" ? "Accepted: excused absence"
                 : note.mark===null ? "Attendance not recorded yet" : "Not accepted"}</span>
               {(choice || note.accepted) && <ActionForm action={timetableAction} context={current} operation="bus-delay" secondary={Boolean(note.accepted)}

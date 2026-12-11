@@ -9,7 +9,7 @@ import { PageHeader } from "../../../page-header";
 import { ActionForm } from "../../../forms";
 import { discussionAction } from "../../../actions/discussions";
 import { ReportPost, ReportQueue } from "../../../discussions/moderation";
-import { viewerLocale } from "../../../../lib/locale-format";
+import { localeDateFormat } from "../../../../lib/locale-format";
 
 const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
 
@@ -40,7 +40,7 @@ export default async function CourseDiscussion({ params, searchParams }: {
   const threads = (await courseDiscussion(current, id)) ?? [];
   const teacher = current.role === "faculty";
   const query = workspaceQuery(current);
-  const date = new Intl.DateTimeFormat(viewerLocale(), { timeZone: course.timezone, dateStyle: "medium", timeStyle: "short" });
+  const date = localeDateFormat({ timeZone: course.timezone, dateStyle: "medium", timeStyle: "short" });
   const when = (d: Date) => date.format(d);
   return <Chrome user={user} current={current} title="Courses">
     <PageHeader title="Course discussion" parent={{ href: `/courses/${id}?${query}`, label: course.course }}

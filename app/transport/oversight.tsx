@@ -1,3 +1,4 @@
+import { hourLabel } from "../../lib/time-format";
 import {RouteComparison} from "./route-comparison";
 import {viewerLocale} from "../../lib/locale-format";
 import {transportLabel} from "../../lib/transport/display-labels";
@@ -80,7 +81,7 @@ export function TransportOversight({current,data,teachers,assignments,routes,mai
       <h3>Reported disruption patterns, last 30 days</h3>
       <DisruptionHeat title="Disruption reports by route and hour" items={maintenance.patterns.map(m => ({ route: m.route, hour: Number(m.hour), count: Number(m.count) }))} />
       {maintenance.patterns.length?<ul className="items">{maintenance.patterns.map((m,i)=><li key={i}>
-        {m.vehicle} · {m.route} · near {m.stop} · {transportLabel(m.kind)} · around {m.hour}:00 IST · {m.count} reports
+        {m.vehicle} · {m.route} · near {m.stop} · {transportLabel(m.kind)} · around {hourLabel(Number(m.hour))} IST · {m.count} reports
       </li>)}</ul>:<p className="empty-state">No recent recorded disruptions to compare. Disruptions published under <a href="#disruptions">Bus disruptions</a> appear here by route and hour.</p>}
     </div>
     <details><summary>Route insights, last 30 days</summary>

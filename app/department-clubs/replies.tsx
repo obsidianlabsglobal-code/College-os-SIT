@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { viewerLocale } from "../../lib/locale-format";
+import { localeDateFormat } from "../../lib/locale-format";
 import { workspaceQuery, type Scope } from "../../lib/scope";
 import type { DepartmentNote, DepartmentReplyPage } from "../../lib/club-departments";
 
 export function DepartmentReplies({note,current,base,page}:{note:DepartmentNote;current:Scope;base:string;page:DepartmentReplyPage}) {
-  const date=new Intl.DateTimeFormat(viewerLocale(),{dateStyle:"medium",timeStyle:"short",timeZone:"UTC"});
+  const date=localeDateFormat({dateStyle:"medium",timeStyle:"short",timeZone:"UTC"});
   const selected=page.note===note.id ? page.replyPage : 1;
   const href=(n:number)=>`${base}?${workspaceQuery(current)}&note=${note.id}&replyPage=${n}#department-note-${note.id}`;
   return <div className="stack">

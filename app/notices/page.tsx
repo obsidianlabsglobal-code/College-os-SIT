@@ -5,7 +5,7 @@ import { markNoticesRead, noticeBuildings, notices, noticeSections, noticeTarget
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { connected } from "../actions/connected";
-import { viewerLocale } from "../../lib/locale-format";
+import { localeDateFormat } from "../../lib/locale-format";
 import { documentAccept, documentHint } from "../../lib/files";
 
 const size = (bytes: number) => bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
@@ -22,7 +22,7 @@ export default async function Notices({ searchParams }: { searchParams: Promise<
   const query = workspaceQuery(current);
   const collegeWide = current.role === "admin" || current.role === "principal";
   const canDraft = collegeWide || targets.length + sections.length > 0;
-  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
+  const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: timezone });
   return <Chrome user={user} current={current} section="/notices">
     <PageHeader title="Notices" parent={{ href: `/?${query}`, label: "Today" }}
       context={canDraft ? "Post to the people you are responsible for. Everyone in the audience is told in the app, and on their phone if they turned phone alerts on."

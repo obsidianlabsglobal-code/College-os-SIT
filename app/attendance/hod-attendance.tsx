@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { hodInsights } from "../../lib/attendance-insights";
 import type { Scope } from "../../lib/scope";
-import { viewerLocale } from "../../lib/locale-format";
+import { localeDateFormat } from "../../lib/locale-format";
 import { percent } from "./parts";
 import styles from "./insights.module.css";
 
@@ -27,7 +27,7 @@ export const departmentInsights = cache(hodInsights);
 export async function HodAttendance({ current, timezone }: { current: Scope; timezone: string }) {
   const data = await departmentInsights(current);
   if (!data) return null;
-  const time = new Intl.DateTimeFormat(viewerLocale(), { timeStyle: "short", timeZone: timezone });
+  const time = localeDateFormat({ timeStyle: "short", timeZone: timezone });
   const students = new Set(data.shortage.map(r => r.student)).size;
   const pending = data.unmarked.reduce((n, t) => n + t.classes.length, 0);
   return <section className="panel stack" aria-labelledby="hod-attendance-title" id="department-attendance">

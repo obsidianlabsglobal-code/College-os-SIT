@@ -1,3 +1,4 @@
+import { clockTime } from "../../lib/time-format";
 import type { StudentTimeline } from "../../lib/transport/student-timeline";
 import { Meter } from "./design-charts";
 import styles from "./rider-charts.module.css";
@@ -6,8 +7,7 @@ import styles from "./rider-charts.module.css";
 // (a client component) and the server page both draw the same hero card. Every figure comes from the rider's own trip or
 // published timetable; the route line is ordinal (stop order only) and never carries a coordinate.
 
-const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-const ist = (iso: string) => clock.format(new Date(iso));
+const ist = (iso: string) => clockTime(iso);
 
 export const tripSteps = ["Scheduled", "On the way", "Near your stop", "Arrived"] as const;
 export type HeroStop = { id: string; label: string; pickup: boolean; passed: boolean };

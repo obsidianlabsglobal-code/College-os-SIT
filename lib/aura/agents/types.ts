@@ -1,7 +1,7 @@
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import type { Role, Scope } from "../../scope";
-import { viewerLocale } from "../../locale-format";
+import { viewerLocale, localeDateFormat } from "../../locale-format";
 
 // aura-b's catalog agent definitions. They run on the shared catalog runtime in lib/aura/catalog (one run table, one
 // set of screens) through lib/aura/catalog/catalog-b.ts, which adapts each entry to that runtime's CatalogAgent.
@@ -112,5 +112,5 @@ export const count = (min: number, max: number) => z.coerce.number().int().min(m
 export const formatDate = (value: Date | string, timezone = "Asia/Kolkata") =>
   new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: timezone }).format(new Date(value));
 export const formatDateTime = (value: Date | string, timezone = "Asia/Kolkata") =>
-  new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(new Date(value));
+  localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(new Date(value));
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

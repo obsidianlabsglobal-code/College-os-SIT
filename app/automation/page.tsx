@@ -8,7 +8,7 @@ import { automationOverview } from "../../lib/automation";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { SegmentedBar } from "../experience/segmented-bar";
 import styles from "./automation.module.css";
-import { viewerLocale } from "../../lib/locale-format";
+import { localeDateFormat } from "../../lib/locale-format";
 import { RuleFlow } from "../experience/campus3-charts";
 
 const authority: Record<string, string> = { L0: "Read only", L1: "Prepares drafts only", L2: "Runs after confirmation", L3: "Pre-authorized, low risk" };
@@ -24,7 +24,7 @@ export default async function AutomationCentre({ searchParams }: { searchParams:
   const current = await scope(selection.institution, selection.role);
   const overview = await automationOverview(current);
   if (!overview) notFound();
-  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+  const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   const { health } = overview;
   const wait = health.oldest_wait_seconds;
   const groups = Object.keys(workflows).map(key => [key, overview.rules.filter(rule => rule.workflow === key)] as const);

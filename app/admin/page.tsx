@@ -1,3 +1,4 @@
+import { twelveHourText } from "../../lib/time-format";
 import { PageHeader } from "../page-header";
 import { notFound } from "next/navigation";
 import { account, scope, workspaceQuery } from "../../lib/scope";
@@ -240,7 +241,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         {unholidayed.map(h => <div key={h.id} className="stack" role="note" aria-labelledby={`withdrawn-${h.id}`}>
           <h3 id={`withdrawn-${h.id}`}>{h.title} was withdrawn: {h.classes.length} {h.classes.length === 1 ? "class is" : "classes are"} still cancelled</h3>
           <p className="meta">These classes were cancelled for the holiday and are not restored automatically. If they should run, add them back on the timetable.</p>
-          <ul className="items">{h.classes.map(c => <li key={c.id}>{c.starts} · {c.course} · {c.section}</li>)}</ul>
+          <ul className="items">{h.classes.map(c => <li key={c.id}>{twelveHourText(c.starts)} · {c.course} · {c.section}</li>)}</ul>
         </div>)}
       </section>
       <section className="panel stack" aria-labelledby="rename-title">

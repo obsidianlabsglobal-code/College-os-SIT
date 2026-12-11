@@ -1,3 +1,4 @@
+import { wallTime, hourLabel } from "../../lib/time-format";
 import type { CSSProperties } from "react";
 import styles from "./design-charts.module.css";
 
@@ -133,9 +134,9 @@ export function HeatGrid({ cells, title, unit = "classes" }: { cells: readonly D
     <div className={styles.heatScroll} role="region" aria-label={title} tabIndex={0}>
       <table className={styles.heat}>
         <thead><tr><th scope="col"><span className="sr-only">Starts at</span></th>{days.map(d => <th key={d} scope="col">{WEEKDAYS[d - 1]}</th>)}</tr></thead>
-        <tbody>{starts.map(s => <tr key={s}><th scope="row">{s}</th>{days.map(d => {
+        <tbody>{starts.map(s => <tr key={s}><th scope="row">{wallTime(s)}</th>{days.map(d => {
           const n = at(d, s);
-          return <td key={d} data-level={n ? Math.ceil(4 * n / max) : 0} title={`${WEEKDAYS[d - 1]} ${s}: ${n} ${n === 1 ? unit.replace(/es$|s$/, "") : unit}`}>
+          return <td key={d} data-level={n ? Math.ceil(4 * n / max) : 0} title={`${WEEKDAYS[d - 1]} ${wallTime(s)}: ${n} ${n === 1 ? unit.replace(/es$|s$/, "") : unit}`}>
             {n || <span aria-label="none">·</span>}</td>;
         })}</tr>)}</tbody>
       </table>
@@ -340,7 +341,7 @@ export function ScoreSpread({ marks, max, title }: { marks: readonly number[]; m
 export function BusyGrid({ cells, title, days }: { cells: readonly { day: string; hour: number; busy: "class" | "meeting" }[]; title: string; days: readonly { iso: string; label: string }[] }) {
   const hours = [...new Set([8, 9, 10, 11, 12, 13, 14, 15, 16, 17, ...cells.map(c => c.hour)])].sort((a, b) => a - b);
   const at = (d: string, h: number) => cells.find(c => c.day === d && c.hour === h)?.busy;
-  const label = (h: number) => `${((h + 11) % 12) + 1}${h < 12 ? "am" : "pm"}`;
+  const label = hourLabel;
   return <figure className={styles.figure}>
     <figcaption className={styles.title}>{title}</figcaption>
     <div className={styles.heatScroll} role="region" aria-label={title} tabIndex={0}>
@@ -489,9 +490,9 @@ export function DisruptionHeat({ items, title }: { items: readonly { route: stri
     <figcaption className={styles.title}>{title}</figcaption>
     <div className={styles.heatScroll} role="region" aria-label={title} tabIndex={0}>
       <table className={styles.heat}>
-        <thead><tr><th scope="col">Route</th>{hours.map(h => <th key={h} scope="col">{`${String(h).padStart(2, "0")}:00`}</th>)}</tr></thead>
+        <thead><tr><th scope="col">Route</th>{hours.map(h => <th key={h} scope="col">{hourLabel(h)}</th>)}</tr></thead>
         <tbody>{routes.map(r => <tr key={r}><th scope="row">{r}</th>{hours.map(h => { const n = at(r, h);
-          return <td key={h} data-level={n ? Math.ceil(4 * n / max) : 0} title={`${r} around ${h}:00: ${n} ${n === 1 ? "report" : "reports"}`}>{n || <span aria-label="none">·</span>}</td>; })}</tr>)}</tbody>
+          return <td key={h} data-level={n ? Math.ceil(4 * n / max) : 0} title={`${r} around ${hourLabel(h)}: ${n} ${n === 1 ? "report" : "reports"}`}>{n || <span aria-label="none">·</span>}</td>; })}</tr>)}</tbody>
       </table>
     </div>
   </figure>;

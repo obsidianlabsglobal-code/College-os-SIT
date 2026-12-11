@@ -23,10 +23,10 @@ import { weeklyTimetablePublished } from "../../lib/timetable-grid";
 import { pendingNameCorrections } from "../../lib/student-records";
 import type { ReactNode } from "react";
 import { cohortIndicators, indicatorDirection } from "../../lib/indicators";
-import { viewerLocale } from "../../lib/locale-format";
+import { localeDateFormat } from "../../lib/locale-format";
 
 /** Row 377: the clock time these figures were read, in the college's time zone ("as of" on each card's provenance line). */
-const readTime = (timezone: string) => new Intl.DateTimeFormat(viewerLocale(), { hour: "numeric", minute: "2-digit", timeZone: timezone }).format(new Date());
+const readTime = (timezone: string) => localeDateFormat({ hour: "numeric", minute: "2-digit", timeZone: timezone }).format(new Date());
 
 const rate = (part: number, whole: number) => whole ? `${(100 * part / whole).toFixed(1)}%` : "—";
 const statusLabel: Record<string, string> = { submitted: "Awaiting review", in_progress: "In review", resolved: "Resolved", declined: "Declined" };
@@ -36,7 +36,7 @@ function WeeklyDigest({ digest, timezone }: { digest: Digest | null; timezone: s
   return <section className="panel" data-art="lattice" aria-labelledby="digest-title">
     <h2 id="digest-title">Weekly operations digest</h2>
     {digest ? <>
-      <p className="meta">Week starting {digest.period_start} · prepared automatically {new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(digest.generated_at)}</p>
+      <p className="meta">Week starting {digest.period_start} · prepared automatically {localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(digest.generated_at)}</p>
       <dl className="metrics" aria-label="Weekly digest">
         <div><dt>Requests received</dt><dd>{digest.metrics.submitted}</dd></div>
         <div><dt>Resolved · declined</dt><dd>{digest.metrics.resolved} · {digest.metrics.declined}</dd></div>
@@ -216,7 +216,7 @@ export async function PrincipalBoard({ current, timezone, attendance }: { curren
   const [grievances, names] = await Promise.all([cases(current, "grievance").then(list => list.filter(g => g.escalated)), pendingNameCorrections(current)]);
   const query = workspaceQuery(current);
   const open = escalations.filter(row => row.status === "submitted" || row.status === "in_progress");
-  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
+  const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: timezone });
   const asOf = readTime(timezone);
   return <div className={styles.board}>
     {names.length > 0 && <section className="panel row spread" aria-label="Name corrections waiting">

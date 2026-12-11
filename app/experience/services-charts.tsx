@@ -1,3 +1,4 @@
+import { twelveHourFormat } from "../../lib/time-format";
 import type { ReactNode } from "react";
 import styles from "./services-charts.module.css";
 
@@ -41,7 +42,7 @@ export type Moment = { at: Date; text: string; detail?: string; tone?: "done" | 
 /** Rows 58 and 283: recorded moments as a dated timeline (oldest first). Times are the records' own timestamps. */
 export function MomentTimeline({ moments, label, timezone, locale }: { moments: readonly Moment[]; label: string; timezone: string; locale: string }) {
   if (!moments.length) return null;
-  const time = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "medium", timeZone: timezone });
+  const time = twelveHourFormat(locale, { dateStyle: "medium", timeStyle: "medium", timeZone: timezone });
   return <ol className={`items nx-timeline ${styles.moments}`} aria-label={label}>{moments.map((moment, index) => <li key={index} data-tone={moment.tone}>
     <span className={styles.momentText}>{moment.text}</span>
     <time dateTime={moment.at.toISOString()} className={styles.momentTime}>{time.format(moment.at)}</time>

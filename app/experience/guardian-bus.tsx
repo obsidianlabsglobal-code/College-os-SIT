@@ -1,3 +1,4 @@
+import { clockTime } from "../../lib/time-format";
 import type { GuardianBusMap } from "../../lib/transport/guardian-map";
 import timeline from "../transport/timeline.module.css";
 import { pulseStyles } from "./campus3-charts";
@@ -7,8 +8,7 @@ import styles from "./guardian-bus.module.css";
 // (app/transport/timeline.tsx, reused styles, no street tiles), the bus's last accepted position, and the same signal words
 // the student sees. Only rendered while the student's trip is in progress; lib/transport/guardian-map.ts decides that.
 
-const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-const time = (iso: string) => clock.format(new Date(iso));
+const time = (iso: string) => clockTime(iso);
 
 /** "Updated N min ago" from the last accepted position, at the time the guardian's page was checked. */
 function updated(map: GuardianBusMap) {

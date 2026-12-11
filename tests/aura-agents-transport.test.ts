@@ -35,7 +35,8 @@ const minutes = (n: number) => new Date(base.getTime() + n * 60_000);
 const istDay = (value: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(value);
 const daysAgo = (n: number) => istDay(new Date(base.getTime() - n * 86_400_000));
 const today = istDay(base);
-const hhmm = (value: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(value);
+// The 12-hour time the agent shows ("1:40 PM", India time).
+const hhmm = (value: Date) => new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true }).format(value).replace(/\u202f/g, " ");
 
 async function ageRuns() {
   await owner.query("UPDATE aura_agent_run SET created_at=created_at-interval '2 hours' WHERE institution_id=$1 AND actor_id=$2 AND created_at>clock_timestamp()-interval '1 hour'",
@@ -189,10 +190,10 @@ test("AGCP-001 proposes removing an unused stop, merging a quiet one and adding 
   const { preview } = answer;
   assert.equal(preview.summary, `${codes.plan} ${titles.plan}: 3 proposed changes from 5 completed trips in the last 30 days. Nothing has been changed.`);
   assert.deepEqual(preview.sections[0].items.map(item => item.title),
-    ["Merge the stop Amber Park into Fern Square", "Remove the stop Maple Court", "Add a trip near 07:00 or use a larger bus"]);
+    ["Merge the stop Amber Park into Fern Square", "Remove the stop Maple Court", "Add a trip near 7:00 AM or use a larger bus"]);
   assert.equal(preview.sections[0].items[0].detail,
     "1 boarding on 5 completed trips (0.2 a trip) and 1 current rider. Fern Square had 15 boardings and is 5 minutes away by the timetable.");
-  assert.match(preview.sections[0].items[2].detail, /^2 of 3 trips at 07:00 carried more riders than seats and 3 were at least 90% full \(highest 5 riders for 4 seats\)/);
+  assert.match(preview.sections[0].items[2].detail, /^2 of 3 trips at 7:00 AM carried more riders than seats and 3 were at least 90% full \(highest 5 riders for 4 seats\)/);
   assert.deepEqual(texts(preview.sections[1]), [
     "1. Cedar Depot | 0 current riders chose this stop · 0 boardings on completed trips",
     "2. Fern Square | 2 current riders chose this stop · 15 boardings on completed trips",
@@ -200,7 +201,7 @@ test("AGCP-001 proposes removing an unused stop, merging a quiet one and adding 
     "4. Maple Court | 0 current riders chose this stop · 0 boardings on completed trips",
     "5. Plan Campus | 0 current riders chose this stop · 0 boardings on completed trips",
   ]);
-  assert.deepEqual(texts(preview.sections[2]), ["07:00 departure | 3 trips · 14 riders in 12 seats (117%) · highest 5", "08:00 departure | 2 trips · 2 riders in 8 seats (25%) · highest 1"]);
+  assert.deepEqual(texts(preview.sections[2]), ["7:00 AM departure | 3 trips · 14 riders in 12 seats (117%) · highest 5", "8:00 AM departure | 2 trips · 2 riders in 8 seats (25%) · highest 1"]);
   assert.ok(preview.sections[0].items.every(item => item.href === `/transport?institution=${institution}&role=transport`));
   assert.ok(preview.sources.includes("Rider stop choices") && preview.assumptions?.length);
   assert.doesNotMatch(shown(preview), plain);
@@ -240,7 +241,7 @@ test("AGCP-003 drafts rider update wording for an open recorded disruption, show
   assert.equal(answer.action, null);
   assert.deepEqual(answer.tools, ["read_disruptions"]);
   const { preview } = answer;
-  const promised = preview.assumptions![0].match(/by (\d{2}:\d{2}) IST/)![1];
+  const promised = preview.assumptions![0].match(/by (\d{1,2}:\d{2} [AP]M) IST/)![1];
   assert.equal(preview.summary, `Draft update for riders of ${buses.status} near Lake View (heavy traffic), promising the next update by ${promised} IST. Nothing has been sent.`);
   const body = preview.draft!.body;
   assert.equal(preview.draft!.title, `Rider update: ${buses.status} near Lake View`);
@@ -288,9 +289,9 @@ test("AGCP-005 summarizes trip occupancy against seats and permitted capacity fr
   assert.deepEqual(preview.sections[0].items.map(item => item.detail), [
     `5 riders boarded for 4 seats (125%), permitted capacity 5 · ${buses.plan}`, `5 riders boarded for 4 seats (125%), permitted capacity 5 · ${buses.plan}`,
     `4 riders boarded for 4 seats (100%), permitted capacity 5 · ${buses.plan}`]);
-  assert.match(preview.sections[0].items[0].title, new RegExp(`^${codes.plan} ${titles.plan} · .* 07:00$`));
+  assert.match(preview.sections[0].items[0].title, new RegExp(`^${codes.plan} ${titles.plan} · .* 7:00 AM$`));
   assert.deepEqual(texts(preview.sections[1]), [`${codes.plan} ${titles.plan} | 5 trips · 16 boardings in 20 seats (80%) · highest 5`]);
-  assert.deepEqual(texts(preview.sections[2]), ["07:00 to 07:59 | 3 trips · 14 boardings in 12 seats (117%)", "08:00 to 08:59 | 2 trips · 2 boardings in 8 seats (25%)"]);
+  assert.deepEqual(texts(preview.sections[2]), ["7:00 AM to 7:59 AM | 3 trips · 14 boardings in 12 seats (117%)", "8:00 AM to 8:59 AM | 2 trips · 2 boardings in 8 seats (25%)"]);
   assert.doesNotMatch(previewText(preview), /Fictional rider|aura-transport-rider/);
   assert.doesNotMatch(shown(preview), plain);
   const strict = await run(office, "aura.campus.capacity-monitoring", { route: ids.routeP, threshold: 110 });

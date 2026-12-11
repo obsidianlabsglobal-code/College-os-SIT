@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { twelveHourFormat, wallTime } from "./time-format";
 
 // SL-010 / ID-011: the shared date, time and number formatting. The locale is the member's own choice in Settings, or else
 // the college's format set by the office (en-IN until changed). Only formatting changes; the interface text stays in
@@ -15,7 +16,7 @@ const known = (value: string | null | undefined): FormatLocale => formatLocales.
 /** Formatters for one viewer: `dateTime` (date and time), `date`, `time`, `dayMonth` (short day and month) and `number`. */
 export function formats(locale: string | null | undefined, timeZone: string) {
   const tag = known(locale);
-  const make = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(tag, { ...options, timeZone });
+  const make = (options: Intl.DateTimeFormatOptions) => twelveHourFormat(tag, { ...options, timeZone });
   const dateTime = make({ dateStyle: "medium", timeStyle: "short" }), date = make({ dateStyle: "medium" }), time = make({ timeStyle: "short" });
   const dayMonth = make({ day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   const long = make({ weekday: "long", day: "numeric", month: "long" });
@@ -39,11 +40,15 @@ const slot = cache(() => ({ locale: defaultLocale as FormatLocale }));
 export const setViewerLocale = (locale: string | null | undefined) => { slot().locale = known(locale); };
 export const viewerLocale = (): FormatLocale => slot().locale;
 
-/** A date formatter that reads the viewer's locale each time it formats (safe to create at module level). */
+/**
+ * A date formatter that reads the viewer's locale each time it formats (safe to create at module level). Times of day
+ * always show on the 12-hour clock with AM/PM ("2:30 PM"), whatever the locale.
+ */
 export function localeDateFormat(options: Intl.DateTimeFormatOptions) {
-  const make = () => new Intl.DateTimeFormat(viewerLocale(), options);
+  const make = () => twelveHourFormat(viewerLocale(), options);
   return { format: (value?: Date | number) => make().format(value), formatToParts: (value?: Date | number) => make().formatToParts(value),
-    formatRange: (start: Date | number, end: Date | number) => make().formatRange(start, end), resolvedOptions: () => make().resolvedOptions() };
+    formatRange: (start: Date | number, end: Date | number) => make().formatRange(start, end),
+    formatRangeToParts: (start: Date | number, end: Date | number) => make().formatRangeToParts(start, end), resolvedOptions: () => make().resolvedOptions() };
 }
 /** A number formatter that reads the viewer's locale each time it formats (safe to create at module level). */
 export function localeNumberFormat(options?: Intl.NumberFormatOptions) {
@@ -51,6 +56,5 @@ export function localeNumberFormat(options?: Intl.NumberFormatOptions) {
   return { format: (value: number | bigint) => make().format(value), formatToParts: (value: number | bigint) => make().formatToParts(value) };
 }
 
-/** A stored wall-clock time ("HH:MM", e.g. a period or study block) shown like every other time: "9:00 am" in the default format. */
-export const wallClock = (hhmm: string) =>
-  new Intl.DateTimeFormat(viewerLocale(), { timeZone: "UTC", timeStyle: "short" }).format(new Date(`1970-01-01T${hhmm}:00Z`));
+/** A stored wall-clock time ("HH:MM", e.g. a period or study block) shown like every other time: "9:00 AM". */
+export const wallClock = (hhmm: string) => wallTime(hhmm);

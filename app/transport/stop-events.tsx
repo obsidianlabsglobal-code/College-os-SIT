@@ -4,7 +4,7 @@ import {transportAction} from "../actions/transport";
 import {ActionForm} from "../forms";
 import { localeDateFormat } from "../../lib/locale-format";
 
-const clock = localeDateFormat({timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+const clock = localeDateFormat({timeZone:"Asia/Kolkata",hour:"numeric",minute:"2-digit"});
 export async function StopEvents({scope}:{scope:Scope}){
   const trips=await officeStopEvents(scope);
   if(!trips.length)return null;

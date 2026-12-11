@@ -32,7 +32,7 @@
 @keyframes grow { from { transform: scaleY(0); } }
 
 /* 41 Week grid */
-.cal { display: grid; grid-template-columns: 2rem repeat(7, minmax(0, 1fr)); grid-template-rows: auto calc(var(--hours) * 2.25rem);
+.cal { display: grid; grid-template-columns: 2.5rem repeat(7, minmax(0, 1fr)); grid-template-rows: auto calc(var(--hours) * 2.25rem);
   column-gap: 3px; row-gap: .375rem; min-inline-size: 0; }
 .calCorner { grid-row: 1; }
 .calDay { display: grid; justify-items: center; gap: 1px; padding-block: .25rem; border-radius: 8px; color: var(--muted); font: 600 .6875rem/1.1 var(--font-body); }

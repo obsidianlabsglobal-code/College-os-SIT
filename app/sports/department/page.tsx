@@ -7,7 +7,7 @@ import { ActionForm } from "../../forms";
 import { sportOversightAction } from "../../actions/department-oversight";
 import { sportOversight, studentsAwayForSport } from "../../../lib/sport-oversight";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
-import { viewerLocale } from "../../../lib/locale-format";
+import { viewerLocale, localeDateFormat } from "../../../lib/locale-format";
 import { EventMonths } from "../../experience/campus-extra-charts";
 
 // DH-021: the HOD reviews sports activity for teams in their department's scope and sees who is away on a day.
@@ -22,8 +22,8 @@ export default async function DepartmentSports({ searchParams }: { searchParams:
   const day = picked.success ? picked.data : today();
   const [{ teams, activities }, away] = await Promise.all([sportOversight(current), studentsAwayForSport(current, day)]);
   const query = workspaceQuery(current);
-  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
-  const time = new Intl.DateTimeFormat(viewerLocale(), { timeStyle: "short", timeZone: "Asia/Kolkata" });
+  const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+  const time = localeDateFormat({ timeStyle: "short", timeZone: "Asia/Kolkata" });
   return <Chrome user={user} current={current} section="/sports">
     <PageHeader title={current.role === "faculty" ? "Teaching and sports absences" : "Department sports"} parent={{ href: `/sports?${query}`, label: "Sports" }}
       context={current.role === "faculty" ? "Only your current learners with a match or approved travel overlapping a class you teach. These notices do not change attendance." : "Teams of your department, and open teams with your department's students selected. Reviews are recorded for the office and coaches; they do not change a fixture."} />

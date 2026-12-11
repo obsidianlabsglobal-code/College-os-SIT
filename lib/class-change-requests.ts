@@ -111,7 +111,7 @@ const ownUpcoming = `s.institution_id=$1 AND s.faculty_id=$2 AND s.state='publis
 /** The teacher's own published classes in the next 21 days, which a change request may name. */
 export async function changeableClasses(scope: Scope) {
   if (scope.role !== "faculty") return [];
-  return (await db.query<ChangeableClass>(`SELECT s.id,c.name||' · '||sec.name||' · '||to_char(lower(s.slot) AT TIME ZONE i.timezone,'Dy DD Mon, HH12:MI AM') AS label,
+  return (await db.query<ChangeableClass>(`SELECT s.id,c.name||' · '||sec.name||' · '||to_char(lower(s.slot) AT TIME ZONE i.timezone,'Dy DD Mon, FMHH12:MI AM') AS label,
       lower(s.slot) AS start,upper(s.slot) AS finish
     FROM class_session s JOIN institution i ON i.id=s.institution_id
     JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)

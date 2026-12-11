@@ -7,7 +7,7 @@ import { pilotHealth } from "../../../lib/pilot-health";
 import { lastRetention, retentionPeriods } from "../../../lib/retention";
 import { ActionForm } from "../../forms";
 import { planningAction } from "../../actions/planning";
-import { viewerLocale } from "../../../lib/locale-format";
+import { localeDateFormat } from "../../../lib/locale-format";
 import { channelOverview } from "../../../lib/channel-delivery";
 import { aiStatus } from "../../../lib/providers/ai";
 import { geminiCallSummary } from "../../../lib/providers/gemini-calls";
@@ -21,7 +21,7 @@ export default async function PilotHealth({ searchParams }: { searchParams: Prom
   const model = aiStatus(current.institution);
   const modelCalls = model.provider === "gemini" ? await geminiCallSummary(current.institution) : null;
   const query = workspaceQuery(current);
-  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+  const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   const waiting = health.pending.reduce((n, p) => n + p.waiting, 0);
   const steps: [keyof typeof health.setup, string, string][] = [
     ["college", "Set the academic year and campuses", "/admin"], ["departments", "Switch on the pilot departments", "/admin"],

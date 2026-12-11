@@ -5,7 +5,7 @@ import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { auditEvents, parseAuditFilter } from "../../lib/reporting";
-import { viewerLocale } from "../../lib/locale-format";
+import { localeDateFormat } from "../../lib/locale-format";
 import { ColumnPicker } from "../experience/ui-kit";
 
 type Params = { institution?: string; role?: string; action?: string; actor?: string; from?: string; to?: string; page?: string; view?: string };
@@ -20,7 +20,7 @@ export default async function AuditLog({ searchParams }: { searchParams: Promise
   const result = await auditEvents(current, filter);
   if (!result) notFound();
   const query = workspaceQuery(current);
-  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "medium", timeZone: "Asia/Kolkata" });
+  const when = localeDateFormat({ dateStyle: "medium", timeStyle: "medium", timeZone: "Asia/Kolkata" });
   const pageLink = (page: number, view = selection.view === "timeline" ? "timeline" : "") => `/audit?${new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(query)),
     ...Object.fromEntries(Object.entries(filter).filter(([key, value]) => key !== "page" && value)), page: String(page), ...(view ? { view } : {}) })}`;
   return <Chrome user={user} current={current} section="/audit">

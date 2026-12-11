@@ -11,14 +11,14 @@ import { account, scope, workspaceQuery, workspaces } from "../../../../lib/scop
 import { agentRunCalls, approvalDiff } from "../../../../lib/aura/receipts";
 import { ApprovalDiff, MomentTimeline, SourceDrawer, type Moment } from "../../../experience/services-charts";
 import { DoneNotice } from "../../../done-notice";
-import { viewerLocale } from "../../../../lib/locale-format";
+import { viewerLocale, localeDateFormat } from "../../../../lib/locale-format";
 import { agentVisuals } from "../../../../lib/aura/agent-visuals";
 import { AgentCharts } from "../../../experience/agent-charts";
 import { AgentRunCapsule } from "../../capsule";
 
 const states: Record<string, string> = { answered: "Answered", awaiting_confirmation: "Waiting for your confirmation", confirming: "Saving",
   confirmed: "Saved", cancelled: "Discarded", failed: "Stopped, nothing saved" };
-const time = (value: Date) => new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(value);
+const time = (value: Date) => localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(value);
 const link = (href: string, query: string) => {
   const [path, hash] = href.split("#");
   return `${path}${path.includes("?") ? "&" : "?"}${query}${hash ? `#${hash}` : ""}`;

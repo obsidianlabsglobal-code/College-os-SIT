@@ -6,7 +6,7 @@ import { ActionForm } from "../../forms";
 import { correctRecordAction, nameCorrectionAction } from "../../actions/onboarding";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { findStudents, pendingNameCorrections, studentRecord } from "../../../lib/student-records";
-import { viewerLocale } from "../../../lib/locale-format";
+import { localeDateFormat } from "../../../lib/locale-format";
 
 const fieldLabel: Record<string, string> = { usn: "USN", semester: "Semester", phone: "Phone" };
 const nameState: Record<string, string> = { requested: "Waiting for a decision", approved: "Approved", rejected: "Rejected" };
@@ -19,7 +19,7 @@ export default async function StudentRecords({ searchParams }: { searchParams: P
   const q = (params.q ?? "").trim().slice(0, 80);
   const [found, chosen, waiting] = await Promise.all([q.length >= 2 ? findStudents(current, q) : [], params.student ? studentRecord(current, params.student) : null,
     pendingNameCorrections(current)]);
-  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+  const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   return <Chrome user={user} current={current} section="/admin">
     <PageHeader title="Student records" parent={{ href: `/admin?${query}`, label: "College setup" }}
       context="Find a student by name, email or USN. Corrections need a reason and keep the previous value." />

@@ -52,7 +52,7 @@ test("a later stop listed earlier than the one before it keeps its time and is n
   const s = parseBusSheet(sheet);
   const nine = s.buses[0];
   assert.equal(nine.stops[2].time, 8 * 60, "kept as written");
-  assert.ok(s.odd.some(o => o.code === "Route-9" && /Tank Bund is listed at 8:00 am, earlier than the stop before it \(8:05 am\)/.test(o.text)));
+  assert.ok(s.odd.some(o => o.code === "Route-9" && /Tank Bund is listed at 8:00 AM, earlier than the stop before it \(8:05 AM\)/.test(o.text)));
 });
 
 test("exact repeats are skipped and reported; odd rows are listed plainly", () => {
@@ -110,10 +110,10 @@ test("a sheet without the needed columns or rows explains what is missing", () =
 });
 
 test("times read in 12-hour style and the stop rail says where the bus is", () => {
-  assert.equal(twelveHour(7 * 60 + 45), "7:45 am");
-  assert.equal(twelveHour(12 * 60 + 5), "12:05 pm");
-  assert.equal(twelveHour(5), "12:05 am");
-  assert.equal(twelveHourAt("2026-12-11T02:22:00Z"), "7:52 am");
+  assert.equal(twelveHour(7 * 60 + 45), "7:45 AM");
+  assert.equal(twelveHour(12 * 60 + 5), "12:05 PM");
+  assert.equal(twelveHour(5), "12:05 AM");
+  assert.equal(twelveHourAt("2026-12-11T02:22:00Z"), "7:52 AM");
   const now = new Date("2026-12-11T02:20:00Z");
   const stops: RailStop[] = [
     { id: "a", label: "Lake Gate", planned: 465, expected: null, passed: true },

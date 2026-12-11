@@ -5,7 +5,7 @@ import { PageHeader } from "../../../page-header";
 import { ActionForm } from "../../../forms";
 import { account, scope, workspaceQuery } from "../../../../lib/scope";
 import { checkinView } from "../../../../lib/club-checkin";
-import { viewerLocale } from "../../../../lib/locale-format";
+import { localeDateFormat } from "../../../../lib/locale-format";
 import { checkinAction } from "../actions";
 
 // Opened from the QR code an officer shows at the event. One tap records the student's own arrival; an officer verifies it.
@@ -18,8 +18,8 @@ export default async function EventCheckin({ params, searchParams }: {
   const view = await checkinView(current, event, code);
   if (!view) notFound();
   const query = workspaceQuery(current);
-  const date = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: view.timezone });
-  const time = new Intl.DateTimeFormat(viewerLocale(), { timeStyle: "short", timeZone: view.timezone });
+  const date = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: view.timezone });
+  const time = localeDateFormat({ timeStyle: "short", timeZone: view.timezone });
   return <Chrome user={user} current={current} section="/clubverse">
     <PageHeader title="Event check-in" context={`${view.title} · ${view.club}`} parent={{ href: `/clubverse/${view.club_id}?${query}#event-${view.event_id}`, label: view.club }} />
     <section className="panel stack" aria-labelledby="checkin-title">

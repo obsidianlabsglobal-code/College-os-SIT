@@ -1,4 +1,5 @@
 "use client";
+import { wallTime } from "../../../lib/time-format";
 import { useActionState, useRef, useState } from "react";
 import { importRoutesAction, type RouteImportState } from "../../actions/route-setup";
 import styles from "../../experience/route-setup.module.css";
@@ -50,7 +51,7 @@ export function RouteImport({ institution }: { institution: string }) {
         <p>No records written yet.{preview.token ? " Save within 15 minutes." : " Fix the marked rows in your sheet, then preview again."}</p>
         {preview.problems.map(x => <p key={x} role="alert">{x}</p>)}
         {preview.plan.length > 0 && <ul className="items">{preview.plan.map(r => <li key={r.code + r.direction}>
-          <strong>{r.code} · {r.name}</strong> · {r.direction === "inbound" ? "To campus" : "From campus"} · {r.stops} stops · first pickup {r.first} IST
+          <strong>{r.code} · {r.name}</strong> · {r.direction === "inbound" ? "To campus" : "From campus"} · {r.stops} stops · first pickup {wallTime(r.first)} IST
           <p className="meta">{r.existing ? `Route already exists: its published stops stay live until you publish this draft${r.replaces ? ", and this replaces its waiting draft" : ""}.` : "New route."}</p>
         </li>)}</ul>}
         {preview.rows.length > 0 && <div className={styles.tableWrap}><table className={styles.table}>

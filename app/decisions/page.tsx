@@ -5,7 +5,7 @@ import { account, scope, workspaceQuery, workspaces } from "../../lib/scope";
 import { supportCurves, supportCutoffScenario, thresholdCurves, thresholdScenario } from "../../lib/department";
 import { ATTAIN_PERCENT } from "../../lib/outcomes";
 import { timetableAssumptions, timetableScenario, timetableScenarioOptions, type TimetableScenario } from "../../lib/timetable-scenario";
-import { viewerLocale } from "../../lib/locale-format";
+import { viewerLocale, localeDateFormat } from "../../lib/locale-format";
 import { feeAssumptions, feeChange, feeScenario, feeScenarioOptions, feeScenarioSource, type FeeScenario, type FeeSide } from "../../lib/fee-scenario";
 import { feeRupees } from "../../lib/fee-office";
 import { WorkflowError } from "../../lib/assignments";
@@ -78,7 +78,7 @@ export default async function Decisions({ searchParams }: { searchParams: Promis
   const feeDates = fee ? [...new Set([...fee.current.amounts_due_by, ...fee.proposed.amounts_due_by].map(r => r.due))].sort() : [];
   const dueOn = (s: FeeSide, d: string) => s.amounts_due_by.find(r => r.due === d)?.amount ?? 0;
   const timezone = (await workspaces(user.id)).find(w => w.id === current.institution && w.role === current.role)?.timezone ?? "UTC";
-  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
+  const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: timezone });
   const clash = (r: TimetableScenario["classes"][number]) => [r.room_clash, r.section_clash && "the section has another class or sitting",
     r.teacher_clash && "the teacher is busy", r.students_clashing > 0 && `${r.students_clashing} student${r.students_clashing === 1 ? " has" : "s have"} another class`].filter(Boolean).join("; ") || "No clash";
   const current_ = rows[0]?.current ?? null;

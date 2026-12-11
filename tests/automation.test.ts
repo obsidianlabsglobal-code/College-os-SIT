@@ -162,7 +162,7 @@ test("timetable changes notify enrolled students; superseded changes are skipped
   const moves = await jobFor(session, "class-change-notify");
   assert.deepEqual(moves.map(j => [j.status, j.outcome?.reason ?? null]), [["skipped", "superseded"], ["succeeded", null]]);
   const [moved] = (await inbox("student", "student", session)).filter(n => n.kind === "class");
-  assert.match(moved.title, /^Class moved: .* · now .*02:00 PM/);
+  assert.match(moved.title, /^Class moved: .* · now .*, 2:00 PM/);
   assert.equal((await inbox("outsider", "student", session)).length, 0);
   await changeClass(admin, { operation: "cancel", session, revision: 3, reason: "Fictional holiday" });
   await drain();

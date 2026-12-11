@@ -1,3 +1,4 @@
+import { twelveHourFormat, hourLabel } from "../../lib/time-format";
 import type { ReactNode } from "react";
 import { BoardingQr } from "../transport/board/qr";
 import styles from "./campus-life-charts.module.css";
@@ -103,7 +104,7 @@ export function EventHero({ href, title, club, starts, ends, timeZone, location,
   taken: number | null; capacity: number; now: Date; children?: ReactNode;
 }) {
   const part = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-IN", { ...options, timeZone }).format(starts);
-  const time = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone });
+  const time = twelveHourFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone });
   const days = Math.round((new Date(`${dayIn(starts, timeZone)}T00:00:00Z`).getTime() - new Date(`${dayIn(now, timeZone)}T00:00:00Z`).getTime()) / 86400000);
   const when = starts <= now && ends > now ? "Happening now" : days <= 0 ? "Today" : days === 1 ? "Tomorrow" : `In ${days} days`;
   const share = taken !== null && capacity > 0 ? Math.min(100, Math.round(100 * taken / capacity)) : null;
@@ -129,7 +130,7 @@ export function ShiftBoard({ shifts, now, timeZone, title = "Shift board", actio
   shifts: readonly Shift[]; now: Date; timeZone: string; title?: string; action?: (shift: Shift) => ReactNode; format?: (at: Date) => string;
 }) {
   if (!shifts.length) return null;
-  const time = format ? { format } : new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone });
+  const time = format ? { format } : twelveHourFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone });
   const sorted = [...shifts].sort((a, b) => a.starts_at.getTime() - b.starts_at.getTime());
   const columns: { key: string; title: string; family: Family; cards: Shift[] }[] = [
     { key: "next", title: "Coming up", family: "sky", cards: sorted.filter(s => s.starts_at > now) },
@@ -267,7 +268,7 @@ export type VenueHours = { id: string; name: string; busy: readonly boolean[] };
 /** Sports venues down the side, hours of the day across the top: filled is in use, open is free. */
 export function AvailabilityGrid({ venues, hours, day, title }: { venues: readonly VenueHours[]; hours: readonly number[]; day: string; title: string }) {
   if (!venues.length) return null;
-  const clock = (h: number) => `${h % 12 || 12}${h < 12 ? "am" : "pm"}`;
+  const clock = hourLabel;
   const ranges = (busy: readonly boolean[]) => {
     const out: string[] = [];
     for (let i = 0; i < hours.length; i++) if (!busy[i] && (i === 0 || busy[i - 1])) {

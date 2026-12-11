@@ -1,3 +1,4 @@
+import { clockTime } from "../../lib/time-format";
 import { notifications } from "../../lib/automation";
 import { Inbox } from "../experience/inbox";
 import { facultyAttendanceWork, timetable } from "../../lib/academic-day";
@@ -52,7 +53,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
   });
   const query = workspaceQuery(current);
   // Row 377: each card says where its figures come from; they are read live for this page, so "as of" is this moment.
-  const readAt = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: timezone }).format(new Date());
+  const readAt = clockTime(new Date(), timezone);
   // Default times for a class just held: the hour ending at the last 5-minute mark, in the college's time zone.
   const rightNow = new Date();
   const now = new Date(rightNow.getTime() - rightNow.getTime() % 300_000);

@@ -1,5 +1,6 @@
 "use client";
 
+import { wallTime } from "../../../lib/time-format";
 import { useRef, useState } from "react";
 import styles from "../../experience/services-charts.module.css";
 
@@ -24,7 +25,7 @@ export function SlotPicker({ days }: { days: readonly { label: string; slots: re
     {days.map(day => <div key={day.label} className={styles.slotDay}><span>{day.label}</span>
       <ul className={styles.slots}>{day.slots.map(slot => <li key={slot.value}>
         <button type="button" disabled={slot.taken} aria-pressed={chosen === slot.value} onClick={() => pick(slot.value)}
-          title={slot.taken ? "You already have a meeting near this time" : undefined}>{slot.time}{slot.taken ? " (you are busy)" : ""}</button>
+          title={slot.taken ? "You already have a meeting near this time" : undefined}>{wallTime(slot.time)}{slot.taken ? " (you are busy)" : ""}</button>
       </li>)}</ul></div>)}
   </div>;
 }

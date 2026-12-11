@@ -1,3 +1,4 @@
+import { wallTime } from "../../lib/time-format";
 import Link from "next/link";
 import { workspaceQuery, type Scope } from "../../lib/scope";
 import { transportCatalog, type TransportRoute } from "../../lib/transport/catalog";
@@ -15,6 +16,7 @@ import styles from "./rider-charts.module.css";
 const IST = "Asia/Kolkata";
 const weekday = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const todayIst = () => new Intl.DateTimeFormat("en-CA", { timeZone: IST }).format(new Date());
+// 24-hour "HH:MM" for comparing with stored times, never shown.
 const nowIst = () => new Intl.DateTimeFormat("en-GB", { timeZone: IST, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
 const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 const isoWeekday = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay() || 7;
@@ -72,7 +74,7 @@ export async function RiderMyBus({ scope, live }: { scope: Scope; live: boolean 
     tone: cancelled ? "stopped" : notice ? "late" : "calm",
     stops: route.stops.map(t => ({ id: t.id, label: t.label, pickup: t.id === stop.id, passed: false })),
     busAfter: null, seats: null,
-    alert: cancelled ? { title: `Trip cancelled: ${dayWords(cancelled.day, today)} at ${cancelled.pickup_at} IST`, body: null, href: "#bus-notices", link: "Read the notice" }
+    alert: cancelled ? { title: `Trip cancelled: ${dayWords(cancelled.day, today)} at ${wallTime(cancelled.pickup_at)} IST`, body: null, href: "#bus-notices", link: "Read the notice" }
       : notice ? { title: notice.stage === "cancelled" ? "Trip cancelled" : "New bus notice", body: notice.body, lang: notice.locale, href: "#bus-notices", link: "Read the notice" }
       : null,
     action: { label: "See full route", href: `#route-${route.id}`,
@@ -98,7 +100,7 @@ export async function RiderRoute({ scope }: { scope: Scope }) {
           <thead><tr><th scope="col">Day</th><th scope="col">Leaves {first.label}</th><th scope="col">At your stop</th><th scope="col">{arrival}</th></tr></thead>
           <tbody>{route.schedules.map(t => <tr key={t.id} data-today={t.day === weekdayToday || undefined}>
             <th scope="row">{weekday[t.day]}{t.day === weekdayToday && <span className={styles.today}> · today</span>}</th>
-            <td>{t.departure}</td><td data-mine="true">{hm(t.departure, stop.offset)}</td><td>{hm(t.departure, last.offset)}</td>
+            <td>{wallTime(t.departure)}</td><td data-mine="true">{wallTime(hm(t.departure, stop.offset))}</td><td>{wallTime(hm(t.departure, last.offset))}</td>
           </tr>)}</tbody>
         </table></div> : <p className="empty-state">No weekly service is published for your route yet. The transport office adds it.</p>}
         {route.schedules.length > 0 && <p className="meta">Bus: {[...new Set(route.schedules.map(t => t.vehicle))].join(", ")}. Holidays and notices can change a day’s trip.</p>}

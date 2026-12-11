@@ -154,7 +154,7 @@ export async function searchPublications(scope: Scope, raw: unknown) {
   if (input.from) { args.push(input.from); where.push(`p.year >= $${args.length}`); }
   if (input.to) { args.push(input.to); where.push(`p.year <= $${args.length}`); }
   return (await db.query<Publication>(`SELECT p.id,p.kind,p.title,p.authors,p.year::int AS year,p.venue,p.volume,p.issue,p.pages,p.doi,p.url,p.access,p.sharing,
-      p.source,p.source_note,p.index_provider,p.index_id,to_char(p.retrieved_at AT TIME ZONE i.timezone,'DD Mon YYYY, HH12:MI AM') AS retrieved_on,
+      p.source,p.source_note,p.index_provider,p.index_id,to_char(p.retrieved_at AT TIME ZONE i.timezone,'DD Mon YYYY, FMHH12:MI AM') AS retrieved_on,
       d.name AS department,u.name AS added_by,to_char(p.added_at AT TIME ZONE i.timezone,'DD Mon YYYY') AS added_on,
       p.department_id IN (${ownDepartments}) AS own,
       (($3='faculty' AND p.added_by=$2) OR $3='hod') AND p.department_id IN (${ownDepartments}) AS removable

@@ -13,7 +13,7 @@ import {
   count, defineAgent, formatDate, formatDateTime, localDate, localDateTime, optionalText, plural, text,
   type AgentField, type AgentPreview, type AgentTool, type CatalogAgent, type FieldOption, type PreviewItem,
 } from "./types";
-import { viewerLocale } from "../../locale-format";
+import { viewerLocale, localeDateFormat } from "../../locale-format";
 
 // AURA catalog · community (AGCM-001…008). Club agents run for students and faculty who hold an active lead or officer
 // grant on the chosen club (checked again on confirmation); team formation runs for any student or faculty member and
@@ -35,7 +35,7 @@ const eventStateLabel: Record<string, string> = {
   completed: "completed", cancelled: "cancelled",
 };
 const stateText = (state: string) => eventStateLabel[state] ?? state.replace(/_/g, " ");
-const timeOnly = (value: Date, timezone: string) => new Intl.DateTimeFormat(viewerLocale(), { timeStyle: "short", timeZone: timezone }).format(value);
+const timeOnly = (value: Date, timezone: string) => localeDateFormat({ timeStyle: "short", timeZone: timezone }).format(value);
 const today = (timezone: string) => new Date().toLocaleDateString("sv-SE", { timeZone: timezone });
 const dayText = (day: string) => formatDate(`${day}T12:00:00Z`, "UTC");
 export const rupees = (paise: number) => new Intl.NumberFormat(viewerLocale(), { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(paise / 100);

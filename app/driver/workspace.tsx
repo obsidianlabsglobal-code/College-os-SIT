@@ -1,4 +1,5 @@
 "use client";
+import { twelveHourFormat } from "../../lib/time-format";
 import {useCallback,useEffect,useMemo,useRef,useState,type FormEvent,type ReactNode} from "react";
 import {Walkthrough,type TourOutcome,type TourWords} from "../experience/walkthrough";
 import {driverPhoneTour} from "../../lib/guide-content";
@@ -230,7 +231,7 @@ export function DriverConsole(){
   }
   const next=trip?.stops.find(s=>!s.passed);
   const completed=trip?.checked?9:Object.keys(checksDone).length;
-  const time=(v:string)=>new Intl.DateTimeFormat(english?"en-IN":"kn-IN",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit"}).format(new Date(v));
+  const time=(v:string)=>twelveHourFormat(english?"en-IN":"kn-IN",{timeZone:"Asia/Kolkata",hour:"numeric",minute:"2-digit"}).format(new Date(v));
   const icon=(glyph:string)=><span aria-hidden="true">{glyph}</span>;
   const bilingual=(kn:string,en:string)=><span className="driver-action-label">{tx(kn,en)}{!english&&<small lang="en-IN">{en}</small>}</span>;
   function action(label:string,glyph:string,onClick:()=>void,child?:ReactNode,tour?:string){

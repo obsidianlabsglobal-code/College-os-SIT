@@ -6,7 +6,7 @@ import { ActionForm } from "../forms";
 import { resourceUseAction } from "../actions/resource-use";
 import { account, scope, workspaceQuery, workspaces } from "../../lib/scope";
 import { resourceBuildings, resourceReport, resources, sourceKinds, WHOLE_CAMPUS, type ResourceEntry, type ResourceKey } from "../../lib/resource-use";
-import { localeNumberFormat, viewerLocale } from "../../lib/locale-format";
+import { localeNumberFormat, viewerLocale, localeDateFormat } from "../../lib/locale-format";
 import { resourceMonthlyTotals } from "../../lib/sustainability-trend";
 import { BuildingBars, ChartGrid, MonthSeries } from "../experience/campus-ops-charts";
 
@@ -29,7 +29,7 @@ export default async function Sustainability({ searchParams }: { searchParams: P
   const [report, buildings, places, monthly] = await Promise.all([resourceReport(current, params.month), resourceBuildings(current), workspaces(user.id), resourceMonthlyTotals(current)]);
   if (!report) notFound();
   const timezone = places.find(w => w.id === current.institution && w.role === current.role)?.timezone ?? "UTC";
-  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
+  const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: timezone });
   const day = (d: string) => new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
   const query = workspaceQuery(current);
   const office = current.role === "admin";

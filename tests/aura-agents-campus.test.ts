@@ -96,10 +96,10 @@ test("AGCP-007 finds the earliest free lab slot, then saves exactly one room req
   assert.deepEqual(first.tools, ["read_bookable_rooms", "read_my_bookings", "read_taken_times", "read_taken_times"]);
   const free = section(first.preview, /^Free times on /);
   assert.deepEqual(free.items.map(item => item.title), [`Lab B ${tag} · Fictional block · 99995 seats`, `Lab A ${tag} · Fictional block · 99999 seats`]);
-  assert.match(free.items[0].detail, /^Free 10:00\sam–5:00\spm$/);
-  assert.match(free.items[1].detail, /^Free 11:00\sam–5:00\spm$/);
+  assert.match(free.items[0].detail, /^Free 10:00\sAM–5:00\sPM$/);
+  assert.match(free.items[1].detail, /^Free 11:00\sAM–5:00\sPM$/);
   assert.equal(first.preview.draft?.title, `Room request: Lab B ${tag}`);
-  assert.match(first.preview.draft!.body, /When: .*, 10:00\sam–11:30\sam \(90 minutes\)/);
+  assert.match(first.preview.draft!.body, /When: .*, 10:00\sAM–11:30\sAM \(90 minutes\)/);
   assert.match(first.preview.draft!.body, new RegExp(`Purpose: Sensor calibration ${tag}`));
   assert.match(first.preview.summary, new RegExp(`^Earliest free slot: Lab B ${tag}`));
   assert.ok(first.preview.sources.includes("Rooms and labs"));
@@ -124,7 +124,7 @@ test("AGCP-007 finds the earliest free lab slot, then saves exactly one room req
   // The caller's own waiting request now counts as taken, so the next search moves to Lab A; cancelling saves nothing.
   const second = await run(faculty, "aura.campus.laboratory-resource", input);
   assert.equal(second.preview.draft?.title, `Room request: Lab A ${tag}`);
-  assert.match(second.preview.draft!.body, /11:00\sam–12:30\spm/);
+  assert.match(second.preview.draft!.body, /11:00\sAM–12:30\sPM/);
   assert.deepEqual(section(second.preview, "Your requests already waiting that day").items.map(item => item.title), [`Lab B ${tag}`]);
   await cancel(faculty, second.id);
   assert.equal(await roomRequests(ids.labA, faculty.account), 0);
@@ -177,7 +177,7 @@ test("AGCP-008 lists double bookings, over-capacity classes and sittings, and wa
     const twice = section(answer.preview, "Rooms held twice at once").items.filter(item => item.title.startsWith(`${room}:`));
     assert.equal(twice.length, 1);
     assert.match(twice[0].title, new RegExp(`Section ${tag} and Midterm ${tag}$`));
-    assert.match(twice[0].detail, /10:30\sam–11:00\sam · a class overlaps an exam sitting$/);
+    assert.match(twice[0].detail, /10:30\sAM–11:00\sAM · a class overlaps an exam sitting$/);
     assert.match(twice[0].href!, /^\/timetable\?/);
     const crowded = section(answer.preview, "More students than seats").items.filter(item => item.title.startsWith(`${room} (2 seats):`));
     assert.deepEqual(crowded.map(item => item.detail.split(" · ")[0]), ["3 students enrolled, 1 over", "3 students enrolled, 1 over"]);

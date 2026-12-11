@@ -13,7 +13,7 @@ import { EquipmentRegister, EquipmentRequests } from "./equipment";
 import { RecordHistory } from "../record-history";
 import { recordHistories } from "../../lib/record-history";
 import { equipmentLifecycle, equipmentRequests, requestableEquipment } from "../../lib/equipment";
-import { viewerLocale } from "../../lib/locale-format";
+import { localeDateFormat } from "../../lib/locale-format";
 import { bookableRooms } from "../../lib/operations";
 import { nextRequestStart, roomWeek } from "../../lib/facilities-week";
 import { ResourceCards, SlotDrawer, WeekTrack } from "../experience/campus-ops-charts";
@@ -49,8 +49,8 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
   const week = weekRoom && check ? await roomWeek(current, weekRoom.id, check.date).catch(() => null) : null;
   const istLocal = (d: Date) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata", dateStyle: "short", timeStyle: "short" }).format(d).replace(" ", "T");
   const soon = nextRequestStart();
-  const time = new Intl.DateTimeFormat(viewerLocale(), { timeStyle: "short", timeZone: "Asia/Kolkata" });
-  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+  const time = localeDateFormat({ timeStyle: "short", timeZone: "Asia/Kolkata" });
+  const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   const query = workspaceQuery(current);
   return <Chrome user={user} current={current} section="/facilities">
     <PageHeader title="Rooms, labs and library" parent={{ href: `/?${query}`, label: "Today" }}

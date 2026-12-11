@@ -279,7 +279,7 @@ export async function assignCover(scope: Scope, raw: unknown) {
     await audit(client, scope, v.session, "class.cover_assigned", undefined, v.substitute);
     await client.query(`INSERT INTO notification (institution_id,recipient_id,event_id,kind,entity_id,title)
       SELECT $1,$2,(SELECT max(id) FROM audit_event WHERE institution_id=$1 AND entity_id=$3 AND action='class.cover_assigned' AND actor_id=$4),'cover',$3,
-        left('You are taking '||c.name||' · '||sec.name||' on '||to_char(lower(s.slot) AT TIME ZONE i.timezone,'Dy DD Mon, HH24:MI')||' (cover)',300)
+        left('You are taking '||c.name||' · '||sec.name||' on '||to_char(lower(s.slot) AT TIME ZONE i.timezone,'Dy DD Mon, FMHH12:MI AM')||' (cover)',300)
       FROM class_session s JOIN institution i ON i.id=s.institution_id JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id)
       JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section sec ON (sec.institution_id,sec.id)=(s.institution_id,s.section_id)
       WHERE s.institution_id=$1 AND s.id=$3`, [scope.institution, v.substitute, v.session, scope.account]);

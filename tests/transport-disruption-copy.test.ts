@@ -16,7 +16,7 @@ test("all 11 incident types render in each chosen language for both rider audien
       assert.equal(message.locale,locale);
       assert.match(message.body,/Bus 4/);
       assert.match(message.body,/Cedar Square/);
-      assert.match(message.body,/08:10 IST/);
+      assert.match(message.body,/8:10 AM IST/);
       assert.match(message.body,locale==="en"?/Sorry/:/ಕ್ಷಮಿಸಿ/);
       variants++;
     }
@@ -26,7 +26,7 @@ test("all 11 incident types render in each chosen language for both rider audien
 });
 test("puncture includes nearest named stop, explicit delay, ETA and update deadline",()=>{
   const m=renderDisruption({...base,clock:{kind:"eta",expectedAt:"2026-12-02T08:15:00+05:30",delayMinutes:25,updateBy:future},action:{kind:"wait_at_stop"}});
-  for(const x of [/flat tyre/,/Cedar Square/,/25 minutes late/,/08:15 IST/,/wait at your stop/,/08:10 IST/]) assert.match(m.body,x);
+  for(const x of [/flat tyre/,/Cedar Square/,/25 minutes late/,/8:15 AM IST/,/wait at your stop/,/8:10 AM IST/]) assert.match(m.body,x);
 });
 test("accident check-in only for stranded recipients; no collection or send here",()=>{
   assert.equal(renderDisruption({...base,kind:"accident_injury",audience:"aboard",stranded:true}).accidentCheckIn,true);
@@ -47,7 +47,7 @@ test("cancellation cannot create an ETA for the cancelled bus",()=>{
   assert.match(renderDisruption({...base,kind:"trip_cancelled",action:{kind:"take_route",route:"Route 6"}}).body,/take route Route 6/);
 });
 test("all-clear has an actual, non-future recorded arrival and an explicit instruction",()=>{
-  assert.match(renderDisruption({...base,stage:"all_clear",clock:{kind:"actual",arrivedAt:earlier},action:{kind:"resume"}}).body,/Recorded arrival at Cedar Square: 07:48 IST/);
+  assert.match(renderDisruption({...base,stage:"all_clear",clock:{kind:"actual",arrivedAt:earlier},action:{kind:"resume"}}).body,/Recorded arrival at Cedar Square: 7:48 AM IST/);
   assert.throws(()=>renderDisruption({...base,stage:"all_clear",clock:{kind:"actual",arrivedAt:future},action:{kind:"resume"}}));
   assert.throws(()=>renderDisruption({...base,stage:"all_clear",action:{kind:"resume"}}));
 });

@@ -7,7 +7,7 @@ import { PageHeader } from "../../page-header";
 import { studentCareAction } from "../../actions/student-care";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { meetingSections, outcomeLabels, parentMeetings, type MeetingStudent, type ParentMeeting } from "../../../lib/parent-teacher";
-import { viewerLocale } from "../../../lib/locale-format";
+import { localeDateFormat } from "../../../lib/locale-format";
 import type { Scope } from "../../../lib/scope";
 import styles from "../care.module.css";
 
@@ -45,7 +45,7 @@ export default async function ParentTeacherMeetings({ searchParams }: { searchPa
   if (!["faculty", "hod", "student"].includes(current.role)) notFound();
   const [meetings, sections] = await Promise.all([parentMeetings(current), meetingSections(current)]);
   const query = workspaceQuery(current);
-  const when = new Intl.DateTimeFormat(viewerLocale(), { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
+  const when = localeDateFormat({ weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
   const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date());
   const student = current.role === "student";
   return <Chrome user={user} current={current} section="/mentoring">

@@ -12,7 +12,7 @@ import { account, scope, workspaceQuery } from "../../lib/scope";
 import { mentorOptions, mentorships } from "../../lib/mentoring";
 import { sharedReflections } from "../../lib/learning";
 import { menteeBusDelays } from "../../lib/bus-delay";
-import { viewerLocale } from "../../lib/locale-format";
+import { viewerLocale, localeDateFormat } from "../../lib/locale-format";
 import { internalScore, isLow, menteeMarks } from "../../lib/internal-marks";
 import { mentorInsights } from "../../lib/attendance-insights";
 import { EvidenceCard } from "../experience/campus3-charts";
@@ -33,7 +33,7 @@ export default async function Mentoring({ searchParams }: { searchParams: Promis
     return { subjects, weeks: insight.find(i => i.student === student)?.trend ?? null };
   };
   const day = new Intl.DateTimeFormat(viewerLocale(), { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
-  const clock = new Intl.DateTimeFormat(viewerLocale(), { timeStyle: "short", timeZone: "Asia/Kolkata" });
+  const clock = localeDateFormat({ timeStyle: "short", timeZone: "Asia/Kolkata" });
   const query = workspaceQuery(current);
   const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   return <Chrome user={user} current={current} section="/mentoring">

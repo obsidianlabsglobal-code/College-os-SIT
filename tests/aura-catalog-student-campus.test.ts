@@ -340,7 +340,7 @@ test("campus transport reads only the rider's own route, today's trip and delay 
     assert.deepEqual(before.run.tools, ["read_own_route_choice", "read_own_active_trip", "list_own_delay_notices", "list_own_replacement_buses"]);
     assert.deepEqual(section(before.preview, "Your route and stop").map(item => item.title), [`${code} · ${title}`]);
     assert.match(section(before.preview, "Your route and stop")[0].detail, /To college · Your stop: Fern Square, about 5 minutes after departure/);
-    assert.deepEqual(section(before.preview, "Today's service").map(item => item.title), ["Departs 07:20"]);
+    assert.deepEqual(section(before.preview, "Today's service").map(item => item.title), ["Departs 7:20 AM"]);
     assert.match(before.preview.summary, new RegExp(`Your bus is ${code} to Fern Square\\. 1 departure today\\. No delay notices`));
 
     trip = await changeTransportTrip(office, { operation: "create-trip", schedule, day: today, mode: "simulated" });
@@ -351,7 +351,7 @@ test("campus transport reads only the rider's own route, today's trip and delay 
     assert.deepEqual(during.run.tools, ["read_own_route_choice", "read_own_active_trip", "read_own_trip_timeline", "list_own_delay_notices", "list_own_replacement_buses"]);
     const running = section(during.preview, "Today's service")[0];
     assert.equal(running.title, `${title} bus is running`);
-    assert.match(running.detail, /Scheduled at Fern Square at 07:25 · No bus position yet · Practice trip/);
+    assert.match(running.detail, /Scheduled at Fern Square at 7:25 AM · No bus position yet · Practice trip/);
     const notices = section(during.preview, "Delay notices this week");
     assert.equal(notices.length, 1);
     assert.match(notices[0].detail, /^Unread · .*flat tyre/);

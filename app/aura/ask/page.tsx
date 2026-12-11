@@ -4,7 +4,7 @@ import { Chrome } from "../../chrome";
 import { account, scope, workspaceQuery, workspaces } from "../../../lib/scope";
 import { askRuns, recordAsk } from "../../../lib/aura/ask";
 import { retrievalNote } from "../../../lib/aura/knowledge";
-import { viewerLocale } from "../../../lib/locale-format";
+import { localeDateFormat } from "../../../lib/locale-format";
 import { SourceDrawer } from "../../experience/services-charts";
 
 export default async function Ask({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -17,7 +17,7 @@ export default async function Ask({ searchParams }: { searchParams: Promise<Reco
   const run = question.length >= 2 ? await recordAsk(current, question, zone) : null;
   const answers = run?.answers ?? [];
   const history = await askRuns(current);
-  const when = new Intl.DateTimeFormat(viewerLocale(), { timeZone: zone, dateStyle: "medium", timeStyle: "short" });
+  const when = localeDateFormat({ timeZone: zone, dateStyle: "medium", timeStyle: "short" });
   return <Chrome user={user} current={current} section="/aura">
     <PageHeader title="Ask AURA" parent={{ href: `/aura?${query}`, label: "AURA" }}
       context="Ask in plain words. Answers come only from records you are allowed to see and from approved policies, published notices and your current course materials, each with its source. No AI model is used here." />

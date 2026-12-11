@@ -19,14 +19,14 @@ import { AcademicPanel } from "./academic-panel";
 import { Composer } from "./composer";
 import styles from "./aura.module.css";
 import { ActionCapsule } from "./capsule";
-import { viewerLocale } from "../../lib/locale-format";
+import { viewerLocale, localeDateFormat } from "../../lib/locale-format";
 import { plans } from "../../lib/aura/orchestrator";
 import { PlanGraph, type PlanGraphStep } from "../experience/aura-charts";
 import { MomentTimeline, SourceDrawer, type Moment } from "../experience/services-charts";
 import { requestMoments, type RequestMoments } from "../../lib/aura/receipts";
 
 const suggestions = { student: ["Brief me", "My assignments", "My results", "Latest notices", "My requests"], faculty: ["Brief me", "Pending grading", "My assignments", "Latest notices", "Clubs"] };
-const time = (value: Date | string) => new Intl.DateTimeFormat(viewerLocale(), { timeStyle: "short", dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(new Date(value));
+const time = (value: Date | string) => localeDateFormat({ timeStyle: "short", dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(new Date(value));
 const dollars = (micros: number) => `$${(micros / 1_000_000).toFixed(micros < 10_000 ? 4 : 2)}`;
 
 function badge(request: AuraRequest) {

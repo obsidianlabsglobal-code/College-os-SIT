@@ -28,7 +28,7 @@ test("office reviews a CSV, imports once, and checks the bus at phone and laptop
     const input=page.getByLabel("Fleet CSV");
     await input.fill(csv);
     await page.getByRole("button",{name:"Preview import"}).click();
-    await expect(page.getByRole("region",{name:"Fleet import preview"})).toContainText("07:25 IST · Demo square");
+    await expect(page.getByRole("region",{name:"Fleet import preview"})).toContainText("7:25 AM IST · Demo square");
     expect((await owner.query("SELECT 1 FROM transport_vehicle WHERE institution_id=$1 AND label=$2",[f.institution,bus])).rowCount).toBe(0);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
     await page.screenshot({path:info.outputPath("fleet-import-preview-390.png"),scale:"css"});

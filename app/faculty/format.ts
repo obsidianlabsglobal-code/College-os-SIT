@@ -1,8 +1,8 @@
 import type { AssignmentProgress, EvaluationState } from "../../lib/faculty";
-import { viewerLocale } from "../../lib/locale-format";
+import { localeDateFormat } from "../../lib/locale-format";
 
 export function formatDate(value: Date, timezone: string) {
-  return new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(value);
+  return localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(value);
 }
 
 /** Plain-language publication status. The second value explains what the status means for the professor. */

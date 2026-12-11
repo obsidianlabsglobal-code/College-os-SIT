@@ -10,7 +10,7 @@ import { Chrome } from "../../chrome";
 import { PageHeader } from "../../page-header";
 import { ActionForm } from "../../forms";
 import { resourceAction } from "./actions";
-import { viewerLocale } from "../../../lib/locale-format";
+import { localeDateFormat } from "../../../lib/locale-format";
 import { custodianWeek } from "../../../lib/club-bookings";
 import { dayIn, WeekGrid, weekFrom } from "../../experience/campus-life-charts";
 
@@ -35,7 +35,7 @@ export default async function BookingPage({searchParams}:{searchParams:Promise<R
     const data = await eventBooking(actor,settings.event);
     if (!data) notFound();
     const equipment=await clubEquipment(actor,data.bookings.map(b=>b.id));
-    const date = new Intl.DateTimeFormat(viewerLocale(),{dateStyle:"medium",timeStyle:"short",timeZone:data.timezone});
+    const date = localeDateFormat({dateStyle:"medium",timeStyle:"short",timeZone:data.timezone});
     return <Chrome user={user} current={actor} section="/clubverse">
       <PageHeader title="Event booking" context={data.title} parent={{href:`/clubverse/${data.club_id}?${query}`,label:"Club events"}}/>
       <div className="stack">
@@ -69,13 +69,13 @@ export default async function BookingPage({searchParams}:{searchParams:Promise<R
 
   const page = z.coerce.number().int().min(1).max(1000).catch(1).parse(settings.page);
   const [{bookings,timezone,admin},week] = await Promise.all([resourceQueue(actor,page),custodianWeek(actor)]);
-  const date = new Intl.DateTimeFormat(viewerLocale(),{dateStyle:"medium",timeStyle:"short",timeZone:timezone});
+  const date = localeDateFormat({dateStyle:"medium",timeStyle:"short",timeZone:timezone});
   const equipment=await clubEquipment(actor,bookings.map(b=>b.id));
   return <Chrome user={user} current={actor} section="/clubverse">
     <PageHeader title="Resource bookings" parent={{href:`/clubverse?${query}`,label:"CLUBVERSE"}}/>
     <div className="stack">
       <section className="panel stack"><h2>Custodian queue</h2>
-        {(() => { const time = new Intl.DateTimeFormat(viewerLocale(),{hour:"numeric",minute:"2-digit",timeZone:timezone});
+        {(() => { const time = localeDateFormat({hour:"numeric",minute:"2-digit",timeZone:timezone});
           return <WeekGrid title="Booking calendar for the next seven days" days={weekFrom(dayIn(new Date(),timezone))}
             rows={[...new Map(week.map(b=>[b.resource_id,{key:b.resource_id,label:b.resource}])).values()]}
             items={week.map(b=>({key:b.id,row:b.resource_id,day:b.day,time:`${time.format(b.starts)} – ${time.format(b.ends)}`,

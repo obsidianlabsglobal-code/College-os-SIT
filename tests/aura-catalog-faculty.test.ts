@@ -469,11 +469,11 @@ test("faculty scheduling finds clashes and free time across classes, invigilatio
     assert.ok(clashes.some(item => item.title === "Class: Introduction to Programming · Section A and Invigilation: AURA fictional internal test"));
     const free = section(run.preview, "Free time you could offer")!.items.map(item => item.title);
     assert.ok(free.length >= 5, "free slots on other days");
-    assert.ok(!free.some(title => title.includes("1:00 pm to 5:00 pm") && title.startsWith(new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: tz }).format(new Date(`${wednesday}T12:00:00Z`)))),
+    assert.ok(!free.some(title => title.includes("1:00 PM to 5:00 PM") && title.startsWith(new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: tz }).format(new Date(`${wednesday}T12:00:00Z`)))),
       "the meeting is not offered as free time");
     // The meeting's recorded length (90 minutes) is used, not an assumed hour.
     assert.ok(section(run.preview, "Your commitments")!.items.some(item => item.title === "Meeting: AURA fictional department sync" && item.detail.endsWith("· 90 minutes")));
-    assert.ok(free.some(title => title.includes("3:30 pm to 5:00 pm")), "free time starts when the 90-minute meeting ends");
+    assert.ok(free.some(title => title.includes("3:30 PM to 5:00 PM")), "free time starts when the 90-minute meeting ends");
     assert.equal(Number((await owner.query("SELECT count(*) FROM class_session WHERE institution_id=$1 AND faculty_id=$2", [i, faculty.account])).rows[0].count), before);
     const own = await prepared(replacement, "faculty-scheduling", { week: "next" });
     assert.ok(!text(own.preview).includes("AURA fictional internal test") && text(own.preview).includes("AURA exam for another invigilator"));

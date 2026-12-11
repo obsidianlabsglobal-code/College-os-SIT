@@ -1,5 +1,6 @@
 "use client";
 
+import { wallTime } from "../../lib/time-format";
 import Link from "next/link";
 import { useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import type { ActionState } from "../actions/workflow";
@@ -11,7 +12,7 @@ import styles from "./learn-tutor.module.css";
 
 const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-const clock = (t: string) => new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", timeStyle: "short" }).format(new Date(`1970-01-01T${t}:00Z`));
+const clock = (t: string) => wallTime(t);
 const dayLabel = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 
 /* ---------- 38 Reading pane: section anchors ---------- */

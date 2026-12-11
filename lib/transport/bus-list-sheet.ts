@@ -1,6 +1,7 @@
 // Bus list sheet: pure helpers for the college's own route sheet (bus, area, driver, route in-charge, riders in order with
 // their pickup point, year and time). Nothing here reads the database, so the parser, the linking rule and the stop rail
 // wording can be unit tested on their own. Sheets carry real people's names: tests use invented names only.
+import { minutesClock, clockTime } from "../time-format";
 import { clockText, sheetCells, sheetTime } from "./route-setup";
 
 export const busSheetMaxBytes = 120_000;
@@ -39,16 +40,13 @@ export function phoneDigits(v: string) {
 }
 export const riderKind = (year: string | null): "student" | "faculty" => year && /faculty|staff|teacher|lecturer|professor/i.test(year) ? "faculty" : "student";
 
-/** "7:45 am" from minutes after midnight. */
+/** "7:45 AM" from minutes after midnight. */
 export function twelveHour(minutes: number) {
-  const h = Math.floor(minutes / 60) % 24, m = minutes % 60;
-  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
+  return minutesClock(minutes);
 }
-const kolkata = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-/** "7:52 am" for an instant, in Asia/Kolkata. */
+/** "7:52 AM" for an instant, in Asia/Kolkata. */
 export function twelveHourAt(iso: string) {
-  const [h, m] = kolkata.format(new Date(iso)).split(":").map(Number);
-  return twelveHour(h * 60 + m);
+  return clockTime(iso);
 }
 /** Minutes after midnight from a Postgres time ("07:45:00"), or null. */
 export function timeMinutes(value: string | null) {

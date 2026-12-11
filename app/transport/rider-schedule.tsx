@@ -1,3 +1,4 @@
+import { wallTime } from "../../lib/time-format";
 import type {Scope} from "../../lib/scope";
 import {upcomingRiderTrips} from "../../lib/transport/rider-schedule";
 const date=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",dateStyle:"long"});
@@ -11,7 +12,7 @@ export async function RiderSchedule({scope}:{scope:Scope}){
       <strong><time dateTime={t.day}>{date.format(new Date(t.day))}</time></strong>
       {t.mode==="simulated"&&<> · Fictional trip</>}
       {t.state==="cancelled"?<p>Trip cancelled. <a href="#bus-notices">Read the latest bus notice</a>.</p>
-        :<p>{t.stop} at {t.pickup_at} IST · {t.direction==="inbound"?"Campus arrival":"Final stop"}: {t.destination} at {t.arrival_at} IST</p>}
+        :<p>{t.stop} at {wallTime(t.pickup_at)} IST · {t.direction==="inbound"?"Campus arrival":"Final stop"}: {t.destination} at {wallTime(t.arrival_at)} IST</p>}
     </li>)}</ul>:<p className="empty-state">No dated trips are currently published for this stop.</p>}
   </section>;
 }

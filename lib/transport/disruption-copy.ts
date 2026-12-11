@@ -1,3 +1,4 @@
+import { clockTime } from "../time-format";
 import { z } from "zod";
 
 export const disruptionKinds = ["puncture", "breakdown", "road_block", "accident_no_injuries",
@@ -55,8 +56,7 @@ const draft = z.object({
 });
 export type NoticeDraft = z.input<typeof draft>;
 
-const ist = new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
-const time = (value:string) => ist.format(new Date(value));
+const time = (value:string) => clockTime(value);
 
 export function renderDisruption(raw:unknown) {
   const v=draft.parse(raw);

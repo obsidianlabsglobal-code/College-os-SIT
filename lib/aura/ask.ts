@@ -6,7 +6,7 @@ import { studentAssignmentSummaries } from "../assignments";
 import { publishedPolicies } from "../policies";
 import { approvedPassages } from "./knowledge";
 import type { Scope } from "../scope";
-import { viewerLocale } from "../locale-format";
+import { viewerLocale, localeDateFormat } from "../locale-format";
 
 // AI-017 / AI-011 (local, no model): a plain-language question is routed by keywords to readers that already enforce the
 // asker's membership and roster, and to the latest approved policy versions the asker's role may read, quoted with a
@@ -31,7 +31,7 @@ const matches = (tokens: string[], topic: keyof typeof topics) => tokens.some(t 
 export async function askAura(scope: Scope, raw: string, timezone = "Asia/Kolkata"): Promise<AskAnswer[]> {
   const question = z.string().trim().min(2).max(200).parse(raw);
   const tokens = words(question);
-  const format = new Intl.DateTimeFormat(viewerLocale(), { timeZone: timezone, dateStyle: "medium", timeStyle: "short" });
+  const format = localeDateFormat({ timeZone: timezone, dateStyle: "medium", timeStyle: "short" });
   const answers: AskAnswer[] = [];
   const now = Date.now(), week = now + 7 * 86400000;
 

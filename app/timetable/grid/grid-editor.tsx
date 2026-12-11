@@ -1,5 +1,6 @@
 "use client";
 
+import { wallTime } from "../../../lib/time-format";
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import type { GridSlot, SectionGrid } from "../../../lib/timetable-grid";
 import { placeSlot, weekdays, type Period } from "../../../lib/timetable-periods";
@@ -35,7 +36,7 @@ export function GridEditor({ context, grid, periods }: { context: Context; grid:
   const open = (next: Cell) => { setCell(next); setNotice(""); requestAnimationFrame(() => dialog.current?.showModal()); };
   const close = () => dialog.current?.close();
   const done = (message: string) => { close(); setNotice(message); };
-  const label = (p: Period) => `${p.label} · ${p.start}–${p.end}`;
+  const label = (p: Period) => `${p.label} · ${wallTime(p.start)}–${wallTime(p.end)}`;
   const who = (slot: GridSlot) => [slot.teacher, slot.room ?? "Room not set", slot.batch_name].filter(Boolean).join(" · ");
 
   const slotButton = (day: number, period: number, slot: GridSlot) => <button type="button" key={slot.series} className={styles.slot} data-state={slot.state}
@@ -45,7 +46,7 @@ export function GridEditor({ context, grid, periods }: { context: Context; grid:
     <em>{slot.state === "draft" ? "Draft" : "Published"}</em>
   </button>;
   const addButton = (day: number, period: number, extra = false) => <button type="button" className={styles.add} onClick={() => open({ day, period })}
-    aria-label={`${dayNames[day]} ${periods[period].label}, ${periods[period].start} to ${periods[period].end}: ${extra ? "add a class for another batch" : "free. Add a class"}`}>
+    aria-label={`${dayNames[day]} ${periods[period].label}, ${wallTime(periods[period].start)} to ${wallTime(periods[period].end)}: ${extra ? "add a class for another batch" : "free. Add a class"}`}>
     {extra ? "+ Batch class" : "+ Add"}</button>;
   const cellContent = (day: number, period: number) => {
     const here = startsAt(day, period);
@@ -59,7 +60,7 @@ export function GridEditor({ context, grid, periods }: { context: Context; grid:
       {days.map(day => <section key={day} className={styles.dayCard} aria-label={dayNames[day]}>
         <h3>{dayNames[day]}</h3>
         <ol className={styles.periodList}>{periods.map((p, index) => p.kind === "break"
-          ? <li key={index} className={styles.breakRow}><span>{p.label} · {p.start}–{p.end}</span></li>
+          ? <li key={index} className={styles.breakRow}><span>{p.label} · {wallTime(p.start)}–{wallTime(p.end)}</span></li>
           : covered(day, index) ? null
           : <li key={index}><span className={styles.periodName}>{label(p)}</span><div className={styles.cellStack}>{cellContent(day, index)}</div></li>)}</ol>
       </section>)}
@@ -67,7 +68,7 @@ export function GridEditor({ context, grid, periods }: { context: Context; grid:
     <div className={`table-scroll only-laptop ${styles.tableWrap}`}>
       <table className={styles.grid} aria-label={`${grid.name} weekly timetable`}>
         <thead><tr><th scope="col">Day</th>{periods.map((p, i) => <th scope="col" key={i} data-break={p.kind === "break" || undefined}>
-          <span>{p.label}</span><small>{p.start}–{p.end}</small></th>)}</tr></thead>
+          <span>{p.label}</span><small>{wallTime(p.start)}–{wallTime(p.end)}</small></th>)}</tr></thead>
         <tbody>{days.map(day => <tr key={day}><th scope="row">{dayNames[day]}</th>
           {periods.map((p, index) => p.kind === "break" ? <td key={index} data-break><span className="sr-only">{p.label}</span></td>
             : covered(day, index) ? null
@@ -79,7 +80,7 @@ export function GridEditor({ context, grid, periods }: { context: Context; grid:
       <h3 id="off-grid-title">Classes outside the period times</h3>
       <p className="meta">These weekly classes do not start and end on the current period times. Remove one and add it again in a period to place it on the grid.</p>
       <ul className="items">{offGrid.map(slot => <li key={slot.series} className="row spread">
-        <span><strong>{slot.course}</strong> · {dayNames[slot.weekday]} {slot.starts}–{slot.ends} · {who(slot)}</span>
+        <span><strong>{slot.course}</strong> · {dayNames[slot.weekday]} {wallTime(slot.starts)}–{wallTime(slot.ends)} · {who(slot)}</span>
         <button type="button" className="button secondary" onClick={() => open({ day: slot.weekday, period: -1, slot })}>Review</button>
       </li>)}</ul>
     </section>}
@@ -102,7 +103,7 @@ function CellForm({ context, grid, periods, cell, onDone, onCancel }: {
   let maxSpan = 0;
   while (maxSpan < 3 && periods[cell.period + maxSpan]?.kind === "class") maxSpan++;
   const current = slot ? placeSlot(periods, slot.starts, slot.ends)?.span ?? 1 : 1;
-  const title = period ? `${dayNames[cell.day]} · ${period.label} · ${period.start}–${period.end}` : `${dayNames[cell.day]} · ${slot?.starts}–${slot?.ends}`;
+  const title = period ? `${dayNames[cell.day]} · ${period.label} · ${wallTime(period.start)}–${wallTime(period.end)}` : `${dayNames[cell.day]} · ${wallTime(slot?.starts)}–${wallTime(slot?.ends)}`;
   const hidden = <><input type="hidden" name="institution" value={context.institution} /><input type="hidden" name="role" value={context.role} />
     <input type="hidden" name="section" value={grid.id} /></>;
 

@@ -1,3 +1,4 @@
+import { wallTime } from "../../../lib/time-format";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -29,7 +30,7 @@ function Allocation({ row, admin, view, context }: { row: LabAllocation; admin: 
     <div className="row spread"><h3>{row.room} · {row.course} · {row.section}</h3>
       <span className={row.state === "requested" ? "tag tag-attention" : "tag"}>{states[row.state]}</span></div>
     <p className="meta">{repeatLabels[row.repeat]} · {row.first_on === row.last_on ? shownDay(row.first_on) : `${shownDay(row.first_on)} to ${shownDay(row.last_on)}`}
-      {" "}at {row.starts} for {row.minutes} minutes · {row.purpose}{admin ? ` · ${row.department}, requested by ${row.requested_by}` : ""}</p>
+      {" "}at {wallTime(row.starts)} for {row.minutes} minutes · {row.purpose}{admin ? ` · ${row.department}, requested by ${row.requested_by}` : ""}</p>
     <p className="meta">{row.approved} approved · {row.requested_count} waiting · {row.declined} declined{row.cancelled ? ` · ${row.cancelled} cancelled` : ""}</p>
     <details><summary>Dates · {row.dates.length}</summary><ul className="items">{row.dates.map(d => <li key={d.id} className="row spread">
       <span>{dateTime.format(new Date(d.starts_at))}{d.reason && <span className="meta"> · {d.reason}</span>}</span>
@@ -69,7 +70,7 @@ export default async function Labs({ searchParams }: { searchParams: Promise<Rec
           <label>Show<select name="span" defaultValue={labs.span}><option value="day">One day</option><option value="week">Seven days</option></select></label>
           <button className="button secondary">Show availability</button>
         </form>
-        <p className="meta">Free times are between {labs.opens} and {labs.closes}. Classes, published exams, approved bookings and event bookings count as taken; requests still waiting for the office are listed but do not hold the lab.</p>
+        <p className="meta">Free times are between {wallTime(labs.opens)} and {wallTime(labs.closes)}. Classes, published exams, approved bookings and event bookings count as taken; requests still waiting for the office are listed but do not hold the lab.</p>
         {labs.rooms.length ? labs.rooms.map(room => <div key={room.id} className="stack" role="group" aria-label={room.name}>
           <h3>{room.name} <span className="meta">· {room.location}{room.capacity ? ` · ${room.capacity} seats` : ""} · {room.department}</span></h3>
           <WeekTrack title={labs.span === "week" ? "Seven days at a glance" : "The day at a glance"} days={labs.days.filter(d => d.room === room.id).map(d => ({

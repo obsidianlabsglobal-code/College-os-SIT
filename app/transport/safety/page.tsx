@@ -1,3 +1,4 @@
+import { wallTime } from "../../../lib/time-format";
 import {notFound} from "next/navigation";
 import {account,scope,workspaceQuery} from "../../../lib/scope";
 import {transportCrew,transportGuidance} from "../../../lib/transport/safety-office";
@@ -56,8 +57,8 @@ export default async function TransportSafety({searchParams}:{searchParams:Promi
     {s.role==="transport"&&<section className="panel stack" aria-label="Dated trip crews">
       <h2>Dated trip crews</h2>
       <p className="meta">Assign an approved driver and, when needed, a different current transport team member as conductor. Changes stop once a trip has started.</p>
-      {scheduled.length?<ul className="items">{scheduled.map(t=><li key={t.id}><article className="stack" aria-label={`${t.route} · ${t.day} ${t.depart}`}>
-        <h3>{t.route} · {t.vehicle}</h3><p>{t.day} at {t.depart} IST</p>
+      {scheduled.length?<ul className="items">{scheduled.map(t=><li key={t.id}><article className="stack" aria-label={`${t.route} · ${t.day} ${wallTime(t.depart)}`}>
+        <h3>{t.route} · {t.vehicle}</h3><p>{t.day} at {wallTime(t.depart)} IST</p>
         <ActionForm action={transportSafetyAction} context={s} operation="save-crew" label="Save trip crew">
           <input type="hidden" name="trip" value={t.id}/>
           <label>Trip driver<select name="driver" required defaultValue={t.driver??""}><option value="">Choose a driver</option>
@@ -67,7 +68,7 @@ export default async function TransportSafety({searchParams}:{searchParams:Promi
         </ActionForm>
       </article></li>)}</ul>:<p className="empty-state">No dated trips are waiting to start.</p>}
       {recent.length>0&&<details><summary>Crews for started or closed trips</summary><ul className="items">
-        {recent.map(t=><li key={t.id}><strong>{t.route} · {t.vehicle}</strong> · {t.day} at {t.depart} IST
+        {recent.map(t=><li key={t.id}><strong>{t.route} · {t.vehicle}</strong> · {t.day} at {wallTime(t.depart)} IST
           <p>{t.driver_name?"Driver: "+t.driver_name:"No driver recorded"} · {t.conductor_name?"Conductor: "+t.conductor_name:"No conductor recorded"}</p></li>)}
       </ul></details>}
     </section>}

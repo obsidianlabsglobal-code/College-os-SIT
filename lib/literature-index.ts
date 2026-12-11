@@ -158,7 +158,7 @@ const activeMember = "SELECT 1 FROM membership WHERE institution_id=$1 AND accou
 
 async function storedResults(institution: string, search: string): Promise<IndexResult[]> {
   return (await db.query<IndexResult & { record: IndexRecord }>(`SELECT r.id,r.provider,r.index_id,r.record,
-      to_char(r.retrieved_at AT TIME ZONE i.timezone,'DD Mon YYYY, HH12:MI AM') AS retrieved
+      to_char(r.retrieved_at AT TIME ZONE i.timezone,'DD Mon YYYY, FMHH12:MI AM') AS retrieved
     FROM literature_index_result r JOIN institution i ON i.id=r.institution_id WHERE r.institution_id=$1 AND r.search_id=$2 ORDER BY r.position`,
   [institution, search])).rows.map(({ record, ...row }) => ({ ...record, ...row }));
 }

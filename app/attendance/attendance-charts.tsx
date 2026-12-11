@@ -1,3 +1,4 @@
+import { twelveHourFormat } from "../../lib/time-format";
 import { attendanceCharts } from "../../lib/attendance-insights";
 import { db } from "../../lib/db";
 import type { Scope } from "../../lib/scope";
@@ -32,7 +33,7 @@ export async function AttendanceCharts({ current, timezone, heading = "Attendanc
   const heldTotal = held.reduce((n, d) => n + d.held, 0), markedTotal = held.reduce((n, d) => n + d.marked, 0);
   const lastShort = data.shortageWeeks.at(-1);
   const query = workspaceQuery(current);
-  const readAt = new Intl.DateTimeFormat("en-IN", { timeZone: timezone, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date());
+  const readAt = twelveHourFormat("en-IN", { timeZone: timezone, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date());
   const kpis: Kpi[] = current.role === "student" ? [] : [
     ...(daysRecorded ? [{ label: "Present, last 14 days", value: 100 * daysPresent / daysRecorded, suffix: "%", decimals: 1,
       trend: data.days.filter(d => d.recorded).map(d => 100 * d.present / d.recorded), family: "mint" as const, trendLabel: `Daily attendance: ${data.days.filter(d => d.recorded)

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { attendancePercentage, attendanceSummary, timetable } from "../academic-day";
 import { studentAssignmentSummaries, WorkflowError } from "../assignments";
 import type { Scope } from "../scope";
-import { viewerLocale } from "../locale-format";
+import { localeDateFormat } from "../locale-format";
 
 const commands = {
   timetable:["timetable","my timetable","show my timetable","what is my timetable"],
@@ -21,7 +21,7 @@ export async function answerAcademic(scope: Scope, question: string, timezone: s
   if (scope.role !== "student" && !(scope.role === "faculty" && tool === "timetable"))
     throw new WorkflowError("This academic lookup is unavailable in this workspace.");
   const day = new Intl.DateTimeFormat("sv-SE",{timeZone:timezone,dateStyle:"short"}).format(new Date());
-  const format = new Intl.DateTimeFormat(viewerLocale(),{timeZone:timezone,dateStyle:"medium",timeStyle:"short"});
+  const format = localeDateFormat({timeZone:timezone,dateStyle:"medium",timeStyle:"short"});
   if (tool === "timetable") {
     const rows = await timetable(scope,day,7);
     return {heading:"Your next seven days",path:"/timetable",lines:rows.map(s=>`${format.format(s.start)} · ${s.course} · ${s.room} · ${s.state}`)};

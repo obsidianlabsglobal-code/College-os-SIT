@@ -138,7 +138,7 @@ export async function officerClubs(scope: Scope) {
 // SL-003 (partial) and search: published club events the caller may see, soonest first (same visibility as the club page).
 export async function upcomingEvents(scope: Scope, limit = 20) {
   return (await db.query<{ id: string; club_id: string; title: string; location: string; club: string; starts: string; starts_at: Date }>(`SELECT e.id,e.club_id,e.title,e.location,cp.name AS club,e.starts_at,
-        to_char(e.starts_at AT TIME ZONE 'Asia/Kolkata','DD Mon YYYY, HH12:MI AM') AS starts FROM club_event e JOIN club c ON (c.institution_id,c.id)=(e.institution_id,e.club_id)
+        to_char(e.starts_at AT TIME ZONE 'Asia/Kolkata','DD Mon YYYY, FMHH12:MI AM') AS starts FROM club_event e JOIN club c ON (c.institution_id,c.id)=(e.institution_id,e.club_id)
         JOIN club_proposal cp ON (cp.institution_id,cp.id)=(c.institution_id,c.id)
       WHERE e.institution_id=$1 AND c.state='active' AND e.published_at IS NOT NULL
         AND e.state IN ('published','registration_open','registration_closed','in_progress') AND e.ends_at > clock_timestamp()

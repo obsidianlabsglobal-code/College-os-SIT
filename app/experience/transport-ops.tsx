@@ -1,3 +1,4 @@
+import { clockTime, wallTime } from "../../lib/time-format";
 import type { ReactNode } from "react";
 import styles from "./transport-ops.module.css";
 import { Meter } from "./design-charts";
@@ -6,10 +7,9 @@ import type { TriageItem, VehicleStatusRow, PassRegister } from "../../lib/trans
 // Transport office and driver-office visuals (Design Bible p25, rows 230, 233-236, 240, 242). Real records only; each drawing
 // sits beside its words, and an empty board says what is missing and where to set it up. Nothing here changes a record.
 
-const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const dayName = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const ist = (d: Date | string) => `${clock.format(new Date(d))} IST`;
+const ist = (d: Date | string) => `${clockTime(d)} IST`;
 const ago = (seconds: number) => seconds < 90 ? `${Math.max(0, Math.round(seconds))} s ago` : seconds < 5400 ? `${Math.round(seconds / 60)} min ago` : `${Math.round(seconds / 3600)} h ago`;
 
 /** Empty board: what is missing and the step that adds it. */
@@ -114,7 +114,7 @@ export function DriverBoard({ trips, today, title, drivers }: { trips: readonly 
         <dt>{d === today ? "Today" : dayName.format(new Date(`${d}T00:00:00Z`))}</dt>
         {shown.filter(t => t.day === d).sort((a, b) => a.departure.localeCompare(b.departure)).map(t =>
           <dd key={t.id} data-open={!t.operator || undefined}>
-            <span className={styles.time}>{t.departure}</span>
+            <span className={styles.time}>{wallTime(t.departure)}</span>
             <span><strong>{t.vehicle}</strong> <small>{t.route}{t.mode === "simulated" ? " · Fictional" : ""}{t.state === "active" ? " · on the road" : ""}</small></span>
             <span className={styles.who}>{t.operator ?? "No driver"}</span>
           </dd>)}
@@ -157,7 +157,7 @@ export function BoardingTimeline({ loads, title, today }: { loads: readonly Trip
     <ol className={styles.timeline}>{days.map(d => <li key={d}>
       <h4>{d === today ? "Today" : dayName.format(new Date(`${d}T00:00:00Z`))}</h4>
       <ul>{loads.filter(l => l.day === d).map(l => <li key={l.id} className={styles.load}>
-        <span className={styles.time}>{l.departure}</span>
+        <span className={styles.time}>{wallTime(l.departure)}</span>
         <span className={styles.loadText}><strong>{l.vehicle}</strong> <small>{l.route}{l.state === "active" ? " · on the road" : ""}</small></span>
         <span className={styles.loadBar} aria-hidden="true">
           <span className={styles.loadExpected} style={{ inlineSize: pct(l.assigned) }} />

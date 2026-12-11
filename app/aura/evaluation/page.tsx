@@ -9,10 +9,10 @@ import { evaluationAction } from "../../actions/aura-platform";
 import { categoryLabels, evaluationResults, suite } from "../../../lib/aura/evaluation";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { PassRateTrend } from "../../experience/services-charts";
-import { viewerLocale } from "../../../lib/locale-format";
+import { viewerLocale, localeDateFormat } from "../../../lib/locale-format";
 
 // AI-015: stored results of the AURA agent evaluation suite. The office runs it; the office and the principal read it.
-const time = (value: Date) => new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(value);
+const time = (value: Date) => localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(value);
 
 export default async function Evaluation({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);

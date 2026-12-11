@@ -1,3 +1,4 @@
+import { wallTime } from "../../time-format";
 import { z } from "zod";
 import { attendancePercentage, attendanceSummary } from "../../academic-day";
 import { assignments, files, offerings, pendingStudentAssignments, studentAssignmentSummaries, submissions, WorkflowError } from "../../assignments";
@@ -277,7 +278,7 @@ const examPreparation = defineAgent({
             href: "/exams", source: "Published exam timetable" };
         }) },
       { heading: "Revision plan", empty: sittings.length ? "No days are left before the exam to plan sessions." : "Nothing to plan until an exam is published.",
-        items: sessions.map(session => ({ title: `${dateOnly(session.date)} at ${input.start} · ${input.minutes} minutes`,
+        items: sessions.map(session => ({ title: `${dateOnly(session.date)} at ${wallTime(input.start)} · ${input.minutes} minutes`,
           detail: `${session.topic} · before ${session.exam.title} on ${day(session.exam.start, timezone)}`, href: "/learning", source: "Plan built from your published exams and approved course topics" })) },
       { heading: "Practice", empty: "No practice quizzes or flashcards are waiting.",
         items: [
@@ -298,7 +299,7 @@ const examPreparation = defineAgent({
         items: pending.filter(work => sittings.some(exam => exam.course === work.course && work.deadline.getTime() <= exam.start.getTime())).slice(0, 15)
           .map(work => ({ title: work.title, detail: `${work.course} · Due ${when(work.deadline, timezone)}`, href: `/assignments/${work.id}`, source: "Your open assignments" })) },
       { heading: "Already in your study plan", empty: "No study sessions planned for the next two weeks.",
-        items: planned.slice(0, 15).map(block => ({ title: `${dateOnly(block.day)} at ${block.start} · ${block.minutes} minutes`, detail: block.topic, href: "/learning", source: "Your study plan" })) },
+        items: planned.slice(0, 15).map(block => ({ title: `${dateOnly(block.day)} at ${wallTime(block.start)} · ${block.minutes} minutes`, detail: block.topic, href: "/learning", source: "Your study plan" })) },
     ];
     const first = sessions[0];
     return {

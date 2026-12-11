@@ -2,7 +2,7 @@ import type { DraftTurnaround, FileLink, GroupDetail, Turnaround } from "../../l
 import { workspaceQuery, type Scope } from "../../lib/scope";
 import { facultyGroupAction } from "../actions/faculty-communities";
 import { ActionForm } from "../forms";
-import { viewerLocale } from "../../lib/locale-format";
+import { localeDateFormat } from "../../lib/locale-format";
 import { duration } from "./duration";
 import { documentAccept, documentHint } from "../../lib/files";
 
@@ -46,7 +46,7 @@ function ReviewTurnaround({ overall, drafts }: { overall: Turnaround; drafts: Dr
 
 export function FacultyGroup({ current, group, options, turnaround }: { current: Scope; group: GroupDetail; options: { id: string; name: string }[];
   turnaround: { overall: Turnaround; drafts: DraftTurnaround[] } | null }) {
-  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+  const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   const owner = group.owner_id === current.account;
   const query = workspaceQuery(current);
   const hidden = <input type="hidden" name="group" value={group.id} />;

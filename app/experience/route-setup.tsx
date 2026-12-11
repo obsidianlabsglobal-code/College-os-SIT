@@ -2,6 +2,7 @@
 // Row 228 (Bible p25 TO): the transport office's route map editor. Click the street map to add stops in order, drag a stop to
 // fix its position, name it and set its pickup time, then save the list as a draft. Publishing stays a separate step that
 // runs the existing stop-publishing rules. Keyboard and no-script users keep the coordinate list form on the Transport page.
+import { wallTime } from "../../lib/time-format";
 import { useActionState, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { routeDraftAction } from "../actions/route-setup";
 import type { ActionState } from "../actions/workflow";
@@ -163,7 +164,7 @@ export function RouteMapEditor({ institution, route, start, base, tiles, home }:
       <input type="hidden" name="after" value={start.after} />
       <input type="hidden" name="stops" value={JSON.stringify(list)} />
       {problem ? <p className="meta" aria-live="polite">Before saving: {problem}</p> :
-        <p className="meta" aria-live="polite">{stops.length} stops · first pickup {stops[0].time} IST · last pickup {stops.at(-1)!.time} IST</p>}
+        <p className="meta" aria-live="polite">{stops.length} stops · first pickup {wallTime(stops[0].time)} IST · last pickup {wallTime(stops.at(-1)!.time)} IST</p>}
       <div><button className="button" disabled={busy || Boolean(problem)}>{busy ? "Saving…" : "Save as draft"}</button></div>
       {state.error && <p role="alert">{state.error}</p>}
       {state.message && <p role="status">{state.message}</p>}

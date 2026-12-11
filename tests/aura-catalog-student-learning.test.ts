@@ -239,7 +239,7 @@ test("exam preparation plans revision from published exams and saves one study s
   assert.ok(!everything(run?.preview).includes(`Section B CIE ${tag}`), "another section's exam is not shown");
   const sessions = items(run?.preview, "Revision plan");
   assert.ok(sessions.length >= 3);
-  assert.ok(sessions.every(item => item.title.endsWith("at 17:30 · 45 minutes")));
+  assert.ok(sessions.every(item => item.title.endsWith("at 5:30 PM · 45 minutes")));
   assert.ok(sessions.some(item => item.detail.includes(`Practice quiz: Recursion quiz ${tag}`)), "the day before the exam is for the practice quiz");
   if (planCreated) assert.match(sessions[0].detail, /Introduction to Programming: Recursion and base cases/);
   assert.ok(titles(run?.preview, "Practice").includes(`Recursion quiz ${tag}`));

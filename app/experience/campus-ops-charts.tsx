@@ -1,3 +1,4 @@
+import { clockTime, axisClock } from "../../lib/time-format";
 import type { CSSProperties, ReactNode } from "react";
 import styles from "./campus-ops-charts.module.css";
 
@@ -7,7 +8,7 @@ import styles from "./campus-ops-charts.module.css";
 
 const IST = "Asia/Kolkata";
 const dayMonth = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
-const clock = new Intl.DateTimeFormat("en-GB", { timeZone: IST, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const clock = { format: (d: Date | string | number) => clockTime(d, IST) };
 const num = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const pct = (v: number, max: number) => `${max > 0 ? Math.min(100, Math.max(0, 100 * v / max)) : 0}%`;
@@ -171,7 +172,7 @@ export function WeekTrack({ days, title, slot, listTaken }: { days: readonly Roo
   const range = (s: Span) => `${clock.format(s.starts_at)}–${clock.format(s.ends_at)}`;
   return <figure className={styles.figure}>
     <figcaption className={styles.title}>{title}</figcaption>
-    <div className={styles.weekHours} aria-hidden="true">{ticks.map(t => <span key={+t} style={{ insetInlineStart: pct(+t - +first.opens, +first.closes - +first.opens) }}>{clock.format(t)}</span>)}</div>
+    <div className={styles.weekHours} aria-hidden="true">{ticks.map(t => <span key={+t} style={{ insetInlineStart: pct(+t - +first.opens, +first.closes - +first.opens) }}>{axisClock(t, IST)}</span>)}</div>
     <ol className={styles.week}>{days.map(d => {
       const span = +d.closes - +d.opens;
       const place = (s: Span) => ({ insetInlineStart: pct(Math.max(0, +s.starts_at - +d.opens), span), inlineSize: pct(Math.min(+s.ends_at, +d.closes) - Math.max(+s.starts_at, +d.opens), span) });

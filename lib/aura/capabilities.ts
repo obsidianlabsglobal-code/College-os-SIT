@@ -9,7 +9,7 @@ import { notices, requests } from "../connected";
 import { clubs } from "../club-views";
 import { eventPlanner, withinAuthority, type AuthorityLevel } from "./registry";
 import type { Scope } from "../scope";
-import { viewerLocale } from "../locale-format";
+import { localeDateFormat } from "../locale-format";
 
 // The typed catalog of what AURA can actually do. Every entry wraps an existing role- and tenant-scoped domain
 // service; AURA adds no authority of its own. Anything not listed here is reported as unsupported.
@@ -28,7 +28,7 @@ type Capability = {
 const none = z.object({}).strict() as z.ZodType<Record<string, never>>;
 const limit = 10;
 const dateText = (value: Date, timezone = "Asia/Kolkata") =>
-  new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(value);
+  localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(value);
 const readOutput = z.object({
   summary:z.string(), source:z.string(), checkedAt:z.iso.datetime(),
   items:z.array(z.object({title:z.string(),detail:z.string(),href:z.string().regex(/^\/(?![\/\\])/).optional()}).strict()).max(limit),

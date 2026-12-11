@@ -1,3 +1,4 @@
+import { wallTime } from "../../lib/time-format";
 import {transportLabel} from "../../lib/transport/display-labels";
 import type { Scope } from "../../lib/scope";
 import type { transportCatalog } from "../../lib/transport/catalog";
@@ -30,7 +31,7 @@ export async function OfficeOperations({current,catalog,ops,devices}:{
     <details><summary>Create a trip</summary>
       {schedules.length ? <ActionForm action={transportAction} context={current} operation="create-trip" label="Create dated trip">
         <label>Weekly schedule<select name="schedule" required defaultValue=""><option value="" disabled>Choose a schedule</option>
-          {schedules.map(q=><option key={q.id} value={q.id}>{q.route} · {q.vehicle} · {q.departure} IST</option>)}
+          {schedules.map(q=><option key={q.id} value={q.id}>{q.route} · {q.vehicle} · {wallTime(q.departure)} IST</option>)}
         </select></label>
         <label>Trip date (IST)<input name="day" type="date" required /></label>
         <label>Tracking mode<select name="mode"><option value="simulated">Simulated</option>{enabled && <option value="live">Live</option>}</select></label>
@@ -40,7 +41,7 @@ export async function OfficeOperations({current,catalog,ops,devices}:{
     </details>
     {ops.trips.length ? <ul className="items">{ops.trips.map(t=><li key={t.id}>
       <p><strong>{t.route}</strong> · {t.vehicle}</p>
-      <p>{t.day} {t.departure} IST · {t.mode==="simulated"?"Simulated":"Live"} · {transportLabel(t.service_state)}</p>
+      <p>{t.day} {wallTime(t.departure)} IST · {t.mode==="simulated"?"Simulated":"Live"} · {transportLabel(t.service_state)}</p>
       <p className="meta">{t.operator?`Assigned driver: ${t.operator}`:"No driver assigned"}</p>
       {t.operator_phone&&(t.state==="active"||t.state==="scheduled")&&<p><a className="button secondary" href={"tel:"+t.operator_phone.replace(/\s/g,"")}>Call {t.operator}</a></p>}
       {t.state==="scheduled" && t.service_state==="scheduled" && ops.drivers.length>0 && <ActionForm action={transportAction} context={current} operation="assign-driver" label={t.operator?"Change driver":"Assign driver"} secondary>
@@ -106,7 +107,7 @@ export async function OfficeOperations({current,catalog,ops,devices}:{
     <details><summary>Driver messages, documents and leave</summary>
       <ActionForm action={transportAction} context={current} operation="driver-send-message" label="Send office message">
         <label>Trip<select name="trip" defaultValue="" required><option value="" disabled>Select trip</option>
-          {ops.trips.filter(t=>t.state==="scheduled"||t.state==="active").map(t=><option key={t.id} value={t.id}>{t.vehicle} · {t.day} {t.departure}</option>)}</select></label>
+          {ops.trips.filter(t=>t.state==="scheduled"||t.state==="active").map(t=><option key={t.id} value={t.id}>{t.vehicle} · {t.day} {wallTime(t.departure)}</option>)}</select></label>
         <label>Kind<select name="kind"><option value="replacement">Replacement bus</option><option value="diversion">Diversion</option><option value="stop_change">Stop change</option></select></label>
         <label>English<textarea name="bodyEn" maxLength={240} required/></label><label>Kannada<textarea name="bodyKn" maxLength={240} required/></label>
       </ActionForm>

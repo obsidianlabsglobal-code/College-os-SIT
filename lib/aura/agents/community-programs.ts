@@ -1,3 +1,4 @@
+import { wallTime } from "../../time-format";
 import { z } from "zod";
 import { WorkflowError } from "../../assignments";
 import { eligibility, myApplications } from "../../careers";
@@ -422,7 +423,7 @@ export const trainingPlanner = defineAgent({
       const skill = library.skills[index % library.skills.length];
       const conditioning = kind === "light" ? "Easy activation and mobility" : library.conditioning[index % library.conditioning.length];
       return {
-        title: `${dayNames[weekday]} ${formatDate(day)} · ${input.time}, ${input.minutes} minutes`,
+        title: `${dayNames[weekday]} ${formatDate(day)} · ${wallTime(input.time)}, ${input.minutes} minutes`,
         detail: clip(`Warm-up ${b.warmup} min: easy jog and dynamic stretches · Skill ${b.skill} min: ${skill} · Conditioning ${b.conditioning} min: ${conditioning} · Cool-down ${b.cooldown} min: walk and static stretches${notes.length ? ` · Note: ${notes.join("; ")}` : ""}`, 590),
         tone: (booked || match ? "attention" : "info") as Tone,
       };

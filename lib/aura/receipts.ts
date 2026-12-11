@@ -1,3 +1,4 @@
+import { twelveHourFormat } from "../time-format";
 import { z } from "zod";
 import { db } from "../db";
 import type { Scope } from "../scope";
@@ -60,7 +61,7 @@ export async function requestMoments(scope: Scope, requests: readonly string[]) 
 
 export type DiffRow = { label: string; before: string; after: string };
 
-const wall = (value: Date, timezone: string) => new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(value);
+const wall = (value: Date, timezone: string) => twelveHourFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(value);
 // A typed draft time is already college wall-clock time ("2026-12-14T10:30"); it is shown in the same style without converting it.
 const typed = (value: string) => {
   const at = new Date(`${value}:00Z`);

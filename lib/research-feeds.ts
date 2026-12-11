@@ -223,7 +223,7 @@ export type ResearchFeed = { id: string; department: string; label: string; url:
 export async function researchFeeds(scope: Scope): Promise<ResearchFeed[]> {
   if (scope.role !== "admin" && scope.role !== "hod") return [];
   return (await db.query<ResearchFeed>(`SELECT f.id,d.name AS department,f.label,f.url,u.name AS added_by,to_char(f.added_at AT TIME ZONE i.timezone,'DD Mon YYYY') AS added_on,
-      to_char(f.last_fetched_at AT TIME ZONE i.timezone,'DD Mon YYYY, HH12:MI AM') AS last_read,f.last_outcome,f.last_item_count,
+      to_char(f.last_fetched_at AT TIME ZONE i.timezone,'DD Mon YYYY, FMHH12:MI AM') AS last_read,f.last_outcome,f.last_item_count,
       (SELECT count(*)::int FROM research_feed_item x WHERE x.institution_id=f.institution_id AND x.feed_id=f.id AND x.state='suggested') AS waiting
     FROM research_feed f JOIN department d ON (d.institution_id,d.id)=(f.institution_id,f.department_id) JOIN "user" u ON u.id=f.added_by
     JOIN institution i ON i.id=f.institution_id

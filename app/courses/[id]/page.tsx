@@ -24,7 +24,7 @@ import { classBatches } from "../../../lib/lab-batches";
 import { timetableAction } from "../../timetable/actions";
 import { quizAction } from "../../actions/quizzes";
 import { QuizBuilder } from "./quiz-builder";
-import { viewerLocale } from "../../../lib/locale-format";
+import { viewerLocale, localeDateFormat } from "../../../lib/locale-format";
 import { documentAccept, documentHint } from "../../../lib/files";
 import { PrerequisiteLadder, TopicCards } from "../../experience/learning-charts";
 import { prerequisiteLadders } from "../../../lib/learning-visuals";
@@ -69,7 +69,7 @@ export default async function CourseWorkspace({params, searchParams}: {
   const topicOf = new Map(plan?.items.map(item => [item.id, `${item.sequence}. ${item.topic}`]));
   const stats = new Map(progress?.rows.map(row => [row.id, row]));
   const query = workspaceQuery(actor);
-  const date = new Intl.DateTimeFormat(viewerLocale(), {timeZone:course.timezone, dateStyle:"medium", timeStyle:"short"});
+  const date = localeDateFormat({timeZone:course.timezone, dateStyle:"medium", timeStyle:"short"});
   return <Chrome user={user} current={actor} title="Courses">
     <PageHeader title={course.course} context={`${course.section} · ${course.term} · ${course.scheme}`}
       parent={{href:`/?${query}#${teacher ? "my-courses" : "student-courses"}`,label:"My courses"}} />

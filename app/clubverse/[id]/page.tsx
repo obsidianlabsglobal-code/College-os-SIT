@@ -30,7 +30,7 @@ import { departmentSwitches } from "../../../lib/active-departments";
 import { ActionForm } from "../../forms";
 import { clubEventAction } from "../../actions/club-events";
 import { ClubForm, EventFields, stateText } from "../controls";
-import { viewerLocale } from "../../../lib/locale-format";
+import { localeDateFormat } from "../../../lib/locale-format";
 import { Funnel, Meter } from "../../experience/design-charts";
 import { Checklist, EventHero, QrSheet, TermTimeline } from "../../experience/campus-life-charts";
 import { checkinLink, checkinStates } from "../../../lib/club-checkin";
@@ -61,7 +61,7 @@ export default async function ClubHome({ params,searchParams }: {
   const key = { club:id };
   const admin = current.role === "admin";
   const active = club.club_state === "active";
-  const date = new Intl.DateTimeFormat(viewerLocale(),{ dateStyle:"medium",timeStyle:"short",timeZone:club.timezone });
+  const date = localeDateFormat({ dateStyle:"medium",timeStyle:"short",timeZone:club.timezone });
   const query = workspaceQuery(current);
   const [extras,notices,tasks,linked,departments,analytics,operations,elections,governance,recognition,finance,projects,partners,records,departmentRecords] = await Promise.all([eventExtras(current,id,events.map(event => event.id),officer),clubNotices(current,id),clubTasks(current,id),
     clubDepartment(current,id),admin ? departmentSwitches(current) : Promise.resolve([]),

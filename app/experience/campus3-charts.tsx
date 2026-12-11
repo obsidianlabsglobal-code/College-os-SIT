@@ -1,3 +1,4 @@
+import { clockTime, wallTime } from "../../lib/time-format";
 import type { ReactNode } from "react";
 import styles from "./campus3-charts.module.css";
 import { Sparkline } from "./sparkline";
@@ -8,8 +9,7 @@ import { Sparkline } from "./sparkline";
 
 export const pulseStyles = { ring: styles.pulseRing, label: styles.pulseLabel, labelText: styles.pulseLabelText };
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
-const ist = (d: Date | string) => `${clock.format(new Date(d))} IST`;
+const ist = (d: Date | string) => `${clockTime(d)} IST`;
 
 /* ---------- Row 132: fleet map ---------- */
 
@@ -104,9 +104,9 @@ export function GuardianTripCards({ route, trips }: { route: string; trips: read
     const flag = t.status === "delayed" ? "Delayed" : t.status === "paused" ? "Stopped for safety" : cancelled ? "Cancelled" : null;
     return <li key={i} className={styles.tripCard} data-state={cancelled ? "cancelled" : flag ? "attention" : t.status === "completed" ? "done" : "normal"}>
       <div className={styles.tripTimes}>
-        <span><small>Leaves</small><strong>{t.departs}</strong></span>
+        <span><small>Leaves</small><strong>{wallTime(t.departs)}</strong></span>
         <span className={styles.tripLine} aria-hidden="true" />
-        <span><small>Reaches college</small><strong>{t.arrives}</strong></span>
+        <span><small>Reaches college</small><strong>{wallTime(t.arrives)}</strong></span>
       </div>
       {cancelled ? <p className={styles.tripFlag}>This trip is cancelled.</p>
         : <ol className={styles.tripSteps} aria-label="Trip progress">{guardianSteps.map((s, n) => <li key={s} data-step={n < at ? "done" : n === at ? "current" : "next"}>

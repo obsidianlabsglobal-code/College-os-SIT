@@ -6,7 +6,7 @@ import { draftPolicy, policyVersions, publishedPolicies } from "../../policies";
 import type { Scope } from "../../scope";
 import { count, defineAgent, formatDate, localDateTime, optionalText, plural, text, type AgentTool, type CatalogAgent, type PreviewItem,
   type PreviewSection } from "./types";
-import { localeNumberFormat, viewerLocale } from "../../locale-format";
+import { localeNumberFormat, localeDateFormat } from "../../locale-format";
 
 // AURA catalog · administration services (AGOF-006 to AGOF-010). Office-facing planning agents over records the office may
 // already read. Everything here is computed from records and typed inputs; nothing is bought, published, issued or decided.
@@ -189,8 +189,7 @@ const examInput = z.object({
 type ExamInput = z.infer<typeof examInput>;
 
 const addMinutes = (local: string, minutes: number) => new Date(Date.parse(`${local}:00Z`) + minutes * 60000).toISOString().slice(0, 16);
-const wallTime = (local: string, style: "full" | "time") => new Intl.DateTimeFormat(viewerLocale(),
-  style === "full" ? { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" } : { timeStyle: "short", timeZone: "UTC" }).format(new Date(`${local}:00Z`));
+const wallTime = (local: string, style: "full" | "time") => localeDateFormat(style === "full" ? { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" } : { timeStyle: "short", timeZone: "UTC" }).format(new Date(`${local}:00Z`));
 const takenReason = { class: "a class is in the room at this time", booking: "an approved booking holds the room", exam: "another sitting uses the room" } as const;
 
 type ExamFacts = {

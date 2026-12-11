@@ -1,3 +1,4 @@
+import { twelveHourText } from "../../time-format";
 import { z } from "zod";
 import { timetable } from "../../academic-day";
 import { assignments, offerings, submissions, WorkflowError } from "../../assignments";
@@ -22,7 +23,7 @@ import type { Scope } from "../../scope";
 import { projectTeams } from "../../teams";
 import { clip, day, isoDay, plural, when } from "./format";
 import { defineAgent, type AgentContext, type AgentDraft, type AgentItem, type CatalogAgent, type FieldOption, type ModelMaterial } from "./types";
-import { viewerLocale } from "../../locale-format";
+import { localeDateFormat } from "../../locale-format";
 
 // AGFT-001..012 faculty agents. Every read goes through an access-checked domain reader that limits a teacher to the
 // courses they currently teach (active faculty roster and membership). Saves go through the existing domain service,
@@ -74,7 +75,7 @@ function wallTime(date: string, minutes: number, timezone: string) {
   const first = offsetMs(new Date(guess), timezone);
   return new Date(guess - offsetMs(new Date(guess - first), timezone));
 }
-const clock = (value: Date, timezone: string) => new Intl.DateTimeFormat(viewerLocale(), { timeStyle: "short", timeZone: timezone }).format(value);
+const clock = (value: Date, timezone: string) => localeDateFormat({ timeStyle: "short", timeZone: timezone }).format(value);
 
 // ---- AGFT-001 Teaching preparation ----
 
@@ -658,10 +659,10 @@ const facultyScheduling = defineAgent({
         { heading: "Free time you could offer", empty: "No free slot of that length on weekdays between 9 AM and 5 PM.", items: free.slice(0, 25) },
         { heading: "Your class-change requests", empty: "You have no class-change requests waiting or decided in the last 30 days.",
           items: requests.slice(0, 20).map(item => ({ title: `${item.course} · ${item.section}`, href: "/timetable#class-changes", source: "Class-change requests",
-            detail: `${when(item.current_start, timezone)} to ${[item.requested_start && `${item.requested_start.replace("T", " ")}–${item.requested_end!.slice(11)}`, item.requested_room && `room ${item.requested_room}`].filter(Boolean).join(", ")} · ${{ pending: "waiting for the office", approved: "approved and changed", rejected: `not approved${item.decision_reason ? `: ${clip(item.decision_reason, 160)}` : ""}` }[item.state]}` })) },
+            detail: `${when(item.current_start, timezone)} to ${[item.requested_start && `${twelveHourText(item.requested_start.replace("T", " "))}–${twelveHourText(item.requested_end!.slice(11))}`, item.requested_room && `room ${item.requested_room}`].filter(Boolean).join(", ")} · ${{ pending: "waiting for the office", approved: "approved and changed", rejected: `not approved${item.decision_reason ? `: ${clip(item.decision_reason, 160)}` : ""}` }[item.state]}` })) },
         { heading: "Your invigilation requests", empty: "You have no invigilation requests waiting or decided in the last 30 days.",
           items: dutyRequests.filter(item => item.requested_by === scope.account).slice(0, 20).map(item => ({ title: item.title, href: "/timetable#duty-changes", source: "Invigilation requests",
-            detail: `${item.kind === "swap" ? `Swap with ${item.swap_with}` : `Move to ${item.requested_start?.replace("T", " ")}`} · ${pendingWord[item.state]}${item.decision_reason ? `: ${clip(item.decision_reason, 160)}` : ""}` })) },
+            detail: `${item.kind === "swap" ? `Swap with ${item.swap_with}` : `Move to ${twelveHourText(item.requested_start?.replace("T", " ") ?? "")}`} · ${pendingWord[item.state]}${item.decision_reason ? `: ${clip(item.decision_reason, 160)}` : ""}` })) },
         { heading: "How to make a change", items: [
           { title: "Class times and rooms", detail: "Choose a class, a new start and end, an approved room or both, and a reason above to prepare a request. The office decides; your class stays as it is until then.", href: "/timetable#class-changes", source: "Timetable workflow" },
           { title: "Invigilation", detail: "Choose a duty and either a teacher to swap with or a new time to prepare a request. The exam cell decides; your duty stays as it is until then.", href: "/timetable#duty-changes", source: "Exam workflow" },

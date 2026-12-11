@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { LeaveRow } from "../../lib/staff-leave";
-import { viewerLocale } from "../../lib/locale-format";
+import { viewerLocale, localeDateFormat } from "../../lib/locale-format";
 import styles from "./leave.module.css";
 
 export const stateLabel: Record<LeaveRow["state"], string> = { pending: "Waiting for the department head", with_principal: "Waiting for the principal",
@@ -8,7 +8,7 @@ export const stateLabel: Record<LeaveRow["state"], string> = { pending: "Waiting
 export type Formatters = { day: (iso: string) => string; time: Intl.DateTimeFormat };
 export function formatters(timezone: string): Formatters {
   const day = new Intl.DateTimeFormat(viewerLocale(), { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
-  return { day: iso => day.format(new Date(iso)), time: new Intl.DateTimeFormat(viewerLocale(), { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: timezone }) };
+  return { day: iso => day.format(new Date(iso)), time: localeDateFormat({ weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: timezone }) };
 }
 const span = (l: LeaveRow, f: Formatters) => `${f.day(l.starts_on)}${l.ends_on !== l.starts_on ? ` – ${f.day(l.ends_on)}` : ""}${l.half_day ? " (half day)" : ""}`;
 const days = (l: LeaveRow) => l.half_day ? "½ day" : `${(Date.parse(l.ends_on) - Date.parse(l.starts_on)) / 86400000 + 1} day${l.ends_on === l.starts_on ? "" : "s"}`;

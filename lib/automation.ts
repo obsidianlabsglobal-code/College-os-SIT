@@ -13,7 +13,7 @@ type Job = { id: string; institution_id: string; event_id: string; rule_key: str
 type Result = { notified: number } | { skip: string } | { defer: Date };
 const MAX_ATTEMPTS = 5;
 const DAY = 86_400_000;
-const when = (column: string) => `to_char(${column} AT TIME ZONE i.timezone,'DD Mon YYYY, HH12:MI AM')`;
+const when = (column: string) => `to_char(${column} AT TIME ZONE i.timezone,'DD Mon YYYY, FMHH12:MI AM')`;
 const notify = async (client: PoolClient, sql: string, params: unknown[]) => ({ notified: (await client.query(sql, params)).rowCount ?? 0 });
 // Active students of an offering (roster and institutional membership both current).
 const students = `JOIN roster r ON r.institution_id=o.institution_id AND r.offering_id=o.id AND r.role='student' AND r.ended_at IS NULL

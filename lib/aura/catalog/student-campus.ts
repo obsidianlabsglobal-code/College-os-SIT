@@ -1,3 +1,4 @@
+import { wallTime } from "../../time-format";
 import { z } from "zod";
 import { attendanceSummary } from "../../academic-day";
 import { certificates, kindLabel } from "../../certificates";
@@ -21,7 +22,7 @@ import { studentTimeline } from "../../transport/student-timeline";
 import { studentActiveTrip } from "../../transport/trips";
 import { clip, isoDay, plural, when } from "./format";
 import { defineAgent, type AgentDraft, type AgentItem, type AgentPreview, type AgentSection, type CatalogAgent } from "./types";
-import { viewerLocale } from "../../locale-format";
+import { viewerLocale, localeDateFormat } from "../../locale-format";
 
 // AGST-009..011, AGST-013..015 student opportunity and campus agents. Every read goes through the student's own
 // access-checked domain readers; nothing here queries tables, publishes, joins, messages or changes access.
@@ -46,7 +47,7 @@ const closes = (value: string, timezone: string) => {
   return `Closes ${dateOnly(value)} (${left <= 0 ? "today" : left === 1 ? "tomorrow" : `in ${left} days`})`;
 };
 const clock = (value: Date | string, timezone: string) =>
-  new Intl.DateTimeFormat(viewerLocale(), { timeStyle: "short", timeZone: timezone }).format(new Date(value));
+  localeDateFormat({ timeStyle: "short", timeZone: timezone }).format(new Date(value));
 const interestField = { name: "interest", label: "What are you interested in?", kind: "text", max: 200,
   help: "A few words, for example robotics, coding or design. Leave empty to see everything by date." } as const;
 const interestInput = z.string().trim().max(200).optional();
@@ -414,12 +415,12 @@ const campusTransport = defineAgent({
     if (trip) {
       const expected = pickup?.expected
         ? `Expected at your stop around ${clock(pickup.expected, timezone)}${pickup.delay ? ` (${Math.abs(pickup.delay)} min ${pickup.delay > 0 ? "late" : "early"})` : ""}`
-        : pickup?.passed ? "It has passed your stop" : `Scheduled at ${trip.stop} at ${trip.scheduled_at}`;
+        : pickup?.passed ? "It has passed your stop" : `Scheduled at ${trip.stop} at ${wallTime(trip.scheduled_at)}`;
       running.push({ title: `${trip.route} bus is running`,
         detail: `${trip.vehicle} · ${expected} · ${signal[timeline?.state ?? "no-signal"] ?? signal["no-signal"]}${trip.mode === "simulated" ? " · Practice trip" : ""}`,
         href: "/transport", source: "Your active trip" });
     }
-    running.push(...todays.slice(0, 20).map(item => ({ title: `Departs ${item.departure}`, detail: `${item.vehicle} · ${weekdays[item.day]} service`, href: "/transport", source: "Published route timetable" })));
+    running.push(...todays.slice(0, 20).map(item => ({ title: `Departs ${wallTime(item.departure)}`, detail: `${item.vehicle} · ${weekdays[item.day]} service`, href: "/transport", source: "Published route timetable" })));
     const unread = notices.filter(item => !item.read).length;
     return {
       summary: [

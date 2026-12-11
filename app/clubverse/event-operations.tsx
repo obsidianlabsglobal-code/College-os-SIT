@@ -4,7 +4,7 @@ import { clubEventAction } from "../actions/club-events";
 import { ActionForm } from "../forms";
 import type { eventOperations } from "../../lib/club-event-operations";
 import styles from "./event-operations.module.css";
-import { viewerLocale } from "../../lib/locale-format";
+import { localeDateFormat } from "../../lib/locale-format";
 import { ShiftBoard } from "../experience/campus-life-charts";
 
 type Data=Awaited<ReturnType<typeof eventOperations>>;
@@ -15,7 +15,7 @@ export function ClubEventOperations({current,club,event,state,timezone,officer,p
   const office=current.role==="admin", finished=["completed","cancelled"].includes(state);
   const shifts=data.shifts.get(event)??[], outcome=data.outcomes.get(event), materials=data.materials.get(event)??[];
   const members=people.filter(p=>p.state==="active");
-  const date=new Intl.DateTimeFormat(viewerLocale(),{dateStyle:"medium",timeStyle:"short",timeZone:timezone});
+  const date=localeDateFormat({dateStyle:"medium",timeStyle:"short",timeZone:timezone});
   const statuses: Record<string,string>={approved:"Approved",declined:"Changes requested"};
   function form(operation:string,label:string,children:ReactNode,id?:string) {
     return <ActionForm action={clubEventAction} context={current} operation={operation} label={label} secondary>

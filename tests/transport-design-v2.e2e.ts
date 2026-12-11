@@ -57,7 +57,7 @@ test("My Bus shows on-time, delayed and breakdown states at phone and laptop wid
       await page.setViewportSize({width,height:width===390?844:768});
       const scheduled=page.getByLabel("Upcoming dated trips");
       await expect(scheduled).toContainText(dayLabel);
-      await expect(scheduled).toContainText("Fern Square at 07:25 IST · Campus arrival: Northfield Campus at 07:35 IST");
+      await expect(scheduled).toContainText("Fern Square at 7:25 AM IST · Campus arrival: Northfield Campus at 7:35 AM IST");
     }
     // covers: TR-022
     const inApp=page.getByRole("checkbox",{name:"Show a pickup reminder in My Bus"});

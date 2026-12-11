@@ -3,7 +3,7 @@ import { moderationQueue } from "../../lib/community-discussions";
 import { workspaceQuery, type Scope } from "../../lib/scope";
 import { studentLifeAction } from "../actions/student-life";
 import { ActionForm } from "../forms";
-import { viewerLocale } from "../../lib/locale-format";
+import { localeDateFormat } from "../../lib/locale-format";
 
 /** SL-017: a student's report control for a post they can read and did not write. */
 export function ReportPost({ current, kind, post }: { current: Scope; kind: "course" | "community"; post: string }) {
@@ -19,7 +19,7 @@ export function ReportPost({ current, kind, post }: { current: Scope; kind: "cou
 export async function ReportQueue({ current, only }: { current: Scope; only?: string }) {
   const reports = (await moderationQueue(current)).filter(r => !only || r.link === only);
   if (!reports.length) return null;
-  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+  const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   return <section className="panel stack" aria-labelledby="reports-title">
     <h2 id="reports-title">Reported posts</h2>
     <p className="meta">Students reported these posts. Hide a post with a reason, or keep it with a note.</p>

@@ -1,5 +1,6 @@
 "use client";
 
+import { wallTime } from "../../../lib/time-format";
 import Link from "next/link";
 import { startTransition, useActionState, useMemo, useState } from "react";
 import { entryProblems, norm, PENDING, pendingName, type ClassContext, type Draft, type DraftCell, type DraftEntry } from "../../../lib/timetable-draft";
@@ -20,7 +21,7 @@ type Props = {
   waiting?: { id: string; draft: Draft; uploader: string };
 };
 
-const clockText = (t: string) => { const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")}${h < 12 ? " am" : " pm"}`; };
+const clockText = (t: string) => wallTime(t);
 
 export function UploadFlow({ context, section, classContext, saver, accept, photoReader, template, grid, waiting }: Props) {
   const [read, readFile, reading] = useActionState(readTimetableFile, {} as ReadState);

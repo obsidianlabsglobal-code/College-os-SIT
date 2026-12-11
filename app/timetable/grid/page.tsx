@@ -7,7 +7,7 @@ import { gridSections, periodPlan, sectionGrid } from "../../../lib/timetable-gr
 import { termEnds } from "../../../lib/term-end";
 import { defaultPeriods, placeSlot, weekdays, type Period } from "../../../lib/timetable-periods";
 import { Chrome } from "../../chrome";
-import { viewerLocale, wallClock } from "../../../lib/locale-format";
+import { viewerLocale, wallClock, localeDateFormat } from "../../../lib/locale-format";
 import { ActionForm } from "../../forms";
 import { timetableGridAction } from "./actions";
 import { GridEditor, PeriodsForm } from "./grid-editor";
@@ -87,8 +87,8 @@ async function Planner({ current, params, plan, query }: { current: Awaited<Retu
 async function MyWeek({ current, periods, timezone, query }: { current: Awaited<ReturnType<typeof scope>>; periods: Period[]; timezone: string; query: string }) {
   const day = new Intl.DateTimeFormat("sv-SE", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" });
   const clock = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }); // for placeSlot only
-  // Displayed times match Today: the viewer's format, 12-hour with am/pm by default ("9:00 am").
-  const shown = new Intl.DateTimeFormat(viewerLocale(), { timeZone: timezone, timeStyle: "short" });
+  // Displayed times match Today: 12-hour with AM/PM ("9:00 AM").
+  const shown = localeDateFormat({ timeZone: timezone, timeStyle: "short" });
   const today = day.format(new Date());
   const dow = new Date(Date.parse(today)).getUTCDay(); // 0 Sunday
   const monday = iso0(today, dow === 0 ? 1 : 1 - dow); // on Sunday, show the coming week

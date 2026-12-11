@@ -15,7 +15,7 @@ import { specializationFor } from "../../lib/sport-specialization";
 import styles from "./sports.module.css";
 import { departmentReviews } from "../../lib/sport-oversight";
 import Link from "next/link";
-import { viewerLocale } from "../../lib/locale-format";
+import { viewerLocale, localeDateFormat } from "../../lib/locale-format";
 import { StepFlow } from "../experience/step-flow";
 import { MonthGrid } from "../experience/design-charts";
 import { AvailabilityGrid, BracketTree, Checklist, dayIn, WeekGrid, weekFrom, type CheckItem } from "../experience/campus-life-charts";
@@ -53,8 +53,8 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
   const [reviews, venueGrid] = await Promise.all([departmentReviews(current, [...fixtures.map(f => f.id), ...teams.flatMap(t => t.training.map(x => x.id))]),
     sportVenueGrid(current, params.day)]);
   const reviewText = (id: string) => (reviews.get(id) ?? []).map(r => `${r.department}: ${r.decision === "concern" ? `concern · ${r.reason}` : "reviewed"}`).join(" · ");
-  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
-  const timeOnly = new Intl.DateTimeFormat(viewerLocale(), { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
+  const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+  const timeOnly = localeDateFormat({ hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
   const admin = current.role === "admin";
   const coached = teams.filter(t => t.coach_id === current.account);
   const internal = teams.filter(t => !t.external);

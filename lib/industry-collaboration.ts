@@ -141,7 +141,7 @@ export type Collaboration = { id: string; partner: string; partner_id: string; t
   selected: { id: string; title: string }[] };
 
 const shareRows = (filter: string) => `COALESCE((SELECT json_agg(json_build_object('id',s.id,'kind',s.kind,'summary',s.summary,
-    'about',COALESCE(su.name,sp.title),'shared_by',sb.name,'shared_at',to_char(s.shared_at AT TIME ZONE i.timezone,'YYYY-MM-DD HH24:MI')) ORDER BY s.shared_at DESC,s.id)
+    'about',COALESCE(su.name,sp.title),'shared_by',sb.name,'shared_at',to_char(s.shared_at AT TIME ZONE i.timezone,'YYYY-MM-DD FMHH12:MI AM')) ORDER BY s.shared_at DESC,s.id)
   FROM industry_collaboration_share s JOIN "user" sb ON sb.id=s.shared_by LEFT JOIN "user" su ON su.id=s.student_id
   LEFT JOIN challenge_proposal sp ON (sp.institution_id,sp.id)=(s.institution_id,s.proposal_id)
   WHERE s.institution_id=c.institution_id AND s.collaboration_id=c.id ${filter}),'[]'::json)`;

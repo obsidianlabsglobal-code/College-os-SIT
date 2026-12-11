@@ -1,3 +1,4 @@
+import { clockTime } from "../time-format";
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import { db } from "../db";
@@ -149,7 +150,7 @@ export async function fanOutBusNotice(c: Q, { tenant, trip, incident, sequence, 
   return deliver(c, tenant, event, "bus", incident, items);
 }
 
-const clock = (at: Date, timeZone: string) => new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", hour12: true, timeZone }).format(at);
+const clock = (at: Date, timeZone: string) => clockTime(at, timeZone);
 /** The countdown wording for one recipient. Kannada for students who read notices in Kannada. */
 export function countdownText(r: BusRecipient, minutes: number, expected: Date, timeZone: string, simulated: boolean) {
   const stop = r.rider.stop ?? "your stop", practice = simulated ? "SIMULATED. " : "";

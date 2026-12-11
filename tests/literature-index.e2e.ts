@@ -38,7 +38,7 @@ test("a teacher's search also shows the external index with provenance, cites it
     await expect(outside).toContainText("Sent: “campus noise”.");
     const record = outside.getByRole("article", { name: title });
     await expect(record.getByText("Open access", { exact: true })).toBeVisible();
-    await expect(record).toContainText(/From Test index \(fictional records\), record W900000001, retrieved \d{2} [A-Z][a-z]{2} \d{4}, \d{2}:\d{2} [AP]M/);
+    await expect(record).toContainText(/From Test index \(fictional records\), record W900000001, retrieved \d{2} [A-Z][a-z]{2} \d{4}, \d{1,2}:\d{2} [AP]M/);
     await expect(outside.getByRole("article", { name: "Fictional sensor networks for campus buildings" }).getByText("Access not confirmed")).toBeVisible();
     await record.getByText("Cite").click();
     await expect(record.getByText(`K. Menon and A. Pillai, “${title},” Fictional Journal of Learning Spaces, vol. 8, no. 1, pp. 11–24, 2024, doi: ${doi}.`)).toBeVisible();

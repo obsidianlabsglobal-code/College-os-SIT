@@ -47,7 +47,7 @@ test("office sets up a fictional route and stops; student saves an eligible choi
     await card().locator("select[name=vehicle]").selectOption({label:bus});
     await card().getByLabel("Departure (IST)").fill("07:20");
     await card().getByRole("button",{name:"Save weekly service"}).click();
-    await expect(card()).toContainText("Monday 07:20 IST");
+    await expect(card()).toContainText("Monday 7:20 AM IST");
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
     await signIn(page,"student","student");
     await expect(page.getByRole("heading",{name:"Choose your bus and stop"})).toBeVisible();

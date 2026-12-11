@@ -2,6 +2,7 @@
 
 // Shared shell kit (Design Bible p6-p9, 11 Dec): small progressive enhancements. Every native control stays native and
 // works without JavaScript; these only add to it once the page is running.
+import { twelveHourFormat } from "../../lib/time-format";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import styles from "./ui-kit.module.css";
 
@@ -88,7 +89,7 @@ export function useFormDraft(form: RefObject<HTMLFormElement | null>, key: strin
 
 export function DraftStatus({ savedAt, onDiscard }: { savedAt: Date | null; onDiscard: () => void }) {
   if (!savedAt) return null;
-  const time = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" }).format(savedAt);
+  const time = twelveHourFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(savedAt);
   return <p className={styles.draft}><span className={styles.draftDot} aria-hidden="true" />Draft saved on this phone at {time}
     <button type="button" className={styles.linkButton} onClick={onDiscard}>Discard draft</button></p>;
 }

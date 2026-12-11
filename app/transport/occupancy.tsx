@@ -1,11 +1,11 @@
 import type {Scope} from "../../lib/scope";
+import {clockTime} from "../../lib/time-format";
 import {officeOccupancy} from "../../lib/transport/occupancy";
 import {transportAction} from "../actions/transport";
 import {ActionForm} from "../forms";
 import {CapacityBars} from "../experience/campus-ops-charts";
 import {officeTripLoads} from "../../lib/transport/boarding";
 import {BoardingTimeline} from "../experience/transport-ops";
-const when=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 
 export async function OfficeOccupancy({scope}:{scope:Scope}){
   const [trips,loads]=await Promise.all([officeOccupancy(scope),officeTripLoads(scope,14)]);
@@ -18,7 +18,7 @@ export async function OfficeOccupancy({scope}:{scope:Scope}){
     <BoardingTimeline title="Boardings per trip, last 14 days" today={today} loads={loads.slice(0,40)}/>
     {trips.map(t=><details key={t.id}><summary>{t.vehicle} · {t.route}</summary>
       <p>{t.seats===null?"Seat count unavailable":`${t.seats} seats`} · {t.capacity} riders permitted</p>
-      {t.observation?<p>{t.observation.count} riders · Staff {t.observation.corrected?"corrected the":"recorded a"} count observed at <time dateTime={t.observation.at}>{when.format(new Date(t.observation.at))} IST</time>
+      {t.observation?<p>{t.observation.count} riders · Staff {t.observation.corrected?"corrected the":"recorded a"} count observed at <time dateTime={t.observation.at}>{clockTime(t.observation.at)} IST</time>
         {t.observation.count>t.capacity&&<> · <strong>Above permitted capacity</strong></>}
       </p>:<p className="empty-state">No staff count recorded; current occupancy is unknown.</p>}
       <ActionForm action={transportAction} context={scope} operation="record-count" label="Record passenger count">

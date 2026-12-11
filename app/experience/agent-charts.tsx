@@ -1,3 +1,4 @@
+import { minutesClock } from "../../lib/time-format";
 import type { CSSProperties } from "react";
 import styles from "./agent-charts.module.css";
 import { Donut, KpiTiles, Meter, MilestoneGantt, WorkloadBars } from "./design-charts";
@@ -8,7 +9,7 @@ import type { BarRow, Block, Visual } from "../../lib/aura/agent-visuals";
 // draws only figures read back from the result text shown beside it; that text list stays on the page as the full record.
 
 const families = { ok: "mint", warn: "apricot", low: "rose" } as const;
-const hhmm = (minutes: number) => `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+const hhmm = minutesClock;
 const isDay = (key: string) => /^\d{4}-\d{2}-\d{2}$/.test(key);
 const shown = (value: number) => Number.isInteger(value) ? String(value) : value.toFixed(1);
 
@@ -42,7 +43,7 @@ function Calendar({ title, days, blocks, locale }: { title: string; days: readon
   return <Figure title={title} note={blocks.some(block => block.end === null) ? "A short mark is a start or due time with no end in the record." : undefined}>
     <div className={styles.calendar}>
       <div className={styles.calHours} aria-hidden="true"><span />
-        <span className={styles.calAxis}>{hours.filter((_, index) => index % step === 0).map(hour => <i key={hour} style={{ insetInlineStart: at(hour) }}>{hhmm(hour)}</i>)}</span>
+        <span className={styles.calAxis}>{hours.filter((_, index) => index % step === 0).map(hour => <i key={hour} style={{ insetInlineStart: at(hour) }}>{hhmm(hour).replace(":00 ", " ")}</i>)}</span>
       </div>
       <ol className={styles.calLanes}>{days.map(day => <li key={day}>
         <span className={styles.calDay}>{dayName(day)}</span>

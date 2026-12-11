@@ -1,7 +1,7 @@
-import { viewerLocale } from "../../locale-format";
+import { viewerLocale, localeDateFormat } from "../../locale-format";
 // Small shared formatters for catalog agents. Dates are always shown in the institution's time zone.
 export const when = (value: Date | string, timezone: string) =>
-  new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(new Date(value));
+  localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(new Date(value));
 export const day = (value: Date | string, timezone: string) =>
   new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: timezone }).format(new Date(value));
 export const isoDay = (value: Date, timezone: string) =>

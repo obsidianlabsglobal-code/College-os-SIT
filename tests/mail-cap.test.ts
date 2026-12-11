@@ -320,7 +320,7 @@ test("sign-in codes: the page reserves first and says plainly when email is at i
   assert.equal(asked, false);
   assert.equal(await inbox(blocked), 0);
   assert.equal(signInLimitMessage("day"),
-    "Email is at today's limit, so no code was sent. Sign in with your password, try again after 5:30 am India time, or ask the college office.");
+    "Email is at today's limit, so no code was sent. Sign in with your password, try again after 5:30 AM India time, or ask the college office.");
   assert.match(signInLimitMessage("month"), /^Email is at this month's limit, so no code was sent\./);
 
   // Staff email cannot use the sign-in reserve, so a sign-in code still goes when staff email is paused.

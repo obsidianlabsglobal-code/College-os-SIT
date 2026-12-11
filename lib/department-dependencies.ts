@@ -44,7 +44,7 @@ const steps = `WITH dept AS (SELECT department_id AS id FROM membership WHERE in
     WHERE p.institution_id=$1 AND c.department_id IN (SELECT id FROM dept)
     UNION ALL
     SELECT 'outgoing','lab','Your department','Office',b.id,b.created_at,b.decided_at,
-      'Laboratory booking · '||r.name||' · '||to_char(lower(b.slot) AT TIME ZONE i.timezone,'DD Mon YYYY HH24:MI'),'/facilities/labs#allocation-'||a.id
+      'Laboratory booking · '||r.name||' · '||to_char(lower(b.slot) AT TIME ZONE i.timezone,'DD Mon YYYY FMHH12:MI AM'),'/facilities/labs#allocation-'||a.id
     FROM facility_booking b JOIN lab_allocation a ON (a.institution_id,a.id)=(b.institution_id,b.allocation_id)
     JOIN campus_resource r ON (r.institution_id,r.id)=(b.institution_id,b.resource_id) JOIN institution i ON i.id=b.institution_id
     WHERE b.institution_id=$1 AND a.department_id IN (SELECT id FROM dept) AND NOT (b.state='cancelled' AND b.decided_at IS NULL)

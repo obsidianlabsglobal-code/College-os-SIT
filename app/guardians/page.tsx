@@ -8,7 +8,7 @@ import {
   evidenceLabel, evidenceTypes, guardianPolicy, guardianStudentOptions, MAX_GRANT_DAYS, myGuardianLinks, officeGuardianLinks, recordLabel, recordTypes,
   relationshipLabel, relationships, teacherGuardianInbox, type LinkState,
 } from "../../lib/guardian";
-import { viewerLocale } from "../../lib/locale-format";
+import { viewerLocale, localeDateFormat } from "../../lib/locale-format";
 import { Receipt, VerificationStepper, verificationStep } from "../experience/services-charts";
 import { account, scope, workspaces, workspaceQuery } from "../../lib/scope";
 
@@ -27,7 +27,7 @@ export default async function Guardians({ searchParams }: { searchParams: Promis
   const current = await scope(selection.institution, selection.role);
   if (!["student", "admin", "faculty", "hod"].includes(current.role)) notFound();
   const timezone = (await workspaces(user.id)).find(w => w.id === current.institution)?.timezone ?? "Asia/Kolkata";
-  const when = (d: Date) => new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(d);
+  const when = (d: Date) => localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(d);
   const day = (d: Date) => new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: timezone }).format(d);
   const policy = await guardianPolicy(current);
   const header = <PageHeader title="Guardian access" parent={{ href: `/?${workspaceQuery(current)}`, label: "Today" }}

@@ -1,3 +1,4 @@
+import { twelveHourFormat } from "../../lib/time-format";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "../page-header";
@@ -32,7 +33,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
   const query = workspaceQuery(current);
   const day = new Intl.DateTimeFormat("sv-SE", { timeZone: timezone, dateStyle: "short" });
   const dayLabel = new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short", timeZone: timezone });
-  const time = new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit", timeZone: timezone });
+  const time = twelveHourFormat(locale, { hour: "numeric", minute: "2-digit", timeZone: timezone });
   const [year, month] = selection.month.split("-").map(Number);
   const shift = (n: number) => { const d = new Date(Date.UTC(year, month - 1 + n, 1)); return d.toISOString().slice(0, 7); };
   const link = (m: string) => `/calendar?${new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(query)), month: m,

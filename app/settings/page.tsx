@@ -1,3 +1,4 @@
+import { twelveHourFormat } from "../../lib/time-format";
 import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
@@ -56,7 +57,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       {sessions.length > 0 && <h3>Where you are signed in</h3>}
       {sessions.length > 0 && <ul className="items nx-timeline">{sessions.map(x => <li key={x.id}>
         <strong>{x.device}</strong>{x.current && <> <span className="tag">This device</span></>}
-        <p className="meta">Signed in {new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(x.started)} · last used {new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(x.active)} · ends {new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: timezone }).format(x.expires)}</p>
+        <p className="meta">Signed in {twelveHourFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(x.started)} · last used {twelveHourFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(x.active)} · ends {new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: timezone }).format(x.expires)}</p>
       </li>)}</ul>}
       <form action={signOutEverywhere} data-sign-out><button className="button secondary">End sessions on all devices</button></form>
     </section>
