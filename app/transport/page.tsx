@@ -37,6 +37,8 @@ import { transportAction } from "../actions/transport";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { PageHeader } from "../page-header";
+import { busChoices, myBus } from "../../lib/transport/bus-list";
+import { YourBus } from "./your-bus";
 
 const day=["","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
 const routeName=(r:TransportRoute)=>r.label;
@@ -61,18 +63,23 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
     <CommandCentre scope={s}/>
   </Chrome>;
   if(s.role==="faculty") {
-    const assigned=await busSosDesk(s);
-    return <Chrome user={user} current={s} section="/transport"><SosDesk alerts={assigned}/></Chrome>;
+    const [assigned,bus,choices]=await Promise.all([busSosDesk(s),myBus(s),busChoices(s)]);
+    return <Chrome user={user} current={s} section="/transport"><YourBus scope={s} data={bus} choices={choices}/><SosDesk alerts={assigned}/></Chrome>;
   }
   if(s.role!=="transport" && s.role!=="student") notFound();
   const office=s.role==="transport";
-  const [catalog,ops,active,devices,timeline,riderPrefs,incidents,notices,feedback,boardDevices,boardLog,boardingHistory]=await Promise.all([transportCatalog(s),officeTripList(s),studentActiveTrip(s),transportDevices(s),studentTimeline(s),riderTransportPreferences(s),officeDisruptions(s),riderDisruptions(s),officeEtaFeedback(s),officeBoardingDevices(s),officeBoardingLog(s),riderBoardingHistory(s)]);
+  const [catalog,ops,active,devices,timeline,riderPrefs,incidents,notices,feedback,boardDevices,boardLog,boardingHistory,bus,busList]=await Promise.all([transportCatalog(s),officeTripList(s),studentActiveTrip(s),transportDevices(s),studentTimeline(s),riderTransportPreferences(s),officeDisruptions(s),riderDisruptions(s),officeEtaFeedback(s),officeBoardingDevices(s),officeBoardingLog(s),riderBoardingHistory(s),office?null:myBus(s),office?[]:busChoices(s)]);
+  // The college's own bus list (no map positions needed): shown to students first, even before routes are on the map.
+  // Live times join only when the bus runs as a published route and the student's active trip is on that route.
+  const yourBus=(liveHref:string|null)=>office?null:<YourBus scope={s} data={bus} choices={busList}
+    live={bus?.liveTrip&&timeline?.trip===bus.liveTrip?timeline.timeline:null} liveHref={liveHref}/>;
   const configuredTiles=process.env.NEXUS_TRANSPORT_TILE_TEMPLATE??"https://tile.openstreetmap.org/{z}/{x}/{y}.png";
   const tiles=process.env.NEXUS_TRANSPORT_TILES_ENABLED==="true" && /^https:\/\/[a-z0-9.-]+\/[a-zA-Z0-9/e_.{}-]+$/.test(configuredTiles) &&
     ["{z}","{x}","{y}"].every(x=>configuredTiles.includes(x)) ? configuredTiles : null;
   // Students before the college publishes a bus route: say so plainly instead of an empty route picker.
   if(!office && catalog && catalog.routes.length===0) return <Chrome user={user} current={s} section="/transport">
     <PageHeader title="My bus" parent={{href:`/?${workspaceQuery(s)}`,label:"Today"}} context="Bus routes, stops and live bus tracking for your college." />
+    {yourBus(null)}
     <section className="panel stack" aria-label="Bus routes not published yet">
       <h2>Bus routes aren’t published yet</h2>
       <p>Your college’s transport office hasn’t added its bus routes to NEXUS yet. When your route is published, you’ll choose your bus and pickup stop here, and see your bus live on trip days.</p>
@@ -94,9 +101,11 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
       context={office?"Configure routes, ordered stops, vehicles and weekly service.":firstRun
         ?"Pick your route and pickup stop below. You can change it for future trips."
         :timeline?undefined:"Choose your bus and pickup stop. A change applies to your next trip."} />
+    {yourBus(timeline&&!firstRun?"#bus-map-heading":null)}
     {!catalog && <p className="panel">Transport is not available for this department.</p>}
     {catalog && <p className="nx-page-links"><Link className="button secondary" href={`/transport/safety?${workspaceQuery(s)}`}>{office?"Transport safety and crews":"Transport safety guidance"}</Link></p>}
-    {catalog && office && <p><Link className="button secondary" href={`/transport/gps-check?${workspaceQuery(s)}`}>Fleet GPS check</Link></p>}
+    {catalog && office && <p className="row"><Link className="button secondary" href={`/transport/gps-check?${workspaceQuery(s)}`}>Fleet GPS check</Link>
+      <Link className="button secondary" href={`/transport/buses?${workspaceQuery(s)}`}>Bus list</Link></p>}
     {catalog && office && <CommandCentre scope={s}/>}
     {catalog && office && <OfficePasses scope={s}/>}
     {catalog && office && <FleetTable scope={s}/>}

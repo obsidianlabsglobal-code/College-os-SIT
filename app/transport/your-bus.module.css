@@ -1,0 +1,17 @@
+/* "Your bus" card: the ink slab with the bus, contacts and the stop rail, then a plain panel with the live map and the
+   change form. Every selector starts from a local class. */
+.card { display: grid; gap: var(--space-3); min-width: 0; }
+.slab { min-width: 0; overflow-wrap: break-word; }
+.code { font-size: 1.125rem; }
+.contacts { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.contact { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 44px; }
+.contactText { min-width: 0; color: var(--slab-muted); overflow-wrap: break-word; }
+.role { color: var(--slab-muted); }
+.contacts .contact .call {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 72px; min-height: 44px; padding: 0 var(--space-4);
+  border-radius: var(--radius-pill); background: var(--slab-text); color: var(--slab); font-weight: 650; text-decoration: none;
+}
+.contacts .contact .call:hover { text-decoration: none; opacity: .9; }
+.contacts .contact .call:focus-visible { outline: 3px solid var(--volt); outline-offset: 2px; }
+.change { min-width: 0; }
+.summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; }

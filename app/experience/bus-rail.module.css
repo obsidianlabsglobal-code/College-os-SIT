@@ -1,0 +1,38 @@
+/* Train-style stop rail on the ink slab: a vertical line of stops, passed ones dimmed, the rider's stop in volt and the
+   bus between the last passed stop and the next. Every selector starts from a local class. */
+.wrap { display: grid; gap: var(--space-3); min-width: 0; color: var(--slab-text); }
+.wrap .summary {
+  margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); background: var(--slab-2);
+  color: var(--slab-text); font-weight: 600; line-height: 1.4; overflow-wrap: break-word;
+}
+.rail { list-style: none; margin: 0; padding: 0; display: grid; min-width: 0; }
+.stop, .bus { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: var(--space-3); min-height: 52px; min-width: 0; }
+.track { position: relative; display: grid; place-items: center; }
+.track::before {
+  content: ""; position: absolute; left: 13px; top: 0; bottom: 0; width: 2px; background: var(--slab-muted); opacity: .5;
+}
+.rail > li:first-child .track::before { top: 50%; }
+.rail > li:last-child .track::before { bottom: 50%; }
+.dot {
+  position: relative; z-index: 1; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--slab); border: 2px solid var(--slab-muted);
+}
+.body { align-self: center; min-width: 0; padding-block: var(--space-2); }
+.name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; overflow-wrap: break-word; }
+.name strong { font-weight: 650; min-width: 0; }
+.times, .count { margin: 0; color: var(--slab-muted); font-size: 14px; line-height: 20px; overflow-wrap: break-word; }
+.expected { color: var(--slab-text); font-weight: 650; }
+.badge {
+  display: inline-flex; align-items: center; min-height: 24px; padding: 0 var(--space-2); border-radius: var(--radius-pill);
+  background: var(--volt); color: var(--volt-ink); font: 600 .6875rem/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase;
+}
+.passed .body { opacity: .55; }
+.passed .dot { width: 10px; height: 10px; border: 0; background: var(--slab-muted); }
+.mine .dot { width: 20px; height: 20px; border: 4px solid var(--volt); background: var(--slab); }
+.mine .name strong { color: var(--slab-text); }
+.bus { min-height: 36px; }
+.busMark {
+  position: relative; z-index: 1; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--slab-text); color: var(--slab);
+}
+.busText { align-self: center; color: var(--slab-text); font: 600 .6875rem/1 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; }

@@ -84,7 +84,7 @@ export type SheetRow = { row: number; code: string; name: string; order: string;
 export type SheetRoute = { code: string; name: string; direction: Direction; first: string; stops: DraftStop[]; rows: number[] };
 export type RouteSheet = { problems: string[]; rows: SheetRow[]; routes: SheetRoute[] };
 
-function cells(text: string, delimiter: string) {
+export function sheetCells(text: string, delimiter: string) {
   const rows: { line: number; cells: string[] }[] = [];
   let row: string[] = [], field = "", quoted = false, line = 1, start = 1;
   const src = text.replace(/^﻿/, "").replace(/\r\n?/g, "\n") + "\n";
@@ -124,7 +124,7 @@ export function parseRouteSheet(text: string): RouteSheet {
   if (new TextEncoder().encode(text).length > importMaxBytes) return { problems: ["The file is too large. Keep it under 64 KB (about 1,500 stop rows)."], rows: [], routes: [] };
   const firstLine = text.replace(/^﻿/, "").split(/\r?\n/, 1)[0];
   const delimiter = firstLine.includes("\t") ? "\t" : !firstLine.includes(",") && firstLine.includes(";") ? ";" : ",";
-  const { rows: table, unclosed } = cells(text, delimiter);
+  const { rows: table, unclosed } = sheetCells(text, delimiter);
   if (unclosed) return { problems: ["A quotation mark in the file is never closed. Check the last rows."], rows: [], routes: [] };
   const [header, ...data] = table;
   const index = new Map<Column, number>();

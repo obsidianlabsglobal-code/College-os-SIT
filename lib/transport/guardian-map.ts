@@ -38,7 +38,7 @@ const grantLiveSql = (g: string, type: string) => `(${g}.revoked_at IS NULL AND 
 
 type Access = { institution_id: string; student_id: string; grant_id: string; timezone: string };
 /** The guardian transport check from lib/guardian.ts holdAccess, for the "transport" grant: locked, re-checked and audited. */
-async function holdTransportAccess(client: PoolClient, actor: GuardianActor, link: unknown): Promise<Access> {
+export async function holdTransportAccess(client: PoolClient, actor: GuardianActor, link: unknown, action = "guardian.used.transport.map"): Promise<Access> {
   const id = z.uuid().safeParse(link);
   if (!id.success) throw unavailable();
   const { rows: [row] } = await client.query<Access>(`SELECT l.institution_id,l.student_id,g.id AS grant_id,i.timezone
@@ -47,7 +47,7 @@ async function holdTransportAccess(client: PoolClient, actor: GuardianActor, lin
     ORDER BY g.expires_at DESC LIMIT 1 FOR SHARE OF l,g`, [actor.id, id.data, "transport"]);
   if (!row) throw unavailable();
   await client.query("INSERT INTO audit_event (institution_id,actor_id,entity_id,action,subject_id) VALUES ($1,$2,$3,$4,$5)",
-    [row.institution_id, actor.id, row.grant_id, "guardian.used.transport.map", row.student_id]);
+    [row.institution_id, actor.id, row.grant_id, action, row.student_id]);
   return row;
 }
 

@@ -1,0 +1,12 @@
+/* Bus list office page. Every selector starts from a local class. */
+.bus { display: grid; gap: var(--space-3); min-width: 0; }
+.summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; }
+.code { font-family: var(--font-mono); font-size: var(--text-sm); overflow-wrap: break-word; }
+.tableWrap { overflow-x: auto; max-width: 100%; }
+.table { border-collapse: collapse; width: 100%; min-width: 34rem; font-size: var(--text-sm); }
+.table th, .table td { text-align: start; padding: var(--space-2); border-bottom: 1px solid var(--border); vertical-align: top; overflow-wrap: break-word; }
+.note { display: block; color: var(--muted); font-size: var(--text-xs, .75rem); }
+.changes { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.change { display: grid; gap: var(--space-1); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-card); overflow-wrap: break-word; }
+.change p { margin: 0; }
+.unseen { border-inline-start: 6px solid var(--volt); background: var(--volt-tint); }
