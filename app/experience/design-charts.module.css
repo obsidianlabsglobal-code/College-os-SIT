@@ -287,3 +287,8 @@
 /* Topic tree (batch 15). */
 .treeLeaf { padding-block: .5rem; }
 .treeLeaf > ul { margin-top: .25rem; }
+/* 11 Dec phone check: a treemap tile too narrow for its words shows colour only (its figures are in the list beside it),
+   and a class's count under the teacher network is left out on narrow phones rather than cut off. */
+.treemap > .tile { container-type: inline-size; min-inline-size: 0; }
+@container (max-width: 5rem) { .treemap > .tile > strong, .treemap > .tile > span { display: none; } }
+@media (max-width: 30rem) { .nodesRight small { display: none; } }

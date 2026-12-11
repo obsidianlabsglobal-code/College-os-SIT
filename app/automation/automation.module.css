@@ -7,3 +7,5 @@
 .rule { display: grid; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-elevated); }
 .ruleHead { display: flex; justify-content: space-between; gap: var(--space-3); align-items: start; }
 .ruleHead h3 { margin: 0; font-size: 1.05rem; }
+/* 11 Dec phone check: the state tag keeps its word on one line; the title wraps instead. */
+.ruleHead .tag, .ruleHead :global(.tag) { flex: none; white-space: nowrap; }
