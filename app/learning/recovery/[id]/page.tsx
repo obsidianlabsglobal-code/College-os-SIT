@@ -5,7 +5,8 @@ import { Chrome } from "../../../chrome";
 import { ActionForm } from "../../../forms";
 import { recoveryAction } from "../../../actions/learning-tools";
 import { account, scope, workspaceQuery } from "../../../../lib/scope";
-import { recoveryDetail, type RecoveryQuestion } from "../../../../lib/learning-recovery";
+import { RECOVERY_LINE, recoveryDetail, type RecoveryQuestion } from "../../../../lib/learning-recovery";
+import { EvidenceBars } from "../../../experience/learning-charts";
 
 const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
 
@@ -50,6 +51,14 @@ export default async function RecoveryDetailPage({ params, searchParams }: { par
         <div><dt className="meta">Practice</dt><dd>{data.practice_total ? `${data.practice_score} of ${data.practice_total}` : "Not checked yet"}</dd></div>
         <div><dt className="meta">Check on new questions</dt><dd>{data.after_total ? `${data.after_score} of ${data.after_total} (${data.after_percent}%)` : "Not yet"}</dd></div>
       </dl>
+      {(() => {
+        const practice = data.practice_total ? Math.round(100 * (data.practice_score ?? 0) / data.practice_total) : null;
+        return <EvidenceBars title="Your evidence as bars" line={RECOVERY_LINE} lineLabel={`the ${RECOVERY_LINE}% line for this outcome`} rows={[
+          { key: "before", label: "Before", value: data.before_percent, detail: `${data.before_percent}%` },
+          { key: "practice", label: "Practice", value: practice, detail: practice === null ? "not yet" : `${practice}%` },
+          { key: "after", label: "New questions", value: data.after_percent, detail: data.after_percent === null ? "not yet" : `${data.after_percent}%` },
+        ]} />;
+      })()}
       {data.state === "completed" && <p className="meta">This record is yours. It shows how you did on new questions; it is not a mark and your teachers do not see it.</p>}
       {data.state === "stopped" && <p className="meta">You stopped this practice. Start a new one from Recovery practice whenever you like.</p>}
     </section>

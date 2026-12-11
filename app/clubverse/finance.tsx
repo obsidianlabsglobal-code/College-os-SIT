@@ -6,6 +6,7 @@ import { ActionForm } from "../forms";
 import { clubFinanceAction } from "../actions/club-finance";
 import styles from "./event-operations.module.css";
 import { viewerLocale } from "../../lib/locale-format";
+import { BudgetBreakdown, ExpenseLedger } from "../experience/campus-life-charts";
 
 function FinanceForm({current,operation,label,fields,children}:{
   current:Scope; operation:string; label:string; fields:Record<string,string>; children:ReactNode;
@@ -26,6 +27,8 @@ export function ClubFinancePanel({current,club,officer,records}:{
     <h2>Club finances</h2>
     <p className="meta">Approvals and evidence are recorded here. This page does not make payments or send messages to sponsors.</p>
     {!records.length&&<p className="empty-state">No budget or sponsorship proposals yet.</p>}
+    <BudgetBreakdown money={amount} lines={records.filter(r=>r.kind==="budget").map(r=>({id:r.id,title:r.title,amount:r.amount_paise,
+      spent:r.evidence.reduce((n,e)=>n+e.amount_paise,0),state:r.decision==="approved"?"approved" as const:r.decision==="declined"?"declined" as const:"waiting" as const}))}/>
     {records.map(record=><article key={record.id} className={`stack ${styles.detail}`}>
       <h3>{record.title}</h3>
       <p>{record.kind==="budget"?"Budget":"Sponsorship proposal"} · {amount(record.amount_paise)} · {record.decision==="approved"?"Approved":record.decision==="declined"?"Declined":"Awaiting office decision"}</p>
@@ -41,7 +44,9 @@ export function ClubFinancePanel({current,club,officer,records}:{
         {officer && record.decision==="approved" && !record.sent_at &&
           <FinanceForm current={current} operation="sponsor-sent" label="Record that I sent this message" fields={{club,id:record.id}}>{null}</FinanceForm>}
       </div>}
-      {record.evidence.length>0 && <ul className="items">{record.evidence.map(e=><li key={e.office_reference}>
+      {record.kind==="budget" && record.decision==="approved" && <ExpenseLedger title={`Expense ledger · ${record.title}`} budget={record.amount_paise} money={amount}
+        entries={record.evidence.map(e=>({key:e.office_reference,day:e.day,reference:e.office_reference,summary:e.summary,amount:e.amount_paise}))}/>}
+      {record.evidence.length>0 && !(record.kind==="budget" && record.decision==="approved") && <ul className="items">{record.evidence.map(e=><li key={e.office_reference}>
         {amount(e.amount_paise)} · {e.office_reference}<p>{e.summary}</p>
       </li>)}</ul>}
       {current.role==="admin" && !record.decision && <FinanceForm current={current} operation="finance-review" label="Record office decision" fields={{club,id:record.id}}>

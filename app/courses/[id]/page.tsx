@@ -26,6 +26,8 @@ import { quizAction } from "../../actions/quizzes";
 import { QuizBuilder } from "./quiz-builder";
 import { viewerLocale } from "../../../lib/locale-format";
 import { documentAccept, documentHint } from "../../../lib/files";
+import { PrerequisiteLadder, TopicCards } from "../../experience/learning-charts";
+import { prerequisiteLadders } from "../../../lib/learning-visuals";
 
 export default async function CourseWorkspace({params, searchParams}: {
   params: Promise<{id: string}>;
@@ -46,7 +48,7 @@ export default async function CourseWorkspace({params, searchParams}: {
   const projects = await projectTeams(actor, id);
   const saved = await savedResources(actor, materials.map(m => m.id));
   const available = await unteamedStudents(actor, id);
-  const [quizzes, roster, split] = await Promise.all([courseQuizzes(actor, id), classRoster(actor, id), classBatches(actor, id)]);
+  const [quizzes, roster, split, [ladder]] = await Promise.all([courseQuizzes(actor, id), classRoster(actor, id), classBatches(actor, id), prerequisiteLadders(actor, id)]);
   const rate = (m: { present: number; recorded: number }) => m.recorded ? Math.round(1000 * m.present / m.recorded) / 10 : null;
   const below = (m: { present: number; recorded: number }) => roster?.target != null && m.recorded > 0 && rate(m)! < roster.target;
   const members = roster ? [...roster.members].sort((a, b) => Number(below(b)) - Number(below(a)) || a.name.localeCompare(b.name)) : [];
@@ -191,9 +193,7 @@ export default async function CourseWorkspace({params, searchParams}: {
     {plan && (teacher || plan.state === "approved") && <section className="panel stack" aria-labelledby="plan-title">
       <div className="row spread"><h2 id="plan-title">Course plan</h2><span className={plan.state === "returned" ? "tag tag-attention" : "tag"}>{planState[plan.state]}</span></div>
       {plan.decision_reason && teacher && <p className="meta">Department note: {plan.decision_reason}</p>}
-      {plan.items.length ? <ol className="items">{plan.items.map(item => <li key={item.id}>
-        {item.topic}{plan.state === "approved" && <span className="meta"> · {item.delivered ? `delivered in ${item.delivered} ${item.delivered === 1 ? "class" : "classes"}` : "not yet delivered"}</span>}
-      </li>)}</ol> : <p className="empty-state">No topics yet.</p>}
+      {plan.items.length ? <TopicCards items={plan.items} approved={plan.state === "approved"} /> : <p className="empty-state">No topics yet.</p>}
       {teacher && (plan.state === "none" || plan.state === "draft" || plan.state === "returned") && <>
         <ActionForm action={courseAction} context={actor} operation="plan-save" label="Save plan draft">
           <input type="hidden" name="offering" value={id} />
@@ -203,6 +203,12 @@ export default async function CourseWorkspace({params, searchParams}: {
           <input type="hidden" name="offering" value={id} />
         </ActionForm>}
       </>}
+    </section>}
+
+    {ladder && <section className="panel stack" aria-labelledby="ladder-title">
+      <h2 id="ladder-title">Courses that lead here</h2>
+      <p className="meta">The earlier courses the college lists as needed before this one, from the foundation up, and whether each is on your record.</p>
+      <PrerequisiteLadder ladder={ladder} />
     </section>}
 
     {(teacher || projects.teams.length > 0) && <section className="panel stack" aria-labelledby="teams-title">

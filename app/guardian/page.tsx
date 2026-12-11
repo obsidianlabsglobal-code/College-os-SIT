@@ -7,6 +7,7 @@ import { viewerLocale } from "../../lib/locale-format";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { guardianSelf } from "../actions/guardian";
+import { VerificationStepper, verificationStep } from "../experience/services-charts";
 
 const stateText: Record<LinkState, string> = {
   waiting_for_guardian: "Waiting for you to accept", waiting_for_student: "Waiting for the student to confirm",
@@ -29,6 +30,7 @@ export default async function GuardianHome() {
     {invitations.map(i => <section key={i.id} className="panel stack" aria-label={`Invitation from ${i.student}`}>
       <h2>{i.student} · {i.college}</h2>
       <p>{i.initiated_by === "student" ? `${i.student} invited you` : "The college office recorded you"} as {relationshipLabel[i.relationship].toLowerCase()}.</p>
+      <VerificationStepper current={i.initiated_by === "student" ? 2 : 1} />
       <p className="meta">After you accept, the college office checks who you are in person. Nothing is shared until the student chooses.</p>
       <ActionForm action={guardianSelf} operation="accept" label="Accept">
         <input type="hidden" name="link" value={i.id} />
@@ -38,6 +40,7 @@ export default async function GuardianHome() {
     {links.map(l => <section key={l.id} className="panel stack" aria-label={`Student ${l.student}`}>
       <h2>{l.student} · {l.college}</h2>
       <p className="meta">{relationshipLabel[l.relationship]} · {stateText[l.state]}</p>
+      {verificationStep(l.state) !== null && <VerificationStepper current={verificationStep(l.state)!} done={l.state === "active"} />}
       {l.state === "active" && (l.types.length
         ? <><p>Shared with you: {l.types.map(t => recordLabel[t]).join(", ")}{l.expires_at ? `, until ${day(l.expires_at)}` : ""}.</p>
           <div><Link className="button" href={`/guardian/${l.id}`}>Open</Link></div></>

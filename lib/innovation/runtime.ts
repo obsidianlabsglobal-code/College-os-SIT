@@ -20,6 +20,18 @@ const resultSchema = z.object({
   sampleSize: z.number().int().min(0),
   limits: z.array(z.string().min(1).max(400)).max(10),
   needsModel: z.string().max(300).optional(),
+  visual: z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("river"), title: z.string().min(1).max(120), note: z.string().max(400), strongLabel: z.string().max(80).optional(),
+      flows: z.array(z.object({ from: z.string().min(1).max(80), to: z.string().min(1).max(80), value: z.number().finite().min(0),
+        strong: z.number().finite().min(0).optional() }).strict()).max(24) }).strict(),
+    z.object({ kind: z.literal("funnel"), title: z.string().min(1).max(120), note: z.string().max(400),
+      stages: z.array(z.object({ label: z.string().min(1).max(80), value: z.number().finite().min(0) }).strict()).max(8) }).strict(),
+    z.object({ kind: z.literal("network"), title: z.string().min(1).max(120), note: z.string().max(400),
+      nodes: z.array(z.object({ id: z.string().min(1).max(80), label: z.string().min(1).max(120), group: z.string().min(1).max(40) }).strict()).max(40),
+      links: z.array(z.object({ from: z.string().min(1).max(80), to: z.string().min(1).max(80), value: z.number().finite().min(0), detail: z.string().max(200) }).strict()).max(80) }).strict(),
+    z.object({ kind: z.literal("loop"), title: z.string().min(1).max(120), note: z.string().max(400),
+      steps: z.array(z.object({ label: z.string().min(1).max(60), value: z.string().max(120) }).strict()).min(3).max(5) }).strict(),
+  ]).optional(),
 }).strict();
 
 export function experimentsFor(role: Role) {

@@ -5,6 +5,7 @@ import { account, scope, workspaceQuery, workspaces } from "../../../lib/scope";
 import { askRuns, recordAsk } from "../../../lib/aura/ask";
 import { retrievalNote } from "../../../lib/aura/knowledge";
 import { viewerLocale } from "../../../lib/locale-format";
+import { SourceDrawer } from "../../experience/services-charts";
 
 export default async function Ask({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
@@ -33,6 +34,8 @@ export default async function Ask({ searchParams }: { searchParams: Promise<Reco
       <h2>{a.heading}</h2>
       <ul className="items">{a.lines.map((line, j) => <li key={j}>{line}</li>)}</ul>
       <p className="meta">Source: {a.source} · <Link href={`${a.path}?${query}`}>Open</Link></p>
+      <SourceDrawer sources={[{ name: a.source, href: `${a.path}?${query}`, lines: a.lines.length,
+        detail: a.policy ? `quotes ${a.heading}, version ${a.policy.version}` : undefined }]} />
       {a.action && <div><Link className="button secondary" href={`${a.action.path}?${query}`}>{a.action.label}</Link></div>}
     </section>)}
     {run && <p className="meta">Saved to your question history{run.answers.some(a => a.policy) ? " with the policy versions it quotes" : ""}.</p>}

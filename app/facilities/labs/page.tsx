@@ -9,6 +9,7 @@ import { departmentLabAction } from "../../actions/department-labs";
 import { account, scope, workspaceQuery, type Scope } from "../../../lib/scope";
 import { departmentLabs, labAllocations, labOfferings, labResources, repeatLabels, type LabAllocation } from "../../../lib/department-labs";
 import { localeDateFormat } from "../../../lib/locale-format";
+import { ResourceCards, WeekTrack } from "../../experience/campus-ops-charts";
 
 // DH-018: a head of department sees their labs' free and taken times and requests a lab for a course section; the office
 // decides those requests here or one date at a time in the booking queue, and records which rooms are department labs.
@@ -71,6 +72,9 @@ export default async function Labs({ searchParams }: { searchParams: Promise<Rec
         <p className="meta">Free times are between {labs.opens} and {labs.closes}. Classes, published exams, approved bookings and event bookings count as taken; requests still waiting for the office are listed but do not hold the lab.</p>
         {labs.rooms.length ? labs.rooms.map(room => <div key={room.id} className="stack" role="group" aria-label={room.name}>
           <h3>{room.name} <span className="meta">· {room.location}{room.capacity ? ` · ${room.capacity} seats` : ""} · {room.department}</span></h3>
+          <WeekTrack title={labs.span === "week" ? "Seven days at a glance" : "The day at a glance"} days={labs.days.filter(d => d.room === room.id).map(d => ({
+            date: d.date, label: shownDay(d.date), opens: new Date(`${d.date}T${labs.opens}:00+05:30`), closes: new Date(`${d.date}T${labs.closes}:00+05:30`),
+            taken: d.taken, waiting: d.requested, free: d.free }))} />
           <ul className="items">{labs.days.filter(d => d.room === room.id).map(d => <li key={d.date} className="stack">
             <strong>{shownDay(d.date)}</strong>
             <p>{d.free.length ? <>Free {d.free.map(f => `${time.format(f.starts_at)} – ${time.format(f.ends_at)}`).join(", ")}</> : "No free time"}</p>
@@ -110,6 +114,8 @@ export default async function Labs({ searchParams }: { searchParams: Promise<Rec
     {resources && <section className="panel stack" aria-labelledby="records-title">
       <h2 id="records-title">Department labs</h2>
       <p className="meta">A room or piece of equipment recorded for a department appears on that department head&apos;s laboratory page.</p>
+      <ResourceCards title="Recorded labs" items={resources.resources.filter(r => r.department).map(r => ({ key: r.id, title: r.name,
+        tag: r.kind === "room" ? "Room" : "Equipment", lines: [r.location, r.department!] }))} />
       <ActionForm action={departmentLabAction} context={context} operation="assign" label="Save laboratory record">
         {viewFields}
         <label>Room or equipment<select name="resource" required defaultValue=""><option value="" disabled>Choose</option>

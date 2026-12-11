@@ -10,6 +10,7 @@ import type { Metric } from "../../../lib/innovation/types";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { DoneNotice } from "../../done-notice";
 import { viewerLocale } from "../../../lib/locale-format";
+import { ComparePairs, Constellation, Funnel, Loop, River } from "../../experience/leadership-charts";
 
 const time = (value: Date) => new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(value);
 const show = (metric: Metric) => metric.value === null ? "Not measurable yet" : `${Number.isInteger(metric.value) ? metric.value : metric.value.toFixed(1)}${metric.unit ? ` ${metric.unit}` : ""}`;
@@ -65,8 +66,16 @@ export default async function ExperimentPage({ params, searchParams }: { params:
         <p className="meta">Measured {time(shown.created_at)} · based on {shown.sample_size} records · {shown.tools.length} record lookups · No AI model used</p>
         <p className="work-count">{result.summary}</p>
       </div>
+      {result.visual && <div className="panel stack" role="region" aria-label="Picture of this result">
+        {result.visual.kind === "river" && <River title={result.visual.title} note={result.visual.note} flows={result.visual.flows} strongLabel={result.visual.strongLabel} />}
+        {result.visual.kind === "funnel" && <Funnel title={result.visual.title} note={result.visual.note} stages={result.visual.stages} />}
+        {result.visual.kind === "network" && <Constellation title={result.visual.title} note={result.visual.note} nodes={result.visual.nodes} links={result.visual.links} />}
+        {result.visual.kind === "loop" && <Loop title={result.visual.title} note={result.visual.note} steps={result.visual.steps} />}
+      </div>}
       {result.comparisons.length > 0 && <div className="panel stack">
         <h3>Today compared with the new way</h3>
+        <ComparePairs title="Today and the new way side by side" pairs={result.comparisons.map(row => ({ measure: row.measure, better: row.better,
+          today: row.baseline.value, next: row.prototype.value, unit: row.baseline.unit || row.prototype.unit }))} />
         <div className="table-scroll only-laptop"><table><thead><tr><th scope="col">Measure</th><th scope="col">Today</th><th scope="col">New way</th></tr></thead>
           <tbody>{result.comparisons.map((row, index) => <tr key={index}><th scope="row">{row.measure}</th><td>{show(row.baseline)}<div className="meta">{row.baseline.detail}</div></td><td>{show(row.prototype)}<div className="meta">{row.prototype.detail}</div></td></tr>)}</tbody></table></div>
         <ul className="record-cards experiment-cards">{result.comparisons.map((row, index) => <li key={index}><strong>{row.measure}</strong>

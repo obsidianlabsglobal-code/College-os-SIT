@@ -4,7 +4,8 @@ import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { planningAction } from "../actions/planning";
-import { account, scope, workspaceQuery } from "../../lib/scope";
+import { account, scope, workspaceQuery, workspaces } from "../../lib/scope";
+import { TemplatePreview } from "../experience/services-charts";
 import { certificateStudents, certificates, kindLabel } from "../../lib/certificates";
 import { myCredentialStatus, outcomeLabel } from "../../lib/credential-verification";
 import { viewerLocale } from "../../lib/locale-format";
@@ -15,6 +16,7 @@ export default async function Certificates({ searchParams }: { searchParams: Pro
   if (current.role !== "admin" && current.role !== "student") notFound();
   const [rows, students, status] = await Promise.all([certificates(current), certificateStudents(current), myCredentialStatus(current)]);
   const query = workspaceQuery(current);
+  const college = (await workspaces(user.id)).find(w => w.id === current.institution && w.role === current.role)?.name ?? "";
   const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   return <Chrome user={user} current={current} section="/certificates">
     <PageHeader title="Certificates" parent={{ href: `/?${query}`, label: "Today" }}
@@ -33,7 +35,10 @@ export default async function Certificates({ searchParams }: { searchParams: Pro
       {rows.length ? <ul className="items">{rows.map(c => <li key={c.id}><article aria-label={`${kindLabel[c.kind]} for ${c.student}`} className="stack">
         <div className="row spread"><h3>{kindLabel[c.kind]} · {c.student}</h3><span className={c.state === "draft" ? "tag tag-attention" : "tag"}>
           {c.state === "draft" ? "Draft" : c.state === "issued" ? `Issued ${c.issued_at ? when.format(c.issued_at) : ""}` : "Revoked"}</span></div>
-        <pre style={{ whiteSpace: "pre-wrap", font: "inherit" }}>{c.body}</pre>
+        {/* Row 155: the stored text shown the way the issued certificate reads. */}
+        <TemplatePreview college={college} heading={`${kindLabel[c.kind]} certificate`} body={c.body}
+          stamp={c.state === "draft" ? "Draft · not issued" : c.state === "issued" ? "Issued" : "Revoked"} tone={c.state === "draft" ? "draft" : c.state === "issued" ? "final" : "void"}
+          footer={c.state === "draft" ? "Not issued yet, so it has no verification code." : c.state === "issued" ? "Anyone can check it at /verify with the code below." : "A check at /verify shows it as revoked."} />
         {c.verification_code && <p className="meta">Verification code <strong>{c.verification_code}</strong></p>}
         {c.revoke_reason && <p className="meta">Revoked: {c.revoke_reason}</p>}
         {status.get(c.id) && (s => <p className="meta">{s.integrity === "changed" ? "Its stored text has changed since it was issued. Ask the office to look into it." : s.integrity === "unchanged" ? "Text unchanged since issue." : "No fingerprint was recorded at issue."}

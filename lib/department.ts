@@ -224,6 +224,18 @@ export async function thresholdScenario(scope: Scope, proposed: number) {
   return rows.map(r => ({ ...r, below_current: r.current === null ? null : r.below_current, scheme_rule: Boolean(r.scheme_rule) }));
 }
 
+/** Design Bible row 134: every student's rate per course · section, sorted and without names, so the scenario slider can count
+ * who falls below any proposed minimum as it moves. Same rates, reach and rounding as thresholdScenario; nothing else is read. */
+export async function thresholdCurves(scope: Scope) {
+  if (scope.role !== "principal" && scope.role !== "hod") return [];
+  return (await db.query<{ course: string; section: string; points: number[] | null }>(`WITH ${studentRates}
+    SELECT c.name AS course,s.name AS section,array_agg(r.rate::float8 ORDER BY r.rate) FILTER (WHERE r.rate IS NOT NULL) AS points
+    FROM rated r JOIN offering o ON (o.institution_id,o.id)=($1,r.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+    JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
+    WHERE ${scenarioReach(scope)}
+    GROUP BY c.name,s.name ORDER BY c.name,s.name`, [scope.institution, scope.account])).rows.map(r => ({ course: r.course, section: r.section, values: r.points ?? [] }));
+}
+
 /** LE-018: a second decision — a proposed cut-off for extra academic support. Each student's mean of their latest published results
  * per course, compared with the outcome attainment line (ATTAIN_PERCENT) and the proposed cut-off. Read-only, principal only. */
 export async function supportCutoffScenario(scope: Scope, proposed: number) {
@@ -242,6 +254,25 @@ export async function supportCutoffScenario(scope: Scope, proposed: number) {
     JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
     WHERE m.mean IS NOT NULL AND ${scenarioReach(scope)}
     GROUP BY c.name,s.name ORDER BY c.name,s.name`, [scope.institution, scope.account, proposed])).rows;
+}
+
+/** Design Bible row 134: every student's mean of latest published results per course · section, sorted and without names, for the
+ * support cut-off slider. Same results, rosters and reach as supportCutoffScenario. */
+export async function supportCurves(scope: Scope) {
+  if (scope.role !== "principal" && scope.role !== "hod") return [];
+  return (await db.query<{ course: string; section: string; points: number[] }>(`WITH latest AS (
+      SELECT DISTINCT ON (g.submission_id) a.offering_id,sub.student_id,g.marks,a.max_marks FROM grade g
+      JOIN submission sub ON (sub.institution_id,sub.id)=(g.institution_id,g.submission_id)
+      JOIN assignment a ON (a.institution_id,a.id)=(sub.institution_id,sub.assignment_id)
+      WHERE g.institution_id=$1 AND g.published_at IS NOT NULL ORDER BY g.submission_id,g.revision DESC),
+    means AS (SELECT l.offering_id,l.student_id,100.0*sum(l.marks)/nullif(sum(l.max_marks),0) AS mean FROM latest l
+      JOIN roster r ON (r.institution_id,r.offering_id,r.account_id)=($1,l.offering_id,l.student_id) AND r.role='student' AND r.ended_at IS NULL
+      GROUP BY l.offering_id,l.student_id)
+    SELECT c.name AS course,s.name AS section,array_agg(m.mean::float8 ORDER BY m.mean) AS points
+    FROM means m JOIN offering o ON (o.institution_id,o.id)=($1,m.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+    JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
+    WHERE m.mean IS NOT NULL AND ${scenarioReach(scope)}
+    GROUP BY c.name,s.name ORDER BY c.name,s.name`, [scope.institution, scope.account])).rows.map(r => ({ course: r.course, section: r.section, values: r.points }));
 }
 
 export type SignupApprovals = { section: string; pending: number; oldest: Date | null; decided: number };

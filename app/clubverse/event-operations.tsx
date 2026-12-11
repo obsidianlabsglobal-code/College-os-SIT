@@ -5,6 +5,7 @@ import { ActionForm } from "../forms";
 import type { eventOperations } from "../../lib/club-event-operations";
 import styles from "./event-operations.module.css";
 import { viewerLocale } from "../../lib/locale-format";
+import { ShiftBoard } from "../experience/campus-life-charts";
 
 type Data=Awaited<ReturnType<typeof eventOperations>>;
 export function ClubEventOperations({current,club,event,state,timezone,officer,people,data}:{
@@ -26,10 +27,8 @@ export function ClubEventOperations({current,club,event,state,timezone,officer,p
   return <>
     {(shifts.length>0 || (officer && !finished && members.length>0)) && <details className={styles.detail}>
       <summary>{officer||office?"Volunteer assignments":"Your volunteer assignment"}</summary>
-      <ul className="items">{shifts.map(shift=><li key={shift.id}>
-        <strong>{shift.duty}</strong><p>{shift.volunteer} · {date.format(shift.starts_at)} – {date.format(shift.ends_at)}</p>
-        {officer && !finished && shift.ends_at>new Date() && form("cancel-shift","Cancel shift",null,shift.id)}
-      </li>)}</ul>
+      <ShiftBoard shifts={shifts} now={new Date()} timeZone={timezone} format={at=>date.format(at)}
+        action={shift=>officer && !finished && shift.ends_at>new Date() ? form("cancel-shift","Cancel shift",null,shift.id) : null}/>
       {officer && !finished && members.length>0 && form("volunteer-shift","Assign shift",<>
         <label>Volunteer<select name="volunteer">{members.map(member=><option key={member.account_id} value={member.account_id}>{member.name}</option>)}</select></label>
         <label>Duty<input name="duty" required maxLength={160}/></label>

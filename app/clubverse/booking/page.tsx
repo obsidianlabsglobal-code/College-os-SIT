@@ -11,6 +11,8 @@ import { PageHeader } from "../../page-header";
 import { ActionForm } from "../../forms";
 import { resourceAction } from "./actions";
 import { viewerLocale } from "../../../lib/locale-format";
+import { custodianWeek } from "../../../lib/club-bookings";
+import { dayIn, WeekGrid, weekFrom } from "../../experience/campus-life-charts";
 
 const states = {requested:"Awaiting custodian decision",confirmed:"Confirmed",declined:"Declined",cancelled:"Cancelled"} as const;
 
@@ -66,13 +68,19 @@ export default async function BookingPage({searchParams}:{searchParams:Promise<R
   }
 
   const page = z.coerce.number().int().min(1).max(1000).catch(1).parse(settings.page);
-  const {bookings,timezone,admin} = await resourceQueue(actor,page);
+  const [{bookings,timezone,admin},week] = await Promise.all([resourceQueue(actor,page),custodianWeek(actor)]);
   const date = new Intl.DateTimeFormat(viewerLocale(),{dateStyle:"medium",timeStyle:"short",timeZone:timezone});
   const equipment=await clubEquipment(actor,bookings.map(b=>b.id));
   return <Chrome user={user} current={actor} section="/clubverse">
     <PageHeader title="Resource bookings" parent={{href:`/clubverse?${query}`,label:"CLUBVERSE"}}/>
     <div className="stack">
       <section className="panel stack"><h2>Custodian queue</h2>
+        {(() => { const time = new Intl.DateTimeFormat(viewerLocale(),{hour:"numeric",minute:"2-digit",timeZone:timezone});
+          return <WeekGrid title="Booking calendar for the next seven days" days={weekFrom(dayIn(new Date(),timezone))}
+            rows={[...new Map(week.map(b=>[b.resource_id,{key:b.resource_id,label:b.resource}])).values()]}
+            items={week.map(b=>({key:b.id,row:b.resource_id,day:b.day,time:`${time.format(b.starts)} – ${time.format(b.ends)}`,
+              text:b.state==="confirmed"?"Confirmed":"Awaiting decision",tone:b.state}))}
+            note="Bookings for the resources you look after. Green is confirmed; amber waits for a custodian decision." />; })()}
         {!bookings.length && <p className="empty-state">No bookings are available on this page for your current custodian assignments.</p>}
         {bookings.slice(0,25).map(booking=><article key={booking.id} className="stack">
           <h3>{booking.name}</h3><p>{date.format(booking.starts)} to {date.format(booking.ends)} ({timezone})</p>

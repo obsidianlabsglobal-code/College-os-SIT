@@ -7,6 +7,7 @@ import { oversightAction } from "../actions/oversight";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { accreditationCriteria, accreditationEvidence, citableCriteria, citableRecords, type Criterion, type Evidence } from "../../lib/accreditation";
 import { viewerLocale } from "../../lib/locale-format";
+import { EvidenceMatrix } from "../experience/leadership-charts";
 
 const kindLabel: Record<string, string> = { course_outcome: "Approved course outcome", development_record: "Verified development record",
   research_project: "Approved research project", improvement_action: "Completed improvement action" };
@@ -28,6 +29,11 @@ export default async function Accreditation({ searchParams }: { searchParams: Pr
   const waiting = principal ? items.filter(e => e.state === "submitted" && !e.mine) : [];
   const proposals = principal ? catalogue.filter(c => c.state === "proposed" && !c.mine) : [];
   const filing = office ? catalogue.filter(c => c.state === "approved") : [];
+  // Row 133: criteria by department, counted from the evidence already read for this page (same scope as the lists below).
+  const filed = items.filter(e => e.criterion_id && listed.some(c => c.id === e.criterion_id));
+  const columns = [...new Set(filed.map(e => e.department ?? "Institution"))].sort((a, b) => a === "Institution" ? 1 : b === "Institution" ? -1 : a.localeCompare(b));
+  const coverage = (criterion: string, column: string) => { const rows = filed.filter(e => e.criterion_id === criterion && (e.department ?? "Institution") === column);
+    return { approved: rows.filter(e => e.state === "approved" && e.source_valid).length, total: rows.length }; };
   const source = (e: Evidence) => e.source ? `${kindLabel[e.kind]} · ${e.source}` : `${kindLabel[e.kind]} · record no longer available`;
   const provenance = (e: Evidence) => `${e.verifier ? `Verified by ${e.verifier}` : "Verifier not recorded"}${e.verified_at ? ` on ${when.format(e.verified_at)}` : ""}`;
   const status = (e: Evidence) => <span className={e.state === "returned" || !e.source_valid ? "tag tag-attention" : "tag"}>
@@ -101,6 +107,11 @@ export default async function Accreditation({ searchParams }: { searchParams: Pr
           <label>Reason<input name="reason" required maxLength={500} /></label>
         </ActionForm>
       </article></li>)}</ul>
+    </section>}
+    {filed.length > 0 && <section className="panel stack" aria-labelledby="coverage-title">
+      <h2 id="coverage-title">Evidence coverage</h2>
+      <EvidenceMatrix title="Evidence matrix: criteria by department" columns={columns} cell={coverage}
+        criteria={listed.map(c => ({ key: c.id, label: `${c.framework} ${c.code}${c.state === "retired" ? " (retired)" : ""}` }))} />
     </section>}
     {listed.map((c, n) => { const rows = items.filter(e => e.criterion_id === c.id); const ok = rows.filter(e => e.state === "approved" && e.source_valid).length;
       return <section key={c.id} className="panel stack" aria-labelledby={`criterion-${n}`}>

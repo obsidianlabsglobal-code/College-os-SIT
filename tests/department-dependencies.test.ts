@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
 import { db } from "../lib/db";
 import { WorkflowError } from "../lib/assignments";
-import { departmentDependencies, type DependencyLink } from "../lib/department-dependencies";
+import { departmentDependencies, waitingAges, type DependencyLink } from "../lib/department-dependencies";
 import { decideLabAllocation, requestLabAllocation } from "../lib/department-labs";
 import { fixtures as f } from "../scripts/fixtures";
 import { actor, owner } from "./aura-catalog-support";
@@ -45,6 +45,7 @@ after(async () => {
 
 test("a head of department sees what waits on other offices and on their department, with time passed and open items", async () => {
   const before = await departmentDependencies(hod);
+  const agesBefore = await waitingAges(hod);
   assert.deepEqual(before.departments.map(d => d.id), [f.department]);
   assert.equal(before.to, date(0));
   assert.equal(before.from, date(-89), "the period defaults to the last 90 days");
@@ -71,6 +72,14 @@ test("a head of department sees what waits on other offices and on their departm
   await decideLabAllocation(admin, { allocation: lab.id, decision: "approved", reason: "Fictional" });
 
   const now = await departmentDependencies(hod);
+  // SLA ageing: the new waits land in their buckets; the other department's waiting allocation is not counted.
+  const ages = await waitingAges(hod), grew = (label: string, side: "ours" | "theirs") =>
+    ages.find(row => row.label === label)![side] - agesBefore.find(row => row.label === label)![side];
+  assert.deepEqual(ages.map(row => row.label), ["Under a day", "1 to 3 days", "3 to 7 days", "1 to 2 weeks", "2 to 4 weeks", "Over 4 weeks"]);
+  assert.equal(grew("Under a day", "ours"), 1, "the exception request waits on the department for 5 hours");
+  assert.equal(grew("1 to 3 days", "ours"), 1, "the department case waits on the department for a day");
+  assert.equal(grew("1 to 3 days", "theirs"), 2, "the allocation (2 days) and the purchase (1 day) wait on other offices");
+  assert.deepEqual(await waitingAges(admin), [], "only heads of department");
   const delta = (workflow: string) => {
     const [a, b] = [link(before.links, workflow), link(now.links, workflow)];
     return { records: b.records - a.records, waiting: b.waiting - a.waiting, hours: Math.round((b.hours - a.hours) * 10) / 10, row: b };

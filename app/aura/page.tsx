@@ -7,7 +7,7 @@ import { Chrome } from "../chrome";
 import { ExperienceHeading, ExperienceStatus } from "../experience/heading";
 import { ActionForm } from "../forms";
 import { auraAction } from "../actions/aura";
-import { account, scope, workspaceQuery, type Scope } from "../../lib/scope";
+import { account, scope, workspaceQuery, workspaces, type Scope } from "../../lib/scope";
 import { clubView } from "../../lib/club-views";
 import { auraAttention, eventPlans } from "../../lib/aura/tasks";
 import { auraRequests, spendSummary, type AuraRequest } from "../../lib/aura/assistant";
@@ -22,6 +22,8 @@ import { ActionCapsule } from "./capsule";
 import { viewerLocale } from "../../lib/locale-format";
 import { plans } from "../../lib/aura/orchestrator";
 import { PlanGraph, type PlanGraphStep } from "../experience/aura-charts";
+import { MomentTimeline, SourceDrawer, type Moment } from "../experience/services-charts";
+import { requestMoments, type RequestMoments } from "../../lib/aura/receipts";
 
 const suggestions = { student: ["Brief me", "My assignments", "My results", "Latest notices", "My requests"], faculty: ["Brief me", "Pending grading", "My assignments", "Latest notices", "Clubs"] };
 const time = (value: Date | string) => new Intl.DateTimeFormat(viewerLocale(), { timeStyle: "short", dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(new Date(value));
@@ -66,6 +68,39 @@ const stepStatus: Record<string, string> = { failed: "Could not be read this tim
   unavailable: "No longer available to you." };
 
 type ShownStep = { tool: string; label: string; status: string; summary?: string; items?: CapabilityItem[] };
+
+const modelWord: Record<string, string> = { succeeded: "AI model replied", failed: "AI model call failed", reserved: "AI model call waiting", indeterminate: "AI model outcome unknown" };
+
+/** Row 283: the request's recorded moments, oldest first. Only timestamps the database holds; nothing is inferred. */
+function taskMoments(request: AuraRequest, moments?: RequestMoments): Moment[] {
+  if (!moments) return [];
+  const out: Moment[] = [{ at: moments.created_at, text: "You asked" }];
+  for (const call of moments.model) {
+    out.push({ at: call.started, text: "AI model call sent" });
+    if (call.finished) out.push({ at: call.finished, text: modelWord[call.status] ?? "AI model call ended", tone: call.status === "failed" ? "stop" : "done" });
+  }
+  if (moments.task) {
+    out.push({ at: moments.task.created_at, text: "Preview saved for your approval", tone: "wait" });
+    if (moments.task.decided_at) out.push({ at: moments.task.decided_at, text: moments.task.decision === "confirmed" ? "You confirmed the preview" : "You turned the preview down",
+      tone: moments.task.decision === "confirmed" ? "done" : "stop" });
+    else if (!moments.task.finished_at) out.push({ at: moments.task.expires_at, text: "Preview closes if not confirmed", tone: "wait" });
+  }
+  if (moments.finished_at) out.push({ at: moments.finished_at, text: request.state === "succeeded" ? "Request finished" : request.state === "failed" ? "Request stopped" : "Request closed",
+    tone: request.state === "succeeded" ? "done" : "stop" });
+  return out.sort((a, b) => a.at.getTime() - b.at.getTime());
+}
+
+/** Row 282: one entry per source behind the answer, read from the stored result. */
+function answerSources(request: AuraRequest) {
+  const result = request.result ?? {};
+  if (result.kind === "read" && typeof result.source === "string")
+    return [{ name: result.source, lines: Array.isArray(result.items) ? result.items.length : undefined,
+      detail: typeof result.checkedAt === "string" ? `read ${time(result.checkedAt)}` : undefined }];
+  if (result.kind === "plan" && Array.isArray(result.steps))
+    return (result.steps as ShownStep[]).filter(step => step.status === "succeeded" || step.summary).map(step => ({ name: step.label, lines: step.items?.length ?? 0,
+      detail: request.pins?.tools[step.tool] ? `reader version ${request.pins.tools[step.tool]}` : undefined }));
+  return [];
+}
 
 /** The plan graph's edges come from the declared plan the request ran (request.capability is its name). Old requests whose
  *  recorded steps no longer match the declared plan get no graph, rather than arrows that may be wrong. */
@@ -129,7 +164,7 @@ function RetryRequest({ request, current }: { request: AuraRequest; current: Sco
   </ActionForm>;
 }
 
-function RequestCard({ request, current, query, task }: { request: AuraRequest; current: Scope; query: string; task?: Plan }) {
+function RequestCard({ request, current, query, task, moments, timezone }: { request: AuraRequest; current: Scope; query: string; task?: Plan; moments?: RequestMoments; timezone: string }) {
   const result = request.result ?? {};
   const kind = result.kind;
   const route = badge(request);
@@ -178,6 +213,10 @@ function RequestCard({ request, current, query, task }: { request: AuraRequest; 
     <Retry task={task} current={current} />
     {request.event_id && request.club_id && <p><Link href={`/clubverse/${request.club_id}?${query}#event-${request.event_id}`}>Open saved event draft</Link> · record <code>{request.event_id}</code></p>}
     <Evidence request={request} />
+    <SourceDrawer sources={answerSources(request)} />
+    {(() => { const steps = taskMoments(request, moments);
+      return steps.length > 1 && <details className={styles.evidence}><summary className="touch">Task timeline · {steps.length} recorded moments</summary>
+        <MomentTimeline moments={steps} label="This request, step by step" timezone={timezone} locale={viewerLocale()} /></details>; })()}
   </li>;
 }
 
@@ -194,6 +233,8 @@ export default async function Aura({ searchParams }: { searchParams: Promise<Rec
   const query = workspaceQuery(current);
   const catalog = capabilitiesFor(current.role);
   const linked = new Set(requests.map(request => request.task_id).filter(Boolean));
+  const [moments, zone] = await Promise.all([requestMoments(current, requests.map(request => request.id)),
+    workspaces(user.id).then(rows => rows.find(w => w.id === current.institution && w.role === current.role)?.timezone ?? "Asia/Kolkata")]);
   return <Chrome user={user} current={current} section="/aura">
     <ExperienceHeading title="AURA" context="Ask about your coursework, notices and clubs. AURA reads NEXUS records directly and uses a language model only when a request needs interpretation." />
     <p><Link className="button secondary" href={`/aura/ask?${workspaceQuery(current)}`}>Ask AURA a question in plain words</Link> <Link className="button secondary" href={`/aura/agents?${workspaceQuery(current)}`}>AURA agents</Link> <Link className="button secondary" href={`/aura/tutor?${workspaceQuery(current)}`}>Course tutor</Link></p>
@@ -215,7 +256,8 @@ export default async function Aura({ searchParams }: { searchParams: Promise<Rec
             </ul>
           </div>}
           <ReceiptFocus latest={requests[0]?.id} />
-          <ol className={styles.thread}>{requests.map(request => <RequestCard key={request.id} request={request} current={current} query={query} task={request.task_id ? taskById.get(request.task_id) : undefined} />)}</ol>
+          <ol className={styles.thread}>{requests.map(request => <RequestCard key={request.id} request={request} current={current} query={query} task={request.task_id ? taskById.get(request.task_id) : undefined}
+            moments={moments.get(request.id)} timezone={zone} />)}</ol>
         </section>
         {tasks.some(task => !linked.has(task.id)) && <section className="panel stack" aria-labelledby="aura-event-plans">
           <h2 id="aura-event-plans">Event plans from club pages</h2>

@@ -179,6 +179,11 @@ const friction = defineExperiment<z.infer<typeof frictionInput>>({
     return {
       summary: `Median time to close moved from ${shown(before.close_hours, "hours")} before the change to ${shown(after.close_hours, "hours")} after it, over ${before.submitted + after.submitted} records.`,
       comparisons, guardrails, sections: [{ heading: "By workflow", items, empty: "No records in this period." }], sampleSize: before.submitted + after.submitted,
+      // Design Bible row 330: the bottleneck river over the whole period, both sides of the change together.
+      visual: before.submitted + after.submitted ? { kind: "funnel" as const, title: "Bottleneck river: where records stop moving",
+        note: `Both sides of the change together. Declined: ${before.declined + after.declined}. Reopened: ${before.reopened + after.reopened}. Sent again after a decline: ${before.resubmitted + after.resubmitted}.`,
+        stages: [{ label: "Submitted", value: before.submitted + after.submitted }, { label: "Got a first action", value: before.acted + after.acted },
+          { label: "Closed", value: before.closed + after.closed }, { label: "Closed as resolved", value: before.resolved + after.resolved }] } : undefined,
       limits: [
         "A before-and-after comparison does not show that the change caused the difference; term timing and workload also move these numbers.",
         "Records submitted near the end of the period may still be open, which makes the after side look faster or emptier.",
@@ -248,6 +253,14 @@ const dependency = defineExperiment<z.infer<typeof dependencyInput>>({
       summary: top ? `The largest wait is ${top.from_unit} on ${top.to_unit} (${top.step}) in ${services[top.workflow].label.toLowerCase()}: `
         + `${shown(pct(top.closed_hours + top.open_hours, attributed), "%")} of the waiting time.` : "No workflow records in this period.",
       comparisons, guardrails, sections: [{ heading: "Links by waiting time", items, empty: "No workflow records in this period." }], sampleSize: records,
+      // Design Bible rows 330-331: who waits on whom, as thick as the hours spent waiting on that link; the core is time on records still open.
+      visual: edges.length ? { kind: "river" as const, title: "Waiting river: hours each unit spends waiting on another",
+        note: "Left: who is waiting. Right: who they wait on. Each band is the hours on that link across all workflows.", strongLabel: "Hours on records still waiting",
+        flows: [...edges.reduce((map, edge) => {
+          const key = `${edge.from_unit}|${edge.to_unit}`, row = map.get(key) ?? { from: edge.from_unit, to: edge.to_unit, value: 0, strong: 0 };
+          row.value = one(row.value + edge.closed_hours + edge.open_hours); row.strong = one(row.strong + edge.open_hours);
+          return map.set(key, row);
+        }, new Map<string, { from: string; to: string; value: number; strong: number }>()).values()].sort((x, y) => y.value - x.value).slice(0, 24) } : undefined,
       limits: [
         "A link shows where time passed, not why: leave, workload or a missing document can all sit behind the same wait.",
         "Transport links cover incidents and lost property; bus trips and boarding are not part of this graph.",
@@ -553,6 +566,15 @@ const governed = defineExperiment<z.infer<typeof agentInput>>({
     return {
       summary: `${t.runs} AURA catalog runs and ${plans.tasks} event plans: ${baselineExpired} of ${baselinePrepared} drafts expired; a bounded chain would have prepared ${chainPrepared} steps.`,
       comparisons, guardrails, sections, sampleSize: t.runs + plans.tasks,
+      // Design Bible row 337: the execution graph, every prepared step to the decision it reached.
+      visual: t.drafts + plans.tasks ? { kind: "river" as const, title: "Execution graph: what happened to each prepared step",
+        note: "Left: what was prepared. Right: the decision each one reached. A thicker band means more steps.",
+        flows: [
+          { from: "AURA drafts", to: "Confirmed", value: t.confirmed }, { from: "AURA drafts", to: "Cancelled", value: t.cancelled },
+          { from: "AURA drafts", to: "Expired", value: t.expired }, { from: "AURA drafts", to: "Not decided yet", value: Math.max(0, t.drafts - t.confirmed - t.cancelled - t.expired) },
+          { from: "Event plans", to: "Confirmed", value: plans.succeeded }, { from: "Event plans", to: "Cancelled", value: plans.cancelled },
+          { from: "Event plans", to: "Expired", value: plans.expired }, { from: "Event plans", to: "Not decided yet", value: Math.max(0, plans.tasks - plans.succeeded - plans.cancelled - plans.expired) },
+        ] } : undefined,
       limits: [
         "No chain is executed here: the chain is replayed over drafts people prepared one after another, which only approximates a multi-step task.",
         "Attempts refused before a run is stored (wrong role, other workspace, ended membership) leave no record, so they are not counted.",

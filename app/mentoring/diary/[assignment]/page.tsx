@@ -7,6 +7,7 @@ import { viewerLocale } from "../../../../lib/locale-format";
 import { PrintButton } from "../../print-button";
 import { snapshotText } from "../snapshot";
 import styles from "../../care.module.css";
+import { ActionPlan } from "../../../experience/teaching-charts";
 
 /** The printable proctor record for one mentor–student pairing: the mentor's own mentee, or a student in the HOD's department. */
 export default async function ProctorRecordPage({ params, searchParams }: { params: Promise<{ assignment: string }>; searchParams: Promise<Record<string, string | undefined>> }) {
@@ -34,6 +35,13 @@ export default async function ProctorRecordPage({ params, searchParams }: { para
           <strong>Semester {s.semester}</strong><p className={styles.wrap}>{s.summary}</p></li>)}</ul>
           : <p className="empty-state">No semester summary written yet.</p>}
       </section>
+      {record.meetings.length > 0 && <section className="panel stack" aria-labelledby="record-plan">
+        {/* Bible p17 action plan: the agreed actions in date order, with attendance as it stood at each meeting. */}
+        <h2 id="record-plan">Action plan</h2>
+        <p className="meta">What you and the student agreed at each meeting, oldest first. Follow up on the latest one at the next meeting.</p>
+        <ActionPlan steps={[...record.meetings].reverse().map(m => ({ id: m.id, date: date(m.met_on), action: m.agreed_action,
+          attendance: m.attendance_recorded ? Math.round(100 * m.attendance_present / m.attendance_recorded) : null, below: m.attendance_below }))} />
+      </section>}
       <section className="panel stack" aria-labelledby="record-meetings">
         <h2 id="record-meetings">Meetings ({record.meetings.length})</h2>
         {record.meetings.length ? <>

@@ -9,6 +9,8 @@ import { account, scope, workspaceQuery } from "../../lib/scope";
 import { myLearning } from "../../lib/learning";
 import { REVISION_LINE, revisionSuggestions } from "../../lib/revision-evidence";
 import { WorkloadBars } from "../experience/design-charts";
+import { FlipCard, GoalTrend, PrerequisiteLadder, WeekGrid } from "../experience/learning-charts";
+import { goalTrend, prerequisiteLadders } from "../../lib/learning-visuals";
 import { localeDateFormat, wallClock } from "../../lib/locale-format";
 
 const date = localeDateFormat({ dateStyle: "medium", timeZone: "Asia/Kolkata" });
@@ -18,13 +20,14 @@ const hidden = (name: string, value: string) => <input type="hidden" name={name}
 export default async function MyLearning({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
-  const [data, suggestions] = await Promise.all([myLearning(current), revisionSuggestions(current)]);
+  const [data, suggestions, trend, ladders] = await Promise.all([myLearning(current), revisionSuggestions(current), goalTrend(current), prerequisiteLadders(current)]);
   if (!data) notFound();
   const query = workspaceQuery(current);
   const todayIso = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date());
   const openGoals = data.goals.filter(goal => !goal.done_at);
   const due = data.cards.filter(c => c.due);
   const decks = [...new Set(data.cards.map(c => c.deck))];
+  const weekStarts = [0, 7].map(offset => new Date(new Date(`${todayIso}T00:00:00Z`).getTime() + offset * 86_400_000).toISOString().slice(0, 10));
   return <Chrome user={user} current={current} section="/learning">
     <PageHeader title="My learning" parent={{ href: `/?${query}`, label: "Today" }}
       context="Your own goals, study plan, saved materials, flashcards, focus sessions and reflections. Only you see them; a reflection reaches your mentor only if you share it." />
@@ -45,6 +48,7 @@ export default async function MyLearning({ searchParams }: { searchParams: Promi
         <span>{g.done_at ? <s>{g.title}</s> : g.title}{g.target_on && <span className="meta"> · by {date.format(new Date(g.target_on))}</span>}</span>
         {g.done_at ? <span className="tag">Done</span> : <ActionForm action={learningAction} context={current} operation="goal-done" label={`Mark done: ${g.title}`} secondary>{hidden("goal", g.id)}</ActionForm>}
       </li>)}</ul> : <p className="empty-state">No goals yet.</p>}
+      {trend && <GoalTrend data={trend} title="Study time per goal, week by week" />}
       <details><summary>Add a goal</summary>
         <ActionForm action={learningAction} context={current} operation="goal-add" label="Add goal">
           <label>Goal<input name="title" required maxLength={160} /></label>
@@ -63,6 +67,8 @@ export default async function MyLearning({ searchParams }: { searchParams: Promi
           { label: "Done", value: blocks.filter(b => b.done).reduce((n, b) => n + b.minutes, 0), family: "mint" as const },
           { label: "Planned", value: blocks.filter(b => !b.done).reduce((n, b) => n + b.minutes, 0), family: "sky" as const }] };
       })} />}
+      {weekStarts.map((start, i) => <WeekGrid key={start} start={start} blocks={data.plan} today={todayIso}
+        title={`${i ? "The 7 days after that" : "Your next 7 days"}, from ${dayName.format(new Date(`${start}T00:00:00+05:30`))}`} />)}
       {data.plan.length ? [...new Set(data.plan.map(b => b.day))].map(day => <div key={day} className="stack">
         <h3>{dayName.format(new Date(`${day}T00:00:00+05:30`))}</h3>
         <ul className="items">{data.plan.filter(b => b.day === day).map(b => <li key={b.id} className="row spread">
@@ -125,18 +131,22 @@ export default async function MyLearning({ searchParams }: { searchParams: Promi
       </li>)}</ul> : <p className="empty-state">Nothing saved yet.</p>}
     </section>
 
+    {ladders.length > 0 && <section className="panel stack" aria-labelledby="ladder-title">
+      <h2 id="ladder-title">How your courses build up</h2>
+      <p className="meta">For each course you are on now, the earlier courses the college lists as needed first, from the foundation up. Only the courses themselves are linked, not individual topics.</p>
+      {ladders.map(l => <PrerequisiteLadder key={l.course_id} ladder={l} href={`/courses/${l.offering}?${query}`} />)}
+    </section>}
+
     <section className="panel stack" aria-labelledby="cards-title">
       <h2 id="cards-title">Flashcards</h2>
       <p className="meta">{due.length} due today · {data.cards.length} in {decks.length} deck{decks.length === 1 ? "" : "s"}. A card you know comes back later; one you miss comes back tomorrow.</p>
-      {due.length > 0 && <ul className="items">{due.slice(0, 10).map(c => <li key={c.id}><article className="stack" aria-label={`Card: ${c.front}`}>
-        <p><span className="tag">{c.deck}</span> {c.front}</p>
-        <details><summary>Show answer</summary><p className="prose-text">{c.back}</p>
+      {due.length > 0 && <ul className="items">{due.slice(0, 10).map(c => <li key={c.id}><FlipCard id={c.id} label={`Card: ${c.front}`}
+        front={<p><span className="tag">{c.deck}</span> {c.front}</p>}
+        back={<><p className="prose-text">{c.back}</p>
           <div className="row">
             <ActionForm action={learningAction} context={current} operation="card-review" label="I knew it">{hidden("card", c.id)}{hidden("knew", "true")}</ActionForm>
             <ActionForm action={learningAction} context={current} operation="card-review" label="Not yet" secondary>{hidden("card", c.id)}{hidden("knew", "false")}</ActionForm>
-          </div>
-        </details>
-      </article></li>)}</ul>}
+          </div></>} /></li>)}</ul>}
       {decks.length > 0 && <details><summary>Edit your decks</summary>
         {decks.map(deck => <div key={deck} className="stack">
           <h3>{deck}</h3>

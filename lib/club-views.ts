@@ -43,9 +43,10 @@ export async function clubs(scope: Scope, search: string, category: string) {
 }
 
 export type ClubEvent = { id: string; title: string; author_id: string; location: string; requirements: string; audience: string;
-  starts_at: Date; ends_at: Date; state: string; capacity: number; revision: number; activity_kind: ClubActivity; registered: boolean; verified: boolean; total: number; attended: number };
+  starts_at: Date; ends_at: Date; published_at: Date | null; state: string; capacity: number; revision: number; activity_kind: ClubActivity; registered: boolean; verified: boolean; total: number; attended: number;
+  /** Registered people who checked in with the event's QR code (officers and the office; null otherwise). */ checked_in: number | null };
 type Person = { account_id: string; name: string; state: string };
-type Registration = { event_id: string; account_id: string; name: string; verified_at: Date | null; evidence: string | null };
+type Registration = { event_id: string; account_id: string; name: string; verified_at: Date | null; evidence: string | null; checked_in_at: Date | null };
 
 export async function clubView(scope: Scope, id: string, selection?: { event: string; page: number }) {
   const key = [scope.institution,scope.account,scope.role,id];
@@ -68,10 +69,10 @@ export async function clubView(scope: Scope, id: string, selection?: { event: st
   const [events,people,grants,candidates,handovers,advisors] = await Promise.all([
     db.query<ClubEvent>(`
       SELECT e.*, (mine.account_id IS NOT NULL) AS registered,(mine.verified_at IS NOT NULL) AS verified,
-        result.total,result.attended FROM club_event e
+        result.total,result.attended,CASE WHEN $4 OR $5 THEN result.checked_in END AS checked_in FROM club_event e
       LEFT JOIN club_registration mine ON (mine.institution_id,mine.event_id,mine.account_id)=(e.institution_id,e.id,$3)
       LEFT JOIN LATERAL (
-        SELECT count(*)::int AS total,count(verified_at)::int AS attended FROM club_registration r
+        SELECT count(*)::int AS total,count(verified_at)::int AS attended,count(checked_in_at)::int AS checked_in FROM club_registration r
         WHERE (r.institution_id,r.event_id)=(e.institution_id,e.id)
       ) result ON $4 OR e.state='completed'
       WHERE (e.institution_id,e.club_id)=($1,$2)
@@ -112,7 +113,7 @@ export async function clubView(scope: Scope, id: string, selection?: { event: st
     : undefined;
   const participantPage = selection?.page ?? 0;
   const registrations = participantEvent ? (await db.query<Registration>(
-    `SELECT r.event_id,r.account_id,u.name,r.verified_at,r.evidence FROM club_registration r JOIN "user" u ON u.id=r.account_id
+    `SELECT r.event_id,r.account_id,u.name,r.verified_at,r.evidence,r.checked_in_at FROM club_registration r JOIN "user" u ON u.id=r.account_id
      WHERE (r.institution_id,r.event_id)=($1,$2) ORDER BY u.name,u.id LIMIT 51 OFFSET $3`,
     [scope.institution,participantEvent,participantPage*50],
   )).rows : [];

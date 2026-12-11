@@ -9,8 +9,13 @@ import { RecordHistory } from "../record-history";
 import { recordHistories } from "../../lib/record-history";
 import { connected } from "../actions/connected";
 import { selectedItem } from "../../lib/queue-detail";
-import { StepFlow } from "../experience/step-flow";
 import { RequestFlow } from "../experience/design-charts";
+import { GuidedStep, ReviewClock, StateGraph, type GraphState } from "../experience/services-charts";
+import { REVIEW_TARGET_HOURS, reviewTargetActive } from "../../lib/service-timelines";
+
+// Rows 162 and 312: every state a request can be in and the moves lib/connected.ts allows between them (advanceRequest).
+const requestStates: GraphState[][] = [[{ key: "submitted", label: "Submitted" }], [{ key: "in_progress", label: "In progress" }],
+  [{ key: "resolved", label: "Resolved", tone: "done" }, { key: "declined", label: "Declined", tone: "stop" }]];
 
 const statuses: Record<string,string> = { submitted: "Submitted", in_progress: "In progress", resolved: "Resolved", declined: "Declined" };
 
@@ -26,7 +31,9 @@ export default async function Requests({ searchParams }: { searchParams: Promise
   if (current.role !== "admin" && current.role !== "student") notFound();
   const view: QueueView = selection.view === "mine" || selection.view === "unassigned" || selection.view === "desk" ? selection.view : "all";
   const [records, staff, board] = await Promise.all([requests(current, view), requestStaff(current), serviceDesks(current)]);
-  const steps = await recordHistories(current, "service_request", records.map(r => r.id));  // OP-016
+  const [steps, reviewMark] = await Promise.all([recordHistories(current, "service_request", records.map(r => r.id)), reviewTargetActive(current)]);  // OP-016
+  const now = new Date();
+  const stepAt = (id: string, action: string) => steps.get(id)?.find(step => step.action === action)?.at ?? null;
   const eligible = (desk: Desk) => staff.filter(person => desk === "general" || person.desks.includes(desk));
   const query = workspaceQuery(current);
   const base = `/requests?${query}${current.role === "admin" ? `&view=${view}` : ""}`;
@@ -35,9 +42,10 @@ export default async function Requests({ searchParams }: { searchParams: Promise
   const requestArticle = (record: (typeof records)[number], open = false) => <article key={record.id} className="stack" aria-label={`${categoryLabel[record.category]}, reference ${record.id}`}>
           <div><h3>{open ? <Link className="queue-open" href={`${base}&item=${record.id}`}>{categoryLabel[record.category]}{current.role === "admin" ? ` · ${record.student}` : ""}</Link> : <>{categoryLabel[record.category]}{current.role === "admin" ? ` · ${record.student}` : ""}</>}</h3><p className="meta">Reference {record.id}</p>
             <span className="tag">{statuses[record.status]}</span> <span className={record.my_desk ? "tag tag-attention" : "tag"}>{deskLabel[record.desk]}{record.my_desk ? " · your desk" : ""}</span>
-            <StepFlow steps={["Submitted", "In progress", record.status === "declined" ? "Declined" : "Resolved"]}
-              current={record.status === "submitted" ? 0 : record.status === "in_progress" ? 1 : 2}
-              outcome={record.status === "resolved" || record.status === "declined" ? record.status : undefined} /></div>
+            <StateGraph title="Where this request can go next" columns={requestStates} current={record.status} />
+            {current.role === "admin" && <ReviewClock submitted={new Date(record.created_at)} now={now} reviewing={record.status === "in_progress"} targetHours={reviewMark ? REVIEW_TARGET_HOURS : null}
+              started={(s => s && new Date(s))(stepAt(record.id, "service_request.in_progress"))}
+              closed={record.status === "resolved" || record.status === "declined" ? (s => s && new Date(s))(stepAt(record.id, `service_request.${record.status}`)) : null} />}</div>
           <p className="prose-text">{record.description}</p>
           {record.by_guardian && <p className="meta">Raised by a guardian on the student&apos;s behalf</p>}
           {current.role === "admin" && <p className="meta">{record.assignee ? `Assigned to ${record.assignee}` : "Unassigned"}</p>}
@@ -94,8 +102,15 @@ export default async function Requests({ searchParams }: { searchParams: Promise
         <h2>Make a request</h2>
         <p className="meta">Your request goes to the desk that handles it, or to the general office.</p>
         <ActionForm action={connected} context={current} operation="create-request" label="Submit request">
-          <label>Kind of request<select name="category" defaultValue="enrollment_letter">{requestCategories.map(c => <option key={c} value={c}>{categoryLabel[c]}</option>)}</select></label>
-          <label>Purpose and delivery needs<textarea name="description" maxLength={4000} required /></label>
+          <GuidedStep step={1} of={3} title="Choose what you need">
+            <label>Kind of request<select name="category" defaultValue="enrollment_letter">{requestCategories.map(c => <option key={c} value={c}>{categoryLabel[c]}</option>)}</select></label>
+          </GuidedStep>
+          <GuidedStep step={2} of={3} title="Say why and how you want it">
+            <label>Purpose and delivery needs<textarea name="description" maxLength={4000} required /></label>
+          </GuidedStep>
+          <GuidedStep step={3} of={3} title="Check and send">
+            <p className="meta">Read it once more. After you submit, it appears under Your requests with where it stands.</p>
+          </GuidedStep>
         </ActionForm>
       </section>}
       {board && <section className="panel stack" aria-labelledby="desks-title">

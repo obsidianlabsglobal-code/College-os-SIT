@@ -7,6 +7,16 @@ import { catalogOptions, clubs, upcomingEvents } from "../../lib/club-views";
 import { recognitionView } from "../../lib/club-recognition";
 import { Founders, RecognitionPolicy } from "./governance";
 import { ClubForm, ProposalFields, stateText } from "./controls";
+import { StepFlow } from "../experience/step-flow";
+import { mosaicFamily, mosaicStyles } from "../experience/campus-life-charts";
+
+const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join("") || "?";
+// Formation stepper: the proposal's own status on the road to recognition (display only; the status tag stays the text).
+const formation = (state: string) => ({
+  steps: [state === "changes_requested" ? "Changes requested" : "Draft", "Submitted", "Under review", state === "rejected" ? "Rejected" : "Recognized"],
+  current: ({ draft: 0, changes_requested: 0, submitted: 1, under_review: 2, rejected: 3 } as Record<string, number>)[state] ?? 0,
+  outcome: state === "rejected" ? "declined" as const : undefined,
+});
 
 export default async function Clubverse({ searchParams }: { searchParams: Promise<Record<string,string | undefined>> }) {
   const [params,user] = await Promise.all([searchParams,account()]);
@@ -43,7 +53,9 @@ export default async function Clubverse({ searchParams }: { searchParams: Promis
             href={`/clubverse?${new URLSearchParams({ institution: current.institution, role: current.role, ...(search ? { q: search } : {}), ...(item.id ? { category: item.id } : {}) })}#community-directory`}>{item.label}</Link>)}
         </nav>
         {!recognized.length && <p className="empty-state">No recognized clubs match this view.</p>}
-        <ul className="record-cards">{recognized.map(club => <li key={club.id}>
+        <ul className={mosaicStyles.list}>{recognized.map(club => <li key={club.id} className={mosaicStyles.tile}
+          data-family={mosaicFamily(options.categories.findIndex(item => item.id === club.category_id))}>
+          <span className={mosaicStyles.badge} aria-hidden="true">{initials(club.name)}</span>
           <div className="row"><Link href={`/clubverse/${club.id}?${query}`}>{club.name}</Link><span className="tag">{club.club_state}</span></div>
           <p className="meta">{club.category}{club.template && ` · ${club.template}`}</p><p className="prose-text">{club.purpose}</p>
         </li>)}</ul>
@@ -60,6 +72,7 @@ export default async function Clubverse({ searchParams }: { searchParams: Promis
             const editable = !admin && ["draft","changes_requested"].includes(proposal.state);
             return <article className="stack" key={proposal.id}>
               <div><h3>{proposal.name}</h3><span className="tag">{stateText(proposal.state)}</span></div>
+              <StepFlow {...formation(proposal.state)} />
               <p className="prose-text">{proposal.purpose}</p>
               {proposal.template && <p className="meta">{proposal.template}</p>}
               {proposal.affiliation && <p>Professional organization for review: {proposal.affiliation}</p>}

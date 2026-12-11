@@ -5,9 +5,10 @@ import { PageHeader } from "../../page-header";
 import { Chrome } from "../../chrome";
 import { WorkflowError } from "../../../lib/assignments";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
-import { departmentDependencies, dependencyLabels, type DependencyLink } from "../../../lib/department-dependencies";
+import { departmentDependencies, dependencyLabels, waitingAges, type DependencyLink } from "../../../lib/department-dependencies";
 import { localeDateFormat } from "../../../lib/locale-format";
 import { WaitNetwork } from "../../experience/design-charts";
+import { AgeingBars } from "../../experience/leadership-charts";
 
 // DH-026: where the department's requests wait on other offices, and where other people's requests wait on the
 // department, from the records' own timestamps. Counts and times only; a link shows where time passed, not why.
@@ -40,6 +41,7 @@ export default async function DepartmentDependencies({ searchParams }: { searchP
     problem = error instanceof WorkflowError ? error.message : "Choose valid dates.";
     data = await departmentDependencies(current, {}).catch(() => null);
   }
+  const ages = data ? await waitingAges(current, data.department ?? undefined) : [];
   const outgoing = data?.links.filter(row => row.direction === "outgoing") ?? [], incoming = data?.links.filter(row => row.direction === "incoming") ?? [];
   const waitingOut = outgoing.reduce((n, row) => n + row.waiting, 0), waitingIn = incoming.reduce((n, row) => n + row.waiting, 0);
   return <Chrome user={user} current={current}>
@@ -81,6 +83,7 @@ export default async function DepartmentDependencies({ searchParams }: { searchP
       <section className="panel stack" aria-labelledby="open-title">
         <h2 id="open-title">Open items</h2>
         <p className="meta">Everything still waiting now, oldest first, whenever it started. Attendance corrections are counted above; each teacher decides them in their class.</p>
+        <AgeingBars title="How long open items have waited" buckets={ages} ours="Waiting on your department" theirs="Waiting on other offices" />
         {data.open.length ? <ul className="items">{data.open.map((item, n) => <li key={n} className="row spread">
           <span><Link href={`${item.href.split("#")[0]}${item.href.includes("?") ? "&" : "?"}${query}${item.href.includes("#") ? `#${item.href.split("#")[1]}` : ""}`}>{item.title}</Link>
             <span className="meta"> · {dependencyLabels[item.workflow]} · waiting since {since.format(item.since)}</span></span>

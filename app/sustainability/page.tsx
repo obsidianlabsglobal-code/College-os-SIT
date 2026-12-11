@@ -5,8 +5,10 @@ import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { resourceUseAction } from "../actions/resource-use";
 import { account, scope, workspaceQuery, workspaces } from "../../lib/scope";
-import { resourceBuildings, resourceReport, resources, sourceKinds, type ResourceEntry } from "../../lib/resource-use";
+import { resourceBuildings, resourceReport, resources, sourceKinds, WHOLE_CAMPUS, type ResourceEntry, type ResourceKey } from "../../lib/resource-use";
 import { localeNumberFormat, viewerLocale } from "../../lib/locale-format";
+import { resourceMonthlyTotals } from "../../lib/sustainability-trend";
+import { BuildingBars, ChartGrid, MonthSeries } from "../experience/campus-ops-charts";
 
 const monthLabel = (m: string) => new Intl.DateTimeFormat(viewerLocale(), { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${m}-01T00:00:00Z`));
 const number = localeNumberFormat({ maximumFractionDigits: 2 });
@@ -24,13 +26,16 @@ function SourceFields({ prior }: { prior?: ResourceEntry["versions"][number] }) 
 export default async function Sustainability({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
-  const [report, buildings, places] = await Promise.all([resourceReport(current, params.month), resourceBuildings(current), workspaces(user.id)]);
+  const [report, buildings, places, monthly] = await Promise.all([resourceReport(current, params.month), resourceBuildings(current), workspaces(user.id), resourceMonthlyTotals(current)]);
   if (!report) notFound();
   const timezone = places.find(w => w.id === current.institution && w.role === current.role)?.timezone ?? "UTC";
   const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: timezone });
   const day = (d: string) => new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
   const query = workspaceQuery(current);
   const office = current.role === "admin";
+  const trend = (Object.keys(resources) as ResourceKey[]).map(resource => ({ resource, months: monthly.filter(m => m.resource === resource) })).filter(t => t.months.length > 0);
+  const compare = (Object.keys(resources) as ResourceKey[]).map(resource => ({ resource,
+    rows: report.totals.filter(t => t.resource === resource && t.building !== WHOLE_CAMPUS).map(t => ({ building: t.building, total: t.total })) })).filter(c => c.rows.length > 1);
   const provenance = (v: ResourceEntry["versions"][number]) => `${sourceKinds[v.source_kind]} ${v.source_ref}, dated ${day(v.read_on)}`;
   return <Chrome user={user} current={current} section="/sustainability">
     <PageHeader title="Resource use" parent={{ href: `/?${query}`, label: "Today" }}
@@ -55,6 +60,22 @@ export default async function Sustainability({ searchParams }: { searchParams: P
         : <p className="empty-state">No figures recorded{report.month ? " for this month" : " yet"}.</p>}
       <p className="meta">Each total is the sum of the latest version of the entries listed under it.</p>
     </section>
+
+    {(trend.length > 0 || compare.length > 0) && <section className="panel stack" aria-labelledby="trend-title">
+      <h2 id="trend-title">Month by month</h2>
+      <p className="meta">Campus totals for the last {monthly.length ? new Set(monthly.map(m => m.month)).size : 0} recorded months, from the same figures as the report. A month with no figure for a resource is left out, not shown as zero.</p>
+      <ChartGrid>{trend.map(t => <MonthSeries key={t.resource} label={resources[t.resource].label} unit={resources[t.resource].unit} months={t.months} current={report.month} />)}</ChartGrid>
+      {compare.length > 0 && <>
+        <h3>Buildings side by side{report.month ? ` · ${monthLabel(report.month)}` : ""}</h3>
+        <ChartGrid>{compare.map(c => <BuildingBars key={c.resource} label={resources[c.resource].label} unit={resources[c.resource].unit} rows={c.rows} />)}</ChartGrid>
+        {report.totals.some(t => t.building === WHOLE_CAMPUS) && <p className="meta">Whole-campus figures are not split by building, so they are left out of this comparison.</p>}
+      </>}
+      <details><summary className="touch">Monthly totals as a table</summary>
+        <div className="table-scroll"><table className="standings"><thead><tr><th scope="col">Month</th>{trend.map(t => <th key={t.resource} scope="col">{resources[t.resource].label} ({resources[t.resource].unit})</th>)}</tr></thead>
+          <tbody>{[...new Set(monthly.map(m => m.month))].reverse().map(m => <tr key={m}><th scope="row">{monthLabel(m)}</th>
+            {trend.map(t => { const v = t.months.find(x => x.month === m); return <td key={t.resource}>{v ? number.format(v.total) : "—"}</td>; })}</tr>)}</tbody></table></div>
+      </details>
+    </section>}
 
     {report.totals.map(t => <section key={`${t.building}|${t.resource}`} className="panel stack" aria-label={`${t.building} ${resources[t.resource].label}`}>
       <div className="row spread"><h2>{t.building} · {resources[t.resource].label}</h2>

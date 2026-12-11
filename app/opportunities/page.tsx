@@ -11,6 +11,7 @@ import { careersAction } from "../actions/careers";
 import { compareListings } from "../../lib/careers";
 import { db } from "../../lib/db";
 import { viewerLocale } from "../../lib/locale-format";
+import { MonthGrid } from "../experience/design-charts";
 
 export default async function Directory({searchParams}:{searchParams:Promise<Record<string,string|string[]|undefined>>}) {
   const [params,user]=await Promise.all([searchParams,account()]);
@@ -30,6 +31,14 @@ export default async function Directory({searchParams}:{searchParams:Promise<Rec
   if (parsed.data.provider) filters.set("provider",parsed.data.provider);
   if (parsed.data.query) filters.set("query",parsed.data.query);
   const link=(page:number)=>`/opportunities?${filters}&page=${page}`;
+  // Row 246: apply-by dates of the open listings on this page, on a month calendar. lib/calendar.ts is one query over course
+  // records with its own kinds, so listings stay here instead of on /calendar.
+  const today=new Intl.DateTimeFormat("en-CA",{timeZone:zone}).format(new Date());
+  const dated=rows.filter(row=>row.status==="Open");
+  const byDay=new Map<string,typeof dated>();
+  for (const row of dated) byDay.set(row.deadline,[...(byDay.get(row.deadline)??[]),row]);
+  const months=[...new Set(dated.map(row=>row.deadline.slice(0,7)))].sort().slice(0,3);
+  const dayLabel=(iso:string)=>new Date(`${iso}T00:00:00Z`).toLocaleDateString(viewerLocale(),{weekday:"short",day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
   return <Chrome current={current} user={user} section="/opportunities">
     <ExperienceHeading title="Opportunities" context="Verified internships, jobs, placement drives, scholarships, fellowships, research openings, hackathons, competitions and courses" />
     {admin && <details className="panel"><summary>Publish a verified opportunity</summary>
@@ -84,7 +93,18 @@ export default async function Directory({searchParams}:{searchParams:Promise<Rec
         <button className="button secondary">Filter</button>
       </form>
       {!rows.length && <p className="empty-state">No listings match this page.</p>}
-      <div className="record-cards listing-grid">{rows.map(row=><article key={row.id} className="listing-card stack">
+      {months.length>0 && <details className="stack" open={current.role==="student"}><summary className="touch">Deadline calendar · {dated.length} open {dated.length===1?"listing":"listings"} on this page</summary>
+        <div className="grid">{months.map(month=><div key={month} className="stack">
+          <h3>{new Date(`${month}-01T00:00:00Z`).toLocaleDateString(viewerLocale(),{month:"long",year:"numeric",timeZone:"UTC"})}</h3>
+          <MonthGrid month={month} today={today} label={`Apply-by dates in ${month}`}
+            days={Object.fromEntries([...byDay].filter(([d])=>d.startsWith(month)).map(([d,list])=>[d,list.map(()=>"deadline")]))} />
+        </div>)}</div>
+        <ol className="items nx-timeline">{[...byDay].filter(([d])=>months.includes(d.slice(0,7))).sort(([a],[b])=>a.localeCompare(b)).map(([d,list])=><li key={d} id={`day-${d}`}>
+          <strong>{dayLabel(d)}</strong>{d===today?" · today":""}
+          <ul>{list.map(row=><li key={row.id}><a href={`#listing-${row.id}`}>{row.title}</a> <span className="meta">· {row.sponsor}</span></li>)}</ul>
+        </li>)}</ol>
+      </details>}
+      <div className="record-cards listing-grid">{rows.map(row=><article key={row.id} id={`listing-${row.id}`} className="listing-card stack">
         <p className="row spread"><span className="meta">{row.course_provider ? `Course · ${courseProviderLabel[row.course_provider]}` : row.kind} · {row.sponsor}</span><span className="tag">{row.status}</span></p><h3>{row.title}</h3><p className="prose-text">{row.course_provider && <strong>Prerequisites: </strong>}{row.eligibility}</p>
         {row.kind==="hackathon" && <p>{row.team_min===null ? "Team size: check the official rules." : `Team size: ${row.team_min}–${row.team_max} people.`}</p>}
         {row.kind==="fellowship" && <p><strong>Funding:</strong> {row.funding_terms ?? "Check the official listing for funding terms."}</p>}

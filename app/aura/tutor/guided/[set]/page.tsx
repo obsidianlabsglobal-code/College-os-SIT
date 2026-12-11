@@ -8,6 +8,7 @@ import { tutorAction } from "../../../../actions/course-tutor";
 import { guidedSetDetail } from "../../../../../lib/guided-questions";
 import { account, scope, workspaceQuery } from "../../../../../lib/scope";
 import { localeDateFormat } from "../../../../../lib/locale-format";
+import { HintLadder, type Rung } from "../../../../experience/learning-charts";
 
 const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
 const date = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
@@ -27,6 +28,21 @@ export default async function GuidedQuestions({ params, searchParams }: {
   const context = { institution: current.institution, role: current.role };
   const state = data.withdrawn_at ? "Withdrawn" : data.published_at ? "Published" : "Draft";
   const open = data.attempt && !data.attempt.finished ? data.shown.find(s => s.answer === null) : undefined;
+  // Bible rows 40 and 326: answered steps, the open step and the steps still locked, as one ladder; a hint opens only on a missed point.
+  const rungs: Rung[] = data.attempt ? [
+    ...data.shown.filter(s => s.answer !== null).map(s => ({ position: s.position, state: s.points.some(p => p.state === "missed") ? "missed" as const : "covered" as const,
+      content: <>
+        <p><strong>{s.position}. {s.prompt}</strong></p>
+        <p className="prose-text">{s.answer}</p>
+        <ul className="stack">{s.points.map(p => <li key={p.point}><span className={p.state === "covered" ? "tag" : "tag tag-attention"}>{p.state === "covered" ? "Covered" : "Missed"}</span> {p.label}</li>)}</ul>
+        {s.hint && <p className="meta">Hint: {s.hint}</p>}
+      </> })),
+    ...(open ? [{ position: open.position, state: "open" as const, content: <p><a href="#step">Step {open.position}: answer it below</a></p> }] : []),
+    ...(data.attempt.finished ? [] : Array.from({ length: Math.max(0, data.steps - (open ? open.position : data.attempt.answered)) }, (_, i) => {
+      const position = (open ? open.position : data.attempt!.answered) + i + 1;
+      return { position, state: "locked" as const, content: <p className="meta">Step {position}</p> };
+    })),
+  ] : [];
   return <Chrome user={user} current={current} section="/aura">
     <PageHeader title={data.topic} parent={{ href: `/aura/tutor?${query}&course=${data.offering_id}`, label: "Course tutor" }}
       context={`${data.course} · ${data.steps} step${data.steps === 1 ? "" : "s"}${teacher ? ` · ${state}` : ""}. Answers are checked against your teacher's key points by matching phrases, so read the hints rather than chasing words.`} />
@@ -51,12 +67,7 @@ export default async function GuidedQuestions({ params, searchParams }: {
       </section>}
       {data.attempt && <section className="panel stack" aria-labelledby="steps-title">
         <h2 id="steps-title">{data.attempt.finished ? "Your answers" : `Step ${Math.min(data.attempt.answered + 1, data.steps)} of ${data.steps}`}</h2>
-        <ol className="items">{data.shown.filter(s => s.answer !== null).map(s => <li key={s.position} className="stack">
-          <p><strong>{s.position}. {s.prompt}</strong></p>
-          <p className="prose-text">{s.answer}</p>
-          <ul className="stack">{s.points.map(p => <li key={p.point}><span className={p.state === "covered" ? "tag" : "tag tag-attention"}>{p.state === "covered" ? "Covered" : "Missed"}</span> {p.label}</li>)}</ul>
-          {s.hint && <p className="meta">Hint: {s.hint}</p>}
-        </li>)}</ol>
+        <HintLadder rungs={rungs} />
         {open && <div className="stack" id="step" tabIndex={-1}>
           <h3>{open.position}. {open.prompt}</h3>
           <ActionForm action={tutorAction} context={context} operation="guided-answer" label="Check my answer">

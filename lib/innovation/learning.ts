@@ -359,6 +359,13 @@ const teaching = defineExperiment({
           }) },
       ],
       sampleSize: before.answers + after.answers + before.assessed + after.assessed,
+      // Design Bible row 335: the teaching loop, measured before a change, the change, measured after, then a person decides.
+      visual: changes.length ? { kind: "loop" as const, title: "Teaching loop: measure, change, measure again",
+        note: "The same courses on both sides, split at each course's first recorded change. The loop closes with a person's decision, not with these numbers.",
+        steps: [{ label: "Before a change", value: `${show(before.correct, before.answers)} right first try · ${show(before.attained, before.assessed)} outcomes met` },
+          { label: "Change recorded", value: `${plural(changes.length, "change")} in ${plural(splits.length, "course")}` },
+          { label: "After the change", value: `${show(after.correct, after.answers)} right first try · ${show(after.attained, after.assessed)} outcomes met` },
+          { label: "Decide", value: "Keep, revise or stop the change" }] } : undefined,
       limits: [
         "Other things change at the same time (students, term timing, assessment difficulty), so a difference is not proof that the change helped.",
         "Rubric changes are known only from when this system recorded them; plan revisions are dated by their approval.",

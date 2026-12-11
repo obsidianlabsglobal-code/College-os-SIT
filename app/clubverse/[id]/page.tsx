@@ -31,7 +31,9 @@ import { ActionForm } from "../../forms";
 import { clubEventAction } from "../../actions/club-events";
 import { ClubForm, EventFields, stateText } from "../controls";
 import { viewerLocale } from "../../../lib/locale-format";
-import { Meter } from "../../experience/design-charts";
+import { Funnel, Meter } from "../../experience/design-charts";
+import { Checklist, EventHero, QrSheet, TermTimeline } from "../../experience/campus-life-charts";
+import { checkinLink, checkinStates } from "../../../lib/club-checkin";
 
 const actions: Record<string, readonly string[]> = {
   draft:["pending_approval","cancelled"], approved:["published","cancelled"], published:["registration_open","cancelled"],
@@ -158,8 +160,14 @@ export default async function ClubHome({ params,searchParams }: {
             <dt>Completed community service events</dt><dd>{analytics.service}</dd>
             <dt>Published outcome reports</dt><dd>{analytics.reports}</dd>
           </dl>
+          <Funnel title="From registration to verified attendance (completed events)" stages={[{ label:"registered",value:analytics.registered },
+            { label:"attended (checked in or verified)",value:analytics.attended },{ label:"verified by an officer",value:analytics.verified }]} />
           <CountBars title="Members by how many events they attended" unit="members"
             rows={analytics.attendance.map(h => ({ key: String(h.events), label: h.events >= 5 ? "5 or more events" : `${h.events} ${h.events === 1 ? "event" : "events"}`, count: h.members }))} /></details>}
+          {(() => { const now = new Date(); const next = events.filter(e => e.ends_at > now && e.published_at !== null && !["draft","cancelled","completed"].includes(e.state))
+              .sort((a,b) => a.starts_at.getTime()-b.starts_at.getTime())[0];
+            return next && <EventHero href={`#event-${next.id}`} title={next.title} starts={next.starts_at} ends={next.ends_at} timeZone={club.timezone}
+              location={next.location} state={stateText(next.state)} taken={extras.get(next.id)?.taken ?? null} capacity={next.capacity} now={now} />; })()}
           {!events.length && <p className="empty-state">No events are available in this view.</p>}
           {events.map(event => {
             const values = { ...key,id:event.id,revision:event.revision };
@@ -186,6 +194,14 @@ export default async function ClubHome({ params,searchParams }: {
                     venue:event.location,audience:event.audience==="club" ? "club":"institution",registrationOpen:event.state==="registration_open"})} />}
               {event.registered && <p>{event.verified ? "Participation verified" : "Registered · participation unverified"}</p>}
               {event.total != null && <p>{event.total} registered · {event.attended} verified participants</p>}
+              {officer && event.checked_in != null && event.checked_in > 0 && <p className="meta">{event.checked_in} checked in with the QR code</p>}
+              {officer && active && (checkinStates as readonly string[]).includes(event.state) && event.ends_at > new Date() && (() => {
+                const link = checkinLink(current.institution,event.id);
+                return <details><summary>Check-in QR code</summary>
+                  {link ? <QrSheet link={link} title={event.title} registered={event.total ?? 0} checkedIn={event.checked_in ?? 0} verified={event.attended ?? 0}
+                    window={`Check-in opens an hour before the start (${date.format(new Date(event.starts_at.getTime()-3600000))}) and closes when the event ends (${date.format(event.ends_at)}).`} />
+                    : <p className="empty-state">The check-in code is unavailable on this server.</p>}
+                </details>; })()}
               {(() => {
                 const extra = extras.get(event.id);
                 const ref = { club:id,event:event.id };
@@ -220,11 +236,12 @@ export default async function ClubHome({ params,searchParams }: {
               {officer && event.total > 0 && view.participantEvent !== event.id && <Link href={`/clubverse/${id}?${query}&participants=${event.id}#event-${event.id}`}>View participants</Link>}
               {officer && view.participantEvent === event.id && <details><summary>Participants and evidence</summary>
                 <ul className="items">{attendance.map(person => <li key={person.account_id}>
-                  <strong>{person.name}</strong> <span className="meta">{person.verified_at ? "Verified" : "Unverified"}</span>
+                  <strong>{person.name}</strong> <span className="meta">{person.verified_at ? "Verified" : "Unverified"}{person.checked_in_at && ` · checked in ${date.format(person.checked_in_at)}`}</span>
                   {person.evidence && <p className="prose-text">{person.evidence}</p>}
                   {!person.verified_at && person.account_id !== current.account && ["in_progress","completed"].includes(event.state) &&
                     <ClubForm current={current} operation="verify" label="Verify participation" values={{ ...values,person:person.account_id }}>
-                      <label>Attendance evidence<input name="note" required maxLength={2000} /></label>
+                      <label>Attendance evidence<input name="note" required maxLength={2000}
+                        defaultValue={person.checked_in_at ? `Checked in with the event QR code at ${date.format(person.checked_in_at)}` : undefined} /></label>
                     </ClubForm>}
                 </li>)}</ul>
                 <nav className="row" aria-label="Participant pages">
@@ -270,6 +287,7 @@ export default async function ClubHome({ params,searchParams }: {
               <label>Officer term starts (optional)<input name="starts" type="date"/></label>
               <label>Officer term ends (optional)<input name="ends" type="date"/></label>
             </ClubForm>}
+          <TermTimeline terms={grants.map(g => ({ id:g.id,name:g.name,kind:g.kind,from:g.valid_from,until:g.valid_until }))} now={new Date()} timeZone={club.timezone} />
           {grants.map(grant => <div key={grant.id}><p>{grant.name} · {grant.kind === "advisor" ? "Faculty advisor" : "Officer"}</p>
             {grant.valid_until && <p>{date.format(grant.valid_from)} – {date.format(grant.valid_until)} · {grant.valid_until<=new Date()?"Expired":grant.valid_from>new Date()?"Scheduled":"Current term"}</p>}
             <ClubForm current={current} operation="revoke" label="End club grant" values={{ ...key,grant:grant.id }} />
@@ -284,6 +302,13 @@ export default async function ClubHome({ params,searchParams }: {
             </ClubForm>}
           {handovers.map(handover => <div key={handover.id}>
             <h3>{handover.name} · {handover.approved_at ? "Approved" : handover.cancelled_at ? "Cancelled" : "Awaiting approval"}</h3>
+            <Checklist title={`Handover checklist for ${handover.name}`} items={[
+              { key:"incoming",label:"Incoming lead chosen",state:"done",detail:handover.name },
+              { key:"notes",label:"Handover documentation written",state:handover.notes.trim() ? "done" : "missing",detail:handover.notes.trim() ? "Shown below" : undefined },
+              { key:"office",label:"College office approval",state:handover.approved_at ? "done" : handover.cancelled_at ? "stopped" : "waiting",
+                detail:handover.approved_at ? date.format(handover.approved_at) : handover.cancelled_at ? `Handover cancelled ${date.format(handover.cancelled_at)}` : "The office approves the transfer" },
+              { key:"transfer",label:"Leadership moves to the incoming lead",state:handover.approved_at ? "done" : handover.cancelled_at ? "stopped" : "waiting" },
+            ]} />
             <p className="prose-text">{handover.notes}</p>
             {admin && active && !handover.approved_at && !handover.cancelled_at && <ClubForm current={current} operation="approve-handover" label="Approve leadership transfer" values={{ ...key,id:handover.id }} />}
             {active && !handover.approved_at && !handover.cancelled_at && <ClubForm current={current} operation="cancel-handover" label="Cancel handover" values={{ ...key,id:handover.id }} />}

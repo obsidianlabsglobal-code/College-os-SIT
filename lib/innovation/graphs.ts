@@ -12,7 +12,7 @@ import { RELATED, search } from "../search";
 import { verifiedOutcomeCounts } from "../student-life";
 import type { AgentField, AgentItem, AgentSection } from "../aura/catalog/types";
 import type { Scope } from "../scope";
-import { defineExperiment, type Comparison, type Experiment, type ExperimentContext, type ExperimentResult, type Guardrail, type Metric } from "./types";
+import { defineExperiment, type Comparison, type Experiment, type ExperimentContext, type ExperimentResult, type Guardrail, type Metric, type Visual } from "./types";
 import { viewerLocale } from "../locale-format";
 
 // INV-001, INV-002, INV-006, INV-011, INV-014: graph and network experiments. Each compares the way the college finds things
@@ -49,6 +49,11 @@ const add = (a: LinkReach, b: LinkReach): LinkReach => ({ reached: a.reached + b
 function total(parts: LinkCounts[]): LinkCounts {
   return parts.reduce((sum, part) => ({ participants: Math.max(sum.participants, part.participants), verified: sum.verified + part.verified,
     keyword: add(sum.keyword, part.keyword), graph: add(sum.graph, part.graph), chain: add(sum.chain, part.chain), directory: add(sum.directory, part.directory) }));
+}
+/** Design Bible rows 323 and 336: each way of finding things flows into each kind of connection; the bright core is what became verified. */
+function linkRiver(title: string, ways: [string, "keyword" | "graph" | "chain" | "directory"][], kinds: [string, LinkCounts][], note: string): Visual {
+  return { kind: "river", title, note, strongLabel: "Became a verified connection",
+    flows: ways.flatMap(([way, key]) => kinds.map(([kind, counts]) => ({ from: way, to: kind, value: counts[key].reached, strong: counts[key].verified }))) };
 }
 async function optedInStudents(context: ExperimentContext) {
   return (await context.participants()).filter(person => person.role === "student").map(person => person.account);
@@ -102,6 +107,9 @@ const outcomeGraph = defineExperiment({
       summary: enough ? `Across ${all.participants} participating students, recorded links reached ${all.graph.verified} of ${all.verified} verified connections; keyword search reached ${all.keyword.verified}.`
         : `${all.participants} students have joined; at least ${minimumGroup} are needed before results are shown.`,
       comparisons, sections, sampleSize: all.participants,
+      visual: enough ? linkRiver("Outcome river: how suggestions reach students", [["Keyword search", "keyword"], ["Recorded links", "graph"]],
+        [["Mentors", mentors], ["Research teams", research], ["Opportunities", listings]],
+        "Each band is the suggestions one way found for one kind of connection; its bright core is the ones that became verified connections.") : undefined,
       limits: ["Universal search does not list mentors or research openings today, so the keyword baseline applies its whole-word rule to the text students see in those directories.",
         "The shared-outcome measure uses the same outcome records the links use, so it favours the links; the verified-connection count is the fairer comparison.",
         "Counts show association, not cause. Whether students find better mentors or projects needs an opt-in pilot in which students rate the suggestions.",
@@ -193,7 +201,15 @@ const knowledgeGraph = defineExperiment({
     const readable = new Set(sources.map(source => `${source.kind}:${source.id}`));
     const knowledgeHits = found.hits.filter(hit => hit.kind === "Notice" || hit.kind === "Policy");
     const materialCount = results.filter(row => row.source.kind === "Course material").length;
+    const drawn = results.slice(0, 40), place = new Map(drawn.map((row, index) => [row.source.id, `n${index + 1}`]));
+    const visual: Visual | undefined = drawn.length ? { kind: "network", title: "Knowledge constellation: sources and the links between them",
+      note: "Each point is one source this role may read; a line joins two sources where one names the other or both use the same rare terms.",
+      nodes: drawn.map(row => ({ id: place.get(row.source.id)!, label: cut(`${row.source.kind}: ${row.source.shown}`, 120),
+        group: seedIds.has(row.source.id) ? "Contains the words" : "Reached through a link" })),
+      links: links.filter(link => place.has(link.from.id) && place.has(link.to.id))
+        .map(link => ({ from: place.get(link.from.id)!, to: place.get(link.to.id)!, value: 1, detail: cut(link.reason, 200) })).slice(0, 80) } : undefined;
     const partial = {
+      visual,
       summary: `Search returned ${knowledgeHits.length} notices and policies for these words; following links reached ${results.length} authorized sources, ${linked.size} of them only through a link.`,
       comparisons: [
         { measure: "Authorized sources reached", better: "higher" as const,
@@ -293,6 +309,11 @@ const opportunityEquity = defineExperiment({
         detail: `${sum(group.rows, "students")} students · ${sum(group.rows, "eligible")} eligible pairs · ${sum(group.rows, "noticed")} reached by a notice · ${sum(group.rows, "applied")} applied · ${sum(group.rows, "offered")} offers`,
         source: "Rosters, listings, notices and applications" })), empty: `No group has ${minimumGroup} or more students.` }],
       sampleSize: students,
+      visual: pairs ? { kind: "funnel" as const, title: "Eligibility funnel: from every pairing to an offer",
+        note: `Groups of at least ${minimumGroup} students only. Each step keeps the pairs that also passed the step before.`,
+        stages: [{ label: "Student and listing pairs", value: pairs }, { label: "Eligible", value: eligible },
+          { label: "Told by a notice", value: sum(reported, "noticed") }, { label: "Applied", value: sum(reported, "applied") },
+          { label: "Offered", value: sum(reported, "offered") }] } : undefined,
       limits: ["Whether a student read a notice or opened the directory is not recorded, so reach today counts who could have seen a notice.",
         "Each student is counted once, under the department of most of their current courses; year comes from the recorded semester.",
         "Whether targeted messages raise applications or narrow the gap needs a pilot that sends them."],
@@ -336,6 +357,16 @@ const clubGraph = defineExperiment({
         detail: [`${pair.shared_members} shared members`, pair.same_department ? "same department" : "", `${pair.shared_events} shared events`].filter(Boolean).join(" · "),
         source: "Club memberships, department links and event registrations" })), empty: "No two opted-in clubs share members or a department yet." }],
       sampleSize: data.clubs,
+      visual: linked.length ? (() => {
+        const shownPairs = linked.slice(0, 60), clubs = [...new Set(shownPairs.flatMap(pair => [pair.first, pair.second]))].slice(0, 40);
+        const idOf = new Map(clubs.map((club, index) => [club, `c${index + 1}`]));
+        const sharesEvent = new Set(shownPairs.filter(pair => pair.shared_events > 0).flatMap(pair => [pair.first, pair.second]));
+        return { kind: "network" as const, title: "Community constellation: clubs that could work together",
+          note: "Each point is an opted-in club; a line joins two clubs that share members or a department, thicker for more shared members.",
+          nodes: clubs.map(club => ({ id: idOf.get(club)!, label: cut(club, 120), group: sharesEvent.has(club) ? "Already shares an event" : "No shared event yet" })),
+          links: shownPairs.filter(pair => idOf.has(pair.first) && idOf.has(pair.second)).map(pair => ({ from: idOf.get(pair.first)!, to: idOf.get(pair.second)!,
+            value: Math.max(1, pair.shared_members), detail: cut([`${pair.shared_members} shared members`, pair.same_department ? "same department" : "", `${pair.shared_events} shared events`].filter(Boolean).join(" · "), 200) })) };
+      })() : undefined,
       limits: ["Shared events are counted from registrations; an event planned jointly but registered under one club looks the same.",
         "A link between clubs shows a possibility, not a collaboration. Whether links lead to useful shared projects needs a pilot with club officers.",
         "Only clubs whose current officers joined are included."],
@@ -391,6 +422,9 @@ const network = defineExperiment({
       sections: enough ? [{ heading: "By kind of collaboration", items: [kind("Mentors", mentors), kind("Research teams and openings", research), kind("Industry and research listings", listings)] }]
         : [{ heading: "By kind of collaboration", items: [], empty: `Shown once at least ${minimumGroup} students have joined this pilot.` }],
       sampleSize: all.participants,
+      visual: enough ? linkRiver("Project network: browsing compared with linked paths", [["Unlinked browsing", "directory"], ["Linked path", "chain"]],
+        [["Mentors", mentors], ["Research teams", research], ["Industry and research listings", listings]],
+        "Each band is the suggestions one way offered for one kind of collaboration; its bright core is the ones that became verified collaborations.") : undefined,
       limits: ["Linked students may already be more engaged, so a higher rate shows association, not cause; a pilot that offers linked suggestions to some students is needed.",
         "Industry partners are represented only through verified listings; collaborations outside the college's records are not counted.",
         "Only students who joined are counted."],

@@ -221,6 +221,13 @@ test("INV-008 compares wait and rework before and after a change date", async ()
   assert.equal(guard(r, "Rework did not rise after the change"), true);
   assert.equal(guard(r, "Outcomes are still recorded after the change"), true);
   assert.match(r.sections[0].items.find(item => item.title === "Service requests")!.detail, /Before: 3 submitted.*After: 4 submitted/);
+  // Row 330: the bottleneck river starts from every record submitted in the period and never widens.
+  assert.equal(r.visual?.kind, "funnel");
+  if (r.visual?.kind === "funnel") {
+    assert.deepEqual(r.visual.stages.map(stage => stage.label), ["Submitted", "Got a first action", "Closed", "Closed as resolved"]);
+    assert.equal(r.visual.stages[0].value, 12);
+    assert.ok(r.visual.stages[3].value <= r.visual.stages[2].value);
+  }
   noPeople(r);
   // Department view: one department case on each side, so medians are withheld and the guardrail says too few.
   const own = await result(hod, "INV-008", { ...march, split: "2024-03-11" });
@@ -236,6 +243,11 @@ test("INV-008 compares wait and rework before and after a change date", async ()
 test("INV-009 attributes waiting time to verified links between units", async () => {
   const { admin, hod, student, tenant, former } = people;
   const r = await result(admin, "institutional-dependency-graph", march);
+  // The waiting river carries every attributed hour, once.
+  if (r.visual?.kind === "river") {
+    const attributed = Number(r.comparisons[1].prototype.detail.split(" ")[0]);
+    assert.ok(Math.abs(r.visual.flows.reduce((sum, flow) => sum + flow.value, 0) - attributed) <= 0.1 * r.visual.flows.length + 0.1);
+  } else assert.fail("a waiting river is drawn");
   assert.deepEqual(compare(r, "Workflows with waiting time broken down by step"), [0, 5]);
   assert.deepEqual(compare(r, "Waiting time attributed to a named unit"), [0, 100]);
   assert.equal(guard(r, "Every link follows a declared routing rule"), true);
@@ -317,6 +329,10 @@ test("INV-015 measures single-step AURA work and replays it as bounded chains", 
   assert.equal(r.sampleSize, 7);
   assert.match(r.guardrails.find(item => item.label === "Refused requests started nothing")!.detail, /^1 of 1 AURA chat requests/);
   assert.deepEqual(r.sections[1].items.map(item => item.title), ["0 tasks of 1 draft", "1 tasks of 2 drafts", "0 tasks of 3 drafts", "1 tasks of more than 3 drafts"]);
+  // Row 337: the execution graph sends every prepared draft to the decision it reached.
+  assert.equal(r.visual?.kind, "river");
+  if (r.visual?.kind === "river") assert.deepEqual(r.visual.flows.filter(flow => flow.from === "AURA drafts").map(flow => [flow.to, flow.value]),
+    [["Confirmed", 3], ["Cancelled", 1], ["Expired", 2], ["Not decided yet", 0]]);
   noPeople(r);
   const summary = (await agentRunSummary(principal, { ...march, gap: 30 }))!;
   assert.deepEqual(summary.totals, { runs: 7, answered: 1, drafts: 6, confirmed: 3, cancelled: 1, expired: 2, waiting: 0, confirming: 0, confirmed_unrecorded: 0,

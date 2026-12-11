@@ -9,6 +9,7 @@ import {
   relationshipLabel, relationships, teacherGuardianInbox, type LinkState,
 } from "../../lib/guardian";
 import { viewerLocale } from "../../lib/locale-format";
+import { Receipt, VerificationStepper, verificationStep } from "../experience/services-charts";
 import { account, scope, workspaces, workspaceQuery } from "../../lib/scope";
 
 const stateLabel: Record<LinkState, string> = {
@@ -93,6 +94,7 @@ export default async function Guardians({ searchParams }: { searchParams: Promis
         <ul className="items">{links.map(l => <li key={l.id} className="stack">
           <span><strong>{l.student}</strong> · {l.guardian_name ?? l.guardian_email} · {relationshipLabel[l.relationship]} · {stateLabel[l.state]}
             {l.evidence_type ? ` · checked against ${evidenceLabel[l.evidence_type].toLowerCase()} by ${l.checked_by}` : ""}</span>
+          {verificationStep(l.state) !== null && <VerificationStepper current={verificationStep(l.state)!} done={l.state === "active"} />}
           {l.state !== "ended" && <ActionForm action={guardianWorkspace} context={current} operation="end-link" label="End link" secondary
             confirmationTitle="End guardian link" confirmation="The guardian loses all access for this student at once.">
             <input type="hidden" name="link" value={l.id} />
@@ -129,6 +131,7 @@ export default async function Guardians({ searchParams }: { searchParams: Promis
       {links.map(l => <section key={l.id} className="panel stack" aria-label={`Guardian ${l.guardian_name ?? l.guardian_email}`}>
         <h2>{l.guardian_name ?? l.guardian_email} · {relationshipLabel[l.relationship]}</h2>
         <p className="meta">{l.guardian_email} · {stateLabel[l.state]}</p>
+        {verificationStep(l.state) !== null && <VerificationStepper current={verificationStep(l.state)!} done={l.state === "active"} />}
         {l.state === "waiting_for_student" && policy.on && <ActionForm action={guardianWorkspace} context={current} operation="confirm" label="Confirm relationship">
           <input type="hidden" name="link" value={l.id} />
           <p className="meta">The college office recorded this relationship. Confirm only if it is right.</p>
@@ -151,6 +154,14 @@ export default async function Guardians({ searchParams }: { searchParams: Promis
             <span><strong>{g.record_types.map(t => recordLabel[t]).join(", ")}</strong>{g.request_categories.length ? ` (requests: ${g.request_categories.map(c => categoryLabel[c]).join(", ")})` : ""}</span>
             <span className="meta">{g.purpose} · from {day(g.starts_at)} {g.revoked_at ? `· revoked ${when(g.revoked_at)}` : g.live ? `· until ${day(g.expires_at)}` : `· ended ${day(g.expires_at)}`}
               {g.last_used ? ` · last used ${when(g.last_used)}` : " · not used yet"}</span>
+            {g.revoked_at && <Receipt title="Revoke receipt" rows={[
+              ["Stopped sharing", `${g.record_types.map(t => recordLabel[t]).join(", ")}${g.request_categories.length ? ` (requests: ${g.request_categories.map(c => categoryLabel[c]).join(", ")})` : ""}`],
+              ["With", `${l.guardian_name ?? l.guardian_email}, ${relationshipLabel[l.relationship].toLowerCase()}`],
+              ["Revoked", when(g.revoked_at)],
+              ["Took effect", "At once. Every guardian page checks the grant again, so nothing under it can be opened now"],
+              ["Was shared", `${day(g.starts_at)} to ${day(g.revoked_at)} (planned until ${day(g.expires_at)})`],
+              ["Last opened by them", g.last_used ? when(g.last_used) : "Never opened"],
+            ]} />}
             {g.live && <ActionForm action={guardianWorkspace} context={current} operation="revoke" label="Revoke" secondary
               confirmationTitle="Revoke access" confirmation="Your guardian stops seeing this at once.">
               <input type="hidden" name="grant" value={g.id} />

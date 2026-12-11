@@ -6,6 +6,7 @@ import { account, scope, workspaceQuery } from "../../lib/scope";
 import { assessmentHistory } from "../../lib/assignments";
 import { SegmentedBar } from "../experience/segmented-bar";
 import { Sparkline } from "../experience/sparkline";
+import { EvidenceBars } from "../experience/learning-charts";
 import { viewerLocale } from "../../lib/locale-format";
 
 export default async function AssessmentHistory({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string }> }) {
@@ -34,6 +35,9 @@ export default async function AssessmentHistory({ searchParams }: { searchParams
           parts={[{ label: "published", value: row.graded, tone: 1 }]} />
         <Sparkline values={row.trend} label={`${row.course}: share of marks across ${row.trend.length} published results, oldest to newest`} />
       </li>)}</ul> : <p className="empty-state">No submitted or closed assessments yet.</p>}
+      <EvidenceBars title="Share of marks earned on published results, by course" rows={courses.filter(row => row.max > 0).map(row => ({
+        key: row.course, label: row.course, value: 100 * row.marks / row.max, family: "sky" as const,
+        detail: `${Math.round(1000 * row.marks / row.max) / 10}%` }))} />
     </section>
     <section className="panel stack" aria-labelledby="timeline">
       <h2 id="timeline">All assessments, newest first</h2>

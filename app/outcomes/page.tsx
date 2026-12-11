@@ -7,6 +7,9 @@ import { outcomesAction } from "../actions/outcomes";
 import { account, scope, workspaceQuery, workspaces } from "../../lib/scope";
 import { classroomConceptEvidence, courseConcepts, myConceptEvidence, taggableQuestions } from "../../lib/concepts";
 import { ClassroomConcepts, MyConcepts, StaffConcepts } from "./concepts";
+import { CLASS_CONCEPT_MIN_LEARNERS } from "../../lib/concepts";
+import { ConceptHeatmap, OutcomeMatrix } from "../experience/teaching-charts";
+import { outcomeEvidenceMatrix } from "../../lib/teaching-visuals";
 import { ATTAIN_PERCENT, correctiveActions, correctiveOwners, courseOutcomes, myOutcomeEvidence, offeringAttainment, outcomeChoices, programmeAttainment, programmeOutcomes } from "../../lib/outcomes";
 
 const rule = `A student attains an outcome when their published marks on its tagged assessments reach ${ATTAIN_PERCENT}% of the available marks. Level 3 when at least 70% of assessed students attain it, 2 at 60%, 1 at 50%, otherwise 0. Programme outcome levels are mapping-weighted means. Unpublished marks never count.`;
@@ -35,6 +38,12 @@ export default async function Outcomes({ searchParams }: { searchParams: Promise
   const [attainment, poLevels, corrective, owners] = chosen ? await Promise.all([offeringAttainment(current, chosen.id), programmeAttainment(current, chosen.id),
     correctiveActions(current, chosen.id), correctiveOwners(current, chosen.id)]) : [null, null, null, []];
   const classroom = chosen && current.role === "faculty" ? await classroomConceptEvidence(current,chosen.id) : [];
+  // Bible p17 concept heatmap: the same privacy-guarded class evidence for every class the teacher has (first 12).
+  const heatClasses = current.role === "faculty" ? await Promise.all(choices.offerings.slice(0, 12).map(async o => {
+    const [course, ...rest] = o.label.split(" · ");
+    return { offering: o.id, course, section: rest.join(" · "), rows: o.id === chosen?.id ? classroom : await classroomConceptEvidence(current, o.id) };
+  })) : [];
+  const evidenceCells = chosen && current.role !== "admin" ? await outcomeEvidenceMatrix(current, chosen.id) : null;
   const actionState = { open: "Open", done: "Done", dropped: "Dropped" };
   if (!["faculty", "hod", "admin", "principal"].includes(current.role)) notFound();
   const courses = [...new Map(choices.offerings.map(o => [o.course_id, o.label.split(" · ")[0]])).entries()];
@@ -90,6 +99,11 @@ export default async function Outcomes({ searchParams }: { searchParams: Promise
 
     {current.role === "faculty" && <p><Link href={`/sports/department?${query}`}>Check sports absences for my classes</Link></p>}
     {current.role === "faculty" && chosen && <ClassroomConcepts rows={classroom} offering={chosen.label} />}
+    {heatClasses.some(c => c.rows.some(r => r.answers !== null)) && <section className="panel stack" aria-labelledby="concept-heat-title">
+      <h2 id="concept-heat-title">Concept heatmap across your classes</h2>
+      <p className="meta">Practice answers missed for each concept, side by side for the classes you teach. Practice evidence only, never a grade.</p>
+      <ConceptHeatmap classes={heatClasses} minimum={CLASS_CONCEPT_MIN_LEARNERS} />
+    </section>}
 
     {current.role !== "admin" && chosen && <section className="panel stack" aria-labelledby="attain-title">
       <h2 id="attain-title">Attainment · {chosen.label}</h2>
@@ -102,6 +116,10 @@ export default async function Outcomes({ searchParams }: { searchParams: Promise
         {attainment.some(r => r.level < 2) && <p className="meta">Needs support: {attainment.filter(r => r.level < 2).map(r => r.code).join(", ")}.</p>}
         {poLevels && poLevels.length > 0 && <p className="meta">Programme outcomes: {poLevels.map(p => `${p.code} ${p.level}`).join(" · ")}</p>}
       </> : <p className="empty-state">No published marks on tagged assessments yet.</p>}
+      {evidenceCells && evidenceCells.length > 0 && <section className="stack" aria-labelledby="evidence-matrix-title">
+        <h3 id="evidence-matrix-title">Evidence by assessment</h3>
+        <OutcomeMatrix cells={evidenceCells} line={ATTAIN_PERCENT} />
+      </section>}
       <section className="stack" aria-labelledby="corrective-title">
         <h3 id="corrective-title">Corrective actions</h3>
         <p className="meta">Raised by the department head on outcomes below level 2. The owner reports progress and closes each one on Improvement actions.</p>

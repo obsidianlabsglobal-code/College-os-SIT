@@ -8,6 +8,7 @@ import { ActionForm } from "../forms";
 import { passportAction } from "../actions/passport";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { myPassports, passportCandidates, passportLimits, statusLabel } from "../../lib/passport";
+import { EvidenceMosaic } from "../experience/learning-charts";
 
 const stateLabel = { active: "Active", expired: "Expired", revoked: "Revoked" } as const;
 const validity = { 7: "1 week", 30: "30 days", 90: "90 days", 365: "1 year" } as const;
@@ -25,6 +26,7 @@ export default async function PassportPage({ searchParams }: { searchParams: Pro
     <DoneNotice done={params.done} messages={{ revoked: "Passport revoked. The link now shows no records." }} />
     <section className="panel stack" aria-labelledby="build-title">
       <h2 id="build-title">Build a passport</h2>
+      <EvidenceMosaic title="Your verified records, by type" items={candidates.map(c => ({ key: c.value, kind: c.source, title: c.title, detail: c.detail, issuer: c.issuer, when: c.issued_on }))} />
       {candidates.length ? <ActionForm action={passportAction} context={current} operation="issue" label="Issue passport"
         confirmationTitle="Issue this passport?" confirmationLabel="Issue" confirmation="Anyone with the link will see the records you chose, who issued them and whether each is still valid. You can revoke the link at any time.">
         <input type="hidden" name="request" value={randomUUID()} />

@@ -8,6 +8,7 @@ import { bankDepartments, bankQuestions } from "../../lib/question-bank";
 import { offerings } from "../../lib/assignments";
 import { courseOutcomes, type CourseOutcome } from "../../lib/outcomes";
 import { courseConcepts, type Concept } from "../../lib/concepts";
+import { BankGrid } from "../experience/teaching-charts";
 
 const difficultyLabel = { easy: "Easy", medium: "Medium", hard: "Hard" } as const;
 // AGFT-002: the teacher's judged difficulty for this version; AURA assessment creation uses it to pick questions.
@@ -59,6 +60,8 @@ export default async function Questions({ searchParams }: { searchParams: Promis
     </section>
     <section className="panel stack" aria-labelledby="bank-title">
       <h2 id="bank-title">Questions</h2>
+      {/* Board 13 assessment pieces: the bank at a glance before the full list. */}
+      <BankGrid questions={questions.map(q => ({ topic: q.topic, difficulty: q.difficulty, aligned: q.outcomes.length > 0 }))} />
       {questions.length ? <ul className="items">{questions.map(q => <li key={q.id}><article aria-label={`${q.topic} question`} className="stack">
         <div className="row spread"><h3>{q.topic}</h3><span className="tag">v{q.version} · {q.marks} marks · {q.difficulty ? difficultyLabel[q.difficulty] : "Difficulty not set"} · {q.visibility === "private" ? "Private" : `Shared · ${q.department}`}</span></div>
         <p>{q.prompt}</p>{!q.mine && <p className="meta">By {q.owner}</p>}

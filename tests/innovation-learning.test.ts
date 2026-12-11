@@ -235,11 +235,16 @@ test("learning experiments measure baseline and prototype from scoped records, w
     assert.ok(loop.sections[0].items.every(item => item.href === `/courses/${o1}`));
     for (const label of ["Every change links to its source record", "Each course is compared with itself", "Evidence exists on both sides of a change"])
       assert.equal(guard(loop, label), true);
+    // Row 335: the teaching loop states the same numbers as the comparison.
+    assert.equal(loop.visual?.kind, "loop");
+    if (loop.visual?.kind === "loop") assert.deepEqual(loop.visual.steps.map(step => step.value).slice(0, 3),
+      ["50% right first try · 50% outcomes met", "3 changes in 1 course", "30% right first try · 60% outcomes met"]);
     const hodLoop = await measure(hod, "teaching-improvement", { offering: o1 });
     assert.deepEqual(hodLoop.comparisons, loop.comparisons);
     assert.ok(hodLoop.sections[0].items.every(item => item.href === undefined));
     const quiet = await measure(hod, "teaching-improvement", { offering: o2 });
     assert.equal(quiet.sampleSize, 0);
+    assert.equal(quiet.visual, undefined, "no change recorded, no loop drawn");
     assert.equal(guard(quiet, "Every change links to its source record"), null);
 
     // ---- Privacy: no names, emails or account ids in any stored result ----

@@ -14,6 +14,44 @@ import { Chrome } from "../../chrome";
 import { ActionForm } from "../../forms";
 import { guardianSelf } from "../../actions/guardian";
 import { Meter } from "../../experience/design-charts";
+import { WeekBars } from "../../experience/services-charts";
+import { SlotPicker, type Slot } from "./slot-picker";
+
+const ZONE = "Asia/Kolkata";
+const isoDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: ZONE }).format(d);
+const shortDay = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+
+/** Row 141: the attendance rows the guardian is already shown, grouped by week (Monday first). */
+function attendanceWeeks(rows: readonly { day: string; status: string }[]) {
+  const weeks = new Map<string, { present: number; recorded: number }>();
+  for (const row of rows) {
+    const date = new Date(`${row.day}T00:00:00Z`);
+    date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
+    const key = date.toISOString().slice(0, 10);
+    const week = weeks.get(key) ?? { present: 0, recorded: 0 };
+    week.recorded++;
+    if (row.status === "present") week.present++;
+    weeks.set(key, week);
+  }
+  return [...weeks].sort(([a], [b]) => a.localeCompare(b)).map(([key, week]) => ({ key, label: shortDay(key), ...week }));
+}
+
+/** Row 145: four college-hour times on each of the next five weekdays that the request rules allow (12 hours to 60 days ahead). */
+function suggestedSlots(busy: readonly Date[]) {
+  const now = Date.now(), days: { label: string; slots: Slot[] }[] = [];
+  const today = isoDay(new Date());
+  for (let ahead = 1; ahead <= 12 && days.length < 5; ahead++) {
+    const date = new Date(`${today}T00:00:00Z`);
+    date.setUTCDate(date.getUTCDate() + ahead);
+    if (date.getUTCDay() === 0 || date.getUTCDay() === 6) continue;
+    const iso = date.toISOString().slice(0, 10);
+    const slots = ["10:00", "11:30", "14:00", "15:30"].map(time => ({ value: `${iso}T${time}`, time, at: Date.parse(`${iso}T${time}:00+05:30`) }))
+      .filter(slot => slot.at > now + 12 * 3_600_000)
+      .map(slot => ({ value: slot.value, time: slot.time, taken: busy.some(b => Math.abs(b.getTime() - slot.at) < 3_600_000) }));
+    if (slots.length) days.push({ label: date.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }), slots });
+  }
+  return days;
+}
 
 const categoryLabel: Record<RequestCategory, string> = { enrollment_letter: "Enrollment letter", examinations: "Examinations", fees: "Fees and payments",
   library: "Library", transport: "Transport", other: "Something else" };
@@ -72,6 +110,7 @@ async function section(actor: GuardianActor, link: string, type: RecordType, whe
       const rows = await guardianAttendance(actor, link);
       const present = rows.filter(r => r.status === "present").length;
       return <>{rows.length ? <p>Present in {present} of {rows.length} recorded classes in the last 60 days.</p> : <p className="empty-state">No classes recorded in the last 60 days.</p>}
+        <WeekBars title="Attendance week by week" weeks={attendanceWeeks(rows)} />
         <ul className="items nx-timeline">{rows.map((r, i) => <li key={i}>{r.day} {r.time} · {r.course} · <strong>{r.status === "present" ? "Present" : "Absent"}</strong></li>)}</ul></>;
     }
     case "notices": {
@@ -120,6 +159,7 @@ async function section(actor: GuardianActor, link: string, type: RecordType, whe
           <label>Teacher<select name="faculty" required>{m.teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
           <label>Topic<input name="topic" required minLength={3} maxLength={300} /></label>
           <label>Preferred time (college time)<input type="datetime-local" name="at" required /></label>
+          <SlotPicker days={suggestedSlots(m.meetings.filter(x => x.state === "requested" || x.state === "accepted").map(x => new Date(x.starts_at)))} />
         </ActionForm> : <p>The student has no current teachers to meet.</p>}
         <h3>Your meetings</h3>
         {!m.meetings.length && <p>None yet.</p>}

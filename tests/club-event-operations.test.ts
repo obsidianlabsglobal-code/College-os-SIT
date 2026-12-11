@@ -76,7 +76,7 @@ test("a service community verifies activity, keeps volunteer assignments private
   const report=(await present(outsider)).outcomes.get(event);
   assert.deepEqual([report?.registered,report?.verified,report?.feedback_count,report?.feedback_average],[1,1,1,null]);
   assert.doesNotMatch(JSON.stringify(report),/Private response/);
-  assert.deepEqual(await clubEventAnalytics(founder,club),{completed:1,attendance:[{events:1,members:1}],registered:1,verified:1,service:1,reports:1});
+  assert.deepEqual(await clubEventAnalytics(founder,club),{completed:1,attendance:[{events:1,members:1}],registered:1,attended:1,verified:1,service:1,reports:1});
   assert.equal(await clubEventAnalytics(volunteer,club),null);
   assert.equal(await clubEventAnalytics(foreignTenant,club),null);
 });

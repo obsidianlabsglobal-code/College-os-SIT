@@ -100,3 +100,18 @@ export async function departmentDependencies(scope: Scope, raw: unknown = {}): P
       ORDER BY direction DESC,start_at LIMIT 60`, args.slice(0, 3))]);
   return { departments, department: choice.department ?? null, from: period.from, to: period.to, links: links.rows, open: open.rows };
 }
+
+// DH SLA ageing (Design Bible row 112): every hand-off still waiting now, whenever it started, counted by how long it has
+// waited and by whether it waits on the department or on another office. Same steps and HOD re-check as above; counts only.
+export const ageBuckets = ["Under a day", "1 to 3 days", "3 to 7 days", "1 to 2 weeks", "2 to 4 weeks", "Over 4 weeks"] as const;
+export type WaitingAge = { label: typeof ageBuckets[number]; ours: number; theirs: number };
+export async function waitingAges(scope: Scope, department?: string): Promise<WaitingAge[]> {
+  if (scope.role !== "hod") return [];
+  const chosen = department && z.uuid().safeParse(department).success ? department : null;
+  const { rows } = await db.query<{ bucket: number; ours: number; theirs: number }>(`${steps}
+    SELECT CASE WHEN h < 24 THEN 0 WHEN h < 72 THEN 1 WHEN h < 168 THEN 2 WHEN h < 336 THEN 3 WHEN h < 672 THEN 4 ELSE 5 END AS bucket,
+      count(*) FILTER (WHERE to_unit='Your department')::int AS ours,count(*) FILTER (WHERE to_unit<>'Your department')::int AS theirs
+    FROM (SELECT to_unit,${hours("clock_timestamp()-start_at")} AS h FROM step WHERE end_at IS NULL) waiting GROUP BY 1`,
+  [scope.institution, scope.account, chosen]);
+  return ageBuckets.map((label, index) => { const row = rows.find(r => r.bucket === index); return { label, ours: row?.ours ?? 0, theirs: row?.theirs ?? 0 }; });
+}

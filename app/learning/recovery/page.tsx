@@ -7,6 +7,7 @@ import { recoveryAction } from "../../actions/learning-tools";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { myRecoveries, RECOVERY_LINE, recoveryGaps } from "../../../lib/learning-recovery";
 import { Meter } from "../../experience/design-charts";
+import { RecoveryTrajectory } from "../../experience/learning-charts";
 import { localeDateFormat } from "../../../lib/locale-format";
 
 const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
@@ -43,6 +44,9 @@ export default async function RecoveryPage({ searchParams }: { searchParams: Pro
     <section className="panel stack" aria-labelledby="records-title">
       <h2 id="records-title">Your practice record</h2>
       {records.length ? <>
+        <RecoveryTrajectory line={RECOVERY_LINE} title="Before, practice and check, per outcome" items={records.slice(0, 12).map(r => ({ id: r.id, label: `${r.course} · ${r.code}`,
+          href: `/learning/recovery/${r.id}?${query}`, before: r.before_percent,
+          practice: r.practice_total ? Math.round(100 * (r.practice_score ?? 0) / r.practice_total) : null, after: r.after_percent }))} />
         <ul className="items only-phone">{records.map(r => <li key={r.id} className="stack">
           <div className="row spread"><Link href={`/learning/recovery/${r.id}?${query}`}>{r.course} · {r.code}</Link><span className="tag">{stateLabel[r.state]}</span></div>
           <p className="meta">Before {r.before_percent}% · practice {r.practice_total ? `${r.practice_score} of ${r.practice_total}` : "not yet"} · check {r.after_total ? `${r.after_score} of ${r.after_total} (${r.after_percent}%)` : "not yet"} · started {date.format(r.started_at)}</p>

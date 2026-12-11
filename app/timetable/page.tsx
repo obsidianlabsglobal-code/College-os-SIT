@@ -31,6 +31,7 @@ import { classChangeRequests, dutyChangeRequests } from "../../lib/class-change-
 import { hasDuty } from "../../lib/delegation";
 import { teachingLimits } from "../../lib/teaching-limits";
 import { viewerLocale } from "../../lib/locale-format";
+import { ConflictGrid, DayCalendar } from "../experience/teaching-charts";
 
 // Timetable blocks by type (design PDF): the subject's name says whether it is a lab, mentoring, the library hour or an exam.
 type SessionKind = "class" | "lab" | "mentoring" | "library" | "exam";
@@ -100,6 +101,19 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
   const label = (localDay:string) => new Intl.DateTimeFormat(viewerLocale(),{weekday:"short",day:"numeric",month:"short",timeZone:"UTC"}).format(new Date(localDay));
   const now = new Date();
   const groups = [...Map.groupBy(sessions, session => date.format(session.start))];
+  // Bible p7: collision markers. Two of the person's own classes at the same time (parallel lab batches excepted for students).
+  // A teacher's clash counts only classes they really take: their own (not a stand-in for a teacher who hasn't joined) or ones they cover.
+  const ownClass = (x: (typeof sessions)[number]) => x.substitute_id === current.account || (x.faculty_id === current.account && x.teacher === user.name && !x.substitute);
+  const clashFor = (item: (typeof sessions)[number], items: readonly (typeof sessions)[number][]) => {
+    const kind = sessionKind(item.course);
+    return (current.role === "faculty" ? ownClass(item) : current.role === "student") && item.state !== "cancelled" && items.some(other => other.id !== item.id
+      && other.state !== "cancelled" && other.start < item.finish && item.start < other.finish && (current.role !== "faculty" || ownClass(other))
+      && !(current.role === "student" && kind === "lab" && sessionKind(other.course) === "lab"));
+  };
+  // Board 03 academic day: the same timetable rows placed on a day or week grid of hours.
+  const calendarEntries = (current.role === "student" || current.role === "faculty") ? sessions.map(item => ({ id: item.id, title: item.course,
+    detail: `${item.room} · ${item.section}`, start: item.start, finish: item.finish, kind: sessionKind(item.course), cancelled: item.state === "cancelled",
+    clash: clashFor(item, groups.find(([d]) => d === date.format(item.start))?.[1] ?? []), href: sessionLink(item.id) })) : [];
   return <Chrome user={user} current={current} section="/timetable"><div className={styles.page}>
     <header className={styles.hero}>
       <div><p className={styles.eyebrow}>Campus and academics</p><h1>Timetable</h1><p className="meta">Classes and attendance</p></div>
@@ -142,17 +156,14 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
             </li>;
           })}
         </ol>}
+        {calendarEntries.length > 0 && <DayCalendar days={Array.from({ length: days }, (_, i) => offset(i))} entries={calendarEntries} timezone={timezone}
+          label={days === 7 ? "Classes laid out by day and hour" : "Classes laid out by hour"} />}
         {sessions.length ? <div className={styles.days}>{groups.map(([localDay, items]) => <section key={localDay} aria-label={label(localDay)}>
           {days === 7 && <h3 className={styles.dayLabel}>{label(localDay)}{localDay === today ? " · Today" : ""}</h3>}
           <ol className={styles.timeline}>{items.map(item=>{
             const live = item.state === "published" && item.start <= now && now < item.finish;
             const kind = sessionKind(item.course);
-            // Bible p7: collision markers. Two of the person's own classes at the same time (parallel lab batches excepted for students).
-            // A teacher's clash counts only classes they really take: their own (not a stand-in for a teacher who hasn't joined) or ones they cover.
-            const mine = (x: typeof item) => x.substitute_id === current.account || (x.faculty_id === current.account && x.teacher === user.name && !x.substitute);
-            const clash = (current.role === "faculty" ? mine(item) : current.role === "student") && item.state !== "cancelled" && items.some(other => other.id !== item.id
-              && other.state !== "cancelled" && other.start < item.finish && item.start < other.finish && (current.role !== "faculty" || mine(other))
-              && !(current.role === "student" && kind === "lab" && sessionKind(other.course) === "lab"));
+            const clash = clashFor(item, items);
             return <li className={styles.session} key={item.id} data-state={item.state} data-live={live || undefined} data-kind={kind} data-clash={clash || undefined}>
               <time dateTime={item.start.toISOString()}><strong>{time.format(item.start)}</strong><span>{time.format(item.finish)}</span></time>
               <div><Link href={sessionLink(item.id)}>{item.course}</Link> <span className={styles.kind} data-kind={kind}>{kindLabel[kind]}</span>
@@ -172,6 +183,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
       <h2 id="planning-title">Draft classes for your department</h2>
       <p className="meta">Drafts that are not published yet, checked against published classes and confirmed room bookings. Build and publish each class’s week on the weekly timetable.</p>
       {drafts.length ? <>
+        <ConflictGrid timezone={timezone} drafts={drafts.map(d => ({ id: d.id, start: d.starts_at, finish: d.ends_at, label: `${d.course} · ${d.section} · ${d.teacher} · ${d.room}`, clashes: clashes(d) }))} />
         <ul className="items only-phone">{drafts.map(d=><li key={d.id} className="stack">
           <strong>{d.course} · {d.section}</strong>
           <span className="meta">{date.format(d.starts_at)} {time.format(d.starts_at)}–{time.format(d.ends_at)} · {d.teacher} · {d.room}</span>

@@ -6,6 +6,7 @@ import { requestLetter } from "../../lib/prepared-message";
 import { ActionForm } from "../forms";
 import { caseAction } from "../actions/cases";
 import type { Scope } from "../../lib/scope";
+import { TemplatePreview } from "../experience/services-charts";
 
 export function LetterBuilder({institution,person,affiliation,context}:{institution:string;person:string;affiliation:string;context?:Pick<Scope,"institution"|"role">}) {
   const [type,setType]=useState<"leave"|"permission">("leave");
@@ -41,7 +42,11 @@ export function LetterBuilder({institution,person,affiliation,context}:{institut
         {error&&<p role="alert" className="error">{error}</p>}
       </form>
     </section>
-    {draft ? <div className="stack"><PreparedMessage title="Your letter draft" buttonLabel="Copy letter" messageLabel="Letter text" previewOpen
+    {draft ? <div className="stack">
+      {/* Row 155: the draft laid out the way the letter will read on paper. */}
+      <TemplatePreview college={institution} heading={type==="leave"?"Leave request":"Permission request"} body={draft} stamp="Draft · not submitted" tone="draft"
+        footer="Nothing has been sent. Copy it, or submit it to the office below."/>
+      <PreparedMessage title="Your letter draft" buttonLabel="Copy letter" messageLabel="Letter text" previewOpen
       message={draft} description="Review the recipient and dates before sharing. Nothing has been submitted or approved."/>
       {context&&<section className="panel stack" aria-labelledby="letter-submit">
         <h2 id="letter-submit">Submit to the office</h2>

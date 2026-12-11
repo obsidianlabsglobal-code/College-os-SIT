@@ -3,12 +3,13 @@ import { notFound } from "next/navigation";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { offerings } from "../../lib/assignments";
 import {
-  gradingAssignments, resultPage, evaluationLabels, queueFilters, evaluationQueue, evaluationTotals,
+  assignmentProgress, gradingAssignments, resultPage, evaluationLabels, queueFilters, evaluationQueue, evaluationTotals,
   queueSortLabels, queueSorts, queueStatusLabels, queueStatuses, type QueueStatus,
 } from "../../lib/faculty";
 import { Chrome } from "../chrome";
 import { PageHeader } from "../page-header";
-import { actionLabels, formatDate, href, plural } from "../faculty/format";
+import { actionLabels, assignmentStatus, formatDate, href, plural } from "../faculty/format";
+import { TeachingBoard, type BoardColumn } from "../experience/teaching-charts";
 
 type Search = Record<string, string | string[] | undefined>;
 const first = (value: string | string[] | undefined) => Array.isArray(value) ? value[0] : value;
@@ -24,12 +25,13 @@ export default async function EvaluationQueue({ searchParams }: { searchParams: 
   });
   const assignmentSearch = first(params.assignmentSearch)?.trim().slice(0,160) ?? "";
   const pickerPage = resultPage.parse(first(params.pickerPage));
-  const [queue, totals, options, selection, courses] = await Promise.all([
+  const [queue, totals, options, selection, courses, progress] = await Promise.all([
     evaluationQueue(current, requested),
     evaluationTotals(current, { assignment: requested.assignment, offering: requested.offering }),
     gradingAssignments(current, { offering: requested.offering, search: assignmentSearch, page: pickerPage }),
     requested.assignment ? gradingAssignments(current, { assignment: requested.assignment }) : [],
     offerings(current),
+    assignmentProgress(current, { offering: requested.offering, limit: 80 }),
   ]);
   const [selected] = selection;
   const filters = { status: queue.status, sort: queue.sort, assignment: queue.assignment, offering: queue.offering, assignmentSearch, pickerPage };
@@ -39,6 +41,20 @@ export default async function EvaluationQueue({ searchParams }: { searchParams: 
   const course = courses.find(row => row.id === queue.offering);
   const assignmentOptions = options.slice(0,25);
   const conflictingFilters = selected && queue.offering && selected.offering_id !== queue.offering;
+  // Board 06: the teacher's assignments as a board, by where each one stands.
+  const card = (row: (typeof progress.rows)[number], progressOf?: BoardColumn["cards"][number]["progress"]) => ({ id: row.id, title: row.title,
+    meta: `${row.course} · ${row.section} · Due ${formatDate(row.deadline, row.timezone)}`, href: href(`/assignments/${row.id}`, query), progress: progressOf });
+  const open = (row: (typeof progress.rows)[number]) => row.pending + row.awaiting > 0;
+  const board: BoardColumn[] = [
+    { key: "draft", title: "Not published", family: "apricot", hint: "Every assignment is published.",
+      cards: progress.rows.filter(r => !r.published_at).map(r => ({ ...card(r), meta: `${r.course} · ${r.section} · ${assignmentStatus(r).label}` })) },
+    { key: "open", title: "Open for work", family: "sky", hint: "No assignment is taking submissions.",
+      cards: progress.rows.filter(r => r.published_at && r.accepting && !open(r)).map(r => card(r, { done: r.submitted_enrolled, of: r.enrolled, label: `${r.submitted_enrolled} of ${r.enrolled} submitted` })) },
+    { key: "check", title: "To check", family: "lavender", hint: "Nothing waiting for marks or feedback.",
+      cards: progress.rows.filter(r => r.published_at && open(r)).map(r => card(r, { done: r.published, of: r.submitted, label: `${r.pending} to mark · ${plural(r.awaiting, "draft")} not sent` })) },
+    { key: "done", title: "Results out", family: "mint", hint: "Closed assignments appear here once every result is sent.",
+      cards: progress.rows.filter(r => r.published_at && !r.accepting && !open(r)).map(r => card(r, { done: r.published, of: r.submitted, label: `${r.published} of ${r.submitted} results sent` })) },
+  ];
 
   return <Chrome user={user} current={current} section="/grading">
     <PageHeader title="Check work" context="Submitted work in the courses you currently teach. Students see marks and feedback only after you publish them."
@@ -121,6 +137,11 @@ export default async function EvaluationQueue({ searchParams }: { searchParams: 
           {queue.page < pages ? <Link href={href("/grading", query, { ...filters, page: queue.page + 1 })}>Next page</Link> : <span aria-hidden="true" />}
         </nav>}
       </section>
+      {progress.rows.length > 0 && <section className="panel stack" aria-labelledby="assignment-board">
+        <h2 id="assignment-board">Your assignments by stage</h2>
+        <p className="meta">{progress.truncated ? `Showing ${progress.rows.length} of ${progress.total} assignments.` : `${plural(progress.total, "assignment")}${queue.offering ? " in this course" : ""}.`} Open one to publish it, mark work or send results.</p>
+        <TeachingBoard columns={board} label="Assignments by stage" />
+      </section>}
     </div>
   </Chrome>;
 }

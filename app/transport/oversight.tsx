@@ -10,6 +10,8 @@ import {ActionForm} from "../forms";
 import {transportAction} from "../actions/transport";
 import { localeDateFormat } from "../../lib/locale-format";
 import { DisruptionHeat } from "../experience/design-charts";
+import { RepairTimeline } from "../experience/campus-ops-charts";
+import type { RepairRow } from "../../lib/transport/campus-ops";
 
 const when = localeDateFormat({timeZone:"Asia/Kolkata",dateStyle:"short",timeStyle:"short"});
 export function SosDesk({alerts}:{alerts:Awaited<ReturnType<typeof busSosDesk>>}){
@@ -24,9 +26,9 @@ export function SosDesk({alerts}:{alerts:Awaited<ReturnType<typeof busSosDesk>>}
     </article>)}
   </section>;
 }
-export function TransportOversight({current,data,teachers,assignments,routes,maintenance,vehicles}:{current:Scope;data:Awaited<ReturnType<typeof transportOversight>>;
+export function TransportOversight({current,data,teachers,assignments,routes,maintenance,vehicles,repairs=[]}:{current:Scope;data:Awaited<ReturnType<typeof transportOversight>>;
   teachers:Awaited<ReturnType<typeof availableRouteTeachers>>;assignments:Awaited<ReturnType<typeof routeTeacherAssignments>>;routes:TransportRoute[];
-  maintenance:Awaited<ReturnType<typeof maintenanceDesk>>;vehicles:{id:string;label:string}[];}){
+  maintenance:Awaited<ReturnType<typeof maintenanceDesk>>;vehicles:{id:string;label:string}[];repairs?:RepairRow[];}){
   return <section className="panel stack" aria-label="Transport administration">
     <h2>Transport administration</h2>
     {routes.length>0&&teachers.length>0&&<details><summary>Named teacher for SOS</summary>
@@ -62,6 +64,8 @@ export function TransportOversight({current,data,teachers,assignments,routes,mai
           {vehicles.map(v=><option key={v.id} value={v.id}>{v.label}</option>)}</select></label>
         <label>Fault or service summary<input name="summary" maxLength={180} required /></label>
       </ActionForm>}
+      <RepairTimeline title="Repairs over time" today={new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata"}).format(new Date())}
+        items={repairs.map(r=>({id:r.id,vehicle:r.vehicle,summary:r.summary,recorded:r.recorded_at,service:r.service_on,cleared:r.cleared_at}))}/>
       {maintenance.items.map(m=><article key={m.id} className="stack"><p><strong>{m.vehicle}</strong> · {m.summary}</p>
         {m.service?<p>Cleared {m.service}: {m.note}</p>:<ActionForm action={transportAction} context={current} operation="maintenance-clear"
           label="Record checked service and clearance" secondary>

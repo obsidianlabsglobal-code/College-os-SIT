@@ -14,6 +14,9 @@ import { RecordHistory } from "../record-history";
 import { recordHistories } from "../../lib/record-history";
 import { equipmentLifecycle, equipmentRequests, requestableEquipment } from "../../lib/equipment";
 import { viewerLocale } from "../../lib/locale-format";
+import { bookableRooms } from "../../lib/operations";
+import { nextRequestStart, roomWeek } from "../../lib/facilities-week";
+import { ResourceCards, SlotDrawer, WeekTrack } from "../experience/campus-ops-charts";
 
 const stateLabel: Record<string, string> = { requested: "Requested", approved: "Approved", declined: "Declined", cancelled: "Cancelled" };
 const roomTypeLabel: Record<string, string> = { classroom: "Classroom", lab: "Lab", seminar_hall: "Seminar hall", auditorium: "Auditorium" };
@@ -34,6 +37,14 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
     recordHistories(current, "equipment", register.map(e => e.id))]);
   const check = params.room && params.date ? { room: params.room, date: params.date } : null;
   const busy = check ? await busyTimes(current, check).catch(() => null) : null;
+  // OP-001/OP-008: requesters see room cards and, for the checked room, its week with a request drawer beside each free time.
+  const requester = !admin && current.role !== "principal";
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+  const roomCards = requester ? await bookableRooms(current) : [];
+  const weekRoom = check && busy !== null ? roomCards.find(r => r.id === check.room) : undefined;
+  const week = weekRoom && check ? await roomWeek(current, weekRoom.id, check.date).catch(() => null) : null;
+  const istLocal = (d: Date) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata", dateStyle: "short", timeStyle: "short" }).format(d).replace(" ", "T");
+  const soon = nextRequestStart();
   const time = new Intl.DateTimeFormat(viewerLocale(), { timeStyle: "short", timeZone: "Asia/Kolkata" });
   const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   const query = workspaceQuery(current);
@@ -63,6 +74,30 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
         <label>Starts<input type="datetime-local" name="start" required /></label>
         <label>Length in minutes<input type="number" name="minutes" min={15} max={600} defaultValue={60} required /></label>
       </ActionForm>
+    </section>}
+
+    {requester && roomCards.length > 0 && <section className="panel stack" aria-labelledby="week-title">
+      <h2 id="week-title">{weekRoom ? `${weekRoom.name} this week` : "Rooms and labs you can request"}</h2>
+      {week && <WeekTrack title={`Taken and free times from ${week[0].label}`} days={week} listTaken slot={(day, free) => {
+        const starts = Math.max(+free.starts_at, soon), minutes = Math.floor((+free.ends_at - starts) / 60000);
+        if (minutes < 15) return null;
+        return <SlotDrawer summary={`Request ${time.format(new Date(starts))} – ${time.format(free.ends_at)}`}>
+          <ActionForm action={operationsAction} context={current} operation="book" label="Send this request">
+            <input type="hidden" name="room" value={weekRoom!.id} /><input type="hidden" name="start" value={istLocal(new Date(starts))} />
+            <p className="meta">{day.label}, from {time.format(new Date(starts))} in {weekRoom!.name}. The office decides it.</p>
+            <label>What it is for<input name="purpose" required maxLength={300} /></label>
+            <label>How many people<input type="number" name="attendance" min={1} max={5000} required /></label>
+            {current.role === "student" && <label>Teacher who will supervise<select name="supervisor" required defaultValue=""><option value="" disabled>Choose</option>
+              {choices.teachers.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
+            <label>How long (minutes)<input type="number" name="minutes" min={15} max={Math.min(600, minutes)} defaultValue={Math.min(60, minutes)} required /></label>
+          </ActionForm>
+        </SlotDrawer>;
+      }} />}
+      {week && <p className="meta">Taken means a class or an approved booking. Requests still waiting do not hold the room.</p>}
+      <ResourceCards title={weekRoom ? "Other rooms and labs" : undefined} items={roomCards.slice(0, 24).map(r => ({ key: r.id, title: r.name, current: r.id === weekRoom?.id,
+        href: `/facilities?${query}&room=${r.id}&date=${check?.date ?? today}#week-title`,
+        lines: [r.location, r.capacity ? `${r.capacity} seats` : "Seats not recorded"], tag: r.id === weekRoom?.id ? "Shown above" : undefined }))} />
+      {roomCards.length > 24 && <p className="meta">Showing 24 of {roomCards.length}. Use the room check above for the rest.</p>}
     </section>}
 
     <LabSafety actor={current} rooms={choices.rooms} />

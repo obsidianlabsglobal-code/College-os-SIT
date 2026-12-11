@@ -2,7 +2,7 @@ import { PageHeader } from "../page-header";
 import { notFound } from "next/navigation";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { adminCatalog } from "../../lib/academics";
-import { Chrome } from "../chrome";
+import { Chrome, roleLabels } from "../chrome";
 import { ActionForm } from "../forms";
 import { catalog } from "../actions/catalog";
 import { institution } from "../actions/institution";
@@ -22,6 +22,8 @@ import { DoneNotice } from "../done-notice";
 import { consentStatus } from "../../lib/consent";
 import { consentRequiredAction } from "../actions/onboarding";
 import Link from "next/link";
+import { matrixRoles, permissions } from "../../lib/permission-matrix";
+import { PermissionMatrix } from "../experience/leadership-charts";
 import { formatLocales, formats, localeLabels, viewerLocale } from "../../lib/locale-format";
 
 type Option = { id: string; name: string };
@@ -129,6 +131,11 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
             <input type="hidden" name="membership" value={grant.id} />
           </ActionForm>}
         </li>)}</ul>
+      </section>
+      <section className="panel stack" aria-labelledby="permission-matrix-title">
+        <h2 id="permission-matrix-title">What each role can do</h2>
+        <p className="meta">Read only. Change what a person can do by giving or ending a role above, or by lending one office duty.</p>
+        <PermissionMatrix title="Permission matrix" roles={matrixRoles.map(role => ({ key: role, label: roleLabels[role] }))} permissions={permissions} />
       </section>
       <section className="panel stack" aria-labelledby="pilot-onboarding">
         <h2 id="pilot-onboarding">People</h2>

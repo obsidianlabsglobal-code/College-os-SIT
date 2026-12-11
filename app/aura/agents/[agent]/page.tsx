@@ -7,7 +7,9 @@ import { decideAgentAction, runAgentAction } from "../../../actions/aura-agents"
 import { agentRun, agentRuns, findAgent } from "../../../../lib/aura/catalog/runtime";
 import { switchedOffAgents } from "../../../../lib/aura/catalog/switches";
 import type { AgentField, FieldOption } from "../../../../lib/aura/catalog/types";
-import { account, scope, workspaceQuery } from "../../../../lib/scope";
+import { account, scope, workspaceQuery, workspaces } from "../../../../lib/scope";
+import { agentRunCalls, approvalDiff } from "../../../../lib/aura/receipts";
+import { ApprovalDiff, MomentTimeline, SourceDrawer, type Moment } from "../../../experience/services-charts";
 import { DoneNotice } from "../../../done-notice";
 import { viewerLocale } from "../../../../lib/locale-format";
 
@@ -42,6 +44,22 @@ export default async function AgentPage({ params, searchParams }: { params: Prom
   const input = (run?.input ?? {}) as Record<string, unknown>;
   const choices = (field: AgentField) => field.options ?? (field.optionsFrom ? (options as Record<string, FieldOption[]>)[field.optionsFrom] ?? [] : []);
   const empty = agent.fields.filter(field => field.kind === "select" && field.required && !choices(field).length);
+  const timezone = (await workspaces(user.id)).find(w => w.id === current.institution && w.role === current.role)?.timezone ?? "Asia/Kolkata";
+  // Rows 58, 282 and 284: the run's tool log, the sources behind its preview, and what a confirmed edit would change.
+  const [calls, diff] = await Promise.all([agentRunCalls(current, [...(run ? [run.id] : []), ...history.map(item => item.id)]),
+    run?.draft && run.state === "awaiting_confirmation" ? approvalDiff(current, agent.key, run.draft, timezone) : null]);
+  const reader = new Map(agent.tools.map(tool => [tool.name, tool.permission]));
+  const receipt = (item: NonNullable<typeof run>): Moment[] => [
+    { at: item.created_at, text: "Run started", detail: item.model_calls ? `${item.model_calls} request to the approved model` : "Records only, no model" },
+    ...(calls.get(item.id) ?? []).map(call => ({ at: call.occurred_at, text: `Read: ${reader.get(call.tool) ?? call.tool.replaceAll("_", " ")}`,
+      detail: `${call.records} ${call.records === 1 ? "record" : "records"} · ${call.duration_ms} ms`, tone: "done" as const })),
+    ...(item.decided_at ? [{ at: item.decided_at, text: item.state === "confirmed" ? "You confirmed; record saved" : "You discarded the draft",
+      tone: item.state === "confirmed" ? "done" as const : "stop" as const }] : []),
+    ...(item.state === "awaiting_confirmation" && !item.expired ? [{ at: item.expires_at, text: "Draft closes if not decided", tone: "wait" as const }] : []),
+  ];
+  const sources = run?.preview ? [...run.preview.sections.flatMap(section => section.items.map(item => item.source))
+    .reduce((counts, name) => counts.set(name, (counts.get(name) ?? 0) + 1), new Map<string, number>())]
+    .map(([name, lines]) => ({ name, lines })) : [];
   return <Chrome user={user} current={current} section={current.role === "student" || current.role === "faculty" ? "/aura" : "/aura/agents"}>
     <PageHeader title={agent.label} parent={{ href: `/aura/agents?${query}`, label: "AURA agents" }} context={agent.purpose} />
     <section className="panel stack" aria-labelledby="agent-form">
@@ -63,6 +81,10 @@ export default async function AgentPage({ params, searchParams }: { params: Prom
         {run.preview ? <p className="work-count">{run.preview.summary}</p> : <p>This result is older than 30 minutes, so its records are no longer shown. Run the agent again for current records.</p>}
         <DoneNotice done={search.done} messages={{ confirmed: run.state === "confirmed" ? run.result_message ?? "Saved." : "", cancelled: run.state === "cancelled" ? "Draft discarded. Nothing was saved." : "" }} />
         {run.state === "confirmed" && run.result_href && <p><Link className="button secondary" href={link(run.result_href, query)}>Open what was saved</Link></p>}
+        <SourceDrawer sources={sources} />
+        <details><summary>Receipt timeline · {receipt(run).length} recorded steps</summary>
+          <MomentTimeline moments={receipt(run)} label="What this run did, in order" timezone={timezone} locale={viewerLocale()} />
+        </details>
       </div>
       {run.preview?.needsModel && <div className="panel"><p><span className="tag tag-attention">Needs an approved AI model</span></p><p>{run.preview.needsModel}</p></div>}
       {run.preview?.generated && <div className="panel stack" aria-label="Written by the AI model">
@@ -81,6 +103,7 @@ export default async function AgentPage({ params, searchParams }: { params: Prom
       {run.draft && run.state === "awaiting_confirmation" && <div className="panel stack" aria-labelledby="draft-title">
         <h3 id="draft-title">Draft {run.draft.label.toLowerCase()}</h3>
         <p className="meta">{run.draft.target}. Nothing is saved until you confirm.</p>
+        {diff && <ApprovalDiff rows={diff} note="Read from the record as it is now. You can still edit the draft below before you confirm." />}
         <ActionForm action={decideAgentAction} context={context} operation="confirm" label="Confirm and save"
           confirmation={`Save this ${run.draft.label.toLowerCase()}? ${run.draft.target}.`} confirmationTitle="Save this draft" confirmationLabel="Save">
           <input type="hidden" name="run" value={run.id} /><input type="hidden" name="agent" value={agent.key} />
@@ -97,10 +120,12 @@ export default async function AgentPage({ params, searchParams }: { params: Prom
     </section>}
     {history.length > 0 && <section className="panel stack" aria-labelledby="history-title">
       <h2 id="history-title">Your recent runs</h2>
-      <ul className="items">{history.map(item => <li key={item.id}>
+      <ol className="items nx-timeline" aria-label="Your recent runs, newest first">{history.map(item => <li key={item.id}>
         <Link href={`/aura/agents/${agent.key}?${query}&run=${item.id}#result`}>{time(item.created_at)}</Link> · {states[item.state] ?? item.state}
         {item.state === "confirmed" && item.result_href && <> · <Link href={link(item.result_href, query)}>Open saved record</Link></>}
-      </li>)}</ul>
+        <div className="meta">{(calls.get(item.id) ?? []).length} record {(calls.get(item.id) ?? []).length === 1 ? "lookup" : "lookups"}
+          {item.decided_at ? ` · decided ${time(item.decided_at)}` : ""}</div>
+      </li>)}</ol>
     </section>}
   </Chrome>;
 }

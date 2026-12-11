@@ -8,6 +8,7 @@ import { DoneNotice } from "../../done-notice";
 import { evaluationAction } from "../../actions/aura-platform";
 import { categoryLabels, evaluationResults, suite } from "../../../lib/aura/evaluation";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
+import { PassRateTrend } from "../../experience/services-charts";
 import { viewerLocale } from "../../../lib/locale-format";
 
 // AI-015: stored results of the AURA agent evaluation suite. The office runs it; the office and the principal read it.
@@ -52,6 +53,8 @@ export default async function Evaluation({ searchParams }: { searchParams: Promi
     </section> : <section className="panel" id="results"><p>{params.run ? "This evaluation run is unavailable." : "The evaluation has not been run yet."}</p></section>}
     {data.runs.length > 1 && <section className="panel stack" aria-labelledby="history-title">
       <h2 id="history-title">Earlier runs</h2>
+      <PassRateTrend title="Share of cases passed in each run" timezone="Asia/Kolkata" locale={viewerLocale()}
+        runs={data.runs.map(run => ({ id: run.id, at: new Date(run.finished_at), passed: run.passed, cases: run.cases }))} />
       <ul className="items">{data.runs.map(run => <li key={run.id}>
         <Link href={`/aura/evaluation?${query}&run=${run.id}#results`}>{time(run.finished_at)}</Link> · {run.passed} of {run.cases} passed · {run.run_by}
       </li>)}</ul>

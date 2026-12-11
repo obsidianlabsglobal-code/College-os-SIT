@@ -6,6 +6,7 @@ import { ActionForm } from "../../forms";
 import { conceptAction } from "../../actions/learning-tools";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { conceptLayout, conceptMap } from "../../../lib/concept-maps";
+import { ConceptGraph } from "../../experience/learning-charts";
 
 const hidden = (name: string, value: string) => <input type="hidden" name={name} value={value} />;
 
@@ -85,13 +86,8 @@ export default async function ConceptMapPage({ searchParams }: { searchParams: P
     {picture.nodes.length > 1 && <section className="panel stack" aria-labelledby="picture-title">
       <h2 id="picture-title">Map picture</h2>
       <p className="meta">The same map drawn as circles and lines. The list above has everything in it.{picture.truncated && " Only the first 24 concepts are drawn."}</p>
-      <svg viewBox="0 0 360 360" role="img" aria-labelledby="picture-title" className="concept-picture" style={{ width: "100%", maxWidth: 480, height: "auto", color: "var(--ink)" }}>
-        {picture.edges.map(e => <line key={`${e.from}-${e.to}`} x1={e.a.x} y1={e.a.y} x2={e.b.x} y2={e.b.y} stroke="var(--border-strong)" strokeWidth={1.5} />)}
-        {picture.nodes.map(n => <g key={n.id}>
-          <circle cx={n.x} cy={n.y} r={7} fill="var(--accent)" />
-          <text x={n.x} y={n.y - 12} textAnchor="middle" fontSize={11} fill="currentColor">{n.title.length > 18 ? `${n.title.slice(0, 17)}…` : n.title}</text>
-        </g>)}
-      </svg>
+      <p className="meta">Point at a circle, or move to it with the Tab key, to light up its links and fade the rest.</p>
+      <ConceptGraph nodes={picture.nodes} edges={picture.edges} labelledBy="picture-title" />
     </section>}
   </Chrome>;
 }

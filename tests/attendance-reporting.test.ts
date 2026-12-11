@@ -5,7 +5,7 @@ import { test, before, after } from "node:test";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { db } from "../lib/db";
-import { sectionCompliance, supportCutoffScenario, thresholdScenario } from "../lib/department";
+import { sectionCompliance, supportCurves, supportCutoffScenario, thresholdCurves, thresholdScenario } from "../lib/department";
 import { attendanceEligibility, decidePolicy, draftPolicy } from "../lib/policies";
 import { fixtures, demoEmail, personas } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
@@ -129,4 +129,21 @@ test("LE-018: the principal compares an attendance minimum and a support cut-off
   assert.ok(Array.isArray(await supportCutoffScenario(as.get("hod")!, 50)), "the HOD gets their own department's rows");
   assert.deepEqual(await supportCutoffScenario({ ...as.get("tenant")!, role: "principal" }, 50), [], "another college's principal sees no rows");
   assert.deepEqual(await supportCutoffScenario({ ...as.get("faculty")!, role: "principal" }, 50), [], "no current principal post, no rows");
+
+  // Design Bible row 134: the slider's sorted values count exactly what the scenario counts, for any proposed value.
+  const [curves, points] = await Promise.all([thresholdCurves(principal), supportCurves(principal)]);
+  for (const n of [1, 50, 75, 100]) {
+    for (const r of (await thresholdScenario(principal, n))!) {
+      const values = curves.find(c => c.course === r.course && c.section === r.section)?.values ?? [];
+      assert.equal(values.filter(v => v < n).length, r.below_proposed, `${r.course} · ${r.section} at ${n}%`);
+      assert.deepEqual(values, [...values].sort((a, b) => a - b));
+    }
+    for (const r of (await supportCutoffScenario(principal, n))!)
+      assert.equal((points.find(c => c.course === r.course && c.section === r.section)?.values ?? []).filter(v => v < n).length, r.below_proposed);
+  }
+  for (const alias of ["admin", "faculty", "student"]) {
+    assert.deepEqual(await thresholdCurves(as.get(alias)!), []);
+    assert.deepEqual(await supportCurves(as.get(alias)!), []);
+  }
+  assert.deepEqual(await thresholdCurves({ ...as.get("tenant")!, role: "principal" }), [], "another college's principal sees no values");
 });

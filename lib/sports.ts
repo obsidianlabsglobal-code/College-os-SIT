@@ -305,13 +305,16 @@ async function examClashes(client: PoolClient, scope: Scope, teams: string[], sl
 const lockSportsSchedule = (client: PoolClient, scope: Scope) =>
   client.query("SELECT pg_advisory_xact_lock(hashtextextended('nexus-sports:'||$1::text,0))", [scope.institution]);
 
-const busySources = `
-  SELECT slot,'class' AS kind FROM class_session WHERE institution_id=$1 AND room_id=$2 AND state IN ('published','conducted')
-  UNION ALL SELECT slot,'booking' FROM facility_booking WHERE institution_id=$1 AND resource_id=$2 AND state='approved'
-  UNION ALL SELECT slot,'booking' FROM resource_booking WHERE institution_id=$1 AND resource_id=$2 AND state='confirmed'
-  UNION ALL SELECT slot,'fixture' FROM sport_fixture WHERE institution_id=$1 AND venue_id=$2 AND state<>'cancelled'
-  UNION ALL SELECT slot,'training' FROM team_training WHERE institution_id=$1 AND venue_id=$2
-  UNION ALL SELECT slot,'exam' FROM exam_sitting WHERE institution_id=$1 AND room_id=$2 AND state='published'`;
+/** Everything that occupies a venue: classes, approved and confirmed bookings, fixtures, training and exams. `venue` is a SQL
+ * expression for the venue id (a parameter or a column of an outer query). */
+export const busySourcesFor = (venue: string) => `
+  SELECT slot,'class' AS kind FROM class_session WHERE institution_id=$1 AND room_id=${venue} AND state IN ('published','conducted')
+  UNION ALL SELECT slot,'booking' FROM facility_booking WHERE institution_id=$1 AND resource_id=${venue} AND state='approved'
+  UNION ALL SELECT slot,'booking' FROM resource_booking WHERE institution_id=$1 AND resource_id=${venue} AND state='confirmed'
+  UNION ALL SELECT slot,'fixture' FROM sport_fixture WHERE institution_id=$1 AND venue_id=${venue} AND state<>'cancelled'
+  UNION ALL SELECT slot,'training' FROM team_training WHERE institution_id=$1 AND venue_id=${venue}
+  UNION ALL SELECT slot,'exam' FROM exam_sitting WHERE institution_id=$1 AND room_id=${venue} AND state='published'`;
+const busySources = busySourcesFor("$2");
 
 async function requireFreeVenue(client: PoolClient, scope: Scope, venue: string, slot: string) {
   if (!(await client.query("SELECT 1 FROM campus_resource WHERE institution_id=$1 AND id=$2 AND kind='room'", [scope.institution, venue])).rowCount)

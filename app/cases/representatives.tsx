@@ -5,6 +5,8 @@ import { representativeDepartments, representatives } from "../../lib/student-re
 import { studentLifeAction } from "../actions/student-life";
 import { ActionForm } from "../forms";
 import { viewerLocale } from "../../lib/locale-format";
+import { myRepresentativeTerms } from "../../lib/representative-desk";
+import { CountBars } from "../experience/charts";
 
 // SL-016: who represents students, and on what basis. The office records and ends terms with a reason.
 export async function Representatives({ current }: { current: Scope }) {
@@ -43,5 +45,29 @@ export async function Representatives({ current }: { current: Scope }) {
         <label>Reason<input name="reason" required maxLength={500} placeholder="e.g. Elected in the class vote on 12 November" /></label>
       </ActionForm>
     </details>}
+  </section>;
+}
+
+type Issue = { id: string; title: string; state: "open" | "in_progress" | "resolved" | "declined"; supporters: number; created_at: Date };
+
+/** Design Bible row 73: a desk for a student who holds a current representative term. It shows the term's scope and the
+ *  representation issues every current student can already read (these carry no department or class, so they are not narrowed). */
+export async function RepresentativeDesk({ current, issues }: { current: Scope; issues: readonly Issue[] }) {
+  const terms = await myRepresentativeTerms(current);
+  if (!terms.length) return null;
+  const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+  const waiting = issues.filter(issue => issue.state === "open" || issue.state === "in_progress").sort((a, b) => b.supporters - a.supporters).slice(0, 5);
+  return <section className="panel stack" aria-labelledby="rep-desk-title">
+    <h2 id="rep-desk-title">Your representative desk</h2>
+    <ul className="items">{terms.map(term => <li key={term.id}><strong>{term.position}</strong> · for {term.department ?? "the whole college"} · {term.basis === "elected" ? "elected" : "appointed by the office"} · since {when.format(term.started_at)}</li>)}</ul>
+    <p className="meta">Issues below are the student representation issues every current student can read. They are raised for students generally, so they are not split by department or class.</p>
+    <CountBars title="Student issues by where they stand" unit="issues" rows={[
+      { key: "open", label: "Waiting for the office", count: issues.filter(issue => issue.state === "open").length },
+      { key: "in_progress", label: "Being worked on", count: issues.filter(issue => issue.state === "in_progress").length },
+      { key: "resolved", label: "Resolved", count: issues.filter(issue => issue.state === "resolved").length },
+      { key: "declined", label: "Declined", count: issues.filter(issue => issue.state === "declined").length }]} />
+    {waiting.length ? <><h3>Most supported open issues</h3>
+      <ol className="items">{waiting.map(issue => <li key={issue.id}><a href={`#case-${issue.id}`}>{issue.title}</a> · {issue.supporters} {issue.supporters === 1 ? "student supports" : "students support"} · raised {when.format(new Date(issue.created_at))}</li>)}</ol></>
+      : <p className="empty-state">No open student issues right now.</p>}
   </section>;
 }

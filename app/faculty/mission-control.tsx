@@ -22,6 +22,8 @@ import styles from "./mission-control.module.css";
 import { TeacherAttendance } from "../attendance/teacher-attendance";
 import { AttendanceCharts } from "../attendance/attendance-charts";
 import { documentAccept, documentHint } from "../../lib/files";
+import { ReportPreviewTable } from "../experience/teaching-charts";
+import { teachingReportPreview } from "../../lib/teaching-visuals";
 
 // Faculty home. Every count below is read from PostgreSQL for the caller's current teaching roster.
 export async function MissionControl({ current, timezone }: { current: Scope; timezone: string }) {
@@ -39,7 +41,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
     timetable(current, day.format(new Date()), 1),
     weeklyTimetablePublished(current.institution),
   ]);
-  const busy = await busyWeek(current);
+  const [busy, report] = await Promise.all([busyWeek(current), courses.length ? teachingReportPreview(current) : null]);
   const weekday = new Intl.DateTimeFormat("en-IN", { timeZone: timezone, weekday: "short", day: "numeric" });
   const weekLoad = Array.from({ length: 7 }, (_, i) => new Date(Date.parse(`${day.format(new Date())}T12:00:00Z`) + i * 86_400_000)).map(d => {
     const iso = d.toISOString().slice(0, 10), hours = busy.filter(c => c.day === iso);
@@ -195,6 +197,11 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
           </li>;
         })}</ul> : <p className="empty-state">No subjects are assigned to you yet. Your HOD or the college office adds you on Class subjects.</p>}
       </section>
+      {report && report.rows.length > 0 && <section className="panel stack" aria-labelledby="report-preview">
+        {/* Bible p17 report preview: the first rows of the teaching report CSV, before downloading it. */}
+        <h2 id="report-preview">Teaching report preview</h2>
+        <ReportPreviewTable preview={report} download={`/records/export?${query}`} />
+      </section>}
       <section className="panel" aria-labelledby="create-assignment">
         <h2 id="create-assignment" tabIndex={-1}>Create assignment</h2>
         {courses.length ? <ActionForm action={workflow} context={current} operation="create" label="Create draft">

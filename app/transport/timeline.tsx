@@ -7,11 +7,20 @@ import {NoticeFreshness,useNoticeExpired} from "./refresh-on-notice-expiry";
 import {SeatAvailability} from "./seat-availability";
 import {riderPresentation} from "../../lib/transport/rider-presentation";
 import styles from "./timeline.module.css";
+import {EtaHistory,type EtaChange} from "../experience/campus-ops-charts";
 import type {StudentTimeline} from "../../lib/transport/student-timeline";
 const fmt=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 const time=(v:string)=>fmt.format(new Date(v));
 const serviceDate=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Kolkata",day:"numeric",month:"long",year:"numeric"});
 
+// Pickup estimates seen while the page is open; a new row only when the estimate moves by a minute or more.
+function addEstimate(list:EtaChange[],data:StudentTimeline|null):EtaChange[]{
+  const pickup=data?.timeline.find(t=>t.pickup);
+  if(!data||!pickup?.expected||pickup.passed||data.state==="no-signal"||data.usedBackup)return list;
+  const last=list.at(-1);
+  if(last&&Math.abs(Date.parse(last.expected)-Date.parse(pickup.expected))<60_000)return list;
+  return [...list,{at:data.estimatedAt,expected:pickup.expected}].slice(-12);
+}
 function Schematic({data,tiles,state}:{data:StudentTimeline;tiles:string|null;state:string}){
   const layout=tiles?transportMapLayout(data.timeline):null;
   const lats=data.timeline.map(t=>t.lat),lons=data.timeline.map(t=>t.lon);
@@ -45,6 +54,7 @@ function Schematic({data,tiles,state}:{data:StudentTimeline;tiles:string|null;st
 export function BusTimeline({initial,institution,tiles,backupOpted,noticeExpiries}:{initial:StudentTimeline;institution:string;tiles:string|null;backupOpted:boolean;noticeExpiries:number[]}){
   const router=useRouter();
   const [data,setData]=useState<StudentTimeline|null>(initial);
+  const [estimates,setEstimates]=useState<EtaChange[]>(()=>addEstimate([],initial));
   const mapHeading=useRef<HTMLHeadingElement>(null), stopsHeading=useRef<HTMLHeadingElement>(null);
   const [offline,setOffline]=useState(false);
   useEffect(()=>{
@@ -60,7 +70,7 @@ export function BusTimeline({initial,institution,tiles,backupOpted,noticeExpirie
         if(!r.ok||!r.headers.get("content-type")?.includes("application/json"))throw Error("Unavailable");
         const payload=await r.json() as StudentTimeline|null;
         if(disposed||request.signal.aborted)return;
-        setData(payload);setOffline(false);wait=15000;ended=payload===null;
+        setData(payload);setEstimates(list=>addEstimate(list,payload));setOffline(false);wait=15000;ended=payload===null;
         // Refresh the server-rendered notices only after the reconnect poll succeeds.
         // Otherwise an RSC refresh can replace this tree while recovery is in flight.
         if(ended||refreshNotices){refreshNotices=false;router.refresh();}
@@ -99,6 +109,9 @@ export function BusTimeline({initial,institution,tiles,backupOpted,noticeExpirie
   const replacement=status==="breakdown"&&!noticeExpired?data.replacement:null;
   const terminus=data.timeline.at(-1);
   const terminusEstimate=!offline&&status!=="breakdown"&&data.state!=="no-signal"&&!terminus?.passed?terminus?.expected:null;
+  // Range: the low end assumes the bus kept to its pace since its last position; the high end assumes it has not moved since.
+  const age=data.observedAt?Math.max(0,Date.parse(data.estimatedAt)-Date.parse(data.observedAt)):null;
+  const upper=minutes!==null&&age!==null&&pickup?.expected?Math.max(minutes,Math.ceil((Date.parse(pickup.expected)+age-Date.parse(data.estimatedAt))/60_000)):null;
   const etaCopy=status==="breakdown"?(replacement?`${replacement.vehicle} is coming for you`:"Waiting for an update"):minutes===null?"No live ETA":minutes===0?"Due now":null;
   return <section className={styles.workspace} aria-label="Active bus trip">
     <div className={styles.map} aria-labelledby="bus-map-heading">
@@ -117,12 +130,13 @@ export function BusTimeline({initial,institution,tiles,backupOpted,noticeExpirie
         {data.mode==="simulated"&&<span className={styles.muted}>Simulated</span>}
       </header>
       <div className={styles.eta} data-state={status}>
-        <p className={etaCopy?styles.etaTitle:styles.etaValue}>{etaCopy??<>{minutes} <span>min</span></>}</p>
+        <p className={etaCopy?styles.etaTitle:styles.etaValue}>{etaCopy??<>{minutes}{upper!==null&&upper>minutes!&&<>–{upper}</>} <span>min</span></>}</p>
         {replacement?<p>{replacement.simulated?"Simulated pickup":"Pickup"} at {replacement.stop}{replacement.expected&&<> at <strong>{time(replacement.expected)} IST</strong></>}</p>
           :pickup&&(pickup.passed?<p>The bus has passed this stop.</p>
           :pickup.expected&&minutes!==null?<p>{status==="delayed"?"Now arriving at ":"Arrives at "}{pickup.label} at <strong>{time(pickup.expected)} IST</strong>
             {status==="delayed"&&pickup.delay!==null&&pickup.delay>0&&<> · was <s>{time(pickup.scheduled)} IST</s></>}</p>
           :<p>{pickup.label} · Scheduled {time(pickup.scheduled)} IST</p>)}
+        {etaCopy===null&&data.observedAt&&<p className={styles.muted}>Estimate from the bus position at <time dateTime={data.observedAt}>{time(data.observedAt)} IST</time>{upper!==null&&upper>minutes!?" · the range allows for time since then":""}</p>}
       </div>
       {(status==="delayed"||status==="breakdown")&&<aside className={styles.incident} data-state={status} aria-label="Current disruption">
         <span aria-hidden="true">!</span><div><strong>{status==="breakdown"?"Bus service interrupted":"Bus running late"}</strong>
@@ -137,6 +151,7 @@ export function BusTimeline({initial,institution,tiles,backupOpted,noticeExpirie
           ? <>Estimated <time dateTime={terminusEstimate}>{time(terminusEstimate)} IST</time> · {data.usedBackup?"approximate rider signal":data.state==="recent"?"bus position is not recent":"may change with traffic"}.</>
           : <>Scheduled <time dateTime={terminus.scheduled}>{time(terminus.scheduled)} IST</time> · {terminus.passed?"already passed":"no current estimate"}.</>}</p>
       </div>}
+      {pickup&&<EtaHistory scheduled={pickup.scheduled} changes={estimates}/>}
       <h3 id="bus-stops-heading" tabIndex={-1} ref={stopsHeading}>Stop timeline</h3>
       <ol className={styles.stops} aria-labelledby="bus-stops-heading">{data.timeline.map((t,index)=><li key={t.id} data-pickup={t.pickup} data-passed={t.passed} data-bus={index===busIndex&&status!=="offline"&&status!=="breakdown"}>
         <span className={styles.rail} aria-hidden="true"><span>{index===busIndex&&status!=="offline"&&status!=="breakdown"&&!t.pickup&&

@@ -75,11 +75,12 @@ export function updateClubFinance(scope:Scope,raw:unknown) {
 
 export async function clubFinance(scope:Scope,clubId:string) {
   if (!["admin","faculty","student"].includes(scope.role)) return [];
-  type Evidence={amount_paise:number;office_reference:string;summary:string};
+  type Evidence={amount_paise:number;office_reference:string;summary:string;day:string};
   return (await db.query<{ id:string;kind:string;title:string;justification:string;amount_paise:number;decision:string|null;reason:string|null;
     sponsor_name:string|null;sponsor_message:string|null;sent_at:Date|null;evidence:Evidence[] }>(`
     SELECT f.id,f.kind,f.title,f.justification,f.amount_paise,f.decision,f.reason,f.sponsor_name,f.sponsor_message,f.sent_recorded_at AS sent_at,
-    ARRAY(SELECT jsonb_build_object('amount_paise',e.amount_paise,'office_reference',e.office_reference,'summary',e.summary)
+    ARRAY(SELECT jsonb_build_object('amount_paise',e.amount_paise,'office_reference',e.office_reference,'summary',e.summary,
+        'day',to_char(e.recorded_at AT TIME ZONE (SELECT timezone FROM institution WHERE id=f.institution_id),'YYYY-MM-DD'))
       FROM club_expenditure_evidence e WHERE (e.institution_id,e.budget_id)=(f.institution_id,f.id) ORDER BY e.recorded_at,e.id) AS evidence
     FROM club_finance_request f JOIN club c ON (c.institution_id,c.id)=(f.institution_id,f.club_id)
     JOIN club_proposal p ON (p.institution_id,p.id)=(c.institution_id,c.id)

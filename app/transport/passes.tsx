@@ -2,19 +2,25 @@ import type {Scope} from "../../lib/scope";
 import {officeTransportPasses,riderTransportPass} from "../../lib/transport/passes";
 import {transportAction} from "../actions/transport";
 import {ActionForm} from "../forms";
+import {WalletPass} from "../experience/campus-ops-charts";
 const day=new Intl.DateTimeFormat("en-GB",{dateStyle:"long",timeZone:"Asia/Kolkata"});
 const status={
   valid:"Valid",expired:"Expired",pending:"Not yet valid",revoked:"Revoked",route_changed:"Not valid for your current route",
 } as const;
+
+const todayIst=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata"}).format(new Date());
 
 export async function RiderPass({scope}:{scope:Scope}){
   const p=await riderTransportPass(scope);
   if(!p)return null;
   return <section className="panel stack" aria-label="Your transport pass">
     <h2>Your transport pass</h2>
-    <p><strong>{status[p.status]}</strong> · {p.route}</p>
-    <p><time dateTime={p.starts}>{day.format(new Date(p.starts))}</time> through <time dateTime={p.ends}>{day.format(new Date(p.ends))}</time> (IST).</p>
+    <WalletPass tone={p.status==="valid"?"valid":p.status==="pending"?"waiting":"ended"} starts={p.starts} ends={p.ends} today={todayIst()}>
+      <p><strong>{status[p.status]}</strong> · {p.route}</p>
+      <p><time dateTime={p.starts}>{day.format(new Date(p.starts))}</time> through <time dateTime={p.ends}>{day.format(new Date(p.ends))}</time> (IST).</p>
+    </WalletPass>
     <p className="meta">This is your office-issued route entitlement. It is not a boarding code or a payment receipt.</p>
+    <p className="meta">To board, scan the QR code shown on your bus. The pass itself carries no code to scan.</p>
   </section>;
 }
 

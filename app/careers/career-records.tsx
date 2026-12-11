@@ -1,3 +1,4 @@
+import { SkillMatrix } from "../experience/services-charts";
 import Link from "next/link";
 import type { RequirementCheck } from "../../lib/careers";
 import { mapKindLabel, skillMapAdmin } from "../../lib/career-skill-map";
@@ -83,6 +84,12 @@ export async function SkillMapAdmin({ actor }: { actor: Scope }) {
         {groups.map(kind => <optgroup key={kind} label={mapKindLabel[kind]}>
           {data.choices[kind].map(r => <option key={r.id} value={`${kind}|${r.id}`}>{r.name}</option>)}</optgroup>)}</select></label>
     </ActionForm>}
+    {/* Row 248: every mapped skill against the kinds of record that build it. */}
+    <SkillMatrix title="Skills by what builds them" columns={["Courses", "Research openings", "Opportunities"]}
+      rows={[...new Set(data.maps.map(m => m.skill.trim().toLowerCase()))].slice(0, 40).map(key => {
+        const maps = data.maps.filter(m => m.skill.trim().toLowerCase() === key);
+        return { skill: maps[0].skill, cells: (["course", "research", "listing"] as const).map(kind => maps.filter(m => m.kind === kind && m.record).length) };
+      })} />
     {data.maps.length ? <ul className="items">{data.maps.map(m => <li key={m.id} className="row spread">
       <span><strong>{m.skill}</strong> · {mapKindLabel[m.kind]}: {m.record ?? "record no longer available"}</span>
       <ActionForm action={careersAction} context={actor} operation="skill-map-remove" label={`Remove ${m.skill} mapping`} secondary>

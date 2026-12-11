@@ -202,6 +202,7 @@ test("INV-001 outcome graph: opt-in, counts only, graph links against keyword se
   const few = await measure(admin, "outcome-graph");
   assert.equal(few.result.sampleSize, 1);
   assert.ok(values(few.result).flat().every(value => value === null), "numbers hidden below five participants");
+  assert.equal(few.result.visual, undefined, "no river below five participants");
   assert.equal(few.result.guardrails.find(row => row.label.startsWith("At least"))?.ok, false);
   for (const account of w.s.slice(1, 5)) await setParticipation(as(account), "outcome-graph", true);
   await setParticipation(as(w.s[0]), "outcome-graph", true); // joining twice keeps one record
@@ -213,6 +214,10 @@ test("INV-001 outcome graph: opt-in, counts only, graph links against keyword se
   assert.match(result.sections[0].items[0].detail, /Keyword search: 2 suggestions, 1 verified · Links: 7 suggestions, 1 verified · 2 verified in all/);
   assert.match(result.sections[0].items[1].detail, /Keyword search: 1 suggestions, 0 verified · Links: 2 suggestions, 1 verified · 1 verified in all/);
   assert.equal(result.sections[1].items[0].detail, "0 issued certificates · 0 accepted project milestones · 1 recorded offers");
+  // Row 323: the outcome river carries the same counts as the section text.
+  assert.equal(result.visual?.kind, "river");
+  if (result.visual?.kind === "river") assert.deepEqual(result.visual.flows.filter(flow => flow.to === "Mentors").map(flow => [flow.from, flow.value, flow.strong]),
+    [["Keyword search", 2, 1], ["Recorded links", 7, 1]]);
   assert.ok(result.guardrails.every(row => row.ok === true), JSON.stringify(result.guardrails));
   noNames(result);
   // The same experiment across the whole college gives the same participants (they are all in department A).
@@ -246,6 +251,9 @@ test("INV-014 research and industry network: authorized mentoring chains against
   assert.deepEqual(values(result), [[round(4 / directory), round(1 / 7)], [100, 25], [Math.round(10 * directory / 5) / 10, 1.4]]);
   assert.match(result.sections[0].items[0].detail, /Linked: 2 suggestions, 0 verified/);
   assert.match(result.sections[0].items[1].detail, /Unlinked browsing: 5 suggestions, 1 verified · Linked: 2 suggestions, 0 verified/);
+  if (result.visual?.kind === "river") assert.deepEqual(result.visual.flows.filter(flow => flow.to === "Research teams").map(flow => [flow.from, flow.value, flow.strong]),
+    [["Unlinked browsing", 5, 1], ["Linked path", 2, 0]], "row 336: the project network matches the section text");
+  else assert.fail("row 336: a project network is drawn");
   assert.match(result.sections[0].items[2].detail, /Linked: 3 suggestions, 1 verified/);
   assert.ok(result.guardrails.every(row => row.ok === true));
   noNames(result);
@@ -266,6 +274,8 @@ test("INV-006 opportunity equity: eligible reach per department and year, explan
   assert.deepEqual(result.sections[0].items.map(item => [item.title, item.detail]),
     [[`Fictional Lab Department A ${tag} · Year 2`, "5 students · 5 eligible pairs · 2 reached by a notice · 2 applied · 1 offers"]]);
   assert.deepEqual(result.guardrails.map(row => row.ok), [true, true, true, true]);
+  if (result.visual?.kind === "funnel") assert.deepEqual(result.visual.stages.map(stage => stage.value), [5, 5, 2, 2, 1], "row 328: the eligibility funnel");
+  else assert.fail("row 328: an eligibility funnel is drawn");
   assert.match(result.guardrails[0].detail, new RegExp(`All 6 pairs agree. Example: "You currently take a Fictional Lab Department A ${tag} course."`));
   noNames(result);
   const other = await measure(admin, "opportunity-equity", { listing: w.listing, department: w.deptB });
@@ -302,6 +312,8 @@ test("INV-011 club collaboration: only clubs whose current officers opted in, me
   assert.equal(pair(0, 1), "1 shared members · 1 shared events");
   assert.equal(pair(0, 2), "1 shared members · 1 shared events");
   assert.equal(pair(1, 2), "0 shared members · same department · 1 shared events");
+  if (three.visual?.kind === "network") assert.deepEqual([three.visual.nodes.length, three.visual.links.length], [3, 3], "row 333: three clubs, three links");
+  else assert.fail("row 333: a community constellation is drawn");
   // An ended officer post removes the club; withdrawal leaves one club and no pair.
   await owner.query("UPDATE club_grant SET ended_at=clock_timestamp() WHERE institution_id=$1 AND club_id=$2", [f.institution, w.clubs[2]]);
   assert.equal((await measure(admin, "club-collaboration")).result.sampleSize, 2);
@@ -322,6 +334,9 @@ test("INV-002 knowledge graph: linked authorized sources with versions against u
   assert.match(office.sections[0].items[1].detail, /names/);
   assert.ok(!JSON.stringify(office).includes("draft wording") && !JSON.stringify(office).includes(`Fictional unpublished ${tag}`), "drafts and unpublished notices never appear");
   assert.ok(office.guardrails.slice(0, 3).every(row => row.ok === true));
+  if (office.visual?.kind === "network") assert.deepEqual([office.visual.nodes.map(node => node.group), office.visual.links.length], [["Contains the words", "Reached through a link"], 1],
+    "row 324: the knowledge constellation joins the direct match to the linked notice");
+  else assert.fail("row 324: a knowledge constellation is drawn");
   // Study materials (10 Dec): the office may now read and share course materials, so choosing a course includes them.
   const withCourse = (await measure(admin, "knowledge-graph", { query, offering: f.offering })).result;
   assert.equal(withCourse.comparisons[1].prototype.value, 1);

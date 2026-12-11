@@ -16,6 +16,25 @@ import styles from "./sports.module.css";
 import { departmentReviews } from "../../lib/sport-oversight";
 import Link from "next/link";
 import { viewerLocale } from "../../lib/locale-format";
+import { StepFlow } from "../experience/step-flow";
+import { MonthGrid } from "../experience/design-charts";
+import { AvailabilityGrid, BracketTree, Checklist, dayIn, WeekGrid, weekFrom, type CheckItem } from "../experience/campus-life-charts";
+import { availabilityHours, sportVenueGrid } from "../../lib/sports-availability";
+
+const zone = "Asia/Kolkata";
+// Trials stepper: the student's own trial request on its way to the coach's decision (display only; the bold state stays the text).
+const trialSteps = (state: string) => ({ steps: ["Requested", "Coach decides", state === "declined" ? "Not selected" : "Selected"],
+  current: state === "requested" ? 1 : 2, outcome: state === "selected" ? "resolved" as const : state === "declined" ? "declined" as const : undefined });
+// Policy checklist: the team's joining rules from its own fields, ticked against the student's current enrolment.
+function teamPolicy(t: { department: string | null; needs_enrolment: boolean; roster_evidence: boolean; trials_open: boolean }, student: boolean): CheckItem[] {
+  const rule = t.department ? `Current enrolment in a ${t.department} course` : t.needs_enrolment ? "At least one current course enrolment" : "Open to every current student";
+  const ruleMet = !t.department && !t.needs_enrolment ? true : t.roster_evidence;
+  return [
+    { key: "rule", label: rule, state: student ? (ruleMet ? "done" : "missing") : "rule" },
+    { key: "trials", label: "Trials are open", state: student ? (t.trials_open ? "done" : "waiting") : "rule", detail: t.trials_open ? undefined : "The coach opens trials" },
+    { key: "coach", label: "The coach decides who is selected", state: "rule" },
+  ];
+}
 
 const levelLabel: Record<string, string> = { intramural: "Intramural", interdepartmental: "Interdepartmental", intercollege: "Intercollege" };
 const venueLabel: Record<string, string> = { field: "Playing field", court: "Sports court", track: "Running track" };
@@ -31,7 +50,8 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
     student ? portfolioCandidates(current) : [], brackets(current), sportVenueAvailability(current, { venue: params.venue, day: params.day }),
     travelRequests(current), verifiedSportResults(current), squadSportTrips(current),
   ]);
-  const reviews = await departmentReviews(current, [...fixtures.map(f => f.id), ...teams.flatMap(t => t.training.map(x => x.id))]);
+  const [reviews, venueGrid] = await Promise.all([departmentReviews(current, [...fixtures.map(f => f.id), ...teams.flatMap(t => t.training.map(x => x.id))]),
+    sportVenueGrid(current, params.day)]);
   const reviewText = (id: string) => (reviews.get(id) ?? []).map(r => `${r.department}: ${r.decision === "concern" ? `concern · ${r.reason}` : "reviewed"}`).join(" · ");
   const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   const timeOnly = new Intl.DateTimeFormat(viewerLocale(), { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
@@ -47,6 +67,10 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
   const specialization = specializationFor(current, profiles, teams);
   const achievements = portfolio.filter(p => p.source === "participation");
   const dateFormat = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "UTC" });
+  // Month calendar links: the first season date of a day, or else its first match, carries that day's anchor.
+  const dayAnchors = new Map<string, string>();
+  for (const [id, day] of [...dates.map(d => [d.id, d.day] as const), ...fixtures.map(f => [f.id, dayIn(f.starts_at, zone)] as const)])
+    if (![...dayAnchors.values()].includes(`day-${day}`)) dayAnchors.set(id, `day-${day}`);
   return <Chrome user={user} current={current} section="/sports">
     <PageHeader title="Sports" parent={{ href: `/?${workspaceQuery(current)}`, label: "Today" }}
       context="Teams, trials, fixtures and standings. Standings count completed results only; who played is verified by the match official." />
@@ -121,14 +145,21 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
           <button className="button secondary" type="submit">Apply filters</button><a href={`/sports?${workspaceQuery(current)}`}>Clear filters</a>
         </form>
       </div>
+      <WeekGrid title="Training calendar for the next seven days" days={weekFrom(dayIn(new Date(), zone))}
+        rows={visibleTeams.filter(t => t.training.length).map(t => ({ key: t.id, label: t.name }))}
+        items={visibleTeams.flatMap(t => t.training.map(x => ({ key: x.id, row: t.id, day: dayIn(new Date(x.starts_at), zone),
+          time: `${timeOnly.format(new Date(x.starts_at))} – ${timeOnly.format(new Date(x.ends_at))}`, text: x.venue, tone: "training" as const })))}
+        note="Training for the teams you coach or play in. Each session is also listed under its team below." />
       {visibleTeams.length ? <ul className="items">{visibleTeams.map(t => <li key={t.id}><article aria-label={t.name} className="stack">
         <div className="row spread"><h3>{t.name}</h3><span className="tag">{t.sport}{t.department ? ` · ${t.department}` : ""}</span></div>
         <p className="meta">Coach: {t.coach ?? "not assigned"} · {t.selected} selected · Trials {t.trials_open ? "open" : "closed"}</p>
-        {current.role === "student" && (t.my_state ? <p><strong>{stateLabel[t.my_state]}</strong>{t.my_reason ? ` · ${t.my_reason}` : ""}</p>
+        {current.role === "student" && (t.my_state ? <><p><strong>{stateLabel[t.my_state]}</strong>{t.my_reason ? ` · ${t.my_reason}` : ""}</p><StepFlow {...trialSteps(t.my_state)} /></>
           : t.trials_open && (t.eligible ? <ActionForm action={sportsAction} context={current} operation="trial" label="Request a trial"><input type="hidden" name="team" value={t.id} /></ActionForm>
             : <p className="meta">No trial available for your current enrolment.</p>))}
         {student && <p className="meta">{eligibilityReason(t.department, t.needs_enrolment)}
           {(t.department || t.needs_enrolment) && (t.roster_evidence ? " Your current courses meet this rule." : " No matching enrolment was found. Ask the office if your enrolment is missing.")}</p>}
+        {(student || admin) && !t.external && <Checklist title={student ? "Joining checklist" : "Joining rules"} items={teamPolicy(t, student)}
+          words={{ done: "Met", waiting: "Not yet", missing: "Not met" }} />}
         {admin && !t.department && <details><summary>Competition eligibility</summary>
           <ActionForm action={sportsAction} context={current} operation="eligibility" label="Save eligibility rule" secondary>
             <input type="hidden" name="team" value={t.id} />
@@ -190,7 +221,22 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
 
     <section className="panel stack" aria-labelledby="sport-season-title">
       <h2 id="sport-season-title">Season calendar</h2>
-      {dates.length ? <ul className="items nx-timeline">{dates.map(d => <li key={d.id}>
+      {(() => {
+        const entries = [...dates.map(d => ({ day: d.day, kind: "institution" })), ...fixtures.map(f => ({ day: dayIn(f.starts_at, zone), kind: "class" }))];
+        if (!entries.length) return null;
+        const today = dayIn(new Date(), zone), byDay: Record<string, string[]> = {};
+        for (const e of entries) (byDay[e.day] ??= []).push(e.kind);
+        const months = [...new Set(entries.map(e => e.day.slice(0, 7)))].sort();
+        const shown = months.filter(m => m >= today.slice(0, 7)).slice(0, 2);
+        const view = shown.length ? shown : months.slice(-1);
+        const monthName = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
+        return <div className="stack">
+          {view.map(m => <div key={m} className="stack"><h3>{monthName(m)}</h3>
+            <MonthGrid month={m} today={today} days={byDay} label={`Month view, ${monthName(m)}: ${entries.filter(e => e.day.startsWith(m)).length} dates and matches`} /></div>)}
+          <p className="meta">Green dots are season dates and blue dots are matches. Choose a day to jump to its date below or its match under Fixtures and results.</p>
+        </div>;
+      })()}
+      {dates.length ? <ul className="items nx-timeline">{dates.map(d => <li key={d.id} id={dayAnchors.get(d.id)}>
         <h3>{d.title}</h3><p><time className={styles.date} dateTime={d.day}>{dateFormat.format(new Date(d.day))}</time> · {d.tournament}</p>
         {admin && <ActionForm action={sportsAction} context={current} operation="dropdate" label="Unpublish date" secondary><input type="hidden" name="date" value={d.id} /></ActionForm>}
       </li>)}</ul> : <p className="empty-state">No season dates have been published.</p>}
@@ -249,6 +295,7 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
         <ul className="items">{availability.free.map(x => <li key={x.start.toISOString()}>Free: {timeOnly.format(x.start)} to {timeOnly.format(x.end)}</li>)}</ul>
         {!availability.free.length && <p className="empty-state">No free time on this day.</p>}<p className="meta">Free times are not reservations.</p>
       </div> : params.venue && <p className="empty-state">No availability found for that selection.</p>}
+      {venueGrid.day && <AvailabilityGrid title="All sports venues by hour" day={venueGrid.day} hours={availabilityHours} venues={venueGrid.venues} />}
     </section>
 
     {tournaments.some(t => t.format === "knockout") && <section className="panel stack" aria-labelledby="sports-brackets-title">
@@ -274,6 +321,7 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
           {admin && !matches.length && <ActionForm action={sportsAction} context={current} operation="bracket" label="Publish bracket">
             <input type="hidden" name="tournament" value={t.id} /><p className="meta">Enter 2 to 32 teams. Seeds are placed apart and the top seeds get byes when the field is not full. Without seeds, teams are paired alphabetically.</p>
           </ActionForm>}
+          <BracketTree title={`${t.name} bracket`} matches={matches} />
           <div className={styles.rounds}>{[...new Set(matches.map(m => m.round))].map(round => <section className={styles.discovery} key={round}>
             <h4>{round === last ? "Final" : round === last - 1 ? "Semifinals" : `Round ${round}`}</h4>
             <ul className="items">{matches.filter(m => m.round === round).map(m => <li key={m.position}>
@@ -295,7 +343,7 @@ export default async function Sports({ searchParams }: { searchParams: Promise<R
 
     <section className="panel stack" aria-labelledby="fixtures-title">
       <h2 id="fixtures-title">Fixtures and results</h2>
-      {fixtures.length ? <ul className="items nx-timeline">{fixtures.map(f => <li key={f.id}><article aria-label={`${f.home} v ${f.away}`} className="stack">
+      {fixtures.length ? <ul className="items nx-timeline">{fixtures.map(f => <li key={f.id} id={dayAnchors.get(f.id)}><article aria-label={`${f.home} v ${f.away}`} className="stack">
         <div className="row spread"><h3>{f.home} v {f.away}</h3><span className="tag">{f.state === "completed" ? `${f.home_score}–${f.away_score}` : "Scheduled"}</span></div>
         <p className="meta">{f.tournament} · {when.format(f.starts_at)} · {f.venue} · Official {f.official}{f.revision > 1 ? ` · revised: ${f.result_reason}` : ""}</p>
         {f.tiebreak_home !== null && f.tiebreak_rule && <p className="meta">Level after full time · {tiebreakLabel[f.tiebreak_rule]} {f.tiebreak_home}–{f.tiebreak_away}</p>}

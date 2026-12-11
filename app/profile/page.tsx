@@ -11,6 +11,7 @@ import { studentRecord } from "../../lib/student-records";
 import { verifiedService } from "../../lib/volunteering";
 import Link from "next/link";
 import { PortfolioLinks } from "./portfolio-links";
+import { EvidenceMosaic } from "../experience/learning-charts";
 
 export default async function ProfilePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
@@ -59,6 +60,8 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
     </div>}
     {own && profile && profile.visibility!=="private" && <PortfolioLinks teacher={portfolioUrl("faculty")}
       classmate={profile.visibility==="classmates" ? portfolioUrl("student") : undefined} />}
+    <EvidenceMosaic title={own ? "Included records, by type" : "Shared records, by type"}
+      items={entries.filter(e => e.included).map(e => ({ key: `${e.source}:${e.source_id}`, kind: e.source, title: e.title, detail: e.detail }))} />
     {entries.length ? <ul className="items">{entries.map(e => <li key={`${e.source}:${e.source_id}`}><div className="row spread">
         <span><strong>{e.title}</strong> · {e.detail}</span>
         {own && e.source === "contribution" && <ActionForm action={researchRecordAction} context={current} operation="contribution-withdraw" label="Withdraw consent" secondary

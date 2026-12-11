@@ -145,19 +145,21 @@ export async function eventOperations(scope: Scope, club: string, events: string
 
 export async function clubEventAnalytics(scope: Scope, club: string) {
   if (!["student","faculty","admin"].includes(scope.role)) return null;
-  const {rows:[summary]}=await db.query<{ completed:number; registered:number; verified:number; service:number; reports:number; attendance:{ events:number; members:number }[] }>(`
+  // attended: registrations that checked in with the event's QR code or were verified by an officer (a verified person attended).
+  const {rows:[summary]}=await db.query<{ completed:number; registered:number; attended:number; verified:number; service:number; reports:number; attendance:{ events:number; members:number }[] }>(`
     SELECT count(e.id)::int AS completed,
       (SELECT COALESCE(json_agg(json_build_object('events',h.events,'members',h.members) ORDER BY h.events),'[]') FROM (
         SELECT LEAST(x.n,5) AS events,count(*)::int AS members FROM (SELECT r.account_id,count(*)::int AS n FROM club_event e2
           JOIN club_registration r ON (r.institution_id,r.event_id)=(e2.institution_id,e2.id) AND r.verified_at IS NOT NULL
           WHERE (e2.institution_id,e2.club_id)=($1,$4) AND e2.state='completed' GROUP BY r.account_id) x GROUP BY 1) h) AS attendance,
-      COALESCE(sum(stats.registrations),0)::int AS registered,COALESCE(sum(stats.verified),0)::int AS verified,
+      COALESCE(sum(stats.registrations),0)::int AS registered,COALESCE(sum(stats.attended),0)::int AS attended,COALESCE(sum(stats.verified),0)::int AS verified,
       count(e.id) FILTER (WHERE e.activity_kind='service')::int AS service,
       count(outcome.event_id)::int AS reports
     FROM club c JOIN club_proposal p USING (institution_id,id)
     LEFT JOIN club_event e ON (e.institution_id,e.club_id)=(c.institution_id,c.id) AND e.state='completed'
     LEFT JOIN club_event_outcome outcome ON (outcome.institution_id,outcome.event_id)=(e.institution_id,e.id)
-    LEFT JOIN LATERAL (SELECT count(*) AS registrations,count(verified_at) AS verified FROM club_registration
+    LEFT JOIN LATERAL (SELECT count(*) AS registrations,count(verified_at) AS verified,
+      count(*) FILTER (WHERE checked_in_at IS NOT NULL OR verified_at IS NOT NULL) AS attended FROM club_registration
       WHERE (institution_id,event_id)=(e.institution_id,e.id)) stats ON TRUE
     WHERE c.institution_id=$1 AND c.id=$4 AND c.state='active'
     AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)
