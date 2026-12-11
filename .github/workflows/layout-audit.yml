@@ -54,6 +54,17 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test tests/layout-audit.e2e.ts
+      # The report is also printed to the log, so it can be read where artifact downloads are not reachable.
+      - name: Print the layout report
+        if: always()
+        run: |
+          node -e '
+          const fs=require("fs"),d="test-results/layout-audit";
+          for (const f of fs.readdirSync(d).filter(f=>f.endsWith(".json"))) {
+            const r=JSON.parse(fs.readFileSync(d+"/"+f,"utf8"));
+            console.log("ROLE "+f+" COUNTS "+JSON.stringify(r.counts));
+            for (const i of (r.issues||[])) console.log("ISSUE\t"+[f.replace(".json",""),i.page,i.width,i.kind,(i.path||"").slice(-90),String(i.text||"").replace(/\s+/g," ").slice(0,70),JSON.stringify(i.sizes||"")].join("\t"));
+          }'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
