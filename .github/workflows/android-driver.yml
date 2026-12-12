@@ -1,7 +1,9 @@
 name: Android driver app
-# Builds the NEXUS Driver APK (android/). When the repository secrets NEXUS_DRIVER_KEYSTORE_B64 and
-# NEXUS_DRIVER_KEYSTORE_PASSWORD exist, it signs the APK with that key and commits it to public/downloads/nexus-driver.apk
-# on the branch that was built, so the website serves it. Without them it only uploads the unsigned build.
+# Builds the NEXUS Driver APK (android/), signs it and commits it to public/downloads/nexus-driver.apk on the branch
+# that was built, so the website serves it. With the repository secrets NEXUS_DRIVER_KEYSTORE_B64 and
+# NEXUS_DRIVER_KEYSTORE_PASSWORD it signs with the college's lasting key, so later versions install over the top.
+# Without them it makes a one-time key for this build only and throws it away (this repository is public, so no key
+# is ever stored in it or in its build files); a phone then has to remove the old app before installing a newer build.
 on:
   push:
     paths:
@@ -14,8 +16,6 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      HAS_DRIVER_KEY: ${{ secrets.NEXUS_DRIVER_KEYSTORE_B64 != '' && secrets.NEXUS_DRIVER_KEYSTORE_PASSWORD != '' }}
     steps:
       - uses: actions/checkout@v4
       # Android Gradle Plugin 8.7 runs on JDK 17 and needs Gradle 8.9 or newer.
@@ -53,13 +53,19 @@ jobs:
         env:
           KEYSTORE_B64: ${{ secrets.NEXUS_DRIVER_KEYSTORE_B64 }}
           KEYSTORE_PASSWORD: ${{ secrets.NEXUS_DRIVER_KEYSTORE_PASSWORD }}
-        if: env.HAS_DRIVER_KEY == 'true'
         run: |
           set -euo pipefail
           sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
           tools="$(ls -1 "$sdk/build-tools" | grep -v -- '-rc' | sort -V | tail -n 1)"
           ks="$RUNNER_TEMP/nexus-driver.keystore"
-          printf '%s' "$KEYSTORE_B64" | base64 -d > "$ks"
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$ks"; kind="lasting key"
+          else
+            KEYSTORE_PASSWORD="$(openssl rand -hex 24)"; export KEYSTORE_PASSWORD
+            keytool -genkeypair -keystore "$ks" -storetype PKCS12 -alias nexus-driver -keyalg RSA -keysize 3072 -validity 10000 \
+              -storepass "$KEYSTORE_PASSWORD" -keypass "$KEYSTORE_PASSWORD" -dname "CN=NEXUS Driver, O=NEXUS College OS, C=IN" >/dev/null 2>&1
+            kind="one-time key"
+          fi
           "$sdk/build-tools/$tools/zipalign" -f -p 4 out/nexus-driver-unsigned.apk "$RUNNER_TEMP/aligned.apk"
           "$sdk/build-tools/$tools/apksigner" sign --ks "$ks" --ks-key-alias nexus-driver \
             --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD --out "$RUNNER_TEMP/nexus-driver.apk" "$RUNNER_TEMP/aligned.apk"
@@ -71,5 +77,5 @@ jobs:
           git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
           git add public/downloads/nexus-driver.apk
           if git diff --cached --quiet; then echo "Signed APK unchanged"; exit 0; fi
-          git commit -m "NEXUS Driver app: signed APK from run ${{ github.run_id }}"
+          git commit -m "NEXUS Driver app: APK signed with the $kind, build ${{ github.run_id }}"
           git push origin "HEAD:${{ github.ref_name }}"
