@@ -494,7 +494,7 @@ export function DriverConsole(){
         <span className="driver-stop-icon" aria-hidden="true">{stop.passed?"✓":stop===next?"➜":"·"}</span>
         <span><strong>{stop.label}</strong> <small>{stop.passed?tx("ದಾಟಿದೆ","Passed"):stop===next?tx("ಮುಂದಿನದು","Next"):tx("ಮುಂದೆ","Later")}</small></span>
         <time dateTime={stop.scheduled}>{time(stop.scheduled)}</time></li>)}</ol>
-        <p className="driver-seat-count">{trip.boarded===null?tx("ಆಸನಗಳ ಬಳಕೆ ತಿಳಿದಿಲ್ಲ","Seat use unknown"):tx(`ಸುಮಾರು ${trip.boarded}/${trip.seats} ಆಸನಗಳು`,`About ${trip.boarded} of ${trip.seats} seats`)}</p></>}
+        <p className="driver-seat-count">{trip.boarded===null||trip.seats===null?tx("ಆಸನಗಳ ಬಳಕೆ ತಿಳಿದಿಲ್ಲ","Seat use unknown"):tx(`ಸುಮಾರು ${trip.boarded}/${trip.seats} ಆಸನಗಳು`,`About ${trip.boarded} of ${trip.seats} seats`)}</p></>}
     </section>}
     {showChecks&&trip&&<section className="driver-checklist driver-panel" id="driver-panel-checks"><div className="driver-row driver-section-title"><div><p className="driver-kicker">{tx("ಸುರಕ್ಷತೆ","Safety first")}</p><h2>{tx("ಪ್ರಯಾಣದ ಮುಂಚಿನ ಪರಿಶೀಲನೆ","Pre-trip check")}</h2></div>
       <span className="driver-chip">{completed} / 9</span></div>

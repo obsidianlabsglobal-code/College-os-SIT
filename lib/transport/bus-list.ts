@@ -140,7 +140,7 @@ export function guardianBus(actor: GuardianActor, link: unknown): Promise<MyBus 
 
 export type OfficeRider = { id: string; name: string; year: string | null; kind: "student" | "faculty"; stop: string | null;
   linked: boolean; source: "sheet" | "self"; note: string | null; listNo: number | null };
-export type OfficeBus = BusView & { notes: string[]; riders: OfficeRider[]; linked: number; waiting: number; route: string | null };
+export type OfficeBus = BusView & { notes: string[]; riders: OfficeRider[]; linked: number; waiting: number; route: string | null; seats: number | null };
 export type OfficeChange = { id: string; who: string; from: string | null; to: string; at: Date; seen: boolean };
 export type OfficeBusList = { buses: OfficeBus[]; changes: OfficeChange[]; unseen: number; routes: { id: string; label: string }[]; write: boolean;
   /** Stops of the buses' routes placed by a phone and not checked by the office yet. */
@@ -150,8 +150,10 @@ export type OfficeBusList = { buses: OfficeBus[]; changes: OfficeChange[]; unsee
  * principal, read-only). Null for anyone else. */
 export async function officeBusList(s: Scope): Promise<OfficeBusList | null> {
   if (!(await isMember(s, officeRead))) return null;
-  const { rows: buses } = await db.query<BusRow & { import_notes: string[]; route: string | null }>(`SELECT ${busColumns},b.import_notes,
-      CASE WHEN tr.id IS NULL THEN NULL ELSE tr.code||' · '||tr.label END AS route
+  const { rows: buses } = await db.query<BusRow & { import_notes: string[]; route: string | null; seats: number | null }>(`SELECT ${busColumns},b.import_notes,
+      CASE WHEN tr.id IS NULL THEN NULL ELSE tr.code||' · '||tr.label END AS route,
+      (SELECT v.seat_capacity FROM transport_schedule sc JOIN transport_vehicle v ON (v.institution_id,v.id)=(sc.institution_id,sc.vehicle_id)
+        WHERE sc.institution_id=b.institution_id AND sc.route_id=b.route_id AND sc.active ORDER BY sc.weekday LIMIT 1) AS seats
     FROM transport_bus b LEFT JOIN transport_route tr ON (tr.institution_id,tr.id)=(b.institution_id,b.route_id)
     WHERE b.institution_id=$1 ORDER BY b.sort,b.code LIMIT 60`, [s.institution]);
   const ids = buses.map(b => b.id);
@@ -186,7 +188,7 @@ export async function officeBusList(s: Scope): Promise<OfficeBusList | null> {
   return {
     buses: buses.map(b => {
       const list = byBus.get(b.id) ?? [];
-      return { ...view(b, stops), notes: b.import_notes, riders: list, route: b.route,
+      return { ...view(b, stops), notes: b.import_notes, riders: list, route: b.route, seats: b.seats,
         linked: list.filter(r => r.linked).length, waiting: list.filter(r => !r.linked).length };
     }),
     changes: changes.rows.map(c => ({ id: c.id, who: c.who, from: place(c.from_bus, c.from_stop), to: place(c.to_bus, c.to_stop)!, at: c.at, seen: c.seen })),
@@ -294,7 +296,8 @@ export async function importBusSheet(s: Scope, raw: unknown, token: unknown = nu
 
 // ---------- Office and rider changes ----------
 
-const plateInput = z.object({ bus: z.uuid(), plate: z.string().max(40), route: z.union([z.literal(""), z.uuid()]) });
+const plateInput = z.object({ bus: z.uuid(), plate: z.string().max(40), route: z.union([z.literal(""), z.uuid()]),
+  seats: z.preprocess(v => v === "" || v === null || v === undefined ? null : v, z.coerce.number().int().min(1).max(250).nullable()).optional() });
 /** Number plate (office fills it in) and the published route this bus runs as, for live times. Admin or transport. */
 export async function setBusDetails(s: Scope, raw: unknown) {
   const i = plateInput.parse(raw);
@@ -307,6 +310,10 @@ export async function setBusDetails(s: Scope, raw: unknown) {
     const { rowCount } = await c.query("UPDATE transport_bus SET plate=$3,route_id=$4 WHERE institution_id=$1 AND id=$2",
       [s.institution, i.bus, plate, i.route || null]);
     if (!rowCount) throw unavailable();
+    // Seats belong to the vehicle that runs this bus's route; set them once the office knows them.
+    if (i.seats && i.route) await c.query(`UPDATE transport_vehicle v SET seat_capacity=$3,permitted_capacity=GREATEST($3,COALESCE(v.permitted_capacity,$3))
+      WHERE v.institution_id=$1 AND v.id IN (SELECT vehicle_id FROM transport_schedule WHERE institution_id=$1 AND route_id=$2 AND active)`,
+      [s.institution, i.route, i.seats]);
     await audit(c, s, i.bus, "transport.bus_details_changed");
   });
 }
@@ -391,11 +398,11 @@ async function syncRouteChoice(c: PoolClient, s: Scope, busStop: string) {
     await audit(c, s, s.institution, "transport.choice_cleared", undefined, s.account);
 }
 
-const tripsInput = z.object({ seats: z.coerce.number().int().min(1).max(250),
+const tripsInput = z.object({ seats: z.preprocess(v => v === "" || v === null || v === undefined ? null : v, z.coerce.number().int().min(1).max(250).nullable()),
   days: z.array(z.coerce.number().int().min(1).max(7)).min(1).max(7).transform(d => [...new Set(d)].sort()) });
 export type BusTripPlan = { code: string; area: string; stops: number; departure: number | null; driver: "new" | "existing" | "none" | "unclear";
   driverName: string | null; vehicle: string; newVehicle: boolean; ready: boolean; problems: string[]; notes: string[] };
-export type BusTripPreview = { plan: BusTripPlan[]; seats: number; days: number[]; token?: string };
+export type BusTripPreview = { plan: BusTripPlan[]; seats: number | null; days: number[]; token?: string };
 export type BusTripResult = { buses: number; routes: number; stops: number; schedules: number; vehicles: number; drivers: number;
   reused: number; choices: number; noDriver: string[]; skipped: string[] };
 
@@ -466,7 +473,7 @@ async function busTripPlan(c: Pick<PoolClient, "query">, s: Scope, lock: boolean
 const nameKeyOf = (v: string) => nameKey(v) || v.trim().toLowerCase();
 const publicPlan = (p: Planned[]): BusTripPlan[] => p.map(x => ({ code: x.code, area: x.area, stops: x.stops, departure: x.departure, driver: x.driver,
   driverName: x.driverName, vehicle: x.vehicle, newVehicle: x.newVehicle, ready: x.ready, problems: x.problems, notes: x.notes }));
-const tripsDigest = (s: Scope, until: number, seats: number, days: number[], plan: Planned[]) => {
+const tripsDigest = (s: Scope, until: number, seats: number | null, days: number[], plan: Planned[]) => {
   const secret = process.env.BETTER_AUTH_SECRET;
   if (!secret || secret.length < 32) return fail("Getting buses ready is unavailable until the server signing key is configured.");
   return createHmac("sha256", secret).update(JSON.stringify(["transport-bus-trips-v1", s.institution, s.account, until, seats, days,

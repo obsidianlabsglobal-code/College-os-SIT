@@ -428,7 +428,7 @@ export const capacityMonitoring = defineAgent<z.infer<typeof capacityInput>>({
     const counted = trips.filter(trip => trip.seats !== null);
     const load = (trip: (typeof trips)[number]) => trip.boarded / (trip.seats ?? 1);
     const full = counted.filter(trip => load(trip) * 100 >= input.threshold).sort((a, b) => load(b) - load(a) || b.day.localeCompare(a.day));
-    const over = counted.filter(trip => trip.boarded > trip.seats!), beyond = trips.filter(trip => trip.boarded > trip.capacity);
+    const over = counted.filter(trip => trip.boarded > trip.seats!), beyond = trips.filter(trip => trip.capacity !== null && trip.boarded > trip.capacity);
     const href = `/transport?${query}`;
     const routes = [...new Set(trips.map(trip => `${trip.code} ${trip.route}`))].sort().slice(0, 40).map(route => {
       const group = counted.filter(trip => `${trip.code} ${trip.route}` === route);

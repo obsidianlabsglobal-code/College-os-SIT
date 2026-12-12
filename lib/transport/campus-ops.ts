@@ -5,7 +5,7 @@ import {transportMemberSql} from "./catalog";
 // Read-only views for the transport office and principal (Design Bible p25): the fleet table, a repair timeline and
 // a 30-day final-stop punctuality trend. Nothing here writes, and nothing reads positions, riders or drivers.
 
-export type FleetRow={id:string;label:string;seats:number;permitted:number;active:boolean;open_repairs:number;
+export type FleetRow={id:string;label:string;seats:number|null;permitted:number|null;active:boolean;open_repairs:number;
   last_service:string|null;upcoming:number;devices:number};
 /** Transport office: every bus with its seats, permitted riders, open repairs, last recorded service and trips still to run. */
 export async function officeFleetTable(s:Scope){

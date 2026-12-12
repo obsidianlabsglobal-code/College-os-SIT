@@ -10,7 +10,7 @@ import { Pool } from "pg";
 import { db } from "../lib/db";
 import { demoEmail, fixtures as f } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
-import { importBusSheet, myBus, officeBusList, officeStopPlaces, placeRouteStop, prepareBusTrips, saveMyStopPlace,
+import { importBusSheet, myBus, officeBusList, officeStopPlaces, placeRouteStop, prepareBusTrips, saveMyStopPlace, setBusDetails,
   type BusImportPreview, type BusTripPreview, type BusTripResult } from "../lib/transport/bus-list";
 import { changeTransportTrip } from "../lib/transport/trips";
 import { configureDriverPhone, enrollDriverPhone, unlockDriverPhone } from "../lib/transport/driver-phone";
@@ -125,7 +125,9 @@ test("bus-list buses get ready for trips, run live with unplaced stops, and lear
   // Preview: only the office; nothing written; the second bus reuses the driver with the same phone and fills a missing time.
   await assert.rejects(() => prepareBusTrips(studentScope, { seats: 40, days: [1, 2, 3, 4, 5, 6, 7] }));
   await assert.rejects(() => prepareBusTrips(transport, { seats: 0, days: [1] }));
-  const preview = await prepareBusTrips(transport, { seats: 40, days: [1, 2, 3, 4, 5, 6, 7] }) as BusTripPreview;
+  // Seats can stay empty until the office knows them (the college sheet has none).
+  const preview = await prepareBusTrips(transport, { seats: "", days: [1, 2, 3, 4, 5, 6, 7] }) as BusTripPreview;
+  assert.equal(preview.seats, null);
   const p1 = preview.plan.find(p => p.code === codes[0])!, p2 = preview.plan.find(p => p.code === codes[1])!;
   assert.deepEqual([p1.ready, p1.stops, p1.driver, p1.newVehicle, p1.vehicle], [true, 4, "new", true, codes[0]]);
   assert.deepEqual([p2.ready, p2.driver], [true, "existing"]);
@@ -136,7 +138,7 @@ test("bus-list buses get ready for trips, run live with unplaced stops, and lear
   await assert.rejects(() => prepareBusTrips(transport, { seats: 41, days: [1, 2, 3, 4, 5, 6, 7] }, preview.token), /preview expired or the bus list changed/);
 
   await assert.rejects(() => prepareBusTrips(admin, { seats: 40, days: [1, 2, 3, 4, 5, 6, 7] }, preview.token), /preview expired/, "a preview is the previewer's own");
-  const done = await prepareBusTrips(transport, { seats: 40, days: [1, 2, 3, 4, 5, 6, 7] }, preview.token) as BusTripResult;
+  const done = await prepareBusTrips(transport, { seats: "", days: [1, 2, 3, 4, 5, 6, 7] }, preview.token) as BusTripResult;
   assert.ok(done.buses >= 2);
   assert.ok(done.drivers >= 1 && done.reused >= 1);
   const { rows: made } = await owner.query<{ code: string; route_id: string; driver_id: string | null; stops: number; placed: number; schedules: number;
@@ -151,7 +153,12 @@ test("bus-list buses get ready for trips, run live with unplaced stops, and lear
       (SELECT count(*)::int FROM transport_bus_stop s WHERE (s.institution_id,s.bus_id)=(b.institution_id,b.id) AND s.route_stop_id IS NOT NULL) AS linked
     FROM transport_bus b WHERE b.institution_id=$1 AND b.code=ANY($2) ORDER BY b.code`, [i, codes]);
   assert.deepEqual(made.map(m => [m.code, m.stops, m.placed, m.schedules, m.seats, m.published, m.linked]),
-    [[codes[0], 4, 0, 7, 40, 1, 4], [codes[1], 3, 0, 7, 40, 1, 3]]);
+    [[codes[0], 4, 0, 7, null, 1, 4], [codes[1], 3, 0, 7, null, 1, 3]]);
+  const firstBus = (await owner.query<{ id: string }>("SELECT id FROM transport_bus WHERE institution_id=$1 AND code=$2", [i, codes[0]])).rows[0].id;
+  await setBusDetails(transport, { bus: firstBus, plate: "", route: made[0].route_id, seats: "40" });
+  assert.deepEqual((await owner.query(`SELECT v.seat_capacity,v.permitted_capacity FROM transport_schedule x JOIN transport_vehicle v
+    ON (v.institution_id,v.id)=(x.institution_id,x.vehicle_id) WHERE x.institution_id=$1 AND x.route_id=$2 LIMIT 1`, [i, made[0].route_id])).rows[0],
+    { seat_capacity: 40, permitted_capacity: 40 }, "the office adds the seats later");
   assert.equal(made[1].driver_id, known.account, "the driver with the same phone is reused");
   const driver = made[0].driver_id!;
   assert.ok(driver && driver !== known.account);

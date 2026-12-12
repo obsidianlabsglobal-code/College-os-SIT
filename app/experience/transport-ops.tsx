@@ -62,7 +62,7 @@ export function VehicleStatusBoard({ rows, title, now, setupHref }: { rows: read
       <strong>{r.label}</strong>
       <span className={styles.chip}>{stateWords[r.state]}</span>
       <small>{r.gps ? gpsWords[r.gps] : "Not in the GPS check"}{r.last_ping ? ` · last ping ${ago((now - new Date(r.last_ping).getTime()) / 1000)}` : ""}</small>
-      <small>{r.seats} seats · {r.permitted} riders permitted · {plural(r.upcoming, "trip")} to run{r.open_repairs ? ` · ${plural(r.open_repairs, "open repair")}` : ""}</small>
+      <small>{r.seats===null?"Seats not added yet":`${r.seats} seats · ${r.permitted} riders permitted`} · {plural(r.upcoming, "trip")} to run{r.open_repairs ? ` · ${plural(r.open_repairs, "open repair")}` : ""}</small>
     </li>)}</ul>
   </figure>;
 }

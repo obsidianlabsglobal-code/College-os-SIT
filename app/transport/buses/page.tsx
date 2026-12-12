@@ -48,7 +48,7 @@ export default async function BusList({ searchParams }: { searchParams: Promise<
     {list.buses.map(b => <section key={b.id} className={styles.bus} aria-labelledby={`bus-${b.id}`}>
       <div className={`panel stack nx-slab ${styles.slab}`}>
         <h2 id={`bus-${b.id}`}>{b.code} · {b.area}</h2>
-        <p>{b.plate ? <>Number plate <strong>{b.plate}</strong></> : "Number plate not added yet"}{b.route ? <> · runs as <strong>{b.route}</strong></> : ""}</p>
+        <p>{b.plate ? <>Number plate <strong>{b.plate}</strong></> : "Number plate not added yet"}{b.routeId ? (b.seats ? ` · ${b.seats} seats` : " · seats not added yet") : ""}{b.route ? <> · runs as <strong>{b.route}</strong></> : ""}</p>
         <p>{b.riders.length} riders · {b.linked} linked · {b.waiting} waiting to link</p>
         <BusContacts bus={b} />
         <BusRail stops={railStops(b)} counts label={`Stops of ${b.code}`} title={`${b.code} · ${b.area}`} plate={b.plate}
@@ -59,6 +59,7 @@ export default async function BusList({ searchParams }: { searchParams: Promise<
           <ActionForm action={busListAction} context={s} operation="set-bus-details" label="Save bus details">
             <input type="hidden" name="bus" value={b.id} />
             <label>Number plate<input name="plate" maxLength={20} defaultValue={b.plate ?? ""} autoCapitalize="characters" placeholder="KA 09 AB 1234" /></label>
+            {b.routeId && <label>Seats in this bus<input name="seats" type="number" min={1} max={250} inputMode="numeric" defaultValue={b.seats ?? ""} /></label>}
             <label>Runs as this route on the map<select name="route" defaultValue={b.routeId ?? ""}>
               <option value="">Not on the map yet</option>
               {list.routes.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}

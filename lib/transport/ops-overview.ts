@@ -53,7 +53,7 @@ export async function officeTriage(s:Scope){
 }
 
 export type VehicleState="retired"|"repair"|"on-trip"|"ready";
-export type VehicleStatusRow={id:string;label:string;state:VehicleState;gps:FleetGps["status"]|null;last_ping:Date|null;open_repairs:number;upcoming:number;seats:number;permitted:number};
+export type VehicleStatusRow={id:string;label:string;state:VehicleState;gps:FleetGps["status"]|null;last_ping:Date|null;open_repairs:number;upcoming:number;seats:number|null;permitted:number|null};
 /** Each bus in one state: retired, waiting on a repair, out on a live trip, or ready. The GPS word comes from the fleet GPS check. */
 export function vehicleStatus(fleet:FleetRow[],gps:FleetGps[]):VehicleStatusRow[]{
   const signal=new Map(gps.map(g=>[g.id,g]));

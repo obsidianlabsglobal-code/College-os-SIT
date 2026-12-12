@@ -22,8 +22,8 @@ export function BusTrips({ institution, role, waiting }: { institution: string; 
       <input type="hidden" name="institution" value={institution} />
       <input type="hidden" name="role" value={role} />
       <input type="hidden" name="token" value={preview?.token ?? ""} />
-      <label>Seats in each bus<input name="seats" type="number" min={1} max={250} required inputMode="numeric" disabled={busy} /></label>
-      <p className="meta">Used for buses that get a new vehicle record. A vehicle already in NEXUS keeps its own seats.</p>
+      <label>Seats in each bus (leave empty if not known yet)<input name="seats" type="number" min={1} max={250} inputMode="numeric" disabled={busy} /></label>
+      <p className="meta">Used for buses that get a new vehicle record. A vehicle already in NEXUS keeps its own seats. Empty is fine: add each bus’s seats later under its number plate.</p>
       <fieldset className={styles.days}><legend>Days the buses run</legend>
         {days.map((d, i) => <label key={d} className={styles.day}><input type="checkbox" name="days" value={i + 1} defaultChecked={i < 6} disabled={busy} />{d}</label>)}
       </fieldset>
@@ -33,7 +33,7 @@ export function BusTrips({ institution, role, waiting }: { institution: string; 
       </div>
       {preview && <section aria-label="What will be added" className="stack">
         <h3>{ready ? `${ready} of ${preview.plan.length} ${preview.plan.length === 1 ? "bus" : "buses"} can be made ready` : "No bus can be made ready yet"}</h3>
-        <p>Nothing is saved yet. Confirm within 15 minutes. Runs {preview.days.map(d => days[d - 1]).join(", ")}; new vehicles get {preview.seats} seats.</p>
+        <p>Nothing is saved yet. Confirm within 15 minutes. Runs {preview.days.map(d => days[d - 1]).join(", ")}; new vehicles get {preview.seats === null ? "no seat count yet" : `${preview.seats} seats`}.</p>
         <ul className="items">{preview.plan.map(p => <li key={p.code}>
           <strong>{p.code} · {p.area}</strong> · {p.stops} stops{p.departure !== null ? ` · leaves ${minutesClock(p.departure)}` : ""}
           <p className="meta">{p.ready ? `Vehicle ${p.vehicle}${p.newVehicle ? " (new)" : " (already in NEXUS)"} · ${p.driverName ? `${p.driverName}: ` : ""}${driverWords[p.driver]}` : "Not ready."}</p>

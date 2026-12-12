@@ -140,7 +140,7 @@ export async function officeBoardingLog(s:Scope) {
     ORDER BY t.service_on DESC,t.started_at DESC LIMIT 30`,[s.institution,s.account])).rows;
 }
 
-export type OfficeTripLoad={id:string;route_id:string;code:string;route:string;vehicle:string;capacity:number;seats:number|null;
+export type OfficeTripLoad={id:string;route_id:string;code:string;route:string;vehicle:string;capacity:number|null;seats:number|null;
   day:string;departure:string;state:string;boarded:number;assigned:number};
 /** Transport office: boarding counts per started trip of the last `days` service days. Counts only, never who boarded. */
 export async function officeTripLoads(s:Scope,days:number,route?:string){

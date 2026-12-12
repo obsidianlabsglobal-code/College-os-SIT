@@ -29,7 +29,7 @@ export async function busListAction(_prior: ActionState, form: FormData): Promis
       return { message: "Saved. The transport office can see this change." };
     }
     if (operation === "set-bus-details") {
-      await setBusDetails(s, { bus: form.get("bus"), plate: String(form.get("plate") ?? ""), route: String(form.get("route") ?? "") });
+      await setBusDetails(s, { bus: form.get("bus"), plate: String(form.get("plate") ?? ""), route: String(form.get("route") ?? ""), seats: form.get("seats") ?? "" });
       refresh();
       return { message: "Bus details saved." };
     }
@@ -79,7 +79,7 @@ export async function busTripsAction(_prior: BusTripsState, form: FormData): Pro
       "Next: set up each bus phone, then create trips for the next 7 days."].filter(Boolean).join(" ") };
   } catch (e) {
     const out = failure(e, "Getting buses ready failed");
-    return out.error === "Check the form and try again." ? { error: "Enter the seats per bus and tick at least one day." } : out;
+    return out.error === "Check the form and try again." ? { error: "Tick at least one day, and enter seats as a number from 1 to 250 or leave it empty." } : out;
   }
 }
 

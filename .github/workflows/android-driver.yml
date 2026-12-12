@@ -1,7 +1,7 @@
 name: Android driver app
-# Builds the unsigned NEXUS Driver APK (android/). Signing happens elsewhere:
-#   java -jar apksigner.jar sign --ks <keystore> --out nexus-driver.apk nexus-driver-unsigned.apk
-# No secrets are used here.
+# Builds the NEXUS Driver APK (android/). When the repository secrets NEXUS_DRIVER_KEYSTORE_B64 and
+# NEXUS_DRIVER_KEYSTORE_PASSWORD exist, it signs the APK with that key and commits it to public/downloads/nexus-driver.apk
+# on the branch that was built, so the website serves it. Without them it only uploads the unsigned build.
 on:
   push:
     paths:
@@ -9,11 +9,13 @@ on:
       - '.github/workflows/android-driver.yml'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      HAS_DRIVER_KEY: ${{ secrets.NEXUS_DRIVER_KEYSTORE_B64 != '' && secrets.NEXUS_DRIVER_KEYSTORE_PASSWORD != '' }}
     steps:
       - uses: actions/checkout@v4
       # Android Gradle Plugin 8.7 runs on JDK 17 and needs Gradle 8.9 or newer.
@@ -47,3 +49,27 @@ jobs:
           name: nexus-driver-unsigned
           path: out/
           if-no-files-found: error
+      - name: Sign the APK and put it on the website
+        env:
+          KEYSTORE_B64: ${{ secrets.NEXUS_DRIVER_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.NEXUS_DRIVER_KEYSTORE_PASSWORD }}
+        if: env.HAS_DRIVER_KEY == 'true'
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          tools="$(ls -1 "$sdk/build-tools" | grep -v -- '-rc' | sort -V | tail -n 1)"
+          ks="$RUNNER_TEMP/nexus-driver.keystore"
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$ks"
+          "$sdk/build-tools/$tools/zipalign" -f -p 4 out/nexus-driver-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          "$sdk/build-tools/$tools/apksigner" sign --ks "$ks" --ks-key-alias nexus-driver \
+            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD --out "$RUNNER_TEMP/nexus-driver.apk" "$RUNNER_TEMP/aligned.apk"
+          "$sdk/build-tools/$tools/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/nexus-driver.apk" | grep -E "Verified using|Signer #1 certificate SHA-256"
+          rm -f "$ks"
+          mkdir -p public/downloads
+          cp "$RUNNER_TEMP/nexus-driver.apk" public/downloads/nexus-driver.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git add public/downloads/nexus-driver.apk
+          if git diff --cached --quiet; then echo "Signed APK unchanged"; exit 0; fi
+          git commit -m "NEXUS Driver app: signed APK from run ${{ github.run_id }}"
+          git push origin "HEAD:${{ github.ref_name }}"

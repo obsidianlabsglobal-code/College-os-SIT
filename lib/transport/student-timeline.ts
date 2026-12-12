@@ -11,7 +11,7 @@ export async function studentTimeline(s:Scope){
   const args=[s.institution,s.account,allowLive,process.env.NEXUS_TRANSPORT_RIDER_BACKUP_ENABLED==="true"];
   const {rows:[row]}=await db.query<{
     id:string;route:string;vehicle:string;mode:"live"|"simulated";departure:Date;service_day:string;direction:"inbound"|"outbound";pickup:string;
-    stops:(RoutePoint & {arrival:string|null;departure:string|null})[]; notice:{id:string;kind:"breakdown"|"delayed";body:string;locale:"kn"|"en";expired:boolean;expiresAt:string|null}|null; alerted_at:Date|null; seats:number|null; permitted_capacity:number; boarded:number; boarded_at:Date|null; occupancy:{count:number;at:string;corrected:boolean}|null; backup:{lat:number;lon:number;observedAt:string;receivedAt:string}|null; fix:{lat:number;lon:number;observedAt:string;receivedAt:string}|null;
+    stops:(RoutePoint & {arrival:string|null;departure:string|null})[]; notice:{id:string;kind:"breakdown"|"delayed";body:string;locale:"kn"|"en";expired:boolean;expiresAt:string|null}|null; alerted_at:Date|null; seats:number|null; permitted_capacity:number|null; boarded:number; boarded_at:Date|null; occupancy:{count:number;at:string;corrected:boolean}|null; backup:{lat:number;lon:number;observedAt:string;receivedAt:string}|null; fix:{lat:number;lon:number;observedAt:string;receivedAt:string}|null;
     history:{lat:number;lon:number;observedAt:string;receivedAt:string}[];
   }>(`SELECT t.id,r.label AS route,v.label AS vehicle,t.mode,t.scheduled_departure_at AS departure,p.stop_id AS pickup,t.seats_at_start AS seats,
     to_char(t.service_on,'YYYY-MM-DD') AS service_day,r.direction,v.permitted_capacity,

@@ -15,7 +15,7 @@ export async function FleetTable({scope}:{scope:Scope}){
       <thead><tr><th scope="col">Bus</th><th scope="col">Seats</th><th scope="col">Riders permitted</th><th scope="col">Status</th>
         <th scope="col">Open repairs</th><th scope="col">Last service</th><th scope="col">Trips to run</th><th scope="col">Boarding screens</th></tr></thead>
       <tbody>{rows.map(r=><tr key={r.id}>
-        <th scope="row">{r.label}</th><td>{r.seats}</td><td>{r.permitted}</td>
+        <th scope="row">{r.label}</th><td>{r.seats??"Not added yet"}</td><td>{r.permitted??"Not added yet"}</td>
         <td><span className={!r.active?"tag":r.open_repairs?"tag tag-attention":"tag"}>{!r.active?"Retired":r.open_repairs?"Needs repair":"In service"}</span></td>
         <td>{r.open_repairs}</td><td>{r.last_service?shown(r.last_service):"None recorded"}</td><td>{r.upcoming}</td><td>{r.devices}</td>
       </tr>)}</tbody>

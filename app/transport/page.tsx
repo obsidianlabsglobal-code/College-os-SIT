@@ -139,7 +139,7 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
           <label>Seats<input name="seats" type="number" min={1} max={250} required /></label>
           <label>Permitted capacity<input name="capacity" type="number" min={1} max={300} required /></label>
         </ActionForm>
-        {!!catalog.vehicles.length && <ul className="items">{catalog.vehicles.map(v=><li key={v.id}>{v.label} · {v.seat_capacity} seats · {v.permitted_capacity} riders permitted</li>)}</ul>}
+        {!!catalog.vehicles.length && <ul className="items">{catalog.vehicles.map(v=><li key={v.id}>{v.label} · {v.seat_capacity===null?"seats not added yet":`${v.seat_capacity} seats · ${v.permitted_capacity} riders permitted`}</li>)}</ul>}
       </details>
     </section>}
     {firstRun && <section className="panel stack" aria-label="Bus setup">

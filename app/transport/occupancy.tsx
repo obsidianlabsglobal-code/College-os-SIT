@@ -14,12 +14,12 @@ export async function OfficeOccupancy({scope}:{scope:Scope}){
   return <section className="panel stack" aria-label="Passenger counts">
     <h2>Passenger counts</h2>
     <p>Record a confirmed staff count only. Counts are not inferred from QR check-ins.</p>
-    <CapacityBars title="Last staff count against capacity" rows={trips.map(t=>({key:t.id,label:`${t.vehicle} · ${t.route}`,count:t.observation?.count??null,seats:t.seats,capacity:t.capacity}))}/>
-    <BoardingTimeline title="Boardings per trip, last 14 days" today={today} loads={loads.slice(0,40)}/>
+    <CapacityBars title="Last staff count against capacity" rows={trips.flatMap(t=>t.capacity===null?[]:[{key:t.id,label:`${t.vehicle} · ${t.route}`,count:t.observation?.count??null,seats:t.seats,capacity:t.capacity}])}/>
+    <BoardingTimeline title="Boardings per trip, last 14 days" today={today} loads={loads.flatMap(l=>l.capacity===null?[]:[{...l,capacity:l.capacity}]).slice(0,40)}/>
     {trips.map(t=><details key={t.id}><summary>{t.vehicle} · {t.route}</summary>
-      <p>{t.seats===null?"Seat count unavailable":`${t.seats} seats`} · {t.capacity} riders permitted</p>
+      <p>{t.seats===null?"Seat count unavailable":`${t.seats} seats`} · {t.capacity===null?"seats not added yet":`${t.capacity} riders permitted`}</p>
       {t.observation?<p>{t.observation.count} riders · Staff {t.observation.corrected?"corrected the":"recorded a"} count observed at <time dateTime={t.observation.at}>{clockTime(t.observation.at)} IST</time>
-        {t.observation.count>t.capacity&&<> · <strong>Above permitted capacity</strong></>}
+        {t.capacity!==null&&t.observation.count>t.capacity&&<> · <strong>Above permitted capacity</strong></>}
       </p>:<p className="empty-state">No staff count recorded; current occupancy is unknown.</p>}
       <ActionForm action={transportAction} context={scope} operation="record-count" label="Record passenger count">
         <input type="hidden" name="trip" value={t.id}/>

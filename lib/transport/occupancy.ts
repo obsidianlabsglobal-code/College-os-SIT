@@ -32,7 +32,7 @@ export async function changeOccupancy(s:Scope,raw:unknown){
 }
 export async function officeOccupancy(s:Scope){
   if(s.role!=="transport")return [];
-  return (await db.query<{id:string;vehicle:string;route:string;seats:number|null;capacity:number;
+  return (await db.query<{id:string;vehicle:string;route:string;seats:number|null;capacity:number|null;
     observation:{id:string;count:number;at:string;corrected:boolean}|null}>(`
     SELECT t.id,v.label AS vehicle,r.label AS route,t.seats_at_start AS seats,v.permitted_capacity AS capacity,
       (SELECT jsonb_build_object('id',o.id,'count',o.rider_count,'at',o.observed_at,'corrected',o.supersedes IS NOT NULL)

@@ -64,7 +64,7 @@ export async function sportOperations(scope: Scope) {
     WHERE upper(h.slot)>clock_timestamp() AND ${active} ORDER BY r.name,lower(h.slot) LIMIT 100`,params);
   // SP-014: the office assigns one of the college's own active vehicles; vehicles are read from the transport fleet.
   const vehicles = db.query<{ id:string; label:string; seats:number }>(`SELECT id,label,seat_capacity AS seats FROM transport_vehicle
-    WHERE institution_id=$1 AND active AND $3='admin' AND ${active} ORDER BY label`,params);
+    WHERE institution_id=$1 AND active AND seat_capacity IS NOT NULL AND $3='admin' AND ${active} ORDER BY label`,params);
   const [a,b,c,d,e] = await Promise.all([kit,travel,equipment,held,vehicles]);
   return { kit:a.rows, travel:b.rows, equipment:c.rows, held:d.rows, vehicles:e.rows };
 }
@@ -148,7 +148,7 @@ export function decideSportTravel(scope:Scope,raw:unknown){
     if(!r) throw unavailable();
     if(v.state==="approved"){
       if(!v.vehicle) throw new WorkflowError("Choose a college vehicle for this trip.");
-      const {rows:[bus]}=await c.query<{seats:number}>("SELECT seat_capacity AS seats FROM transport_vehicle WHERE institution_id=$1 AND id=$2 AND active FOR SHARE",
+      const {rows:[bus]}=await c.query<{seats:number}>("SELECT seat_capacity AS seats FROM transport_vehicle WHERE institution_id=$1 AND id=$2 AND active AND seat_capacity IS NOT NULL FOR SHARE",
         [scope.institution,v.vehicle]);
       if(!bus) throw new WorkflowError("Choose an active vehicle from this college's fleet.");
       if(bus.seats<r.seats) throw new WorkflowError("That vehicle has fewer seats than the trip needs.");

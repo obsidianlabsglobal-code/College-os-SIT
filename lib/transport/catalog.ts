@@ -143,7 +143,7 @@ export async function transportCatalog(s:Scope){
         WHERE t.institution_id=r.institution_id AND t.route_id=r.id AND t.active AND v.active),'[]') AS schedules
       FROM transport_route r WHERE r.institution_id=$1 AND r.active AND ($3='transport' OR r.published_revision IS NOT NULL) AND ${access}
       ORDER BY r.code,r.direction,r.id LIMIT 100`,args),
-    db.query<{id:string;label:string;seat_capacity:number;permitted_capacity:number}>(`SELECT id,label,seat_capacity,permitted_capacity FROM transport_vehicle v
+    db.query<{id:string;label:string;seat_capacity:number|null;permitted_capacity:number|null}>(`SELECT id,label,seat_capacity,permitted_capacity FROM transport_vehicle v
        WHERE institution_id=$1 AND active AND $3='transport' AND ${access} ORDER BY label LIMIT 100`,args),
     db.query<{route_id:string;stop_id:string}>(`SELECT route_id,stop_id FROM transport_choice
        WHERE institution_id=$1 AND student_id=$2 AND $3='student' AND ${access}`,args)

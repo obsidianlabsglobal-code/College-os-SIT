@@ -54,7 +54,7 @@ export default async function TransportSetup({ searchParams }: { searchParams: P
           <label>Permitted capacity<input name="capacity" type="number" min={1} max={300} required /></label>
         </ActionForm>
       </details>
-      {catalog.vehicles.length > 0 && <ul className="items">{catalog.vehicles.map(v => <li key={v.id}>{v.label} · {v.seat_capacity} seats · {v.permitted_capacity} riders permitted</li>)}</ul>}
+      {catalog.vehicles.length > 0 && <ul className="items">{catalog.vehicles.map(v => <li key={v.id}>{v.label} · {v.seat_capacity===null?"seats not added yet":`${v.seat_capacity} seats · ${v.permitted_capacity} riders permitted`}</li>)}</ul>}
     </>,
     schedules: published.length && catalog.vehicles.length ? <details><summary>Add a weekly service</summary>
       <ActionForm action={transportAction} context={s} operation="create-schedule" label="Save weekly service">

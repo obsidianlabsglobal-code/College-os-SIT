@@ -193,7 +193,7 @@ export function BusTimeline({initial,institution,tiles,backupOpted,noticeExpirie
       <p role="status" className={styles.muted}><strong>{signal}</strong>{data.observedAt?` · Last updated ${time(data.observedAt)} IST`:" · Waiting for a position"}</p>
       {backupOpted&&<BackupSignal institution={institution} trip={data.trip} ready={!offline&&(data.state==="no-signal"||data.usedBackup)}/>}
       <div aria-label="Vehicle capacity">
-        <p className={styles.muted}>{data.seats===null?"Seating capacity was not recorded for this trip.":`${data.seats} seats.`} {data.capacity} riders permitted.</p>
+        <p className={styles.muted}>{data.seats===null?"Seating capacity was not recorded for this trip.":`${data.seats} seats.`} {data.capacity===null?"":`${data.capacity} riders permitted.`}</p>
         {data.occupancy&&<p className={styles.muted}>{data.occupancy.count} riders in the last staff count at <time dateTime={data.occupancy.at}>{time(data.occupancy.at)} IST</time>{data.occupancy.corrected?" (corrected)":""}. Not a live count.</p>}
         <p className={styles.muted}>{data.boardedAt
           ? <>{data.boarded} boarding check-ins as of <time dateTime={data.boardedAt}>{time(data.boardedAt)} IST</time>. This is not a live passenger count.</>
