@@ -1,6 +1,7 @@
 "use client";
 
 import { useClientReady } from "./experience/use-client-ready";
+import { findWorkspacePages } from "../lib/workspace-page-search";
 
 import { Icon } from "./experience/workspace-icon";
 import type { ComponentProps } from "react";
@@ -56,7 +57,7 @@ export function WorkspaceNavigation({ role, items, action }: { role: string; ite
   const secondary = tiered ? items.filter(item => item.tier === "menu") : items.slice(4);
   const later = items.filter(item => item.tier === "more");
   const sections = grouped(secondary);
-  const matches = items.filter(item => item.label.toLowerCase().includes(search.trim().toLowerCase()));
+  const matches = findWorkspacePages(items, search);
   const openPalette = () => { sheet.current?.close(); setSearch(""); palette.current?.showModal(); };
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -101,7 +102,7 @@ export function WorkspaceNavigation({ role, items, action }: { role: string; ite
             <DestinationLink key={item.href} item={item} onNavigate={() => sheet.current?.close()} />)}</div>
         </section>)}
         {later.length > 0 && <section className="nx-sheet-group nx-sheet-later"><h3>More pages</h3>
-          <p className="meta">Pages your college has not started using yet. Each one still opens if you need it.</p>
+          <p className="meta">Additional pages outside the everyday menu. Some may need college setup, approval or a connected service.</p>
           <div className="nx-sheet-grid">{later.map(item =>
             <DestinationLink key={item.href} item={item} onNavigate={() => sheet.current?.close()} />)}</div>
         </section>}</nav>}
@@ -111,7 +112,7 @@ export function WorkspaceNavigation({ role, items, action }: { role: string; ite
       <div className="row spread"><h2 id="palette-title">Find a page</h2>
         <form method="dialog"><button className="button secondary">Close</button></form></div>
       <form role="search" onSubmit={event => { event.preventDefault(); if (matches[0]) { palette.current?.close(); router.push(matches[0].href); } }}>
-        <label>Page name<input type="search" value={search} autoFocus autoComplete="off" aria-controls="palette-results"
+        <label>Page name<input placeholder="Try bus, marks or course notes" type="search" value={search} autoFocus autoComplete="off" aria-controls="palette-results"
           onChange={event => setSearch(event.target.value)} /></label>
       </form>
       <nav id="palette-results" aria-label="Matching pages">{matches.length ? matches.map(item =>
