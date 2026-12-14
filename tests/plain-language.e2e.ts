@@ -47,7 +47,7 @@ for (const [person, role] of people) test(`${person} pages show plain language, 
         if (match) found.push(`${shape} at ${width}px: ${label} "${match[0]}" in "…${text.slice(Math.max(0, match.index! - 40), match.index! + 40).replace(/\s+/g, " ")}…"`);
       }
     }
-    for (const href of await page.$eval("a[href]:not([download])", links => links.map(link => link.getAttribute("href") ?? "")))
+    for (const href of await page.$$eval("a[href]:not([download])", links => links.map(link => link.getAttribute("href") ?? "")))
       if (href.startsWith("/") && !/^\/notices\/files\//.test(href) && !/^\/(api|login|files|resources|records\/export|driver)/.test(href) && !href.includes("download")
         && !/\.(ics|csv|pdf)(\?|$)|\/export(\?|\/|$)/.test(href)) queue.push(href);
   }

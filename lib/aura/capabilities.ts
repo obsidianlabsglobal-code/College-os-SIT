@@ -85,7 +85,7 @@ const definitions = [
           rows.length ? `${rows.length} published assignment${rows.length === 1 ? "" : "s"}; ${open.length} open and not yet submitted.` : "You have no published assignments in your active courses.",
           [...open, ...rows.filter(row => !row.accepting || row.submitted)].map(row => ({
             title: row.title,
-            detail: `${row.course} · ${row.section} · Due ${dateText(row.deadline)} · ${row.submitted ? "Submitted" : row.accepting ? "Not submitted" : "Closed without submission"}`,
+            detail: `${row.course} · ${row.section} · Due ${dateText(row.deadline, row.timezone)} · ${row.submitted ? "Submitted" : row.accepting ? "Not submitted" : "Closed without submission"}`,
             href: `/assignments/${row.id}?${query}`,
           })), "Assignments in your active course rosters");
       }

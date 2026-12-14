@@ -52,7 +52,7 @@ export type StudyMaterial = { id: string; offering: string; title: string; subje
   filename: string; mime: string; size: number; note: string | null; uploaded_at: Date; added_by: string; manage: boolean };
 
 /** Every material this person may read, newest first. Filters: one class (section name) or one subject offering. */
-export async function studyMaterials(scope: Scope, filter: { offering?: string; section?: string } = {}): Promise<StudyMaterial[]> {
+export async function studyMaterials(scope: Scope, filter: { offering?: string; section?: string; limit?: number } = {}): Promise<StudyMaterial[]> {
   return (await db.query<StudyMaterial>(`SELECT cr.id,o.id AS offering,cr.title,c.name AS subject,s.name AS section,v.version,v.filename,v.mime,
       octet_length(v.bytes) AS size,v.note,v.uploaded_at,coalesce(nullif(btrim(u.name),''),'A staff member') AS added_by,${manageableSql} AS manage
     FROM course_resource cr JOIN offering o ON (o.institution_id,o.id)=(cr.institution_id,cr.offering_id)
@@ -63,8 +63,8 @@ export async function studyMaterials(scope: Scope, filter: { offering?: string; 
     LEFT JOIN "user" u ON u.id=v.uploaded_by
     WHERE cr.institution_id=$1 AND cr.withdrawn_at IS NULL AND ${readableSql}
       AND ($4::uuid IS NULL OR o.id=$4) AND ($5::text IS NULL OR s.name=$5)
-    ORDER BY v.uploaded_at DESC,cr.id LIMIT 500`,
-  [scope.institution, scope.account, scope.role, filter.offering ?? null, filter.section ?? null])).rows;
+    ORDER BY v.uploaded_at DESC,cr.id LIMIT $6`,
+  [scope.institution, scope.account, scope.role, filter.offering ?? null, filter.section ?? null, Math.min(filter.limit ?? 500, 500)])).rows;
 }
 
 /** Tells the subject's students about a new material in their inbox (one item each; never the person who added it). */

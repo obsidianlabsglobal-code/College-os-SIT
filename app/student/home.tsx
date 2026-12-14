@@ -13,7 +13,8 @@ import { workspaceQuery, type Scope } from "../../lib/scope";
 import { Icon } from "../experience/workspace-icon";
 import styles from "./home.module.css";
 import { StudentHomeFocus } from "./home-focus";
-import { classesNeeded } from "../../lib/attendance-math";
+import { isBelow } from "../../lib/attendance-insights";
+import { dueIn } from "../../lib/todo";
 import { StudentAttendance } from "../attendance/student-attendance";
 import { notifications } from "../../lib/automation";
 import { Inbox } from "../experience/inbox";
@@ -40,20 +41,21 @@ function duePriority(deadline: Date, submitted: boolean, accepting: boolean) {
 }
 
 export async function StudentHome({current, name, timezone}:{current:Scope;name:string;timezone:string}) {
-  const [assignments, courses, updates, upcoming, attendance, opportunityCount, inbox, roomChanges, chosen, ptms, scheduled] = await Promise.all([
+  const [assignments, courses, updates, upcoming, attendance, opportunityCount, inbox, roomChanges, chosen, ptms, scheduled, materials, subjects] = await Promise.all([
     studentAssignmentSummaries(current), offerings(current), notices(current,"published",3), nextClass(current),
     attendanceSummary(current), openOpportunityCount(current), notifications(current), upcomingRoomChanges(current), preferences(current),
     parentMeetings(current), weeklyTimetablePublished(current.institution),
+    studyMaterials(current, { limit: 4 }), subjectProgress(current),
   ]);
-  const progress = new Map((await subjectProgress(current)).map(p => [p.offering, p]));
+  const progress = new Map(subjects.map(p => [p.offering, p]));
   const nextLabel = (d: Date | null) => d ? new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: timezone }).format(d) : undefined;
-  const materials = (await studyMaterials(current)).slice(0, 4);
+  const now = new Date();
   const query = workspaceQuery(current);
   const fmt = formats(chosen.locale, timezone);
   const open = assignments.filter(item=>item.accepting && !item.submitted);
   const recorded = attendance.reduce((sum,row) => sum + row.recorded, 0);
   const present = attendance.reduce((sum,row) => sum + row.present, 0);
-  const below = attendance.filter(row => classesNeeded(row.present,row.recorded,row.target) !== 0).length;
+  const below = attendance.filter(row => isBelow(row.present,row.recorded,row.target)).length;
   const published = assignments.flatMap(item => item.result_published_at
     ? [{ id: item.id, title: item.title, course: item.course, publishedAt: item.result_published_at }]
     : []);
@@ -64,7 +66,7 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
   const firstName = name.trim().split(/\s+/)[0];
   // Bible p6 bento provenance: each home card says where its numbers come from, and when they last changed (a record's own
   // time) or when they were read (this page's time).
-  const readAt = fmt.time(new Date());
+  const readAt = fmt.time(now);
   const assignmentList = (items:typeof assignments) => <ul className={styles.list}>{items.map(item=>{
     const status = item.result_published_at ? "Result published" : item.submitted ? "Submitted" : item.accepting ? "Ready to submit" : "Deadline passed";
     return <li key={item.id} id={`student-assignment-${item.id}`} tabIndex={-1}>
@@ -79,9 +81,9 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
   })}</ul>;
   const overdue = assignments.filter(item=>!item.accepting && !item.submitted).length;
   const history = assignments.filter(item=>!item.accepting || item.submitted);
-  const live = upcoming && upcoming.start <= new Date();
+  const live = upcoming && upcoming.start <= now;
   const nowCard = <section className={styles.now} style={upcoming ? recordTransition(current,"session",upcoming.id) : undefined} aria-label="Next class">
-    <h2><span className="nx-live" aria-hidden="true" />{live ? "Class in progress" : "Next class"}</h2>
+    <h2>{upcoming && <span className="nx-live" aria-hidden="true" />}{live ? "Class in progress" : "Next class"}</h2>
     {upcoming ? <>
       <a className={styles.nowLink} href={classHref(upcoming.id,upcoming.start)}>{upcoming.course}<Icon name="arrow" /></a>
       <p className={styles.nowMeta}><time dateTime={upcoming.start.toISOString()}>{fmt.dayMonth(upcoming.start)}</time> <b className="nx-chip"><Icon name="pin" size={14} />{upcoming.room}</b></p>
@@ -95,13 +97,12 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
         ]} />
         <a className={unfold.unfoldLink} href={classHref(upcoming.id,upcoming.start)}>Open the full class page <span aria-hidden="true">→</span></a>
       </Unfold>
-    </> : courses.length && scheduled ? <><strong className={styles.nowLink}>No upcoming classes</strong><p className={styles.nowMeta}>Nothing else is on your timetable this week. Tap My timetable to see the full week.</p></>
-      : <><strong className={styles.nowLink}>Timetable not set up yet</strong><p className={styles.nowMeta}>Your HOD or the college office sets up your class&rsquo;s week. Your classes appear here once it is published.</p></>}
+    </> : courses.length && scheduled ? <><strong className={styles.nowLink}>No upcoming classes</strong><p className={styles.nowMeta}>Open My timetable to check the rest of the week.</p></>
+      : <><strong className={styles.nowLink}>Timetable not set up yet</strong><p className={styles.nowMeta}>Your classes appear when your HOD or the office publishes the timetable.</p></>}
   </section>;
   return <StudentHomeFocus timetableHref={`/timetable?${query}`} now={nowCard} heading={<>
-      <p className="app-kicker">Your day, in one place</p>
       <h1>{firstName ? <><span className="nx-serif">Good to see you,</span> {firstName}.</> : "Welcome back."}</h1>
-      <p className={styles.date}>{fmt.weekday(new Date())} · Student workspace</p>
+      <p className={styles.date}>{fmt.weekday(now)} · Student workspace</p>
     </>}>
 
     {!courses.length && !assignments.length && !recorded && <section className={styles.panel} aria-labelledby="student-welcome">
@@ -127,10 +128,11 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
     </section>}
     <div className={styles.bento}>
       <section className={`${styles.priority} ${styles.coursework}`} data-span="due" style={coursework ? recordTransition(current,"assignment",coursework.id) : undefined} aria-labelledby="next-coursework">
-        <h2 id="next-coursework"><Icon name="book" />{open[0] ? "Due next" : latestFeedback ? "Feedback is ready" : "Assignments"}</h2>
+        <h2 id="next-coursework"><Icon name="book" />{open[0] ? "Due next" : latestFeedback ? "Feedback is ready" : overdue ? "Deadline passed" : "Assignments"}</h2>
         {coursework ? <>
           <a className={styles.priorityLink} href={`/assignments/${coursework.id}?${query}`}>{coursework.title}<Icon name="chevron" /></a>
-          <p>{coursework.course}{open[0] && <> · Due <time dateTime={open[0].deadline.toISOString()}>{fmt.dayMonth(open[0].deadline)}</time></>}</p>
+          <p>{coursework.course}</p>
+          {open[0] && <p className={styles.deadline}><span className="tag tag-attention">{dueIn(open[0].deadline, now, timezone)}</span> <time dateTime={open[0].deadline.toISOString()}>{fmt.dayMonth(open[0].deadline)}</time></p>}
           {/* Bible row 293: unfold in place for the full due time, the section and what is due after it. */}
           <Unfold summary="Assignment details">
             <UnfoldFacts rows={open[0] ? [
@@ -146,8 +148,12 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
             ] : []} />
             <a className={unfold.unfoldLink} href={`/assignments/${coursework.id}?${query}`}>{open[0] ? "Open the assignment to submit" : "Read the feedback"} <span aria-hidden="true">→</span></a>
           </Unfold>
-        </> : assignments.length ? <><strong>You’re caught up</strong><p>No assignments awaiting submission.</p><a className={styles.secondary} href="#student-courses">See my courses</a></>
+        </> : overdue ? <p>The submission window has closed. Contact your teacher if you need help.</p>
+          : assignments.length ? <><strong>You’re caught up</strong><p>No assignments awaiting submission.</p><a className={styles.secondary} href="#student-courses">See my courses</a></>
           : <><strong>No assignments yet</strong><p>When a teacher posts one, it appears here with its due date.</p><a className={styles.secondary} href="#student-courses">See my courses</a></>}
+        {overdue > 0 && <Link className={styles.missed} href={`/assignments?${query}#todo-overdue`}>
+          <Icon name="notice" /> Review {overdue} missed {overdue === 1 ? "assignment" : "assignments"} <Icon name="arrow" />
+        </Link>}
         {!open[0] && latestFeedback ? <Provenance source="marks your teachers returned" time={fmt.dayMonth(latestFeedback.publishedAt)} />
           : <Provenance source="assignments your teachers posted" word="as of" time={readAt} />}
       </section>

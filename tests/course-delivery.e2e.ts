@@ -2,6 +2,7 @@
 import "../scripts/environment";
 import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { documentAccept, documentHint } from "../lib/files";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
 
@@ -41,7 +42,9 @@ test("teacher publishes material and a plan, the department head approves it, an
     const add = materials.locator("details").filter({ hasText: "Add course material" });
     await add.getByText("Add course material").click();
     await add.getByLabel("Title").fill(title);
-    await add.getByLabel("File (PDF or TXT, 4 MB)").setInputFiles({ name: "lab.txt", mimeType: "text/plain", buffer: Buffer.from("Fictional lab sheet") });
+    const upload = add.getByLabel(`File (${documentHint})`, { exact: true });
+    await expect(upload).toHaveAttribute("accept", documentAccept);
+    await upload.setInputFiles({ name: "lab.txt", mimeType: "text/plain", buffer: Buffer.from("Fictional lab sheet") });
     await add.getByRole("button", { name: "Publish material" }).click();
     await expect(materials.getByRole("link", { name: title })).toBeVisible();
 

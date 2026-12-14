@@ -25,3 +25,10 @@ No production deploy, no merge to main, no migration edits, no real records. Pre
 
 ## Institution-wide scope
 Read [NEXUS_INSTITUTION_WORKSPACES.md](NEXUS_INSTITUTION_WORKSPACES.md) for the founder's expanded specialist, management, office, laboratory, library, sports and other campus requirements. Reconcile existing domain grants and preserve scope; prioritize verified workflows over new screens. This is a requirements roadmap, not evidence of implementation.
+
+## December 14 checkpoint from 14541510 — verification pending
+- 497 registry rows represented 496 unique IDs. Kept the DH-028 entry covering term end, holidays and the 16-week fallback (see seriesWeeks and usableSlots). All original IDs remain.
+- Student Today (SA-001/011/018) showed “You’re caught up” with missed coursework. Fictional baseline captures at [390](evidence/vnext-20261214/before-missed-390.png) and [1366](evidence/vnext-20261214/before-missed-1366.png). Revised the mobile header, added a direct overdue link and relative deadlines, and bounded materials to four in SQL. AURA due answers now link to To-do. Assignment capability uses the institution time zone. No new dependencies, grants, model calls or migrations.
+- Node 24, PostgreSQL 18, fictional seed, migrations twice and production npm audit passed. First build failed on single-link $eval. After $$eval the baseline production build passed. Browser reproduction before remaining fixes showed 85% rather than assumed 75%, expanded file label and private sharing after premature reload. Mentoring passed. Student crawl interrupted, other roles pending.
+- Test changes set an explicit fixture override, check current file label and accept list, and wait for the sharing state. Keep the independent default policy tests. No change to policy or publication authority.
+- Founder requested immediate checkpoint. Rerun lint, typecheck, build, npm test, then Playwright academic-day, attendance-insights, course-delivery, ask-aura, ventures, plain-language and the student home release test on clean fictional data. Compare phone and desktop with the baseline before accepting. No hosted or user validation.

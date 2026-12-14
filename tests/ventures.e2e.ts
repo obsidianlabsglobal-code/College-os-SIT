@@ -25,6 +25,8 @@ async function save(scope: Locator, button: string, confirm?: string) {
   const target = form(scope, button);
   await target.getByRole("button", { name: button, exact: true }).click();
   if (confirm) await scope.page().getByRole("dialog").getByRole("button", { name: confirm, exact: true }).click();
+  // ActionForm renames the submit button while saving. Wait until the label is stable before testing removal.
+  await expect(scope.locator('form[aria-busy="true"]')).toHaveCount(0);
   await expect(async () => {
     if (await target.count() === 0) return;
     await expect(target.getByRole("alert")).toHaveCount(0, { timeout: 250 });
@@ -90,7 +92,10 @@ test("founders record a private idea, apply for incubation, and an inventor file
     await card.getByText("Choose who else can see this idea").click();
     await card.getByLabel("Share with the incubation cell (office and principal)").check();
     await save(card, "Save sharing choice");
+    await expect(card.getByText("Shared with the incubation cell", { exact: true })).toBeVisible();
     await student.reload();
+    await expect(card.getByText("Shared with the incubation cell", { exact: true })).toBeVisible();
+    await expect(card.getByRole("list", { name: "Still needed" })).toHaveCount(0);
     await card.getByText("Apply to the incubation cell").click();
     await card.getByLabel("What you are asking the incubation cell for").fill("Lab time and a mentor.");
     await card.getByRole("button", { name: "Submit application" }).click();

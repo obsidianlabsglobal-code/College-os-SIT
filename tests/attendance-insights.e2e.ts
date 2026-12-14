@@ -30,6 +30,8 @@ test("attendance insights for the student, teacher, mentor, HOD and principal, a
   const { rows: [people] } = await db.query(`SELECT (SELECT id FROM "user" WHERE email=$1) AS faculty,(SELECT id FROM "user" WHERE email=$2) AS student,
     (SELECT id FROM "user" WHERE email=$3) AS admin`, [demoEmail("faculty"), demoEmail("student"), demoEmail("admin")]);
   try {
+    // Exercise a college override independently of changes to the built-in scheme.
+    await db.query("INSERT INTO attendance_minimum (institution_id,revision,percent,actor_id) VALUES ($1,$2,75,$3)", [f.institution, before + 1, people.admin]);
     await db.query("INSERT INTO campus_resource (institution_id,id,name,kind,location) VALUES ($1,$2,$3,'room','Fictional campus')", [f.institution, ids.room, `Insight room ${ids.room.slice(0, 6)}`]);
     await db.query("INSERT INTO course (institution_id,id,department_id,name) VALUES ($1,$2,$3,'Fictional Power Systems')", [f.institution, ids.course, f.department]);
     await db.query("INSERT INTO offering (institution_id,id,course_id,section_id,term_id) VALUES ($1,$2,$3,$4,$5)", [f.institution, ids.offering, ids.course, f.section, f.term]);

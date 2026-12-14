@@ -6,6 +6,8 @@ import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { db } from "../lib/db";
 import { askAura } from "../lib/aura/ask";
+import { findCapability } from "../lib/aura/capabilities";
+import { localeDateFormat } from "../lib/locale-format";
 import { fixtures, demoEmail, personas } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
 
@@ -54,6 +56,7 @@ test("one plain question returns the asker's own due work and next rooms, each w
   assert.ok(due.lines.some(l => l.startsWith(`Signals lab ${tag}`)));
   assert.ok(!due.lines.some(l => l.includes(`Section B quiz ${tag}`)), "another section's work never appears");
   assert.equal(due.source, "Your published assignments");
+  assert.equal(due.path, "/assignments");
   assert.ok(answers.find(a => a.heading === "Your next classes and rooms")!.lines.some(l => l.endsWith(`Lab ${tag}`)));
   const outsider = await askAura(as.get("outsider")!, "What's due this week and where is my lab?");
   const theirs = outsider.find(a => a.heading === "Due in the next seven days")!.lines;
@@ -76,4 +79,22 @@ test("unmatched questions get guidance, not an invented answer", async () => {
   const [answer] = await askAura(as.get("student")!, "zzqx frobnicate");
   assert.equal(answer.heading, "I could not match that");
   await assert.rejects(() => askAura(as.get("student")!, "x"), { name: "ZodError" });
+});
+
+// covers: AI-003, SA-011
+test("the assignment tool uses the institution's time zone for student deadlines", async () => {
+  const { rows: [prior] } = await owner.query("SELECT timezone FROM institution WHERE id=$1", [i]);
+  const timezone = "America/Toronto";
+  try {
+    await owner.query("UPDATE institution SET timezone=$2 WHERE id=$1", [i, timezone]);
+    const { rows: [assignment] } = await owner.query("SELECT deadline FROM assignment WHERE institution_id=$1 AND id=$2", [i, ids.assignment]);
+    const tool = findCapability("list_my_assignments", "student");
+    assert.ok(tool?.run);
+    const answer = await tool.run({ ...as.get("student")!, role: "student" }, "role=student");
+    const item = answer.items.find(row => row.title === `Signals lab ${tag}`);
+    const expected = localeDateFormat({timeZone: timezone, dateStyle:"medium", timeStyle:"short"}).format(assignment.deadline);
+    assert.ok(item?.detail.includes(expected));
+  } finally {
+    await owner.query("UPDATE institution SET timezone=$2 WHERE id=$1", [i, prior.timezone]);
+  }
 });

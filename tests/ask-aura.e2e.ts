@@ -18,4 +18,6 @@ test("a student asks AURA in plain words and gets sourced answers from their own
   await expect(page.getByRole("region", { name: "Due in the next seven days" })).toContainText("Source: Your published assignments");
   await expect(page.getByRole("region", { name: "Your next classes and rooms" })).toContainText("Source: Your published timetable");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await page.getByRole("region", { name: "Due in the next seven days" }).getByRole("link", { name: "Open", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "To-do", exact: true })).toBeVisible();
 });

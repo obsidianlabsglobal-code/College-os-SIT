@@ -11,8 +11,15 @@
 }
 .intro { display: grid; align-content: space-between; gap: 1rem; min-width: 0; }
 .introText { min-width: 0; }
-.intro :global(.app-kicker) { color: var(--slab-muted); }
-.intro :global(.app-kicker)::before { background: var(--volt); }
+@media (max-width: 54.99rem) {
+  .hero { padding: 1rem; gap: .875rem; }
+  .intro { gap: .75rem; }
+  .intro .introText h1 { margin-top: 0; line-height: 1.08; }
+  .intro .introText :global(.nx-serif) { display: inline; }
+  .hero .now { padding: .875rem; gap: .375rem; }
+  .now strong.nowLink { min-height: 0; font-size: 1.25rem; }
+  .now p.nowMeta { font-family: var(--font-body); }
+}
 .intro h1 { margin: .625rem 0 .5rem; font-size: clamp(2.125rem, 5.4vw, 4rem); line-height: .98; letter-spacing: -.045em; color: var(--slab-text); }
 .intro h1 :global(.nx-serif) { display: block; color: var(--slab-muted); font-size: .82em; letter-spacing: -.02em; font-weight: 400; }
 .date { margin: 0; color: var(--slab-muted); font: 500 .75rem/1.4 var(--font-mono); letter-spacing: .02em; }
@@ -54,7 +61,10 @@ a.nowLink:hover { text-decoration: underline; text-decoration-color: var(--volt)
 .priorityLink svg { width: 1.125rem; height: 1.125rem; color: var(--ink); }
 .priorityLink:hover { text-decoration: underline; }
 .priority p { margin: 0; color: var(--muted); font-size: .875rem; }
-.coursework { }
+.coursework .deadline, .missed { display: flex; align-items: center; gap: .5rem; }
+.deadline { flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.missed { min-height: 44px; width: fit-content; color: var(--rose-text); font-weight: 600; }
+.missed svg { flex: none; width: 1rem; height: 1rem; }
 .attendanceTiles { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; align-content: stretch; }
 .attendanceTiles > :global(.stat-tile) { min-height: 9rem; }
 .attendanceTiles > :global(.stat-tile) strong { font-size: clamp(1.75rem, 8vw, 2.25rem); }

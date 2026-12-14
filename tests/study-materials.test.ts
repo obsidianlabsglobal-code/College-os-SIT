@@ -58,3 +58,16 @@ test("any responsible staff member can share a file with a class's subject; its 
   await withdrawResource(as.get("admin")!, id);
   assert.ok(!(await studyMaterials(student)).some(m => m.id === id), "a removed file disappears for students");
 });
+
+// covers: SA-018, FC-020
+test("Today reads only the newest four authorized materials and leaves the directory intact", async () => {
+  const student = as.get("student")!;
+  for (let n = 0; n < 5; n++) {
+    await addResource(as.get("faculty")!, { offering, title: `${prefix} handout ${n}`, note: "" }, file("%PDF handout"));
+  }
+  const directory = await studyMaterials(student);
+  assert.ok(directory.length >= 5);
+  const latest = await studyMaterials(student, { limit: 4 });
+  assert.deepEqual(latest, directory.slice(0, 4));
+  assert.ok(!(await studyMaterials(as.get("tenant")!, { limit: 4 })).some(m => m.title.startsWith(prefix)));
+});

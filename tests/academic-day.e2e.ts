@@ -180,3 +180,36 @@ test("admin publishes a timetable and faculty posts a corrected attendance recor
     }
   }
 });
+
+// covers: SA-001, SA-011
+test("missed work stays visible on Today and links to the overdue list", async ({ page }, info) => {
+  const url = process.env.MIGRATION_DATABASE_URL;
+  if (!url || !["localhost","127.0.0.1"].includes(new URL(url).hostname)) throw Error("Local test database required.");
+  const db = new Client({ connectionString: url });
+  const id = randomUUID(), title = "Digital logic " + id.slice(0, 8);
+  await db.connect();
+  try {
+    await db.query(`INSERT INTO assignment (institution_id,id,offering_id,title,description,deadline,max_marks,published_at)
+      VALUES ($1,$2,$3,$4,'Fictional test record',now()-interval '1 day',10,now()-interval '2 days')`, [f.institution,id,f.offering,title]);
+    await page.setExtraHTTPHeaders({"x-forwarded-for":"198.19.171.14"});
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await signIn(page,"student");
+    const card = page.locator('[aria-labelledby="next-coursework"]');
+    const missed = card.getByRole("link",{name:/Review \d+ missed assignment/});
+    for (const width of [320,390,1366]) {
+      await page.setViewportSize({width,height:width===1366?768:844});
+      await expect(missed).toBeVisible();
+      await expect(card).not.toContainText("You’re caught up");
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+      await page.screenshot({path:info.outputPath(`missed-${width}.png`)});
+    }
+    await missed.focus();
+    await expect(missed).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/#todo-overdue$/);
+    await expect(page.locator("#todo-overdue").getByRole("link",{name:title})).toBeVisible();
+  } finally {
+    await db.query("DELETE FROM assignment WHERE institution_id=$1 AND id=$2",[f.institution,id]);
+    await db.end();
+  }
+});

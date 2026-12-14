@@ -36,8 +36,8 @@ export async function askAura(scope: Scope, raw: string, timezone = "Asia/Kolkat
   const now = Date.now(), week = now + 7 * 86400000;
 
   if (matches(tokens, "due") && scope.role === "student") {
-    const due = (await studentAssignmentSummaries(scope)).filter(a => !a.submitted && +a.deadline >= now && +a.deadline <= week);
-    answers.push({ heading: "Due in the next seven days", source: "Your published assignments", path: "/",
+    const due = (await studentAssignmentSummaries(scope)).filter(a => a.accepting && !a.submitted && +a.deadline >= now && +a.deadline <= week);
+    answers.push({ heading: "Due in the next seven days", source: "Your published assignments", path: "/assignments",
       lines: due.length ? due.map(a => `${a.title} · ${a.course} · due ${format.format(a.deadline)}`) : ["Nothing unsubmitted is due in the next seven days."] });
   }
   if (matches(tokens, "where") && (scope.role === "student" || scope.role === "faculty")) {
