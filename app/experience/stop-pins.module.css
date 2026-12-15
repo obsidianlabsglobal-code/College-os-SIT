@@ -10,4 +10,4 @@
 .found button { min-height: 44px; text-align: left; width: 100%; white-space: normal; }
 .warn { color: var(--danger); font-weight: 600; }
 
-.join { margin-top: 0.75rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-card); display: grid; gap: 0.5rem; }
+.join { grid-column: 1 / -1; margin-top: 0.75rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: var(--radius-card); display: grid; gap: 0.5rem; }

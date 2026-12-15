@@ -56,7 +56,7 @@ export default async function StopPlaces({ searchParams }: { searchParams: Promi
       </>}
     </section>}
     {route && <StopPins key={route.route} institution={s.institution} role={s.role} route={{ id: route.route, code: route.bus, area: route.area }}
-      stops={route.stops.map(x => ({ id: x.id, order: x.order, label: x.label, lat: x.lat, lon: x.lon, placedBy: x.placedBy, confirmed: x.confirmed, time: x.time, riders: x.riders }))}
+      stops={route.stops.map((x, n) => ({ id: x.id, order: n + 1, label: x.label, lat: x.lat, lon: x.lon, placedBy: x.placedBy, confirmed: x.confirmed, time: x.time, riders: x.riders }))}
       tiles={transportTileTemplate()} home={home} />}
   </Chrome>;
 }
