@@ -46,10 +46,10 @@ export function BusSlab({ heading, headingId, data, live, stopLabel, level = 2, 
   return <div className={`panel stack nx-slab ${styles.slab}`}>
     <Heading id={headingId}>{heading}</Heading>
     {data.evening && <p className="meta">{`Trip back from college, leaving at ${minutesClock(data.evening.departure)}. Stops are in reverse order. Drop times are estimates from the morning times.`}</p>}
-    {!stop && <p>{`${stopLabel}: none chosen yet.`}</p>}
+    {!stop && <p>{`${data.evening ? "Your stop" : stopLabel}: none chosen yet.`}</p>}
     {streetMap && <BusStreetMap data={data} />}
     <BusRail stops={railStops(bus, stops)} mine={data.stop} live={Boolean(stops?.length)} counts label={`Stops of ${bus.code}`}
-      title={`${bus.code} · ${bus.area}`} plate={bus.plate} updatedAt={updated} mapHref={mapHref} share={share} owner={owner} mineExtra={placeHere} />
+      title={`${bus.code} · ${bus.area}`} plate={bus.plate} updatedAt={updated} mapHref={mapHref} share={share} owner={owner} mineExtra={placeHere} evening={Boolean(data.evening)} />
     {!bus.plate && <p className="meta">Number plate not added yet.</p>}
     <BusContacts bus={bus} />
   </div>;

@@ -13,15 +13,17 @@ const directions = (stop: string) => `https://www.google.com/maps/search/?api=1&
  * Plain props, so riders, parents and the office share it.
  */
 export function BusRail({ stops, mine = null, live = false, counts = false, label, title, plate, updatedAt = null, mapHref = null,
-  editHref = null, share = false, owner = "Your", mineExtra = null }: {
+  editHref = null, share = false, owner = "Your", mineExtra = null, evening = false }: {
   stops: RailStop[]; mine?: string | null; live?: boolean; counts?: boolean; label: string; title?: string; plate?: string | null;
   updatedAt?: string | null; mapHref?: string | null; editHref?: string | null; share?: boolean; owner?: string;
   /** Shown under the rider's own stop, such as "save its place" while the stop has none on the map. */
   mineExtra?: ReactNode;
+  /** The trip back from college: the rider's line speaks of their drop, with estimated times. */
+  evening?: boolean;
 }) {
   if (!stops.length) return <p className="empty-state">No pickup points are listed for this bus yet.</p>;
   const at = live ? railPosition(stops) : -1;
-  const pickup = pickupLine(stops, mine, live, owner);
+  const pickup = pickupLine(stops, mine, live, owner, evening);
   const status = live ? railSummary(stops, true) : `Not started from ${stops[0].label}`;
   const updated = updatedLine(live, updatedAt);
   return <div className={styles.wrap}>
