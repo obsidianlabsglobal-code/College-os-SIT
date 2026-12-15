@@ -73,9 +73,11 @@ export function BusViewSwitch({ view, base }: { view: BusViewChoice; base: strin
 export function YourBus({ scope, data, choices, live, liveHref, view = "stops", base, updatedAt = null, publicKey = null }: { scope: Scope;
   data: MyBus | null; choices: BusChoice[]; live?: readonly LiveStop[] | null; liveHref?: string | null; view?: BusViewChoice; base: string;
   updatedAt?: string | null; publicKey?: string | null }) {
+  // Keyed by the saved choice: after a save the list remounts on the new stop, so the form reset can’t bring back the old one.
+  const current = data?.stop ? `${data.bus.id}:${data.stop}` : "";
   const form = choices.length ? <details className={styles.change}><summary className={styles.summary}>Change bus or stop</summary>
     <ActionForm action={busListAction} context={scope} operation="change-my-bus" label="Save bus and stop">
-      <label>Bus and stop<select name="choice" required defaultValue={data?.stop ? `${data.bus.id}:${data.stop}` : ""}>
+      <label>Bus and stop<select name="choice" required key={current} defaultValue={current}>
         <option value="" disabled>Choose a bus and stop</option>
         {choices.map(b => <optgroup key={b.id} label={`${b.code} · ${b.area}`}>
           {b.stops.map(s => <option key={s.id} value={`${b.id}:${s.id}`}>{s.label}{s.time !== null ? ` · ${twelveHour(s.time)}` : ""}</option>)}
