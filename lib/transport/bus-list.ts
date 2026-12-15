@@ -9,6 +9,7 @@ import { notSuspendedSql } from "../suspension-sql";
 import { transportMemberSql } from "./catalog";
 import { computeTransportEta, type RoutePoint } from "./eta";
 import { holdTransportAccess } from "./guardian-map";
+import { joinGroups } from "./stop-names";
 import { nameKey, parseBusSheet, pickLinks, sheetTimeText, stopKey, timeMinutes, type BusSheet, type OddRow } from "./bus-list-sheet";
 
 // Bus list (db/999_zzzzzzzz_bus_list.sql): the college's own sheet of buses, riders and pickup times, with no map positions.
@@ -418,8 +419,8 @@ export async function markBusChangesSeen(s: Scope, raw: unknown) {
 
 /** Route stop rows whose position a change should reach: the published revision and any revision a scheduled or running
  * trip uses. The stop id is the same in each, so riders and trips keep it. */
-const liveRevisionsSql = (route: string) => `(revision IN (SELECT r.published_revision FROM transport_route r WHERE r.institution_id=$1 AND r.id=${route}
-  AND r.published_revision IS NOT NULL) OR revision IN (SELECT t.revision FROM transport_trip t WHERE t.institution_id=$1 AND t.route_id=${route}
+const liveRevisionsSql = (route: string, column = "revision") => `(${column} IN (SELECT r.published_revision FROM transport_route r WHERE r.institution_id=$1 AND r.id=${route}
+  AND r.published_revision IS NOT NULL) OR ${column} IN (SELECT t.revision FROM transport_trip t WHERE t.institution_id=$1 AND t.route_id=${route}
   AND t.state IN ('scheduled','active')))`;
 
 /** A student's route choice follows their bus-list stop: the linked route stop when the bus runs a route, otherwise none
@@ -703,14 +704,18 @@ export async function saveMyStopPlace(s: Scope, raw: unknown) {
 }
 
 export type StopPlace = { id: string; order: number; label: string; lat: number | null; lon: number | null; placedBy: "office" | "driver" | "rider" | null;
-  placedAt: Date | null; confirmed: boolean };
+  placedAt: Date | null; confirmed: boolean; time: string | null; riders: number };
 export type BusPlaces = { route: string; code: string; area: string; bus: string; stops: StopPlace[]; unplaced: number; unchecked: number };
 /** Every bus-list route with its stops' places, for the office to place and check pins. Admin or transport office. */
 export async function officeStopPlaces(s: Scope): Promise<BusPlaces[] | null> {
   if (!(await isMember(s, officeWrite))) return null;
   const { rows } = await db.query<Omit<BusPlaces, "unplaced" | "unchecked">>(`SELECT r.id AS route,r.code,r.label AS area,b.code AS bus,
       COALESCE((SELECT jsonb_agg(jsonb_build_object('id',x.stop_id,'order',x.stop_order,'label',x.label,'lat',x.lat,'lon',x.lon,
-        'placedBy',x.placed_by,'placedAt',x.placed_at,'confirmed',x.confirmed) ORDER BY x.stop_order)
+        'placedBy',x.placed_by,'placedAt',x.placed_at,'confirmed',x.confirmed,
+        'time',(SELECT to_char(bs.pickup_time,'HH24:MI') FROM transport_bus_stop bs WHERE bs.institution_id=x.institution_id AND bs.route_id=x.route_id
+          AND bs.route_stop_id=x.stop_id AND bs.stop_order IS NOT NULL LIMIT 1),
+        'riders',(SELECT count(*)::int FROM transport_bus_stop bs JOIN transport_bus_rider br ON (br.institution_id,br.stop_id)=(bs.institution_id,bs.id) AND br.active
+          WHERE bs.institution_id=x.institution_id AND bs.route_id=x.route_id AND bs.route_stop_id=x.stop_id AND bs.stop_order IS NOT NULL)) ORDER BY x.stop_order)
         FROM transport_route_stop x WHERE (x.institution_id,x.route_id,x.revision)=(r.institution_id,r.id,r.published_revision)),'[]') AS stops
     FROM transport_bus b JOIN transport_route r ON (r.institution_id,r.id)=(b.institution_id,b.route_id)
     WHERE b.institution_id=$1 AND r.active AND r.published_revision IS NOT NULL ORDER BY b.sort,b.code LIMIT 60`, [s.institution]);
@@ -726,6 +731,7 @@ const pinInput = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("confirm"), route: z.uuid(), stop: z.uuid() }),
   z.object({ operation: z.literal("clear"), route: z.uuid(), stop: z.uuid() }),
   z.object({ operation: z.literal("move"), route: z.uuid(), stop: z.uuid(), direction: z.enum(["up", "down"]) }),
+  z.object({ operation: z.literal("join"), route: z.uuid(), stop: z.uuid(), into: z.uuid() }),
 ]);
 /** The office places or moves a bus-list stop's pin (confirmed), confirms a pin a phone placed, or clears a wrong one.
  * The change reaches the published stops and any scheduled or running trip at once. Admin or transport office. */
@@ -737,6 +743,7 @@ export async function placeRouteStop(s: Scope, raw: unknown) {
       AND EXISTS (SELECT 1 FROM transport_bus b WHERE b.institution_id=r.institution_id AND b.route_id=r.id) FOR UPDATE`, [s.institution, i.route])).rowCount)
       fail("Choose a bus route from the bus list.");
     if (i.operation === "move") return moveRouteStop(c, s, i.route, i.stop, i.direction);
+    if (i.operation === "join") return joinRouteStop(c, s, i.route, i.stop, i.into);
     const where = `institution_id=$1 AND route_id=$2 AND stop_id=$3 AND ${liveRevisionsSql("$2")}`;
     const { rowCount } = i.operation === "place"
       ? await c.query(`UPDATE transport_route_stop SET lat=round($4::numeric,6),lon=round($5::numeric,6),placed_by='office',placed_at=clock_timestamp(),
@@ -810,4 +817,83 @@ async function moveRouteStop(c: PoolClient, s: Scope, route: string, stop: strin
     }
   }
   await audit(c, s, route, "transport.stop_order_moved");
+}
+
+/** Joins a stop the bus sheet lists twice into the stop that stays (same place, same pickup time): its riders and route
+ * choices move to the stop that stays, it leaves the bus list, a place saved for it goes to the stop that stays if that
+ * has none, and it leaves the stop list of the morning trip and of the evening trip back (db/999_zzzzzzzzzzzzzzz_stop_join.sql).
+ * The caller holds the office membership and the route lock. */
+async function joinRouteStop(c: PoolClient, s: Scope, route: string, stop: string, into: string) {
+  if (stop === into) fail("Choose two different stops.");
+  if ((await c.query("SELECT 1 FROM transport_trip WHERE institution_id=$1 AND route_id=$2 AND state='active' FOR SHARE", [s.institution, route])).rowCount)
+    fail("A trip on this bus is running. Join the stops after it ends.");
+  const { rows: [both] } = await c.query<{ n: number }>(`SELECT count(DISTINCT stop_id)::int AS n FROM transport_route_stop WHERE institution_id=$1 AND route_id=$2
+    AND stop_id=ANY($3::uuid[]) AND revision=(SELECT published_revision FROM transport_route WHERE institution_id=$1 AND id=$2)`, [s.institution, route, [stop, into]]);
+  if (both?.n !== 2) fail("This stop changed. Refresh the page and try again.");
+  const { rows: list } = await c.query<{ id: string; route_stop_id: string; time: string | null }>(`SELECT id,route_stop_id,to_char(pickup_time,'HH24:MI') AS time
+    FROM transport_bus_stop WHERE institution_id=$1 AND route_id=$2 AND route_stop_id=ANY($3::uuid[]) AND stop_order IS NOT NULL FOR UPDATE`,
+  [s.institution, route, [stop, into]]);
+  const gone = list.find(r => r.route_stop_id === stop), kept = list.find(r => r.route_stop_id === into);
+  if (!kept) fail("This stop changed. Refresh the page and try again.");
+  if (gone && gone.time !== kept!.time) fail("These two stops have different pickup times, so they can’t be joined. Move or fix one first.");
+  const { rows: mirrors } = await c.query<{ stop_id: string; mirror_route_id: string; mirror_stop_id: string }>(`SELECT stop_id,mirror_route_id,mirror_stop_id
+    FROM transport_stop_mirror WHERE institution_id=$1 AND route_id=$2 AND stop_id=ANY($3::uuid[])`, [s.institution, route, [stop, into]]);
+  const mGone = mirrors.find(m => m.stop_id === stop), mKept = mirrors.find(m => m.stop_id === into);
+  if (gone) {
+    await c.query("UPDATE transport_bus_rider SET stop_id=$3 WHERE institution_id=$1 AND stop_id=$2", [s.institution, gone.id, kept!.id]);
+    await c.query("UPDATE transport_bus_stop SET stop_order=NULL WHERE institution_id=$1 AND id=$2", [s.institution, gone.id]);
+  }
+  await c.query("UPDATE transport_choice SET stop_id=$4,changed_at=clock_timestamp() WHERE institution_id=$1 AND route_id=$2 AND stop_id=$3",
+    [s.institution, route, stop, into]);
+  // A place saved for the joined stop goes to the stop that stays when that has none (the evening trip gets it through its mirror).
+  await c.query(`UPDATE transport_route_stop y SET lat=x.lat,lon=x.lon,placed_by=x.placed_by,placed_at=x.placed_at,confirmed=x.confirmed
+    FROM transport_route_stop x WHERE y.institution_id=$1 AND y.route_id=$2 AND y.stop_id=$4 AND y.lat IS NULL
+      AND (x.institution_id,x.route_id,x.revision,x.stop_id)=(y.institution_id,y.route_id,y.revision,$3) AND x.lat IS NOT NULL
+      AND ${liveRevisionsSql("$2", "y.revision")}`, [s.institution, route, stop, into]);
+  try {
+    if (mGone && mKept && mGone.mirror_route_id === mKept.mirror_route_id) {
+      if ((await c.query("SELECT 1 FROM transport_trip WHERE institution_id=$1 AND route_id=$2 AND state='active' FOR SHARE", [s.institution, mGone.mirror_route_id])).rowCount)
+        fail("The evening trip of this bus is running. Join the stops after it ends.");
+      await c.query("UPDATE transport_choice SET stop_id=$4,changed_at=clock_timestamp() WHERE institution_id=$1 AND route_id=$2 AND stop_id=$3",
+        [s.institution, mGone.mirror_route_id, mGone.mirror_stop_id, mKept.mirror_stop_id]);
+      await c.query("SELECT public.transport_join_route_stop($1,$2,$3,$4)", [s.institution, mGone.mirror_route_id, mGone.mirror_stop_id, mKept.mirror_stop_id]);
+    }
+    await c.query("SELECT public.transport_join_route_stop($1,$2,$3,$4)", [s.institution, route, stop, into]);
+  } catch (e) {
+    if ((e as { code?: string }).code === "23503")
+      fail("Trips this week already have riders or records at this stop, so it can’t be joined yet. Try again after this week’s trips.");
+    throw e;
+  }
+  await audit(c, s, route, "transport.stop_joined");
+}
+
+export type JoinPlan = { route: string; bus: string; area: string; groups: { keep: { id: string; label: string }; drop: { id: string; label: string }[]; time: string | null; riders: number }[];
+  check: { a: string; b: string; why: "time" | "apart" | "name" }[] };
+/** Stops each bus lists twice: neighbours with look-alike names and the same pickup time (joined in one step), and
+ * look-alikes to check by hand. Admin or transport office. */
+export async function stopJoinPlan(s: Scope): Promise<JoinPlan[] | null> {
+  const routes = await officeStopPlaces(s);
+  if (!routes) return null;
+  return routes.map(r => {
+    const stops = r.stops.filter(x => x.time !== null);
+    const { groups, check } = joinGroups(stops);
+    return { route: r.route, bus: r.bus, area: r.area,
+      groups: groups.map(g => ({ keep: { id: g.keep.id, label: g.keep.label }, drop: g.drop.map(d => ({ id: d.id, label: d.label })), time: g.keep.time,
+        riders: g.keep.riders + g.drop.reduce((n, d) => n + d.riders, 0) })),
+      check: check.map(c => ({ a: c.a.label, b: c.b.label, why: c.why })) };
+  }).filter(r => r.groups.length || r.check.length);
+}
+
+/** Joins every group stopJoinPlan finds, bus by bus. A group the database refuses (a trip already used the stop) is
+ * skipped and named. Admin or transport office. */
+export async function joinLookAlikeStops(s: Scope) {
+  const plan = await stopJoinPlan(s);
+  if (!plan) throw unavailable();
+  let joined = 0;
+  const skipped: string[] = [];
+  for (const r of plan) for (const g of r.groups) for (const d of g.drop) {
+    try { await placeRouteStop(s, { operation: "join", route: r.route, stop: d.id, into: g.keep.id }); joined++; }
+    catch (e) { if (e instanceof WorkflowError) skipped.push(`${r.bus} ${d.label}`); else throw e; }
+  }
+  return { joined, skipped };
 }

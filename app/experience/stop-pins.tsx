@@ -11,11 +11,12 @@ import editor from "./route-setup.module.css";
 import styles from "./stop-pins.module.css";
 
 export type PinStop = { id: string; order: number; label: string; lat: number | null; lon: number | null;
-  placedBy: "office" | "driver" | "rider" | null; confirmed: boolean };
+  placedBy: "office" | "driver" | "rider" | null; confirmed: boolean; time?: string | null; riders?: number };
 type Found = { name: string; lat: number; lon: number };
 // Place search: one request to OpenStreetMap's Nominatim from the office's own browser, only when they press Find, within
 // the Mysuru area (its usage policy: no search-as-you-type, light use, credit shown). Results are suggestions to check.
 const searchUrl = (q: string) => `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=in&bounded=1&viewbox=76.3,12.7,77.0,12.0&q=${encodeURIComponent(q)}`;
+const twelve = (t: string) => { const [h, m] = t.split(":").map(Number); return `${(h! + 11) % 12 + 1}:${String(m).padStart(2, "0")} ${h! < 12 ? "AM" : "PM"}`; };
 const source = { office: "Placed by the office", driver: "Placed by the driver’s phone — check it", rider: "Placed by a rider at the stop — check it" } as const;
 
 export function StopPins({ institution, role, route, stops, tiles, home }: { institution: string; role: string;
@@ -28,6 +29,7 @@ export function StopPins({ institution, role, route, stops, tiles, home }: { ins
   const [typed, setTyped] = useState("");
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, start] = useTransition();
+  const [joining, setJoining] = useState<string | null>(null);
   const [query, setQuery] = useState(() => { const f = stops.find(s => s.lat === null); return f ? `${f.label}, Mysuru` : ""; });
   const [found, setFound] = useState<Found[] | null>(null);
   const [searching, setSearching] = useState(false);
@@ -56,10 +58,10 @@ export function StopPins({ institution, role, route, stops, tiles, home }: { ins
     if (s && s.lat !== null && s.lon !== null) setView(v => ({ lat: s.lat!, lon: s.lon!, zoom: Math.max(v.zoom, 16) }));
   };
   const alike = current ? placed.filter(s => s.id !== current.id && sameStopName(s.label, current.label)) : [];
-  const send = (input: { operation: "place" | "confirm" | "clear" | "move"; stop: string; lat?: number; lon?: number; direction?: "up" | "down" }) => start(async () => {
+  const send = (input: { operation: "place" | "confirm" | "clear" | "move" | "join"; stop: string; lat?: number; lon?: number; direction?: "up" | "down"; into?: string }) => start(async () => {
     const r = await stopPinAction(institution, role, { ...input, route: route.id });
     setNote(r.error ? { ok: false, text: r.error } : { ok: true, text: r.message ?? "Saved." });
-    if (!r.error) { setPending(null); setTyped(""); setFound(null); router.refresh(); }
+    if (!r.error) { setPending(null); setTyped(""); setFound(null); setJoining(null); router.refresh(); }
   });
   const point = (e: { clientX: number; clientY: number }) => {
     const r = surface.current!.getBoundingClientRect();
@@ -144,10 +146,10 @@ export function StopPins({ institution, role, route, stops, tiles, home }: { ins
     {note && <p role={note.ok ? "status" : "alert"}>{note.text}</p>}
     <p className="meta">Stops run in pickup order. Move a stop up or down to match the road; the pickup times stay in order.</p>
     <ol className={editor.stops} aria-label="Stops in pickup order">
-      {stops.map(s => <li key={s.id} className={editor.stop}>
+      {stops.map((s, n) => { const above = n > 0 ? stops[n - 1]! : null; return <li key={s.id} className={editor.stop}>
         <span className={editor.number} aria-hidden="true">{s.order}</span>
         <div className={editor.fields}>
-          <p><strong>{s.label}</strong></p>
+          <p><strong>{s.label}</strong>{s.time ? ` · ${twelve(s.time)}` : ""}{s.riders !== undefined ? ` · ${s.riders} ${s.riders === 1 ? "rider" : "riders"}` : ""}</p>
           <p className="meta">{s.lat === null ? "No place on the map yet" : !s.confirmed && s.placedBy && s.placedBy !== "office" ? source[s.placedBy] : s.placedBy ? source.office : "On the map"}</p>
           {misplaced.has(s.id) && <p className={styles.warn}>May be out of road order: its pin is closer to the first stop than an earlier stop. Check the pin, or move the stop.</p>}
           <div className="row">
@@ -159,9 +161,21 @@ export function StopPins({ institution, role, route, stops, tiles, home }: { ins
               onClick={() => send({ operation: "move", stop: s.id, direction: "up" })}>Move up</button>
             <button type="button" className="button secondary" disabled={busy || s.order === stops[stops.length - 1]?.order} aria-label={`Move ${s.label} one stop later`}
               onClick={() => send({ operation: "move", stop: s.id, direction: "down" })}>Move down</button>
+            {above && <button type="button" className="button secondary" disabled={busy} aria-expanded={joining === s.id}
+              onClick={() => setJoining(joining === s.id ? null : s.id)}>Same place as {above.order}</button>}
           </div>
+          {above && joining === s.id && <div className={styles.join} role="group" aria-label={`Join ${s.label} with ${above.label}`}>
+            <p>Join <strong>{above.order}. {above.label}</strong> and <strong>{s.order}. {s.label}</strong> into one stop? Riders of both move to the
+              one that stays, on the morning and evening trips. Which name should stay?</p>
+            {s.time !== undefined && above.time !== s.time && <p className={styles.warn}>Their pickup times differ, so they can’t be joined.</p>}
+            <div className="row">
+              <button type="button" className="button" disabled={busy} onClick={() => send({ operation: "join", stop: s.id, into: above.id })}>Keep “{above.label}”</button>
+              <button type="button" className="button" disabled={busy} onClick={() => send({ operation: "join", stop: above.id, into: s.id })}>Keep “{s.label}”</button>
+              <button type="button" className="button secondary" onClick={() => setJoining(null)}>Cancel</button>
+            </div>
+          </div>}
         </div>
-      </li>)}
+      </li>; })}
     </ol>
   </section>;
 }

@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { account, scope, workspaceQuery } from "../../../../lib/scope";
-import { canManageBusList, officeStopPlaces } from "../../../../lib/transport/bus-list";
+import { canManageBusList, officeStopPlaces, stopJoinPlan } from "../../../../lib/transport/bus-list";
+import { joinLookAlikesAction } from "../../../actions/bus-list";
+import { ActionForm } from "../../../forms";
+import { twelveHour } from "../../../../lib/transport/bus-list-sheet";
 import { fitView, transportTileTemplate } from "../../../../lib/transport/route-setup";
 import { Chrome } from "../../../chrome";
 import { StopPins } from "../../../experience/stop-pins";
@@ -13,8 +16,10 @@ export default async function StopPlaces({ searchParams }: { searchParams: Promi
   const [p, user] = await Promise.all([searchParams, account()]);
   const s = await scope(p.institution, p.role);
   if (!canManageBusList(s)) notFound();
-  const routes = await officeStopPlaces(s);
+  const [routes, joins] = await Promise.all([officeStopPlaces(s), stopJoinPlan(s)]);
   if (!routes) notFound();
+  const joinCount = (joins ?? []).reduce((n, r) => n + r.groups.reduce((m, g) => m + g.drop.length, 0), 0);
+  const checks = (joins ?? []).flatMap(r => r.check.map(c => ({ ...c, bus: r.bus })));
   const q = workspaceQuery(s);
   const route = routes.find(r => r.route === p.route) ?? routes.find(r => r.unplaced || r.unchecked) ?? routes[0] ?? null;
   const home = fitView(routes.flatMap(r => r.stops.flatMap(x => x.lat !== null && x.lon !== null ? [{ lat: x.lat, lon: x.lon }] : [])));
@@ -33,8 +38,25 @@ export default async function StopPlaces({ searchParams }: { searchParams: Promi
         <p className="meta">{r.stops.length} stops · {r.unplaced ? `${r.unplaced} with no place` : "all placed"}{r.unchecked ? ` · ${r.unchecked} to check` : ""}</p>
       </li>)}</ul>
     </nav>}
+    {(joinCount > 0 || checks.length > 0) && <section className="panel stack" aria-labelledby="stop-joins">
+      <h2 id="stop-joins">Stops listed twice</h2>
+      {joinCount > 0 ? <>
+        <p>Riders typed some places under more than one name. These stops sit next to each other with the same pickup time, so they are one place.
+          Joining keeps every rider and their time; the stop with more riders keeps its name. The driver then sees one stop.</p>
+        <ul className="items">{(joins ?? []).flatMap(r => r.groups.map(g => <li key={g.keep.id}>
+          <strong>{r.bus}: {g.keep.label}</strong>{g.time ? ` · ${twelveHour(Number(g.time.slice(0, 2)) * 60 + Number(g.time.slice(3, 5)))}` : ""} · {g.riders} {g.riders === 1 ? "rider" : "riders"}
+          <p className="meta">Joins in: {g.drop.map(d => d.label).join("; ")}</p></li>))}</ul>
+        <ActionForm action={joinLookAlikesAction} context={s} operation="join-look-alikes" label={`Join these ${joinCount} stops`} />
+      </> : <p>No stop is listed twice with the same time.</p>}
+      {checks.length > 0 && <>
+        <h3>Check these by hand</h3>
+        <p className="meta">Their names look alike, but their times differ, one name has an extra word, or other stops sit between them, so they may be two real stops.
+          If one is the same place, move it next to the other, then use “Same place as” in the stop list below.</p>
+        <ul className="items">{checks.map((c, i) => <li key={i}>{c.bus}: {c.a} and {c.b} · {c.why === "time" ? "different pickup times" : c.why === "name" ? "one name has an extra word" : "not next to each other"}</li>)}</ul>
+      </>}
+    </section>}
     {route && <StopPins key={route.route} institution={s.institution} role={s.role} route={{ id: route.route, code: route.bus, area: route.area }}
-      stops={route.stops.map(x => ({ id: x.id, order: x.order, label: x.label, lat: x.lat, lon: x.lon, placedBy: x.placedBy, confirmed: x.confirmed }))}
+      stops={route.stops.map(x => ({ id: x.id, order: x.order, label: x.label, lat: x.lat, lon: x.lon, placedBy: x.placedBy, confirmed: x.confirmed, time: x.time, riders: x.riders }))}
       tiles={transportTileTemplate()} home={home} />}
   </Chrome>;
 }

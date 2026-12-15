@@ -306,4 +306,28 @@ test("bus-list buses get ready for trips, run live with unplaced stops, and lear
   assert.equal(await eveningShown(db, i, route, bus.return_route_id, noon), true);
   assert.equal(await eveningShown(db, i, route, bus.return_route_id, morningTime), false);
   assert.equal(await eveningShown(db, i, route, null, noon), false);
+
+  // A stop listed twice is joined into its neighbour: riders move, the bus list and both trips show one stop, a saved place
+  // goes to the stop that stays. Stops with different pickup times are refused; only the office can join.
+  const [keep, drop] = [m2[2]!.stop_id, m2[3]!.stop_id];
+  await assert.rejects(() => placeRouteStop(transport, { operation: "join", route, stop: drop, into: keep }), /different pickup times/);
+  await owner.query(`UPDATE transport_bus_stop SET pickup_time=(SELECT pickup_time FROM transport_bus_stop WHERE institution_id=$1 AND route_id=$2 AND route_stop_id=$3
+    AND stop_order IS NOT NULL) WHERE institution_id=$1 AND route_id=$2 AND route_stop_id=$4 AND stop_order IS NOT NULL`, [i, route, keep, drop]);
+  await assert.rejects(() => placeRouteStop(studentScope, { operation: "join", route, stop: drop, into: keep }));
+  await placeRouteStop(transport, { operation: "place", route, stop: drop, lat: 12.322222, lon: 76.633333 });
+  const busStopOf = async (routeStop: string) => (await owner.query<{ id: string; stop_order: number | null }>(`SELECT id,stop_order FROM transport_bus_stop
+    WHERE institution_id=$1 AND route_id=$2 AND route_stop_id=$3`, [i, route, routeStop])).rows[0]!;
+  const [keptStop, droppedStop] = [await busStopOf(keep), await busStopOf(drop)];
+  await placeRouteStop(transport, { operation: "join", route, stop: drop, into: keep });
+  const m3 = await stopsOn(route), e3 = await stopsOn(bus.return_route_id);
+  assert.deepEqual(m3.map(x => x.stop_id), m2.slice(0, 3).map(x => x.stop_id));
+  assert.deepEqual(e3.map(x => x.label), m3.map(x => x.label).reverse());
+  assert.equal(Number(m3[2]!.lat), 12.322222);
+  assert.equal(Number(e3[0]!.lat), 12.322222);
+  assert.equal((await busStopOf(drop)).stop_order, null);
+  const { rows: moved4 } = await owner.query<{ stop_id: string }>("SELECT stop_id FROM transport_bus_rider WHERE institution_id=$1 AND name=$2", [i, `Rider Four ${tag}`]);
+  assert.deepEqual(moved4.map(r => r.stop_id), [keptStop.id]);
+  assert.notEqual(droppedStop.id, keptStop.id);
+  assert.equal((await owner.query("SELECT 1 FROM transport_stop_mirror WHERE institution_id=$1 AND route_id=$2 AND stop_id=$3", [i, route, drop])).rowCount, 0);
+  await assert.rejects(() => placeRouteStop(transport, { operation: "join", route, stop: drop, into: keep }));
 });

@@ -25,6 +25,16 @@ function distance(a: string, b: string) {
   return row[b.length]!;
 }
 
+/** True when two stop names are the same place spelt differently (no extra word such as "school" or "down"). */
+export function sameStopSpelling(a: string, b: string): boolean {
+  const x = stopNameKey(a), y = stopNameKey(b);
+  if (x.length < 3 || y.length < 3) return false;
+  // "Arch" names the gateway of a layout, a different spot from its circle, so it must be on both or neither.
+  const arch = (l: string) => /\barch\b/i.test(l);
+  if (arch(a) !== arch(b)) return false;
+  return x === y || distance(x, y) <= Math.max(1, Math.floor(Math.min(x.length, y.length) * 0.15));
+}
+
 /** True when two stop names look like the same place. */
 export function sameStopName(a: string, b: string): boolean {
   const x = stopNameKey(a), y = stopNameKey(b);
@@ -55,4 +65,39 @@ export function outOfOrderStops(stops: { id: string; lat: number | null; lon: nu
     farthest = Math.max(farthest, d);
   }
   return flagged;
+}
+
+export type JoinStop = { id: string; label: string; time: string | null; riders: number };
+/** Stops (in pickup order) the office can join in one step: a run of neighbouring stops whose names are the same place spelt
+ * differently and whose pickup times match. The stop with the most riders keeps its name (the earlier one on a tie). Look-alikes
+ * that differ in time, add a word ("school", "down") or are not next to each other are only listed to check: they may be two real stops. */
+export function joinGroups<T extends JoinStop>(stops: readonly T[]) {
+  const groups: { keep: T; drop: T[] }[] = [];
+  const check: { a: T; b: T; why: "time" | "apart" | "name" }[] = [];
+  const grouped = new Map<string, number>();
+  for (let i = 0; i < stops.length;) {
+    const run = [stops[i]!];
+    let j = i + 1;
+    for (; j < stops.length; j++) {
+      const b = stops[j]!;
+      const like = run.find(m => sameStopName(m.label, b.label));
+      if (!like) break;
+      if (b.time !== run[0]!.time) { check.push({ a: like, b, why: "time" }); break; }
+      if (!run.some(m => sameStopSpelling(m.label, b.label))) { check.push({ a: like, b, why: "name" }); break; }
+      run.push(b);
+    }
+    if (run.length > 1) {
+      const keep = run.reduce((best, x) => x.riders > best.riders ? x : best, run[0]!);
+      groups.push({ keep, drop: run.filter(x => x !== keep) });
+      for (const x of run) grouped.set(x.id, groups.length - 1);
+    }
+    i = Math.max(j, i + 1);
+  }
+  const paired = new Set(check.map(c => `${c.a.id}:${c.b.id}`));
+  for (let i = 0; i < stops.length; i++) for (let j = i + 2; j < stops.length; j++) {
+    const a = stops[i]!, b = stops[j]!;
+    if (grouped.has(a.id) && grouped.get(a.id) === grouped.get(b.id)) continue;
+    if (!paired.has(`${a.id}:${b.id}`) && sameStopName(a.label, b.label)) check.push({ a, b, why: "apart" });
+  }
+  return { groups, check };
 }

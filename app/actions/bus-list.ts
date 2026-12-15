@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
 import { scope } from "../../lib/scope";
-import { changeMyBus, importBusSheet, markBusChangesSeen, placeRouteStop, prepareBusTrips, prepareReturnTrips, saveMyStopPlace, setBusDetails, type BusImportPreview,
+import { changeMyBus, importBusSheet, joinLookAlikeStops, markBusChangesSeen, placeRouteStop, prepareBusTrips, prepareReturnTrips, saveMyStopPlace, setBusDetails, type BusImportPreview,
   type BusTripPreview } from "../../lib/transport/bus-list";
 import type { ActionState } from "./workflow";
 
@@ -109,14 +109,27 @@ export async function saveStopPlaceAction(institution: string, role: string, fix
 }
 
 /** The office places, confirms or clears a bus-list stop's pin. Admin or transport office. */
-export async function stopPinAction(institution: string, role: string, input: { operation: "place" | "confirm" | "clear" | "move"; route: string; stop: string;
-  lat?: number; lon?: number; direction?: "up" | "down" }): Promise<ActionState> {
+export async function stopPinAction(institution: string, role: string, input: { operation: "place" | "confirm" | "clear" | "move" | "join"; route: string; stop: string;
+  lat?: number; lon?: number; direction?: "up" | "down"; into?: string }): Promise<ActionState> {
   const s = await scope(institution, role);
   try {
     await placeRouteStop(s, input);
     refresh();
     revalidatePath("/transport/buses/places");
     return { message: input.operation === "place" ? "Pin saved." : input.operation === "confirm" ? "Pin confirmed."
-      : input.operation === "move" ? "Stop order saved. Pickup times stay in order." : "Pin removed." };
+      : input.operation === "move" ? "Stop order saved. Pickup times stay in order."
+      : input.operation === "join" ? "Joined into one stop. Its riders moved to the stop that stays, on the morning and evening trips." : "Pin removed." };
   } catch (e) { return failure(e, "Stop pin change failed"); }
+}
+
+/** Joins every stop the bus list shows twice (look-alike names next to each other, same pickup time). Admin or transport office. */
+export async function joinLookAlikesAction(_prior: ActionState, form: FormData): Promise<ActionState> {
+  const s = await scope(form.get("institution"), form.get("role"));
+  try {
+    const r = await joinLookAlikeStops(s);
+    refresh();
+    revalidatePath("/transport/buses/places");
+    return { message: `${r.joined} ${r.joined === 1 ? "stop" : "stops"} joined into the stop listed next to it. Riders kept their times.`
+      + (r.skipped.length ? ` Not joined: ${r.skipped.join(", ")}.` : "") };
+  } catch (e) { return failure(e, "Stop join failed"); }
 }
