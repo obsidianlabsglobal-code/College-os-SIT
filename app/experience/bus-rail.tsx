@@ -49,7 +49,7 @@ export function BusRail({ stops, mine = null, live = false, counts = false, labe
               </a>}
             </p>
             {own && <p className={styles.mineRow}><span className={styles.badge}>{owner === "Your" ? "Your stop" : "Pickup stop"}</span>
-              <a className={styles.directions} href={directions(s.label)} target="_blank" rel="noreferrer">Get directions</a></p>}
+              <a className={styles.directions} href={directions(s.label)} target="_blank" rel="noreferrer">Open in Google Maps</a></p>}
             {own && mineExtra}
             {counts && s.riders != null && <p className={styles.count}>{s.riders} {s.riders === 1 ? "rider" : "riders"}</p>}
             {s.passed && <p className={styles.count}>Passed</p>}

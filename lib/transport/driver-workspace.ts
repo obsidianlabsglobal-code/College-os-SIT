@@ -7,6 +7,7 @@ import {db,transaction} from "../db";
 import type {Scope} from "../scope";
 import {holdTransportMember,nearestStopOrderSql,transportMemberSql} from "./catalog";
 import {resolveDriverPhone} from "./driver-phone";
+import {transportTileTemplate} from "./route-setup";
 import {stoppedFromBusFixes} from "./driver-disruptions";
 import {activateTransportTrip,closeTransportTrip} from "./trips";
 import {screenCode} from "./boarding";
@@ -104,7 +105,8 @@ export async function driverToday(phone:unknown,session:unknown) {
   return {reminders,queueTag,tour:tour&&trip.state!=="active",trip:{id:trip.id,vehicle:trip.vehicle,route:trip.route,departure:trip.departure.toISOString(),state:trip.state,
     simulated:trip.mode==="simulated",seats:trip.seats,boarded:trip.boarded||null,checked:trip.checked,contact:trip.contact,stopped,gpsMissing,qrCode,messages,
     stops:timing.timeline.map((row,index)=>({id:row.id,label:row.label,scheduled:row.scheduled,passed:row.passed,riders:stopRows[index].riders,
-      arrived:Boolean(stopRows[index].arrival),placed:stopRows[index].lat!==null}))}};
+      arrived:Boolean(stopRows[index].arrival),placed:stopRows[index].lat!==null,lat:stopRows[index].lat===null?null:Number(stopRows[index].lat),lon:stopRows[index].lon===null?null:Number(stopRows[index].lon)}))},
+    tiles:transportTileTemplate()};
 }
 export type DriverView=Awaited<ReturnType<typeof driverToday>>;
 

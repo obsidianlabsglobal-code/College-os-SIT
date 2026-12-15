@@ -1,0 +1,15 @@
+/* Street map of a bus's stops (app/experience/street-map.tsx). Every selector starts from a local class. */
+.figure { margin: 0; display: grid; gap: var(--space-2); min-width: 0; }
+.map {
+  position: relative; overflow: hidden; width: 100%; aspect-ratio: 640 / 400;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-panel); background: var(--sunken);
+}
+.tile { position: absolute; height: auto; max-width: none; pointer-events: none; }
+.overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
+.route { fill: none; stroke: var(--sky-strong); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; opacity: .85; }
+.stop .dot { fill: var(--apricot-strong); stroke: var(--surface); stroke-width: 3; }
+.mine .dot { fill: var(--sky-strong); stroke: var(--surface); stroke-width: 4; }
+.bus .dot { fill: var(--ink); stroke: var(--surface); stroke-width: 3; }
+.num { fill: var(--on-accent); font-size: 11px; font-weight: 700; pointer-events: none; }
+.bus .num { fill: var(--surface); font-size: 9px; }
+.caption { margin: 0; font-size: var(--text-xs); color: var(--muted); }

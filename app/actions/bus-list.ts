@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
 import { scope } from "../../lib/scope";
-import { changeMyBus, importBusSheet, markBusChangesSeen, placeRouteStop, prepareBusTrips, saveMyStopPlace, setBusDetails, type BusImportPreview,
+import { changeMyBus, importBusSheet, markBusChangesSeen, placeRouteStop, prepareBusTrips, prepareReturnTrips, saveMyStopPlace, setBusDetails, type BusImportPreview,
   type BusTripPreview } from "../../lib/transport/bus-list";
 import type { ActionState } from "./workflow";
 
@@ -80,6 +80,21 @@ export async function busTripsAction(_prior: BusTripsState, form: FormData): Pro
   } catch (e) {
     const out = failure(e, "Getting buses ready failed");
     return out.error === "Check the form and try again." ? { error: "Tick at least one day, and enter seats as a number from 1 to 250 or leave it empty." } : out;
+  }
+}
+
+/** "Add the evening trips back from college": one step, nothing to preview (stops and drop times come from the morning). */
+export async function returnTripsAction(_prior: ActionState, form: FormData): Promise<ActionState> {
+  const s = await scope(form.get("institution"), form.get("role"));
+  try {
+    const r = await prepareReturnTrips(s, { departure: form.get("departure"), lead: form.get("lead"), days: form.getAll("days") });
+    refresh();
+    revalidatePath("/transport/setup");
+    return { message: `Evening trips added for ${r.buses} ${r.buses === 1 ? "bus" : "buses"} (${r.stops} stops in reverse order, ${r.schedules} weekly services).`
+      + (r.skipped.length ? ` Not done: ${r.skipped.join(", ")}.` : "") + " Next: create trips for the next 7 days on the Transport page." };
+  } catch (e) {
+    const out = failure(e, "Evening trips failed");
+    return out.error === "Check the form and try again." ? { error: "Enter the leaving time, minutes to the first stop (0 to 120) and tick at least one day." } : out;
   }
 }
 

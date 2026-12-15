@@ -10,7 +10,7 @@ import { Pool } from "pg";
 import { db } from "../lib/db";
 import { demoEmail, fixtures as f } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
-import { importBusSheet, myBus, officeBusList, officeStopPlaces, placeRouteStop, prepareBusTrips, saveMyStopPlace, setBusDetails,
+import { eveningShown, importBusSheet, myBus, officeBusList, officeStopPlaces, placeRouteStop, prepareBusTrips, prepareReturnTrips, saveMyStopPlace, setBusDetails,
   type BusImportPreview, type BusTripPreview, type BusTripResult } from "../lib/transport/bus-list";
 import { changeTransportTrip } from "../lib/transport/trips";
 import { configureDriverPhone, enrollDriverPhone, unlockDriverPhone } from "../lib/transport/driver-phone";
@@ -52,6 +52,7 @@ after(async () => {
     await owner.query(`DELETE FROM transport_bus_stop WHERE institution_id=$1 AND bus_id IN (${buses})`, args);
     await owner.query("DELETE FROM transport_bus WHERE institution_id=$1 AND code=ANY($2)", args);
     await owner.query(`UPDATE transport_route SET published_revision=NULL WHERE institution_id=$1 AND code=ANY($2)`, args);
+    await owner.query(`DELETE FROM transport_stop_mirror WHERE institution_id=$1 AND route_id IN (${routes})`, args);
     for (const table of ["transport_route_stop", "transport_route_revision", "transport_stop"])
       await owner.query(`DELETE FROM ${table} WHERE institution_id=$1 AND route_id IN (${routes})`, args);
     await owner.query("DELETE FROM transport_route WHERE institution_id=$1 AND code=ANY($2)", args);
@@ -271,4 +272,38 @@ test("bus-list buses get ready for trips, run live with unplaced stops, and lear
   const listed = (await owner.query<{ route_stop_id: string }>(`SELECT route_stop_id FROM transport_bus_stop WHERE institution_id=$1 AND route_id=$2
     AND stop_order IS NOT NULL ORDER BY stop_order`, [i, route])).rows.map(r => r.route_stop_id);
   assert.deepEqual(listed, moved.map(r => r.stop_id));
+
+  // Evening trips back from college: same stops reversed, drop minutes from the morning gaps, places shared both ways.
+  await assert.rejects(() => prepareReturnTrips(studentScope, { departure: "16:30", lead: 10, days: [1, 2, 3, 4, 5, 6] }));
+  const back = await prepareReturnTrips(transport, { departure: "16:30", lead: 10, days: [1, 2, 3, 4, 5, 6] });
+  assert.equal(back.buses >= 1, true);
+  await assert.rejects(() => prepareReturnTrips(transport, { departure: "16:30", lead: 10, days: [1] }), /already/);
+  const { rows: [bus] } = await owner.query<{ return_route_id: string; code: string }>("SELECT return_route_id,code FROM transport_bus WHERE institution_id=$1 AND route_id=$2", [i, route]);
+  const { rows: [outbound] } = await owner.query<{ direction: string; code: string }>("SELECT direction,code FROM transport_route WHERE institution_id=$1 AND id=$2", [i, bus.return_route_id]);
+  assert.deepEqual([outbound.direction, outbound.code], ["outbound", bus.code]);
+  const stopsOn = async (r: string) => (await owner.query<{ stop_id: string; label: string; arrival_offset_min: number; lat: string | null }>(`SELECT x.stop_id,x.label,
+    x.arrival_offset_min,x.lat FROM transport_route_stop x JOIN transport_route r ON (r.institution_id,r.id,r.published_revision)=(x.institution_id,x.route_id,x.revision)
+    WHERE x.institution_id=$1 AND x.route_id=$2 ORDER BY x.stop_order`, [i, r])).rows;
+  const morning = await stopsOn(route), evening = await stopsOn(bus.return_route_id);
+  assert.deepEqual(evening.map(x => x.label), morning.map(x => x.label).reverse());
+  const lastOffset = Math.max(...morning.map(x => x.arrival_offset_min));
+  assert.deepEqual(evening.map(x => x.arrival_offset_min), [...morning].reverse().map(x => 10 + lastOffset - x.arrival_offset_min));
+  assert.deepEqual(evening.map(x => x.lat), [...morning].reverse().map(x => x.lat));
+  const { rows: schedules } = await owner.query<{ departure: string }>("SELECT to_char(departure,'HH24:MI') AS departure FROM transport_schedule WHERE institution_id=$1 AND route_id=$2", [i, bus.return_route_id]);
+  assert.deepEqual([schedules.length, schedules[0]!.departure], [6, "16:30"]);
+  // A pin saved on the morning stop reaches its evening stop, and the other way round.
+  await placeRouteStop(transport, { operation: "place", route, stop: morning[3]!.stop_id, lat: 12.311111, lon: 76.622222 });
+  assert.equal(Number((await stopsOn(bus.return_route_id))[0]!.lat), 12.311111);
+  await placeRouteStop(admin, { operation: "clear", route, stop: morning[3]!.stop_id });
+  assert.equal((await stopsOn(bus.return_route_id))[0]!.lat, null);
+  // Moving a morning stop moves its evening stop the other way.
+  await placeRouteStop(transport, { operation: "move", route, stop: morning[1]!.stop_id, direction: "down" });
+  const m2 = await stopsOn(route), e2 = await stopsOn(bus.return_route_id);
+  assert.deepEqual(e2.map(x => x.label), m2.map(x => x.label).reverse());
+  assert.deepEqual(e2.map(x => x.arrival_offset_min), evening.map(x => x.arrival_offset_min));
+  // Which trip riders see: a running trip decides, otherwise evening from noon India time.
+  const noon = new Date("2026-12-15T06:30:00Z"), morningTime = new Date("2026-12-15T02:00:00Z");
+  assert.equal(await eveningShown(db, i, route, bus.return_route_id, noon), true);
+  assert.equal(await eveningShown(db, i, route, bus.return_route_id, morningTime), false);
+  assert.equal(await eveningShown(db, i, route, null, noon), false);
 });

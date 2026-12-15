@@ -36,7 +36,8 @@ async function isMember(s: Scope, roles: readonly string[]) {
 
 /** routeStop: the stable route stop this pickup point runs as (once the office got the bus ready for trips); placed: whether
  * that stop has a position on the map yet (null when not linked). */
-export type BusStopView = { id: string; label: string; time: number | null; riders: number; routeStop: string | null; placed: boolean | null };
+export type BusStopView = { id: string; label: string; time: number | null; riders: number; routeStop: string | null; placed: boolean | null;
+  lat: number | null; lon: number | null };
 export type BusView = { id: string; code: string; area: string; plate: string | null; driverName: string | null; driverPhone: string | null;
   inchargeName: string | null; inchargePhone: string | null; routeId: string | null; stops: BusStopView[] };
 type BusRow = { id: string; code: string; area: string; plate: string | null; driver_name: string | null; driver_phone: string | null;
@@ -44,20 +45,22 @@ type BusRow = { id: string; code: string; area: string; plate: string | null; dr
 const busColumns = "b.id,b.code,b.area,b.plate,b.driver_name,b.driver_phone,b.incharge_name,b.incharge_phone,b.route_id";
 
 async function stopsOf(c: Pick<PoolClient, "query">, institution: string, buses: string[]) {
-  const { rows } = await c.query<{ bus_id: string; id: string; label: string; time: string | null; riders: number; route_stop: string | null; placed: boolean | null }>(`
+  const { rows } = await c.query<{ bus_id: string; id: string; label: string; time: string | null; riders: number; route_stop: string | null;
+    place: { lat: number | null; lon: number | null } | null }>(`
     SELECT s.bus_id,s.id,s.label,to_char(s.pickup_time,'HH24:MI') AS time,
       -- Linked only while the bus still runs as that route (the office can point a bus at another route later).
       CASE WHEN EXISTS (SELECT 1 FROM transport_bus b WHERE (b.institution_id,b.id,b.route_id)=(s.institution_id,s.bus_id,s.route_id))
         THEN s.route_stop_id END AS route_stop,
-      (SELECT x.lat IS NOT NULL FROM transport_route r JOIN transport_route_stop x
+      (SELECT jsonb_build_object('lat',x.lat,'lon',x.lon) FROM transport_route r JOIN transport_route_stop x
         ON (x.institution_id,x.route_id,x.revision)=(r.institution_id,r.id,r.published_revision)
-        WHERE (r.institution_id,r.id)=(s.institution_id,s.route_id) AND x.stop_id=s.route_stop_id) AS placed,
+        WHERE (r.institution_id,r.id)=(s.institution_id,s.route_id) AND x.stop_id=s.route_stop_id) AS place,
       (SELECT count(*)::int FROM transport_bus_rider r WHERE (r.institution_id,r.bus_id,r.stop_id)=(s.institution_id,s.bus_id,s.id) AND r.active) AS riders
     FROM transport_bus_stop s WHERE s.institution_id=$1 AND s.bus_id=ANY($2::uuid[]) AND s.stop_order IS NOT NULL
     ORDER BY s.bus_id,s.stop_order`, [institution, buses]);
   const out = new Map<string, BusStopView[]>();
   for (const r of rows) out.set(r.bus_id, [...(out.get(r.bus_id) ?? []), { id: r.id, label: r.label, time: timeMinutes(r.time), riders: r.riders,
-    routeStop: r.route_stop, placed: r.route_stop ? Boolean(r.placed) : null }]);
+    routeStop: r.route_stop, placed: r.route_stop ? r.place?.lat != null : null,
+    lat: r.route_stop && r.place?.lat != null ? Number(r.place.lat) : null, lon: r.route_stop && r.place?.lon != null ? Number(r.place.lon) : null }]);
   return out;
 }
 const view = (b: BusRow, stops: Map<string, BusStopView[]>): BusView => ({ id: b.id, code: b.code, area: b.area, plate: b.plate,
@@ -103,15 +106,52 @@ async function busLiveOf(c: Pick<PoolClient, "query">, institution: string, rout
     stops: eta.timeline.map(x => ({ id: x.id, label: x.label, passed: x.passed, expected: x.expected })) };
 }
 
-export type MyBus = { bus: BusView; stop: string | null; liveTrip: string | null; live: BusLive | null };
+/** evening: the bus's trip back from college is the one shown (its stops reversed, drop times estimated); departure in
+ * minutes after midnight, India time. */
+export type MyBus = { bus: BusView; stop: string | null; liveTrip: string | null; live: BusLive | null; evening: { departure: number } | null };
+const activeTripOn = async (c: Pick<PoolClient, "query">, institution: string, route: string) => Boolean((await c.query(`SELECT 1 FROM transport_trip
+  WHERE institution_id=$1 AND route_id=$2 AND state='active' AND started_at IS NOT NULL AND ended_at IS NULL LIMIT 1`, [institution, route])).rowCount);
+/** India time of day in minutes. */
+export const istMinutes = (now: Date) => Math.floor((now.getTime() / 60_000 + 330) % 1440);
+/** Morning or evening: a running trip decides; otherwise the trip back from college from noon (India time). */
+export async function eveningShown(c: Pick<PoolClient, "query">, institution: string, inbound: string | null, outbound: string | null, now = new Date()) {
+  if (!outbound) return false;
+  if (await activeTripOn(c, institution, outbound)) return true;
+  if (inbound && await activeTripOn(c, institution, inbound)) return false;
+  return istMinutes(now) >= 12 * 60;
+}
+/**
+ * The bus's stops for the trip back from college (db/999_zzzzzzzzzzzzzz_return_trips.sql): the morning pickup points in
+ * reverse road order, each linked to its mirrored stop, with the estimated drop time (departure plus the stop's minutes).
+ */
+async function eveningStops(c: Pick<PoolClient, "query">, institution: string, outbound: string, morning: BusStopView[]) {
+  const { rows } = await c.query<{ stop_id: string; mirror: string; offset: number; ord: number; departure: string | null }>(`
+    SELECT m.stop_id,m.mirror_stop_id AS mirror,rs.arrival_offset_min AS offset,rs.stop_order AS ord,
+      (SELECT to_char(x.departure,'HH24:MI') FROM transport_schedule x WHERE x.institution_id=r.institution_id AND x.route_id=r.id AND x.active
+        AND x.revision=r.published_revision ORDER BY (x.weekday=EXTRACT(ISODOW FROM (clock_timestamp() AT TIME ZONE 'Asia/Kolkata')))::int DESC,x.departure LIMIT 1) AS departure
+    FROM transport_route r
+    JOIN transport_route_stop rs ON (rs.institution_id,rs.route_id,rs.revision)=(r.institution_id,r.id,r.published_revision)
+    JOIN transport_stop_mirror m ON (m.institution_id,m.mirror_route_id,m.mirror_stop_id)=(rs.institution_id,rs.route_id,rs.stop_id)
+    WHERE r.institution_id=$1 AND r.id=$2 ORDER BY rs.stop_order`, [institution, outbound]);
+  const departure = timeMinutes(rows[0]?.departure ?? null);
+  if (departure === null) return null;
+  const byStop = new Map(morning.filter(x => x.routeStop).map(x => [x.routeStop!, x]));
+  const stops = rows.flatMap(r => { const m = byStop.get(r.stop_id); return m ? [{ ...m, routeStop: r.mirror, time: (departure + r.offset) % 1440 }] : []; });
+  return stops.length ? { departure, stops } : null;
+}
 async function busOfAccount(c: Pick<PoolClient, "query">, institution: string, account: string, student: boolean): Promise<MyBus | null> {
-  const { rows: [b] } = await c.query<BusRow & { stop_id: string | null }>(`SELECT ${busColumns},r.stop_id FROM transport_bus_rider r
-    JOIN transport_bus b ON (b.institution_id,b.id)=(r.institution_id,r.bus_id)
+  const { rows: [b] } = await c.query<BusRow & { stop_id: string | null; return_route_id: string | null }>(`SELECT ${busColumns},b.return_route_id,r.stop_id
+    FROM transport_bus_rider r JOIN transport_bus b ON (b.institution_id,b.id)=(r.institution_id,r.bus_id)
     WHERE r.institution_id=$1 AND r.account_id=$2 AND r.active LIMIT 1`, [institution, account]);
   if (!b) return null;
   const stops = await stopsOf(c, institution, [b.id]);
-  return { bus: view(b, stops), stop: b.stop_id, liveTrip: student ? await liveTripOf(c, institution, account, b.route_id) : null,
-    live: await busLiveOf(c, institution, b.route_id) };
+  const bus = view(b, stops);
+  const evening = b.route_id && await eveningShown(c, institution, b.route_id, b.return_route_id)
+    ? await eveningStops(c, institution, b.return_route_id!, bus.stops) : null;
+  const route = evening ? b.return_route_id : b.route_id;
+  return { bus: evening ? { ...bus, routeId: route, stops: evening.stops } : bus, stop: b.stop_id,
+    liveTrip: student ? await liveTripOf(c, institution, account, route) : null, live: await busLiveOf(c, institution, route),
+    evening: evening ? { departure: evening.departure } : null };
 }
 
 /** The signed-in student's or teacher's own bus, or null when they are not on a bus list. */
@@ -140,7 +180,9 @@ export function guardianBus(actor: GuardianActor, link: unknown): Promise<MyBus 
 
 export type OfficeRider = { id: string; name: string; year: string | null; kind: "student" | "faculty"; stop: string | null;
   linked: boolean; source: "sheet" | "self"; note: string | null; listNo: number | null };
-export type OfficeBus = BusView & { notes: string[]; riders: OfficeRider[]; linked: number; waiting: number; route: string | null; seats: number | null };
+export type OfficeBus = BusView & { notes: string[]; riders: OfficeRider[]; linked: number; waiting: number; route: string | null; seats: number | null;
+  /** Departure of the trip back from college (minutes after midnight), null when the bus has none. */
+  evening: number | null };
 export type OfficeChange = { id: string; who: string; from: string | null; to: string; at: Date; seen: boolean };
 export type OfficeBusList = { buses: OfficeBus[]; changes: OfficeChange[]; unseen: number; routes: { id: string; label: string }[]; write: boolean;
   /** Stops of the buses' routes placed by a phone and not checked by the office yet. */
@@ -150,7 +192,8 @@ export type OfficeBusList = { buses: OfficeBus[]; changes: OfficeChange[]; unsee
  * principal, read-only). Null for anyone else. */
 export async function officeBusList(s: Scope): Promise<OfficeBusList | null> {
   if (!(await isMember(s, officeRead))) return null;
-  const { rows: buses } = await db.query<BusRow & { import_notes: string[]; route: string | null; seats: number | null }>(`SELECT ${busColumns},b.import_notes,
+  const { rows: buses } = await db.query<BusRow & { import_notes: string[]; route: string | null; seats: number | null; evening: string | null }>(`SELECT ${busColumns},b.import_notes,
+      (SELECT to_char(min(x.departure),'HH24:MI') FROM transport_schedule x WHERE x.institution_id=b.institution_id AND x.route_id=b.return_route_id AND x.active) AS evening,
       CASE WHEN tr.id IS NULL THEN NULL ELSE tr.code||' · '||tr.label END AS route,
       (SELECT v.seat_capacity FROM transport_schedule sc JOIN transport_vehicle v ON (v.institution_id,v.id)=(sc.institution_id,sc.vehicle_id)
         WHERE sc.institution_id=b.institution_id AND sc.route_id=b.route_id AND sc.active ORDER BY sc.weekday LIMIT 1) AS seats
@@ -188,7 +231,7 @@ export async function officeBusList(s: Scope): Promise<OfficeBusList | null> {
   return {
     buses: buses.map(b => {
       const list = byBus.get(b.id) ?? [];
-      return { ...view(b, stops), notes: b.import_notes, riders: list, route: b.route, seats: b.seats,
+      return { ...view(b, stops), notes: b.import_notes, riders: list, route: b.route, seats: b.seats, evening: timeMinutes(b.evening),
         linked: list.filter(r => r.linked).length, waiting: list.filter(r => !r.linked).length };
     }),
     changes: changes.rows.map(c => ({ id: c.id, who: c.who, from: place(c.from_bus, c.from_stop), to: place(c.to_bus, c.to_stop)!, at: c.at, seen: c.seen })),
@@ -567,6 +610,64 @@ export async function prepareBusTrips(s: Scope, raw: unknown, token: unknown = n
   });
 }
 
+const returnInput = z.object({ departure: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  lead: z.coerce.number().int().min(0).max(120),
+  days: z.array(z.coerce.number().int().min(1).max(7)).min(1).max(7).transform(d => [...new Set(d)].sort()) });
+export type ReturnTripsResult = { buses: number; stops: number; schedules: number; skipped: string[] };
+/**
+ * "Add the evening trips back from college" (admin or transport office), for every bus that runs a route and has no trip
+ * back yet: a route from college with the same stops in reverse order (each stop mirrors its morning stop, so a place saved
+ * on either reaches both), drop times estimated from the morning gaps (lead minutes from college to the first drop, then the
+ * morning minutes between stops), on the same vehicle at the departure time on the chosen days. Doing it twice changes nothing.
+ */
+export async function prepareReturnTrips(s: Scope, raw: unknown): Promise<ReturnTripsResult> {
+  const i = returnInput.parse(raw);
+  return transaction(async c => {
+    await holdMember(c, s, officeWrite);
+    const tenant = s.institution;
+    const { rows: buses } = await c.query<{ id: string; code: string; area: string; route_id: string }>(`SELECT b.id,b.code,b.area,b.route_id
+      FROM transport_bus b WHERE b.institution_id=$1 AND b.route_id IS NOT NULL AND b.return_route_id IS NULL ORDER BY b.sort,b.code LIMIT 60 FOR UPDATE OF b`, [tenant]);
+    const result: ReturnTripsResult = { buses: 0, stops: 0, schedules: 0, skipped: [] };
+    for (const b of buses) {
+      const { rows: [r] } = await c.query<{ code: string; label: string; revision: number | null }>(
+        "SELECT code,label,published_revision AS revision FROM transport_route WHERE institution_id=$1 AND id=$2 FOR UPDATE", [tenant, b.route_id]);
+      const { rows: stops } = r?.revision ? await c.query<{ stop_id: string; label: string; lat: string | null; lon: string | null; placed_by: string | null;
+        placed_at: Date | null; confirmed: boolean; offset: number }>(`SELECT stop_id,label,lat,lon,placed_by,placed_at,confirmed,arrival_offset_min AS offset
+        FROM transport_route_stop WHERE institution_id=$1 AND route_id=$2 AND revision=$3 ORDER BY stop_order`, [tenant, b.route_id, r.revision]) : { rows: [] };
+      const { rows: [vehicle] } = await c.query<{ vehicle_id: string }>(`SELECT vehicle_id FROM transport_schedule WHERE institution_id=$1 AND route_id=$2
+        AND active ORDER BY weekday LIMIT 1`, [tenant, b.route_id]);
+      const taken = r ? (await c.query("SELECT 1 FROM transport_route WHERE institution_id=$1 AND code=$2 AND direction='outbound'", [tenant, r.code])).rowCount : 1;
+      if (!r || stops.length < 2 || !vehicle || taken) { result.skipped.push(b.code); continue; }
+      const route = (await c.query<{ id: string }>("INSERT INTO transport_route(institution_id,code,label,direction) VALUES($1,$2,$3,'outbound') RETURNING id",
+        [tenant, r.code, r.label])).rows[0].id;
+      await audit(c, s, route, "transport.route_created");
+      await c.query("INSERT INTO transport_route_revision(institution_id,route_id,revision,published_at) VALUES($1,$2,1,clock_timestamp())", [tenant, route]);
+      const last = Math.max(...stops.map(x => x.offset));
+      for (const [n, x] of [...stops].reverse().entries()) {
+        const id = (await c.query<{ id: string }>("INSERT INTO transport_stop(institution_id,route_id) VALUES($1,$2) RETURNING id", [tenant, route])).rows[0].id;
+        await c.query(`INSERT INTO transport_route_stop(institution_id,route_id,revision,stop_id,stop_order,label,lat,lon,arrival_offset_min,placed_by,placed_at,confirmed)
+          VALUES($1,$2,1,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+        [tenant, route, id, n + 1, x.label, x.lat, x.lon, Math.min(1439, i.lead + last - x.offset), x.placed_by, x.placed_at, x.confirmed]);
+        await c.query("INSERT INTO transport_stop_mirror(institution_id,route_id,stop_id,mirror_route_id,mirror_stop_id) VALUES($1,$2,$3,$4,$5)",
+          [tenant, b.route_id, x.stop_id, route, id]);
+      }
+      await c.query("UPDATE transport_route SET published_revision=1 WHERE institution_id=$1 AND id=$2", [tenant, route]);
+      await audit(c, s, route, "transport.stops_published", 1);
+      for (const day of i.days) {
+        const schedule = (await c.query<{ id: string }>(`INSERT INTO transport_schedule(institution_id,route_id,revision,vehicle_id,weekday,departure)
+          VALUES($1,$2,1,$3,$4,$5::time) RETURNING id`, [tenant, route, vehicle.vehicle_id, day, i.departure])).rows[0].id;
+        await audit(c, s, schedule, "transport.schedule_created");
+        result.schedules++;
+      }
+      await c.query("UPDATE transport_bus SET return_route_id=$3 WHERE institution_id=$1 AND id=$2", [tenant, b.id, route]);
+      await audit(c, s, b.id, "transport.bus_return_trips_ready");
+      result.buses++; result.stops += stops.length;
+    }
+    if (!result.buses) return fail(buses.length ? "No bus could get a trip back. Each needs its stops and a weekly service first." : "Every bus already has its trip back from college.");
+    return result;
+  });
+}
+
 // ---------- Stop places ----------
 
 const placeInput = z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180), accuracy: z.number().min(0).max(5000) });
@@ -683,6 +784,30 @@ async function moveRouteStop(c: PoolClient, s: Scope, route: string, stop: strin
     await c.query("UPDATE transport_bus_stop SET stop_order=NULL WHERE institution_id=$1 AND id=$2", [s.institution, mine.id]);
     await c.query("UPDATE transport_bus_stop SET stop_order=$3,pickup_time=$4 WHERE institution_id=$1 AND id=$2", [s.institution, theirs.id, mine.stop_order, mine.pickup_time]);
     await c.query("UPDATE transport_bus_stop SET stop_order=$3,pickup_time=$4 WHERE institution_id=$1 AND id=$2", [s.institution, mine.id, theirs.stop_order, theirs.pickup_time]);
+  }
+  // The trip back from college runs the same stops in reverse: its two mirrored stops swap places too.
+  const { rows: mirrors } = await c.query<{ mirror_route_id: string; stop_id: string; mirror_stop_id: string }>(`SELECT mirror_route_id,stop_id,mirror_stop_id
+    FROM transport_stop_mirror WHERE institution_id=$1 AND route_id=$2 AND stop_id=ANY($3::uuid[])`, [s.institution, route, [stop, other]]);
+  const ma = mirrors.find(m => m.stop_id === stop), mb = mirrors.find(m => m.stop_id === other);
+  if (ma && mb && ma.mirror_route_id === mb.mirror_route_id) {
+    const back = ma.mirror_route_id;
+    if ((await c.query("SELECT 1 FROM transport_trip WHERE institution_id=$1 AND route_id=$2 AND state='active' FOR SHARE", [s.institution, back])).rowCount)
+      fail("The evening trip of this bus is running. Change the stop order after it ends.");
+    const { rows: backRevisions } = await c.query<{ revision: number }>(`SELECT DISTINCT revision FROM transport_route_stop
+      WHERE institution_id=$1 AND route_id=$2 AND stop_id=$3 AND ${liveRevisionsSql("$2")}`, [s.institution, back, ma.mirror_stop_id]);
+    for (const { revision } of backRevisions) {
+      const { rows } = await c.query<{ stop_id: string; stop_order: number; arrival_offset_min: number }>(`SELECT stop_id,stop_order,arrival_offset_min
+        FROM transport_route_stop WHERE institution_id=$1 AND route_id=$2 AND revision=$3 AND stop_id=ANY($4::uuid[]) FOR UPDATE`,
+      [s.institution, back, revision, [ma.mirror_stop_id, mb.mirror_stop_id]]);
+      const a = rows.find(r => r.stop_id === ma.mirror_stop_id), b = rows.find(r => r.stop_id === mb.mirror_stop_id);
+      if (!a || !b) continue;
+      const key = [s.institution, back, revision];
+      await c.query("UPDATE transport_route_stop SET stop_order=100 WHERE institution_id=$1 AND route_id=$2 AND revision=$3 AND stop_id=$4", [...key, a.stop_id]);
+      await c.query("UPDATE transport_route_stop SET stop_order=$4,arrival_offset_min=$5 WHERE institution_id=$1 AND route_id=$2 AND revision=$3 AND stop_id=$6",
+        [...key, a.stop_order, a.arrival_offset_min, b.stop_id]);
+      await c.query("UPDATE transport_route_stop SET stop_order=$4,arrival_offset_min=$5 WHERE institution_id=$1 AND route_id=$2 AND revision=$3 AND stop_id=$6",
+        [...key, b.stop_order, b.arrival_offset_min, a.stop_id]);
+    }
   }
   await audit(c, s, route, "transport.stop_order_moved");
 }

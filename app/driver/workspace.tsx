@@ -1,4 +1,5 @@
 "use client";
+import {StreetMap} from "../experience/street-map";
 import { clockTime } from "../../lib/time-format";
 import {useCallback,useEffect,useMemo,useRef,useState,useSyncExternalStore,type FormEvent,type ReactNode} from "react";
 import {Walkthrough,type TourOutcome,type TourWords} from "../experience/walkthrough";
@@ -494,6 +495,7 @@ export function DriverConsole(){
         <span className="driver-stop-icon" aria-hidden="true">{stop.passed?"✓":stop===next?"➜":"·"}</span>
         <span><strong>{stop.label}</strong> <small>{stop.passed?tx("ದಾಟಿದೆ","Passed"):stop===next?tx("ಮುಂದಿನದು","Next"):tx("ಮುಂದೆ","Later")}</small></span>
         <time dateTime={stop.scheduled}>{time(stop.scheduled)}</time></li>)}</ol>
+        <StreetMap tiles={view?.tiles??null} label={tx("ಬಸ್ ಮಾರ್ಗದ ನಕ್ಷೆ","Bus route map")} stops={trip.stops.map(x=>({id:x.id,label:x.label,lat:x.lat??null,lon:x.lon??null,mine:x===next}))}/>
         <p className="driver-seat-count">{trip.boarded===null||trip.seats===null?tx("ಆಸನಗಳ ಬಳಕೆ ತಿಳಿದಿಲ್ಲ","Seat use unknown"):tx(`ಸುಮಾರು ${trip.boarded}/${trip.seats} ಆಸನಗಳು`,`About ${trip.boarded} of ${trip.seats} seats`)}</p></>}
     </section>}
     {showChecks&&trip&&<section className="driver-checklist driver-panel" id="driver-panel-checks"><div className="driver-row driver-section-title"><div><p className="driver-kicker">{tx("ಸುರಕ್ಷತೆ","Safety first")}</p><h2>{tx("ಪ್ರಯಾಣದ ಮುಂಚಿನ ಪರಿಶೀಲನೆ","Pre-trip check")}</h2></div>

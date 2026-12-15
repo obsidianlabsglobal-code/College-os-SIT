@@ -8,6 +8,9 @@ import { RememberBusView } from "../experience/bus-rail-client";
 import { AlertsPrompt } from "./alerts-prompt";
 import { SaveStopPlace } from "./stop-place";
 import { ActionForm } from "../forms";
+import { StreetMap } from "../experience/street-map";
+import { transportTileTemplate } from "../../lib/transport/route-setup";
+import { minutesClock } from "../../lib/time-format";
 import styles from "./your-bus.module.css";
 
 type LiveStop = { id?: string; label: string; passed: boolean; expected: string | null };
@@ -15,7 +18,7 @@ export const railStops = (bus: BusView, live?: readonly LiveStop[] | null): Rail
   const stops = bus.stops.map(s => ({ id: s.id, label: s.label, planned: s.time, expected: null, passed: false, riders: s.riders, routeStop: s.routeStop }));
   return live?.length ? mergeLive(stops, live) : stops;
 };
-const noMap = "The live map shows the bus while the driver is on a trip. Stops show on it once their place is saved.";
+const noMap = "The bus shows on the map while the driver is on a trip.";
 
 /** Driver and route in-charge, each with a Call button when a phone is listed. */
 export function BusContacts({ bus }: { bus: BusView }) {
@@ -30,9 +33,10 @@ export function BusContacts({ bus }: { bus: BusView }) {
 }
 
 /** The bus at a glance on the ink slab: contacts, then the journey line (bus, plate, pickup line, stops and live times). */
-export function BusSlab({ heading, headingId, data, live, stopLabel, level = 2, updatedAt = null, mapHref = null, share = true, owner = "Your", placeHere = null }: { heading: string;
+export function BusSlab({ heading, headingId, data, live, stopLabel, level = 2, updatedAt = null, mapHref = null, share = true, owner = "Your", placeHere = null,
+  streetMap = false }: { heading: string;
   headingId: string; data: MyBus; live?: readonly LiveStop[] | null; stopLabel: string; level?: 2 | 3; updatedAt?: string | null;
-  mapHref?: string | null; share?: boolean; owner?: string; placeHere?: React.ReactNode }) {
+  mapHref?: string | null; share?: boolean; owner?: string; placeHere?: React.ReactNode; streetMap?: boolean }) {
   const Heading = level === 3 ? "h3" : "h2";
   const { bus } = data;
   const stop = bus.stops.find(s => s.id === data.stop);
@@ -41,12 +45,20 @@ export function BusSlab({ heading, headingId, data, live, stopLabel, level = 2, 
   const updated = live?.length ? updatedAt : data.live?.updatedAt ?? null;
   return <div className={`panel stack nx-slab ${styles.slab}`}>
     <Heading id={headingId}>{heading}</Heading>
+    {data.evening && <p className="meta">{`Trip back from college, leaving at ${minutesClock(data.evening.departure)}. Stops are in reverse order. Drop times are estimates from the morning times.`}</p>}
     {!stop && <p>{`${stopLabel}: none chosen yet.`}</p>}
+    {streetMap && <BusStreetMap data={data} />}
     <BusRail stops={railStops(bus, stops)} mine={data.stop} live={Boolean(stops?.length)} counts label={`Stops of ${bus.code}`}
       title={`${bus.code} · ${bus.area}`} plate={bus.plate} updatedAt={updated} mapHref={mapHref} share={share} owner={owner} mineExtra={placeHere} />
     {!bus.plate && <p className="meta">Number plate not added yet.</p>}
     <BusContacts bus={bus} />
   </div>;
+}
+
+/** The bus's stops on a real street map, the rider's own stop larger. Mysuru until a stop has its place saved. */
+export function BusStreetMap({ data }: { data: MyBus }) {
+  return <StreetMap tiles={transportTileTemplate()} label={`Map of ${data.bus.code} stops`}
+    stops={data.bus.stops.map(s => ({ id: s.id, label: s.label, lat: s.lat, lon: s.lon, mine: s.id === data.stop }))} />;
 }
 
 export type BusViewChoice = "stops" | "map";
@@ -90,10 +102,11 @@ export function YourBus({ scope, data, choices, live, liveHref, view = "stops", 
       : <div className={`panel stack nx-slab ${styles.slab}`}>
           <h2 id="your-bus-heading">Your bus on the map</h2>
           <p><strong>{data.bus.code}</strong> · {data.bus.area}{data.bus.plate ? ` · ${data.bus.plate}` : ""}</p>
-          {liveHref ? <p><a className="button" href={liveHref}>Go to the live map</a></p> : <p>{noMap}</p>}
+          <BusStreetMap data={data} />
+          {liveHref ? <p><a className="button" href={liveHref}>Follow the bus live</a></p> : <p className="meta">{noMap}</p>}
           {placeHere}
           {own && <p><a className="button secondary" target="_blank" rel="noreferrer"
-            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${own.label}, Mysuru`)}`}>Find your stop, {own.label}, on Google Maps</a></p>}
+            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${own.label}, Mysuru`)}`}>Open {own.label} in Google Maps</a></p>}
           <BusContacts bus={data.bus} />
         </div>}
     <div className="panel stack">

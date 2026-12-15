@@ -135,7 +135,7 @@ async function section(actor: GuardianActor, link: string, type: RecordType, whe
       // The college's bus list: the child's bus, stop and pickup time with the stop rail; the live map stays one tap away.
       const card = bus && <div className="stack">
         <BusSlab heading={`${student}’s bus`} headingId="guardian-bus-list" level={3} data={bus} stopLabel="Pickup stop"
-          live={bus.liveTrip && map ? map.stops : null} owner={`${student}’s`} share={false} mapHref={map ? "#guardian-bus-heading" : null} />
+          live={bus.liveTrip && map ? map.stops : null} owner={`${student}’s`} share={false} mapHref={map ? "#guardian-bus-heading" : null} streetMap />
         {!map && <p className="meta">{parentNoMapLine}</p>}
         <AlertsPrompt publicKey={await pushPublicKey()} target={{ guardianLink: link }} />
         {alerts.length > 0 && <section className="panel stack" aria-labelledby="guardian-bus-alerts"><h3 id="guardian-bus-alerts">Bus alerts today</h3>

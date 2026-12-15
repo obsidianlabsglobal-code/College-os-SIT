@@ -42,7 +42,7 @@ export function changeTransportTrip(s:Scope,raw:unknown) {
             COALESCE((SELECT p.primary_driver FROM transport_driver_phone p WHERE p.institution_id=x.institution_id AND p.vehicle_id=x.vehicle_id
               AND p.revoked_at IS NULL AND EXISTS (${transportMemberSql("p.primary_driver","'driver'")}) ORDER BY p.id LIMIT 1),
             -- A bus from the college's bus list with no driver phone yet: the driver the bus list names (db/999_zzzzzzzzzzz_bus_trips.sql).
-            (SELECT b.driver_id FROM transport_bus b WHERE b.institution_id=x.institution_id AND b.route_id=x.route_id
+            (SELECT b.driver_id FROM transport_bus b WHERE b.institution_id=x.institution_id AND (b.route_id=x.route_id OR b.return_route_id=x.route_id)
               AND b.driver_id IS NOT NULL AND EXISTS (${transportMemberSql("b.driver_id","'driver'")}) ORDER BY b.sort,b.code LIMIT 1)),$2
           FROM transport_schedule x
           JOIN transport_vehicle v ON (v.institution_id,v.id)=(x.institution_id,x.vehicle_id)
