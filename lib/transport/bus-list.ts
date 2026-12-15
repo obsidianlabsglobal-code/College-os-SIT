@@ -624,6 +624,7 @@ const pinInput = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("place"), route: z.uuid(), stop: z.uuid(), lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) }),
   z.object({ operation: z.literal("confirm"), route: z.uuid(), stop: z.uuid() }),
   z.object({ operation: z.literal("clear"), route: z.uuid(), stop: z.uuid() }),
+  z.object({ operation: z.literal("move"), route: z.uuid(), stop: z.uuid(), direction: z.enum(["up", "down"]) }),
 ]);
 /** The office places or moves a bus-list stop's pin (confirmed), confirms a pin a phone placed, or clears a wrong one.
  * The change reaches the published stops and any scheduled or running trip at once. Admin or transport office. */
@@ -634,6 +635,7 @@ export async function placeRouteStop(s: Scope, raw: unknown) {
     if (!(await c.query(`SELECT 1 FROM transport_route r WHERE r.institution_id=$1 AND r.id=$2 AND r.active
       AND EXISTS (SELECT 1 FROM transport_bus b WHERE b.institution_id=r.institution_id AND b.route_id=r.id) FOR UPDATE`, [s.institution, i.route])).rowCount)
       fail("Choose a bus route from the bus list.");
+    if (i.operation === "move") return moveRouteStop(c, s, i.route, i.stop, i.direction);
     const where = `institution_id=$1 AND route_id=$2 AND stop_id=$3 AND ${liveRevisionsSql("$2")}`;
     const { rowCount } = i.operation === "place"
       ? await c.query(`UPDATE transport_route_stop SET lat=round($4::numeric,6),lon=round($5::numeric,6),placed_by='office',placed_at=clock_timestamp(),
@@ -644,4 +646,43 @@ export async function placeRouteStop(s: Scope, raw: unknown) {
     if (!rowCount) fail("This stop changed. Refresh the page and try again.");
     await audit(c, s, i.route, `transport.stop_place_${i.operation === "place" ? "set" : i.operation === "confirm" ? "confirmed" : "cleared"}`);
   });
+}
+
+/** Swaps a bus-list route stop with its neighbour, in the published revision and every revision a scheduled trip uses,
+ * and in the bus list. Times stay with their position (the earlier time goes to the stop that now comes first), so a
+ * rider's pickup time follows the new order. Refused while a trip on the route is running. */
+async function moveRouteStop(c: PoolClient, s: Scope, route: string, stop: string, direction: "up" | "down") {
+  if ((await c.query("SELECT 1 FROM transport_trip WHERE institution_id=$1 AND route_id=$2 AND state='active' FOR SHARE", [s.institution, route])).rowCount)
+    fail("A trip on this bus is running. Change the stop order after it ends.");
+  const { rows: revisions } = await c.query<{ revision: number }>(`SELECT DISTINCT revision FROM transport_route_stop
+    WHERE institution_id=$1 AND route_id=$2 AND stop_id=$3 AND ${liveRevisionsSql("$2")}`, [s.institution, route, stop]);
+  if (!revisions.length) fail("This stop changed. Refresh the page and try again.");
+  let other: string | null = null;
+  for (const { revision } of revisions) {
+    const { rows } = await c.query<{ stop_id: string; stop_order: number; arrival_offset_min: number }>(`SELECT stop_id,stop_order,arrival_offset_min
+      FROM transport_route_stop WHERE institution_id=$1 AND route_id=$2 AND revision=$3 ORDER BY stop_order FOR UPDATE`, [s.institution, route, revision]);
+    const at = rows.findIndex(r => r.stop_id === stop);
+    const next = rows[direction === "up" ? at - 1 : at + 1];
+    if (at < 0 || !next) fail(direction === "up" ? "This is already the first stop." : "This is already the last stop.");
+    if (rows.length >= 100) fail("This route has too many stops to reorder here.");
+    const a = rows[at]!, b = next!;
+    other = b.stop_id;
+    const key = [s.institution, route, revision];
+    // stop_order is unique per revision and checked row by row, so the first stop steps aside to 100 (unused: under 100 stops).
+    await c.query("UPDATE transport_route_stop SET stop_order=100 WHERE institution_id=$1 AND route_id=$2 AND revision=$3 AND stop_id=$4", [...key, a.stop_id]);
+    await c.query("UPDATE transport_route_stop SET stop_order=$4,arrival_offset_min=$5 WHERE institution_id=$1 AND route_id=$2 AND revision=$3 AND stop_id=$6",
+      [...key, a.stop_order, a.arrival_offset_min, b.stop_id]);
+    await c.query("UPDATE transport_route_stop SET stop_order=$4,arrival_offset_min=$5 WHERE institution_id=$1 AND route_id=$2 AND revision=$3 AND stop_id=$6",
+      [...key, b.stop_order, b.arrival_offset_min, a.stop_id]);
+  }
+  const { rows: list } = await c.query<{ id: string; route_stop_id: string; stop_order: number; pickup_time: string | null }>(`SELECT id,route_stop_id,stop_order,pickup_time
+    FROM transport_bus_stop WHERE institution_id=$1 AND route_id=$2 AND route_stop_id=ANY($3::uuid[]) AND stop_order IS NOT NULL FOR UPDATE`,
+  [s.institution, route, [stop, other]]);
+  const mine = list.find(r => r.route_stop_id === stop), theirs = list.find(r => r.route_stop_id === other);
+  if (mine && theirs) {
+    await c.query("UPDATE transport_bus_stop SET stop_order=NULL WHERE institution_id=$1 AND id=$2", [s.institution, mine.id]);
+    await c.query("UPDATE transport_bus_stop SET stop_order=$3,pickup_time=$4 WHERE institution_id=$1 AND id=$2", [s.institution, theirs.id, mine.stop_order, mine.pickup_time]);
+    await c.query("UPDATE transport_bus_stop SET stop_order=$3,pickup_time=$4 WHERE institution_id=$1 AND id=$2", [s.institution, mine.id, theirs.stop_order, theirs.pickup_time]);
+  }
+  await audit(c, s, route, "transport.stop_order_moved");
 }

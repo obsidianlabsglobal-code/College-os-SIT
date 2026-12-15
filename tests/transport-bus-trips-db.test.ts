@@ -252,4 +252,23 @@ test("bus-list buses get ready for trips, run live with unplaced stops, and lear
   assert.deepEqual([after.unplaced, after.unchecked], [2, 0]);
   const withPins = (await studentTimeline(studentScope))!;
   assert.deepEqual(withPins.timeline.map(s => s.lat === null), [false, false, true, true]);
+
+  // The office puts stops in road order: not while the trip runs; then the stop and the bus list move, times stay in order.
+  const route = made[0].route_id;
+  await assert.rejects(() => placeRouteStop(admin, { operation: "move", route, stop: running.stops[2].id, direction: "up" }), /running/);
+  await owner.query("UPDATE transport_trip SET state='completed',ended_at=clock_timestamp() WHERE institution_id=$1 AND route_id=$2 AND state='active'", [i, route]);
+  await assert.rejects(() => placeRouteStop(studentScope, { operation: "move", route, stop: running.stops[2].id, direction: "up" }));
+  await assert.rejects(() => placeRouteStop(admin, { operation: "move", route, stop: running.stops[0].id, direction: "up" }), /first stop/);
+  const before = (await owner.query<{ stop_id: string; arrival_offset_min: number }>(`SELECT stop_id,arrival_offset_min FROM transport_route_stop x
+    JOIN transport_route r ON (r.institution_id,r.id,r.published_revision)=(x.institution_id,x.route_id,x.revision) WHERE x.institution_id=$1 AND x.route_id=$2
+    ORDER BY x.stop_order`, [i, route])).rows;
+  await placeRouteStop(transport, { operation: "move", route, stop: running.stops[2].id, direction: "up" });
+  const moved = (await owner.query<{ stop_id: string; arrival_offset_min: number }>(`SELECT stop_id,arrival_offset_min FROM transport_route_stop x
+    JOIN transport_route r ON (r.institution_id,r.id,r.published_revision)=(x.institution_id,x.route_id,x.revision) WHERE x.institution_id=$1 AND x.route_id=$2
+    ORDER BY x.stop_order`, [i, route])).rows;
+  assert.deepEqual(moved.map(r => r.stop_id), [before[0]!.stop_id, before[2]!.stop_id, before[1]!.stop_id, before[3]!.stop_id]);
+  assert.deepEqual(moved.map(r => r.arrival_offset_min), before.map(r => r.arrival_offset_min));
+  const listed = (await owner.query<{ route_stop_id: string }>(`SELECT route_stop_id FROM transport_bus_stop WHERE institution_id=$1 AND route_id=$2
+    AND stop_order IS NOT NULL ORDER BY stop_order`, [i, route])).rows.map(r => r.route_stop_id);
+  assert.deepEqual(listed, moved.map(r => r.stop_id));
 });

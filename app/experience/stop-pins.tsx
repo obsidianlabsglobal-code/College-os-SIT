@@ -6,11 +6,16 @@ import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition, type PointerEvent } from "react";
 import { stopPinAction } from "../actions/bus-list";
 import { editorHeight, editorLayout, editorWidth, fitView, typedPosition, type View } from "../../lib/transport/route-setup";
+import { outOfOrderStops, sameStopName } from "../../lib/transport/stop-names";
 import editor from "./route-setup.module.css";
 import styles from "./stop-pins.module.css";
 
 export type PinStop = { id: string; order: number; label: string; lat: number | null; lon: number | null;
   placedBy: "office" | "driver" | "rider" | null; confirmed: boolean };
+type Found = { name: string; lat: number; lon: number };
+// Place search: one request to OpenStreetMap's Nominatim from the office's own browser, only when they press Find, within
+// the Mysuru area (its usage policy: no search-as-you-type, light use, credit shown). Results are suggestions to check.
+const searchUrl = (q: string) => `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=in&bounded=1&viewbox=76.3,12.7,77.0,12.0&q=${encodeURIComponent(q)}`;
 const source = { office: "Placed by the office", driver: "Placed by the driver’s phone — check it", rider: "Placed by a rider at the stop — check it" } as const;
 
 export function StopPins({ institution, role, route, stops, tiles, home }: { institution: string; role: string;
@@ -23,15 +28,38 @@ export function StopPins({ institution, role, route, stops, tiles, home }: { ins
   const [typed, setTyped] = useState("");
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, start] = useTransition();
+  const [query, setQuery] = useState(() => { const f = stops.find(s => s.lat === null); return f ? `${f.label}, Mysuru` : ""; });
+  const [found, setFound] = useState<Found[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const misplaced = useMemo(() => outOfOrderStops(stops), [stops]);
   const surface = useRef<HTMLDivElement>(null);
   const gesture = useRef<{ x: number; y: number; view: View; moved: boolean } | null>(null);
   const layout = useMemo(() => editorLayout(view), [view]);
   const current = stops.find(s => s.id === chosen) ?? null;
 
-  const send = (input: { operation: "place" | "confirm" | "clear"; stop: string; lat?: number; lon?: number }) => start(async () => {
+  const find = async () => {
+    const q = query.trim();
+    if (q.length < 3) { setNote({ ok: false, text: "Type a place name to search for." }); return; }
+    setSearching(true); setFound(null); setNote(null);
+    try {
+      const r = await fetch(searchUrl(q), { headers: { "Accept-Language": "en" } });
+      if (!r.ok) throw new Error(String(r.status));
+      const rows = (await r.json()) as { display_name: string; lat: string; lon: string }[];
+      setFound(rows.map(x => ({ name: x.display_name, lat: Number(x.lat), lon: Number(x.lon) })).filter(x => Number.isFinite(x.lat) && Number.isFinite(x.lon)));
+    } catch { setNote({ ok: false, text: "The map search didn’t answer. Try again in a moment, or tap the map." }); }
+    finally { setSearching(false); }
+  };
+  const choose = (id: string | null) => {
+    setChosen(id); setPending(null); setNote(null); setFound(null);
+    const s = stops.find(x => x.id === id);
+    setQuery(s ? `${s.label}, Mysuru` : "");
+    if (s && s.lat !== null && s.lon !== null) setView(v => ({ lat: s.lat!, lon: s.lon!, zoom: Math.max(v.zoom, 16) }));
+  };
+  const alike = current ? placed.filter(s => s.id !== current.id && sameStopName(s.label, current.label)) : [];
+  const send = (input: { operation: "place" | "confirm" | "clear" | "move"; stop: string; lat?: number; lon?: number; direction?: "up" | "down" }) => start(async () => {
     const r = await stopPinAction(institution, role, { ...input, route: route.id });
     setNote(r.error ? { ok: false, text: r.error } : { ok: true, text: r.message ?? "Saved." });
-    if (!r.error) { setPending(null); setTyped(""); router.refresh(); }
+    if (!r.error) { setPending(null); setTyped(""); setFound(null); router.refresh(); }
   });
   const point = (e: { clientX: number; clientY: number }) => {
     const r = surface.current!.getBoundingClientRect();
@@ -87,6 +115,19 @@ export function StopPins({ institution, role, route, stops, tiles, home }: { ins
       <p className={editor.credit}><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></p>
     </>}
     {current && <div className={styles.actions}>
+      <form className={editor.goTo} onSubmit={e => { e.preventDefault(); void find(); }}>
+        <label>Find {current.label} on the map<input value={query} onChange={e => setQuery(e.target.value)} placeholder="Place name, Mysuru" /></label>
+        <button className="button secondary" disabled={searching}>{searching ? "Searching…" : "Find"}</button>
+      </form>
+      {found && (found.length ? <ul className={styles.found} aria-label="Places found">{found.map((f, n) => <li key={n}>
+        <button type="button" className="button secondary" onClick={() => { setPending({ lat: f.lat, lon: f.lon }); setView({ lat: f.lat, lon: f.lon, zoom: 17 }); }}>
+          {f.name.split(",").slice(0, 3).join(",")}</button></li>)}
+        <li className="meta">Search results come from OpenStreetMap and can be wrong. Check the pin sits on the road where the bus stops.</li></ul>
+        : <p className="meta">No place found with that name. Try a nearby landmark, or tap the map.</p>)}
+      {alike.length > 0 && <div className="row" aria-label="Stops with a similar name">
+        {alike.map(a => <button key={a.id} type="button" className="button secondary" onClick={() => { setPending({ lat: a.lat, lon: a.lon }); setView({ lat: a.lat, lon: a.lon, zoom: 17 }); }}>
+          Same spot as {a.order}. {a.label}</button>)}
+      </div>}
       <form className={editor.goTo} onSubmit={e => { e.preventDefault(); const p = typedPosition(typed);
         if (!p) { setNote({ ok: false, text: "Type a position like 12.3051, 76.6551 (latitude, longitude)." }); return; }
         setPending(p); setView(v => ({ ...p, zoom: Math.max(v.zoom, 16) })); }}>
@@ -96,23 +137,28 @@ export function StopPins({ institution, role, route, stops, tiles, home }: { ins
       <div className="row">
         <button type="button" className="button" disabled={!pending || busy} onClick={() => pending && send({ operation: "place", stop: current.id, ...pending })}>
           {busy ? "Saving…" : "Save this pin"}</button>
-        <button type="button" className="button secondary" onClick={() => { setChosen(null); setPending(null); }}>Cancel</button>
+        <button type="button" className="button secondary" onClick={() => choose(null)}>Cancel</button>
       </div>
       {pending && <p className="meta">New pin at {pending.lat.toFixed(5)}, {pending.lon.toFixed(5)}. Not saved yet.</p>}
     </div>}
     {note && <p role={note.ok ? "status" : "alert"}>{note.text}</p>}
+    <p className="meta">Stops run in pickup order. Move a stop up or down to match the road; the pickup times stay in order.</p>
     <ol className={editor.stops} aria-label="Stops in pickup order">
       {stops.map(s => <li key={s.id} className={editor.stop}>
         <span className={editor.number} aria-hidden="true">{s.order}</span>
         <div className={editor.fields}>
           <p><strong>{s.label}</strong></p>
           <p className="meta">{s.lat === null ? "No place on the map yet" : !s.confirmed && s.placedBy && s.placedBy !== "office" ? source[s.placedBy] : s.placedBy ? source.office : "On the map"}</p>
+          {misplaced.has(s.id) && <p className={styles.warn}>May be out of road order: its pin is closer to the first stop than an earlier stop. Check the pin, or move the stop.</p>}
           <div className="row">
-            <button type="button" className="button secondary" disabled={busy} aria-pressed={chosen === s.id}
-              onClick={() => { setChosen(s.id); setPending(null); setNote(null); if (s.lat !== null && s.lon !== null) setView(v => ({ lat: s.lat!, lon: s.lon!, zoom: Math.max(v.zoom, 16) })); }}>
+            <button type="button" className="button secondary" disabled={busy} aria-pressed={chosen === s.id} onClick={() => choose(s.id)}>
               {s.lat === null ? "Place pin" : "Move pin"}</button>
             {s.lat !== null && !s.confirmed && <button type="button" className="button" disabled={busy} onClick={() => send({ operation: "confirm", stop: s.id })}>Looks right — confirm</button>}
             {s.lat !== null && <button type="button" className="button secondary" disabled={busy} onClick={() => send({ operation: "clear", stop: s.id })}>Remove pin</button>}
+            <button type="button" className="button secondary" disabled={busy || s.order === stops[0]?.order} aria-label={`Move ${s.label} one stop earlier`}
+              onClick={() => send({ operation: "move", stop: s.id, direction: "up" })}>Move up</button>
+            <button type="button" className="button secondary" disabled={busy || s.order === stops[stops.length - 1]?.order} aria-label={`Move ${s.label} one stop later`}
+              onClick={() => send({ operation: "move", stop: s.id, direction: "down" })}>Move down</button>
           </div>
         </div>
       </li>)}

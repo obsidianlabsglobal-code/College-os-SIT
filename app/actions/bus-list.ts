@@ -94,13 +94,14 @@ export async function saveStopPlaceAction(institution: string, role: string, fix
 }
 
 /** The office places, confirms or clears a bus-list stop's pin. Admin or transport office. */
-export async function stopPinAction(institution: string, role: string, input: { operation: "place" | "confirm" | "clear"; route: string; stop: string;
-  lat?: number; lon?: number }): Promise<ActionState> {
+export async function stopPinAction(institution: string, role: string, input: { operation: "place" | "confirm" | "clear" | "move"; route: string; stop: string;
+  lat?: number; lon?: number; direction?: "up" | "down" }): Promise<ActionState> {
   const s = await scope(institution, role);
   try {
     await placeRouteStop(s, input);
     refresh();
     revalidatePath("/transport/buses/places");
-    return { message: input.operation === "place" ? "Pin saved." : input.operation === "confirm" ? "Pin confirmed." : "Pin removed." };
+    return { message: input.operation === "place" ? "Pin saved." : input.operation === "confirm" ? "Pin confirmed."
+      : input.operation === "move" ? "Stop order saved. Pickup times stay in order." : "Pin removed." };
   } catch (e) { return failure(e, "Stop pin change failed"); }
 }

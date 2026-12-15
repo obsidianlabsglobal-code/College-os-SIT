@@ -6,3 +6,6 @@
 .pin .num { fill: var(--on-accent); }
 .actions { display: grid; gap: var(--space-2); min-width: 0; }
 .actions button { min-height: 44px; }
+.found { display: grid; gap: var(--space-1); margin: 0; padding: 0; list-style: none; min-width: 0; }
+.found button { min-height: 44px; text-align: left; width: 100%; white-space: normal; }
+.warn { color: var(--danger); font-weight: 600; }
