@@ -89,7 +89,7 @@ test("the assignment tool uses the institution's time zone for student deadlines
     await owner.query("UPDATE institution SET timezone=$2 WHERE id=$1", [i, timezone]);
     const { rows: [assignment] } = await owner.query("SELECT deadline FROM assignment WHERE institution_id=$1 AND id=$2", [i, ids.assignment]);
     const tool = findCapability("list_my_assignments", "student");
-    assert.ok(tool?.run);
+    assert.ok(tool && "run" in tool && tool.run);
     const answer = await tool.run({ ...as.get("student")!, role: "student" }, "role=student");
     const item = answer.items.find(row => row.title === `Signals lab ${tag}`);
     const expected = localeDateFormat({timeZone: timezone, dateStyle:"medium", timeStyle:"short"}).format(assignment.deadline);

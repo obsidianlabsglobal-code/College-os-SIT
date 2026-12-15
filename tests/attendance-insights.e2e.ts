@@ -54,7 +54,7 @@ test("attendance insights for the student, teacher, mentor, HOD and principal, a
     for (const [width, height] of [phone, laptop]) {
       await page.setViewportSize({ width, height });
       await page.goto(at("student"));
-      const panel = page.getByRole("region", { name: "Attendance" });
+      const panel = page.getByRole("region", { name: "Attendance", exact: true });
       await expect(panel.getByRole("note")).toContainText("Fictional Power Systems");
       const subject = panel.getByRole("list", { name: "Attendance by subject" }).getByRole("listitem").filter({ hasText: "Fictional Power Systems" });
       await expect(subject.getByText("Below 75%")).toBeVisible();
@@ -69,7 +69,7 @@ test("attendance insights for the student, teacher, mentor, HOD and principal, a
     for (const [width, height] of [phone, laptop]) {
       await page.setViewportSize({ width, height });
       await page.goto(at("faculty"));
-      const panel = page.getByRole("region", { name: "Class attendance" });
+      const panel = page.getByRole("region", { name: "Class attendance", exact: true });
       const cls = panel.locator("details").filter({ hasText: "Fictional Power Systems" });
       if ((await cls.getAttribute("open")) === null) await cls.locator("summary").click();
       await expect(cls.getByRole("list", { name: /Students below 75%/ })).toContainText("needs the next 8 classes");
@@ -93,7 +93,7 @@ test("attendance insights for the student, teacher, mentor, HOD and principal, a
     for (const [width, height] of [phone, laptop, office]) {
       await page.setViewportSize({ width, height });
       await page.goto(at("hod"));
-      const panel = page.getByRole("region", { name: "Department attendance" });
+      const panel = page.getByRole("region", { name: "Department attendance", exact: true });
       await expect(panel.getByText("Classes not marked today", { exact: true }).first()).toBeVisible();
       if (width < 900) await expect(panel.getByRole("list", { name: "Students below the minimum" })).toContainText("Fictional Power Systems");
       else await expect(panel.getByRole("region", { name: "Students below the minimum" }).getByRole("row").filter({ hasText: "Fictional Power Systems" })).toContainText("25.0%");
@@ -105,7 +105,7 @@ test("attendance insights for the student, teacher, mentor, HOD and principal, a
     for (const [width, height] of [phone, laptop, office]) {
       await page.setViewportSize({ width, height });
       await page.goto(at("principal"));
-      const panel = page.getByRole("region", { name: "Attendance across departments" });
+      const panel = page.getByRole("region", { name: "Attendance across departments", exact: true });
       await expect(panel.getByText("Average attendance").first()).toBeVisible();
       await expect(panel.getByText("Electronics and Communication Engineering").filter({ visible: true }).first()).toBeVisible();
       await noOverflow(page, width);
