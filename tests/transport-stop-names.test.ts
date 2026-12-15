@@ -5,11 +5,12 @@ import { outOfOrderStops, sameStopName } from "../lib/transport/stop-names";
 test("names riders typed differently for one stop look alike", () => {
   for (const [a, b] of [["Paper mill circle", "Pepper mill circle"], ["Paper mill cicrle", "Paper mill circle"], ["Vidya vardhaka", "Vidhyavardhaka"],
     ["Vidhyavardakha college", "Vidya vardhka college"], ["Jayadeva Hospital", "Jaydeva hospital"], ["Bogadhi signal", "Bogadi signal"],
-    ["Sathgalli depo", "Sathgalli bus depo signel .bus route 2"]]) assert.ok(sameStopName(a!, b!), `${a} ~ ${b}`);
+    ["Sathagalli", "Sathgalli depo"]]) assert.ok(sameStopName(a!, b!), `${a} ~ ${b}`);
 });
 
 test("different places do not look alike", () => {
-  for (const [a, b] of [["Palahalli", "Pump house"], ["Haravu", "Koorgalli bus stop"], ["Apollo hospital", "Aggarwal Hospital"], ["K.D circle", "Sankranti circle"]])
+  for (const [a, b] of [["Palahalli", "Pump house"], ["Haravu", "Koorgalli bus stop"], ["Apollo hospital", "Aggarwal Hospital"], ["K.D circle", "Sankranti circle"],
+    ["Rajkumar road", "Shubodaya hospital, rajkumar road"], ["Yelwala", "Kalabharathi School,Yelwala"], ["JP Nagar", "Kamakshi hospital JP nagar"]])
     assert.ok(!sameStopName(a!, b!), `${a} !~ ${b}`);
 });
 

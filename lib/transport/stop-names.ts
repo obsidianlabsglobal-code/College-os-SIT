@@ -3,7 +3,8 @@
 // road order, so the office can check them. They only suggest; nothing is changed without the office.
 
 const filler = new Set(["circle", "cicrle", "circel", "stop", "bus", "busstop", "stand", "near", "to", "the", "mysore", "mysuru", "road", "rd",
-  "main", "signal", "signel", "arch", "point", "opp", "opposite", "nagara", "layout", "of", "and", "in", "at"]);
+  "main", "signal", "signel", "arch", "point", "opp", "opposite", "nagara", "layout", "of", "and", "in", "at", "college", "engg", "engineering",
+  "depo", "depot"]);
 
 /** A stop name reduced to the part that names the place, with common spelling differences removed. */
 export function stopNameKey(label: string): string {
@@ -28,7 +29,9 @@ function distance(a: string, b: string) {
 export function sameStopName(a: string, b: string): boolean {
   const x = stopNameKey(a), y = stopNameKey(b);
   if (x.length < 3 || y.length < 3) return false;
-  if (x === y || x.includes(y) || y.includes(x)) return true;
+  if (x === y) return true;
+  // One name inside the other counts only when it is most of it ("Taralabalu" in "Taralabalu school"), not a shared area name.
+  if ((x.includes(y) || y.includes(x)) && Math.min(x.length, y.length) >= 0.7 * Math.max(x.length, y.length)) return true;
   return distance(x, y) <= Math.max(1, Math.floor(Math.min(x.length, y.length) * 0.15));
 }
 
