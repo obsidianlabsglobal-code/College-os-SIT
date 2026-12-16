@@ -213,7 +213,15 @@ test("lab staff run only their own lab's inventory, maintenance, bookings and eq
   assert.equal(view.items.find(x => x.id === scope1)!.borrower, personas.student[0]);
   await returnLoan(staff, { loan, condition: "damaged" });
   [view] = await labDesk(staff);
-  assert.deepEqual([view.items.find(x => x.id === scope1)!.state, view.items.find(x => x.id === scope1)!.last_condition], ["available", "damaged"]);
+  assert.deepEqual([view.items.find(x => x.id === scope1)!.state, view.items.find(x => x.id === scope1)!.last_condition], ["out of service", "damaged"]);
+  // A damaged return opens an out-of-service fault, recorded and audited like one reported at the desk; closing it lends the item again.
+  const returnedFault = view.maintenance.find(m => m.equipment === `Oscilloscope ${tag}` && m.state === "open")!;
+  assert.deepEqual([returnedFault.kind, returnedFault.out_of_service, returnedFault.recorded_by], ["fault", true, personas.replacement[0]]);
+  assert.equal(await audited(returnedFault.id, "lab.maintenance_fault"), 1);
+  await rejects(() => issueLoan(staff, { item: scope1, kind: "equipment", borrower: student.account, due }), /reported broken/);
+  await closeMaintenance(staff, { record: returnedFault.id, outcome: "Probe tip replaced" });
+  [view] = await labDesk(staff);
+  assert.equal(view.items.find(x => x.id === scope1)!.state, "available");
 
   // Maintenance: a fault takes the item out of service until it is closed.
   await rejects(() => recordMaintenance(staff, { equipment: scope1, kind: "repainting", note: "x" }));
@@ -221,11 +229,11 @@ test("lab staff run only their own lab's inventory, maintenance, bookings and eq
   await rejects(() => recordMaintenance(staff, { equipment: scope2, kind: "fault", note: "Other lab" }), /unavailable/);
   const fault = await recordMaintenance(staff, { equipment: scope1, kind: "fault", note: "Channel 2 dead after return", out_of_service: true });
   assert.equal(await audited(fault, "lab.maintenance_fault"), 1);
-  await rejects(() => issueLoan(staff, { item: scope1, kind: "equipment", borrower: student.account, due }), /out of service/);
-  await rejects(() => issueLoan(admin, { item: scope1, kind: "equipment", borrower: student.account, due }), /out of service/);
+  await rejects(() => issueLoan(staff, { item: scope1, kind: "equipment", borrower: student.account, due }), /reported broken/);
+  await rejects(() => issueLoan(admin, { item: scope1, kind: "equipment", borrower: student.account, due }), /reported broken/);
   [view] = await labDesk(staff);
   assert.equal(view.items.find(x => x.id === scope1)!.state, "out of service");
-  assert.deepEqual(view.maintenance.map(m => [m.kind, m.state, m.out_of_service, m.equipment]), [["fault", "open", true, `Oscilloscope ${tag}`]]);
+  assert.deepEqual(view.maintenance.filter(m => m.state === "open").map(m => [m.kind, m.state, m.out_of_service, m.equipment]), [["fault", "open", true, `Oscilloscope ${tag}`]]);
   await recordMaintenance(staff, { equipment: meter, kind: "calibration", note: "Yearly calibration" });
   await rejects(() => closeMaintenance(as.get("faculty")!, { record: fault, outcome: "x" }), /unavailable/);
   await closeMaintenance(staff, { record: fault, outcome: "Probe replaced" });

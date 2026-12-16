@@ -58,8 +58,9 @@ export function changeLabInduction(scope:Scope,raw:unknown) {
   });
 }
 
-/** Use the existing room lock for both booking transitions and policy changes. */
-export async function checkLabInduction(client:PoolClient,institution:string,roomId:string,studentId:string,teacher:string,slot:string) {
+/** Use the existing room lock for both booking transitions and policy changes. Equipment from a lab that requires induction
+ * (lib/equipment.ts) uses the same check over the loan's dates, so `use` only changes the wording. */
+export async function checkLabInduction(client:PoolClient,institution:string,roomId:string,studentId:string,teacher:string,slot:string,use:"booking"|"loan"="booking") {
   const key=[institution,roomId];
   await lockRoom(client,institution,roomId);
   const {rows:[policy]}=await client.query<{student_ok:boolean;supervisor_ok:boolean;induction_ok:boolean}>(`
@@ -71,7 +72,9 @@ export async function checkLabInduction(client:PoolClient,institution:string,roo
     WHERE p.institution_id=$1 AND p.room_id=$2 AND p.active`,[...key,studentId,teacher,slot]);
   if (!policy) return;
   if (!(policy.student_ok && policy.supervisor_ok)) throw new WorkflowError("Choose a current supervising teacher from this lab’s department.");
-  if (!policy.induction_ok) throw new WorkflowError("A valid lab safety induction is required through the end of this booking. Ask the office to record it.");
+  if (!policy.induction_ok) throw new WorkflowError(use==="loan"
+    ? "Finish this lab’s safety induction first. It must be valid through the last day of the loan; ask the office to record it."
+    : "A valid lab safety induction is required through the end of this booking. Ask the office to record it.");
 }
 
 export async function labInductionView(scope:Scope) {

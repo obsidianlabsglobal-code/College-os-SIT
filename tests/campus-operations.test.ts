@@ -39,6 +39,7 @@ after(async () => {
   await owner.query("DELETE FROM library_item WHERE institution_id=$1 AND title LIKE $2", [i, `% ${tag}`]);
   await owner.query("DELETE FROM facility_booking WHERE institution_id=$1 AND resource_id=$2", [i, ids.lab]);
   await owner.query("DELETE FROM class_session WHERE institution_id=$1 AND id=$2", [i, ids.session]);
+  await owner.query("DELETE FROM equipment_lifecycle_change WHERE institution_id=$1 AND resource_id=$2", [i, ids.scope]);
   await owner.query("DELETE FROM campus_resource WHERE institution_id=$1 AND id IN ($2,$3)", [i, ids.lab, ids.scope]);
   await Promise.all([db.end(), owner.end()]);
 });
@@ -129,6 +130,7 @@ test("the office lends library copies and equipment, receives them with a condit
   await returnLoan(admin, { loan: kit, condition: "damaged" });
   await rejects(() => returnLoan(admin, { loan: kit, condition: "good" }), /already returned/);
   assert.equal((await loans(admin)).find(l => l.id === kit)?.condition, "damaged");
+  await rejects(() => issueLoan(admin, { item: ids.scope, kind: "equipment", borrower: student.account, due: day(3) }), /not in service/);
   await returnLoan(admin, { loan, condition: "good" });
   assert.equal((await holdings(student, tag))[0].available, 1);
 });
@@ -146,7 +148,7 @@ test("department heads see room use and equipment status, without who booked or 
   assert.equal(lab.class_hours, 2);
   assert.ok(!("requester" in lab), "totals only");
   const scope = (await equipmentStatus(hod)).find(e => e.name === `Oscilloscope ${tag}`)!;
-  assert.deepEqual([scope.state, scope.last_condition], ["available", "damaged"], "returned damaged earlier, free now");
+  assert.deepEqual([scope.state, scope.last_condition], ["under repair", "damaged"], "returned damaged earlier, so under repair until the office returns it to service");
   assert.ok(!("borrower" in scope));
   for (const alias of ["student", "faculty", "principal"]) assert.deepEqual(await equipmentStatus(as.get(alias)!), []);
   assert.deepEqual(await equipmentStatus({ ...as.get("tenant")!, role: "hod" }), []);
