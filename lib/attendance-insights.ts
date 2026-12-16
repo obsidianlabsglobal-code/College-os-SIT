@@ -3,7 +3,10 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
-import { classesNeeded, classesSpare } from "./attendance-math";
+import { classesNeeded, classesSpare, meetsMinimum, termPlan } from "./attendance-math";
+import { holidayOn, notReplaced } from "./academic-day";
+import { batchVisible } from "./lab-batches";
+import { ownEligibility, statusLabels } from "./see-eligibility";
 
 // Attendance insights for every role, from conducted classes' latest marks (db/930 views). Each subject is measured against its
 // planning target when the office set one, else the college minimum (built-in 85%, VTU 2022 regulation 3.7). Present marks over recorded marks, as the
@@ -20,6 +23,64 @@ export function standingAdvice(present: number, recorded: number, target: number
   if (needed > 0) return `Attend the next ${needed} class${needed === 1 ? "" : "es"} to reach ${target}%.`;
   const spare = classesSpare(present, recorded, target);
   return spare ? `You can miss ${spare} class${spare === 1 ? "" : "es"} and stay at ${target}% or above.` : `At ${target}% or above. Missing the next class would take you below.`;
+}
+
+/**
+ * What a student should do for one subject in the rest of the term, in plain words. `minimum` is the exam rule (null: none set);
+ * `remaining` the classes still scheduled (null: the rest of the term's timetable is not published). Present and counted are the
+ * exam's figures: absences excused by an approved exception or bus delay are not counted.
+ */
+export function termAdvice(present: number, counted: number, remaining: number | null, minimum: number | null, floor: number | null) {
+  if (minimum === null) return "The college hasn't set the attendance rule for this course's exam yet, so there is no number to aim for.";
+  if (remaining === null) return `The rest of this term's timetable isn't published yet, so the classes left can't be counted. ${!counted ? "No classes are counted yet."
+    : meetsMinimum(present, counted, minimum) ? `Right now you are at or above ${minimum}%.` : `Right now you are below ${minimum}%.`}`;
+  const plan = termPlan(present, counted, remaining, minimum);
+  if (plan.best === null) return "No classes are recorded or scheduled for this course yet.";
+  const s = (n: number) => `${n} class${n === 1 ? "" : "es"}`;
+  if (plan.attend === null) {
+    const condonable = floor !== null && floor < minimum && 100 * (present + remaining) >= floor * (counted + remaining);
+    const next = condonable ? "Talk to your teacher about condonation." : `That is below the ${floor ?? minimum}% the college can condone. Talk to your teacher or mentor now.`;
+    return remaining ? `Even attending all ${s(remaining)} left gets you only ${plan.best}%. ${next}` : `No more classes are scheduled this term, so you finish at ${plan.best}%. ${next}`;
+  }
+  if (!remaining) return `No more classes are scheduled this term. You finish at or above ${minimum}%.`;
+  if (!plan.attend) return `You stay at ${minimum}% or above even if you miss all ${s(remaining)} left.`;
+  return `Attend at least ${plan.attend} of the next ${s(remaining)} to reach ${minimum}%. ${plan.miss ? `You are safe even if you miss ${plan.miss}.` : "You can't miss any."}`;
+}
+
+export type AttendancePlan = { offering_id: string; course: string; present: number; counted: number; excused: number; minimum: number | null;
+  minimum_source: string | null; remaining: number | null; advice: string };
+
+/**
+ * The student's plan for each course they are on now. Present, counted and the minimum come from the SEE eligibility read model
+ * (lib/see-eligibility.ts), so this page and the eligibility page apply one rule; a course whose scheme has no exam rule falls back
+ * to the minimum the college saved, never to a built-in number. The classes left are this term's published classes from today
+ * (college-local date) to the term end, not cancelled and not on a holiday, for the student's own lab batch. They are only
+ * counted when the term end is set, no class of the term is still a draft, and the published timetable reaches the term's last week.
+ */
+export async function studentAttendancePlans(scope: Scope): Promise<AttendancePlan[]> {
+  if (scope.role !== "student") return [];
+  const [courses, minimum, schedule] = await Promise.all([ownEligibility(scope), attendanceMinimum(scope), db.query<{ offering_id: string; remaining: number | null }>(`
+    SELECT o.id AS offering_id,CASE WHEN t.ends_on IS NULL THEN NULL WHEN d.today>t.ends_on THEN 0
+        WHEN bool_or(s.state='draft' AND l.day BETWEEN d.today AND t.ends_on) OR coalesce(max(l.day) FILTER (WHERE s.state<>'draft'),'-infinity'::date)<t.ends_on-6 THEN NULL
+        ELSE count(*) FILTER (WHERE s.state='published' AND l.day BETWEEN d.today AND t.ends_on AND ${holidayOn("l.day")} IS NULL)::int END AS remaining
+    FROM roster r JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id)
+    JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id) JOIN institution i ON i.id=o.institution_id
+    CROSS JOIN LATERAL (SELECT (clock_timestamp() AT TIME ZONE i.timezone)::date AS today) d
+    LEFT JOIN class_session s ON (s.institution_id,s.offering_id)=(o.institution_id,o.id) AND ${notReplaced("s")} AND ${batchVisible("s", "$2")}
+    LEFT JOIN LATERAL (SELECT (lower(s.slot) AT TIME ZONE i.timezone)::date AS day) l ON true
+    WHERE r.institution_id=$1 AND r.account_id=$2 AND r.role='student' AND r.ended_at IS NULL
+    GROUP BY o.id,t.ends_on,d.today`, [scope.institution, scope.account])]);
+  const left = new Map(schedule.rows.map(r => [r.offering_id, r.remaining]));
+  return courses.flatMap(course => course.rows.map(row => {
+    const rule = course.rule;
+    const percent = rule ? rule.attendance_min_percent : minimum.builtIn ? null : minimum.percent;
+    const source = rule ? `the exam rule for ${rule.scheme}${rule.confirmed ? "" : ", not yet confirmed by the college"}` : percent === null ? null : "the college minimum";
+    const remaining = left.get(course.offering_id) ?? null;
+    return { offering_id: course.offering_id, course: course.course, present: row.present, counted: row.counted, excused: row.excused, minimum: percent,
+      minimum_source: source, remaining,
+      advice: course.frozen ? `The department head has frozen this course's exam eligibility list${row.status ? `: ${statusLabels[row.status]}` : ""}.`
+        : termAdvice(row.present, row.counted, remaining, percent, rule ? rule.condonation_floor_percent : null) };
+  }));
 }
 
 export async function attendanceMinimum(scope: Scope) {

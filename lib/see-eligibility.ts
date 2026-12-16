@@ -2,6 +2,7 @@ import type { PoolClient } from "pg";
 import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { excusedMark } from "./attendance-exceptions";
+import { meetsMinimum } from "./attendance-math";
 import { db, transaction } from "./db";
 import { writeRegistrations } from "./exams";
 import { csv } from "./exports";
@@ -32,7 +33,7 @@ const pct = (part: number, whole: number) => Math.round(1000 * part / whole) / 1
  */
 export function assess(cie: number | null, present: number, counted: number, rule: RuleValues, condonation: CondonationState | null) {
   const attendance = counted ? pct(present, counted) : null;
-  const attendanceOk = counted > 0 && 100 * present >= rule.attendance_min_percent * counted;
+  const attendanceOk = meetsMinimum(present, counted, rule.attendance_min_percent);
   const inBand = counted > 0 && !attendanceOk && 100 * present >= rule.condonation_floor_percent * counted;
   const cieOk = cie !== null && cie >= rule.cie_min_percent;
   const shortfalls: string[] = [];

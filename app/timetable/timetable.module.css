@@ -10,6 +10,9 @@
 .forecast { margin-top: var(--space-3); }
 .forecast summary { cursor: pointer; padding-block: var(--space-2); font-weight: 650; }
 .forecast input { max-width: 12rem; }
+.plan { display: grid; gap: var(--space-2); margin: 0 0 var(--space-2); grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.plan dt { font-size: var(--text-meta); color: var(--muted); }
+.plan dd { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
 .rate { font-size: 1.45rem; font-weight: 720; color: var(--accent-text); }
 @media (min-width: 74rem) { .planner { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); } }
 @media (max-width: 25rem) { .session { grid-template-columns: minmax(0, 1fr); gap: 0; } }

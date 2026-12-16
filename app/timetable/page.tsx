@@ -2,7 +2,7 @@ import { HeatGrid } from "../experience/design-charts";
 import { weekDensity } from "../../lib/visual-insights";
 import { recordTransition } from "../experience/record-transition";
 import Link from "next/link";
-import { attendanceMinimum } from "../../lib/attendance-insights";
+import { studentAttendancePlans } from "../../lib/attendance-insights";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { account,scope,workspaceQuery,workspaces } from "../../lib/scope";
@@ -64,7 +64,9 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
     attendanceSummary(current),timetableOptions(current),selectedID.success ? sessionDetail(current,selectedID.data) : null,planningOptions(current),
     corrections(current),
   ]);
-  const [minimum, density] = await Promise.all([current.role==="student" ? attendanceMinimum(current) : Promise.resolve(null), weekDensity(current)]);
+  const [plans, density] = await Promise.all([studentAttendancePlans(current), weekDensity(current)]);
+  const planFor = (offering:string) => plans.find(plan=>plan.offering_id===offering);
+  const unrecorded = plans.filter(plan=>!summary.some(row=>row.offering_id===plan.offering_id));
   const [eligibility,busDelays,drafts,batches,changeRequests,limits,dutyRequests,examCell] = await Promise.all([attendanceEligibility(current),
     detail ? busDelayReview(current,detail.row.id) : Promise.resolve([]), departmentDrafts(current), sectionBatches(current),
     classChangeRequests(current), teachingLimits(current), dutyChangeRequests(current), hasDuty(current,"exam_cell")]);
@@ -225,19 +227,20 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
     {current.role==="student" && <section id="attendance" className={`panel ${styles.attendance}`} tabIndex={-1} aria-labelledby="attendance-title">
       <h2 id="attendance-title">My attendance</h2>
       <p className="meta">Present marks divided by classes with a recorded mark for you. Cancelled and unrecorded classes are excluded.
-        {!eligibility && minimum && ` The college minimum is ${minimum.percent}%.`}</p>
-      {summary.length ? <ul className="items">{summary.map(row=><li key={row.offering_id}>
+        {plans.length > 0 && " Each subject also shows the college’s minimum for the exam and the classes left, counted the same way as your exam eligibility."}</p>
+      {summary.length || unrecorded.length ? <ul className="items">{summary.map(row=><li key={row.offering_id}>
         <div className={styles.attendanceRow}>
-          <ProgressRing value={row.present} total={row.recorded} target={row.target} label={`${row.course} attendance`} size={96} />
+          <ProgressRing value={row.present} total={row.recorded} target={planFor(row.offering_id)?.minimum ?? row.target} label={`${row.course} attendance`} size={96} />
           <div><h3>{row.course} · {row.term}</h3>
             <p>{row.present} of {row.recorded} recorded classes attended · {attendancePercentage(row.present,row.recorded)}%</p>
-            {row.target != null && <p className="meta">Planning target {row.target}%</p>}
+            {row.target != null && row.source !== "College attendance minimum" && <p className="meta">Planning target {row.target}%{row.source && ` · ${row.source}`} (a goal, not the exam rule)</p>}
             {eligibility && (() => { const e = eligibility.rows.find(r => r.course === row.course && r.term === row.term); return e && <p className="meta">
               {e.eligible ? "Meets" : <strong>Below</strong>} the {e.threshold}% minimum{e.scheme_rule && ` for the ${e.scheme}`} in {eligibility.policy.title} (version {eligibility.policy.version}) on recorded classes so far
               {e.excused > 0 && <>, with {e.excused} absence{e.excused === 1 ? "" : "s"} excused by an approved exception ({e.percent ?? "no counted classes"}{e.percent ? "%" : ""})</>}</p>; })()}</div>
         </div>
-        <AttendanceForecast present={row.present} recorded={row.recorded} target={row.target} source={row.source} />
-      </li>)}</ul> : <p className="empty-state">No attendance recorded yet.</p>}
+        {planFor(row.offering_id) && <AttendanceForecast plan={planFor(row.offering_id)!} />}
+      </li>)}{unrecorded.map(plan=><li key={plan.offering_id}><h3>{plan.course}</h3><AttendanceForecast plan={plan} /></li>)}</ul>
+        : <p className="empty-state">No attendance recorded yet.</p>}
       <p><Link href={`/attendance-exceptions?${query}`}>Ask for medical leave or official duty to be excused</Link></p>
     </section>}
       {(current.role==="student" || (current.role==="faculty" && requests.length>0)) && <section id="corrections" className="panel" tabIndex={-1} aria-labelledby="corrections-title">
