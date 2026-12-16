@@ -13,7 +13,7 @@ import { renameCatalog } from "../../lib/academics";
 import { addCalendarEntry, withdrawCalendarEntry } from "../../lib/calendar";
 import { setCatalogVisibility } from "../../lib/catalog";
 import { grantDelegation, revokeDelegation } from "../../lib/delegation";
-import { draftCertificate, issueCertificate, revokeCertificate } from "../../lib/certificates";
+import { draftCertificate, draftCertificateFromRequest, issueCertificate, revokeCertificate } from "../../lib/certificates";
 import { createStudyGroup, joinStudyGroup, leaveStudyGroup, saveInterests, saveProfile, setPortfolioItem } from "../../lib/student-life";
 import { addMeetingAction, completeMeetingAction, recordMinutes, scheduleMeeting } from "../../lib/meetings";
 import { composeAssessment, saveQuestion } from "../../lib/question-bank";
@@ -37,7 +37,7 @@ const messages: Record<string, string> = { "exam-draft": "Sitting drafted.", "ex
   "research-propose": "Proposal sent to your department head.", "research-decide": "Decision recorded.", "research-milestone": "Milestone added.",
   "research-done": "Milestone completed.", "calendar-add": "Date published to everyone's calendar.", "calendar-withdraw": "Date withdrawn.",
   "catalog-show": "Offering shown in the catalog.", "delegation-grant": "Duty delegated until its expiry.", "delegation-revoke": "Delegation revoked.",
-  "certificate-draft": "Draft prepared from current records.", "certificate-revoke": "Certificate revoked.", "group-create": "Study group created.",
+  "certificate-draft": "Draft prepared from current records.", "certificate-from-request": "Certificate draft prepared from this request. Check it under Certificates, then issue it.", "certificate-revoke": "Certificate revoked.", "group-create": "Study group created.",
   "group-join": "You joined the group.", "meeting-schedule": "Meeting scheduled.", "meeting-minutes": "Minutes recorded.",
   "meeting-action": "Action assigned.", "meeting-done": "Action completed.", "portfolio-add": "Added to your portfolio.", "portfolio-remove": "Removed from your portfolio.", "group-leave": "You left the group.", "profile-save": "Profile saved.", "preferences-save": "Preferences saved.", "subscriptions-save": "Notification choices saved.", "interests-save": "Interests saved.", "department-switch": "Department setting saved.", "institution-profile": "College details saved.", "access-schedule": "End of access scheduled.", "exam-registration": "Registration recorded.", "dev-plan": "Added to your development plan.", "dev-plan-drop": "Plan dropped.", "access-cancel": "Scheduled end cancelled.", "retention-period": "Keep period saved. The next clean-up uses it.", "channels-save": "Phone, email and text alert settings saved.", "campus-add": "Campus added.", "college-locale": "Date and number format saved.", "college-logo": "Logo saved.", "college-logo-remove": "Logo removed.", "campus-retire": "Campus removed from the list.", "service-publish": "Service published to the directory.", "service-withdraw": "Service withdrawn.", "catalog-hide": "Offering hidden from the catalog.", rename: "Name corrected; the previous name is kept in the history.", compose: "Draft assignment created from the selected questions." };
 
@@ -96,6 +96,7 @@ export async function planningAction(_state: ActionState, form: FormData): Promi
     else if (operation === "delegation-grant") await grantDelegation(current, { duty: value("duty"), delegate: value("delegate"), days: value("days"), reason: value("reason"), lab: value("lab") });
     else if (operation === "delegation-revoke") await revokeDelegation(current, value("delegation"));
     else if (operation === "certificate-draft") await draftCertificate(current, { student: value("student"), kind: value("kind") });
+    else if (operation === "certificate-from-request") await draftCertificateFromRequest(current, value("request"));
     else if (operation === "certificate-issue") {
       const code = await issueCertificate(current, value("certificate"));
       revalidatePath("/", "layout");

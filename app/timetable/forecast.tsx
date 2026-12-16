@@ -2,43 +2,53 @@
 
 import { useState } from "react";
 import styles from "./timetable.module.css";
-import { classesNeeded } from "../../lib/attendance-math";
+import { meetsMinimum } from "../../lib/attendance-math";
+import type { AttendancePlan } from "../../lib/attendance-insights";
 
-export function AttendanceForecast({present,recorded,target,source}:{present:number;recorded:number;target:number|null;source:string|null}) {
-  const [future,setFuture] = useState("5");
-  const [expected,setExpected] = useState("5");
-  const total=Number(future), attending=Number(expected);
-  const valid= future!=="" && expected!=="" && Number.isInteger(total) && Number.isInteger(attending)
-    && total>=0 && total<=100 && attending>=0 && attending<=total;
-  return <details className={styles.forecast}>
-    <summary>Try an attendance scenario</summary>
-    {target !== null && <p>Planning target {target}% · {source}</p>}
-    {target !== null && (() => { const needed = classesNeeded(present,recorded,target); return <p className="meta">
-      {needed === null ? "The planning target can no longer be reached." : needed === 0 ? "You are at or above the planning target."
-        : `Attending the next ${needed} consecutive class${needed === 1 ? "" : "es"} reaches the planning target.`}</p>; })()}
-    {/* Design Bible what-if slider: drag, or type the exact number in the box beside it. Both edit the same figures. */}
-    <div className={styles.whatIf}>
-      <label className={styles.slide}><span>Slide: classes still to come <b>{valid ? total : "—"}</b></span>
-        <input type="range" min={0} max={60} value={Math.min(60, Number(future) || 0)}
-          onChange={event=>{ const next = event.target.value; setFuture(next); if (Number(expected) > Number(next)) setExpected(next); }} /></label>
-      <label className={styles.slide}><span>Slide: of those, classes you attend <b>{valid ? attending : "—"}</b></span>
-        <input type="range" min={0} max={Math.min(60, Number(future) || 0)} value={Math.min(Number(future) || 0, Number(expected) || 0)}
-          onChange={event=>setExpected(event.target.value)} /></label>
-      {valid && <span className={styles.whatIfBar} role="img" aria-label={`Projected ${((present+attending)*100/(recorded+total)).toFixed(1)}% against ${target ?? "no"} target`}>
-        <span style={{ width: `${(present+attending)*100/(recorded+total)}%` }} data-low={target !== null && 100*(present+attending) < target*(recorded+total) || undefined} />
-        {target !== null && <i style={{ left: `${target}%` }} />}
-      </span>}
-    </div>
-    <div className="row">
-      <label>Future recorded classes<input type="number" min={0} max={100} value={future}
-        onChange={event=>setFuture(event.target.value)} /></label>
-      <label>Classes you would attend<input type="number" min={0} max={100} value={expected}
-        onChange={event=>setExpected(event.target.value)} /></label>
-    </div>
-    <p className="meta" role="status">{valid
-      ? `Projected ${((present+attending)*100/(recorded+total)).toFixed(1)}% · ${present+attending} of ${recorded+total} classes`
-      : "Enter whole numbers. Classes attended must be between zero and the number of future classes."}</p>
-    {target !== null && valid && <p role="status">{100*(present+attending) >= target*(recorded+total)
-      ? "This scenario meets the planning target." : "This scenario falls below the planning target."} Official eligibility is assessed separately.</p>}
-  </details>;
+const classes = (n: number) => `${n} class${n === 1 ? "" : "es"}`;
+const percent = (part: number, whole: number) => (Math.round(1000 * part / whole) / 10).toFixed(1);
+
+/** One subject's plan for the rest of the term (official figures and the exam rule from the server), then the student's own what-if. */
+export function AttendanceForecast({ plan }: { plan: AttendancePlan }) {
+  const { present, counted, excused, minimum, minimum_source, remaining, advice } = plan;
+  const [left, setLeft] = useState(remaining === null ? "" : String(remaining));
+  const [miss, setMiss] = useState("0");
+  const total = Number(left), missed = Number(miss);
+  const valid = left !== "" && miss !== "" && Number.isInteger(total) && Number.isInteger(missed) && total >= 0 && total <= 200 && missed >= 0 && missed <= total;
+  const finalPresent = present + total - missed, finalCounted = counted + total;
+  const projected = valid && finalCounted ? percent(finalPresent, finalCounted) : null;
+  const meets = minimum !== null && meetsMinimum(finalPresent, finalCounted, minimum);
+  return <div className={styles.forecast}>
+    <dl className={styles.plan}>
+      <div><dt>Official so far</dt><dd>{counted ? `${present} of ${classes(counted)} attended · ${percent(present, counted)}%` : "No classes counted yet"}
+        {excused > 0 && <span className="meta"> · {excused} excused absence{excused === 1 ? "" : "s"} not counted</span>}</dd></div>
+      <div><dt>College minimum for the exam</dt><dd>{minimum === null ? "Not set yet" : `${minimum}%`}
+        {minimum_source && <span className="meta"> · {minimum_source}</span>}</dd></div>
+      <div><dt>Classes left this term</dt><dd>{remaining === null ? "Timetable not published yet" : remaining}</dd></div>
+    </dl>
+    <p><strong>{advice}</strong></p>
+    <details>
+      <summary>Try your own what-if</summary>
+      <p className="meta">A projection from the numbers below, not official attendance. {remaining === null
+        ? "The rest of this term's timetable isn't published yet, so enter how many classes you expect."
+        : "Classes left is filled in from the published timetable; change it if you like."}</p>
+      <div className={styles.whatIf}>
+        <label className={styles.slide}><span>Slide: classes you might miss <b>{valid ? missed : "—"}</b></span>
+          <input type="range" min={0} max={valid ? total : 0} value={valid ? missed : 0} onChange={event => setMiss(event.target.value)} /></label>
+        {projected !== null && <span className={styles.whatIfBar} role="img" aria-label={`Projected ${projected}%${minimum === null ? "" : ` against the ${minimum}% minimum`}`}>
+          <span style={{ width: `${projected}%` }} data-low={minimum !== null && !meets || undefined} />
+          {minimum !== null && <i style={{ left: `${minimum}%` }} />}
+        </span>}
+      </div>
+      <div className="row">
+        <label>Classes left this term<input type="number" min={0} max={200} value={left}
+          onChange={event => { const next = event.target.value; setLeft(next); if (Number(miss) > Number(next)) setMiss(next === "" ? "0" : next); }} /></label>
+        <label>Classes you might miss<input type="number" min={0} max={200} value={miss} onChange={event => setMiss(event.target.value)} /></label>
+      </div>
+      <p className="meta" role="status">{!valid ? "Enter whole numbers. Classes you might miss must be between zero and the classes left."
+        : projected === null ? "No classes are counted or left, so there is nothing to project."
+        : `Projection: if you miss ${missed} of ${classes(total)}, you finish at ${projected}% (${finalPresent} of ${finalCounted})${minimum === null ? "."
+          : meets ? `, at or above the ${minimum}% minimum.` : `, below the ${minimum}% minimum.`}`}</p>
+    </details>
+  </div>;
 }

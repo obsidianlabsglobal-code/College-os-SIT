@@ -104,11 +104,12 @@ test("admin publishes a timetable and faculty posts a corrected attendance recor
     await expect(summary.getByText(/recorded classes attended/)).toBeVisible();
     await expect(summary.getByRole("img",{name:new RegExp(`^${course} attendance: 1 of 1, 100\\.0%`)})).toBeVisible();
     const recorded = await summary.locator("li").first().getByText(/recorded classes attended/).textContent();
-    await summary.getByText("Try an attendance scenario").first().click();
-    await summary.getByLabel("Classes you would attend").first().fill("0");
+    await expect(summary.getByText("College minimum for the exam").first()).toBeVisible();
     await expect(summary.getByText("Planning target 80% · Fictional handbook")).toBeVisible();
-    await expect(summary.getByText(/falls below the planning target/)).toBeVisible();
-    await expect(summary.getByText(/Projected/)).toBeVisible();
+    await summary.getByText("Try your own what-if").first().click();
+    await summary.getByLabel("Classes left this term").first().fill("5");
+    await summary.getByLabel("Classes you might miss").first().fill("5");
+    await expect(summary.getByText(/^Projection: if you miss 5 of 5 classes/).first()).toBeVisible();
     await expect(summary.getByText(recorded!,{exact:true})).toBeVisible();
 
     await page.goto(`/aura?institution=${f.institution}&role=student`);

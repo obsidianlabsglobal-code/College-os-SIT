@@ -34,6 +34,7 @@ after(async () => {
   const items = Object.values(kit);
   await owner.query("DELETE FROM equipment_request WHERE institution_id=$1 AND resource_id=ANY($2)", [i, items]);
   await owner.query("DELETE FROM custody_loan WHERE institution_id=$1 AND resource_id=ANY($2)", [i, items]);
+  await owner.query("DELETE FROM equipment_lifecycle_change WHERE institution_id=$1 AND resource_id=ANY($2)", [i, items]);
   await owner.query("DELETE FROM campus_resource WHERE institution_id=$1 AND id=ANY($2)", [i, items]);
   await Promise.all([db.end(), owner.end()]);
 });
@@ -78,6 +79,7 @@ test("a student asks for equipment with a supervising teacher; the teacher endor
   assert.ok((await loans(student)).some(l => l.id === loan && l.due_on === day(2)), "custody is the requester's, due on the last day");
   assert.equal((await equipmentStatus(admin)).find(e => e.id === kit.meter)?.state, "on loan");
   await rejects(() => cancelEquipmentRequest(student, id), /no longer be cancelled/);
+  await assert.rejects(owner.query("UPDATE equipment_request SET state='issued' WHERE institution_id=$1 AND id=$2", [i, overlap]), /equipment_request_loan/);
 
   await returnLoan(admin, { loan, condition: "damaged" });
   const done = (await find(student, id))!;
@@ -85,7 +87,11 @@ test("a student asks for equipment with a supervising teacher; the teacher endor
   const steps = (await owner.query("SELECT action,revision FROM audit_event WHERE institution_id=$1 AND entity_id=$2 ORDER BY id", [i, id])).rows;
   assert.deepEqual(steps.map(s => [s.action, s.revision]), [["equipment_request.requested", 1], ["equipment_request.endorsed", 2], ["equipment_request.approved", 3],
     ["equipment_request.issued", 4], ["equipment_request.returned_damaged", 5]]);
-  await assert.rejects(owner.query("UPDATE equipment_request SET state='issued' WHERE institution_id=$1 AND id=$2", [i, overlap]), /equipment_request_loan/);
+  // AD-026: an item in no lab returned damaged goes under repair, so nobody can ask for it or borrow it until the office returns it to service.
+  assert.equal((await equipmentStatus(admin)).find(e => e.id === kit.meter)?.state, "under repair");
+  assert.ok(!(await requestableEquipment(student)).some(e => e.id === kit.meter));
+  await rejects(() => requestEquipment(faculty, { item: kit.meter, purpose: "Demo", from: day(1), to: day(1) }), /not in service/);
+  await rejects(() => issueLoan(admin, { item: kit.meter, kind: "equipment", borrower: faculty.account, due: day(1) }), /not in service/);
 });
 
 test("staff ask for themselves; open loans and dates are respected; the requester can cancel before the hand-over", async () => {

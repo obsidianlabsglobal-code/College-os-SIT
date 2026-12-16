@@ -3,6 +3,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import { holdsDuty, holdsLabDuty } from "./delegation";
+import { refuseIfBroken } from "./equipment";
 import { checkLabInduction } from "./lab-induction";
 import type { Scope } from "./scope";
 
@@ -250,9 +251,7 @@ export function issueLoan(scope: Scope, raw: unknown) {
         WHERE q.institution_id=$1 AND q.resource_id=$2 AND q.state='approved'
           AND daterange(q.from_on,q.to_on,'[]') && daterange((clock_timestamp() AT TIME ZONE i.timezone)::date,$3::date,'[]')`, [scope.institution, input.item, input.due]);
       if (reserved) throw new WorkflowError("An approved request holds this equipment on some of these dates.");
-      const { rowCount: down } = await client.query("SELECT 1 FROM lab_maintenance WHERE institution_id=$1 AND equipment_id=$2 AND state='open' AND out_of_service",
-        [scope.institution, input.item]);
-      if (down) throw new WorkflowError("This equipment is out of service until its maintenance is closed.");
+      await refuseIfBroken(client, scope.institution, input.item);
     }
     try {
       const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO custody_loan (institution_id,book_id,resource_id,borrower_id,due_on,issued_by)
@@ -272,7 +271,10 @@ export function issueLoan(scope: Scope, raw: unknown) {
   });
 }
 
-/** OP-003: the office receives an item back and inspects its condition. */
+/** OP-003: the office receives an item back and inspects its condition. AD-026: equipment returned damaged is taken out of
+ * service in the same transaction, so nothing lends it again until it is repaired: an item in a lab gets an open out-of-service
+ * fault that the lab desk closes (`closeMaintenance`); an item in no lab goes under repair in its lifecycle (OP-005), which the
+ * office returns to service (`changeLifecycle`). */
 export function returnLoan(scope: Scope, raw: unknown) {
   const input = z.object({ loan: z.uuid(), condition: z.enum(["good", "damaged", "lost"]) }).parse(raw);
   return transaction(async client => {
@@ -283,15 +285,35 @@ export function returnLoan(scope: Scope, raw: unknown) {
       if (!loan || loan.borrower_id === scope.account) throw unavailable();
       await requireDesk(client, scope, loan.resource_id ? { lab: await labOf(client, scope, loan.resource_id) } : { library: true });
     }
-    const { rowCount } = await client.query(`UPDATE custody_loan SET returned_at=clock_timestamp(),received_by=$3,condition=$4
-      WHERE institution_id=$1 AND id=$2 AND returned_at IS NULL`, [scope.institution, input.loan, scope.account, input.condition]);
-    if (!rowCount) throw new WorkflowError("This loan is unavailable or already returned.");
+    const { rows: [returned] } = await client.query<{ resource_id: string | null }>(`UPDATE custody_loan SET returned_at=clock_timestamp(),received_by=$3,condition=$4
+      WHERE institution_id=$1 AND id=$2 AND returned_at IS NULL RETURNING resource_id`, [scope.institution, input.loan, scope.account, input.condition]);
+    if (!returned) throw new WorkflowError("This loan is unavailable or already returned.");
     await audit(client, scope, input.loan, `loan.returned_${input.condition}`);
+    if (input.condition === "damaged" && returned.resource_id) await takeOutOfService(client, scope, returned.resource_id);
     // OP-003: a hand-over from a request closes with the inspected return.
     const { rows: [request] } = await client.query<{ id: string; revision: number }>(`UPDATE equipment_request SET state='returned',revision=revision+1
       WHERE institution_id=$1 AND loan_id=$2 AND state='issued' RETURNING id,revision`, [scope.institution, input.loan]);
     if (request) await audit(client, scope, request.id, `equipment_request.returned_${input.condition}`, request.revision);
   });
+}
+
+const damagedNote = "Returned damaged. Inspect and repair before lending it again.";
+async function takeOutOfService(client: PoolClient, scope: Scope, item: string) {
+  const lab = await labOf(client, scope, item);
+  if (lab) {
+    const { rows: [fault] } = await client.query<{ id: string }>(`INSERT INTO lab_maintenance (institution_id,lab_id,equipment_id,kind,note,out_of_service,recorded_by)
+      SELECT $1,$2,$3,'fault',$4,true,$5 WHERE NOT EXISTS (SELECT 1 FROM lab_maintenance WHERE institution_id=$1 AND equipment_id=$3 AND state='open' AND out_of_service)
+      RETURNING id`, [scope.institution, lab, item, damagedNote, scope.account]);
+    if (fault) await audit(client, scope, fault.id, "lab.maintenance_fault");
+    return;
+  }
+  const { rows: [r] } = await client.query<{ lifecycle: string }>("SELECT lifecycle FROM campus_resource WHERE institution_id=$1 AND id=$2 AND kind='equipment' FOR UPDATE",
+    [scope.institution, item]);
+  if (r?.lifecycle !== "in_service") return;
+  await client.query("UPDATE campus_resource SET lifecycle='under_repair' WHERE institution_id=$1 AND id=$2", [scope.institution, item]);
+  await client.query(`INSERT INTO equipment_lifecycle_change (institution_id,resource_id,from_state,to_state,reason,requested_by)
+    VALUES ($1,$2,'in_service','under_repair',$3,$4)`, [scope.institution, item, damagedNote, scope.account]);
+  await audit(client, scope, item, "equipment.under_repair");
 }
 
 /** OP-004: a member asks for the next free copy of a title that has none on the shelf for them. */

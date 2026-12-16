@@ -42,6 +42,18 @@ async function sportDecision(client: PoolClient, job: Job, state: string, title:
      JOIN team_player p ON (p.institution_id,p.team_id)=(t.institution_id,t.id) AND p.student_id=e.subject_id AND p.state=$5
      WHERE e.id=$3 AND t.institution_id=$1 AND t.id=$2 ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, job.event_id, title, state]);
 }
+/** The student who asked is told in the app that their request is resolved or declined. The title names the kind of request,
+ * never the outcome text; they read that on their request. No e-mail, text or phone alert. */
+async function requestClosed(client: PoolClient, job: Job, status: "resolved" | "declined"): Promise<Result> {
+  const live = await client.query("SELECT 1 FROM service_request WHERE institution_id=$1 AND id=$2 AND status=$3", [job.institution_id, job.entity_id, status]);
+  if (!live.rowCount) return { skip: "state_changed" };
+  return notify(client,
+    `INSERT INTO notification (institution_id,recipient_id,event_id,kind,entity_id,title)
+     SELECT q.institution_id,q.student_id,$3::bigint,'request',q.id,'Your '||coalesce(CASE q.category WHEN 'enrollment_letter' THEN 'enrollment letter '
+       WHEN 'examinations' THEN 'examinations ' WHEN 'fees' THEN 'fees ' WHEN 'library' THEN 'library ' WHEN 'transport' THEN 'transport ' END,'')||'request has been '||q.status
+     FROM service_request q JOIN membership m ON m.institution_id=q.institution_id AND m.account_id=q.student_id AND m.role='student' AND m.ended_at IS NULL
+     WHERE q.institution_id=$1 AND q.id=$2 ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, job.event_id]);
+}
 // Everyone a published notice is addressed to (current, unsuspended members; never its author), one row per membership.
 const noticeMembers = `FROM notice n JOIN membership m ON m.institution_id=n.institution_id AND m.ended_at IS NULL AND m.account_id<>n.author_id
   WHERE n.institution_id=$1 AND n.id=$2 AND n.published_at IS NOT NULL AND ${notSuspendedSql("m.institution_id", "m.account_id")}
@@ -152,6 +164,8 @@ const handlers: Record<string, (client: PoolClient, job: Job) => Promise<Result>
        WHERE q.institution_id=$1 AND q.id=$2 ON CONFLICT DO NOTHING`,
       [job.institution_id, job.entity_id, job.event_id]);
   },
+  "request-resolved-notify": (client, job) => requestClosed(client, job, "resolved"),
+  "request-declined-notify": (client, job) => requestClosed(client, job, "declined"),
   async "attendance-correction-route"(client, job) {
     const live = await client.query("SELECT 1 FROM attendance_correction WHERE institution_id=$1 AND id=$2 AND status='submitted'", [job.institution_id, job.entity_id]);
     if (!live.rowCount) return { skip: "handled" };
@@ -353,7 +367,7 @@ export async function runJobs({ worker = "local", limit = 20, leaseSeconds = 60 
 }
 
 export const roleKinds: Record<Scope["role"], string[]> = {
-  student: ["assignment", "reminder", "result", "class", "correction", "case", "sport", "attendance_shortage", "fee"],
+  student: ["assignment", "reminder", "result", "class", "correction", "case", "sport", "attendance_shortage", "fee", "request"],
   faculty: ["attendance", "correction", "case", "meeting", "attendance_digest"],
   admin: ["request", "followup", "case", "partnership", "meeting"], principal: ["escalation", "case", "partnership", "meeting"], hod: ["case", "meeting"], transport: ["case"], driver: ["case"],
 };
@@ -421,7 +435,8 @@ async function notificationRows(current: Scope, includeMuted: boolean, limit: nu
          WHEN n.kind='mail_limit' THEN $3='admin' AND n.entity_id=n.institution_id
          WHEN n.kind='partnership' THEN $3 IN ('admin','principal') AND EXISTS (
            SELECT 1 FROM partnership_agreement a WHERE a.institution_id=n.institution_id AND a.id=n.entity_id AND a.state='approved')
-         ELSE EXISTS (SELECT 1 FROM service_request q WHERE q.institution_id=n.institution_id AND q.id=n.entity_id)
+         -- Request items: the office's queue alerts, and a student's own request closing.
+         ELSE EXISTS (SELECT 1 FROM service_request q WHERE q.institution_id=n.institution_id AND q.id=n.entity_id AND ($3<>'student' OR q.student_id=n.recipient_id))
        END
      ORDER BY n.created_at DESC LIMIT $6`,
     [current.institution, current.account, current.role, roleKinds[current.role], includeMuted, limit],

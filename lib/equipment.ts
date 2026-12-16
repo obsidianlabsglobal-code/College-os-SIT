@@ -2,6 +2,7 @@ import type { PoolClient } from "pg";
 import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
+import { checkLabInduction } from "./lab-induction";
 import type { Scope } from "./scope";
 
 // OP-003: member equipment requests, the supervising teacher's endorsement, the office's decision and the hand-over that opens
@@ -24,12 +25,30 @@ async function lockEquipment(client: PoolClient, scope: Scope, item: string, mod
   return row;
 }
 
+/** AD-026: an open out-of-service maintenance record (a fault reported at the lab desk, or a damaged return) stops every loan of
+ * the item until it is closed: the lab desk's `issueLoan`, and a request's approval and hand-over below. */
+export async function refuseIfBroken(client: PoolClient, institution: string, item: string) {
+  const { rowCount } = await client.query("SELECT 1 FROM lab_maintenance WHERE institution_id=$1 AND equipment_id=$2 AND state='open' AND out_of_service",
+    [institution, item]);
+  if (rowCount) throw new WorkflowError("This item is reported broken and can't be lent until it's repaired.");
+}
+/** CR-020: equipment placed in a lab that requires a safety induction goes to a student only with a valid induction through the
+ * last day of the loan, under the same rule and room lock as a booking of that lab. Staff ask without a supervisor and are not checked. */
+async function requireInduction(client: PoolClient, institution: string, item: string, requester: string, supervisor: string | null, from: string, to: string) {
+  if (!supervisor) return;
+  const { rows: [placed] } = await client.query<{ lab_id: string; span: string }>(`SELECT e.lab_id,tstzrange($3::date::timestamp AT TIME ZONE i.timezone,
+      ($4::date+1)::timestamp AT TIME ZONE i.timezone - interval '1 microsecond','[]')::text AS span
+    FROM lab_equipment e JOIN institution i ON i.id=e.institution_id WHERE e.institution_id=$1 AND e.equipment_id=$2`, [institution, item, from, to]);
+  if (placed) await checkLabInduction(client, institution, placed.lab_id, requester, supervisor, placed.span, "loan");
+}
+
 export type Lifecycle = "in_service" | "under_repair" | "retired" | "disposed";
 export type RequestableItem = { id: string; name: string; location: string };
 /** Equipment in service that any current member may ask for. Never who holds it. */
 export async function requestableEquipment(scope: Scope) {
   return (await db.query<RequestableItem>(`SELECT r.id,r.name,r.location FROM campus_resource r
     WHERE r.institution_id=$1 AND r.kind='equipment' AND r.lifecycle='in_service'
+      AND NOT EXISTS (SELECT 1 FROM lab_maintenance m WHERE m.institution_id=$1 AND m.equipment_id=r.id AND m.state='open' AND m.out_of_service)
       AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)
     ORDER BY r.name,r.location`, [scope.institution, scope.account, scope.role])).rows;
 }
@@ -53,6 +72,8 @@ export function requestEquipment(scope: Scope, raw: unknown) {
       if (!input.supervisor || !(await isMember(client, scope.institution, input.supervisor, "faculty"))) throw new WorkflowError("Name a current teacher who will supervise.");
       supervisor = input.supervisor;
     }
+    await refuseIfBroken(client, scope.institution, input.item);
+    await requireInduction(client, scope.institution, input.item, scope.account, supervisor, input.from, input.to);
     const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO equipment_request (institution_id,resource_id,requester_id,supervisor_id,purpose,from_on,to_on)
       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`, [scope.institution, input.item, scope.account, supervisor, input.purpose, input.from, input.to]);
     await audit(client, scope, row.id, "equipment_request.requested", 1);
@@ -83,8 +104,10 @@ export function decideEquipmentRequest(scope: Scope, raw: unknown) {
   const input = decision.parse(raw);
   return transaction(async client => {
     await lockRole(client, scope, "admin");
-    const { rows: [r] } = await client.query<{ resource_id: string; requester_id: string; awaiting: boolean; future: boolean; revision: number }>(
-      `SELECT resource_id,requester_id,(supervisor_id IS NOT NULL AND endorsed_by IS NULL) AS awaiting,to_on >= ${today} AS future,revision
+    const { rows: [r] } = await client.query<{ resource_id: string; requester_id: string; supervisor_id: string | null; from_on: string; to_on: string;
+      awaiting: boolean; future: boolean; revision: number }>(
+      `SELECT resource_id,requester_id,supervisor_id,to_char(from_on,'YYYY-MM-DD') AS from_on,to_char(to_on,'YYYY-MM-DD') AS to_on,
+         (supervisor_id IS NOT NULL AND endorsed_by IS NULL) AS awaiting,to_on >= ${today} AS future,revision
        FROM equipment_request WHERE institution_id=$1 AND id=$2 AND state='requested' FOR UPDATE`, [scope.institution, input.request]);
     if (!r) throw new WorkflowError("This request is unavailable or already decided.");
     if (input.decision === "approved") {
@@ -92,7 +115,9 @@ export function decideEquipmentRequest(scope: Scope, raw: unknown) {
       if (!r.future) throw new WorkflowError("The requested dates have passed.");
       const item = await lockEquipment(client, scope, r.resource_id, "SHARE");
       if (item.lifecycle !== "in_service") throw new WorkflowError("This equipment is not in service.");
+      await refuseIfBroken(client, scope.institution, r.resource_id);
       if (!(await isMember(client, scope.institution, r.requester_id))) throw new WorkflowError("The person who asked is no longer a current member.");
+      await requireInduction(client, scope.institution, r.resource_id, r.requester_id, r.supervisor_id, r.from_on, r.to_on);
       const { rowCount: out } = await client.query(`SELECT 1 FROM custody_loan l JOIN equipment_request q ON q.institution_id=l.institution_id AND q.id=$2
         WHERE l.institution_id=$1 AND l.resource_id=q.resource_id AND l.returned_at IS NULL AND (l.due_on >= q.from_on OR l.due_on < ${today})`,
       [scope.institution, input.request]);
@@ -114,14 +139,19 @@ export function handOverEquipment(scope: Scope, raw: unknown) {
   const request = z.uuid().parse(raw);
   return transaction(async client => {
     await lockRole(client, scope, "admin");
-    const { rows: [r] } = await client.query<{ resource_id: string; requester_id: string; to_on: string; in_window: boolean; revision: number }>(
-      `SELECT resource_id,requester_id,to_char(to_on,'YYYY-MM-DD') AS to_on,${today} BETWEEN from_on AND to_on AS in_window,revision
+    const { rows: [r] } = await client.query<{ resource_id: string; requester_id: string; supervisor_id: string | null; from_on: string; to_on: string;
+      in_window: boolean; revision: number }>(
+      `SELECT resource_id,requester_id,supervisor_id,to_char(from_on,'YYYY-MM-DD') AS from_on,to_char(to_on,'YYYY-MM-DD') AS to_on,
+         ${today} BETWEEN from_on AND to_on AS in_window,revision
        FROM equipment_request WHERE institution_id=$1 AND id=$2 AND state='approved' FOR UPDATE`, [scope.institution, request]);
     if (!r) throw new WorkflowError("This request is unavailable or already handed over.");
     if (!r.in_window) throw new WorkflowError("Hand it over on a day within the approved dates.");
     if (!(await isMember(client, scope.institution, r.requester_id))) throw new WorkflowError("The person who asked is no longer a current member.");
     const item = await lockEquipment(client, scope, r.resource_id, "SHARE");
     if (item.lifecycle !== "in_service") throw new WorkflowError("This equipment is not in service.");
+    // Faults and inductions can change after approval, so both are checked again at the hand-over.
+    await refuseIfBroken(client, scope.institution, r.resource_id);
+    await requireInduction(client, scope.institution, r.resource_id, r.requester_id, r.supervisor_id, r.from_on, r.to_on);
     let loan: string;
     try {
       ({ rows: [{ id: loan }] } = await client.query<{ id: string }>(`INSERT INTO custody_loan (institution_id,resource_id,borrower_id,due_on,issued_by)
