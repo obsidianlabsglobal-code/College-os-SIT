@@ -341,6 +341,18 @@ export async function moveRequest(client: PoolClient, current: Scope, id: string
   await audit(client,current,id,`service_request.${next}`);
 }
 
+/** For issuing a certificate prepared from a request: the office member who issues it takes the request over (any current
+ * office member who may act on the request's desk, not only whoever prepared the draft), recorded as an assignment like
+ * assignRequest, so the issuer then resolves it through moveRequest as its owner. Nothing changes if they already own it. */
+export async function takeOverRequest(client: PoolClient, current: Scope, id: string) {
+  if (current.role !== "admin") throw new WorkflowError("This action is unavailable.");
+  await lockMembership(client,current);
+  const { rowCount } = await client.query(`UPDATE service_request SET assigned_to=$3,assigned_at=clock_timestamp()
+    WHERE institution_id=$1 AND id=$2 AND status IN ('submitted','in_progress') AND assigned_to IS DISTINCT FROM $3
+      AND ${deskStaff("service_request.desk", "$3")}`, [current.institution,id,current.account]);
+  if (rowCount) await audit(client,current,id,"service_request.assigned");
+}
+
 /** For preparing a certificate from a request: locks an open enrollment-letter request that `current` may act on, starts its
  * review if it was still waiting, and returns the student who asked. */
 export async function takeLetterRequest(client: PoolClient, current: Scope, id: string) {

@@ -99,17 +99,19 @@ export function endorseEquipmentRequest(scope: Scope, raw: unknown) {
 }
 
 /** OP-003: the office approves a request (item in service, endorsed if a student asked, not overlapping another approved request
- * or an open loan that is not due back in time) or declines it, with a reason. */
+ * or an open loan that is not due back in time) or declines it, with a reason. AD-026: the office may also decline a request it
+ * already approved but has not handed over (the item broke, or the student's induction lapsed), which releases the dates; the
+ * student sees the decision and its reason on their request, as with any other decision. */
 export function decideEquipmentRequest(scope: Scope, raw: unknown) {
   const input = decision.parse(raw);
   return transaction(async client => {
     await lockRole(client, scope, "admin");
     const { rows: [r] } = await client.query<{ resource_id: string; requester_id: string; supervisor_id: string | null; from_on: string; to_on: string;
-      awaiting: boolean; future: boolean; revision: number }>(
-      `SELECT resource_id,requester_id,supervisor_id,to_char(from_on,'YYYY-MM-DD') AS from_on,to_char(to_on,'YYYY-MM-DD') AS to_on,
+      state: "requested" | "approved"; awaiting: boolean; future: boolean; revision: number }>(
+      `SELECT resource_id,requester_id,supervisor_id,to_char(from_on,'YYYY-MM-DD') AS from_on,to_char(to_on,'YYYY-MM-DD') AS to_on,state,
          (supervisor_id IS NOT NULL AND endorsed_by IS NULL) AS awaiting,to_on >= ${today} AS future,revision
-       FROM equipment_request WHERE institution_id=$1 AND id=$2 AND state='requested' FOR UPDATE`, [scope.institution, input.request]);
-    if (!r) throw new WorkflowError("This request is unavailable or already decided.");
+       FROM equipment_request WHERE institution_id=$1 AND id=$2 AND state IN ('requested','approved') FOR UPDATE`, [scope.institution, input.request]);
+    if (!r || (r.state === "approved" && input.decision === "approved")) throw new WorkflowError("This request is unavailable or already decided.");
     if (input.decision === "approved") {
       if (r.awaiting) throw new WorkflowError("The supervising teacher has not endorsed this request yet.");
       if (!r.future) throw new WorkflowError("The requested dates have passed.");
@@ -130,7 +132,8 @@ export function decideEquipmentRequest(scope: Scope, raw: unknown) {
       if ((error as { code?: string }).code === "23P01") throw new WorkflowError("Another approved request already holds this equipment on some of these dates.");
       throw error;
     }
-    await audit(client, scope, input.request, `equipment_request.${input.decision}`, r.revision + 1, r.requester_id);
+    await audit(client, scope, input.request, r.state === "approved" ? "equipment_request.approval_withdrawn" : `equipment_request.${input.decision}`,
+      r.revision + 1, r.requester_id);
   });
 }
 
@@ -149,9 +152,15 @@ export function handOverEquipment(scope: Scope, raw: unknown) {
     if (!(await isMember(client, scope.institution, r.requester_id))) throw new WorkflowError("The person who asked is no longer a current member.");
     const item = await lockEquipment(client, scope, r.resource_id, "SHARE");
     if (item.lifecycle !== "in_service") throw new WorkflowError("This equipment is not in service.");
-    // Faults and inductions can change after approval, so both are checked again at the hand-over.
-    await refuseIfBroken(client, scope.institution, r.resource_id);
-    await requireInduction(client, scope.institution, r.resource_id, r.requester_id, r.supervisor_id, r.from_on, r.to_on);
+    // Faults and inductions can change after approval, so both are checked again at the hand-over. A refusal says how to
+    // release the dates the approval still holds.
+    try {
+      await refuseIfBroken(client, scope.institution, r.resource_id);
+      await requireInduction(client, scope.institution, r.resource_id, r.requester_id, r.supervisor_id, r.from_on, r.to_on);
+    } catch (error) {
+      if (error instanceof WorkflowError) throw new WorkflowError(`${error.message} If it can't be handed over in time, withdraw the approval with a reason to release the dates.`);
+      throw error;
+    }
     let loan: string;
     try {
       ({ rows: [{ id: loan }] } = await client.query<{ id: string }>(`INSERT INTO custody_loan (institution_id,resource_id,borrower_id,due_on,issued_by)

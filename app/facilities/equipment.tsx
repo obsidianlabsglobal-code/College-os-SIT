@@ -47,6 +47,11 @@ export function EquipmentRequests({ current, items, requests, teachers, steps }:
         <label>Reason<input name="reason" required maxLength={500} /></label></ActionForm>}
       {admin && r.hand_over_today && <ActionForm action={equipmentAction} context={current} operation="hand-over" label="Hand over now">
         <input type="hidden" name="request" value={r.id} /></ActionForm>}
+      {admin && r.state === "approved" && <details><summary className="touch">Withdraw the approval</summary>
+        <p className="meta">For an item that broke, or a student whose induction lapsed, after approval. The dates are released and the student sees your reason.</p>
+        <ActionForm action={equipmentAction} context={current} operation="decide" label="Withdraw approval" secondary>
+          <input type="hidden" name="request" value={r.id} /><input type="hidden" name="decision" value="declined" />
+          <label>Reason<input name="reason" required maxLength={500} /></label></ActionForm></details>}
       {admin && r.state === "issued" && <p className="meta">Record the return and its condition under Loans and custody.</p>}
       {r.mine && (r.state === "requested" || r.state === "approved") && <ActionForm action={equipmentAction} context={current} operation="cancel" label="Cancel request" secondary>
         <input type="hidden" name="request" value={r.id} /></ActionForm>}

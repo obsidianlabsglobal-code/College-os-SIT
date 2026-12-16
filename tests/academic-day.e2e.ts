@@ -101,14 +101,15 @@ test("admin publishes a timetable and faculty posts a corrected attendance recor
     await page.goto(path("student",historical,oldSession));
     await expect(page.getByText("Your attendance: present")).toBeVisible();
     const summary = page.getByRole("region",{name:"My attendance"});
-    await expect(summary.getByText(/recorded classes attended/)).toBeVisible();
+    await expect(summary.getByText(/^Official so far: 1 of 1 class attended · 100\.0%/)).toBeVisible();
     await expect(summary.getByRole("img",{name:new RegExp(`^${course} attendance: 1 of 1, 100\\.0%`)})).toBeVisible();
-    const recorded = await summary.locator("li").first().getByText(/recorded classes attended/).textContent();
+    const recorded = await summary.locator("li").first().getByText(/^Official so far:/).textContent();
     await expect(summary.getByText("College minimum for the exam").first()).toBeVisible();
     await expect(summary.getByText("Planning target 80% · Fictional handbook")).toBeVisible();
     await summary.getByText("Try your own what-if").first().click();
-    await summary.getByLabel("Classes left this term").first().fill("5");
-    await summary.getByLabel("Classes you might miss").first().fill("5");
+    await summary.getByRole("spinbutton",{name:"Classes left this term",exact:true}).first().fill("5");
+    await summary.getByRole("spinbutton",{name:"Classes you might miss",exact:true}).first().fill("5");
+    await expect(summary.getByRole("slider",{name:/^Drag to try a number of missed classes/}).first()).toHaveValue("5");
     await expect(summary.getByText(/^Projection: if you miss 5 of 5 classes/).first()).toBeVisible();
     await expect(summary.getByText(recorded!,{exact:true})).toBeVisible();
 

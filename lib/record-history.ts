@@ -29,6 +29,7 @@ const labels: Record<string, string> = {
   "booking.approved": "Approved", "booking.declined": "Declined", "booking.cancelled": "Cancelled", "booking.room_assigned": "Room assigned by the office",
   "equipment_request.requested": "Requested", "equipment_request.endorsed": "Endorsed by the supervising teacher",
   "equipment_request.declined_by_supervisor": "Declined by the supervising teacher", "equipment_request.approved": "Approved", "equipment_request.declined": "Declined",
+  "equipment_request.approval_withdrawn": "Approval withdrawn by the office",
   "equipment_request.issued": "Handed over", "equipment_request.cancelled": "Cancelled", "equipment_request.returned_good": "Returned in good condition",
   "equipment_request.returned_damaged": "Returned damaged", "equipment_request.returned_lost": "Reported lost",
   "loan.issued_equipment": "Lent", "loan.issued_book": "Lent", "loan.returned_good": "Returned in good condition", "loan.returned_damaged": "Returned damaged",
@@ -37,7 +38,7 @@ const labels: Record<string, string> = {
   "equipment.disposal_proposed": "Disposal proposed", "equipment.disposal_approved": "Disposal approved", "equipment.disposal_declined": "Disposal declined",
   "maintenance.scheduled": "Service scheduled", "maintenance.serviced": "Serviced", "maintenance.needs_repair": "Service found a fault", "maintenance.retired": "Retired at a service",
   "service_request.submitted": "Submitted", "service_request.assigned": "Owner assigned", "service_request.in_progress": "Review started",
-  "service_request.resolved": "Resolved", "service_request.declined": "Declined", "service_request.rerouted": "Sent to another desk",
+  "service_request.resolved": "Resolved", "service_request.declined": "Declined", "service_request.rerouted": "Sent to another desk", "service_request.certificate_revoked": "Certificate withdrawn",
 };
 /** A plain name for a recorded step. */
 export const stepLabel = (action: string) => labels[action] ?? actionLabel(action);

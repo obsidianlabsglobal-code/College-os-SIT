@@ -39,7 +39,8 @@ export function termAdvice(present: number, counted: number, remaining: number |
   const s = (n: number) => `${n} class${n === 1 ? "" : "es"}`;
   if (plan.attend === null) {
     const condonable = floor !== null && floor < minimum && 100 * (present + remaining) >= floor * (counted + remaining);
-    const next = condonable ? "Talk to your teacher about condonation." : `That is below the ${floor ?? minimum}% the college can condone. Talk to your teacher or mentor now.`;
+    const next = condonable ? "Talk to your teacher about condonation." : floor === null ? `That is below the ${minimum}% minimum. Talk to your teacher or mentor now.`
+      : `That is below the ${floor}% the college can condone. Talk to your teacher or mentor now.`;
     return remaining ? `Even attending all ${s(remaining)} left gets you only ${plan.best}%. ${next}` : `No more classes are scheduled this term, so you finish at ${plan.best}%. ${next}`;
   }
   if (!remaining) return `No more classes are scheduled this term. You finish at or above ${minimum}%.`;
@@ -53,8 +54,8 @@ export type AttendancePlan = { offering_id: string; course: string; present: num
 /**
  * The student's plan for each course they are on now. Present, counted and the minimum come from the SEE eligibility read model
  * (lib/see-eligibility.ts), so this page and the eligibility page apply one rule; a course whose scheme has no exam rule falls back
- * to the minimum the college saved, never to a built-in number. The classes left are this term's published classes from today
- * (college-local date) to the term end, not cancelled and not on a holiday, for the student's own lab batch. They are only
+ * to the minimum the college saved, never to a built-in number. The classes left are this term's published classes that have not started yet
+ * (from now; dates are college-local) to the term end, not cancelled and not on a holiday, for the student's own lab batch. They are only
  * counted when the term end is set, no class of the term is still a draft, and the published timetable reaches the term's last week.
  */
 export async function studentAttendancePlans(scope: Scope): Promise<AttendancePlan[]> {
@@ -62,7 +63,7 @@ export async function studentAttendancePlans(scope: Scope): Promise<AttendancePl
   const [courses, minimum, schedule] = await Promise.all([ownEligibility(scope), attendanceMinimum(scope), db.query<{ offering_id: string; remaining: number | null }>(`
     SELECT o.id AS offering_id,CASE WHEN t.ends_on IS NULL THEN NULL WHEN d.today>t.ends_on THEN 0
         WHEN bool_or(s.state='draft' AND l.day BETWEEN d.today AND t.ends_on) OR coalesce(max(l.day) FILTER (WHERE s.state<>'draft'),'-infinity'::date)<t.ends_on-6 THEN NULL
-        ELSE count(*) FILTER (WHERE s.state='published' AND l.day BETWEEN d.today AND t.ends_on AND ${holidayOn("l.day")} IS NULL)::int END AS remaining
+        ELSE count(*) FILTER (WHERE s.state='published' AND lower(s.slot)>=clock_timestamp() AND l.day<=t.ends_on AND ${holidayOn("l.day")} IS NULL)::int END AS remaining
     FROM roster r JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id)
     JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id) JOIN institution i ON i.id=o.institution_id
     CROSS JOIN LATERAL (SELECT (clock_timestamp() AT TIME ZONE i.timezone)::date AS today) d

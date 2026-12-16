@@ -46,7 +46,7 @@ export default async function Certificates({ searchParams }: { searchParams: Pro
         {status.get(c.id) && (s => <p className="meta">{s.integrity === "changed" ? "Its stored text has changed since it was issued. Ask the office to look into it." : s.integrity === "unchanged" ? "Text unchanged since issue." : "No fingerprint was recorded at issue."}
           {s.checks ? ` Checked by the office ${s.checks} time${s.checks === 1 ? "" : "s"}; latest ${when.format(s.latest!.checked_at)}: ${outcomeLabel[s.latest!.outcome].toLowerCase()}.` : " Not checked by the office yet."}</p>)(status.get(c.id)!)}
         {current.role === "admin" && <details><summary>Sources ({c.sources.length})</summary><p className="meta">{c.sources.join(" · ") || "None"}</p></details>}
-        {current.role === "admin" && c.state === "draft" && <ActionForm action={planningAction} context={current} operation="certificate-issue" label="Issue certificate"
+        {current.role === "admin" && c.state === "draft" && (!c.request_id || c.request_open) && <ActionForm action={planningAction} context={current} operation="certificate-issue" label="Issue certificate"
           confirmationTitle="Issue certificate" confirmationLabel="Issue" confirmation={`This becomes an official, verifiable certificate. Check the text and sources first.${c.request_id ? " The student's request is marked resolved and they are told in the app." : ""}`}>
           <input type="hidden" name="certificate" value={c.id} /></ActionForm>}
         {current.role === "admin" && c.state === "issued" && <details><summary>Revoke</summary>

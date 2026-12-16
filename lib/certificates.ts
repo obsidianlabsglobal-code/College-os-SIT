@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
-import { moveRequest, takeLetterRequest } from "./connected";
+import { moveRequest, takeLetterRequest, takeOverRequest } from "./connected";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 
@@ -46,12 +46,15 @@ async function compose(institution: string, student: string, kind: CertificateKi
 }
 
 export type Certificate = { id: string; student: string; student_id: string; kind: CertificateKind; body: string; sources: string[]; state: "draft" | "issued" | "revoked";
-  drafted_at: Date; issued_at: Date | null; verification_code: string | null; revoke_reason: string | null; request_id: string | null };
+  drafted_at: Date; issued_at: Date | null; verification_code: string | null; revoke_reason: string | null; request_id: string | null;
+  /** For a draft prepared from a request: whether that request is still open, so the draft can still be issued. */
+  request_open: boolean | null };
 export async function certificates(scope: Scope) {
   const where = scope.role === "admin" ? admin : scope.role === "student"
     ? `k.student_id=$2 AND k.state<>'draft' AND EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL)` : null;
   if (!where) return [];
-  return (await db.query<Certificate>(`SELECT k.id,u.name AS student,k.student_id,k.kind,k.body,k.sources,k.state,k.drafted_at,k.issued_at,k.verification_code,k.revoke_reason,k.request_id
+  return (await db.query<Certificate>(`SELECT k.id,u.name AS student,k.student_id,k.kind,k.body,k.sources,k.state,k.drafted_at,k.issued_at,k.verification_code,k.revoke_reason,k.request_id,
+      (SELECT q.status IN ('submitted','in_progress') FROM service_request q WHERE q.institution_id=k.institution_id AND q.id=k.request_id) AS request_open
     FROM certificate k JOIN "user" u ON u.id=k.student_id WHERE k.institution_id=$1 AND ${where} ORDER BY k.drafted_at DESC LIMIT 100`,
   [scope.institution, scope.account])).rows;
 }
@@ -114,8 +117,10 @@ export async function certificatePreview(scope: Scope, raw: unknown) {
   return { student: ok.name, kind: input.kind, body, records: sources.length };
 }
 
-/** Issues a draft with a verification code. A certificate prepared from a request resolves that request in the same
- * transaction (through the request's own state machine), so either both happen or neither does. */
+/** Issues a draft with a verification code. Any current office member may issue, not only whoever prepared it. A certificate
+ * prepared from a request resolves that request in the same transaction: the issuer takes the request over (an audited
+ * assignment) and resolves it through the request's own state machine, so the request records who resolved it, and either
+ * both happen or neither does. */
 export function issueCertificate(scope: Scope, id: unknown) {
   const certificate = z.uuid().parse(id);
   if (scope.role !== "admin") throw unavailable();
@@ -125,6 +130,7 @@ export function issueCertificate(scope: Scope, id: unknown) {
       WHERE institution_id=$1 AND id=$3 AND state='draft' AND ${admin} RETURNING kind,request_id`, [scope.institution, scope.account, certificate, code]);
     if (!row) throw new WorkflowError("This certificate is not a draft.");
     await audit(client, scope, certificate, "certificate.issued");
+    if (row.request_id) await takeOverRequest(client, scope, row.request_id);
     if (row.request_id) await moveRequest(client, scope, row.request_id, "resolved",
       `Your ${kindLabel[row.kind].toLowerCase()} certificate is ready. Open Certificates to see or print it. Verification code ${code}.`);
     return code;
@@ -135,10 +141,16 @@ export function revokeCertificate(scope: Scope, raw: unknown) {
   const input = z.object({ certificate: z.uuid(), reason: z.string().trim().min(1).max(500) }).parse(raw);
   if (scope.role !== "admin") throw unavailable();
   return transaction(async client => {
-    const { rowCount } = await client.query(`UPDATE certificate SET state='revoked',revoked_at=clock_timestamp(),revoke_reason=$4
-      WHERE institution_id=$1 AND id=$3 AND state='issued' AND ${admin}`, [scope.institution, scope.account, input.certificate, input.reason]);
-    if (!rowCount) throw new WorkflowError("Only an issued certificate can be revoked.");
+    const { rows: [row] } = await client.query<{ request_id: string | null }>(`UPDATE certificate SET state='revoked',revoked_at=clock_timestamp(),revoke_reason=$4
+      WHERE institution_id=$1 AND id=$3 AND state='issued' AND ${admin} RETURNING request_id`, [scope.institution, scope.account, input.certificate, input.reason]);
+    if (!row) throw new WorkflowError("Only an issued certificate can be revoked.");
     await audit(client, scope, input.certificate, "certificate.revoked");
+    // The request it answered stays resolved, but its outcome no longer says only that the certificate is ready.
+    if (row.request_id) {
+      await client.query(`UPDATE service_request SET outcome=coalesce(outcome||E'\\n','')||$3 WHERE institution_id=$1 AND id=$2`,
+        [scope.institution, row.request_id, `Certificate revoked: ${input.reason}`]);
+      await audit(client, scope, row.request_id, "service_request.certificate_revoked");
+    }
   });
 }
 

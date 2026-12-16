@@ -13,3 +13,20 @@ CREATE UNIQUE INDEX certificate_one_per_request ON certificate (institution_id,r
 INSERT INTO automation_rule (key,event_type,title,authority,workflow) VALUES
   ('request-resolved-notify','service_request.resolved','Tell the student their request has been resolved','L3','requests'),
   ('request-declined-notify','service_request.declined','Tell the student their request has been declined','L3','requests');
+
+-- A draft prepared from a request is discarded when that request closes another way (declined, or resolved without it),
+-- so it can neither be issued afterwards nor sit as a draft forever. Issuing marks the certificate issued before the request
+-- is resolved, so an issued (or revoked) certificate is never touched. The discard is recorded against the person who closed
+-- the request. The application role itself still cannot delete certificates.
+CREATE FUNCTION public.certificate_discard_on_request_close() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+BEGIN
+  WITH gone AS (DELETE FROM public.certificate WHERE institution_id=NEW.institution_id AND request_id=NEW.id AND state='draft' RETURNING id,student_id)
+  INSERT INTO public.audit_event (institution_id,actor_id,entity_id,action,subject_id)
+  SELECT NEW.institution_id,NEW.handled_by,gone.id,'certificate.discarded',gone.student_id FROM gone WHERE NEW.handled_by IS NOT NULL;
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.certificate_discard_on_request_close() FROM PUBLIC;
+CREATE TRIGGER certificate_discard_on_request_close AFTER UPDATE OF status ON service_request
+  FOR EACH ROW WHEN (NEW.status IN ('resolved','declined') AND OLD.status IS DISTINCT FROM NEW.status)
+  EXECUTE FUNCTION public.certificate_discard_on_request_close();

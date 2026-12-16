@@ -62,7 +62,8 @@ test("a student asks for equipment with a supervising teacher; the teacher endor
   await endorseEquipmentRequest(faculty, { request: id, decision: "approved", reason: "I will supervise in Lab 2" });
   await rejects(() => decideEquipmentRequest(faculty, { request: id, decision: "approved", reason: "x" }), /unavailable/);
   await decideEquipmentRequest(admin, { request: id, decision: "approved", reason: "Collect from the store" });
-  await rejects(() => decideEquipmentRequest(admin, { request: id, decision: "declined", reason: "Twice" }), /already decided/);
+  // Approving twice is refused; withdrawing an approval before hand-over is covered in equipment-lab-safety.test.ts.
+  await rejects(() => decideEquipmentRequest(admin, { request: id, decision: "approved", reason: "Twice" }), /already decided/);
 
   // An overlapping request cannot also be approved, and the office cannot lend the item over the approved dates.
   const overlap = await requestEquipment(faculty, { item: kit.meter, purpose: "Department demo", from: day(1), to: day(3) });

@@ -274,7 +274,8 @@ export function issueLoan(scope: Scope, raw: unknown) {
 /** OP-003: the office receives an item back and inspects its condition. AD-026: equipment returned damaged is taken out of
  * service in the same transaction, so nothing lends it again until it is repaired: an item in a lab gets an open out-of-service
  * fault that the lab desk closes (`closeMaintenance`); an item in no lab goes under repair in its lifecycle (OP-005), which the
- * office returns to service (`changeLifecycle`). */
+ * office returns to service (`changeLifecycle`). Equipment reported lost, in a lab or not, is retired in its lifecycle the same
+ * way, so it can't be requested or lent; the office returns it to service if it turns up. */
 export function returnLoan(scope: Scope, raw: unknown) {
   const input = z.object({ loan: z.uuid(), condition: z.enum(["good", "damaged", "lost"]) }).parse(raw);
   return transaction(async client => {
@@ -289,7 +290,7 @@ export function returnLoan(scope: Scope, raw: unknown) {
       WHERE institution_id=$1 AND id=$2 AND returned_at IS NULL RETURNING resource_id`, [scope.institution, input.loan, scope.account, input.condition]);
     if (!returned) throw new WorkflowError("This loan is unavailable or already returned.");
     await audit(client, scope, input.loan, `loan.returned_${input.condition}`);
-    if (input.condition === "damaged" && returned.resource_id) await takeOutOfService(client, scope, returned.resource_id);
+    if (input.condition !== "good" && returned.resource_id) await takeOutOfService(client, scope, returned.resource_id, input.condition);
     // OP-003: a hand-over from a request closes with the inspected return.
     const { rows: [request] } = await client.query<{ id: string; revision: number }>(`UPDATE equipment_request SET state='returned',revision=revision+1
       WHERE institution_id=$1 AND loan_id=$2 AND state='issued' RETURNING id,revision`, [scope.institution, input.loan]);
@@ -298,8 +299,9 @@ export function returnLoan(scope: Scope, raw: unknown) {
 }
 
 const damagedNote = "Returned damaged. Inspect and repair before lending it again.";
-async function takeOutOfService(client: PoolClient, scope: Scope, item: string) {
-  const lab = await labOf(client, scope, item);
+const lostNote = "Reported lost at its return. Return it to service if it is found.";
+async function takeOutOfService(client: PoolClient, scope: Scope, item: string, condition: "damaged" | "lost") {
+  const lab = condition === "damaged" ? await labOf(client, scope, item) : null;
   if (lab) {
     const { rows: [fault] } = await client.query<{ id: string }>(`INSERT INTO lab_maintenance (institution_id,lab_id,equipment_id,kind,note,out_of_service,recorded_by)
       SELECT $1,$2,$3,'fault',$4,true,$5 WHERE NOT EXISTS (SELECT 1 FROM lab_maintenance WHERE institution_id=$1 AND equipment_id=$3 AND state='open' AND out_of_service)
@@ -309,11 +311,12 @@ async function takeOutOfService(client: PoolClient, scope: Scope, item: string) 
   }
   const { rows: [r] } = await client.query<{ lifecycle: string }>("SELECT lifecycle FROM campus_resource WHERE institution_id=$1 AND id=$2 AND kind='equipment' FOR UPDATE",
     [scope.institution, item]);
-  if (r?.lifecycle !== "in_service") return;
-  await client.query("UPDATE campus_resource SET lifecycle='under_repair' WHERE institution_id=$1 AND id=$2", [scope.institution, item]);
+  const to = condition === "lost" ? "retired" : "under_repair";
+  if (!r || !(r.lifecycle === "in_service" || (to === "retired" && r.lifecycle === "under_repair"))) return;
+  await client.query("UPDATE campus_resource SET lifecycle=$3 WHERE institution_id=$1 AND id=$2", [scope.institution, item, to]);
   await client.query(`INSERT INTO equipment_lifecycle_change (institution_id,resource_id,from_state,to_state,reason,requested_by)
-    VALUES ($1,$2,'in_service','under_repair',$3,$4)`, [scope.institution, item, damagedNote, scope.account]);
-  await audit(client, scope, item, "equipment.under_repair");
+    VALUES ($1,$2,$3,$4,$5,$6)`, [scope.institution, item, r.lifecycle, to, condition === "lost" ? lostNote : damagedNote, scope.account]);
+  await audit(client, scope, item, `equipment.${to}`);
 }
 
 /** OP-004: a member asks for the next free copy of a title that has none on the shelf for them. */

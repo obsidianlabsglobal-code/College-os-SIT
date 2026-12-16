@@ -111,6 +111,10 @@ test("plain answers for every case", () => {
   assert.equal(termAdvice(7, 10, 0, 70, 60), "No more classes are scheduled this term. You finish at or above 70%.");
   assert.equal(termAdvice(5, 10, 2, 70, 60), "Even attending all 2 classes left gets you only 58.3%. That is below the 60% the college can condone. Talk to your teacher or mentor now.");
   assert.equal(termAdvice(6, 10, 2, 70, 60), "Even attending all 2 classes left gets you only 66.7%. Talk to your teacher about condonation.");
+  // No exam rule, so no condonation floor (the college minimum is used): never suggest the minimum itself can be condoned.
+  assert.equal(termAdvice(5, 10, 2, 70, null), "Even attending all 2 classes left gets you only 58.3%. That is below the 70% minimum. Talk to your teacher or mentor now.");
+  assert.equal(termAdvice(5, 10, 0, 70, null), "No more classes are scheduled this term, so you finish at 50%. That is below the 70% minimum. Talk to your teacher or mentor now.");
+  for (const floor of [null, 60]) assert.doesNotMatch(termAdvice(6, 10, 2, 70, floor) + termAdvice(5, 10, 2, 70, floor), /the 70% the college can condone/);
   assert.match(termAdvice(7, 9, null, 70, 60), /^The rest of this term's timetable isn't published yet, so the classes left can't be counted\. Right now you are at or above 70%\.$/);
   assert.match(termAdvice(0, 0, null, 70, 60), /No classes are counted yet\.$/);
   assert.match(termAdvice(7, 9, 6, null, null), /hasn't set the attendance rule/);
@@ -137,6 +141,41 @@ test("classes left come from the published timetable: cancelled, holiday, draft 
   await owner.query("UPDATE academic_term SET ends_on=$3::date WHERE institution_id=$1 AND id=$2", [f.institution, term, await localDay(20)]);
   assert.equal((await plan()).remaining, 6);
   assert.deepEqual(await studentAttendancePlans(me("faculty")), [], "students only");
+});
+
+/** A published class starting at `at` (an SQL timestamptz expression over now() and i.timezone), five minutes long. */
+async function publishedAt(at: string) {
+  const id = randomUUID();
+  sessions.push(id);
+  await owner.query(`INSERT INTO class_session (institution_id,id,series_id,offering_id,section_id,faculty_id,room_id,slot,state,created_by,published_at)
+    SELECT $1,$2,$2,$3,$4,$5,$6,tstzrange(x.at,x.at+interval '5 minutes','[)'),'published',$7,now()
+    FROM institution i CROSS JOIN LATERAL (SELECT (now() AT TIME ZONE i.timezone)::date AS today,now() AS now) d
+    CROSS JOIN LATERAL (SELECT ${at} AS at) x WHERE i.id=$1`,
+  [f.institution, id, offering, f.section, me("faculty").account, room, me("admin").account]);
+  return id;
+}
+
+test("classes left start from now: a class earlier today is not left, a class later today is, and dates are college-local", async () => {
+  assert.equal((await plan()).remaining, 6);
+  const midnight = "(d.today::timestamp AT TIME ZONE i.timezone)", nextMidnight = "((d.today+1)::timestamp AT TIME ZONE i.timezone)";
+  // Earlier today (already started, not marked yet) and later today, both on the college-local date today.
+  const earlier = await publishedAt(`d.now-least(interval '40 minutes',(d.now-${midnight})/2)`);
+  assert.equal((await plan()).remaining, 6, "a class that already started today is not a class left");
+  const later = await publishedAt(`d.now+least(interval '40 minutes',(${nextMidnight}-d.now)/2)`);
+  assert.equal((await plan()).remaining, 7, "a class later today is a class left");
+  // Just after local midnight the day after the term end (day 21 at 01:00 IST is still day 20 in UTC): not a class left.
+  const { rows: [{ tz }] } = await owner.query<{ tz: string }>("SELECT timezone AS tz FROM institution WHERE id=$1", [f.institution]);
+  assert.equal(tz, "Asia/Kolkata");
+  const pastEnd = await publishedAt("((d.today+21)+time '01:00') AT TIME ZONE i.timezone");
+  const { rows: [{ utc }] } = await owner.query<{ utc: string }>(
+    "SELECT to_char(lower(slot) AT TIME ZONE 'UTC','YYYY-MM-DD') AS utc FROM class_session WHERE institution_id=$1 AND id=$2", [f.institution, pastEnd]);
+  assert.equal(utc, await localDay(20), "the UTC date is the term end");
+  assert.equal((await plan()).remaining, 7, "local date after the term end: not counted");
+  // Just after local midnight on the term end day (day 20 at 01:00 IST is day 19 in UTC): counted.
+  const onEnd = await publishedAt("((d.today+20)+time '01:00') AT TIME ZONE i.timezone");
+  assert.equal((await plan()).remaining, 8, "local date on the term end: counted");
+  await owner.query("DELETE FROM class_session WHERE institution_id=$1 AND id=ANY($2::uuid[])", [f.institution, [earlier, later, pastEnd, onEnd]]);
+  assert.equal((await plan()).remaining, 6);
 });
 
 test("excused absences and the minimum come from the exam rule, and the plan agrees with SEE eligibility", async () => {
