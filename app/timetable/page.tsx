@@ -227,19 +227,22 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
     {current.role==="student" && <section id="attendance" className={`panel ${styles.attendance}`} tabIndex={-1} aria-labelledby="attendance-title">
       <h2 id="attendance-title">My attendance</h2>
       <p className="meta">Present marks divided by classes with a recorded mark for you. Cancelled and unrecorded classes are excluded.
-        {plans.length > 0 && " Each subject also shows the college’s minimum for the exam and the classes left, counted the same way as your exam eligibility."}</p>
-      {summary.length || unrecorded.length ? <ul className="items">{summary.map(row=><li key={row.offering_id}>
+        {plans.length > 0 && " Official so far counts the way your exam eligibility does: absences excused by an approved exception or bus delay are left out. Each subject also shows the college’s minimum for the exam and the classes left."}</p>
+      {summary.length || unrecorded.length ? <ul className="items">{summary.map(row=>{ const plan = planFor(row.offering_id);
+        const present = plan ? plan.present : row.present, total = plan ? plan.counted : row.recorded; return <li key={row.offering_id}>
         <div className={styles.attendanceRow}>
-          <ProgressRing value={row.present} total={row.recorded} target={planFor(row.offering_id)?.minimum ?? row.target} label={`${row.course} attendance`} size={96} />
+          <ProgressRing value={present} total={total} target={plan?.minimum ?? row.target} label={`${row.course} attendance`} size={96} />
           <div><h3>{row.course} · {row.term}</h3>
-            <p>{row.present} of {row.recorded} recorded classes attended · {attendancePercentage(row.present,row.recorded)}%</p>
+            {plan ? <p>Official so far: {total ? `${present} of ${total} class${total === 1 ? "" : "es"} attended · ${attendancePercentage(present,total)}%` : "no classes counted yet"}
+              {plan.excused > 0 && <span className="meta"> · {plan.excused} excused absence{plan.excused === 1 ? "" : "s"} not counted</span>}</p>
+              : <p>{row.present} of {row.recorded} recorded classes attended · {attendancePercentage(row.present,row.recorded)}%</p>}
             {row.target != null && row.source !== "College attendance minimum" && <p className="meta">Planning target {row.target}%{row.source && ` · ${row.source}`} (a goal, not the exam rule)</p>}
             {eligibility && (() => { const e = eligibility.rows.find(r => r.course === row.course && r.term === row.term); return e && <p className="meta">
               {e.eligible ? "Meets" : <strong>Below</strong>} the {e.threshold}% minimum{e.scheme_rule && ` for the ${e.scheme}`} in {eligibility.policy.title} (version {eligibility.policy.version}) on recorded classes so far
               {e.excused > 0 && <>, with {e.excused} absence{e.excused === 1 ? "" : "s"} excused by an approved exception ({e.percent ?? "no counted classes"}{e.percent ? "%" : ""})</>}</p>; })()}</div>
         </div>
-        {planFor(row.offering_id) && <AttendanceForecast plan={planFor(row.offering_id)!} />}
-      </li>)}{unrecorded.map(plan=><li key={plan.offering_id}><h3>{plan.course}</h3><AttendanceForecast plan={plan} /></li>)}</ul>
+        {plan && <AttendanceForecast plan={plan} official={false} />}
+      </li>; })}{unrecorded.map(plan=><li key={plan.offering_id}><h3>{plan.course}</h3><AttendanceForecast plan={plan} /></li>)}</ul>
         : <p className="empty-state">No attendance recorded yet.</p>}
       <p><Link href={`/attendance-exceptions?${query}`}>Ask for medical leave or official duty to be excused</Link></p>
     </section>}
