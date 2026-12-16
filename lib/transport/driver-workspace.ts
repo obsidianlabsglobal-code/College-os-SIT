@@ -91,7 +91,9 @@ export async function driverToday(phone:unknown,session:unknown) {
       (SELECT count(*)::int FROM transport_trip_rider p WHERE p.institution_id=$1 AND p.trip_id=$4 AND p.stop_id=r.stop_id AND p.released_at IS NULL)
       + (SELECT count(*)::int FROM transport_bus_stop bs JOIN transport_bus_rider br ON (br.institution_id,br.stop_id)=(bs.institution_id,bs.id) AND br.active
           JOIN transport_bus bb ON (bb.institution_id,bb.id,bb.route_id)=(bs.institution_id,bs.bus_id,bs.route_id)
-          WHERE bs.institution_id=$1 AND bs.route_id=$2 AND bs.route_stop_id=r.stop_id AND bs.stop_order IS NOT NULL
+          WHERE bs.institution_id=$1 AND bs.stop_order IS NOT NULL
+            AND ((bs.route_id=$2 AND bs.route_stop_id=r.stop_id) OR (bb.return_route_id=$2 AND EXISTS (SELECT 1 FROM transport_stop_mirror m
+              WHERE (m.institution_id,m.route_id,m.stop_id,m.mirror_route_id,m.mirror_stop_id)=(bs.institution_id,bs.route_id,bs.route_stop_id,$2,r.stop_id))))
             AND NOT EXISTS (SELECT 1 FROM transport_trip_rider p WHERE p.institution_id=$1 AND p.trip_id=$4 AND p.student_id=br.account_id AND p.released_at IS NULL)) AS riders
     FROM transport_route_stop r WHERE r.institution_id=$1 AND r.route_id=$2 AND r.revision=$3 ORDER BY r.stop_order`,
     [b.institution_id,trip.route_id,trip.revision,trip.id])).rows.map(r=>({...r,arrival:r.arrival?new Date(r.arrival).toISOString():null})):[];

@@ -13,6 +13,7 @@ import type { Scope } from "../lib/scope";
 import { eveningShown, importBusSheet, myBus, officeBusList, officeStopPlaces, placeRouteStop, prepareBusTrips, prepareReturnTrips, saveMyStopPlace, setBusDetails,
   type BusImportPreview, type BusTripPreview, type BusTripResult } from "../lib/transport/bus-list";
 import { changeTransportTrip } from "../lib/transport/trips";
+import { tripRiders } from "../lib/transport/bus-alerts";
 import { configureDriverPhone, enrollDriverPhone, unlockDriverPhone } from "../lib/transport/driver-phone";
 import { applyDriverCommand, checklist, driverReachedStop, driverToday } from "../lib/transport/driver-workspace";
 import { acceptDriverPhonePosition } from "../lib/transport/telemetry";
@@ -330,4 +331,39 @@ test("bus-list buses get ready for trips, run live with unplaced stops, and lear
   assert.notEqual(droppedStop.id, keptStop.id);
   assert.equal((await owner.query("SELECT 1 FROM transport_stop_mirror WHERE institution_id=$1 AND route_id=$2 AND stop_id=$3", [i, route, drop])).rowCount, 0);
   await assert.rejects(() => placeRouteStop(transport, { operation: "join", route, stop: drop, into: keep }));
+
+  // The evening trip back from college has the same riders as the morning: the student's own choice at the mirrored stop,
+  // the bus-list teacher for alerts, and both counted on the driver's stops (db/999_zzzzzzzzzzzzzzzz_evening_riders.sql).
+  await changeTransportTrip(transport, { operation: "create-week-trips" });
+  let { rows: [eveningTrip] } = await owner.query<{ id: string }>(`SELECT id FROM transport_trip WHERE institution_id=$1 AND route_id=$2 AND state='scheduled'
+    AND service_on=(clock_timestamp() AT TIME ZONE 'Asia/Kolkata')::date LIMIT 1`, [i, bus.return_route_id]);
+  if (!eveningTrip) eveningTrip = (await owner.query<{ id: string }>(`UPDATE transport_trip SET service_on=(clock_timestamp() AT TIME ZONE 'Asia/Kolkata')::date,
+    scheduled_departure_at=clock_timestamp()+interval '20 minutes' WHERE id=(SELECT id FROM transport_trip WHERE institution_id=$1 AND route_id=$2
+    AND state='scheduled' ORDER BY service_on LIMIT 1) RETURNING id`, [i, bus.return_route_id])).rows[0]!;
+  assert.ok(eveningTrip, "the office's week of trips includes the trip back");
+  // The morning trip was ended directly above; ending it on the phone also lets its riders go (closeTransportTrip).
+  await owner.query("UPDATE transport_trip_rider SET released_at=clock_timestamp() WHERE institution_id=$1 AND trip_id=$2 AND released_at IS NULL", [i, trip]);
+  const homeward = (await driverToday(phone, session))!.trip!;
+  assert.equal(homeward.id, eveningTrip.id, "after the morning trip the bus phone shows the trip back");
+  await applyDriverCommand(phone, session, { id: randomUUID(), trip: homeward.id, operation: "check", results: Object.fromEntries(checklist.map(x => [x, true])) });
+  await applyDriverCommand(phone, session, { id: randomUUID(), trip: homeward.id, operation: "start" });
+  const e4 = await stopsOn(bus.return_route_id);
+  const choice = (await owner.query<{ stop_id: string }>("SELECT stop_id FROM transport_choice WHERE institution_id=$1 AND student_id=$2", [i, student])).rows[0]!;
+  const mirrored = (await owner.query<{ mirror_stop_id: string }>(`SELECT mirror_stop_id FROM transport_stop_mirror WHERE institution_id=$1 AND route_id=$2
+    AND stop_id=$3`, [i, route, choice.stop_id])).rows[0]!.mirror_stop_id;
+  assert.deepEqual((await owner.query("SELECT route_id,stop_id FROM transport_trip_rider WHERE institution_id=$1 AND trip_id=$2 AND student_id=$3",
+    [i, homeward.id, student])).rows, [{ route_id: bus.return_route_id, stop_id: mirrored }], "the student rides home from their own stop");
+  const riders = await tripRiders(db, i, homeward.id);
+  assert.deepEqual([...new Set(riders.filter(r => r.account === student).map(r => r.routeStop))], [mirrored], "the student gets the trip back's alerts");
+  const teacherRow = riders.find(r => r.account === teacher.account);
+  assert.ok(teacherRow && e4.some(x => x.stop_id === teacherRow.routeStop), "the bus-list teacher gets alerts at their evening stop");
+  const onPhone = (await driverToday(phone, session))!.trip!;
+  const { rows: [{ listed: onList }] } = await owner.query<{ listed: number }>(`SELECT count(*)::int AS listed FROM transport_bus_rider br
+    JOIN transport_bus_stop st ON (st.institution_id,st.id)=(br.institution_id,br.stop_id) WHERE br.institution_id=$1 AND br.bus_id=$2 AND br.active
+    AND st.stop_order IS NOT NULL AND st.route_stop_id IS NOT NULL`, [i, bus1]);
+  assert.ok(onList >= 2);
+  assert.equal(onPhone.stops.reduce((n, x) => n + x.riders, 0), onList, "the driver counts every bus-list rider on the trip back, the student once");
+  assert.equal(onPhone.stops.find(x => x.id === mirrored)!.riders >= 1, true);
+  assert.equal((await myBus(studentScope))!.liveTrip, homeward.id, "the student's bus page follows the running trip back");
+  await owner.query("UPDATE transport_trip SET state='completed',ended_at=clock_timestamp() WHERE institution_id=$1 AND id=$2", [i, homeward.id]);
 });

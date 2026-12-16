@@ -123,7 +123,7 @@ export async function activateTransportTrip(c:PoolClient,tenant:string,trip:stri
         await c.query(`UPDATE transport_trip t SET state='active',started_at=clock_timestamp(),seats_at_start=v.seat_capacity
           FROM transport_vehicle v WHERE t.institution_id=$1 AND t.id=$2 AND (v.institution_id,v.id)=(t.institution_id,t.vehicle_id)`,[tenant,trip]);
         await c.query(`INSERT INTO transport_trip_rider(institution_id,trip_id,student_id,route_id,revision,stop_id)
-          SELECT p.institution_id,$2,p.student_id,p.route_id,$4,p.stop_id FROM transport_choice p
+          SELECT p.institution_id,$2,p.student_id,p.route_id,$4,p.stop_id FROM transport_route_choice p
           JOIN transport_route_stop r ON (r.institution_id,r.route_id,r.revision,r.stop_id)=(p.institution_id,p.route_id,$4,p.stop_id)
           WHERE p.institution_id=$1 AND p.route_id=$3 AND EXISTS (${transportMemberSql("p.student_id","'student'")})
             AND ${accountInActiveDepartmentSql("p.student_id")}

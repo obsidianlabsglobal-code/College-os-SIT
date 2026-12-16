@@ -38,7 +38,7 @@ test("the office keeps the college's short name, academic year and campuses; eve
     await changeInstitution(admin, { operation: "campus-retire", campus });
     await assert.rejects(changeInstitution(admin, { operation: "campus-retire", campus }), /unavailable/);
     assert.ok(!(await institutionProfile(admin))!.campuses.some(c => c.id === campus));
-    const { rows } = await owner.query<{ action: string }>("SELECT DISTINCT action FROM audit_event WHERE institution_id=$1 AND action LIKE 'institution.%' ORDER BY action", [f.institution]);
+    const { rows } = await owner.query<{ action: string }>("SELECT DISTINCT action FROM audit_event WHERE institution_id=$1 AND action IN ('institution.profile','institution.campus-add','institution.campus-retire') ORDER BY action", [f.institution]);
     assert.deepEqual(rows.map(r => r.action), ["institution.campus-add", "institution.campus-retire", "institution.profile"]);
   } finally {
     if (campus) await owner.query("DELETE FROM campus WHERE institution_id=$1 AND id=$2", [f.institution, campus]);

@@ -861,7 +861,7 @@ async function joinRouteStop(c: PoolClient, s: Scope, route: string, stop: strin
     await c.query("SELECT public.transport_join_route_stop($1,$2,$3,$4)", [s.institution, route, stop, into]);
   } catch (e) {
     if ((e as { code?: string }).code === "23503")
-      fail("Trips this week already have riders or records at this stop, so it can’t be joined yet. Try again after this week’s trips.");
+      fail("Earlier trips already recorded riders or stops here, so these two stops can’t be joined yet. Keep both for now.");
     throw e;
   }
   await audit(c, s, route, "transport.stop_joined");

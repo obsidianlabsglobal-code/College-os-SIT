@@ -142,7 +142,7 @@ async function writeDisruption(c:PoolClient,s:Scope,i:z.infer<typeof input>,driv
       await c.query(`INSERT INTO transport_disruption_receipt(institution_id,disruption_id,notice_sequence,student_id,locale,audience)
          SELECT $1,$2,$3,s.student_id,COALESCE(p.notice_language,'en'),CASE WHEN b.student_id IS NULL THEN 'waiting' ELSE 'aboard' END FROM (
            SELECT student_id FROM transport_trip_rider WHERE institution_id=$1 AND trip_id=$4 AND released_at IS NULL
-           UNION SELECT student_id FROM transport_choice WHERE institution_id=$1 AND route_id=$5 AND $6='scheduled'
+           UNION SELECT student_id FROM transport_route_choice WHERE institution_id=$1 AND route_id=$5 AND $6='scheduled'
            UNION SELECT student_id FROM transport_disruption_receipt WHERE institution_id=$1 AND disruption_id=$2
          ) s LEFT JOIN transport_rider_preference p ON p.institution_id=$1 AND p.student_id=s.student_id
          LEFT JOIN transport_boarding b ON b.institution_id=$1 AND b.trip_id=$4 AND b.student_id=s.student_id

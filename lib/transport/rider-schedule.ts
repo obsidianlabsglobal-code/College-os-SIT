@@ -10,7 +10,7 @@ export async function upcomingRiderTrips(s:Scope){
     SELECT t.id,to_char(t.service_on,'YYYY-MM-DD') AS day,x.label AS stop,z.label AS destination,r.direction,t.mode,t.state,
       to_char((t.scheduled_departure_at+make_interval(mins=>x.arrival_offset_min::int)) AT TIME ZONE 'Asia/Kolkata','HH24:MI') AS pickup_at,
       to_char((t.scheduled_departure_at+make_interval(mins=>z.arrival_offset_min::int)) AT TIME ZONE 'Asia/Kolkata','HH24:MI') AS arrival_at
-    FROM transport_choice p JOIN transport_trip t ON (t.institution_id,t.route_id)=(p.institution_id,p.route_id)
+    FROM transport_route_choice p JOIN transport_trip t ON (t.institution_id,t.route_id)=(p.institution_id,p.route_id)
     JOIN transport_route r ON (r.institution_id,r.id)=(t.institution_id,t.route_id)
     JOIN transport_route_stop x ON (x.institution_id,x.route_id,x.revision,x.stop_id)=(t.institution_id,t.route_id,t.revision,p.stop_id)
     JOIN LATERAL (SELECT label,arrival_offset_min FROM transport_route_stop z

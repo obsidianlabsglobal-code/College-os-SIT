@@ -78,7 +78,7 @@ export function guardianBusMap(actor: GuardianActor, link: unknown): Promise<Gua
             AND x.observed_at>=t.started_at AND x.observed_at>clock_timestamp()-interval '168 hours') AS fix
       FROM transport_trip t
       JOIN transport_trip_rider p ON (p.institution_id,p.trip_id)=(t.institution_id,t.id) AND p.student_id=$2 AND p.released_at IS NULL
-      JOIN transport_choice c ON (c.institution_id,c.student_id,c.route_id)=(t.institution_id,$2,t.route_id)
+      JOIN transport_route_choice c ON (c.institution_id,c.student_id,c.route_id)=(t.institution_id,$2,t.route_id)
       JOIN transport_route r ON (r.institution_id,r.id)=(t.institution_id,t.route_id) AND r.active AND r.published_revision IS NOT NULL
       WHERE t.institution_id=$1 AND t.state='active' AND t.started_at IS NOT NULL AND t.ended_at IS NULL
         AND t.service_on=(clock_timestamp() AT TIME ZONE $3)::date AND (t.mode='simulated' OR $4::boolean)

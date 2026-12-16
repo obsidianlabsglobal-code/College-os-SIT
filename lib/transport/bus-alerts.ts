@@ -75,7 +75,7 @@ export function recipientUrl(institution: string, r: BusRecipient) {
 type Q = Pick<PoolClient, "query">;
 
 /** Riders of a trip (see the header), students first from the trip itself. */
-async function tripRiders(c: Q, tenant: string, trip: string): Promise<BusRider[]> {
+export async function tripRiders(c: Q, tenant: string, trip: string): Promise<BusRider[]> {
   return (await c.query<BusRider>(`WITH t AS (SELECT t.institution_id,t.id,t.route_id,t.revision,v.label AS vehicle FROM transport_trip t
       JOIN transport_vehicle v ON (v.institution_id,v.id)=(t.institution_id,t.vehicle_id) WHERE t.institution_id=$1 AND t.id=$2)
     SELECT account,kind,name,stop,"routeStop",bus,locale,phone,reminders FROM (
@@ -87,8 +87,11 @@ async function tripRiders(c: Q, tenant: string, trip: string): Promise<BusRider[
       LEFT JOIN transport_rider_preference p ON (p.institution_id,p.student_id)=(r.institution_id,r.student_id)
       WHERE EXISTS (${transportMemberSql("r.student_id", "'student'")}) AND ${accountInActiveDepartmentSql("r.student_id")}
       UNION ALL
-      SELECT 2,br.account_id,br.kind,u.name,st.label,st.route_stop_id::text,b.code,COALESCE(p.notice_language,'en'),COALESCE(p.phone_alerts,true),COALESCE(p.arrival_reminders,true)
-      FROM t JOIN transport_bus b ON (b.institution_id,b.route_id)=(t.institution_id,t.route_id)
+      SELECT 2,br.account_id,br.kind,u.name,st.label,
+        (CASE WHEN b.route_id=t.route_id THEN st.route_stop_id ELSE (SELECT m.mirror_stop_id FROM transport_stop_mirror m
+          WHERE (m.institution_id,m.route_id,m.stop_id,m.mirror_route_id)=(st.institution_id,b.route_id,st.route_stop_id,t.route_id)) END)::text,
+        b.code,COALESCE(p.notice_language,'en'),COALESCE(p.phone_alerts,true),COALESCE(p.arrival_reminders,true)
+      FROM t JOIN transport_bus b ON b.institution_id=t.institution_id AND (b.route_id=t.route_id OR b.return_route_id=t.route_id)
       JOIN transport_bus_rider br ON (br.institution_id,br.bus_id)=(b.institution_id,b.id) AND br.active AND br.account_id IS NOT NULL
       JOIN "user" u ON u.id=br.account_id
       LEFT JOIN transport_bus_stop st ON (st.institution_id,st.id)=(br.institution_id,br.stop_id) AND st.stop_order IS NOT NULL
