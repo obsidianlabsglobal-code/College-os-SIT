@@ -71,6 +71,8 @@ export async function checkLabInduction(client:PoolClient,institution:string,roo
     FROM lab_induction_policy p JOIN institution i ON i.id=p.institution_id
     WHERE p.institution_id=$1 AND p.room_id=$2 AND p.active`,[...key,studentId,teacher,slot]);
   if (!policy) return;
+  if (use==="loan" && !policy.student_ok) throw new WorkflowError("This lab’s equipment goes only to students of its department.");
+  if (use==="loan" && !policy.supervisor_ok) throw new WorkflowError("The student’s supervising teacher must be a current teacher from this lab’s department.");
   if (!(policy.student_ok && policy.supervisor_ok)) throw new WorkflowError("Choose a current supervising teacher from this lab’s department.");
   if (!policy.induction_ok) throw new WorkflowError(use==="loan"
     ? "Finish this lab’s safety induction first. It must be valid through the last day of the loan; ask the office to record it."

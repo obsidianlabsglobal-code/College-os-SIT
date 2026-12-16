@@ -6,10 +6,11 @@ import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { db } from "../lib/db";
 import { WorkflowError } from "../lib/assignments";
-import { changeLifecycle, decideEquipmentRequest, endorseEquipmentRequest, handOverEquipment, requestableEquipment, requestEquipment } from "../lib/equipment";
+import { changeLifecycle, decideEquipmentRequest, endorseEquipmentRequest, equipmentLifecycle, equipmentRequests, handOverEquipment, requestableEquipment, requestEquipment } from "../lib/equipment";
 import { closeMaintenance, recordMaintenance } from "../lib/lab-desk";
 import { changeLabInduction } from "../lib/lab-induction";
 import { equipmentStatus, issueLoan, returnLoan } from "../lib/operations";
+import { recordHistory } from "../lib/record-history";
 import { fixtures, demoEmail, personas } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
 
@@ -19,7 +20,7 @@ const as = new Map<string, Scope>();
 const i = fixtures.institution;
 const tag = randomUUID().slice(0, 8);
 const lab = { open: randomUUID(), inducted: randomUUID() };
-const kit = { probe: randomUUID(), laser: randomUUID(), drill: randomUUID(), meter: randomUUID() };
+const kit = { probe: randomUUID(), laser: randomUUID(), drill: randomUUID(), meter: randomUUID(), scope: randomUUID(), lens: randomUUID(), gauge: randomUUID() };
 const rejects = (run: () => Promise<unknown>, pattern?: RegExp) =>
   assert.rejects(async () => run(), (e: unknown) => (e instanceof WorkflowError || (e as Error).name === "ZodError") && (!pattern || pattern.test((e as Error).message)));
 const day = (d: number) => new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(Date.now() + d * 86400000));
@@ -43,6 +44,10 @@ before(async () => {
     kit.meter, `Meter ${tag}`]);
   await owner.query(`INSERT INTO lab_equipment (institution_id,equipment_id,lab_id,assigned_by) VALUES ($1,$2,$3,$5),($1,$4,$6,$5),($1,$7,$3,$5)`,
     [i, kit.probe, lab.open, kit.laser, as.get("admin")!.account, lab.inducted, kit.drill]);
+  await owner.query(`INSERT INTO campus_resource (institution_id,id,name,kind,location) VALUES ($1,$2,$3,'equipment','Fictional lab'),($1,$4,$5,'equipment','Fictional lab'),
+    ($1,$6,$7,'equipment','Fictional store')`, [i, kit.scope, `Oscilloscope ${tag}`, kit.lens, `Lens kit ${tag}`, kit.gauge, `Gauge ${tag}`]);
+  await owner.query(`INSERT INTO lab_equipment (institution_id,equipment_id,lab_id,assigned_by) VALUES ($1,$2,$4,$5),($1,$3,$4,$5)`,
+    [i, kit.scope, kit.lens, lab.open, as.get("admin")!.account]);
 });
 after(async () => {
   const items = Object.values(kit), labs = Object.values(lab);
@@ -113,6 +118,19 @@ test("where the item's lab requires induction, a student without a valid one is 
   await decideEquipmentRequest(admin, { request: staff, decision: "approved", reason: "Staff use" });
   await changeLabInduction(admin, { operation: "lab-revoke", room: lab.inducted, student: student.account });
   await requestEquipment(student, { item: kit.drill, purpose: "Drill a panel", from: day(4), to: day(4), supervisor: faculty.account });
+
+  // An induction valid through exactly the last day of the loan is enough; one ending the day before is not.
+  const edge = { item: kit.laser, purpose: "Engrave a plate", from: day(5), to: day(6), supervisor: faculty.account };
+  await changeLabInduction(admin, { operation: "lab-verify", room: lab.inducted, student: student.account, validThrough: day(5) });
+  await rejects(() => requestEquipment(student, edge), induction);
+  await changeLabInduction(admin, { operation: "lab-verify", room: lab.inducted, student: student.account, validThrough: day(6) });
+  const exact = await requestEquipment(student, edge);
+  await endorseEquipmentRequest(faculty, { request: exact, decision: "approved", reason: "I will supervise" });
+  await decideEquipmentRequest(admin, { request: exact, decision: "approved", reason: "Inducted through the last day" });
+
+  // A supervisor from outside the lab's department is named as such, in words the office can act on too.
+  const outside = /The student’s supervising teacher must be a current teacher from this lab’s department/;
+  await rejects(() => requestEquipment(student, { ...edge, from: day(8), to: day(8), supervisor: as.get("replacement")!.account }), outside);
 });
 
 test("a damaged return opens an out-of-service fault that blocks the desk and every step of a request until it is closed", async () => {
@@ -171,4 +189,65 @@ test("another college and the wrong role are still refused", async () => {
   assert.deepEqual((await openFaults(kit.probe)).filter(f => f.kind === "fault"), [], "a refused return opens no fault");
   await rejects(() => issueLoan(tenant, { item: kit.probe, kind: "equipment", borrower: student.account, due: day(0) }));
   await returnLoan(admin, { loan, condition: "good" });
+});
+
+test("the office withdraws an approval the item can no longer meet: the dates are released and the student sees why", async () => {
+  const admin = as.get("admin")!, faculty = as.get("faculty")!, student = as.get("student")!, tenant = { ...as.get("tenant")!, role: "admin" as const };
+  const id = await requestEquipment(student, { item: kit.scope, purpose: "Measure a filter", from: day(0), to: day(1), supervisor: faculty.account });
+  await endorseEquipmentRequest(faculty, { request: id, decision: "approved", reason: "I will supervise" });
+  await decideEquipmentRequest(admin, { request: id, decision: "approved", reason: "Collect from the workshop" });
+  const fault = await recordMaintenance(admin, { equipment: kit.scope, kind: "fault", note: "No trace on channel 1", out_of_service: true });
+  await rejects(() => handOverEquipment(admin, id), /reported broken[\s\S]*withdraw the approval with a reason to release the dates/);
+  await closeMaintenance(admin, { record: fault, outcome: "Probe swapped" });
+  // While approved, the request holds the item against everyone else.
+  await rejects(() => issueLoan(admin, { item: kit.scope, kind: "equipment", borrower: faculty.account, due: day(0) }), /approved request holds/);
+
+  for (const who of [tenant, student, faculty]) await rejects(() => decideEquipmentRequest(who, { request: id, decision: "declined", reason: "x" }), /unavailable/);
+  await rejects(() => decideEquipmentRequest(admin, { request: id, decision: "approved", reason: "Again" }), /already decided/);
+  await decideEquipmentRequest(admin, { request: id, decision: "declined", reason: "The scope failed its check; please ask again next week." });
+  const [mine] = (await equipmentRequests(student)).filter(r => r.id === id);
+  assert.deepEqual([mine.state, mine.reason], ["declined", "The scope failed its check; please ask again next week."], "the student sees the decision and why");
+  assert.equal((await owner.query("SELECT count(*) FROM audit_event WHERE institution_id=$1 AND entity_id=$2 AND action='equipment_request.approval_withdrawn' AND subject_id=$3",
+    [i, id, student.account])).rows[0].count, "1");
+  assert.ok((await recordHistory(student, "equipment_request", id))!.some(s => s.label === "Approval withdrawn by the office"));
+  await rejects(() => handOverEquipment(admin, id), /unavailable/);
+  await rejects(() => decideEquipmentRequest(admin, { request: id, decision: "declined", reason: "Twice" }), /already decided/);
+
+  // The hold is gone: the desk lends it on those dates.
+  const loan = await issueLoan(admin, { item: kit.scope, kind: "equipment", borrower: faculty.account, due: day(1) });
+  // The office (no lab delegation) records a damaged return on a lab item: the fault opens under its name.
+  assert.equal((await owner.query("SELECT count(*) FROM delegation WHERE institution_id=$1 AND delegate_id=$2 AND lab_id=$3", [i, admin.account, lab.open])).rows[0].count, "0");
+  await returnLoan(admin, { loan, condition: "damaged" });
+  const [opened] = await openFaults(kit.scope);
+  assert.deepEqual([opened.kind, opened.out_of_service, opened.recorded_by], ["fault", true, admin.account]);
+  assert.equal(await audited(opened.id, "lab.maintenance_fault"), 1);
+});
+
+test("equipment reported lost, in a lab or not, leaves service until the office returns it", async () => {
+  const admin = as.get("admin")!, faculty = as.get("faculty")!;
+  const lifecycle = async (item: string) => (await equipmentLifecycle(admin)).find(e => e.id === item)!;
+  // A lab item lent at the desk.
+  const desk = await issueLoan(admin, { item: kit.lens, kind: "equipment", borrower: faculty.account, due: day(1) });
+  await returnLoan(admin, { loan: desk, condition: "lost" });
+  // An item in no lab lent through a request.
+  const id = await requestEquipment(faculty, { item: kit.gauge, purpose: "Site visit", from: day(0), to: day(0) });
+  await decideEquipmentRequest(admin, { request: id, decision: "approved", reason: "Free" });
+  await returnLoan(admin, { loan: await handOverEquipment(admin, id), condition: "lost" });
+  assert.equal(await audited(id, "equipment_request.returned_lost"), 1);
+
+  for (const item of [kit.lens, kit.gauge]) {
+    const record = await lifecycle(item);
+    assert.equal(record.lifecycle, "retired");
+    assert.deepEqual(record.history.map(h => [h.from_state, h.to_state]), [["in_service", "retired"]]);
+    assert.match(record.history[0].reason, /Reported lost/);
+    assert.equal(await audited(item, "equipment.retired"), 1);
+    assert.ok(!(await requestableEquipment(faculty)).some(e => e.id === item), "not offered");
+    await rejects(() => requestEquipment(faculty, { item, purpose: "x", from: day(2), to: day(2) }), /not in service/);
+    await rejects(() => issueLoan(admin, { item, kind: "equipment", borrower: faculty.account, due: day(1) }), /not in service/);
+  }
+  assert.deepEqual(await openFaults(kit.lens), [], "a lost item gets no repair fault");
+
+  // Found again: the office returns it to service and it is lent as before.
+  await changeLifecycle(admin, { item: kit.lens, to: "in_service", reason: "Found in the store room" });
+  await returnLoan(admin, { loan: await issueLoan(admin, { item: kit.lens, kind: "equipment", borrower: faculty.account, due: day(0) }), condition: "good" });
 });

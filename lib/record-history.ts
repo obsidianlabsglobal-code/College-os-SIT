@@ -29,6 +29,7 @@ const labels: Record<string, string> = {
   "booking.approved": "Approved", "booking.declined": "Declined", "booking.cancelled": "Cancelled", "booking.room_assigned": "Room assigned by the office",
   "equipment_request.requested": "Requested", "equipment_request.endorsed": "Endorsed by the supervising teacher",
   "equipment_request.declined_by_supervisor": "Declined by the supervising teacher", "equipment_request.approved": "Approved", "equipment_request.declined": "Declined",
+  "equipment_request.approval_withdrawn": "Approval withdrawn by the office",
   "equipment_request.issued": "Handed over", "equipment_request.cancelled": "Cancelled", "equipment_request.returned_good": "Returned in good condition",
   "equipment_request.returned_damaged": "Returned damaged", "equipment_request.returned_lost": "Reported lost",
   "loan.issued_equipment": "Lent", "loan.issued_book": "Lent", "loan.returned_good": "Returned in good condition", "loan.returned_damaged": "Returned damaged",
