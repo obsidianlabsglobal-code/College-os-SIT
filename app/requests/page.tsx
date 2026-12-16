@@ -8,6 +8,7 @@ import { ActionForm } from "../forms";
 import { RecordHistory } from "../record-history";
 import { recordHistories } from "../../lib/record-history";
 import { connected } from "../actions/connected";
+import { planningAction } from "../actions/planning";
 import { selectedItem } from "../../lib/queue-detail";
 import { RequestFlow } from "../experience/design-charts";
 import { GuidedStep, ReviewClock, StateGraph, type GraphState } from "../experience/services-charts";
@@ -63,6 +64,14 @@ export default async function Requests({ searchParams }: { searchParams: Promise
                 {desks.filter(d => d !== record.desk).map(d => <option key={d} value={d}>{deskLabel[d]}</option>)}</select></label>
             </ActionForm></details>}
           {record.outcome && <p className="prose-text">{record.outcome}</p>}
+          {current.role === "admin" && record.category === "enrollment_letter" && !record.certificate_id && (record.status === "submitted" || record.status === "in_progress")
+            && (record.assigned_to ? record.assigned_to === current.account : record.can_act) && <ActionForm action={planningAction} context={current} operation="certificate-from-request" label="Prepare certificate from this request" secondary>
+            <p className="meta">Fills in a bonafide (enrollment) certificate for {record.student} from current records. You check it and issue it under Certificates; issuing marks this request resolved and tells the student.</p>
+            <input name="request" type="hidden" value={record.id} />
+          </ActionForm>}
+          {record.certificate_id && (current.role === "admin"
+            ? <p><Link href={`/certificates?${query}#certificate-${record.certificate_id}`}>{record.certificate_state === "draft" ? "Certificate draft ready to check and issue" : record.certificate_state === "issued" ? "Certificate issued from this request" : "Certificate from this request was revoked"}</Link></p>
+            : <p><Link className="button" href={`/certificates/${record.certificate_id}?${query}`}>{record.certificate_state === "revoked" ? "See your withdrawn certificate" : "Open your certificate to view or print"}</Link></p>)}
           {current.role === "admin" && record.status === "submitted" && (record.assigned_to ? record.assigned_to === current.account : record.can_act) && <ActionForm action={connected} context={current} operation="advance-request" label="Start review">
             <input name="id" type="hidden" value={record.id} /><input name="status" type="hidden" value="in_progress" />
           </ActionForm>}

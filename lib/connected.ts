@@ -248,11 +248,14 @@ const myDesk = (desk: string) => `EXISTS (SELECT 1 FROM service_desk_member md W
 export async function requests(current: Scope, view: QueueView = "all") {
   if (current.role !== "admin" && current.role !== "student") return [];
   return (await db.query<{ id: string; student: string; description: string; status: string; outcome: string | null; handler: string | null;
-    assigned_to: string | null; assignee: string | null; created_at: Date; category: RequestCategory; desk: Desk; my_desk: boolean; can_act: boolean; by_guardian: boolean }>(
+    assigned_to: string | null; assignee: string | null; created_at: Date; category: RequestCategory; desk: Desk; my_desk: boolean; can_act: boolean; by_guardian: boolean;
+    certificate_id: string | null; certificate_state: "draft" | "issued" | "revoked" | null }>(
     `SELECT r.id,s.name AS student,r.description,r.status,r.outcome,h.name AS handler,r.assigned_to,a.name AS assignee,r.created_at,r.category,r.desk,
-       r.guardian_link_id IS NOT NULL AS by_guardian,
+       r.guardian_link_id IS NOT NULL AS by_guardian,k.id AS certificate_id,k.state AS certificate_state,
        ($3='admin' AND ${myDesk("r.desk")}) AS my_desk,($3='admin' AND ${deskStaff("r.desk", "$2")}) AS can_act
      FROM service_request r JOIN "user" s ON s.id=r.student_id LEFT JOIN "user" h ON h.id=r.handled_by LEFT JOIN "user" a ON a.id=r.assigned_to
+     -- The certificate prepared from this request (students see it once issued).
+     LEFT JOIN certificate k ON (k.institution_id,k.request_id)=(r.institution_id,r.id) AND ($3='admin' OR k.state<>'draft')
      WHERE r.institution_id=$1 AND ($3='admin' OR r.student_id=$2)
      AND ($4='all' OR $3<>'admin' OR ($4='mine' AND r.assigned_to=$2) OR ($4='unassigned' AND r.assigned_to IS NULL AND r.status IN ('submitted','in_progress'))
        OR ($4='desk' AND ${myDesk("r.desk")}))
@@ -315,20 +318,39 @@ export async function createRequest(current: Scope, description: string, categor
 export async function advanceRequest(current: Scope, id: string, next: "in_progress" | "resolved" | "declined", outcome?: string) {
   if (current.role !== "admin") throw new WorkflowError("This action is unavailable.");
   if (next !== "in_progress" && !outcome?.trim()) throw new WorkflowError("Record the outcome before closing this request.");
-  return transaction(async client => {
-    await lockMembership(client,current);
-    const result = await client.query(
-      `UPDATE service_request SET status=$3, handled_by=$4, outcome=$5,
-          closed_at=CASE WHEN $3='in_progress' THEN NULL ELSE clock_timestamp() END,
-          assigned_to=coalesce(assigned_to,$4), assigned_at=coalesce(assigned_at,clock_timestamp())
-       WHERE institution_id=$1 AND id=$2 AND (assigned_to=$4 OR (assigned_to IS NULL AND ${deskStaff("service_request.desk", "$4")})) AND (
-         ($3='in_progress' AND status='submitted') OR
-         ($3 IN ('resolved','declined') AND status='in_progress'))`,
-      [current.institution,id,next,current.account,next === "in_progress" ? null : outcome],
-    );
-    if (!result.rowCount) throw new WorkflowError("This request is unavailable, assigned to someone else, or has already changed.");
-    await audit(client,current,id,`service_request.${next}`);
-  });
+  return transaction(client => moveRequest(client,current,id,next,outcome));
+}
+
+/** The request state machine (submitted → in progress → resolved or declined) inside the caller's transaction, so another
+ * write (issuing a certificate, lib/certificates.ts) and the request's move commit or fail together. Only the request's owner,
+ * or desk staff while it is unassigned, may move it. Resolving or declining tells the student (rules request-*-notify). */
+export async function moveRequest(client: PoolClient, current: Scope, id: string, next: "in_progress" | "resolved" | "declined", outcome?: string) {
+  if (current.role !== "admin") throw new WorkflowError("This action is unavailable.");
+  if (next !== "in_progress" && !outcome?.trim()) throw new WorkflowError("Record the outcome before closing this request.");
+  await lockMembership(client,current);
+  const result = await client.query(
+    `UPDATE service_request SET status=$3, handled_by=$4, outcome=$5,
+        closed_at=CASE WHEN $3='in_progress' THEN NULL ELSE clock_timestamp() END,
+        assigned_to=coalesce(assigned_to,$4), assigned_at=coalesce(assigned_at,clock_timestamp())
+     WHERE institution_id=$1 AND id=$2 AND (assigned_to=$4 OR (assigned_to IS NULL AND ${deskStaff("service_request.desk", "$4")})) AND (
+       ($3='in_progress' AND status='submitted') OR
+       ($3 IN ('resolved','declined') AND status='in_progress'))`,
+    [current.institution,id,next,current.account,next === "in_progress" ? null : outcome],
+  );
+  if (!result.rowCount) throw new WorkflowError("This request is unavailable, assigned to someone else, or has already changed.");
+  await audit(client,current,id,`service_request.${next}`);
+}
+
+/** For preparing a certificate from a request: locks an open enrollment-letter request that `current` may act on, starts its
+ * review if it was still waiting, and returns the student who asked. */
+export async function takeLetterRequest(client: PoolClient, current: Scope, id: string) {
+  const { rows: [request] } = await client.query<{ student_id: string; status: string }>(
+    `SELECT student_id,status FROM service_request WHERE institution_id=$1 AND id=$2 AND category='enrollment_letter'
+       AND status IN ('submitted','in_progress') AND (assigned_to=$3 OR (assigned_to IS NULL AND ${deskStaff("desk", "$3")})) FOR UPDATE`,
+    [current.institution,id,current.account]);
+  if (!request) throw new WorkflowError("Only an open enrollment-letter request that you handle can become a certificate.");
+  if (request.status === "submitted") await moveRequest(client,current,id,"in_progress");
+  return request.student_id;
 }
 
 export type DeskBoard = { desks: { desk: Desk; members: { id: string; account: string; name: string }[] }[]; routes: { category: RequestCategory; desk: Desk }[] };

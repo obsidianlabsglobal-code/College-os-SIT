@@ -32,7 +32,7 @@ export default async function Certificates({ searchParams }: { searchParams: Pro
     </section>}
     <section className="panel stack" aria-labelledby="list-title">
       <h2 id="list-title">{current.role === "admin" ? "All certificates" : "Issued to you"}</h2>
-      {rows.length ? <ul className="items">{rows.map(c => <li key={c.id}><article aria-label={`${kindLabel[c.kind]} for ${c.student}`} className="stack">
+      {rows.length ? <ul className="items">{rows.map(c => <li key={c.id} id={`certificate-${c.id}`}><article aria-label={`${kindLabel[c.kind]} for ${c.student}`} className="stack">
         <div className="row spread"><h3>{kindLabel[c.kind]} · {c.student}</h3><span className={c.state === "draft" ? "tag tag-attention" : "tag"}>
           {c.state === "draft" ? "Draft" : c.state === "issued" ? `Issued ${c.issued_at ? when.format(c.issued_at) : ""}` : "Revoked"}</span></div>
         {/* Row 155: the stored text shown the way the issued certificate reads. */}
@@ -40,12 +40,14 @@ export default async function Certificates({ searchParams }: { searchParams: Pro
           stamp={c.state === "draft" ? "Draft · not issued" : c.state === "issued" ? "Issued" : "Revoked"} tone={c.state === "draft" ? "draft" : c.state === "issued" ? "final" : "void"}
           footer={c.state === "draft" ? "Not issued yet, so it has no verification code." : c.state === "issued" ? "Anyone can check it at /verify with the code below." : "A check at /verify shows it as revoked."} />
         {c.verification_code && <p className="meta">Verification code <strong>{c.verification_code}</strong></p>}
+        {current.role === "admin" && c.request_id && <p className="meta">Prepared from the student&apos;s request.{c.state === "draft" ? " Issuing it marks that request resolved and tells the student." : ""}</p>}
+        {c.state !== "draft" && <p><Link className="button secondary" href={`/certificates/${c.id}?${query}`}>Open printable copy</Link></p>}
         {c.revoke_reason && <p className="meta">Revoked: {c.revoke_reason}</p>}
         {status.get(c.id) && (s => <p className="meta">{s.integrity === "changed" ? "Its stored text has changed since it was issued. Ask the office to look into it." : s.integrity === "unchanged" ? "Text unchanged since issue." : "No fingerprint was recorded at issue."}
           {s.checks ? ` Checked by the office ${s.checks} time${s.checks === 1 ? "" : "s"}; latest ${when.format(s.latest!.checked_at)}: ${outcomeLabel[s.latest!.outcome].toLowerCase()}.` : " Not checked by the office yet."}</p>)(status.get(c.id)!)}
         {current.role === "admin" && <details><summary>Sources ({c.sources.length})</summary><p className="meta">{c.sources.join(" · ") || "None"}</p></details>}
         {current.role === "admin" && c.state === "draft" && <ActionForm action={planningAction} context={current} operation="certificate-issue" label="Issue certificate"
-          confirmationTitle="Issue certificate" confirmationLabel="Issue" confirmation="This becomes an official, verifiable certificate. Check the text and sources first.">
+          confirmationTitle="Issue certificate" confirmationLabel="Issue" confirmation={`This becomes an official, verifiable certificate. Check the text and sources first.${c.request_id ? " The student's request is marked resolved and they are told in the app." : ""}`}>
           <input type="hidden" name="certificate" value={c.id} /></ActionForm>}
         {current.role === "admin" && c.state === "issued" && <details><summary>Revoke</summary>
           <ActionForm action={planningAction} context={current} operation="certificate-revoke" label="Revoke certificate" secondary>

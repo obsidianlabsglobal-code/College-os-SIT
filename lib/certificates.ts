@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
+import { moveRequest, takeLetterRequest } from "./connected";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 
@@ -45,12 +46,12 @@ async function compose(institution: string, student: string, kind: CertificateKi
 }
 
 export type Certificate = { id: string; student: string; student_id: string; kind: CertificateKind; body: string; sources: string[]; state: "draft" | "issued" | "revoked";
-  drafted_at: Date; issued_at: Date | null; verification_code: string | null; revoke_reason: string | null };
+  drafted_at: Date; issued_at: Date | null; verification_code: string | null; revoke_reason: string | null; request_id: string | null };
 export async function certificates(scope: Scope) {
   const where = scope.role === "admin" ? admin : scope.role === "student"
     ? `k.student_id=$2 AND k.state<>'draft' AND EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL)` : null;
   if (!where) return [];
-  return (await db.query<Certificate>(`SELECT k.id,u.name AS student,k.student_id,k.kind,k.body,k.sources,k.state,k.drafted_at,k.issued_at,k.verification_code,k.revoke_reason
+  return (await db.query<Certificate>(`SELECT k.id,u.name AS student,k.student_id,k.kind,k.body,k.sources,k.state,k.drafted_at,k.issued_at,k.verification_code,k.revoke_reason,k.request_id
     FROM certificate k JOIN "user" u ON u.id=k.student_id WHERE k.institution_id=$1 AND ${where} ORDER BY k.drafted_at DESC LIMIT 100`,
   [scope.institution, scope.account])).rows;
 }
@@ -63,7 +64,20 @@ export async function certificateStudents(scope: Scope) {
 
 const draftInput = z.object({ student: z.string().min(1).max(100), kind: z.enum(["bonafide", "attendance", "results"]) });
 export async function draftCertificate(scope: Scope, raw: unknown) {
-  const input = draftInput.parse(raw);
+  return prepare(scope, draftInput.parse(raw));
+}
+
+/** A bonafide (enrollment) certificate prepared for the student who asked, from that student's open enrollment-letter request.
+ * The draft carries the request; issuing it resolves the request. One request gives at most one certificate. */
+export async function draftCertificateFromRequest(scope: Scope, request: unknown) {
+  const id = z.uuid().parse(request);
+  if (scope.role !== "admin") throw unavailable();
+  const { rows: [row] } = await db.query<{ student_id: string }>("SELECT student_id FROM service_request WHERE institution_id=$1 AND id=$2", [scope.institution, id]);
+  if (!row) throw new WorkflowError("This request is unavailable.");
+  return prepare(scope, { student: row.student_id, kind: "bonafide" }, id);
+}
+
+async function prepare(scope: Scope, input: z.infer<typeof draftInput>, request?: string) {
   if (scope.role !== "admin") throw unavailable();
   const { rows: [ok] } = await db.query<{ admin: boolean; student: boolean }>(`SELECT ${admin} AS admin,
     EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$3 AND role='student' AND ended_at IS NULL) AS student`,
@@ -71,12 +85,19 @@ export async function draftCertificate(scope: Scope, raw: unknown) {
   if (!ok.admin) throw unavailable();
   if (!ok.student) throw new WorkflowError("Choose a current student.");
   const { body, sources } = await compose(scope.institution, input.student, input.kind);
-  return transaction(async client => {
-    const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO certificate (institution_id,student_id,kind,body,sources,drafted_by)
-      VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`, [scope.institution, input.student, input.kind, body, JSON.stringify(sources), scope.account]);
-    await audit(client, scope, row.id, "certificate.drafted", undefined, input.student);
-    return row.id;
-  });
+  try {
+    return await transaction(async client => {
+      // Under the request's lock: still open, handled by this staff member, and asked by this same student.
+      if (request && await takeLetterRequest(client, scope, request) !== input.student) throw new WorkflowError("This request is unavailable.");
+      const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO certificate (institution_id,student_id,kind,body,sources,drafted_by,request_id)
+        VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`, [scope.institution, input.student, input.kind, body, JSON.stringify(sources), scope.account, request ?? null]);
+      await audit(client, scope, row.id, "certificate.drafted", undefined, input.student);
+      return row.id;
+    });
+  } catch (error) {
+    if ((error as { code?: string }).code === "23505") throw new WorkflowError("A certificate has already been prepared for this request.");
+    throw error;
+  }
 }
 
 /** The text a draft certificate would hold, built from current records, without saving anything (AURA document preparation).
@@ -93,15 +114,19 @@ export async function certificatePreview(scope: Scope, raw: unknown) {
   return { student: ok.name, kind: input.kind, body, records: sources.length };
 }
 
+/** Issues a draft with a verification code. A certificate prepared from a request resolves that request in the same
+ * transaction (through the request's own state machine), so either both happen or neither does. */
 export function issueCertificate(scope: Scope, id: unknown) {
   const certificate = z.uuid().parse(id);
   if (scope.role !== "admin") throw unavailable();
   const code = randomBytes(6).toString("hex").toUpperCase();
   return transaction(async client => {
-    const { rowCount } = await client.query(`UPDATE certificate SET state='issued',issued_by=$2,issued_at=clock_timestamp(),verification_code=$4
-      WHERE institution_id=$1 AND id=$3 AND state='draft' AND ${admin}`, [scope.institution, scope.account, certificate, code]);
-    if (!rowCount) throw new WorkflowError("This certificate is not a draft.");
+    const { rows: [row] } = await client.query<{ kind: CertificateKind; request_id: string | null }>(`UPDATE certificate SET state='issued',issued_by=$2,issued_at=clock_timestamp(),verification_code=$4
+      WHERE institution_id=$1 AND id=$3 AND state='draft' AND ${admin} RETURNING kind,request_id`, [scope.institution, scope.account, certificate, code]);
+    if (!row) throw new WorkflowError("This certificate is not a draft.");
     await audit(client, scope, certificate, "certificate.issued");
+    if (row.request_id) await moveRequest(client, scope, row.request_id, "resolved",
+      `Your ${kindLabel[row.kind].toLowerCase()} certificate is ready. Open Certificates to see or print it. Verification code ${code}.`);
     return code;
   });
 }
@@ -115,6 +140,20 @@ export function revokeCertificate(scope: Scope, raw: unknown) {
     if (!rowCount) throw new WorkflowError("Only an issued certificate can be revoked.");
     await audit(client, scope, input.certificate, "certificate.revoked");
   });
+}
+
+export type PrintableCertificate = { id: string; kind: CertificateKind; body: string; state: "issued" | "revoked"; student: string; institution: string;
+  issued_on: string; verification_code: string; revoke_reason: string | null };
+/** One issued (or revoked) certificate in full, for printing: only its own student (while a current student) and the office. */
+export async function printableCertificate(scope: Scope, id: string) {
+  if (!z.uuid().safeParse(id).success || (scope.role !== "admin" && scope.role !== "student")) return null;
+  const reader = scope.role === "admin" ? admin
+    : `k.student_id=$2 AND EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL)`;
+  const { rows: [row] } = await db.query<PrintableCertificate>(`SELECT k.id,k.kind,k.body,k.state,u.name AS student,i.name AS institution,
+      to_char(k.issued_at AT TIME ZONE i.timezone,'DD Mon YYYY') AS issued_on,k.verification_code,k.revoke_reason
+    FROM certificate k JOIN "user" u ON u.id=k.student_id JOIN institution i ON i.id=k.institution_id
+    WHERE k.institution_id=$1 AND k.id=$3 AND k.state<>'draft' AND ${reader}`, [scope.institution, scope.account, id]);
+  return row ?? null;
 }
 
 /** Public verification by code. Shows what a verifier needs and nothing more: type, institution, holder initials, status. */
