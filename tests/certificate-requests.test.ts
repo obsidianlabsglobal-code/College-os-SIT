@@ -108,26 +108,77 @@ test("a student's letter request becomes an issued certificate that resolves the
   await assert.rejects(insert(student.account, id), { code: "23505" });
   await assert.rejects(insert(as.get("outsider")!.account, elsewhere), { code: "23503" });
 
-  // Revoking withdraws the certificate but does not reopen the request.
+  // Revoking withdraws the certificate but does not reopen the request; the request's outcome and history say it was withdrawn.
   await revokeCertificate(admin, { certificate, reason: "Fictional correction" });
-  assert.equal((await request(id)).status, "resolved");
+  const revoked = await request(id);
+  assert.equal(revoked.status, "resolved");
+  assert.match(revoked.outcome!, new RegExp(`certificate is ready.*${code}.*\\nCertificate revoked: Fictional correction$`, "s"));
+  assert.equal((await owner.query("SELECT 1 FROM audit_event WHERE entity_id=$1 AND action='service_request.certificate_revoked' AND actor_id=$2", [id, admin.account])).rowCount, 1);
   assert.equal((await printableCertificate(student, certificate))?.state, "revoked");
 });
 
-test("a request closed another way cannot be issued, and a declined request also tells the student", async () => {
-  const admin = as.get("admin")!;
+test("a request closed another way discards its draft, and a declined request also tells the student (unless suspended)", async () => {
+  const admin = as.get("admin")!, student = as.get("student")!;
   const id = await ask();
   const certificate = await draftCertificateFromRequest(admin, id);
+  assert.equal((await certificates(admin)).find(c => c.id === certificate)?.request_open, true, "the Issue button shows while the request is open");
   await advanceRequest(admin, id, "declined", "Fictional: please collect it in person");
-  await rejects(() => issueCertificate(admin, certificate), /already changed/);
-  assert.equal((await certificates(admin)).find(c => c.id === certificate)?.state, "draft", "the certificate stays a draft when the request cannot be resolved");
+  assert.equal((await certificates(admin)).find(c => c.id === certificate), undefined, "the draft is discarded, not left stuck");
+  assert.equal((await owner.query("SELECT 1 FROM certificate WHERE id=$1", [certificate])).rowCount, 0);
+  assert.equal((await owner.query("SELECT 1 FROM audit_event WHERE entity_id=$1 AND action='certificate.discarded' AND actor_id=$2 AND subject_id=$3",
+    [certificate, admin.account, student.account])).rowCount, 1, "the discard is recorded against whoever closed the request");
+  await rejects(() => issueCertificate(admin, certificate), /not a draft/);
   assert.equal((await request(id)).status, "declined");
+  assert.equal((await requests(admin)).find(r => r.id === id)?.certificate_id, null);
   await drain();
   assert.deepEqual((await inbox("student", id)).map(n => n.title), ["Your enrollment letter request has been declined"]);
+
+  // Resolved by hand without the certificate: the draft is discarded too.
+  const other = await ask();
+  const second = await draftCertificateFromRequest(admin, other);
+  await advanceRequest(admin, other, "resolved", "Fictional: letter handed over on paper");
+  assert.equal((await owner.query("SELECT 1 FROM certificate WHERE id=$1", [second])).rowCount, 0);
 
   const plain = await ask("library");
   await advanceRequest(admin, plain, "in_progress");
   await advanceRequest(admin, plain, "resolved", "Fictional: renewed at the counter");
   await drain();
   assert.deepEqual((await inbox("student", plain)).map(n => n.title), ["Your library request has been resolved"]);
+
+  // A suspended student is not sent the notice.
+  const quiet = await ask("library");
+  const suspension = randomUUID();
+  await owner.query("INSERT INTO account_suspension (institution_id,id,account_id,reason,suspended_by) VALUES ($1,$2,$3,'Fictional suspension',$4)", [i, suspension, student.account, admin.account]);
+  try {
+    await advanceRequest(admin, quiet, "in_progress");
+    await advanceRequest(admin, quiet, "declined", "Fictional: duplicate request");
+    await drain();
+    assert.equal((await owner.query("SELECT 1 FROM notification WHERE institution_id=$1 AND entity_id=$2 AND recipient_id=$3", [i, quiet, student.account])).rowCount, 0);
+  } finally {
+    await owner.query("DELETE FROM account_suspension WHERE institution_id=$1 AND id=$2", [i, suspension]);
+  }
+});
+
+test("a clerk prepares and a second office member issues: the request passes to the issuer, who resolves it", async () => {
+  const clerk = as.get("admin")!, person = randomUUID();
+  await owner.query('INSERT INTO "user"(id,name,email,"emailVerified") VALUES($1,$2,$3,true)', [person, "Fictional senior office member", `${person}@nexus.example.invalid`]);
+  await owner.query("INSERT INTO membership(institution_id,account_id,role) VALUES($1,$2,'admin')", [i, person]);
+  const senior: Scope = { account: person, role: "admin", institution: i };
+  try {
+    const id = await ask();
+    const certificate = await draftCertificateFromRequest(clerk, id);
+    assert.equal((await owner.query("SELECT assigned_to FROM service_request WHERE id=$1", [id])).rows[0].assigned_to, clerk.account);
+    const code = await issueCertificate(senior, certificate);
+    const { rows: [after] } = await owner.query("SELECT status,assigned_to,handled_by,outcome FROM service_request WHERE id=$1", [id]);
+    assert.deepEqual([after.status, after.assigned_to, after.handled_by], ["resolved", person, person], "the request records who resolved it");
+    assert.match(after.outcome, new RegExp(code));
+    const steps = (await owner.query("SELECT action,actor_id FROM audit_event WHERE institution_id=$1 AND entity_id=$2 ORDER BY id", [i, id])).rows.map(r => [r.action, r.actor_id]);
+    assert.deepEqual(steps, [["service_request.submitted", as.get("student")!.account], ["service_request.in_progress", clerk.account],
+      ["service_request.assigned", person], ["service_request.resolved", person]]);
+    assert.equal((await certificates(clerk)).find(c => c.id === certificate)?.state, "issued");
+    await drain();
+    assert.equal((await owner.query("SELECT 1 FROM notification WHERE entity_id=$1 AND recipient_id=$2", [id, person])).rowCount, 0, "the issuer is not told of an assignment already closed");
+  } finally {
+    await owner.query("UPDATE membership SET ended_at=now() WHERE institution_id=$1 AND account_id=$2 AND ended_at IS NULL", [i, person]);
+  }
 });

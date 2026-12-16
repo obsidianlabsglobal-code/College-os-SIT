@@ -52,7 +52,7 @@ async function requestClosed(client: PoolClient, job: Job, status: "resolved" | 
      SELECT q.institution_id,q.student_id,$3::bigint,'request',q.id,'Your '||coalesce(CASE q.category WHEN 'enrollment_letter' THEN 'enrollment letter '
        WHEN 'examinations' THEN 'examinations ' WHEN 'fees' THEN 'fees ' WHEN 'library' THEN 'library ' WHEN 'transport' THEN 'transport ' END,'')||'request has been '||q.status
      FROM service_request q JOIN membership m ON m.institution_id=q.institution_id AND m.account_id=q.student_id AND m.role='student' AND m.ended_at IS NULL
-     WHERE q.institution_id=$1 AND q.id=$2 ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, job.event_id]);
+     WHERE q.institution_id=$1 AND q.id=$2 AND ${notSuspendedSql("m.institution_id", "m.account_id")} ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, job.event_id]);
 }
 // Everyone a published notice is addressed to (current, unsuspended members; never its author), one row per membership.
 const noticeMembers = `FROM notice n JOIN membership m ON m.institution_id=n.institution_id AND m.ended_at IS NULL AND m.account_id<>n.author_id

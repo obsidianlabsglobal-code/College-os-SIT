@@ -37,7 +37,7 @@ const labels: Record<string, string> = {
   "equipment.disposal_proposed": "Disposal proposed", "equipment.disposal_approved": "Disposal approved", "equipment.disposal_declined": "Disposal declined",
   "maintenance.scheduled": "Service scheduled", "maintenance.serviced": "Serviced", "maintenance.needs_repair": "Service found a fault", "maintenance.retired": "Retired at a service",
   "service_request.submitted": "Submitted", "service_request.assigned": "Owner assigned", "service_request.in_progress": "Review started",
-  "service_request.resolved": "Resolved", "service_request.declined": "Declined", "service_request.rerouted": "Sent to another desk",
+  "service_request.resolved": "Resolved", "service_request.declined": "Declined", "service_request.rerouted": "Sent to another desk", "service_request.certificate_revoked": "Certificate withdrawn",
 };
 /** A plain name for a recorded step. */
 export const stepLabel = (action: string) => labels[action] ?? actionLabel(action);

@@ -19,7 +19,7 @@ export default async function PrintableCertificatePage({ params, searchParams }:
   return <Chrome user={user} current={current} section="/certificates">
     <PageHeader title={`${kindLabel[certificate.kind]} certificate`} parent={{ href: `/certificates?${workspaceQuery(current)}`, label: "Certificates" }}
       context={revoked ? "The college has withdrawn this certificate. It is no longer valid." : "Print it, or choose Save as PDF in the print window."} />
-    {!revoked && <div className={`${styles.actions} ${styles.noPrint}`}><PrintButton /></div>}
+    {!revoked && <div className={`${styles.actions} ${styles.noPrint}`}><PrintButton label="Print certificate" /></div>}
     <article className={styles.sheet} data-state={certificate.state} aria-label={`${kindLabel[certificate.kind]} certificate for ${certificate.student}`}>
       <header><p className={styles.college}>{certificate.institution}</p><span className={styles.state}>{revoked ? "Revoked · not valid" : "Issued"}</span></header>
       <p className={styles.title}>{kindLabel[certificate.kind]} certificate</p>
