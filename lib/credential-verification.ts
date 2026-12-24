@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
-import { kindLabel, type CertificateKind } from "./certificates";
+import { holderName, kindLabel, type CertificateKind } from "./certificates";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { viewerLocale } from "./locale-format";
@@ -53,7 +53,7 @@ async function provenance(query: Query, scope: Scope, input: z.infer<typeof pres
   const add = (label: string, result: CheckResult, detail: string) => checks.push({ label, result, detail });
   const { rows: [own] } = await query.query<{ id: string; kind: CertificateKind; body: string; sources: unknown[]; state: string; institution: string;
     holder: string; student_id: string; issued_on: string; revoked_on: string | null; current_hash: string; stored_hash: string | null; recorded: string | null;
-    issuer_post: boolean; issue_audited: boolean }>(`SELECT k.id,k.kind,k.body,k.sources,k.state,i.name AS institution,u.name AS holder,k.student_id,
+    issuer_post: boolean; issue_audited: boolean }>(`SELECT k.id,k.kind,k.body,k.sources,k.state,i.name AS institution,${holderName} AS holder,k.student_id,
       to_char(k.issued_at AT TIME ZONE i.timezone,'YYYY-MM-DD') AS issued_on,to_char(k.revoked_at AT TIME ZONE i.timezone,'YYYY-MM-DD') AS revoked_on,
       encode(sha256(convert_to(k.body,'UTF8')),'hex') AS current_hash,f.sha256 AS stored_hash,f.recorded,
       EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=k.institution_id AND m.account_id=k.issued_by AND m.role='admin'
@@ -93,7 +93,7 @@ async function provenance(query: Query, scope: Scope, input: z.infer<typeof pres
   }
   // Another college's certificate: only what its public verification page shows can be compared.
   const { rows: [other] } = await query.query<{ institution_id: string; institution: string; kind: CertificateKind; holder: string; issued_on: string; state: string; revoked_on: string | null }>(
-    `SELECT k.institution_id,i.name AS institution,k.kind,regexp_replace(u.name,'(\\S)\\S*','\\1.','g') AS holder,
+    `SELECT k.institution_id,i.name AS institution,k.kind,regexp_replace(${holderName},'(\\S)\\S*','\\1.','g') AS holder,
       to_char(k.issued_at AT TIME ZONE i.timezone,'YYYY-MM-DD') AS issued_on,k.state,to_char(k.revoked_at AT TIME ZONE i.timezone,'YYYY-MM-DD') AS revoked_on
     FROM certificate k JOIN institution i ON i.id=k.institution_id JOIN "user" u ON u.id=k.student_id
     WHERE k.verification_code=$1 AND k.institution_id<>$2 AND k.state IN ('issued','revoked')`, [input.code, scope.institution]);
