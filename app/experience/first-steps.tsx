@@ -20,11 +20,11 @@ export async function FirstSteps({ current, college }: { current: Scope; college
   const steps: Step[] = current.role === "faculty" ? [
     { title: "Take attendance", detail: courses ? `You teach ${courses} ${courses === 1 ? "subject" : "subjects"} here. Tap Take attendance after any class you held.`
       : "Your HOD or the college office adds you to your subjects on Class subjects. Then Take attendance works for your classes.", href: `/attendance?institution=${current.institution}`, action: "Take attendance" },
-    { title: "Post your first notice", detail: "Tell one of your classes about a lab, a test or a change. They are told in the app.", href: `/notices?${query}`, action: "Notices" },
+    { title: "Post your first notice", detail: "Tell one of your classes about a lab, a test or a change. They can read it in the app at once.", href: `/notices?${query}`, action: "Notices" },
     phone,
   ] : current.role === "hod" ? [
     { title: "Approve people joining", detail: "Students who ask to join your department's classes wait for your decision.", href: `/approvals/students?${query}`, action: "Approvals" },
-    { title: "Post to your department or one class", detail: "Everyone in the audience is told in the app.", href: `/notices?${query}`, action: "Notices" },
+    { title: "Post to your department or one class", detail: "Everyone in the audience can read it in the app at once.", href: `/notices?${query}`, action: "Notices" },
     phone,
   ] : current.role === "principal" ? [
     { title: "Post your first notice", detail: "Reach the whole college, one department or one class. You see how many people opened it.", href: `/notices?${query}`, action: "Notices" },

@@ -5,10 +5,10 @@ import { after, before, test } from "node:test";
 import { randomUUID } from "node:crypto";
 import { academicSnapshot } from "../lib/academic-snapshot";
 import { studentAttendancePlans } from "../lib/attendance-insights";
-import { classesNeeded, termPlan } from "../lib/attendance-math";
+import { attendancePercentage, classesNeeded, termPlan } from "../lib/attendance-math";
 import { askAura as askPage } from "../lib/aura/ask";
 import { askAura, auraRequest } from "../lib/aura/assistant";
-import { attendanceAnswer, project, shownPercent } from "../lib/aura/attendance-answer";
+import { attendanceAnswer, project } from "../lib/aura/attendance-answer";
 import { db } from "../lib/db";
 import type { Scope } from "../lib/scope";
 import { demoEmail, fixtures as f } from "../scripts/fixtures";
@@ -62,10 +62,10 @@ test("every figure equals My academics and the timetable page for the same stude
 
 test("a percentage below the minimum never reads as the minimum, and every projection is checked by counting", () => {
   assert.equal((100 * 147 / 173).toFixed(1), "85.0", "84.97% rounds up to the minimum");
-  assert.equal(shownPercent(147, 173, 85), "84.9");
-  assert.equal(shownPercent(17, 20, 85), "85.0");
-  assert.equal(shownPercent(41, 49, 85), "83.7", "otherwise the same figure as the attendance pages");
-  assert.equal(shownPercent(147, 173, null), "85.0");
+  // AURA has no figure of its own: it writes attendancePercentage, as the attendance pages do, whether or not a minimum is set.
+  assert.equal(attendancePercentage(147, 173), "84.9");
+  assert.equal(attendancePercentage(17, 20), "85.0");
+  assert.equal(attendancePercentage(41, 49), "83.7");
   for (let counted = 0; counted <= 40; counted++) for (let present = 0; present <= counted; present += 3) for (const left of [null, 0, 1, 7, 30]) for (const aim of [1, 75, 85, 100]) {
     if (left !== null && counted + left === 0) continue;
     const { needed, term } = project(present, counted, left, aim);

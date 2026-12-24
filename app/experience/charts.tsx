@@ -1,3 +1,4 @@
+import { attendancePercentage } from "../../lib/attendance-math";
 import styles from "./charts.module.css";
 import bullet from "./campus-extra-charts.module.css";
 
@@ -7,7 +8,7 @@ import bullet from "./campus-extra-charts.module.css";
 // line under the chart says the same in words. A chart with no records says so instead of drawing an empty frame.
 
 const pct = (present: number, recorded: number) => recorded ? 100 * present / recorded : 0;
-const fmt = (value: number) => `${value.toFixed(value === 100 || value === 0 ? 0 : 1)}%`;
+const fmt = (value: number) => `${value === 100 || value === 0 ? value : attendancePercentage(value, 100)}%`;
 
 export type BarRow = { key: string; label: string; present: number; recorded: number; target: number; href?: string; detail?: string;
   /** Lowest attendance that can still be condoned (row 305 bullet band). Defaults to ten points below the target, as attendanceBands does. */

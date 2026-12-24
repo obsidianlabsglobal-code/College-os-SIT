@@ -11,7 +11,7 @@ type Item = { id: string; kind: string; entity_id: string; title: string; create
 export const notificationLink = (item: Pick<Item, "kind" | "entity_id">, query: string) =>
   ["assignment", "reminder", "result"].includes(item.kind) ? `/assignments/${item.entity_id}?${query}`
   : item.kind === "class" || item.kind === "attendance" || item.kind === "cover" ? `/timetable?${query}&session=${item.entity_id}#class-details`
-  : item.kind === "notice" ? `/notices?${query}#notice-${item.entity_id}`
+  : item.kind === "notice" ? `/notices?${query}&notice=${item.entity_id}#notice-${item.entity_id}`
   : item.kind === "student_record" ? `/activity-points?${query}#record-${item.entity_id}`
   : item.kind === "material" ? `/materials?${query}#material-${item.entity_id}`
   : item.kind === "case" ? `/cases?${query}`

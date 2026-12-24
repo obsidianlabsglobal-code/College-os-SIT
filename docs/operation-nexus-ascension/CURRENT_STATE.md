@@ -51,7 +51,7 @@ Not proven at SIT: marks, assignments, examinations, evening trips with a driver
 | `NEXUS_TRACEABILITY_MATRIX.md` covers the product | It was made on 1 December from commit `1d65378`, with 485 rows. Use `feature-maturity.csv` |
 | "The worker runs every 15 minutes" (`docs/DEPLOY_FREE.md:15`) | Only if two GitHub secrets are set, which this audit cannot see. The certain run is once a day, and one pass does 10 jobs (PR-010) |
 | "Not run: every Playwright" (`docs/nexus-infinity/STATUS.md:19`) | Replaced by the CI run above |
-| "Everyone in the audience is told in the app" on the notices page | They are told at a later worker pass (PR-011) |
+| "Everyone in the audience is told in the app" on the notices page | Fixed: the page now says the alert can take up to a day (PR-011) |
 | 81 AURA agents | 71 work without a model. 10 show the records and a note that writing needs a model |
 
 ## AURA without a paid model

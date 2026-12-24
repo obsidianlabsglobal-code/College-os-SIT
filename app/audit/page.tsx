@@ -3,7 +3,7 @@ import { actionLabel, auditAreas } from "../../lib/labels";
 import { notFound } from "next/navigation";
 import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
-import { account, scope, workspaceQuery } from "../../lib/scope";
+import { account, scope, workspaceQuery, workspaces } from "../../lib/scope";
 import { auditEvents, parseAuditFilter } from "../../lib/reporting";
 import { localeDateFormat } from "../../lib/locale-format";
 import { ColumnPicker } from "../experience/ui-kit";
@@ -17,10 +17,10 @@ export default async function AuditLog({ searchParams }: { searchParams: Promise
   if (current.role !== "admin") notFound();
   const parsed = parseAuditFilter({ action: selection.action, actor: selection.actor, from: selection.from, to: selection.to, page: selection.page });
   const filter = parsed.success ? parsed.data : { action: "", actor: "", page: 1 };
-  const result = await auditEvents(current, filter);
+  const [result, options] = await Promise.all([auditEvents(current, filter), workspaces(user.id)]);
   if (!result) notFound();
   const query = workspaceQuery(current);
-  const when = localeDateFormat({ dateStyle: "medium", timeStyle: "medium", timeZone: "Asia/Kolkata" });
+  const when = localeDateFormat({ dateStyle: "medium", timeStyle: "medium", timeZone: options.find(option => option.id === current.institution)?.timezone ?? "Asia/Kolkata" });
   const pageLink = (page: number, view = selection.view === "timeline" ? "timeline" : "") => `/audit?${new URLSearchParams({ ...Object.fromEntries(new URLSearchParams(query)),
     ...Object.fromEntries(Object.entries(filter).filter(([key, value]) => key !== "page" && value)), page: String(page), ...(view ? { view } : {}) })}`;
   return <Chrome user={user} current={current} section="/audit">

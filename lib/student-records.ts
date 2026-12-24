@@ -4,6 +4,7 @@ import { usnField } from "./usn";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // AD-005: student records. The office finds a current or former student here and corrects USN, semester or phone with a
 // reason; each change keeps its old and new value. A student reads their own record. Names come from the sign-in account,
@@ -14,12 +15,13 @@ import type { Scope } from "./scope";
 export type StudentRecord = { account_id: string; name: string; account_name: string; email: string; usn: string | null; semester: number | null; phone: string | null;
   sections: string[]; current: boolean; consented: boolean };
 
-const record = (where: string) => `SELECT u.id AS account_id,coalesce(rn.name,u.name) AS name,u.name AS account_name,u.email,p.usn,p.semester,p.phone,
+const shownName = studentName("$1", "u.id");
+const record = (where: string) => `SELECT u.id AS account_id,${shownName} AS name,u.name AS account_name,u.email,p.usn,p.semester,p.phone,
     coalesce((SELECT array_agg(DISTINCT s.name ORDER BY s.name) FROM roster r JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id)
       JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id) WHERE r.institution_id=$1 AND r.account_id=u.id AND r.role='student' AND r.ended_at IS NULL),'{}') AS sections,
     EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=u.id AND m.role='student' AND m.ended_at IS NULL) AS current,
     EXISTS (SELECT 1 FROM consent_record c WHERE c.institution_id=$1 AND c.account_id=u.id) AS consented
-  FROM "user" u LEFT JOIN person_detail p ON p.institution_id=$1 AND p.account_id=u.id LEFT JOIN record_name rn ON rn.institution_id=$1 AND rn.account_id=u.id
+  FROM "user" u LEFT JOIN person_detail p ON p.institution_id=$1 AND p.account_id=u.id
   WHERE EXISTS (SELECT 1 FROM membership sm WHERE sm.institution_id=$1 AND sm.account_id=u.id AND sm.role='student') AND ${where}`;
 const office = `EXISTS (SELECT 1 FROM membership a WHERE a.institution_id=$1 AND a.account_id=$2 AND a.role='admin' AND a.ended_at IS NULL)`;
 
@@ -27,8 +29,8 @@ const office = `EXISTS (SELECT 1 FROM membership a WHERE a.institution_id=$1 AND
 export async function findStudents(scope: Scope, raw: unknown) {
   const q = z.string().trim().min(2).max(80).parse(raw).toLowerCase();
   if (scope.role !== "admin") return [];
-  return (await db.query<StudentRecord>(`${record(`${office} AND (lower(u.name) LIKE $3 OR lower(coalesce(rn.name,'')) LIKE $3 OR lower(u.email) LIKE $3 OR lower(coalesce(p.usn,'')) LIKE $3)`)}
-    ORDER BY coalesce(rn.name,u.name) LIMIT 50`, [scope.institution, scope.account, `%${q.replace(/[%_\\]/g, "")}%`])).rows;
+  return (await db.query<StudentRecord>(`${record(`${office} AND (lower(u.name) LIKE $3 OR lower(${shownName}) LIKE $3 OR lower(u.email) LIKE $3 OR lower(coalesce(p.usn,'')) LIKE $3)`)}
+    ORDER BY name LIMIT 50`, [scope.institution, scope.account, `%${q.replace(/[%_\\]/g, "")}%`])).rows;
 }
 
 /** The office reads any student's record here; a student reads only their own. */
@@ -115,7 +117,7 @@ export function decideNameCorrection(scope: Scope, raw: unknown) {
 export async function studentRecords(scope: Scope, raw: unknown) {
   const accounts = z.array(z.string().min(1).max(100)).max(200).parse(raw);
   if (scope.role !== "admin" || !accounts.length) return [];
-  return (await db.query<StudentRecord>(`${record(`u.id=ANY($3::text[]) AND ${office}`)} ORDER BY coalesce(rn.name,u.name)`, [scope.institution, scope.account, [...new Set(accounts)]])).rows;
+  return (await db.query<StudentRecord>(`${record(`u.id=ANY($3::text[]) AND ${office}`)} ORDER BY name`, [scope.institution, scope.account, [...new Set(accounts)]])).rows;
 }
 
 const fields = { usn: usnField, semester: z.coerce.number().int().min(1).max(10),

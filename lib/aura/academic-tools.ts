@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { attendancePercentage, attendanceSummary, timetable } from "../academic-day";
+import { attendanceSummary, timetable } from "../academic-day";
+import { attendancePercentage } from "../attendance-math";
 import { studentAssignmentSummaries, WorkflowError } from "../assignments";
 import type { Scope } from "../scope";
 import { localeDateFormat } from "../locale-format";

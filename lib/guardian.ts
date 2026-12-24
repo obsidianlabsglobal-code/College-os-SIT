@@ -5,6 +5,7 @@ import { requestCategories, type RequestCategory } from "./connected";
 import { db, transaction } from "./db";
 import { marksPercent, publishedMarksOf, type PublishedMarks } from "./published-marks";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 import { notSuspendedSql } from "./suspension-sql";
 import { tripServiceStateSql } from "./transport/service-state";
 
@@ -324,7 +325,7 @@ export type OfficeLink = { id: string; student: string; guardian_email: string; 
 /** The office's view: links waiting for an identity check first, then the rest. Grants and records are never shown here. */
 export async function officeGuardianLinks(scope: Scope): Promise<OfficeLink[]> {
   if (scope.role !== "admin") return [];
-  return (await db.query<OfficeLink>(`SELECT l.id,s.name AS student,l.guardian_email,l.guardian_name,l.relationship,l.initiated_by,${linkStateSql("l")} AS state,
+  return (await db.query<OfficeLink>(`SELECT l.id,${studentName("l.institution_id", "l.student_id", "s.name")} AS student,l.guardian_email,l.guardian_name,l.relationship,l.initiated_by,${linkStateSql("l")} AS state,
       l.evidence_type,c.name AS checked_by,l.created_at
     FROM guardian_link l JOIN "user" s ON s.id=l.student_id LEFT JOIN "user" c ON c.id=l.identity_checked_by
     WHERE l.institution_id=$1 AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='admin' AND m.ended_at IS NULL)
@@ -335,10 +336,10 @@ export async function officeGuardianLinks(scope: Scope): Promise<OfficeLink[]> {
 /** Current students the office may record a relationship for. */
 export async function guardianStudentOptions(scope: Scope) {
   if (scope.role !== "admin") return [];
-  return (await db.query<{ id: string; name: string }>(`SELECT DISTINCT u.id,u.name FROM membership m JOIN "user" u ON u.id=m.account_id
+  return (await db.query<{ id: string; name: string }>(`SELECT DISTINCT u.id,${studentName("$1", "u.id")} AS name FROM membership m JOIN "user" u ON u.id=m.account_id
     WHERE m.institution_id=$1 AND m.role='student' AND m.ended_at IS NULL
       AND EXISTS (SELECT 1 FROM membership a WHERE a.institution_id=$1 AND a.account_id=$2 AND a.role='admin' AND a.ended_at IS NULL)
-    ORDER BY u.name LIMIT 500`, [scope.institution, scope.account])).rows;
+    ORDER BY name LIMIT 500`, [scope.institution, scope.account])).rows;
 }
 
 export type TeacherThread = { link: string; student: string; guardian: string; relationship: typeof relationships[number];
@@ -355,13 +356,13 @@ export async function teacherGuardianInbox(scope: Scope): Promise<{ threads: Tea
   const open = (type: string) => `${linkActiveSql("l")} AND ${authorizedFacultySql("l.institution_id", "l.student_id", "$2")}
     AND EXISTS (SELECT 1 FROM guardian_grant g WHERE (g.institution_id,g.link_id)=(l.institution_id,l.id) AND ${grantLiveSql("g", `'${type}'`)})`;
   const [threads, meetings] = await Promise.all([
-    db.query<TeacherThread>(`SELECT l.id AS link,s.name AS student,l.guardian_name AS guardian,l.relationship,
+    db.query<TeacherThread>(`SELECT l.id AS link,${studentName("l.institution_id", "l.student_id", "s.name")} AS student,l.guardian_name AS guardian,l.relationship,
         json_agg(json_build_object('id',m.id,'from_guardian',m.author_id=l.guardian_id,'body',m.body,'sent_at',m.sent_at) ORDER BY m.sent_at) AS messages
       FROM guardian_link l JOIN "user" s ON s.id=l.student_id
       JOIN guardian_message m ON (m.institution_id,m.link_id)=(l.institution_id,l.id) AND m.faculty_id=$2
       WHERE l.institution_id=$1 AND ${me} AND ${open("messages")}
-      GROUP BY l.id,s.name,l.guardian_name,l.relationship ORDER BY max(m.sent_at) DESC LIMIT 50`, args),
-    db.query<TeacherMeeting>(`SELECT mt.id,s.name AS student,l.guardian_name AS guardian,mt.topic,mt.starts_at,mt.state,mt.place,mt.note,
+      GROUP BY l.institution_id,l.id,l.student_id,s.name,l.guardian_name,l.relationship ORDER BY max(m.sent_at) DESC LIMIT 50`, args),
+    db.query<TeacherMeeting>(`SELECT mt.id,${studentName("l.institution_id", "l.student_id", "s.name")} AS student,l.guardian_name AS guardian,mt.topic,mt.starts_at,mt.state,mt.place,mt.note,
         mt.starts_at <= clock_timestamp() AS past
       FROM guardian_meeting mt JOIN guardian_link l ON (l.institution_id,l.id)=(mt.institution_id,mt.link_id) JOIN "user" s ON s.id=l.student_id
       WHERE mt.institution_id=$1 AND mt.faculty_id=$2 AND ${me} AND ${open("meetings")}
@@ -442,20 +443,20 @@ export type GuardianLink = { id: string; college: string; student: string; relat
 /** Invitations sent to this account's verified email at colleges where guardian access is on, and this account's own links. */
 export async function guardianHome(actor: GuardianActor): Promise<{ invitations: Invitation[]; links: GuardianLink[] }> {
   const [invitations, links] = await Promise.all([
-    db.query<Invitation>(`SELECT l.id,i.name AS college,s.name AS student,l.relationship,l.initiated_by
+    db.query<Invitation>(`SELECT l.id,i.name AS college,${studentName("l.institution_id", "l.student_id", "s.name")} AS student,l.relationship,l.initiated_by
       FROM guardian_link l JOIN institution i ON i.id=l.institution_id JOIN "user" s ON s.id=l.student_id JOIN "user" me ON me.id=$1
       WHERE l.guardian_email=lower(me.email) AND me."emailVerified" AND l.guardian_id IS NULL AND l.ended_at IS NULL AND l.student_id<>$1
         AND ${guardianGateSql("l.institution_id")}
         AND NOT EXISTS (SELECT 1 FROM membership gm WHERE gm.institution_id=l.institution_id AND gm.account_id=$1 AND gm.ended_at IS NULL)
       ORDER BY l.created_at DESC LIMIT 20`, [actor.id]),
-    db.query<GuardianLink>(`SELECT l.id,i.name AS college,s.name AS student,l.relationship,${linkStateSql("l")} AS state,
+    db.query<GuardianLink>(`SELECT l.id,i.name AS college,${studentName("l.institution_id", "l.student_id", "s.name")} AS student,l.relationship,${linkStateSql("l")} AS state,
         CASE WHEN ${linkActiveSql("l")} THEN coalesce((SELECT array_agg(DISTINCT t ORDER BY t) FROM guardian_grant g, unnest(g.record_types) t
           WHERE (g.institution_id,g.link_id)=(l.institution_id,l.id) AND g.revoked_at IS NULL AND clock_timestamp() >= g.starts_at AND clock_timestamp() < g.expires_at),'{}')
           ELSE '{}' END AS types,
         CASE WHEN ${linkActiveSql("l")} THEN (SELECT max(g.expires_at) FROM guardian_grant g WHERE (g.institution_id,g.link_id)=(l.institution_id,l.id)
           AND g.revoked_at IS NULL AND clock_timestamp() >= g.starts_at AND clock_timestamp() < g.expires_at) END AS expires_at
       FROM guardian_link l JOIN institution i ON i.id=l.institution_id JOIN "user" s ON s.id=l.student_id
-      WHERE l.guardian_id=$1 AND l.ended_at IS NULL ORDER BY i.name,s.name LIMIT 20`, [actor.id]),
+      WHERE l.guardian_id=$1 AND l.ended_at IS NULL ORDER BY i.name,student LIMIT 20`, [actor.id]),
   ]);
   return { invitations: invitations.rows, links: links.rows.map(l => ({ ...l, types: l.types.filter(t => (recordTypes as readonly string[]).includes(t)) })) };
 }
@@ -510,12 +511,12 @@ export type GuardianOverview = { link: string; college: string; student: string;
 export async function guardianOverview(actor: GuardianActor, link: unknown): Promise<GuardianOverview | null> {
   const id = z.uuid().safeParse(link);
   if (!id.success) return null;
-  const { rows: [row] } = await db.query<GuardianOverview>(`SELECT l.id AS link,i.name AS college,s.name AS student,l.relationship,
+  const { rows: [row] } = await db.query<GuardianOverview>(`SELECT l.id AS link,i.name AS college,${studentName("l.institution_id", "l.student_id", "s.name")} AS student,l.relationship,
       array_agg(DISTINCT t ORDER BY t) AS types,max(g.expires_at) AS expires_at
     FROM guardian_link l JOIN institution i ON i.id=l.institution_id JOIN "user" s ON s.id=l.student_id
     JOIN guardian_grant g ON (g.institution_id,g.link_id)=(l.institution_id,l.id) AND g.revoked_at IS NULL AND clock_timestamp() >= g.starts_at AND clock_timestamp() < g.expires_at
     CROSS JOIN unnest(g.record_types) t
-    WHERE l.id=$2 AND l.guardian_id=$1 AND ${linkActiveSql("l")} GROUP BY l.id,i.name,s.name,l.relationship`, [actor.id, id.data]);
+    WHERE l.id=$2 AND l.guardian_id=$1 AND ${linkActiveSql("l")} GROUP BY l.institution_id,l.id,l.student_id,i.name,s.name,l.relationship`, [actor.id, id.data]);
   return row ?? null;
 }
 

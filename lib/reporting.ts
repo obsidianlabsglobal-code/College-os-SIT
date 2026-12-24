@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { attendancePercentage } from "./attendance-math";
 import { db } from "./db";
 import type { Scope } from "./scope";
 
@@ -73,7 +74,7 @@ export type AuditFilter = z.infer<typeof auditFilter>;
 export const parseAuditFilter = (raw: Record<string, unknown>) =>
   auditFilter.safeParse(Object.fromEntries(Object.entries(raw).filter(([, value]) => value !== "" && value !== undefined)));
 
-/** AD-022: admin-only search over audit metadata (who, what, which record, when). Payloads are never stored or shown. */
+/** AD-022: admin-only search over audit metadata (who, what, which record, when). The two dates are whole days in the college's time zone. Payloads are never stored or shown. */
 export async function auditEvents(scope: Scope, filter: AuditFilter) {
   if (scope.role !== "admin") return null;
   const { action, actor, from, to, page } = auditFilter.parse(filter);
@@ -81,11 +82,11 @@ export async function auditEvents(scope: Scope, filter: AuditFilter) {
     `SELECT e.id::text,e.action,u.name AS actor,
        (SELECT string_agg(DISTINCT am.role,', ' ORDER BY am.role) FROM membership am WHERE am.institution_id=e.institution_id AND am.account_id=e.actor_id) AS actor_role,
        e.entity_id,e.revision,e.ref,e.occurred_at
-     FROM audit_event e JOIN "user" u ON u.id=e.actor_id
+     FROM audit_event e JOIN "user" u ON u.id=e.actor_id JOIN institution i ON i.id=e.institution_id
      WHERE e.institution_id=$1
        AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='admin' AND m.ended_at IS NULL)
        AND ($3='' OR e.action LIKE $3 || '%') AND ($4='' OR strpos(lower(u.name),lower($4))>0)
-       AND ($5::date IS NULL OR e.occurred_at >= $5::date) AND ($6::date IS NULL OR e.occurred_at < $6::date + 1)
+       AND ($5::date IS NULL OR e.occurred_at >= $5::date::timestamp AT TIME ZONE i.timezone) AND ($6::date IS NULL OR e.occurred_at < ($6::date + 1)::timestamp AT TIME ZONE i.timezone)
      ORDER BY e.occurred_at DESC,e.id DESC LIMIT 51 OFFSET $7`,
     [scope.institution, scope.account, action, actor, from ?? null, to ?? null, (page - 1) * 50])).rows;
   return { rows: rows.slice(0, 50), more: rows.length > 50, page };
@@ -127,7 +128,7 @@ export async function qualityIndicators(scope: Scope): Promise<Indicator[]> {
         FROM case_record WHERE institution_id=$1 AND closed_at > clock_timestamp()-interval '90 days') AS case_hours`,
   [scope.institution, scope.account, scope.role]);
   if (!q.ok) return [];
-  const pct = (a: number, b: number) => b ? `${(100 * a / b).toFixed(1)}%` : "No records";
+  const pct = (a: number, b: number) => b ? `${attendancePercentage(a, b)}%` : "No records";
   const hours = (h: number | null) => h === null ? "No records" : `${h} h`;
   return [
     { name: "Result turnaround", value: hours(q.turnaround), definition: "Mean hours from submission to the first published result, all time.",
@@ -141,7 +142,7 @@ export async function qualityIndicators(scope: Scope): Promise<Indicator[]> {
     { name: "Result correction rate", value: pct(q.regraded, q.results), definition: "Published results revised after first publication ÷ published results.",
       limitation: "Unpublished draft changes are not counted." },
     { name: "Request resolution (median)", value: hours(q.request_hours), definition: "Median hours from submission to recorded outcome, last 90 days.",
-      limitation: "Enrollment-letter requests only." },
+      limitation: "Every kind of request counts together, such as letters, fees and examinations, and some kinds take longer than others." },
     { name: "Case closure (median)", value: hours(q.case_hours), definition: "Median hours from opening to outcome across all case kinds, last 90 days.",
       limitation: "Mixes case kinds with different urgency, such as repairs and integrity appeals." },
   ];
@@ -170,7 +171,8 @@ export async function campusOperations(scope: Scope) {
   return { ...summary, critical };
 }
 
-/** LE-005: room supply against scheduled demand over the next 7 days, and sections larger than any room. */
+/** LE-005: room supply against scheduled demand over the next 7 days, and sections larger than any room. Demand is classes, exams, approved
+ * room bookings and confirmed club events. Time held by two of them at once (a booking made for a class) counts once. */
 export async function resourcePlanning(scope: Scope) {
   if (scope.role !== "principal" && scope.role !== "admin") return null;
   const { rows: [ok] } = await db.query<{ ok: boolean }>("SELECT EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL) AS ok",
@@ -178,9 +180,10 @@ export async function resourcePlanning(scope: Scope) {
   if (!ok.ok) return null;
   const [rooms, oversized] = await Promise.all([
     db.query<{ name: string; capacity: number | null; hours: number; largest: number | null }>(`SELECT r.name,r.capacity,
-        round((coalesce((SELECT sum(extract(epoch FROM upper(x.slot)-lower(x.slot))) FROM (
+        round((coalesce((SELECT (SELECT sum(extract(epoch FROM upper(held)-lower(held))) FROM unnest(range_agg(x.slot)) held) FROM (
           SELECT slot FROM class_session WHERE institution_id=r.institution_id AND room_id=r.id AND state IN ('published','conducted')
           UNION ALL SELECT slot FROM exam_sitting WHERE institution_id=r.institution_id AND room_id=r.id AND state='published'
+          UNION ALL SELECT slot FROM facility_booking WHERE institution_id=r.institution_id AND resource_id=r.id AND state='approved'
           UNION ALL SELECT slot FROM resource_booking WHERE institution_id=r.institution_id AND resource_id=r.id AND state='confirmed') x
           WHERE x.slot && tstzrange(clock_timestamp(),clock_timestamp()+interval '7 days')),0)/3600)::numeric,1)::float8 AS hours,
         (SELECT max(n) FROM (SELECT count(*)::int AS n FROM class_session cs JOIN roster ro ON (ro.institution_id,ro.offering_id)=(cs.institution_id,cs.offering_id)

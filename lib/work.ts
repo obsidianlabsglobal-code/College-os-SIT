@@ -19,8 +19,7 @@ export async function myWork(scope: Scope, query: string): Promise<WorkItem[]> {
   const items: WorkItem[] = [];
   const caseItems = async () => {
     for (const kind of caseKinds[scope.role]) {
-      for (const c of await cases(scope, kind)) {
-        if (c.state !== "open" && c.state !== "in_progress") continue;
+      for (const c of await cases(scope, kind, { open: true })) {
         const coordinator = scope.role === coordinatorRole(kind);
         if (c.assigned_to === scope.account || (coordinator && !c.assigned_to))
           items.push({ source: "Case", title: c.title, detail: c.assigned_to ? `Assigned to you · ${c.state === "open" ? "not started" : "in progress"}` : "Needs an owner",
@@ -29,8 +28,8 @@ export async function myWork(scope: Scope, query: string): Promise<WorkItem[]> {
     }
   };
   if (scope.role === "admin") {
-    for (const r of await requests(scope, "all"))
-      if ((r.status === "submitted" || r.status === "in_progress") && (r.assigned_to === scope.account || !r.assigned_to))
+    for (const r of await requests(scope, "all", { open: true }))
+      if (r.assigned_to === scope.account || !r.assigned_to)
         items.push({ source: "Service request", title: r.description.slice(0, 80), detail: r.assigned_to ? "Assigned to you" : "Needs an owner",
           href: `/requests?${query}&view=${r.assigned_to ? "mine" : "unassigned"}`, since: r.created_at });
     for (const p of await allocationProposals(scope)) if (p.state === "proposed")

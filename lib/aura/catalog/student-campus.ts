@@ -1,6 +1,7 @@
 import { wallTime } from "../../time-format";
 import { z } from "zod";
 import { attendanceSummary } from "../../academic-day";
+import { attendancePercentage } from "../../attendance-math";
 import { certificates, kindLabel } from "../../certificates";
 import { visibleClubDepartments } from "../../club-departments";
 import { catalogOptions, clubs, ownClubMemberships, upcomingEvents } from "../../club-views";
@@ -246,7 +247,7 @@ const scholarshipAssistant = defineAgent({
     const eligibility = await context.call("read_attendance_eligibility", () => attendanceEligibility(scope), value => value?.rows.length ?? 0);
     const attendance: AttendanceRow[] = eligibility ? eligibility.rows
       : (await context.call("read_own_attendance", () => attendanceSummary(scope)))
-        .map(row => ({ course: row.course, percent: row.recorded ? (100 * row.present / row.recorded).toFixed(1) : null }));
+        .map(row => ({ course: row.course, percent: attendancePercentage(row.present, row.recorded) }));
     const record = await context.call("read_own_record", () => studentRecord(scope, scope.account));
     const issued = (await context.call("list_own_certificates", () => certificates(scope))).filter(row => row.state === "issued");
 

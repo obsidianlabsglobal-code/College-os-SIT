@@ -9,6 +9,8 @@ import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { Chrome } from "../../chrome";
 import { PageHeader } from "../../page-header";
 import { assignmentProgress } from "../../../lib/faculty";
+import { isBelow } from "../../../lib/attendance-insights";
+import { attendanceShare } from "../../../lib/attendance-math";
 import { assignmentStatus, href } from "../../faculty/format";
 import { ProgressLine } from "../../faculty/progress-line";
 import { ActionForm } from "../../forms";
@@ -52,8 +54,8 @@ export default async function CourseWorkspace({params, searchParams}: {
   const available = await unteamedStudents(actor, id);
   const [quizzes, roster, split, [ladder], outcomes] = await Promise.all([courseQuizzes(actor, id), classRoster(actor, id), classBatches(actor, id), prerequisiteLadders(actor, id),
     courseOutcomeMap(actor, id)]);
-  const rate = (m: { present: number; recorded: number }) => m.recorded ? Math.round(1000 * m.present / m.recorded) / 10 : null;
-  const below = (m: { present: number; recorded: number }) => roster?.target != null && m.recorded > 0 && rate(m)! < roster.target;
+  const rate = (m: { present: number; recorded: number }) => attendanceShare(m.present, m.recorded);
+  const below = (m: { present: number; recorded: number }) => roster?.target != null && isBelow(m.present, m.recorded, roster.target);
   const members = roster ? [...roster.members].sort((a, b) => Number(below(b)) - Number(below(a)) || a.name.localeCompare(b.name)) : [];
   const day = new Intl.DateTimeFormat(viewerLocale(), { timeZone: course.timezone, dateStyle: "medium" });
   const batchName = (student: string) => split?.batches.find(b => b.id === split.placed[student])?.name ?? "No batch";

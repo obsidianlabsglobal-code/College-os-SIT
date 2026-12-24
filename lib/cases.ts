@@ -3,6 +3,7 @@ import { z } from "zod";
 import { WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 import type { Upload } from "./files";
 import { holdsRole, recordTransition } from "./workflow-rules";
 
@@ -68,8 +69,9 @@ export type CaseRow = { id: string; kind: CaseKind; title: string; body: string;
 export const evidenceKinds: CaseKind[] = ["facility", "safety"];
 const MAX_REPORT_PHOTOS = 3;
 
-export async function cases(scope: Scope, kind: CaseKind) {
-  return (await db.query<CaseRow>(`SELECT k.id,k.kind,k.title,k.body,k.state,su.name AS subject,ou.name AS opener,k.opened_by,au.name AS assignee,k.assigned_to,
+/** The kind's cases, open first, at most 100. `open` gives every open one and no closed ones (My work must not miss any). */
+export async function cases(scope: Scope, kind: CaseKind, { open = false }: { open?: boolean } = {}) {
+  return (await db.query<CaseRow>(`SELECT k.id,k.kind,k.title,k.body,k.state,${studentName("k.institution_id", "k.subject_id", "su.name")} AS subject,${studentName("k.institution_id", "k.opened_by", "ou.name")} AS opener,k.opened_by,au.name AS assignee,k.assigned_to,
       k.outcome,d.name AS department,k.department_id,k.created_at,k.closed_at,k.confirmed_at,k.reopened,
       -- OP-013: an owner whose staff membership has ended can no longer act on the case; the coordinator reassigns it.
       (k.assigned_to IS NULL OR EXISTS (SELECT 1 FROM membership x WHERE x.institution_id=k.institution_id AND x.account_id=k.assigned_to AND x.ended_at IS NULL
@@ -83,18 +85,18 @@ export async function cases(scope: Scope, kind: CaseKind) {
       -- OP-016: the decisions on a repair or safety report, from audit metadata. Students see their own steps by name, staff steps
       -- without names; notes stay with staff.
       CASE WHEN k.kind IN ('facility','safety') THEN coalesce((SELECT json_agg(json_build_object('action',e.action,
-          'actor',CASE WHEN $3<>'student' OR e.actor_id=$2 THEN eu.name END,'at',e.occurred_at) ORDER BY e.occurred_at,e.id)
+          'actor',CASE WHEN $3<>'student' OR e.actor_id=$2 THEN ${studentName("k.institution_id", "e.actor_id", "eu.name")} END,'at',e.occurred_at) ORDER BY e.occurred_at,e.id)
         FROM audit_event e JOIN "user" eu ON eu.id=e.actor_id WHERE e.institution_id=k.institution_id AND e.entity_id=k.id AND e.action LIKE 'case.%'
           AND (e.action<>'case.noted' OR $3 NOT IN ('student','principal'))),'[]') ELSE '[]'::json END AS history,
       CASE WHEN k.kind IN ('facility','safety') THEN coalesce((SELECT json_agg(json_build_object('id',ev.id,'stage',ev.stage,'filename',ev.filename,
           'mime',ev.mime,'created_at',ev.created_at) ORDER BY ev.created_at,ev.id)
         FROM case_evidence ev WHERE (ev.institution_id,ev.case_id)=(k.institution_id,k.id)),'[]') ELSE '[]'::json END AS evidence,
-      CASE WHEN $3 IN ('student','principal') THEN '[]'::json ELSE coalesce((SELECT json_agg(json_build_object('author',nu.name,'body',n.body,'created_at',n.created_at) ORDER BY n.created_at)
+      CASE WHEN $3 IN ('student','principal') THEN '[]'::json ELSE coalesce((SELECT json_agg(json_build_object('author',${studentName("k.institution_id", "n.author_id", "nu.name")},'body',n.body,'created_at',n.created_at) ORDER BY n.created_at)
         FROM case_note n JOIN "user" nu ON nu.id=n.author_id WHERE (n.institution_id,n.case_id)=(k.institution_id,k.id)),'[]') END AS notes
     FROM case_record k JOIN "user" su ON su.id=k.subject_id JOIN "user" ou ON ou.id=k.opened_by
     LEFT JOIN "user" au ON au.id=k.assigned_to LEFT JOIN department d ON (d.institution_id,d.id)=(k.institution_id,k.department_id)
-    WHERE k.institution_id=$1 AND k.kind=$4 AND ${readable}
-    ORDER BY (k.state IN ('open','in_progress')) DESC,k.created_at DESC LIMIT 100`, [scope.institution, scope.account, scope.role, kind])).rows;
+    WHERE k.institution_id=$1 AND k.kind=$4 AND ${readable} AND (NOT $5 OR k.state IN ('open','in_progress'))
+    ORDER BY (k.state IN ('open','in_progress')) DESC,k.created_at DESC LIMIT CASE WHEN $5 THEN NULL ELSE 100 END`, [scope.institution, scope.account, scope.role, kind, open])).rows;
 }
 
 /** FC-015 / AD-017 measurement: open and unowned cases, and median hours to close over the last 90 days. */
@@ -136,7 +138,7 @@ export async function caseStaff(scope: Scope, kind: CaseKind) {
 /** Students a support case can be opened for: the HOD's department rosters, or the teacher's own rosters. */
 export async function supportStudents(scope: Scope) {
   if (scope.role !== "hod" && scope.role !== "faculty") return [];
-  return (await db.query<{ id: string; name: string; department: string; department_name: string }>(`SELECT DISTINCT u.id,u.name,c.department_id AS department,d.name AS department_name
+  return (await db.query<{ id: string; name: string; department: string; department_name: string }>(`SELECT DISTINCT u.id,${studentName("$1", "u.id")} AS name,c.department_id AS department,d.name AS department_name
     FROM roster r JOIN membership m ON m.institution_id=r.institution_id AND m.account_id=r.account_id AND m.role='student' AND m.ended_at IS NULL
     JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
     JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id) JOIN "user" u ON u.id=r.account_id
@@ -144,7 +146,7 @@ export async function supportStudents(scope: Scope) {
       ($3='hod' AND EXISTS (SELECT 1 FROM membership h WHERE h.institution_id=c.institution_id AND h.department_id=c.department_id AND h.account_id=$2 AND h.role='hod' AND h.ended_at IS NULL))
       OR ($3='faculty' AND EXISTS (SELECT 1 FROM roster f JOIN membership fm ON fm.institution_id=f.institution_id AND fm.account_id=f.account_id AND fm.role='faculty' AND fm.ended_at IS NULL
         WHERE (f.institution_id,f.offering_id)=(o.institution_id,o.id) AND f.account_id=$2 AND f.role='faculty' AND f.ended_at IS NULL)))
-    ORDER BY u.name,c.department_id`, [scope.institution, scope.account, scope.role])).rows;
+    ORDER BY name,c.department_id`, [scope.institution, scope.account, scope.role])).rows;
 }
 
 const text = (max: number) => z.string().trim().min(1).max(max);

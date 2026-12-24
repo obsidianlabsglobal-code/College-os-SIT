@@ -1,9 +1,10 @@
 import { Sparkline } from "../experience/sparkline";
+import { attendancePercentage } from "../../lib/attendance-math";
 import { isBelow } from "../../lib/attendance-insights";
 import styles from "./insights.module.css";
 
 type Week = { week: string; present: number; recorded: number };
-export const percent = (present: number, recorded: number) => recorded ? `${(100 * present / recorded).toFixed(1)}%` : "—";
+export const percent = (present: number, recorded: number) => recorded ? `${attendancePercentage(present, recorded)}%` : "—";
 const weekLabel = (week: string) => new Date(`${week}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
 
 /** Weekly attendance as a sparkline with the same figures as text and a week-by-week list. */

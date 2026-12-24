@@ -2,6 +2,8 @@ import { twelveHourText } from "../../time-format";
 import { z } from "zod";
 import { timetable } from "../../academic-day";
 import { assignments, offerings, submissions, WorkflowError } from "../../assignments";
+import { isBelow } from "../../attendance-insights";
+import { attendanceShare } from "../../attendance-math";
 import { openCase, supportStudents } from "../../cases";
 import { classChangeRequests, classRoomOptions, changeableClasses, dutyChangeRequests, dutyColleagues, requestClassChange, requestDutyChange } from "../../class-change-requests";
 import { classRoster, sessionAttendance } from "../../class-roster";
@@ -396,7 +398,7 @@ const classroomUnderstanding = defineAgent({
     ].sort((a, b) => a.share - b.share);
     const weakest = concepts.filter(item => item.share < 60).slice(0, 8);
     const present = classes.reduce((sum, item) => sum + item.present, 0), recorded = classes.reduce((sum, item) => sum + item.recorded, 0);
-    const attendance = `Attendance: ${shown(percent(present, recorded))} over ${plural(classes.length, "recorded class", "recorded classes")}.`;
+    const attendance = `Attendance: ${shown(attendanceShare(present, recorded))} over ${plural(classes.length, "recorded class", "recorded classes")}.`;
     return {
       summary: concepts.length ? `${plural(weakest.length, "concept")} below 60% in ${chosen.label}${weakest[0] ? `; weakest: ${weakest[0].item.title}` : ""}. ${attendance}`
         : `No quiz or outcome results yet for ${chosen.label}. ${attendance}`,
@@ -412,7 +414,7 @@ const classroomUnderstanding = defineAgent({
         { heading: "Course outcomes", empty: "No approved outcome has published results yet.",
           items: outcomes.map(item => ({ title: item.code, detail: `${item.attained} of ${item.assessed} attained (${item.percent}%) · level ${item.level}`, href: "/outcomes", source: "Course outcome attainment" })) },
         { heading: "Attendance by class", empty: "No attendance recorded yet.",
-          items: classes.map(item => ({ title: when(item.start, timezone), detail: `${item.present} of ${item.recorded} present (${shown(percent(item.present, item.recorded))})`,
+          items: classes.map(item => ({ title: when(item.start, timezone), detail: `${item.present} of ${item.recorded} present (${shown(attendanceShare(item.present, item.recorded))})`,
             href: `/timetable?session=${item.session}`, source: "Attendance records" })) },
       ],
     };
@@ -461,8 +463,8 @@ const academicIntervention = defineAgent({
       if (!roster) continue;
       const minimum = policy?.attendance_threshold ?? roster.target;
       for (const member of roster.members) {
-        const rate = member.recorded ? Math.round(100 * member.present / member.recorded) : null;
-        const low = minimum !== null && rate !== null && 100 * member.present / member.recorded < minimum;
+        const rate = attendanceShare(member.present, member.recorded);
+        const low = minimum !== null && isBelow(member.present, member.recorded, minimum);
         const missed = missing.filter(item => item.offering_id === offering.id && item.student_id === member.id).map(item => item.title);
         if (low || missed.length) flagged.push({ student: member.id, name: member.name, course: offering.label, offering: offering.id, rate, minimum, low, missed });
       }
@@ -888,7 +890,7 @@ const facultyReporting = defineAgent({
           href, source: "Assignment progress" },
         { title: `${evaluation?.published ?? 0} results published`, detail: `${evaluation?.pending ?? 0} awaiting evaluation · ${evaluation?.awaiting ?? 0} drafts awaiting publication`,
           href: `/grading?offering=${offering.id}`, source: "Evaluation records" },
-        { title: `Attendance: ${shown(percent(present, recorded))}`, detail: `${present} present of ${recorded} marks recorded across ${plural(roster?.activity.conducted ?? 0, "class", "classes")}`,
+        { title: `Attendance: ${shown(attendanceShare(present, recorded))}`, detail: `${present} present of ${recorded} marks recorded across ${plural(roster?.activity.conducted ?? 0, "class", "classes")}`,
           href, source: "Attendance records" },
         { title: `${plural(roster?.activity.unrecorded ?? 0, "class", "classes")} without attendance`, detail: `${roster?.activity.upcoming ?? 0} upcoming`, href: "/timetable", source: "Your published timetable" },
       ] });

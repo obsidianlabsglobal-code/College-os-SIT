@@ -1,3 +1,4 @@
+import { attendancePercentage } from "../../lib/attendance-math";
 import { wallTime, hourLabel } from "../../lib/time-format";
 import type { CSSProperties } from "react";
 import styles from "./design-charts.module.css";
@@ -8,7 +9,7 @@ import styles from "./design-charts.module.css";
 // words, exact figures in each mark's tooltip and accessible name, a sentence under each chart, and an honest empty state.
 
 const pct = (part: number, whole: number) => whole ? 100 * part / whole : 0;
-const fmt = (value: number) => `${value.toFixed(value === 100 || value === 0 ? 0 : 1)}%`;
+const fmt = (value: number) => `${value === 100 || value === 0 ? value : attendancePercentage(value, 100)}%`;
 const dayMonth = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
 
 function Empty({ title, text }: { title: string; text: string }) {
@@ -274,7 +275,7 @@ export function AttendanceHeat({ cells, title, rowLabel = "Subject" }: { cells: 
           if (!c) return <td key={w} data-level={0}><span aria-label="no class marked">·</span></td>;
           const v = pct(c.present, c.recorded), low = v < c.target;
           return <td key={w} data-att={low ? "low" : "ok"} title={`${course}, week of ${dayMonth(w)}: ${c.present} of ${c.recorded} (${fmt(v)})${low ? `, below ${c.target}%` : ""}`}>
-            {Math.round(v)}%</td>;
+            {Math.floor(v)}%</td>;
         })}</tr>)}</tbody>
       </table>
     </div>

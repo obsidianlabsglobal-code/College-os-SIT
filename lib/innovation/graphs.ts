@@ -181,7 +181,7 @@ const knowledgeGraph = defineExperiment({
         cite: `Policy, version ${p.version}`, href: "/policies", versioned: p.version > 0,
         shared: p.audience !== "students", shown: p.audience !== "students" ? p.title : "A policy for students" })),
       ...published.map(n => ({ id: n.id, kind: "Notice" as const, title: n.title, raw: `${n.title} ${n.body}`, text: norm(`${n.title} ${n.body}`),
-        cite: n.published_at ? `Notice, published ${date(n.published_at)}` : "Notice", href: `/notices#notice-${n.id}`, versioned: Boolean(n.published_at),
+        cite: n.published_at ? `Notice, published ${date(n.published_at)}` : "Notice", href: `/notices?notice=${n.id}#notice-${n.id}`, versioned: Boolean(n.published_at),
         shared: n.audience === "Whole college", shown: n.audience === "Whole college" ? n.title : "A department or course notice" })),
       ...(materials ?? []).map(m => ({ id: m.id, kind: "Course material" as const, title: m.title, raw: `${m.title} ${m.note ?? ""}`, text: norm(`${m.title} ${m.note ?? ""}`),
         cite: `Course material, version ${m.version}`, href: `/courses/${input.offering}`, versioned: m.version > 0,

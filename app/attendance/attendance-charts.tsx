@@ -1,5 +1,6 @@
 import { twelveHourFormat } from "../../lib/time-format";
 import { attendanceCharts } from "../../lib/attendance-insights";
+import { attendancePercentage, attendanceShare } from "../../lib/attendance-math";
 import { db } from "../../lib/db";
 import type { Scope } from "../../lib/scope";
 import { AttendanceBars, AttendanceDays, BandBar, attendanceBands } from "../experience/charts";
@@ -35,9 +36,9 @@ export async function AttendanceCharts({ current, timezone, heading = "Attendanc
   const query = workspaceQuery(current);
   const readAt = twelveHourFormat("en-IN", { timeZone: timezone, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date());
   const kpis: Kpi[] = current.role === "student" ? [] : [
-    ...(daysRecorded ? [{ label: "Present, last 14 days", value: 100 * daysPresent / daysRecorded, suffix: "%", decimals: 1,
+    ...(daysRecorded ? [{ label: "Present, last 14 days", value: attendanceShare(daysPresent, daysRecorded)!, suffix: "%", decimals: 1,
       trend: data.days.filter(d => d.recorded).map(d => 100 * d.present / d.recorded), family: "mint" as const, trendLabel: `Daily attendance: ${data.days.filter(d => d.recorded)
-        .map(d => `${weekLabel(d.day)} ${(100 * d.present / d.recorded).toFixed(1)}%`).join(", ")}` }] : []),
+        .map(d => `${weekLabel(d.day)} ${attendancePercentage(d.present, d.recorded)}%`).join(", ")}` }] : []),
     ...(heldTotal ? [{ label: "Classes with attendance, 14 days", value: markedTotal, family: "sky" as const, trend: held.map(d => d.marked),
       trendLabel: `Classes marked per day: ${held.map(d => `${weekLabel(d.day)} ${d.marked}`).join(", ")}` },
       { label: "Held but not marked, 14 days", value: heldTotal - markedTotal, family: "apricot" as const, tone: heldTotal - markedTotal > 0 ? "low" as const : undefined,

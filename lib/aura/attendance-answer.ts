@@ -1,9 +1,9 @@
 import { cache } from "react";
-import { attendancePercentage, holidayOn, nextClasses, timetable } from "../academic-day";
+import { holidayOn, nextClasses, timetable } from "../academic-day";
 import { offerings } from "../assignments";
 import { attendanceExceptions } from "../attendance-exceptions";
 import { studentAttendancePlans, type AttendancePlan } from "../attendance-insights";
-import { classesNeeded, classesSpare, meetsMinimum, termPlan } from "../attendance-math";
+import { attendancePercentage, classesNeeded, classesSpare, meetsMinimum, termPlan } from "../attendance-math";
 import { db } from "../db";
 import { localeDateFormat } from "../locale-format";
 import type { Scope } from "../scope";
@@ -100,12 +100,6 @@ export async function isAttendanceQuestion(scope: Scope, message: string) {
 
 // ---- The arithmetic, in words ----
 
-/** The percentage as the attendance pages show it; one that only rounding lifts to the minimum is rounded down (84.97% never reads 85%). */
-export function shownPercent(present: number, counted: number, aim: number | null) {
-  const shown = attendancePercentage(present, counted);
-  return shown !== null && aim !== null && !meetsMinimum(present, counted, aim) && Number(shown) >= aim ? (Math.floor(1000 * present / counted) / 10).toFixed(1) : shown;
-}
-
 /** The projections for one subject, each checked again by counting before it is shown. Throws rather than answer with a wrong number. */
 export function project(present: number, counted: number, remaining: number | null, aim: number) {
   const needed = classesNeeded(present, counted, aim), term = remaining === null ? null : termPlan(present, counted, remaining, aim);
@@ -119,11 +113,11 @@ export function project(present: number, counted: number, remaining: number | nu
 }
 
 const aimWords = (aim: number, plan: AttendancePlan) => aim === plan.minimum ? `the ${aim}% needed` : `${aim}%`;
-const now = (p: AttendancePlan, aim: number | null) => p.counted ? `${p.present} of ${p.counted}, ${shownPercent(p.present, p.counted, aim)}%` : "No classes counted yet";
+const now = (p: AttendancePlan) => p.counted ? `${p.present} of ${p.counted}, ${attendancePercentage(p.present, p.counted)}%` : "No classes counted yet";
 
 /** What missing `n` classes does. `scheduled` of them are among the classes left this term. */
 function effect(p: AttendancePlan, n: number, scheduled: number, aim: number | null, it: string) {
-  const counted = p.counted + n, percent = shownPercent(p.present, counted, aim)!;
+  const counted = p.counted + n, percent = attendancePercentage(p.present, counted)!;
   const first = `If you miss ${it} you will have ${p.present} of ${counted}, which is ${percent}%`;
   if (aim === null) { const none = "The college hasn't set the attendance minimum for this subject's exam yet, so there is no number to compare it with."; return { text: `${first}. ${none}`, short: none, below: false, counted, percent }; }
   const left = p.remaining === null ? null : Math.max(0, p.remaining - scheduled), { needed, term, spare } = project(p.present, counted, left, aim);
@@ -146,7 +140,7 @@ function spareWords(p: AttendancePlan, aim: number | null) {
   if (term.best === null) return { count: 0, text: "No classes are recorded or scheduled yet." };
   if (term.attend === null) return { count: 0, text: `None. Even attending ${every(p.remaining)} left gets you only ${term.best}%.` };
   if (!p.remaining) return { count: 0, text: `No more classes are scheduled this term. You finish at ${aim}% or above.` };
-  const next = term.miss && !meetsMinimum(p.present, p.counted + 1, aim) ? ` Missing the very next one would put you at ${shownPercent(p.present, p.counted + 1, aim)}% until you catch up.` : "";
+  const next = term.miss && !meetsMinimum(p.present, p.counted + 1, aim) ? ` Missing the very next one would put you at ${attendancePercentage(p.present, p.counted + 1)}% until you catch up.` : "";
   return { count: term.miss, text: term.miss ? `You can miss up to ${term.miss} of the ${s(p.remaining)} left and still finish at ${aim}% or above${term.attend ? `, if you attend the other ${term.attend}` : ""}.${next}` : `You can't miss any of the ${s(p.remaining)} left.` };
 }
 
@@ -200,7 +194,7 @@ export async function attendanceAnswer(scope: Scope, query: string, message: str
   if (!own.length) return answer("You are not on any subject yet, so there is no attendance to work with. Your HOD or the college office adds the subjects of your class.", [], [], [], false);
 
   const found = await findSubjects(scope, own, q);
-  const current = (x: Subject): AttendanceItem => ({ title: x.course, detail: now(plan.get(x.id)!, plan.get(x.id)!.minimum), href: attendanceLink });
+  const current = (x: Subject): AttendanceItem => ({ title: x.course, detail: now(plan.get(x.id)!), href: attendanceLink });
   if (found.unknown) return answer(`I couldn't find "${found.unknown.slice(0, 60)}" among your subjects. Ask again with one of these names.`, own.map(current), [], [], false);
   const unclear = found.mentions.find(m => m.length > 1);
   if (unclear) return answer("I'm not sure which subject you mean. Ask again with the full name of one of these.", unclear.map(current), unclear, [], false);
@@ -218,7 +212,7 @@ export async function attendanceAnswer(scope: Scope, query: string, message: str
     return out;
   };
   const source = (p: AttendancePlan) => p.minimum === null ? "Not set by the college yet" : `${p.minimum}%, ${p.minimum_source}`;
-  const rows = (p: AttendancePlan): AttendanceItem[] => [{ title: "Now", detail: now(p, p.minimum), href: attendanceLink }, { title: "Needed", detail: source(p) },
+  const rows = (p: AttendancePlan): AttendanceItem[] => [{ title: "Now", detail: now(p), href: attendanceLink }, { title: "Needed", detail: source(p) },
     { title: "Classes left this term", detail: p.remaining === null ? "Not known: the timetable isn't published to the end of the term" : `${p.remaining} in your published timetable` }];
 
   if (q.intent !== "miss") {
@@ -229,7 +223,7 @@ export async function attendanceAnswer(scope: Scope, query: string, message: str
     const lead = q.intent === "goal" ? (yes => `${yes} of your ${s(on.length, "subject")} can still finish at ${aim} or above. Lowest first:`)(on.filter(x => { const p = plan.get(x.id)!, a = aimOf(p); return a !== null && goalWords(p, a).yes; }).length)
       : q.intent === "spare" ? `How many classes you can miss in each subject and still finish at ${aim} or above. Lowest attendance first:`
       : `What each subject needs from now on${aim === "the minimum" ? "" : ` to finish at ${aim}`}. Lowest attendance first:`;
-    return answer(lead, ranked.map(x => ({ title: `${x.course}: ${now(plan.get(x.id)!, aimOf(plan.get(x.id)!))}`, detail: words(plan.get(x.id)!), href: attendanceLink })), on, [...notes, ...caveats(on)]);
+    return answer(lead, ranked.map(x => ({ title: `${x.course}: ${now(plan.get(x.id)!)}`, detail: words(plan.get(x.id)!), href: attendanceLink })), on, [...notes, ...caveats(on)]);
   }
 
   const day = { timeZone: timezone, weekday: "short", day: "numeric", month: "short" } as const, time = localeDateFormat({ ...day, hour: "numeric", minute: "2-digit" }), date = localeDateFormat(day);
@@ -264,11 +258,11 @@ export async function attendanceAnswer(scope: Scope, query: string, message: str
   const settled: AttendanceItem[] = [], open: Session[] = [];
   for (const x of sessions) {
     const on = dayOf(x.start, timezone), holiday = holidays.find(h => h.day === on)?.title, p = plan.get(x.offering_id)!, href = `/timetable?${query}&session=${x.id}#class-details`;
-    if (x.state === "conducted") settled.push({ title: label(x), href, detail: x.attendance === "present" ? `You are already marked present, and it is in your numbers: ${now(p, p.minimum)}.`
-      : x.attendance ? `Attendance is already taken: you are marked ${x.attendance}. Your numbers now: ${now(p, p.minimum)}.` : "This class was held, but there is no attendance mark for you." });
-    else if (x.finish <= clock) settled.push({ title: label(x), href, detail: `This class is over and its attendance isn't marked yet. Your numbers now: ${now(p, p.minimum)}.` });
+    if (x.state === "conducted") settled.push({ title: label(x), href, detail: x.attendance === "present" ? `You are already marked present, and it is in your numbers: ${now(p)}.`
+      : x.attendance ? `Attendance is already taken: you are marked ${x.attendance}. Your numbers now: ${now(p)}.` : "This class was held, but there is no attendance mark for you." });
+    else if (x.finish <= clock) settled.push({ title: label(x), href, detail: `This class is over and its attendance isn't marked yet. Your numbers now: ${now(p)}.` });
     else if (holiday) settled.push({ title: label(x), href, detail: `That day is a holiday (${holiday}), so the class is not counted.` });
-    else if (exceptions.some(e => e.state === "approved" && on >= e.starts_on && on <= e.ends_on)) settled.push({ title: label(x), href, detail: `You have an approved exception for that day, so an absence would not be counted. Your numbers stay ${now(p, p.minimum)}.` });
+    else if (exceptions.some(e => e.state === "approved" && on >= e.starts_on && on <= e.ends_on)) settled.push({ title: label(x), href, detail: `You have an approved exception for that day, so an absence would not be counted. Your numbers stay ${now(p)}.` });
     else open.push(x);
   }
   const about = (list: Session[]) => own.filter(o => list.some(x => x.offering_id === o.id));

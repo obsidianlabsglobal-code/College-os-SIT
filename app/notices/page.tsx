@@ -1,7 +1,8 @@
 import { PageHeader } from "../page-header";
 import Link from "next/link";
+import { z } from "zod";
 import { account, scope, workspaces, workspaceQuery } from "../../lib/scope";
-import { markNoticesRead, noticeBuildings, notices, noticeSections, noticeTargets } from "../../lib/connected";
+import { markNoticesRead, noticeBuildings, noticePage, NOTICES_SHOWN, noticeSections, noticeTargets } from "../../lib/connected";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { connected } from "../actions/connected";
@@ -10,14 +11,18 @@ import { documentAccept, documentHint } from "../../lib/files";
 
 const size = (bytes: number) => bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
-export default async function Notices({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string; filter?: string }> }) {
+export default async function Notices({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string; filter?: string; show?: string; notice?: string }> }) {
   const [selection,user] = await Promise.all([searchParams,account()]);
   const current = await scope(selection.institution,selection.role);
   const filter = selection.filter === "published" || selection.filter === "draft" ? selection.filter : "all";
-  const [records,targets,sections,options,buildings] = await Promise.all([notices(current,filter),noticeTargets(current),noticeSections(current),
+  // PR-018: the newest notices and everything unread; "Show older" adds a page of older ones each time.
+  const show = Math.min(3000, Math.max(NOTICES_SHOWN, Math.trunc(Number(selection.show)) || NOTICES_SHOWN));
+  const linked = z.uuid().safeParse(selection.notice).data;
+  const [{ records, older },targets,sections,options,buildings] = await Promise.all([noticePage(current,filter,show,linked),noticeTargets(current),noticeSections(current),
     workspaces(user.id),noticeBuildings(current)]);
   // Opening Notices reads them: the unread badge clears and the author's reach counts this member. "New" marks what was unread.
-  await markNoticesRead(current);
+  // The drafts view shows no published notice, so it reads none.
+  if (filter !== "draft") await markNoticesRead(current);
   const timezone = options.find(option => option.id === current.institution)?.timezone ?? "UTC";
   const query = workspaceQuery(current);
   const collegeWide = current.role === "admin" || current.role === "principal";
@@ -25,7 +30,7 @@ export default async function Notices({ searchParams }: { searchParams: Promise<
   const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: timezone });
   return <Chrome user={user} current={current} section="/notices">
     <PageHeader title="Notices" parent={{ href: `/?${query}`, label: "Today" }}
-      context={canDraft ? "Post to the people you are responsible for. Everyone in the audience is told in the app, and on their phone if they turned phone alerts on."
+      context={canDraft ? "Post to the people you are responsible for. They can read a notice here as soon as you post it. The alert, in the app and on phones that have alerts on, is sent later and can take up to a day."
         : "Notices from your teachers, your department, the office and the principal."} />
       <nav className="row" aria-label="Filter notices">
         {(["all","published",...(canDraft ? ["draft"] : [])]).map(value => <Link key={value}
@@ -36,7 +41,7 @@ export default async function Notices({ searchParams }: { searchParams: Promise<
       <section className="panel stack" aria-label="Notice list">
         {!records.length && <p className="empty-state">{filter === "draft" ? "You have no drafts." : canDraft
           ? "No notices yet. Your first notice appears here once you publish it."
-          : "No notices yet. When your teachers, department or the principal post one, it appears here and you are told in the app."}</p>}
+          : "No notices yet. When your teachers, department or the principal post one, it appears here at once. The alert about it can come up to a day later."}</p>}
         {records.map(record => <article className="stack" id={`notice-${record.id}`} key={record.id}>
           <div><h2>{record.title}</h2>
             {record.unread && <span className="tag tag-attention">New</span>}
@@ -47,11 +52,12 @@ export default async function Notices({ searchParams }: { searchParams: Promise<
             <a href={`/notices/files/${file.id}?${query}`} download>{file.name}</a> <span className="meta">{size(file.size)}</span></li>)}</ul>}
           {record.mine && record.published_at && <p className="meta notice-reach">{record.reached
             ? `Reach: sent to ${record.reached} ${record.reached === 1 ? "person" : "people"} · ${record.opened} opened it`
-            : "Reach: telling the audience in the app. This count updates within a minute."}</p>}
+            : "Reach: people can read this now. Their alert has not been sent yet; it can take up to a day. This count starts after that."}</p>}
           {!record.published_at && <ActionForm action={connected} context={current} label="Publish notice" operation="publish-notice" secondary>
             <input type="hidden" name="id" value={record.id} />
           </ActionForm>}
         </article>)}
+        {older && <p><Link className="button secondary" scroll={false} href={`/notices?${query}&filter=${filter}&show=${show + NOTICES_SHOWN}`}>Show older notices</Link></p>}
       </section>
       {canDraft && <section className="panel">
         <h2>Create notice</h2>
@@ -74,7 +80,7 @@ export default async function Notices({ searchParams }: { searchParams: Promise<
           {current.role === "admin" && <><label><input type="checkbox" name="for-guardians" /> Also share with guardians</label>
             <p className="meta">Only for a notice to the whole college. Guardians see it only while guardian access is switched on and a student allows notices.</p></>}
           <label><input type="checkbox" name="draft-only" /> Save as a draft instead (nobody is told until you publish it)</label>
-          <p className="meta">Publishing tells the audience in the app straight away. Notices are never sent by email.</p>
+          <p className="meta">People can read the notice here as soon as you publish it, but their alert can take up to a day. If it is urgent, also tell them another way. Notices are never sent by email.</p>
         </ActionForm>
       </section>}
     </div>

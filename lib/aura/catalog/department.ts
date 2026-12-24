@@ -2,6 +2,8 @@ import { z } from "zod";
 import { allocationOptions, allocationProposals, proposeAllocation } from "../../allocation";
 import { WorkflowError } from "../../assignments";
 import { attendanceExceptions, exceptionKinds } from "../../attendance-exceptions";
+import { isBelow } from "../../attendance-insights";
+import { attendanceShare } from "../../attendance-math";
 import { cases, type CaseRow } from "../../cases";
 import { draftNotice, notices, noticeTargets } from "../../connected";
 import { departmentCorrections } from "../../corrections";
@@ -67,8 +69,8 @@ const briefing = defineAgent({
     }
     const attendance: AgentItem[] = [];
     for (const row of faculty) if (row.unrecorded) attendance.push({ title: `${row.name}: ${plural(row.unrecorded, "class", "classes")} without attendance`, detail: "Published classes that ended in the last 7 days with no attendance record.", href: `/#faculty-${row.account}`, source: "Class attendance records" });
-    for (const row of sections) if (row.target !== null && row.marked > 0 && percent(row.present, row.marked) < row.target)
-      attendance.push({ title: `${row.course} · ${row.section}: attendance below target`, detail: `${percent(row.present, row.marked)}% present against a planning target of ${row.target}%.`, href: `/#section-${row.offering}`, source: "Latest attendance revisions and planning targets" });
+    for (const row of sections) if (row.target !== null && isBelow(row.present, row.marked, row.target))
+      attendance.push({ title: `${row.course} · ${row.section}: attendance below target`, detail: `${attendanceShare(row.present, row.marked)}% present against a planning target of ${row.target}%.`, href: `/#section-${row.offering}`, source: "Latest attendance revisions and planning targets" });
     for (const row of compliance) if (row.below)
       attendance.push({ title: `${label.get(row.offering) ?? "A department section"}: ${plural(row.below, "student")} below the attendance minimum`, detail: `${row.below} of ${row.measured} measured students are under ${row.threshold}% (${row.policy}, version ${row.version}).`, href: `/#section-${row.offering}`, source: "Approved attendance policy" });
     const decisions: AgentItem[] = [
