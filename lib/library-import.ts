@@ -3,6 +3,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import { holdsDuty } from "./delegation";
+import { tellNextInQueue, wakePhones } from "./operations";
 import { parseCsv } from "./roster-import";
 import type { Scope } from "./scope";
 
@@ -128,9 +129,10 @@ export function reviewImportRow(scope: Scope, raw: unknown) {
 }
 
 /** The office applies a reviewed file: new holdings are added and matched holdings gain copies, all in one transaction. */
-export function applyImport(scope: Scope, id: unknown) {
+export async function applyImport(scope: Scope, id: unknown) {
   const batch = z.uuid().parse(id);
-  return transaction(async client => {
+  const phones: string[] = [];
+  const done = await transaction(async client => {
     await lockReview(client, scope, batch);
     const { rows } = await client.query<{ line: number; title: string; author: string; isbn: string | null; copies: number; match_id: string | null; action: string }>(
       "SELECT line,title,author,isbn,copies,match_id,action FROM library_import_row WHERE institution_id=$1 AND import_id=$2 ORDER BY line", [scope.institution, batch]);
@@ -141,6 +143,8 @@ export function applyImport(scope: Scope, id: unknown) {
         const { rowCount } = await client.query("UPDATE library_item SET copies=copies+$3 WHERE institution_id=$1 AND id=$2 AND copies+$3 <= 500",
           [scope.institution, r.match_id, r.copies]);
         if (!rowCount) throw new WorkflowError(`Line ${r.line}: the matching holding would pass 500 copies.`);
+        // OP-004: added copies go to the people waiting for this title, who are told in this transaction.
+        phones.push(...await tellNextInQueue(client, scope, r.match_id!));
         merged++;
         continue;
       }
@@ -157,6 +161,8 @@ export function applyImport(scope: Scope, id: unknown) {
     await audit(client, scope, batch, "library.import_applied", added + merged);
     return { added, merged, skipped };
   });
+  await wakePhones(phones);
+  return done;
 }
 
 export function discardImport(scope: Scope, id: unknown) {

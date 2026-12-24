@@ -3,6 +3,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import { holdsDuty, holdsLabDuty, myLabs } from "./delegation";
+import { inQueue, queueOrder } from "./operations";
 import type { Scope } from "./scope";
 
 // AD-026 / AD-019: lab staff are not a separate membership role. The office lends the bounded "Lab staff" duty for one
@@ -84,6 +85,41 @@ export async function libraryDeskLoans(scope: Scope) {
     FROM custody_loan l JOIN library_item b ON (b.institution_id,b.id)=(l.institution_id,l.book_id) JOIN "user" u ON u.id=l.borrower_id
     WHERE l.institution_id=$1 AND l.returned_at IS NULL AND l.borrower_id<>$2 AND ${holdsDuty("library")} ORDER BY l.due_on,b.title LIMIT 200`,
   [scope.institution, scope.account, scope.role])).rows;
+}
+
+export type OverdueLoan = { id: string; kind: "book" | "equipment"; item: string; borrower: string; due_on: string; days: number; reminded_on: string | null; member: boolean };
+/** OP-003 / OP-004: everything overdue that this desk looks after, longest first: books for the library desk, a lab's equipment for
+ * its staff, and all of it for the office. `reminded_on` is the last automatic reminder; `member` is false once the borrower left
+ * or is suspended, when no reminder can reach them. Never the caller's own loans, which another desk member handles. */
+export async function overdueLoans(scope: Scope) {
+  return (await db.query<OverdueLoan>(`SELECT l.id,CASE WHEN l.book_id IS NULL THEN 'equipment' ELSE 'book' END AS kind,coalesce(b.title,r.name) AS item,u.name AS borrower,
+      to_char(l.due_on,'YYYY-MM-DD') AS due_on,d.today-l.due_on AS days,library_member_current(l.institution_id,l.borrower_id) AS member,
+      (SELECT to_char(max(x.sent_at) AT TIME ZONE d.timezone,'YYYY-MM-DD') FROM loan_reminder x WHERE (x.institution_id,x.loan_id)=(l.institution_id,l.id)) AS reminded_on
+    FROM (SELECT i.id,i.timezone,(clock_timestamp() AT TIME ZONE i.timezone)::date AS today FROM institution i WHERE i.id=$1) d
+    JOIN custody_loan l ON l.institution_id=d.id AND l.returned_at IS NULL AND l.due_on<d.today AND l.borrower_id<>$2
+    JOIN "user" u ON u.id=l.borrower_id
+    LEFT JOIN library_item b ON (b.institution_id,b.id)=(l.institution_id,l.book_id) LEFT JOIN campus_resource r ON (r.institution_id,r.id)=(l.institution_id,l.resource_id)
+    LEFT JOIN lab_equipment e ON (e.institution_id,e.equipment_id)=(l.institution_id,l.resource_id)
+    WHERE CASE WHEN l.book_id IS NOT NULL THEN ${holdsDuty("library")} ELSE ${holdsLabDuty("e.lab_id")} END
+    ORDER BY l.due_on,item,l.id LIMIT 200`, [scope.institution, scope.account, scope.role])).rows;
+}
+
+export type DeskHold = { id: string; title: string; member: string; position: number; ready_on: string | null };
+/** OP-004: the queue for every title, copies ready to hand over first, for the office and the library desk. */
+export async function libraryDeskHolds(scope: Scope) {
+  return (await db.query<DeskHold>(`SELECT h.id,b.title,u.name AS member,(row_number() OVER (PARTITION BY h.book_id ORDER BY ${queueOrder("h")}))::int AS position,
+      to_char(h.ready_at AT TIME ZONE i.timezone,'YYYY-MM-DD') AS ready_on
+    FROM library_hold h JOIN library_item b ON (b.institution_id,b.id)=(h.institution_id,h.book_id) JOIN "user" u ON u.id=h.member_id JOIN institution i ON i.id=h.institution_id
+    WHERE h.institution_id=$1 AND ${inQueue("h")} AND ${holdsDuty("library")}
+    ORDER BY (h.ready_at IS NULL),b.title,position LIMIT 200`, [scope.institution, scope.account, scope.role])).rows;
+}
+
+export type CopyOut = { loan: string; title: string; reason: "damaged" | "lost"; since: string };
+/** OP-004: copies returned damaged or reported lost, which count as neither on the shelf nor on loan until the desk puts them back. */
+export async function copiesOutOfUse(scope: Scope) {
+  return (await db.query<CopyOut>(`SELECT o.loan_id AS loan,b.title,o.reason,to_char(o.since AT TIME ZONE i.timezone,'YYYY-MM-DD') AS since
+    FROM library_copy_out o JOIN library_item b ON (b.institution_id,b.id)=(o.institution_id,o.book_id) JOIN institution i ON i.id=o.institution_id
+    WHERE o.institution_id=$1 AND o.restored_at IS NULL AND ${holdsDuty("library")} ORDER BY o.since DESC,b.title LIMIT 200`, [scope.institution, scope.account, scope.role])).rows;
 }
 
 const placeInput = z.object({ lab: z.uuid(), equipment: z.uuid() });

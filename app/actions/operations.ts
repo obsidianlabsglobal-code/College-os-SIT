@@ -3,13 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
-import { addHolding, endorseBooking, setRoomDetails, moveEquipment, cancelBooking, cancelHold, decideBooking, issueLoan, placeHold, renewLoan, requestBooking, returnLoan } from "../../lib/operations";
+import { addHolding, endorseBooking, setRoomDetails, moveEquipment, cancelBooking, cancelHold, decideBooking, issueLoan, placeHold, renewLoan, requestBooking, restoreCopy, returnLoan } from "../../lib/operations";
 import { changeLabInduction } from "../../lib/lab-induction";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
 
 const messages: Record<string, string> = { book: "Booking requested from the office.", decide: "Decision recorded.", cancel: "Booking cancelled.",
-  holding: "Added to the library.", issue: "Loan issued.", return: "Return recorded.",
+  holding: "Added to the library.", issue: "Loan issued.", return: "Return recorded.", "restore-copy": "The copy is back on the shelf.",
   hold: "You are on the waiting list.", unhold: "Hold cancelled.", renew: "Loan renewed for 14 days.", move: "New location recorded.", endorse: "Recorded for the office.",
   "room-details": "Room details saved.",
   "lab-policy":"Lab requirement saved.", "lab-clear-policy":"Lab requirement removed.", "lab-verify":"Induction recorded.", "lab-revoke":"Induction revoked." };
@@ -28,6 +28,7 @@ export async function operationsAction(_state: ActionState, form: FormData): Pro
     else if (operation === "holding") await addHolding(current, { title: value("title"), author: value("author"), copies: value("copies") });
     else if (operation === "issue") await issueLoan(current, { item: value("item")?.toString().split(":")[1], kind: value("item")?.toString().split(":")[0], borrower: value("borrower"), due: value("due") });
     else if (operation === "return") await returnLoan(current, { loan: value("loan"), condition: value("condition") });
+    else if (operation === "restore-copy") await restoreCopy(current, value("loan"));
     else if (operation === "hold") await placeHold(current, value("book"));
     else if (operation === "unhold") await cancelHold(current, value("hold"));
     else if (operation === "renew") await renewLoan(current, value("loan"));

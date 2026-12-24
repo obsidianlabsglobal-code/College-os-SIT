@@ -31,10 +31,12 @@ export default async function AutomationCentre({ searchParams }: { searchParams:
   return <Chrome user={user} current={current} section="/automation">
     <PageHeader title="Automation Centre" parent={{ href: `/?${workspaceQuery(current)}`, label: "Today" }} />
     <p className={styles.worker} data-live={overview.workerLive || undefined} role="status">
+      {overview.workerOnTimer && !overview.workerLive ? <><strong>Worker runs on a timer</strong>{` · last run ${when.format(overview.workerSeenAt!)}. `}
+        The free server runs it about once a night, so alerts prepared here usually arrive the next morning.</> : <>
       <strong>{overview.workerLive ? `Worker running (${overview.workersLive})` : "Worker not running"}</strong>
       {overview.workerLive ? ` · last check-in ${when.format(overview.workerSeenAt!)}` : overview.workerSeenAt
         ? ` · last seen ${when.format(overview.workerSeenAt)}. New work is queued safely and runs when a worker restarts.`
-        : " · no worker has started yet. Automations are queued, not executed."}
+        : " · no worker has started yet. Automations are queued, not executed."}</>}
     </p>
     <dl className="metrics" aria-label="Job health for this institution">
       <div><dt>Completed in 24 hours</dt><dd>{health.succeeded_24h}</dd></div>

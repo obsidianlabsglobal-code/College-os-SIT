@@ -5,7 +5,7 @@ import { ActionForm } from "../../forms";
 import { deskAction } from "../../actions/desk";
 import { operationsAction } from "../../actions/operations";
 import { hasDuty, labOptions } from "../../../lib/delegation";
-import { deskBorrowers, equipmentPlacement, labDesk, libraryDeskLoans } from "../../../lib/lab-desk";
+import { copiesOutOfUse, deskBorrowers, equipmentPlacement, labDesk, libraryDeskHolds, libraryDeskLoans, overdueLoans } from "../../../lib/lab-desk";
 import { catalogueImports } from "../../../lib/library-import";
 import { holdings } from "../../../lib/operations";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
@@ -25,16 +25,31 @@ export default async function Desk({ searchParams }: { searchParams: Promise<Rec
   const admin = current.role === "admin";
   const [library, labs] = await Promise.all([hasDuty(current, "library"), labDesk(current)]);
   if (!library && !labs.length && !admin) notFound();
-  const [imports, loans, books, people, placement, rooms] = await Promise.all([library ? catalogueImports(current) : [], library ? libraryDeskLoans(current) : [],
+  const [overdue, queue, outOfUse, imports, loans, books, people, placement, rooms] = await Promise.all([overdueLoans(current), library ? libraryDeskHolds(current) : [],
+    library ? copiesOutOfUse(current) : [], library ? catalogueImports(current) : [], library ? libraryDeskLoans(current) : [],
     library ? holdings(current, "") : [], deskBorrowers(current), equipmentPlacement(current), labOptions(current)]);
   const query = workspaceQuery(current);
   const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+  const plainDate = localeDateFormat({ dateStyle: "medium", timeZone: "UTC" });
+  const on = (day: string) => plainDate.format(new Date(`${day}T00:00:00Z`));
+  const ready = queue.filter(h => h.ready_on);
   const borrower = <label>Borrower<select name="borrower" required defaultValue=""><option value="" disabled>Choose</option>
     {people.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>;
   return <Chrome user={user} current={current} section="/facilities">
     <PageHeader title="Lab and library desk" parent={{ href: `/facilities?${query}`, label: "Rooms, labs and library" }}
       context={admin ? "Place equipment in labs, see each lab’s inventory and maintenance, and review library catalogue files before they reach the holdings."
         : "The desk duties the office lent you. You act only for the labs and desk named in your duty, until it ends."} />
+
+    <section className="panel stack" aria-labelledby="overdue-title">
+      <h2 id="overdue-title">Overdue</h2>
+      {overdue.length ? <>
+        <p className="meta">Borrowers are reminded in the app two days before, on the due date, the day after and then every week. There is no fine.</p>
+        <ul className="items">{overdue.map(l => <li key={l.id}><article aria-label={`Overdue · ${l.item} · ${l.borrower}`} className="stack">
+          <div className="row spread"><strong>{l.item}</strong><span className="tag tag-attention">{l.days === 1 ? "1 day late" : `${l.days} days late`}</span></div>
+          <p className="meta">{l.borrower} · {l.kind === "book" ? "Book" : "Equipment"} · due {on(l.due_on)} · {!l.member ? "no longer an active member, so NEXUS cannot remind them"
+            : l.reminded_on ? `last reminded ${on(l.reminded_on)}` : "not reminded yet"}</p>
+        </article></li>)}</ul></> : <p className="empty-state">Nothing is overdue.</p>}
+    </section>
 
     {admin && <section className="panel stack" aria-labelledby="place-title">
       <h2 id="place-title">Place equipment in a lab</h2>
@@ -101,6 +116,20 @@ export default async function Desk({ searchParams }: { searchParams: Promise<Rec
           <label>Book<select name="item" required defaultValue=""><option value="" disabled>Choose</option>
             {books.filter(b => b.available > 0).map(b => <option key={b.id} value={`book:${b.id}`}>{b.title}</option>)}</select></label>
           {borrower}<label>Due<input type="date" name="due" required /></label></ActionForm></details>
+      <div className="stack" role="group" aria-label="Ready to collect"><h3>Ready to collect</h3>
+        {ready.length ? <><p className="meta">A copy is kept for each of these people and they have been told. Lend it with “Lend a book”.</p>
+          <ul className="items">{ready.map(h => <li key={h.id} className="row spread"><span><strong>{h.title}</strong> · {h.member}</span>
+            <span className="tag tag-attention">Kept since {on(h.ready_on!)}</span></li>)}</ul></> : <p className="empty-state">No copy is waiting to be collected.</p>}</div>
+      {queue.length > ready.length && <div className="stack" role="group" aria-label="Waiting for a copy"><h3>Waiting for a copy</h3>
+        <ul className="items">{queue.filter(h => !h.ready_on).map(h => <li key={h.id} className="row spread"><span><strong>{h.title}</strong> · {h.member}</span>
+          <span className="tag">Number {h.position} in line</span></li>)}</ul></div>}
+      {outOfUse.length > 0 && <div className="stack" role="group" aria-label="Copies out of use"><h3>Copies out of use</h3>
+        <p className="meta">Returned damaged or reported lost. They do not count as available until you put them back.</p>
+        <ul className="items">{outOfUse.map(c => <li key={c.loan}><article aria-label={`Out of use · ${c.title}`} className="stack">
+          <div className="row spread"><strong>{c.title}</strong><span className="tag tag-attention">{c.reason === "lost" ? "Lost" : "Damaged"} since {on(c.since)}</span></div>
+          <ActionForm action={operationsAction} context={current} operation="restore-copy" label={c.reason === "lost" ? "Found: back on the shelf" : "Repaired: back on the shelf"} secondary>
+            <input type="hidden" name="loan" value={c.loan} /></ActionForm>
+        </article></li>)}</ul></div>}
       <h3>Books on loan</h3>
       {loans.length ? <ul className="items">{loans.map(l => <li key={l.id}><article aria-label={`${l.title} · ${l.borrower}`} className="stack">
         <div className="row spread"><strong>{l.title}</strong><span className={l.overdue ? "tag tag-attention" : "tag"}>{l.overdue ? "Overdue" : `Due ${l.due_on}`}</span></div>

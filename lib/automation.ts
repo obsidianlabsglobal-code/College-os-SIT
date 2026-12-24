@@ -20,10 +20,11 @@ const students = `JOIN roster r ON r.institution_id=o.institution_id AND r.offer
   JOIN membership m ON m.institution_id=r.institution_id AND m.account_id=r.account_id AND m.role='student' AND m.ended_at IS NULL`;
 
 async function classChange(client: PoolClient, job: Job, state: string, title: string): Promise<Result> {
-  const { rows: [session] } = await client.query<{ state: string; revision: number }>(
-    "SELECT state,revision FROM class_session WHERE institution_id=$1 AND id=$2", [job.institution_id, job.entity_id]);
+  const { rows: [session] } = await client.query<{ state: string; revision: number; long_over: boolean }>(
+    "SELECT state,revision,upper(slot)<clock_timestamp()-interval '24 hours' AS long_over FROM class_session WHERE institution_id=$1 AND id=$2", [job.institution_id, job.entity_id]);
   if (!session || session.state !== state) return { skip: "state_changed" };
   if (job.revision !== null && session.revision !== job.revision) return { skip: "superseded" };  // a later change has its own job
+  if (session.long_over) return { skip: "class_over" };  // a job that waited days must not announce a class long past
   return notify(client,
     `INSERT INTO notification (institution_id,recipient_id,event_id,kind,entity_id,title)
      SELECT s.institution_id,r.account_id,$3,'class',s.id,left(${title},300)
@@ -366,10 +367,13 @@ export async function runJobs({ worker = "local", limit = 20, leaseSeconds = 60 
   return summary;
 }
 
+// OP-003 / OP-004: anyone may borrow, so every role hears about a book kept for them and a loan coming due.
+const borrowing = ["library_hold", "loan_due"];
 export const roleKinds: Record<Scope["role"], string[]> = {
-  student: ["assignment", "reminder", "result", "class", "correction", "case", "sport", "attendance_shortage", "fee", "request"],
-  faculty: ["attendance", "correction", "case", "meeting", "attendance_digest"],
-  admin: ["request", "followup", "case", "partnership", "meeting"], principal: ["escalation", "case", "partnership", "meeting"], hod: ["case", "meeting"], transport: ["case"], driver: ["case"],
+  student: ["assignment", "reminder", "result", "class", "correction", "case", "sport", "attendance_shortage", "fee", "request", ...borrowing],
+  faculty: ["attendance", "correction", "case", "meeting", "attendance_digest", ...borrowing],
+  admin: ["request", "followup", "case", "partnership", "meeting", ...borrowing], principal: ["escalation", "case", "partnership", "meeting", ...borrowing],
+  hod: ["case", "meeting", ...borrowing], transport: ["case", ...borrowing], driver: ["case", ...borrowing],
 };
 
 /** Inbox read model. Access is re-checked at read time, so a revoked roster, grant or withdrawn record hides the item. */
@@ -428,6 +432,13 @@ async function notificationRows(current: Scope, includeMuted: boolean, limit: nu
          -- AD-013 (db/971): a fee due reminder while the fee is still the student's approved fee.
          WHEN n.kind='fee' THEN EXISTS (SELECT 1 FROM fee_record f WHERE f.institution_id=n.institution_id AND f.id=n.entity_id
            AND f.student_id=n.recipient_id AND f.state='approved')
+         -- OP-004: a copy kept for the member, until they collect it or leave the queue.
+         WHEN n.kind='library_hold' THEN EXISTS (SELECT 1 FROM library_hold h WHERE h.institution_id=n.institution_id AND h.id=n.entity_id
+           AND h.member_id=n.recipient_id AND h.ended_at IS NULL AND h.ready_at IS NOT NULL)
+         -- OP-003 / OP-004: a due reminder while the loan is still out and has not been renewed since.
+         WHEN n.kind='loan_due' THEN EXISTS (SELECT 1 FROM custody_loan l WHERE l.institution_id=n.institution_id AND l.id=n.entity_id
+           AND l.borrower_id=n.recipient_id AND l.returned_at IS NULL)
+           AND NOT EXISTS (SELECT 1 FROM audit_event e WHERE e.institution_id=n.institution_id AND e.entity_id=n.entity_id AND e.action='loan.renewed' AND e.id>n.event_id)
          -- Bus alerts (lib/transport/bus-alerts.ts): a bus notice for a week, a countdown heads-up only while it can still matter.
          WHEN n.kind='bus' THEN n.created_at>clock_timestamp()-interval '7 days'
          WHEN n.kind='bus_eta' THEN n.created_at>clock_timestamp()-interval '3 hours'
@@ -481,8 +492,11 @@ export async function automationOverview(current: Scope) {
          count(*) FILTER (WHERE status='dead' AND finished_at>clock_timestamp()-interval '24 hours')::int AS failed_24h,
          count(*) FILTER (WHERE status='succeeded' AND finished_at>clock_timestamp()-interval '24 hours')::int AS succeeded_24h
        FROM job WHERE institution_id=$1`, [current.institution]),
-    db.query<{ live: number; seen_at: Date | null }>(
-      "SELECT count(*) FILTER (WHERE seen_at>clock_timestamp()-interval '30 seconds')::int AS live, max(seen_at) AS seen_at FROM worker_heartbeat"),
+    db.query<{ live: number; seen_at: Date | null; nightly: boolean }>(
+      `SELECT count(*) FILTER (WHERE seen_at>clock_timestamp()-interval '30 seconds')::int AS live, max(seen_at) AS seen_at,
+         -- The last worker was the hosted pass (lib/cron-worker.ts), which runs, answers and stops, and it ran within about a day.
+         coalesce((array_agg(worker ORDER BY seen_at DESC))[1]='hosted-cron' AND max(seen_at)>clock_timestamp()-interval '26 hours',false) AS nightly
+       FROM worker_heartbeat`),
     effortSummary(current),
     db.query<{ id: string; rule_key: string; status: string; run_after: Date }>(
       "SELECT id::text,rule_key,status,run_after FROM job WHERE institution_id=$1 AND status IN ('queued','running') ORDER BY (status='running') DESC,run_after,id LIMIT 10", [current.institution]),
@@ -490,7 +504,7 @@ export async function automationOverview(current: Scope) {
       "SELECT key,title,(extract(epoch FROM every)/60)::int AS every_minutes,next_run_at,last_finished_at,last_outcome,last_count FROM worker_schedule ORDER BY key"),
   ]);
   return { rules: rules.rows, failures: failures.rows, active: active.rows, schedules: schedules.rows, health: health.rows[0], workersLive: workers.rows[0].live,
-    workerSeenAt: workers.rows[0].seen_at, workerLive: workers.rows[0].live > 0, effort };
+    workerSeenAt: workers.rows[0].seen_at, workerOnTimer: workers.rows[0].nightly, workerLive: workers.rows[0].live > 0, effort };
 }
 
 /** Reduction = 100 × (baseline − post) / baseline, per case, kept separate by evidence quality. Never mixes synthetic and measured. */
