@@ -17,11 +17,10 @@ import { officeBoardingLog } from "../lib/transport/boarding";
 import { changeTransportCatalog } from "../lib/transport/catalog";
 import { recordStopEvent } from "../lib/transport/stop-events";
 import { changeTransportTrip, officeTripStatus } from "../lib/transport/trips";
-import { grantFakeTransportOffice } from "./transport-fixture";
+import { clearBusListFixture, grantFakeTransportOffice } from "./transport-fixture";
 
 const owner = new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL });
 const i = f.institution, tag = randomUUID().slice(0, 8), codes = [`R${tag}-1`, `R${tag}-2`], everyDay = [1, 2, 3, 4, 5, 6, 7];
-const cases: string[] = [];
 let office: Awaited<ReturnType<typeof grantFakeTransportOffice>>, transport: Scope, studentScope: Scope, student = "";
 let studentChoice: { route_id: string; stop_id: string } | undefined, studentBus: string[] = [];
 
@@ -84,23 +83,10 @@ before(async () => {
 
 after(async () => {
   try {
-    const buses = "SELECT id FROM transport_bus WHERE institution_id=$1 AND code=ANY($2)", routes = "SELECT id FROM transport_route WHERE institution_id=$1 AND code=ANY($2)";
-    const trips = `SELECT id FROM transport_trip WHERE institution_id=$1 AND route_id IN (${routes})`, args = [i, codes];
-    await owner.query(`DELETE FROM transport_replacement WHERE institution_id=$1 AND route_id IN (${routes})`, args);
-    for (const table of ["transport_disruption", "transport_stop_event", "transport_trip_rider", "transport_stop_forecast"])
-      await owner.query(`DELETE FROM ${table} WHERE institution_id=$1 AND trip_id IN (${trips})`, args);
-    await owner.query("DELETE FROM case_record WHERE institution_id=$1 AND id=ANY($2::uuid[])", [i, cases]);
-    for (const table of ["transport_trip", "transport_schedule", "transport_choice"]) await owner.query(`DELETE FROM ${table} WHERE institution_id=$1 AND route_id IN (${routes})`, args);
+    await clearBusListFixture(owner, codes);
     if (studentChoice) await owner.query(`INSERT INTO transport_choice(institution_id,student_id,route_id,stop_id) VALUES($1,$2,$3,$4)
       ON CONFLICT (institution_id,student_id) DO UPDATE SET route_id=EXCLUDED.route_id,stop_id=EXCLUDED.stop_id`, [i, student, studentChoice.route_id, studentChoice.stop_id]);
-    for (const table of ["transport_bus_rider", "transport_bus_stop"]) await owner.query(`DELETE FROM ${table} WHERE institution_id=$1 AND bus_id IN (${buses})`, args);
-    await owner.query("DELETE FROM transport_bus WHERE institution_id=$1 AND code=ANY($2)", args);
     await owner.query("UPDATE transport_bus_rider SET active=true WHERE institution_id=$1 AND id=ANY($2::uuid[])", [i, studentBus]);
-    await owner.query("UPDATE transport_route SET published_revision=NULL WHERE institution_id=$1 AND code=ANY($2)", args);
-    for (const table of ["transport_stop_mirror", "transport_route_stop", "transport_route_revision", "transport_stop"])
-      await owner.query(`DELETE FROM ${table} WHERE institution_id=$1 AND route_id IN (${routes})`, args);
-    await owner.query("DELETE FROM transport_route WHERE institution_id=$1 AND code=ANY($2)", args);
-    await owner.query("DELETE FROM transport_vehicle WHERE institution_id=$1 AND label=ANY($2)", args);
     if (office.granted) await owner.query("DELETE FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='transport'", [i, office.account]);
   } finally {
     await Promise.all([db.end(), owner.end()]);
@@ -123,11 +109,10 @@ test("joining a stop that a finished trip used: the finished trip stays whole, c
   assert.equal(before.every(x => x.includes(student)), true, "both trips carried the student");
   // Coming trips: one plain, one cancelled with a notice at the joined stop, one the replacement of that cancelled trip.
   const next = await tripOn(morning, 2), cancelled = await tripOn(morning, 3), nextEvening = await tripOn(evening, 2), replacement = await tripOn(morning, 4);
-  const incident = (await owner.query<{ id: string; entry: string }>(`WITH entry AS (INSERT INTO case_record(institution_id,kind,subject_id,opened_by,title,body)
+  const incident = (await owner.query<{ id: string }>(`WITH entry AS (INSERT INTO case_record(institution_id,kind,subject_id,opened_by,title,body)
       VALUES($1,'transport_incident',$2,$2,'Fictional','Fictional') RETURNING id)
     INSERT INTO transport_disruption(institution_id,trip_id,route_id,revision,stop_id,case_id,kind,created_by)
-    SELECT $1,$3,$4,1,$5,id,'trip_cancelled',$2 FROM entry RETURNING id,case_id AS entry`, [i, office.account, cancelled, morning, drop])).rows[0]!;
-  cases.push(incident.entry);
+    SELECT $1,$3,$4,1,$5,id,'trip_cancelled',$2 FROM entry RETURNING id`, [i, office.account, cancelled, morning, drop])).rows[0]!;
   await changeTransportTrip(transport, { operation: "cancel-trip", trip: cancelled });
   await owner.query(`INSERT INTO transport_replacement(institution_id,disruption_id,replacement_trip_id,route_id,revision,stop_id) VALUES($1,$2,$3,$4,1,$5)`,
     [i, incident.id, replacement, morning, drop]);
@@ -255,12 +240,16 @@ test("two joins at the same moment give one clean result; only the college's off
   await assertInStep(codes[0]!, 10);
 });
 
-test("creating the week's trips never runs a day's service twice after its stops changed", async () => {
+test("moving a stop leaves finished trips alone, and creating the week's trips never runs a day's service twice after its stops changed", async () => {
   const { morning } = await routesOf(codes[0]!), live = process.env.NEXUS_TRANSPORT_LIVE_ENABLED;
   process.env.NEXUS_TRANSPORT_LIVE_ENABLED = "true";
   try {
-    const stops = await stopsAt(morning);
+    const stops = await stopsAt(morning), ran = await tripOn(morning, 5);
+    await changeTransportTrip(transport, { operation: "start-trip", trip: ran });
+    await changeTransportTrip(transport, { operation: "complete-trip", trip: ran });
+    const before = await whole(ran);
     await placeRouteStop(transport, { operation: "move", route: morning, stop: stops[1]!.id, direction: "down" });
+    assert.equal(await whole(ran), before, "a finished trip keeps the order it ran in");
     await assertInStep(codes[0]!, 10);
     await changeTransportTrip(transport, { operation: "create-week-trips" });
     const { rows } = await owner.query<{ n: number }>(`SELECT count(*)::int AS n FROM transport_trip WHERE institution_id=$1 AND route_id=$2 AND service_on>=$3::date
