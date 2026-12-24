@@ -1,0 +1,179 @@
+kind,name,file,line,session,role_check,college_check,writes,audited,verdict,why,services_called
+action,academicAssistant,app/actions/academic-assistant.ts,10,yes,yes,yes,yes,no,ok,"session, role and college checked on the server",explainTopic
+action,adoptionAction,app/actions/adoption.ts,16,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeAdoption
+action,approvalRuleAction,app/actions/approvals.ts,11,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",grantApprovalRule revokeApprovalRule
+action,exceptionAction,app/actions/attendance-exceptions.ts,11,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",decideException requestException
+action,attendanceMinimumAction,app/actions/attendance-insights.ts,10,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",saveAttendanceMinimum
+action,runAgentAction,app/actions/aura-agents.ts,20,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",findAgent runAgent
+action,decideAgentAction,app/actions/aura-agents.ts,38,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",decideAgentRun
+action,spendAction,app/actions/aura-platform.ts,23,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",importStatement removeSpendCap reviewDifference setSpendCap
+action,evaluationAction,app/actions/aura-platform.ts,49,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",runEvaluation
+action,agentSettingAction,app/actions/aura-platform.ts,61,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",setAgentSetting
+action,auraAction,app/actions/aura.ts,13,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",askAura decideEventPlan prepareEventPlan retryAuraRequest retryEventPlan
+action,quickLookup,app/actions/aura.ts,44,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",askAura
+action,automation,app/actions/automation.ts,10,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",cancelJob markNotificationRead retryJob setRuleState
+action,busListAction,app/actions/bus-list.ts,21,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeMyBus markBusChangesSeen setBusDetails
+action,importBusListAction,app/actions/bus-list.ts,47,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",importBusSheet
+action,busTripsAction,app/actions/bus-list.ts,64,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",prepareBusTrips
+action,returnTripsAction,app/actions/bus-list.ts,87,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",prepareReturnTrips
+action,saveStopPlaceAction,app/actions/bus-list.ts,102,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",saveMyStopPlace
+action,stopPinAction,app/actions/bus-list.ts,112,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",placeRouteStop
+action,joinLookAlikesAction,app/actions/bus-list.ts,126,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",joinLookAlikeStops
+action,careersAction,app/actions/careers.ts,25,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeApplicationMaterial changeCredential changeGraduateOutcome changeResumeReview changeSkillMap changeSkillTarget recordOutcome saveApplication saveResumeDraft trackListing withdrawApplication
+action,caseAction,app/actions/cases.ts,14,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",addCaseNote assignCase closeCase confirmCase decideResponseWindow openCase parseEvidence proposeResponseWindow reopenCase startCase supportCase
+action,catalogRetirementAction,app/actions/catalog-retirement.ts,10,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",retireCatalog
+action,catalog,app/actions/catalog.ts,21,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeCatalog
+action,cieAction,app/actions/cie.ts,13,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",decideCie proposeCie
+action,classChangeAction,app/actions/class-changes.ts,12,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",decideClassChange decideDutyChange setTeachingLimit
+action,classSubjectAction,app/actions/class-subjects.ts,21,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",addSubject renameSubject retireSubject setSubjectTeachers
+action,clubEventAction,app/actions/club-events.ts,13,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",addClubTask completeClubTask giveFeedback joinWaitlist linkClubDepartment postClubNotice updateEventOperations withdraw withdrawClubNotice
+action,clubFinanceAction,app/actions/club-finance.ts,10,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",updateClubEquipment updateClubFinance
+action,clubGovernanceAction,app/actions/club-governance.ts,10,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",updateClubElection updateRecognition
+action,clubProjectAction,app/actions/club-projects.ts,9,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",updateClubProject
+action,clubRecordAction,app/actions/club-records.ts,16,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",updateClubRecords
+action,affiliateOfficeAction,app/actions/club-records.ts,23,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",officeAffiliateChange
+action,affiliateMemberAction,app/actions/club-records.ts,30,yes,no,yes,yes,yes,ok,"account from the session; a current, unexpired affiliation at that college is locked first (lib/club-affiliates.ts updateAffiliateMembership)",updateAffiliateMembership
+action,clubAction,app/actions/clubverse.ts,10,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeClub
+action,connected,app/actions/connected.ts,11,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",addDeskMember advanceRequest assignRequest createRequest draftNotice parseDocuments publishNotice removeDeskMember rerouteRequest setRequestRoute
+action,courseDetailsAction,app/actions/course-details.ts,11,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",setCourseDetails
+action,offeringSeatsAction,app/actions/course-details.ts,26,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",setOfferingSeats
+action,courseFileAction,app/actions/course-file.ts,11,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",signCourseFile
+action,tutorAction,app/actions/course-tutor.ts,33,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeConceptNote changeGuidedSet forgetTutorQuestion saveTutorQuestion
+action,courseAction,app/actions/courses.ts,19,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",addMentoringRecord addResource agreeGoal assignClassMentor assignMentor decidePlan parseDocument recordDelivery reviseResource savePlan submitPlan withdrawResource
+action,credentialCheckAction,app/actions/credential-checks.ts,13,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",recordCredentialCheck
+action,degreeRecordAction,app/actions/degree-records.ts,17,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",addEntry decideEntry parseDocument setPointsTarget withdrawEntry
+action,departmentLabAction,app/actions/department-labs.ts,13,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",decideLabAllocation requestLabAllocation setLabDepartment
+action,departmentClubAction,app/actions/department-oversight.ts,21,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",decideClubEventEndorsement nameClubCoordinator replyToDepartmentNote sendClubDepartmentNote
+action,sportOversightAction,app/actions/department-oversight.ts,45,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",reviewSportActivity
+action,deskAction,app/actions/desk.ts,15,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",addLabItem applyImport closeMaintenance discardImport placeEquipment recordMaintenance reviewImportRow stageCatalogue
+action,discussionAction,app/actions/discussions.ts,13,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeDiscussion
+action,employerAction,app/actions/employers.ts,13,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeEmployer
+action,equipmentAction,app/actions/equipment.ts,14,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",cancelEquipmentRequest changeLifecycle decideDisposal decideEquipmentRequest endorseEquipmentRequest handOverEquipment requestEquipment
+action,collaborationAction,app/actions/faculty-collaboration.ts,16,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeCollaboration
+action,facultyGroupAction,app/actions/faculty-communities.ts,15,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeFacultyGroup parseDocument
+action,financeAction,app/actions/finance.ts,27,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeInvoice decideFee importFeeTransactions recordFee resolveFeeLine
+action,guardianWorkspace,app/actions/guardian.ts,23,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",checkGuardianIdentity confirmGuardianLink decideGuardianMeeting endGuardianLink grantGuardianAccess inviteGuardian recordGuardianMeeting recordGuardianPolicyApproval recordGuardianRelationship replyToGuardian revokeGuardianGrant withdrawGuardianPolicy
+action,guardianSelf,app/actions/guardian.ts,91,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",acceptGuardianInvitation cancelGuardianMeeting leaveGuardianLink raiseGuardianRequest requestGuardianMeeting sendGuardianMessage
+action,walkthroughAction,app/actions/guide.ts,11,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",saveWalkthrough
+action,hideFirstStepsAction,app/actions/guide.ts,23,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",hideFirstSteps
+action,indicatorsAction,app/actions/indicators.ts,13,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",decideIndicators proposeIndicators
+action,industryAction,app/actions/industry.ts,25,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeAlumni changeAlumniRequest changeChallenge changeCollaboration changeProposal
+action,innovationAction,app/actions/innovation.ts,18,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",decideExperiment findExperiment runExperiment setParticipation
+action,institution,app/actions/institution.ts,21,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeInstitution
+action,internalMarksAction,app/actions/internal-marks.ts,12,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",createAssessment deleteAssessment publishAssessment saveMarks
+action,labRecordAction,app/actions/lab-records.ts,12,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",addExperiment copyLabTotals saveLabMarks setLabScheme
+action,leadershipAction,app/actions/leadership.ts,20,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",addActionMilestone assignResponsibility completeActionMilestone completeMaintenance completeResponsibility decideAgreement decideEvidence recordAgreement scheduleMaintenance submitEvidence
+action,planMoveAction,app/actions/learn-tutor.ts,11,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",moveStudyBlock
+action,conceptAction,app/actions/learning-tools.ts,34,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeConceptMap
+action,hubAction,app/actions/learning-tools.ts,44,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeKnowledgeHub
+action,suggestionAction,app/actions/learning-tools.ts,56,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",correctSuggestions
+action,recoveryAction,app/actions/learning-tools.ts,63,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeRecovery tagQuizOutcome
+action,learningAction,app/actions/learning.ts,15,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeLearning
+action,revisionAction,app/actions/learning.ts,36,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",scheduleRevision
+action,leaveAction,app/actions/leave.ts,15,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",assignCover decideLeave endCover recordAbsence requestLeave saveLeavePolicy
+action,mentorDiscoveryAction,app/actions/mentor-discovery.ts,10,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeMentorDiscovery
+action,previewImportAction,app/actions/onboarding.ts,28,yes,yes,yes,yes,no,ok,"session, role and college checked on the server",previewTeacherImport
+action,applyImportAction,app/actions/onboarding.ts,37,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",applyTeacherImport
+action,requestJoinAction,app/actions/onboarding.ts,46,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",requestToJoin
+action,decideJoinAction,app/actions/onboarding.ts,57,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",decideJoinRequests
+action,acceptNoticeAction,app/actions/onboarding.ts,69,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",acceptNotice
+action,consentRequiredAction,app/actions/onboarding.ts,75,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",setConsentRequired
+action,previewStudentImportAction,app/actions/onboarding.ts,82,yes,yes,yes,yes,no,ok,"session, role and college checked on the server",previewStudentImport
+action,applyStudentImportAction,app/actions/onboarding.ts,91,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",applyStudentImport
+action,correctRecordAction,app/actions/onboarding.ts,100,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",correctRecord
+action,nameCorrectionAction,app/actions/onboarding.ts,111,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",decideNameCorrection requestNameCorrection
+action,requestStaffJoinAction,app/actions/onboarding.ts,125,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",requestStaffJoin staffJoinRole
+action,decideStaffJoinAction,app/actions/onboarding.ts,139,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",decideStaffRequests
+action,recordHeldClassAction,app/actions/onboarding.ts,153,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",recordHeldClass
+action,operationsAction,app/actions/operations.ts,17,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",addHolding cancelBooking cancelHold changeLabInduction decideBooking endorseBooking issueLoan moveEquipment placeHold renewLoan requestBooking returnLoan
+action,outcomesAction,app/actions/outcomes.ts,16,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",addConcept addProgrammeOutcome decideConcept decideCourseOutcome proposeCourseOutcome raiseCorrectiveAction tagAssessment tagPracticeQuestion
+action,oversightAction,app/actions/oversight.ts,42,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",chargeRequest decideBudget decideCriterion decidePlan draftBudget draftPlan fileEvidence linkActionToPlan parseUpload proposeCriterion recordExpenditure reviseBudget
+action,passportAction,app/actions/passport.ts,13,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",issuePassport revokePassport
+action,planningAction,app/actions/planning.ts,44,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",addCalendarEntry addDevelopmentRecord addMeetingAction addMilestone addResearchMilestone cancelExam changeCollegeLogo changeDevelopmentPlan changeInstitution changeSuspension completeMeetingAction completeResearchMilestone
+action,portfolioOrderAction,app/actions/portfolio-order.ts,11,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",orderPortfolio
+action,procurementAction,app/actions/procurement.ts,14,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",advanceRequest recordOrder recordProposal recordReceipt requestPurchase
+action,productionAction,app/actions/productions.ts,17,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",addRehearsal addRole decideRequest recordProduction requestRole
+action,publicationAction,app/actions/publications.ts,14,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",addPublication removePublication saveIndexResult
+action,subscribePush,app/actions/push.ts,8,yes,yes,yes,yes,no,ok,"session, role and college checked on the server",savePushSubscription
+action,unsubscribePush,app/actions/push.ts,19,yes,yes,yes,yes,no,ok,"session, role and college checked on the server",removePushSubscriptions
+action,subscribeGuardianPush,app/actions/push.ts,25,yes,yes,yes,yes,no,ok,"session, role and college checked on the server",saveGuardianPushSubscription
+action,unsubscribeGuardianPush,app/actions/push.ts,36,yes,no,yes,yes,no,ok,removes only the signed-in account's own phone,removeGuardianPushSubscriptions
+action,quizTopicAction,app/actions/quiz-topics.ts,11,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",linkQuizTopic
+action,quizAction,app/actions/quizzes.ts,14,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeQuiz
+action,reconcileAction,app/actions/reconcile.ts,11,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",reconcileStudentList
+action,researchCallAction,app/actions/research-calls.ts,10,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeCall noteInterest
+action,researchFeedAction,app/actions/research-feeds.ts,15,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeFeed decideSuggestion
+action,grantAction,app/actions/research-grants.ts,17,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeGrant changeGrantCall
+action,researchOpeningAction,app/actions/research-openings.ts,10,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeOpening
+action,researchRecordAction,app/actions/research-records.ts,20,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",lockExperiment parseDocument reviewContribution reviewOutput reviseExperiment startExperiment submitContribution submitOutput withdrawContribution
+action,researchReferenceAction,app/actions/research-references.ts,11,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeResearchReference
+action,researchTeamAction,app/actions/research-teams.ts,10,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeResearchTeam setResearchInvitePreference
+action,resourceUseAction,app/actions/resource-use.ts,13,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",correctResourceUse recordResourceUse
+action,routeDraftAction,app/actions/route-setup.ts,18,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",discardRouteDraft publishRouteDraft saveRouteDraft
+action,importRoutesAction,app/actions/route-setup.ts,40,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",importRouteSheet
+action,scholarshipAction,app/actions/scholarships.ts,13,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",advanceApplication applyForScholarship changeScheme
+action,searchAction,app/actions/search.ts,9,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",addRelatedWords removeRelatedWords
+action,eligibilityAction,app/actions/see-eligibility.ts,12,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",decideCondonation freezeEligibility requestCondonation reviewCondonation saveEligibilityRule
+action,signIn,app/actions/session.ts,26,no,no,no,yes,no,public by design,sign-in and sign-out; password and code requests are rate limited in lib/auth.ts and answer the same for unknown emails,
+action,requestSignInCode,app/actions/session.ts,66,no,no,no,yes,no,public by design,sign-in and sign-out; password and code requests are rate limited in lib/auth.ts and answer the same for unknown emails,signInLimitMessage withSignInAllowance
+action,signInWithCode,app/actions/session.ts,93,no,no,no,yes,no,public by design,sign-in and sign-out; password and code requests are rate limited in lib/auth.ts and answer the same for unknown emails,
+action,signInWithGoogle,app/actions/session.ts,120,no,no,no,yes,no,public by design,sign-in and sign-out; password and code requests are rate limited in lib/auth.ts and answer the same for unknown emails,
+action,signOutEverywhere,app/actions/session.ts,138,no,no,no,yes,no,public by design,sign-in and sign-out; password and code requests are rate limited in lib/auth.ts and answer the same for unknown emails,signInPath
+action,signOut,app/actions/session.ts,145,no,no,no,yes,no,public by design,sign-in and sign-out; password and code requests are rate limited in lib/auth.ts and answer the same for unknown emails,signInPath
+action,sportsTravelAction,app/actions/sports-travel.ts,12,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",decideTravel requestTravel withdrawTravel
+action,sportsAction,app/actions/sports.ts,15,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",addSportVenue addTraining announce assignCoach createTeam createTournament decideSportTravel decideTrial enterTeam makeSportShareInvitation moveKit publishSportDate
+action,studentAdmission,app/actions/student-admission.ts,10,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",approvePreviewStudent onboardingPreviewEnabled revokePreviewStudent
+action,studentCareAction,app/actions/student-care.ts,23,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",addProctorMeeting addRaggingNote cancelParentMeeting changeCommittee closeRaggingReport editParentMeeting recordParentMeetingOutcome recordUndertaking reportRagging revealRaggingReporter saveProctorSummary scheduleParentMeeting
+action,studentLifeAction,app/actions/student-life.ts,23,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeClub changeCommunityDiscussion changeMentorshipRequest changeOfficeDirectory changeRepresentative
+action,trainingAction,app/actions/training.ts,11,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",nominateTraining
+action,transportSafetyAction,app/actions/transport-safety.ts,9,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeTransportSafety
+action,transportAction,app/actions/transport.ts,31,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",assignRouteTeacher boardBus changeBackupConsent changeDisruption changeLostItem changeMaintenance changeOccupancy changeTransportCatalog changeTransportOversight changeTransportPass changeTransportTrip configureDriverPhone
+action,importFleetAction,app/actions/transport.ts,180,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",fleetImport
+action,ideaAction,app/actions/ventures.ts,26,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeIdea
+action,incubationAction,app/actions/ventures.ts,30,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeIncubation
+action,disclosureAction,app/actions/ventures.ts,34,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeDisclosure
+action,volunteeringAction,app/actions/volunteering.ts,16,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",closeActivity logHours publishActivity reviewHours
+action,resultsAction,app/actions/vtu-results.ts,12,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",removeResultEntry saveResultEntry
+action,workflow,app/actions/workflow.ts,26,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",createAssignment parseCriteria publishAssignment scoreByRubric setRubric submitAssignment updateGrade
+action,chooseWorkspace,app/actions/workspace.ts,7,yes,no,no,yes,no,ok,stores only a workspace scope() has just confirmed from the session,
+action,resourceAction,app/clubverse/booking/actions.ts,10,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeResource resourceInput
+action,checkinAction,app/clubverse/checkin/actions.ts,9,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",checkIn
+action,feeReviewAction,app/fees/review-actions.ts,10,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",approveFeeReview submitFeeReview
+action,opportunityAction,app/opportunities/actions.ts,10,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeOpportunity
+action,timetableAction,app/timetable/actions.ts,16,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",changeBatch changeClass decideBusDelay decideCorrection proposeClassChange requestCorrection savePlanningTarget
+action,timetableGridAction,app/timetable/grid/actions.ts,13,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",clearSlot publishSection savePeriods saveSlot setTermEnd
+action,readTimetableFile,app/timetable/upload/actions.ts,23,yes,yes,yes,yes,no,ok,"session, role and college checked on the server",readDraft readTimetableTables uploadContext
+action,saveTimetableUpload,app/timetable/upload/actions.ts,41,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",saveUpload sendUpload
+action,timetableUploadAction,app/timetable/upload/actions.ts,63,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",dismissUpload handOverClasses undoUpload
+route,GET,app/api/cron/worker/route.ts,11,no,yes,yes,yes,no,"ok, secret",404 without CRON_SECRET; constant-time bearer check; answers counts only,
+route,POST,app/api/cron/worker/route.ts,12,no,yes,yes,yes,no,"ok, secret",404 without CRON_SECRET; constant-time bearer check; answers counts only,
+route,GET,app/api/health/route.ts,6,no,no,no,no,no,public by design,"ok or unavailable, no records",isReleaseRevision
+route,GET,app/api/push/route.ts,8,yes,yes,yes,yes,no,ok,"session, role and college checked on the server",takeAllPushMessages
+route,POST,app/api/transport/backup/route.ts,5,yes,yes,yes,yes,no,ok,"session, role and college checked on the server",submitBackupFix
+route,GET,app/api/transport/boarding/route.ts,16,no,yes,yes,no,no,"ok, device key",off unless transport is on; bus board key; can report only a fixed list of kinds for its own trip,boardDisplay boardDriverContext
+route,POST,app/api/transport/boarding/route.ts,22,no,yes,yes,yes,yes,"ok, device key",off unless transport is on; bus board key; can report only a fixed list of kinds for its own trip,boardDriverContext changeDisruption
+route,GET,app/api/transport/driver/photo/route.ts,9,yes,yes,yes,yes,no,ok,"session, role and college checked on the server",transportMemberSql
+route,GET,app/api/transport/driver/route.ts,39,no,yes,yes,no,no,"ok, phone session","enrolled bus phone plus the driver's PIN session, same origin and size limits; every command resolves both again",driverOwnRecords driverToday driverTodayTrips resolveDriverPhone
+route,POST,app/api/transport/driver/route.ts,56,no,yes,yes,yes,yes,"ok, phone session","enrolled bus phone plus the driver's PIN session, same origin and size limits; every command resolves both again",acceptDriverPhonePosition applyDriverCommand driverReachedStop enrollDriverPhone requestDriverLeave saveDriverPhoneWalkthrough unlockDriverPhone
+route,POST,app/api/transport/office-alerts/route.ts,4,yes,yes,yes,yes,no,ok,"session, role and college checked on the server",sweepTransportPromises
+route,GET,app/api/transport/osmand/route.ts,47,no,yes,yes,yes,yes,"ok, device key","off unless live transport is on; 43-character device key, never taken from the address; no person signs in",
+route,POST,app/api/transport/osmand/route.ts,48,no,yes,yes,yes,yes,"ok, device key","off unless live transport is on; 43-character device key, never taken from the address; no person signs in",
+route,GET,app/api/transport/timeline/route.ts,4,yes,yes,yes,yes,no,ok,"session, role and college checked on the server",studentTimeline
+route,GET,app/api/version/route.ts,6,no,no,no,no,no,public by design,deployment id only,
+route,GET,app/cases/evidence/[id]/route.ts,6,yes,yes,yes,yes,no,ok,"session, role and college checked on the server",caseEvidenceFile
+route,GET,app/collaboration/[share]/file/route.ts,6,yes,yes,yes,yes,no,ok,"session, role and college checked on the server",sharedMaterialFile
+route,GET,app/college-logo/route.ts,7,yes,yes,yes,yes,no,ok,"session, role and college checked on the server",collegeLogo
+route,GET,app/communities/files/[id]/route.ts,6,yes,yes,yes,yes,no,ok,"session, role and college checked on the server",groupAttachment
+route,GET,app/degree-records/[id]/route.ts,6,yes,yes,yes,yes,no,ok,"session, role and college checked on the server",entryProof
+route,GET,app/driver/manifest.webmanifest/route.ts,3,no,no,no,no,no,public by design,static manifest,
+route,GET,app/driver/sw.js/route.ts,3,no,no,no,no,no,public by design,"static script, no data",
+route,GET,app/eligibility/export/route.ts,5,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",eligibilitySheet
+route,GET,app/files/[id]/route.ts,5,yes,yes,yes,yes,no,ok,"session, role and college checked on the server",files
+route,GET,app/files/research/[id]/route.ts,6,yes,yes,yes,yes,no,ok,"session, role and college checked on the server",researchFile
+route,GET,app/learning/plan.ics/route.ts,5,yes,yes,yes,yes,no,ok,"session, role and college checked on the server",studyPlanCalendar
+route,GET,app/marks/export/route.ts,5,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",marksSheet
+route,GET,app/notices/files/[id]/route.ts,6,yes,yes,yes,yes,no,ok,"session, role and college checked on the server",noticeFile
+route,GET,app/partnerships/[id]/document/route.ts,7,yes,yes,yes,yes,no,ok,"session, role and college checked on the server",agreementDocument
+route,GET,app/records/export/route.ts,5,yes,yes,yes,yes,yes,ok,"session, role and college checked on the server",executiveReport facultyReport officeExport studentRecord
+route,GET,app/resources/[id]/route.ts,6,yes,yes,yes,yes,no,ok,"session, role and college checked on the server",resourceFile
+route,GET,app/timetable/upload/template/route.ts,8,yes,yes,yes,yes,no,ok,"session, role and college checked on the server",uploadContext writeXlsx

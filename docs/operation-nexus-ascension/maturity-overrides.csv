@@ -1,0 +1,150 @@
+id,field,value,reason,evidence
+ID-001,level,L5,"Students and staff have signed in to the live app; the linked unit test is missing, but the code, rate limits and browser test were read",lib/auth.ts:73
+ID-001,evidence_hosted,live app since 7 Dec 2026 (operating notes),same hand check,lib/auth.ts:73
+ID-001,evidence_institution,"students and staff accounts (operating notes)",same hand check,lib/auth.ts:73
+ID-001,action,keep,same hand check,lib/auth.ts:73
+AD-002,level,L5,Students joined through the join code or link; a student whose access ended could not come back until PR-008,lib/student-admission.ts:43
+AD-002,evidence_hosted,live app since 7 Dec 2026 (operating notes),same hand check,lib/student-admission.ts:43
+AD-002,evidence_institution,students joined (operating notes),same hand check,lib/student-admission.ts:43
+AD-002,action,keep,same hand check,lib/student-admission.ts:43
+AD-035,level,L5,"notices are posted and read in the live app; how many read them is not known, and the in-app alert waits for the worker (PR-010)",lib/connected.ts:207
+AD-035,evidence_hosted,live app since 7 Dec 2026 (operating notes),same hand check,lib/connected.ts:207
+AD-035,evidence_institution,notices in use (operating notes),same hand check,lib/connected.ts:207
+AD-035,action,repair,same hand check,lib/connected.ts:207
+DH-028,level,L5,the weekly timetable of EEE A is kept in the live app; no other section has one in use,lib/timetable-grid.ts:84
+DH-028,evidence_hosted,live app since 7 Dec 2026 (operating notes),same hand check,lib/timetable-grid.ts:84
+DH-028,evidence_institution,one class (operating notes),same hand check,lib/timetable-grid.ts:84
+DH-028,action,keep,same hand check,lib/timetable-grid.ts:84
+SA-009,level,L5,students of EEE A read this week's timetable; one section only,lib/academic-day.ts:66
+SA-009,evidence_hosted,live app since 7 Dec 2026 (operating notes),same hand check,lib/academic-day.ts:66
+SA-009,evidence_institution,one class (operating notes),same hand check,lib/academic-day.ts:66
+SA-009,action,keep,same hand check,lib/academic-day.ts:66
+FC-005,level,L5,attendance is taken for 3 subjects; the other subjects wait for teachers without accounts,lib/academic-day.ts:84
+FC-005,evidence_hosted,live app since 7 Dec 2026 (operating notes),same hand check,lib/academic-day.ts:84
+FC-005,evidence_institution,some subjects (operating notes),same hand check,lib/academic-day.ts:84
+FC-005,action,extend,same hand check,lib/academic-day.ts:84
+TO-001,level,L5,"7 real routes are kept as the bus list in the live app; route revisions, live trips and drivers are not in use",lib/transport/bus-list.ts:298
+TO-001,evidence_hosted,live app since 7 Dec 2026 (operating notes),same hand check,lib/transport/bus-list.ts:298
+TO-001,evidence_institution,bus list in use (operating notes),same hand check,lib/transport/bus-list.ts:298
+TO-001,action,extend,same hand check,lib/transport/bus-list.ts:298
+FC-004,evidence_hosted,live app since 7 Dec 2026 (operating notes),"the EEE A timetable is live, but most of its teachers have no account, so their own view is not proven in use",lib/academic-day.ts:66
+SA-005,level,L4,"the script picked the chart file; the reader is attendanceSummary, tested on PostgreSQL in tests/academic-day.test.ts. Records exist for 3 subjects; nothing shows that students open them",lib/academic-day.ts:99
+SA-005,source_files,lib/academic-day.ts app/attendance/page.tsx,same hand check,lib/academic-day.ts:99
+SA-005,evidence_hosted,live app since 7 Dec 2026 (operating notes),same hand check,lib/academic-day.ts:99
+SA-005,action,keep,same hand check,lib/academic-day.ts:99
+SA-006,evidence_hosted,live app since 7 Dec 2026 (operating notes),"held classes only, one shared formula; real data for 3 subjects, use by students not measured",lib/academic-day.ts:99
+TR-001,evidence_hosted,live app since 7 Dec 2026 (operating notes),the list of 7 routes is live; riders matched to accounts and their use are not proven,lib/transport/bus-list.ts:298
+SA-012,action,keep,tests and CI only: no assignment with real data at SIT,lib/assignments.ts:169
+SA-013,action,keep,tests and CI only: no real mark has been published at SIT,lib/internal-marks.ts:245
+SA-015,action,keep,tests and CI only: no real internal marks; the exam section has not confirmed its IA pattern,lib/internal-marks.ts:184
+SA-016,action,repair,the rule needs values the exam section has not confirmed; the shown percentage can read 85% beside 'below 85%' (PR-016),lib/see-eligibility.ts:34
+FC-012,action,keep,tests and CI only: no real marks,lib/internal-marks.ts:175
+ID-020,level,L3,alerts are worker jobs: one pass handled 10 of 25 waiting alerts and stopped with 39.9 of 40 seconds unused; no real phone push has been proven,lib/cron-worker.ts:54
+ID-020,action,repair,same hand check,lib/cron-worker.ts:54
+SL-011,level,L3,"the in-app alert exists only after a worker pass, 10 per pass (PR-010)",lib/cron-worker.ts:54
+SL-011,action,repair,same hand check,lib/cron-worker.ts:54
+AI-013,level,L3,"durable and retried, but 10 jobs per pass and one certain pass per day; the 15-minute schedule needs two GitHub secrets that cannot be seen from here",lib/cron-worker.ts:54
+AI-013,action,repair,same hand check,lib/cron-worker.ts:54
+AD-023,level,L3,staff e-mail needs a configured provider and a college switch; not proven in the live app,lib/channel-delivery.ts:45
+DH-015,action,repair,posting and scope are tested; the page loads every notice without a limit (PR-018),lib/connected.ts:140
+LE-007,action,repair,posting and scope are tested; the page loads every notice without a limit (PR-018),lib/connected.ts:140
+ID-004,action,keep,"121,400 read calls as 11 people of two colleges with 97 record ids and forged roles returned no other college's record; writes were read by hand, not fuzzed",lib/scope.ts:30
+ID-006,action,keep,audit rows are written inside the same transaction by the services read; the script finds no linked test,lib/assignments.ts:33
+ID-009,action,extend,"leaving clears access and sessions, but the office is not told about work still in the person's name (suspicion, not reproduced)",lib/allocation.ts:111
+ID-010,action,keep,retention runs in the worker and is tested; its run on the live database was not checked here,lib/retention.ts:24
+ID-012,action,keep,downloads check role and college and are safe in a spreadsheet; the office files used the name before correction until PR-009,lib/exports.ts:126
+AD-022,level,L3,the date filter cuts days at 05:30 India time (PR-012),lib/reporting.ts:88
+AD-022,action,repair,same hand check,lib/reporting.ts:88
+SA-021,action,keep,a request was stuck when the teacher had been replaced; fixed in PR-002,lib/corrections.ts:7
+AD-008,action,keep,changing a subject's teacher left the timetable with the old one; fixed in PR-001,app/actions/class-subjects.ts:21
+AD-011,action,keep,drafts used the name before correction; fixed in PR-003,lib/certificates.ts:81
+AD-012,action,keep,"issue, verify and revoke are tested; no real certificate has been issued",lib/certificates.ts:130
+AD-005,action,repair,a corrected student name does not reach every other screen (PR-017),lib/exports.ts:21
+INV-012,action,keep,"issue, share link and revoke work in tests; no real passport",lib/passport.ts:113
+AD-036,action,keep,committee access is tested and was in the fuzz run; needs the college to name its committee before use,lib/anti-ragging.ts:30
+GU-001,level,L3,closed by the policy gate until the college approves guardian access; nobody at SIT can use it,lib/guardian.ts:92
+GU-001,action,integrate,same hand check,lib/guardian.ts:92
+GU-002,level,L3,closed by the policy gate until the college approves guardian access; nobody at SIT can use it,lib/guardian.ts:92
+GU-002,action,integrate,same hand check,lib/guardian.ts:92
+GU-003,level,L3,closed by the policy gate until the college approves guardian access; nobody at SIT can use it,lib/guardian.ts:92
+GU-003,action,integrate,same hand check,lib/guardian.ts:92
+GU-004,level,L3,closed by the policy gate until the college approves guardian access; nobody at SIT can use it,lib/guardian.ts:92
+GU-004,action,integrate,same hand check,lib/guardian.ts:92
+GU-005,level,L3,closed by the policy gate until the college approves guardian access; nobody at SIT can use it,lib/guardian.ts:92
+GU-005,action,integrate,same hand check,lib/guardian.ts:92
+GU-006,level,L3,closed by the policy gate until the college approves guardian access; nobody at SIT can use it,lib/guardian.ts:92
+GU-006,action,integrate,same hand check,lib/guardian.ts:92
+GU-007,level,L3,closed by the policy gate until the college approves guardian access; nobody at SIT can use it,lib/guardian.ts:92
+GU-007,action,integrate,same hand check,lib/guardian.ts:92
+GU-008,level,L3,closed by the policy gate until the college approves guardian access; nobody at SIT can use it,lib/guardian.ts:92
+GU-008,action,integrate,same hand check,lib/guardian.ts:92
+GU-009,level,L3,closed by the policy gate until the college approves guardian access; nobody at SIT can use it,lib/guardian.ts:92
+GU-009,action,integrate,same hand check,lib/guardian.ts:92
+GU-010,level,L3,closed by the policy gate until the college approves guardian access; nobody at SIT can use it,lib/guardian.ts:92
+GU-010,action,integrate,same hand check,lib/guardian.ts:92
+GU-011,level,L3,closed by the policy gate until the college approves guardian access; nobody at SIT can use it,lib/guardian.ts:92
+GU-011,action,integrate,same hand check,lib/guardian.ts:92
+TR-008,level,L3,live tracking is off in the live app (NEXUS_TRANSPORT_LIVE_ENABLED); proven only with simulated trips,lib/transport/telemetry.ts:15
+TR-008,action,integrate,same hand check,lib/transport/telemetry.ts:15
+TR-009,level,L3,live tracking is off in the live app (NEXUS_TRANSPORT_LIVE_ENABLED); proven only with simulated trips,lib/transport/student-timeline.ts:10
+TR-009,action,integrate,same hand check,lib/transport/student-timeline.ts:10
+TR-010,level,L3,live tracking is off in the live app (NEXUS_TRANSPORT_LIVE_ENABLED); proven only with simulated trips,lib/transport/student-timeline.ts:10
+TR-010,action,integrate,same hand check,lib/transport/student-timeline.ts:10
+TR-006,level,L3,boarding needs a bus board key and a running trip; live tracking is off in the live app (NEXUS_TRANSPORT_LIVE_ENABLED); proven only with simulated trips,app/api/transport/boarding/route.ts:15
+TR-006,action,integrate,same hand check,app/api/transport/boarding/route.ts:15
+TR-018,level,L3,tested for a simulated trip and by hand entry; no real delay sent to riders,lib/transport/bus-alerts.ts:78
+TR-018,action,integrate,same hand check,lib/transport/bus-alerts.ts:78
+TO-005,level,L3,the device address answers 404 while live tracking is off; no real device,app/api/transport/osmand/route.ts:7
+TO-005,action,integrate,same hand check,app/api/transport/osmand/route.ts:7
+TO-019,level,L3,the bus phone app needs live or simulated transport switched on; no real driver has used it,app/api/transport/driver/route.ts:14
+TO-019,action,integrate,same hand check,app/api/transport/driver/route.ts:14
+TR-014,level,L3,"the registry names only a migration; the service, its action and page exist and are tested in tests/transport-boarding.test.ts; needs live trips",lib/transport/stop-events.ts:9
+TR-014,source_files,lib/transport/stop-events.ts app/transport/stop-events.tsx app/actions/transport.ts,same hand check,lib/transport/stop-events.ts:9
+TR-014,action,integrate,same hand check,lib/transport/stop-events.ts:9
+TR-016,level,L3,"the registry names only a migration; the service, its action and page exist and are tested in tests/transport-disruptions.test.ts; needs live trips",lib/transport/occupancy.ts:11
+TR-016,source_files,lib/transport/occupancy.ts app/transport/occupancy.tsx app/actions/transport.ts,same hand check,lib/transport/occupancy.ts:11
+TR-016,action,integrate,same hand check,lib/transport/occupancy.ts:11
+TO-010,level,L3,same service as TR-016,lib/transport/occupancy.ts:33
+TO-010,source_files,lib/transport/occupancy.ts app/transport/occupancy.tsx,same hand check,lib/transport/occupancy.ts:33
+TO-010,action,integrate,same hand check,lib/transport/occupancy.ts:33
+TO-007,level,L3,counts are compared with vehicle seats on the office page; needs live trips,lib/transport/occupancy.ts:33
+TO-007,source_files,lib/transport/occupancy.ts app/transport/occupancy.tsx,same hand check,lib/transport/occupancy.ts:33
+TO-007,action,integrate,same hand check,lib/transport/occupancy.ts:33
+TO-016,level,L3,the page exists and is tested in tests/transport-rider-oversight.test.ts; needs live trips,app/transport/command-centre.tsx:14
+TO-016,source_files,lib/transport/command-centre.ts app/transport/command-centre.tsx,same hand check,app/transport/command-centre.tsx:14
+TO-016,action,integrate,same hand check,app/transport/command-centre.tsx:14
+AI-004,level,L3,works with a test model; no model is configured in the live app,lib/providers/ai.ts:14
+AI-005,level,L2,"the part that names the row is written by a paid model, which is off; the person gets the cited records and a note",lib/aura/catalog/platform.ts:242
+AI-005,action,redesign,same hand check,lib/aura/catalog/platform.ts:242
+AI-018,level,L2,"the part that names the row is written by a paid model, which is off; the person gets the cited records and a note",lib/aura/catalog/platform.ts:160
+AI-018,action,redesign,same hand check,lib/aura/catalog/platform.ts:160
+PL-001,level,L2,the page opens and says the tutor is off; no answer is ever written without a paid model,lib/aura/tutor.ts:21
+PL-001,action,redesign,same hand check,lib/aura/tutor.ts:21
+PL-002,level,L2,the page opens and says the tutor is off; no explanation without a paid model,lib/aura/tutor.ts:21
+PL-002,action,redesign,same hand check,lib/aura/tutor.ts:21
+PL-003,action,extend,guided question sets written by a teacher work without a model; free Socratic answers do not,lib/guided-questions.ts:64
+AGST-002,level,L3,"the part that names the row is written by a paid model, which is off; the person gets the cited records and a note",lib/aura/catalog/student-learning.ts:111
+AGST-002,action,redesign,same hand check,lib/aura/catalog/student-learning.ts:111
+AGST-003,level,L3,"the part that names the row is written by a paid model, which is off; the person gets the cited records and a note",lib/aura/catalog/student-learning.ts:198
+AGST-003,action,redesign,same hand check,lib/aura/catalog/student-learning.ts:198
+AGFT-001,level,L3,"the part that names the row is written by a paid model, which is off; the person gets the cited records and a note",lib/aura/catalog/faculty.ts:149
+AGFT-001,action,redesign,same hand check,lib/aura/catalog/faculty.ts:149
+AGFT-002,level,L3,"the part that names the row is written by a paid model, which is off; the person gets the cited records and a note",lib/aura/catalog/faculty.ts:222
+AGFT-002,action,redesign,same hand check,lib/aura/catalog/faculty.ts:222
+AGFT-003,level,L3,"the part that names the row is written by a paid model, which is off; the person gets the cited records and a note",lib/aura/catalog/faculty.ts:287
+AGFT-003,action,redesign,same hand check,lib/aura/catalog/faculty.ts:287
+AGFT-010,level,L3,"the part that names the row is written by a paid model, which is off; the person gets the cited records and a note",lib/aura/catalog/faculty.ts:853
+AGFT-010,action,redesign,same hand check,lib/aura/catalog/faculty.ts:853
+AI-017,action,extend,"keyword search over the college's own policies, notices and records with citations; no model, so a question in other words can miss",lib/aura/ask.ts:31
+AI-011,action,extend,short questions of up to 12 words that match a known pattern are answered; anything else ends at 'model turned off',lib/aura/router.ts:45
+AI-015,action,research,scores a scripted test model on invented cases; says nothing about a real model,lib/aura/evaluation.ts:193
+ID-018,action,keep,"appearance only: tests check structure, not use",lib/visual-insights.ts:33
+ID-016,action,extend,install from the browser works; no student Android app is published (the Android project is the driver phone),android/build.gradle:3
+FC-022,action,extend,the department library works; the outside index is off without NEXUS_LITERATURE_INDEX,lib/literature-index.ts:38
+LE-005,level,L3,room demand leaves out approved room bookings (PR-013),lib/reporting.ts:174
+LE-005,action,repair,same hand check,lib/reporting.ts:174
+LE-004,action,repair,the limit printed beside 'Request resolution' names one kind of request while all kinds are counted (PR-014),lib/reporting.ts:144
+LE-009,action,repair,'Nothing has waited too long' depends on a worker pass; it can be a day old (PR-010),lib/department.ts:134
+DH-009,action,keep,"the shortage trend started eight weeks back instead of at term start; fixed in PR-006. Four different minimums are in use, a college decision",lib/attendance-insights.ts:250
+DH-005,action,keep,submissions were counted twice for a subject with two teachers; fixed in PR-007,lib/department.ts:51
+SL-008,action,repair,requests work by kind; the queue loads every request on each opening (PR-018),lib/connected.ts:306
