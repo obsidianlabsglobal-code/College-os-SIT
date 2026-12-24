@@ -1,0 +1,158 @@
+{
+ "all": {
+  "layoutSeats": {
+   "slots": 200,
+   "besidePer100": [
+    5.37,
+    3.64,
+    7.35
+   ],
+   "behindPer100": [
+    6.82,
+    4.74,
+    9.08
+   ],
+   "rooms": 8.82,
+   "slotsWithNoSidePair": 156
+  },
+  "roll order": {
+   "slots": 200,
+   "besidePer100": [
+    82.08,
+    81.82,
+    82.35
+   ],
+   "behindPer100": [
+    78.38,
+    77.38,
+    79.31
+   ],
+   "rooms": 8.62,
+   "slotsWithNoSidePair": 0
+  },
+  "columns by hand": {
+   "slots": 200,
+   "besidePer100": [
+    21.23,
+    16.72,
+    25.84
+   ],
+   "behindPer100": [
+    83.67,
+    83.48,
+    83.85
+   ],
+   "rooms": 8.62,
+   "slotsWithNoSidePair": 78
+  }
+ },
+ "onePaper": {
+  "layoutSeats": {
+   "slots": 44,
+   "besidePer100": [
+    23.35,
+    17.53,
+    29.47
+   ],
+   "behindPer100": [
+    29.44,
+    23.25,
+    35.68
+   ],
+   "rooms": 12.23,
+   "slotsWithNoSidePair": 6
+  },
+  "roll order": {
+   "slots": 44,
+   "besidePer100": [
+    82.94,
+    82.44,
+    83.43
+   ],
+   "behindPer100": [
+    83.1,
+    82.65,
+    83.52
+   ],
+   "rooms": 8.34,
+   "slotsWithNoSidePair": 0
+  },
+  "columns by hand": {
+   "slots": 44,
+   "besidePer100": [
+    81.53,
+    81,
+    82.09
+   ],
+   "behindPer100": [
+    84.39,
+    84.05,
+    84.75
+   ],
+   "rooms": 8.34,
+   "slotsWithNoSidePair": 0
+  }
+ },
+ "severalPapers": {
+  "layoutSeats": {
+   "slots": 156,
+   "besidePer100": [
+    0.3,
+    0.06,
+    0.63
+   ],
+   "behindPer100": [
+    0.43,
+    0.07,
+    0.95
+   ],
+   "rooms": 7.85,
+   "slotsWithNoSidePair": 150
+  },
+  "roll order": {
+   "slots": 156,
+   "besidePer100": [
+    81.84,
+    81.54,
+    82.13
+   ],
+   "behindPer100": [
+    77.05,
+    75.83,
+    78.13
+   ],
+   "rooms": 8.7,
+   "slotsWithNoSidePair": 0
+  },
+  "columns by hand": {
+   "slots": 156,
+   "besidePer100": [
+    4.21,
+    2.76,
+    5.86
+   ],
+   "behindPer100": [
+    83.46,
+    83.25,
+    83.66
+   ],
+   "rooms": 8.7,
+   "slotsWithNoSidePair": 78
+  }
+ },
+ "worseThanRoll": 0,
+ "worseThanColumns": 0,
+ "moreRoomsThanColumns": 59,
+ "ms": {
+  "p50": 10.6,
+  "p95": 436.09,
+  "max": 689.22
+ },
+ "small": {
+  "cases": 200,
+  "besideAtMinimum": 200,
+  "bothAtMinimum": 199,
+  "worstBehindGap": 2,
+  "behindGap": 2
+ }
+}
