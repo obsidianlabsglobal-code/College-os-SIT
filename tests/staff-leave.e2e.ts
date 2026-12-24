@@ -30,7 +30,9 @@ for (const [width, height, ahead] of [[390, 844, 210], [1366, 768, 220]]) {
     const db = new Client({ connectionString: process.env.MIGRATION_DATABASE_URL });
     await db.connect();
     const tag = randomUUID().slice(0, 6), section = randomUUID(), offering = randomUUID(), other = randomUUID(), room = randomUUID();
-    const { rows: [{ day }] } = await db.query("SELECT to_char(current_date+$1::int,'YYYY-MM-DD') AS day", [ahead]);
+    const { rows: [{ day }] } = await db.query(
+      // The week shows Monday to Saturday, so a day that falls on a Sunday moves to the Monday after it.
+      "SELECT to_char(d+CASE WHEN extract(isodow FROM d)=7 THEN 1 ELSE 0 END,'YYYY-MM-DD') AS day FROM (SELECT current_date+$1::int AS d) x", [ahead]);
     const course = (await db.query("SELECT name FROM course WHERE institution_id=$1 AND id=$2", [f.institution, f.course])).rows[0].name as string;
     try {
       await db.query("INSERT INTO campus_resource (institution_id,id,name,kind,location) VALUES ($1,$2,$3,'room','Leave e2e')", [f.institution, room, `Leave e2e ${tag}`]);

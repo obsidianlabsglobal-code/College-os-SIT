@@ -85,8 +85,10 @@ const handlers: Record<string, (client: PoolClient, job: Job) => Promise<Result>
     return result;
   },
   async "assignment-published-notify"(client, job) {
-    const live = await client.query("SELECT 1 FROM assignment WHERE institution_id=$1 AND id=$2 AND published_at IS NOT NULL", [job.institution_id, job.entity_id]);
-    if (!live.rowCount) return { skip: "state_changed" };
+    const { rows: [live] } = await client.query<{ closed: boolean }>(
+      "SELECT deadline<=clock_timestamp() AS closed FROM assignment WHERE institution_id=$1 AND id=$2 AND published_at IS NOT NULL", [job.institution_id, job.entity_id]);
+    if (!live) return { skip: "state_changed" };
+    if (live.closed) return { skip: "deadline_passed" };  // a job that waited must not announce work that can no longer be handed in
     return notify(client,
       `INSERT INTO notification (institution_id,recipient_id,event_id,kind,entity_id,title)
        SELECT a.institution_id,r.account_id,$3,'assignment',a.id,left('New assignment: '||a.title||' · due '||${when("a.deadline")},300)

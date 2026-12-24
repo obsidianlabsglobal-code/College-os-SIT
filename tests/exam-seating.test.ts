@@ -447,6 +447,10 @@ test("on the day the room's own invigilator records absences and notes, which ca
     await assert.rejects(db.query("UPDATE exam_room_record SET note='x' WHERE plan_id=$1", [plan]), /permission denied/);
     await rejects(async () => withdrawSeating(admin, { ...await on(plan), reason: "Too late" }), /has started/);
     await rejects(async () => copySeating(admin, await on(plan)), /has started/);
+    // Every exam in it is cancelled after it began: the plan can go, so the hall is free for the rest of the time.
+    await owner.query("UPDATE exam_sitting SET state='cancelled',change_reason='Fictional' WHERE (institution_id,id) IN (SELECT institution_id,sitting_id FROM exam_seating_sitting WHERE plan_id=$1)", [plan]);
+    await withdrawSeating(admin, { ...await on(plan), reason: "The exam was cancelled" });
+    assert.equal((await owner.query("SELECT count(*)::int AS n FROM exam_seating_room WHERE plan_id=$1 AND live", [plan])).rows[0].n, 0);
   } finally { await finish(plan); }
 });
 

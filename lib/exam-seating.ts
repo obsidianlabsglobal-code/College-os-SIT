@@ -537,7 +537,10 @@ export function withdrawSeating(scope: Scope, raw: unknown) {
   return transaction(async client => {
     const plan = await lockPlan(client, scope, input, null);
     if (plan.state === "withdrawn") throw unavailable();
-    if (plan.state === "published" && !plan.upcoming) throw new WorkflowError("This exam has started, so its seating stays on record.");
+    // When every exam in it was cancelled or moved there is nothing to keep on record, and the hall must become free again.
+    if (plan.state === "published" && !plan.upcoming && (await client.query(`SELECT 1 FROM exam_seating_sitting es JOIN exam_sitting e ON (e.institution_id,e.id)=(es.institution_id,es.sitting_id)
+      WHERE es.institution_id=$1 AND es.plan_id=$2 AND e.state='published' AND e.slot=es.slot LIMIT 1`, [scope.institution, plan.id])).rowCount)
+      throw new WorkflowError("This exam has started, so its seating stays on record.");
     if (plan.state === "published") await keepRecords(client, scope.institution, plan.id);
     await client.query("UPDATE exam_seating_plan SET state='withdrawn',revision=revision+1,withdrawn_by=$3,withdrawn_at=clock_timestamp(),withdraw_reason=$4 WHERE institution_id=$1 AND id=$2",
       [scope.institution, plan.id, scope.account, input.reason]);

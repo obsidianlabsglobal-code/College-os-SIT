@@ -58,8 +58,8 @@ test("the student's pages, eligibility, the HOD's report, the principal's scenar
   ({ policy } = await draftPolicy(await staff("admin"), { kind: "attendance", title, audience: "students", body: "Fictional", threshold: 85 }));
   await decidePolicy(principal, { policy, version: 1, decision: "approve", reason: "Adopted" });
   const row = (await attendanceEligibility(room.student))!.rows.find(r => r.offering_id === offering)!;
-  assert.deepEqual([row.percent, row.threshold, row.eligible], ["84.9", 85, false]);
-  assert.equal((await sectionCompliance(hod)).find(c => c.offering === offering)!.below, 1, "the HOD's count agrees with the student's page");
+  assert.deepEqual([row.percent, row.threshold, row.eligible], ["84.9", 85, true], "the policy page's own answer is as it was: whether it should follow exam eligibility is a decision for the founder");
+  assert.equal((await sectionCompliance(hod)).find(c => c.offering === offering)!.below, 1);
   assert.equal((await thresholdScenario(principal, 85))!.find(r => r.section === `AURA ${room.tag}`)!.below_proposed, 1);
 });
 

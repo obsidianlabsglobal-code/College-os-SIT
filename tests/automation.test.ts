@@ -59,6 +59,15 @@ after(async () => {
   }
 });
 
+test("work whose deadline passed while the job waited is not announced as new", async () => {
+  const id = await publish();
+  await owner.query("UPDATE assignment SET deadline=clock_timestamp()-interval '1 minute' WHERE id=$1", [id]);
+  await drain();
+  const [job] = await jobFor(id, "assignment-published-notify");
+  assert.deepEqual([job.status, job.outcome], ["skipped", { reason: "deadline_passed" }]);
+  assert.equal((await inbox("student", "student", id)).length, 0);
+});
+
 test("publication enqueues atomically; delivery reaches only the current roster, once, and is re-checked on display", async () => {
   const id = await publish();
   assert.deepEqual((await jobFor(id, "assignment-published-notify")).map(j => j.status), ["queued"]);

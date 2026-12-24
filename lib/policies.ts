@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { attendanceSummary } from "./academic-day";
-import { attendancePercentage, meetsMinimum } from "./attendance-math";
+import { attendancePercentage } from "./attendance-math";
 import { excusedAbsences } from "./attendance-exceptions";
 import { recordDelegatedDecision, ruleFor } from "./approval-rules";
 import { audit, WorkflowError } from "./assignments";
@@ -140,7 +140,10 @@ export async function attendanceEligibility(scope: Scope) {
     const threshold = rule?.threshold ?? policy.attendance_threshold!;
     return { offering_id: row.offering_id, course: row.course, term: row.term, present: row.present, recorded: row.recorded, excused: ex, percent,
       threshold, scheme: scheme?.scheme ?? null, scheme_rule: Boolean(rule),
-      eligible: percent === null ? ex > 0 : meetsMinimum(row.present, row.recorded - ex, threshold) };
+      // Unchanged on purpose: this page has always compared the figure rounded to one decimal, so 84.95% to 84.99% counts as 85 here,
+      // while exam eligibility compares the exact counts. Making them one changes what a student is officially told, so it
+      // waits for the founder (docs/operation-nexus-ascension/RELEASE_READINESS.md, decision 3).
+      eligible: percent === null ? ex > 0 : Number((100 * row.present / (row.recorded - ex)).toFixed(1)) >= threshold };
   });
   return { policy: { id: policy.id, title: policy.title, version: policy.version, threshold: policy.attendance_threshold!, approved_at: policy.approved_at }, rows };
 }

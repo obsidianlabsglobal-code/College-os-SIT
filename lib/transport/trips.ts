@@ -71,7 +71,7 @@ export function changeTransportTrip(s:Scope,raw:unknown) {
         // The same guard left the row out, or the schedule does not run that day.
         if(!created && (await c.query(`SELECT 1 FROM transport_schedule x JOIN transport_trip t ON (t.institution_id,t.route_id,t.service_on)=(x.institution_id,x.route_id,$3::date)
           WHERE x.institution_id=$1 AND x.id=$2 AND x.active AND x.weekday=EXTRACT(ISODOW FROM $3::date) LIMIT 1`,[tenant,i.schedule,i.day])).rowCount)
-          throw new WorkflowError("A trip already exists for this service on that day, even if it was finished or cancelled. Add another weekly service if the bus should run twice.");
+          throw new WorkflowError("A trip already exists for this service on that day, even if it was finished or cancelled. To run a cancelled trip after all, add another weekly service a few minutes earlier or later.");
         if(!created) throw new WorkflowError("Choose an active schedule and a date on its service day.");
         await audit(c,s,created.id,"transport.trip_scheduled");return created.id;
       }

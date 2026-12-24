@@ -16,7 +16,8 @@ functions (011 also points the bus fee record at the student instead of their st
    web request. Until then most alerts arrive the next morning.
 2. SOS and safety alerts on office phones: they show on the Transport and Cases pages but no phone rings. Needs the college's approved response
    policy (who answers, when, and that it does not replace emergency services).
-3. One attendance minimum: four are stored today, so two screens can disagree.
+3. One attendance minimum and one way to compare: four minimums are stored today, and the policy page treats 84.95% to 84.99% as 85% while exam
+   eligibility does not. Two screens can therefore disagree about one student. The staff counts below the minimum already use exact counts.
 4. Whether a new teacher may correct attendance recorded before they took over.
 
 ## Way back
