@@ -108,4 +108,20 @@ Expected: no slot with more side-by-side pairs than either baseline; the proven 
 
 ## Amendments
 
-None yet.
+**Amendment 1 (2026-12-24, after development on seeds 1 to 1,300 only (1,000 to 1,300 for timing), before any confirmatory seed was run).** The bar in section 6 and the decision on C1R
+do not change.
+
+- What development showed: C1R is far ahead on undisturbed terms, but under the combined disturbance it loses more subjects than B3
+  (about 2.4 against 1.8 a term on 300 development terms), because it leaves classes to later days. C1R is therefore expected to fail condition 3.
+- Added candidate C3, "go unless it costs you": each morning attend today's needed classes as B3 does if the exact plan for the rest of the term then
+  still keeps as many subjects and assignments; otherwise follow the plan for today. Same bar as C1R. On development terms it
+  matched C1R undisturbed and came close to B3 on subjects lost when disturbed; it is not clear that it stays inside the 0.05 margin.
+- Added C4, "choose the work, not the classes": attends exactly as B3, and puts first the assignments that Moore-Hodgson says fit. It cannot raise the
+  workable rate much (earliest deadline first already finishes everything whenever everything fits), so it cannot meet the bar. It is
+  there to show how much of the gain in late assignments needs no attendance advice at all.
+- With three candidates, intervals used for condition 1 to 3 are 98.3% (Bonferroni) for C1R and C3. 95% intervals are reported too.
+- "Best baseline" is the best on the confirmatory data itself, which can only make the bar harder.
+- So that results do not depend on how busy the machine is, simulations limit the search by states (20,000) and not by time. Runtime is
+  measured separately with the 1,000 ms limit. On undisturbed terms C1R, C1, C2 and the blind planners follow their first plan; C3
+  decides daily. In disturbed terms C1 and C2 are also replanned daily.
+- Two of B0's own rules override the general ones in section 3: it may attend more classes than it needs, and it idles when nothing is due within 3 days.
