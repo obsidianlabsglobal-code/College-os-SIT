@@ -1,7 +1,7 @@
 # Release readiness
 
-Base: live commit `dc2fd23e`. Way back: promote the deployment that serves `dc2fd23e`. The three new migrations only add tables, columns and
-functions, so the older build keeps working on the new schema (each lane ran older test files against it).
+Base: live commit `dc2fd23e`. Way back: promote the deployment that serves `dc2fd23e`. The new migrations only add tables, columns, triggers and
+functions (011 also points the bus fee record at the student instead of their stop choice), so the older build keeps working on the new schema (each lane ran older test files against it).
 
 ## Must be true before going live
 
@@ -18,3 +18,15 @@ functions, so the older build keeps working on the new schema (each lane ran old
    policy (who answers, when, and that it does not replace emergency services).
 3. One attendance minimum: four are stored today, so two screens can disagree.
 4. Whether a new teacher may correct attendance recorded before they took over.
+
+## Way back
+
+The older build (`dc2fd23e`) keeps working on the schema with 010 to 013, 020, 021 and 040; 88 of its own transport, library, lab, operations and
+guardian tests pass there. Nothing needs undoing. While it runs:
+
+- One trip per service per day still holds, because the database keeps the rule (`transport_trip_once`, 012), not the app. The older "create week
+  trips" leaves such a day out. Its "create one trip" says "Choose an active schedule and a date on its service day" for a day that already has one.
+- A service it retires and adds again within the hour (or at the same time) counts as the same service. Trips already planned keep the old time there;
+  only the newer build moves them to the new one.
+- Its sheet import changes the bus list only, not a route's stops, and does not tell a rider whose stop left the list. "My bus" says "none chosen yet".
+- A hold the library desk released reads as cancelled. The reason stays stored.

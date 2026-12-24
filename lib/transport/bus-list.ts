@@ -9,9 +9,10 @@ import { notSuspendedSql } from "../suspension-sql";
 import { transportMemberSql } from "./catalog";
 import { computeTransportEta, type RoutePoint } from "./eta";
 import { holdTransportAccess } from "./guardian-map";
-import { clearLostChoices, followEvening, lockRoutes, publishedStops, publishRevision, startEvening } from "./route-revision";
+import { tellStopRemoved, type RemovedStop } from "./bus-alerts";
+import { clearLostChoices, followEvening, lockBuses, lockRoutes, publishedStops, publishRevision, startEvening, type LostChoice } from "./route-revision";
 import { joinGroups } from "./stop-names";
-import { nameKey, parseBusSheet, pickLinks, sheetTimeText, stopKey, timeMinutes, type BusSheet, type OddRow } from "./bus-list-sheet";
+import { nameKey, parseBusSheet, pickLinks, renamedStops, sheetTimeText, stopKey, timeMinutes, type BusSheet, type OddRow } from "./bus-list-sheet";
 
 // Bus list (db/999_zzzzzzzz_bus_list.sql): the college's own sheet of buses, riders and pickup times, with no map positions.
 // - The office (admin or transport role) imports the sheet (preview, then confirm), sets each bus's number plate and,
@@ -109,8 +110,8 @@ async function busLiveOf(c: Pick<PoolClient, "query">, institution: string, rout
 }
 
 /** evening: the bus's trip back from college is the one shown (its stops reversed, drop times estimated); departure in
- * minutes after midnight, India time. */
-export type MyBus = { bus: BusView; stop: string | null; liveTrip: string | null; live: BusLive | null; evening: { departure: number } | null };
+ * minutes after midnight, India time. removed: the rider's stop left the bus list and they have not chosen another. */
+export type MyBus = { bus: BusView; stop: string | null; removed: boolean; liveTrip: string | null; live: BusLive | null; evening: { departure: number } | null };
 const activeTripOn = async (c: Pick<PoolClient, "query">, institution: string, route: string) => Boolean((await c.query(`SELECT 1 FROM transport_trip
   WHERE institution_id=$1 AND route_id=$2 AND state='active' AND started_at IS NOT NULL AND ended_at IS NULL LIMIT 1`, [institution, route])).rowCount);
 /** India time of day in minutes. */
@@ -141,8 +142,18 @@ async function eveningStops(c: Pick<PoolClient, "query">, institution: string, o
   const stops = rows.flatMap(r => { const m = byStop.get(r.stop_id); return m ? [{ ...m, routeStop: r.mirror, time: (departure + r.offset) % 1440 }] : []; });
   return stops.length ? { departure, stops } : null;
 }
+/** Whether this account's stop left the bus list and they have no stop since, on the bus list or on another route. */
+const stopRemovedSql = (institution: string, account: string) => `EXISTS (SELECT 1 FROM transport_stop_removal x WHERE x.institution_id=${institution} AND x.account_id=${account}
+  AND NOT EXISTS (SELECT 1 FROM transport_bus_rider y WHERE y.institution_id=x.institution_id AND y.account_id=x.account_id AND y.active AND y.stop_id IS NOT NULL)
+  AND NOT EXISTS (SELECT 1 FROM transport_choice h WHERE h.institution_id=x.institution_id AND h.student_id=x.account_id AND h.changed_at>x.removed_at))`;
+/** The same for a student or teacher who is on no bus list now (myBus gives null). */
+export async function myStopRemoved(s: Scope) {
+  if (!(await isMember(s, riderRoles))) return false;
+  return (await db.query<{ removed: boolean }>(`SELECT ${stopRemovedSql("$1", "$2")} AS removed`, [s.institution, s.account])).rows[0]!.removed;
+}
 async function busOfAccount(c: Pick<PoolClient, "query">, institution: string, account: string, student: boolean): Promise<MyBus | null> {
-  const { rows: [b] } = await c.query<BusRow & { stop_id: string | null; return_route_id: string | null }>(`SELECT ${busColumns},b.return_route_id,r.stop_id
+  const { rows: [b] } = await c.query<BusRow & { stop_id: string | null; return_route_id: string | null; removed: boolean }>(`SELECT ${busColumns},b.return_route_id,r.stop_id,
+      ${stopRemovedSql("r.institution_id", "r.account_id")} AS removed
     FROM transport_bus_rider r JOIN transport_bus b ON (b.institution_id,b.id)=(r.institution_id,r.bus_id)
     WHERE r.institution_id=$1 AND r.account_id=$2 AND r.active LIMIT 1`, [institution, account]);
   if (!b) return null;
@@ -151,7 +162,7 @@ async function busOfAccount(c: Pick<PoolClient, "query">, institution: string, a
   const evening = b.route_id && await eveningShown(c, institution, b.route_id, b.return_route_id)
     ? await eveningStops(c, institution, b.return_route_id!, bus.stops) : null;
   const route = evening ? b.return_route_id : b.route_id;
-  return { bus: evening ? { ...bus, routeId: route, stops: evening.stops } : bus, stop: b.stop_id,
+  return { bus: evening ? { ...bus, routeId: route, stops: evening.stops } : bus, stop: b.stop_id, removed: b.removed,
     liveTrip: student ? await liveTripOf(c, institution, account, route) : null, live: await busLiveOf(c, institution, route),
     evening: evening ? { departure: evening.departure } : null };
 }
@@ -246,8 +257,10 @@ export async function officeBusList(s: Scope): Promise<OfficeBusList | null> {
 export type BusImportPreview = { problems: string[]; rows: number; duplicates: number; odd: OddRow[]; token?: string;
   buses: { code: string; area: string; driver: boolean; stops: number; riders: number; faculty: number; links: number; existing: boolean; first: string | null }[] };
 /** routes: buses whose running route took over the new stop list; kept: buses whose route keeps its stops (its stops were set
- * by hand on the map, or the new list is too short or has no first time). */
-export type BusImportResult = { buses: number; created: number; stops: number; riders: number; linked: number; routes?: number; kept?: string[] };
+ * by hand on the map, or the new list is too short or has no first time). renamed: stops the sheet only
+ * wrote differently, so their riders stay; removed: riders whose stop left the list and who were told to choose another. */
+export type BusImportResult = { buses: number; created: number; stops: number; riders: number; linked: number; routes?: number; kept?: string[];
+  renamed?: { bus: string; from: string; to: string }[]; removed?: RemovedStop[] };
 
 const busKeySql = "lower(regexp_replace(b.code,'\\s+','','g'))";
 const importDigest = (s: Scope, until: number, text: string) => {
@@ -259,8 +272,8 @@ const importDigest = (s: Scope, until: number, text: string) => {
 const studentAccounts = (c: Pick<PoolClient, "query">, institution: string) => c.query<{ id: string; name: string }>(`
   SELECT DISTINCT u.id,u.name FROM membership m JOIN "user" u ON u.id=m.account_id
   WHERE m.institution_id=$1 AND m.role='student' AND m.ended_at IS NULL AND ${notSuspendedSql("m.institution_id", "m.account_id")}`, [institution]).then(r => r.rows);
-const existingBuses = (c: Pick<PoolClient, "query">, institution: string, keys: string[], lock = false) => c.query<{ id: string; key: string }>(
-  `SELECT b.id,${busKeySql} AS key FROM transport_bus b WHERE b.institution_id=$1 AND ${busKeySql}=ANY($2::text[])${lock ? " FOR UPDATE" : ""}`,
+const existingBuses = (c: Pick<PoolClient, "query">, institution: string, keys: string[]) => c.query<{ id: string; key: string }>(
+  `SELECT b.id,${busKeySql} AS key FROM transport_bus b WHERE b.institution_id=$1 AND ${busKeySql}=ANY($2::text[])`,
   [institution, keys]).then(r => new Map(r.rows.map(x => [x.key, x.id])));
 
 function previewOf(sheet: BusSheet, existing: Map<string, string>, links: Map<string, string>): BusImportPreview {
@@ -272,7 +285,8 @@ function previewOf(sheet: BusSheet, existing: Map<string, string>, links: Map<st
 
 /** Preview (token null) or save a bus list. Saving replaces each listed bus's pickup points and sheet riders (riders who
  * chose a bus themselves stay, on the point with the same name, or with no point when it is gone). A bus that already runs a
- * route gets the new list on its coming trips, morning and evening (routeFollowsList). One transaction. */
+ * route gets the new list on its coming trips, morning and evening (routeFollowsList). A rider whose stop is gone is told. One
+ * transaction, with every lock taken first and in the order route-revision.ts gives. */
 export async function importBusSheet(s: Scope, raw: unknown, token: unknown = null): Promise<BusImportPreview | BusImportResult> {
   const text = z.string().max(250_000).parse(raw);
   const sheet = parseBusSheet(text);
@@ -291,11 +305,21 @@ export async function importBusSheet(s: Scope, raw: unknown, token: unknown = nu
     const [time, proof] = checked.data.split(".");
     if (Number(time) <= Date.now() || !timingSafeEqual(Buffer.from(proof, "hex"), Buffer.from(importDigest(s, Number(time), text), "hex")))
       return fail("The preview expired or the sheet changed. Preview the sheet again.");
-    const existing = await existingBuses(c, s.institution, sheet.buses.map(b => b.key), true);
+    await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`bus-list-import:${s.institution}`]);
+    await lockBuses(c, s.institution);
+    const existing = await existingBuses(c, s.institution, sheet.buses.map(b => b.key));
     const { rows: running } = await c.query<{ id: string; route_id: string }>("SELECT id,route_id FROM transport_bus WHERE institution_id=$1 AND id=ANY($2::uuid[]) AND route_id IS NOT NULL",
       [s.institution, [...existing.values()]]);
     await lockRoutes(c, s.institution, running.map(r => r.route_id));
+    for (const table of ["transport_bus_stop", "transport_bus_rider"])
+      await c.query(`SELECT 1 FROM ${table} WHERE institution_id=$1 AND bus_id=ANY($2::uuid[]) ORDER BY id FOR UPDATE`, [s.institution, [...existing.values()]]);
     const routeOf = new Map(running.map(r => [r.id, r.route_id]));
+    // Everyone with a stop on these buses, before the sheet's own riders make way for the new rows. All at once, so someone the
+    // sheet moves to another bus is free to be linked there.
+    const { rows: had } = await c.query<{ account: string; stop: string }>(`SELECT account_id AS account,stop_id AS stop FROM transport_bus_rider
+      WHERE institution_id=$1 AND bus_id=ANY($2::uuid[]) AND active AND account_id IS NOT NULL AND stop_id IS NOT NULL ORDER BY account_id`, [s.institution, [...existing.values()]]);
+    await c.query("UPDATE transport_bus_rider SET active=false WHERE institution_id=$1 AND bus_id=ANY($2::uuid[]) AND source='sheet' AND active", [s.institution, [...existing.values()]]);
+    const lost: { account: string; bus: string; label: string }[] = [], renamed: NonNullable<BusImportResult["renamed"]> = [];
     const result: BusImportResult = { buses: 0, created: 0, stops: 0, riders: 0, linked: 0 };
     for (const [bi, b] of sheet.buses.entries()) {
       const values = [b.area, b.driverName, b.driverPhone, b.inchargeName, b.inchargePhone, bi, b.notes];
@@ -308,24 +332,26 @@ export async function importBusSheet(s: Scope, raw: unknown, token: unknown = nu
         result.created++;
       }
       const route = routeOf.get(bus), before = route ? await busStopList(c, s.institution, bus) : [];
-      // Pickup points: keep a point whose name matches (riders who chose it keep it), retire the rest.
-      const { rows: old } = await c.query<{ id: string; label: string }>(
-        "SELECT id,label FROM transport_bus_stop WHERE institution_id=$1 AND bus_id=$2 ORDER BY stop_order NULLS LAST FOR UPDATE", [s.institution, bus]);
+      // Pickup points: keep a point whose name matches or was only written differently (riders who chose it keep it), retire the rest.
+      const { rows: old } = await c.query<{ id: string; label: string; time: string | null; listed: boolean }>(`SELECT id,label,to_char(pickup_time,'HH24:MI') AS time,
+        stop_order IS NOT NULL AS listed FROM transport_bus_stop WHERE institution_id=$1 AND bus_id=$2 ORDER BY stop_order NULLS LAST,id`, [s.institution, bus]);
       await c.query("UPDATE transport_bus_stop SET stop_order=NULL WHERE institution_id=$1 AND bus_id=$2 AND stop_order IS NOT NULL", [s.institution, bus]);
-      const used = new Set<string>(), stopIds: string[] = [];
+      const stopIds: string[] = [], byName: number[] = [];
+      for (const stop of b.stops) byName.push(old.findIndex((o, n) => !byName.includes(n) && stopKey(o.label) === stop.key));
+      const listed = old.filter(o => o.listed).map(o => ({ label: o.label, time: timeMinutes(o.time) })); // first in `old`, in pickup order
+      const rewritten = new Map(renamedStops(listed, b.stops, byName.map(n => n < listed.length ? n : -1)).filter(([n]) => byName[n]! < 0));
       for (const [i, stop] of b.stops.entries()) {
-        const match = old.find(o => !used.has(o.id) && stopKey(o.label) === stop.key);
+        const match = old[rewritten.get(i) ?? byName[i]!];
         const time = sheetTimeText(stop.time);
         if (match) {
-          used.add(match.id);
+          if (rewritten.has(i)) renamed.push({ bus: b.code, from: match.label, to: stop.label });
           await c.query("UPDATE transport_bus_stop SET stop_order=$3,label=$4,pickup_time=$5 WHERE institution_id=$1 AND id=$2",
             [s.institution, match.id, i + 1, stop.label, time]);
           stopIds.push(match.id);
         } else stopIds.push((await c.query<{ id: string }>(`INSERT INTO transport_bus_stop(institution_id,bus_id,stop_order,label,pickup_time)
           VALUES($1,$2,$3,$4,$5) RETURNING id`, [s.institution, bus, i + 1, stop.label, time])).rows[0].id);
       }
-      // Sheet riders are replaced; riders who chose this bus themselves stay (without a point if theirs is gone).
-      await c.query("UPDATE transport_bus_rider SET active=false WHERE institution_id=$1 AND bus_id=$2 AND source='sheet' AND active", [s.institution, bus]);
+      // Riders who chose this bus themselves stay (without a point if theirs is gone).
       await c.query(`UPDATE transport_bus_rider r SET stop_id=NULL WHERE r.institution_id=$1 AND r.bus_id=$2 AND r.active AND r.stop_id IS NOT NULL
         AND NOT EXISTS (SELECT 1 FROM transport_bus_stop x WHERE (x.institution_id,x.id)=(r.institution_id,r.stop_id) AND x.stop_order IS NOT NULL)`, [s.institution, bus]);
       const wanted = b.riders.map((_, ri) => links.get(`${bi}:${ri}`) ?? null);
@@ -341,7 +367,8 @@ export async function importBusSheet(s: Scope, raw: unknown, token: unknown = nu
       [s.institution, bus, b.riders.map(r => (r.stop === null ? null : stopIds[r.stop])), b.riders.map(r => r.listNo), b.riders.map(r => r.name),
         b.riders.map(r => r.year), b.riders.map(r => r.kind), accounts, notes]);
       if (route) {
-        const outcome = await routeFollowsList(c, s, bus, route, before);
+        const { outcome, cleared } = await routeFollowsList(c, s, bus, route, before);
+        lost.push(...cleared.map(x => ({ ...x, bus: bus! })));
         if (outcome === "published") result.routes = (result.routes ?? 0) + 1;
         if (outcome === "kept") result.kept = [...result.kept ?? [], b.code];
         else await listedRidersChooseRoute(c, s.institution, bus, route, true);
@@ -349,6 +376,15 @@ export async function importBusSheet(s: Scope, raw: unknown, token: unknown = nu
       await audit(c, s, bus, "transport.bus_list_imported");
       result.buses++; result.stops += b.stops.length; result.riders += b.riders.length; result.linked += accounts.filter(Boolean).length;
     }
+    // Names from the bus list first, then those of route choices.
+    const { rows: without } = await c.query<{ account: string; bus: string; label: string }>(`SELECT h.account,x.bus_id AS bus,x.label
+      FROM unnest($2::text[],$3::uuid[]) AS h(account,stop) JOIN transport_bus_stop x ON (x.institution_id,x.id)=($1::uuid,h.stop) AND x.stop_order IS NULL
+      ORDER BY h.account`, [s.institution, had.map(x => x.account), had.map(x => x.stop)]);
+    const removed = await tellStopRemoved(c, s, [...without, ...lost]);
+    if (removed.length) result.removed = removed;
+    if (renamed.length) result.renamed = renamed;
+    await c.query(`DELETE FROM transport_stop_removal x WHERE x.institution_id=$1 AND EXISTS (SELECT 1 FROM transport_bus_rider r
+      WHERE r.institution_id=x.institution_id AND r.account_id=x.account_id AND r.active AND r.stop_id IS NOT NULL)`, [s.institution]);
     return result;
   });
 }
@@ -376,18 +412,20 @@ function stopOffsets(times: readonly (number | null)[]) {
  * with the stops added, removed, renamed, put in order and timed as the list now says, and the trip back from college in
  * step (route-revision.ts). A point that stays keeps its stop and its place on the map; a new point waits for its place. A
  * new first time moves the weekly services that left at the old one. A running trip keeps the stops it started with. The
- * route is left alone ("kept") when its stops are not the bus list's own (set by hand on the map).
+ * route is left alone ("kept") when its stops are not the bus list's own (set by hand on the map). `cleared` names the students
+ * whose chosen stop left the route.
  */
-async function routeFollowsList(c: PoolClient, s: Scope, bus: string, route: string, before: readonly ListedStop[]): Promise<"same" | "published" | "kept"> {
+async function routeFollowsList(c: PoolClient, s: Scope, bus: string, route: string, before: readonly ListedStop[]):
+  Promise<{ outcome: "same" | "published" | "kept"; cleared: LostChoice[] }> {
   const list = await busStopList(c, s.institution, bus);
   const shape = (x: readonly ListedStop[]) => JSON.stringify(x.map(p => [p.id, p.label, p.time]));
-  if (shape(list) === shape(before)) return "same";
+  if (shape(list) === shape(before)) return { outcome: "same", cleared: [] };
   const current = await publishedStops(c, s.institution, route);
   const { rows: linked } = await c.query<{ stop: string }>(`SELECT route_stop_id AS stop FROM transport_bus_stop
     WHERE institution_id=$1 AND bus_id=$2 AND route_id=$3`, [s.institution, bus, route]);
   const own = new Set(linked.map(x => x.stop)), first = timeMinutes(list[0]?.time ?? null);
   const active = (await c.query("SELECT 1 FROM transport_route WHERE institution_id=$1 AND id=$2 AND active", [s.institution, route])).rowCount;
-  if (!active || !current.length || current.some(x => !own.has(x.id)) || list.length < 2 || list.length > 100 || first === null) return "kept";
+  if (!active || !current.length || current.some(x => !own.has(x.id)) || list.length < 2 || list.length > 100 || first === null) return { outcome: "kept", cleared: [] };
   const { offsets } = stopOffsets(list.map(x => timeMinutes(x.time)));
   const byId = new Map(current.map(x => [x.id, x]));
   const next = list.map((x, n) => {
@@ -399,9 +437,8 @@ async function routeFollowsList(c: PoolClient, s: Scope, bus: string, route: str
   const ids = await publishRevision(c, s, route, next, old && old !== list[0]!.time ? { departureFrom: old, departureTo: list[0]!.time! } : {});
   for (const [n, x] of list.entries()) if (next[n]!.id === null) await c.query("UPDATE transport_bus_stop SET route_id=$3,route_stop_id=$4 WHERE institution_id=$1 AND id=$2",
     [s.institution, x.id, route, ids[n]]);
-  await clearLostChoices(c, s, route, ids, "clear");
-  await followEvening(c, s, route);
-  return "published";
+  const cleared = await clearLostChoices(c, s, route, ids, "clear");
+  return { outcome: "published", cleared: [...cleared, ...await followEvening(c, s, route)] };
 }
 
 /** Students linked on the bus list ride the bus's route from their own stop, so trips carry them (alerts, parents' view).
@@ -453,10 +490,15 @@ export async function changeMyBus(s: Scope, raw: unknown) {
   const i = choiceInput.parse(raw);
   return transaction(async c => {
     await holdMember(c, s, riderRoles);
-    if (!(await c.query("SELECT 1 FROM transport_bus_stop WHERE institution_id=$1 AND id=$2 AND bus_id=$3 AND stop_order IS NOT NULL FOR SHARE",
-      [s.institution, i.stop, i.bus])).rowCount) fail("Choose a bus and one of its stops.");
-    const { rows: [current] } = await c.query<{ id: string; bus_id: string; stop_id: string | null }>(
-      "SELECT id,bus_id,stop_id FROM transport_bus_rider WHERE institution_id=$1 AND account_id=$2 AND active FOR UPDATE", [s.institution, s.account]);
+    // Both stops first, then the rider: the order route-revision.ts gives, so this never waits on a sheet import that waits on it.
+    const mine = "SELECT id,bus_id,stop_id FROM transport_bus_rider WHERE institution_id=$1 AND account_id=$2 AND active";
+    type Mine = { id: string; bus_id: string; stop_id: string | null };
+    const { rows: [seen] } = await c.query<Mine>(mine, [s.institution, s.account]);
+    const { rows: held } = await c.query<{ id: string; bus_id: string; listed: boolean }>(`SELECT id,bus_id,stop_order IS NOT NULL AS listed FROM transport_bus_stop
+      WHERE institution_id=$1 AND id=ANY($2::uuid[]) ORDER BY id FOR SHARE`, [s.institution, [i.stop, seen?.stop_id].filter(Boolean)]);
+    if (!held.some(x => x.id === i.stop && x.bus_id === i.bus && x.listed)) fail("Choose a bus and one of its stops.");
+    const { rows: [current] } = await c.query<Mine>(`${mine} FOR UPDATE`, [s.institution, s.account]);
+    if (current?.stop_id && !held.some(x => x.id === current.stop_id)) fail("The transport office changed your bus just now. Refresh the page and try again.");
     if (current && current.bus_id === i.bus && current.stop_id === i.stop) fail("That is already your bus and stop.");
     const kind = s.role === "faculty" ? "faculty" : "student";
     let rider = current?.id;
@@ -465,7 +507,7 @@ export async function changeMyBus(s: Scope, raw: unknown) {
     else {
       const { rows: [{ name }] } = await c.query<{ name: string }>('SELECT name FROM "user" WHERE id=$1', [s.account]);
       const { rows: listed } = await c.query<{ id: string; name: string }>(`SELECT id,name FROM transport_bus_rider WHERE institution_id=$1 AND bus_id=$2
-        AND active AND account_id IS NULL AND kind=$3 FOR UPDATE`, [s.institution, i.bus, kind]);
+        AND active AND account_id IS NULL AND kind=$3 ORDER BY id FOR UPDATE`, [s.institution, i.bus, kind]);
       const mine = listed.filter(r => nameKey(r.name) === nameKey(name) && nameKey(name));
       if (mine.length === 1) {
         rider = mine[0].id;
@@ -476,6 +518,7 @@ export async function changeMyBus(s: Scope, raw: unknown) {
     }
     await c.query(`INSERT INTO transport_bus_change(institution_id,account_id,rider_id,from_bus,from_stop,to_bus,to_stop)
       VALUES($1,$2,$3,$4,$5,$6,$7)`, [s.institution, s.account, rider, current?.bus_id ?? null, current?.stop_id ?? null, i.bus, i.stop]);
+    await c.query("DELETE FROM transport_stop_removal WHERE institution_id=$1 AND account_id=$2", [s.institution, s.account]);
     await audit(c, s, i.bus, "transport.bus_list_rider_changed");
     if (s.role === "student") await syncRouteChoice(c, s, i.stop);
     return rider!;
@@ -540,11 +583,11 @@ type Planned = BusTripPlan & { bus: PlanBus; offsets: number[]; driverId: string
 
 const phoneKeySql = (v: string) => `right(regexp_replace(${v},'\\D','','g'),10)`;
 /** What getting the buses ready would do, bus by bus. Reads only; the same plan is rebuilt and compared when saving. */
-async function busTripPlan(c: Pick<PoolClient, "query">, s: Scope, lock: boolean): Promise<Planned[]> {
+async function busTripPlan(c: Pick<PoolClient, "query">, s: Scope): Promise<Planned[]> {
   const { rows: buses } = await c.query<PlanBus>(`SELECT b.id,b.code,b.area,b.plate,b.driver_name,b.driver_phone,
       COALESCE((SELECT jsonb_agg(jsonb_build_object('id',x.id,'label',x.label,'time',to_char(x.pickup_time,'HH24:MI')) ORDER BY x.stop_order)
         FROM transport_bus_stop x WHERE (x.institution_id,x.bus_id)=(b.institution_id,b.id) AND x.stop_order IS NOT NULL),'[]') AS stops
-    FROM transport_bus b WHERE b.institution_id=$1 AND b.route_id IS NULL ORDER BY b.sort,b.code LIMIT 60${lock ? " FOR UPDATE OF b" : ""}`, [s.institution]);
+    FROM transport_bus b WHERE b.institution_id=$1 AND b.route_id IS NULL ORDER BY b.sort,b.code LIMIT 60`, [s.institution]);
   const out: Planned[] = [];
   const runDrivers = new Map<string, string>();
   for (const b of buses) {
@@ -609,13 +652,14 @@ export async function prepareBusTrips(s: Scope, raw: unknown, token: unknown = n
   return transaction(async c => {
     await holdMember(c, s, officeWrite);
     if (token === null) {
-      const plan = await busTripPlan(c, s, false);
+      const plan = await busTripPlan(c, s);
       const until = Date.now() + 15 * 60_000;
       return { plan: publicPlan(plan), seats: i.seats, days: i.days, token: plan.some(p => p.ready) ? `${until}.${tripsDigest(s, until, i.seats, i.days, plan)}` : undefined };
     }
     const checked = z.string().regex(/^\d{13}\.[a-f0-9]{64}$/).safeParse(token);
     if (!checked.success) return fail("Preview again before getting the buses ready.");
-    const plan = await busTripPlan(c, s, true);
+    await lockBuses(c, s.institution);
+    const plan = await busTripPlan(c, s);
     const [time, proof] = checked.data.split(".");
     if (Number(time) <= Date.now() || !timingSafeEqual(Buffer.from(proof, "hex"), Buffer.from(tripsDigest(s, Number(time), i.seats, i.days, plan), "hex")))
       return fail("The preview expired or the bus list changed. Preview again.");
@@ -693,8 +737,10 @@ export async function prepareReturnTrips(s: Scope, raw: unknown): Promise<Return
   return transaction(async c => {
     await holdMember(c, s, officeWrite);
     const tenant = s.institution;
+    await lockBuses(c, tenant);
     const { rows: buses } = await c.query<{ id: string; code: string; area: string; route_id: string }>(`SELECT b.id,b.code,b.area,b.route_id
-      FROM transport_bus b WHERE b.institution_id=$1 AND b.route_id IS NOT NULL AND b.return_route_id IS NULL ORDER BY b.sort,b.code LIMIT 60 FOR UPDATE OF b`, [tenant]);
+      FROM transport_bus b WHERE b.institution_id=$1 AND b.route_id IS NOT NULL AND b.return_route_id IS NULL ORDER BY b.sort,b.code LIMIT 60`, [tenant]);
+    await lockRoutes(c, tenant, buses.map(b => b.route_id));
     const result: ReturnTripsResult = { buses: 0, stops: 0, schedules: 0, skipped: [] };
     for (const b of buses) {
       const { rows: [r] } = await c.query<{ code: string; label: string }>(
@@ -736,15 +782,18 @@ export async function saveMyStopPlace(s: Scope, raw: unknown) {
   if (i.accuracy > riderPlaceAccuracy) fail(`Your phone’s location is not exact enough yet (about ${Math.round(i.accuracy)} m). Try again outside, away from buildings.`);
   return transaction(async c => {
     await holdMember(c, s, riderRoles);
-    const { rows: [mine] } = await c.query<{ route_id: string | null; route_stop_id: string | null }>(`SELECT bs.route_id,bs.route_stop_id
+    const own = `SELECT bs.route_id,bs.route_stop_id
       FROM transport_bus_rider r JOIN transport_bus_stop bs ON (bs.institution_id,bs.id)=(r.institution_id,r.stop_id) AND bs.stop_order IS NOT NULL
       JOIN transport_bus b ON (b.institution_id,b.id)=(bs.institution_id,bs.bus_id) AND b.route_id=bs.route_id
-      WHERE r.institution_id=$1 AND r.account_id=$2 AND r.active FOR SHARE OF r`, [s.institution, s.account]);
-    if (!mine?.route_id || !mine.route_stop_id) return fail("Your stop isn’t on a running bus route yet.");
+      WHERE r.institution_id=$1 AND r.account_id=$2 AND r.active`;
+    // The route first, then the rider, as everywhere else; the stop is read again once the route is held.
+    const { rows: [first] } = await c.query<{ route_id: string }>(own, [s.institution, s.account]);
+    if (first) await c.query("SELECT 1 FROM transport_route WHERE institution_id=$1 AND id=$2 FOR UPDATE", [s.institution, first.route_id]);
+    const { rows: [mine] } = await c.query<{ route_id: string; route_stop_id: string }>(`${own} FOR SHARE OF r`, [s.institution, s.account]);
+    if (!mine || mine.route_id !== first?.route_id) return fail("Your stop isn’t on a running bus route yet.");
     const { rows: [{ taps }] } = await c.query<{ taps: number }>(`SELECT count(*)::int AS taps FROM transport_stop_place_tap
       WHERE institution_id=$1 AND account_id=$2 AND tapped_at>clock_timestamp()-interval '1 day'`, [s.institution, s.account]);
     if (taps >= riderPlacesPerDay) fail(`You can save a stop’s place ${riderPlacesPerDay} times a day. Try again tomorrow.`);
-    await c.query("SELECT 1 FROM transport_route WHERE institution_id=$1 AND id=$2 FOR UPDATE", [s.institution, mine.route_id]);
     const { rowCount } = await c.query(`UPDATE transport_route_stop SET lat=round($4::numeric,6),lon=round($5::numeric,6),placed_by='rider',
         placed_at=clock_timestamp(),confirmed=false
       WHERE institution_id=$1 AND route_id=$2 AND stop_id=$3 AND lat IS NULL AND ${liveRevisionsSql("$2")}`,
@@ -832,7 +881,7 @@ async function moveRouteStop(c: PoolClient, s: Scope, route: string, stop: strin
   const next = stops.map((x, n) => n === at ? { ...b, offset: a.offset } : n === to ? { ...a, offset: b.offset } : x);
   await publishRevision(c, s, route, next);
   const { rows: list } = await c.query<{ id: string; route_stop_id: string; stop_order: number; pickup_time: string | null }>(`SELECT id,route_stop_id,stop_order,pickup_time
-    FROM transport_bus_stop WHERE institution_id=$1 AND route_id=$2 AND route_stop_id=ANY($3::uuid[]) AND stop_order IS NOT NULL FOR UPDATE`,
+    FROM transport_bus_stop WHERE institution_id=$1 AND route_id=$2 AND route_stop_id=ANY($3::uuid[]) AND stop_order IS NOT NULL ORDER BY id FOR UPDATE`,
   [s.institution, route, [stop, b.id]]);
   const mine = list.find(r => r.route_stop_id === stop), theirs = list.find(r => r.route_stop_id === b.id);
   if (mine && theirs) {
@@ -856,7 +905,7 @@ async function joinRouteStop(c: PoolClient, s: Scope, route: string, stop: strin
   if (![stop, into].every(id => stops.some(x => x.id === id))) fail("This stop changed. Refresh the page and try again.");
   if (stops.length < 3) fail("A bus needs at least two stops, so these two can’t be joined.");
   const { rows: list } = await c.query<{ id: string; route_stop_id: string; time: string | null }>(`SELECT id,route_stop_id,to_char(pickup_time,'HH24:MI') AS time
-    FROM transport_bus_stop WHERE institution_id=$1 AND route_id=$2 AND route_stop_id=ANY($3::uuid[]) AND stop_order IS NOT NULL FOR UPDATE`,
+    FROM transport_bus_stop WHERE institution_id=$1 AND route_id=$2 AND route_stop_id=ANY($3::uuid[]) AND stop_order IS NOT NULL ORDER BY id FOR UPDATE`,
   [s.institution, route, [stop, into]]);
   const gone = list.find(r => r.route_stop_id === stop), kept = list.find(r => r.route_stop_id === into);
   if (!kept) fail("This stop changed. Refresh the page and try again.");

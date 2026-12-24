@@ -18,6 +18,7 @@ export const railStops = (bus: BusView, live?: readonly LiveStop[] | null): Rail
   const stops = bus.stops.map(s => ({ id: s.id, label: s.label, planned: s.time, expected: null, passed: false, riders: s.riders, routeStop: s.routeStop }));
   return live?.length ? mergeLive(stops, live) : stops;
 };
+const removedLine = "Your stop was removed from the bus list. Choose another stop.";
 const noMap = "The bus shows on the map while the driver is on a trip.";
 
 /** Driver and route in-charge, each with a Call button when a phone is listed. */
@@ -46,7 +47,8 @@ export function BusSlab({ heading, headingId, data, live, stopLabel, level = 2, 
   return <div className={`panel stack nx-slab ${styles.slab}`}>
     <Heading id={headingId}>{heading}</Heading>
     {data.evening && <p className="meta">{`Trip back from college, leaving at ${minutesClock(data.evening.departure)}. Stops are in reverse order. Drop times are estimates from the morning times.`}</p>}
-    {!stop && <p>{`${data.evening ? "Your stop" : stopLabel}: none chosen yet.`}</p>}
+    {!stop && <p>{data.removed ? owner === "Your" ? removedLine : `${stopLabel} was removed from the bus list. The student can choose another stop in My bus.`
+      : `${data.evening ? "Your stop" : stopLabel}: none chosen yet.`}</p>}
     {streetMap && <BusStreetMap data={data} />}
     <BusRail stops={railStops(bus, stops)} mine={data.stop} live={Boolean(stops?.length)} counts label={`Stops of ${bus.code}`}
       title={`${bus.code} · ${bus.area}`} plate={bus.plate} updatedAt={updated} mapHref={mapHref} share={share} owner={owner} mineExtra={placeHere} evening={Boolean(data.evening)} />
@@ -70,12 +72,12 @@ export function BusViewSwitch({ view, base }: { view: BusViewChoice; base: strin
 }
 
 /** "Your bus" for a student or teacher on /transport: Stops or Map, the change form and the bus alerts. */
-export function YourBus({ scope, data, choices, live, liveHref, view = "stops", base, updatedAt = null, publicKey = null }: { scope: Scope;
+export function YourBus({ scope, data, choices, live, liveHref, view = "stops", base, updatedAt = null, publicKey = null, removed = false }: { scope: Scope;
   data: MyBus | null; choices: BusChoice[]; live?: readonly LiveStop[] | null; liveHref?: string | null; view?: BusViewChoice; base: string;
-  updatedAt?: string | null; publicKey?: string | null }) {
+  updatedAt?: string | null; publicKey?: string | null; removed?: boolean }) {
   // Keyed by the saved choice: after a save the list remounts on the new stop, so the form reset can’t bring back the old one.
   const current = data?.stop ? `${data.bus.id}:${data.stop}` : "";
-  const form = choices.length ? <details className={styles.change}><summary className={styles.summary}>Change bus or stop</summary>
+  const form = choices.length ? <details className={styles.change} open={removed || data?.removed || undefined}><summary className={styles.summary}>{removed || data?.removed ? "Choose another stop" : "Change bus or stop"}</summary>
     <ActionForm action={busListAction} context={scope} operation="change-my-bus" label="Save bus and stop">
       <label>Bus and stop<select name="choice" required key={current} defaultValue={current}>
         <option value="" disabled>Choose a bus and stop</option>
@@ -90,7 +92,7 @@ export function YourBus({ scope, data, choices, live, liveHref, view = "stops", 
   const alerts = <AlertsPrompt publicKey={publicKey} target={{ institution: scope.institution, role: scope.role }} />;
   if (!data) return <section className="panel stack" aria-labelledby="your-bus-heading">
     <h2 id="your-bus-heading">Your bus</h2>
-    <p>You’re not on a bus list yet.</p>
+    <p>{removed ? removedLine : "You’re not on a bus list yet."}</p>
     {form}
   </section>;
   const own = data.bus.stops.find(s => s.id === data.stop);
@@ -103,6 +105,7 @@ export function YourBus({ scope, data, choices, live, liveHref, view = "stops", 
           mapHref={`${base}${base.includes("?") ? "&" : "?"}view=map`} placeHere={placeHere} />
       : <div className={`panel stack nx-slab ${styles.slab}`}>
           <h2 id="your-bus-heading">Your bus on the map</h2>
+          {data.removed && <p>{removedLine}</p>}
           <p><strong>{data.bus.code}</strong> · {data.bus.area}{data.bus.plate ? ` · ${data.bus.plate}` : ""}</p>
           <BusStreetMap data={data} />
           {liveHref ? <p><a className="button" href={liveHref}>Follow the bus live</a></p> : <p className="meta">{noMap}</p>}

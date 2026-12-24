@@ -18,8 +18,16 @@ export type RevisionStop = { id: string | null; label: string; lat: string | num
   placedBy: string | null; placedAt: string | null; confirmed: boolean };
 type Q = Pick<PoolClient, "query">;
 
-/** Locks these morning routes and their buses' trips back, always in the same order, so two changes never wait on each other. */
+// One lock order for every change to a bus and its stops, so two of them never wait on each other: buses, then routes, then
+// the bus list's stops, then its riders, then route choices and trips; rows of one kind by id. NO KEY UPDATE lets a rider's own
+// change point at a bus meanwhile.
+
+/** Locks the college's buses, or only those that run these routes. */
+export const lockBuses = (c: Q, tenant: string, routes: readonly string[] | null = null) => c.query(`SELECT 1 FROM transport_bus b WHERE b.institution_id=$1
+  AND ($2::uuid[] IS NULL OR b.route_id=ANY($2::uuid[]) OR b.return_route_id=ANY($2::uuid[])) ORDER BY b.id FOR NO KEY UPDATE`, [tenant, routes]);
+/** Locks these morning routes and their buses' trips back, after those buses. */
 export async function lockRoutes(c: Q, tenant: string, routes: readonly string[]) {
+  await lockBuses(c, tenant, routes);
   await c.query(`SELECT 1 FROM transport_route r WHERE r.institution_id=$1 AND (r.id=ANY($2::uuid[]) OR r.id IN (
     SELECT b.return_route_id FROM transport_bus b WHERE b.institution_id=$1 AND b.route_id=ANY($2::uuid[]))) ORDER BY r.id FOR UPDATE`, [tenant, routes]);
 }
@@ -87,10 +95,11 @@ const key = (x: RevisionStop) => JSON.stringify([x.id, x.label, x.lat === null ?
  * written when it already matches. The minutes from college to the first drop stay as they are. `joined` names the evening
  * stop of a stop just joined and the morning stop it went into. A running evening trip keeps the list it started with.
  * Riders who chose an evening stop that is no longer on the list: `lost` says whether to refuse or to clear their choice.
+ * Returns the choices it cleared.
  */
 export async function followEvening(c: PoolClient, s: Scope, route: string, { joined, lost = "clear" }:
   { joined?: { gone: string; into: string }; lost?: "clear" | "refuse" } = {}) {
-  const tenant = s.institution;
+  const tenant = s.institution, cleared: LostChoice[] = [];
   const { rows: evenings } = await c.query<{ id: string }>(`SELECT DISTINCT r.id FROM transport_bus b
     JOIN transport_route r ON (r.institution_id,r.id)=(b.institution_id,b.return_route_id) AND r.active AND r.published_revision IS NOT NULL
     WHERE b.institution_id=$1 AND b.route_id=$2 AND EXISTS (SELECT 1 FROM transport_stop_mirror m
@@ -112,19 +121,25 @@ export async function followEvening(c: PoolClient, s: Scope, route: string, { jo
     if (joined && kept) await c.query("UPDATE transport_choice SET stop_id=$4,changed_at=clock_timestamp() WHERE institution_id=$1 AND route_id=$2 AND stop_id=$3",
       [tenant, evening, joined.gone, kept]);
     if (JSON.stringify(next.map(key)) === JSON.stringify(current.map(key))) continue;
-    await clearLostChoices(c, s, evening, next.map(x => x.id), lost);
+    cleared.push(...await clearLostChoices(c, s, evening, next.map(x => x.id), lost));
     await publishRevision(c, s, evening, next, joined && kept ? { gone: joined.gone, kept } : {});
   }
+  return cleared;
 }
 
-/** Choices on a stop that is no longer on the route's list would ride no trip: refuse the change, or clear them. */
-export async function clearLostChoices(c: PoolClient, s: Scope, route: string, stops: readonly string[], lost: "clear" | "refuse") {
+/** A student's choice that was cleared, with the name the stop last had. */
+export type LostChoice = { account: string; label: string };
+/** Choices on a stop that is no longer on the route's list would ride no trip: refuse the change, or clear them and return them. */
+export async function clearLostChoices(c: PoolClient, s: Scope, route: string, stops: readonly string[], lost: "clear" | "refuse"): Promise<LostChoice[]> {
   const where = "institution_id=$1 AND route_id=$2 AND NOT (stop_id=ANY($3::uuid[]))", args = [s.institution, route, stops];
   if (lost === "refuse") {
     if ((await c.query(`SELECT 1 FROM transport_choice WHERE ${where} LIMIT 1`, args)).rowCount)
       throw new WorkflowError("Keep stops currently selected by riders, or move those riders before removing the stops.");
-    return;
+    return [];
   }
-  const { rows } = await c.query<{ student_id: string }>(`DELETE FROM transport_choice WHERE ${where} RETURNING student_id`, args);
-  for (const r of rows) await audit(c, s, route, "transport.choice_cleared", undefined, r.student_id);
+  const { rows } = await c.query<LostChoice>(`DELETE FROM transport_choice WHERE ${where} RETURNING student_id AS account,
+    (SELECT x.label FROM transport_route_stop x WHERE (x.institution_id,x.route_id,x.stop_id)=(transport_choice.institution_id,transport_choice.route_id,transport_choice.stop_id)
+      AND x.revision<${draftFloor} ORDER BY x.revision DESC LIMIT 1) AS label`, args);
+  for (const r of rows) await audit(c, s, route, "transport.choice_cleared", undefined, r.account);
+  return rows;
 }

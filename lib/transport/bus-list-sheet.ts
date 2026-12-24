@@ -3,6 +3,7 @@
 // wording can be unit tested on their own. Sheets carry real people's names: tests use invented names only.
 import { minutesClock, clockTime } from "../time-format";
 import { clockText, sheetCells, sheetTime } from "./route-setup";
+import { sameStopName, stopNameKey } from "./stop-names";
 
 export const busSheetMaxBytes = 120_000;
 const maxRows = 3_000, maxBuses = 40, maxStops = 150;
@@ -211,6 +212,34 @@ export function pickLinks(sheet: Pick<BusSheet, "buses">, students: readonly { i
     if (ids?.length === 1) links.set(`${bi}:${ri}`, ids[0]);
   }));
   return links;
+}
+
+/**
+ * Pickup points the sheet only wrote differently. `old` is the bus's list before, `next` the sheet's, both in pickup order;
+ * `match` holds, for each point of `next`, the index in `old` with the same name, or -1. A point that left and a point that came
+ * are the same stop when they sit between the same two stops that stayed and their names look alike, or one name holds the other
+ * ("Rose Garden", "Rose Garden School") and the bus is there at the same minute. Any other name is another place, even at the
+ * same minute: its riders are asked, not moved. Returns [next, old] pairs.
+ */
+export function renamedStops(old: readonly { label: string; time: number | null }[], next: readonly { label: string; time: number | null }[], match: readonly number[]) {
+  const stayed = new Set(match.filter(x => x >= 0));
+  const gapOf = (at: number, length: number, kept: (n: number) => number) => {
+    let a = at - 1, b = at + 1;
+    while (a >= 0 && kept(a) < 0) a--;
+    while (b < length && kept(b) < 0) b++;
+    return `${a >= 0 ? kept(a) : "start"}:${b < length ? kept(b) : "end"}`;
+  };
+  const left = old.flatMap((x, n) => stayed.has(n) ? [] : [{ ...x, n, gap: gapOf(n, old.length, k => stayed.has(k) ? k : -1) }]);
+  const came = next.flatMap((x, n) => match[n]! >= 0 ? [] : [{ ...x, n, gap: gapOf(n, next.length, k => match[k]!) }]);
+  const holds = (a: string, b: string) => a.length >= 3 && b.length >= 3 && (a.includes(b) || b.includes(a));
+  const pairs: [number, number][] = [], used = new Set<number>(), done = new Set<number>();
+  for (const same of [(l: typeof left[0], c: typeof came[0]) => sameStopName(l.label, c.label),
+    (l: typeof left[0], c: typeof came[0]) => c.time !== null && l.time === c.time && holds(stopNameKey(l.label), stopNameKey(c.label))])
+    for (const c of came) {
+      const was = done.has(c.n) ? undefined : left.find(l => !used.has(l.n) && l.gap === c.gap && same(l, c));
+      if (was) { pairs.push([c.n, was.n]); done.add(c.n); used.add(was.n); }
+    }
+  return pairs;
 }
 
 export const sheetTimeText = (t: number | null) => (t === null ? null : clockText(t));

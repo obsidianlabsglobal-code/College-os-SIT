@@ -2,7 +2,7 @@
 // Every name and number here is invented.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mergeLive, nameKey, parseBusSheet, phoneDigits, pickLinks, railPosition, railSummary, stopKey, twelveHour, twelveHourAt,
+import { mergeLive, nameKey, parseBusSheet, phoneDigits, pickLinks, railPosition, railSummary, renamedStops, stopKey, twelveHour, twelveHourAt,
   type RailStop } from "../lib/transport/bus-list-sheet";
 
 const head = "route\tarea\tdriver\tdriver_phone\tincharge\tincharge_phone\tno\tname\tpickup\tyear\ttime";
@@ -129,4 +129,17 @@ test("times read in 12-hour style and the stop rail says where the bus is", () =
     [{ label: "Old Mill Cross", passed: true, expected: null }, { label: "TANK BUND", passed: false, expected: "2026-12-11T02:31:00Z" }]);
   assert.deepEqual(merged.map(s => s.passed), [true, true, false]);
   assert.equal(merged[2].expected, "2026-12-11T02:31:00Z");
+});
+
+test("a stop only written differently is told apart from a stop removed and another added", () => {
+  const stops = (...list: [string, number | null][]) => list.map(([label, time]) => ({ label, time }));
+  const pairs = (old: ReturnType<typeof stops>, next: ReturnType<typeof stops>) =>
+    renamedStops(old, next, next.map(x => old.findIndex(o => stopKey(o.label) === stopKey(x.label)))).map(([n, o]) => `${old[o]!.label} > ${next[n]!.label}`);
+  const old = stops(["Gate", 450], ["Paper Mill", 460], ["Old Market", 470], ["College", 490]);
+  assert.deepEqual(pairs(old, stops(["Gate", 450], ["Pepper Mill", 463], ["Old Market School", 470], ["College", 490])), ["Paper Mill > Pepper Mill", "Old Market > Old Market School"],
+    "look-alike names at any minute, a longer name at the same minute");
+  assert.deepEqual(pairs(old, stops(["Gate", 450], ["Paper Mill", 460], ["Clock Tower", 470], ["College", 490])), [], "another name is another stop, even at that minute");
+  assert.deepEqual(pairs(old, stops(["Old Markett", 445], ["Gate", 450], ["Paper Mill", 460], ["College", 490])), [], "and so is a look-alike elsewhere on the way");
+  assert.deepEqual(pairs(stops(["Gate", null], ["Old Market", null]), stops(["Gate", null], ["Old Market School", null])), [], "no times, no guess");
+  assert.deepEqual(pairs(old, old.slice(0, 2)), []);
 });

@@ -46,7 +46,7 @@ export function TransportOversight({current,data,teachers,assignments,routes,mai
     <details><summary>Office-only bus fee status</summary>
       <p className="meta">A staff-entered status only. It does not take payments or restrict boarding.</p>
       {data.fees.length?data.fees.map(f=><ActionForm key={f.id} action={transportAction} context={current} operation="fee-status" label="Save fee status" secondary>
-        <input type="hidden" name="student" value={f.id}/><p>{f.name} · {f.route}</p>
+        <input type="hidden" name="student" value={f.id}/><p>{f.name} · {f.route??"No stop chosen"}</p>
         <label>Bus fee status<select name="status" required defaultValue={f.status??""}>
           <option value="" disabled>Not recorded</option><option value="paid">Paid</option><option value="due">Due</option><option value="exempt">Exempt</option>
         </select></label>

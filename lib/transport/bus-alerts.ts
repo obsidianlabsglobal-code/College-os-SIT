@@ -5,6 +5,7 @@ import { db } from "../db";
 import { guardianTransportSql, type GuardianActor } from "../guardian";
 import { deliverPush } from "../push";
 import { accountInActiveDepartmentSql } from "../active-departments";
+import type { Scope } from "../scope";
 import { stopKey } from "./bus-list-sheet";
 import { transportMemberSql } from "./catalog";
 import { computeTransportEta, type RoutePoint } from "./eta";
@@ -151,6 +152,37 @@ export async function fanOutBusNotice(c: Q, { tenant, trip, incident, sequence, 
     return { recipient: r, title, body: words.body, phone: live && !queued.has(r.account) && (r.role !== "student" || r.rider.phone) };
   });
   return deliver(c, tenant, event, "bus", incident, items);
+}
+
+export type RemovedStop = { account: string; name: string; bus: string; stop: string };
+/**
+ * Tells everyone who lost their stop to a new bus list, once each and in the app only, inside the import's transaction, and
+ * keeps the lost stop so "My bus" can say so until they choose another (db/999_…_013_stop_removed.sql). `lost` may name people
+ * who have a stop again by now, or name someone twice: only current students and teachers with no stop are told. A student who
+ * reads notices in Kannada gets it in Kannada. Returns who was told, by name, for the office.
+ */
+export async function tellStopRemoved(c: PoolClient, s: Scope, lost: readonly { account: string; bus: string; label: string }[]): Promise<RemovedStop[]> {
+  if (!lost.length) return [];
+  const { rows } = await c.query<RemovedStop & { bus_id: string; kind: "student" | "faculty"; locale: "en" | "kn" }>(`
+    SELECT DISTINCT ON (x.account) x.account,u.name,b.code AS bus,b.id AS bus_id,x.label AS stop,m.role AS kind,COALESCE(p.notice_language,'en') AS locale
+    FROM unnest($2::text[],$3::uuid[],$4::text[]) WITH ORDINALITY AS x(account,bus,label,n)
+    JOIN transport_bus b ON (b.institution_id,b.id)=($1::uuid,x.bus) JOIN "user" u ON u.id=x.account
+    JOIN membership m ON m.institution_id=$1 AND m.account_id=x.account AND m.role IN ('student','faculty') AND m.ended_at IS NULL
+    LEFT JOIN transport_rider_preference p ON m.role='student' AND (p.institution_id,p.student_id)=($1,x.account)
+    LEFT JOIN transport_bus_rider r ON r.institution_id=$1 AND r.account_id=x.account AND r.active
+    WHERE r.stop_id IS NULL AND (r.id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM transport_choice h WHERE h.institution_id=$1 AND h.student_id=x.account))
+    ORDER BY x.account,x.n,m.role DESC`, [s.institution, lost.map(x => x.account), lost.map(x => x.bus), lost.map(x => x.label)]);
+  for (const r of rows) {
+    await c.query(`INSERT INTO transport_stop_removal(institution_id,account_id,bus_id,label) VALUES($1,$2,$3,$4)
+      ON CONFLICT(institution_id,account_id) DO UPDATE SET bus_id=EXCLUDED.bus_id,label=EXCLUDED.label,removed_at=clock_timestamp()`, [s.institution, r.account, r.bus_id, r.stop]);
+    const { rows: [event] } = await c.query<{ id: string }>(`INSERT INTO audit_event (institution_id,actor_id,entity_id,action,subject_id)
+      VALUES ($1,$2,$3,'transport.stop_removed_told',$4) RETURNING id::text`, [s.institution, s.account, r.bus_id, r.account]);
+    const rider: BusRider = { account: r.account, kind: r.kind, name: r.name, stop: null, routeStop: null, bus: r.bus, locale: r.locale, phone: false, reminders: false };
+    await deliver(c, s.institution, event!.id, "bus", r.bus_id, [{ recipient: { account: r.account, role: r.kind, rider, link: null }, phone: false, ...(r.locale === "kn"
+      ? { title: "ನಿಮ್ಮ ನಿಲ್ದಾಣವನ್ನು ಬಸ್ ಪಟ್ಟಿಯಿಂದ ತೆಗೆಯಲಾಗಿದೆ", body: `${r.stop} (${r.bus}). ದಯವಿಟ್ಟು “My bus” ನಲ್ಲಿ ಬೇರೆ ನಿಲ್ದಾಣ ಆಯ್ಕೆ ಮಾಡಿ.` }
+      : { title: "Your stop was removed from the bus list", body: `${r.stop} (${r.bus}). Choose another stop in My bus.` }) }]);
+  }
+  return rows.map(({ account, name, bus, stop }) => ({ account, name, bus, stop }));
 }
 
 const clock = (at: Date, timeZone: string) => clockTime(at, timeZone);

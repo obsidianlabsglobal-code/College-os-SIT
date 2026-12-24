@@ -42,6 +42,7 @@ export async function busListAction(_prior: ActionState, form: FormData): Promis
   } catch (e) { return failure(e, "Bus list change failed"); }
 }
 
+const some = (list: string[], most = 40) => list.slice(0, most).join("; ") + (list.length > most ? `; and ${list.length - most} more` : "");
 export type BusImportState = { preview?: BusImportPreview; message?: string; error?: string };
 /** Bus list import: preview first, then save with the signed preview token. Admin or transport office. */
 export async function importBusListAction(_prior: BusImportState, form: FormData): Promise<BusImportState> {
@@ -54,7 +55,10 @@ export async function importBusListAction(_prior: BusImportState, form: FormData
     refresh();
     return { message: `Saved ${result.buses} ${result.buses === 1 ? "bus" : "buses"} (${result.created} new): ${result.stops} stops and ${result.riders} riders. ${result.linked} ${result.linked === 1 ? "rider was" : "riders were"} matched to an account; the rest join when they choose their bus.`
       + (result.routes ? ` ${result.routes} ${result.routes === 1 ? "bus" : "buses"} took over the new stops for coming trips, morning and evening.` : "")
-      + (result.kept ? ` Trips keep their old stops on ${result.kept.join(", ")}: change those on the route map.` : "") };
+      + (result.kept ? ` Trips keep their old stops on ${result.kept.join(", ")}: change those on the route map.` : "")
+      + (result.renamed ? ` Taken as a new name for the same stop, so its riders stay: ${some(result.renamed.map(x => `${x.from} is now ${x.to} (${x.bus})`))}. If a stop moved, check its place on the map.` : "")
+      + (result.removed ? ` ${result.removed.length === 1 ? "1 rider lost their stop and was" : `${result.removed.length} riders lost their stop and were`} told in the app to choose another: ${
+        some(result.removed.map(x => `${x.name} (${x.stop}, ${x.bus})`))}.` : "") };
   } catch (e) {
     const out = failure(e, "Bus list import failed");
     return out.error === "Check the form and try again." ? { error: "Check the sheet and preview it again before saving." } : out;

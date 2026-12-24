@@ -38,7 +38,7 @@ import { transportAction } from "../actions/transport";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { PageHeader } from "../page-header";
-import { busChoices, myBus } from "../../lib/transport/bus-list";
+import { busChoices, myBus, myStopRemoved } from "../../lib/transport/bus-list";
 import { YourBus } from "./your-bus";
 import { cookies } from "next/headers";
 import { pushPublicKey } from "../../lib/push";
@@ -71,17 +71,17 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
     <CommandCentre scope={s}/>
   </Chrome>;
   if(s.role==="faculty") {
-    const [assigned,bus,choices]=await Promise.all([busSosDesk(s),myBus(s),busChoices(s)]);
-    return <Chrome user={user} current={s} section="/transport"><YourBus scope={s} data={bus} choices={choices} view={await busView(p.view)}
+    const [assigned,bus,choices,removed]=await Promise.all([busSosDesk(s),myBus(s),busChoices(s),myStopRemoved(s)]);
+    return <Chrome user={user} current={s} section="/transport"><YourBus scope={s} data={bus} choices={choices} removed={removed} view={await busView(p.view)}
       base={`/transport?${workspaceQuery(s)}`} publicKey={await pushPublicKey()}/><SosDesk alerts={assigned}/></Chrome>;
   }
   if(s.role!=="transport" && s.role!=="student") notFound();
   const office=s.role==="transport";
-  const [catalog,ops,active,devices,timeline,riderPrefs,incidents,notices,feedback,boardDevices,boardLog,boardingHistory,bus,busList]=await Promise.all([transportCatalog(s),officeTripList(s),studentActiveTrip(s),transportDevices(s),studentTimeline(s),riderTransportPreferences(s),officeDisruptions(s),riderDisruptions(s),officeEtaFeedback(s),officeBoardingDevices(s),officeBoardingLog(s),riderBoardingHistory(s),office?null:myBus(s),office?[]:busChoices(s)]);
+  const [catalog,ops,active,devices,timeline,riderPrefs,incidents,notices,feedback,boardDevices,boardLog,boardingHistory,bus,busList,removed]=await Promise.all([transportCatalog(s),officeTripList(s),studentActiveTrip(s),transportDevices(s),studentTimeline(s),riderTransportPreferences(s),officeDisruptions(s),riderDisruptions(s),officeEtaFeedback(s),officeBoardingDevices(s),officeBoardingLog(s),riderBoardingHistory(s),office?null:myBus(s),office?[]:busChoices(s),office?false:myStopRemoved(s)]);
   // The college's own bus list (no map positions needed): shown to students first, even before routes are on the map.
   // Live times join only when the bus runs as a published route and the student's active trip is on that route.
   const view=await busView(p.view), publicKey=office?null:await pushPublicKey();
-  const yourBus=(liveHref:string|null)=>office?null:<YourBus scope={s} data={bus} choices={busList} view={view} base={`/transport?${workspaceQuery(s)}`}
+  const yourBus=(liveHref:string|null)=>office?null:<YourBus scope={s} data={bus} choices={busList} removed={removed} view={view} base={`/transport?${workspaceQuery(s)}`}
     publicKey={publicKey} updatedAt={timeline?.observedAt??null}
     live={bus?.liveTrip&&timeline?.trip===bus.liveTrip?timeline.timeline:null} liveHref={liveHref}/>;
   // With a bus on the college list, the live map is the Map view; the Stops view already carries the live times.

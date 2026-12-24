@@ -103,7 +103,11 @@ export function changeTransportCatalog(s:Scope,raw:unknown) {
         if (!(await c.query("SELECT 1 FROM transport_vehicle WHERE institution_id=$1 AND id=$2 AND active FOR SHARE",[tenant,i.vehicle])).rowCount) throw unavailable();
         const {rows:[a]}=await c.query<{id:string}>(`INSERT INTO transport_schedule(institution_id,route_id,revision,vehicle_id,weekday,departure)
           VALUES($1,$2,$3,$4,$5,$6) RETURNING id`,[tenant,i.route,r.published_revision,i.vehicle,i.weekday,i.departure]);
-        await audit(c,s,a.id,"transport.schedule_created");return a.id;
+        await audit(c,s,a.id,"transport.schedule_created");
+        // The service may carry on a retired one with a new time or bus: its trips that have not started leave with this one.
+        const {rows:[{moved}]}=await c.query<{moved:number}>("SELECT public.transport_take_over_trips($1,$2) AS moved",[tenant,a.id]);
+        if(moved) await audit(c,s,a.id,"transport.trips_follow_schedule",moved);
+        return a.id;
       }
       if (!(await c.query("SELECT 1 FROM transport_route_stop WHERE institution_id=$1 AND route_id=$2 AND revision=$3 AND stop_id=$4",
         [tenant,i.route,r.published_revision,i.stop])).rowCount) throw unavailable();

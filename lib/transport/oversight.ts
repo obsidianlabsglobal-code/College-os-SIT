@@ -21,7 +21,8 @@ export function changeTransportOversight(s:Scope,raw:unknown){
       await audit(c,s,s.institution,"transport.speed_policy_updated");return;
     }
     if(!(await c.query(`${transportMemberSql("$2","'student'")} FOR SHARE`,[s.institution,i.student])).rowCount ||
-       !(await c.query("SELECT 1 FROM transport_choice WHERE institution_id=$1 AND student_id=$2 FOR UPDATE",[s.institution,i.student])).rowCount)
+       !((await c.query("SELECT 1 FROM transport_choice WHERE institution_id=$1 AND student_id=$2 FOR UPDATE",[s.institution,i.student])).rowCount ||
+         (await c.query("SELECT 1 FROM transport_fee_status WHERE institution_id=$1 AND student_id=$2",[s.institution,i.student])).rowCount))
       throw new WorkflowError("Choose a current rider.");
     await c.query(`INSERT INTO transport_fee_status(institution_id,student_id,status,decided_by) VALUES($1,$2,$3,$4)
      ON CONFLICT(institution_id,student_id) DO UPDATE SET status=EXCLUDED.status,decided_by=EXCLUDED.decided_by,decided_at=clock_timestamp()`,
@@ -33,11 +34,14 @@ export async function transportOversight(s:Scope){
   if(s.role!=="transport")return {fees:[],policy:null,alerts:[],insights:[],merge:[]};
   const args=[s.institution,s.account],isOffice=`EXISTS (${transportMemberSql("$2","'transport'")})`;
   const [fees,policy,alerts,insights]=await Promise.all([
-    db.query<{id:string;name:string;route:string;status:"paid"|"due"|"exempt"|null}>(`
-      SELECT p.student_id AS id,u.name,r.label AS route,f.status FROM transport_choice p
-      JOIN "user" u ON u.id=p.student_id JOIN transport_route r ON (r.institution_id,r.id)=(p.institution_id,p.route_id)
-      LEFT JOIN transport_fee_status f ON (f.institution_id,f.student_id)=(p.institution_id,p.student_id)
-      WHERE p.institution_id=$1 AND ${isOffice} AND EXISTS (${transportMemberSql("p.student_id","'student'")}) ORDER BY u.name LIMIT 300`,args),
+    db.query<{id:string;name:string;route:string|null;status:"paid"|"due"|"exempt"|null}>(`
+      -- A recorded status stays listed while the student has no stop, for example after theirs left the bus list.
+      SELECT u.id,u.name,r.label AS route,f.status FROM (SELECT student_id FROM transport_choice WHERE institution_id=$1
+        UNION SELECT student_id FROM transport_fee_status WHERE institution_id=$1) q JOIN "user" u ON u.id=q.student_id
+      LEFT JOIN transport_choice p ON p.institution_id=$1 AND p.student_id=u.id
+      LEFT JOIN transport_route r ON (r.institution_id,r.id)=(p.institution_id,p.route_id)
+      LEFT JOIN transport_fee_status f ON f.institution_id=$1 AND f.student_id=u.id
+      WHERE ${isOffice} AND EXISTS (${transportMemberSql("u.id","'student'")}) ORDER BY u.name LIMIT 300`,args),
     db.query<{enabled:boolean;limit_kmh:number}>(`SELECT enabled,limit_kmh FROM transport_speed_policy WHERE institution_id=$1 AND ${isOffice}`,args),
     db.query<{id:string;vehicle:string;kmh:number;threshold:number}>(`SELECT t.id||'-'||extract(epoch from a.time_bucket) AS id,v.label AS vehicle,
       a.observed_kmh AS kmh,a.threshold_kmh AS threshold FROM transport_speed_alert a
