@@ -136,7 +136,7 @@ const definitions = [
     roles: ["student"], risk: "read", input: none,
     async run(scope, query) {
       const rows = await requests(scope);
-      return result(rows.length ? `${rows.length} service request${rows.length === 1 ? "" : "s"}; ${rows.filter(row => row.status === "open" || row.status === "in_progress").length} still open.` : "You have not raised any service requests.",
+      return result(rows.length ? `${rows.length} service request${rows.length === 1 ? "" : "s"}; ${rows.filter(row => row.status === "submitted" || row.status === "in_progress").length} still open.` : "You have not raised any service requests.",
         rows.map(row => ({ title: row.description.slice(0, 120), detail: `Status: ${row.status.replaceAll("_", " ")}${row.outcome ? ` · ${row.outcome.slice(0, 120)}` : ""}`, href: `/requests?${query}` })),
         "Service requests you raised");
     },

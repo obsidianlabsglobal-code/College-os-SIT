@@ -5,6 +5,8 @@ import { after, test } from "node:test";
 import { db } from "../lib/db";
 import { agentRun, agentRuns, catalogFor, decideAgentRun, runAgent } from "../lib/aura/catalog/runtime";
 import { catalog } from "../lib/aura/catalog/index";
+import { findCapability } from "../lib/aura/capabilities";
+import type { Scope } from "../lib/scope";
 import { fixtures } from "../scripts/fixtures";
 import { actor, clearRuns, owner } from "./aura-catalog-support";
 
@@ -90,4 +92,24 @@ test("the hourly admission limit bounds runs per member", async () => {
     SELECT $1,$2,'student','AGST-001',1,'deterministic','answered','{}'::jsonb FROM generate_series(1,60)`, [student.institution, student.account]);
   await assert.rejects(() => runAgent(student, "daily-planner", {}), /limit/);
   await clearRuns([student]);
+});
+
+test("a request the office has not opened yet counts as open, and the kind chosen decides its desk", async () => {
+  const student = await actor("student", "student");
+  await clearRuns([student]);
+  const listRequests = findCapability("list_my_requests", "student") as unknown as { run(scope: Scope, query: string): Promise<{ summary: string }> };
+  const count = async () => Number(/^(\d+) open/.exec((await agentRun(student, await runAgent(student, "student-services", {})))!.preview!.summary)![1]);
+  const spoken = async () => Number(/; (\d+) still open/.exec((await listRequests.run(student, "")).summary)?.[1] ?? 0);
+  const [open, said] = [await count(), await spoken()];
+  const saved: string[] = [];
+  try {
+    for (const [kind, category] of [["fees", "fees"], ["transport", "transport"], ["records", "examinations"], ["other", "other"], ["letter", "enrollment_letter"]]) {
+      const id = await runAgent(student, "student-services", { kind, details: `Fictional ${kind} question for the office` });
+      saved.push((await decideAgentRun(student, id, "confirmed"))!.entity);
+      assert.equal((await owner.query("SELECT category FROM service_request WHERE id=$1", [saved.at(-1)])).rows[0].category, category);
+    }
+    assert.deepEqual([await count(), await spoken()], [open + 5, said + 5], "all five wait as submitted");
+  } finally {
+    await owner.query("DELETE FROM service_request WHERE id=ANY($1::uuid[])", [saved]);
+  }
 });

@@ -40,6 +40,8 @@ const dailyPlanner = defineAgent({
 });
 
 const requestKinds = { letter: "Letter or certificate", fees: "Fees", transport: "Transport", records: "Academic records", other: "Something else" } as const;
+/** OP-012: the kind chosen decides which desk gets the request, as on the requests page. */
+const requestCategory = { letter: "enrollment_letter", fees: "fees", transport: "transport", records: "examinations", other: "other" } as const;
 
 const studentServices = defineAgent({
   id: "AGST-012", key: "student-services", area: "student", version: 1, mode: "deterministic", roles: ["student"],
@@ -53,7 +55,7 @@ const studentServices = defineAgent({
   input: z.object({ kind: z.enum(Object.keys(requestKinds) as [keyof typeof requestKinds]).default("other"), details: z.string().trim().max(1000).optional() }).strict(),
   async plan(context, input) {
     const rows = await context.call("list_own_requests", () => requests(context.scope));
-    const open = rows.filter(row => row.status === "open" || row.status === "in_progress");
+    const open = rows.filter(row => row.status === "submitted" || row.status === "in_progress");
     const description = input.details ? `${requestKinds[input.kind]}: ${input.details}` : null;
     const words = (input.details ?? "").toLowerCase().split(/\W+/).filter(word => word.length > 3);
     const similar = open.filter(row => words.some(word => row.description.toLowerCase().includes(word)));
@@ -69,12 +71,13 @@ const studentServices = defineAgent({
             detail: `Status: ${row.status.replaceAll("_", " ")}${row.outcome ? ` · ${clip(row.outcome, 120)}` : ""}`, href: "/requests", source: "Your service requests" })) },
       ],
       draft: description ? { label: "Service request", target: "Sent to the office as a new open request in your service requests",
-        fields: { description }, fieldLabels: { description: "Request" } } : undefined,
+        fields: { description }, fieldLabels: { description: "Request" }, hidden: { kind: input.kind } } : undefined,
     };
   },
   async commit(scope, draft) {
     const description = z.string().trim().min(5, "Describe the request in a few words.").max(1100).parse(draft.fields.description);
-    const id = await createRequest(scope, description);
+    const kind = z.enum(Object.keys(requestCategory) as [keyof typeof requestCategory]).catch("other").parse(draft.hidden?.kind);
+    const id = await createRequest(scope, description, requestCategory[kind]);
     return { entity: id, href: "/requests", message: "Request sent to the office." };
   },
 });
