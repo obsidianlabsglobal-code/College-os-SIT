@@ -150,13 +150,15 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
         <label>Search title or author<input type="search" name="q" maxLength={120} defaultValue={params.q ?? ""} /></label><button className="button secondary">Search</button></form>
       {books.length ? <ul className="items">{books.map(b => <li key={b.id}><article aria-label={b.title} className="stack">
         <div className="row spread"><span><strong>{b.title}</strong> · {b.author}</span>
-          <span className="tag">{b.available} of {b.copies} available{b.waiting ? ` · ${b.waiting} waiting` : ""}</span></div>
+          <span className="tag">{b.available} of {b.copies} available{b.out_of_use ? ` · ${b.out_of_use} out of use` : ""}{b.waiting ? ` · ${b.waiting} waiting` : ""}</span></div>
+        {b.my_hold_ready && <p><span className="tag tag-attention">Ready to collect</span> A copy is kept for you at the library desk.</p>}
         {!admin && (b.my_hold ? <ActionForm action={operationsAction} context={current} operation="unhold" label="Cancel hold" secondary><input type="hidden" name="hold" value={b.my_hold} /></ActionForm>
           : b.available <= b.waiting && !b.on_loan && <ActionForm action={operationsAction} context={current} operation="hold" label="Place hold" secondary><input type="hidden" name="book" value={b.id} /></ActionForm>)}
       </article></li>)}</ul> : <p className="empty-state">No holdings match.</p>}
-      {waiting.length > 0 && <div className="stack" role="group" aria-label={admin ? "Holds waiting" : "My holds"}><h3>{admin ? "Holds waiting" : "My holds"}</h3>
+      {waiting.length > 0 && <div className="stack" role="group" id="my-holds" aria-label={admin ? "Holds waiting" : "My holds"}><h3>{admin ? "Holds waiting" : "My holds"}</h3>
         <ul className="items">{waiting.map(h => <li key={h.id} className="row spread"><span><strong>{h.title}</strong>{admin ? ` · ${h.member}` : ""}</span>
-          <span className="tag">{h.position === 1 ? "Next in line" : `Number ${h.position} in line`}</span></li>)}</ul></div>}
+          {h.ready_at ? <span className="tag tag-attention">Ready to collect</span> : <span className="tag">{h.position === 1 ? "Next in line" : `Number ${h.position} in line`}</span>}</li>)}</ul>
+        {!admin && waiting.some(h => h.ready_at) && <p className="meta">Collect it at the library desk. If you no longer need it, cancel the hold so the next person can have it.</p>}</div>}
       {admin && <details><summary>Add a holding</summary>
         <ActionForm action={operationsAction} context={current} operation="holding" label="Add to library">
           <label>Title<input name="title" required maxLength={200} /></label><label>Author<input name="author" required maxLength={160} /></label>

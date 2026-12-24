@@ -4,7 +4,8 @@ import { runJobs } from "./automation";
 import { runSchedules } from "./schedules";
 import { deliverChannels } from "./channel-delivery";
 import { fetchResearchFeeds } from "./research-feeds";
-import { runWorkerPass, type PassResult, type WorkerStep } from "./worker-pass";
+import { deliverPush, reminderKinds } from "./push";
+import { drainBatches, runWorkerPass, type PassResult, type WorkerStep } from "./worker-pass";
 
 // AI-013 (free hosting, docs/DEPLOY_FREE.md): /api/cron/worker runs ONE bounded worker pass for hosts with no
 // always-on worker (Vercel Hobby). Callers: Vercel's daily cron and the GitHub Actions schedule in
@@ -47,13 +48,25 @@ export async function handleCronWorker(request: Request, { env, runPass }: { env
   }
 }
 
-/** The same four steps, in the same order, as one loop of scripts/worker.ts, with smaller batches for a short budget. */
+/**
+ * The same steps, in the same order, as one loop of scripts/worker.ts. This pass may be the only one of the day
+ * (docs/operation-nexus-ascension/SCHEDULED_WORK.md), so each step repeats small batches while its queue is full and its share
+ * of the time lasts. "channels" is every way out of the app: phones first, then staff email and safety texts. Notices and
+ * reminders never wake a phone at night; the in-app copy is already there.
+ */
 export function hostedWorkerSteps(worker = "hosted-cron"): WorkerStep[] {
+  const reached = (r: Awaited<ReturnType<typeof deliverPush>>) => r.sent + r.retried + r.failed + r.no_phone + r.skipped;
   return [
-    { name: "schedules", run: () => runSchedules() },
-    { name: "jobs", run: () => runJobs({ worker, limit: 10 }) },
-    { name: "channels", run: () => deliverChannels({ limit: 10 }) },
-    { name: "feeds", run: () => fetchResearchFeeds({ limit: 3 }) },
+    { name: "schedules", share: 0.4, run: until => runSchedules(undefined, undefined, until) },
+    { name: "jobs", share: 0.6, run: until => drainBatches(until, 10, () => runJobs({ worker, limit: 10 })) },
+    { name: "channels", share: 0.7, run: async until => {
+      const half = Date.now() + (until - Date.now()) / 2;
+      const [phones] = await Promise.allSettled([drainBatches(half, 20, () => deliverPush({ limit: 20, holdAtNight: ["notice", ...reminderKinds] }), reached)]);
+      const messages = await drainBatches(until, 10, () => deliverChannels({ limit: 10 }));
+      if (phones.status === "rejected") throw phones.reason; // the step reports failed, after email and texts had their turn
+      return { ...messages, phones: phones.value };
+    } },
+    { name: "feeds", run: until => drainBatches(until, 3, () => fetchResearchFeeds({ limit: 3 }), r => r.fetched + r.failed) },
   ];
 }
 

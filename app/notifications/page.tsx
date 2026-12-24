@@ -15,7 +15,8 @@ const kindLabel: Record<string, string> = { attendance_shortage: "Attendance bel
   correction: "Attendance corrections", case: "Cases and requests", attendance: "Attendance to record", request: "Service requests", followup: "Request follow-ups",
   escalation: "Escalations", sport: "Team selection decisions", partnership: "Agreement renewals", meeting: "Meetings moved by the organizer",
   bus: "Bus approaching your stop, delays, cancellations and replacement buses", transport: "Transport alerts (SOS, driver reports, overdue updates)",
-  fee: "Fee due reminders (status only, never a payment link)", notice: "College notices", cover: "Classes you cover for a colleague", safety: "Safety report with no owner (always sent to the office and principal)" };
+  fee: "Fee due reminders (status only, never a payment link)", library_hold: "A library book you asked for is ready to collect",
+  loan_due: "Library books and borrowed equipment: due soon, due today and overdue", notice: "College notices", cover: "Classes you cover for a colleague", safety: "Safety report with no owner (always sent to the office and principal)" };
 
 type Entry = { key: string; title: string; href: string; channel: string; at: Date; status: string; attention: boolean };
 
@@ -53,9 +54,10 @@ export default async function Notifications({ searchParams }: { searchParams: Pr
       <ActionForm action={planningAction} context={current} operation="subscriptions-save" label="Save notification choices">
         {appKinds.map(kind => <fieldset key={kind}><legend>{kindLabel[kind] ?? kind}</legend>
           <label><input type="checkbox" name="in_app" value={kind} defaultChecked={!saved.muted_kinds.includes(kind)} /> In the app</label>
-          <p className="meta">Not sent to phones</p>
+          {phoneKinds.includes(kind) ? <label><input type="checkbox" name="phone" value={kind} defaultChecked={!saved.muted_push_kinds.includes(kind)} /> On your phone</label>
+            : <p className="meta">Not sent to phones</p>}
         </fieldset>)}
-        {phoneKinds.map(kind => <fieldset key={kind}><legend>{kindLabel[kind]}</legend>
+        {phoneKinds.filter(kind => !appKinds.includes(kind)).map(kind => <fieldset key={kind}><legend>{kindLabel[kind]}</legend>
           <p className="meta">Always listed in your history below</p>
           <label><input type="checkbox" name="phone" value={kind} defaultChecked={!saved.muted_push_kinds.includes(kind)} /> On your phone</label>
         </fieldset>)}
