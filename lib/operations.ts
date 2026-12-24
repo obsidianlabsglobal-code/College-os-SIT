@@ -421,7 +421,7 @@ export function renewLoan(scope: Scope, raw: unknown) {
     if (!l) throw unavailable();
     if (l.overdue) throw new WorkflowError("This book is overdue. Return it at the library desk.");
     if (l.renewals >= 1) throw new WorkflowError("This loan has already been renewed once.");
-    const { rowCount: waiting } = await client.query("SELECT 1 FROM library_hold WHERE institution_id=$1 AND book_id=$2 AND ended_at IS NULL AND member_id<>$3",
+    const { rowCount: waiting } = await client.query(`SELECT 1 FROM library_hold h WHERE h.institution_id=$1 AND h.book_id=$2 AND ${inQueue("h")} AND h.member_id<>$3`,
       [scope.institution, l.book_id, scope.account]);
     if (waiting) throw new WorkflowError("Another member is waiting for this title.");
     await client.query("UPDATE custody_loan SET due_on=due_on+14,renewals=renewals+1 WHERE institution_id=$1 AND id=$2", [scope.institution, loan]);
@@ -446,7 +446,7 @@ export async function loans(scope: Scope) {
   return (await db.query<Loan>(`SELECT l.id,coalesce(b.title,r.name) AS item,CASE WHEN l.book_id IS NULL THEN 'equipment' ELSE 'book' END AS kind,u.name AS borrower,
       to_char(l.due_on,'YYYY-MM-DD') AS due_on,(l.returned_at IS NULL AND l.due_on < (now() AT TIME ZONE 'Asia/Kolkata')::date) AS overdue,l.returned_at,l.condition,
       (l.borrower_id=$2 AND l.book_id IS NOT NULL AND l.returned_at IS NULL AND l.renewals=0 AND l.due_on >= (now() AT TIME ZONE 'Asia/Kolkata')::date
-        AND NOT EXISTS (SELECT 1 FROM library_hold h WHERE (h.institution_id,h.book_id)=(l.institution_id,l.book_id) AND h.ended_at IS NULL AND h.member_id<>$2)) AS renewable
+        AND NOT EXISTS (SELECT 1 FROM library_hold h WHERE (h.institution_id,h.book_id)=(l.institution_id,l.book_id) AND ${inQueue("h")} AND h.member_id<>$2)) AS renewable
     FROM custody_loan l JOIN "user" u ON u.id=l.borrower_id
     LEFT JOIN library_item b ON (b.institution_id,b.id)=(l.institution_id,l.book_id) LEFT JOIN campus_resource r ON (r.institution_id,r.id)=(l.institution_id,l.resource_id)
     WHERE l.institution_id=$1 AND (l.borrower_id=$2 OR $3='admin')
