@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
@@ -6,7 +7,7 @@ import { studentName } from "./student-name";
 import { classesNeeded, classesSpare, meetsMinimum, termPlan } from "./attendance-math";
 import { holidayOn, notReplaced } from "./academic-day";
 import { batchVisible } from "./lab-batches";
-import { ownEligibility, statusLabels } from "./see-eligibility";
+import { ownEligibility, statusLabels, type Status } from "./see-eligibility";
 
 // Attendance insights for every role, from conducted classes' latest marks (db/930 views). Each subject is measured against its
 // planning target when the office set one, else the college minimum (built-in 85%, VTU 2022 regulation 3.7). Present marks over recorded marks, as the
@@ -32,8 +33,13 @@ export function standingAdvice(present: number, recorded: number, target: number
  */
 export function termAdvice(present: number, counted: number, remaining: number | null, minimum: number | null, floor: number | null) {
   if (minimum === null) return "The college hasn't set the attendance rule for this course's exam yet, so there is no number to aim for.";
-  if (remaining === null) return `The rest of this term's timetable isn't published yet, so the classes left can't be counted. ${!counted ? "No classes are counted yet."
-    : meetsMinimum(present, counted, minimum) ? `Right now you are at or above ${minimum}%.` : `Right now you are below ${minimum}%.`}`;
+  if (remaining === null) {
+    const unpublished = "The rest of this term's timetable isn't published yet, so";
+    if (!counted || meetsMinimum(present, counted, minimum)) return `${unpublished} the classes left can't be counted. ${!counted ? "No classes are counted yet." : `Right now you are at or above ${minimum}%.`}`;
+    const needed = classesNeeded(present, counted, minimum);
+    return needed === null ? `You have missed a class, so ${minimum}% can't be reached any more. Talk to your teacher ${floor !== null && floor < minimum ? "about condonation" : "or mentor now"}.`
+      : `${unpublished} this counts classes in a row from now: attend the next ${needed === 1 ? "class" : `${needed} classes`} to reach ${minimum}%.`;
+  }
   const plan = termPlan(present, counted, remaining, minimum);
   if (plan.best === null) return "No classes are recorded or scheduled for this course yet.";
   const s = (n: number) => `${n} class${n === 1 ? "" : "es"}`;
@@ -49,7 +55,9 @@ export function termAdvice(present: number, counted: number, remaining: number |
 }
 
 export type AttendancePlan = { offering_id: string; course: string; present: number; counted: number; excused: number; minimum: number | null;
-  minimum_source: string | null; remaining: number | null; advice: string };
+  minimum_source: string | null; remaining: number | null; advice: string;
+  /** From the same eligibility row: its verdict, whether the department head froze the list, and whether condonation can be asked for now. */
+  status: Status | null; frozen: boolean; can_ask_condonation: boolean };
 
 /**
  * The student's plan for each course they are on now. Present, counted and the minimum come from the SEE eligibility read model
@@ -78,17 +86,18 @@ export async function studentAttendancePlans(scope: Scope): Promise<AttendancePl
     const source = rule ? `the exam rule for ${rule.scheme}${rule.confirmed ? "" : ", not yet confirmed by the college"}` : percent === null ? null : "the college minimum";
     const remaining = left.get(course.offering_id) ?? null;
     return { offering_id: course.offering_id, course: course.course, present: row.present, counted: row.counted, excused: row.excused, minimum: percent,
-      minimum_source: source, remaining,
+      minimum_source: source, remaining, status: row.status, frozen: !!course.frozen, can_ask_condonation: row.status === "condonable" && !row.condonation && !course.frozen,
       advice: course.frozen ? `The department head has frozen this course's exam eligibility list${row.status ? `: ${statusLabels[row.status]}` : ""}.`
         : termAdvice(row.present, row.counted, remaining, percent, rule ? rule.condonation_floor_percent : null) };
   }));
 }
 
-export async function attendanceMinimum(scope: Scope) {
+// cache(): a page's attendance panel, charts and plans ask for these with the same scope; each runs once per render.
+export const attendanceMinimum = cache(async function attendanceMinimum(scope: Scope) {
   const { rows: [row] } = await db.query<{ percent: number; revision: number }>(
     "SELECT percent,revision FROM attendance_minimum WHERE institution_id=$1 ORDER BY revision DESC LIMIT 1", [scope.institution]);
   return row ? { ...row, builtIn: false } : { percent: BUILT_IN_MINIMUM, revision: 0, builtIn: true };
-}
+});
 
 const minimumInput = z.object({ percent: z.coerce.number().int().min(1).max(100), revision: z.coerce.number().int().min(0).max(2147483646) });
 const editors = ["admin", "hod", "principal"];
@@ -137,7 +146,7 @@ const scoped = `FROM roster r JOIN membership m ON (m.institution_id,m.account_i
   JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id)
   JOIN "user" u ON u.id=r.account_id`;
 
-async function standings(scope: Scope, who: Reach) {
+const standings = cache(async function standings(scope: Scope, who: Reach) {
   return (await db.query<Standing>(`SELECT r.account_id AS student,${studentName("$1", "r.account_id")} AS name,o.id AS offering,c.name AS course,
       sec.name AS section,d.name AS department,s.present,s.recorded,t.target,t.college_minimum
     ${scoped}
@@ -145,10 +154,10 @@ async function standings(scope: Scope, who: Reach) {
     JOIN attendance_offering_target t ON (t.institution_id,t.offering_id)=(o.institution_id,o.id)
     WHERE r.institution_id=$1 AND r.role='student' AND r.ended_at IS NULL AND ${reach[who]}
     ORDER BY c.name,sec.name,name,r.account_id`, [scope.institution, scope.account])).rows;
-}
+});
 
 /** Present and recorded per student, offering and college-local week (Monday), for the current and previous seven weeks. */
-async function weeks(scope: Scope, who: Reach) {
+const weeks = cache(async function weeks(scope: Scope, who: Reach) {
   return (await db.query<Week>(`SELECT r.account_id AS student,o.id AS offering,to_char(w.week,'YYYY-MM-DD') AS week,
       count(*) FILTER (WHERE l.status='present')::int AS present,count(*)::int AS recorded
     ${scoped}
@@ -158,7 +167,7 @@ async function weeks(scope: Scope, who: Reach) {
     WHERE r.institution_id=$1 AND r.role='student' AND r.ended_at IS NULL AND ${reach[who]}
       AND w.week >= date_trunc('week',clock_timestamp() AT TIME ZONE i.timezone)::date - 49
     GROUP BY r.account_id,o.id,w.week ORDER BY w.week`, [scope.institution, scope.account])).rows;
-}
+});
 
 /** Sum weeks into a time-ordered series (oldest first), optionally for one student and/or offering. */
 export function series(rows: readonly Week[], filter: { student?: string; offering?: string } = {}) {

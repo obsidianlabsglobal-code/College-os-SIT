@@ -3,7 +3,7 @@ import { recordTransition } from "../experience/record-transition";
 import { QuickLookup } from "../aura/quick-lookup";
 import { ClassTimeline } from "../experience/class-timeline";
 import { openOpportunityCount } from "../../lib/opportunities";
-import { nextClass, attendanceSummary, attendancePercentage, upcomingRoomChanges } from "../../lib/academic-day";
+import { nextClasses, attendancePercentage, changedClasses, upcomingRoomChanges } from "../../lib/academic-day";
 import Link from "next/link";
 import { CourseMicro } from "../experience/design-charts";
 import { subjectProgress } from "../../lib/visual-insights";
@@ -13,8 +13,12 @@ import { workspaceQuery, type Scope } from "../../lib/scope";
 import { Icon } from "../experience/workspace-icon";
 import styles from "./home.module.css";
 import { StudentHomeFocus } from "./home-focus";
-import { isBelow } from "../../lib/attendance-insights";
-import { dueIn } from "../../lib/todo";
+import { isBelow, studentAttendancePlans, studentInsights } from "../../lib/attendance-insights";
+import { attendanceStand } from "../../lib/attendance-math";
+import { studentFollowUps } from "../../lib/academic-snapshot";
+import { exams } from "../../lib/exams";
+import { studentActions, visibleActions } from "../../lib/student-actions";
+import { NeedsYou } from "./needs-you";
 import { StudentAttendance } from "../attendance/student-attendance";
 import { notifications } from "../../lib/automation";
 import { Inbox } from "../experience/inbox";
@@ -41,12 +45,15 @@ function duePriority(deadline: Date, submitted: boolean, accepting: boolean) {
 }
 
 export async function StudentHome({current, name, timezone}:{current:Scope;name:string;timezone:string}) {
-  const [assignments, courses, updates, upcoming, attendance, opportunityCount, inbox, roomChanges, chosen, ptms, scheduled, materials, subjects] = await Promise.all([
-    studentAssignmentSummaries(current), offerings(current), notices(current,"published",3), nextClass(current),
-    attendanceSummary(current), openOpportunityCount(current), notifications(current), upcomingRoomChanges(current), preferences(current),
+  const [assignments, courses, updates, next, attendance, opportunityCount, inbox, roomChanges, chosen, ptms, scheduled, materials, subjects,
+    changes, sittings, plans, followUps] = await Promise.all([
+    studentAssignmentSummaries(current), offerings(current), notices(current,"published",3), nextClasses(current),
+    studentInsights(current).then(own => own?.subjects ?? []), openOpportunityCount(current), notifications(current), upcomingRoomChanges(current), preferences(current),
     parentMeetings(current), weeklyTimetablePublished(current.institution),
     studyMaterials(current, { limit: 4 }), subjectProgress(current),
+    changedClasses(current), exams(current), studentAttendancePlans(current), studentFollowUps(current),
   ]);
+  const upcoming = next[0];
   const progress = new Map(subjects.map(p => [p.offering, p]));
   const nextLabel = (d: Date | null) => d ? new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: timezone }).format(d) : undefined;
   const now = new Date();
@@ -55,12 +62,21 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
   const open = assignments.filter(item=>item.accepting && !item.submitted);
   const recorded = attendance.reduce((sum,row) => sum + row.recorded, 0);
   const present = attendance.reduce((sum,row) => sum + row.present, 0);
-  const below = attendance.filter(row => isBelow(row.present,row.recorded,row.target)).length;
+  // Against the exam rule, as on My attendance and My academics; the planning target or college minimum only where no rule is set.
+  const planOf = new Map(plans.map(p => [p.offering_id, p]));
+  const below = attendance.filter(row => { const p = planOf.get(row.offering);
+    return p && p.minimum !== null ? attendanceStand(p.present, p.counted, p.remaining, p.minimum) === "below" : isBelow(row.present, row.recorded, row.target); }).length;
   const published = assignments.flatMap(item => item.result_published_at
     ? [{ id: item.id, title: item.title, course: item.course, publishedAt: item.result_published_at }]
     : []);
   const latestFeedback = published.sort((a,b) => b.publishedAt.getTime() - a.publishedAt.getTime())[0];
   const coursework = open[0] ?? latestFeedback;
+  // One ordered list (lib/student-actions.ts). Room changes already have their own panel right above it, so they are not repeated here;
+  // My academics lists everything.
+  const inPanel = new Set(roomChanges.map(change=>change.id)), taught = new Set(courses.filter(c=>!c.retired).map(c=>c.id));
+  const needs = visibleActions(studentActions({ now, timezone, query, changes: changes.filter(c=>!inPanel.has(c.id)), assignments, exams: sittings,
+    plans: plans.filter(p=>taught.has(p.offering_id)), next, followUps }), 4);
+  const lead = needs.shown[0], leadWork = lead?.key.startsWith("work:") ? assignments.find(item=>`work:${item.id}`===lead.key) : undefined;
   const classHref = (id:string,start:Date) =>
     `/timetable?${query}&day=${new Intl.DateTimeFormat("sv-SE",{dateStyle:"short",timeZone:timezone}).format(start)}&view=day&session=${id}#class-details`;
   const firstName = name.trim().split(/\s+/)[0];
@@ -127,35 +143,30 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
       </div></li>)}</ul>
     </section>}
     <div className={styles.bento}>
-      <section className={`${styles.priority} ${styles.coursework}`} data-span="due" style={coursework ? recordTransition(current,"assignment",coursework.id) : undefined} aria-labelledby="next-coursework">
-        <h2 id="next-coursework"><Icon name="book" />{open[0] ? "Due next" : latestFeedback ? "Feedback is ready" : overdue ? "Deadline passed" : "Assignments"}</h2>
-        {coursework ? <>
-          <a className={styles.priorityLink} href={`/assignments/${coursework.id}?${query}`}>{coursework.title}<Icon name="chevron" /></a>
-          <p>{coursework.course}</p>
-          {open[0] && <p className={styles.deadline}><span className="tag tag-attention">{dueIn(open[0].deadline, now, timezone)}</span> <time dateTime={open[0].deadline.toISOString()}>{fmt.dayMonth(open[0].deadline)}</time></p>}
-          {/* Bible row 293: unfold in place for the full due time, the section and what is due after it. */}
-          <Unfold summary="Assignment details">
-            <UnfoldFacts rows={open[0] ? [
-              { label: "Due", value: <time dateTime={open[0].deadline.toISOString()}>{fmt.weekday(open[0].deadline)}, {fmt.time(open[0].deadline)}</time> },
-              { label: "Section", value: open[0].section },
-              { label: "Status", value: "Ready to submit" },
-              ...(open.length > 1 ? [{ label: "After this", value: <ul className={unfold.unfoldList}>{open.slice(1, 3).map(item => <li key={item.id}>
-                {item.title} · {item.course} · due <time dateTime={item.deadline.toISOString()}>{fmt.dayMonth(item.deadline)}</time></li>)}
-                {open.length > 3 && <li>and {open.length - 3} more in My assignments</li>}</ul> }] : []),
-            ] : latestFeedback ? [
-              { label: "Returned", value: <time dateTime={latestFeedback.publishedAt.toISOString()}>{fmt.dateTime(latestFeedback.publishedAt)}</time> },
-              { label: "Marked so far", value: `${published.length} ${published.length === 1 ? "assignment" : "assignments"} returned to you` },
-            ] : []} />
-            <a className={unfold.unfoldLink} href={`/assignments/${coursework.id}?${query}`}>{open[0] ? "Open the assignment to submit" : "Read the feedback"} <span aria-hidden="true">→</span></a>
-          </Unfold>
-        </> : overdue ? <p>The submission window has closed. Contact your teacher if you need help.</p>
-          : assignments.length ? <><strong>You’re caught up</strong><p>No assignments awaiting submission.</p><a className={styles.secondary} href="#student-courses">See my courses</a></>
+      <section className={`${styles.priority} ${styles.coursework}`} data-span="due" style={leadWork ? recordTransition(current,"assignment",leadWork.id) : undefined} aria-labelledby="next-coursework">
+        <h2><Icon name="check" />What needs you</h2>
+        {/* The region keeps the name it has always had for its assignments; people see "What needs you". */}
+        <span id="next-coursework" className="sr-only">{open[0] ? "Due next" : latestFeedback ? "Feedback is ready" : overdue ? "Deadline passed" : "Assignments"}</span>
+        {lead ? <>
+          <NeedsYou items={needs.shown} fmt={fmt} lead={leadWork && <Unfold summary="Assignment details">
+            {/* Bible row 293: unfold in place for the full due or return time and the section. */}
+            <UnfoldFacts rows={[
+              leadWork.result_published_at ? { label: "Returned", value: <time dateTime={leadWork.result_published_at.toISOString()}>{fmt.dateTime(leadWork.result_published_at)}</time> }
+                : { label: "Due", value: <time dateTime={leadWork.deadline.toISOString()}>{fmt.weekday(leadWork.deadline)}, {fmt.time(leadWork.deadline)}</time> },
+              { label: "Section", value: leadWork.section },
+            ]} />
+          </Unfold>} />
+          {needs.more > 0 && <Link className={styles.secondary} href={`/academics?${query}#needs-you`}>and {needs.more} more <span aria-hidden="true">→</span></Link>}
+        </> : coursework ? <>
+          <strong>Nothing needs you right now</strong>
+          <p>{open[0] ? "Next work due" : "Latest feedback"}: <Link className={styles.record} href={`/assignments/${coursework.id}?${query}`}>{coursework.title}</Link></p>
+          <p className={styles.deadline}>{coursework.course} · {open[0] ? "due" : "returned"} <time dateTime={(open[0]?.deadline ?? latestFeedback.publishedAt).toISOString()}>{fmt.dayMonth(open[0]?.deadline ?? latestFeedback.publishedAt)}</time></p>
+        </> : assignments.length ? <><strong>You’re caught up</strong><p>No assignments awaiting submission.</p><a className={styles.secondary} href="#student-courses">See my courses</a></>
           : <><strong>No assignments yet</strong><p>When a teacher posts one, it appears here with its due date.</p><a className={styles.secondary} href="#student-courses">See my courses</a></>}
         {overdue > 0 && <Link className={styles.missed} href={`/assignments?${query}#todo-overdue`}>
           <Icon name="notice" /> Review {overdue} missed {overdue === 1 ? "assignment" : "assignments"} <Icon name="arrow" />
         </Link>}
-        {!open[0] && latestFeedback ? <Provenance source="marks your teachers returned" time={fmt.dayMonth(latestFeedback.publishedAt)} />
-          : <Provenance source="assignments your teachers posted" word="as of" time={readAt} />}
+        <Provenance source="your college records" word="as of" time={readAt} />
       </section>
     <div className={`stat-tiles ${styles.attendanceTiles}`} role="group" aria-label="Attendance this semester">
       <Link className="stat-tile" href={`/timetable?${query}#attendance`}><Icon name="calendar" /><strong data-kind={recorded ? undefined : "word"}>{recorded ? `${attendancePercentage(present,recorded)}%` : "None yet"}</strong><span>Attendance this semester</span></Link>
@@ -164,7 +175,7 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
         : <Link className="stat-tile" href={`/timetable?${query}#attendance`}><Icon name="clock" /><strong data-kind="word">Not started</strong><span>Attendance begins when your teachers mark a class</span></Link>}
       {recorded > 0 && <Provenance source={`${recorded} classes your teachers marked`} word="as of" time={readAt} />}
     </div>
-    <div className={styles.timeline} data-focus-secondary><ClassTimeline current={current} timezone={timezone} /></div>
+    <div className={styles.timeline} data-focus-secondary><ClassTimeline current={current} timezone={timezone} hasNext={next.length > 0} /></div>
       <nav className={`stat-tiles ${styles.summary}`} aria-label="Academic summary" data-focus-secondary>
         <h2 className={styles.tilesTitle}>At a glance</h2>
         <a className="stat-tile" href="#student-assignments"><Icon name="book" /><strong>{open.length}</strong><span>Assignments to do</span></a>
@@ -203,8 +214,9 @@ export async function StudentHome({current, name, timezone}:{current:Scope;name:
           <div className={styles.sectionHead}><h2 id="student-courses-title"><Icon name="book" />My courses</h2></div>
           {courses.length ? <ul className={styles.list}>{courses.map(course=>{ const p = progress.get(course.id); return <li key={course.id}><div>
             <Link className={styles.record} href={`/courses/${course.id}?${query}`}>{course.label}</Link>
-            {p && <CourseMicro held={p.held} marked={p.marked} scheduled={p.scheduled} next={nextLabel(p.next)} />}
+            {p && <CourseMicro held={p.held} marked={p.marked} scheduled={p.scheduled} next={nextLabel(next.find(n => n.offering_id === course.id)?.start ?? null)} />}
           </div></li>; })}</ul> : <p className="empty-state">You don’t have any active course enrollments.</p>}
+          {courses.length > 0 && <Link className={styles.secondary} href={`/academics?${query}`}>Attendance, marks and exams by subject <span aria-hidden="true">→</span></Link>}
         </section>
       </div>
 

@@ -31,6 +31,7 @@ const terms = (q: string) => norm(q).trim().split(" ").filter(t => t.length > 1)
 type Intent = { words: string[]; title: string; path: string; roles?: Scope["role"][] };
 const INTENTS: Intent[] = [
   { words: ["attendance", "my attendance"], title: "My attendance", path: "/timetable#attendance", roles: ["student"] },
+  { words: ["academics", "my academics", "subjects"], title: "My academics", path: "/academics", roles: ["student"] },
   { words: ["attendance", "mark attendance"], title: "Record attendance", path: "/timetable", roles: ["faculty"] },
   { words: ["next class", "timetable", "class"], title: "Timetable and next class", path: "/timetable", roles: ["student", "faculty"] },
   { words: ["submit assignment", "assignment", "assignments"], title: "Assignments", path: "/assignments", roles: ["student", "faculty"] },

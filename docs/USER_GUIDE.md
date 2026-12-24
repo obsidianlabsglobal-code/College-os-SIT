@@ -26,7 +26,7 @@ Bus-phone tour: Welcome to NEXUS Driver · Kannada or English · Today’s duty 
 
 ## Student
 
-Welcome tour: Welcome to NEXUS · Your next class · Work that is due · Your attendance · Your bus · Timetable · Notices · Ask AURA · Help is always here.
+Welcome tour: Welcome to NEXUS · Your next class · What needs you · Your attendance · Your bus · Timetable · Notices · Ask AURA · Help is always here.
 
 ### See your classes
 
@@ -36,7 +36,7 @@ Welcome tour: Welcome to NEXUS · Your next class · Work that is due · Your at
 
 ### Send an assignment
 
-1. On Today, tap the assignment under Due next, or scroll to My assignments.
+1. On Today, tap the assignment under What needs you, or scroll to My assignments.
 2. Read the instructions and the deadline.
 3. Write your answer and choose Submit assignment before the deadline.
 
@@ -45,6 +45,7 @@ Welcome tour: Welcome to NEXUS · Your next class · Work that is due · Your at
 1. Today shows your attendance this semester.
 2. Open Timetable, then My attendance, to see each subject.
 3. It tells you how many classes you need to reach the target.
+4. My academics in the menu shows attendance, marks, work and exams for every subject together.
 
 ### See marks and feedback
 

@@ -19,7 +19,7 @@ export const tours: Record<Role, TourStep[]> = {
   student: [
     { title: "Welcome to NEXUS", text: "This is your Today page. It shows what you need now. This short tour points out the main buttons." },
     { title: "Your next class", text: "Your next class, its time and its room. Tap it to open the class.", target: "[aria-label='Next class']" },
-    { title: "Work that is due", text: "The next assignment and when it is due. Tap it to read it and send your work.", target: "[aria-labelledby='next-coursework']" },
+    { title: "What needs you", text: "Changed classes, work that is due and exams, most urgent first. Tap one to open it.", target: "[aria-labelledby='next-coursework']" },
     { title: "Your attendance", text: "Your attendance this semester and how many subjects are below the target.", target: "[aria-label='Attendance this semester']" },
     { title: "Your bus", text: "See where your bus is, when it reaches your stop, and scan your pass when you board.", menu: "/transport" },
     { title: "Timetable", text: "Your whole week of classes and rooms. My attendance there shows each subject.", menu: "/timetable" },
@@ -108,8 +108,8 @@ export const driverPhoneTour: PhoneTourStep[] = [
 export const help: Record<Role, HelpSection[]> = {
   student: [
     { title: "See your classes", steps: ["Open Today. Next class shows the time and the room.", "Open Timetable in the menu to see the whole week.", "Tap a class to see its details and any room change."] },
-    { title: "Send an assignment", steps: ["On Today, tap the assignment under Due next, or scroll to My assignments.", "Read the instructions and the deadline.", "Write your answer and choose Submit assignment before the deadline."] },
-    { title: "Check your attendance", steps: ["Today shows your attendance this semester.", "Open Timetable, then My attendance, to see each subject.", "It tells you how many classes you need to reach the target."] },
+    { title: "Send an assignment", steps: ["On Today, tap the assignment under What needs you, or scroll to My assignments.", "Read the instructions and the deadline.", "Write your answer and choose Submit assignment before the deadline."] },
+    { title: "Check your attendance", steps: ["Today shows your attendance this semester.", "Open Timetable, then My attendance, to see each subject.", "It tells you how many classes you need to reach the target.", "My academics in the menu shows attendance, marks, work and exams for every subject together."] },
     { title: "See marks and feedback", steps: ["Marks and feedback show after your teacher publishes them.", "Open the assignment from Today, or open Assessment history in the menu."] },
     { title: "Ask the office for a letter", steps: ["Open Service requests in the menu.", "Fill in Make a request and choose Submit request.", "Come back to the same page to see if it is ready."] },
     { title: "Notices, clubs and settings", steps: ["Open Notices for college news.", "Open CLUBVERSE to find clubs and events.", "Open Settings for bigger text and phone alerts."] },

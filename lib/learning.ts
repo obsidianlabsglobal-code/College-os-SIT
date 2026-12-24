@@ -104,13 +104,19 @@ export async function changeLearning(scope: Scope, raw: unknown) {
 
 export type Learning = Awaited<ReturnType<typeof myLearning>>;
 
+/** The student's own goals: open ones first, by target date. Shared by My learning and My academics. */
+export async function learningGoals(scope: Scope) {
+  if (scope.role !== "student") return [];
+  return (await db.query<{ id: string; title: string; target_on: string | null; done_at: Date | null }>(`SELECT id,title,to_char(target_on,'YYYY-MM-DD') AS target_on,done_at
+    FROM learning_goal WHERE institution_id=$1 AND student_id=$2 ORDER BY done_at IS NOT NULL,target_on NULLS LAST,created_at DESC LIMIT 50`, [scope.institution, scope.account])).rows;
+}
+
 /** Student only. Saved materials are re-checked against the current course roster on every read. */
 export async function myLearning(scope: Scope) {
   if (scope.role !== "student") return null;
   const args = [scope.institution, scope.account];
   const [goals, saved, reflections, cards, focus, plan] = await Promise.all([
-    db.query<{ id: string; title: string; target_on: string | null; done_at: Date | null }>(`SELECT id,title,to_char(target_on,'YYYY-MM-DD') AS target_on,done_at
-      FROM learning_goal WHERE institution_id=$1 AND student_id=$2 ORDER BY done_at IS NOT NULL,target_on NULLS LAST,created_at DESC LIMIT 50`, args),
+    learningGoals(scope),
     db.query<{ id: string; title: string; course: string; offering: string }>(`SELECT cr.id,cr.title,c.name AS course,o.id AS offering
       FROM learning_bookmark b JOIN course_resource cr ON (cr.institution_id,cr.id)=(b.institution_id,b.resource_id)
       JOIN offering o ON (o.institution_id,o.id)=(cr.institution_id,cr.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
@@ -129,7 +135,7 @@ export async function myLearning(scope: Scope) {
   ]);
   // PL-006: sessions planned from the student's own evidence say why, while that evidence is still released to them.
   const why = await blockEvidence(scope, plan.rows.map(b => b.id));
-  return { goals: goals.rows, saved: saved.rows, reflections: reflections.rows, cards: cards.rows, focus: focus.rows[0],
+  return { goals, saved: saved.rows, reflections: reflections.rows, cards: cards.rows, focus: focus.rows[0],
     plan: plan.rows.map(b => ({ ...b, evidence: why.get(b.id) ?? null })) };
 }
 
