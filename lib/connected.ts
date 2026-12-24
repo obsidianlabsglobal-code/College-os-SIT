@@ -138,7 +138,7 @@ export type NoticeRecord = { id: string; title: string; body: string; author: st
 const noticeReadable = (n: string) => `EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)
       AND (${n}.expires_on IS NULL OR ${n}.author_id=$2 OR ${n}.expires_on >= (clock_timestamp() AT TIME ZONE (SELECT timezone FROM institution WHERE id=$1))::date)
       AND ((${n}.author_id=$2 AND ${n}.author_role=$3) OR (${n}.published_at IS NOT NULL AND ${noticeAudience(n, "$2", "$3", true)}))`;
-export async function notices(current: Scope, filter: "all" | "published" | "draft", limit?: number) {
+export async function notices(current: Scope, filter: "all" | "published" | "draft", limit?: number, only?: string[]) {
   return (await db.query<NoticeRecord>(
     `SELECT n.id,n.title,n.body,u.name AS author,n.published_at,n.kind,to_char(n.expires_on,'YYYY-MM-DD') AS expires_on,n.for_guardians,
       COALESCE(d.name,c.name || ' · ' || s.name,sn.name,n.building,'Whole college') AS audience,
@@ -157,10 +157,25 @@ export async function notices(current: Scope, filter: "all" | "published" | "dra
       LEFT JOIN section sn ON (sn.institution_id,sn.id)=(n.institution_id,n.section_id)
       WHERE n.institution_id=$1
       AND ($4='all' OR ($4='draft' AND n.published_at IS NULL) OR ($4='published' AND n.published_at IS NOT NULL))
+      AND ($6::uuid[] IS NULL OR n.id=ANY($6))
       AND ${noticeReadable("n")}
       ORDER BY n.published_at DESC NULLS FIRST,n.id LIMIT $5`,
-    [current.institution,current.account,current.role,filter,limit ?? null],
+    [current.institution,current.account,current.role,filter,limit ?? null,only ?? null],
   )).rows;
+}
+
+export const NOTICES_SHOWN = 30;
+/** The Notices page (PR-018): the newest `show` published notices, and always every notice this member has not opened yet, their own
+ * drafts, and the one a link points to, however old. `older` says whether more published notices are left out. */
+export async function noticePage(current: Scope, filter: "all" | "published" | "draft", show = NOTICES_SHOWN, linked?: string) {
+  const [recent, kept] = await Promise.all([
+    filter === "draft" ? [] : db.query<{ id: string }>(`SELECT n.id FROM notice n WHERE n.institution_id=$1 AND n.published_at IS NOT NULL AND ${noticeReadable("n")}
+      ORDER BY n.published_at DESC,n.id LIMIT $4`, [current.institution,current.account,current.role,show + 1]).then(r => r.rows),
+    db.query<{ id: string }>(`SELECT nf.entity_id AS id FROM notification nf WHERE nf.institution_id=$1 AND nf.recipient_id=$2 AND nf.kind='notice' AND nf.read_at IS NULL
+      UNION SELECT n.id FROM notice n WHERE n.institution_id=$1 AND n.author_id=$2 AND n.author_role=$3 AND n.published_at IS NULL`,
+    [current.institution,current.account,current.role]).then(r => r.rows)]);
+  const only = [...new Set([...recent.slice(0,show),...kept].map(n => n.id).concat(linked ?? []))];
+  return { records: await notices(current,filter,undefined,only), older: recent.length > show };
 }
 
 /** One file of a notice, for someone who may read that notice; undefined otherwise. */
@@ -246,7 +261,8 @@ const deskStaff = (desk: string, account: string) => `(EXISTS (SELECT 1 FROM mem
     AND dk.desk=${desk} AND dk.account_id=${account} AND dk.removed_at IS NULL)))`;
 const myDesk = (desk: string) => `EXISTS (SELECT 1 FROM service_desk_member md WHERE md.institution_id=$1 AND md.desk=${desk} AND md.account_id=$2 AND md.removed_at IS NULL)`;
 
-export async function requests(current: Scope, view: QueueView = "all") {
+/** `open` leaves out closed requests: My work needs only what still waits, and needs all of it. */
+export async function requests(current: Scope, view: QueueView = "all", { open = false }: { open?: boolean } = {}) {
   if (current.role !== "admin" && current.role !== "student") return [];
   return (await db.query<{ id: string; student: string; description: string; status: string; outcome: string | null; handler: string | null;
     assigned_to: string | null; assignee: string | null; created_at: Date; category: RequestCategory; desk: Desk; my_desk: boolean; can_act: boolean; by_guardian: boolean;
@@ -260,8 +276,9 @@ export async function requests(current: Scope, view: QueueView = "all") {
      WHERE r.institution_id=$1 AND ($3='admin' OR r.student_id=$2)
      AND ($4='all' OR $3<>'admin' OR ($4='mine' AND r.assigned_to=$2) OR ($4='unassigned' AND r.assigned_to IS NULL AND r.status IN ('submitted','in_progress'))
        OR ($4='desk' AND ${myDesk("r.desk")}))
+     AND (NOT $5 OR r.status IN ('submitted','in_progress'))
      AND EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL)
-     ORDER BY ($3='admin' AND ${myDesk("r.desk")}) DESC,r.created_at DESC,r.id`, [current.institution,current.account,current.role,view],
+     ORDER BY ($3='admin' AND ${myDesk("r.desk")}) DESC,r.created_at DESC,r.id`, [current.institution,current.account,current.role,view,open],
   )).rows;
 }
 

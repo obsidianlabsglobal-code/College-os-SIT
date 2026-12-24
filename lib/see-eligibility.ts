@@ -195,7 +195,7 @@ export async function condonationQueue(scope: Scope): Promise<QueueItem[]> {
     JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
     JOIN "user" u ON u.id=k.student_id JOIN "user" ru ON ru.id=k.requested_by LEFT JOIN person_detail p ON (p.institution_id,p.account_id)=(k.institution_id,k.student_id)
     WHERE k.institution_id=$1 AND ${who}
-    ORDER BY k.state NOT IN ('requested','recommended'),k.created_at DESC LIMIT 100`, [scope.institution, scope.account])).rows
+    ORDER BY k.state NOT IN ('requested','recommended'),k.created_at DESC`, [scope.institution, scope.account])).rows
     .map(r => ({ ...r, attendance_percent: Number(r.attendance_percent) }));
 }
 

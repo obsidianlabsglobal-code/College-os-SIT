@@ -225,8 +225,8 @@ export async function PrincipalBoard({ current, timezone, attendance }: { curren
     </section>}
     <section className={`panel nx-slab ${styles.hero}`} aria-labelledby="principal-focus">
       <p className={styles.eyebrow}>College at a glance</p>
-      <h2 id="principal-focus">{open.length ? `${open.length} ${open.length === 1 ? "request has" : "requests have"} waited too long` : "Nothing has waited too long"}</h2>
-      <p className="meta">A request lands here when the office has not looked at it for 48 hours. The office still decides it.</p>
+      <h2 id="principal-focus">{open.length ? `${open.length} ${open.length === 1 ? "request has" : "requests have"} waited too long` : "Nothing had waited too long at the last check"}</h2>
+      <p className="meta">A request lands here when the office has not looked at it for 48 hours. NEXUS checks once a day, so it can show up to a day late. The office still decides it.</p>
       {overview.map(row => <dl className={styles.kpis} key={row.name}>
         <div><dt>Departments</dt><dd>{departments.length}</dd></div>
         <div><dt>Students enrolled</dt><dd>{departments.reduce((n, d) => n + d.students, 0)}</dd></div>
@@ -319,7 +319,7 @@ export async function PrincipalBoard({ current, timezone, attendance }: { curren
       </section>}
       {rooms && <section className="panel" aria-labelledby="rooms-title">
         <h2 id="rooms-title">Room use · next 7 days</h2>
-        <p className="meta">Scheduled hours from published classes, exams and confirmed bookings, against seats.</p>
+        <p className="meta">Hours in use for published classes, exams, approved room bookings and club events, against seats.</p>
         {rooms.rooms.length ? <ul className={styles.people}>{rooms.rooms.slice(0, 8).map(r => <li key={r.name}>
           <div className={styles.head}><h3>{r.name}</h3>{r.capacity !== null && r.largest !== null && r.largest > r.capacity && <span className="tag tag-attention">Over capacity</span>}</div>
           <p className="meta">{r.hours} h booked · {r.capacity ?? "unknown"} seats{r.largest !== null && ` · largest class ${r.largest}`}</p>

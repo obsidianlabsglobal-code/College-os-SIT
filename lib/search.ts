@@ -102,7 +102,7 @@ export async function search(scope: Scope, raw: unknown, extra: Intent[] = []): 
   ]);
   const candidates: (SearchHit & { text: string })[] = [];
   const add = (hit: SearchHit, ...fields: (string | null | undefined)[]) => candidates.push({ ...hit, text: norm(fields.join(" ")) });
-  for (const n of noticeRows) add({ kind: "Notice", title: n.title, detail: `${n.audience} · ${snippet(n.body, words)}`, path: `/notices#notice-${n.id}` }, n.title, n.body, n.kind === "operational" ? "maintenance closure" : "");
+  for (const n of noticeRows) add({ kind: "Notice", title: n.title, detail: `${n.audience} · ${snippet(n.body, words)}`, path: `/notices?notice=${n.id}#notice-${n.id}` }, n.title, n.body, n.kind === "operational" ? "maintenance closure" : "");
   for (const d of dates) add({ kind: "College date", title: d.title, detail: d.starts_on === d.ends_on ? d.starts_on : `${d.starts_on} to ${d.ends_on}`, path: "/calendar" }, d.title, d.kind);
   for (const e of events) add({ kind: "Club event", title: e.title, detail: `${e.club} · ${e.starts} · ${e.location}`, path: `/clubverse/${e.club_id}` }, e.title, e.club, e.location);
   for (const o of listings) add({ kind: "Opportunity", title: o.title, detail: `${o.kind} · ${o.sponsor} · apply by ${o.deadline}`, path: "/opportunities" }, o.title, o.sponsor, o.eligibility, o.kind);

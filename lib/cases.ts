@@ -69,7 +69,8 @@ export type CaseRow = { id: string; kind: CaseKind; title: string; body: string;
 export const evidenceKinds: CaseKind[] = ["facility", "safety"];
 const MAX_REPORT_PHOTOS = 3;
 
-export async function cases(scope: Scope, kind: CaseKind) {
+/** The kind's cases, open first, at most 100. `open` gives every open one and no closed ones (My work must not miss any). */
+export async function cases(scope: Scope, kind: CaseKind, { open = false }: { open?: boolean } = {}) {
   return (await db.query<CaseRow>(`SELECT k.id,k.kind,k.title,k.body,k.state,${studentName("k.institution_id", "k.subject_id", "su.name")} AS subject,${studentName("k.institution_id", "k.opened_by", "ou.name")} AS opener,k.opened_by,au.name AS assignee,k.assigned_to,
       k.outcome,d.name AS department,k.department_id,k.created_at,k.closed_at,k.confirmed_at,k.reopened,
       -- OP-013: an owner whose staff membership has ended can no longer act on the case; the coordinator reassigns it.
@@ -94,8 +95,8 @@ export async function cases(scope: Scope, kind: CaseKind) {
         FROM case_note n JOIN "user" nu ON nu.id=n.author_id WHERE (n.institution_id,n.case_id)=(k.institution_id,k.id)),'[]') END AS notes
     FROM case_record k JOIN "user" su ON su.id=k.subject_id JOIN "user" ou ON ou.id=k.opened_by
     LEFT JOIN "user" au ON au.id=k.assigned_to LEFT JOIN department d ON (d.institution_id,d.id)=(k.institution_id,k.department_id)
-    WHERE k.institution_id=$1 AND k.kind=$4 AND ${readable}
-    ORDER BY (k.state IN ('open','in_progress')) DESC,k.created_at DESC LIMIT 100`, [scope.institution, scope.account, scope.role, kind])).rows;
+    WHERE k.institution_id=$1 AND k.kind=$4 AND ${readable} AND (NOT $5 OR k.state IN ('open','in_progress'))
+    ORDER BY (k.state IN ('open','in_progress')) DESC,k.created_at DESC LIMIT CASE WHEN $5 THEN NULL ELSE 100 END`, [scope.institution, scope.account, scope.role, kind, open])).rows;
 }
 
 /** FC-015 / AD-017 measurement: open and unowned cases, and median hours to close over the last 90 days. */
