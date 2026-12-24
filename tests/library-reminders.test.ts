@@ -205,6 +205,8 @@ test("the library desk releases an uncollected hold with a reason: that member a
   assert.deepEqual([await ready(book), await told(book)], [["outsider"], ["student", "student", "outsider"]], "the next person is told at once");
   const { rows } = await owner.query("SELECT title FROM notification WHERE entity_id=$1 ORDER BY event_id", [held.student]);
   assert.deepEqual(rows.map(r => r.title), [`Ready to collect at the library desk: Compiler Design ${tag}`, `Your hold was released: Compiler Design ${tag}. The copy is no longer kept for you.`]);
+  assert.deepEqual((await notifications(me("student"))).filter(x => x.entity_id === held.student).map(x => x.title),
+    [`Your hold was released: Compiler Design ${tag}. The copy is no longer kept for you.`], "the inbox shows the release and no longer the old ready alert");
   assert.equal((await owner.query("SELECT 1 FROM push_message WHERE account_id=$1 AND title='Your library hold was released' AND body LIKE $2", [me("student").account, `Compiler Design ${tag}%`])).rowCount, 1);
   const { rows: log } = await owner.query("SELECT actor_id,subject_id,to_jsonb(e)::text AS whole FROM audit_event e WHERE entity_id=$1 AND action='library.hold_released'", [held.student]);
   assert.deepEqual(log.map(r => [r.actor_id, r.subject_id, r.whole.includes(reason)]), [[desk.account, me("student").account, false]]);

@@ -450,7 +450,8 @@ async function notificationRows(current: Scope, includeMuted: boolean, limit: nu
            AND f.student_id=n.recipient_id AND f.state='approved')
          -- OP-004: a copy kept for the member, until they collect it or leave the queue.
          WHEN n.kind='library_hold' THEN EXISTS (SELECT 1 FROM library_hold h WHERE h.institution_id=n.institution_id AND h.id=n.entity_id
-           AND h.member_id=n.recipient_id AND h.ended_at IS NULL AND h.ready_at IS NOT NULL)
+           AND h.member_id=n.recipient_id AND (h.ended_at IS NULL AND h.ready_at IS NOT NULL
+             OR h.release_reason IS NOT NULL AND EXISTS (SELECT 1 FROM audit_event e WHERE e.institution_id=n.institution_id AND e.id=n.event_id AND e.action='library.hold_released')))
          -- OP-003 / OP-004: a due reminder while the loan is still out and has not been renewed since.
          WHEN n.kind='loan_due' THEN EXISTS (SELECT 1 FROM custody_loan l WHERE l.institution_id=n.institution_id AND l.id=n.entity_id
            AND l.borrower_id=n.recipient_id AND l.returned_at IS NULL)

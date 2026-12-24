@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
+import { attendancePercentage } from "./attendance-math";
 import { moveRequest, takeLetterRequest, takeOverRequest } from "./connected";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
@@ -41,7 +42,7 @@ async function compose(institution: string, student: string, kind: CertificateKi
       GROUP BY cs.offering_id`, [institution, student, offerings.map(o => o.id)]);
     return { body: `${header} has the following recorded attendance (each class's latest record):\n${offerings.map(o => {
         const r = rows.find(x => x.offering === o.id);
-        return `• ${o.label}: ${r ? `${r.present} of ${r.marked} classes (${(100 * r.present / r.marked).toFixed(1)}%)` : "no recorded classes"}`; }).join("\n")}`,
+        return `• ${o.label}: ${r ? `${r.present} of ${r.marked} classes (${attendancePercentage(r.present, r.marked)}%)` : "no recorded classes"}`; }).join("\n")}`,
       sources: rows.flatMap(r => r.sessions.map(x => `class_session:${x}`)) };
   }
   const { rows } = await db.query<{ id: string; title: string; course: string; marks: number; max_marks: number; revision: number }>(`SELECT DISTINCT ON (s.id) a.id,a.title,c.name AS course,
