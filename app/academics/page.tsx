@@ -9,7 +9,7 @@ import { academicSnapshot, type AcademicSnapshot, type SubjectSnapshot } from ".
 import { formats, type Formats } from "../../lib/locale-format";
 import { preferences } from "../../lib/preferences";
 import { account, scope, workspaceQuery, workspaces } from "../../lib/scope";
-import { dayWords } from "../../lib/student-actions";
+import { dayWords, visibleActions } from "../../lib/student-actions";
 import styles from "./academics.module.css";
 
 // My academics: what needs the student, a short summary, then every current subject with its official figures, and what the student
@@ -26,6 +26,7 @@ export default async function Academics({ searchParams }: { searchParams: Promis
   const [data, chosen] = await Promise.all([academicSnapshot(current, timezone, now), preferences(current)]);
   if (!data) notFound();
   const fmt = formats(chosen.locale, timezone), { actions, subjects, summary } = data;
+  const { shown, more } = visibleActions(actions, FIRST);
   return <Chrome user={user} current={current} section="/academics">
     <PageHeader title="My academics" parent={{ href: `/?${query}`, label: "Today" }}
       context="Every subject you take now, in one place. Each figure is the same one you see on the page it links to." />
@@ -33,8 +34,8 @@ export default async function Academics({ searchParams }: { searchParams: Promis
       <section id="needs-you" tabIndex={-1} className={`panel ${styles.needs}`} aria-labelledby="needs-you-title">
         <h2 id="needs-you-title"><Icon name="check" />What needs you</h2>
         {actions.length ? <>
-          <NeedsYou items={actions.slice(0, FIRST)} fmt={fmt} />
-          {actions.length > FIRST && <details><summary>and {actions.length - FIRST} more</summary><NeedsYou items={actions.slice(FIRST)} fmt={fmt} start={FIRST + 1} /></details>}
+          <NeedsYou items={shown} fmt={fmt} />
+          {more > 0 && <details><summary>and {more} more</summary><NeedsYou items={actions.filter(a => !shown.includes(a))} fmt={fmt} compact /></details>}
         </> : <p className="empty-state">Nothing needs you right now. Changed classes, work that is due, exams and attendance to catch up on appear here.</p>}
       </section>
 
@@ -77,7 +78,8 @@ function Subject({ s, query, fmt, now, timezone }: { s: SubjectSnapshot; query: 
         {(s.stand === "below" || s.stand === "edge" || s.stand === "ok") && <span className={standTag[s.stand]}>{s.stand === "below" ? `Below ${plan.minimum}%` : s.stand === "edge" ? `Close to ${plan.minimum}%` : `At or above ${plan.minimum}%`}</span>}</span>
         : <Link href={`/timetable?${query}#attendance`}>No classes counted yet</Link>}
       {plan && plan.excused > 0 && <span className="meta">{plan.excused} excused absence{plan.excused === 1 ? "" : "s"} not counted</span>}
-      <span className={s.stand === "below" || s.stand === "edge" ? styles.answer : "meta"}>{plan ? plan.advice : "Your teacher marks attendance in class."}</span>
+      <span className={s.stand === "below" || s.stand === "edge" ? styles.answer : "meta"}>{!plan || (!plan.counted && plan.remaining === null && plan.minimum !== null)
+        ? "Your teacher marks attendance in class. Your HOD or the college office publishes the timetable." : plan.advice}</span>
       {plan?.can_ask_condonation && <Link href={`/eligibility?${query}`}>Ask for condonation</Link>}
       {s.target && <span className="meta">Planning target {s.target.percent}% · {s.target.source} (set by the college office; a goal, not the exam rule)</span>}
     </td>
