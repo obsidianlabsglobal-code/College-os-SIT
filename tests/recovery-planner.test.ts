@@ -1,5 +1,4 @@
-// covers: INV-003
-// The research planner in research/ascension/recovery (see docs/operation-nexus-ascension/RESEARCH_EXPERIMENTS.md). No page uses it.
+// The research planner tried for INV-003, in research/ascension/recovery (see docs/operation-nexus-ascension/RESEARCH_EXPERIMENTS.md). No page uses it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { broken, everyPlan } from "../research/ascension/recovery/check";

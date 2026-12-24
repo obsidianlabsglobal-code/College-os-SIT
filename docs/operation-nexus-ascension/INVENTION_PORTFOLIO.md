@@ -1,8 +1,8 @@
 # Invention portfolio
 
-What exists at `662357d9`, read from the code on 2026-12-24. "Measures" means a page in `/innovation` that computes a comparison from the
-records the viewer may read. It is not a result: no pilot has run, and no row below has shown a benefit to anyone. Tests are integration
-tests on fictional data; they were read, not rerun, for this table. Nothing here has had a patent or full prior-art search, so "invention" is a working title.
+What exists at `662357d9`, as of 2026-12-24. "Measures" means a page in `/innovation` that computes a comparison from the
+records the viewer may read. It is not a result: no pilot has run, and no row below has shown a benefit to anyone. It draws on the code and the registry's own notes. Tests are
+integration tests on fictional data; for this table only their names were checked and, except the recovery planner's, they were not rerun. Nothing here has had a patent or full prior-art search, so "invention" is a working title.
 
 | ID | What really exists | File | Evidence | Next honest step |
 | --- | --- | --- | --- | --- |
