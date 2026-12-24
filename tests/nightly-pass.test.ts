@@ -18,7 +18,7 @@ const owner = new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL })
 const as = new Map<string, Scope>();
 const i = f.institution, tag = randomUUID().slice(0, 8), marker = `nightly-${tag}`;
 const book = randomUUID(), loan = randomUUID(), notice = randomUUID(), room = randomUUID(), course = randomUUID(), offering = randomUUID(), session = randomUUID();
-let timezone = "", schedules: Record<string, unknown>[] = [];
+let addedMentor = false, timezone = "", schedules: Record<string, unknown>[] = [];
 const account = (alias: string) => as.get(alias)!.account;
 const count = async (sql: string, params: unknown[] = []) => Number((await owner.query(sql, params)).rows[0].count);
 
@@ -51,7 +51,7 @@ before(async () => {
   await owner.query("INSERT INTO course (institution_id,id,department_id,name) VALUES ($1,$2,$3,$4)", [i, course, f.department, `Course ${marker}`]);
   await owner.query("INSERT INTO offering (institution_id,id,course_id,section_id,term_id) VALUES ($1,$2,$3,$4,$5)", [i, offering, course, f.section, f.term]);
   await owner.query("INSERT INTO roster (institution_id,offering_id,account_id,role) VALUES ($1,$2,$3,'student'),($1,$2,$4,'faculty')", [i, offering, account("student"), account("faculty")]);
-  await owner.query("INSERT INTO section_mentor (institution_id,section_id,account_id,assigned_by) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING", [i, f.section, account("faculty"), account("admin")]);
+  addedMentor = (await owner.query("INSERT INTO section_mentor (institution_id,section_id,account_id,assigned_by) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING", [i, f.section, account("faculty"), account("admin")])).rowCount === 1;
   await owner.query(`INSERT INTO class_session (institution_id,id,series_id,offering_id,section_id,faculty_id,room_id,slot,state,created_by,published_at)
     VALUES ($1,$2,$2,$3,$4,$5,$6,tstzrange(now()-interval '9 days',now()-interval '9 days'+interval '7 minutes','[)'),'conducted',$7,now())`,
   [i, session, offering, f.section, account("faculty"), room, account("admin")]);
@@ -79,6 +79,7 @@ after(async () => {
     await owner.query("DELETE FROM class_attendance_revision WHERE session_id=$1", [session]);
     await owner.query("DELETE FROM class_session WHERE id=$1", [session]);
     await owner.query("DELETE FROM roster WHERE offering_id=$1", [offering]);
+    if (addedMentor) await owner.query("DELETE FROM section_mentor WHERE institution_id=$1 AND section_id=$2 AND account_id=$3", [i, f.section, account("faculty")]);
     await owner.query("DELETE FROM offering WHERE id=$1", [offering]);
     await owner.query("DELETE FROM course WHERE id=$1", [course]);
     await owner.query("DELETE FROM campus_resource WHERE id=$1", [room]);
