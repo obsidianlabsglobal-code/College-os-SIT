@@ -85,7 +85,7 @@ export default async function AgentPage({ params, searchParams }: { params: Prom
         <h2 id="result-title">Result</h2>
         <AgentRunCapsule state={run.state} />
         <p><span className="tag">{states[run.state] ?? run.state}</span> <span className="meta">Checked {time(run.created_at)} · {run.tool_calls} record lookups · {run.model_calls ? `${run.model_calls} AI model call` : "No AI model used"}</span></p>
-        {run.preview ? <p className="work-count">{run.preview.summary}</p> : <p>This result is older than 30 minutes, so its records are no longer shown. Run the agent again for current records.</p>}
+        {run.preview ? <p className="work-count">{run.preview.summary}</p> : <p>This result is older than 30 minutes or was made before your courses changed, so its records are no longer shown. Run the agent again for current records.</p>}
         <DoneNotice done={search.done} messages={{ confirmed: run.state === "confirmed" ? run.result_message ?? "Saved." : "", cancelled: run.state === "cancelled" ? "Draft discarded. Nothing was saved." : "" }} />
         {run.state === "confirmed" && run.result_href && <p><Link className="button secondary" href={link(run.result_href, query)}>Open what was saved</Link></p>}
         <SourceDrawer sources={sources} />

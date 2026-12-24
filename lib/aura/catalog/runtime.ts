@@ -16,7 +16,7 @@ import type { AgentContext, AgentDraft, AgentPreview, CatalogAgent, ModelPort, M
 //   awaiting_confirmation -> cancelled
 //   failed                                     (a reader failed or the agent broke its limits; no preview, no draft)
 // A preview is shown only to its owner, in the same workspace, while their membership is active and the run is
-// less than 30 minutes old. Older runs show what ran and what was saved, never the copied records.
+// less than 30 minutes old, and only until they leave a course they were on when it ran. Older runs show what ran and what was saved, never the copied records.
 
 export const catalogLimits = { actorPerHour: 60, institutionPerHour: 2000, maxToolCalls: 12, maxModelCalls: 1, maxWords: 400, maxInputWords: 8000 } as const;
 
@@ -377,8 +377,12 @@ type RunRow = {
   result_href: string | null; result_message: string | null; created_at: Date; expires_at: Date; decided_at: Date | null; fresh: boolean; tools: string[];
 };
 
+// Copied records are open for 30 minutes, and only while their owner is still on every course they were on when the run was made: a
+// preview can quote any of those courses, so one course left since then closes it.
+const freshRun = `(clock_timestamp() < r.expires_at AND NOT EXISTS (SELECT 1 FROM roster x
+  WHERE (x.institution_id,x.account_id,x.role)=(r.institution_id,r.actor_id,r.actor_role) AND x.ended_at >= r.created_at))`;
 const runColumns = `r.id,r.agent,r.agent_version,r.mode,r.state,r.input,r.preview,r.draft,r.tool_calls,r.model_calls,r.entity_id,r.result_href,r.result_message,
-  r.created_at,r.expires_at,r.decided_at,clock_timestamp() < r.expires_at AS fresh,
+  r.created_at,r.expires_at,r.decided_at,${freshRun} AS fresh,
   ARRAY(SELECT c.tool FROM aura_agent_tool_call c WHERE (c.institution_id,c.run_id)=(r.institution_id,r.id) ORDER BY c.sequence) AS tools`;
 const ownRun = `(r.institution_id,r.actor_id,r.actor_role)=($1,$2,$3)
   AND EXISTS (SELECT 1 FROM membership m WHERE (m.institution_id,m.account_id,m.role)=($1,$2,$3) AND m.ended_at IS NULL)`;
@@ -415,7 +419,7 @@ export async function decideAgentRun(scope: Scope, id: string, decision: "confir
       [scope.institution, scope.account, scope.role]);
     if (!member.rowCount) throw unavailable();
     const { rows: [run] } = await client.query<RunRow & { expired: boolean }>(
-      `SELECT r.*,clock_timestamp() >= r.expires_at AS expired FROM aura_agent_run r
+      `SELECT r.*,NOT ${freshRun} AS expired FROM aura_agent_run r
        WHERE (r.institution_id,r.actor_id,r.actor_role,r.id)=($1,$2,$3,$4) FOR UPDATE`, [scope.institution, scope.account, scope.role, runId]);
     if (!run) throw unavailable();
     const agent = catalog.find(item => item.id === run.agent);
