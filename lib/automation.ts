@@ -390,6 +390,7 @@ async function notificationRows(current: Scope, includeMuted: boolean, limit: nu
        EXISTS (SELECT 1 FROM account_preference p WHERE p.institution_id=n.institution_id AND p.account_id=n.recipient_id AND n.kind = ANY(p.muted_kinds)) AS muted
      FROM notification n
      WHERE n.institution_id=$1 AND n.recipient_id=$2 AND (n.kind = ANY($4) OR n.kind='notice' OR (n.kind='mail_limit' AND $3='admin') OR (n.kind='cover' AND $3='faculty')
+         OR (n.kind='exam_seat' AND $3 IN ('student','faculty'))
          OR (n.kind IN ('bus','bus_eta') AND $3 IN ('student','faculty')))
        AND ($5 OR NOT EXISTS (SELECT 1 FROM account_preference p WHERE p.institution_id=n.institution_id AND p.account_id=n.recipient_id AND n.kind = ANY(p.muted_kinds)))
        AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=n.institution_id AND m.account_id=n.recipient_id AND m.role=$3 AND m.ended_at IS NULL)
@@ -429,6 +430,9 @@ async function notificationRows(current: Scope, includeMuted: boolean, limit: nu
          -- A class the HOD gave this teacher to cover (db/977), while that cover stands. Not mutable: it is their teaching duty.
          WHEN n.kind='cover' THEN EXISTS (SELECT 1 FROM class_substitution cs JOIN staff_leave cl ON (cl.institution_id,cl.id)=(cs.institution_id,cs.leave_id)
            WHERE cs.institution_id=n.institution_id AND cs.session_id=n.entity_id AND cs.substitute_id=n.recipient_id AND cs.ended_at IS NULL AND cl.state='approved')
+         -- Exam seating (lib/exam-seating.ts): the person's own seat or room, while that plan is the published one. Not mutable.
+         WHEN n.kind='exam_seat' THEN ($3='student' AND EXISTS (SELECT 1 FROM exam_seat es WHERE es.institution_id=n.institution_id AND es.plan_id=n.entity_id AND es.student_id=n.recipient_id AND es.live))
+           OR ($3='faculty' AND EXISTS (SELECT 1 FROM exam_seating_invigilator ev WHERE ev.institution_id=n.institution_id AND ev.plan_id=n.entity_id AND ev.account_id=n.recipient_id AND ev.live))
          -- AD-013 (db/971): a fee due reminder while the fee is still the student's approved fee.
          WHEN n.kind='fee' THEN EXISTS (SELECT 1 FROM fee_record f WHERE f.institution_id=n.institution_id AND f.id=n.entity_id
            AND f.student_id=n.recipient_id AND f.state='approved')

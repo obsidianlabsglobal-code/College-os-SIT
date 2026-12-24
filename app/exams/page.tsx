@@ -8,6 +8,8 @@ import { activeFaculty, examIssues, examOptions, examRegistrations, exams, regis
 import { attendanceEligibility } from "../../lib/policies";
 import { cieCourses, cieKinds } from "../../lib/cie";
 import { CieSection } from "./cie";
+import { SeatNote } from "./seating/seat-note";
+import { mySeats } from "../../lib/exam-seating";
 import { localeDateFormat } from "../../lib/locale-format";
 import { ExamCalendar } from "../experience/teaching-charts";
 
@@ -25,6 +27,7 @@ export default async function Exams({ searchParams }: { searchParams: Promise<Re
     .map(async e => [e.id, await examRegistrations(current, e.id)] as const)));
   const issues = current.role === "admin" || current.role === "principal" ? examIssues(rows, active) : [];
   const query = workspaceQuery(current);
+  const seats = new Map((await mySeats(current)).map(s => [s.sitting_id, s]));
   const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: timezone });
   const time = localeDateFormat({ timeStyle: "short", timeZone: timezone });
   return <Chrome user={user} current={current} section="/exams">
@@ -34,6 +37,8 @@ export default async function Exams({ searchParams }: { searchParams: Promise<Re
     {["faculty", "student", "hod", "principal"].includes(current.role) && <p className="row">
       {current.role !== "principal" && <Link className="button secondary" href={`/marks?${query}`}>Internal marks</Link>}
       <Link className="button secondary" href={`/eligibility?${query}`}>{current.role === "principal" ? "Condonation requests" : "Exam eligibility"}</Link></p>}
+    {(options || ["faculty", "hod", "principal"].includes(current.role)) && <p className="row">
+      <Link className="button secondary" href={`/exams/seating?${query}`}>{options || current.role !== "faculty" ? "Seating plans" : "Rooms you look after"}</Link></p>}
     {(current.role === "admin" || current.role === "principal") && <section className="panel" aria-labelledby="issues-title">
       <h2 id="issues-title">Unresolved operational issues</h2>
       {issues.length ? <ul className="items">{issues.map(({ exam, issue }) => <li key={exam.id + issue}><strong>{exam.course} · {exam.title}</strong> · {when.format(exam.start)} — {issue}</li>)}</ul>
@@ -61,8 +66,9 @@ export default async function Exams({ searchParams }: { searchParams: Promise<Re
       <h2 id="sittings-title">Sittings</h2>
       {rows.length ? <ul className="items nx-timeline">{rows.map(e => <li key={e.id} id={`exam-${e.id}`} tabIndex={-1}><article aria-label={`${e.course} ${e.title}`} className="stack">
         <div className="row spread"><h3>{e.course} · {e.title}</h3><span className={e.state === "draft" ? "tag tag-attention" : "tag"}>{e.kind === "external" ? "External" : "Internal"} · {stateLabel[e.state]}</span></div>
-        <p className="meta">{when.format(e.start)} – {time.format(e.finish)} · {e.room} · {e.section} · Invigilator {e.invigilator}
+        <p className="meta">{when.format(e.start)} – {time.format(e.finish)} · {seats.get(e.id)?.room ?? e.room} · {e.section} · Invigilator {e.invigilator}
           {e.invigilator_id === current.account && " (your duty)"}</p>
+        {e.state === "published" && <SeatNote seat={seats.get(e.id)} />}
         {e.kind === "internal" && e.state === "published" && eligibility && (() => {
           // SA-015: attendance standing for this course under the approved policy; the college makes the final decision.
           const row = eligibility.rows.find(r => r.offering_id === e.offering_id);
