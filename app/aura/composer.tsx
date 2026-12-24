@@ -21,7 +21,7 @@ export function Composer({ institution, role, nonce, suggestions, modelEnabled, 
     <label htmlFor="aura-message">Ask AURA</label>
     <div className={styles.composerRow}>
       <input ref={input} id="aura-message" name="message" type="text" required maxLength={600} autoComplete="off"
-        enterKeyHint="send" placeholder="e.g. my assignments" disabled={!ready || pending} />
+        enterKeyHint="send" placeholder={role === "student" ? "e.g. can I miss my next class?" : "e.g. my assignments"} disabled={!ready || pending} />
       <button className="button" disabled={!ready || pending}>{pending ? "Checking…" : "Ask"}</button>
     </div>
     <p id="aura-composer-help" className="meta">Simple requests are answered straight from NEXUS records. Anything that changes a record waits for your confirmation.</p>

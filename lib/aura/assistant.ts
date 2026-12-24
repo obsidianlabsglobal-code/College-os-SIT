@@ -4,7 +4,7 @@ import { audit, WorkflowError } from "../assignments";
 import { officerClubs } from "../club-views";
 import { db, transaction } from "../db";
 import type { Scope } from "../scope";
-import { admissionLimits as limits, capabilitiesFor, findCapability, type CapabilityItem } from "./capabilities";
+import { admissionLimits as limits, capabilitiesFor, findCapability, runCapability, type AskedQuestion, type CapabilityItem } from "./capabilities";
 import { auraModelConfig, costMicros, micros, modelGate, type AuraModelConfig } from "./config";
 import { anthropicProvider, type ModelProvider, type ModelResult, type ModelUsage } from "./provider";
 import { aiStatus } from "../providers/ai";
@@ -12,6 +12,7 @@ import { geminiConfig, geminiPrice, geminiProvider, redacts } from "../providers
 import { dbCallLog, memberNames, ModelNotSent } from "../providers/gemini-calls";
 import { guardedStructured } from "../providers/gemini-structured";
 import { routeMessage } from "./router";
+import { isAttendanceQuestion } from "./attendance-answer";
 import { checkPlan, executePlan, plans, type StepOutcome } from "./orchestrator";
 import { capDenial } from "./spend";
 
@@ -68,8 +69,10 @@ export const askInput = z.object({
   allowModel:z.boolean().default(false),
 }).strict();
 
+// The attendance question reader is not offered to a model: the router recognises its wording itself (lib/aura/attendance-question.ts).
+const forModel = (item: { name: string }) => item.name !== "check_attendance_plan";
 const readNames = capabilitiesFor("student").concat(capabilitiesFor("faculty"))
-  .filter(item => item.risk === "read").map(item => item.name);
+  .filter(item => item.risk === "read" && forModel(item)).map(item => item.name);
 const readEnum = z.enum([...new Set(readNames)] as [string, ...string[]]);
 
 // What the model may return. Strict, closed and validated again on the server after the SDK parses it.
@@ -117,7 +120,7 @@ function suggestions(scope: ActorScope) {
   return capabilitiesFor(scope.role).map(item => item.label);
 }
 
-async function runRead(scope: ActorScope, id: string, name: string, from: string, extra: { reply?: string; uncertainty?: string | null; route: string }) {
+async function runRead(scope: ActorScope, id: string, name: string, asked: AskedQuestion, from: string, extra: { reply?: string; uncertainty?: string | null; route: string }) {
   const capability = findCapability(name, scope.role);
   if (!capability || !("run" in capability)) {
     await transition(scope, id, [from], "failed", { route: extra.route, failure: "That capability is not available for your role.", result: { kind: "unsupported", suggestions: suggestions(scope) } });
@@ -126,7 +129,7 @@ async function runRead(scope: ActorScope, id: string, name: string, from: string
   await transition(scope, id, [from], "executing", { route: extra.route, capability: name });
   try {
     const query = new URLSearchParams({ institution: scope.institution, role: scope.role }).toString();
-    const output = await capability.run(scope, query);
+    const output = await runCapability(capability, scope, query, asked);
     await transition(scope, id, ["executing"], "succeeded", {
       toolCalls: 1,
       result: { kind: "read", capability: name, label: capability.label, checkedAt:output.checkedAt },
@@ -212,7 +215,7 @@ async function settleSpend(scope: Scope, id: string, sequence: number, config: A
 export const promptVersion = 1;
 
 function systemPrompt(scope: ActorScope, clubs: { name: string }[], timezone: string, today: string) {
-  const catalog = capabilitiesFor(scope.role).map(item => `- ${item.name}: ${item.description}`).join("\n");
+  const catalog = capabilitiesFor(scope.role).filter(forModel).map(item => `- ${item.name}: ${item.description}`).join("\n");
   const clubList = clubs.length ? clubs.map((club, index) => `${index}: ${club.name}`).join("\n") : "(none)";
   return [
     "You interpret requests for NEXUS, a college operating system, and return one structured proposal.",
@@ -308,7 +311,8 @@ export async function askAura(scope: Scope, raw: unknown, deps: AuraDeps = {}, r
   if (created.duplicate) return created.id;
   const id = created.id;
   const allowed = capabilitiesFor(scope.role).map(item => item.name);
-  const route = routeMessage(input.message, allowed);
+  const route = routeMessage(input.message, allowed, await isAttendanceQuestion(scope, input.message));
+  const asked: AskedQuestion = { message: input.message, at: new Date() };
 
   if (route.kind === "refused") {
     await transition(scope, id, ["created"], "failed", { route: "unsupported", failure: "AURA cannot make grade, credential, payment or access decisions. A person with that authority must do it.",
@@ -316,7 +320,7 @@ export async function askAura(scope: Scope, raw: unknown, deps: AuraDeps = {}, r
     return id;
   }
   if (route.kind === "plan") return runPlan(scope, id);
-  if (route.kind === "direct") return runRead(scope, id, route.capability, "created", { route: "direct" });
+  if (route.kind === "direct") return runRead(scope, id, route.capability, asked, "created", { route: "direct" });
 
   const backend = assistantBackend(scope.institution, deps.env ?? process.env);
   const name = "error" in backend ? providerNames.anthropic : providerNames[backend.provider];
@@ -387,7 +391,7 @@ export async function askAura(scope: Scope, raw: unknown, deps: AuraDeps = {}, r
       await fail("The model proposed an action that is not available to you.", { kind: "unsupported", reply, suggestions: suggestions(scope) });
       return id;
     }
-    return runRead(scope, id, plan.capability, "interpreting", { route: "model", reply, uncertainty });
+    return runRead(scope, id, plan.capability, asked, "interpreting", { route: "model", reply, uncertainty });
   }
   if (plan.intent === "plan_event") {
     // Officer rights are read again after inference: a grant revoked while the model was running is honoured here.
@@ -471,8 +475,11 @@ export async function auraRequests(scope: Scope) {
     const capability=findCapability(row.capability ?? "",scope.role);
     row.result=null;
     if (!capability || !("run" in capability)) return;
-    if (!reads.has(capability.name)) reads.set(capability.name,capability.run(scope,query));
-    const fresh=await reads.get(capability.name)!;
+    // One read is shared by every request for it, except an attendance question, whose answer depends on its own words and day.
+    const key=capability.name==="check_attendance_plan" ? row.id : capability.name;
+    if (!reads.has(key)) reads.set(key,runCapability(capability,scope,query,{message:row.message,at:row.created_at}));
+    // An old attendance question that can't be worked out again must not take the rest of the page down with it.
+    const fresh=await (key===row.id ? reads.get(key)!.catch(()=>({summary:"This answer could not be checked again just now. Ask the question again.",items:[],source:"Your recorded attendance",checkedAt:new Date().toISOString()})) : reads.get(key)!);
     row.result={kind:"read",label:capability.label,...fresh};
   }));
   return rows;

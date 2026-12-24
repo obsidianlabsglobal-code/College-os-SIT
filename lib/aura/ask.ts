@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { db, transaction } from "../db";
 import { WorkflowError } from "../assignments";
@@ -5,6 +6,7 @@ import { attendancePercentage, attendanceSummary, timetable } from "../academic-
 import { studentAssignmentSummaries } from "../assignments";
 import { publishedPolicies } from "../policies";
 import { approvedPassages } from "./knowledge";
+import { attendanceAnswer, isAttendanceQuestion } from "./attendance-answer";
 import type { Scope } from "../scope";
 import { viewerLocale, localeDateFormat } from "../locale-format";
 
@@ -15,7 +17,7 @@ export type AskAnswer = { heading: string; lines: string[]; source: string; path
   /** The approved policy version quoted, when the answer cites one (AI-019). */
   policy?: { id: string; version: number } };
 /** Bumped whenever the keyword routing or quoting rules change, so a stored run says which reader produced it. */
-export const ASK_READER_VERSION = 1;
+export const ASK_READER_VERSION = 2;
 
 const words = (text: string) => text.toLowerCase().normalize("NFKD").replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(Boolean);
 const STOP = new Set(["a", "an", "the", "is", "are", "my", "me", "i", "do", "does", "how", "what", "when", "where", "which", "to", "of", "for", "and",
@@ -28,8 +30,14 @@ const topics = {
 };
 const matches = (tokens: string[], topic: keyof typeof topics) => tokens.some(t => (topics[topic] as readonly string[]).includes(t));
 
-export async function askAura(scope: Scope, raw: string, timezone = "Asia/Kolkata"): Promise<AskAnswer[]> {
+/** `asked` is when the question was typed: a saved question opened again keeps its "tomorrow" but reads today's records. */
+export async function askAura(scope: Scope, raw: string, timezone = "Asia/Kolkata", asked = new Date()): Promise<AskAnswer[]> {
   const question = z.string().trim().min(2).max(200).parse(raw);
+  // "Can I miss this class?" is worked out by the same reader as in the AURA composer.
+  if (await isAttendanceQuestion(scope, question)) {
+    const answer = await attendanceAnswer(scope, "", question, asked);
+    return [{ heading: "Your attendance", source: answer.source, path: "/academics", lines: [answer.summary, ...answer.items.map(item => `${item.title} · ${item.detail}`), ...answer.notes] }];
+  }
   const tokens = words(question);
   const format = localeDateFormat({ timeZone: timezone, dateStyle: "medium", timeStyle: "short" });
   const answers: AskAnswer[] = [];
@@ -79,14 +87,20 @@ export type AskRun = { id: string; question: string; reader_version: number; ans
 
 // AI-019: an Ask AURA answer is stored as a run with the reader version and every policy version it cited. The answer is
 // computed by the readers above (which check the asker's access) before the asker's membership is locked for the write.
-export async function recordAsk(scope: Scope, raw: string, timezone = "Asia/Kolkata"): Promise<AskRun> {
+// `id` is the form's own number: the same form arriving twice keeps one run.
+export async function recordAsk(scope: Scope, raw: string, timezone = "Asia/Kolkata", id: string = randomUUID()): Promise<AskRun> {
   const question = z.string().trim().min(2).max(200).parse(raw);
   const answers = await askAura(scope, question, timezone);
   return transaction(async client => {
     if (!(await client.query("SELECT 1 FROM membership WHERE (institution_id,account_id,role)=($1,$2,$3) AND ended_at IS NULL FOR SHARE",
       [scope.institution, scope.account, scope.role])).rowCount) throw new WorkflowError("AURA is unavailable for this workspace.");
-    const { rows: [run] } = await client.query<{ id: string; created_at: Date }>(`INSERT INTO aura_ask_run (institution_id,actor_id,actor_role,question,reader_version,answers)
-      VALUES ($1,$2,$3,$4,$5,$6) RETURNING id,created_at`, [scope.institution, scope.account, scope.role, question, ASK_READER_VERSION, JSON.stringify(answers)]);
+    const { rows: [run] } = await client.query<{ id: string; created_at: Date }>(`INSERT INTO aura_ask_run (institution_id,actor_id,actor_role,question,reader_version,answers,id)
+      VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (institution_id,id) DO NOTHING RETURNING id,created_at`, [scope.institution, scope.account, scope.role, question, ASK_READER_VERSION, JSON.stringify(answers), z.uuid().parse(id)]);
+    if (!run) {
+      const { rows: [saved] } = await client.query<AskRun>(`SELECT ${askColumns} FROM aura_ask_run r WHERE (r.institution_id,r.actor_id,r.actor_role)=($1,$2,$3) AND r.id=$4`, [scope.institution, scope.account, scope.role, id]);
+      if (!saved) throw new WorkflowError("AURA is unavailable for this workspace.");
+      return saved;
+    }
     const cited = [...new Map(answers.filter(a => a.policy).map(a => [a.policy!.id, a.policy!])).values()];
     for (const policy of cited) await client.query("INSERT INTO aura_ask_citation (institution_id,run_id,policy_id,version) VALUES ($1,$2,$3,$4)",
       [scope.institution, run.id, policy.id, policy.version]);
@@ -94,10 +108,18 @@ export async function recordAsk(scope: Scope, raw: string, timezone = "Asia/Kolk
   });
 }
 
+const askColumns = "r.id,r.question,r.reader_version,r.answers,r.created_at";
+const ownAsk = `(r.institution_id,r.actor_id,r.actor_role)=($1,$2,$3)
+  AND EXISTS (SELECT 1 FROM membership m WHERE (m.institution_id,m.account_id,m.role)=($1,$2,$3) AND m.ended_at IS NULL)`;
+
+/** One of the asker's own runs. The page shows its question answered again from current records, never the stored copy. */
+export async function askRun(scope: Scope, id: string): Promise<AskRun | null> {
+  if (!z.uuid().safeParse(id).success) return null;
+  return (await db.query<AskRun>(`SELECT ${askColumns} FROM aura_ask_run r WHERE ${ownAsk} AND r.id=$4`, [scope.institution, scope.account, scope.role, id])).rows[0] ?? null;
+}
+
 /** The asker's own recent runs, in the role they asked in, while that membership is active. */
 export async function askRuns(scope: Scope, limit = 10): Promise<AskRun[]> {
-  return (await db.query<AskRun>(`SELECT r.id,r.question,r.reader_version,r.answers,r.created_at FROM aura_ask_run r
-    WHERE (r.institution_id,r.actor_id,r.actor_role)=($1,$2,$3)
-      AND EXISTS (SELECT 1 FROM membership m WHERE (m.institution_id,m.account_id,m.role)=($1,$2,$3) AND m.ended_at IS NULL)
+  return (await db.query<AskRun>(`SELECT ${askColumns} FROM aura_ask_run r WHERE ${ownAsk}
     ORDER BY r.created_at DESC,r.id LIMIT $4`, [scope.institution, scope.account, scope.role, limit])).rows;
 }

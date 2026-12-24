@@ -1,4 +1,5 @@
 import type { CapabilityName } from "./capabilities";
+import { attendanceQuestion } from "./attendance-question";
 
 // Deterministic intent matching. A short request that names exactly one supported read is answered from the
 // database with zero model calls. Anything longer, ambiguous or action-oriented is not guessed at here.
@@ -36,11 +37,13 @@ export type Route =
   | { kind: "event" }
   | { kind: "interpret" };
 
-export function routeMessage(message: string, allowed: readonly string[]): Route {
+/** `attendance`: whether an attendance question whose wording alone doesn't settle it names one of the asker's own subjects (isAttendanceQuestion). */
+export function routeMessage(message: string, allowed: readonly string[], attendance = false): Route {
   const text = message.toLowerCase().replace(/\s+/g, " ").trim();
   const words = text.split(" ").length;
   if (!question.test(text) && decide.test(text) && sensitive.test(text)) return { kind: "refused", level: 4 };
   if (briefing.test(text)) return { kind: "plan" };
+  if (allowed.includes("check_attendance_plan") && (attendance || attendanceQuestion(message)?.sure)) return { kind: "direct", capability: "check_attendance_plan" };
   if (action.test(text) && event.test(text)) return { kind: "event" };
   if (words > 12 || action.test(text)) return { kind: "interpret" };
   const matches = patterns.filter(entry => allowed.includes(entry.capability) && entry.pattern.test(text));

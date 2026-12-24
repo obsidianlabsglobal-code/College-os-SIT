@@ -1,21 +1,24 @@
+import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { PageHeader } from "../../page-header";
 import { Chrome } from "../../chrome";
 import { account, scope, workspaceQuery, workspaces } from "../../../lib/scope";
-import { askRuns, recordAsk } from "../../../lib/aura/ask";
+import { askAura, askRun, askRuns } from "../../../lib/aura/ask";
 import { retrievalNote } from "../../../lib/aura/knowledge";
 import { localeDateFormat } from "../../../lib/locale-format";
 import { SourceDrawer } from "../../experience/services-charts";
+import { askQuestion } from "./actions";
 
 export default async function Ask({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
   const query = workspaceQuery(current);
   const zone = (await workspaces(user.id)).find(w => w.id === current.institution && w.role === current.role)?.timezone ?? "Asia/Kolkata";
-  const question = (params.q ?? "").trim().slice(0, 200);
-  // AI-019: each question asked here is stored as a run with the policy versions it cited.
-  const run = question.length >= 2 ? await recordAsk(current, question, zone) : null;
-  const answers = run?.answers ?? [];
+  // AI-019: a question sent with the form is stored as a run with the policy versions it cited (./actions.ts). Opening, refreshing or
+  // sharing an address stores nothing: a saved run and a ?q= question are both answered from the records this person may read now.
+  const run = params.run ? await askRun(current, params.run) : null;
+  const question = run?.question ?? (params.q ?? "").trim().slice(0, 200);
+  const answers = question.length >= 2 ? await askAura(current, question, zone, run?.created_at) : [];
   const history = await askRuns(current);
   const when = localeDateFormat({ timeZone: zone, dateStyle: "medium", timeStyle: "short" });
   return <Chrome user={user} current={current} section="/aura">
@@ -23,7 +26,8 @@ export default async function Ask({ searchParams }: { searchParams: Promise<Reco
       context="Ask in plain words. Answers come only from records you are allowed to see and from approved policies, published notices and your current course materials, each with its source. No AI model is used here." />
     <section className="panel stack" aria-labelledby="ask-title">
       <h2 id="ask-title">Your question</h2>
-      <form method="get" className="form">
+      <form action={askQuestion} className="form">
+        <input type="hidden" name="id" value={randomUUID()} />
         <input type="hidden" name="institution" value={current.institution} /><input type="hidden" name="role" value={current.role} />
         <label>Question<input name="q" maxLength={200} defaultValue={question} placeholder="What's due this week and where is my lab?" required minLength={2} /></label>
         <div><button className="button">Ask</button></div>

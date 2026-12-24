@@ -25,7 +25,7 @@ import { PlanGraph, type PlanGraphStep } from "../experience/aura-charts";
 import { MomentTimeline, SourceDrawer, type Moment } from "../experience/services-charts";
 import { requestMoments, type RequestMoments } from "../../lib/aura/receipts";
 
-const suggestions = { student: ["Brief me", "My assignments", "My results", "Latest notices", "My requests"], faculty: ["Brief me", "Pending grading", "My assignments", "Latest notices", "Clubs"] };
+const suggestions = { student: ["Brief me", "Can I miss my next class?", "How many classes can I skip?", "My assignments", "My results", "Latest notices", "My requests"], faculty: ["Brief me", "Pending grading", "My assignments", "Latest notices", "Clubs"] };
 const time = (value: Date | string) => localeDateFormat({ timeStyle: "short", dateStyle: "medium", timeZone: "Asia/Kolkata" }).format(new Date(value));
 const dollars = (micros: number) => `$${(micros / 1_000_000).toFixed(micros < 10_000 ? 4 : 2)}`;
 
@@ -178,7 +178,9 @@ function RequestCard({ request, current, query, task, moments, timezone }: { req
       <span className="meta">{time(request.created_at)}</span>
     </div>
     <ActionCapsule request={request} />
-    {kind === "read" && <><p>{String(result.summary)}</p><Items items={result.items as CapabilityItem[]} /></>}
+    {kind === "read" && <><p>{String(result.summary)}</p><Items items={result.items as CapabilityItem[]} />
+      {Array.isArray(result.notes) && result.notes.length > 0 && <ul className={styles.notes}>{(result.notes as string[]).map((note, index) => <li key={index}>{note}</li>)}</ul>}
+      {!!result.action && <p><Link className="button secondary" href={(result.action as { href: string }).href}>{(result.action as { label: string }).label}</Link></p>}</>}
     {kind === "plan" && Array.isArray(result.steps) && (() => { const graph = planSteps(request, result.steps as ShownStep[]);
       return graph && <PlanGraph id={request.id} title={`${String(result.label)}, steps and what each waits for`} steps={graph} />; })()}
     {kind === "plan" && Array.isArray(result.steps) && <section className="stack" aria-label={String(result.label)}>

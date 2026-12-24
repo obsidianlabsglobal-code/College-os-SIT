@@ -63,6 +63,11 @@ async function relatedGroups(scope: Scope) {
 function expand(words: string[], related: string[][]) {
   return words.map(w => [...new Set([w, ...related.filter(g => g.includes(w)).flat()])]);
 }
+/** For each typed word, the names it points to by this search box's own rule (start of a word, a related word, a close typo). AURA reads subject names with it. */
+export async function namesMatching(scope: Scope, words: string[], names: string[]) {
+  const texts = names.map(norm);
+  return Promise.all(expand(words.map(w => norm(w).trim()), await relatedGroups(scope)).map(group => rank([group], texts)));
+}
 const snippet = (body: string, words: string[]) => {
   const flat = body.replace(/\s+/g, " ").trim();
   const at = Math.max(0, flat.toLowerCase().indexOf(words[0] ?? "") - 40);

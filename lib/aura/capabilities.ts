@@ -8,6 +8,7 @@ import { evaluationTotals } from "../faculty";
 import { notices, requests } from "../connected";
 import { clubs } from "../club-views";
 import { eventPlanner, withinAuthority, type AuthorityLevel } from "./registry";
+import { attendanceAnswer } from "./attendance-answer";
 import type { Scope } from "../scope";
 import { localeDateFormat } from "../locale-format";
 
@@ -15,23 +16,29 @@ import { localeDateFormat } from "../locale-format";
 // service; AURA adds no authority of its own. Anything not listed here is reported as unsupported.
 
 export type CapabilityItem = { title: string; detail: string; href?: string };
-export type CapabilityResult = { summary: string; items: CapabilityItem[]; source: string; checkedAt: string };
+export type CapabilityResult = { summary: string; items: CapabilityItem[]; source: string; checkedAt: string;
+  /** What the answer leaves out or does not know, and the page to act on (attendance questions). */
+  notes?: string[]; action?: { label: string; href: string } };
+/** The question itself and when it was asked, for the one read that depends on its wording. */
+export type AskedQuestion = { message: string; at: Date };
 type Role = "student" | "faculty";
 
 type Capability = {
   name: string; label: string; description: string; roles: readonly Role[];
   risk: "read" | "confirm_write";
   input: z.ZodType<Record<string, never>>;
-  run?: (scope: Scope & { role: Role }, query: string) => Promise<CapabilityResult>;
+  run?: (scope: Scope & { role: Role }, query: string, asked?: AskedQuestion) => Promise<CapabilityResult>;
 };
 
 const none = z.object({}).strict() as z.ZodType<Record<string, never>>;
 const limit = 10;
 const dateText = (value: Date, timezone = "Asia/Kolkata") =>
   localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(value);
+const localPath = z.string().regex(/^\/(?![\/\\])/);
 const readOutput = z.object({
   summary:z.string(), source:z.string(), checkedAt:z.iso.datetime(),
-  items:z.array(z.object({title:z.string(),detail:z.string(),href:z.string().regex(/^\/(?![\/\\])/).optional()}).strict()).max(limit),
+  items:z.array(z.object({title:z.string(),detail:z.string(),href:localPath.optional()}).strict()).max(limit),
+  notes:z.array(z.string()).max(limit).optional(), action:z.object({label:z.string(),href:localPath}).strict().optional(),
 }).strict();
 
 export const admissionLimits = {actorPerHour:20,institutionPerHour:300,modelCallsPerRequest:3,toolCallsPerRequest:5} as const;
@@ -73,6 +80,18 @@ const definitions = [
         answer.lines.map(line=>({title:line,detail:"Open timetable",href:answer.path+"?"+query})),answer.heading);
     },
   })),
+  {
+    name: "check_attendance_plan", label: "Can I miss this class?",
+    description: "Answer how missing a class changes the student's own attendance, how many classes can be missed, whether a percentage can be reached and what is needed to recover.",
+    roles: ["student"], risk: "read", input: none,
+    async run(scope: Scope, query: string, asked?: AskedQuestion) {
+      if (!asked) throw new Error("The question is needed.");
+      const answer = await attendanceAnswer(scope, query, asked.message, asked.at);
+      const more = answer.items.length - limit;
+      return readOutput.parse({ summary: answer.summary, items: answer.items.slice(0, limit), source: answer.source, checkedAt: new Date().toISOString(), action: answer.action,
+        notes: [...(more > 0 ? [`${more} more ${more === 1 ? "subject is" : "subjects are"} on My academics.`] : []), ...answer.notes].slice(0, limit) });
+    },
+  },
   {
     name: "list_my_assignments", label: "My assignments",
     description: "List published assignments in the caller's active courses (faculty: assignments in courses they teach).",
@@ -165,6 +184,7 @@ const authority = {
   get_next_class:["nextClass","Current enrollment or assigned instructor"],
   list_my_timetable:["timetable","Current enrollment or assigned instructor"],
   list_my_attendance:["attendanceSummary","Own recorded marks for current enrollment"],
+  check_attendance_plan:["studentAttendancePlans / timetable","Own attendance and classes in current courses"],
   list_my_assignments:["studentAssignmentSummaries / assignments","Current course roster"],
   list_pending_assignments:["pendingStudentAssignments","Own unsubmitted work on current roster"],
   list_published_feedback:["studentAssignmentSummaries","Own submission with released feedback"],
@@ -186,6 +206,11 @@ export const capabilityNames = capabilities.map(item => item.name) as [Capabilit
 
 export function capabilitiesFor(role: Scope["role"]) {
   return capabilities.filter(item => (item.roles as readonly string[]).includes(role) && withinAuthority(item.level, role));
+}
+
+/** Runs one read tool. `asked` reaches only the tool whose answer depends on the question's own words. */
+export function runCapability(tool: { run: unknown }, scope: Scope & { role: Role }, query: string, asked: AskedQuestion) {
+  return (tool.run as NonNullable<Capability["run"]>)(scope, query, asked);
 }
 
 export function findCapability(name: string, role: Scope["role"]) {
