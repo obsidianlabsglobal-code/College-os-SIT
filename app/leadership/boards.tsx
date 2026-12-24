@@ -1,6 +1,7 @@
 import { DepartmentTree, Meter, RequestAgeing, WorkloadBars } from "../experience/design-charts";
 import { departmentTree } from "../../lib/visual-insights";
 import { attendanceExceptions } from "../../lib/attendance-exceptions";
+import { attendancePercentage } from "../../lib/attendance-math";
 import Link from "next/link";
 import { sectionCompliance, departmentComparison, departmentEvaluation, departmentFaculty, departmentSections, escalatedRequests } from "../../lib/department";
 import { adminRequestSummary, campusOperations, departmentSummary, institutionSummary, latestDigest, operationsReport, qualityIndicators, requestAgeing, resourcePlanning, type Digest } from "../../lib/reporting";
@@ -28,7 +29,7 @@ import { localeDateFormat } from "../../lib/locale-format";
 /** Row 377: the clock time these figures were read, in the college's time zone ("as of" on each card's provenance line). */
 const readTime = (timezone: string) => localeDateFormat({ hour: "numeric", minute: "2-digit", timeZone: timezone }).format(new Date());
 
-const rate = (part: number, whole: number) => whole ? `${(100 * part / whole).toFixed(1)}%` : "—";
+const rate = (part: number, whole: number) => whole ? `${attendancePercentage(part, whole)}%` : "—";
 const statusLabel: Record<string, string> = { submitted: "Awaiting review", in_progress: "In review", resolved: "Resolved", declined: "Declined" };
 
 /** AD-024: the latest weekly digest written by the worker. */

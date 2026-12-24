@@ -24,6 +24,19 @@ export function meetsMinimum(present: number, counted: number, minimum: number) 
 }
 
 /**
+ * The one way every page, export and AURA answer writes an attendance percentage: one decimal, rounded as usual, except that rounding
+ * never lifts it onto a whole percent it has not reached (147 of 173 is 84.97%: 84.9, not 85.0; 1,999 of 2,000 is 99.9). Every attendance
+ * minimum is a whole percent, so the figure reaches a minimum exactly when the counts do, whichever minimum the page compares it with.
+ */
+export function attendanceShare(present: number, recorded: number) {
+  if (!recorded) return null;
+  const tenths = 1000 * present / recorded, rounded = Math.round(tenths);
+  return (rounded % 10 === 0 && rounded > tenths ? rounded - 1 : rounded) / 10;
+}
+/** The same figure as text, always with its decimal ("85.0"). */
+export const attendancePercentage = (present: number, recorded: number) => attendanceShare(present, recorded)?.toFixed(1) ?? null;
+
+/**
  * The rest of the term, when `remaining` more classes are scheduled and every one of them will be counted: the fewest of them
  * the student must attend to finish at or above `minimum` (null when even all of them are not enough), how many they can then
  * miss, and the percentage they finish on if they attend them all (null when nothing is recorded or scheduled).
@@ -32,12 +45,10 @@ export function termPlan(present: number, counted: number, remaining: number, mi
   if (![present, counted, remaining].every(Number.isInteger) || present < 0 || present > counted || remaining < 0) throw new RangeError("Invalid attendance counts.");
   if (!(minimum > 0 && minimum <= 100)) throw new RangeError("Minimum must be in (0, 100].");
   const total = counted + remaining;
-  const tenths = total ? 1000 * (present + remaining) / total : null;
-  const best = tenths === null ? null : Math.round(tenths) / 10;
+  const best = attendanceShare(present + remaining, total);
   const deficit = minimum * total - 100 * present;
   const attend = deficit <= 0 ? 0 : Math.ceil(deficit / 100);
-  // Out of reach: a figure that only rounding lifts to the minimum (84.97% to 85%) is rounded down, so it never reads as enough.
-  if (!total || attend > remaining) return { attend: null, miss: 0, best: best !== null && best >= minimum ? Math.floor(tenths!) / 10 : best };
+  if (!total || attend > remaining) return { attend: null, miss: 0, best };
   return { attend, miss: remaining - attend, best };
 }
 

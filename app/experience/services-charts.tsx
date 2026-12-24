@@ -1,3 +1,4 @@
+import { attendancePercentage } from "../../lib/attendance-math";
 import { twelveHourFormat } from "../../lib/time-format";
 import type { ReactNode } from "react";
 import styles from "./services-charts.module.css";
@@ -142,7 +143,7 @@ export function WeekBars({ weeks, title }: { weeks: readonly { key: string; labe
       const pct = 100 * week.present / week.recorded;
       return <li key={week.key} title={`Week of ${week.label}: present in ${week.present} of ${week.recorded}`}>
         <span className={styles.weekCol}><span style={{ blockSize: `${Math.max(pct, 3)}%` }} /></span>
-        <b>{fmtPct(pct)}</b><small>{week.label}</small>
+        <b>{attendancePercentage(week.present, week.recorded)}%</b><small>{week.label}</small>
       </li>;
     })}</ol>
     <p className={styles.note}>Each bar is one week: the share of recorded classes the student was present in.</p>

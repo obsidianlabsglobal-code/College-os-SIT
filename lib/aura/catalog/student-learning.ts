@@ -1,6 +1,7 @@
 import { wallTime } from "../../time-format";
 import { z } from "zod";
-import { attendancePercentage, attendanceSummary } from "../../academic-day";
+import { attendanceSummary } from "../../academic-day";
+import { attendancePercentage } from "../../attendance-math";
 import { assignments, files, offerings, pendingStudentAssignments, studentAssignmentSummaries, submissions, WorkflowError } from "../../assignments";
 import { eligibility, myApplications, saveApplication, trackListing } from "../../careers";
 import { courseCatalog, seatsText } from "../../catalog";

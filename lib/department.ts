@@ -180,6 +180,7 @@ export async function cohortProgress(scope: Scope) {
 
 // DH-009 / LE-018: each active student's rate per course, counted exactly as SA-007 eligibility counts it: conducted classes, each
 // class's latest attendance revision, absences inside an HOD-approved exception or accepted as bus-delay excused left out. NULL when every recorded class is excused.
+// The rate is not rounded: 84.97% is below 85%, as in every other attendance decision.
 const studentRates = `rates AS (SELECT cs.offering_id,m.student_id,count(*) FILTER (WHERE m.status='present') AS present,
       count(*) FILTER (WHERE NOT (m.status='absent' AND EXISTS (SELECT 1 FROM attendance_exception e WHERE e.institution_id=m.institution_id
         AND e.student_id=m.student_id AND e.state='approved' AND (lower(cs.slot) AT TIME ZONE 'Asia/Kolkata')::date BETWEEN e.starts_on AND e.ends_on)
@@ -189,7 +190,7 @@ const studentRates = `rates AS (SELECT cs.offering_id,m.student_id,count(*) FILT
     WHERE cs.institution_id=$1 AND cs.state='conducted'
       AND m.revision=(SELECT max(revision) FROM class_attendance_revision v WHERE (v.institution_id,v.session_id)=(cs.institution_id,cs.id))
     GROUP BY cs.offering_id,m.student_id),
-  rated AS (SELECT offering_id,student_id,CASE WHEN counted>0 THEN round(100.0*present/counted,1) END AS rate FROM rates),
+  rated AS (SELECT offering_id,student_id,CASE WHEN counted>0 THEN 100.0*present/counted END AS rate FROM rates),
   pol AS (${attendancePolicyInForce})`;
 // The minimum for offering `o`: the policy's rule for the course's scheme, else its general minimum.
 const offeringMinimum = `LEFT JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id)
@@ -199,7 +200,7 @@ const offeringMinimum = `LEFT JOIN academic_term t ON (t.institution_id,t.id)=(o
 export type Compliance = { offering: string; measured: number; below: number; policy: string; version: number; threshold: number;
   scheme: string | null; scheme_rule: boolean };
 /** DH-009: per section, how many students with recorded classes are below the attendance minimum in force for that course,
- * using the same policy, scheme minimum, exceptions and rounding as the student's eligibility. Empty when no policy is approved. */
+ * using the same policy, scheme minimum, exceptions and exact comparison as the student's eligibility. Empty when no policy is approved. */
 export async function sectionCompliance(scope: Scope) {
   if (scope.role !== "hod") return [];
   return (await db.query<Compliance>(`WITH ${studentRates}
@@ -236,7 +237,7 @@ export async function thresholdScenario(scope: Scope, proposed: number) {
 }
 
 /** Design Bible row 134: every student's rate per course · section, sorted and without names, so the scenario slider can count
- * who falls below any proposed minimum as it moves. Same rates, reach and rounding as thresholdScenario; nothing else is read. */
+ * who falls below any proposed minimum as it moves. Same rates and reach as thresholdScenario; nothing else is read. */
 export async function thresholdCurves(scope: Scope) {
   if (scope.role !== "principal" && scope.role !== "hod") return [];
   return (await db.query<{ course: string; section: string; points: number[] | null }>(`WITH ${studentRates}

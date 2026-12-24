@@ -1,3 +1,4 @@
+import { attendancePercentage } from "../../lib/attendance-math";
 import { clockTime, wallTime } from "../../lib/time-format";
 import type { ReactNode } from "react";
 import styles from "./campus3-charts.module.css";
@@ -291,9 +292,9 @@ export function EvidenceCard({ name, subjects, weeks, children }: { name: string
     </div>}
     {counted.length > 0 && <div className={styles.evidenceTrend}>
       <h4>Attendance by week</h4>
-      <Sparkline values={counted.map(w => w.present / w.recorded)} label={`${name} weekly attendance: ${counted.map(w => pct(w.present, w.recorded)).join(", ")}`} />
-      <p className={styles.note}>{counted.length === 1 ? `One week recorded: ${pct(counted[0].present, counted[0].recorded)}.`
-        : `Latest week ${pct(counted.at(-1)!.present, counted.at(-1)!.recorded)} · ${counted.length} weeks recorded`}</p>
+      <Sparkline values={counted.map(w => w.present / w.recorded)} label={`${name} weekly attendance: ${counted.map(w => `${attendancePercentage(w.present, w.recorded)}%`).join(", ")}`} />
+      <p className={styles.note}>{counted.length === 1 ? `One week recorded: ${attendancePercentage(counted[0].present, counted[0].recorded)}%.`
+        : `Latest week ${attendancePercentage(counted.at(-1)!.present, counted.at(-1)!.recorded)}% · ${counted.length} weeks recorded`}</p>
     </div>}
     {children}
   </div>;

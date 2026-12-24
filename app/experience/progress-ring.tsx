@@ -1,3 +1,4 @@
+import { attendancePercentage } from "../../lib/attendance-math";
 import styles from "./progress-ring.module.css";
 
 // Bounded ratio ring (Design Bible: progress ring shows exact counts and target; never a value without its denominator).
@@ -6,7 +7,7 @@ export function ProgressRing({ value, total, target, label, size = 112 }: {
 }) {
   const r = 42, c = 2 * Math.PI * r;
   const ratio = total > 0 ? Math.min(1, value / total) : 0;
-  const percent = total > 0 ? (100 * value / total).toFixed(1) : null;
+  const percent = attendancePercentage(value, total);
   const met = percent !== null && target != null && 100 * value >= target * total;
   return <figure className={styles.ring} style={{ width: size }} data-met={met || undefined} data-below={(percent !== null && target != null && !met) || undefined}>
     <svg viewBox="0 0 100 100" role="img" aria-label={percent === null ? `${label}: no records yet` : `${label}: ${value} of ${total}, ${percent}%${target != null ? `, target ${target}%` : ""}`}>

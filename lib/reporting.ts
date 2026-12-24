@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { attendancePercentage } from "./attendance-math";
 import { db } from "./db";
 import type { Scope } from "./scope";
 
@@ -127,7 +128,7 @@ export async function qualityIndicators(scope: Scope): Promise<Indicator[]> {
         FROM case_record WHERE institution_id=$1 AND closed_at > clock_timestamp()-interval '90 days') AS case_hours`,
   [scope.institution, scope.account, scope.role]);
   if (!q.ok) return [];
-  const pct = (a: number, b: number) => b ? `${(100 * a / b).toFixed(1)}%` : "No records";
+  const pct = (a: number, b: number) => b ? `${attendancePercentage(a, b)}%` : "No records";
   const hours = (h: number | null) => h === null ? "No records" : `${h} h`;
   return [
     { name: "Result turnaround", value: hours(q.turnaround), definition: "Mean hours from submission to the first published result, all time.",

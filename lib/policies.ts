@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { attendancePercentage, attendanceSummary } from "./academic-day";
+import { attendanceSummary } from "./academic-day";
+import { attendancePercentage, meetsMinimum } from "./attendance-math";
 import { excusedAbsences } from "./attendance-exceptions";
 import { recordDelegatedDecision, ruleFor } from "./approval-rules";
 import { audit, WorkflowError } from "./assignments";
@@ -139,7 +140,7 @@ export async function attendanceEligibility(scope: Scope) {
     const threshold = rule?.threshold ?? policy.attendance_threshold!;
     return { offering_id: row.offering_id, course: row.course, term: row.term, present: row.present, recorded: row.recorded, excused: ex, percent,
       threshold, scheme: scheme?.scheme ?? null, scheme_rule: Boolean(rule),
-      eligible: percent === null ? ex > 0 : Number(percent) >= threshold };
+      eligible: percent === null ? ex > 0 : meetsMinimum(row.present, row.recorded - ex, threshold) };
   });
   return { policy: { id: policy.id, title: policy.title, version: policy.version, threshold: policy.attendance_threshold!, approved_at: policy.approved_at }, rows };
 }

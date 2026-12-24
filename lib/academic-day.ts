@@ -151,10 +151,6 @@ export async function attendanceSummary(scope:Scope) {
     GROUP BY s.offering_id,c.name,t.name,ot.target,ot.college_minimum,p.source ORDER BY c.name,t.name,s.offering_id`,[scope.institution,scope.account,scope.role])).rows;
 }
 
-export function attendancePercentage(present:number, recorded:number) {
-  return recorded ? (100 * present / recorded).toFixed(1) : null;
-}
-
 export async function sessionDetail(scope:Scope, session:string) {
   const {rows:[row]} = await db.query<Session>(`${sessionSelect}
     WHERE s.institution_id=$1 AND s.id=$4 AND ${readable}`,[scope.institution,scope.account,scope.role,session]);

@@ -1,4 +1,6 @@
+import { attendanceShare } from "./attendance-math";
 import { db } from "./db";
+import { studentName } from "./student-name";
 import type { Scope } from "./scope";
 
 // Real-record data for the charts in Krishna's design PDFs (10 Dec): classes held and marked per day, how busy each
@@ -167,7 +169,7 @@ export async function attendanceVsMarks(scope: Scope): Promise<AttendanceMarksPo
     ? `${member("faculty")} AND EXISTS (SELECT 1 FROM roster fr WHERE fr.institution_id=$1 AND fr.offering_id=o.id AND fr.account_id=$2 AND fr.role='faculty' AND fr.ended_at IS NULL)`
     : scope.role === "hod" ? sessionReach("hod") : null;
   if (!reach) return [];
-  return (await db.query<AttendanceMarksPoint>(`WITH offs AS (SELECT o.institution_id,o.id FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+  return (await db.query<Omit<AttendanceMarksPoint, "attendance"> & { present: number; recorded: number }>(`WITH offs AS (SELECT o.institution_id,o.id FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
       WHERE o.institution_id=$1 AND o.retired_at IS NULL AND ${reach}),
     att AS (SELECT st.student_id,sum(st.present)::float8 AS present,sum(st.recorded)::float8 AS recorded FROM attendance_standing st
       JOIN offs ON (offs.institution_id,offs.id)=(st.institution_id,st.offering_id)
@@ -179,7 +181,7 @@ export async function attendanceVsMarks(scope: Scope): Promise<AttendanceMarksPo
         ORDER BY m.student_id,m.revision DESC) l
       JOIN roster r ON (r.institution_id,r.offering_id,r.account_id)=(a.institution_id,a.offering_id,l.student_id) AND r.role='student' AND r.ended_at IS NULL
       WHERE a.published_at IS NOT NULL AND l.marks IS NOT NULL GROUP BY l.student_id)
-    SELECT att.student_id AS student,u.name,round((100*att.present/att.recorded)::numeric,1)::float8 AS attendance,round((100*mk.got/mk.outof)::numeric,1)::float8 AS marks
-    FROM att JOIN mk USING (student_id) JOIN "user" u ON u.id=att.student_id WHERE att.recorded>0 AND mk.outof>0 ORDER BY u.name`,
-    [scope.institution, scope.account])).rows;
+    SELECT att.student_id AS student,${studentName("$1", "att.student_id")} AS name,att.present,att.recorded,round((100*mk.got/mk.outof)::numeric,1)::float8 AS marks
+    FROM att JOIN mk USING (student_id) JOIN "user" u ON u.id=att.student_id WHERE att.recorded>0 AND mk.outof>0 ORDER BY name`,
+    [scope.institution, scope.account])).rows.map(({ present, recorded, ...r }) => ({ ...r, attendance: attendanceShare(present, recorded)! }));
 }

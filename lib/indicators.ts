@@ -1,6 +1,7 @@
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
+import { attendanceShare } from "./attendance-math";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { cohortProgress } from "./department";
@@ -90,7 +91,6 @@ export async function indicatorSets(scope: Scope): Promise<IndicatorSet[]> {
 
 export type CohortValue = { value: number | null; meets: boolean | null };
 export type CohortRow = { term: string; section: string; students: number; values: Partial<Record<IndicatorKey, CohortValue>> };
-const pct = (part: number, whole: number) => whole ? Math.round(1000 * part / whole) / 10 : null;
 
 /** LE-003: the principal's cohort board — only the approved indicators, each against its target. */
 export async function cohortIndicators(scope: Scope): Promise<{ set: IndicatorSet | null; rows: CohortRow[] }> {
@@ -109,8 +109,8 @@ export async function cohortIndicators(scope: Scope): Promise<{ set: IndicatorSe
   const set = sets.find(s => s.state === "approved") ?? null;
   const rows = cohorts.map(c => {
     const b = below.rows.find(r => r.term === c.term && r.section === c.section);
-    const measured: Record<IndicatorKey, number | null> = { results_published: pct(c.results, c.submissions), average_score: c.score,
-      attendance: pct(c.present, c.marked), below_line: b ? pct(b.below, b.assessed) : null };
+    const measured: Record<IndicatorKey, number | null> = { results_published: attendanceShare(c.results, c.submissions), average_score: c.score,
+      attendance: attendanceShare(c.present, c.marked), below_line: b ? attendanceShare(b.below, b.assessed) : null };
     const values: CohortRow["values"] = {};
     for (const i of set?.indicators ?? []) {
       const value = measured[i.indicator];

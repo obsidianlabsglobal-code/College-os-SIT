@@ -2,7 +2,7 @@ import type { PoolClient } from "pg";
 import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { excusedMark } from "./attendance-exceptions";
-import { meetsMinimum } from "./attendance-math";
+import { attendanceShare, meetsMinimum } from "./attendance-math";
 import { db, transaction } from "./db";
 import { writeRegistrations } from "./exams";
 import { csv } from "./exports";
@@ -25,14 +25,12 @@ export type RuleValues = { cie_max_marks: number; cie_min_percent: number; atten
 export type Rule = RuleValues & { scheme_id: string; scheme: string; revision: number; confirmed: boolean; source: string | null; set_at: Date };
 export const statusLabels: Record<Status, string> = { eligible: "Eligible", not_eligible: "Not eligible", condonable: "Condonation possible" };
 
-const pct = (part: number, whole: number) => Math.round(1000 * part / whole) / 10;
-
 /**
  * The verdict for one student and course, in plain words. `reason` is the short line staff and the CSV read; `next` tells the
- * student what to do. Attendance comparisons are exact integer arithmetic; the shown percentages are rounded to one decimal.
+ * student what to do. Attendance comparisons are exact integer arithmetic; the shown percentage is attendanceShare's.
  */
 export function assess(cie: number | null, present: number, counted: number, rule: RuleValues, condonation: CondonationState | null) {
-  const attendance = counted ? pct(present, counted) : null;
+  const attendance = attendanceShare(present, counted);
   const attendanceOk = meetsMinimum(present, counted, rule.attendance_min_percent);
   const inBand = counted > 0 && !attendanceOk && 100 * present >= rule.condonation_floor_percent * counted;
   const cieOk = cie !== null && cie >= rule.cie_min_percent;
@@ -135,7 +133,7 @@ async function load(q: Q, institution: string, offerings: string[], students: st
         cie_scaled: snapshot.cie_percent !== null && rule ? Math.round(Number(snapshot.cie_percent) * rule.cie_max_marks / 10) / 10 : null,
         attendance_percent: snapshot.attendance_percent === null ? null : Number(snapshot.attendance_percent), status: snapshot.status, reason: snapshot.reason,
         next: snapshot.status === "eligible" ? "Nothing to do. The department head has frozen the list." : "The list is final. Talk to your department head if you think it is wrong." };
-      if (!rule) return { ...base, attendance_percent: counted ? pct(r.present, counted) : null, status: null,
+      if (!rule) return { ...base, attendance_percent: attendanceShare(r.present, counted), status: null,
         reason: "The college has not set the eligibility rule for this scheme yet.", next: "Nothing to do yet." };
       const verdict = assess(cie, r.present, counted, rule, condonation?.state ?? null);
       return { ...base, attendance_percent: verdict.attendance, status: verdict.status, reason: verdict.reason, next: verdict.next };

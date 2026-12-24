@@ -1,5 +1,6 @@
 import { assessmentHistory } from "./assignments";
 import { audit } from "./assignments";
+import { attendancePercentage } from "./attendance-math";
 import { db, transaction } from "./db";
 import { departmentComparison, facultyWorkload } from "./department";
 import { operationsReport } from "./reporting";
@@ -92,7 +93,7 @@ export async function executiveReport(scope: Scope, window?: { from: string; to:
     FROM institution i, LATERAL (SELECT $2::date::timestamp AT TIME ZONE i.timezone AS f, ($3::date+1)::timestamp AT TIME ZONE i.timezone AS t) w
     WHERE i.id=$1`, [scope.institution, range.from, range.to])).rows[0] : null;
   const label = range ? `${range.from} to ${range.to}` : "";
-  const pct = (part: number, whole: number) => whole ? (100 * part / whole).toFixed(1) : "";
+  const pct = (part: number, whole: number) => attendancePercentage(part, whole) ?? "";
   return csv([["section", "subject", "measure", "value", "window", "definition", "source"],
     ["report", "institution", "generated at", now, "", "Time this file was produced", "NEXUS executive report"],
     ...departments.flatMap(d => [
@@ -158,7 +159,7 @@ export async function officeExport(scope: Scope, kind: "students" | "attendance"
         WHERE mk.institution_id=$1
         GROUP BY u.id,u.name,p.usn,c.name,sec.name,t.name ORDER BY name,c.name,sec.name`, [scope.institution]);
       body = csv([["Name", "USN", "Course", "Section", "Term", "Present", "Recorded classes", "Percent"],
-        ...rows.map(r => [r.name, r.usn, r.course, r.section, r.term, r.present, r.recorded, r.recorded ? (100 * r.present / r.recorded).toFixed(1) : null])]);
+        ...rows.map(r => [r.name, r.usn, r.course, r.section, r.term, r.present, r.recorded, attendancePercentage(r.present, r.recorded)])]);
     }
     await audit(client, scope, scope.institution, `export.${kind}`);
     return body;

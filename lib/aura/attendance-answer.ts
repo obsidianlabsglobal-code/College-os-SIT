@@ -1,9 +1,9 @@
 import { cache } from "react";
-import { attendancePercentage, holidayOn, nextClasses, timetable } from "../academic-day";
+import { holidayOn, nextClasses, timetable } from "../academic-day";
 import { offerings } from "../assignments";
 import { attendanceExceptions } from "../attendance-exceptions";
 import { studentAttendancePlans, type AttendancePlan } from "../attendance-insights";
-import { classesNeeded, classesSpare, meetsMinimum, termPlan } from "../attendance-math";
+import { attendancePercentage, classesNeeded, classesSpare, meetsMinimum, termPlan } from "../attendance-math";
 import { db } from "../db";
 import { localeDateFormat } from "../locale-format";
 import type { Scope } from "../scope";
@@ -100,12 +100,6 @@ export async function isAttendanceQuestion(scope: Scope, message: string) {
 
 // ---- The arithmetic, in words ----
 
-/** The percentage as the attendance pages show it; one that only rounding lifts to the minimum is rounded down (84.97% never reads 85%). */
-export function shownPercent(present: number, counted: number, aim: number | null) {
-  const shown = attendancePercentage(present, counted);
-  return shown !== null && aim !== null && !meetsMinimum(present, counted, aim) && Number(shown) >= aim ? (Math.floor(1000 * present / counted) / 10).toFixed(1) : shown;
-}
-
 /** The projections for one subject, each checked again by counting before it is shown. Throws rather than answer with a wrong number. */
 export function project(present: number, counted: number, remaining: number | null, aim: number) {
   const needed = classesNeeded(present, counted, aim), term = remaining === null ? null : termPlan(present, counted, remaining, aim);
@@ -119,11 +113,11 @@ export function project(present: number, counted: number, remaining: number | nu
 }
 
 const aimWords = (aim: number, plan: AttendancePlan) => aim === plan.minimum ? `the ${aim}% needed` : `${aim}%`;
-const now = (p: AttendancePlan, aim: number | null) => p.counted ? `${p.present} of ${p.counted}, ${shownPercent(p.present, p.counted, aim)}%` : "No classes counted yet";
+const now = (p: AttendancePlan, aim: number | null) => p.counted ? `${p.present} of ${p.counted}, ${attendancePercentage(p.present, p.counted)}%` : "No classes counted yet";
 
 /** What missing `n` classes does. `scheduled` of them are among the classes left this term. */
 function effect(p: AttendancePlan, n: number, scheduled: number, aim: number | null, it: string) {
-  const counted = p.counted + n, percent = shownPercent(p.present, counted, aim)!;
+  const counted = p.counted + n, percent = attendancePercentage(p.present, counted)!;
   const first = `If you miss ${it} you will have ${p.present} of ${counted}, which is ${percent}%`;
   if (aim === null) { const none = "The college hasn't set the attendance minimum for this subject's exam yet, so there is no number to compare it with."; return { text: `${first}. ${none}`, short: none, below: false, counted, percent }; }
   const left = p.remaining === null ? null : Math.max(0, p.remaining - scheduled), { needed, term, spare } = project(p.present, counted, left, aim);
@@ -146,7 +140,7 @@ function spareWords(p: AttendancePlan, aim: number | null) {
   if (term.best === null) return { count: 0, text: "No classes are recorded or scheduled yet." };
   if (term.attend === null) return { count: 0, text: `None. Even attending ${every(p.remaining)} left gets you only ${term.best}%.` };
   if (!p.remaining) return { count: 0, text: `No more classes are scheduled this term. You finish at ${aim}% or above.` };
-  const next = term.miss && !meetsMinimum(p.present, p.counted + 1, aim) ? ` Missing the very next one would put you at ${shownPercent(p.present, p.counted + 1, aim)}% until you catch up.` : "";
+  const next = term.miss && !meetsMinimum(p.present, p.counted + 1, aim) ? ` Missing the very next one would put you at ${attendancePercentage(p.present, p.counted + 1)}% until you catch up.` : "";
   return { count: term.miss, text: term.miss ? `You can miss up to ${term.miss} of the ${s(p.remaining)} left and still finish at ${aim}% or above${term.attend ? `, if you attend the other ${term.attend}` : ""}.${next}` : `You can't miss any of the ${s(p.remaining)} left.` };
 }
 

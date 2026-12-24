@@ -1,7 +1,7 @@
-import { attendancePercentage, attendanceSummary, changedClasses, nextClasses } from "./academic-day";
+import { attendanceSummary, changedClasses, nextClasses } from "./academic-day";
 import { offerings, studentAssignmentSummaries } from "./assignments";
 import { studentAttendancePlans } from "./attendance-insights";
-import { attendanceStand } from "./attendance-math";
+import { attendancePercentage, attendanceStand } from "./attendance-math";
 import { db } from "./db";
 import { exams } from "./exams";
 import { internalScore, ownMarks } from "./internal-marks";
