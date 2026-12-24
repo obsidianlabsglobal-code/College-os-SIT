@@ -9,7 +9,8 @@ import { WorkflowError } from "../lib/assignments";
 import { grantDelegation, hasDuty, revokeDelegation } from "../lib/delegation";
 import { draftExam, examOptions, exams, publishExam } from "../lib/exams";
 import { addCalendarEntry } from "../lib/calendar";
-import { certificates, draftCertificate, issueCertificate, revokeCertificate, verifyCertificate } from "../lib/certificates";
+import { certificatePreview, certificates, certificateStudents, draftCertificate, issueCertificate, printableCertificate, revokeCertificate, verifyCertificate } from "../lib/certificates";
+import { decideNameCorrection, requestNameCorrection } from "../lib/student-records";
 import { createStudyGroup, joinStudyGroup, leaveStudyGroup, readProfile, saveProfile, studyGroups } from "../lib/student-life";
 import { fixtures, demoEmail, personas } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
@@ -100,6 +101,28 @@ test("certificates are drafted from records, issued with a code, verifiable publ
   assert.ok((await certificates(admin)).some(c => c.kind === "attendance" && /recorded attendance/.test(c.body)));
   assert.ok((await certificates(admin)).some(c => c.kind === "results" && /published results/.test(c.body)));
   assert.deepEqual(await certificates(as.get("faculty")!), []);
+});
+
+test("a certificate carries the student's corrected name, on its text, print page and public check; one drafted before keeps the name it has", async () => {
+  const admin = as.get("admin")!, principal = as.get("principal")!, student = as.get("student")!;
+  const before = await draftCertificate(admin, { student: student.account, kind: "bonafide" });
+  const request = await requestNameCorrection(admin, { account: student.account, name: "Zoya Menon", reason: "Spelling on the admission order" });
+  await decideNameCorrection(principal, { correction: request, decision: "approve", reason: "Checked against the admission order" });
+  try {
+    const id = await draftCertificate(admin, { student: student.account, kind: "bonafide" });
+    const [oldCode, code] = [await issueCertificate(admin, before), await issueCertificate(admin, id)];
+    const [old, corrected] = [(await printableCertificate(student, before))!, (await printableCertificate(student, id))!];
+    assert.match(corrected.body, /This is to certify that Zoya Menon is a current student/);
+    assert.deepEqual([corrected.student, (await verifyCertificate(code))!.holder], ["Zoya Menon", "Z. M."]);
+    assert.match(old.body, /certify that Asha Sen/);
+    assert.deepEqual([old.student, (await verifyCertificate(oldCode))!.holder], ["Asha Sen", "A. S."]);
+    assert.equal((await certificates(admin)).find(c => c.id === id)!.student, "Zoya Menon");
+    assert.equal((await certificateStudents(admin)).find(s => s.id === student.account)!.name, "Zoya Menon");
+    assert.equal((await certificatePreview(admin, { student: student.account, kind: "bonafide" })).student, "Zoya Menon");
+  } finally {
+    await owner.query("DELETE FROM record_name WHERE institution_id=$1 AND account_id=$2", [i, student.account]);
+    await owner.query("DELETE FROM name_correction WHERE institution_id=$1 AND account_id=$2", [i, student.account]);
+  }
 });
 
 test("study groups are opt-in, limited to the course roster and capacity", async () => {

@@ -4,6 +4,7 @@ import { audit, WorkflowError } from "./assignments";
 import { moveRequest, takeLetterRequest, takeOverRequest } from "./connected";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // AD-011 / AD-012: certificates drafted from current records (with the source records listed), issued by an
 // administrator with a verification code, and revocable with a reason. Students see only issued certificates.
@@ -12,8 +13,13 @@ export type CertificateKind = "bonafide" | "attendance" | "results";
 export const kindLabel: Record<CertificateKind, string> = { bonafide: "Bonafide (enrollment)", attendance: "Attendance", results: "Published results" };
 const admin = `EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL)`;
 
+/** The holder's name as this certificate's text has it: the name on the college's records when it was drafted (a correction approved
+ * by then, otherwise the account name). A later correction needs a new certificate, so the page never disagrees with the text. */
+const holderName = `coalesce((SELECT n.new_name FROM name_correction n WHERE (n.institution_id,n.account_id)=(k.institution_id,k.student_id)
+  AND n.state='approved' AND n.decided_at<=k.drafted_at ORDER BY n.decided_at DESC LIMIT 1),u.name)`;
+
 async function compose(institution: string, student: string, kind: CertificateKind) {
-  const { rows: [who] } = await db.query<{ name: string; institution: string; today: string }>(`SELECT u.name,i.name AS institution,
+  const { rows: [who] } = await db.query<{ name: string; institution: string; today: string }>(`SELECT ${studentName("$1", "u.id")} AS name,i.name AS institution,
       to_char(clock_timestamp() AT TIME ZONE i.timezone,'DD Mon YYYY') AS today FROM "user" u, institution i WHERE u.id=$2 AND i.id=$1`, [institution, student]);
   const { rows: offerings } = await db.query<{ id: string; label: string }>(`SELECT o.id,c.name||' · '||s.name||' · '||t.name||' · '||sc.name AS label
     FROM roster r JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
@@ -53,7 +59,7 @@ export async function certificates(scope: Scope) {
   const where = scope.role === "admin" ? admin : scope.role === "student"
     ? `k.student_id=$2 AND k.state<>'draft' AND EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL)` : null;
   if (!where) return [];
-  return (await db.query<Certificate>(`SELECT k.id,u.name AS student,k.student_id,k.kind,k.body,k.sources,k.state,k.drafted_at,k.issued_at,k.verification_code,k.revoke_reason,k.request_id,
+  return (await db.query<Certificate>(`SELECT k.id,${holderName} AS student,k.student_id,k.kind,k.body,k.sources,k.state,k.drafted_at,k.issued_at,k.verification_code,k.revoke_reason,k.request_id,
       (SELECT q.status IN ('submitted','in_progress') FROM service_request q WHERE q.institution_id=k.institution_id AND q.id=k.request_id) AS request_open
     FROM certificate k JOIN "user" u ON u.id=k.student_id WHERE k.institution_id=$1 AND ${where} ORDER BY k.drafted_at DESC LIMIT 100`,
   [scope.institution, scope.account])).rows;
@@ -61,8 +67,8 @@ export async function certificates(scope: Scope) {
 
 export async function certificateStudents(scope: Scope) {
   if (scope.role !== "admin") return [];
-  return (await db.query<{ id: string; name: string }>(`SELECT DISTINCT u.id,u.name FROM membership m JOIN "user" u ON u.id=m.account_id
-    WHERE m.institution_id=$1 AND m.role='student' AND m.ended_at IS NULL AND ${admin} ORDER BY u.name`, [scope.institution, scope.account])).rows;
+  return (await db.query<{ id: string; name: string }>(`SELECT DISTINCT u.id,${studentName("$1", "u.id")} AS name FROM membership m JOIN "user" u ON u.id=m.account_id
+    WHERE m.institution_id=$1 AND m.role='student' AND m.ended_at IS NULL AND ${admin} ORDER BY name`, [scope.institution, scope.account])).rows;
 }
 
 const draftInput = z.object({ student: z.string().min(1).max(100), kind: z.enum(["bonafide", "attendance", "results"]) });
@@ -110,7 +116,7 @@ export async function certificatePreview(scope: Scope, raw: unknown) {
   if (scope.role !== "admin") throw unavailable();
   const { rows: [ok] } = await db.query<{ admin: boolean; student: boolean; name: string | null }>(`SELECT ${admin} AS admin,
     EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$3 AND role='student' AND ended_at IS NULL) AS student,
-    (SELECT name FROM "user" WHERE id=$3) AS name`, [scope.institution, scope.account, input.student]);
+    (SELECT ${studentName("$1", "u.id")} FROM "user" u WHERE u.id=$3) AS name`, [scope.institution, scope.account, input.student]);
   if (!ok.admin) throw unavailable();
   if (!ok.student || !ok.name) throw new WorkflowError("Choose a current student.");
   const { body, sources } = await compose(scope.institution, input.student, input.kind);
@@ -161,7 +167,7 @@ export async function printableCertificate(scope: Scope, id: string) {
   if (!z.uuid().safeParse(id).success || (scope.role !== "admin" && scope.role !== "student")) return null;
   const reader = scope.role === "admin" ? admin
     : `k.student_id=$2 AND EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL)`;
-  const { rows: [row] } = await db.query<PrintableCertificate>(`SELECT k.id,k.kind,k.body,k.state,u.name AS student,i.name AS institution,
+  const { rows: [row] } = await db.query<PrintableCertificate>(`SELECT k.id,k.kind,k.body,k.state,${holderName} AS student,i.name AS institution,
       to_char(k.issued_at AT TIME ZONE i.timezone,'DD Mon YYYY') AS issued_on,k.verification_code,k.revoke_reason
     FROM certificate k JOIN "user" u ON u.id=k.student_id JOIN institution i ON i.id=k.institution_id
     WHERE k.institution_id=$1 AND k.id=$3 AND k.state<>'draft' AND ${reader}`, [scope.institution, scope.account, id]);
@@ -172,7 +178,7 @@ export async function printableCertificate(scope: Scope, id: string) {
 export async function verifyCertificate(code: string) {
   if (!/^[0-9A-F]{12}$/.test(code)) return null;
   const { rows: [row] } = await db.query<{ kind: CertificateKind; institution: string; holder: string; issued_on: string; state: string }>(`SELECT k.kind,i.name AS institution,
-      regexp_replace(u.name,'(\\S)\\S*','\\1.','g') AS holder,to_char(k.issued_at AT TIME ZONE i.timezone,'DD Mon YYYY') AS issued_on,k.state
+      regexp_replace(${holderName},'(\\S)\\S*','\\1.','g') AS holder,to_char(k.issued_at AT TIME ZONE i.timezone,'DD Mon YYYY') AS issued_on,k.state
     FROM certificate k JOIN institution i ON i.id=k.institution_id JOIN "user" u ON u.id=k.student_id WHERE k.verification_code=$1`, [code]);
   return row ?? null;
 }
