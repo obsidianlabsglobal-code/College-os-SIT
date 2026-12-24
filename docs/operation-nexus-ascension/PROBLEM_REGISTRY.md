@@ -17,23 +17,32 @@ leaks data, S1 gives a wrong result or blocks daily work, S2 is smaller. No S0 w
 | PR-008 | S1 | A student whose access had ended could never ask to join again | `lib/student-admission.ts` | `1b202b1c` |
 | PR-009 | S1 | Office student and attendance files used the name from before a correction | `lib/exports.ts` | `3e355154` |
 
+## Fixed after the audit (PR-011 to PR-018 each have a test that was seen to fail without the fix)
+
+| Id | Sev | What people saw | Fix | Commit |
+| --- | --- | --- | --- | --- |
+| PR-010 | S1 | One worker pass did 10 jobs and stopped, so a daily run sent 10 alerts a day | The nightly pass repeats each step until its queue is empty or its time ends | `7f20aa0a`, `662357d9` |
+| PR-011 | S2 | Notices and the principal's page promised an alert at once | They say what is true for one pass a day: readable at once, the alert within a day | `3a1dbab8` |
+| PR-012 | S2 | Audit log dates used UTC | Dates are days in the college's time zone | `3a1dbab8` |
+| PR-013 | S2 | Room use left out approved room bookings | They count; time held twice, such as a booking made for a class, counts once | `3a1dbab8` |
+| PR-014 | S2 | "Request resolution" said "Enrollment-letter requests only." | The sentence says every kind counts | `3a1dbab8` |
+| PR-016 | S2 | "attendance is 85%, below the 85% needed" | One function, `attendancePercentage()` in `lib/attendance-math.ts`, for every page, file and AURA: rounding never lifts a figure onto a whole percent it has not reached. The attendance policy check and the HOD and principal counts compared the rounded figure; they now compare the counts, so 84.95% to 84.99% is below 85% there too, as it already was for exam eligibility. No minimum changed. Verdicts already frozen and condonation requests already made keep the figure stored then | `12d69ed1` |
+| PR-017 | S2 | A corrected student name did not reach requests, cases, attendance exceptions, fees, department and guardian lists | `studentName()` in each, and in search, so search, lists and files agree. The rest is PR-025 | `0aaee1ba` |
+| PR-018 | S2 | Notices and "My work" loaded every record on each opening | Notices: newest 30, all unread, own drafts, a linked one, and "Show older notices". My work: open records only, all of them | `3a1dbab8` |
+| PR-022 | S2 | Opening an "Ask AURA" address stored the question again | Stored only when sent | `d689aee5` |
+
 ## Open
 
 | Id | Sev | Problem | Where | How seen | Smallest fix | Owner |
 | --- | --- | --- | --- | --- | --- | --- |
-| PR-010 | S1 | One worker pass does 10 jobs and stops. 25 notices: 10 told, 15 left, 119 ms of a 40,000 ms budget used. With only the daily Vercel run, that is 10 alerts a day, up to 24 hours late | `lib/cron-worker.ts:54` | run | Repeat the step until the queue is empty or the budget ends | Library lane |
-| PR-011 | S2 | The notices page promises "Everyone in the audience is told in the app"; that waits for PR-010. "Nothing has waited too long" on the principal's page waits for the same worker | `app/notices/page.tsx:28`, `app/leadership/boards.tsx:227` | read, follows from PR-010 | Fix PR-010 first, then say "at the next update" | Library lane, then audit |
-| PR-012 | S2 | Audit log dates use UTC. An event on 20 Dec at 02:00 India time is found under 19 Dec | `lib/reporting.ts:88` | run | Compare the date in the college's time zone | free |
-| PR-013 | S2 | Room demand leaves out approved room bookings: a 3-hour booking counts as 0 hours | `lib/reporting.ts:174` | run | Add `facility_booking` to the hours | free |
-| PR-014 | S2 | "Request resolution" says "Enrollment-letter requests only." but counts every kind | `lib/reporting.ts:144` | read | Change the sentence | free |
-| PR-015 | S2 | Alerts for every kind of request are titled "Enrollment-letter request…"; a correction alert still goes to a teacher who left (PR-002 is about who may decide, not who is told) | `lib/automation.ts:162`, `:174`, `:253` | read | Use the request's kind; tell the current teachers | Library lane |
-| PR-016 | S2 | "attendance is 85%, below the 85% needed" for 1,699 of 2,000 classes. The decision is right, the number is rounded | `lib/see-eligibility.ts:28`, `:43` | run | Round down when below the minimum | free |
-| PR-017 | S2 | A corrected student name does not reach requests, cases, attendance exceptions, fees, department and guardian lists | `lib/connected.ts:253`, `lib/cases.ts:72`, `lib/attendance-exceptions.ts:66`, `lib/fee-office.ts:59`, `lib/guardian.ts:327` | read | Use `studentName()` as in PR-003 | free |
-| PR-018 | S2 | The notices page and "My work" load every notice and every request on each opening | `lib/connected.ts:140`, `:248`, `lib/work.ts:32` | read | Limit to open or recent rows | free |
+| PR-015 | S2 | Two request alerts are titled "Enrollment-letter request…" whatever the kind: "assigned to you" and "waiting more than 48 hours". (The resolved and declined alerts name the kind. The correction alert to a teacher who left is fixed on `ascension/fix2`, `3129a6f3`; confirm after its merge.) | `lib/automation.ts:167`, `:258` | read | Use the request's kind in both titles | Library lane |
 | PR-019 | S2 | The new teacher cannot change attendance recorded before they took over, except through a student's correction request | `lib/academic-day.ts:350` | read | College decision first | director |
 | PR-020 | S2 | Four different attendance minimums are stored (screen minimum, planning target, policy, exam rule), so two screens can disagree about one student | `lib/attendance-insights.ts:87`, `lib/attendance-planning.ts:28`, `lib/see-eligibility.ts:205` | read | College picks one source | director |
-| PR-021 | S2 | The join QR pictures are fixed SIT files for classes A to D | `app/admin/page.tsx:154` | read | Draw them from the college's sections before a second college | free |
-| PR-022 | S2 | Opening or refreshing an "Ask AURA" address stores the question again each time | `app/aura/ask/page.tsx`, `lib/aura/ask.ts:82` | read | Store on submit only | free |
+| PR-021 | S2 | The join QR pictures are fixed SIT files for classes A to D | `app/admin/page.tsx:154` | read | Left on purpose. The one live college has exactly these four classes, so nothing is wrong today. Drawing a code needs a QR generator the project does not have (no new packages in this phase), and the printed codes must keep working. Draw them from the college's own sections before a second college joins | director |
+| PR-023 | S2 | The HOD's room demand (`departmentResourceDemand`) leaves out approved room bookings, as PR-013 did on the principal's page. Its hours are split by kind, so shared time needs a rule first | `lib/reporting.ts` | read | Add `facility_booking` as other hours, without the time a class already holds | free |
+| PR-024 | S2 | The attendance line on a certificate rounds by itself, so 84.97% prints as 85.0% (PR-016 elsewhere) | `lib/certificates.ts:42` | read | Use `attendancePercentage()` | certificates lane |
+| PR-025 | S2 | Scholarships, representatives, careers, sports, research, clubs and volunteering lists still show the sign-in name after a correction | `lib/scholarships.ts:152`, `lib/student-representatives.ts:48`, `lib/careers.ts:177` and others | read | `studentName()` as in PR-017 | free |
+| PR-026 | S2 | The service requests page still loads every request ever made | `app/requests/page.tsx:34` | read | Open ones and the newest closed ones, with "Show older"; its chart needs its own counts | free |
 
 ## Suspicions, not confirmed
 

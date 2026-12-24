@@ -65,7 +65,7 @@ test("the student's pages, eligibility, the HOD's report, the principal's scenar
 
 test("no page, export or agent works out an attendance percentage of its own", () => {
   const files = ["app", "lib"].flatMap(root => (readdirSync(root, { recursive: true }) as string[]).filter(f => /\.tsx?$/.test(f)).map(f => join(root, f)));
-  // Certificates belong to another lane (docs/operation-nexus-ascension/PROBLEM_REGISTRY.md, PR-016).
+  // Certificates belong to another lane (docs/operation-nexus-ascension/PROBLEM_REGISTRY.md, PR-024).
   const own = files.filter(f => !["lib/attendance-math.ts", "lib/certificates.ts"].includes(f)).flatMap(f => readFileSync(f, "utf8").split("\n")
     .filter(line => /(Math\.round|toFixed|round\()/.test(line) && /present\s*\/\s*[\w.]*(recorded|marked|counted)/i.test(line)).map(line => `${f}: ${line.trim().slice(0, 120)}`));
   assert.deepEqual(own, []);
