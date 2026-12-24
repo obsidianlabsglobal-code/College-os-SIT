@@ -5,6 +5,7 @@ import { audit, WorkflowError } from "../assignments";
 import { db, joinTransaction, transaction } from "../db";
 import type { Scope } from "../scope";
 import { changeTransportCatalog, holdTransportMember, transportMemberSql } from "./catalog";
+import { draftFloor, lockRoutes } from "./route-revision";
 import { parseRouteSheet, sameStops, sheetErrorCount, stopListProblem, type DraftStop, type RouteSheet } from "./route-setup";
 
 // Route drafts are ordinary route revisions that were never published: transport_route_revision.published_at stays empty
@@ -13,7 +14,7 @@ import { parseRouteSheet, sameStops, sheetErrorCount, stopListProblem, type Draf
 // published numbers the existing "Save ordered stop list" step counts up (1, 2, 3 ...), so the two never collide.
 // Publishing a draft hands its stops to that existing step (changeTransportCatalog "publish-stops"), inside one
 // transaction, so every rule it enforces (rider stops kept, schedules retired first, times increasing) still applies.
-export const draftFloor = 16_384;
+export { draftFloor };
 const draftTop = 32_767;
 
 const unavailable = () => new WorkflowError("Transport is unavailable for this workspace or record.");
@@ -93,6 +94,7 @@ export function publishRouteDraft(s: Scope, raw: unknown) {
   const i = draftInput.parse(raw);
   return transaction(async c => {
     await holdTransportMember(c, s, "transport");
+    await lockRoutes(c, s.institution, [i.route]);
     const r = await lockRoute(c, s, i.route);
     const { draft } = await pendingDraft(c, s.institution, i.route, r.published_revision);
     if (!draft || draft.revision !== i.draft) return fail("This draft is no longer the newest one for the route. Reload the page.");

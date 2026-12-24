@@ -35,7 +35,7 @@ export function changeTransportTrip(s:Scope,raw:unknown) {
         // One step for the office: today's and the next six days' live trips from every active weekly schedule, each with
         // the main driver of that bus's NEXUS Driver phone when one is set up. Trips that already exist are left alone.
         if(!configuredLive()) throw new WorkflowError("Live operation has not been authorized.");
-        await c.query("SELECT 1 FROM transport_route WHERE institution_id=$1 AND active FOR UPDATE",[tenant]);
+        await c.query("SELECT 1 FROM transport_route WHERE institution_id=$1 AND active ORDER BY id FOR UPDATE",[tenant]);
         const {rows}=await c.query<{id:string}>(`INSERT INTO transport_trip(institution_id,schedule_id,route_id,revision,vehicle_id,service_on,
             scheduled_departure_at,mode,driver_id,created_by)
           SELECT x.institution_id,x.id,x.route_id,x.revision,x.vehicle_id,d.day,(d.day+x.departure) AT TIME ZONE 'Asia/Kolkata','live',
@@ -50,6 +50,9 @@ export function changeTransportTrip(s:Scope,raw:unknown) {
           CROSS JOIN LATERAL (SELECT ((clock_timestamp() AT TIME ZONE 'Asia/Kolkata')::date+n) AS day FROM generate_series(0,6) n) d
           WHERE x.institution_id=$1 AND x.active AND v.active AND r.active AND r.published_revision=x.revision
             AND x.weekday=EXTRACT(ISODOW FROM d.day) AND (d.day+x.departure) AT TIME ZONE 'Asia/Kolkata'>clock_timestamp()
+            -- A service replaced after its stops changed left that day's trip with the old service: never run it twice.
+            AND NOT EXISTS (SELECT 1 FROM transport_trip e WHERE e.institution_id=x.institution_id AND e.route_id=x.route_id AND e.service_on=d.day
+              AND e.scheduled_departure_at=(d.day+x.departure) AT TIME ZONE 'Asia/Kolkata')
           ON CONFLICT (institution_id,schedule_id,service_on) DO NOTHING RETURNING id`,[tenant,s.account]);
         for(const r of rows) await audit(c,s,r.id,"transport.trip_scheduled");
         return String(rows.length);

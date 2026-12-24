@@ -6,6 +6,7 @@ import { audit, WorkflowError } from "../assignments";
 import { db, transaction } from "../db";
 import { notSuspendedSql } from "../suspension-sql";
 import type { Scope } from "../scope";
+import { clearLostChoices, followEvening, lockRoutes, publishRevision } from "./route-revision";
 
 const label = (max:number) => z.string().trim().min(1).max(max);
 const unavailable = () => new WorkflowError("Transport is unavailable for this workspace or record.");
@@ -72,6 +73,7 @@ export function changeTransportCatalog(s:Scope,raw:unknown) {
         await audit(c,s,i.schedule,"transport.schedule_retired");return i.schedule;
       }
       if (rider) await holdRiderDepartment(c,s);
+      if (i.operation==="publish-stops") await lockRoutes(c,tenant,[i.route]);
       const r=await routeLock(c,s,i.route);
       if (i.operation==="lock-route") {
         if(r.choice_locked!==i.locked){
@@ -89,19 +91,12 @@ export function changeTransportCatalog(s:Scope,raw:unknown) {
         const selected = i.stops.map(x=>({...x,id:x.id??prior.find(p=>p.label.toLowerCase()===x.label.toLowerCase())?.stop_id}));
         const reused = selected.flatMap(x=>x.id?[x.id]:[]);
         if(new Set(reused).size!==reused.length || reused.some(id=>!prior.some(p=>p.stop_id===id))) throw unavailable();
-        const attached=await c.query("SELECT 1 FROM transport_choice WHERE institution_id=$1 AND route_id=$2 AND NOT (stop_id=ANY($3::uuid[]))",[tenant,i.route,reused]);
-        if(attached.rowCount) throw new WorkflowError("Keep stops currently selected by riders, or move those riders before removing the stops.");
+        await clearLostChoices(c,s,i.route,reused,"refuse");
         const active=await c.query("SELECT 1 FROM transport_schedule WHERE institution_id=$1 AND route_id=$2 AND active",[tenant,i.route]);
         if(active.rowCount) throw new WorkflowError("Retire the old service schedules before publishing revised stops, then add schedules for the new revision.");
-        const v=i.expected+1;
-        await c.query("INSERT INTO transport_route_revision(institution_id,route_id,revision,published_at) VALUES($1,$2,$3,clock_timestamp())",[tenant,i.route,v]);
-        for(const [n,stop] of selected.entries()){
-          const id=stop.id??(await c.query<{id:string}>("INSERT INTO transport_stop(institution_id,route_id) VALUES($1,$2) RETURNING id",[tenant,i.route])).rows[0].id;
-          await c.query(`INSERT INTO transport_route_stop(institution_id,route_id,revision,stop_id,stop_order,label,lat,lon,arrival_offset_min)
-            VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,[tenant,i.route,v,id,n+1,stop.label,stop.lat,stop.lon,stop.offset]);
-        }
-        await c.query("UPDATE transport_route SET published_revision=$3 WHERE institution_id=$1 AND id=$2",[tenant,i.route,v]);
-        await audit(c,s,i.route,"transport.stops_published",v);return i.route;
+        // Trips that have not started move to the new stops with their (retired) service; a bus's trip back follows the morning.
+        await publishRevision(c,s,i.route,selected.map(x=>({id:x.id??null,label:x.label,lat:x.lat,lon:x.lon,offset:x.offset,placedBy:null,placedAt:null,confirmed:true})));
+        await followEvening(c,s,i.route,{lost:"refuse"});return i.route;
       }
       if (!r.published_revision) throw new WorkflowError("Publish the stops before configuring service or choosing this route.");
       if(i.operation==="create-schedule"){

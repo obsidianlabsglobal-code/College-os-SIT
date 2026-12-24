@@ -52,7 +52,9 @@ export async function importBusListAction(_prior: BusImportState, form: FormData
     const result = await importBusSheet(s, form.get("sheet") ?? "", intent === "confirm" ? (form.get("token") ?? "") : null);
     if ("problems" in result) return { preview: result };
     refresh();
-    return { message: `Saved ${result.buses} ${result.buses === 1 ? "bus" : "buses"} (${result.created} new): ${result.stops} stops and ${result.riders} riders. ${result.linked} ${result.linked === 1 ? "rider was" : "riders were"} matched to an account; the rest join when they choose their bus.` };
+    return { message: `Saved ${result.buses} ${result.buses === 1 ? "bus" : "buses"} (${result.created} new): ${result.stops} stops and ${result.riders} riders. ${result.linked} ${result.linked === 1 ? "rider was" : "riders were"} matched to an account; the rest join when they choose their bus.`
+      + (result.routes ? ` ${result.routes} ${result.routes === 1 ? "bus" : "buses"} took over the new stops for coming trips, morning and evening.` : "")
+      + (result.kept ? ` Trips keep their old stops on ${result.kept.join(", ")}: change those on the route map.` : "") };
   } catch (e) {
     const out = failure(e, "Bus list import failed");
     return out.error === "Check the form and try again." ? { error: "Check the sheet and preview it again before saving." } : out;

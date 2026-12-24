@@ -9,6 +9,7 @@ import { notSuspendedSql } from "../suspension-sql";
 import { transportMemberSql } from "./catalog";
 import { computeTransportEta, type RoutePoint } from "./eta";
 import { holdTransportAccess } from "./guardian-map";
+import { clearLostChoices, followEvening, lockRoutes, publishedStops, publishRevision, startEvening } from "./route-revision";
 import { joinGroups } from "./stop-names";
 import { nameKey, parseBusSheet, pickLinks, sheetTimeText, stopKey, timeMinutes, type BusSheet, type OddRow } from "./bus-list-sheet";
 
@@ -244,7 +245,9 @@ export async function officeBusList(s: Scope): Promise<OfficeBusList | null> {
 
 export type BusImportPreview = { problems: string[]; rows: number; duplicates: number; odd: OddRow[]; token?: string;
   buses: { code: string; area: string; driver: boolean; stops: number; riders: number; faculty: number; links: number; existing: boolean; first: string | null }[] };
-export type BusImportResult = { buses: number; created: number; stops: number; riders: number; linked: number };
+/** routes: buses whose running route took over the new stop list; kept: buses whose route keeps its stops (its stops were set
+ * by hand on the map, or the new list is too short or has no first time). */
+export type BusImportResult = { buses: number; created: number; stops: number; riders: number; linked: number; routes?: number; kept?: string[] };
 
 const busKeySql = "lower(regexp_replace(b.code,'\\s+','','g'))";
 const importDigest = (s: Scope, until: number, text: string) => {
@@ -268,7 +271,8 @@ function previewOf(sheet: BusSheet, existing: Map<string, string>, links: Map<st
 }
 
 /** Preview (token null) or save a bus list. Saving replaces each listed bus's pickup points and sheet riders (riders who
- * chose a bus themselves stay, on the point with the same name, or with no point when it is gone). One transaction. */
+ * chose a bus themselves stay, on the point with the same name, or with no point when it is gone). A bus that already runs a
+ * route gets the new list on its coming trips, morning and evening (routeFollowsList). One transaction. */
 export async function importBusSheet(s: Scope, raw: unknown, token: unknown = null): Promise<BusImportPreview | BusImportResult> {
   const text = z.string().max(250_000).parse(raw);
   const sheet = parseBusSheet(text);
@@ -288,6 +292,10 @@ export async function importBusSheet(s: Scope, raw: unknown, token: unknown = nu
     if (Number(time) <= Date.now() || !timingSafeEqual(Buffer.from(proof, "hex"), Buffer.from(importDigest(s, Number(time), text), "hex")))
       return fail("The preview expired or the sheet changed. Preview the sheet again.");
     const existing = await existingBuses(c, s.institution, sheet.buses.map(b => b.key), true);
+    const { rows: running } = await c.query<{ id: string; route_id: string }>("SELECT id,route_id FROM transport_bus WHERE institution_id=$1 AND id=ANY($2::uuid[]) AND route_id IS NOT NULL",
+      [s.institution, [...existing.values()]]);
+    await lockRoutes(c, s.institution, running.map(r => r.route_id));
+    const routeOf = new Map(running.map(r => [r.id, r.route_id]));
     const result: BusImportResult = { buses: 0, created: 0, stops: 0, riders: 0, linked: 0 };
     for (const [bi, b] of sheet.buses.entries()) {
       const values = [b.area, b.driverName, b.driverPhone, b.inchargeName, b.inchargePhone, bi, b.notes];
@@ -299,6 +307,7 @@ export async function importBusSheet(s: Scope, raw: unknown, token: unknown = nu
           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`, [s.institution, b.code, ...values])).rows[0].id;
         result.created++;
       }
+      const route = routeOf.get(bus), before = route ? await busStopList(c, s.institution, bus) : [];
       // Pickup points: keep a point whose name matches (riders who chose it keep it), retire the rest.
       const { rows: old } = await c.query<{ id: string; label: string }>(
         "SELECT id,label FROM transport_bus_stop WHERE institution_id=$1 AND bus_id=$2 ORDER BY stop_order NULLS LAST FOR UPDATE", [s.institution, bus]);
@@ -331,6 +340,12 @@ export async function importBusSheet(s: Scope, raw: unknown, token: unknown = nu
         FROM unnest($3::uuid[],$4::smallint[],$5::text[],$6::text[],$7::text[],$8::text[],$9::text[]) AS x(stop,list_no,name,year,kind,account,note)`,
       [s.institution, bus, b.riders.map(r => (r.stop === null ? null : stopIds[r.stop])), b.riders.map(r => r.listNo), b.riders.map(r => r.name),
         b.riders.map(r => r.year), b.riders.map(r => r.kind), accounts, notes]);
+      if (route) {
+        const outcome = await routeFollowsList(c, s, bus, route, before);
+        if (outcome === "published") result.routes = (result.routes ?? 0) + 1;
+        if (outcome === "kept") result.kept = [...result.kept ?? [], b.code];
+        else await listedRidersChooseRoute(c, s.institution, bus, route, true);
+      }
       await audit(c, s, bus, "transport.bus_list_imported");
       result.buses++; result.stops += b.stops.length; result.riders += b.riders.length; result.linked += accounts.filter(Boolean).length;
     }
@@ -338,11 +353,78 @@ export async function importBusSheet(s: Scope, raw: unknown, token: unknown = nu
   });
 }
 
+type ListedStop = { id: string; label: string; time: string | null; route_id: string | null; route_stop_id: string | null };
+const busStopList = async (c: Pick<PoolClient, "query">, institution: string, bus: string) => (await c.query<ListedStop>(`
+  SELECT id,label,to_char(pickup_time,'HH24:MI') AS time,route_id,route_stop_id FROM transport_bus_stop
+  WHERE institution_id=$1 AND bus_id=$2 AND stop_order IS NOT NULL ORDER BY stop_order`, [institution, bus])).rows;
+/** Minutes after the first stop. A stop with no time, or a time earlier than the stop before it, takes the stop before's. */
+function stopOffsets(times: readonly (number | null)[]) {
+  const offsets: number[] = [];
+  let untimed = 0, backwards = 0;
+  for (const [n, t] of times.entries()) {
+    const before = offsets[n - 1] ?? 0, first = times[0] ?? null;
+    if (n === 0) offsets.push(0);
+    else if (t === null || first === null) { untimed++; offsets.push(before); }
+    else if (t - first < before) { backwards++; offsets.push(before); }
+    else offsets.push(Math.min(1439, t - first));
+  }
+  return { offsets, untimed, backwards };
+}
+
+/**
+ * After the sheet is imported again, the route the bus runs as takes over the new pickup points: a new published revision
+ * with the stops added, removed, renamed, put in order and timed as the list now says, and the trip back from college in
+ * step (route-revision.ts). A point that stays keeps its stop and its place on the map; a new point waits for its place. A
+ * new first time moves the weekly services that left at the old one. A running trip keeps the stops it started with. The
+ * route is left alone ("kept") when its stops are not the bus list's own (set by hand on the map).
+ */
+async function routeFollowsList(c: PoolClient, s: Scope, bus: string, route: string, before: readonly ListedStop[]): Promise<"same" | "published" | "kept"> {
+  const list = await busStopList(c, s.institution, bus);
+  const shape = (x: readonly ListedStop[]) => JSON.stringify(x.map(p => [p.id, p.label, p.time]));
+  if (shape(list) === shape(before)) return "same";
+  const current = await publishedStops(c, s.institution, route);
+  const { rows: linked } = await c.query<{ stop: string }>(`SELECT route_stop_id AS stop FROM transport_bus_stop
+    WHERE institution_id=$1 AND bus_id=$2 AND route_id=$3`, [s.institution, bus, route]);
+  const own = new Set(linked.map(x => x.stop)), first = timeMinutes(list[0]?.time ?? null);
+  const active = (await c.query("SELECT 1 FROM transport_route WHERE institution_id=$1 AND id=$2 AND active", [s.institution, route])).rowCount;
+  if (!active || !current.length || current.some(x => !own.has(x.id)) || list.length < 2 || list.length > 100 || first === null) return "kept";
+  const { offsets } = stopOffsets(list.map(x => timeMinutes(x.time)));
+  const byId = new Map(current.map(x => [x.id, x]));
+  const next = list.map((x, n) => {
+    const id = x.route_id === route ? x.route_stop_id : null, was = id ? byId.get(id) : undefined;
+    return { id, label: x.label, offset: offsets[n]!, lat: was?.lat ?? null, lon: was?.lon ?? null, placedBy: was?.placedBy ?? null,
+      placedAt: was?.placedAt ?? null, confirmed: was?.confirmed ?? true };
+  });
+  const old = before[0]?.time ?? null;
+  const ids = await publishRevision(c, s, route, next, old && old !== list[0]!.time ? { departureFrom: old, departureTo: list[0]!.time! } : {});
+  for (const [n, x] of list.entries()) if (next[n]!.id === null) await c.query("UPDATE transport_bus_stop SET route_id=$3,route_stop_id=$4 WHERE institution_id=$1 AND id=$2",
+    [s.institution, x.id, route, ids[n]]);
+  await clearLostChoices(c, s, route, ids, "clear");
+  await followEvening(c, s, route);
+  return "published";
+}
+
+/** Students linked on the bus list ride the bus's route from their own stop, so trips carry them (alerts, parents' view).
+ * keepOthers: a student who chose a route that no bus-list bus runs keeps it. */
+async function listedRidersChooseRoute(c: PoolClient, institution: string, bus: string, route: string, keepOthers = false) {
+  return (await c.query(`INSERT INTO transport_choice(institution_id,student_id,route_id,stop_id)
+    SELECT DISTINCT ON (r.account_id) r.institution_id,r.account_id,bs.route_id,bs.route_stop_id FROM transport_bus_rider r
+    JOIN transport_bus_stop bs ON (bs.institution_id,bs.id)=(r.institution_id,r.stop_id) AND bs.route_id=$3
+    WHERE r.institution_id=$1 AND r.bus_id=$2 AND r.active AND r.kind='student' AND r.account_id IS NOT NULL
+      AND EXISTS (${transportMemberSql("r.account_id", "'student'")})
+    ORDER BY r.account_id
+    ON CONFLICT(institution_id,student_id) DO UPDATE SET route_id=EXCLUDED.route_id,stop_id=EXCLUDED.stop_id,changed_at=clock_timestamp()
+      WHERE (transport_choice.route_id,transport_choice.stop_id)<>(EXCLUDED.route_id,EXCLUDED.stop_id) AND (NOT $4::boolean OR EXISTS (
+        SELECT 1 FROM transport_bus b WHERE b.institution_id=transport_choice.institution_id AND b.route_id=transport_choice.route_id))`,
+  [institution, bus, route, keepOthers])).rowCount ?? 0;
+}
+
 // ---------- Office and rider changes ----------
 
 const plateInput = z.object({ bus: z.uuid(), plate: z.string().max(40), route: z.union([z.literal(""), z.uuid()]),
   seats: z.preprocess(v => v === "" || v === null || v === undefined ? null : v, z.coerce.number().int().min(1).max(250).nullable()).optional() });
-/** Number plate (office fills it in) and the published route this bus runs as, for live times. Admin or transport. */
+/** Number plate (office fills it in) and the published route this bus runs as, for live times. Another route brings its own
+ * trip back from college, or none until the office adds one. Admin or transport. */
 export async function setBusDetails(s: Scope, raw: unknown) {
   const i = plateInput.parse(raw);
   const plate = i.plate.toUpperCase().replace(/[^A-Z0-9 -]+/g, " ").replace(/\s+/g, " ").trim() || null;
@@ -351,7 +433,9 @@ export async function setBusDetails(s: Scope, raw: unknown) {
     await holdMember(c, s, officeWrite);
     if (i.route && !(await c.query("SELECT 1 FROM transport_route WHERE institution_id=$1 AND id=$2 AND active AND published_revision IS NOT NULL",
       [s.institution, i.route])).rowCount) fail("Choose a published route.");
-    const { rowCount } = await c.query("UPDATE transport_bus SET plate=$3,route_id=$4 WHERE institution_id=$1 AND id=$2",
+    const { rowCount } = await c.query(`UPDATE transport_bus SET plate=$3,route_id=$4::uuid,
+        return_route_id=CASE WHEN route_id IS NOT DISTINCT FROM $4::uuid THEN return_route_id ELSE (SELECT m.mirror_route_id FROM transport_stop_mirror m
+          WHERE m.institution_id=$1 AND m.route_id=$4::uuid LIMIT 1) END WHERE institution_id=$1 AND id=$2`,
       [s.institution, i.bus, plate, i.route || null]);
     if (!rowCount) throw unavailable();
     // Seats belong to the vehicle that runs this bus's route; set them once the office knows them.
@@ -471,16 +555,7 @@ async function busTripPlan(c: Pick<PoolClient, "query">, s: Scope, lock: boolean
     if (times[0] === null || times[0] === undefined) problems.push("The first pickup point has no time, so the bus has no departure time.");
     if ((await c.query("SELECT 1 FROM transport_route WHERE institution_id=$1 AND code=$2 AND direction='inbound'", [s.institution, b.code])).rowCount)
       problems.push(`A route with the code ${b.code} already exists. Choose it under “Number plate and live route” instead.`);
-    // Minutes after the first stop. A stop with no time, or a time earlier than the stop before it, takes the stop before's.
-    const offsets: number[] = [];
-    let untimed = 0, backwards = 0;
-    for (const [n, t] of times.entries()) {
-      const before = offsets[n - 1] ?? 0;
-      if (n === 0) offsets.push(0);
-      else if (t === null || times[0] === null) { untimed++; offsets.push(before); }
-      else if (t - times[0]! < before) { backwards++; offsets.push(before); }
-      else offsets.push(Math.min(1439, t - times[0]!));
-    }
+    const { offsets, untimed, backwards } = stopOffsets(times);
     if (untimed) notes.push(`${untimed} ${untimed === 1 ? "pickup point has" : "pickup points have"} no time and will use the time of the point before.`);
     if (backwards) notes.push(`${backwards} ${backwards === 1 ? "time is" : "times are"} earlier than the point before; the time before is used.`);
     // Driver: an active driver of this college with the same phone (last 10 digits) is reused; otherwise one is added.
@@ -593,17 +668,9 @@ export async function prepareBusTrips(s: Scope, raw: unknown, token: unknown = n
         result.schedules++;
       }
       await c.query("UPDATE transport_bus SET route_id=$3,driver_id=$4 WHERE institution_id=$1 AND id=$2", [tenant, b.id, route, driverId]);
-      // Students linked on the bus list ride this route from their own stop, so trips carry them (alerts, parents' view).
-      const { rowCount } = await c.query(`INSERT INTO transport_choice(institution_id,student_id,route_id,stop_id)
-        SELECT DISTINCT ON (r.account_id) r.institution_id,r.account_id,bs.route_id,bs.route_stop_id FROM transport_bus_rider r
-        JOIN transport_bus_stop bs ON (bs.institution_id,bs.id)=(r.institution_id,r.stop_id) AND bs.route_id=$3
-        WHERE r.institution_id=$1 AND r.bus_id=$2 AND r.active AND r.kind='student' AND r.account_id IS NOT NULL
-          AND EXISTS (${transportMemberSql("r.account_id", "'student'")})
-        ORDER BY r.account_id
-        ON CONFLICT(institution_id,student_id) DO UPDATE SET route_id=EXCLUDED.route_id,stop_id=EXCLUDED.stop_id,changed_at=clock_timestamp()`,
-      [tenant, b.id, route]);
-      result.choices += rowCount ?? 0;
-      await audit(c, s, b.id, "transport.bus_trips_ready", rowCount ?? 0);
+      const choices = await listedRidersChooseRoute(c, tenant, b.id, route);
+      result.choices += choices;
+      await audit(c, s, b.id, "transport.bus_trips_ready", choices);
       result.buses++; result.routes++; result.stops += b.stops.length;
     }
     if (!result.buses) return fail("No bus is ready to get trips. Check the notes in the preview.");
@@ -630,11 +697,9 @@ export async function prepareReturnTrips(s: Scope, raw: unknown): Promise<Return
       FROM transport_bus b WHERE b.institution_id=$1 AND b.route_id IS NOT NULL AND b.return_route_id IS NULL ORDER BY b.sort,b.code LIMIT 60 FOR UPDATE OF b`, [tenant]);
     const result: ReturnTripsResult = { buses: 0, stops: 0, schedules: 0, skipped: [] };
     for (const b of buses) {
-      const { rows: [r] } = await c.query<{ code: string; label: string; revision: number | null }>(
-        "SELECT code,label,published_revision AS revision FROM transport_route WHERE institution_id=$1 AND id=$2 FOR UPDATE", [tenant, b.route_id]);
-      const { rows: stops } = r?.revision ? await c.query<{ stop_id: string; label: string; lat: string | null; lon: string | null; placed_by: string | null;
-        placed_at: Date | null; confirmed: boolean; offset: number }>(`SELECT stop_id,label,lat,lon,placed_by,placed_at,confirmed,arrival_offset_min AS offset
-        FROM transport_route_stop WHERE institution_id=$1 AND route_id=$2 AND revision=$3 ORDER BY stop_order`, [tenant, b.route_id, r.revision]) : { rows: [] };
+      const { rows: [r] } = await c.query<{ code: string; label: string }>(
+        "SELECT code,label FROM transport_route WHERE institution_id=$1 AND id=$2 FOR UPDATE", [tenant, b.route_id]);
+      const stops = await publishedStops(c, tenant, b.route_id);
       const { rows: [vehicle] } = await c.query<{ vehicle_id: string }>(`SELECT vehicle_id FROM transport_schedule WHERE institution_id=$1 AND route_id=$2
         AND active ORDER BY weekday LIMIT 1`, [tenant, b.route_id]);
       const taken = r ? (await c.query("SELECT 1 FROM transport_route WHERE institution_id=$1 AND code=$2 AND direction='outbound'", [tenant, r.code])).rowCount : 1;
@@ -642,18 +707,7 @@ export async function prepareReturnTrips(s: Scope, raw: unknown): Promise<Return
       const route = (await c.query<{ id: string }>("INSERT INTO transport_route(institution_id,code,label,direction) VALUES($1,$2,$3,'outbound') RETURNING id",
         [tenant, r.code, r.label])).rows[0].id;
       await audit(c, s, route, "transport.route_created");
-      await c.query("INSERT INTO transport_route_revision(institution_id,route_id,revision,published_at) VALUES($1,$2,1,clock_timestamp())", [tenant, route]);
-      const last = Math.max(...stops.map(x => x.offset));
-      for (const [n, x] of [...stops].reverse().entries()) {
-        const id = (await c.query<{ id: string }>("INSERT INTO transport_stop(institution_id,route_id) VALUES($1,$2) RETURNING id", [tenant, route])).rows[0].id;
-        await c.query(`INSERT INTO transport_route_stop(institution_id,route_id,revision,stop_id,stop_order,label,lat,lon,arrival_offset_min,placed_by,placed_at,confirmed)
-          VALUES($1,$2,1,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-        [tenant, route, id, n + 1, x.label, x.lat, x.lon, Math.min(1439, i.lead + last - x.offset), x.placed_by, x.placed_at, x.confirmed]);
-        await c.query("INSERT INTO transport_stop_mirror(institution_id,route_id,stop_id,mirror_route_id,mirror_stop_id) VALUES($1,$2,$3,$4,$5)",
-          [tenant, b.route_id, x.stop_id, route, id]);
-      }
-      await c.query("UPDATE transport_route SET published_revision=1 WHERE institution_id=$1 AND id=$2", [tenant, route]);
-      await audit(c, s, route, "transport.stops_published", 1);
+      await startEvening(c, s, b.route_id, route, i.lead);
       for (const day of i.days) {
         const schedule = (await c.query<{ id: string }>(`INSERT INTO transport_schedule(institution_id,route_id,revision,vehicle_id,weekday,departure)
           VALUES($1,$2,1,$3,$4,$5::time) RETURNING id`, [tenant, route, vehicle.vehicle_id, day, i.departure])).rows[0].id;
@@ -734,11 +788,13 @@ const pinInput = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("join"), route: z.uuid(), stop: z.uuid(), into: z.uuid() }),
 ]);
 /** The office places or moves a bus-list stop's pin (confirmed), confirms a pin a phone placed, or clears a wrong one.
- * The change reaches the published stops and any scheduled or running trip at once. Admin or transport office. */
+ * The change reaches the published stops and any scheduled or running trip at once. Moving a stop up or down and joining two
+ * stops publish a new stop list for the coming trips instead (route-revision.ts). Admin or transport office. */
 export async function placeRouteStop(s: Scope, raw: unknown) {
   const i = pinInput.parse(raw);
   return transaction(async c => {
     await holdMember(c, s, officeWrite);
+    await lockRoutes(c, s.institution, [i.route]);
     if (!(await c.query(`SELECT 1 FROM transport_route r WHERE r.institution_id=$1 AND r.id=$2 AND r.active
       AND EXISTS (SELECT 1 FROM transport_bus b WHERE b.institution_id=r.institution_id AND b.route_id=r.id) FOR UPDATE`, [s.institution, i.route])).rowCount)
       fail("Choose a bus route from the bus list.");
@@ -756,114 +812,65 @@ export async function placeRouteStop(s: Scope, raw: unknown) {
   });
 }
 
-/** Swaps a bus-list route stop with its neighbour, in the published revision and every revision a scheduled trip uses,
- * and in the bus list. Times stay with their position (the earlier time goes to the stop that now comes first), so a
- * rider's pickup time follows the new order. Refused while a trip on the route is running. */
+/** Refused while the bus runs its morning trip or its trip back: riders and the driver are following that stop list. */
+async function noTripRunning(c: PoolClient, institution: string, route: string, doing: string) {
+  const { rows: [t] } = await c.query<{ evening: boolean }>(`SELECT t.route_id<>$2 AS evening FROM transport_trip t WHERE t.institution_id=$1 AND t.state='active'
+    AND (t.route_id=$2 OR t.route_id IN (SELECT b.return_route_id FROM transport_bus b WHERE b.institution_id=$1 AND b.route_id=$2)) LIMIT 1`, [institution, route]);
+  if (t) fail(`${t.evening ? "The evening trip of this bus" : "A trip on this bus"} is running. ${doing} after it ends.`);
+}
+
+/** Swaps a bus-list route stop with its neighbour, in a new published revision (coming trips move to it, finished ones keep
+ * theirs) and in the bus list; the trip back from college follows. Times stay with their position (the earlier time goes to
+ * the stop that now comes first), so a rider's pickup time follows the new order. Refused while a trip on the bus is running. */
 async function moveRouteStop(c: PoolClient, s: Scope, route: string, stop: string, direction: "up" | "down") {
-  if ((await c.query("SELECT 1 FROM transport_trip WHERE institution_id=$1 AND route_id=$2 AND state='active' FOR SHARE", [s.institution, route])).rowCount)
-    fail("A trip on this bus is running. Change the stop order after it ends.");
-  const { rows: revisions } = await c.query<{ revision: number }>(`SELECT DISTINCT revision FROM transport_route_stop
-    WHERE institution_id=$1 AND route_id=$2 AND stop_id=$3 AND ${liveRevisionsSql("$2")}`, [s.institution, route, stop]);
-  if (!revisions.length) fail("This stop changed. Refresh the page and try again.");
-  let other: string | null = null;
-  for (const { revision } of revisions) {
-    const { rows } = await c.query<{ stop_id: string; stop_order: number; arrival_offset_min: number }>(`SELECT stop_id,stop_order,arrival_offset_min
-      FROM transport_route_stop WHERE institution_id=$1 AND route_id=$2 AND revision=$3 ORDER BY stop_order FOR UPDATE`, [s.institution, route, revision]);
-    const at = rows.findIndex(r => r.stop_id === stop);
-    const next = rows[direction === "up" ? at - 1 : at + 1];
-    if (at < 0 || !next) fail(direction === "up" ? "This is already the first stop." : "This is already the last stop.");
-    if (rows.length >= 100) fail("This route has too many stops to reorder here.");
-    const a = rows[at]!, b = next!;
-    other = b.stop_id;
-    const key = [s.institution, route, revision];
-    // stop_order is unique per revision and checked row by row, so the first stop steps aside to 100 (unused: under 100 stops).
-    await c.query("UPDATE transport_route_stop SET stop_order=100 WHERE institution_id=$1 AND route_id=$2 AND revision=$3 AND stop_id=$4", [...key, a.stop_id]);
-    await c.query("UPDATE transport_route_stop SET stop_order=$4,arrival_offset_min=$5 WHERE institution_id=$1 AND route_id=$2 AND revision=$3 AND stop_id=$6",
-      [...key, a.stop_order, a.arrival_offset_min, b.stop_id]);
-    await c.query("UPDATE transport_route_stop SET stop_order=$4,arrival_offset_min=$5 WHERE institution_id=$1 AND route_id=$2 AND revision=$3 AND stop_id=$6",
-      [...key, b.stop_order, b.arrival_offset_min, a.stop_id]);
-  }
+  await noTripRunning(c, s.institution, route, "Change the stop order");
+  const stops = await publishedStops(c, s.institution, route);
+  const at = stops.findIndex(x => x.id === stop), to = direction === "up" ? at - 1 : at + 1;
+  if (at < 0) fail("This stop changed. Refresh the page and try again.");
+  if (!stops[to]) fail(direction === "up" ? "This is already the first stop." : "This is already the last stop.");
+  const a = stops[at]!, b = stops[to]!;
+  const next = stops.map((x, n) => n === at ? { ...b, offset: a.offset } : n === to ? { ...a, offset: b.offset } : x);
+  await publishRevision(c, s, route, next);
   const { rows: list } = await c.query<{ id: string; route_stop_id: string; stop_order: number; pickup_time: string | null }>(`SELECT id,route_stop_id,stop_order,pickup_time
     FROM transport_bus_stop WHERE institution_id=$1 AND route_id=$2 AND route_stop_id=ANY($3::uuid[]) AND stop_order IS NOT NULL FOR UPDATE`,
-  [s.institution, route, [stop, other]]);
-  const mine = list.find(r => r.route_stop_id === stop), theirs = list.find(r => r.route_stop_id === other);
+  [s.institution, route, [stop, b.id]]);
+  const mine = list.find(r => r.route_stop_id === stop), theirs = list.find(r => r.route_stop_id === b.id);
   if (mine && theirs) {
     await c.query("UPDATE transport_bus_stop SET stop_order=NULL WHERE institution_id=$1 AND id=$2", [s.institution, mine.id]);
     await c.query("UPDATE transport_bus_stop SET stop_order=$3,pickup_time=$4 WHERE institution_id=$1 AND id=$2", [s.institution, theirs.id, mine.stop_order, mine.pickup_time]);
     await c.query("UPDATE transport_bus_stop SET stop_order=$3,pickup_time=$4 WHERE institution_id=$1 AND id=$2", [s.institution, mine.id, theirs.stop_order, theirs.pickup_time]);
   }
-  // The trip back from college runs the same stops in reverse: its two mirrored stops swap places too.
-  const { rows: mirrors } = await c.query<{ mirror_route_id: string; stop_id: string; mirror_stop_id: string }>(`SELECT mirror_route_id,stop_id,mirror_stop_id
-    FROM transport_stop_mirror WHERE institution_id=$1 AND route_id=$2 AND stop_id=ANY($3::uuid[])`, [s.institution, route, [stop, other]]);
-  const ma = mirrors.find(m => m.stop_id === stop), mb = mirrors.find(m => m.stop_id === other);
-  if (ma && mb && ma.mirror_route_id === mb.mirror_route_id) {
-    const back = ma.mirror_route_id;
-    if ((await c.query("SELECT 1 FROM transport_trip WHERE institution_id=$1 AND route_id=$2 AND state='active' FOR SHARE", [s.institution, back])).rowCount)
-      fail("The evening trip of this bus is running. Change the stop order after it ends.");
-    const { rows: backRevisions } = await c.query<{ revision: number }>(`SELECT DISTINCT revision FROM transport_route_stop
-      WHERE institution_id=$1 AND route_id=$2 AND stop_id=$3 AND ${liveRevisionsSql("$2")}`, [s.institution, back, ma.mirror_stop_id]);
-    for (const { revision } of backRevisions) {
-      const { rows } = await c.query<{ stop_id: string; stop_order: number; arrival_offset_min: number }>(`SELECT stop_id,stop_order,arrival_offset_min
-        FROM transport_route_stop WHERE institution_id=$1 AND route_id=$2 AND revision=$3 AND stop_id=ANY($4::uuid[]) FOR UPDATE`,
-      [s.institution, back, revision, [ma.mirror_stop_id, mb.mirror_stop_id]]);
-      const a = rows.find(r => r.stop_id === ma.mirror_stop_id), b = rows.find(r => r.stop_id === mb.mirror_stop_id);
-      if (!a || !b) continue;
-      const key = [s.institution, back, revision];
-      await c.query("UPDATE transport_route_stop SET stop_order=100 WHERE institution_id=$1 AND route_id=$2 AND revision=$3 AND stop_id=$4", [...key, a.stop_id]);
-      await c.query("UPDATE transport_route_stop SET stop_order=$4,arrival_offset_min=$5 WHERE institution_id=$1 AND route_id=$2 AND revision=$3 AND stop_id=$6",
-        [...key, a.stop_order, a.arrival_offset_min, b.stop_id]);
-      await c.query("UPDATE transport_route_stop SET stop_order=$4,arrival_offset_min=$5 WHERE institution_id=$1 AND route_id=$2 AND revision=$3 AND stop_id=$6",
-        [...key, b.stop_order, b.arrival_offset_min, a.stop_id]);
-    }
-  }
+  await followEvening(c, s, route);
   await audit(c, s, route, "transport.stop_order_moved");
 }
 
 /** Joins a stop the bus sheet lists twice into the stop that stays (same place, same pickup time): its riders and route
- * choices move to the stop that stays, it leaves the bus list, a place saved for it goes to the stop that stays if that
- * has none, and it leaves the stop list of the morning trip and of the evening trip back (db/999_zzzzzzzzzzzzzzz_stop_join.sql).
- * The caller holds the office membership and the route lock. */
+ * choices move to the stop that stays, it leaves the bus list, and a new published revision without it carries the coming
+ * trips, morning and evening, a place saved for it going to the stop that stays if that has none
+ * (db/999_zzzzzzzzzzzzzzzzzz_010_route_revision_follow.sql). Finished trips keep the stop with their riders and arrivals.
+ * The caller holds the office membership and the route locks. */
 async function joinRouteStop(c: PoolClient, s: Scope, route: string, stop: string, into: string) {
   if (stop === into) fail("Choose two different stops.");
-  if ((await c.query("SELECT 1 FROM transport_trip WHERE institution_id=$1 AND route_id=$2 AND state='active' FOR SHARE", [s.institution, route])).rowCount)
-    fail("A trip on this bus is running. Join the stops after it ends.");
-  const { rows: [both] } = await c.query<{ n: number }>(`SELECT count(DISTINCT stop_id)::int AS n FROM transport_route_stop WHERE institution_id=$1 AND route_id=$2
-    AND stop_id=ANY($3::uuid[]) AND revision=(SELECT published_revision FROM transport_route WHERE institution_id=$1 AND id=$2)`, [s.institution, route, [stop, into]]);
-  if (both?.n !== 2) fail("This stop changed. Refresh the page and try again.");
+  await noTripRunning(c, s.institution, route, "Join the stops");
+  const stops = await publishedStops(c, s.institution, route);
+  if (![stop, into].every(id => stops.some(x => x.id === id))) fail("This stop changed. Refresh the page and try again.");
+  if (stops.length < 3) fail("A bus needs at least two stops, so these two can’t be joined.");
   const { rows: list } = await c.query<{ id: string; route_stop_id: string; time: string | null }>(`SELECT id,route_stop_id,to_char(pickup_time,'HH24:MI') AS time
     FROM transport_bus_stop WHERE institution_id=$1 AND route_id=$2 AND route_stop_id=ANY($3::uuid[]) AND stop_order IS NOT NULL FOR UPDATE`,
   [s.institution, route, [stop, into]]);
   const gone = list.find(r => r.route_stop_id === stop), kept = list.find(r => r.route_stop_id === into);
   if (!kept) fail("This stop changed. Refresh the page and try again.");
   if (gone && gone.time !== kept!.time) fail("These two stops have different pickup times, so they can’t be joined. Move or fix one first.");
-  const { rows: mirrors } = await c.query<{ stop_id: string; mirror_route_id: string; mirror_stop_id: string }>(`SELECT stop_id,mirror_route_id,mirror_stop_id
-    FROM transport_stop_mirror WHERE institution_id=$1 AND route_id=$2 AND stop_id=ANY($3::uuid[])`, [s.institution, route, [stop, into]]);
-  const mGone = mirrors.find(m => m.stop_id === stop), mKept = mirrors.find(m => m.stop_id === into);
+  const { rows: [mirror] } = await c.query<{ id: string }>("SELECT mirror_stop_id AS id FROM transport_stop_mirror WHERE institution_id=$1 AND route_id=$2 AND stop_id=$3",
+    [s.institution, route, stop]);
   if (gone) {
     await c.query("UPDATE transport_bus_rider SET stop_id=$3 WHERE institution_id=$1 AND stop_id=$2", [s.institution, gone.id, kept!.id]);
     await c.query("UPDATE transport_bus_stop SET stop_order=NULL WHERE institution_id=$1 AND id=$2", [s.institution, gone.id]);
   }
   await c.query("UPDATE transport_choice SET stop_id=$4,changed_at=clock_timestamp() WHERE institution_id=$1 AND route_id=$2 AND stop_id=$3",
     [s.institution, route, stop, into]);
-  // A place saved for the joined stop goes to the stop that stays when that has none (the evening trip gets it through its mirror).
-  await c.query(`UPDATE transport_route_stop y SET lat=x.lat,lon=x.lon,placed_by=x.placed_by,placed_at=x.placed_at,confirmed=x.confirmed
-    FROM transport_route_stop x WHERE y.institution_id=$1 AND y.route_id=$2 AND y.stop_id=$4 AND y.lat IS NULL
-      AND (x.institution_id,x.route_id,x.revision,x.stop_id)=(y.institution_id,y.route_id,y.revision,$3) AND x.lat IS NOT NULL
-      AND ${liveRevisionsSql("$2", "y.revision")}`, [s.institution, route, stop, into]);
-  try {
-    if (mGone && mKept && mGone.mirror_route_id === mKept.mirror_route_id) {
-      if ((await c.query("SELECT 1 FROM transport_trip WHERE institution_id=$1 AND route_id=$2 AND state='active' FOR SHARE", [s.institution, mGone.mirror_route_id])).rowCount)
-        fail("The evening trip of this bus is running. Join the stops after it ends.");
-      await c.query("UPDATE transport_choice SET stop_id=$4,changed_at=clock_timestamp() WHERE institution_id=$1 AND route_id=$2 AND stop_id=$3",
-        [s.institution, mGone.mirror_route_id, mGone.mirror_stop_id, mKept.mirror_stop_id]);
-      await c.query("SELECT public.transport_join_route_stop($1,$2,$3,$4)", [s.institution, mGone.mirror_route_id, mGone.mirror_stop_id, mKept.mirror_stop_id]);
-    }
-    await c.query("SELECT public.transport_join_route_stop($1,$2,$3,$4)", [s.institution, route, stop, into]);
-  } catch (e) {
-    if ((e as { code?: string }).code === "23503")
-      fail("Earlier trips already recorded riders or stops here, so these two stops can’t be joined yet. Keep both for now.");
-    throw e;
-  }
+  await c.query("SELECT public.transport_join_route_stop($1,$2,$3,$4)", [s.institution, route, stop, into]);
+  await followEvening(c, s, route, mirror ? { joined: { gone: mirror.id, into } } : {});
   await audit(c, s, route, "transport.stop_joined");
 }
 
@@ -884,8 +891,8 @@ export async function stopJoinPlan(s: Scope): Promise<JoinPlan[] | null> {
   }).filter(r => r.groups.length || r.check.length);
 }
 
-/** Joins every group stopJoinPlan finds, bus by bus. A group the database refuses (a trip already used the stop) is
- * skipped and named. Admin or transport office. */
+/** Joins every group stopJoinPlan finds, bus by bus. A group that is refused (the bus is running a trip) is skipped and
+ * named. Admin or transport office. */
 export async function joinLookAlikeStops(s: Scope) {
   const plan = await stopJoinPlan(s);
   if (!plan) throw unavailable();
