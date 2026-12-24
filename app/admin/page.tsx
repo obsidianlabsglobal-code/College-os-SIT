@@ -327,7 +327,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <strong>{entry.email}</strong><p className="meta">{entry.section} · {entry.term}</p>
           {entry.revoked_at ? <span className="tag">Revoked</span> :
             <ActionForm action={studentAdmission} context={current} operation="revoke" label="Revoke approval" secondary
-              confirmation="Revoke this fictional student's approval. This does not change any existing accounts.">
+              confirmation="Revoke this student's approval? If it let them in, they lose access to this college and leave every class now. Their account and past records stay.">
               <input type="hidden" name="admission" value={entry.id} />
             </ActionForm>}
         </li>)}</ul>

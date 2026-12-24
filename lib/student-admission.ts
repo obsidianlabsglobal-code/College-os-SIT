@@ -6,6 +6,7 @@ import { db, transaction } from "./db";
 import { audit, WorkflowError } from "./assignments";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
+import { notSuspendedSql } from "./suspension-sql";
 import { lockSectionRoster } from "./class-subjects";
 
 const previewEmail = z.string().trim().toLowerCase().max(254).regex(/^[a-z0-9][a-z0-9._+-]{0,63}@nexus\.example\.invalid$/);
@@ -62,6 +63,9 @@ export async function approvePreviewStudent(current: Scope, input: unknown) {
   });
 }
 
+const endStudentRosters = (client: import("pg").PoolClient, institution: string, account: string) => client.query(
+  "UPDATE roster SET ended_at=clock_timestamp() WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL", [institution, account]);
+
 export async function revokePreviewStudent(current: Scope, input: unknown) {
   if (current.role !== "admin") throw unavailable();
   const parsed = id.safeParse(input);
@@ -74,9 +78,14 @@ export async function revokePreviewStudent(current: Scope, input: unknown) {
     );
     const entry = result.rows[0];
     if (!entry) throw new WorkflowError("No active approval found.");
-    // Revoking ends the student's rosters for that section and term, and their student membership if nothing else remains.
+    // An approval that admitted the student (a join request or the office's list) gave them their student post here, so revoking it ends
+    // that post and every class with it. A recorded approval that admitted nobody ends the rosters of its own section and term, and the
+    // post only if nothing else remains.
     const { rows: [person] } = await client.query<{ id: string }>('SELECT id FROM "user" WHERE lower(email)=$1', [entry.email]);
     if (person) {
+      const { rowCount: admitted } = await client.query(`SELECT 1 FROM signup_request WHERE institution_id=$1 AND admission_id=$2 AND account_id=$3
+        UNION ALL SELECT 1 FROM audit_event WHERE institution_id=$1 AND entity_id=$2 AND subject_id=$3 AND action='roster_import.student_admitted'`, [current.institution, entry.id, person.id]);
+      if (admitted) await endStudentRosters(client, current.institution, person.id);
       await client.query(`UPDATE roster r SET ended_at=clock_timestamp() FROM offering o WHERE r.institution_id=$1 AND r.account_id=$2 AND r.role='student'
         AND r.ended_at IS NULL AND (o.institution_id,o.id)=(r.institution_id,r.offering_id) AND o.section_id=$3 AND o.term_id=$4`,
       [current.institution, person.id, entry.section_id, entry.term_id]);
@@ -121,6 +130,9 @@ export async function myJoinRequests(user: { id: string }) {
     WHERE r.account_id=$1 ORDER BY r.created_at DESC LIMIT 10`, [user.id])).rows;
 }
 
+const suspended = async (client: import("pg").PoolClient, institution: string, account: string) =>
+  !(await client.query(`SELECT 1 WHERE ${notSuspendedSql("$1", "$2")}`, [institution, account])).rowCount;
+
 /** The signed-in applicant asks to join; they see nothing of the institution until approved. */
 export function requestToJoin(user: Applicant, raw: unknown) {
   const input = joinInput.parse(raw);
@@ -128,6 +140,7 @@ export function requestToJoin(user: Applicant, raw: unknown) {
   return transaction(async client => {
     const option = (await joinOptions(input.institution)).find(o => o.section_id === input.section);
     if (!option) throw new WorkflowError("Choose a section that is open for sign-up.");
+    if (await suspended(client, input.institution, user.id)) throw new WorkflowError("Your access to this college is suspended. Ask the college office.");
     const { rowCount: member } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL",
       [input.institution, user.id]);
     if (member) throw new WorkflowError("You are already a student here.");
@@ -173,12 +186,19 @@ const approves = (section: string) => `EXISTS (SELECT 1 FROM membership am WHERE
     OR EXISTS (SELECT 1 FROM section_mentor sm WHERE sm.institution_id=$1 AND sm.section_id=${section} AND sm.account_id=$2 AND sm.ended_at IS NULL))`;
 
 export type PendingStudent = { id: string; name: string; typed_name: string; email: string; usn: string; semester: number; section: string; phone: string | null;
-  state: string; reason: string | null; created_at: Date };
+  state: string; reason: string | null; created_at: Date;
+  /** Waiting requests only: the day this person's earlier student post here ended, and whether the office ended it that day by hand. */
+  left_on: Date | null; removed: boolean };
 /** Requests in the approver's own sections: pending first, then the last 30 days of decisions. */
 export async function sectionRequests(scope: Scope) {
   if (!studentApproverRoles.includes(scope.role)) return [];
-  return (await db.query<PendingStudent>(`SELECT r.id,${studentName("$1", "r.account_id", "r.name")} AS name,r.name AS typed_name,u.email,r.usn,r.semester,s.name AS section,r.phone,r.state,r.reason,r.created_at
+  return (await db.query<PendingStudent>(`SELECT r.id,${studentName("$1", "r.account_id", "r.name")} AS name,r.name AS typed_name,u.email,r.usn,r.semester,s.name AS section,r.phone,r.state,r.reason,r.created_at,
+      earlier.ended_at AS left_on,coalesce(earlier.removed,false) AS removed
     FROM signup_request r JOIN "user" u ON u.id=r.account_id JOIN section s ON (s.institution_id,s.id)=(r.institution_id,r.section_id)
+    LEFT JOIN LATERAL (SELECT m.ended_at,EXISTS (SELECT 1 FROM audit_event e WHERE e.institution_id=m.institution_id
+          AND e.occurred_at BETWEEN m.ended_at-interval '1 minute' AND m.ended_at+interval '1 minute'
+          AND (e.subject_id=m.account_id AND e.action IN ('onboarding.student_revoked','account.offboarded') OR e.entity_id=m.id AND e.action='institution.end')) AS removed
+        FROM membership m WHERE m.institution_id=r.institution_id AND m.account_id=r.account_id AND m.role='student' AND m.ended_at IS NOT NULL) earlier ON r.state='pending'
     WHERE r.institution_id=$1 AND ${approvesAs("r.section_id", "$3::text")} AND (r.state='pending' OR r.decided_at > clock_timestamp()-interval '30 days')
     ORDER BY (r.state='pending') DESC,s.name,name LIMIT 500`, [scope.institution, scope.account, scope.role])).rows;
 }
@@ -243,6 +263,7 @@ export async function recentlyApproved(scope: Scope) {
  * rosters for the section's current subjects (switched-on, not retired), and their details. Shared by teacher approval and the office import. */
 export async function admitStudent(client: import("pg").PoolClient, a: { institution: string; account: string; email: string; section: string; term: string;
   approvedBy: string; usn: string; semester: number; phone: string | null }) {
+  if (await suspended(client, a.institution, a.account)) throw new WorkflowError(`${a.email} is suspended here. The office has to reinstate them first.`);
   // A student who left keeps an admission nobody revoked; it no longer gives access, so the new one replaces it.
   await client.query(`UPDATE student_admission SET revoked_at=clock_timestamp() WHERE institution_id=$1 AND email=$2 AND revoked_at IS NULL
     AND EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$3 AND role='student' AND ended_at IS NOT NULL)
@@ -252,6 +273,9 @@ export async function admitStudent(client: import("pg").PoolClient, a: { institu
   [a.institution, a.email, a.section, a.term, a.approvedBy]);
   if (!admission) throw new WorkflowError(`${a.email} already has an active admission.`);
   await lockSectionRoster(client, a.institution, a.section);
+  // Somebody coming back starts with this class only: a post that was ended alone (College setup) left their old classes on the rolls.
+  const { rowCount: current } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL", [a.institution, a.account]);
+  if (!current) await endStudentRosters(client, a.institution, a.account);
   await client.query(`INSERT INTO membership (institution_id,account_id,role) VALUES ($1,$2,'student')
     ON CONFLICT (institution_id,account_id,role,department_id) DO UPDATE SET ended_at=NULL`, [a.institution, a.account]);
   await client.query(`INSERT INTO roster (institution_id,offering_id,account_id,role)
