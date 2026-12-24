@@ -4,6 +4,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 import { viewerLocale } from "./locale-format";
 
 // AD-013 (db/230): the office records each student's fee; the principal approves or declines it with a reason. The office
@@ -56,12 +57,12 @@ export async function feeRecords(scope: Scope): Promise<FeeRecord[]> {
   const where = scope.role === "admin" ? holds("admin") : scope.role === "principal" ? holds("principal")
     : scope.role === "student" ? `f.student_id=$2 AND f.state='approved' AND ${currentStudent("$2")}` : null;
   if (!where) return [];
-  return (await db.query<FeeRecord>(`SELECT f.id,f.student_id,u.name AS student,p.usn,f.code,f.label,f.amount_paise::float8 AS amount_paise,
+  return (await db.query<FeeRecord>(`SELECT f.id,f.student_id,${studentName("f.institution_id", "f.student_id")} AS student,p.usn,f.code,f.label,f.amount_paise::float8 AS amount_paise,
       to_char(f.due_on,'YYYY-MM-DD') AS due_on,f.state,f.decision_reason,x.name AS decided_by,${reconciled("f")} AS reconciled_paise
     FROM fee_record f JOIN "user" u ON u.id=f.student_id LEFT JOIN "user" x ON x.id=f.decided_by
     LEFT JOIN person_detail p ON (p.institution_id,p.account_id)=(f.institution_id,f.student_id)
     WHERE f.institution_id=$1 AND ${where}
-    ORDER BY CASE f.state WHEN 'proposed' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END,f.due_on,u.name,f.code LIMIT 300`,
+    ORDER BY CASE f.state WHEN 'proposed' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END,f.due_on,student,f.code LIMIT 300`,
   [scope.institution, scope.account])).rows;
 }
 
@@ -184,7 +185,7 @@ export async function feeImports(scope: Scope): Promise<FeeImport[]> {
   if (scope.role !== "admin") return [];
   return (await db.query<FeeImport>(`SELECT b.id,b.file_name,b.imported_at,u.name AS imported_by,
       coalesce((SELECT json_agg(json_build_object('line',l.line,'transaction_ref',l.transaction_ref,'usn',l.usn,'fee_code',l.fee_code,
-        'amount_paise',l.amount_paise::float8,'paid_on',to_char(l.paid_on,'YYYY-MM-DD'),'student',s.name,'student_id',l.student_id,'record',r.label,
+        'amount_paise',l.amount_paise::float8,'paid_on',to_char(l.paid_on,'YYYY-MM-DD'),'student',CASE WHEN l.student_id IS NOT NULL THEN ${studentName("l.institution_id", "l.student_id", "s.name")} END,'student_id',l.student_id,'record',r.label,
         'result',l.result,'resolution',l.resolution,'applied_to',a.label,'resolution_reason',l.resolution_reason,'resolved_by',x.name) ORDER BY l.line)
         FROM fee_import_line l LEFT JOIN "user" s ON s.id=l.student_id LEFT JOIN "user" x ON x.id=l.resolved_by
         LEFT JOIN fee_record r ON (r.institution_id,r.id)=(l.institution_id,l.fee_record_id)

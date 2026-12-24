@@ -13,6 +13,14 @@ import { sectionRequests } from "../lib/student-admission";
 import { mentorOptions, mentorships } from "../lib/mentoring";
 import { unteamedStudents } from "../lib/teams";
 import { sectionBatches } from "../lib/lab-batches";
+import { attendanceExceptions, requestException } from "../lib/attendance-exceptions";
+import { cases, openCase, supportStudents } from "../lib/cases";
+import { requests, createRequest } from "../lib/connected";
+import { departmentSections } from "../lib/department";
+import { officeExport } from "../lib/exports";
+import { feeRecords } from "../lib/fee-office";
+import { guardianStudentOptions, officeGuardianLinks } from "../lib/guardian";
+import { search } from "../lib/search";
 import { fixtures as f, demoEmail, personas } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
 
@@ -70,6 +78,8 @@ before(async () => {
 
 after(async () => {
   const people = [learner, waiting, teacher];
+  for (const table of ["guardian_link", "fee_record", "attendance_exception", "service_request"]) await owner.query(`DELETE FROM ${table} WHERE student_id=ANY($1)`, [people]);
+  await owner.query("DELETE FROM case_record WHERE subject_id=ANY($1)", [people]);
   await owner.query("DELETE FROM submission WHERE student_id=ANY($1)", [people]);
   await owner.query("DELETE FROM assignment WHERE id=ANY($1)", [[ids.a1, ids.a2, ids.o1, ids.o2]]);
   await owner.query("DELETE FROM class_session WHERE id=ANY($1)", [[ids.session, ids.otherSession]]);
@@ -78,7 +88,8 @@ after(async () => {
   await owner.query("DELETE FROM mentor_assignment WHERE student_id=ANY($1)", [people]);
   await owner.query("DELETE FROM record_name WHERE account_id=ANY($1)", [people]);
   await owner.query("DELETE FROM name_correction WHERE account_id=ANY($1)", [people]);
-  await owner.query("DELETE FROM audit_event WHERE subject_id=ANY($1)", [people]);
+  await owner.query("DELETE FROM job WHERE event_id IN (SELECT id FROM audit_event WHERE actor_id=ANY($1))", [people]);
+  await owner.query("DELETE FROM audit_event WHERE subject_id=ANY($1) OR actor_id=ANY($1)", [people]);
   await owner.query("DELETE FROM roster WHERE account_id=ANY($1)", [people]);
   await owner.query("DELETE FROM membership WHERE account_id=ANY($1)", [people]);
   await owner.query('DELETE FROM "user" WHERE id=ANY($1)', [people]);
@@ -163,4 +174,36 @@ test("staff rosters show the approved college-record name in that college only; 
   assert.equal(await mentorOptions(riya), null);
   assert.deepEqual(await sectionBatches(riya), []);
   assert.equal((await sectionBatches({ ...admin, institution: other })).some(s => s.students.some(x => x.id === learner)), false);
+});
+
+test("PR-017: requests, cases, attendance exceptions, fees, department and guardian lists, search and the office file agree on the corrected name", async () => {
+  const admin = as.get("admin")!, hod = as.get("hod")!, today = new Date().toISOString().slice(0, 10);
+  const own = (account: string): Scope => ({ institution: i, account, role: "student" });
+  const shown = [corrected, waitingName].sort();
+  const ours = (names: (string | null | undefined)[]) => [...new Set(names.filter((n): n is string => !!n?.includes(word)))].sort();
+  for (const account of [learner, waiting]) {
+    await createRequest(own(account), `Fictional letter ${tag}`);
+    await openCase(own(account), { kind: "facility", title: `Fictional repair ${tag}`, body: "Fictional" });
+    await requestException(own(account), { from: today, to: today, kind: "medical", reason: "Fictional reason for the test" });
+    await owner.query("INSERT INTO fee_record (institution_id,student_id,code,label,amount_paise,due_on,recorded_by) VALUES ($1,$2,$3,'Fictional fee',10000,$4,$5)", [i, account, `N-${tag.toUpperCase()}`, today, admin.account]);
+    await owner.query("INSERT INTO guardian_link (institution_id,student_id,guardian_email,relationship,initiated_by,created_by,student_confirmed_at) VALUES ($1,$2,$3,'parent','student',$2,now())",
+      [i, account, `${account}@nexus.example.invalid`]);
+  }
+  assert.deepEqual(ours((await requests(admin)).map(r => r.student)), shown);
+  const repairs = (await cases(admin, "facility")).filter(k => k.title.includes(tag));
+  assert.deepEqual(ours(repairs.map(k => k.subject)), shown);
+  assert.deepEqual(ours(repairs.map(k => k.opener)), shown);
+  assert.deepEqual(ours(repairs.flatMap(k => k.history.map(h => h.actor))), shown);
+  assert.deepEqual(ours((await supportStudents(hod)).map(s => s.name)), shown);
+  assert.deepEqual(ours((await attendanceExceptions(hod)).map(e => e.student)), shown);
+  assert.deepEqual(ours((await feeRecords(admin)).map(r => r.student)), shown);
+  assert.deepEqual(ours((await departmentSections(hod)).flatMap(s => s.students)), shown);
+  assert.deepEqual(ours((await officeGuardianLinks(admin)).map(l => l.student)), shown);
+  assert.deepEqual(ours((await guardianStudentOptions(admin)).map(s => s.name)), shown);
+  // Search finds the person by the corrected name and opens the office's record, which finds the same name; the downloaded file has it too.
+  const hit = (await search(admin, "Lakshmi " + word)).hits.find(h => h.kind === "Person");
+  assert.equal(hit?.title, corrected);
+  assert.equal((await findStudents(admin, corrected))[0]?.account_id, learner);
+  const file = (await officeExport(admin, "students"))!;
+  assert.ok(file.includes(corrected) && file.includes(waitingName) && !file.includes(signInName));
 });

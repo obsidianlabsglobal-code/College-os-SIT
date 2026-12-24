@@ -1,5 +1,6 @@
 import { db } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 import { attendancePolicyInForce } from "./policies";
 import { busDelayExcusedAbsence } from "./bus-delay-decisions";
 import { ATTAIN_PERCENT } from "./outcomes";
@@ -67,10 +68,11 @@ export async function facultyWorkload(scope: Scope) {
 export type SectionRoster = { offering: string; course: string; section: string; term: string; faculty: string[]; students: string[];
   classes: number; present: number; marked: number; target: number | null; target_source: string | null };
 
+const rosterName = studentName("r.institution_id", "r.account_id");
 // Attendance uses each class's latest revision only, so corrections replace rather than add to the record.
 const sections = `SELECT o.id AS offering,c.name AS course,s.name AS section,t.name AS term,
     coalesce(array_agg(DISTINCT u.name ORDER BY u.name) FILTER (WHERE r.role='faculty'),'{}') AS faculty,
-    coalesce(array_agg(DISTINCT u.name ORDER BY u.name) FILTER (WHERE r.role='student'),'{}') AS students,
+    coalesce(array_agg(DISTINCT ${rosterName} ORDER BY ${rosterName}) FILTER (WHERE r.role='student'),'{}') AS students,
     att.classes,att.present,att.marked,pt.percent AS target,pt.source AS target_source
   FROM offering o
   JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
@@ -133,7 +135,7 @@ export type EscalatedRequest = { id: string; student: string; description: strin
 /** LE-009: requests escalated to this principal by the SLA rule, with the current decision recorded by the office. */
 export async function escalatedRequests(scope: Scope) {
   if (scope.role !== "principal") return [];
-  return (await db.query<EscalatedRequest>(`SELECT r.id,su.name AS student,r.description,r.status,r.outcome,h.name AS handler,r.created_at,
+  return (await db.query<EscalatedRequest>(`SELECT r.id,${studentName("r.institution_id", "r.student_id", "su.name")} AS student,r.description,r.status,r.outcome,h.name AS handler,r.created_at,
       min(n.created_at) AS escalated_at
     FROM notification n
     JOIN service_request r ON r.institution_id=n.institution_id AND r.id=n.entity_id

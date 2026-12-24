@@ -3,6 +3,7 @@ import { audit, offerings, WorkflowError } from "./assignments";
 import { batchVisible } from "./lab-batches";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 import { documentHint, documentMimes, maxFileBytes, type DocumentMime, type Upload } from "./files";
 import { z } from "zod";
 
@@ -250,7 +251,7 @@ export async function requests(current: Scope, view: QueueView = "all") {
   return (await db.query<{ id: string; student: string; description: string; status: string; outcome: string | null; handler: string | null;
     assigned_to: string | null; assignee: string | null; created_at: Date; category: RequestCategory; desk: Desk; my_desk: boolean; can_act: boolean; by_guardian: boolean;
     certificate_id: string | null; certificate_state: "draft" | "issued" | "revoked" | null }>(
-    `SELECT r.id,s.name AS student,r.description,r.status,r.outcome,h.name AS handler,r.assigned_to,a.name AS assignee,r.created_at,r.category,r.desk,
+    `SELECT r.id,${studentName("r.institution_id", "r.student_id", "s.name")} AS student,r.description,r.status,r.outcome,h.name AS handler,r.assigned_to,a.name AS assignee,r.created_at,r.category,r.desk,
        r.guardian_link_id IS NOT NULL AS by_guardian,k.id AS certificate_id,k.state AS certificate_state,
        ($3='admin' AND ${myDesk("r.desk")}) AS my_desk,($3='admin' AND ${deskStaff("r.desk", "$2")}) AS can_act
      FROM service_request r JOIN "user" s ON s.id=r.student_id LEFT JOIN "user" h ON h.id=r.handled_by LEFT JOIN "user" a ON a.id=r.assigned_to

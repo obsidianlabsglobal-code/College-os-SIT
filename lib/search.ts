@@ -9,6 +9,7 @@ import { opportunities } from "./opportunities";
 import { publishedPolicies } from "./policies";
 import { supportServices } from "./support-services";
 import type { Scope } from "./scope";
+import { studentName } from "./student-name";
 
 // ID-014: one search box. Each kind is read through its existing reader, so membership, roster, section and audience rules
 // are the same as on that kind's own page. This module only scores those already-allowed rows against what was typed:
@@ -142,9 +143,10 @@ async function suggest(words: string[], texts: string[]) {
 /** People the caller may already see elsewhere: a teacher's current students, a student's current teachers, and for the
  * office every current member. Names and roles only. */
 async function visiblePeople(scope: Scope) {
-  return (await db.query<{ name: string; detail: string; path: string }>(`SELECT DISTINCT ON (u.id) u.name,
+  const personName = `CASE WHEN m.role='student' THEN ${studentName("$1", "u.id")} ELSE u.name END`;
+  return (await db.query<{ name: string; detail: string; path: string }>(`SELECT DISTINCT ON (u.id) ${personName} AS name,
       CASE WHEN $3='admin' THEN m.role ELSE c.name || ' · ' || s.name END AS detail,
-      CASE WHEN $3='admin' AND m.role='student' THEN '/admin/students?q=' || u.name || '&student=' || u.id
+      CASE WHEN $3='admin' AND m.role='student' THEN '/admin/students?q=' || ${personName} || '&student=' || u.id
         WHEN $3='admin' THEN '/admin' ELSE '/courses/' || o.id END AS path
     FROM membership me
     JOIN membership m ON m.institution_id=me.institution_id AND m.ended_at IS NULL
