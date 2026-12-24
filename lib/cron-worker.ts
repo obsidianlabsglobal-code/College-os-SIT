@@ -52,7 +52,8 @@ export async function handleCronWorker(request: Request, { env, runPass }: { env
  * The same steps, in the same order, as one loop of scripts/worker.ts. This pass may be the only one of the day
  * (docs/operation-nexus-ascension/SCHEDULED_WORK.md), so each step repeats small batches while its queue is full and its share
  * of the time lasts. "channels" is every way out of the app: phones first, then staff email and safety texts. Notices and
- * reminders never wake a phone at night; the in-app copy is already there.
+ * reminders never wake a phone at night; the in-app copy is already there. Safety and transport-office alerts are left alone here:
+ * sending those to phones hours late needs the college's approved response policy first (RELEASE_READINESS.md, decision 2).
  */
 export function hostedWorkerSteps(worker = "hosted-cron"): WorkerStep[] {
   const reached = (r: Awaited<ReturnType<typeof deliverPush>>) => r.sent + r.retried + r.failed + r.no_phone + r.skipped;
@@ -61,7 +62,7 @@ export function hostedWorkerSteps(worker = "hosted-cron"): WorkerStep[] {
     { name: "jobs", share: 0.6, run: until => drainBatches(until, 10, () => runJobs({ worker, limit: 10 })) },
     { name: "channels", share: 0.7, run: async until => {
       const half = Date.now() + (until - Date.now()) / 2;
-      const [phones] = await Promise.allSettled([drainBatches(half, 20, () => deliverPush({ limit: 20, holdAtNight: ["notice", ...reminderKinds] }), reached)]);
+      const [phones] = await Promise.allSettled([drainBatches(half, 20, () => deliverPush({ limit: 20, holdAtNight: ["notice", ...reminderKinds], leave: ["safety", "transport"] }), reached)]);
       const messages = await drainBatches(until, 10, () => deliverChannels({ limit: 10 }));
       if (phones.status === "rejected") throw phones.reason; // the step reports failed, after email and texts had their turn
       return { ...messages, phones: phones.value };

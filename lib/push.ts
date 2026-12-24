@@ -213,10 +213,10 @@ const categoryOf = (status: number) => status === 401 || status === 403 ? "auth"
  * one member share one wake-up, since the phone fetches all of them). Outcomes: sent (any phone accepted), failed and
  * retried with backoff (network, timeout, 429 or 5xx), failed for good (after five tries or a refusal), no phone, muted,
  * or skipped. Gone subscriptions (404/410) are removed. `ids` limits the pass to those messages; `holdAtNight` leaves those
- * kinds waiting at night, so a nightly worker pass never wakes a sleeping member for a reminder.
+ * kinds waiting at night, so a nightly worker pass never wakes a sleeping member for a reminder. `leave` never claims those kinds.
  */
-export async function deliverPush({ pool = db, env = process.env, fetch: fetcher = fetch as unknown as Fetcher, limit = 50, leaseSeconds = 60, ids, holdAtNight = [] }:
-  { pool?: Queryable; env?: Env; fetch?: Fetcher; limit?: number; leaseSeconds?: number; ids?: string[]; holdAtNight?: readonly PushKind[] } = {}): Promise<PushSummary> {
+export async function deliverPush({ pool = db, env = process.env, fetch: fetcher = fetch as unknown as Fetcher, limit = 50, leaseSeconds = 60, ids, holdAtNight = [], leave = [] }:
+  { pool?: Queryable; env?: Env; fetch?: Fetcher; limit?: number; leaseSeconds?: number; ids?: string[]; holdAtNight?: readonly PushKind[]; leave?: readonly PushKind[] } = {}): Promise<PushSummary> {
   const summary: PushSummary = { sent: 0, retried: 0, failed: 0, no_phone: 0, skipped: 0, muted: 0, woken: 0, gone: 0 };
   const only = ids ? [...new Set(ids)] : null;
   if (only && !only.length) return summary;
@@ -242,7 +242,7 @@ export async function deliverPush({ pool = db, env = process.env, fetch: fetcher
 
   const token = randomUUID();
   const { rows } = await pool.query<Claimed>(
-    `WITH next AS (SELECT p.institution_id,p.id FROM push_message p WHERE ${due}
+    `WITH next AS (SELECT p.institution_id,p.id FROM push_message p WHERE ${due} AND NOT p.kind = ANY($6)
        AND NOT (p.kind = ANY($5) AND EXISTS (SELECT 1 FROM institution i WHERE i.id=p.institution_id
          AND extract(hour FROM clock_timestamp() AT TIME ZONE i.timezone) NOT BETWEEN 7 AND 20))
        ORDER BY p.next_attempt_at,p.id LIMIT $2 FOR UPDATE SKIP LOCKED)
@@ -258,7 +258,7 @@ export async function deliverPush({ pool = db, env = process.env, fetch: fetcher
            AND gl.guardian_id=p.account_id AND gl.ended_at IS NULL))) AS member,
        p.case_id IS NULL OR EXISTS (SELECT 1 FROM case_record k WHERE k.institution_id=p.institution_id AND k.id=p.case_id
          AND k.kind='safety' AND k.state='open' AND k.assigned_to IS NULL) AS open`,
-    [only, limit, leaseSeconds, token, holdAtNight]);
+    [only, limit, leaseSeconds, token, holdAtNight, leave]);
   const record = async (claimed: Claimed[], sql: string, params: unknown[] = []) => claimed.length
     ? (await pool.query(`UPDATE push_message SET ${sql} WHERE institution_id=$1 AND id=ANY($2::uuid[]) AND lease_token=$3 AND phone_state IN ('waiting','failed')`,
       [claimed[0].institution_id, claimed.map(r => r.id), token, ...params])).rowCount ?? 0 : 0;

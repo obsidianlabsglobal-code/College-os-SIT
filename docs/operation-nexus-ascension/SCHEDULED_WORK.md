@@ -52,7 +52,7 @@ pass finished 250 jobs in 23 s, and later steps still ran. Above roughly 250 eve
 
 | Job | Trigger | Runs on hosting | Evidence | Fix |
 | --- | --- | --- | --- | --- |
-| Phone alerts for notices, fees and safety pages | queued in `push_message` | **Never** | The hosted steps left out `deliverPush`, though `scripts/worker.ts` has it; a message older than an hour is dropped | The "channels" step now sends phones first. Safety pages go out in the pass. Notices, fees and library reminders are held from 21:00 to 07:00, so the 03:00 pass never wakes a sleeping student. With one pass a day they therefore still **do not reach phones**; the in-app alert does |
+| Phone alerts for notices, fees and safety pages | queued in `push_message` | **Never** | The hosted steps left out `deliverPush`, though `scripts/worker.ts` has it; a message older than an hour is dropped | The "channels" step now sends phones first. Safety and transport-office alerts are left out of the pass on purpose: sending them hours late, or at all, needs the college's approved response policy. Notices, fees and library reminders are held from 21:00 to 07:00, so the 03:00 pass never wakes a sleeping student. With one pass a day they therefore still **do not reach phones**; the in-app alert does |
 | Phone alert when a held book is ready | librarian records the return | Yes, at once | Sent by the web request after it saves | New |
 | Bus delay, cancellation, approaching | driver or office acts | Yes, at once | `wakeBusPhones` | None |
 | **Rider SOS, driver SOS, "Rider needs assistance", driver report to the office** | rider or driver acts | **Never on phones** | Queued at `lib/transport/sos.ts:56`, `driver-workspace.ts:265`, `incident-responses.ts:31`, `disruptions.ts:176` with no `wakeBusPhones`. The Transport page shows them | **Open, transport lane:** pass the new ids to `wakeBusPhones` |
@@ -77,7 +77,7 @@ The first pass sends everything that has been waiting since the last batch of 10
 SELECT rule_key,count(*),min(run_after) FROM job WHERE status='queued' AND run_after<now() GROUP BY 1 ORDER BY 2 DESC;
 ```
 
-If old `attendance-summary-prepare` jobs dominate, pause that rule in the Automation Centre first, or teachers get them all in one morning.
+Notices older than 7 days and attendance summaries older than 3 days are dropped instead of announced (`freshDays` in `lib/automation.ts`).
 
 ## What would make alerts timely
 

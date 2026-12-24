@@ -179,6 +179,27 @@ test("a class alert that waited days is dropped, and yesterday's is still sent",
   }
 });
 
+test("a notice or an attendance summary that waited too long is not announced; its record is untouched", async () => {
+  const old = randomUUID(), fresh = randomUUID();
+  for (const [id, days] of [[old, 8], [fresh, 6]] as const) {
+    await owner.query(`INSERT INTO notice (institution_id,id,author_id,author_role,title,body,published_at) VALUES ($1,$2,$3,'principal',$4,'Fictional',now()-make_interval(days=>$5))`,
+      [i, id, account("principal"), `Waited ${days} ${marker}`, days]);
+    await owner.query("INSERT INTO audit_event (institution_id,actor_id,entity_id,action,ref,occurred_at) VALUES ($1,$2,$3,'notice.published',$4,now()-make_interval(days=>$5))",
+      [i, account("principal"), id, marker, days]);
+  }
+  try {
+    await hostedWorkerPass(40_000);
+    const outcome = async (id: string) => (await owner.query("SELECT j.status,j.outcome->>'reason' AS reason FROM job j JOIN audit_event e ON e.id=j.event_id WHERE e.entity_id=$1 AND j.rule_key='notice-published-notify'", [id])).rows[0];
+    assert.deepEqual(await outcome(old), { status: "skipped", reason: "too_old" });
+    assert.equal((await outcome(fresh)).status, "succeeded");
+    assert.equal(await count("SELECT count(*) FROM notification WHERE entity_id=$1", [old]), 0);
+  } finally {
+    await owner.query("DELETE FROM notification WHERE entity_id=ANY($1)", [[old, fresh]]);
+    await owner.query("DELETE FROM job WHERE event_id IN (SELECT id FROM audit_event WHERE entity_id=ANY($1))", [[old, fresh]]);
+    await owner.query("DELETE FROM notice WHERE id=ANY($1)", [[old, fresh]]);
+  }
+});
+
 test("draining stops in time: a slow queue leaves its share for the next step and holds no unfinished claim", async () => {
   let clock = 0;
   const now = () => clock;

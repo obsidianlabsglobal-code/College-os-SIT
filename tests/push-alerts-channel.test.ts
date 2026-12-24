@@ -285,6 +285,13 @@ test("other colleges are never woken, and the immediate bus approaching path use
   assert.equal((await message(theirs)).phone_state, "waiting");
   await owner.query("DELETE FROM push_message WHERE id=$1", [theirs]);
 
+  // The nightly pass leaves transport-office and safety alerts alone; an ordinary pass still sends them.
+  const office = await queue("student", "Office alert");
+  const left = await deliverPush({ pool: worker, env, fetch: service.fetch, ids: [office], leave: ["safety", "transport"] });
+  assert.deepEqual([left.sent, (await message(office)).phone_state, (await message(office)).attempts], [0, "waiting", 0]);
+  await deliver([office], service.fetch);
+  assert.equal((await message(office)).phone_state, "sent");
+
   // sendPush stores, claims and wakes at once; a failure stays queued for the worker's retry.
   const fast = stub(url => url.endsWith("asha") ? 503 : 201);
   assert.equal(await sendPush(f.institution, [as.get("student")!.account], { title: `Your college bus is approaching ${tag}`, body: "", url: "/transport", kind: "bus" }, fast.fetch), 0);

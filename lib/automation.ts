@@ -59,6 +59,10 @@ async function requestClosed(client: PoolClient, job: Job, status: "resolved" | 
 const noticeMembers = `FROM notice n JOIN membership m ON m.institution_id=n.institution_id AND m.ended_at IS NULL AND m.account_id<>n.author_id
   WHERE n.institution_id=$1 AND n.id=$2 AND n.published_at IS NOT NULL AND ${notSuspendedSql("m.institution_id", "m.account_id")}
     AND ${noticeAudience("n", "m.account_id", "m.role", false)}`;
+// A job that waited longer than this (the hosted pass runs once a day and used to do ten) is dropped, not announced late: the notice
+// and the attendance are on their pages, and a teacher should not get weeks of "summary ready" in one morning.
+const freshDays: Record<string, number> = { "notice-published-notify": 7, "attendance-summary-prepare": 3 };
+const tooOld = (job: Job) => Date.now() - job.occurred_at.getTime() > (freshDays[job.rule_key] ?? Infinity) * 86_400_000;
 const handlers: Record<string, (client: PoolClient, job: Job) => Promise<Result>> = {
   /** One inbox item per member of the audience, and, when this server has phone alert keys, a phone wake-up for members who
    * turned phone alerts on. Never e-mail. Both inserts are idempotent, so a retried job tells nobody twice. */
@@ -344,7 +348,7 @@ export async function runJobs({ worker = "local", limit = 20, leaseSeconds = 60 
         }
         const handler = handlers[job.rule_key];
         if (!handler) throw new Error("unknown_handler");
-        const result = await handler(client, job);
+        const result = tooOld(job) ? { skip: "too_old" } : await handler(client, job);
         if ("defer" in result) {
           await client.query("UPDATE job SET status='queued',attempt=attempt-1,run_after=$2,lease_until=NULL WHERE id=$1", [job.id, result.defer]);
           return "deferred" as const;
