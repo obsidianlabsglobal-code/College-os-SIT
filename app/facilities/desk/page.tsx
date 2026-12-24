@@ -43,7 +43,7 @@ export default async function Desk({ searchParams }: { searchParams: Promise<Rec
     <section className="panel stack" aria-labelledby="overdue-title">
       <h2 id="overdue-title">Overdue</h2>
       {overdue.length ? <>
-        <p className="meta">Borrowers are reminded in the app two days before, on the due date, the day after and then every week. There is no fine.</p>
+        <p className="meta">Borrowers are reminded in the app two days before, on the due date, the day after and then every week. NEXUS does not charge or record fines.</p>
         <ul className="items">{overdue.map(l => <li key={l.id}><article aria-label={`Overdue · ${l.item} · ${l.borrower}`} className="stack">
           <div className="row spread"><strong>{l.item}</strong><span className="tag tag-attention">{l.days === 1 ? "1 day late" : `${l.days} days late`}</span></div>
           <p className="meta">{l.borrower} · {l.kind === "book" ? "Book" : "Equipment"} · due {on(l.due_on)} · {!l.member ? "no longer an active member, so NEXUS cannot remind them"
@@ -117,7 +117,7 @@ export default async function Desk({ searchParams }: { searchParams: Promise<Rec
             {books.filter(b => b.available > 0).map(b => <option key={b.id} value={`book:${b.id}`}>{b.title}</option>)}</select></label>
           {borrower}<label>Due<input type="date" name="due" required /></label></ActionForm></details>
       <div className="stack" role="group" aria-label="Ready to collect"><h3>Ready to collect</h3>
-        {ready.length ? <><p className="meta">A copy is kept for each of these people and they have been told. Lend it with “Lend a book”.</p>
+        {ready.length ? <><p className="meta">A copy is kept for each of these people. NEXUS told them in the app, unless they turned this alert off. Lend it with “Lend a book”.</p>
           <ul className="items">{ready.map(h => <li key={h.id} className="row spread"><span><strong>{h.title}</strong> · {h.member}</span>
             <span className="tag tag-attention">Kept since {on(h.ready_on!)}</span></li>)}</ul></> : <p className="empty-state">No copy is waiting to be collected.</p>}</div>
       {queue.length > ready.length && <div className="stack" role="group" aria-label="Waiting for a copy"><h3>Waiting for a copy</h3>

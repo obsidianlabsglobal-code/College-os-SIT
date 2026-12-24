@@ -54,9 +54,10 @@ export default async function Notifications({ searchParams }: { searchParams: Pr
       <ActionForm action={planningAction} context={current} operation="subscriptions-save" label="Save notification choices">
         {appKinds.map(kind => <fieldset key={kind}><legend>{kindLabel[kind] ?? kind}</legend>
           <label><input type="checkbox" name="in_app" value={kind} defaultChecked={!saved.muted_kinds.includes(kind)} /> In the app</label>
-          <p className="meta">Not sent to phones</p>
+          {phoneKinds.includes(kind) ? <label><input type="checkbox" name="phone" value={kind} defaultChecked={!saved.muted_push_kinds.includes(kind)} /> On your phone</label>
+            : <p className="meta">Not sent to phones</p>}
         </fieldset>)}
-        {phoneKinds.map(kind => <fieldset key={kind}><legend>{kindLabel[kind]}</legend>
+        {phoneKinds.filter(kind => !appKinds.includes(kind)).map(kind => <fieldset key={kind}><legend>{kindLabel[kind]}</legend>
           <p className="meta">Always listed in your history below</p>
           <label><input type="checkbox" name="phone" value={kind} defaultChecked={!saved.muted_push_kinds.includes(kind)} /> On your phone</label>
         </fieldset>)}

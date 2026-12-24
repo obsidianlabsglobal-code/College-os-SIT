@@ -32,7 +32,7 @@ export default async function AutomationCentre({ searchParams }: { searchParams:
     <PageHeader title="Automation Centre" parent={{ href: `/?${workspaceQuery(current)}`, label: "Today" }} />
     <p className={styles.worker} data-live={overview.workerLive || undefined} role="status">
       {overview.workerOnTimer && !overview.workerLive ? <><strong>Worker runs on a timer</strong>{` · last run ${when.format(overview.workerSeenAt!)}. `}
-        The free server runs it about once a night, so alerts prepared here usually arrive the next morning.</> : <>
+        This server runs it at set times, not all day, so alerts prepared here can arrive hours later, often the next morning.</> : <>
       <strong>{overview.workerLive ? `Worker running (${overview.workersLive})` : "Worker not running"}</strong>
       {overview.workerLive ? ` · last check-in ${when.format(overview.workerSeenAt!)}` : overview.workerSeenAt
         ? ` · last seen ${when.format(overview.workerSeenAt)}. New work is queued safely and runs when a worker restarts.`
