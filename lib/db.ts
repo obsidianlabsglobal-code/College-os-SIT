@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { databaseConnection } from "./database-target";
 import { isDroppedConnectionError, isIdempotentRead, isTransientConnectError, poolSettings, withRetry, type DbEnv, type PoolSettings } from "./db-connect";
 import { Pool, type PoolClient, type PoolConfig, type QueryResult, type QueryResultRow } from "pg";
+import { WorkflowError } from "./workflow-error";
 
 type ConnectCallback = (err: Error | undefined, client: PoolClient | undefined, done: (release?: Error | boolean) => void) => void;
 
@@ -76,6 +77,9 @@ export function joinTransaction<T>(client: PoolClient, run: () => Promise<T>): P
   return joined.run({ client, savepoints: 0 }, run);
 }
 
+/** A rule the database itself keeps, whose message is written for people (SQLSTATE NX001, db/041), is a refusal like any other. */
+const plain = (error: unknown) => (error as { code?: string } | null)?.code === "NX001" ? new WorkflowError((error as Error).message) : error;
+
 export async function transaction<T>(run: (client: PoolClient) => Promise<T>): Promise<T> {
   const outer = joined.getStore();
   if (outer) {
@@ -87,7 +91,7 @@ export async function transaction<T>(run: (client: PoolClient) => Promise<T>): P
       return value;
     } catch (error) {
       await outer.client.query(`ROLLBACK TO SAVEPOINT ${name}`).catch(() => undefined);
-      throw error;
+      throw plain(error);
     }
   }
   const client = await db.connect();
@@ -98,7 +102,7 @@ export async function transaction<T>(run: (client: PoolClient) => Promise<T>): P
     return value;
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);
-    throw error;
+    throw plain(error);
   } finally {
     client.release();
   }

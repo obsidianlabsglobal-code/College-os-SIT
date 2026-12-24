@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
-import { addSittings, bringUpToDate, copySeating, draftSeating, makeSeating, parseSeats, placeStudent, publishSeating, recordInRoom, releaseSeat,
+import { addSittings, bringUpToDate, changeInvigilators, copySeating, draftSeating, makeSeating, parseSeats, placeStudent, publishSeating, recordInRoom, releaseSeat,
   removeSeatingRoom, saveSeatingRoom, setEasySeat, setInvigilators, withdrawSeating } from "../../lib/exam-seating";
 import type { SeatRef } from "../../lib/exam-seating-layout";
 import { scope, workspaceQuery } from "../../lib/scope";
@@ -34,10 +34,11 @@ export async function seatingAction(_state: ActionState, form: FormData): Promis
     else if (operation === "add-exams") { await addSittings(current, { ...target, sittings: list(form, "sittings") }); message = "Exams added."; }
     else if (operation === "room") {
       const rows = Number(text(form, "rows")), perRow = Number(text(form, "perRow"));
-      await saveSeatingRoom(current, { ...target, room: text(form, "room"), rows, perRow, unusable: parseSeats(text(form, "unusable")), easy: easySeats(form, rows, perRow) });
-      message = "Room saved. Make the seating again if you want to use its seats.";
+      const { dropped } = await saveSeatingRoom(current, { ...target, room: text(form, "room"), rows, perRow, unusable: parseSeats(text(form, "unusable")), easy: easySeats(form, rows, perRow) });
+      message = `Room saved. ${dropped.length ? `This room no longer has ${dropped.length === 1 ? "seat" : "seats"} ${dropped.slice(0, 8).join(", ")}${dropped.length > 8 ? ` and ${dropped.length - 8} more` : ""}, so ${dropped.length === 1 ? "it was" : "they were"} taken off your lists. ` : ""}Make the seating again if you want to use its seats.`;
     } else if (operation === "remove-room") { await removeSeatingRoom(current, { ...target, room: text(form, "room") }); message = "Room removed."; }
     else if (operation === "invigilators") { await setInvigilators(current, { ...target, room: text(form, "room"), people: list(form, "people") }); message = "Invigilators saved."; }
+    else if (operation === "change-invigilators") { await changeInvigilators(current, { ...target, room: text(form, "room"), people: list(form, "people") }); message = "Invigilators changed. Anyone new was told."; }
     else if (operation === "easy") { await setEasySeat(current, { student: text(form, "student"), needed: form.get("needed") === "yes" }); }
     else if (operation === "make") { await makeSeating(current, target); message = "Seating made. Look at it below."; }
     else if (operation === "place") { await placeStudent(current, { ...target, student: text(form, "student"), room: text(form, "room"), row: text(form, "row"), seat: text(form, "seat") }); message = "Student moved. This seat stays when you make the seating again."; }

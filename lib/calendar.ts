@@ -7,6 +7,7 @@ import { batchVisible } from "./lab-batches";
 import { holidayOn, lockSchedule, notReplaced } from "./academic-day";
 import { applyTeachingCalendar } from "./term-end";
 import { listingEligible } from "./opportunities";
+import { ownSeat, seatRoom } from "./exam-room";
 
 // SA-010: institution dates published by the office, and one month of dated records the caller can already see — assignment deadlines, classes and published
 // examinations in their current rosters (and invigilation duties), and campus events they registered for. Nothing here is a separate calendar store; dates come from the records.
@@ -47,10 +48,11 @@ export async function calendar(scope: Scope, input: CalendarFilter) {
       JOIN section sec ON (sec.institution_id,sec.id)=(s.institution_id,s.section_id) ${roster}
       WHERE s.institution_id=$1 AND s.state<>'draft' AND ${notReplaced("s")} AND (($3='student' AND ${batchVisible("s","$2")}) OR s.faculty_id=$2) AND ${span} && s.slot
       UNION ALL
-      SELECT 'exam',e.id,e.title||' · '||room.name,c.name,o.id,lower(e.slot),upper(e.slot),e.state,NULL
+      SELECT 'exam',e.id,e.title||' · '||${seatRoom("seat", "room.name")},c.name,o.id,lower(e.slot),upper(e.slot),e.state,NULL
       FROM exam_sitting e CROSS JOIN i JOIN offering o ON (o.institution_id,o.id)=(e.institution_id,e.offering_id)
       JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
       JOIN campus_resource room ON (room.institution_id,room.id)=(e.institution_id,e.room_id)
+      LEFT JOIN LATERAL ${ownSeat("e", "$2")} seat ON $3='student' AND e.state='published'
       WHERE e.institution_id=$1 AND e.state<>'draft' AND ${span} && e.slot
         AND (EXISTS (SELECT 1 FROM roster r WHERE (r.institution_id,r.offering_id)=(o.institution_id,o.id) AND r.account_id=$2 AND r.role=$3 AND r.ended_at IS NULL)
           OR ($3='faculty' AND e.invigilator_id=$2))
