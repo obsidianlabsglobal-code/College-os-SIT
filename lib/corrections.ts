@@ -4,12 +4,16 @@ import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 
 // SA-021: attendance correction requests. A student may challenge only their own latest "absent" mark on a recorded class;
-// only the class's current teacher decides, with a reason. Acceptance writes a new attendance revision atomically.
+// only the class's current teacher decides, with a reason. When the teacher who held the class no longer teaches the course, the
+// course's current teachers decide, so a request never waits for someone who has left. Acceptance writes a new attendance revision atomically.
 const reason = z.string().trim().min(1, "Enter a reason.").max(500);
 const requestInput = z.object({ session: z.uuid(), reason });
 const decisionInput = z.object({ correction: z.uuid(), decision: z.enum(["accept", "decline"]), reason });
 const unavailable = () => new WorkflowError("This correction is unavailable or has already been decided.");
 
+/** `$2` may decide for class `s`: they held it, or its teacher no longer teaches the course (the caller's own roster place is checked beside this). */
+const decides = `(s.faculty_id=$2 OR NOT EXISTS (SELECT 1 FROM roster hr JOIN membership hm USING (institution_id,account_id,role)
+  WHERE (hr.institution_id,hr.offering_id,hr.account_id)=(s.institution_id,s.offering_id,s.faculty_id) AND hr.role='faculty' AND hr.ended_at IS NULL AND hm.ended_at IS NULL))`;
 const member = `SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL FOR SHARE`;
 
 export async function requestCorrection(scope: Scope, raw: unknown) {
@@ -47,7 +51,7 @@ export async function decideCorrection(scope: Scope, raw: unknown) {
       `SELECT k.session_id,k.student_id FROM attendance_correction k
        JOIN class_session s ON (s.institution_id,s.id)=(k.institution_id,k.session_id)
        JOIN roster f ON (f.institution_id,f.offering_id)=(s.institution_id,s.offering_id) AND f.account_id=$2 AND f.role='faculty' AND f.ended_at IS NULL
-       WHERE k.institution_id=$1 AND k.id=$3 AND k.status='submitted' AND s.faculty_id=$2
+       WHERE k.institution_id=$1 AND k.id=$3 AND k.status='submitted' AND ${decides}
        FOR UPDATE OF k,s`, [scope.institution, scope.account, input.correction]);
     if (!row) throw unavailable();
     let revision: number | undefined;
@@ -96,7 +100,7 @@ export async function corrections(scope: Scope) {
     WHERE k.institution_id=$1 AND k.student_id=$2 ORDER BY k.created_at DESC LIMIT 50`, [scope.institution, scope.account, scope.role])).rows;
   if (scope.role === "faculty") return (await db.query<Correction>(`${correctionSelect}
     JOIN roster r ON (r.institution_id,r.offering_id)=(s.institution_id,s.offering_id) AND r.account_id=$2 AND r.role='faculty' AND r.ended_at IS NULL
-    WHERE k.institution_id=$1 AND s.faculty_id=$2 AND k.status='submitted' ORDER BY k.created_at LIMIT 50`, [scope.institution, scope.account, scope.role])).rows;
+    WHERE k.institution_id=$1 AND ${decides} AND k.status='submitted' ORDER BY k.created_at LIMIT 50`, [scope.institution, scope.account, scope.role])).rows;
   return [];
 }
 

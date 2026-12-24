@@ -1,5 +1,5 @@
-// covers: DH-002
-// Changing a subject's teacher: the coming classes follow, so nobody is left unable to act.
+// covers: DH-002, SA-021
+// Changing a subject's teacher: the coming classes and the open attendance corrections follow, so nobody is left unable to act.
 import "../scripts/environment";
 import assert from "node:assert/strict";
 import { test, before, after } from "node:test";
@@ -8,6 +8,7 @@ import { Pool } from "pg";
 import { db } from "../lib/db";
 import { changeClass, facultyAttendanceWork, sessionDetail } from "../lib/academic-day";
 import { setSubjectTeachers } from "../lib/class-subjects";
+import { corrections, decideCorrection, requestCorrection } from "../lib/corrections";
 import { fixtures as f, demoEmail } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
 
@@ -69,4 +70,25 @@ test("a new teacher takes over the coming classes and can record them; clashes, 
 
   // Two teachers now share the subject: NEXUS cannot tell who takes which class, so it says how many still need one.
   assert.deepEqual(await setSubjectTeachers(as("admin", "admin"), { offering, teachers: [people.old, people.third] }), { moved: 0, left: 1 });
+});
+
+test("an attendance correction for a teacher who no longer teaches the course goes to its current teachers", async () => {
+  await owner.query("UPDATE roster SET ended_at=now() WHERE institution_id=$1 AND offering_id=$2 AND role='faculty'", [i, offering]);
+  await owner.query(`INSERT INTO roster (institution_id,offering_id,account_id,role) VALUES ($1,$2,$3,'faculty'),($1,$2,$4,'faculty')
+    ON CONFLICT (institution_id,offering_id,account_id,role) DO UPDATE SET ended_at=NULL`, [i, offering, people.old, people.third]);
+  const held = await klass("old", "-2 days");
+  const { row } = (await sessionDetail(as("old", "faculty"), held))!;
+  await changeClass(as("old", "faculty"), { operation: "attendance", session: held, revision: row.revision, reason: "", marks: [{ student: people.learner, status: "absent" }] });
+  const request = await requestCorrection(as("learner", "student"), { session: held, reason: "I was in class" });
+
+  // While the teacher who held the class still teaches the course, only they decide.
+  assert.equal((await corrections(as("third", "faculty"))).length, 0);
+  await assert.rejects(decideCorrection(as("third", "faculty"), { correction: request, decision: "accept", reason: "Seen" }), /unavailable/);
+  await owner.query("UPDATE roster SET ended_at=now() WHERE institution_id=$1 AND offering_id=$2 AND account_id=$3", [i, offering, people.old]);
+  await assert.rejects(decideCorrection(as("old", "faculty"), { correction: request, decision: "accept", reason: "Seen" }), /unavailable/);
+  await assert.rejects(decideCorrection(as("next", "faculty"), { correction: request, decision: "accept", reason: "Seen" }), /unavailable/, "a teacher of another course never decides");
+  assert.deepEqual((await corrections(as("third", "faculty"))).map(c => c.id), [request]);
+  await decideCorrection(as("third", "faculty"), { correction: request, decision: "accept", reason: "Seen" });
+  assert.equal((await sessionDetail(as("learner", "student"), held))!.row.attendance, "present");
+  await assert.rejects(decideCorrection(as("third", "faculty"), { correction: request, decision: "accept", reason: "Again" }), /unavailable/);
 });
