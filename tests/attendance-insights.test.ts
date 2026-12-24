@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { db } from "../lib/db";
 import { notifications } from "../lib/automation";
-import { attendanceMinimum, hodInsights, isBelow, mentorInsights, principalInsights, saveAttendanceMinimum, series, standingAdvice,
+import { attendanceCharts, attendanceMinimum, hodInsights, isBelow, mentorInsights, principalInsights, saveAttendanceMinimum, series, shortageByWeek, standingAdvice,
   studentInsights, teacherInsights } from "../lib/attendance-insights";
 import type { Scope } from "../lib/scope";
 import { demoEmail, fixtures as f } from "../scripts/fixtures";
@@ -205,4 +205,14 @@ test("shortage alerts go once per fall, again after recovering and falling, and 
   } finally {
     await owner.query("UPDATE institution SET timezone=$2 WHERE id=$1", [f.institution, timezone]);
   }
+});
+
+test("the weekly shortage trend starts from the whole term, so its last week agrees with the shortage list", async () => {
+  const week = { student: "a", offering: "x", week: "2026-12-14", present: 5, recorded: 5 };
+  assert.equal(shortageByWeek([week], () => 85).at(-1)!.below, 0);
+  assert.equal(shortageByWeek([week], () => 85, [{ student: "a", offering: "x", present: 10, recorded: 20 }]).at(-1)!.below, 1, "15 of 25 is still below 85%");
+  await held(90, { outsider: "absent" }, otherOffering, f.otherSection);  // more than eight weeks ago: 1 of 2 in all
+  const [charts, insights] = await Promise.all([attendanceCharts(as("hod", "hod")), hodInsights(as("hod", "hod"))]);
+  assert.ok(insights!.shortage.some(row => row.student === id.get("outsider")));
+  assert.equal(charts!.shortageWeeks.at(-1)!.below, new Set(insights!.shortage.map(row => row.student)).size);
 });

@@ -160,6 +160,17 @@ async function weeks(scope: Scope, who: Reach) {
     GROUP BY r.account_id,o.id,w.week ORDER BY w.week`, [scope.institution, scope.account])).rows;
 }
 
+/** Each student's marks per offering from before the weeks `weeks()` returns: where the running totals of the weekly trend start. */
+async function openings(scope: Scope, who: Reach) {
+  return (await db.query<Omit<Week, "week">>(`SELECT r.account_id AS student,o.id AS offering,count(*) FILTER (WHERE l.status='present')::int AS present,count(*)::int AS recorded
+    ${scoped}
+    JOIN institution i ON i.id=r.institution_id
+    JOIN attendance_latest_mark l ON (l.institution_id,l.offering_id,l.student_id)=(r.institution_id,r.offering_id,r.account_id)
+    WHERE r.institution_id=$1 AND r.role='student' AND r.ended_at IS NULL AND ${reach[who]}
+      AND date_trunc('week',l.held_at AT TIME ZONE i.timezone)::date < date_trunc('week',clock_timestamp() AT TIME ZONE i.timezone)::date - 49
+    GROUP BY r.account_id,o.id`, [scope.institution, scope.account])).rows;
+}
+
 /** Sum weeks into a time-ordered series (oldest first), optionally for one student and/or offering. */
 export function series(rows: readonly Week[], filter: { student?: string; offering?: string } = {}) {
   const totals = new Map<string, { present: number; recorded: number }>();
@@ -288,7 +299,7 @@ export async function dailyAttendance(scope: Scope) {
 export async function attendanceCharts(scope: Scope) {
   const who = reachFor(scope.role);
   if (!who) return null;
-  const [rows, days, minimum, weekRows] = await Promise.all([standings(scope, who), dailyAttendance(scope), attendanceMinimum(scope), weeks(scope, who)]);
+  const [rows, days, minimum, weekRows, opening] = await Promise.all([standings(scope, who), dailyAttendance(scope), attendanceMinimum(scope), weeks(scope, who), openings(scope, who)]);
   const perStudent = new Map<string, { present: number; recorded: number }>();
   for (const r of rows) {
     const t = perStudent.get(r.student) ?? { present: 0, recorded: 0 };
@@ -302,7 +313,7 @@ export async function attendanceCharts(scope: Scope) {
     bySubject: group(rows, r => r.offering, r => `${r.course} · ${r.section}`).map(g => ({ ...g, target: targetOf(g.key) })),
     students: [...perStudent.values()],
     weeks: series(weekRows),
-    shortageWeeks: shortageByWeek(weekRows, offering => targetOf(offering)),
+    shortageWeeks: shortageByWeek(weekRows, offering => targetOf(offering), opening),
     subjectClasses: subjectAcrossClasses(rows),
     subjectWeeks: who === "student" ? weekRows.map(w => ({ ...w, course: rows.find(r => r.offering === w.offering)?.course ?? "Subject",
       target: targetOf(w.offering) })) : [],
@@ -325,10 +336,11 @@ export function classByWeek(rows: readonly Week[], sectionOf: (offering: string)
   return [...cells.values()];
 }
 
-/** Students below their subject's target at the end of each recorded week (running totals, so a student who recovers drops out). */
-export function shortageByWeek(rows: readonly Week[], targetOf: (offering: string) => number) {
+/** Students below their subject's target at the end of each recorded week (running totals from the start of term, `opening` holding the
+ * marks from before the first week given, so the last week agrees with the shortage list and a student who recovers drops out). */
+export function shortageByWeek(rows: readonly Week[], targetOf: (offering: string) => number, opening: readonly Omit<Week, "week">[] = []) {
   const weeksSeen = [...new Set(rows.map(r => r.week))].sort();
-  const running = new Map<string, { present: number; recorded: number; offering: string; student: string }>();
+  const running = new Map(opening.map(o => [`${o.student}|${o.offering}`, { ...o }]));
   return weeksSeen.map(week => {
     for (const r of rows.filter(r => r.week === week)) {
       const key = `${r.student}|${r.offering}`;
