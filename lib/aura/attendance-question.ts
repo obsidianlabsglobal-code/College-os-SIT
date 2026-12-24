@@ -2,13 +2,20 @@
 // lib/aura/attendance-answer.ts matches the subject words against the asker's own subjects and does the arithmetic. Text that fits no
 // pattern below stays with the router's other rules, so an instruction hidden in a question is only ever words that match nothing.
 
-export type When = { kind: "this" | "next" } | { kind: "day"; offset: number } | { kind: "weekday"; day: number } | { kind: "week"; next: boolean };
+export type When = { kind: "this" | "next" } | { kind: "day"; offset: number } | { kind: "weekday"; day: number; next: boolean } | { kind: "week"; next: boolean };
 export type AttendanceQuestion = {
   /** miss: the effect of missing classes. spare: how many can be missed. goal: can a percentage be reached. recover: what is needed now. */
   intent: "miss" | "spare" | "goal" | "recover";
   when: When | null;
-  /** "miss 3 classes". */
-  count: number | null;
+  /** "miss 3 classes", "twice", "3 days of X" (then `perDay`: one class a day is assumed, and said). */
+  count: number | null; perDay: boolean;
+  /** "all remaining classes", "for the rest of the semester". */
+  rest: boolean;
+  /** Which classes are meant is not fully understood: a period, a number, a date, "half", "except" … is left over. The answer then asks
+   * back; it never falls through to the next class. */
+  unsure: boolean;
+  /** "both": right only for two named subjects or one stated day. */
+  both: boolean;
   /** A stated percentage; otherwise the college's own minimum is used. */
   goal: number | null;
   /** A part of the day asked about: a start time in minutes, before or after noon, or the first or last class. */
@@ -42,6 +49,11 @@ const missWords = set("miss missing skip skips skipping skp bunk bunks bunking a
 const pastWords = set("missed skipped bunked");
 const tomorrowWords = set("tomorrow tmrw tmr tmw tmrow 2moro 2morrow tomoro kal nale naale");
 const todayWords = set("today todays tdy 2day aaj ivattu");
+/** Words for how many or how long, in the spellings and languages students use. */
+const amounts: Record<string, string> = Object.fromEntries(Object.entries({ all: "sab sabhi saare sare saari sari ella yella everything entire whole full poora pura puri poori", every: "each har", remaining: "rest baki baaki leftover balance",
+  daily: "roz rozana everyday", week: "wk hafta hafte", weeks: "wks", month: "mahina mahine", days: "din", half: "aadha aadhi adha", times: "baar bar", except: "excluding besides apart alawa siway siwa barring minus excpt",
+  until: "till til untill upto", sem: "semester semster term sems semesters", few: "several couple handful bunch lots lot loads most majority plenty", onwards: "onward onwords", leaves: "leavs" })
+  .flatMap(([to, from]) => from.split(" ").map(word => [word, to])));
 const weekdays = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const weekdayWord = /^(sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat)(day|nesday|rsday|urday|sday)?$/;
 const numberWords: Record<string, number> = { one: 1, once: 1, ek: 1, two: 2, twice: 2, do: 2, three: 3, teen: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
@@ -58,6 +70,8 @@ const plain = set(`a an the this that these those it is am are was be been being
   kya kitna kitne kitni ho hoga hogi hota hai hain hu hun hoon kar karu karun karna karne karni kare karke sakta sakti sakte chahiye chaiye chahie ki ka ke ko me mein main mai mera meri mere
   toh to agar jaunga jaungi jau jana jaaye jaye jayega jaega jayegi padega padegi padta kaise kaisa kab aur ya nahi nai na se tak wala wali
   badhaye badhau badhao badhana badhega sudhar sudharu sudhare bachega
+  all every remaining daily week weeks month months days half times except until sem few onwards leaves thrice another other others alternate always forever regularly often frequently fortnight weekly monthly
+  weekend weekends since starting between second third fourth fifth both
   morning afternoon evening once twice time times mass proxy effect going about like want wanna gonna lets let there im ill id its thats exactly per cent wise subject subjects course paper kuch`
   .split(/\s+/).join(" "));
 const elsewhere = /\b(marks?|scores?|cgpa|sgpa|gpa|grades?|cie|ia|see|exams?|tests?|quiz(zes)?|internals|results?|deadlines?|assignments?|km|kmph|bus|buses|train|fees?|rupees|rank|notices?|messages?|calls?|events?|fest|workshop|match|mess)\b/;
@@ -74,6 +88,7 @@ function canonical(raw: string): string {
   if (pastWords.has(raw)) return "missed";
   if (tomorrowWords.has(raw) || (raw.length >= 6 && distance(raw, "tomorrow") <= 2)) return "tomorrow";
   if (todayWords.has(raw)) return "today";
+  if (raw in amounts) return amounts[raw];
   if (raw === "att" || raw === "attendence" || (raw.length >= 7 && !/^attend(ing|ed|s)?$/.test(raw) && distance(raw, "attendance") <= 3)) return "att";
   if (raw === "percent" || raw === "percentage" || raw === "pct" || raw === "pc" || (raw.length >= 6 && distance(raw, "percent") <= 1)) return "pct";
   return raw;
@@ -88,19 +103,98 @@ const joined = (text: string) => text.replace(/\b([a-z]) ?& ?([a-z])\b/g, "$1$2"
  */
 export function attendanceQuestion(message: string): AttendanceQuestion | null {
   const sentences = message.split(/(?<=[.?!;])\s+|\n+/).filter(part => part.trim());
-  if (sentences.length > 1) for (const part of sentences.slice(0, 10)) { const q = readSentence(part); if (q?.sure) return q; }
+  if (sentences.length > 1) for (const part of sentences.slice(0, 10)) {
+    const q = readSentence(part);
+    // "Can I miss control class? For 2 weeks.": a sentence that only says how many or how long belongs to the question.
+    if (q?.sure) return q.intent === "miss" && sentences.some(other => other !== part && onlyAmount(other)) ? { ...q, unsure: true } : q;
+  }
   return readSentence(message);
 }
 
-function readSentence(message: string): AttendanceQuestion | null {
-  const lower = joined(message.normalize("NFKC").toLowerCase().replace(/[’`]/g, "'")).slice(0, 600);
-  if (usn.test(lower)) return null;
-  const possessive = [...lower.matchAll(/([a-z0-9]+)'s?\s+(?:own\s+)?([a-z]+)/g)].find(m => canonical(m[2]) === "att");
-  const tokens: Token[] = lower.replace(/n't\b/g, "nt").replace(/'(s|re|m|ll|ve|d)\b/g, " ").replace(/%/g, " percent ").replace(/(\d)\.(\d)/g, "$1:$2").replace(/[^\p{L}\p{N}:]+/gu, " ")
+const lowered = (message: string) => joined(message.normalize("NFKC").toLowerCase().replace(/[’`]/g, "'")).slice(0, 600);
+const tokenize = (lower: string): Token[] => lower.replace(/n't\b/g, "nt").replace(/'(s|re|m|ll|ve|d)\b/g, " ").replace(/%/g, " percent ").replace(/(\d)\.(\d)/g, "$1:$2").replace(/[^\p{L}\p{N}:]+/gu, " ")
     .replace(/(\d)(am|pm|st|nd|rd|th|percent)\b/g, "$1 $2").trim().split(/\s+/).filter(Boolean).slice(0, 80)
     .map(raw => { const w = canonical(raw); return { raw, w, n: /^\d{1,3}$/.test(raw) ? Number(raw) : null }; });
+const known = (t?: Token) => !t || t.n !== null || plain.has(t.w) || t.w === "miss" || t.w === "class" || weekdayWord.test(t.raw) || /^(am|pm|st|nd|rd|th|clock|oclock)$/.test(t.w) || /:/.test(t.w);
+
+// ---- How many classes, and which ----
+
+const months = /^(jan|january|feb|february|mar|march|apr|april|jun|june|jul|july|aug|august|sep|sept|september|oct|october|nov|november|dec|december)$/;
+const hindi: Record<string, number> = { do: 2, teen: 3, char: 4, chaar: 4, paanch: 5, panch: 5 };
+/** Any of these still standing once everything understood is taken away means the question asks for more, or for others, than was understood. */
+const leftover = /\d|\b(all|every|remaining|half|few|many|more|except|alternate|other|others|until|end|since|from|onwards|starting|between|after|before|next|last|first|second|third|fourth|fifth|day|days|daily|weekly|monthly|week|weeks|weekend|weekends|month|months|sem|times|leaves|fortnight|always|forever|regularly|often|frequently|DATE|WEEKDAY|WEEKDAYS)\b/;
+
+/**
+ * Reads how many classes a "miss" question is about by crossing out each phrase it understands. `count` and `rest` are set only from a
+ * phrase understood whole; a number, period or date still standing at the end makes the question unsure.
+ */
+function extent(tokens: Token[], used: (i: number) => boolean, when: When | null) {
+  const words = tokens.map((x, i) => {
+    const before = tokens[i - 1]?.w, after = tokens[i + 1]?.w;
+    if (used(i)) return "·";
+    if (x.w === "class" || x.w === "lab") return /s$/.test(x.raw) && !/^(class|clss|clas)$/.test(x.raw) ? "classes" : "class";
+    if (months.test(x.raw) || x.raw === "may" && (tokens[i - 1]?.n || tokens[i + 1]?.n)) return "DATE";
+    if (weekdayWord.test(x.raw) && (x.raw.length > 3 || !["sat", "sun"].includes(x.raw) || /^(on|this|next|and|or|to)$/.test(before ?? ""))) return "WEEKDAY";
+    if (/^(sun|mon|tues|wednes|thurs|fri|satur)days$/.test(x.raw)) return "WEEKDAYS";
+    if (x.w === "once") return "1 times"; if (x.w === "twice") return "2 times"; if (x.w === "thrice") return "3 times";
+    if (x.raw === "one" && /^(this|that|the|next|am|pm|which)$/.test(before ?? "")) return "·";  // "the one at 10"
+    if (x.raw in hindi) return /^(class|lab|times|days|week|weeks)$/.test(after ?? "") ? String(hindi[x.raw]) : x.raw === "do" ? "do" : "§";
+    if (x.raw in numberWords) return String(numberWords[x.raw]);
+    return x.n !== null ? String(x.n) : known(x) ? x.w : "§";
+  });
+  let v = ` ${words.join(" ").replace(/§(?: (?:and|of|n)? ?§)*/g, "§")} `, count: number | null = null, rest = false, unsure = false, perDay = false, whens = 0, ats = 0;
+  const take = (pattern: RegExp, on?: (m: RegExpExecArray) => void) => { let m: RegExpExecArray | null; while ((m = pattern.exec(v))) { on?.(m); v = `${v.slice(0, m.index)} · ${v.slice(m.index + m[0].length)}`; } };
+  const counted = (n: number) => { if (count !== null) unsure = true; count = n; };
+
+  // "Chod ke" is "leaving out"; "all but X" and "but not X" leave something out too.
+  if (tokens.some((x, i) => /^chh?od/.test(x.raw) && /^(ke|kar|k)$/.test(tokens[i + 1]?.raw ?? "")) || /\ball\b.* but\b|\bbut not\b/.test(v)) unsure = true;
+  if (/· pct of (?!(?:my |the )?att\b)/.test(v)) unsure = true;  // "25% of the classes" is an amount, not an aim
+  take(/\b(?:more|less) than(?= [·§])/); take(/\bafter (?=(?:i |we )?miss\b)/);
+  take(/\b(?:by|at) (?:the )?end(?: of)?(?: the| this| my)?(?: sem)?\b/);
+  // Days and weeks. Two different ones are more than one answer covers.
+  const time = new Set<string>();
+  if (/\b(?:all|every) (?:the )?WEEKDAY\b/.test(v)) unsure = true;
+  take(/\bday after tomorrow\b/, () => time.add("2")); take(/\btomorrow\b/, () => time.add("1")); take(/\btoday\b/, () => time.add("0"));
+  take(/\b(?:this|next) (?:all )?week\b/, m => time.add(m[0].includes("next") ? "next" : "week"));
+  take(/\b(?:(?:this|next|coming) )?WEEKDAY\b/, () => { time.add(`day${whens++}`); });
+  const oneDay = when !== null && (when.kind === "day" || when.kind === "weekday"), dated = oneDay || when?.kind === "week";
+  if (oneDay) take(/\b(?:(?:all|1|a|the|that|same) )?day\b/);
+  // A part of the day.
+  take(/\b(?:1 st|first|last) (?:§ )?class\b/, () => { ats++; });
+  take(/\b(?:morning|afternoon|evening)\b/, () => { ats++; if (!dated) unsure = true; });
+  // How many.
+  take(/\b(?:(?:all|next|other|another|only|just|the|these|those|any) )*(\d+) (?:more )?(?:(?:of )?(?:my |the )?§ )?(?:more )?(?:classes|class|times?)(?: more)?\b/, m => counted(Number(m[1])));
+  take(/\b(\d+) (?:more )?(?:days|day|leaves)\b/, m => { counted(Number(m[1])); perDay = true; });
+  take(/\b(\d+) more\b/, m => counted(Number(m[1])));
+  take(/\bmiss (?:(?:next|only|just|another|about) )*(\d+)(?= (?:in|of|then|will|what|can|if|is|do|·|§|ok|class) |\s*$)/, m => counted(Number(m[1])));
+  take(/\b(?:another|(?:this|that|next|current|now|ongoing|a|the|my|any) §?) ?class\b/); take(/\bnext [§·]/);
+  if (count === 1 && dated) count = null;  // "one class tomorrow": the day says which
+  // Every class of a stated day or week, or every class left this term.
+  if (dated) take(/\b(?:all|every|both|remaining|classes)\b/);
+  else if (count === null && !unsure) {
+    const whole = /\b(?:until|for|all|remaining)(?: (?:of|the|this|my|all|remaining|for|until|in))*? (?:end of (?:the |this |my )?sem|sem end|sem|end)\b/;
+    if (whole.test(v) || /\b(?:all|every|remaining)\b/.test(v)) { rest = true; take(whole); take(/\b(?:all|every|remaining|classes|from now|onwards|(?:the|this) sem)\b/); }
+  }
+  // Digits that belong to a subject's name ("maths 3") are checked against the subjects themselves.
+  take(/(?<=§ )\d(?= |$)/);
+  if (time.size > 1 || ats > 1 || leftover.test(v) || /\bmiss some\b|\bsome (?:§ )?class/.test(v) || !dated && /\b(?:classes|leave)\b/.test(v)) unsure = true;
+  return { count, rest, unsure, perDay, both: tokens.some(x => x.w === "both") };
+}
+
+/** A sentence with little but a number, period or date in it: "for 2 weeks", "all of them", "twice". */
+function onlyAmount(sentence: string) {
+  const tokens = tokenize(lowered(sentence));
+  if (!tokens.length || tokens.length > 8 || tokens.filter(x => !known(x)).length > 1 || tokens.some(x => x.w === "pct" || x.w === "att")) return false;
+  const read = extent(tokens, () => false, null);
+  return read.unsure || read.rest || read.count !== null;
+}
+
+function readSentence(message: string): AttendanceQuestion | null {
+  const lower = lowered(message);
+  if (usn.test(lower)) return null;
+  const possessive = [...lower.matchAll(/([a-z0-9]+)'s?\s+(?:own\s+)?([a-z]+)/g)].find(m => canonical(m[2]) === "att");
+  const tokens = tokenize(lower);
   if (!tokens.length) return null;
-  const known = (t?: Token) => !t || t.n !== null || plain.has(t.w) || t.w === "miss" || t.w === "class" || weekdayWord.test(t.raw) || /^(am|pm|st|nd|rd|th|clock|oclock)$/.test(t.w) || /:/.test(t.w);
 
   // "Miss" is also a teacher's title ("miss kavya's class"), and "missed" is usually about the past: both need the right words around them.
   const verb = tokens.findIndex((t, i) => {
@@ -129,20 +223,21 @@ function readSentence(message: string): AttendanceQuestion | null {
   if (elsewhere.test(t) && !att && !(cls && asksMiss) || new RegExp(`\\bmiss (?:(?:my|the|a|this|that|any|our) )?${elsewhere.source.slice(2)}`).test(t)) return null;
 
   // Numbers: a time of day, a percentage, or how many classes.
-  let goal: number | null = null, count: number | null = null, at: AttendanceQuestion["at"] = null;
+  let goal: number | null = null, at: AttendanceQuestion["at"] = null;
+  const used = new Set<number>();
   tokens.forEach((x, i) => {
     const after = tokens[i + 1], before = tokens[i - 1];
     const clock = /^(\d{1,2}):(\d{2})$/.exec(x.w);
-    if (clock || (x.n !== null && x.n <= 12 && after && /^(am|pm|clock|oclock|o)$/.test(after.w))) {
+    if (clock || (x.n !== null && x.n <= 12 && (before?.w === "at" || after && /^(am|pm|clock|oclock|o)$/.test(after.w)))) {
       let hour = clock ? Number(clock[1]) : x.n!;
+      if (hour > 23 || at !== null) return;  // a date, or a second time: left standing for extent()
+      used.add(i);
       if (after?.w === "pm" && hour < 12) hour += 12; else if (after?.w !== "am" && hour < 8) hour += 12;
       at = hour * 60 + (clock ? Number(clock[2]) : 0);
       return;
     }
     if (after && /^(st|nd|rd|th)$/.test(after.w)) { if (x.n === 1) at = "first"; return; }
-    if (x.n !== null && x.n >= 1 && x.n <= 100 && (after?.w === "pct" || before?.w === "pct" || (x.n >= 50 && after?.w !== "class"))) { goal = x.n; return; }
-    const n = x.n ?? (x.raw in numberWords && !(x.raw === "do" || x.raw === "teen") ? numberWords[x.raw] : null);
-    if (n && n <= 60 && asksMiss && i > 0 && (after?.w === "class" || i - missAt <= 3 && i > missAt && known(before))) count = n;
+    if (x.n !== null && x.n >= 1 && x.n <= 100 && (after?.w === "pct" || before?.w === "pct" || (x.n >= 50 && after?.w !== "class" && before?.w !== "miss"))) { goal = x.n; used.add(i); }
   });
   tokens.forEach((x, i) => {
     if (at !== null) return;
@@ -153,9 +248,11 @@ function readSentence(message: string): AttendanceQuestion | null {
   // When. "Kal" is also yesterday in Hindi; a question about missing a class can only mean tomorrow.
   const named = tokens.find(x => weekdayWord.test(x.raw) && !["sun", "sat"].includes(x.raw));
   const when: When | null = /\b(day after tomorrow|parso|overmorrow)\b/.test(t) ? { kind: "day", offset: 2 } : has("tomorrow") ? { kind: "day", offset: 1 } : has("today") ? { kind: "day", offset: 0 }
-    : /\bnext week\b/.test(t) ? { kind: "week", next: true } : /\b(this|whole|full|entire) (week)\b/.test(t) ? { kind: "week", next: false }
-    : named ? { kind: "weekday", day: weekdays.indexOf(named.raw.slice(0, 3)) }
+    : /\bnext (all )?week\b/.test(t) ? { kind: "week", next: true } : /\bthis (all )?week\b/.test(t) ? { kind: "week", next: false }
+    : named ? { kind: "weekday", day: weekdays.indexOf(named.raw.slice(0, 3)), next: tokens[tokens.indexOf(named) - 1]?.w === "next" }
     : /\bnext (\w+ )?class\b/.test(t) ? { kind: "next" } : /\b(this|current|now|ongoing) ?(\w+ )?(class|lab)?\b/.test(t) && cls ? { kind: "this" } : null;
+
+  const { count, rest, unsure, perDay, both } = asksMiss ? extent(tokens, i => used.has(i), when) : { count: null, rest: false, unsure: false, perDay: false, both: false };
 
   // What is asked.
   const number = /\b(how many|how much|kitn[aei]|no of|number of|max|maximum|safe|count of|(remaining|balance) miss|miss limit)\b/.test(t) || (count === null && /\bafford to miss\b|\bmiss (any |some )?more class\b/.test(t));
@@ -192,6 +289,6 @@ function readSentence(message: string): AttendanceQuestion | null {
   const about = possessive && !known({ raw: possessive[1], w: canonical(possessive[1]), n: null }) ? possessive[1] : aux >= 0 ? tokens[aux + 1].raw : null;
   const bunk = tokens.some(x => /^bunk/.test(x.raw));
   const settled = asksMiss ? cls || att || bunk || (when !== null && !words.length) || (number && !words.length) || /\bleaves?\b/.test(away?.[0] ?? "") : intent === "spare" ? att : intent !== "goal" || att || !words.length;
-  return { intent, when, count, goal, at, lab: has("lab"), words: words.slice(0, 8), named: place, about, sure: settled && about === null,
+  return { intent, when, count, perDay, rest, unsure, both, goal, at, lab: has("lab"), words: words.slice(0, 8), named: place, about, sure: settled && about === null,
     assumed: goal !== null && !att && !cls && !asksMiss };
 }

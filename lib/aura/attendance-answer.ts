@@ -54,7 +54,7 @@ function shortNames(name: string) {
   return new Set([first(big), first(all), first(all).replace(/a/g, (a, at) => all[at] === "and" ? "n" : a), first(rest)].filter(x => x.length > 1));
 }
 
-type Found = { mentions: Subject[][]; unknown: string | null; read: [string, string][] };
+type Found = { mentions: Subject[][]; unknown: string | null; read: [string, string][]; loose: string[] };
 
 /** The subjects the words point to. Several candidates for one mention stay several: the student picks, nothing is guessed. */
 async function findSubjects(scope: Scope, subjects: Subject[], q: AttendanceQuestion): Promise<Found> {
@@ -86,6 +86,8 @@ async function findSubjects(scope: Scope, subjects: Subject[], q: AttendanceQues
   });
   const unique = mentions.filter((m, i) => mentions.findIndex(o => o.map(x => x.id).join() === m.map(x => x.id).join()) === i);
   return { mentions: unique, unknown: unique.length || !q.named.length ? null : q.named.join(" "),
+    // Words that stand for no subject here: a number among them, or any word when no class or day is named, may hold what was asked.
+    loose: words.filter(word => !groups.some(g => g.text.includes(word))),
     read: read.map(([word]): [string, string] => [word, groups.find(g => g.text.includes(word))?.ids.map(i => subjects[i].course).join(" or ") ?? ""]).filter(([, name]) => name) };
 }
 
@@ -123,7 +125,7 @@ function effect(p: AttendancePlan, n: number, scheduled: number, aim: number | n
   const left = p.remaining === null ? null : Math.max(0, p.remaining - scheduled), { needed, term, spare } = project(p.present, counted, left, aim);
   const goal = aimWords(aim, p), below = !meetsMinimum(p.present, counted, aim);
   const row = needed === null ? "" : `You would then have to attend the next ${needed === 1 ? "one" : `${needed} in a row`} to be back at ${aim}%.`;
-  const after = below
+  const after = left === 0 && !below ? "No other class is scheduled this term." : below
     ? term && term.attend === null ? left ? `Even attending ${every(left)} left after that would get you only ${term.best}%.` : `No other class is scheduled this term, so you would finish on ${term.best}%.`
       : `${row}${term && left ? ` To finish the term at ${aim}% you would need ${some(term.attend!, left)} left after that.` : ""}`
     : term && left ? term.miss ? `You could then miss up to ${term.miss} of the ${s(left)} left after that and still finish at ${aim}% or above.` : `You could then not miss any of the ${s(left)} left after that.`
@@ -166,7 +168,7 @@ async function pickClasses(scope: Scope, q: AttendanceQuestion, wanted: Set<stri
   const today = dayOf(asked, timezone), when = q.when ?? { kind: "this" as const };
   let from = today, days: 1 | 7 = 1, until = "9999";
   if (when.kind === "day") from = plus(today, when.offset);
-  else if (when.kind === "weekday") from = plus(today, (when.day - weekday(today) + 7) % 7);
+  else if (when.kind === "weekday") from = plus(today, (when.day - weekday(today) + 7) % 7 || (when.next ? 7 : 0));
   else if (when.kind === "week") { const monday = plus(today, -((weekday(today) + 6) % 7)); days = 7; from = when.next ? plus(monday, 7) : today; until = plus(monday, when.next ? 13 : 6); }
   else days = 7;
   const minutes = (x: Session) => { const [h, m] = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, hour: "2-digit", minute: "2-digit", hour12: false }).format(x.start).split(":").map(Number); return h % 24 * 60 + m; };
@@ -195,10 +197,11 @@ export async function attendanceAnswer(scope: Scope, query: string, message: str
 
   const found = await findSubjects(scope, own, q);
   const current = (x: Subject): AttendanceItem => ({ title: x.course, detail: now(plan.get(x.id)!), href: attendanceLink });
-  if (found.unknown) return answer(`I couldn't find "${found.unknown.slice(0, 60)}" among your subjects. Ask again with one of these names.`, own.map(current), [], [], false);
+  if (found.unknown && !q.unsure) return answer(`I couldn't find "${found.unknown.slice(0, 60)}" among your subjects. Ask again with one of these names.`, own.map(current), [], [], false);
   const unclear = found.mentions.find(m => m.length > 1);
   if (unclear) return answer("I'm not sure which subject you mean. Ask again with the full name of one of these.", unclear.map(current), unclear, [], false);
-  const picked = found.mentions.map(m => m[0]), on = picked.length ? picked : own;
+  const picked = found.mentions.map(m => m[0]), labs = own.filter(x => isLab(x.course));
+  const on = picked.length ? picked : q.intent === "miss" && q.lab && (q.count !== null || q.rest) && labs.length ? labs : own;
   const notes = found.read.map(([word, name]) => `I read "${word.slice(0, 40)}" as ${name}.`);
   const aimOf = (p: AttendancePlan) => q.goal ?? p.minimum;
   const caveats = (about: Subject[]) => {
@@ -226,10 +229,27 @@ export async function attendanceAnswer(scope: Scope, query: string, message: str
     return answer(lead, ranked.map(x => ({ title: `${x.course}: ${now(plan.get(x.id)!)}`, detail: words(plan.get(x.id)!), href: attendanceLink })), on, [...notes, ...caveats(on)]);
   }
 
+  // Something about how many classes, or which, was not understood. Never answer for fewer classes than were asked about: say so,
+  // show how many can be missed at all, and ask again.
+  const askBack = () => answer("I'm not sure which classes you mean, so I haven't counted them. Ask again with a number of classes, all remaining classes, today, tomorrow, one weekday, this week or next week. How many you can miss in all:",
+    on.map(x => ({ title: `${x.course}: ${now(plan.get(x.id)!)}`, detail: spareWords(plan.get(x.id)!, aimOf(plan.get(x.id)!)).text, href: attendanceLink })), on, [...notes, ...caveats(on)]);
+  const simple = !q.when && q.count === null && !q.rest;
+  if (q.unsure || q.both && picked.length !== 2 && !(q.when && q.when.kind !== "this" && q.when.kind !== "next") || q.perDay && !picked.length
+    || found.loose.some(word => /\d/.test(word)) || simple && found.loose.length || q.lab && !picked.length && !labs.length && (q.count !== null || q.rest)) return askBack();
+  // Every class left this term.
+  if (q.rest) {
+    if (on.some(x => plan.get(x.id)!.remaining === null)) return askBack();
+    const each = on.map(x => { const p = plan.get(x.id)!, n = p.remaining!; return { x, p, n, e: effect(p, n, n, aimOf(p), n === 1 ? "the one class left" : `all ${n} classes left`) }; }).filter(r => r.n);
+    if (!each.length) return answer("No more classes are scheduled this term, so there is nothing left to miss.", on.map(current), on, [...notes, ...caveats(on)]);
+    if (each.length === 1) return answer(`${each[0].x.course}: ${lower(each[0].e.text)}`, rows(each[0].p), [each[0].x], [...notes, ...caveats([each[0].x])]);
+    return answer("What missing every class left this term would do in each subject:", each.map(r => ({ title: `${r.x.course}: ${r.p.present} of ${r.e.counted}, ${r.e.percent}%`, detail: r.e.short, href: attendanceLink })), each.map(r => r.x), [...notes, ...caveats(each.map(r => r.x))]);
+  }
+  if (q.perDay && q.count !== null) notes.push("I counted one class a day. If a day has two, count both.");
+
   const day = { timeZone: timezone, weekday: "short", day: "numeric", month: "short" } as const, time = localeDateFormat({ ...day, hour: "numeric", minute: "2-digit" }), date = localeDateFormat(day);
   const label = (x: Session) => `${x.course} on ${time.format(x.start)}`;
   // "Miss 3 classes" of a subject, or of every subject: the next ones, whichever days they fall on.
-  if (q.count !== null && (!q.when || q.when.kind === "next" && picked.length) && (picked.length || !q.at)) {
+  if (q.count !== null && (picked.length || !q.when && !q.at)) {
     const n = q.count, each = on.map(x => { const p = plan.get(x.id)!, scheduled = Math.min(n, p.remaining ?? n); return { x, p, e: effect(p, n, scheduled, aimOf(p), n === 1 ? "one class" : `${n} classes`), few: p.remaining !== null && p.remaining < n }; });
     const few = each.filter(r => r.few).map(r => `${r.x.course} has only ${s(r.p.remaining!)} left in the published timetable.`);
     if (each.length === 1) return answer(`${each[0].x.course}: ${lower(each[0].e.text)}`, rows(each[0].p), on, [...notes, ...few, ...caveats(on)]);
@@ -242,6 +262,7 @@ export async function attendanceAnswer(scope: Scope, query: string, message: str
   if (!sessions.length && one && picked.length && q.at === null) sessions = (await nextClasses(scope)).filter(x => picked.some(y => y.id === x.offering_id) && x.finish > asked).slice(0, 1);
   // Named subjects are each about their own next class, not only the earliest of them.
   else if (one && picked.length > 1) sessions = (await nextClasses(scope)).filter(x => picked.some(y => y.id === x.offering_id));
+  if (q.count !== null && sessions.length !== q.count) return askBack();
   if (cancelled.length) notes.push(`${cancelled.map(label).join("; ")} ${cancelled.length === 1 ? "is" : "are"} cancelled, so there is nothing to miss.`);
   if (!sessions.length) {
     if (picked.length && one) {

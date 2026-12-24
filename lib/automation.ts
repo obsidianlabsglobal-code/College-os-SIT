@@ -62,16 +62,21 @@ async function requestClosed(client: PoolClient, job: Job, status: "resolved" | 
 const noticeMembers = `FROM notice n JOIN membership m ON m.institution_id=n.institution_id AND m.ended_at IS NULL AND m.account_id<>n.author_id
   WHERE n.institution_id=$1 AND n.id=$2 AND n.published_at IS NOT NULL AND ${notSuspendedSql("m.institution_id", "m.account_id")}
     AND ${noticeAudience("n", "m.account_id", "m.role", false)}`;
-// A job that waited longer than this (the hosted pass runs once a day and used to do ten) is dropped, not announced late: the notice
-// and the attendance are on their pages, and a teacher should not get weeks of "summary ready" in one morning.
-const freshDays: Record<string, number> = { "notice-published-notify": 7, "attendance-summary-prepare": 3 };
+// A job that waited longer than this (the hosted pass runs once a day and used to do ten) is dropped, not announced late: the news is on
+// its own page, and nobody should get weeks of it in one morning. Alerts about work still waiting for someone (a request to review, a
+// correction to decide, a case to handle) have no limit: each checks that it is still open, and an old one matters more.
+const freshDays: Record<string, number> = { "attendance-summary-prepare": 3, "notice-published-notify": 7, "grade-published-notify": 7, "request-resolved-notify": 7,
+  "request-declined-notify": 7, "attendance-correction-decided": 7, "case-closed-notify": 7, "sport-selected-notify": 7, "sport-declined-notify": 7,
+  "sport-announcement-notify": 7, "meeting-moved-notify": 7 };
 const tooOld = (job: Job) => Date.now() - job.occurred_at.getTime() > (freshDays[job.rule_key] ?? Infinity) * 86_400_000;
 const handlers: Record<string, (client: PoolClient, job: Job) => Promise<Result>> = {
   /** One inbox item per member of the audience, and, when this server has phone alert keys, a phone wake-up for members who
    * turned phone alerts on. Never e-mail. Both inserts are idempotent, so a retried job tells nobody twice. */
   async "notice-published-notify"(client, job) {
-    const live = await client.query("SELECT 1 FROM notice WHERE institution_id=$1 AND id=$2 AND published_at IS NOT NULL", [job.institution_id, job.entity_id]);
-    if (!live.rowCount) return { skip: "state_changed" };
+    const { rows: [live] } = await client.query<{ over: boolean }>(`SELECT coalesce(n.expires_on<(clock_timestamp() AT TIME ZONE i.timezone)::date,false) AS over
+      FROM notice n JOIN institution i ON i.id=n.institution_id WHERE n.institution_id=$1 AND n.id=$2 AND n.published_at IS NOT NULL`, [job.institution_id, job.entity_id]);
+    if (!live) return { skip: "state_changed" };
+    if (live.over) return { skip: "notice_ended" };  // past its last day readers no longer see it, so the alert would open nothing
     const result = await notify(client, `INSERT INTO notification (institution_id,recipient_id,event_id,kind,entity_id,title)
       SELECT DISTINCT n.institution_id,m.account_id,$3::bigint,'notice',n.id,left('New notice: '||n.title,300) ${noticeMembers}
       ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, job.event_id]);
@@ -289,11 +294,12 @@ const handlers: Record<string, (client: PoolClient, job: Job) => Promise<Result>
   async "meeting-moved-notify"(client, job) {
     // AGFT-007: tell each current staff participant other than the organizer the meeting's current time and length. A later
     // move has its own job, so an earlier one is skipped.
-    const { rows: [m] } = await client.query<{ later: boolean }>(`SELECT EXISTS (SELECT 1 FROM audit_event e WHERE e.institution_id=mt.institution_id
+    const { rows: [m] } = await client.query<{ later: boolean; over: boolean }>(`SELECT mt.starts_at+make_interval(mins=>mt.duration_minutes)<=clock_timestamp() AS over,EXISTS (SELECT 1 FROM audit_event e WHERE e.institution_id=mt.institution_id
         AND e.entity_id=mt.id AND e.action='meeting.moved' AND e.id>$3) AS later FROM meeting mt WHERE mt.institution_id=$1 AND mt.id=$2`,
     [job.institution_id, job.entity_id, job.event_id]);
     if (!m) return { skip: "state_changed" };
     if (m.later) return { skip: "superseded" };
+    if (m.over) return { skip: "meeting_over" };
     return notify(client,
       `INSERT INTO notification (institution_id,recipient_id,event_id,kind,entity_id,title)
        SELECT mt.institution_id,mp.account_id,$3,'meeting',mt.id,left('Meeting moved: '||mt.title||' · now '||${when("mt.starts_at")}||' for '||mt.duration_minutes||' minutes',300)

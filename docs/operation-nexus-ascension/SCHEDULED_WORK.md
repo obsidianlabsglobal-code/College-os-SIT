@@ -77,7 +77,7 @@ The first pass sends everything that has been waiting since the last batch of 10
 SELECT rule_key,count(*),min(run_after) FROM job WHERE status='queued' AND run_after<now() GROUP BY 1 ORDER BY 2 DESC;
 ```
 
-Notices older than 7 days and attendance summaries older than 3 days are dropped instead of announced (`freshDays` in `lib/automation.ts`).
+Old news is dropped instead of announced (`freshDays` in `lib/automation.ts`); RELEASE_READINESS.md lists what, and how to count the rest first.
 
 ## What would make alerts timely
 

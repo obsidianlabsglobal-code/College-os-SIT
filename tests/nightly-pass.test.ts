@@ -201,6 +201,42 @@ test("a notice or an attendance summary that waited too long is not announced; i
   }
 });
 
+test("news that is old, over or past its last day is not announced; work still waiting for someone is", async () => {
+  const [past, soon, ended, open, asked] = [randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID()], made = [past, soon, ended, open, asked];
+  const event = (id: string, action: string, days = 0) => owner.query("INSERT INTO audit_event (institution_id,actor_id,entity_id,action,ref,occurred_at) VALUES ($1,$2,$3,$4,$5,now()-make_interval(days=>$6))", [i, account("admin"), id, action, marker, days]);
+  for (const [id, hours] of [[past, -2], [soon, 48]] as const) {
+    await owner.query("INSERT INTO meeting (institution_id,id,organizer_id,title,starts_at,agenda) VALUES ($1,$2,$3,$4,now()+make_interval(hours=>$5),'Fictional')", [i, id, account("admin"), `Meeting ${marker}`, hours]);
+    await owner.query("INSERT INTO meeting_participant (institution_id,meeting_id,account_id) VALUES ($1,$2,$3)", [i, id, account("faculty")]);
+    await event(id, "meeting.moved");
+  }
+  for (const [id, days] of [[ended, -1], [open, 0]] as const) {
+    await owner.query(`INSERT INTO notice (institution_id,id,author_id,author_role,title,body,published_at,expires_on)
+      SELECT $1,$2,$3,'principal',$4,'Fictional',now()-interval '2 days',(clock_timestamp() AT TIME ZONE timezone)::date+$5::int FROM institution WHERE id=$1`, [i, id, account("principal"), `Ends ${marker}`, days]);
+    await event(id, "notice.published", 2);
+  }
+  // Only the age is looked at before anything else, so these events need no record behind them.
+  const news = ["grade.published", "service_request.resolved", "service_request.declined", "attendance_correction.decided", "case.closed", "sport.player_selected", "sport.player_declined", "sport.announcement_posted", "meeting.moved"], waited = news.map(() => randomUUID());
+  for (const [at, action] of news.entries()) await event(waited[at], action, 8);
+  await owner.query("INSERT INTO service_request (institution_id,id,student_id,category,description,status,created_at) VALUES ($1,$2,$3,'library','Fictional','submitted',now()-interval '30 days')", [i, asked, account("student")]);
+  await event(asked, "service_request.submitted", 30);
+  try {
+    await hostedWorkerPass(40_000);
+    const outcomes = async (id: string) => (await owner.query<{ got: string }>("SELECT coalesce(j.outcome->>'reason',j.status) AS got FROM job j JOIN audit_event e ON e.id=j.event_id WHERE e.entity_id=$1 ORDER BY j.rule_key", [id])).rows.map(r => r.got);
+    assert.deepEqual([await outcomes(past), await outcomes(soon)], [["meeting_over"], ["succeeded"]]);
+    assert.deepEqual([await outcomes(ended), await outcomes(open)], [["notice_ended"], ["succeeded"]], "a notice counts through its last day");
+    for (const [at, action] of news.entries()) assert.deepEqual(await outcomes(waited[at]), ["too_old"], action);
+    assert.deepEqual(await outcomes(asked), ["succeeded", "succeeded"], "a request nobody has looked at for a month still reaches the office");
+    assert.equal(await count("SELECT count(*) FROM notification WHERE entity_id=ANY($1)", [[past, ended, ...waited]]), 0);
+  } finally {
+    await owner.query("DELETE FROM notification WHERE entity_id=ANY($1)", [made]);
+    await owner.query("DELETE FROM job WHERE event_id IN (SELECT id FROM audit_event WHERE entity_id=ANY($1))", [[...made, ...waited]]);
+    await owner.query("DELETE FROM service_request WHERE id=$1", [asked]);
+    await owner.query("DELETE FROM meeting_participant WHERE meeting_id=ANY($1)", [[past, soon]]);
+    await owner.query("DELETE FROM meeting WHERE id=ANY($1)", [[past, soon]]);
+    await owner.query("DELETE FROM notice WHERE id=ANY($1)", [[ended, open]]);
+  }
+});
+
 test("draining stops in time: a slow queue leaves its share for the next step and holds no unfinished claim", async () => {
   let clock = 0;
   const now = () => clock;

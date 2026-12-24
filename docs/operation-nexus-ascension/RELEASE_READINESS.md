@@ -31,3 +31,72 @@ guardian tests pass there. Nothing needs undoing. While it runs:
   only the newer build moves them to the new one.
 - Its sheet import changes the bus list only, not a route's stops, and does not tell a rider whose stop left the list. "My bus" says "none chosen yet".
 - A hold the library desk released reads as cancelled. The reason stays stored.
+
+# Waiting alerts: the go-live step
+
+Added 25 December 2026. Nothing on the live app was read or changed.
+
+**Why it matters.** The live build handles 10 jobs a night, so older ones may be waiting. The new build clears the queue in one pass. The live app has real
+students, so count first and decide before that pass runs.
+
+**What the new build drops by itself.** Results, decided requests and corrections, closed cases, sports news, moved meetings and notices older than 7 days;
+attendance summaries older than 3; notices past their last day; meetings and classes already over; assignments past their deadline. Work still waiting
+for someone (a request to review, a correction to decide, a case to handle) has no age limit, because an old one matters more.
+
+**What does not happen.** Going live sends nothing by itself. The backlog goes out only in the nightly pass, between 03:00 and 03:59 India time. No student's
+phone rings then: notices and reminders stay silent from 21:00 to 07:00, and the alerts wait in the app's inbox.
+
+## Order of steps
+
+1. Count on the current live build, before anything is deployed: run `go-live/waiting-alerts.sql`. It works on the old and the new database.
+2. Deploy after 04:00 India time, never in the evening. That leaves most of a day before the first pass.
+3. Count again after the deploy, because people kept working. Decide with the table below, and act before 02:30.
+4. The next morning, count once more. The queue should be empty, apart from "put off" and "held by pause".
+
+## How to count
+
+- **Exact:** paste `waiting-alerts.sql` into the database's own SQL page. It is read only and returns numbers, never a name, title or id. It gives:
+  the kinds waiting, how many are too late and will be dropped, how many will be sent and to at most how many people, how many land on one student,
+  and what the queue does not show (library reminders, mentor summaries, staff emails).
+- **Rough, inside the app:** the office's Automation page shows "scheduled or waiting" for each kind. It also counts work that will be dropped, and it leaves
+  notices out.
+- This needs the live database or an office sign-in. I have used neither, so somebody with access runs it, or Krishna says yes to it.
+
+Rehearsed on made-up data, 92 waiting jobs and 40 students. The forecast matched the real pass for every kind: 400 class moves, 360 assignments, 200 cancellations,
+40 deadline reminders and 5 attendance summaries. Notices were forecast at 141 and 138 were sent, because the author is not told. 28 alerts for one student was
+forecast and 28 arrived.
+
+## What to do with the number
+
+These limits are my suggestion, not a college rule.
+
+| Result | Do |
+| --- | --- |
+| No student gets more than 5, and no staff email or text is waiting | Let the pass run |
+| One or two kinds make the number large | Hold or clear only those kinds, below |
+| Any student gets more than 20 | Clear the large kinds. The inbox shows the newest 20, so newer alerts would push the rest out of sight |
+| Staff emails or safety texts are waiting | Settle these first. They leave the app and cannot be taken back |
+
+## What holds them back
+
+All in the office's Automation page, one kind at a time, with no deploy.
+
+- **Hold: "Pause rule".** The waiting work and new work of that kind stay in the queue. Rehearsed: 15 assignment jobs held, none sent. "Resume rule" lets them all go
+  on the next pass, so a pause only delays them. After 7 days most kinds are too old and drop out instead of being sent.
+- **Clear: "Disable rule", then "Resume rule" straight away.** The waiting work of that kind is cancelled for good, and new events alert as usual. Rehearsed: 30 class
+  moves cleared, none sent, and a move made afterwards was announced. What was moved, set or marked stays on its own page; only the alert is lost.
+- **Never pause or clear** "safety report without an owner". Do not clear deadline reminders, agreement renewals or requests waiting over 48 hours: that also
+  cancels the ones set for a later day.
+
+Two kinds have no button:
+
+- **Notices.** The Automation page leaves this kind out, on the live build too (PR-027). Notices older than 7 days are dropped anyway, so at most one week of
+  notices goes out. A hold would need one row written to the live database.
+- **Library reminders.** One per book due within 2 days or overdue. If there are too many, the reminder's next run can be moved in the live database.
+
+Both are changes to the live database, so each needs Krishna's yes first. I would not turn off the whole nightly pass: it also ends access that has expired and
+deletes old bus positions.
+
+## Way back
+
+An alert already sent stays in the inbox. Going back to the old build stops more of them, but takes none back. This is why the count comes first.

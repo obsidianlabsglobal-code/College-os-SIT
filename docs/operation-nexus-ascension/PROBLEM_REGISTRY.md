@@ -43,6 +43,7 @@ leaks data, S1 gives a wrong result or blocks daily work, S2 is smaller. No S0 w
 | PR-024 | S2 | The attendance line on a certificate rounds by itself, so 84.97% prints as 85.0% (PR-016 elsewhere) | `lib/certificates.ts:42` | read | Use `attendancePercentage()` | certificates lane (fixed in 6c70f95f) |
 | PR-025 | S2 | Scholarships, representatives, careers, sports, research, clubs and volunteering lists still show the sign-in name after a correction | `lib/scholarships.ts:152`, `lib/student-representatives.ts:48`, `lib/careers.ts:177` and others | read | `studentName()` as in PR-017 | free |
 | PR-026 | S2 | The service requests page still loads every request ever made | `app/requests/page.tsx:34` | read | Open ones and the newest closed ones, with "Show older"; its chart needs its own counts | free |
+| PR-027 | S2 | The Automation page leaves out the "notice published" rule, so the office cannot pause it or see how many are waiting. The live build has the same gap | `app/automation/page.tsx:19` | read | Add "notices" to the page's list of groups | after the tester |
 
 ## Suspicions, not confirmed
 
