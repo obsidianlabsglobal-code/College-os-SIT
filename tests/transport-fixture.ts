@@ -31,3 +31,24 @@ export function scheduledTransportTestPool() {
   }
   return new Pool({ connectionString: worker.href });
 }
+
+/** Removes invented bus-list buses with everything made from them: routes (morning and evening), services, trips and vehicles. */
+export async function clearBusListFixture(owner:Pool,codes:string[]) {
+  const args=[f.institution,codes];
+  const buses="SELECT id FROM transport_bus WHERE institution_id=$1 AND code=ANY($2)", routes="SELECT id FROM transport_route WHERE institution_id=$1 AND code=ANY($2)";
+  const trips=`SELECT id FROM transport_trip WHERE institution_id=$1 AND route_id IN (${routes})`;
+  await owner.query(`DELETE FROM transport_replacement WHERE institution_id=$1 AND route_id IN (${routes})`,args);
+  await owner.query(`WITH gone AS (DELETE FROM transport_disruption WHERE institution_id=$1 AND trip_id IN (${trips}) RETURNING case_id)
+    SELECT case_id FROM gone`,args).then(({rows})=>owner.query("DELETE FROM case_record WHERE institution_id=$1 AND id=ANY($2::uuid[])",[f.institution,rows.map(r=>r.case_id)]));
+  for(const table of ["transport_stop_event","transport_trip_rider","transport_stop_forecast"])
+    await owner.query(`DELETE FROM ${table} WHERE institution_id=$1 AND trip_id IN (${trips})`,args);
+  for(const table of ["transport_trip","transport_schedule","transport_choice"])
+    await owner.query(`DELETE FROM ${table} WHERE institution_id=$1 AND route_id IN (${routes})`,args);
+  for(const table of ["transport_bus_rider","transport_bus_stop"]) await owner.query(`DELETE FROM ${table} WHERE institution_id=$1 AND bus_id IN (${buses})`,args);
+  await owner.query("DELETE FROM transport_bus WHERE institution_id=$1 AND code=ANY($2)",args);
+  await owner.query("UPDATE transport_route SET published_revision=NULL WHERE institution_id=$1 AND code=ANY($2)",args);
+  for(const table of ["transport_stop_mirror","transport_route_stop","transport_route_revision","transport_stop"])
+    await owner.query(`DELETE FROM ${table} WHERE institution_id=$1 AND route_id IN (${routes})`,args);
+  await owner.query("DELETE FROM transport_route WHERE institution_id=$1 AND code=ANY($2)",args);
+  await owner.query("DELETE FROM transport_vehicle WHERE institution_id=$1 AND label=ANY($2)",args);
+}

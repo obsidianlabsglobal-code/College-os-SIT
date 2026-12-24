@@ -25,7 +25,7 @@ export default async function StopPlaces({ searchParams }: { searchParams: Promi
   const home = fitView(routes.flatMap(r => r.stops.flatMap(x => x.lat !== null && x.lon !== null ? [{ lat: x.lat, lon: x.lon }] : [])));
   return <Chrome user={user} current={s} section="/transport">
     <PageHeader title="Stop places" parent={{ href: `/transport/buses?${q}`, label: "Bus list" }}
-      context="Place each stop on the map, and check the places phones saved. Changes reach riders and the running trip at once." />
+      context="Place each stop on the map, and check the places phones saved. A saved place reaches riders and the running trip at once; moving or joining stops changes the coming trips, morning and evening." />
     {!routes.length ? <section className="panel stack">
       <h2>No bus runs as a route yet</h2>
       <p>Get the buses ready for trips on the bus list page first.</p>
