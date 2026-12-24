@@ -1,7 +1,7 @@
 name: Layout audit
 on:
   push:
-    branches: [claude/project-thread-xd3qn5]
+    branches: [claude/project-thread-xd3qn5, claude/nexus-ascension-bsnlxl]
   workflow_dispatch:
 permissions:
   contents: read

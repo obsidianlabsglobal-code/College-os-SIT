@@ -13,7 +13,7 @@ What is true today, from the code, a local database and the operating notes. Per
 ## Branches
 
 `claude/nexus-ascension-bsnlxl` joins the work. Local lanes: `ascension/transport`, `ascension/library`, `ascension/student`, `ascension/seating`,
-`ascension/audit`. The audit branch holds nine fixes on top of `daac69a1`; none is live.
+`ascension/audit`, `ascension/aura`, `ascension/research`, `ascension/fix1` to `fix3`, all merged. None of it is live. Numbers below describe the live commit.
 
 ## How far each feature is proven
 
@@ -58,8 +58,7 @@ Not proven at SIT: marks, assignments, examinations, evening trips with a driver
 
 Short questions that match a known pattern are answered from the person's own records through ten read tools, with a plan for "brief me". Anything
 else ends with "Model assistance is turned off for this deployment." and a list of what AURA can do (`lib/aura/router.ts:45`,
-`lib/aura/assistant.ts:323`). "Can I miss this class?" gets that refusal today, though every number it needs is already computed
-(`lib/attendance-insights.ts:33`, `:61`; `lib/academic-day.ts:75`).
+`lib/aura/assistant.ts:323`). "Can I miss this class?" gets that refusal on the live build; the integration branch answers it from the student's own records.
 
 ## To refresh this
 
