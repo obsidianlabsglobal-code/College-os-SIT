@@ -5,7 +5,7 @@ import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { operationsAction } from "../actions/operations";
 import { account, scope, workspaceQuery } from "../../lib/scope";
-import { allocationOptions, bookings, busyTimes, equipmentMoves, equipmentStatus, holdings, holds, loans, operationChoices, roomUse } from "../../lib/operations";
+import { allocationOptions, bookings, busyTimes, equipmentMoves, equipmentStatus, holdings, holds, loans, operationChoices, releasedHolds, roomUse } from "../../lib/operations";
 import { hasDuty, myLabs } from "../../lib/delegation";
 import { maintenanceSchedule } from "../../lib/equipment-maintenance";
 import { MaintenanceSchedule } from "./maintenance";
@@ -28,8 +28,8 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
   const admin = current.role === "admin";
-  const [booked, books, myLoans, use, choices, equipment, waiting, libraryDesk, labs] = await Promise.all([bookings(current), holdings(current, params.q ?? ""), loans(current), roomUse(current),
-    operationChoices(current), equipmentStatus(current), holds(current), hasDuty(current, "library"), current.role === "faculty" || current.role === "hod" ? myLabs(current) : []]);
+  const [booked, books, myLoans, use, choices, equipment, waiting, released, libraryDesk, labs] = await Promise.all([bookings(current), holdings(current, params.q ?? ""), loans(current), roomUse(current),
+    operationChoices(current), equipmentStatus(current), holds(current), releasedHolds(current), hasDuty(current, "library"), current.role === "faculty" || current.role === "hod" ? myLabs(current) : []]);
   const moves = admin ? await equipmentMoves(current) : [];
   const twin = await campusTwin(current);
   const maintenance = await maintenanceSchedule(current);
@@ -155,6 +155,9 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
         {!admin && (b.my_hold ? <ActionForm action={operationsAction} context={current} operation="unhold" label="Cancel hold" secondary><input type="hidden" name="hold" value={b.my_hold} /></ActionForm>
           : b.available <= b.waiting && !b.on_loan && <ActionForm action={operationsAction} context={current} operation="hold" label="Place hold" secondary><input type="hidden" name="book" value={b.id} /></ActionForm>)}
       </article></li>)}</ul> : <p className="empty-state">No holdings match.</p>}
+      {released.length > 0 && <div className="stack" role="group" id={waiting.length ? undefined : "my-holds"} aria-label="Holds the library released"><h3>Released by the library desk</h3>
+        <ul className="items">{released.map(h => <li key={h.id}><strong>{h.title}</strong>
+          <p className="meta">The copy is no longer kept for you. Reason: {h.reason}. If you still need it, place a hold again.</p></li>)}</ul></div>}
       {waiting.length > 0 && <div className="stack" role="group" id="my-holds" aria-label={admin ? "Holds waiting" : "My holds"}><h3>{admin ? "Holds waiting" : "My holds"}</h3>
         <ul className="items">{waiting.map(h => <li key={h.id} className="row spread"><span><strong>{h.title}</strong>{admin ? ` · ${h.member}` : ""}</span>
           {h.ready_at ? <span className="tag tag-attention">Ready to collect</span> : <span className="tag">{h.position === 1 ? "Next in line" : `Number ${h.position} in line`}</span>}</li>)}</ul>

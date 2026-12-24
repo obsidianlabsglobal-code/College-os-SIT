@@ -117,9 +117,14 @@ export default async function Desk({ searchParams }: { searchParams: Promise<Rec
             {books.filter(b => b.available > 0).map(b => <option key={b.id} value={`book:${b.id}`}>{b.title}</option>)}</select></label>
           {borrower}<label>Due<input type="date" name="due" required /></label></ActionForm></details>
       <div className="stack" role="group" aria-label="Ready to collect"><h3>Ready to collect</h3>
-        {ready.length ? <><p className="meta">A copy is kept for each of these people. NEXUS told them in the app, unless they turned this alert off. Lend it with “Lend a book”.</p>
-          <ul className="items">{ready.map(h => <li key={h.id} className="row spread"><span><strong>{h.title}</strong> · {h.member}</span>
-            <span className="tag tag-attention">Kept since {on(h.ready_on!)}</span></li>)}</ul></> : <p className="empty-state">No copy is waiting to be collected.</p>}</div>
+        {ready.length ? <><p className="meta">A copy is kept for each of these people. NEXUS told them in the app, unless they turned this alert off. Lend it with “Lend a book”.
+          If someone does not come for it, release the hold: the copy goes to the next person waiting.</p>
+          <ul className="items">{ready.map(h => <li key={h.id}><article aria-label={`Ready to collect · ${h.title} · ${h.member}`} className="stack">
+            <div className="row spread"><span><strong>{h.title}</strong> · {h.member}</span><span className="tag tag-attention">Kept since {on(h.ready_on!)}</span></div>
+            <details><summary className="touch">Release this hold</summary>
+              <ActionForm action={operationsAction} context={current} operation="release-hold" label="Release this hold" secondary>
+                <input type="hidden" name="hold" value={h.id} /><label>Reason (they will see it)<input name="reason" required maxLength={300} placeholder="e.g. Not collected for a week" /></label></ActionForm></details>
+          </article></li>)}</ul></> : <p className="empty-state">No copy is waiting to be collected.</p>}</div>
       {queue.length > ready.length && <div className="stack" role="group" aria-label="Waiting for a copy"><h3>Waiting for a copy</h3>
         <ul className="items">{queue.filter(h => !h.ready_on).map(h => <li key={h.id} className="row spread"><span><strong>{h.title}</strong> · {h.member}</span>
           <span className="tag">Number {h.position} in line</span></li>)}</ul></div>}

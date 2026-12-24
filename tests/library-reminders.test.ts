@@ -7,10 +7,11 @@ import { Pool } from "pg";
 import { WorkflowError } from "../lib/assignments";
 import { notifications, roleKinds } from "../lib/automation";
 import { db } from "../lib/db";
+import { grantDelegation } from "../lib/delegation";
 import { copiesOutOfUse, libraryDeskHolds, overdueLoans } from "../lib/lab-desk";
 import { applyImport, reviewImportRow, stageCatalogue } from "../lib/library-import";
-import { addHolding, cancelHold, holdings, holds, issueLoan, placeHold, renewLoan, restoreCopy, returnLoan } from "../lib/operations";
-import { saveSubscriptions } from "../lib/preferences";
+import { addHolding, cancelHold, holdings, holds, issueLoan, placeHold, releasedHolds, releaseHold, renewLoan, restoreCopy, returnLoan } from "../lib/operations";
+import { inAppOnlyKinds, rolePhoneKinds, saveSubscriptions } from "../lib/preferences";
 import { deliverPush, forgetStoredPushKeys, newPushKeyPair, reminderKinds } from "../lib/push";
 import { demoEmail, fixtures as f, personas } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
@@ -71,6 +72,7 @@ after(async () => {
     await owner.query("DELETE FROM push_message WHERE kind IN ('library_hold','loan_due') AND body LIKE $1", [`%${tag}%`]);
     await owner.query(`DELETE FROM library_hold WHERE book_id IN (${books})`, like);
     await owner.query(`DELETE FROM custody_loan WHERE resource_id='${equipment}' OR book_id IN (${books})`, like);
+    await owner.query("DELETE FROM delegation WHERE reason=$1", [`Fictional desk ${tag}`]);
     await owner.query("DELETE FROM library_import_row WHERE import_id IN (SELECT id FROM library_import WHERE source LIKE $1)", like);
     await owner.query("DELETE FROM library_import WHERE source LIKE $1", like);
     await owner.query("DELETE FROM library_item WHERE title LIKE $1", like);
@@ -164,6 +166,62 @@ test("the same return sent twice at once is recorded once and tells one person",
   const results = await Promise.allSettled([back(loans[0]), back(loans[0])]);
   assert.deepEqual(results.map(r => r.status).sort(), ["fulfilled", "rejected"]);
   assert.deepEqual(await told(book), ["student"]);
+});
+
+test("a hold placed while the copy is being returned sees that copy: nobody waits for a book on the shelf", async () => {
+  const { book, loans } = await lentOut("Return race", 1, []);
+  const c = await owner.connect();
+  try {
+    // The return is written but not committed, holding the title as returnLoan does; the hold request arrives meanwhile.
+    await c.query("BEGIN");
+    await c.query("SELECT 1 FROM library_item WHERE id=$1 FOR UPDATE", [book]);
+    await c.query("UPDATE custody_loan SET returned_at=clock_timestamp(),received_by=$2,condition='good' WHERE id=$1", [loans[0], me("admin").account]);
+    const asked = rejects(() => placeHold(me("student"), book), /on the shelf/);
+    for (let n = 0; !(await owner.query("SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND usename='nexus_app' AND wait_event_type='Lock'")).rowCount; n++) {
+      assert.ok(n < 200, "the hold waits for the title");
+      await new Promise(r => setTimeout(r, 20));
+    }
+    await c.query("COMMIT");
+    await asked;
+  } finally { await c.query("ROLLBACK"); c.release(); }
+  assert.deepEqual([await ready(book), await told(book)], [[], []]);
+});
+
+test("the library desk releases an uncollected hold with a reason: that member and the next one are told, once", async () => {
+  const { book, loans, held } = await lentOut("Compiler Design", 1, ["student", "outsider"]);
+  const reason = "Not collected for a week", desk = me("hod");
+  await rejects(() => releaseHold(me("admin"), { hold: held.student, reason }), /No copy is waiting/);
+  await back(loans[0]);
+  assert.deepEqual(await ready(book), ["student"]);
+  for (const who of [me("student"), me("outsider"), me("faculty"), desk, { ...me("admin"), institution: f.otherInstitution }, me("tenant")])
+    await rejects(() => releaseHold(who, { hold: held.student, reason }), /unavailable/);
+  await rejects(() => releaseHold(me("admin"), { hold: held.student, reason: "  " }));
+  // Lent the library-desk duty, a head of department may; two clicks at once release it once.
+  await grantDelegation(me("admin"), { duty: "library", delegate: desk.account, days: 5, reason: `Fictional desk ${tag}` });
+  await owner.query("INSERT INTO push_subscription (institution_id,account_id,endpoint) VALUES ($1,$2,$3)", [i, me("student").account, `${endpoint}-released`]);
+  const both = await Promise.allSettled([1, 2].map(() => releaseHold(desk, { hold: held.student, reason })));
+  assert.deepEqual(both.map(r => r.status).sort(), ["fulfilled", "rejected"]);
+  assert.match(String((both.find(r => r.status === "rejected") as PromiseRejectedResult).reason), /No copy is waiting/);
+  assert.deepEqual([await ready(book), await told(book)], [["outsider"], ["student", "student", "outsider"]], "the next person is told at once");
+  const { rows } = await owner.query("SELECT title FROM notification WHERE entity_id=$1 ORDER BY event_id", [held.student]);
+  assert.deepEqual(rows.map(r => r.title), [`Ready to collect at the library desk: Compiler Design ${tag}`, `Your hold was released: Compiler Design ${tag}. The copy is no longer kept for you.`]);
+  assert.equal((await owner.query("SELECT 1 FROM push_message WHERE account_id=$1 AND title='Your library hold was released' AND body LIKE $2", [me("student").account, `Compiler Design ${tag}%`])).rowCount, 1);
+  const { rows: log } = await owner.query("SELECT actor_id,subject_id,to_jsonb(e)::text AS whole FROM audit_event e WHERE entity_id=$1 AND action='library.hold_released'", [held.student]);
+  assert.deepEqual(log.map(r => [r.actor_id, r.subject_id, r.whole.includes(reason)]), [[desk.account, me("student").account, false]]);
+  // They see why, until they ask again; the copy can be lent to the next person.
+  assert.deepEqual((await releasedHolds(me("student"))).filter(h => h.title.includes(tag)).map(h => [h.id, h.reason]), [[held.student, reason]]);
+  assert.deepEqual((await releasedHolds(me("outsider"))).filter(h => h.title.includes(tag)), []);
+  await issueLoan(me("admin"), { item: book, kind: "book", borrower: me("outsider").account, due: day(5) });
+  await placeHold(me("student"), book);
+  await owner.query("DELETE FROM push_subscription WHERE endpoint=$1", [`${endpoint}-released`]);
+  await owner.query("DELETE FROM push_message WHERE title='Your library hold was released' AND body LIKE $1", [`%${tag}%`]);
+  await owner.query("DELETE FROM delegation WHERE reason=$1", [`Fictional desk ${tag}`]);
+  assert.deepEqual((await releasedHolds(me("student"))).filter(h => h.title.includes(tag)), []);
+});
+
+test("reminders prepared at night are offered in the app only; the ready-to-collect phone alert stays", () => {
+  assert.deepEqual([...inAppOnlyKinds].sort(), reminderKinds.filter(k => k !== "library_hold").sort(), "every kind the night pass writes and holds back");
+  for (const kinds of Object.values(rolePhoneKinds)) assert.ok(kinds.includes("library_hold"));
 });
 
 test("a suspended or departed member is passed over, and the nightly run passes on a copy nobody at the desk touched", async () => {

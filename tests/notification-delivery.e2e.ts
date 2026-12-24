@@ -40,6 +40,11 @@ test("a member chooses notifications per kind and channel and reads only their o
     const receive = page.getByRole("region", { name: "What you receive" });
     await receive.getByRole("group", { name: "Cases and requests" }).getByLabel("In the app").uncheck();
     await expect(receive.getByRole("group", { name: "Bus approaching your stop" }).getByLabel("On your phone")).toBeChecked();
+    // Loan reminders are prepared at night, when no phone is woken: no phone switch, plainly the app only. The held book is sent at once.
+    const loans = receive.getByRole("group", { name: "Library books and borrowed equipment" });
+    await expect(loans).toContainText("In the app only");
+    await expect(loans.getByLabel("On your phone")).toHaveCount(0);
+    await expect(receive.getByRole("group", { name: "ready to collect" }).getByLabel("On your phone")).toBeVisible();
     await receive.getByRole("button", { name: "Save notification choices" }).click();
     await expect(receive.getByRole("status")).toHaveText("Notification choices saved.");
     await page.reload();

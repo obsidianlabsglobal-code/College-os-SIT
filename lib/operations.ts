@@ -374,10 +374,12 @@ export function placeHold(scope: Scope, raw: unknown) {
   if (scope.role === "admin") throw unavailable();
   return transaction(async client => {
     if (!(await activeMember(client, scope))) throw unavailable();
+    // Lock first, count second: a copy returned meanwhile is on the shelf for the next statement to see.
+    await lockTitle(client, scope, book);
     const { rows: [b] } = await client.query<{ free: number; mine: boolean }>(`SELECT library_copies_free(b.institution_id,b.id)
         -(SELECT count(*)::int FROM library_hold h WHERE (h.institution_id,h.book_id)=(b.institution_id,b.id) AND ${inQueue("h")}) AS free,
         EXISTS (SELECT 1 FROM custody_loan l WHERE (l.institution_id,l.book_id)=(b.institution_id,b.id) AND l.borrower_id=$3 AND l.returned_at IS NULL) AS mine
-      FROM library_item b WHERE b.institution_id=$1 AND b.id=$2 FOR UPDATE`, [scope.institution, book, scope.account]);
+      FROM library_item b WHERE b.institution_id=$1 AND b.id=$2`, [scope.institution, book, scope.account]);
     if (!b) throw unavailable();
     if (b.mine) throw new WorkflowError("You already have this book.");
     if (b.free > 0) throw new WorkflowError("A copy is on the shelf. Ask at the library desk.");
@@ -408,6 +410,47 @@ export async function cancelHold(scope: Scope, raw: unknown) {
     return tellNextInQueue(client, scope, of.book_id);
   });
   await wakePhones(phones);
+}
+
+/** OP-004: the library desk stops waiting for someone who has not collected the copy kept for them, with a reason they see. They
+ * are told in the app and on the phone, and the copy goes to the next person, who is told in the same transaction. */
+export async function releaseHold(scope: Scope, raw: unknown) {
+  const input = z.object({ hold: z.uuid(), reason: z.string().trim().min(1).max(300) }).parse(raw);
+  const phones = await transaction(async client => {
+    await requireDesk(client, scope, { library: true });
+    const { rows: [of] } = await client.query<{ book_id: string }>("SELECT book_id FROM library_hold WHERE institution_id=$1 AND id=$2", [scope.institution, input.hold]);
+    if (!of) throw unavailable();
+    await lockTitle(client, scope, of.book_id);
+    const { rows: [held] } = await client.query<{ member_id: string }>(`UPDATE library_hold SET ended_at=clock_timestamp(),outcome='cancelled',released_by=$3,release_reason=$4
+      WHERE institution_id=$1 AND id=$2 AND ended_at IS NULL AND ready_at IS NOT NULL RETURNING member_id`, [scope.institution, input.hold, scope.account, input.reason]);
+    if (!held) throw new WorkflowError("No copy is waiting for this person any more. Refresh the page.");
+    // Metadata only in the audit; the reason stays on the hold.
+    const { rows: [event] } = await client.query<{ id: string }>(`INSERT INTO audit_event (institution_id,actor_id,entity_id,action,subject_id)
+      VALUES ($1,$2,$3,'library.hold_released',$4) RETURNING id::text`, [scope.institution, scope.account, input.hold, held.member_id]);
+    await client.query(`INSERT INTO notification (institution_id,recipient_id,event_id,kind,entity_id,title)
+      SELECT $1,$2,$3::bigint,'library_hold',$4,left('Your hold was released: '||b.title||'. The copy is no longer kept for you.',300) FROM library_item b
+      WHERE b.institution_id=$1 AND b.id=$5`, [scope.institution, held.member_id, event.id, input.hold, of.book_id]);
+    const { rows: told } = await client.query<{ id: string }>(`INSERT INTO push_message (institution_id,account_id,title,body,url,kind)
+      SELECT $1,$2,'Your library hold was released',left(b.title||' is no longer kept for you. You can ask for it again.',300),
+        '/facilities?institution='||$1||'&role='||m.role||'#my-holds','library_hold'
+      FROM library_item b JOIN LATERAL (SELECT role FROM membership WHERE institution_id=$1 AND account_id=$2 AND ended_at IS NULL ORDER BY (role='admin'),role LIMIT 1) m ON true
+      WHERE b.institution_id=$1 AND b.id=$3 AND EXISTS (SELECT 1 FROM push_subscription p WHERE p.institution_id=$1 AND p.account_id=$2) RETURNING id::text`,
+    [scope.institution, held.member_id, of.book_id]);
+    return [...told.map(t => t.id), ...await tellNextInQueue(client, scope, of.book_id)];
+  });
+  await wakePhones(phones);
+}
+
+export type ReleasedHold = { id: string; title: string; reason: string; released_on: string };
+/** OP-004: the member's own holds the desk released in the last 14 days, until they ask for the title again or borrow it. */
+export async function releasedHolds(scope: Scope) {
+  return (await db.query<ReleasedHold>(`SELECT h.id,b.title,h.release_reason AS reason,to_char(h.ended_at AT TIME ZONE i.timezone,'YYYY-MM-DD') AS released_on
+    FROM library_hold h JOIN library_item b ON (b.institution_id,b.id)=(h.institution_id,h.book_id) JOIN institution i ON i.id=h.institution_id
+    WHERE h.institution_id=$1 AND h.member_id=$2 AND h.release_reason IS NOT NULL AND h.ended_at>clock_timestamp()-interval '14 days'
+      AND NOT EXISTS (SELECT 1 FROM library_hold n WHERE (n.institution_id,n.book_id,n.member_id)=(h.institution_id,h.book_id,h.member_id) AND n.created_at>h.ended_at)
+      AND NOT EXISTS (SELECT 1 FROM custody_loan l WHERE (l.institution_id,l.book_id,l.borrower_id)=(h.institution_id,h.book_id,h.member_id) AND l.issued_at>h.ended_at)
+      AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)
+    ORDER BY h.ended_at DESC LIMIT 20`, [scope.institution, scope.account, scope.role])).rows;
 }
 
 /** OP-004: the borrower renews a book loan once by 14 days, if it is not overdue and nobody else is waiting for the title. */

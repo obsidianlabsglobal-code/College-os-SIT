@@ -53,6 +53,21 @@ test("the desk sees what is overdue, records a return, and the next person sees 
       await noOverflow(page, width);
       await page.getByRole("region", { name: "Library" }).screenshot({ path: info.outputPath(`ready-to-collect-${width}.png`) });
     }
+
+    // Nobody came: the desk releases the hold, and the member reads why.
+    await signIn(page, "admin");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/facilities/desk?institution=${f.institution}&role=admin`);
+    const kept = desk.getByRole("article", { name: `Ready to collect · Ready ${tag} · Riya Rao` });
+    await kept.getByText("Release this hold").first().click();
+    await kept.getByLabel("Reason (they will see it)").fill("Not collected for a week");
+    await noOverflow(page, 390);
+    await kept.getByRole("button", { name: "Release this hold" }).click();
+    await expect(kept).toHaveCount(0);
+    await signIn(page, "faculty");
+    await page.goto(`/facilities?institution=${f.institution}&role=faculty`);
+    await expect(page.getByRole("group", { name: "Holds the library released" })).toContainText("Not collected for a week");
+    await noOverflow(page, 390);
   } finally {
     await db.query("DELETE FROM notification WHERE kind='library_hold' AND entity_id IN (SELECT id FROM library_hold WHERE book_id=$1)", [book]);
     await db.query("DELETE FROM library_hold WHERE book_id=$1", [book]);
