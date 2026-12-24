@@ -4,6 +4,8 @@ import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { batchVisible } from "./lab-batches";
 import { noticeAudience } from "./connected";
+import { handedOverSince } from "./class-revision";
+import { decidesCorrection } from "./corrections";
 import { currentPushStatus } from "./push";
 import { notSuspendedSql } from "./suspension-sql";
 
@@ -20,10 +22,11 @@ const students = `JOIN roster r ON r.institution_id=o.institution_id AND r.offer
   JOIN membership m ON m.institution_id=r.institution_id AND m.account_id=r.account_id AND m.role='student' AND m.ended_at IS NULL`;
 
 async function classChange(client: PoolClient, job: Job, state: string, title: string): Promise<Result> {
-  const { rows: [session] } = await client.query<{ state: string; revision: number; long_over: boolean }>(
-    "SELECT state,revision,upper(slot)<clock_timestamp()-interval '24 hours' AS long_over FROM class_session WHERE institution_id=$1 AND id=$2", [job.institution_id, job.entity_id]);
+  const { rows: [session] } = await client.query<{ state: string; current: boolean; long_over: boolean }>(
+    `SELECT s.state,$3::int IS NULL OR s.revision=$3::int+${handedOverSince("s", "$3::int")} AS current,upper(s.slot)<clock_timestamp()-interval '24 hours' AS long_over
+     FROM class_session s WHERE s.institution_id=$1 AND s.id=$2`, [job.institution_id, job.entity_id, job.revision]);
   if (!session || session.state !== state) return { skip: "state_changed" };
-  if (job.revision !== null && session.revision !== job.revision) return { skip: "superseded" };  // a later change has its own job
+  if (!session.current) return { skip: "superseded" };  // a later change has its own job; a new teacher is not one
   if (session.long_over) return { skip: "class_over" };  // a job that waited days must not announce a class long past
   return notify(client,
     `INSERT INTO notification (institution_id,recipient_id,event_id,kind,entity_id,title)
@@ -176,11 +179,13 @@ const handlers: Record<string, (client: PoolClient, job: Job) => Promise<Result>
     if (!live.rowCount) return { skip: "handled" };
     return notify(client,
       `INSERT INTO notification (institution_id,recipient_id,event_id,kind,entity_id,title)
-       SELECT k.institution_id,s.faculty_id,$3::bigint,'correction',k.id,left('Attendance correction requested: '||c.name||' · '||${when("lower(s.slot)")},300)
+       SELECT k.institution_id,r.account_id,$3::bigint,'correction',k.id,left('Attendance correction requested: '||c.name||' · '||${when("lower(s.slot)")},300)
        FROM attendance_correction k JOIN class_session s ON s.institution_id=k.institution_id AND s.id=k.session_id
        JOIN institution i ON i.id=k.institution_id JOIN offering o ON o.institution_id=s.institution_id AND o.id=s.offering_id
        JOIN course c ON c.institution_id=o.institution_id AND c.id=o.course_id
-       WHERE k.institution_id=$1 AND k.id=$2 ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, job.event_id]);
+       JOIN roster r ON (r.institution_id,r.offering_id)=(s.institution_id,s.offering_id) AND r.role='faculty' AND r.ended_at IS NULL
+       JOIN membership m ON (m.institution_id,m.account_id,m.role)=(r.institution_id,r.account_id,r.role) AND m.ended_at IS NULL
+       WHERE k.institution_id=$1 AND k.id=$2 AND ${decidesCorrection("r.account_id")} ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, job.event_id]);
   },
   async "attendance-correction-decided"(client, job) {
     return notify(client,
@@ -415,7 +420,7 @@ async function notificationRows(current: Scope, includeMuted: boolean, limit: nu
            SELECT 1 FROM attendance_correction k JOIN class_session s ON s.institution_id=k.institution_id AND s.id=k.session_id
            JOIN roster r ON r.institution_id=s.institution_id AND r.offering_id=s.offering_id AND r.account_id=n.recipient_id AND r.ended_at IS NULL
            WHERE k.institution_id=n.institution_id AND k.id=n.entity_id
-             AND ((r.role='student' AND k.student_id=n.recipient_id) OR (r.role='faculty' AND s.faculty_id=n.recipient_id)))
+             AND ((r.role='student' AND k.student_id=n.recipient_id) OR (r.role='faculty' AND ${decidesCorrection("n.recipient_id")})))
          WHEN n.kind='sport' THEN EXISTS (
            SELECT 1 FROM team_player p WHERE p.institution_id=n.institution_id AND p.team_id=n.entity_id AND p.student_id=n.recipient_id AND p.state<>'requested')
          WHEN n.kind='case' THEN EXISTS (
@@ -435,7 +440,10 @@ async function notificationRows(current: Scope, includeMuted: boolean, limit: nu
          WHEN n.kind='cover' THEN EXISTS (SELECT 1 FROM class_substitution cs JOIN staff_leave cl ON (cl.institution_id,cl.id)=(cs.institution_id,cs.leave_id)
            WHERE cs.institution_id=n.institution_id AND cs.session_id=n.entity_id AND cs.substitute_id=n.recipient_id AND cs.ended_at IS NULL AND cl.state='approved')
          -- Exam seating (lib/exam-seating.ts): the person's own seat or room, while that plan is the published one. Not mutable.
-         WHEN n.kind='exam_seat' THEN ($3='student' AND EXISTS (SELECT 1 FROM exam_seat es WHERE es.institution_id=n.institution_id AND es.plan_id=n.entity_id AND es.student_id=n.recipient_id AND es.live))
+         WHEN n.kind='exam_seat' THEN ($3='student' AND EXISTS (SELECT 1 FROM exam_seat es WHERE es.institution_id=n.institution_id AND es.plan_id=n.entity_id AND es.student_id=n.recipient_id AND (es.live
+             -- Told once that a published plan was withdrawn; the seat of the next plan takes this message's place.
+             OR (EXISTS (SELECT 1 FROM audit_event ex WHERE ex.institution_id=n.institution_id AND ex.id=n.event_id AND ex.action='exam_seating.withdrawn')
+               AND NOT EXISTS (SELECT 1 FROM exam_seat nx WHERE nx.institution_id=es.institution_id AND nx.sitting_id=es.sitting_id AND nx.student_id=es.student_id AND nx.live)))))
            OR ($3='faculty' AND EXISTS (SELECT 1 FROM exam_seating_invigilator ev WHERE ev.institution_id=n.institution_id AND ev.plan_id=n.entity_id AND ev.account_id=n.recipient_id AND ev.live))
          -- AD-013 (db/971): a fee due reminder while the fee is still the student's approved fee.
          WHEN n.kind='fee' THEN EXISTS (SELECT 1 FROM fee_record f WHERE f.institution_id=n.institution_id AND f.id=n.entity_id

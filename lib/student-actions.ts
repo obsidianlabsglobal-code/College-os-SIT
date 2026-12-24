@@ -3,6 +3,7 @@ import type { studentAssignmentSummaries } from "./assignments";
 import { attendanceStand, termPlan } from "./attendance-math";
 import type { AttendancePlan } from "./attendance-insights";
 import type { Sitting } from "./exams";
+import { inRoom } from "./exam-room";
 import { dueIn } from "./todo";
 
 // "What needs you": one ordered list for a student, on Today and at the top of My academics. A pure function over records the
@@ -63,7 +64,7 @@ export function studentActions({ now, timezone, query, changes, assignments, exa
   for (const e of exams) {
     if (e.state === "draft" || e.finish <= now || e.start.getTime() - now.getTime() > EXAM_DAYS * DAY) continue;
     items.push({ key: `exam:${e.id}`, band: "soon", what: `${e.course} exam: ${e.title}${e.state === "cancelled" ? " (cancelled)" : ""}`,
-      why: e.state === "cancelled" ? `Do not come for it. ${e.change_reason ? `Reason: ${e.change_reason}` : "Watch for a new date"}` : `${e.kind === "external" ? "University exam" : "Internal exam"} in ${e.room}`,
+      why: e.state === "cancelled" ? `Do not come for it. ${e.change_reason ? `Reason: ${e.change_reason}` : "Watch for a new date"}` : `${e.kind === "external" ? "University exam" : "Internal exam"}${inRoom(e.room)}`,
       when: words(e.start), at: e.start, href: `/exams?${query}#exam-${e.id}` });
   }
 

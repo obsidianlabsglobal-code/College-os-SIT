@@ -13,9 +13,11 @@ export type CertificateKind = "bonafide" | "attendance" | "results";
 export const kindLabel: Record<CertificateKind, string> = { bonafide: "Bonafide (enrollment)", attendance: "Attendance", results: "Published results" };
 const admin = `EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL)`;
 
-/** The holder's name as this certificate's text has it: the name on the college's records when it was drafted (a correction approved
- * by then, otherwise the account name). A later correction needs a new certificate, so the page never disagrees with the text. */
-const holderName = `coalesce((SELECT n.new_name FROM name_correction n WHERE (n.institution_id,n.account_id)=(k.institution_id,k.student_id)
+/** SQL: the holder's name exactly as certificate `k` has it in its text, so the page, public verification and the office's check can
+ * never disagree with the paper, whatever is corrected later (a corrected name needs a new certificate). Text not written by `compose` falls
+ * back to the name on the college's records when it was drafted. */
+export const holderName = `coalesce(substring(k.body from 'This is to certify that (.+?) (?:is a current student enrolled in:|has the following recorded attendance|has these published results:)'),
+  (SELECT n.new_name FROM name_correction n WHERE (n.institution_id,n.account_id)=(k.institution_id,k.student_id)
   AND n.state='approved' AND n.decided_at<=k.drafted_at ORDER BY n.decided_at DESC LIMIT 1),u.name)`;
 
 async function compose(institution: string, student: string, kind: CertificateKind) {

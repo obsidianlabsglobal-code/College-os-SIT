@@ -8,9 +8,16 @@ import { WorkflowError } from "../lib/assignments";
 import { notifications } from "../lib/automation";
 import { db } from "../lib/db";
 import * as seating from "../lib/exam-seating";
-import { addSittings, bringUpToDate, copySeating, draftSeating, makeSeating, myRooms, parseSeats, placeStudent, publishSeating, recordInRoom, releaseSeat, removeSeatingRoom,
+import { academicSnapshot } from "../lib/academic-snapshot";
+import { changeClass } from "../lib/academic-day";
+import { calendar } from "../lib/calendar";
+import { agentRun, runAgent } from "../lib/aura/catalog/runtime";
+import { changeClub } from "../lib/clubverse";
+import { decideBooking } from "../lib/operations";
+import { changeResource } from "../lib/resource-booking";
+import { addSittings, bringUpToDate, changeInvigilators, copySeating, draftSeating, makeSeating, myRooms, parseSeats, placeStudent, publishSeating, recordInRoom, releaseSeat, removeSeatingRoom,
   roomSheet, saveSeatingRoom, seatingHome, seatingPlan, setEasySeat, setInvigilators, withdrawSeating } from "../lib/exam-seating";
-import { cancelExam, changeSitting, draftExam, publishExam, recordRegistration } from "../lib/exams";
+import { cancelExam, changeSitting, draftExam, exams as examsOf, publishExam, recordRegistration } from "../lib/exams";
 import { demoEmail, fixtures, personas } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
 import { at, clearSeatingFixture, seatingFixture, type SeatingFixture } from "./exam-seating-fixture";
@@ -189,8 +196,9 @@ test("a second person publishes; each student then sees only their own seat and 
   assert.ok(!(await notifications(as.get("student")!)).some(n => n.entity_id === plan));
   await rejects(async () => withdrawSeating(as.get("hod")!, { ...await on(plan), reason: "x" }));
   await withdrawSeating(admin, { ...await on(plan), reason: "New rooms" });
-  assert.deepEqual((await mySeats(me)).map(s => [s.ready, s.room, s.row]), [[false, null, null]], "the student is told it is being changed, not the old seat");
-  assert.ok(!(await notifications(me)).some(n => n.entity_id === plan));
+  assert.deepEqual((await mySeats(me)).map(s => [s.ready, s.room, s.row]), [[false, null, null]], "the student is told, not shown the old seat");
+  // The old seat's alert is gone; one message says the plan was withdrawn.
+  assert.deepEqual((await notifications(me)).filter(n => n.entity_id === plan).map(n => n.title.split(" for the exam")[0]), ["Your seat was withdrawn"]);
 });
 
 test("when nobody else can check, one person may publish with a note that is kept", async () => {
@@ -290,8 +298,10 @@ test("rooms and invigilators are checked against classes, bookings, leave, other
   await rejects(() => publish(plan), /has no invigilator/);
   await put(x.teachers[2]);
   await publish(plan);
-  // A class placed in the hall afterwards shows on the published plan.
-  await addClass(x.rooms[0], as.get("replacement")!.account);
+  // A class cannot take the hall any more; one that was there before this rule (its checks switched off here) shows on the plan.
+  await assert.rejects(addClass(x.rooms[0], as.get("replacement")!.account), /holds a published exam seating plan/);
+  await owner.query("ALTER TABLE class_session DISABLE TRIGGER exam_hall_kept");
+  try { await addClass(x.rooms[0], as.get("replacement")!.account); } finally { await owner.query("ALTER TABLE class_session ENABLE TRIGGER exam_hall_kept"); }
   assert.deepEqual((await reasons(plan)).map(r => r.replace(/^Seating hall \S+ 1 /, "")), ["has a class at this time."]);
   assert.equal((await seatingHome(as.get("principal")!))!.plans.find(p => p.id === plan)!.needs_check, true);
   await clear();
@@ -438,6 +448,196 @@ test("on the day the room's own invigilator records absences and notes, which ca
     await rejects(async () => withdrawSeating(admin, { ...await on(plan), reason: "Too late" }), /has started/);
     await rejects(async () => copySeating(admin, await on(plan)), /has started/);
   } finally { await finish(plan); }
+});
+
+test("everywhere a student sees an exam's room, it is their own seat's room, never the room the exam was first given", async () => {
+  const day = slot, exams = await sittings(), who = student(x.students[1][0]);   // Paper 2 was first given hall 2
+  const [original, hall] = await Promise.all([1, 3].map(async n => (await owner.query<{ name: string }>("SELECT name FROM campus_resource WHERE id=$1", [x.rooms[n]])).rows[0].name));
+  const title = `Paper 2 in ${x.tag}`;   // told apart from the exams earlier tests left behind
+  await owner.query("UPDATE exam_sitting SET title=$2 WHERE id=$1", [exams[1], title]);
+  const seen = async (person = who) => {
+    const sitting = (await examsOf(person)).find(e => e.id === exams[1])!, month = at(day, 0).slice(0, 7);
+    const snapshot = (await academicSnapshot(person, "Asia/Kolkata", new Date(sitting.start.getTime() - 86400000)))!;
+    const agenda = (await calendar(person, { month })).find(c => c.id === exams[1])!;
+    const run = await agentRun(person, await runAgent(person, "exam-preparation", {}));
+    const aura = run!.preview!.sections.flatMap(s => s.items).find(item => item.title.startsWith(title))!.detail;
+    return { exams: sitting.room, academics: snapshot.subjects.find(s => s.id === x.offerings[1])!.exam!.room, needs: snapshot.actions.find(a => a.key === `exam:${exams[1]}`)!.why, calendar: agenda.title, aura };
+  };
+  const before = await seen();
+  assert.deepEqual([before.exams, before.academics, before.needs, before.calendar, before.aura.includes(` · ${original} · `)], [original, original, `Internal exam in ${original}`, `${title} · ${original}`, true], "no plan: the exam's own room");
+  const plan = await ready(exams, 3);
+  assert.equal((await seen()).exams, original, "a draft plan changes nothing for students");
+  await publish(plan);
+  const [mine] = await mySeats(who), place = `${hall}, row ${mine.row}, seat ${mine.seat}`;
+  const after = await seen();
+  assert.deepEqual([after.exams, after.academics, after.needs, after.calendar], [place, place, `Internal exam in ${place}`, `${title} · ${place}`]);
+  assert.ok(after.aura.includes(place) && !after.aura.includes(original));
+  // Staff still see the room the exam was given.
+  assert.equal((await examsOf(admin)).find(e => e.id === exams[1])!.room, original);
+  // Somebody who joined after publishing has no seat yet: no room is named anywhere, and the other papers' students keep theirs.
+  const late = await x.person("student", `Fictional student ${x.tag} joined`);
+  x.students[1].push(late);
+  await owner.query("INSERT INTO roster (institution_id,offering_id,account_id,role) VALUES ($1,$2,$3,'student')", [i, x.offerings[1], late]);
+  const none = await seen(student(late));
+  assert.deepEqual([none.exams, none.academics, none.needs, none.calendar], ["Room: see Examinations", "Room: see Examinations", "Internal exam. Room: see Examinations", `${title} · Room: see Examinations`]);
+  assert.ok(!none.aura.includes(original));
+  assert.deepEqual((await mySeats(student(late))).map(s => [s.ready, s.lost]), [[false, true]], "Examinations tells them to ask the exam office");
+  await owner.query("DELETE FROM roster WHERE offering_id=$1 AND account_id=$2", [x.offerings[1], late]);
+  await withdrawSeating(admin, { ...await on(plan), reason: "Test over" });
+});
+
+test("whoever worked on a draft cannot publish it, even when somebody else changed it last", async () => {
+  const plan = await ready(await sittings());   // made by the office
+  await releaseSeat(admin, { ...await on(plan), student: x.students[0][0] }).catch(() => undefined);
+  await saveSeatingRoom(second, { ...await on(plan), room: x.rooms[0], ...grid });   // the second person changes it last
+  const third = await x.person("admin", `Fictional office ${x.tag}`);
+  const office: Scope = { ...admin, account: third };
+  try {
+    for (const who of [admin, second]) await rejects(async () => publishSeating(who, await on(plan)), /You worked on this plan, so somebody else in the exam cell or the office/);
+    const page = (await seatingPlan(admin, plan))!;
+    assert.deepEqual([page.mine, page.makers.length], [true, 2]);
+    assert.ok(page.others.some(o => o.id === third) && !page.others.some(o => [admin.account, second.account].includes(o.id)), "only people who did not work on it are named");
+    await publishSeating(office, await on(plan));
+    const done = (await seatingPlan(admin, plan))!;
+    assert.deepEqual([done.makers.length, done.published], [2, `Fictional office ${x.tag}`]);
+    assert.ok(!done.makers.includes(done.published!), "made by and checked by are different people");
+    await withdrawSeating(admin, { ...await on(plan), reason: "Test over" });
+    // Nobody is left who did not work on it: one of them may publish, with a note.
+    const again = await ready(await sittings());
+    await saveSeatingRoom(second, { ...await on(again), room: x.rooms[0], ...grid });
+    const others = (await owner.query<{ account_id: string }>("UPDATE membership SET ended_at=now() WHERE institution_id=$1 AND role='admin' AND ended_at IS NULL AND account_id<>$2 RETURNING account_id", [i, admin.account])).rows.map(r => r.account_id);
+    try {
+      await rejects(async () => publishSeating(admin, await on(again)), /short note/);
+      await publishSeating(admin, { ...await on(again), note: "Checked together against the roll list" });
+    } finally { await owner.query("UPDATE membership SET ended_at=NULL WHERE institution_id=$1 AND role='admin' AND account_id=ANY($2)", [i, others]); }
+    await withdrawSeating(admin, { ...await on(again), reason: "Test over" });
+  } finally { await owner.query("UPDATE membership SET ended_at=now() WHERE account_id=$1", [third]); }
+});
+
+test("after a plan is published no class or booking can take its hall, and the message is plain", async () => {
+  const day = slot, plan = await ready(await sittings());
+  const books = async (hour: number) => (await owner.query<{ id: string }>(`INSERT INTO facility_booking (institution_id,resource_id,requester_id,purpose,slot) VALUES ($1,$2,$3,'Fictional talk',
+    tstzrange($4::timestamp AT TIME ZONE 'Asia/Kolkata',$5::timestamp AT TIME ZONE 'Asia/Kolkata')) RETURNING id`, [i, x.rooms[0], as.get("faculty")!.account, at(day, hour), at(day, hour + 1)])).rows[0].id;
+  const during = await books(11), later = await books(15);
+  const draft = (hour: number) => changeClass(admin, { operation: "draft", room: x.rooms[0], offering: fixtures.offering, faculty: as.get("faculty")!.account, start: at(day, hour), end: at(day, hour + 1), weeks: 1 });
+  const clashing = await draft(11), free = await draft(16);
+  // A club event that asked for the hall at the same time.
+  const organizer = as.get("faculty")!;
+  const club = await changeClub(organizer, { operation: "draft", name: `Seating club ${x.tag}`, purpose: "Host workshops", category: "technical", rules: "Open learning", audience: "campus", joining: "open" });
+  for (const [who, stage, next] of [[organizer, 0, "submitted"], [admin, 1, "under_review"], [admin, 2, "approved"]] as const) await changeClub(who, { operation: "proposal", id: club, revision: stage, next });
+  const gathering = await changeClub(organizer, { operation: "event-draft", club, title: `Fictional talk ${x.tag}`, location: "To be confirmed", requirements: "None", audience: "club", starts: at(day, 11), ends: at(day, 12), capacity: 10 });
+  await changeResource(admin, { operation: "grant", resource: x.rooms[0], account: as.get("replacement")!.account, days: 2 });
+  const event = (await changeResource(organizer, { operation: "request", event: gathering, resource: x.rooms[0] }))!;
+  await publish(plan);
+  const refused = /^Seating hall \S+ 1 holds a published exam seating plan on \d+ \w+ \d+, 10:00 AM to 12:00 PM\. Choose another room or time\.$/;
+  await rejects(() => decideBooking(admin, { booking: during, decision: "approved", reason: "ok" }), refused);
+  await decideBooking(admin, { booking: later, decision: "approved", reason: "ok" });
+  await rejects(() => changeClass(admin, { operation: "publish", session: clashing, revision: 0 }), refused);
+  await changeClass(admin, { operation: "publish", session: free, revision: 0 });
+  await rejects(() => changeClass(admin, { operation: "move", session: free, revision: 1, start: at(day, 11), end: at(day, 12), reason: "Fictional" }), refused);
+  await rejects(() => changeResource(as.get("replacement")!, { operation: "confirm", booking: event, revision: 0 }), refused);
+  // Withdrawn: the hall is free again.
+  await withdrawSeating(admin, { ...await on(plan), reason: "Test over" });
+  await decideBooking(admin, { booking: during, decision: "approved", reason: "ok" });
+  await owner.query("DELETE FROM resource_booking WHERE id=$1", [event]);
+  await owner.query("DELETE FROM resource_custodian WHERE resource_id=$1", [x.rooms[0]]);
+});
+
+test("bringing a plan up to date says plainly when a student already has a seat elsewhere at that time", async () => {
+  const exams = await sittings(), one = await ready([exams[0]], 2, { rows: 3, perRow: 4 });
+  await publish(one);
+  const two = await ready([exams[1]], 1, { rows: 4, perRow: 6 });
+  await publish(two);
+  const both = x.students[0][5];
+  await owner.query("INSERT INTO roster (institution_id,offering_id,account_id,role) VALUES ($1,$2,$3,'student')", [i, x.offerings[1], both]);
+  await rejects(async () => bringUpToDate(admin, await on(two)), /^A student already has a seat in another published plan at this time\.$/);
+  assert.equal((await seatsOf(two)).size, 10, "nothing changed");
+  await owner.query("DELETE FROM roster WHERE offering_id=$1 AND account_id=$2", [x.offerings[1], both]);
+  for (const plan of [one, two]) await withdrawSeating(admin, { ...await on(plan), reason: "Test over" });
+});
+
+test("a student is told once that a plan was withdrawn, and sees 'no seat' unless a new one is on its way", async () => {
+  const exams = await sittings(), plan = await ready(exams), me = student(x.students[0][0]);
+  await publish(plan);
+  await withdrawSeating(admin, { ...await on(plan), reason: "Hall closed" });
+  assert.deepEqual((await mySeats(me)).map(s => [s.ready, s.lost]), [[false, true]], "withdrawn for good: no seat now");
+  const gone = (await alerts(plan)).filter(n => n.title.startsWith("Your seat was withdrawn"));
+  assert.deepEqual([gone.length, new Set(gone.map(n => n.recipient_id)).size], [20, 20]);
+  await rejects(async () => withdrawSeating(admin, { ...await on(plan), reason: "Again" }), /unavailable/);
+  assert.equal((await alerts(plan)).filter(n => n.title.startsWith("Your seat was withdrawn")).length, 20, "a second press tells nobody again");
+  // The office starts again: now it is being changed.
+  const next = await ready(exams);
+  assert.deepEqual((await mySeats(me)).map(s => [s.ready, s.lost]), [[false, undefined]]);
+  // The new plan leaves this student out (not eligible): they have no seat, and the others do.
+  await owner.query("INSERT INTO exam_registration (institution_id,sitting_id,student_id,status,note,updated_by) VALUES ($1,$2,$3,'not_eligible','Fictional',$4)", [i, exams[0], me.account, admin.account]);
+  await bringUpToDate(admin, await on(next));
+  await publish(next);
+  assert.deepEqual((await mySeats(me)).map(s => [s.ready, s.lost]), [[false, true]]);
+  const other = student(x.students[0][1]);
+  assert.equal((await mySeats(other))[0].ready, true);
+  assert.deepEqual((await notifications(other)).filter(n => [plan, next].includes(n.entity_id)).map(n => n.title.split(" for the exam")[0]), ["Your seat is ready"], "the withdrawal message makes way for the new seat");
+  await withdrawSeating(admin, { ...await on(next), reason: "Test over" });
+});
+
+test("once invigilators have recorded something the plan stays, and only who looks after a room can change until the end", async () => {
+  const plan = await ready(await sittings()), room = x.rooms[0], ill = teacher(x.teachers[0]), stand = teacher(x.teachers[1]), [a] = x.students[0];
+  await publish(plan);
+  const copy = await copySeating(admin, await on(plan));
+  // One hour before: absences can be recorded and the exam has not started, so a replacement could still have been published.
+  await owner.query("UPDATE exam_seating_plan SET slot=tstzrange(now()+interval '20 minutes',now()+interval '2 hours','[)') WHERE id=ANY($1)", [[plan, copy]]);
+  await owner.query("UPDATE exam_sitting e SET slot=p.slot FROM exam_seating_sitting s JOIN exam_seating_plan p ON p.id=s.plan_id WHERE p.id=$1 AND e.id=s.sitting_id", [plan]);
+  try {
+    // Before anything is recorded too: a sick invigilator is replaced at once, checked for clashes, by the exam cell only.
+    const change = async (who: Scope, people: string[]) => changeInvigilators(who, { ...await on(plan), room, people });
+    for (const who of [ill, as.get("hod")!, as.get("principal")!, { ...admin, institution: fixtures.otherInstitution }]) await rejects(() => change(who, [stand.account]), /unavailable/);
+    await rejects(() => change(admin, []), /at least one/);
+    await rejects(() => change(admin, [as.get("student")!.account]), /current teachers/);
+    await owner.query(`INSERT INTO staff_leave (institution_id,account_id,department_id,kind,starts_on,ends_on,reason,needs_principal,state,requested_by,hod_by,hod_at)
+      VALUES ($1,$2,$3,'Casual leave',(now() AT TIME ZONE 'Asia/Kolkata')::date-1,(now() AT TIME ZONE 'Asia/Kolkata')::date+1,'Fictional',false,'approved',$2,$4,now())`, [i, x.teachers[2], fixtures.department, as.get("hod")!.account]);
+    await rejects(() => change(admin, [x.teachers[2]]), /is on approved leave that day\. Choose somebody else/);
+    await recordInRoom(ill, { plan, room, kind: "absent", student: a });
+    const seats = await seatsOf(plan), press = { ...await on(plan), room, people: [stand.account] };
+    const twice = await Promise.allSettled([changeInvigilators(admin, press), changeInvigilators(second, press)]);
+    assert.deepEqual(twice.map(t => t.status).sort(), ["fulfilled", "rejected"]);
+    assert.equal(await roomSheet(ill, plan, room), null, "the earlier invigilator no longer has the room");
+    const sheet = (await roomSheet(stand, plan, room))!;
+    assert.deepEqual([sheet.invigilators.length, sheet.seats.find(s => s.student_id === a)!.absent], [1, true], "what was recorded stays");
+    assert.deepEqual(await seatsOf(plan), seats);
+    assert.equal((await alerts(plan)).filter(n => n.recipient_id === stand.account).length, 1);
+    assert.equal((await owner.query("SELECT 1 FROM audit_event WHERE entity_id=$1 AND action='exam_seating.invigilators_changed'", [plan])).rowCount, 1);
+    assert.ok((await seatingPlan(admin, copy))!.problems.warn.some(w => /changed after this copy was made/.test(w)));
+    // The copy made earlier can no longer replace the plan, no new copy is made, and the plan is not withdrawn.
+    await rejects(async () => publishSeating(second, await on(copy)), /already recorded absences or notes/);
+    await rejects(async () => copySeating(admin, await on(plan)), /already recorded absences or notes/);
+    await rejects(async () => withdrawSeating(admin, { ...await on(plan), reason: "Too late" }), /already recorded absences or notes/);
+    assert.equal((await seatingPlan(admin, plan))!.state, "published");
+    // During the exam too; not after it.
+    await startNow(plan);
+    await changeInvigilators(admin, { ...await on(plan), room, people: [x.teachers[3], stand.account] });
+    assert.equal((await roomSheet(teacher(x.teachers[3]), plan, room))!.invigilators.length, 2);
+    await owner.query("UPDATE exam_seating_plan SET slot=tstzrange(now()-interval '3 hours',now()-interval '1 minute','[)') WHERE id=$1", [plan]);
+    await rejects(() => change(admin, [stand.account]), /exam is over/);
+    // Called off at the last minute and moved: the plan for the old time can be withdrawn, so a new one can be made. Its records stay.
+    await owner.query("UPDATE exam_seating_plan SET slot=tstzrange(now()+interval '20 minutes',now()+interval '2 hours','[)') WHERE id=$1", [plan]);
+    await owner.query("UPDATE exam_sitting SET slot=tstzrange(now()+interval '3 days',now()+interval '3 days 2 hours','[)') WHERE id=ANY($1)", [current]);
+    await withdrawSeating(admin, { ...await on(plan), reason: "Moved to another day" });
+    assert.equal((await roomSheet(admin, plan, room))!.seats.find(s => s.student_id === a)!.absent, true);
+  } finally {
+    await owner.query("DELETE FROM staff_leave WHERE account_id=$1", [x.teachers[2]]);
+    await finish(plan);
+  }
+});
+
+test("making the rows shorter drops listed seats the room no longer has, and says which", async () => {
+  const plan = await draftSeating(admin, { sittings: await sittings() });
+  const save = async (more: object) => saveSeatingRoom(admin, { ...await on(plan), room: x.rooms[0], ...grid, unusable: [{ row: 5, seat: 6 }, { row: 2, seat: 2 }], ...more });
+  assert.deepEqual((await save({})).dropped, []);
+  // The form sends back what it was prefilled with: row 1 up to seat 6, and 5-6 not used.
+  assert.deepEqual((await save({ perRow: 5 })).dropped, ["5-6", "1-6"]);
+  const room = (await seatingPlan(admin, plan))!.rooms[0];
+  assert.deepEqual([room.seats_per_row, room.easy, room.unusable], [5, [1, 2, 3, 4, 5], [7]]);
+  await rejects(() => save({ perRow: 5, unusable: [], easy: [{ row: 1, seat: 9 }] }), /outside/);
+  await withdrawSeating(admin, { ...await on(plan), reason: "Test over" });
 });
 
 test("seats are typed as row-seat", () => {

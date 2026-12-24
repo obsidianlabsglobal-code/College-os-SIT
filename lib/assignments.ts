@@ -2,8 +2,9 @@ import type { PoolClient } from "pg";
 import { db, transaction } from "./db";
 import { saveFile, type Upload } from "./files";
 import type { Scope } from "./scope";
+import { WorkflowError } from "./workflow-error";
 
-export class WorkflowError extends Error {}
+export { WorkflowError };
 
 // The course's department must be switched on (db/036): when the office switches a department off, its assignments,
 // submissions and attachments close to everyone on its rosters (security review, 28 Nov).

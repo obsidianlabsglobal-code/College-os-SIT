@@ -10,6 +10,7 @@ import { cieCourses, cieKinds } from "../../lib/cie";
 import { CieSection } from "./cie";
 import { SeatNote } from "./seating/seat-note";
 import { mySeats } from "../../lib/exam-seating";
+import { seeExaminations } from "../../lib/exam-room";
 import { localeDateFormat } from "../../lib/locale-format";
 import { ExamCalendar } from "../experience/teaching-charts";
 
@@ -66,7 +67,7 @@ export default async function Exams({ searchParams }: { searchParams: Promise<Re
       <h2 id="sittings-title">Sittings</h2>
       {rows.length ? <ul className="items nx-timeline">{rows.map(e => <li key={e.id} id={`exam-${e.id}`} tabIndex={-1}><article aria-label={`${e.course} ${e.title}`} className="stack">
         <div className="row spread"><h3>{e.course} · {e.title}</h3><span className={e.state === "draft" ? "tag tag-attention" : "tag"}>{e.kind === "external" ? "External" : "Internal"} · {stateLabel[e.state]}</span></div>
-        <p className="meta">{when.format(e.start)} – {time.format(e.finish)} · {seats.get(e.id)?.room ?? e.room} · {e.section} · Invigilator {e.invigilator}
+        <p className="meta">{when.format(e.start)} – {time.format(e.finish)}{e.room !== seeExaminations && ` · ${seats.get(e.id)?.room ?? e.room}`} · {e.section} · Invigilator {e.invigilator}
           {e.invigilator_id === current.account && " (your duty)"}</p>
         {e.state === "published" && <SeatNote seat={seats.get(e.id)} />}
         {e.kind === "internal" && e.state === "published" && eligibility && (() => {

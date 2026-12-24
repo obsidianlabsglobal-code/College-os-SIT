@@ -7,6 +7,8 @@ import { Pool } from "pg";
 import { db } from "../lib/db";
 import { WorkflowError } from "../lib/assignments";
 import { decideNameCorrection, findStudents, pendingNameCorrections, requestNameCorrection, studentRecord, studentRecords } from "../lib/student-records";
+import { certificates, draftCertificate, issueCertificate, printableCertificate, verifyCertificate } from "../lib/certificates";
+import { checkCredential } from "../lib/credential-verification";
 import { fixtures, demoEmail, personas } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
 
@@ -35,6 +37,8 @@ before(async () => {
   await owner.query("INSERT INTO membership (institution_id,account_id,role) VALUES ($1,$2,'student')", [fixtures.otherInstitution, learner]);
 });
 after(async () => {
+  await owner.query("DELETE FROM certificate WHERE student_id=$1", [learner]);
+  await owner.query("DELETE FROM roster WHERE account_id=$1", [learner]);
   await owner.query("DELETE FROM record_name WHERE account_id=$1", [learner]);
   await owner.query("DELETE FROM name_correction WHERE account_id=$1", [learner]);
   await owner.query("DELETE FROM audit_event WHERE subject_id=$1 OR actor_id=$2", [learner, clerk]);
@@ -104,4 +108,34 @@ test("one office member asks to correct a name with a reason; a second office me
   await rejects(() => decideNameCorrection(second, { correction: third, decision: "approve", reason: "Gone" }), /unavailable/);
   await decideNameCorrection(principal, { correction: third, decision: "reject", reason: "Keep the admission letter name" });
   assert.equal((await studentRecord(admin, learner))!.name, corrected);
+});
+
+test("a certificate says one name everywhere, the one on the paper, whatever is corrected before or after it is issued", async () => {
+  const admin = as.get("admin")!, principal = as.get("principal")!;
+  await owner.query("INSERT INTO roster (institution_id,offering_id,account_id,role) VALUES ($1,$2,$3,'student')", [i, fixtures.offering, learner]);
+  const correct = async (name: string) => decideNameCorrection(principal, { correction: await requestNameCorrection(admin, { account: learner, name, reason: "Fictional" }), decision: "approve", reason: "Checked" });
+  const initials = (name: string) => name.split(" ").map(w => `${w[0]}.`).join(" ");
+  const same = async (certificate: string, code: string, name: string, not: string) => {
+    const paper = (await printableCertificate(admin, certificate))!;
+    assert.ok(paper.body.includes(`This is to certify that ${name} is a current student`));
+    assert.equal(paper.student, name, "Issued to is the name in the text");
+    assert.equal((await certificates(admin)).find(c => c.id === certificate)!.student, name);
+    assert.equal((await verifyCertificate(code))!.holder, initials(name), "public verification matches the paper");
+    const holder = async (typed: string) => (await checkCredential(admin, { code, holder: typed, issuer: paper.institution })).checks.find(c => c.label === "Holder")!.result;
+    assert.deepEqual([await holder(name), await holder(not)], ["pass", "fail"], "the office's check accepts the printed name and no other");
+  };
+  const [one, two] = [`Kavya Meera Rao ${word}`, `Kavitha Rao ${word}`];
+  await correct(one);
+  // The correction to `two` is approved while the certificate waits as a draft, and its date is moved to before the draft was saved, as
+  // when the approval lands while the text is being prepared.
+  const certificate = await draftCertificate(admin, { student: learner, kind: "bonafide" });
+  await correct(two);
+  await owner.query("UPDATE certificate SET drafted_at=now() WHERE id=$1", [certificate]);
+  await same(certificate, await issueCertificate(admin, certificate), one, two);
+  const next = await draftCertificate(admin, { student: learner, kind: "bonafide" }), code = await issueCertificate(admin, next);
+  await same(next, code, two, one);
+  // The account's own name and a later correction leave issued papers as they are.
+  await owner.query('UPDATE "user" SET name=$2 WHERE id=$1', [learner, "Somebody Else"]);
+  await correct(one);
+  await same(next, code, two, one);
 });

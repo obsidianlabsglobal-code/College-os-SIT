@@ -6,9 +6,10 @@ import { test, before, after } from "node:test";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { db } from "../lib/db";
-import { changeClass, facultyAttendanceWork, sessionDetail } from "../lib/academic-day";
+import { changeClass, changedClasses, facultyAttendanceWork, sessionDetail, upcomingRoomChanges } from "../lib/academic-day";
+import { notifications, runJobs } from "../lib/automation";
 import { setSubjectTeachers } from "../lib/class-subjects";
-import { corrections, decideCorrection, requestCorrection } from "../lib/corrections";
+import { corrections, decideCorrection, departmentCorrections, requestCorrection } from "../lib/corrections";
 import { fixtures as f, demoEmail } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
 
@@ -91,4 +92,60 @@ test("an attendance correction for a teacher who no longer teaches the course go
   await decideCorrection(as("third", "faculty"), { correction: request, decision: "accept", reason: "Seen" });
   assert.equal((await sessionDetail(as("learner", "student"), held))!.row.attendance, "present");
   await assert.rejects(decideCorrection(as("third", "faculty"), { correction: request, decision: "accept", reason: "Again" }), /unavailable/);
+});
+
+const drain = async () => { for (let n = 0; n < 50 && Object.values(await runJobs({ worker: "handover-test" })).some(Boolean); n++); };
+const teachers = async (...who: string[]) => {
+  await owner.query("UPDATE roster SET ended_at=now() WHERE institution_id=$1 AND offering_id=$2 AND role='faculty'", [i, offering]);
+  for (const one of who) await owner.query(`INSERT INTO roster (institution_id,offering_id,account_id,role) VALUES ($1,$2,$3,'faculty')
+    ON CONFLICT (institution_id,offering_id,account_id,role) DO UPDATE SET ended_at=NULL`, [i, offering, people[one]]);
+};
+
+test("a class moved or given a new room just before its subject changes teacher: students are still told, and Home still shows it", async () => {
+  await teachers("old");
+  await owner.query("UPDATE class_session SET state='cancelled',change_reason='Test over' WHERE institution_id=$1 AND section_id=$2 AND lower(slot)>now()", [i, section]);
+  const spare = randomUUID(), tomorrow = new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(Date.now() + 86400000));
+  await owner.query("INSERT INTO campus_resource (institution_id,id,name,kind,location,capacity) VALUES ($1,$2,$3,'room','Fictional block',60)", [i, spare, `Handover spare ${tag}`]);
+  await owner.query("INSERT INTO teaching_room_alternative (institution_id,source_room_id,replacement_room_id) VALUES ($1,$2,$3)", [i, room, spare]);
+  const admin = as("admin", "admin"), learner = as("learner", "student");
+  const [moved, rehoused, twice] = [await klass("old", "26 hours"), await klass("old", "28 hours"), await klass("old", "50 hours")];
+  await changeClass(admin, { operation: "move", session: moved, revision: 0, start: `${tomorrow}T07:00`, end: `${tomorrow}T07:50`, reason: "Fictional seminar" });
+  await owner.query("UPDATE class_session SET slot=tstzrange(($2||'T09:00')::timestamp AT TIME ZONE 'Asia/Kolkata',($2||'T09:50')::timestamp AT TIME ZONE 'Asia/Kolkata') WHERE id=$1", [rehoused, tomorrow]);
+  await changeClass(admin, { operation: "move-room", session: rehoused, revision: 0, room: spare, reason: "Fictional repair" });
+  await changeClass(admin, { operation: "move-room", session: twice, revision: 0, room: spare, reason: "Fictional repair" });
+
+  // Both before the jobs run: the subject passes to another teacher, twice.
+  assert.deepEqual(await setSubjectTeachers(as("hod", "hod"), { offering, teachers: [people.next] }), { moved: 3, left: 0 });
+  assert.deepEqual(await setSubjectTeachers(as("hod", "hod"), { offering, teachers: [people.third] }), { moved: 3, left: 0 });
+  // A page opened before the handover is still refused; a real later change still replaces the earlier message.
+  await assert.rejects(changeClass(admin, { operation: "cancel", session: twice, revision: 1, reason: "Fictional" }), /This class changed\. Refresh/);
+  await changeClass(admin, { operation: "cancel", session: twice, revision: 3, reason: "Fictional holiday" });
+  await drain();
+  const inbox = async (session: string) => (await notifications(learner)).filter(n => n.entity_id === session).map(n => n.title.split(":")[0]);
+  assert.deepEqual([await inbox(moved), await inbox(rehoused), await inbox(twice)], [["Class moved"], ["Room changed"], ["Class cancelled"]]);
+  assert.deepEqual((await upcomingRoomChanges(learner)).map(c => c.id), [rehoused], "Home's panel keeps the new room");
+  const changes = new Map((await changedClasses(learner)).map(c => [c.id, c.change]));
+  assert.deepEqual([changes.get(moved), changes.get(rehoused)], ["time", "room"], "and each change keeps its own words");
+});
+
+test("a correction alerts and names the teachers who can decide it, not one who has left", async () => {
+  await teachers("old", "third");
+  const held = await klass("old", "-3 days");
+  const { row } = (await sessionDetail(as("old", "faculty"), held))!;
+  await changeClass(as("old", "faculty"), { operation: "attendance", session: held, revision: row.revision, reason: "", marks: [{ student: people.learner, status: "absent" }] });
+  const named = async () => (await departmentCorrections(as("hod", "hod"))).find(c => c.offering === offering)?.teachers;
+  const alerted = async (who: string) => (await notifications(as(who, "faculty"))).filter(n => n.kind === "correction").map(n => n.entity_id);
+  const request = await requestCorrection(as("learner", "student"), { session: held, reason: "I was in class" });
+  assert.deepEqual(await named(), [`Handover old ${tag}`], "while they teach the course, the teacher who held the class");
+  await teachers("third", "next");   // the teacher who held it leaves before the alert goes out
+  await drain();
+  assert.deepEqual([await alerted("old"), await alerted("third"), await alerted("next")], [[], [request], [request]]);
+  assert.equal((await owner.query("SELECT 1 FROM notification WHERE entity_id=$1 AND recipient_id=$2", [request, people.old])).rowCount, 0);
+  assert.deepEqual(await named(), [`Handover next ${tag}`, `Handover third ${tag}`]);
+  await teachers("third");
+  assert.deepEqual(await alerted("next"), [], "somebody who left the subject no longer sees it");
+  await teachers();
+  assert.deepEqual(await named(), [], "nobody teaches it now");
+  await teachers("third");
+  await decideCorrection(as("third", "faculty"), { correction: request, decision: "decline", reason: "Not in class" });
 });

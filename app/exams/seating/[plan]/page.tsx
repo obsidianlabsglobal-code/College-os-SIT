@@ -37,7 +37,7 @@ export default async function SeatingPlanPage({ params, searchParams }: { params
       <div className="row spread"><h2 id="state-title">{draft ? "Before you publish" : live ? "How it stands" : "Status"}</h2>
         <span className={live && !block.length ? "tag" : "tag tag-attention"}>{draft ? "Draft" : plan.state === "withdrawn" ? "Withdrawn" : block.length && live ? "Published · needs a check" : "Published"}</span></div>
       {plan.state === "withdrawn" && <p>Withdrawn: {plan.withdraw_reason}. {plan.replaced_by && <Link href={`/exams/seating/${plan.replaced_by}?${query}`}>Open the newer plan</Link>}</p>}
-      {plan.published && <p className="meta">Made by {plan.prepared}. Checked and published by {plan.published} on {when.format(plan.published_at!)}.{plan.approval_note && ` Note: ${plan.approval_note}`}</p>}
+      {plan.published && <p className="meta">Made by {plan.makers.join(", ")}. Checked and published by {plan.published} on {when.format(plan.published_at!)}.{plan.approval_note && ` Note: ${plan.approval_note}`}</p>}
       {(draft || live) && (block.length ? <><p><strong>{draft ? "To fix first" : "Something changed after this plan was published"}</strong></p><ul className={styles.reasons}>{block.map(b => <li key={b}>{b}</li>)}</ul></>
         : <p>{draft ? "Nothing stops this plan. Look through it, then have it published." : "Everything still matches the current records."}</p>)}
       {warn.length > 0 && (draft || live) && <details><summary>Good to know ({warn.length})</summary><ul className={styles.reasons}>{warn.map(w => <li key={w}>{w}</li>)}</ul></details>}
@@ -45,7 +45,7 @@ export default async function SeatingPlanPage({ params, searchParams }: { params
         <ActionForm action={seatingAction} context={current} operation="update" label="Bring it up to date" secondary>{target}</ActionForm></>}
       {live && plan.upcoming && (plan.replaced_by ? <Link className={styles.open} href={`/exams/seating/${plan.replaced_by}?${query}`}>Open the changed copy</Link>
         : <ActionForm action={seatingAction} context={current} operation="copy" label="Make a changed copy" secondary>{target}
-          <p className="meta">To move rooms, invigilators or seats, change a copy. This plan stays in use until the copy is published.</p></ActionForm>)}
+          <p className="meta">To move rooms or seats, change a copy. To change only who looks after a room, use the room below. This plan stays in use until the copy is published.</p></ActionForm>)}
     </section>
     <section className="panel stack" aria-labelledby="exams-title">
       <h2 id="exams-title">Exams in this plan</h2>
@@ -62,12 +62,13 @@ export default async function SeatingPlanPage({ params, searchParams }: { params
           <p className="meta">{r.location} · {r.rows_count} rows of {r.seats_per_row} · {r.rows_count * r.seats_per_row - r.unusable.length} seats in use{r.capacity ? ` of ${r.capacity} recorded` : ""}</p>
           <p>{seated} student{seated === 1 ? "" : "s"} · {staff.length ? `Invigilator${staff.length === 1 ? "" : "s"}: ${staff.map(s => s.name).join(", ")}` : "No invigilator yet"}</p>
           {seated > 0 && <Link href={`/exams/seating/${plan.id}/rooms/${r.id}?${query}`}>Room sheet for {r.name}</Link>}
-          {draft && <><details><summary>Choose invigilators</summary><ActionForm action={seatingAction} context={current} operation="invigilators" label="Save invigilators" secondary>{target}
+          {(draft || live) && <details><summary>{draft ? "Choose invigilators" : "Change invigilators"}</summary><ActionForm action={seatingAction} context={current} operation={draft ? "invigilators" : "change-invigilators"} label={draft ? "Save invigilators" : "Change invigilators"} secondary>{target}
             <input type="hidden" name="room" value={r.id} />
             {staff.length > 0 && <fieldset><legend>In this room (untick to remove)</legend>{staff.map(s => <label key={s.id} className={styles.check}><input type="checkbox" name="people" value={s.id} defaultChecked /> {s.name}</label>)}</fieldset>}
             <label>Add a teacher<select name="people" defaultValue=""><option value="">Nobody else</option>{plan.faculty.filter(f => !staff.some(s => s.id === f.id)).map(f =>
-              <option key={f.id} value={f.id} disabled={!!f.taken}>{f.name}{f.taken ? ` (${f.taken})` : ""}</option>)}</select></label></ActionForm></details>
-          <details><summary>Change rows and seats</summary><RoomForm current={current} target={target} room={r} /></details>
+              <option key={f.id} value={f.id} disabled={!!f.taken}>{f.name}{f.taken ? ` (${f.taken})` : ""}</option>)}</select></label>
+            {live && <p className="meta">You can do this until the exam ends. The seats stay as they are, and a new invigilator is told.</p>}</ActionForm></details>}
+          {draft && <><details><summary>Change rows and seats</summary><RoomForm current={current} target={target} room={r} /></details>
           <ActionForm action={seatingAction} context={current} operation="remove-room" label={`Remove ${r.name}`} secondary>{target}<input type="hidden" name="room" value={r.id} /></ActionForm></>}
         </li>; })}</ul> : <p className="empty-state">No rooms yet.</p>}
       {draft && <details open={!plan.rooms.length}><summary>Add a room</summary><RoomForm current={current} target={target}
@@ -101,16 +102,16 @@ export default async function SeatingPlanPage({ params, searchParams }: { params
     </section>
     {draft && <section className="panel stack" aria-labelledby="publish-title">
       <h2 id="publish-title">Check and publish</h2>
-      {plan.mine && plan.others.length > 0 ? <p>You made the last change, so somebody else must look through this plan and publish it: {plan.others.slice(0, 6).map(o => o.name).join(", ")}{plan.others.length > 6 ? ` or ${plan.others.length - 6} more` : ""}.</p>
+      {plan.mine && plan.others.length > 0 ? <p>You worked on it, so somebody else must look through this plan and publish it: {plan.others.slice(0, 6).map(o => o.name).join(", ")}{plan.others.length > 6 ? ` or ${plan.others.length - 6} more` : ""}.</p>
         : <ActionForm action={seatingAction} context={current} operation="publish" label="Approve and publish" submissionDisabled={block.length > 0}
           confirmation="Students will see their own room and seat, and invigilators will see their room list. Students with a new or changed seat get one alert each." confirmationTitle="Publish this seating plan?" confirmationLabel="Publish">{target}
-          <p className="meta">{plan.mine ? "Nobody else can check this plan now, so your note is kept with it." : `Prepared by ${plan.prepared}. Publish it only after you have looked through it.`}{block.length > 0 && " Fix the points at the top first."}</p>
+          <p className="meta">{plan.mine ? "Nobody else can check this plan now, so your note is kept with it." : `Prepared by ${plan.makers.join(", ")}. Publish it only after you have looked through it.`}{block.length > 0 && " Fix the points at the top first."}</p>
           <label>{plan.mine ? "How you checked it" : "Note (optional)"}<input name="note" maxLength={500} required={plan.mine} /></label></ActionForm>}
     </section>}
     {(draft || (live && plan.upcoming)) && <section className="panel stack" aria-labelledby="end-title">
       <h2 id="end-title">{draft ? "Discard this draft" : "Withdraw this plan"}</h2>
       <details><summary>{draft ? "Discard it" : "Withdraw it"}</summary><ActionForm action={seatingAction} context={current} operation="withdraw" label={draft ? "Discard draft" : "Withdraw plan"} secondary>{target}
-        {live && <p className="meta">Students will no longer see a seat. They see that it is being changed.</p>}<label>Reason<input name="reason" required maxLength={500} /></label></ActionForm></details>
+        {live && <p className="meta">Students will no longer see a seat, and each one is told. Until a new plan is started they see that they have no seat and should ask the exam office.</p>}<label>Reason<input name="reason" required maxLength={500} /></label></ActionForm></details>
     </section>}
   </div></Chrome>;
 }

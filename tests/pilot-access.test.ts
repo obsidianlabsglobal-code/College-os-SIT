@@ -9,6 +9,7 @@ import { auth } from "../lib/auth";
 import { WorkflowError } from "../lib/assignments";
 import { studentName } from "../lib/student-name";
 import { offboard } from "../lib/allocation";
+import { changeInstitution } from "../lib/institution";
 import { applyStudentImport, applyTeacherImport, previewStudentImport, previewTeacherImport, teacherImport } from "../lib/roster-import";
 import { decideJoinRequests, joinOptions, myJoinRequests, recentlyApproved, requestToJoin, revokePreviewStudent, sectionRequests } from "../lib/student-admission";
 import { acceptNotice, consentNeeded, consentStatus, NOTICE, setConsentRequired } from "../lib/consent";
@@ -212,6 +213,58 @@ test("students ask to join a switched-on section; only that section's teachers d
       (SELECT count(*)::int FROM student_admission WHERE institution_id=$1 AND email=$4 AND revoked_at IS NULL) AS admissions`, [i, priya.id, fixtures.otherOffering, mail("priya")]);
   assert.deepEqual([back.rostered, back.admissions], [true, 1]);
   await revokePreviewStudent(as.get("admin")!, (await owner.query("SELECT id FROM student_admission WHERE institution_id=$1 AND email=$2 AND revoked_at IS NULL", [i, mail("priya")])).rows[0].id);
+});
+
+test("a returning student is in the new class only, the approver sees how they left, and a suspended person is refused", async () => {
+  newAddress();
+  const admin = as.get("admin")!, wing = randomUUID(), course = randomUUID(), offering = randomUUID();
+  await owner.query("INSERT INTO section (institution_id,id,name) VALUES ($1,$2,$3)", [i, wing, `Return class ${tag}`]);
+  await owner.query("INSERT INTO course (institution_id,id,department_id,name) VALUES ($1,$2,$3,$4)", [i, course, fixtures.department, `Return subject ${tag}`]);
+  await owner.query("INSERT INTO offering (institution_id,id,course_id,section_id,term_id) VALUES ($1,$2,$3,$4,$5)", [i, offering, course, wing, fixtures.term]);
+  const asha = await signInByCode(mail("returning"));
+  const form = (section: string) => ({ institution: i, name: "Fictional Returner", usn: `4SI${tag}77`, semester: 3, section });
+  const ask = (section: string) => requestToJoin(asha, form(section));
+  const approve = (request: string) => decideJoinRequests(admin, { requests: [request], decision: "approved" });
+  const classes = async () => (await owner.query<{ offering_id: string }>("SELECT offering_id FROM roster WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL ORDER BY offering_id", [i, asha.id])).rows.map(r => r.offering_id);
+  const member = async () => (await owner.query<{ id: string }>("SELECT id FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL", [i, asha.id])).rows[0]?.id;
+  const waiting = async (id: string) => { const r = (await sectionRequests(admin)).find(x => x.id === id)!; return [r.left_on instanceof Date, r.removed]; };
+  const admission = async () => (await owner.query<{ id: string }>("SELECT id FROM student_admission WHERE institution_id=$1 AND email=$2 AND revoked_at IS NULL", [i, mail("returning")])).rows[0].id;
+
+  const first = await ask(fixtures.otherSection);
+  assert.deepEqual(await waiting(first), [false, false], "a new person has no earlier post");
+  await approve(first);
+  const old = await classes();
+  assert.ok(old.includes(fixtures.otherOffering) && !old.includes(offering));
+  // The office ends the student post alone, which leaves the old class on the rolls.
+  await changeInstitution(admin, { operation: "end", membership: (await member())! });
+  assert.deepEqual(await classes(), old);
+  const second = await ask(wing);
+  assert.deepEqual(await waiting(second), [true, true], "Removed by the office");
+  await approve(second);
+  assert.deepEqual(await classes(), [offering], "only the class they were admitted to now");
+
+  // The office's revoke takes back the post and every class, also one added since.
+  await owner.query("UPDATE roster SET ended_at=NULL WHERE institution_id=$1 AND account_id=$2 AND offering_id=$3", [i, asha.id, fixtures.otherOffering]);
+  await revokePreviewStudent(admin, await admission());
+  assert.deepEqual([await classes(), await member()], [[], undefined]);
+  const third = await ask(wing);
+  assert.deepEqual(await waiting(third), [true, true], "Removed by the office");
+  // A post that ended by itself (a scheduled date) is shown as leaving.
+  await owner.query("UPDATE membership SET ended_at=now()-interval '40 days' WHERE institution_id=$1 AND account_id=$2", [i, asha.id]);
+  assert.deepEqual(await waiting(third), [true, false], "Left earlier");
+
+  // Suspended while waiting: the approval is refused and gives nothing; so is asking again and the office's list.
+  await owner.query("INSERT INTO account_suspension (institution_id,account_id,reason,suspended_by) VALUES ($1,$2,'Fictional',$3)", [i, asha.id, admin.account]);
+  await rejects(() => approve(third), /suspended/);
+  assert.deepEqual([await classes(), await member()], [[], undefined]);
+  await decideJoinRequests(admin, { requests: [third], decision: "rejected", reason: "Suspended" });
+  await rejects(() => ask(wing), /suspended/);
+  const { rows: listed } = await previewStudentImport(admin, `name,email,usn,semester,section,phone\nFictional Returner,${mail("returning")},4SI${tag}77,3,Return class ${tag},`, "approved", source);
+  assert.ok(listed[0].errors.some(e => /suspended/.test(e)));
+  await owner.query("UPDATE account_suspension SET lifted_at=now(),lifted_by=$2 WHERE account_id=$1", [asha.id, admin.account]);
+  await approve(await ask(wing));
+  assert.deepEqual(await classes(), [offering]);
+  await revokePreviewStudent(admin, await admission());
 });
 
 test("the office imports students as pending requests or admits them, with the same refusals as self sign-up", async () => {

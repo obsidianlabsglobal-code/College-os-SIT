@@ -191,13 +191,15 @@ async function checkStudents(client: PoolClient | typeof db, scope: Scope, rows:
     const open = options.filter(o => o.label.toLowerCase().startsWith(`${row.section.toLowerCase()} · `));
     if (!open.length) row.errors.push(`Section "${row.section}" has no switched-on department.`);
     else { row.section_id = open[0].section_id; row.term_id = open[0].term_id; }
-    const { rows: [taken] } = await client.query<{ usn: boolean; admitted: boolean; requested: boolean }>(`SELECT
+    const { rows: [taken] } = await client.query<{ usn: boolean; admitted: boolean; requested: boolean; suspended: boolean }>(`SELECT
+        EXISTS (SELECT 1 FROM account_suspension x JOIN "user" u ON u.id=x.account_id WHERE x.institution_id=$1 AND lower(u.email)=$3 AND x.lifted_at IS NULL) AS suspended,
         EXISTS (SELECT 1 FROM person_detail p JOIN "user" u ON u.id=p.account_id WHERE p.institution_id=$1 AND p.usn=$2 AND lower(u.email)<>$3) AS usn,
         EXISTS (SELECT 1 FROM student_admission a WHERE a.institution_id=$1 AND a.email=$3 AND a.revoked_at IS NULL)
           OR EXISTS (SELECT 1 FROM membership m JOIN "user" u ON u.id=m.account_id WHERE m.institution_id=$1 AND lower(u.email)=$3 AND m.role='student' AND m.ended_at IS NULL) AS admitted,
         EXISTS (SELECT 1 FROM signup_request r WHERE r.institution_id=$1 AND r.state IN ('pending','approved')
           AND (r.usn=$2 OR r.account_id IN (SELECT id FROM "user" WHERE lower(email)=$3))) AS requested`, [scope.institution, row.usn, row.email]);
     if (taken.usn) row.errors.push("This USN already belongs to another student.");
+    if (taken.suspended) row.errors.push("This person's access is suspended. Reinstate them first.");
     if (taken.admitted) row.errors.push("This email is already a student here.");
     else if (taken.requested) row.errors.push("This student already has a sign-up request.");
   }

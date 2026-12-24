@@ -5,13 +5,14 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import { hasDuty, holdsDuty } from "./delegation";
 import { countNeighbours, layoutSeats, type LayoutPaper, type LayoutRoom, type SeatRef } from "./exam-seating-layout";
+import { ownSeat } from "./exam-room";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
 import { notSuspendedSql } from "./suspension-sql";
 
 // AD-029 / AD-009 / SA-015 / SA-016 / LE-008: seating plans. The exam cell joins published sittings of one time slot into a plan,
-// adds rooms and invigilators, and NEXUS works out who sits where (lib/exam-seating-layout.ts). Somebody other than the person
-// who prepared it publishes it; everything is checked again inside that transaction. A published plan is never edited in place:
+// adds rooms and invigilators, and NEXUS works out who sits where (lib/exam-seating-layout.ts). Somebody who did not work
+// on it publishes it; everything is checked again inside that transaction. A published plan is never edited in place:
 // a changed copy replaces it when published, except that students who joined or left can be brought up to date. A student sees
 // only their own seat, an invigilator only their own room, and nothing is published automatically.
 type Querier = Pick<PoolClient, "query">;
@@ -148,6 +149,9 @@ async function problems(client: Querier, institution: string, plan: string): Pro
     JOIN "user" u ON u.id=v.account_id JOIN campus_resource cr ON (cr.institution_id,cr.id)=(v.institution_id,v.room_id)
     WHERE v.institution_id=$1 AND v.plan_id=$2 AND EXISTS (SELECT 1 FROM exam_seat s WHERE (s.institution_id,s.plan_id,s.room_id)=(v.institution_id,v.plan_id,v.room_id))
     ORDER BY u.name,u.id`, at);
+  const { rowCount: newer } = await client.query(`SELECT 1 FROM exam_seating_plan p JOIN audit_event a ON a.institution_id=p.institution_id AND a.entity_id=p.replaces_id
+    AND a.action='exam_seating.invigilators_changed' AND a.occurred_at>p.created_at WHERE p.institution_id=$1 AND p.id=$2 AND p.state='draft' LIMIT 1`, at);
+  if (newer) warn.push("The invigilators of the published plan changed after this copy was made. Check them in this copy too.");
   for (const s of staff.rows) {
     if (s.taken) block.push(`${s.name} (${s.room}) ${s.taken}.`);
     if (s.teaches) warn.push(`${s.name} teaches ${s.teaches}, which is written in ${s.room}.`);
@@ -205,7 +209,8 @@ export function addSittings(scope: Scope, raw: unknown) {
 const seatList = z.array(z.object({ row: z.number().int().min(1).max(40), seat: z.number().int().min(1).max(40) })).max(1600).default([]);
 const size = (what: string) => z.coerce.number({ error: `Enter the number of ${what}.` }).int(`Enter the number of ${what}.`).min(1, `Enter the number of ${what}.`).max(40, `Use at most 40 ${what}.`);
 const roomInput = z.object({ ...target, room: z.uuid("Choose a room."), rows: size("rows"), perRow: size("seats in each row"), unusable: seatList, easy: seatList });
-/** Adds a room to a draft or changes its rows and seats. Only students whose own seat disappears lose it. */
+/** Adds a room to a draft or changes its rows and seats. Only students whose own seat disappears lose it. A listed seat that the
+ * room had before and no longer has is taken off the lists and returned in `dropped`; one that was never there is refused. */
 export function saveSeatingRoom(scope: Scope, raw: unknown) {
   const input = roomInput.parse(raw);
   return transaction(async client => {
@@ -213,9 +218,12 @@ export function saveSeatingRoom(scope: Scope, raw: unknown) {
     const { rows: [room] } = await client.query<{ name: string; capacity: number | null }>("SELECT name,capacity FROM campus_resource WHERE institution_id=$1 AND id=$2 AND kind='room' FOR SHARE",
       [scope.institution, input.room]);
     if (!room) throw new WorkflowError("Choose a room of this college.");
-    if ([...input.unusable, ...input.easy].some(s => s.row > input.rows || s.seat > input.perRow)) throw new WorkflowError(`${room.name} has ${input.rows} rows of ${input.perRow} seats. One of the seats you listed is outside that.`);
-    const unusable = [...new Set(input.unusable.map(s => seatNumber(input.perRow, s)))].sort((a, b) => a - b);
-    const easy = [...new Set(input.easy.map(s => seatNumber(input.perRow, s)))].filter(n => !unusable.includes(n)).sort((a, b) => a - b);
+    const { rows: [before] } = await client.query<Pick<RoomRow, "rows_count" | "seats_per_row">>("SELECT rows_count,seats_per_row FROM exam_seating_room WHERE institution_id=$1 AND plan_id=$2 AND room_id=$3",
+      [scope.institution, plan.id, input.room]);
+    const inside = (s: SeatRef) => s.row <= input.rows && s.seat <= input.perRow, outside = [...input.unusable, ...input.easy].filter(s => !inside(s));
+    if (outside.some(s => !before || s.row > before.rows_count || s.seat > before.seats_per_row)) throw new WorkflowError(`${room.name} has ${input.rows} rows of ${input.perRow} seats. One of the seats you listed is outside that.`);
+    const unusable = [...new Set(input.unusable.filter(inside).map(s => seatNumber(input.perRow, s)))].sort((a, b) => a - b);
+    const easy = [...new Set(input.easy.filter(inside).map(s => seatNumber(input.perRow, s)))].filter(n => !unusable.includes(n)).sort((a, b) => a - b);
     const seats = input.rows * input.perRow - unusable.length;
     if (seats < 1) throw new WorkflowError("Leave at least one seat in use.");
     if (room.capacity !== null && seats > room.capacity) throw new WorkflowError(`${room.name} is recorded with ${count(room.capacity, "seat", "seats")}, but this gives ${seats}. Use fewer rows or seats, or list seats that are not used.`);
@@ -225,7 +233,7 @@ export function saveSeatingRoom(scope: Scope, raw: unknown) {
       SELECT institution_id,id,$3,$4,$5,$6,$7,$8,slot FROM exam_seating_plan WHERE institution_id=$1 AND id=$2
       ON CONFLICT (institution_id,plan_id,room_id) DO UPDATE SET rows_count=EXCLUDED.rows_count,seats_per_row=EXCLUDED.seats_per_row,unusable=EXCLUDED.unusable,
         easy=EXCLUDED.easy,capacity=EXCLUDED.capacity`, [scope.institution, plan.id, input.room, input.rows, input.perRow, unusable, easy, room.capacity]);
-    return touch(client, scope, plan, "exam_seating.changed");
+    return { revision: await touch(client, scope, plan, "exam_seating.changed"), dropped: [...new Set(outside.map(s => `${s.row}-${s.seat}`))] };
   });
 }
 export function removeSeatingRoom(scope: Scope, raw: unknown) {
@@ -366,23 +374,37 @@ export function setInvigilators(scope: Scope, raw: unknown) {
 
 // ---- Publishing, changing afterwards, withdrawing ----
 
-/** Other people who can publish: the office, or a staff member holding the exam-cell duty now. $1 institution, $2 the person asking. */
-const otherHolders = `SELECT DISTINCT u.id,u.name FROM membership m JOIN "user" u ON u.id=m.account_id WHERE m.institution_id=$1 AND m.ended_at IS NULL AND u.id<>$2
+/** Everyone who worked on plan $2 before it was published (or so far), from its history: they made it, so none of them checks it. */
+const makers = `SELECT DISTINCT a.actor_id FROM audit_event a WHERE a.institution_id=$1 AND a.entity_id=$2
+  AND a.action IN ('exam_seating.drafted','exam_seating.copied','exam_seating.changed','exam_seating.arranged','exam_seating.brought_up_to_date')
+  AND a.id < coalesce((SELECT min(d.id) FROM audit_event d WHERE d.institution_id=$1 AND d.entity_id=$2 AND d.action='exam_seating.published'),9223372036854775807)`;
+/** People who can publish plan $2 of college $1: the office, or a staff member holding the exam-cell duty now, who did not work on it. */
+const checkers = `SELECT DISTINCT u.id,u.name FROM membership m JOIN "user" u ON u.id=m.account_id WHERE m.institution_id=$1 AND m.ended_at IS NULL AND u.id NOT IN (${makers})
   AND ${notSuspendedSql("m.institution_id", "m.account_id")} AND (m.role='admin' OR (m.role IN ('faculty','hod') AND EXISTS (SELECT 1 FROM delegation d
     WHERE d.institution_id=$1 AND d.delegate_id=m.account_id AND d.duty='exam_cell' AND d.revoked_at IS NULL AND clock_timestamp()>=d.starts_at AND clock_timestamp()<d.expires_at))) ORDER BY u.name,u.id`;
 
 /** One in-app alert to each of these people, tied to the plan's latest history entry, so a repeat tells nobody twice. */
-async function tell(client: PoolClient, scope: Scope, plan: string, people: string[], text: string) {
+async function tell(client: PoolClient, scope: Scope, plan: string, people: string[], text: string, end = "Open Examinations to see it.") {
   if (people.length) await client.query(`INSERT INTO notification (institution_id,recipient_id,event_id,kind,entity_id,title)
     SELECT p.institution_id,x,(SELECT max(id) FROM audit_event WHERE institution_id=$1 AND entity_id=$2 AND actor_id=$4),'exam_seat',p.id,
-      left($5||' for the exam on '||to_char(lower(p.slot) AT TIME ZONE i.timezone,'Dy DD Mon, FMHH12:MI AM')||'. Open Examinations to see it.',300)
+      left($5||' for the exam on '||to_char(lower(p.slot) AT TIME ZONE i.timezone,'Dy DD Mon, FMHH12:MI AM')||'. '||$6,300)
     FROM exam_seating_plan p JOIN institution i ON i.id=p.institution_id,unnest($3::text[]) x WHERE p.institution_id=$1 AND p.id=$2 ON CONFLICT DO NOTHING`,
-  [scope.institution, plan, people, scope.account, text]);
+  [scope.institution, plan, people, scope.account, text, end]);
 }
 
 const livePlanClash: Record<string, string> = { exam_seating_room_overlap: "A room is in another published seating plan at this time.",
   exam_seating_invigilator_overlap: "An invigilator is in another published seating plan at this time.", exam_seat_student_overlap: "A student already has a seat in another published plan at this time.",
   exam_seating_sitting_live: "One of these exams is already in a published seating plan." };
+/** A clash the database found, in the same plain words wherever a published plan changes. */
+const plainClash = (error: unknown) => { const known = livePlanClash[(error as { constraint?: string }).constraint ?? ""]; return known ? new WorkflowError(known) : error; };
+/** What the invigilators wrote on the day belongs to the plan they wrote it in, so that plan stays, unless every
+ * exam in it was cancelled or moved to another time and needs a new plan. The caller holds the plan's row. */
+async function keepRecords(client: PoolClient, institution: string, plan: string) {
+  if ((await client.query(`SELECT 1 FROM exam_room_record r WHERE r.institution_id=$1 AND r.plan_id=$2 AND EXISTS (SELECT 1 FROM exam_seating_sitting es
+    JOIN exam_sitting e ON (e.institution_id,e.id)=(es.institution_id,es.sitting_id) AND e.state='published' AND e.slot=es.slot WHERE es.institution_id=$1 AND es.plan_id=$2) LIMIT 1`, [institution, plan])).rowCount) {
+    throw new WorkflowError("Invigilators have already recorded absences or notes for this exam, so its seating stays as it is. You can still change who looks after a room.");
+  }
+}
 
 export function publishSeating(scope: Scope, raw: unknown) {
   const input = z.object({ ...target, note: z.string().trim().max(500).optional().transform(v => v || undefined) }).parse(raw);
@@ -390,12 +412,16 @@ export function publishSeating(scope: Scope, raw: unknown) {
     const plan = await lockPlan(client, scope, input);
     await lockSchedule(client, scope.institution);
     const at = [scope.institution, plan.id];
+    // The locks class publication and booking approval take, so neither can take a room while this plan is being published.
+    for (const { room_id } of (await client.query<{ room_id: string }>("SELECT room_id FROM exam_seating_room WHERE institution_id=$1 AND plan_id=$2 ORDER BY room_id", at)).rows)
+      await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`booking:${scope.institution}:${room_id}`]);
     // Holds the sittings still, so none is cancelled between the checks and publication.
     await client.query("SELECT 1 FROM exam_sitting e JOIN exam_seating_sitting es ON (es.institution_id,es.sitting_id)=(e.institution_id,e.id) WHERE es.institution_id=$1 AND es.plan_id=$2 FOR SHARE OF e", at);
-    const alone = plan.prepared_by === scope.account;
+    // The last person to change it, or anyone who worked on this draft before them.
+    const alone = plan.prepared_by === scope.account || (await client.query<{ actor_id: string }>(makers, at)).rows.some(m => m.actor_id === scope.account);
     if (alone) {
-      const { rowCount } = await client.query(otherHolders, [scope.institution, scope.account]);
-      if (rowCount) throw new WorkflowError("You made the last change to this plan, so somebody else in the exam cell or the office must check and publish it.");
+      const { rowCount } = await client.query(checkers, at);
+      if (rowCount) throw new WorkflowError("You worked on this plan, so somebody else in the exam cell or the office must check and publish it.");
       if (!input.note) throw new WorkflowError("Nobody else can check this plan, so write a short note saying how you checked it.");
     }
     const { block } = await problems(client, scope.institution, plan.id);
@@ -406,6 +432,8 @@ export function publishSeating(scope: Scope, raw: unknown) {
       WHERE es.institution_id=$1 AND es.plan_id=$2 AND (e.institution_id,e.id)=(es.institution_id,es.sitting_id)`, at);
     let from: string | null = null;   // the plan people were using until now, if it still stands
     if (plan.replaces_id) {
+      const { rowCount: standing } = await client.query("SELECT 1 FROM exam_seating_plan WHERE institution_id=$1 AND id=$2 AND state='published' FOR UPDATE", [scope.institution, plan.replaces_id]);
+      if (standing) await keepRecords(client, scope.institution, plan.replaces_id);
       const { rowCount } = await client.query(`UPDATE exam_seating_plan SET state='withdrawn',revision=revision+1,withdrawn_by=$3,withdrawn_at=clock_timestamp(),withdraw_reason='Replaced by a newer plan'
         WHERE institution_id=$1 AND id=$2 AND state='published'`, [scope.institution, plan.replaces_id, scope.account]);
       if (rowCount) { from = plan.replaces_id; await audit(client, scope, from, "exam_seating.replaced"); }
@@ -413,10 +441,7 @@ export function publishSeating(scope: Scope, raw: unknown) {
     try {
       await client.query(`UPDATE exam_seating_plan SET state='published',revision=revision+1,published_by=$3,published_at=clock_timestamp(),approval_note=$4 WHERE institution_id=$1 AND id=$2`,
         [...at, scope.account, alone ? input.note : input.note ?? null]);
-    } catch (error) {
-      const known = livePlanClash[(error as { constraint?: string }).constraint ?? ""];
-      throw known ? new WorkflowError(known) : error;
-    }
+    } catch (error) { throw plainClash(error); }
     await audit(client, scope, plan.id, "exam_seating.published", plan.revision + 1);
     // Only people whose room or seat is new or different from the plan this one replaces.
     const changed = async (table: "exam_seat" | "exam_seating_invigilator", person: string, place: string) => (await client.query<{ id: string; before: boolean }>(`SELECT s.${person} AS id,o.${person} IS NOT NULL AS before
@@ -442,7 +467,7 @@ export function bringUpToDate(scope: Scope, raw: unknown) {
     const { rows: standing } = await client.query<{ sitting_id: string; ok: boolean }>(`SELECT es.sitting_id,e.state='published' AND e.slot=es.slot AS ok FROM exam_seating_sitting es
       JOIN exam_sitting e ON (e.institution_id,e.id)=(es.institution_id,es.sitting_id) WHERE es.institution_id=$1 AND es.plan_id=$2 FOR SHARE OF e`, at);
     if (!standing.some(s => s.ok)) throw new WorkflowError("Every exam in this plan was cancelled or moved. Withdraw the plan, then make a new one for the new time.");
-    const { joined, moved, removed } = await arrange(client, scope.institution, plan.id, true);
+    const { joined, moved, removed } = await arrange(client, scope.institution, plan.id, true).catch(error => { throw plainClash(error); });
     await client.query("DELETE FROM exam_seating_sitting WHERE institution_id=$1 AND plan_id=$2 AND sitting_id=ANY($3::uuid[])", [...at, standing.filter(s => !s.ok).map(s => s.sitting_id)]);
     await client.query(`UPDATE exam_seating_sitting es SET sitting_revision=e.revision FROM exam_sitting e
       WHERE es.institution_id=$1 AND es.plan_id=$2 AND (e.institution_id,e.id)=(es.institution_id,es.sitting_id)`, at);
@@ -461,6 +486,7 @@ export function copySeating(scope: Scope, raw: unknown) {
   return transaction(async client => {
     const plan = await lockPlan(client, scope, input, "published");
     if (!plan.upcoming) throw new WorkflowError("This exam has started, so its seating can no longer be changed.");
+    await keepRecords(client, scope.institution, plan.id);
     const { rows: [open] } = await client.query<{ id: string }>("SELECT id FROM exam_seating_plan WHERE institution_id=$1 AND replaces_id=$2 AND state='draft'", [scope.institution, plan.id]);
     if (open) return open.id;
     const { rows: [copy] } = await client.query<{ id: string }>(`INSERT INTO exam_seating_plan (institution_id,slot,replaces_id,created_by,prepared_by)
@@ -475,6 +501,36 @@ export function copySeating(scope: Scope, raw: unknown) {
   });
 }
 
+/** Changes only who looks after one room of a published plan, at any time before the exam ends (an invigilator falls ill). The seating,
+ * and what was already recorded in the room, stay. Somebody new is told; everyone chosen is checked for clashes. */
+export function changeInvigilators(scope: Scope, raw: unknown) {
+  const input = z.object({ ...target, room: z.uuid(), people: z.array(z.string().min(1).max(100)).min(1, "Choose at least one invigilator.").max(10, "Choose at most 10 invigilators for a room.") }).parse(raw);
+  return transaction(async client => {
+    const plan = await lockPlan(client, scope, input, "published");
+    if (plan.over) throw new WorkflowError("This exam is over, so its invigilators stay on record.");
+    await lockSchedule(client, scope.institution);
+    const at = [scope.institution, plan.id], people = [...new Set(input.people)];
+    if (!(await client.query("SELECT 1 FROM exam_seating_room WHERE institution_id=$1 AND plan_id=$2 AND room_id=$3", [...at, input.room])).rowCount) throw unavailable();
+    const { rows: now } = await client.query<{ account_id: string; room_id: string; room: string }>(`SELECT v.account_id,v.room_id,cr.name AS room FROM exam_seating_invigilator v
+      JOIN campus_resource cr ON (cr.institution_id,cr.id)=(v.institution_id,v.room_id) WHERE v.institution_id=$1 AND v.plan_id=$2`, at);
+    const here = now.filter(v => v.room_id === input.room).map(v => v.account_id), added = people.filter(id => !here.includes(id));
+    if (!added.length && here.length === people.length) return plan.revision;
+    const { rows } = await client.query<{ id: string; name: string; taken: string | null }>(`SELECT u.id,u.name,${personTaken("u.id")} AS taken FROM exam_seating_plan p JOIN institution i ON i.id=p.institution_id
+      JOIN "user" u ON u.id=ANY($3::text[]) WHERE p.institution_id=$1 AND p.id=$2 ORDER BY u.name,u.id`, [...at, added]);
+    if (rows.length !== added.length || rows.some(r => r.taken === "is not a current teacher here")) throw new WorkflowError("Choose current teachers of this college.");
+    for (const r of rows) {
+      const other = now.find(v => v.account_id === r.id);
+      if (r.taken || other) throw new WorkflowError(`${r.name} ${r.taken ?? `looks after ${other!.room} in this plan`}. Choose somebody else.`);
+    }
+    await client.query("DELETE FROM exam_seating_invigilator WHERE institution_id=$1 AND plan_id=$2 AND room_id=$3 AND NOT (account_id=ANY($4))", [...at, input.room, people]);
+    await client.query(`INSERT INTO exam_seating_invigilator (institution_id,plan_id,account_id,room_id,slot,live)
+      SELECT p.institution_id,p.id,x,$3,p.slot,p.live FROM exam_seating_plan p,unnest($4::text[]) x WHERE p.institution_id=$1 AND p.id=$2`, [...at, input.room, added]).catch(error => { throw plainClash(error); });
+    const revision = await touch(client, scope, plan, "exam_seating.invigilators_changed");
+    await tell(client, scope, plan.id, added, "You are looking after a room");
+    return revision;
+  });
+}
+
 /** Withdraws a published plan (students no longer see a seat) or discards a draft. The record is kept with the reason. */
 export function withdrawSeating(scope: Scope, raw: unknown) {
   const input = z.object({ ...target, reason: z.string().trim().min(1, "Write the reason.").max(500) }).parse(raw);
@@ -482,9 +538,14 @@ export function withdrawSeating(scope: Scope, raw: unknown) {
     const plan = await lockPlan(client, scope, input, null);
     if (plan.state === "withdrawn") throw unavailable();
     if (plan.state === "published" && !plan.upcoming) throw new WorkflowError("This exam has started, so its seating stays on record.");
+    if (plan.state === "published") await keepRecords(client, scope.institution, plan.id);
     await client.query("UPDATE exam_seating_plan SET state='withdrawn',revision=revision+1,withdrawn_by=$3,withdrawn_at=clock_timestamp(),withdraw_reason=$4 WHERE institution_id=$1 AND id=$2",
       [scope.institution, plan.id, scope.account, input.reason]);
     await audit(client, scope, plan.id, plan.state === "draft" ? "exam_seating.discarded" : "exam_seating.withdrawn", plan.revision + 1);
+    // Once each, and only for an exam that still stands: a cancelled exam has its own message.
+    if (plan.state === "published") await tell(client, scope, plan.id, (await client.query<{ student_id: string }>(`SELECT s.student_id FROM exam_seat s
+      JOIN exam_sitting e ON (e.institution_id,e.id)=(s.institution_id,s.sitting_id) AND e.state='published' WHERE s.institution_id=$1 AND s.plan_id=$2`,
+    [scope.institution, plan.id])).rows.map(r => r.student_id), "Your seat was withdrawn", "Open Examinations to see what to do.");
   });
 }
 
@@ -526,19 +587,17 @@ export function recordInRoom(scope: Scope, raw: unknown) {
 
 // ---- Reading ----
 
-export type MySeat = { sitting_id: string; ready: boolean; room: string | null; location: string | null; row: number | null; seat: number | null };
-/** The signed-in student's own seats, and nobody else's. `ready` is false while a published seat is being changed. */
+/** `lost` is there only when the student had a seat, or their exam has a plan, and they have no seat now with nothing on its way. */
+export type MySeat = { sitting_id: string; ready: boolean; room: string | null; location: string | null; row: number | null; seat: number | null; lost?: true };
+/** The signed-in student's own seats, and nobody else's. `ready` is false while a published seat is being changed or is gone. */
 export async function mySeats(scope: Scope): Promise<MySeat[]> {
   if (scope.role !== "student") return [];
-  const { rows } = await db.query<MySeat>(`SELECT DISTINCT ON (s.sitting_id) s.sitting_id,s.live AND e.slot=s.slot AS ready,cr.name AS room,cr.location,s.row_no AS row,s.seat_no AS seat
-    FROM exam_seat s JOIN exam_seating_plan p ON (p.institution_id,p.id)=(s.institution_id,s.plan_id) AND p.published_at IS NOT NULL
-    JOIN exam_sitting e ON (e.institution_id,e.id)=(s.institution_id,s.sitting_id) AND e.state='published'
-    JOIN roster r ON (r.institution_id,r.offering_id,r.account_id)=(e.institution_id,e.offering_id,s.student_id) AND r.role='student' AND r.ended_at IS NULL
-    JOIN membership m ON m.institution_id=s.institution_id AND m.account_id=s.student_id AND m.role='student' AND m.ended_at IS NULL
-    JOIN campus_resource cr ON (cr.institution_id,cr.id)=(s.institution_id,s.room_id)
-    WHERE s.institution_id=$1 AND s.student_id=$2 AND (lower(e.slot)>clock_timestamp() OR s.live AND e.slot=s.slot AND upper(e.slot)>clock_timestamp()-interval '30 days')
-    ORDER BY s.sitting_id,s.live DESC,p.published_at DESC`, [scope.institution, scope.account]);
-  return rows.map(r => r.ready ? r : { ...r, room: null, location: null, row: null, seat: null });
+  const { rows } = await db.query<Omit<MySeat, "ready" | "lost"> & { status: "ready" | "changing" | "none" }>(`SELECT e.id AS sitting_id,seat.status,seat.room,seat.location,seat.row_no AS row,seat.seat_no AS seat
+    FROM exam_sitting e JOIN roster r ON (r.institution_id,r.offering_id)=(e.institution_id,e.offering_id) AND r.account_id=$2 AND r.role='student' AND r.ended_at IS NULL
+    JOIN membership m ON m.institution_id=e.institution_id AND m.account_id=$2 AND m.role='student' AND m.ended_at IS NULL
+    CROSS JOIN LATERAL ${ownSeat("e", "$2")} seat
+    WHERE e.institution_id=$1 AND e.state='published' AND upper(e.slot)>clock_timestamp()-interval '30 days' AND seat.status IS NOT NULL ORDER BY e.id`, [scope.institution, scope.account]);
+  return rows.map(({ status, ...r }) => ({ sitting_id: r.sitting_id, ready: status === "ready", room: r.room, location: r.location, row: r.row, seat: r.seat, ...(status === "none" ? { lost: true as const } : {}) }));
 }
 
 export type PlanSummary = { id: string; start: Date; finish: Date; state: PlanRow["state"]; papers: string[]; rooms: number; students: number; beside: number; behind: number;
@@ -609,7 +668,7 @@ export async function seatingPlan(scope: Scope, id: string) {
      FROM exam_seating_plan p JOIN "user" u ON u.id=p.prepared_by LEFT JOIN "user" pu ON pu.id=p.published_by WHERE p.institution_id=$1 AND p.id=$2`, at);
   if (!plan) return null;
   const draft = plan.state === "draft";
-  const [sittings, rooms, invigilators, seats, students, others, check, options, faculty, open] = await Promise.all([
+  const [sittings, rooms, invigilators, seats, students, others, made, check, options, faculty, open] = await Promise.all([
     db.query<{ id: string; name: string; students: number }>(`SELECT e.id,c.name||' · '||s.name||' · '||e.title AS name,(SELECT count(*)::int FROM (${expected}) d WHERE d.sitting_id=e.id) AS students
       FROM exam_seating_sitting x JOIN exam_sitting e ON (e.institution_id,e.id)=(x.institution_id,x.sitting_id) JOIN offering o ON (o.institution_id,o.id)=(e.institution_id,e.offering_id)
       JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section s ON (s.institution_id,s.id)=(e.institution_id,e.section_id) WHERE x.institution_id=$1 AND x.plan_id=$2 ORDER BY name,e.id`, at),
@@ -620,15 +679,16 @@ export async function seatingPlan(scope: Scope, id: string) {
     db.query<{ id: string; name: string; section: string; easy: boolean }>(`WITH due AS (${expected}) SELECT DISTINCT ON (name,d.student_id) d.student_id AS id,${studentName("$1", "d.student_id")} AS name,sec.name AS section,
         EXISTS (SELECT 1 FROM exam_easy_seat z WHERE z.institution_id=$1 AND z.student_id=d.student_id) AS easy FROM due d JOIN "user" u ON u.id=d.student_id
       JOIN exam_sitting e ON e.institution_id=$1 AND e.id=d.sitting_id JOIN section sec ON (sec.institution_id,sec.id)=(e.institution_id,e.section_id) ORDER BY name,d.student_id`, at),
-    draft ? db.query<{ id: string; name: string }>(otherHolders, [scope.institution, scope.account]) : null,
+    draft ? db.query<{ id: string; name: string }>(checkers, at) : null,
+    db.query<{ id: string; name: string }>(`SELECT u.id,u.name FROM "user" u WHERE u.id IN (${makers}) ORDER BY u.name,u.id`, at),
     plan.state === "withdrawn" || plan.over ? { block: [], warn: [] } : problems(db, scope.institution, id),
     draft ? db.query<{ id: string; name: string; location: string; capacity: number | null; taken: string | null }>(`SELECT cr.id,cr.name,cr.location,cr.capacity,${roomTaken("cr.id")} AS taken FROM campus_resource cr
       JOIN exam_seating_plan p ON p.institution_id=cr.institution_id AND p.id=$2 WHERE cr.institution_id=$1 AND cr.kind='room' ORDER BY cr.name,cr.location LIMIT 400`, at) : null,
-    draft ? db.query<{ id: string; name: string; taken: string | null }>(`SELECT u.id,u.name,${personTaken("u.id")} AS taken FROM (SELECT DISTINCT account_id FROM membership WHERE institution_id=$1 AND role='faculty' AND ended_at IS NULL) f
+    draft || plan.state === "published" && !plan.over ? db.query<{ id: string; name: string; taken: string | null }>(`SELECT u.id,u.name,${personTaken("u.id")} AS taken FROM (SELECT DISTINCT account_id FROM membership WHERE institution_id=$1 AND role='faculty' AND ended_at IS NULL) f
       JOIN "user" u ON u.id=f.account_id JOIN exam_seating_plan p ON p.institution_id=$1 AND p.id=$2 JOIN institution i ON i.id=p.institution_id ORDER BY u.name,u.id LIMIT 600`, at) : null,
     draft ? openSittings(scope, id) : [],
   ]);
-  return { ...plan, mine: plan.prepared_by === scope.account, sittings: sittings.rows, rooms: rooms.rows, invigilators: invigilators.rows, seats, students: students.rows, others: others?.rows ?? [],
+  return { ...plan, makers: made.rows.length ? made.rows.map(m => m.name) : [plan.prepared], mine: plan.prepared_by === scope.account || made.rows.some(m => m.id === scope.account), sittings: sittings.rows, rooms: rooms.rows, invigilators: invigilators.rows, seats, students: students.rows, others: others?.rows ?? [],
     problems: check, options: options?.rows ?? [], faculty: faculty?.rows ?? [], open,
     ...countNeighbours(seats.map(s => ({ student: s.student_id, paper: s.course_id, room: s.room_id, row: s.row, seat: s.seat }))) };
 }

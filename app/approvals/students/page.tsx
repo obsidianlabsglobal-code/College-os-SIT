@@ -14,6 +14,7 @@ export default async function StudentApprovals({ searchParams }: { searchParams:
   const requests = await sectionRequests(current);
   const pending = requests.filter(r => r.state === "pending");
   const when = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+  const earlier = (r: (typeof requests)[number]) => r.left_on && `${r.removed ? "Removed by the office" : "Left earlier"} on ${when.format(r.left_on)}`;
   return <Chrome user={user} current={current} section="/approvals/students">
     <PageHeader title="Student approvals" parent={{ href: `/?${workspaceQuery(current)}`, label: "Today" }}
       context={current.role === "faculty" ? "Students who asked to join the sections you teach or mentor. Check each name and USN against your class list before approving."
@@ -22,9 +23,9 @@ export default async function StudentApprovals({ searchParams }: { searchParams:
     <section className="panel stack" aria-labelledby="pending-title">
       <h2 id="pending-title">Waiting for a decision ({pending.length})</h2>
       {pending.length > 1 && [...new Set(pending.map(r => r.section))].map(section => {
-        const group = pending.filter(r => r.section === section);
+        const group = pending.filter(r => r.section === section), back = group.filter(r => r.left_on).length;
         return <ActionForm key={section} action={decideJoinAction} context={current} label={`Approve all ${group.length} in ${section}`} secondary
-          confirmation={`Approve all ${group.length} waiting students of ${section}? Check the list below against your class list first.`}
+          confirmation={`Approve all ${group.length} waiting students of ${section}? Check the list below against your class list first.${back ? ` ${back} of them left or ${back === 1 ? "was" : "were"} removed before.` : ""}`}
           confirmationTitle="Approve the whole list" confirmationLabel={`Approve ${group.length}`}>
           <input type="hidden" name="decision" value="approved" />
           {group.map(r => <input key={r.id} type="hidden" name="request" value={r.id} />)}
@@ -33,7 +34,7 @@ export default async function StudentApprovals({ searchParams }: { searchParams:
       {pending.length ? <ActionForm action={decideJoinAction} context={current} label="Approve selected">
         <input type="hidden" name="decision" value="approved" />
         <fieldset><legend>Select students</legend>{pending.map(r => <label key={r.id}><input type="checkbox" name="request" value={r.id} />
-          {r.name}{r.typed_name !== r.name && ` (typed as ${r.typed_name})`} · {r.usn} · {r.section} · semester {r.semester} · {r.email}</label>)}</fieldset>
+          {r.name}{r.typed_name !== r.name && ` (typed as ${r.typed_name})`} · {r.usn} · {r.section} · semester {r.semester} · {r.email}{r.left_on && <> · <strong>{earlier(r)}</strong></>}</label>)}</fieldset>
       </ActionForm> : <p className="empty-state">No requests are waiting.</p>}
       {pending.length > 0 && <details><summary>Reject selected with a reason</summary>
         <ActionForm action={decideJoinAction} context={current} label="Reject selected">

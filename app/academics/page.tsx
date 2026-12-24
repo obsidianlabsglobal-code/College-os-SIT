@@ -57,6 +57,9 @@ export default async function Academics({ searchParams }: { searchParams: Promis
             <thead><tr><th scope="col">Subject</th><th scope="col">Attendance</th><th scope="col">Internal marks</th><th scope="col">Assignments</th><th scope="col">Next exam</th><th scope="col">Next class</th></tr></thead>
             <tbody>{subjects.map(s => <Subject key={s.id} s={s} query={query} fmt={fmt} now={now} timezone={timezone} />)}</tbody>
           </table>
+          {subjects.some(s => s.plan?.can_ask_condonation || /condonation/i.test(s.plan?.advice ?? "")) && <p id="condonation" className="meta"><strong>What is condonation?</strong> The
+            college can excuse a small attendance shortage when you had a good reason, such as illness, so that you can still write the exam. You ask for it, your department head
+            looks at it first, and the principal decides. It is not automatic, so keep attending.</p>}
           <Provenance source="your college records" word="as of" time={fmt.time(now)} />
         </> : <p className="empty-state">You are not on any subject yet. Your HOD or the college office adds the subjects of your class.</p>}
       </section>
