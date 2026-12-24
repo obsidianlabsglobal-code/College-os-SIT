@@ -120,6 +120,14 @@ test("plain answers for every case", () => {
   assert.match(termAdvice(7, 9, 6, null, null), /hasn't set the attendance rule/);
 });
 
+test("a figure just under the minimum is never shown as the minimum; without a published timetable the answer counts classes in a row from now, and says so", () => {
+  assert.equal(termAdvice(160, 189, 4, 85, 75), "Even attending all 4 classes left gets you only 84.9%. Talk to your teacher about condonation.");
+  assert.equal(termAdvice(6, 10, null, 75, 65), "The rest of this term's timetable isn't published yet, so this counts classes in a row from now: attend the next 6 classes to reach 75%.");
+  assert.equal(termAdvice(2, 3, null, 75, null), "The rest of this term's timetable isn't published yet, so this counts classes in a row from now: attend the next class to reach 75%.");
+  assert.equal(termAdvice(9, 10, null, 100, 90), "You have missed a class, so 100% can't be reached any more. Talk to your teacher about condonation.");
+  assert.equal(termAdvice(9, 10, null, 100, null), "You have missed a class, so 100% can't be reached any more. Talk to your teacher or mentor now.");
+});
+
 test("classes left come from the published timetable: cancelled, holiday, draft and post-term classes are not counted", async () => {
   const p = await plan();
   assert.deepEqual([p.present, p.counted, p.excused, p.minimum, p.remaining], [7, 10, 0, 70, 6]);

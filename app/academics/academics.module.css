@@ -1,0 +1,32 @@
+/* My academics: one table on laptops; on phones and tablets each subject becomes a card with a label over each figure. */
+.page { display: grid; gap: 1rem; min-width: 0; overflow-wrap: anywhere; }
+.page > * { min-width: 0; margin: 0 !important; scroll-margin-block: 5rem 8rem; }
+.needs > ol { margin-top: .75rem; }
+.needs details { margin-top: .25rem; border-top: 1px solid var(--border); }
+.needs summary { display: flex; align-items: center; min-height: 44px; font-size: .875rem; font-weight: 600; cursor: pointer; }
+.subjects { width: 100%; margin-block: .75rem; border-collapse: collapse; }
+.subjects th, .subjects td { padding: .625rem .75rem; border-top: 1px solid var(--border); text-align: start; vertical-align: top; }
+.subjects thead th { border-top: 0; color: var(--muted); font-size: var(--text-meta); font-weight: 600; }
+.subjects tbody tr { scroll-margin-block: 5rem 8rem; }
+.subjects tbody :is(th, td) > * { display: block; margin: 0; }
+.subjects a, .more { display: inline-flex !important; align-items: center; width: fit-content; max-width: 100%; min-height: 44px; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.subjects .line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .625rem; }
+.subjects .answer { color: var(--ink); font-weight: 550; }
+.subjects td > span:global(.meta):only-child { padding-block: .75rem; }
+.more { gap: .375rem; font-size: .875rem; }
+.own h3 { margin: 1rem 0 0; font-size: 1rem; }
+.figures { display: flex; flex-wrap: wrap; gap: .75rem 2rem; margin: 1rem 0 .25rem; }
+.figures dt { color: var(--muted); font-size: var(--text-meta); }
+.figures dd { margin: .125rem 0 0; font: 700 1.5rem/1.2 var(--font-display); font-variant-numeric: tabular-nums; }
+.figures dd :global(.meta) { font: 500 .9375rem/1.5 var(--font-body); }
+@media (min-width: 75rem) { .subjects :is(th, td):nth-child(2) { width: 30%; } }
+@media (max-width: 74.99rem) {
+  .subjects thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .subjects, .subjects tbody, .subjects tr, .subjects td, .subjects th { display: block; }
+  .subjects tbody { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: .75rem; align-items: start; }
+  .subjects tr { min-width: 0; padding: .625rem 1rem; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
+  .subjects td, .subjects th { padding: .375rem 0; border: 0; }
+  .subjects tbody th a { font-size: 1.125rem; }
+  .subjects td::before { content: attr(data-label); display: block; color: var(--muted); font-size: var(--text-meta); font-weight: 600; }
+  .subjects td > span:global(.meta):only-child { padding-block: .125rem; }
+}

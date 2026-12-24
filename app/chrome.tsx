@@ -34,8 +34,9 @@ export const roleLabels = {
   driver: "Driver",
 } satisfies Record<Scope["role"], string>;
 
-type Destination = "/materials" | "/activity-points" | "/internships" | "/subjects" | "/marks" | "/results" | "/guardians" | "/aura/agents" | "/learning" | "/search" | "/approvals/students" | "/approvals/staff" | "/transport" | "/outcomes" | "/facilities" | "/careers" | "/sports" | "/settings" | "/support" | "/meetings" | "/decisions" | "/innovation" | "/certificates" | "/groups" | "/profile" | "/work" | "/growth" | "/policies" | "/questions" | "/exams" | "/improvement" | "/accreditation" | "/partnerships" | "/cases" | "/mentoring" | "/calendar" | "/catalog" | "/history" | "/audit" | "/automation" | "/fees" | "/letters" | "/opportunities" | "/" | "/grading" | "/notices" | "/requests" | "/admin" | "/clubverse" | "/aura" | "/timetable" | "/scholarships" | "/procurement" | "/finance" | "/indicators" | "/sustainability" | "/budgets" | "/volunteering" | "/help" | "/leave";
+type Destination = "/academics" | "/materials" | "/activity-points" | "/internships" | "/subjects" | "/marks" | "/results" | "/guardians" | "/aura/agents" | "/learning" | "/search" | "/approvals/students" | "/approvals/staff" | "/transport" | "/outcomes" | "/facilities" | "/careers" | "/sports" | "/settings" | "/support" | "/meetings" | "/decisions" | "/innovation" | "/certificates" | "/groups" | "/profile" | "/work" | "/growth" | "/policies" | "/questions" | "/exams" | "/improvement" | "/accreditation" | "/partnerships" | "/cases" | "/mentoring" | "/calendar" | "/catalog" | "/history" | "/audit" | "/automation" | "/fees" | "/letters" | "/opportunities" | "/" | "/grading" | "/notices" | "/requests" | "/admin" | "/clubverse" | "/aura" | "/timetable" | "/scholarships" | "/procurement" | "/finance" | "/indicators" | "/sustainability" | "/budgets" | "/volunteering" | "/help" | "/leave";
 const labels: Record<Destination, string> = {
+  "/academics": "My academics",
   "/materials": "Study materials",
   "/activity-points": "Activity points",
   "/internships": "Internships and projects",
@@ -98,6 +99,7 @@ const labels: Record<Destination, string> = {
 };
 
 const icons: Record<Destination, ComponentProps<typeof Icon>["name"]> = {
+  "/academics": "grad",
   "/materials": "library", "/activity-points": "award", "/internships": "briefcase", "/subjects": "book", "/marks": "chart", "/results": "grade", "/": "home", "/timetable": "calendar", "/transport": "bus", "/notices": "notice", "/aura": "spark", "/aura/agents": "cpu",
   "/work": "inbox", "/grading": "grade", "/calendar": "clock", "/learning": "learn", "/history": "history", "/catalog": "library",
   "/exams": "exam", "/questions": "question", "/groups": "people", "/mentoring": "mentor", "/certificates": "award",
@@ -116,6 +118,7 @@ type Group = "Daily" | "Learning" | "Campus life" | "Services" | "Office and ins
 const groupNames: Record<Group, string> = { "Daily": "Every day", "Learning": "Marks and learning", "Campus life": "Campus life",
   "Services": "Requests and help", "Office and insight": "Office", "You": "You and settings" };
 const groupOf: Record<Destination, Group> = {
+  "/academics": "Learning",
   "/materials": "Learning", "/activity-points": "Learning", "/internships": "Learning",
   "/subjects": "Learning", "/marks": "Learning", "/results": "Learning",
   "/": "Daily", "/timetable": "Daily", "/transport": "Daily", "/notices": "Daily", "/aura": "Daily", "/work": "Daily",
@@ -136,6 +139,7 @@ const groupOf: Record<Destination, Group> = {
 
 // One plain line under each menu item (8 Dec), so anyone can tell what a page is for before opening it.
 const hints: Record<Destination, string> = {
+  "/academics": "Attendance, marks, work and exams for each subject",
   "/materials": "Notes, slides and question papers for each subject",
   "/activity-points": "AICTE points VTU needs for the degree", "/internships": "Internship, mini project and final-year project",
   "/": "Your day at a glance", "/timetable": "Your classes this week", "/transport": "Your bus and pickup stop",
@@ -169,7 +173,7 @@ export const transportBuilt = true;
 // department's records from day one. Every other page the role may open stays reachable under "More pages" in the More sheet
 // and in Find a page (Ctrl K), and by its address; nothing is removed.
 const plans: Record<Scope["role"], { dock: Destination[]; menu: Destination[] }> = {
-  student: { dock: ["/", "/timetable", "/materials", "/notices"], menu: ["/marks", "/results", "/activity-points", "/internships", "/learning", "/history", "/requests", "/cases", "/transport", "/profile", "/search", "/settings", "/help"] },
+  student: { dock: ["/", "/timetable", "/materials", "/notices"], menu: ["/academics", "/marks", "/results", "/activity-points", "/internships", "/learning", "/history", "/requests", "/cases", "/transport", "/profile", "/search", "/settings", "/help"] },
   faculty: { dock: ["/", "/timetable", "/notices", "/marks"], menu: ["/materials", "/grading", "/work", "/approvals/students", "/activity-points", "/internships", "/mentoring", "/cases", "/meetings", "/leave", "/search", "/settings", "/help"] },
   hod: { dock: ["/", "/timetable", "/notices", "/approvals/students"], menu: ["/materials", "/subjects", "/marks", "/activity-points", "/internships", "/work", "/cases", "/meetings", "/leave", "/search", "/settings", "/help"] },
   principal: { dock: ["/", "/notices", "/work"], menu: ["/materials", "/timetable", "/cases", "/meetings", "/leave", "/automation", "/search", "/settings", "/help"] },
@@ -207,7 +211,7 @@ export async function Chrome({ user, current, section = "/", title, children, sk
   if (current?.role === "admin") destinations.push("/admin");
   if (current?.role === "admin" || current?.role === "principal") destinations.push("/automation");
   if (current?.role === "admin") destinations.push("/audit");
-  if (current?.role === "student") destinations.push("/results", "/history", "/learning");
+  if (current?.role === "student") destinations.push("/academics", "/results", "/history", "/learning");
   if (current && ["student", "faculty", "hod", "admin", "principal"].includes(current.role)) destinations.push("/materials", "/activity-points", "/internships");
   if (current?.role === "student" || current?.role === "faculty") destinations.push("/calendar");
   if (current) destinations.push("/catalog");

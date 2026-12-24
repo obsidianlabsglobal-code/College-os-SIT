@@ -32,9 +32,21 @@ export function termPlan(present: number, counted: number, remaining: number, mi
   if (![present, counted, remaining].every(Number.isInteger) || present < 0 || present > counted || remaining < 0) throw new RangeError("Invalid attendance counts.");
   if (!(minimum > 0 && minimum <= 100)) throw new RangeError("Minimum must be in (0, 100].");
   const total = counted + remaining;
-  const best = total ? Math.round(1000 * (present + remaining) / total) / 10 : null;
+  const tenths = total ? 1000 * (present + remaining) / total : null;
+  const best = tenths === null ? null : Math.round(tenths) / 10;
   const deficit = minimum * total - 100 * present;
   const attend = deficit <= 0 ? 0 : Math.ceil(deficit / 100);
-  if (!total || attend > remaining) return { attend: null, miss: 0, best };
+  // Out of reach: a figure that only rounding lifts to the minimum (84.97% to 85%) is rounded down, so it never reads as enough.
+  if (!total || attend > remaining) return { attend: null, miss: 0, best: best !== null && best >= minimum ? Math.floor(tenths!) / 10 : best };
   return { attend, miss: remaining - attend, best };
+}
+
+/** Where a subject stands against the exam rule today, by the same exact counts: `edge` is at or above the minimum, but with at
+ * least one absence counted and no room left, so missing the next class takes it below. `remaining` 0 means no next class. */
+export type AttendanceStand = "no-rule" | "none" | "below" | "edge" | "ok";
+export function attendanceStand(present: number, counted: number, remaining: number | null, minimum: number | null): AttendanceStand {
+  if (minimum === null) return "no-rule";
+  if (!counted) return "none";
+  if (!meetsMinimum(present, counted, minimum)) return "below";
+  return remaining !== 0 && present < counted && !meetsMinimum(present, counted + 1, minimum) ? "edge" : "ok";
 }

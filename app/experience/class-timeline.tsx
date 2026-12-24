@@ -4,14 +4,14 @@ import { workspaceQuery, type Scope } from "../../lib/scope";
 import { Icon } from "./workspace-icon";
 import { localeDateFormat } from "../../lib/locale-format";
 
-export async function ClassTimeline({current, timezone}: {current: Scope; timezone: string}) {
+export async function ClassTimeline({current, timezone, hasNext}: {current: Scope; timezone: string; /** Set by a page that already knows whether a class is coming up. */ hasNext?: boolean}) {
   const now = new Date();
   const day = new Intl.DateTimeFormat("sv-SE", {dateStyle:"short",timeZone:timezone}).format(now);
   const clock = localeDateFormat({timeStyle:"short",timeZone:timezone});
   const sessions = (await timetable(current,day,1)).filter(session => session.state !== "cancelled");
   const schedule = `/timetable?${workspaceQuery(current)}&day=${day}&view=day`;
   // No class today and none coming up: the class timetable has not been published yet.
-  const unset = sessions.length === 0 && !(await nextClass(current));
+  const unset = sessions.length === 0 && !(hasNext ?? await nextClass(current));
   return <section className="panel day-timeline" aria-label="Today's classes">
     <div className="row spread"><h2><Icon name="calendar" />Today’s classes</h2><Link href={`/timetable/grid?${workspaceQuery(current)}`}>My week</Link></div>
     {sessions.length === 0 ? <p className="meta">{unset ? "Your class timetable hasn’t been set up yet. Your HOD or the college office sets it up and publishes it." : "No classes today."}</p> :

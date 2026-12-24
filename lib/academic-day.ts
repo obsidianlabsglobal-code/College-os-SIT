@@ -79,6 +79,42 @@ export async function nextClass(scope:Scope) {
     ORDER BY lower(s.slot),(s.faculty_id=$2 OR cover.id=$2) DESC,sec.name,lb.name NULLS FIRST,s.id LIMIT 1`,[scope.institution,scope.account,scope.role])).rows[0];
 }
 
+/** A student's next class in every subject, earliest first, by the same rule as `nextClass` (so the first one is that class). One query. */
+export async function nextClasses(scope:Scope) {
+  if (scope.role!=="student") return [];
+  return (await db.query<Session>(`${sessionSelect}
+    WHERE s.institution_id=$1 AND s.id IN (SELECT DISTINCT ON (s.offering_id) s.id FROM class_session s
+      JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+      WHERE s.institution_id=$1 AND ${readable} AND s.state='published' AND upper(s.slot)>now() ORDER BY s.offering_id,lower(s.slot),s.id)
+    ORDER BY lower(s.slot),sec.name,lb.name NULLS FIRST,s.id`,[scope.institution,scope.account,scope.role])).rows;
+}
+
+export type ClassChange = Pick<Session,"id"|"course"|"start"|"finish"|"room"|"change_reason"> & { change:"cancelled"|"time"|"room"|"updated"; from_room:string|null };
+/**
+ * A student's classes today and tomorrow (college dates) that were cancelled, moved to another time or room, or otherwise changed, and have
+ * not ended. A change to a whole weekly series is news for a week, not a warning every week for the rest of the term; a change to one class
+ * always shows. A cancelled class with a live one for the same subject and time (removed and added again) is not a change.
+ */
+export async function changedClasses(scope:Scope) {
+  if (scope.role!=="student") return [];
+  return (await db.query<ClassChange>(`SELECT s.id,c.name AS course,lower(s.slot) AS start,upper(s.slot) AS finish,room.name AS room,s.change_reason,
+      CASE WHEN s.state='cancelled' THEN 'cancelled' WHEN x.revision IS NOT NULL THEN 'room' WHEN last.action='class.moved' THEN 'time' ELSE 'updated' END AS change,
+      CASE WHEN s.state<>'cancelled' THEN x.from_room_name END AS from_room
+    FROM class_session s JOIN institution i ON i.id=s.institution_id
+    JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+    JOIN campus_resource room ON (room.institution_id,room.id)=(s.institution_id,s.room_id)
+    LEFT JOIN class_room_change x ON (x.institution_id,x.session_id,x.revision,x.to_room_id)=(s.institution_id,s.id,s.revision,s.room_id)
+    LEFT JOIN LATERAL (SELECT e.action,e.occurred_at FROM audit_event e WHERE e.institution_id=s.institution_id AND e.entity_id=s.id AND e.action LIKE 'class.%'
+      ORDER BY e.occurred_at DESC,e.id DESC LIMIT 1) last ON true
+    WHERE s.institution_id=$1 AND ${readable} AND s.change_reason IS NOT NULL AND s.state IN ('published','cancelled') AND upper(s.slot)>now()
+      AND lower(s.slot) < ((now() AT TIME ZONE i.timezone)::date+2)::timestamp AT TIME ZONE i.timezone
+      AND (last.occurred_at > now()-interval '7 days' OR NOT EXISTS (SELECT 1 FROM class_session w WHERE (w.institution_id,w.series_id)=(s.institution_id,s.series_id)
+        AND w.id<>s.id AND w.state=s.state AND w.change_reason=s.change_reason))
+      AND NOT (s.state='cancelled' AND EXISTS (SELECT 1 FROM class_session t WHERE (t.institution_id,t.offering_id,t.slot)=(s.institution_id,s.offering_id,s.slot)
+        AND t.state IN ('published','conducted') AND t.batch_id IS NOT DISTINCT FROM s.batch_id))
+    ORDER BY lower(s.slot),s.id`,[scope.institution,scope.account,scope.role])).rows;
+}
+
 // Sessions that have started (attendance opens at the start of class) for the caller’s still-authorized teaching assignment. The window
 // starts at local midnight six dates ago; cancelled and empty unpublished rosters are not tasks.
 export async function facultyAttendanceWork(scope:Scope, today:string) {
