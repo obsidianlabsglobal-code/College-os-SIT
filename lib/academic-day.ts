@@ -5,6 +5,7 @@ import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
 import { batchVisible } from "./lab-batches";
+import { handedOverSince } from "./class-revision";
 import { applyBusDelayExcuses, hasBusExcuse } from "./bus-delay-excuse";
 
 const id = z.uuid();
@@ -103,8 +104,9 @@ export async function changedClasses(scope:Scope) {
     FROM class_session s JOIN institution i ON i.id=s.institution_id
     JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
     JOIN campus_resource room ON (room.institution_id,room.id)=(s.institution_id,s.room_id)
-    LEFT JOIN class_room_change x ON (x.institution_id,x.session_id,x.revision,x.to_room_id)=(s.institution_id,s.id,s.revision,s.room_id)
+    LEFT JOIN class_room_change x ON (x.institution_id,x.session_id,x.to_room_id)=(s.institution_id,s.id,s.room_id) AND x.revision+${handedOverSince("s","x.revision")}=s.revision
     LEFT JOIN LATERAL (SELECT e.action,e.occurred_at FROM audit_event e WHERE e.institution_id=s.institution_id AND e.entity_id=s.id AND e.action LIKE 'class.%'
+      AND e.action<>'class.teacher_handed_over'
       ORDER BY e.occurred_at DESC,e.id DESC LIMIT 1) last ON true
     WHERE s.institution_id=$1 AND ${readable} AND s.change_reason IS NOT NULL AND s.state IN ('published','cancelled') AND upper(s.slot)>now()
       AND lower(s.slot) < ((now() AT TIME ZONE i.timezone)::date+2)::timestamp AT TIME ZONE i.timezone
@@ -174,7 +176,7 @@ export async function upcomingRoomChanges(scope:Scope,session?:string){
     JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
     JOIN campus_resource room ON (room.institution_id,room.id)=(s.institution_id,s.room_id)
     WHERE s.institution_id=$1 AND ${readable} AND s.state='published' AND upper(s.slot)>now()
-      AND x.revision=s.revision AND ($4::uuid IS NULL OR s.id=$4)
+      AND x.revision+${handedOverSince("s","x.revision")}=s.revision AND ($4::uuid IS NULL OR s.id=$4)
     ORDER BY lower(s.slot),s.id LIMIT 5`,[scope.institution,scope.account,scope.role,session??null]);
   return rows;
 }
