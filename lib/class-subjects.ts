@@ -3,6 +3,7 @@ import { z } from "zod";
 import { db, transaction } from "./db";
 import { audit, WorkflowError } from "./assignments";
 import type { Scope } from "./scope";
+import { lockSchedule } from "./academic-day";
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Class subjects. The office (admin) or the head of the department sets up the real subjects of one class (section):
@@ -197,14 +198,46 @@ export function addSubject(scope: Scope, raw: unknown) {
   });
 }
 
-/** Sets who teaches a subject: chosen teachers become current teachers; the others' teaching access ends (history stays). */
+/**
+ * Coming classes still in the name of someone who no longer teaches the subject: nobody could take their attendance. With one
+ * teacher chosen they pass to that teacher, series by series; a series that clashes with the teacher's other classes stays, and so do
+ * all of them when several teachers are chosen (only a person knows who takes which). Classes under an active cover and classes
+ * waiting for a teacher who has not joined (lib/timetable-upload.ts handOverClasses) are left as they are.
+ */
+async function passOnClasses(client: PoolClient, scope: Scope, offering: string, chosen: string[]) {
+  const { rows: series } = await client.query<{ series: string; ids: string[] }>(`SELECT s.series_id AS series,array_agg(s.id) AS ids FROM class_session s
+    WHERE s.institution_id=$1 AND s.offering_id=$2 AND s.state IN ('draft','published') AND lower(s.slot)>clock_timestamp() AND s.teacher_pending IS NULL
+      AND NOT (s.faculty_id=ANY($3::text[])) AND NOT EXISTS (SELECT 1 FROM class_substitution cs JOIN staff_leave cl ON (cl.institution_id,cl.id)=(cs.institution_id,cs.leave_id)
+        AND cl.state='approved' WHERE (cs.institution_id,cs.session_id)=(s.institution_id,s.id) AND cs.ended_at IS NULL)
+    GROUP BY s.series_id ORDER BY s.series_id`, [scope.institution, offering, chosen]);
+  let moved = 0;
+  if (chosen.length === 1) for (const { ids } of series) {
+    await client.query("SAVEPOINT pass_on");
+    try {
+      const { rows } = await client.query<{ id: string; revision: number }>(`UPDATE class_session SET faculty_id=$3,revision=revision+1
+        WHERE institution_id=$1 AND id=ANY($2::uuid[]) RETURNING id,revision`, [scope.institution, ids, chosen[0]]);
+      for (const row of rows) await audit(client, scope, row.id, "class.teacher_handed_over", row.revision);
+      moved += rows.length;
+    } catch (error) {
+      if ((error as { code?: string }).code !== "23P01") throw error;
+      await client.query("ROLLBACK TO SAVEPOINT pass_on");
+    }
+  }
+  return { moved, left: series.reduce((n, s) => n + s.ids.length, 0) - moved };
+}
+
+/** Sets who teaches a subject: chosen teachers become current teachers; the others' teaching access ends (history stays) and
+ * their coming classes pass on (passOnClasses). Returns how many classes changed teacher and how many still need one. */
 export function setSubjectTeachers(scope: Scope, raw: unknown) {
   const input = teachersInput.parse(raw);
   return transaction(async client => {
+    await lockSchedule(client, scope.institution);  // before the subject's own lock, in the order the timetable takes them
     const o = await managedOffering(client, scope, input.offering, true);
     if (o.retired) throw new WorkflowError("Restore this subject before changing its teachers.");
     await setTeachers(client, scope.institution, o.section_id, input.offering, input.teachers);
+    const classes = await passOnClasses(client, scope, input.offering, [...new Set(input.teachers)]);
     await audit(client, scope, input.offering, "class.subject_teachers_set");
+    return classes;
   });
 }
 

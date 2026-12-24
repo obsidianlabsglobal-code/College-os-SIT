@@ -1,0 +1,72 @@
+// covers: DH-002
+// Changing a subject's teacher: the coming classes follow, so nobody is left unable to act.
+import "../scripts/environment";
+import assert from "node:assert/strict";
+import { test, before, after } from "node:test";
+import { randomUUID } from "node:crypto";
+import { Pool } from "pg";
+import { db } from "../lib/db";
+import { changeClass, facultyAttendanceWork, sessionDetail } from "../lib/academic-day";
+import { setSubjectTeachers } from "../lib/class-subjects";
+import { fixtures as f, demoEmail } from "../scripts/fixtures";
+import type { Scope } from "../lib/scope";
+
+const owner = new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL });
+const [i, tag] = [f.institution, randomUUID().slice(0, 6)];
+const [section, course, offering, other, room] = [randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+const people: Record<string, string> = {};
+const as = (who: string, role: Scope["role"], institution = i): Scope => ({ institution, account: people[who], role });
+
+async function person(alias: string, role: string) {
+  const id = people[alias] = randomUUID();
+  await owner.query(`INSERT INTO "user" (id,name,email,"emailVerified","createdAt","updatedAt") VALUES ($1,$2,$3,true,now(),now())`, [id, `Handover ${alias} ${tag}`, `handover-${alias}-${tag}@nexus.example.invalid`]);
+  await owner.query("INSERT INTO membership (institution_id,account_id,role) VALUES ($1,$2,$3)", [i, id, role]);
+}
+async function klass(teacher: string, from: string, opts: { of?: string; pending?: string; series?: string } = {}) {
+  const id = randomUUID();
+  await owner.query(`INSERT INTO class_session (institution_id,id,series_id,offering_id,section_id,faculty_id,room_id,slot,state,created_by,published_at,teacher_pending,recorded_after)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,tstzrange(clock_timestamp()+$8::interval,clock_timestamp()+$8::interval+interval '50 minutes'),'published',$6,now(),$9,true)`,
+  [i, id, opts.series ?? randomUUID(), opts.of ?? offering, section, people[teacher], room, from, opts.pending ?? null]);
+  return id;
+}
+const holder = async (session: string) => (await owner.query("SELECT faculty_id FROM class_session WHERE id=$1", [session])).rows[0].faculty_id;
+
+before(async () => {
+  for (const alias of ["hod", "admin"]) people[alias] = (await owner.query('SELECT id FROM "user" WHERE email=$1', [demoEmail(alias)])).rows[0].id;
+  for (const alias of ["old", "next", "third"]) await person(alias, "faculty");
+  await person("learner", "student");
+  await owner.query("INSERT INTO section (institution_id,id,name) VALUES ($1,$2,$3)", [i, section, `Handover ${tag}`]);
+  await owner.query("INSERT INTO campus_resource (institution_id,id,name,kind,location) VALUES ($1,$2,$3,'room','Not recorded')", [i, room, `Handover ${tag}`]);
+  await owner.query("INSERT INTO course (institution_id,id,department_id,name) VALUES ($1,$2,$3,$4),($1,$5,$3,$6)", [i, course, f.department, `Circuits ${tag}`, other, `Machines ${tag}`]);
+  await owner.query("INSERT INTO offering (institution_id,id,course_id,section_id,term_id) VALUES ($1,$2,$3,$4,$5),($1,$6,$6,$4,$5)", [i, offering, course, section, f.term, other]);
+  await owner.query("INSERT INTO roster (institution_id,offering_id,account_id,role) VALUES ($1,$2,$3,'faculty'),($1,$2,$4,'student')", [i, offering, people.old, people.learner]);
+});
+after(async () => {
+  await owner.query("DELETE FROM job WHERE event_id IN (SELECT id FROM audit_event WHERE actor_id=ANY($1))", [Object.values(people)]).catch(() => undefined);
+  await owner.end();
+  await db.end();
+});
+
+test("a new teacher takes over the coming classes and can record them; clashes, pending teachers and co-teaching are left and counted", async () => {
+  const [soon, later, clash] = [await klass("old", "1 day"), await klass("old", "8 days"), await klass("old", "3 days")];
+  await klass("next", "3 days", { of: other });
+  const pending = await klass("old", "5 days", { pending: "Dr Not Joined" });
+  await assert.rejects(async () => setSubjectTeachers(as("next", "faculty"), { offering, teachers: [people.next] }), /unavailable/);
+  await assert.rejects(async () => setSubjectTeachers(as("admin", "admin", f.otherInstitution), { offering, teachers: [people.next] }), /unavailable/);
+  assert.equal(await holder(soon), people.old, "a refused change moves nothing");
+
+  assert.deepEqual(await setSubjectTeachers(as("hod", "hod"), { offering, teachers: [people.next] }), { moved: 2, left: 1 });
+  assert.deepEqual([await holder(soon), await holder(later), await holder(clash), await holder(pending)], [people.next, people.next, people.old, people.old]);
+  assert.deepEqual(await setSubjectTeachers(as("hod", "hod"), { offering, teachers: [people.next] }), { moved: 0, left: 1 }, "repeating it changes nothing");
+
+  // The class starts: the new teacher sees it, records it; the earlier teacher cannot.
+  await owner.query("UPDATE class_session SET slot=tstzrange(clock_timestamp()-interval '20 minutes',clock_timestamp()+interval '30 minutes') WHERE id=$1", [soon]);
+  assert.ok((await facultyAttendanceWork(as("next", "faculty"), new Date().toISOString().slice(0, 10))).some(row => row.id === soon));
+  const { row } = (await sessionDetail(as("next", "faculty"), soon))!;
+  const marks = [{ student: people.learner, status: "absent" }];
+  await assert.rejects(changeClass(as("old", "faculty"), { operation: "attendance", session: soon, revision: row.revision, reason: "", marks }));
+  await changeClass(as("next", "faculty"), { operation: "attendance", session: soon, revision: row.revision, reason: "", marks });
+
+  // Two teachers now share the subject: NEXUS cannot tell who takes which class, so it says how many still need one.
+  assert.deepEqual(await setSubjectTeachers(as("admin", "admin"), { offering, teachers: [people.old, people.third] }), { moved: 0, left: 1 });
+});

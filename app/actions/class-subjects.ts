@@ -30,7 +30,13 @@ export async function classSubjectAction(_state: ActionState, form: FormData): P
         message = `Subject added. ${added.students === 1 ? "1 student was" : `${added.students} students were`} added to it.`;
         break;
       }
-      case "teachers": await setSubjectTeachers(current, { offering: text("offering"), teachers }); message = "Teachers saved."; break;
+      case "teachers": {
+        const { moved, left } = await setSubjectTeachers(current, { offering: text("offering"), teachers });
+        message = "Teachers saved."
+          + (moved ? ` ${moved === 1 ? "1 coming class is" : `${moved} coming classes are`} now in the new teacher’s name.` : "")
+          + (left ? ` ${left === 1 ? "1 coming class still has" : `${left} coming classes still have`} the earlier teacher: choose a teacher for ${left === 1 ? "it" : "them"} on Weekly timetable.` : "");
+        break;
+      }
       case "rename": await renameSubject(current, { offering: text("offering"), name: text("name"), code: text("code") }); message = "Subject renamed."; break;
       case "retire": await retireSubject(current, { offering: text("offering"), action: "retired" }); message = "Subject retired. Its records stay readable."; break;
       case "restore": await retireSubject(current, { offering: text("offering"), action: "restored" }); message = "Subject restored."; break;
