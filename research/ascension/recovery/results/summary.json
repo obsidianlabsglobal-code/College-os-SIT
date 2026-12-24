@@ -1,0 +1,3328 @@
+{
+ "note": "workable: percent; [estimate, 95% low, 95% high, 98.3% low, 98.3% high]; order of strata: easy, tight, overloaded",
+ "shape": [
+  {
+   "subjects": 6.49,
+   "days": 31.57,
+   "classes": 85.7,
+   "assignments": 12.98,
+   "workHours": 60.12,
+   "reachable": 5.79
+  },
+  {
+   "subjects": 6.46,
+   "days": 31.5,
+   "classes": 84.63,
+   "assignments": 13.01,
+   "workHours": 110.23,
+   "reachable": 5.04
+  },
+  {
+   "subjects": 6.53,
+   "days": 31.22,
+   "classes": 85.58,
+   "assignments": 12.89,
+   "workHours": 168.04,
+   "reachable": 2.98
+  }
+ ],
+ "plans": [
+  {
+   "total": 300,
+   "proven": 294,
+   "reserve": 246,
+   "broken": []
+  },
+  {
+   "total": 300,
+   "proven": 298,
+   "reserve": 224,
+   "broken": []
+  },
+  {
+   "total": 300,
+   "proven": 300,
+   "reserve": 274,
+   "broken": []
+  }
+ ],
+ "nominal": {
+  "table": {
+   "B0": {
+    "workable": [
+     8.89,
+     7.22,
+     10.67
+    ],
+    "byStratum": [
+     23,
+     3.33,
+     0.33
+    ],
+    "lost": 1.02,
+    "late": 2.88,
+    "days": 22.93,
+    "busiest": 11.44
+   },
+   "B1": {
+    "workable": [
+     2,
+     1.11,
+     3
+    ],
+    "byStratum": [
+     5.33,
+     0.33,
+     0.33
+    ],
+    "lost": 0.17,
+    "late": 3.73,
+    "days": 19.85,
+    "busiest": 11.45
+   },
+   "B2": {
+    "workable": [
+     24.56,
+     22.11,
+     27
+    ],
+    "byStratum": [
+     53.67,
+     11,
+     9
+    ],
+    "lost": 0.15,
+    "late": 2.36,
+    "days": 20.07,
+    "busiest": 11.45
+   },
+   "B3": {
+    "workable": [
+     39.11,
+     36.22,
+     42.11
+    ],
+    "byStratum": [
+     62,
+     33,
+     22.33
+    ],
+    "lost": 0.17,
+    "late": 1.26,
+    "days": 19.85,
+    "busiest": 11.45
+   },
+   "L": {
+    "workable": [
+     47,
+     44,
+     50
+    ],
+    "byStratum": [
+     67.33,
+     46,
+     27.67
+    ],
+    "lost": 0.25,
+    "late": 0.87,
+    "days": 20.13,
+    "busiest": 11.45
+   },
+   "C1R": {
+    "workable": [
+     60,
+     57,
+     63
+    ],
+    "byStratum": [
+     85,
+     59,
+     36
+    ],
+    "lost": 0.09,
+    "late": 0.53,
+    "days": 19.16,
+    "busiest": 11.45
+   },
+   "C1": {
+    "workable": [
+     60,
+     57,
+     63
+    ],
+    "byStratum": [
+     85,
+     59,
+     36
+    ],
+    "lost": 0.09,
+    "late": 0.53,
+    "days": 17.75,
+    "busiest": 11.45
+   },
+   "C2R": {
+    "workable": [
+     59.78,
+     56.78,
+     62.78
+    ],
+    "byStratum": [
+     84.67,
+     58.67,
+     36
+    ],
+    "lost": 0.1,
+    "late": 0.53,
+    "days": 19.48,
+    "busiest": 11.45
+   },
+   "C3": {
+    "workable": [
+     59.56,
+     56.56,
+     62.44
+    ],
+    "byStratum": [
+     85,
+     58.67,
+     35
+    ],
+    "lost": 0.09,
+    "late": 0.53,
+    "days": 19.63,
+    "busiest": 11.45
+   },
+   "C4": {
+    "workable": [
+     39,
+     36.11,
+     42
+    ],
+    "byStratum": [
+     62,
+     33,
+     22
+    ],
+    "lost": 0.17,
+    "late": 0.93,
+    "days": 19.85,
+    "busiest": 11.45
+   },
+   "no travel": {
+    "workable": [
+     55.11,
+     52.11,
+     58.11
+    ],
+    "byStratum": [
+     81.33,
+     50,
+     34
+    ],
+    "lost": 0.11,
+    "late": 0.68,
+    "days": 19.25,
+    "busiest": 11.45
+   },
+   "no work": {
+    "workable": [
+     54.33,
+     51.33,
+     57.33
+    ],
+    "byStratum": [
+     81.67,
+     48,
+     33.33
+    ],
+    "lost": 0.09,
+    "late": 0.88,
+    "days": 19.32,
+    "busiest": 11.45
+   },
+   "no clashes": {
+    "workable": [
+     53.11,
+     50,
+     56.22
+    ],
+    "byStratum": [
+     69.67,
+     54.33,
+     35.33
+    ],
+    "lost": 0.23,
+    "late": 0.54,
+    "days": 19.34,
+    "busiest": 11.45
+   }
+  },
+  "compare": {
+   "C1R": {
+    "best": "L",
+    "againstB3": [
+     20.89,
+     18.22,
+     23.56,
+     17.67,
+     24.22
+    ],
+    "byStratum": [
+     [
+      23,
+      18.33,
+      27.67
+     ],
+     [
+      26,
+      21,
+      31
+     ],
+     [
+      13.67,
+      10,
+      17.67
+     ]
+    ],
+    "againstBest": [
+     13,
+     10.89,
+     15.22,
+     10.44,
+     15.67
+    ],
+    "moreSubjectsLostThanB3": [
+     -0.08,
+     -0.1,
+     -0.06,
+     -0.1,
+     -0.06
+    ],
+    "moreLateThanB3": [
+     -0.73,
+     -0.8,
+     -0.67,
+     -0.81,
+     -0.66
+    ],
+    "onlyABaselineWorked": 0,
+    "onlyItWorked": 71,
+    "lostMoreThanB3": 0,
+    "lostFewerThanB3": 71
+   },
+   "C1": {
+    "best": "L",
+    "againstB3": [
+     20.89,
+     18.22,
+     23.56,
+     17.67,
+     24.22
+    ],
+    "byStratum": [
+     [
+      23,
+      18.33,
+      27.67
+     ],
+     [
+      26,
+      21,
+      31
+     ],
+     [
+      13.67,
+      10,
+      17.67
+     ]
+    ],
+    "againstBest": [
+     13,
+     10.89,
+     15.22,
+     10.44,
+     15.67
+    ],
+    "moreSubjectsLostThanB3": [
+     -0.08,
+     -0.1,
+     -0.06,
+     -0.1,
+     -0.06
+    ],
+    "moreLateThanB3": [
+     -0.73,
+     -0.8,
+     -0.67,
+     -0.81,
+     -0.66
+    ],
+    "onlyABaselineWorked": 0,
+    "onlyItWorked": 71,
+    "lostMoreThanB3": 0,
+    "lostFewerThanB3": 71
+   },
+   "C2R": {
+    "best": "L",
+    "againstB3": [
+     20.67,
+     18,
+     23.33,
+     17.44,
+     24
+    ],
+    "byStratum": [
+     [
+      22.67,
+      18,
+      27.33
+     ],
+     [
+      25.67,
+      20.67,
+      30.67
+     ],
+     [
+      13.67,
+      10,
+      17.67
+     ]
+    ],
+    "againstBest": [
+     12.78,
+     10.67,
+     15,
+     10.22,
+     15.44
+    ],
+    "moreSubjectsLostThanB3": [
+     -0.07,
+     -0.09,
+     -0.05,
+     -0.09,
+     -0.05
+    ],
+    "moreLateThanB3": [
+     -0.73,
+     -0.8,
+     -0.67,
+     -0.81,
+     -0.66
+    ],
+    "onlyABaselineWorked": 1,
+    "onlyItWorked": 70,
+    "lostMoreThanB3": 4,
+    "lostFewerThanB3": 67
+   },
+   "C3": {
+    "best": "L",
+    "againstB3": [
+     20.44,
+     17.78,
+     23.11,
+     17.33,
+     23.67
+    ],
+    "byStratum": [
+     [
+      23,
+      18.33,
+      27.67
+     ],
+     [
+      25.67,
+      20.67,
+      30.67
+     ],
+     [
+      12.67,
+      9,
+      16.67
+     ]
+    ],
+    "againstBest": [
+     12.56,
+     10.44,
+     14.78,
+     9.89,
+     15.22
+    ],
+    "moreSubjectsLostThanB3": [
+     -0.08,
+     -0.1,
+     -0.06,
+     -0.1,
+     -0.06
+    ],
+    "moreLateThanB3": [
+     -0.73,
+     -0.79,
+     -0.67,
+     -0.81,
+     -0.65
+    ],
+    "onlyABaselineWorked": 1,
+    "onlyItWorked": 68,
+    "lostMoreThanB3": 0,
+    "lostFewerThanB3": 71
+   },
+   "C4": {
+    "best": "L",
+    "againstB3": [
+     -0.11,
+     -0.33,
+     0,
+     -0.44,
+     0
+    ],
+    "byStratum": [
+     [
+      0,
+      0,
+      0
+     ],
+     [
+      0,
+      0,
+      0
+     ],
+     [
+      -0.33,
+      -1,
+      0
+     ]
+    ],
+    "againstBest": [
+     -8,
+     -10.33,
+     -5.67,
+     -10.89,
+     -5.11
+    ],
+    "moreSubjectsLostThanB3": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "moreLateThanB3": [
+     -0.33,
+     -0.37,
+     -0.29,
+     -0.38,
+     -0.28
+    ],
+    "onlyABaselineWorked": 118,
+    "onlyItWorked": 0,
+    "lostMoreThanB3": 0,
+    "lostFewerThanB3": 0
+   }
+  },
+  "blind": {
+   "no travel": [
+    -4.89,
+    -6.33,
+    -3.56,
+    -6.67,
+    -3.22
+   ],
+   "no work": [
+    -5.67,
+    -7.22,
+    -4.22,
+    -7.56,
+    -3.89
+   ],
+   "no clashes": [
+    -6.89,
+    -8.56,
+    -5.33,
+    -8.89,
+    -5
+   ]
+  }
+ },
+ "without": {
+  "travel": {
+   "table": {
+    "B3": {
+     "workable": [
+      49,
+      43.67,
+      54.33
+     ],
+     "byStratum": [
+      75,
+      40,
+      32
+     ],
+     "lost": 0.14,
+     "late": 0.89,
+     "days": 19.87,
+     "busiest": 11.51
+    },
+    "L": {
+     "workable": [
+      51.33,
+      46,
+      56.67
+     ],
+     "byStratum": [
+      69,
+      48,
+      37
+     ],
+     "lost": 0.22,
+     "late": 0.65,
+     "days": 20.15,
+     "busiest": 11.51
+    },
+    "C1R": {
+     "workable": [
+      62.67,
+      57.67,
+      67.67
+     ],
+     "byStratum": [
+      85,
+      61,
+      42
+     ],
+     "lost": 0.07,
+     "late": 0.46,
+     "days": 19.42,
+     "busiest": 11.51
+    }
+   },
+   "againstB3": [
+    13.67,
+    10,
+    17.67,
+    9.33,
+    18.67
+   ],
+   "againstL": [
+    11.33,
+    8,
+    15,
+    7.33,
+    15.67
+   ],
+   "lostAgainstB3": [
+    -0.06,
+    -0.09,
+    -0.04,
+    -0.1,
+    -0.03
+   ]
+  },
+  "work": {
+   "table": {
+    "B3": {
+     "workable": [
+      88,
+      84.33,
+      91.33
+     ],
+     "byStratum": [
+      83,
+      83,
+      98
+     ],
+     "lost": 0.14,
+     "late": 0,
+     "days": 19.87,
+     "busiest": 6.18
+    },
+    "L": {
+     "workable": [
+      82,
+      77.67,
+      86
+     ],
+     "byStratum": [
+      71,
+      77,
+      98
+     ],
+     "lost": 0.24,
+     "late": 0,
+     "days": 20.15,
+     "busiest": 6.05
+    },
+    "C1R": {
+     "workable": [
+      92.67,
+      89.67,
+      95.33
+     ],
+     "byStratum": [
+      89,
+      89,
+      100
+     ],
+     "lost": 0.07,
+     "late": 0,
+     "days": 19.47,
+     "busiest": 5.66
+    }
+   },
+   "againstB3": [
+    4.67,
+    2.33,
+    7.33,
+    2,
+    7.67
+   ],
+   "againstL": [
+    10.67,
+    7.33,
+    14.33,
+    6.67,
+    15
+   ],
+   "lostAgainstB3": [
+    -0.07,
+    -0.1,
+    -0.04,
+    -0.11,
+    -0.04
+   ]
+  },
+  "clashes": {
+   "table": {
+    "B3": {
+     "workable": [
+      43.67,
+      38.67,
+      48.67
+     ],
+     "byStratum": [
+      75,
+      34,
+      22
+     ],
+     "lost": 0.01,
+     "late": 1.31,
+     "days": 20.02,
+     "busiest": 11.51
+    },
+    "L": {
+     "workable": [
+      57.67,
+      52.67,
+      62.67
+     ],
+     "byStratum": [
+      91,
+      52,
+      30
+     ],
+     "lost": 0.03,
+     "late": 0.88,
+     "days": 20.3,
+     "busiest": 11.51
+    },
+    "C1R": {
+     "workable": [
+      65.67,
+      61,
+      70.33
+     ],
+     "byStratum": [
+      95,
+      65,
+      37
+     ],
+     "lost": 0,
+     "late": 0.56,
+     "days": 19.44,
+     "busiest": 11.51
+    }
+   },
+   "againstB3": [
+    22,
+    17.33,
+    26.67,
+    16.67,
+    28
+   ],
+   "againstL": [
+    8,
+    5,
+    11.33,
+    4.67,
+    12
+   ],
+   "lostAgainstB3": [
+    -0.01,
+    -0.02,
+    0,
+    -0.03,
+    0
+   ]
+  }
+ },
+ "disturbed": {
+  "effort": {
+   "table": {
+    "B0": {
+     "workable": [
+      9.33,
+      6.33,
+      12.33
+     ],
+     "byStratum": [
+      26,
+      2,
+      0
+     ],
+     "lost": 1.01,
+     "late": 3,
+     "days": 22.21,
+     "busiest": 11.57
+    },
+    "B1": {
+     "workable": [
+      2.33,
+      0.67,
+      4
+     ],
+     "byStratum": [
+      5,
+      1,
+      1
+     ],
+     "lost": 0.17,
+     "late": 3.73,
+     "days": 19.18,
+     "busiest": 11.6
+    },
+    "B2": {
+     "workable": [
+      17,
+      13.33,
+      21
+     ],
+     "byStratum": [
+      40,
+      10,
+      1
+     ],
+     "lost": 0.16,
+     "late": 2.99,
+     "days": 19.31,
+     "busiest": 11.6
+    },
+    "B3": {
+     "workable": [
+      38.33,
+      33.33,
+      43.33
+     ],
+     "byStratum": [
+      68,
+      28,
+      19
+     ],
+     "lost": 0.17,
+     "late": 1.33,
+     "days": 19.18,
+     "busiest": 11.6
+    },
+    "L": {
+     "workable": [
+      43.67,
+      38.33,
+      49
+     ],
+     "byStratum": [
+      68,
+      37,
+      26
+     ],
+     "lost": 0.27,
+     "late": 0.92,
+     "days": 19.49,
+     "busiest": 11.6
+    },
+    "C1R": {
+     "workable": [
+      53.33,
+      48.33,
+      58.33
+     ],
+     "byStratum": [
+      84,
+      51,
+      25
+     ],
+     "lost": 0.1,
+     "late": 0.74,
+     "days": 18.4,
+     "busiest": 11.6
+    },
+    "C1R first plan": {
+     "workable": [
+      52.67,
+      47.67,
+      57.67
+     ],
+     "byStratum": [
+      85,
+      47,
+      26
+     ],
+     "lost": 0.1,
+     "late": 0.74,
+     "days": 19,
+     "busiest": 11.6
+    },
+    "C1": {
+     "workable": [
+      53.67,
+      48.67,
+      58.67
+     ],
+     "byStratum": [
+      84,
+      51,
+      26
+     ],
+     "lost": 0.1,
+     "late": 0.71,
+     "days": 17.5,
+     "busiest": 11.6
+    },
+    "C2R": {
+     "workable": [
+      52,
+      47,
+      57
+     ],
+     "byStratum": [
+      80,
+      50,
+      26
+     ],
+     "lost": 0.12,
+     "late": 0.72,
+     "days": 18.57,
+     "busiest": 11.6
+    },
+    "C3": {
+     "workable": [
+      44,
+      39.33,
+      49
+     ],
+     "byStratum": [
+      77,
+      36,
+      19
+     ],
+     "lost": 0.1,
+     "late": 0.96,
+     "days": 19.1,
+     "busiest": 11.6
+    },
+    "C4": {
+     "workable": [
+      34.33,
+      29.67,
+      39.33
+     ],
+     "byStratum": [
+      66,
+      22,
+      15
+     ],
+     "lost": 0.17,
+     "late": 1.12,
+     "days": 19.18,
+     "busiest": 11.6
+    }
+   },
+   "compare": {
+    "C1R": {
+     "best": "L",
+     "againstB3": [
+      15,
+      11,
+      19,
+      10.33,
+      20
+     ],
+     "byStratum": [
+      [
+       16,
+       9,
+       24
+      ],
+      [
+       23,
+       15,
+       32
+      ],
+      [
+       6,
+       2,
+       11
+      ]
+     ],
+     "againstBest": [
+      9.67,
+      5.67,
+      13.67,
+      5,
+      14.67
+     ],
+     "moreSubjectsLostThanB3": [
+      -0.07,
+      -0.1,
+      -0.04,
+      -0.11,
+      -0.04
+     ],
+     "moreLateThanB3": [
+      -0.59,
+      -0.7,
+      -0.49,
+      -0.72,
+      -0.47
+     ],
+     "onlyABaselineWorked": 8,
+     "onlyItWorked": 20,
+     "lostMoreThanB3": 0,
+     "lostFewerThanB3": 21
+    },
+    "C1": {
+     "best": "L",
+     "againstB3": [
+      15.33,
+      11.33,
+      19.33,
+      10.67,
+      20.33
+     ],
+     "byStratum": [
+      [
+       16,
+       9,
+       23
+      ],
+      [
+       23,
+       15,
+       32
+      ],
+      [
+       7,
+       2,
+       12
+      ]
+     ],
+     "againstBest": [
+      10,
+      6,
+      14.33,
+      5,
+      15
+     ],
+     "moreSubjectsLostThanB3": [
+      -0.07,
+      -0.1,
+      -0.04,
+      -0.11,
+      -0.04
+     ],
+     "moreLateThanB3": [
+      -0.63,
+      -0.73,
+      -0.53,
+      -0.75,
+      -0.51
+     ],
+     "onlyABaselineWorked": 8,
+     "onlyItWorked": 21,
+     "lostMoreThanB3": 0,
+     "lostFewerThanB3": 21
+    },
+    "C2R": {
+     "best": "L",
+     "againstB3": [
+      13.67,
+      9.67,
+      17.67,
+      9,
+      18.67
+     ],
+     "byStratum": [
+      [
+       12,
+       5,
+       19
+      ],
+      [
+       22,
+       14,
+       31
+      ],
+      [
+       7,
+       2,
+       12
+      ]
+     ],
+     "againstBest": [
+      8.33,
+      4.67,
+      12.33,
+      3.67,
+      13
+     ],
+     "moreSubjectsLostThanB3": [
+      -0.05,
+      -0.08,
+      -0.02,
+      -0.08,
+      -0.02
+     ],
+     "moreLateThanB3": [
+      -0.61,
+      -0.71,
+      -0.51,
+      -0.74,
+      -0.49
+     ],
+     "onlyABaselineWorked": 8,
+     "onlyItWorked": 16,
+     "lostMoreThanB3": 2,
+     "lostFewerThanB3": 17
+    },
+    "C3": {
+     "best": "L",
+     "againstB3": [
+      5.67,
+      3,
+      8.67,
+      2.33,
+      9.33
+     ],
+     "byStratum": [
+      [
+       9,
+       4,
+       15
+      ],
+      [
+       8,
+       2,
+       15
+      ],
+      [
+       0,
+       0,
+       0
+      ]
+     ],
+     "againstBest": [
+      0.33,
+      -4,
+      5,
+      -5,
+      6
+     ],
+     "moreSubjectsLostThanB3": [
+      -0.07,
+      -0.1,
+      -0.04,
+      -0.11,
+      -0.04
+     ],
+     "moreLateThanB3": [
+      -0.38,
+      -0.47,
+      -0.29,
+      -0.48,
+      -0.27
+     ],
+     "onlyABaselineWorked": 25,
+     "onlyItWorked": 9,
+     "lostMoreThanB3": 0,
+     "lostFewerThanB3": 21
+    },
+    "C4": {
+     "best": "L",
+     "againstB3": [
+      -4,
+      -6.33,
+      -2,
+      -7,
+      -1.67
+     ],
+     "byStratum": [
+      [
+       -2,
+       -5,
+       0
+      ],
+      [
+       -6,
+       -11,
+       -2
+      ],
+      [
+       -4,
+       -8,
+       -1
+      ]
+     ],
+     "againstBest": [
+      -9.33,
+      -14,
+      -4.67,
+      -15,
+      -3.67
+     ],
+     "moreSubjectsLostThanB3": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "moreLateThanB3": [
+      -0.21,
+      -0.29,
+      -0.14,
+      -0.3,
+      -0.12
+     ],
+     "onlyABaselineWorked": 45,
+     "onlyItWorked": 0,
+     "lostMoreThanB3": 0,
+     "lostFewerThanB3": 0
+    },
+    "C1R first plan": {
+     "best": "L",
+     "againstB3": [
+      14.33,
+      10.33,
+      18.33,
+      9.67,
+      19.33
+     ],
+     "byStratum": [
+      [
+       17,
+       10,
+       25
+      ],
+      [
+       19,
+       11,
+       28
+      ],
+      [
+       7,
+       2,
+       12
+      ]
+     ],
+     "againstBest": [
+      9,
+      5,
+      13,
+      4,
+      14
+     ],
+     "moreSubjectsLostThanB3": [
+      -0.07,
+      -0.1,
+      -0.04,
+      -0.11,
+      -0.04
+     ],
+     "moreLateThanB3": [
+      -0.59,
+      -0.69,
+      -0.49,
+      -0.71,
+      -0.47
+     ],
+     "onlyABaselineWorked": 9,
+     "onlyItWorked": 19,
+     "lostMoreThanB3": 0,
+     "lostFewerThanB3": 21
+    }
+   }
+  },
+  "absent 10%": {
+   "table": {
+    "B0": {
+     "workable": [
+      2.33,
+      1,
+      4
+     ],
+     "byStratum": [
+      7,
+      0,
+      0
+     ],
+     "lost": 1.97,
+     "late": 3.65,
+     "days": 20.01,
+     "busiest": 11.57
+    },
+    "B1": {
+     "workable": [
+      1,
+      0,
+      2.33
+     ],
+     "byStratum": [
+      1,
+      1,
+      1
+     ],
+     "lost": 1.33,
+     "late": 3.98,
+     "days": 16.24,
+     "busiest": 11.6
+    },
+    "B2": {
+     "workable": [
+      10,
+      7,
+      13.33
+     ],
+     "byStratum": [
+      23,
+      4,
+      3
+     ],
+     "lost": 1.36,
+     "late": 2.61,
+     "days": 16.28,
+     "busiest": 11.6
+    },
+    "B3": {
+     "workable": [
+      13.33,
+      10,
+      17.33
+     ],
+     "byStratum": [
+      28,
+      4,
+      8
+     ],
+     "lost": 1.33,
+     "late": 1.6,
+     "days": 16.24,
+     "busiest": 11.6
+    },
+    "L": {
+     "workable": [
+      8.33,
+      5.33,
+      11.67
+     ],
+     "byStratum": [
+      13,
+      5,
+      7
+     ],
+     "lost": 2.65,
+     "late": 1.13,
+     "days": 14.41,
+     "busiest": 11.6
+    },
+    "C1R": {
+     "workable": [
+      14.67,
+      11,
+      18.67
+     ],
+     "byStratum": [
+      25,
+      6,
+      13
+     ],
+     "lost": 1.77,
+     "late": 0.82,
+     "days": 15.16,
+     "busiest": 11.6
+    },
+    "C1R first plan": {
+     "workable": [
+      16.67,
+      12.67,
+      21
+     ],
+     "byStratum": [
+      29,
+      8,
+      13
+     ],
+     "lost": 1.7,
+     "late": 0.89,
+     "days": 16.95,
+     "busiest": 11.6
+    },
+    "C1": {
+     "workable": [
+      12.33,
+      8.67,
+      16
+     ],
+     "byStratum": [
+      20,
+      6,
+      11
+     ],
+     "lost": 2.4,
+     "late": 0.78,
+     "days": 13.16,
+     "busiest": 11.6
+    },
+    "C2R": {
+     "workable": [
+      14.33,
+      10.67,
+      18.33
+     ],
+     "byStratum": [
+      24,
+      6,
+      13
+     ],
+     "lost": 1.83,
+     "late": 0.81,
+     "days": 15.21,
+     "busiest": 11.6
+    },
+    "C3": {
+     "workable": [
+      18,
+      14,
+      22.33
+     ],
+     "byStratum": [
+      37,
+      7,
+      10
+     ],
+     "lost": 1.39,
+     "late": 0.93,
+     "days": 15.99,
+     "busiest": 11.6
+    },
+    "C4": {
+     "workable": [
+      13.33,
+      10,
+      17.33
+     ],
+     "byStratum": [
+      28,
+      4,
+      8
+     ],
+     "lost": 1.33,
+     "late": 1.22,
+     "days": 16.24,
+     "busiest": 11.6
+    }
+   },
+   "compare": {
+    "C1R": {
+     "best": "B3",
+     "againstB3": [
+      1.33,
+      -2,
+      4.67,
+      -2.67,
+      5.33
+     ],
+     "byStratum": [
+      [
+       -3,
+       -11,
+       5
+      ],
+      [
+       2,
+       0,
+       5
+      ],
+      [
+       5,
+       0,
+       10
+      ]
+     ],
+     "againstBest": [
+      1.33,
+      -2,
+      4.67,
+      -2.67,
+      5.33
+     ],
+     "moreSubjectsLostThanB3": [
+      0.44,
+      0.36,
+      0.53,
+      0.34,
+      0.55
+     ],
+     "moreLateThanB3": [
+      -0.78,
+      -0.9,
+      -0.67,
+      -0.93,
+      -0.65
+     ],
+     "onlyABaselineWorked": 12,
+     "onlyItWorked": 7,
+     "lostMoreThanB3": 94,
+     "lostFewerThanB3": 5
+    },
+    "C1": {
+     "best": "B3",
+     "againstB3": [
+      -1,
+      -4.67,
+      2.67,
+      -5.33,
+      3.33
+     ],
+     "byStratum": [
+      [
+       -8,
+       -17,
+       1
+      ],
+      [
+       2,
+       0,
+       5
+      ],
+      [
+       3,
+       -3,
+       9
+      ]
+     ],
+     "againstBest": [
+      -1,
+      -4.67,
+      2.67,
+      -5.33,
+      3.33
+     ],
+     "moreSubjectsLostThanB3": [
+      1.07,
+      0.93,
+      1.22,
+      0.9,
+      1.25
+     ],
+     "moreLateThanB3": [
+      -0.82,
+      -0.94,
+      -0.71,
+      -0.97,
+      -0.69
+     ],
+     "onlyABaselineWorked": 18,
+     "onlyItWorked": 6,
+     "lostMoreThanB3": 160,
+     "lostFewerThanB3": 3
+    },
+    "C2R": {
+     "best": "B3",
+     "againstB3": [
+      1,
+      -2.33,
+      4.33,
+      -3,
+      5
+     ],
+     "byStratum": [
+      [
+       -4,
+       -12,
+       4
+      ],
+      [
+       2,
+       0,
+       5
+      ],
+      [
+       5,
+       0,
+       10
+      ]
+     ],
+     "againstBest": [
+      1,
+      -2.33,
+      4.33,
+      -3,
+      5
+     ],
+     "moreSubjectsLostThanB3": [
+      0.5,
+      0.41,
+      0.6,
+      0.39,
+      0.62
+     ],
+     "moreLateThanB3": [
+      -0.8,
+      -0.91,
+      -0.69,
+      -0.94,
+      -0.67
+     ],
+     "onlyABaselineWorked": 12,
+     "onlyItWorked": 6,
+     "lostMoreThanB3": 103,
+     "lostFewerThanB3": 4
+    },
+    "C3": {
+     "best": "B3",
+     "againstB3": [
+      4.67,
+      2.33,
+      7.33,
+      2,
+      8
+     ],
+     "byStratum": [
+      [
+       9,
+       4,
+       15
+      ],
+      [
+       3,
+       0,
+       7
+      ],
+      [
+       2,
+       0,
+       5
+      ]
+     ],
+     "againstBest": [
+      4.67,
+      2.33,
+      7.33,
+      2,
+      8
+     ],
+     "moreSubjectsLostThanB3": [
+      0.06,
+      0.02,
+      0.1,
+      0.01,
+      0.11
+     ],
+     "moreLateThanB3": [
+      -0.68,
+      -0.78,
+      -0.58,
+      -0.8,
+      -0.56
+     ],
+     "onlyABaselineWorked": 3,
+     "onlyItWorked": 8,
+     "lostMoreThanB3": 19,
+     "lostFewerThanB3": 6
+    },
+    "C4": {
+     "best": "B3",
+     "againstB3": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "byStratum": [
+      [
+       0,
+       0,
+       0
+      ],
+      [
+       0,
+       0,
+       0
+      ],
+      [
+       0,
+       0,
+       0
+      ]
+     ],
+     "againstBest": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "moreSubjectsLostThanB3": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "moreLateThanB3": [
+      -0.39,
+      -0.46,
+      -0.32,
+      -0.48,
+      -0.3
+     ],
+     "onlyABaselineWorked": 9,
+     "onlyItWorked": 0,
+     "lostMoreThanB3": 0,
+     "lostFewerThanB3": 0
+    },
+    "C1R first plan": {
+     "best": "B3",
+     "againstB3": [
+      3.33,
+      0,
+      6.67,
+      -0.67,
+      7.33
+     ],
+     "byStratum": [
+      [
+       1,
+       -7,
+       9
+      ],
+      [
+       4,
+       1,
+       8
+      ],
+      [
+       5,
+       0,
+       10
+      ]
+     ],
+     "againstBest": [
+      3.33,
+      0,
+      6.67,
+      -0.67,
+      7.33
+     ],
+     "moreSubjectsLostThanB3": [
+      0.37,
+      0.29,
+      0.46,
+      0.27,
+      0.48
+     ],
+     "moreLateThanB3": [
+      -0.71,
+      -0.82,
+      -0.6,
+      -0.85,
+      -0.58
+     ],
+     "onlyABaselineWorked": 9,
+     "onlyItWorked": 10,
+     "lostMoreThanB3": 76,
+     "lostFewerThanB3": 5
+    }
+   }
+  },
+  "absent 20%": {
+   "table": {
+    "B0": {
+     "workable": [
+      0.67,
+      0,
+      1.67
+     ],
+     "byStratum": [
+      2,
+      0,
+      0
+     ],
+     "lost": 2.68,
+     "late": 4.59,
+     "days": 17.79,
+     "busiest": 11.57
+    },
+    "B1": {
+     "workable": [
+      0.33,
+      0,
+      1
+     ],
+     "byStratum": [
+      1,
+      0,
+      0
+     ],
+     "lost": 2.24,
+     "late": 4.29,
+     "days": 13.56,
+     "busiest": 11.6
+    },
+    "B2": {
+     "workable": [
+      4.33,
+      2.33,
+      6.67
+     ],
+     "byStratum": [
+      11,
+      1,
+      1
+     ],
+     "lost": 2.33,
+     "late": 3.17,
+     "days": 13.53,
+     "busiest": 11.6
+    },
+    "B3": {
+     "workable": [
+      5,
+      2.67,
+      7.67
+     ],
+     "byStratum": [
+      11,
+      1,
+      3
+     ],
+     "lost": 2.24,
+     "late": 2.04,
+     "days": 13.56,
+     "busiest": 11.6
+    },
+    "L": {
+     "workable": [
+      2,
+      0.67,
+      3.67
+     ],
+     "byStratum": [
+      3,
+      1,
+      2
+     ],
+     "lost": 3.64,
+     "late": 1.53,
+     "days": 10.57,
+     "busiest": 11.6
+    },
+    "C1R": {
+     "workable": [
+      4,
+      2,
+      6.33
+     ],
+     "byStratum": [
+      5,
+      1,
+      6
+     ],
+     "lost": 2.9,
+     "late": 1.19,
+     "days": 11.99,
+     "busiest": 11.6
+    },
+    "C1R first plan": {
+     "workable": [
+      5.33,
+      3,
+      8
+     ],
+     "byStratum": [
+      8,
+      2,
+      6
+     ],
+     "lost": 2.84,
+     "late": 1.37,
+     "days": 14.89,
+     "busiest": 11.6
+    },
+    "C1": {
+     "workable": [
+      3.67,
+      1.67,
+      6
+     ],
+     "byStratum": [
+      5,
+      1,
+      5
+     ],
+     "lost": 3.47,
+     "late": 1.14,
+     "days": 9.58,
+     "busiest": 11.6
+    },
+    "C2R": {
+     "workable": [
+      4,
+      2,
+      6.33
+     ],
+     "byStratum": [
+      5,
+      1,
+      6
+     ],
+     "lost": 2.98,
+     "late": 1.17,
+     "days": 11.79,
+     "busiest": 11.6
+    },
+    "C3": {
+     "workable": [
+      6,
+      3.67,
+      8.67
+     ],
+     "byStratum": [
+      13,
+      2,
+      3
+     ],
+     "lost": 2.37,
+     "late": 1.36,
+     "days": 13.16,
+     "busiest": 11.6
+    },
+    "C4": {
+     "workable": [
+      5,
+      2.67,
+      7.67
+     ],
+     "byStratum": [
+      11,
+      1,
+      3
+     ],
+     "lost": 2.24,
+     "late": 1.64,
+     "days": 13.56,
+     "busiest": 11.6
+    }
+   },
+   "compare": {
+    "C1R": {
+     "best": "B3",
+     "againstB3": [
+      -1,
+      -3.67,
+      1.33,
+      -4,
+      2
+     ],
+     "byStratum": [
+      [
+       -6,
+       -12,
+       0
+      ],
+      [
+       0,
+       0,
+       0
+      ],
+      [
+       3,
+       -1,
+       8
+      ]
+     ],
+     "againstBest": [
+      -1,
+      -3.67,
+      1.33,
+      -4,
+      2
+     ],
+     "moreSubjectsLostThanB3": [
+      0.65,
+      0.56,
+      0.76,
+      0.53,
+      0.78
+     ],
+     "moreLateThanB3": [
+      -0.85,
+      -0.98,
+      -0.73,
+      -1.01,
+      -0.7
+     ],
+     "onlyABaselineWorked": 9,
+     "onlyItWorked": 3,
+     "lostMoreThanB3": 133,
+     "lostFewerThanB3": 4
+    },
+    "C1": {
+     "best": "B3",
+     "againstB3": [
+      -1.33,
+      -4,
+      1,
+      -4.67,
+      1.67
+     ],
+     "byStratum": [
+      [
+       -6,
+       -12,
+       0
+      ],
+      [
+       0,
+       0,
+       0
+      ],
+      [
+       2,
+       -3,
+       7
+      ]
+     ],
+     "againstBest": [
+      -1.33,
+      -4,
+      1,
+      -4.67,
+      1.67
+     ],
+     "moreSubjectsLostThanB3": [
+      1.22,
+      1.09,
+      1.36,
+      1.06,
+      1.39
+     ],
+     "moreLateThanB3": [
+      -0.91,
+      -1.03,
+      -0.78,
+      -1.06,
+      -0.75
+     ],
+     "onlyABaselineWorked": 10,
+     "onlyItWorked": 3,
+     "lostMoreThanB3": 196,
+     "lostFewerThanB3": 2
+    },
+    "C2R": {
+     "best": "B3",
+     "againstB3": [
+      -1,
+      -3.67,
+      1.33,
+      -4,
+      2
+     ],
+     "byStratum": [
+      [
+       -6,
+       -12,
+       0
+      ],
+      [
+       0,
+       0,
+       0
+      ],
+      [
+       3,
+       -1,
+       8
+      ]
+     ],
+     "againstBest": [
+      -1,
+      -3.67,
+      1.33,
+      -4,
+      2
+     ],
+     "moreSubjectsLostThanB3": [
+      0.73,
+      0.63,
+      0.84,
+      0.61,
+      0.87
+     ],
+     "moreLateThanB3": [
+      -0.87,
+      -1,
+      -0.75,
+      -1.03,
+      -0.72
+     ],
+     "onlyABaselineWorked": 9,
+     "onlyItWorked": 3,
+     "lostMoreThanB3": 144,
+     "lostFewerThanB3": 2
+    },
+    "C3": {
+     "best": "B3",
+     "againstB3": [
+      1,
+      0,
+      2.33,
+      0,
+      2.67
+     ],
+     "byStratum": [
+      [
+       2,
+       0,
+       5
+      ],
+      [
+       1,
+       0,
+       3
+      ],
+      [
+       0,
+       0,
+       0
+      ]
+     ],
+     "againstBest": [
+      1,
+      0,
+      2.33,
+      0,
+      2.67
+     ],
+     "moreSubjectsLostThanB3": [
+      0.13,
+      0.08,
+      0.17,
+      0.08,
+      0.18
+     ],
+     "moreLateThanB3": [
+      -0.68,
+      -0.79,
+      -0.57,
+      -0.82,
+      -0.55
+     ],
+     "onlyABaselineWorked": 1,
+     "onlyItWorked": 1,
+     "lostMoreThanB3": 33,
+     "lostFewerThanB3": 1
+    },
+    "C4": {
+     "best": "B3",
+     "againstB3": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "byStratum": [
+      [
+       0,
+       0,
+       0
+      ],
+      [
+       0,
+       0,
+       0
+      ],
+      [
+       0,
+       0,
+       0
+      ]
+     ],
+     "againstBest": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "moreSubjectsLostThanB3": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "moreLateThanB3": [
+      -0.41,
+      -0.48,
+      -0.33,
+      -0.5,
+      -0.32
+     ],
+     "onlyABaselineWorked": 3,
+     "onlyItWorked": 0,
+     "lostMoreThanB3": 0,
+     "lostFewerThanB3": 0
+    },
+    "C1R first plan": {
+     "best": "B3",
+     "againstB3": [
+      0.33,
+      -2,
+      2.67,
+      -2.33,
+      3.33
+     ],
+     "byStratum": [
+      [
+       -3,
+       -8,
+       2
+      ],
+      [
+       1,
+       0,
+       3
+      ],
+      [
+       3,
+       -1,
+       8
+      ]
+     ],
+     "againstBest": [
+      0.33,
+      -2,
+      2.67,
+      -2.33,
+      3.33
+     ],
+     "moreSubjectsLostThanB3": [
+      0.6,
+      0.5,
+      0.69,
+      0.48,
+      0.72
+     ],
+     "moreLateThanB3": [
+      -0.67,
+      -0.8,
+      -0.56,
+      -0.82,
+      -0.53
+     ],
+     "onlyABaselineWorked": 6,
+     "onlyItWorked": 4,
+     "lostMoreThanB3": 126,
+     "lostFewerThanB3": 3
+    }
+   }
+  },
+  "cancelled 10%": {
+   "table": {
+    "B0": {
+     "workable": [
+      10,
+      7,
+      13
+     ],
+     "byStratum": [
+      27,
+      3,
+      0
+     ],
+     "lost": 1.17,
+     "late": 2.59,
+     "days": 22,
+     "busiest": 11.55
+    },
+    "B1": {
+     "workable": [
+      2,
+      0.67,
+      3.67
+     ],
+     "byStratum": [
+      4,
+      1,
+      1
+     ],
+     "lost": 0.4,
+     "late": 3.62,
+     "days": 18.67,
+     "busiest": 11.6
+    },
+    "B2": {
+     "workable": [
+      26,
+      21.67,
+      30.33
+     ],
+     "byStratum": [
+      57,
+      15,
+      6
+     ],
+     "lost": 0.41,
+     "late": 2.14,
+     "days": 18.76,
+     "busiest": 11.6
+    },
+    "B3": {
+     "workable": [
+      36.67,
+      32,
+      41.67
+     ],
+     "byStratum": [
+      66,
+      24,
+      20
+     ],
+     "lost": 0.4,
+     "late": 1.15,
+     "days": 18.67,
+     "busiest": 11.6
+    },
+    "L": {
+     "workable": [
+      21.67,
+      17,
+      26.33
+     ],
+     "byStratum": [
+      28,
+      19,
+      18
+     ],
+     "lost": 1.05,
+     "late": 0.79,
+     "days": 18.5,
+     "busiest": 11.6
+    },
+    "C1R": {
+     "workable": [
+      45.33,
+      40,
+      50.33
+     ],
+     "byStratum": [
+      70,
+      41,
+      25
+     ],
+     "lost": 0.44,
+     "late": 0.52,
+     "days": 17.6,
+     "busiest": 11.6
+    },
+    "C1R first plan": {
+     "workable": [
+      45.67,
+      40.33,
+      51
+     ],
+     "byStratum": [
+      71,
+      41,
+      25
+     ],
+     "lost": 0.45,
+     "late": 0.54,
+     "days": 18.52,
+     "busiest": 11.6
+    },
+    "C1": {
+     "workable": [
+      28.67,
+      23.67,
+      34
+     ],
+     "byStratum": [
+      38,
+      29,
+      19
+     ],
+     "lost": 0.91,
+     "late": 0.51,
+     "days": 16.4,
+     "busiest": 11.6
+    },
+    "C2R": {
+     "workable": [
+      43.67,
+      38.33,
+      49
+     ],
+     "byStratum": [
+      65,
+      41,
+      25
+     ],
+     "lost": 0.48,
+     "late": 0.52,
+     "days": 17.69,
+     "busiest": 11.6
+    },
+    "C3": {
+     "workable": [
+      47,
+      41.67,
+      52
+     ],
+     "byStratum": [
+      74,
+      41,
+      26
+     ],
+     "lost": 0.42,
+     "late": 0.53,
+     "days": 18.38,
+     "busiest": 11.6
+    },
+    "C4": {
+     "workable": [
+      35.67,
+      30.67,
+      40.67
+     ],
+     "byStratum": [
+      64,
+      23,
+      20
+     ],
+     "lost": 0.4,
+     "late": 0.89,
+     "days": 18.67,
+     "busiest": 11.6
+    }
+   },
+   "compare": {
+    "C1R": {
+     "best": "B3",
+     "againstB3": [
+      8.67,
+      5,
+      12.33,
+      4.33,
+      13.33
+     ],
+     "byStratum": [
+      [
+       4,
+       -3,
+       11
+      ],
+      [
+       17,
+       10,
+       24
+      ],
+      [
+       5,
+       0,
+       10
+      ]
+     ],
+     "againstBest": [
+      8.67,
+      5,
+      12.33,
+      4.33,
+      13.33
+     ],
+     "moreSubjectsLostThanB3": [
+      0.04,
+      0,
+      0.08,
+      0,
+      0.09
+     ],
+     "moreLateThanB3": [
+      -0.63,
+      -0.72,
+      -0.53,
+      -0.75,
+      -0.51
+     ],
+     "onlyABaselineWorked": 10,
+     "onlyItWorked": 21,
+     "lostMoreThanB3": 19,
+     "lostFewerThanB3": 9
+    },
+    "C1": {
+     "best": "B3",
+     "againstB3": [
+      -8,
+      -13,
+      -3,
+      -14,
+      -1.67
+     ],
+     "byStratum": [
+      [
+       -28,
+       -39,
+       -17
+      ],
+      [
+       5,
+       -4,
+       13
+      ],
+      [
+       -1,
+       -7,
+       5
+      ]
+     ],
+     "againstBest": [
+      -8,
+      -13,
+      -3,
+      -14,
+      -1.67
+     ],
+     "moreSubjectsLostThanB3": [
+      0.51,
+      0.42,
+      0.6,
+      0.4,
+      0.61
+     ],
+     "moreLateThanB3": [
+      -0.63,
+      -0.73,
+      -0.54,
+      -0.76,
+      -0.52
+     ],
+     "onlyABaselineWorked": 52,
+     "onlyItWorked": 13,
+     "lostMoreThanB3": 110,
+     "lostFewerThanB3": 5
+    },
+    "C2R": {
+     "best": "B3",
+     "againstB3": [
+      7,
+      3,
+      11,
+      2.33,
+      11.67
+     ],
+     "byStratum": [
+      [
+       -1,
+       -9,
+       6
+      ],
+      [
+       17,
+       10,
+       24
+      ],
+      [
+       5,
+       0,
+       10
+      ]
+     ],
+     "againstBest": [
+      7,
+      3,
+      11,
+      2.33,
+      11.67
+     ],
+     "moreSubjectsLostThanB3": [
+      0.07,
+      0.03,
+      0.12,
+      0.02,
+      0.13
+     ],
+     "moreLateThanB3": [
+      -0.63,
+      -0.72,
+      -0.53,
+      -0.75,
+      -0.51
+     ],
+     "onlyABaselineWorked": 15,
+     "onlyItWorked": 21,
+     "lostMoreThanB3": 27,
+     "lostFewerThanB3": 8
+    },
+    "C3": {
+     "best": "B3",
+     "againstB3": [
+      10.33,
+      7,
+      14,
+      6.33,
+      14.67
+     ],
+     "byStratum": [
+      [
+       8,
+       3,
+       14
+      ],
+      [
+       17,
+       10,
+       25
+      ],
+      [
+       6,
+       2,
+       11
+      ]
+     ],
+     "againstBest": [
+      10.33,
+      7,
+      14,
+      6.33,
+      14.67
+     ],
+     "moreSubjectsLostThanB3": [
+      0.01,
+      -0.01,
+      0.04,
+      -0.02,
+      0.05
+     ],
+     "moreLateThanB3": [
+      -0.61,
+      -0.71,
+      -0.52,
+      -0.73,
+      -0.5
+     ],
+     "onlyABaselineWorked": 6,
+     "onlyItWorked": 22,
+     "lostMoreThanB3": 11,
+     "lostFewerThanB3": 7
+    },
+    "C4": {
+     "best": "B3",
+     "againstB3": [
+      -1,
+      -2.33,
+      0,
+      -2.67,
+      0
+     ],
+     "byStratum": [
+      [
+       -2,
+       -5,
+       0
+      ],
+      [
+       -1,
+       -3,
+       0
+      ],
+      [
+       0,
+       0,
+       0
+      ]
+     ],
+     "againstBest": [
+      -1,
+      -2.33,
+      0,
+      -2.67,
+      0
+     ],
+     "moreSubjectsLostThanB3": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "moreLateThanB3": [
+      -0.26,
+      -0.32,
+      -0.2,
+      -0.34,
+      -0.19
+     ],
+     "onlyABaselineWorked": 18,
+     "onlyItWorked": 0,
+     "lostMoreThanB3": 0,
+     "lostFewerThanB3": 0
+    },
+    "C1R first plan": {
+     "best": "B3",
+     "againstB3": [
+      9,
+      5.33,
+      12.67,
+      4.67,
+      13.67
+     ],
+     "byStratum": [
+      [
+       5,
+       -1,
+       12
+      ],
+      [
+       17,
+       10,
+       25
+      ],
+      [
+       5,
+       0,
+       10
+      ]
+     ],
+     "againstBest": [
+      9,
+      5.33,
+      12.67,
+      4.67,
+      13.67
+     ],
+     "moreSubjectsLostThanB3": [
+      0.04,
+      0.01,
+      0.08,
+      0,
+      0.09
+     ],
+     "moreLateThanB3": [
+      -0.61,
+      -0.7,
+      -0.51,
+      -0.73,
+      -0.49
+     ],
+     "onlyABaselineWorked": 9,
+     "onlyItWorked": 21,
+     "lostMoreThanB3": 19,
+     "lostFewerThanB3": 9
+    }
+   }
+  },
+  "combined": {
+   "table": {
+    "B0": {
+     "workable": [
+      1.33,
+      0.33,
+      2.67
+     ],
+     "byStratum": [
+      4,
+      0,
+      0
+     ],
+     "lost": 2.27,
+     "late": 3.94,
+     "days": 18.75,
+     "busiest": 11.57
+    },
+    "B1": {
+     "workable": [
+      1.33,
+      0.33,
+      2.67
+     ],
+     "byStratum": [
+      3,
+      1,
+      0
+     ],
+     "lost": 1.79,
+     "late": 4.02,
+     "days": 14.46,
+     "busiest": 11.6
+    },
+    "B2": {
+     "workable": [
+      5.33,
+      3,
+      8
+     ],
+     "byStratum": [
+      12,
+      3,
+      1
+     ],
+     "lost": 1.87,
+     "late": 3.36,
+     "days": 14.45,
+     "busiest": 11.6
+    },
+    "B3": {
+     "workable": [
+      8,
+      5.33,
+      11
+     ],
+     "byStratum": [
+      17,
+      4,
+      3
+     ],
+     "lost": 1.79,
+     "late": 1.71,
+     "days": 14.46,
+     "busiest": 11.6
+    },
+    "L": {
+     "workable": [
+      1.67,
+      0.33,
+      3.33
+     ],
+     "byStratum": [
+      0,
+      2,
+      3
+     ],
+     "lost": 3.33,
+     "late": 1.32,
+     "days": 11.86,
+     "busiest": 11.6
+    },
+    "C1R": {
+     "workable": [
+      5.33,
+      3,
+      8
+     ],
+     "byStratum": [
+      9,
+      2,
+      5
+     ],
+     "lost": 2.42,
+     "late": 1.12,
+     "days": 13,
+     "busiest": 11.6
+    },
+    "C1R first plan": {
+     "workable": [
+      8.33,
+      5.33,
+      11.67
+     ],
+     "byStratum": [
+      15,
+      5,
+      5
+     ],
+     "lost": 2.26,
+     "late": 1.2,
+     "days": 15.59,
+     "busiest": 11.6
+    },
+    "C1": {
+     "workable": [
+      3.33,
+      1.33,
+      5.33
+     ],
+     "byStratum": [
+      4,
+      2,
+      4
+     ],
+     "lost": 3.16,
+     "late": 1.07,
+     "days": 10.48,
+     "busiest": 11.6
+    },
+    "C2R": {
+     "workable": [
+      5.33,
+      3,
+      8
+     ],
+     "byStratum": [
+      9,
+      2,
+      5
+     ],
+     "lost": 2.45,
+     "late": 1.1,
+     "days": 12.98,
+     "busiest": 11.6
+    },
+    "C3": {
+     "workable": [
+      8,
+      5.33,
+      11
+     ],
+     "byStratum": [
+      17,
+      4,
+      3
+     ],
+     "lost": 1.88,
+     "late": 1.38,
+     "days": 14.15,
+     "busiest": 11.6
+    },
+    "C4": {
+     "workable": [
+      7.67,
+      5,
+      10.67
+     ],
+     "byStratum": [
+      16,
+      4,
+      3
+     ],
+     "lost": 1.79,
+     "late": 1.5,
+     "days": 14.46,
+     "busiest": 11.6
+    }
+   },
+   "compare": {
+    "C1R": {
+     "best": "B3",
+     "againstB3": [
+      -2.67,
+      -5.33,
+      -0.33,
+      -6,
+      0.33
+     ],
+     "byStratum": [
+      [
+       -8,
+       -14,
+       -2
+      ],
+      [
+       -2,
+       -5,
+       0
+      ],
+      [
+       2,
+       -2,
+       6
+      ]
+     ],
+     "againstBest": [
+      -2.67,
+      -5.33,
+      -0.33,
+      -6,
+      0.33
+     ],
+     "moreSubjectsLostThanB3": [
+      0.63,
+      0.54,
+      0.72,
+      0.52,
+      0.74
+     ],
+     "moreLateThanB3": [
+      -0.59,
+      -0.69,
+      -0.49,
+      -0.72,
+      -0.47
+     ],
+     "onlyABaselineWorked": 15,
+     "onlyItWorked": 4,
+     "lostMoreThanB3": 132,
+     "lostFewerThanB3": 1
+    },
+    "C1": {
+     "best": "B3",
+     "againstB3": [
+      -4.67,
+      -7.33,
+      -2.33,
+      -8,
+      -1.67
+     ],
+     "byStratum": [
+      [
+       -13,
+       -20,
+       -7
+      ],
+      [
+       -2,
+       -5,
+       0
+      ],
+      [
+       1,
+       -2,
+       5
+      ]
+     ],
+     "againstBest": [
+      -4.67,
+      -7.33,
+      -2.33,
+      -8,
+      -1.67
+     ],
+     "moreSubjectsLostThanB3": [
+      1.36,
+      1.22,
+      1.51,
+      1.2,
+      1.54
+     ],
+     "moreLateThanB3": [
+      -0.64,
+      -0.75,
+      -0.54,
+      -0.77,
+      -0.51
+     ],
+     "onlyABaselineWorked": 19,
+     "onlyItWorked": 2,
+     "lostMoreThanB3": 200,
+     "lostFewerThanB3": 1
+    },
+    "C2R": {
+     "best": "B3",
+     "againstB3": [
+      -2.67,
+      -5.33,
+      -0.33,
+      -6,
+      0.33
+     ],
+     "byStratum": [
+      [
+       -8,
+       -14,
+       -2
+      ],
+      [
+       -2,
+       -5,
+       0
+      ],
+      [
+       2,
+       -2,
+       6
+      ]
+     ],
+     "againstBest": [
+      -2.67,
+      -5.33,
+      -0.33,
+      -6,
+      0.33
+     ],
+     "moreSubjectsLostThanB3": [
+      0.66,
+      0.57,
+      0.75,
+      0.55,
+      0.78
+     ],
+     "moreLateThanB3": [
+      -0.61,
+      -0.71,
+      -0.51,
+      -0.74,
+      -0.48
+     ],
+     "onlyABaselineWorked": 15,
+     "onlyItWorked": 4,
+     "lostMoreThanB3": 137,
+     "lostFewerThanB3": 1
+    },
+    "C3": {
+     "best": "B3",
+     "againstB3": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "byStratum": [
+      [
+       0,
+       0,
+       0
+      ],
+      [
+       0,
+       0,
+       0
+      ],
+      [
+       0,
+       0,
+       0
+      ]
+     ],
+     "againstBest": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "moreSubjectsLostThanB3": [
+      0.09,
+      0.05,
+      0.13,
+      0.04,
+      0.13
+     ],
+     "moreLateThanB3": [
+      -0.34,
+      -0.43,
+      -0.24,
+      -0.45,
+      -0.22
+     ],
+     "onlyABaselineWorked": 3,
+     "onlyItWorked": 0,
+     "lostMoreThanB3": 25,
+     "lostFewerThanB3": 2
+    },
+    "C4": {
+     "best": "B3",
+     "againstB3": [
+      -0.33,
+      -1,
+      0,
+      -1.33,
+      0
+     ],
+     "byStratum": [
+      [
+       -1,
+       -3,
+       0
+      ],
+      [
+       0,
+       0,
+       0
+      ],
+      [
+       0,
+       0,
+       0
+      ]
+     ],
+     "againstBest": [
+      -0.33,
+      -1,
+      0,
+      -1.33,
+      0
+     ],
+     "moreSubjectsLostThanB3": [
+      0,
+      0,
+      0,
+      0,
+      0
+     ],
+     "moreLateThanB3": [
+      -0.21,
+      -0.29,
+      -0.14,
+      -0.31,
+      -0.12
+     ],
+     "onlyABaselineWorked": 4,
+     "onlyItWorked": 0,
+     "lostMoreThanB3": 0,
+     "lostFewerThanB3": 0
+    },
+    "C1R first plan": {
+     "best": "B3",
+     "againstB3": [
+      0.33,
+      -2,
+      2.67,
+      -2.33,
+      3.33
+     ],
+     "byStratum": [
+      [
+       -2,
+       -7,
+       3
+      ],
+      [
+       1,
+       -2,
+       5
+      ],
+      [
+       2,
+       -2,
+       6
+      ]
+     ],
+     "againstBest": [
+      0.33,
+      -2,
+      2.67,
+      -2.33,
+      3.33
+     ],
+     "moreSubjectsLostThanB3": [
+      0.47,
+      0.38,
+      0.56,
+      0.36,
+      0.58
+     ],
+     "moreLateThanB3": [
+      -0.52,
+      -0.62,
+      -0.41,
+      -0.65,
+      -0.39
+     ],
+     "onlyABaselineWorked": 9,
+     "onlyItWorked": 7,
+     "lostMoreThanB3": 96,
+     "lostFewerThanB3": 2
+    }
+   }
+  }
+ },
+ "runtime": {
+  "easy": {
+   "proven": 300,
+   "ms": {
+    "C1R": {
+     "n": 300,
+     "p50": 4.86,
+     "p95": 30.34,
+     "max": 674.15
+    },
+    "C2R": {
+     "n": 300,
+     "p50": 3.63,
+     "p95": 16.6,
+     "max": 69.28
+    },
+    "C3": {
+     "n": 1232,
+     "p50": 0.91,
+     "p95": 9.64,
+     "max": 57.46
+    }
+   }
+  },
+  "tight": {
+   "proven": 300,
+   "ms": {
+    "C1R": {
+     "n": 300,
+     "p50": 4.09,
+     "p95": 33.28,
+     "max": 141.32
+    },
+    "C2R": {
+     "n": 300,
+     "p50": 3.21,
+     "p95": 18.08,
+     "max": 61.74
+    },
+    "C3": {
+     "n": 1260,
+     "p50": 0.8,
+     "p95": 7.18,
+     "max": 38.56
+    }
+   }
+  },
+  "overloaded": {
+   "proven": 300,
+   "ms": {
+    "C1R": {
+     "n": 300,
+     "p50": 2.04,
+     "p95": 12.65,
+     "max": 63.12
+    },
+    "C2R": {
+     "n": 300,
+     "p50": 1.74,
+     "p95": 9.66,
+     "max": 37.69
+    },
+    "C3": {
+     "n": 1267,
+     "p50": 0.51,
+     "p95": 5.13,
+     "max": 17.97
+    }
+   }
+  }
+ },
+ "verdict": {
+  "C1R": {
+   "gain": true,
+   "beatsBest": true,
+   "survives": false,
+   "safe": false,
+   "fast": true,
+   "verdict": "revise"
+  },
+  "C3": {
+   "gain": true,
+   "beatsBest": true,
+   "survives": false,
+   "safe": false,
+   "fast": true,
+   "verdict": "revise"
+  }
+ }
+}
