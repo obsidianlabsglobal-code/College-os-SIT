@@ -8,6 +8,7 @@ import { db } from "../lib/db";
 import { auth } from "../lib/auth";
 import { WorkflowError } from "../lib/assignments";
 import { studentName } from "../lib/student-name";
+import { offboard } from "../lib/allocation";
 import { applyStudentImport, applyTeacherImport, previewStudentImport, previewTeacherImport, teacherImport } from "../lib/roster-import";
 import { decideJoinRequests, joinOptions, myJoinRequests, recentlyApproved, requestToJoin, revokePreviewStudent, sectionRequests } from "../lib/student-admission";
 import { acceptNotice, consentNeeded, consentStatus, NOTICE, setConsentRequired } from "../lib/consent";
@@ -196,6 +197,21 @@ test("students ask to join a switched-on section; only that section's teachers d
       EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL) AS member,
       EXISTS (SELECT 1 FROM roster WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL) AS rostered`, [i, priya.id]);
   assert.deepEqual([revoked.member, revoked.rostered], [false, false], "the office's revoke ends access");
+
+  // Approved into the wrong class, then revoked; or left the college and came back: the student can ask again and be approved.
+  const again = await requestToJoin(priya, form(`4SI${tag}01`));
+  assert.deepEqual((await myJoinRequests(priya)).map(r => r.state), ["pending", "rejected"], "the ended approval is closed, not left as Approved");
+  await rejects(() => requestToJoin(priya, form(`4SI${tag}01`)), /already have a request/);
+  await decideJoinRequests(teacher, { requests: [again], decision: "approved" });
+  await rejects(() => requestToJoin(priya, form(`4SI${tag}01`)), /already a student/);
+  await offboard(as.get("admin")!, priya.id);
+  const returned = await requestToJoin(priya, form(`4SI${tag}01`));
+  await decideJoinRequests(teacher, { requests: [returned], decision: "approved" });
+  const { rows: [back] } = await owner.query(`SELECT EXISTS (SELECT 1 FROM roster r JOIN membership m USING (institution_id,account_id,role)
+      WHERE r.institution_id=$1 AND r.account_id=$2 AND r.offering_id=$3 AND r.role='student' AND r.ended_at IS NULL AND m.ended_at IS NULL) AS rostered,
+      (SELECT count(*)::int FROM student_admission WHERE institution_id=$1 AND email=$4 AND revoked_at IS NULL) AS admissions`, [i, priya.id, fixtures.otherOffering, mail("priya")]);
+  assert.deepEqual([back.rostered, back.admissions], [true, 1]);
+  await revokePreviewStudent(as.get("admin")!, (await owner.query("SELECT id FROM student_admission WHERE institution_id=$1 AND email=$2 AND revoked_at IS NULL", [i, mail("priya")])).rows[0].id);
 });
 
 test("the office imports students as pending requests or admits them, with the same refusals as self sign-up", async () => {

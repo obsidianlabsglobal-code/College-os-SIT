@@ -131,6 +131,10 @@ export function requestToJoin(user: Applicant, raw: unknown) {
     const { rowCount: member } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL",
       [input.institution, user.id]);
     if (member) throw new WorkflowError("You are already a student here.");
+    // An earlier approval whose access has since ended (the office revoked it, or the student left) is closed, so it cannot block asking
+    // again, for example for the right class. Who approved it and when stay on the row and in the audit log.
+    await client.query(`UPDATE signup_request SET state='rejected',reason='Your access from this request has ended. You asked to join again.'
+      WHERE institution_id=$1 AND account_id=$2 AND state='approved'`, [input.institution, user.id]);
     const { rowCount: usnTaken } = await client.query("SELECT 1 FROM person_detail WHERE institution_id=$1 AND usn=$2 AND account_id<>$3", [input.institution, input.usn, user.id]);
     if (usnTaken) throw new WorkflowError("This USN is already registered. Ask your class mentor if this is wrong.");
     try {
@@ -239,6 +243,10 @@ export async function recentlyApproved(scope: Scope) {
  * rosters for the section's current subjects (switched-on, not retired), and their details. Shared by teacher approval and the office import. */
 export async function admitStudent(client: import("pg").PoolClient, a: { institution: string; account: string; email: string; section: string; term: string;
   approvedBy: string; usn: string; semester: number; phone: string | null }) {
+  // A student who left keeps an admission nobody revoked; it no longer gives access, so the new one replaces it.
+  await client.query(`UPDATE student_admission SET revoked_at=clock_timestamp() WHERE institution_id=$1 AND email=$2 AND revoked_at IS NULL
+    AND EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$3 AND role='student' AND ended_at IS NOT NULL)
+    AND NOT EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$3 AND role='student' AND ended_at IS NULL)`, [a.institution, a.email, a.account]);
   const { rows: [admission] } = await client.query<{ id: string }>(`INSERT INTO student_admission (institution_id,email,section_id,term_id,approved_by)
     VALUES ($1,$2,$3,$4,$5) ON CONFLICT (institution_id,email) WHERE revoked_at IS NULL DO NOTHING RETURNING id`,
   [a.institution, a.email, a.section, a.term, a.approvedBy]);
