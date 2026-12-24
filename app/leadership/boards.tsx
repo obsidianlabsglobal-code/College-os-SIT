@@ -2,7 +2,7 @@ import { DepartmentTree, Meter, RequestAgeing, WorkloadBars } from "../experienc
 import { departmentTree } from "../../lib/visual-insights";
 import { attendanceExceptions } from "../../lib/attendance-exceptions";
 import Link from "next/link";
-import { sectionCompliance, departmentComparison, departmentFaculty, departmentSections, escalatedRequests } from "../../lib/department";
+import { sectionCompliance, departmentComparison, departmentEvaluation, departmentFaculty, departmentSections, escalatedRequests } from "../../lib/department";
 import { adminRequestSummary, campusOperations, departmentSummary, institutionSummary, latestDigest, operationsReport, qualityIndicators, requestAgeing, resourcePlanning, type Digest } from "../../lib/reporting";
 import { notifications } from "../../lib/automation";
 import { coursePlan, departmentDelivery } from "../../lib/course-delivery";
@@ -52,11 +52,10 @@ function WeeklyDigest({ digest, timezone }: { digest: Digest | null; timezone: s
 export async function HodBoard({ current, attendance }: { current: Scope; attendance?: ReactNode }) {
   const [summary, faculty, sections, delivery] = await Promise.all([departmentSummary(current), departmentFaculty(current), departmentSections(current),
     departmentDelivery(current)]);
-  const [proposals, allocation, schemes, compliance, clubs] = await Promise.all([allocationProposals(current), allocationOptions(current), departmentSchemes(current),
-    sectionCompliance(current), departmentClubs(current)]);
+  const [proposals, allocation, schemes, compliance, clubs, { pending, awaiting }] = await Promise.all([allocationProposals(current), allocationOptions(current),
+    departmentSchemes(current), sectionCompliance(current), departmentClubs(current), departmentEvaluation(current)]);
   const exceptions = (await attendanceExceptions(current)).filter(row => row.state === "requested").length;
   const awaitingPlans = await Promise.all(delivery.filter(row => row.plan === "submitted").map(async row => ({ row, plan: await coursePlan(current, row.offering) })));
-  const pending = faculty.reduce((n, row) => n + row.pending, 0), awaiting = faculty.reduce((n, row) => n + row.awaiting, 0);
   const unrecorded = faculty.reduce((n, row) => n + row.unrecorded, 0);
   const below = sections.filter(row => row.target !== null && row.marked > 0 && 100 * row.present / row.marked < row.target);
   const timezone = (await workspaces(current.account)).find(w => w.id === current.institution && w.role === current.role)?.timezone ?? "Asia/Kolkata";

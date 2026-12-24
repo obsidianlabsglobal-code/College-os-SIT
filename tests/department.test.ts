@@ -5,7 +5,7 @@ import { test, before, after } from "node:test";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { db } from "../lib/db";
-import { departmentComparison, departmentFaculty, departmentSections, escalatedRequests, facultyWorkload } from "../lib/department";
+import { departmentComparison, departmentEvaluation, departmentFaculty, departmentSections, escalatedRequests, facultyWorkload } from "../lib/department";
 import { fixtures, demoEmail, personas } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
 
@@ -50,6 +50,21 @@ test("HOD and faculty see the same workload definition, and it moves with real r
   assert.equal(after.assignments, before.assignments + 1);
   assert.equal(after.pending, before.pending + 1);
   assert.deepEqual(await facultyWorkload(as.get("faculty")!), after);
+});
+
+test("the department total counts a submission once when two teachers share the subject", async () => {
+  const i = fixtures.institution, colleague = as.get("replacement")!.account, one = await departmentEvaluation(as.get("hod")!);
+  assert.ok(one.pending >= 1);
+  await owner.query(`INSERT INTO roster (institution_id,offering_id,account_id,role) VALUES ($1,$2,$3,'faculty') ON CONFLICT (institution_id,offering_id,account_id,role) DO UPDATE SET ended_at=NULL`,
+    [i, fixtures.offering, colleague]);
+  try {
+    assert.ok((await departmentFaculty(as.get("hod")!)).reduce((n, row) => n + row.pending, 0) > one.pending, "each teacher still sees it in their own load");
+    assert.deepEqual(await departmentEvaluation(as.get("hod")!), one);
+  } finally {
+    await owner.query("DELETE FROM roster WHERE institution_id=$1 AND offering_id=$2 AND account_id=$3", [i, fixtures.offering, colleague]);
+  }
+  for (const other of ["principal", "faculty", "tenant"]) assert.deepEqual(await departmentEvaluation(as.get(other)!), { pending: 0, awaiting: 0 });
+  assert.deepEqual(await departmentEvaluation({ ...as.get("faculty")!, role: "hod" }), { pending: 0, awaiting: 0 });
 });
 
 test("section rosters and attendance use the latest correction, for HOD and principal alike", async () => {

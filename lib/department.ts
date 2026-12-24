@@ -47,6 +47,17 @@ export async function departmentFaculty(scope: Scope) {
     GROUP BY u.id,u.name ORDER BY u.name`, [scope.institution, scope.account])).rows;
 }
 
+/** The department's evaluation totals, each submission once: two teachers sharing a subject both carry it in departmentFaculty. */
+export async function departmentEvaluation(scope: Scope) {
+  if (scope.role !== "hod") return { pending: 0, awaiting: 0 };
+  return (await db.query<{ pending: number; awaiting: number }>(`SELECT coalesce(sum(w.pending),0)::int AS pending,coalesce(sum(w.awaiting),0)::int AS awaiting FROM (
+      SELECT (NOT EXISTS (SELECT 1 FROM grade g WHERE (g.institution_id,g.submission_id)=(sub.institution_id,sub.id)))::int AS pending,
+        EXISTS (SELECT 1 FROM grade g WHERE (g.institution_id,g.submission_id)=(sub.institution_id,sub.id) AND g.published_at IS NULL AND g.superseded_at IS NULL)::int AS awaiting
+      FROM submission sub JOIN assignment a ON (a.institution_id,a.id)=(sub.institution_id,sub.assignment_id) AND a.published_at IS NOT NULL
+      JOIN offering o ON (o.institution_id,o.id)=(a.institution_id,a.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+      WHERE sub.institution_id=$1 AND c.department_id IN (${hodDepartments})) w`, [scope.institution, scope.account])).rows[0];
+}
+
 /** FC-019: the caller's own commitments, from the same definition the HOD sees. */
 export async function facultyWorkload(scope: Scope) {
   if (scope.role !== "faculty") return null;
