@@ -31,10 +31,11 @@ export async function classSubjectAction(_state: ActionState, form: FormData): P
         break;
       }
       case "teachers": {
-        const { moved, left } = await setSubjectTeachers(current, { offering: text("offering"), teachers });
+        const { moved, left, started = 0 } = await setSubjectTeachers(current, { offering: text("offering"), teachers });
         message = "Teachers saved."
-          + (moved ? ` ${moved === 1 ? "1 coming class is" : `${moved} coming classes are`} now in the new teacher’s name.` : "")
-          + (left ? ` ${left === 1 ? "1 coming class still has" : `${left} coming classes still have`} the earlier teacher: choose a teacher for ${left === 1 ? "it" : "them"} on Weekly timetable.` : "");
+          + (moved ? ` ${moved === 1 ? "1 class is" : `${moved} classes are`} now in the new teacher’s name, with any that still need attendance.` : "")
+          + (left > started ? ` ${left - started === 1 ? "1 coming class still has" : `${left - started} coming classes still have`} the earlier teacher: choose a teacher for ${left - started === 1 ? "it" : "them"} on Weekly timetable.` : "")
+          + (started ? ` Nobody can take attendance for ${started === 1 ? "1 class that has" : `${started} classes that have`} already started. Save one teacher who was free at that time, then add any others.` : "");
         break;
       }
       case "rename": await renameSubject(current, { offering: text("offering"), name: text("name"), code: text("code") }); message = "Subject renamed."; break;

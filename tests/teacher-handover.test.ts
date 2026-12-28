@@ -149,3 +149,33 @@ test("a correction alerts and names the teachers who can decide it, not one who 
   await teachers("third");
   await decideCorrection(as("third", "faculty"), { correction: request, decision: "decline", reason: "Not in class" });
 });
+
+test("N3: a class already running, or held this week and not recorded, passes to the new teacher; recorded and older ones do not move", async () => {
+  await teachers("old");
+  await owner.query("UPDATE class_session SET state='cancelled',change_reason='Test over' WHERE institution_id=$1 AND section_id=$2 AND state='published'", [i, section]);
+  await owner.query("UPDATE class_session SET slot=tstzrange(lower(slot)-interval '5 days',upper(slot)-interval '5 days') WHERE institution_id=$1 AND faculty_id=$2 AND state='conducted'", [i, people.next]);
+  const running = await klass("old", "-10 minutes"), yesterday = await klass("old", "-26 hours"), recorded = await klass("old", "-50 hours"), old = await klass("old", "-9 days");
+  const marks = [{ student: people.learner, status: "present" }];
+  const save = async (who: string, session: string, revision?: number) => changeClass(as(who, "faculty"), { operation: "attendance", session, reason: "", marks,
+    revision: revision ?? (await owner.query("SELECT revision FROM class_session WHERE id=$1", [session])).rows[0].revision });
+  await save("old", recorded);
+
+  assert.deepEqual(await setSubjectTeachers(as("hod", "hod"), { offering, teachers: [people.next] }), { moved: 2, left: 0 });
+  assert.deepEqual([await holder(running), await holder(yesterday), await holder(recorded), await holder(old)], [people.next, people.next, people.old, people.old]);
+  const today = new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date());
+  const queue = (await facultyAttendanceWork(as("next", "faculty"), today)).filter(row => row.state === "published").map(row => row.id);
+  assert.ok(queue.includes(running) && queue.includes(yesterday), "both are waiting in the new teacher's attendance queue");
+  await assert.rejects(save("old", running), /unavailable/, "the earlier teacher's access ended with the subject");
+  await assert.rejects(save("next", running, 0), /This class changed/, "a page opened before the change is refused");
+  await save("next", running);
+  assert.equal((await sessionDetail(as("learner", "student"), running))!.row.attendance, "present");
+
+  // Several teachers, or one who was teaching elsewhere at that time: nobody is guessed, and the office is told that a started class is stuck.
+  const second = await klass("next", "-3 hours"), clash = await klass("third", "-3 hours", { of: other });
+  assert.deepEqual(await setSubjectTeachers(as("hod", "hod"), { offering, teachers: [people.old, people.third] }), { moved: 0, left: 2, started: 2 });
+  assert.deepEqual(await setSubjectTeachers(as("hod", "hod"), { offering, teachers: [people.third] }), { moved: 1, left: 1, started: 1 });
+  assert.equal(await holder(second), people.next);
+  await owner.query("UPDATE class_session SET state='cancelled',change_reason='Test over' WHERE id=$1", [clash]);
+  assert.deepEqual(await setSubjectTeachers(as("hod", "hod"), { offering, teachers: [people.third] }), { moved: 1, left: 0 });
+  assert.equal(await holder(second), people.third);
+});

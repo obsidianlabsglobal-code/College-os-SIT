@@ -203,31 +203,42 @@ export function addSubject(scope: Scope, raw: unknown) {
  * teacher chosen they pass to that teacher, series by series; a series that clashes with the teacher's other classes stays, and so do
  * all of them when several teachers are chosen (only a person knows who takes which). Classes under an active cover and classes
  * waiting for a teacher who has not joined (lib/timetable-upload.ts handOverClasses) are left as they are.
+ *
+ * A class that has started but has no attendance yet passes on the same way (N3), one by one: only a current teacher of the subject may
+ * record it, as with corrections of a held class (lib/corrections.ts decidesCorrection), so it would be left to nobody. That covers the
+ * running class and those still in the teacher's attendance queue (today and six days before). Recorded classes keep who held them.
  */
 async function passOnClasses(client: PoolClient, scope: Scope, offering: string, chosen: string[]) {
-  const { rows: series } = await client.query<{ series: string; ids: string[] }>(`SELECT s.series_id AS series,array_agg(s.id) AS ids FROM class_session s
-    WHERE s.institution_id=$1 AND s.offering_id=$2 AND s.state IN ('draft','published') AND lower(s.slot)>clock_timestamp() AND s.teacher_pending IS NULL
+  const { rows: series } = await client.query<{ started: boolean; ids: string[] }>(`SELECT lower(s.slot)<=clock_timestamp() AS started,array_agg(s.id) AS ids
+    FROM class_session s JOIN institution i ON i.id=s.institution_id
+    WHERE s.institution_id=$1 AND s.offering_id=$2 AND s.state IN ('draft','published') AND s.teacher_pending IS NULL
+      AND (lower(s.slot)>clock_timestamp() OR (s.state='published'
+        AND upper(s.slot)>=((clock_timestamp() AT TIME ZONE i.timezone)::date-6)::timestamp AT TIME ZONE i.timezone))
       AND NOT (s.faculty_id=ANY($3::text[])) AND NOT EXISTS (SELECT 1 FROM class_substitution cs JOIN staff_leave cl ON (cl.institution_id,cl.id)=(cs.institution_id,cs.leave_id)
         AND cl.state='approved' WHERE (cs.institution_id,cs.session_id)=(s.institution_id,s.id) AND cs.ended_at IS NULL)
-    GROUP BY s.series_id ORDER BY s.series_id`, [scope.institution, offering, chosen]);
-  let moved = 0;
-  if (chosen.length === 1) for (const { ids } of series) {
+    GROUP BY s.series_id,lower(s.slot)<=clock_timestamp(),CASE WHEN lower(s.slot)<=clock_timestamp() THEN s.id END
+    ORDER BY s.series_id,min(lower(s.slot))`, [scope.institution, offering, chosen]);
+  let moved = 0, started = series.filter(s => s.started).length, left = series.reduce((n, s) => n + s.ids.length, 0);
+  if (chosen.length === 1) for (const { ids, started: begun } of series) {
     await client.query("SAVEPOINT pass_on");
     try {
       const { rows } = await client.query<{ id: string; revision: number }>(`UPDATE class_session SET faculty_id=$3,revision=revision+1
-        WHERE institution_id=$1 AND id=ANY($2::uuid[]) RETURNING id,revision`, [scope.institution, ids, chosen[0]]);
+        WHERE institution_id=$1 AND id=ANY($2::uuid[]) AND state IN ('draft','published') RETURNING id,revision`, [scope.institution, ids, chosen[0]]);
       for (const row of rows) await audit(client, scope, row.id, "class.teacher_handed_over", row.revision);
       moved += rows.length;
+      left -= ids.length;   // one whose attendance was saved a moment ago keeps its teacher and needs nobody
+      if (begun) started--;
     } catch (error) {
       if ((error as { code?: string }).code !== "23P01") throw error;
       await client.query("ROLLBACK TO SAVEPOINT pass_on");
     }
   }
-  return { moved, left: series.reduce((n, s) => n + s.ids.length, 0) - moved };
+  // `started`: classes left behind that have begun, whose attendance nobody can record until the subject has one teacher.
+  return { moved, left, ...(started ? { started } : {}) };
 }
 
 /** Sets who teaches a subject: chosen teachers become current teachers; the others' teaching access ends (history stays) and
- * their coming classes pass on (passOnClasses). Returns how many classes changed teacher and how many still need one. */
+ * their coming and unrecorded classes pass on (passOnClasses). Returns how many changed teacher and how many still need one. */
 export function setSubjectTeachers(scope: Scope, raw: unknown) {
   const input = teachersInput.parse(raw);
   return transaction(async client => {
