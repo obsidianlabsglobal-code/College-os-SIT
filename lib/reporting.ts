@@ -109,17 +109,18 @@ export type Indicator = { name: string; value: string; definition: string; limit
 export async function qualityIndicators(scope: Scope): Promise<Indicator[]> {
   if (scope.role !== "principal" && scope.role !== "admin") return [];
   const { rows: [q] } = await db.query<{ ok: boolean; turnaround: number | null; submissions: number; published: number; present: number; marked: number;
-    recorded: number; corrected: number; results: number; regraded: number; request_hours: number | null; case_hours: number | null }>(`SELECT
+    recorded: number; corrected: number; results: number; regraded: number; request_hours: number | null; case_hours: number | null }>(`WITH
+      latest AS (SELECT session_id,max(revision) AS revision FROM class_attendance_revision WHERE institution_id=$1 GROUP BY session_id),
+      marks AS (SELECT count(*) FILTER (WHERE m.status='present')::int AS present,count(*)::int AS marked FROM latest v
+        JOIN class_attendance_mark m ON (m.institution_id,m.session_id,m.revision)=($1,v.session_id,v.revision))
+    SELECT
       EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL) AS ok,
       (SELECT round(avg(extract(epoch FROM p.first - s.submitted_at)/3600)::numeric,1)::float8 FROM submission s
         JOIN LATERAL (SELECT min(g.published_at) AS first FROM grade g WHERE (g.institution_id,g.submission_id)=(s.institution_id,s.id) AND g.published_at IS NOT NULL) p ON p.first IS NOT NULL
         WHERE s.institution_id=$1) AS turnaround,
       (SELECT count(*)::int FROM submission WHERE institution_id=$1) AS submissions,
       (SELECT count(DISTINCT submission_id)::int FROM grade WHERE institution_id=$1 AND published_at IS NOT NULL) AS published,
-      (SELECT count(*) FILTER (WHERE m.status='present')::int FROM class_attendance_mark m WHERE m.institution_id=$1
-        AND m.revision=(SELECT max(revision) FROM class_attendance_revision v WHERE (v.institution_id,v.session_id)=(m.institution_id,m.session_id))) AS present,
-      (SELECT count(*)::int FROM class_attendance_mark m WHERE m.institution_id=$1
-        AND m.revision=(SELECT max(revision) FROM class_attendance_revision v WHERE (v.institution_id,v.session_id)=(m.institution_id,m.session_id))) AS marked,
+      (SELECT present FROM marks) AS present,(SELECT marked FROM marks) AS marked,
       (SELECT count(DISTINCT session_id)::int FROM class_attendance_revision WHERE institution_id=$1) AS recorded,
       (SELECT count(DISTINCT session_id)::int FROM class_attendance_revision WHERE institution_id=$1 AND revision>1) AS corrected,
       (SELECT count(DISTINCT submission_id)::int FROM grade WHERE institution_id=$1 AND published_at IS NOT NULL) AS results,
@@ -181,17 +182,18 @@ export async function resourcePlanning(scope: Scope) {
     [scope.institution, scope.account, scope.role]);
   if (!ok.ok) return null;
   const [rooms, oversized] = await Promise.all([
-    db.query<{ name: string; capacity: number | null; hours: number; largest: number | null }>(`SELECT r.name,r.capacity,
-        round((coalesce((SELECT (SELECT sum(extract(epoch FROM upper(held)-lower(held))) FROM unnest(range_agg(x.slot)) held) FROM (
-          SELECT slot FROM class_session WHERE institution_id=r.institution_id AND room_id=r.id AND state IN ('published','conducted')
-          UNION ALL SELECT slot FROM exam_sitting WHERE institution_id=r.institution_id AND room_id=r.id AND state='published'
-          UNION ALL SELECT slot FROM facility_booking WHERE institution_id=r.institution_id AND resource_id=r.id AND state='approved'
-          UNION ALL SELECT slot FROM resource_booking WHERE institution_id=r.institution_id AND resource_id=r.id AND state='confirmed') x
-          WHERE x.slot && tstzrange(clock_timestamp(),clock_timestamp()+interval '7 days')),0)/3600)::numeric,1)::float8 AS hours,
-        (SELECT max(n) FROM (SELECT count(*)::int AS n FROM class_session cs JOIN roster ro ON (ro.institution_id,ro.offering_id)=(cs.institution_id,cs.offering_id)
-          AND ro.role='student' AND ro.ended_at IS NULL WHERE cs.institution_id=r.institution_id AND cs.room_id=r.id AND cs.state='published'
-          AND upper(cs.slot) > clock_timestamp() GROUP BY cs.id) s) AS largest
-      FROM campus_resource r WHERE r.institution_id=$1 AND r.kind='room' AND r.location<>'Not recorded' ORDER BY hours DESC,r.name LIMIT 50`, [scope.institution]),
+    // The week's use and the largest section are each worked out once for the college, then matched to the rooms.
+    db.query<{ name: string; capacity: number | null; hours: number; largest: number | null }>(`WITH win AS (SELECT tstzrange(now(),now()+interval '7 days') AS w),
+      held AS (SELECT x.room_id,range_agg(x.slot) AS slots FROM (
+          SELECT room_id,slot FROM class_session WHERE institution_id=$1 AND state IN ('published','conducted') AND slot && (SELECT w FROM win)
+          UNION ALL SELECT room_id,slot FROM exam_sitting WHERE institution_id=$1 AND state='published' AND slot && (SELECT w FROM win)
+          UNION ALL SELECT resource_id,slot FROM facility_booking WHERE institution_id=$1 AND state='approved' AND slot && (SELECT w FROM win)
+          UNION ALL SELECT resource_id,slot FROM resource_booking WHERE institution_id=$1 AND state='confirmed' AND slot && (SELECT w FROM win)) x GROUP BY x.room_id),
+      coming AS (SELECT DISTINCT room_id,offering_id FROM class_session WHERE institution_id=$1 AND state='published' AND upper(slot) > now()),
+      sizes AS (SELECT offering_id,count(*)::int AS n FROM roster WHERE institution_id=$1 AND role='student' AND ended_at IS NULL GROUP BY offering_id)
+      SELECT r.name,r.capacity,round((coalesce((SELECT sum(extract(epoch FROM upper(part)-lower(part))) FROM unnest(h.slots) part),0)/3600)::numeric,1)::float8 AS hours,
+        (SELECT max(z.n) FROM coming c JOIN sizes z ON z.offering_id=c.offering_id WHERE c.room_id=r.id) AS largest
+      FROM campus_resource r LEFT JOIN held h ON h.room_id=r.id WHERE r.institution_id=$1 AND r.kind='room' AND r.location<>'Not recorded' ORDER BY hours DESC,r.name LIMIT 50`, [scope.institution]),
     db.query<{ course: string; section: string; students: number }>(`SELECT c.name AS course,s.name AS section,count(*)::int AS students
       FROM roster r JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
       JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)

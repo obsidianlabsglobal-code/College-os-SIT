@@ -146,39 +146,45 @@ const scoped = `FROM roster r JOIN membership m ON (m.institution_id,m.account_i
   JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id)
   JOIN "user" u ON u.id=r.account_id`;
 
-const standings = cache(async function standings(scope: Scope, who: Reach) {
-  return (await db.query<Standing>(`SELECT r.account_id AS student,${studentName("$1", "r.account_id")} AS name,o.id AS offering,c.name AS course,
-      sec.name AS section,d.name AS department,s.present,s.recorded,t.target,t.college_minimum
+/** Present and recorded per student, offering and college-local week (Monday) for the current and previous seven weeks, and in one row
+ * without a week what came before them: where the running totals of the weekly trend start. The class's week and newest saved roll are
+ * found once per class, then its marks are counted: every other figure here comes from these totals, so the marks are read once. */
+const tallies = cache(async function tallies(scope: Scope, who: Reach) {
+  return (await db.query<Omit<Week, "week"> & { week: string | null }>(`WITH seen AS MATERIALIZED (SELECT r.account_id AS student,o.id AS offering ${scoped}
+      WHERE r.institution_id=$1 AND r.role='student' AND r.ended_at IS NULL AND ${reach[who]}),
+    classes AS MATERIALIZED (SELECT s.id,s.offering_id,latest.revision,
+        CASE WHEN lower(s.slot) >= (date_trunc('week',now() AT TIME ZONE i.timezone)-interval '49 days') AT TIME ZONE i.timezone
+          THEN date_trunc('week',lower(s.slot) AT TIME ZONE i.timezone)::date END AS week
+      FROM class_session s JOIN institution i ON i.id=s.institution_id
+      CROSS JOIN LATERAL (SELECT max(v.revision) AS revision FROM class_attendance_revision v WHERE v.institution_id=$1 AND v.session_id=s.id) latest
+      WHERE s.institution_id=$1 AND s.state='conducted' AND s.offering_id IN (SELECT offering FROM seen)),
+    sums AS (SELECT c.offering_id,m.student_id,c.week,count(*) FILTER (WHERE m.status='present')::int AS present,count(*)::int AS recorded
+      FROM classes c JOIN class_attendance_mark m ON m.institution_id=$1 AND m.session_id=c.id AND m.revision>=c.revision ${who === "student" ? "AND m.student_id=$2" : ""}
+      GROUP BY c.offering_id,m.student_id,c.week)
+    SELECT seen.student,seen.offering,to_char(sums.week,'YYYY-MM-DD') AS week,sums.present,sums.recorded
+    FROM seen JOIN sums ON (sums.offering_id,sums.student_id)=(seen.offering,seen.student) ORDER BY sums.week`, [scope.institution, scope.account])).rows;
+});
+const dated = (rows: Awaited<ReturnType<typeof tallies>>) => rows.filter((r): r is Week => r.week !== null);
+
+/** Each student on each subject this role may see, by subject, class and name. `standing` adds the totals and leaves out subjects with no recorded class. */
+const people = cache(async function people(scope: Scope, who: Reach) {
+  return (await db.query<Omit<Standing, "present" | "recorded">>(`SELECT r.account_id AS student,${studentName("$1", "r.account_id")} AS name,
+      o.id AS offering,c.name AS course,sec.name AS section,d.name AS department,t.target,t.college_minimum
     ${scoped}
-    JOIN attendance_standing s ON (s.institution_id,s.offering_id,s.student_id)=(r.institution_id,r.offering_id,r.account_id)
     JOIN attendance_offering_target t ON (t.institution_id,t.offering_id)=(o.institution_id,o.id)
     WHERE r.institution_id=$1 AND r.role='student' AND r.ended_at IS NULL AND ${reach[who]}
     ORDER BY c.name,sec.name,name,r.account_id`, [scope.institution, scope.account])).rows;
 });
-
-/** Present and recorded per student, offering and college-local week (Monday), for the current and previous seven weeks. */
-const weeks = cache(async function weeks(scope: Scope, who: Reach) {
-  return (await db.query<Week>(`SELECT r.account_id AS student,o.id AS offering,to_char(w.week,'YYYY-MM-DD') AS week,
-      count(*) FILTER (WHERE l.status='present')::int AS present,count(*)::int AS recorded
-    ${scoped}
-    JOIN institution i ON i.id=r.institution_id
-    JOIN attendance_latest_mark l ON (l.institution_id,l.offering_id,l.student_id)=(r.institution_id,r.offering_id,r.account_id)
-    CROSS JOIN LATERAL (SELECT date_trunc('week',l.held_at AT TIME ZONE i.timezone)::date AS week) w
-    WHERE r.institution_id=$1 AND r.role='student' AND r.ended_at IS NULL AND ${reach[who]}
-      AND w.week >= date_trunc('week',clock_timestamp() AT TIME ZONE i.timezone)::date - 49
-    GROUP BY r.account_id,o.id,w.week ORDER BY w.week`, [scope.institution, scope.account])).rows;
-});
-
-/** Each student's marks per offering from before the weeks `weeks()` returns: where the running totals of the weekly trend start. */
-async function openings(scope: Scope, who: Reach) {
-  return (await db.query<Omit<Week, "week">>(`SELECT r.account_id AS student,o.id AS offering,count(*) FILTER (WHERE l.status='present')::int AS present,count(*)::int AS recorded
-    ${scoped}
-    JOIN institution i ON i.id=r.institution_id
-    JOIN attendance_latest_mark l ON (l.institution_id,l.offering_id,l.student_id)=(r.institution_id,r.offering_id,r.account_id)
-    WHERE r.institution_id=$1 AND r.role='student' AND r.ended_at IS NULL AND ${reach[who]}
-      AND date_trunc('week',l.held_at AT TIME ZONE i.timezone)::date < date_trunc('week',clock_timestamp() AT TIME ZONE i.timezone)::date - 49
-    GROUP BY r.account_id,o.id`, [scope.institution, scope.account])).rows;
+function standing(rows: Awaited<ReturnType<typeof people>>, counted: Awaited<ReturnType<typeof tallies>>) {
+  const totals = new Map<string, { present: number; recorded: number }>();
+  for (const row of counted) {
+    const t = totals.get(`${row.student}|${row.offering}`) ?? { present: 0, recorded: 0 };
+    t.present += row.present; t.recorded += row.recorded;
+    totals.set(`${row.student}|${row.offering}`, t);
+  }
+  return rows.flatMap((row): Standing[] => { const t = totals.get(`${row.student}|${row.offering}`); return t ? [{ ...row, ...t }] : []; });
 }
+const standings = async (scope: Scope, who: Reach) => standing(...await Promise.all([people(scope, who), tallies(scope, who)]));
 
 /** Sum weeks into a time-ordered series (oldest first), optionally for one student and/or offering. */
 export function series(rows: readonly Week[], filter: { student?: string; offering?: string } = {}) {
@@ -194,7 +200,8 @@ export function series(rows: readonly Week[], filter: { student?: string; offeri
 
 export async function studentInsights(scope: Scope) {
   if (scope.role !== "student") return null;
-  const [subjects, trend, minimum] = await Promise.all([standings(scope, "student"), weeks(scope, "student"), attendanceMinimum(scope)]);
+  const [names, every, minimum] = await Promise.all([people(scope, "student"), tallies(scope, "student"), attendanceMinimum(scope)]);
+  const subjects = standing(names, every), trend = dated(every);
   return { subjects, trend: series(trend), minimum: minimum.percent };
 }
 
@@ -231,7 +238,8 @@ export async function teacherInsights(scope: Scope) {
 /** A class mentor's mentees: every student on the roll of an offering in a section they mentor, per subject with weekly trend. */
 export async function mentorInsights(scope: Scope) {
   if (scope.role !== "faculty") return [];
-  const [rows, trend] = await Promise.all([standings(scope, "mentor"), weeks(scope, "mentor")]);
+  const [names, every] = await Promise.all([people(scope, "mentor"), tallies(scope, "mentor")]);
+  const rows = standing(names, every), trend = dated(every);
   const mentees = new Map<string, { student: string; name: string; section: string; subjects: (Standing & { trend: ReturnType<typeof series> })[] }>();
   for (const row of rows) {
     const entry = mentees.get(row.student) ?? { student: row.student, name: row.name, section: row.section, subjects: [] };
@@ -281,7 +289,8 @@ export async function hodInsights(scope: Scope) {
 /** Principal: department KPIs and the college's weekly trend. */
 export async function principalInsights(scope: Scope) {
   if (scope.role !== "principal") return null;
-  const [rows, trend] = await Promise.all([standings(scope, "principal"), weeks(scope, "principal")]);
+  const [names, every] = await Promise.all([people(scope, "principal"), tallies(scope, "principal")]);
+  const rows = standing(names, every), trend = dated(every);
   return { departments: group(rows, r => r.department, r => r.department), college: group(rows, () => "college", () => "College")[0] ?? null, trend: series(trend) };
 }
 
@@ -294,13 +303,17 @@ const reachFor = (role: Scope["role"]): Reach | null =>
 export async function dailyAttendance(scope: Scope) {
   const who = reachFor(scope.role);
   if (!who) return [];
-  return (await db.query<{ day: string; present: number; recorded: number }>(`SELECT to_char((l.held_at AT TIME ZONE i.timezone)::date,'YYYY-MM-DD') AS day,
-      count(*) FILTER (WHERE l.status='present')::int AS present,count(*)::int AS recorded
-    ${scoped}
-    JOIN institution i ON i.id=r.institution_id
-    JOIN attendance_latest_mark l ON (l.institution_id,l.offering_id,l.student_id)=(r.institution_id,r.offering_id,r.account_id)
-    WHERE r.institution_id=$1 AND r.role='student' AND r.ended_at IS NULL AND ${reach[who]}
-      AND (l.held_at AT TIME ZONE i.timezone)::date > (clock_timestamp() AT TIME ZONE i.timezone)::date - 14
+  return (await db.query<{ day: string; present: number; recorded: number }>(`WITH classes AS MATERIALIZED (SELECT s.id,s.offering_id,latest.revision,
+        (lower(s.slot) AT TIME ZONE i.timezone)::date AS day
+      FROM class_session s JOIN institution i ON i.id=s.institution_id
+      CROSS JOIN LATERAL (SELECT max(v.revision) AS revision FROM class_attendance_revision v WHERE v.institution_id=$1 AND v.session_id=s.id) latest
+      WHERE s.institution_id=$1 AND s.state='conducted' AND lower(s.slot) > now()-interval '15 days'),
+    seen AS MATERIALIZED (SELECT r.account_id AS student,o.id AS offering ${scoped}
+      WHERE r.institution_id=$1 AND r.role='student' AND r.ended_at IS NULL AND ${reach[who]})
+    SELECT to_char(k.day,'YYYY-MM-DD') AS day,count(*) FILTER (WHERE m.status='present')::int AS present,count(*)::int AS recorded
+    FROM classes k JOIN institution i ON i.id=$1 JOIN class_attendance_mark m ON m.institution_id=$1 AND m.session_id=k.id AND m.revision>=k.revision
+    JOIN seen ON (seen.offering,seen.student)=(k.offering_id,m.student_id)
+    WHERE k.day > (clock_timestamp() AT TIME ZONE i.timezone)::date - 14
     GROUP BY 1 ORDER BY 1`, [scope.institution, scope.account])).rows;
 }
 
@@ -308,13 +321,16 @@ export async function dailyAttendance(scope: Scope) {
 export async function attendanceCharts(scope: Scope) {
   const who = reachFor(scope.role);
   if (!who) return null;
-  const [rows, days, minimum, weekRows, opening] = await Promise.all([standings(scope, who), dailyAttendance(scope), attendanceMinimum(scope), weeks(scope, who), openings(scope, who)]);
+  const [names, days, minimum, every] = await Promise.all([people(scope, who), dailyAttendance(scope), attendanceMinimum(scope), tallies(scope, who)]);
+  const rows = standing(names, every);
+  const weekRows = dated(every), opening = every.filter(r => r.week === null);
   const perStudent = new Map<string, { present: number; recorded: number }>();
   for (const r of rows) {
     const t = perStudent.get(r.student) ?? { present: 0, recorded: 0 };
     t.present += r.present; t.recorded += r.recorded; perStudent.set(r.student, t);
   }
-  const targetOf = (offering: string) => rows.find(r => r.offering === offering)?.target ?? minimum.percent;
+  const byOffering = new Map(rows.map(r => [r.offering, r]));   // looked up once for every student, course and week
+  const targetOf = (offering: string) => byOffering.get(offering)?.target ?? minimum.percent;
   return {
     minimum: minimum.percent, days,
     byClass: group(rows, r => `${r.department}|${r.section}`, r => r.section),
@@ -324,10 +340,10 @@ export async function attendanceCharts(scope: Scope) {
     weeks: series(weekRows),
     shortageWeeks: shortageByWeek(weekRows, offering => targetOf(offering), opening),
     subjectClasses: subjectAcrossClasses(rows),
-    subjectWeeks: who === "student" ? weekRows.map(w => ({ ...w, course: rows.find(r => r.offering === w.offering)?.course ?? "Subject",
+    subjectWeeks: who === "student" ? weekRows.map(w => ({ ...w, course: byOffering.get(w.offering)?.course ?? "Subject",
       target: targetOf(w.offering) })) : [],
     // Bible p19 heatmap: each class (section), week by week, for the HOD, principal and office.
-    classWeeks: who === "student" ? [] : classByWeek(weekRows, offering => rows.find(r => r.offering === offering)?.section, targetOf),
+    classWeeks: who === "student" ? [] : classByWeek(weekRows, offering => byOffering.get(offering)?.section, targetOf),
   };
 }
 
