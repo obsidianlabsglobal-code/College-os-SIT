@@ -100,6 +100,7 @@ test("one subject, one hour, one test: the value is that one's, from the record 
     ["who is my hod", /^The name of your department head is not on anything you see here yet\./]] as [string, RegExp][]) {
     const r = await ask(me, words); assert.match(r.answer?.summary ?? `(no answer) ${r.lead}`, right, words); assert.ok(r.answer!.source && r.answer!.link.href.startsWith("/") && r.answer!.link.href.includes(`institution=${i}`), `${words}: says from where, with one tap to the page`);
   }
+  assert.match((await text(me, `am i free after 2 on ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(Date.now() + 70 * 86_400_000)}`))!, /^No class is on your timetable after 2:00/, "an empty day is not called free: its timetable may not be published");
   const strange = await ask(me, "chemistry attendance");
   assert.deepEqual([strange.answer, strange.sure], [null, false]); assert.match(strange.lead, /^No subject of yours is called “chemistry” here\. Yours are Applied Physics, /);
   const day = await ask(me, "is there an exam tomorrow"); assert.match(day.answer!.notes[0], /^Your next exam is Applied Physics, /);
