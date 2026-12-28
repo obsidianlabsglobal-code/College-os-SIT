@@ -25,11 +25,12 @@ export default async function OtherSoftware({ searchParams }: { searchParams: Pr
         <KeyForm context={context} ends={{ id: k.id, name: k.name }} />
       </li>)}</ul> : <p className="empty-state">No key, so other software can read nothing.</p>}
     </section>
-    {live.length < outsideLimits.keys && <section className="panel stack" aria-labelledby="make-title">
+    {/* Always there: the form shows the key it just made, also when that was the last one allowed. */}
+    <section className="panel stack" aria-labelledby="make-title">
       <h2 id="make-title">Make a key</h2>
-      <p>It opens the class timetable, notices to the whole college and counts per class. Never a name, a mark or one student’s attendance.</p>
+      <p>It opens the class timetable, notices to the whole college and counts per class. Never a name, a mark or one student’s attendance. At most {outsideLimits.keys} keys at a time.</p>
       <KeyForm context={context} />
-    </section>}
+    </section>
     <section className="panel stack" aria-labelledby="setup-title">
       <h2 id="setup-title">For the person who sets it up</h2>
       <p>The address for this college:</p>

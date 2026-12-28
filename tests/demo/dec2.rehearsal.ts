@@ -148,7 +148,7 @@ test.describe.serial("Dec 2 fictional campus day", () => {
     await page.getByRole("textbox", { name: "Question" }).fill("How do I get a bonafide letter?");
     await page.getByRole("button", { name: "Ask", exact: true }).click();
     await expect(page.getByRole("region", { name: "Letters and certificates" })).toContainText("version 1");
-    await expect(page.getByRole("link", { name: "Request a letter" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Ask for a bonafide certificate" })).toBeVisible();
     await page.goto(at("student", "/"));
 
 
@@ -365,7 +365,7 @@ test.describe.serial("Dec 2 fictional campus day", () => {
     await page.goto(at("admin", "/certificates"));
     await page.locator("select[name=student]").selectOption({ label: "Asha Sen" });
     await page.getByRole("button", { name: "Prepare draft" }).click();
-    const cert = page.getByRole("article", { name: "Bonafide (enrollment) for Asha Sen" }).first();
+    const cert = page.getByRole("article", { name: "Bonafide for Asha Sen" }).first();
     await cert.getByRole("button", { name: "Issue certificate" }).click();
     await page.getByRole("dialog", { name: "Issue certificate" }).getByRole("button", { name: "Issue" }).click();
     const code = (await cert.getByText(/Verification code/).textContent())!.match(/[0-9A-F]{12}/)![0];
@@ -375,7 +375,7 @@ test.describe.serial("Dec 2 fictional campus day", () => {
       await visitor.goto(`/verify?code=${code}`);
       const result = visitor.getByRole("region", { name: "Verification result" });
       await expect(result.getByRole("heading", { name: "Valid certificate" })).toBeVisible();
-      await expect(result).toContainText("Bonafide (enrollment) certificate issued by Northfield Institute · Fictional demo");
+      await expect(result).toContainText("Bonafide certificate issued by Northfield Institute · Fictional demo");
       await expect(result).toContainText("A. S.");
       await expect(result).toContainText(/on \d{2} [A-Z][a-z]{2} \d{4} to/);
       await expect(visitor.getByText("Asha Sen", { exact: false })).toHaveCount(0);

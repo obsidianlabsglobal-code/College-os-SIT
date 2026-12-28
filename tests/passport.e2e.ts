@@ -52,7 +52,7 @@ test("a student issues a passport, a verifier checks it without signing in, and 
     await verifier.goto(link);
     await expect(verifier.getByRole("heading", { name: /^A\. S\. · / })).toBeVisible();
     await expect(verifier.getByText(purpose)).toBeVisible();
-    await expect(verifier.getByRole("heading", { name: "Bonafide (enrollment) certificate" })).toBeVisible();
+    await expect(verifier.getByRole("heading", { name: "Bonafide certificate" })).toBeVisible();
     await expect(verifier.getByText("Valid", { exact: true })).toBeVisible();
     await expect(verifier.getByRole("button", { name: "Your account" })).toHaveCount(0);
     await noOverflow(verifier, "passport-check", info.outputPath.bind(info));

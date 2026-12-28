@@ -10,7 +10,7 @@ const plan: [string, string, string[], (keyof typeof sizes)[]][] = [
   ["student", "student", ["/", "/timetable", "/transport", "/clubverse", "/notices", "/cases", "/search?q=exam", "/settings", "/settings/data", "/learning", "/attendance-exceptions"], ["phone", "laptop"]],
   ["faculty", "faculty", ["/", "/timetable", "/attendance/take", "/grading", "/approvals/students", "/facilities", `/courses/${f.offering}`], ["phone", "laptop"]],
   ["hod", "hod", ["/", "/cases", "/timetable", "/attendance-exceptions"], ["phone", "laptop", "wide"]],
-  ["admin", "admin", ["/", "/admin/pilot-health", "/admin/privacy", "/settings", "/admin/students", "/facilities", "/cases"], ["phone", "laptop", "wide"]],
+  ["admin", "admin", ["/", "/admin/pilot-health", "/admin/privacy", "/admin/software", "/settings", "/admin/students", "/facilities", "/cases"], ["phone", "laptop", "wide"]],
 ];
 
 for (const [person, role, paths, which] of plan) test(`${person} pages fit at ${which.join(", ")}`, async ({ page }, testInfo) => {

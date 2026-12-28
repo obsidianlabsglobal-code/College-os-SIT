@@ -151,7 +151,7 @@ test("scholarship assistant checks each requirement against the student's own ve
     const status = Object.fromEntries(checks.slice(1).map(item => [item.title, item.detail.split(" · ")[0]]));
     assert.deepEqual(status, {
       "Enrolled as a current student": "Met", "Attendance of at least 75%": "Met", "Studying in first year": "Met",
-      "Bonafide (enrollment) certificate": "Met", "Personal documents": "Cannot be checked here",
+      "Bonafide certificate": "Met", "Personal documents": "Cannot be checked here",
     });
     assert.match(checks.find(item => item.title.startsWith("Attendance"))!.detail, /100\.0% \(Introduction to Programming\)/);
     assert.match(own.preview.summary, /Checked 1 open scholarship listing: 4 requirements met, 0 not met and 1 that need/);
@@ -160,7 +160,7 @@ test("scholarship assistant checks each requirement against the student's own ve
     const theirs = Object.fromEntries(section(other.preview, `Merit award ${tag}`).slice(1).map(item => [item.title, item.detail.split(" · ")[0]]));
     assert.deepEqual(theirs, {
       "Enrolled as a current student": "Met", "Attendance of at least 75%": "Cannot be checked here", "Studying in first year": "Cannot be checked here",
-      "Bonafide (enrollment) certificate": "Not met", "Personal documents": "Cannot be checked here",
+      "Bonafide certificate": "Not met", "Personal documents": "Cannot be checked here",
     });
     assert.ok(!other.text.includes("100.0%") && !other.text.includes("Issued on"), "another student's records do not appear");
 
@@ -459,7 +459,7 @@ test("personal portfolio groups verified records and adds one only after the own
     assert.equal(review.run.state, "answered");
     assert.deepEqual(review.run.tools, ["list_verified_records", "list_own_certificates", "list_outcome_evidence"]);
     const certificates = section(review.preview, "Certificates");
-    assert.deepEqual(certificates.map(item => item.title).sort(), ["Attendance certificate", "Bonafide (enrollment) certificate"]);
+    assert.deepEqual(certificates.map(item => item.title).sort(), ["Attendance certificate", "Bonafide certificate"]);
     assert.ok(certificates.every(item => item.detail.startsWith("Not in your portfolio yet · Issued")));
     assert.ok(!review.text.includes("Published results certificate"), "drafts and another student's certificates are not shown");
     assert.deepEqual(review.preview.sections.map(item => item.heading), ["Your portfolio in its saved order", "Certificates", "Project milestones", "Published results", "Sports", "Course outcomes you have attained"]);
