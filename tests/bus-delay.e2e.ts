@@ -49,23 +49,28 @@ for (const width of [390, 1366]) test(`a teacher can excuse recorded lateness an
     await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
     await page.goto(`/timetable?institution=${f.institution}&role=faculty&session=${fx.ids.first}`, { waitUntil: "networkidle" });
     const { rows: [student] } = await owner.query<{ name: string }>('SELECT name FROM "user" WHERE id=$1', [fx.student.account]);
-    const person = page.getByRole("group", { name: student.name, exact: true });
-    await person.getByRole("button", { name: "Arrived late" }).click();
-    const remaining = page.getByRole("button", { name: "Mark remaining present", exact: true });
-    if (await remaining.isEnabled()) await remaining.click();
-    await page.getByRole("button", { name: "Record attendance", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Save correction", exact: true })).toBeVisible();
-    await expect(page.getByText("· Bus delay excuse", { exact: true })).toBeVisible();
+    const tile = page.getByRole("checkbox", { name: `${student.name}, absent` }), check = page.getByRole("dialog");
+    // A late student is tapped like an absent one, then set to Arrived late on the check step.
+    await tile.click();
+    await page.getByRole("button", { name: "Review", exact: true }).click();
+    await check.getByRole("group", { name: student.name }).getByRole("radio", { name: "Arrived late" }).check();
+    await check.getByRole("button", { name: /^Save \d+ present/ }).click();
+    await expect(page.getByRole("heading", { name: "Attendance saved" })).toBeVisible();
+    await page.getByRole("link", { name: "Correct a mark" }).click();
+    await page.getByRole("button", { name: "Review", exact: true }).click();
+    await expect(check.getByText("Bus delay excuse", { exact: true })).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     await page.screenshot({ path: `test-results/bus-delay-excused-${width}.png`, fullPage: true });
-    const override = person.locator("..").getByLabel("Count as late even with a bus delay");
+    const override = check.getByLabel("Count as late even with a bus delay");
     await override.check();
-    await page.getByLabel("Correction reason").fill("Teacher reviewed the record.");
-    await page.getByRole("button", { name: "Save correction", exact: true }).click();
+    await check.getByLabel("Correction reason").fill("Teacher reviewed the record.");
+    await check.getByRole("button", { name: "Save correction", exact: true }).click();
     await expect.poll(async () => (await owner.query<{ teacher_counts_late: boolean }>(`SELECT teacher_counts_late FROM class_attendance_mark
       WHERE institution_id=$1 AND session_id=$2 AND student_id=$3 AND revision=2`, [f.institution, fx.ids.first, fx.student.account])).rows[0]?.teacher_counts_late).toBe(true);
-    await expect(page.getByText("· Bus delay excuse", { exact: true })).toHaveCount(0);
+    await page.getByRole("link", { name: "Correct a mark" }).click();
+    await page.getByRole("button", { name: "Review", exact: true }).click();
     await expect(override).toBeChecked();
+    await expect(check.getByText("Bus delay excuse", { exact: true })).toHaveCount(0);
   } finally {
     await fx.clear();
     await owner.end();

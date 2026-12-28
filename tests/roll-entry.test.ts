@@ -1,0 +1,89 @@
+// covers: FC-005
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { confirmation, countMarks, countWords, exceptions, fullMarks, inRollOrder, parseRollEntry, pickClass, readMarks, rollNumber, rollSheetHref, sameMarks, settleKept } from "../lib/roll-entry";
+
+const person = (student: string, name: string, usn: string | null = null) => ({ student, name, usn });
+// A fictional class: roll numbers 1 to 60, one student who came from another college year (the same last digits), one lateral entry, one without a USN.
+const sixty = Array.from({ length: 60 }, (_, i) => person(`s${i + 1}`, `Student ${i + 1}`, `4XX25EE${String(i + 1).padStart(3, "0")}`));
+const repeat = person("r4", "Repeat Four", "4XX24EE004"), lateral = person("l1", "Lateral One", "4XX25EE401"), none = person("n", "No Number");
+const read = (text: string, list = [...sixty, lateral, none]) => parseRollEntry(text, list);
+
+test("many ways of writing the same roll numbers mark the same students", () => {
+  for (const text of ["4, 17, 23", "4,17,23", "4 17 23", "4.17.23", " 4 ;17/ 23 ", "004 017 023", "04\n17\n23", "4, 17 and 23", "4,,17,,,23,", "4، 17، 23",
+    "４，１７，２３", "೪, ೧೭, ೨೩", "४ १७ २३", "EE004 ee017 25EE023", "4XX25EE004, 4xx25ee017 4XX25EE023", "EE-004, EE-017, EE-023"]) {
+    assert.deepEqual(read(text), { matched: ["s4", "s17", "s23"], problems: [], rest: [] }, text);
+  }
+  assert.deepEqual(read("23 4 4 004"), { matched: ["s23", "s4"], problems: [], rest: [] }, "each student once, in the order typed");
+  assert.deepEqual(read("401").matched, ["l1"]);
+  for (const empty of ["", "  ", ",", " . , "]) assert.deepEqual(read(empty), { matched: [], problems: [], rest: [] });
+});
+
+test("a number that is unknown, fits several students or could be a range is named, never guessed", () => {
+  const unknown = read("4, 99, 0");
+  assert.deepEqual(unknown.matched, ["s4"], "the certain ones are still marked");
+  assert.deepEqual(unknown.rest, ["99", "0"]);
+  assert.equal(unknown.problems[0], "No student in this class has roll number 99. Correct it or remove it.");
+  const two = read("4 17", [...sixty, repeat]);
+  assert.deepEqual([two.matched, two.rest], [["s17"], ["4"]]);
+  assert.equal(two.problems[0], "4 fits 2 students: Student 4 (4XX25EE004), Repeat Four (4XX24EE004). Tap the right one in the list.");
+  assert.deepEqual(read("24EE004", [...sixty, repeat]).matched, ["r4"], "more of the USN tells them apart");
+  for (const range of ["4-7", "4 - 7", "4–7"]) {
+    assert.deepEqual(read(range).matched, []);
+    assert.match(read(range).problems[0], /can mean two numbers or all between them/);
+  }
+  // 7 is not 17 or 27, and a long run of digits must end a USN.
+  assert.deepEqual(read("7").matched, ["s7"]);
+  assert.deepEqual(read("41723").matched, []);
+  assert.match(read("E").problems[0] ?? "", /No student/);
+  assert.match(parseRollEntry("4", Array.from({ length: 6 }, (_, i) => person(`x${i}`, `X ${i}`, `4XX2${i}EE004`))).problems[0], /fits 6 students\. Type more of the USN/);
+  assert.deepEqual(parseRollEntry("1", [none]).matched, [], "a student without a USN is never matched by number");
+});
+
+test("roll numbers, register order and counts", () => {
+  assert.deepEqual(["4XX25EE004", "4XX25EE401", "25007", "17", "", null, "EEABC"].map(rollNumber), [4, 401, 7, 17, null, null, null]);
+  assert.deepEqual(inRollOrder([none, lateral, sixty[9], repeat, sixty[3], person("a", "Another")]).map(s => s.student), ["r4", "s4", "s10", "l1", "a", "n"]);
+  const marks = fullMarks(sixty, { s4: "absent", s17: "absent", s23: "late", gone: "absent" });
+  assert.deepEqual(countMarks(marks), { present: 57, absent: 2, late: 1 });
+  assert.equal(countWords(countMarks(marks)), "57 present, 2 absent, 1 late");
+  assert.equal(countWords(countMarks(fullMarks(sixty, {}))), "60 present, 0 absent");
+  assert.equal(confirmation(countMarks(marks)), "57.2.1");
+  assert.deepEqual(exceptions(marks), { s4: "absent", s17: "absent", s23: "late" });
+  assert.ok(sameMarks(marks, { ...marks }) && !sameMarks(marks, { ...marks, s1: "absent" }) && !sameMarks(marks, exceptions(marks)));
+});
+
+test("unsent marks on a phone come back, are forgotten once saved, and never cover a newer record", () => {
+  const list = sixty.slice(0, 5), empty = fullMarks(list, {}), mine = { s4: "absent" as const, gone: "absent" as const };
+  assert.deepEqual(settleKept({ revision: 1, marks: mine }, { revision: 1, marks: empty }), { action: "restore", marks: fullMarks(list, { s4: "absent" }) });
+  assert.equal(settleKept({ revision: 1, marks: mine }, { revision: 2, marks: fullMarks(list, { s4: "absent" }) }).action, "forget", "the save's answer was lost");
+  assert.equal(settleKept({ revision: 1, marks: mine }, { revision: 2, marks: fullMarks(list, { s2: "absent" }) }).action, "ask", "another device saved other marks");
+  assert.equal(settleKept({ revision: 1, marks: mine }, { revision: 2, marks: empty }).action, "ask", "the class was changed");
+  assert.equal(settleKept({ revision: 2, marks: {}, reason: "" }, { revision: 2, marks: empty }).action, "forget");
+  assert.equal(settleKept({ revision: 2, marks: {}, reason: "Late bus" }, { revision: 2, marks: empty }).action, "restore", "a half-written correction keeps its reason");
+});
+
+test("the plain form reads the same marks with and without JavaScript", () => {
+  const form = new FormData();
+  for (const s of ["a", "b", "c", "d", "e"]) form.append("roll", s);
+  form.append("absent", "b"); form.set("mark:b", "late");
+  form.set("mark:c", "late"); form.set("manual:c", "on");
+  form.set("mark:d", "late");
+  form.set("mark:e", "expelled");
+  form.append("absent", "stranger");
+  assert.deepEqual(readMarks(form), { a: "present", b: "absent", c: "late-manual", d: "late", e: "present" });
+  assert.deepEqual(readMarks(new FormData()), {});
+});
+
+test("take attendance opens a class by itself only when there is no doubt", () => {
+  const at = (minute: number) => new Date(Date.UTC(2026, 11, 28, 4, minute));
+  const c = (id: string, start: number, finish: number) => ({ id, start: at(start), finish: at(finish) });
+  const early = c("early", 0, 20), live = c("live", 20, 50), beside = c("beside", 20, 50);
+  assert.equal(pickClass([early, live], at(30))?.id, "live");
+  assert.equal(pickClass([early], at(30))?.id, "early");
+  assert.equal(pickClass([live, beside, early], at(30)), null);
+  assert.equal(pickClass([early, live], at(55)), null);
+  assert.equal(pickClass([early, live], at(20))?.id, "live", "a class is on from its first minute and over at its last");
+  assert.equal(pickClass([], at(30)), null);
+  assert.equal(rollSheetHref({ institution: "i" }), "/attendance/take?institution=i&role=faculty");
+  assert.equal(rollSheetHref({ institution: "i" }, "s"), "/attendance/take?institution=i&role=faculty&session=s");
+});

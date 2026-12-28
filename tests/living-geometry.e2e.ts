@@ -66,36 +66,31 @@ test("a teacher records a 60-student roll on a phone inside 45 seconds at a huma
     const started=Date.now();
     await page.waitForTimeout(pause);
     await rollLink.click();
-    const roll=page.getByRole("region",{name:"Take class attendance"});
-    const chart=roll.getByRole("figure",{name:"Roll sheet breakdown"});
-    await expect(chart).toContainText("60 Unmarked");
-    // Exceptions first: four absentees and one late arrival found by scrolling the list, as in a classroom.
-    for (const [name,mark] of [["Lab Student 07","Absent"],["Lab Student 19","Absent"],["Lab Student 23","Arrived late"],["Lab Student 41","Absent"],["Lab Student 56","Absent"]] as const) {
-      const button=roll.getByRole("group",{name}).getByRole("button",{name:mark});
-      await button.scrollIntoViewIfNeeded();
+    const roll=page.getByRole("region",{name:"Take class attendance"}),check=page.getByRole("dialog");
+    await expect(roll.getByText("60 present, 0 absent",{exact:true})).toBeVisible();
+    // Everyone starts as present: four absentees and one late arrival found by scrolling the list, as in a classroom.
+    for (const name of ["Lab Student 07","Lab Student 19","Lab Student 23","Lab Student 41","Lab Student 56"]) {
+      const tile=roll.getByRole("checkbox",{name:`${name}, absent`});
+      await tile.scrollIntoViewIfNeeded();
       await page.waitForTimeout(pause);
-      const box=await button.boundingBox();
+      const box=await tile.boundingBox();
       expect(Math.min(box!.width,box!.height)).toBeGreaterThanOrEqual(44);
-      await button.click();
+      await tile.click();
     }
-    const remaining=roll.getByRole("button",{name:"Mark remaining present"});
-    await remaining.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(pause);
-    await remaining.click();
-    await expect(chart).toContainText("56 Present");
-    await expect(chart).toContainText("4 Absent");
+    await expect(roll.getByText("55 present, 5 absent",{exact:true})).toBeVisible();
     expect(await overflow(page)).toBe(0);
-    await roll.locator("h3").scrollIntoViewIfNeeded();
     await page.screenshot({path:shot(info,"teacher-attendance-390-light.png")});
     await page.screenshot({path:shot(info,"teacher-attendance-390-light-full.png"),fullPage:true});
-    const save=roll.getByRole("button",{name:"Record attendance"});
-    await save.scrollIntoViewIfNeeded();
     await page.waitForTimeout(pause);
-    await save.click();
-    await expect(page.getByRole("heading",{name:"Correct recorded attendance"})).toBeVisible();
+    await roll.getByRole("button",{name:"Review",exact:true}).click();
+    await page.waitForTimeout(pause);
+    await check.getByRole("group",{name:"Lab Student 23"}).getByRole("radio",{name:"Arrived late"}).check();
+    await page.waitForTimeout(pause);
+    await check.getByRole("button",{name:"Save 55 present, 4 absent, 1 late"}).click();
+    await expect(page.getByRole("heading",{name:"Attendance saved"})).toBeVisible();
     const seconds=(Date.now()-started)/1000;
     info.annotations.push({type:"roll-sheet-seconds",description:seconds.toFixed(1)});
-    console.log(`roll sheet: 60 students recorded in ${seconds.toFixed(1)} s with 8 taps`);
+    console.log(`roll sheet: 60 students recorded in ${seconds.toFixed(1)} s with 9 taps, one of them for a late student`);
     expect(seconds).toBeLessThan(45);
     const saved=await db.query<{present:number;absent:number;late:number}>(`SELECT count(*) FILTER(WHERE status='present')::int AS present,
       count(*) FILTER(WHERE status='absent')::int AS absent, count(*) FILTER(WHERE status='late')::int AS late FROM class_attendance_mark WHERE session_id=$1`,[session]);
