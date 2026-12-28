@@ -81,7 +81,7 @@ export async function graduateRecords(scope: Scope) {
       FROM graduate_outcome WHERE institution_id=$1 AND retracted_at IS NULL ORDER BY verified_at,id`, [scope.institution]),
     db.query<{ id: string; name: string }>(`SELECT DISTINCT u.id,${studentName("$1", "u.id", "u.name")} AS name FROM membership m JOIN "user" u ON u.id=m.account_id
       WHERE m.institution_id=$1 AND m.role='student' AND NOT EXISTS (SELECT 1 FROM graduate_cohort_member g WHERE g.institution_id=$1 AND g.student_id=m.account_id)
-      ORDER BY name,u.id LIMIT 300`, [scope.institution]),
+      ORDER BY name,u.id`, [scope.institution]),
   ]);
   return { graduates: graduates.rows.map(g => ({ ...g, outcomes: outcomes.rows.filter(o => o.student_id === g.student_id) })), candidates: candidates.rows };
 }

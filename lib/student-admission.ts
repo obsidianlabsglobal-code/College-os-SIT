@@ -189,7 +189,8 @@ export type PendingStudent = { id: string; name: string; typed_name: string; ema
   state: string; reason: string | null; created_at: Date;
   /** Waiting requests only: the day this person's earlier student post here ended, and whether the office ended it that day by hand. */
   left_on: Date | null; removed: boolean };
-/** Requests in the approver's own sections: pending first, then the last 30 days of decisions. */
+export const DECIDED_SHOWN = 100;
+/** Requests in the approver's own sections: every one still waiting, however many, then the newest decisions of the last 30 days. */
 export async function sectionRequests(scope: Scope) {
   if (!studentApproverRoles.includes(scope.role)) return [];
   return (await db.query<PendingStudent>(`SELECT r.id,${studentName("$1", "r.account_id", "r.name")} AS name,r.name AS typed_name,u.email,r.usn,r.semester,s.name AS section,r.phone,r.state,r.reason,r.created_at,
@@ -199,8 +200,10 @@ export async function sectionRequests(scope: Scope) {
           AND e.occurred_at BETWEEN m.ended_at-interval '1 minute' AND m.ended_at+interval '1 minute'
           AND (e.subject_id=m.account_id AND e.action IN ('onboarding.student_revoked','account.offboarded') OR e.entity_id=m.id AND e.action='institution.end')) AS removed
         FROM membership m WHERE m.institution_id=r.institution_id AND m.account_id=r.account_id AND m.role='student' AND m.ended_at IS NOT NULL) earlier ON r.state='pending'
-    WHERE r.institution_id=$1 AND ${approvesAs("r.section_id", "$3::text")} AND (r.state='pending' OR r.decided_at > clock_timestamp()-interval '30 days')
-    ORDER BY (r.state='pending') DESC,s.name,name LIMIT 500`, [scope.institution, scope.account, scope.role])).rows;
+    WHERE r.institution_id=$1 AND ${approvesAs("r.section_id", "$3::text")} AND (r.state='pending' OR r.id IN (SELECT x.id FROM signup_request x
+      WHERE x.institution_id=$1 AND x.state<>'pending' AND x.decided_at > clock_timestamp()-interval '30 days' AND ${approvesAs("x.section_id", "$3::text")}
+      ORDER BY x.decided_at DESC,x.id LIMIT ${DECIDED_SHOWN}))
+    ORDER BY (r.state='pending') DESC,CASE WHEN r.state<>'pending' THEN r.decided_at END DESC,s.name,name`, [scope.institution, scope.account, scope.role])).rows;
 }
 
 /** How many students wait for this approver's decision: the same rule as sectionRequests, for Today and the menu badge. */

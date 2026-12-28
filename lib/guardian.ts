@@ -339,7 +339,7 @@ export async function guardianStudentOptions(scope: Scope) {
   return (await db.query<{ id: string; name: string }>(`SELECT DISTINCT u.id,${studentName("$1", "u.id")} AS name FROM membership m JOIN "user" u ON u.id=m.account_id
     WHERE m.institution_id=$1 AND m.role='student' AND m.ended_at IS NULL
       AND EXISTS (SELECT 1 FROM membership a WHERE a.institution_id=$1 AND a.account_id=$2 AND a.role='admin' AND a.ended_at IS NULL)
-    ORDER BY name LIMIT 500`, [scope.institution, scope.account])).rows;
+    ORDER BY name`, [scope.institution, scope.account])).rows;
 }
 
 export type TeacherThread = { link: string; student: string; guardian: string; relationship: typeof relationships[number];

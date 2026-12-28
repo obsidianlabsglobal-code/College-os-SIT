@@ -49,7 +49,7 @@ export async function consentStatus(scope: Scope) {
     FROM membership m JOIN "user" u ON u.id=m.account_id
     WHERE m.institution_id=$1 AND m.ended_at IS NULL
       AND NOT EXISTS (SELECT 1 FROM consent_record c WHERE c.institution_id=$1 AND c.account_id=m.account_id AND c.notice_version=$2)
-    GROUP BY u.id,u.name,u.email ORDER BY name LIMIT 500`, [scope.institution, NOTICE.version]);
+    GROUP BY u.id,u.name,u.email ORDER BY name`, [scope.institution, NOTICE.version]);
   return { required: inst.required, version: NOTICE.version, missing };
 }
 

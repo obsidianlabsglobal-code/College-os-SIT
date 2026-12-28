@@ -57,7 +57,7 @@ export async function resourceQueue(scope:Scope, page:number) {
     db.query<Resource>("SELECT * FROM campus_resource WHERE institution_id=$1 ORDER BY name,id LIMIT 100",[scope.institution]),
     db.query<{id:string;name:string}>(`SELECT u.id,${studentName("$1", "u.id", "u.name")} AS name FROM "user" u WHERE EXISTS
       (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=u.id
-       AND m.role IN ('student','faculty','admin') AND m.ended_at IS NULL) ORDER BY name,u.id LIMIT 200`,[scope.institution]),
+       AND m.role IN ('student','faculty','admin') AND m.ended_at IS NULL) ORDER BY name,u.id`,[scope.institution]),
     db.query<{id:string;person:string;name:string;ends_at:Date}>(`SELECT g.id,${studentName("$1", "u.id", "u.name")} AS person,r.name,g.ends_at
       FROM resource_custodian g JOIN campus_resource r ON (r.institution_id,r.id)=(g.institution_id,g.resource_id)
       JOIN "user" u ON u.id=g.account_id WHERE g.institution_id=$1 AND g.revoked_at IS NULL

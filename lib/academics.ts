@@ -7,7 +7,10 @@ import { studentName } from "./student-name";
 type Option = { id: string; name: string };
 type RosterEntry = { offering_id: string; account_id: string; role: "faculty" | "student"; person: string; offering: string; ended_at: Date | null };
 
-export async function adminCatalog(scope: Scope) {
+export const ROSTER_SHOWN = 200;
+/** The setup page's lists. `roster` names the offering whose roster to read; with `limit`, a college with more entries than that gets none
+ * until one is named, because every entry on the page is a form (6,000 of them for 1,000 students). */
+export async function adminCatalog(scope: Scope, { roster: chosen, limit }: { roster?: string; limit?: number } = {}) {
   if (scope.role !== "admin") throw new WorkflowError("This action is unavailable.");
   const values = [scope.institution, scope.account];
   const allowed = "EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL)";
@@ -29,7 +32,9 @@ export async function adminCatalog(scope: Scope) {
      JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
      JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
      JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id)
-     WHERE r.institution_id=$1 AND ${allowed} ORDER BY offering,person,r.role`, values),
+     WHERE r.institution_id=$1 AND ${allowed} AND CASE WHEN $3::uuid IS NOT NULL THEN r.offering_id=$3
+       ELSE $4::int IS NULL OR (SELECT count(*) FROM roster x WHERE x.institution_id=$1) <= $4 END ORDER BY offering,person,r.role`,
+    [...values, z.uuid().safeParse(chosen).success ? chosen : null, limit ?? null]),
   ] as const);
   return { departments: departments.rows, courses: courses.rows, sections: sections.rows, terms: terms.rows,
     offerings: offerings.rows, people: people.rows, roster: roster.rows };

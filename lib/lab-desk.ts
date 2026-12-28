@@ -75,7 +75,7 @@ export async function deskBorrowers(scope: Scope) {
   const { rows: [{ ok }] } = await db.query<{ ok: boolean }>(`SELECT ${holdsDuty("library")} OR ${holdsDuty("lab")} AS ok`, [scope.institution, scope.account, scope.role]);
   if (!ok) return [];
   return (await db.query<{ id: string; name: string }>(`SELECT DISTINCT u.id,${studentName("$1", "u.id", "u.name")} AS name FROM membership m JOIN "user" u ON u.id=m.account_id
-    WHERE m.institution_id=$1 AND m.ended_at IS NULL AND u.id<>$2 ORDER BY name LIMIT 1000`, [scope.institution, scope.account])).rows;
+    WHERE m.institution_id=$1 AND m.ended_at IS NULL AND u.id<>$2 ORDER BY name`, [scope.institution, scope.account])).rows;
 }
 
 export type DeskLoan = { id: string; title: string; borrower: string; due_on: string; overdue: boolean };

@@ -2,7 +2,7 @@ import { twelveHourText } from "../../lib/time-format";
 import { PageHeader } from "../page-header";
 import { notFound } from "next/navigation";
 import { account, scope, workspaceQuery } from "../../lib/scope";
-import { adminCatalog } from "../../lib/academics";
+import { adminCatalog, ROSTER_SHOWN } from "../../lib/academics";
 import { Chrome, roleLabels } from "../chrome";
 import { ActionForm } from "../forms";
 import { catalog } from "../actions/catalog";
@@ -35,13 +35,13 @@ function Choices({ label, field, options, required = true }: { label: string; fi
     {options.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}</select></label>;
 }
 
-export default async function Admin({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string; done?: string }> }) {
+export default async function Admin({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string; done?: string; roster?: string; people?: string }> }) {
   const [selection,user] = await Promise.all([searchParams,account()]);
   const current = await scope(selection.institution,selection.role);
   if (current.role !== "admin") notFound();
   const preview = onboardingPreviewEnabled();
   const [data, setup, admissions, history, dates, unholidayed, lent, delegates, switches, consent, college, ends, labs] = await Promise.all([
-    adminCatalog(current), institutionCatalog(current), preview ? studentAdmissions(current) : [], catalogHistory(current), calendarEntries(current),
+    adminCatalog(current, { roster: selection.roster, limit: ROSTER_SHOWN }), institutionCatalog(current), preview ? studentAdmissions(current) : [], catalogHistory(current), calendarEntries(current),
     withdrawnHolidayClasses(current),
     delegations(current), delegateOptions(current), departmentSwitches(current), consentStatus(current), institutionProfile(current), scheduledEnds(current), labOptions(current),
   ]);
@@ -49,6 +49,8 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   const day = (iso: string) => new Intl.DateTimeFormat(viewerLocale(), { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
   // A fixed moment and amount, so each format shows how it looks.
   const example = (locale: string) => { const f = formats(locale, college?.timezone ?? "Asia/Kolkata"); return `${f.dateTime(new Date("2026-11-30T10:15:00Z"))} · ${f.number(123456.5)}`; };
+  const chosenRoster = data.offerings.find(o => o.id === selection.roster);
+  const studentRoles = setup.grants.filter(g => g.role === "student").length, hidden = selection.people !== "students" && studentRoles > ROSTER_SHOWN ? studentRoles : 0;
   const suspendedNow = new Set(suspended.filter(s => !s.lifted_at).map(s => s.account_id));
   return <Chrome user={user} current={current} section="/admin">
     <PageHeader title="College setup" parent={{ href: `/?${workspaceQuery(current)}`, label: "Today" }} />
@@ -77,7 +79,12 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <Choices label="Person" field="account" options={Array.from(new Map(data.people.map(person => [person.id,person])).values())} />
           <Choices label="Roster role" field="roster-role" options={[{ id: "student", name: "Student" }, { id: "faculty", name: "Faculty" }]} />
         </ActionForm>
-        {!data.roster.length && <p className="empty-state">No roster entries yet.</p>}
+        {(data.roster.length === 0 || chosenRoster) && data.offerings.length > 0 && <form className="row" method="get" action="/admin#admin-rosters">
+          <input type="hidden" name="institution" value={current.institution} /><input type="hidden" name="role" value={current.role} />
+          <label>See the roster of<select name="roster" required defaultValue={chosenRoster?.id ?? ""}><option value="" disabled>Choose a course and class</option>
+            {data.offerings.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
+          <button className="button secondary">Show roster</button></form>}
+        {!data.roster.length && <p className="empty-state">{chosenRoster ? `Nobody is on the roster of ${chosenRoster.name} yet.` : data.offerings.length ? "Choose a course and class to see who is on it." : "No roster entries yet."}</p>}
         <ul className="items">{data.roster.map(entry => <li key={`${entry.offering_id}-${entry.account_id}-${entry.role}`}>
           <strong>{entry.person}</strong> · {entry.role}<p className="meta">{entry.offering}</p>
           {entry.ended_at ? <span className="tag">Ended</span> : <ActionForm action={catalog} context={current} operation="end-roster" confirmation={`End ${entry.person}’s ${entry.role} access to ${entry.offering}. The course history is retained.`} label="End access" secondary>
@@ -125,7 +132,8 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
               const deps = g.map(x => x.department).filter(Boolean).join(", ");
               return <td key={r}>{g.length ? <><span className="tag">Yes</span>{deps && <> <span className="meta">{deps}</span></>}</> : <span className="meta">No</span>}</td>; })}</tr>)}</tbody>
           </table></div>; })()}
-        <ul className="items">{setup.grants.map(grant => <li key={grant.id}>
+        {hidden > 0 && <p className="meta">{hidden} student roles are not listed here, so the page opens quickly. <Link href={`/admin?${workspaceQuery(current)}&people=students#admin-access`}>List them too</Link>, or end one person&apos;s access under <a href="#offboard-title">Offboard a person</a>.</p>}
+        <ul className="items">{setup.grants.filter(grant => !hidden || grant.role !== "student").map(grant => <li key={grant.id}>
           <strong>{grant.account_name}</strong> · {grant.role}{grant.department && ` · ${grant.department}`}
           {!grant.ended_at && suspendedNow.has(grant.account_id) && <> <span className="tag tag-attention">Suspended</span></>}
           {grant.ended_at ? <span className="tag">Ended</span> : grant.role !== "admin" && <ActionForm action={institution} context={current} operation="end" confirmation={`End ${grant.account_name}’s ${grant.role} workspace access${grant.department ? " for "+grant.department : ""}.`} label="End role" secondary>

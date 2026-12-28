@@ -4,7 +4,7 @@ import { Chrome } from "../../chrome";
 import { ActionForm } from "../../forms";
 import { decideJoinAction } from "../../actions/onboarding";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
-import { sectionRequests, studentApproverRoles } from "../../../lib/student-admission";
+import { DECIDED_SHOWN, sectionRequests, studentApproverRoles } from "../../../lib/student-admission";
 import { viewerLocale } from "../../../lib/locale-format";
 
 export default async function StudentApprovals({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -45,6 +45,7 @@ export default async function StudentApprovals({ searchParams }: { searchParams:
     </section>
     {requests.some(r => r.state !== "pending") && <section className="panel stack" aria-labelledby="decided-title">
       <h2 id="decided-title">Decided in the last 30 days</h2>
+      {requests.length - pending.length >= DECIDED_SHOWN && <p className="meta">The newest {DECIDED_SHOWN} are listed.</p>}
       <ul className="items">{requests.filter(r => r.state !== "pending").map(r => <li key={r.id}>{r.name} · {r.usn} · {r.section} · {r.state === "approved" ? "Approved" : `Rejected: ${r.reason}`} · asked {when.format(r.created_at)}</li>)}</ul>
     </section>}
   </Chrome>;
