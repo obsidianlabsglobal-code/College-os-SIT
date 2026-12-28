@@ -117,7 +117,7 @@ export async function ask(scope: Scope, raw: unknown, { fees = false, now = new 
   const [first] = u.choices, looksForRecord = !u.sure || first?.type === "page";
   const correcting = u.choices.find(c => c.key === "do:correction");
   const [answered, rooms, targets, rolls, absences, found] = await Promise.all([
-    u.sure && first.type === "answer" ? answerFor(scope, first, { timezone: place.timezone, today: place.today, now, words, subjects: first.details.subjects ?? [] }) : null,
+    u.sure && !notTheirs && first.type === "answer" ? answerFor(scope, first, { timezone: place.timezone, today: place.today, now, words, subjects: first.details.subjects ?? [] }) : null,
     wants("do:book_room") ? bookableRooms(scope) : [], wants("do:notice") ? audiences(scope) : [],
     wants("do:take_attendance") ? waitingRolls(scope, place.today, u.choices.find(c => c.key === "do:take_attendance")!.details.section) : [],
     correcting ? openAbsences(scope, correcting.details.subjects ?? [], correcting.details.date) : [],
@@ -130,7 +130,9 @@ export async function ask(scope: Scope, raw: unknown, { fees = false, now = new 
   const none = first?.key === "do:correction" && u.sure && !absences.length ? correctionNone(correcting!.details) : null;
   const answer = person?.answer ?? none ?? answered;
   const items = several ? await Promise.all(absences.slice(0, 3).map(a => open(scope, first, workspace, { ...rows, absences: [a] }))) : await Promise.all(u.choices.map(c => open(scope, c, workspace, { ...rows, absences })));
-  const typed = several ? items.map(item => ({ c: first, item })) : u.choices.map((c, i) => ({ c, item: items[i] }));
+  // Beside a clear answer or form only a near second reading stands, and never the page the answer already opens.
+  const page = (path: string) => path.split(/[?#]/)[0], near = (c: Choice) => !sure || c === first || c.score >= Math.min(0.9, first.score) - 0.2 && page(c.path) !== page(answer?.link.path ?? first.path);
+  const typed = several ? items.map(item => ({ c: first, item })) : u.choices.map((c, i) => ({ c, item: items[i] })).filter(x => !person?.answer && near(x.c));
   const goto = typed.filter(x => x.c.type !== "do").map(x => x.item), does = typed.filter(x => x.c.type === "do" && !(none && x.c.key === "do:correction")).map(x => x.item), shown = new Set(goto.map(p => p.href));
   // The office's own related words reach pages through the search box's page names; only pages this role has are added, and never past three choices.
   const mine = new Set(pages.filter(p => p.roles.includes(scope.role)).map(p => p.path.split("#")[0]));
@@ -140,9 +142,9 @@ export async function ask(scope: Scope, raw: unknown, { fees = false, now = new 
   const any = typed.length + goto.length + records.length > 0;
   return {
     sure, first: sure && !answer && first.type !== "answer" ? items[0] : null,
-    lead: sure ? "" : several ? "Which class was it? Choose it and the request opens." : notTheirs ? notTheirs : typed.length + goto.length ? "I'm not sure what you want. Did you mean one of these?" : records.length ? "" : any ? "" : "I don't know that one. Try a page name, a person, or words like “apply leave Friday” or “my attendance”.",
+    lead: sure ? "" : several ? "Which class was it? Choose it and the request opens." : notTheirs ? notTheirs : person ? person.many.length ? `Several of your students fit: ${person.many.slice(0, 5).join(", ")}. Type the full name.` : "No student in your classes has that name." : typed.length + goto.length ? "I'm not sure what you want. Did you mean one of these?" : records.length ? "" : any ? "" : "I don't know that one. Try a page name, a person, or words like “apply leave Friday” or “my attendance”.",
     answer: answer && { ...answer, link: { label: answer.link.label, href: address(answer.link.path, workspace) } },
-    do: does, pages: person?.answer ? [] : goto.filter(p => !(answered && p.key === first.key)), records, didYouMean: any ? null : found.didYouMean,
+    do: does, pages: goto.filter(p => !(answered && p.key === first.key)), records, didYouMean: any ? null : found.didYouMean,
   };
 }
 /** "I was present but marked absent", where no absence of theirs fits what was said. */

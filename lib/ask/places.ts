@@ -80,6 +80,7 @@ export const pages: Place[] = [
   { key: "page:/help", path: "/help", label: "Help", hint: "How to use College OS, step by step", roles: everyone, when: ["HELP HOW?"] },
   { key: "page:/#class-attendance", path: "/overview#class-attendance", label: "Class attendance", hint: "Who is below the minimum in your classes", roles: ["faculty"], when: ["SHORTAGE ATTENDANCE? STUDENT? SHOW?"] },
   { key: "page:/#department-attendance", path: "/overview#department-attendance", label: "Department attendance", hint: "Classes not marked today and the shortage list", roles: ["hod"], when: ["ATTENDANCE", "SHORTAGE ATTENDANCE? STUDENT? SHOW?", "ABSENT STUDENT? SHOW? WHO? TODAY?", "NOTMARKED ATTENDANCE? WHO? CLASS? WHAT?"] },
+  { key: "page:/#college-attendance", path: "/overview#college-attendance", label: "College attendance", hint: "Attendance and shortage, department by department", roles: ["principal"], when: ["ATTENDANCE DEPARTMENT? SHOW? ALL? REPORT? TODAY?", "SHORTAGE ATTENDANCE? STUDENT? DEPARTMENT? SHOW?", "ABSENT STUDENT? WHO? TODAY?", "NOTMARKED ATTENDANCE? CLASS? WHO?"] },
 ];
 
 export const forms: Place[] = [

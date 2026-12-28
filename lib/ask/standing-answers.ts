@@ -93,7 +93,7 @@ export async function standingAnswers(scope: Scope, choice: Choice, at: Setting)
       if (!counted.length) return say("No attendance is recorded yet, so nobody can say.");
       if (!ruled.length) return say("The college has not set the exam rule for your subjects here yet.");
       const waits = marked.length < rows.length ? " Internal marks count too, and some are not published yet." : low.length ? ` Internal marks are low in ${names(low.map(r => r.course))}.` : "";
-      return say(`${short.length ? `Not yet by attendance in ${names(short.map(r => `${r.course}, ${attendancePercentage(r.present, r.counted)}%`))}. ${need.map(n => `${n}%`).join(" or ")} is needed.` : `Your attendance is enough${ruled.length === 1 ? ` in ${ruled[0].course}` : ` in all ${ruled.length} subjects with attendance`} today.`}${waits}`);
+      return say(`${short.length ? `Not yet by attendance in ${names(short.map(r => `${r.course} (${attendancePercentage(r.present, r.counted)}%)`))}. ${need.map(n => `${n}%`).join(" or ")} is needed.` : `Your attendance is enough${ruled.length === 1 ? ` in ${ruled[0].course}` : ` in all ${ruled.length} subjects with attendance`} today.`}${waits}`);
     }
     case "answer:corrections": {
       const rows = about(await corrections(scope)), [last] = rows, when = localeDateFormat({ timeZone: at.timezone, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -106,9 +106,9 @@ export async function standingAnswers(scope: Scope, choice: Choice, at: Setting)
         one ? [] : rows.slice(0, 12).map(r => ({ title: r.course, detail: names(r.teachers) || nobody })), /\b(phone|number|contact|email|mail|mobile|whatsapp)\b/i.test(at.words) ? ["Phone numbers of teachers are not shown here."] : []);
     }
     case "answer:hod": {
-      const who = choice.details.who ?? "hod", rows = await headSeen(scope, who), title = who === "hod" ? "Your department head" : "The principal";
+      const who = choice.details.who ?? "hod", of = choice.details.department, letters = (name: string) => name.split(/[^A-Za-z]+/).filter(w => w && !/^(and|of|the|department|dept)$/i.test(w)).map(w => w[0]).join("").toLowerCase(), rows = (await headSeen(scope, who)).filter(r => !of || who === "principal" || r.department && (letters(r.department).includes(of) || r.department.toLowerCase().split(/[^a-z]+/).includes(of))), title = who === "hod" ? "Your department head" : "The principal";
       return rows.length ? reply(title, "The classes and notices you see here", "Open Notices", "/notices", `${names([...new Set(rows.map(r => r.name))])} is ${who === "hod" ? `the head of ${rows[0].department ?? "your department"}` : "the principal"}.`)
-        : reply(title, "The classes and notices you see here", "Write a letter", "/letters", `The name of ${who === "hod" ? "your department head" : "the principal"} is not on anything you see here yet. The college office can tell you.`);
+        : reply(title, "The classes and notices you see here", "Write a letter", "/letters", `The name of ${who === "hod" ? of ? `the head of ${of.toUpperCase()}` : "your department head" : "the principal"} is not on anything you see here yet. The college office can tell you.`);
     }
     case "answer:term": {
       const [rows, { notes }] = await Promise.all([ownTerms(scope), semesterNotes(scope)]), [term] = rows, start = /\b(start|starts|starting|begin|begins|reopen|next)\b/i.test(at.words) && !/\b(end|ends|ending|finish|over|close)\b/i.test(at.words);

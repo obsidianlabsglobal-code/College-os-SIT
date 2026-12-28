@@ -80,8 +80,8 @@ export function timeSaid(text: string): TimeSaid {
 
 /** "Second IA", "ia 2", "2nd internal", "test 1": the number of the test. */
 export function testSaid(text: string) {
-  const m = /\b(?:ia|cie|internals?|tests?) ?-? ?(\d)\b/.exec(text) ?? /\b(first|second|third|1 ?st|2 ?nd|3 ?rd) (?:ia|cie|internals?|tests?)\b/.exec(text);
-  return m ? String(ordinals[m[1].replace(" ", "")] ?? m[1]) : undefined;
+  const all = [...text.matchAll(/\b(?:ia|cie|internals?|tests?) ?-? ?(\d)\b/g), ...text.matchAll(/\b(first|second|third|1 ?st|2 ?nd|3 ?rd) (?:ia|cie|internals?|tests?)\b/g)].map(m => String(ordinals[m[1].replace(" ", "")] ?? m[1]));
+  return new Set(all).size === 1 ? all[0] : undefined;  // two tests in one question are both of them, so none is left out
 }
 
 export type Sender = "principal" | "hod" | "office" | "teacher";

@@ -19,7 +19,7 @@ export const kannadaLatin: Record<string, string> = {
   MY: "nanna nanage nange namma nan",
   DETAIL: "hesaru hesar",
   WHAT: "yav yava yaava",
-  FILLER: "alli illi bandide bandidhe ide idhe idya idhya ideya illa_andre andre madi madu madbeku maadbeku madbekidre haaki haki hege yenu enu mattu maga guru aytha aayta ayitha aytu aagide agide agidya agbeku aagbeku hogbeku hogbeka hogbahuda siguthe sigutte siguththe barutte barathe baratte bartha barthare bandide bandidya bidi heli helu tilisi swalpa saaku yavattu yaavattu yaake yake nam ivaru avaru gottilla gotta",
+  FILLER: "alli illi bandide bandidhe ide idhe idya idhya ideya illa_andre andre madi madu madbeku maadbeku madbekidre haaki haki hege yenu enu mattu maga guru aytha aaytha aayta ayitha aytu aagide agide agidya agbeku aagbeku hogbeku hogbeka hogbahuda siguthe sigutte siguththe barutte barathe baratte bartha barthare bandide bandidya bidi heli helu tilisi swalpa saaku yavattu yaavattu yaake yake nam ivaru avaru gottilla gotta",
   ATTENDANCE: "haajari hajari haajarathi hajarati",
   ABSENT: "bandilla baralilla gairu_hajari",
   LEAVE: "raje rajaa",

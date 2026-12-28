@@ -73,7 +73,7 @@ export async function moreAnswers(scope: Scope, choice: Choice, at: Setting): Pr
       if (holiday) return reply(title, "Your published timetable and the college calendar", label, daily(day), `No classes ${onDay(day)}: it is a holiday, ${holiday.title}.`);
       // A part of the day, one time, or one class of the day: only that is answered.
       const wall = new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }), from = (c: { start: Date }) => wall.format(c.start), to = (c: { finish: Date }) => wall.format(c.finish);
-      const clock = (t: string) => { const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; }, name = at.subjects.length === 1 ? `${at.subjects[0]} class` : "class";
+      const spoken = localeDateFormat({ timeZone: "UTC", hour: "numeric", minute: "2-digit" }), clock = (t: string) => spoken.format(new Date(`2026-01-01T${t}:00Z`)), name = at.subjects.length === 1 ? `${at.subjects[0]} class` : "class";
       const line = (c: typeof all[number]) => `${c.course}${who(c)}, ${time.format(c.start)} to ${time.format(c.finish)}, ${c.room}.`, detail = (c: typeof every[number]) => ({ title: `${time.format(c.start)}, ${c.course}${who(c)}`, detail: c.state === "cancelled" ? "Cancelled" : c.room });
       const said = (summary: string, list: typeof every) => reply(title, source, label, daily(day), summary, list.slice(0, 10).map(detail));
       const free_ = /\b(free|busy)\b/i.test(at.words), ends = /\b(end|ends|over|finish|finishes|close|closes|leave|get over)\b/i.test(at.words), starts = /\b(start|starts|begin|begins|open|opens|come|reach|go)\b/i.test(at.words);
@@ -112,6 +112,12 @@ export async function moreAnswers(scope: Scope, choice: Choice, at: Setting): Pr
       }
       if (!d.date) {
         const [y, m] = at.today.split("-").map(Number), coming = /\b(next|coming) month\b/i.test(at.words), wanted = coming ? new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7) : at.today.slice(0, 7);
+        const spoken = /\b(jan|feb|mar|apr|may|june?|july?|aug|sep|oct|nov|dec)(?:uary|ruary|ch|il|ust|tember|ober|ember)?\b/i.exec(at.words)?.[1].slice(0, 3).toLowerCase();
+        if (spoken) {
+          const n = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].indexOf(spoken) + 1, named = `${n < m ? y + 1 : y}-${String(n).padStart(2, "0")}`, name = new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", month: "long", year: "numeric" }).format(new Date(`${named}-02T00:00:00Z`));
+          const there = await holidays(named === at.today.slice(0, 7) ? at.today : `${named}-01`);
+          return reply(`Holidays in ${name}`, source, label, `/calendar?month=${named}`, there.length ? `${plural(there.length, "holiday")} in ${name}. ${there[0].title}, ${span(there[0])}.` : `No holiday is recorded for ${name}.`, items(there.slice(1)));
+        }
         const month = /\bmonth\b/i.test(at.words) ? all.filter(h => h.from.slice(0, 7) <= wanted && h.to.slice(0, 7) >= wanted) : null;
         if (month && coming) return reply("Holidays next month", source, label, `/calendar?month=${wanted}`, month.length ? `${plural(month.length, "holiday")} next month.` : "No holiday is recorded for next month.", items(month));
         if (month) return reply("Holidays this month", source, label, path, month.length ? `${plural(month.length, "holiday")} left this month.` : "No more holidays are recorded for this month.", items(month));
