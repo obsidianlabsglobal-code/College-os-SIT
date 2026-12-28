@@ -20,7 +20,7 @@ The web app (Vercel, or the free Render service in `render.yaml`) keeps no data 
 `scripts/backup.ts` writes two files to a folder the operator names:
 
 - `<database>-<UTC time>.dump`: a PostgreSQL custom-format dump of the migration-target database, for example `nexus-20261201T033403.922Z.dump`.
-- `<file>.manifest.json`: the dump's SHA-256 and size, the database name, server and `pg_dump` versions, the migration ledger (names and checksums), and the row count of every table. It holds no personal data and no connection details.
+- `<file>.manifest.json`: the dump's SHA-256 and size, the database name, server and `pg_dump` versions, the migration ledger (names and checksums), and the row count and a content fingerprint of every table. It holds no personal data and no connection details.
 
 The counts, the ledger and the dump are read from one database snapshot, so the manifest describes exactly what the dump holds. Both files are created readable by their owner only (mode 600), in a folder only the owner can open. They are ignored by Git. A backup holds the same personal data as the live database, so handle it with the same care.
 
@@ -47,6 +47,7 @@ A backup is a copy of the database at one moment, so it still holds rows that th
 | Sign-in code request times | 7 days | 42 days |
 | Phone alert messages | 7 days, or the college's own period (1 to 30 days) | the college's period + 35 days |
 | Failed sign-in records | 30 days | 65 days |
+| Wrong password counts | 2 days | 37 days |
 | Recent searches | 90 days, or the college's own period (7 to 180 days) | the college's period + 35 days |
 | Transport positions | 7 days (transport work; see `DEPLOYMENT.md`) | 42 days |
 | Kept records: academic records, audit log, consent records, cases, transport boarding and incidents | Kept | Kept, like the live database. No backup copy is older than 35 days |
@@ -73,6 +74,16 @@ A restored database holds rows that were deleted after the backup was taken. Bef
 - Encrypt every dump before it leaves the machine that made it. Hold the key in the team's secret manager, apart from the store's own login. The off-site store must also encrypt at rest and allow only the backup operator.
 - Never keep dumps of real data on a laptop, in Git, in chat or in email. Delete local copies once the off-site copy is checked.
 
+## One command that proves it
+
+```sh
+npm run backup:check
+```
+
+It backs up the database in `MIGRATION_DATABASE_URL`, restores the backup into a new scratch database, compares the migrations, the row count and the content of every table, checks that no record points at another college, drops the scratch database and deletes the backup. The last lines say `PASSED` with the times, or `FAILED` with what is wrong (exit code 1). Add `-- --out <folder>` to keep the backup. It is the two scripts below, run one after the other, so their checks and refusals apply. The scratch copy needs as much free space as the database.
+
+Timed on 28 December 2026 on a development machine shared with other work, with a fictional database of 540 MB (499 tables, about 1 million rows, 200 MB of files): backup 27 seconds, restore 10 seconds, restore with all checks 17 seconds. A hosted database across a network will be slower; its own time is not known until the first run there.
+
 ## Running a backup
 
 ```sh
@@ -97,6 +108,7 @@ Run it from a checkout of the revision that made the backup. It:
 4. Verifies the restored database:
    - the migration ledger matches the `db/` files (names and checksums) and the manifest;
    - every table's row count matches the manifest, and no table is missing or extra;
+   - every table's content matches the manifest's fingerprint, so a changed value is found even when the number of rows is the same (backups made before this check have no fingerprint, and the drill says so);
    - college integrity: no row names a college that does not exist, every link that carries `institution_id` points at a row in the same college, and no such link was left unvalidated.
 5. Drops the scratch database, whatever the result. It exits with 1 and lists each problem when a check fails.
 
@@ -112,9 +124,26 @@ Run the drill after the first backup of each environment, monthly, and after any
 
 `.github/workflows/backup-daily.yml` runs the storage check, `scripts/backup.ts` and the restore drill every day against the hosted database once its repository secrets exist (`docs/DEPLOY_FREE.md`, step 6). Until then it does nothing. It never uploads an unencrypted dump: the repository is public, so its logs and artifacts are not private. With `NEXUS_BACKUP_ENCRYPTION_KEY` set, the encrypted dump and manifest are kept as a 3-day workflow artifact; without it, nothing is kept. On Neon Free the drill's scratch copy counts against the same storage limit, so it runs on the main project only while a second copy fits, or on a second project given by `NEXUS_RESTORE_DATABASE_URL`.
 
+### Making the daily one run
+
+The workflow has never run. GitHub starts a scheduled workflow only from the repository's default branch, and this one also needs its secrets. These steps are the owner's; nobody else should hold the values.
+
+1. **Put the file on the default branch.** On GitHub, Settings, General shows the default branch. `.github/workflows/backup-daily.yml` must be in that branch: merge a branch that has it, or make the release branch the default one.
+2. **Find the direct address** of the hosted database for its owner login, not the pooled one, ending in `?sslmode=verify-full` ([Deploy free](DEPLOY_FREE.md), step 3).
+3. **Add the secrets** in Settings, Secrets and variables, Actions, New repository secret:
+   - `NEXUS_BACKUP_DATABASE_URL`: that address, with the password.
+   - `NEXUS_BACKUP_TARGET`: the same address without the password and without `?sslmode=verify-full`.
+   - `NEXUS_BACKUP_ENCRYPTION_KEY`: a new random text of at least 32 characters. Keep a second copy in a password manager. Without it no copy is kept; with it lost, no copy can be opened.
+   - `NEXUS_RESTORE_DATABASE_URL` and `NEXUS_RESTORE_TARGET`, if a second free database is used for the restore drill, so the copy does not fill the main one.
+4. **Set the variable** `NEXUS_PG_MAJOR` on the Variables tab to the hosted server's main version (`SHOW server_version`), if it is not 17.
+5. **Run it once by hand:** Actions, Daily backup and restore drill, Run workflow. Open the run. It must be green, and "Restore drill into a scratch database" must end with `Restore drill passed`. If it says that the backup is not configured, a secret is missing. If the drill was skipped, a second copy did not fit; add the restore database.
+6. **Open one copy yourself.** Download the encrypted artifact, decrypt it on a trusted machine (`gpg --decrypt`), and run `scripts/restore-drill.ts` on it against a scratch server. A backup nobody has opened is a hope.
+7. **Look the next day** that the scheduled run (01:45 in India) came by itself, and turn on GitHub's email for failed workflows. GitHub pauses schedules in a repository with no activity for 60 days.
+8. **Keep copies longer than 3 days** somewhere other than GitHub, encrypted, for at most 35 days.
+
 ## Still needs the hosted deployment
 
 - Switch on the provider's daily backups and point-in-time recovery, and restore one into a separate project (step 5 of the pilot runbook in `DEPLOYMENT.md`). Neon Free keeps only a short restore history.
-- Add the backup workflow's secrets, see its first run pass, and set up the encrypted off-site copy kept up to 35 days (the workflow artifact lasts 3 days).
+- Follow "Making the daily one run" above, and set up the encrypted off-site copy kept up to 35 days (the workflow artifact lasts 3 days).
 - Run the drill against the hosted database with an approved `NEXUS_RESTORE_TARGET`, and record it.
 - Agree recovery objectives with the founder. Proposed: at most 24 hours of lost data and service back within 4 hours.

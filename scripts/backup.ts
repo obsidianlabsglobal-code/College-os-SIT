@@ -5,11 +5,11 @@ import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { Client } from "pg";
 import { databaseConnection } from "../lib/database-target";
-import { countRows, hashFile, libpqEnv, manifestFormat, pgTool, redact, requireToolFor, runTool, serverVersion, toolMajor, type Manifest } from "../lib/backup";
+import { contentHashes, countRows, hashFile, libpqEnv, manifestFormat, pgTool, redact, requireToolFor, runTool, serverVersion, toolMajor, type Manifest } from "../lib/backup";
 
 // ID-010: back up the migration-target database (MIGRATION_DATABASE_URL, checked like scripts/migrate.ts) to a
 // custom-format dump with a timestamped name, and write a manifest beside it: SHA-256, size, migration ledger and the
-// row count of every table, all read from the same snapshot as the dump. See docs/BACKUP_AND_RESTORE.md.
+// row count and content fingerprint of every table, all read from the same snapshot as the dump. See docs/BACKUP_AND_RESTORE.md.
 //   npx tsx scripts/backup.ts --out <folder>
 async function main() {
   const { values } = parseArgs({ options: { out: { type: "string" } } });
@@ -29,7 +29,7 @@ async function main() {
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY");
     const { rows: [{ snapshot }] } = await client.query<{ snapshot: string }>("SELECT pg_export_snapshot() AS snapshot");
     const migrations = (await client.query<{ name: string; checksum: string }>("SELECT name, checksum FROM schema_migration ORDER BY name")).rows;
-    const tables = await countRows(client);
+    const tables = await countRows(client), content = await contentHashes(client);
     await mkdir(folder, { recursive: true, mode: 0o700 });
     const createdAt = new Date();
     const file = `${database}-${createdAt.toISOString().replace(/[-:]/g, "")}.dump`;
@@ -44,7 +44,7 @@ async function main() {
     const { sha256, bytes } = await hashFile(path);
     const manifest: Manifest = {
       format: manifestFormat, file, bytes, sha256, createdAt: createdAt.toISOString(), database,
-      serverVersion: server.version, pgDump: tool.version, migrations, tables,
+      serverVersion: server.version, pgDump: tool.version, migrations, tables, content,
     };
     await writeFile(`${path}.manifest.json`, JSON.stringify(manifest, null, 2) + "\n", { mode: 0o600, flag: "wx" });
     console.log(`Backed up ${database} to ${file} (${bytes} bytes, ${Object.keys(tables).length} tables, ${migrations.length} migrations).`);

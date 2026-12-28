@@ -6,12 +6,12 @@ import { parseArgs } from "node:util";
 import { Client } from "pg";
 import { databaseConnection } from "../lib/database-target";
 import {
-  compareCounts, compareLedger, countRows, crossTenantFindings, hashFile, libpqEnv, manifestSchema, migrationLedger, pgTool, redact,
+  compareContent, compareCounts, compareLedger, contentHashes, countRows, crossTenantFindings, hashFile, libpqEnv, manifestSchema, migrationLedger, pgTool, redact,
   requireToolFor, runTool, serverVersion, toolMajor,
 } from "../lib/backup";
 
 // ID-010: restore drill. Checks a backup against its manifest, restores it into a NEW scratch database, verifies it
-// (migration ledger against db/, row counts against the manifest, college integrity), then drops the scratch database.
+// (migration ledger against db/, row counts and content against the manifest, college integrity), then drops the scratch database.
 // It never restores into an existing database. The server is NEXUS_RESTORE_DATABASE_URL when set (checked against
 // NEXUS_RESTORE_TARGET unless it is on this machine), otherwise the migration target. See docs/BACKUP_AND_RESTORE.md.
 //   npx tsx scripts/restore-drill.ts --dump <file.dump> [--database <new name>] [--migrations db]
@@ -66,9 +66,10 @@ async function main() {
     console.log(`Created scratch database ${scratch}.`);
 
     // 3. Restore in one transaction; any error stops it.
+    const started = performance.now();
     await runTool(pgRestore, ["--no-owner", "--exit-on-error", "--single-transaction", "--no-password", `--dbname=${scratch}`, dumpPath],
       libpqEnv(server, scratch), server);
-    console.log("Restored the backup.");
+    console.log(`Restored the backup in ${((performance.now() - started) / 1000).toFixed(1)} seconds.`);
 
     // 4. Verify.
     const url = new URL(server);
@@ -84,6 +85,10 @@ async function main() {
       const countFindings = compareCounts(manifest.tables, await countRows(restored));
       findings.push(...countFindings);
       if (!countFindings.length) console.log(`Row counts match the manifest for ${Object.keys(manifest.tables).length} tables.`);
+      const contentFindings = manifest.content ? compareContent(manifest.content, await contentHashes(restored)) : [];
+      findings.push(...contentFindings);
+      if (!manifest.content) console.log("This backup was made before content was fingerprinted, so only row counts were compared.");
+      else if (!contentFindings.length) console.log(`The content matches the manifest for ${Object.keys(manifest.content).length} tables.`);
       const tenant = await crossTenantFindings(restored);
       findings.push(...tenant.findings);
       if (!tenant.findings.length) console.log(`No cross-college orphans in ${tenant.tables} college tables and ${tenant.links} college links.`);

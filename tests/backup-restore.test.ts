@@ -180,6 +180,8 @@ test("restore drill restores into a new scratch database, verifies it and drops 
   assert.match(result.stdout, /matches its manifest/);
   assert.match(result.stdout, /Migration ledger matches db\/ and the manifest \(\d+ migrations\)/);
   assert.match(result.stdout, new RegExp(`Row counts match the manifest for ${Object.keys(first.manifest.tables).length} tables`));
+  assert.match(result.stdout, new RegExp(`The content matches the manifest for ${Object.keys(first.manifest.tables).length} tables`));
+  assert.match(result.stdout, /Restored the backup in [\d.]+ seconds/);
   assert.match(result.stdout, /No cross-college orphans in \d+ college tables and [1-9]\d* college links/);
   assert.match(result.stdout, /Restore drill passed/);
   const scratch = /Created scratch database (nexus_restore_drill_\w+)\./.exec(result.stdout)?.[1];
@@ -264,6 +266,20 @@ test("verification catches a tampered dump: changed bytes, a dump that differs f
   assert.match(swapped.stdout, /Dropped scratch database/);
   noSecrets(swapped);
 
+  // The same number of rows with one changed value: only the content shows it.
+  const { rows: [college] } = await owner.query<{ id: string; name: string }>("SELECT id,name FROM institution ORDER BY id LIMIT 1");
+  const changedOut = await tempDir("nexus-backups-");
+  await owner.query("UPDATE institution SET name=name||' changed' WHERE id=$1", [college.id]);
+  try { assert.equal((await script("backup", ["--out", changedOut])).code, 0); } finally { await owner.query("UPDATE institution SET name=$2 WHERE id=$1", [college.id, college.name]); }
+  const altered = await readFile(join(changedOut, (await readdir(changedOut)).find(name => name.endsWith(".dump"))!));
+  await writeFile(join(dir, "altered.dump"), altered);
+  await writeFile(join(dir, "altered.dump.manifest.json"), JSON.stringify({ ...first.manifest, file: "altered.dump", sha256: sha(altered), bytes: altered.length }));
+  const changed = await script("restore-drill", ["--dump", join(dir, "altered.dump")]);
+  assert.equal(changed.code, 1, changed.stdout);
+  assert.match(changed.stdout, /Row counts match the manifest/);
+  assert.match(changed.stderr, /Table public\.institution does not hold the same rows after the restore/);
+  assert.doesNotMatch(changed.stderr, / changed'/);
+
   // 3. The restored migration ledger is checked against db/: a migration the backup does not have is reported.
   const migrations = join(dir, "db");
   await cp("db", migrations, { recursive: true });
@@ -274,6 +290,20 @@ test("verification catches a tampered dump: changed bytes, a dump that differs f
   assert.match(ledger.stdout, /Row counts match the manifest/);
   assert.match(ledger.stdout, /Dropped scratch database/);
   assert.deepEqual(await databases(), before, "every scratch database was dropped");
+});
+
+test("one command backs up, restores, compares and says PASSED or FAILED, and keeps nothing unless asked", { skip }, async () => {
+  const before = await databases(), left = async () => (await readdir(tmpdir())).filter(name => name.startsWith("nexus-backup-check-"));
+  const folders = await left();
+  const result = await script("backup-check", []);
+  assert.equal(result.code, 0, result.stderr + result.stdout);
+  assert.match(result.stdout, /PASSED: every table came back with the same rows\. Backup [\d.]+ s, restore [\d.]+ s/);
+  noSecrets(result);
+  assert.deepEqual(await databases(), before);
+  assert.deepEqual(await left(), folders, "the backup was deleted");
+  const wrong = await script("backup-check", [], { NEXUS_PG_BIN: "/nowhere" });
+  assert.equal(wrong.code, 1);
+  assert.match(wrong.stderr, /FAILED: the backup could not be made/);
 });
 
 test("the college check finds rows outside their college, unknown colleges and links that were never validated", { skip }, async () => {

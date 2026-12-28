@@ -24,6 +24,8 @@ export const manifestSchema = z.object({
   pgDump: z.string(),
   migrations: z.array(z.object({ name: z.string(), checksum: z.string() })),
   tables: z.record(z.string(), z.number().int().nonnegative()),
+  /** A fingerprint of every table's rows. Backups made before this was added have none. */
+  content: z.record(z.string(), z.string().regex(/^[0-9a-f:-]+$/)).optional(),
 });
 export type Manifest = z.infer<typeof manifestSchema>;
 
@@ -113,16 +115,38 @@ export async function hashFile(path: string) {
   return { sha256: hash.digest("hex"), bytes };
 }
 
-/** Row count of every ordinary table outside the system schemas, keyed by its quoted schema.table name. */
-export async function countRows(client: Client) {
+/** Every ordinary table outside the system schemas, as a quoted schema.table name. */
+async function tableNames(client: Client) {
   const { rows } = await client.query<{ name: string }>(`SELECT format('%I.%I', n.nspname, c.relname) AS name
     FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
     WHERE c.relkind='r' AND n.nspname NOT IN ('pg_catalog','information_schema') AND n.nspname NOT LIKE 'pg\\_%'
     ORDER BY 1`);
+  return rows.map(row => row.name);
+}
+
+/** Row count of every table, keyed by its name. */
+export async function countRows(client: Client) {
   const counts: Record<string, number> = {};
   // Names come from format('%I'), so they are safely quoted identifiers.
-  for (const { name } of rows) counts[name] = Number((await client.query<{ n: string }>(`SELECT count(*) AS n FROM ${name}`)).rows[0].n);
+  for (const name of await tableNames(client)) counts[name] = Number((await client.query<{ n: string }>(`SELECT count(*) AS n FROM ${name}`)).rows[0].n);
   return counts;
+}
+
+/**
+ * A fingerprint of the rows of every table, whatever order they are stored in: each row's text is hashed and the hashes are added
+ * up, so a large table needs no more memory than a small one. The session settings that change how a value is written are fixed.
+ */
+export async function contentHashes(client: Client) {
+  await client.query("SET TIME ZONE 'UTC'; SET datestyle='ISO, YMD'; SET intervalstyle='iso_8601'; SET bytea_output='hex'; SET extra_float_digits=1");
+  const hashes: Record<string, string> = {};
+  for (const name of await tableNames(client)) hashes[name] = (await client.query<{ hash: string }>(`SELECT coalesce(sum(('x'||left(h,16))::bit(64)::bigint),0)::text||':'||coalesce(sum(('x'||right(h,16))::bit(64)::bigint),0)::text AS hash
+    FROM (SELECT md5(t::text) AS h FROM ${name} t) rows`)).rows[0].hash;
+  return hashes;
+}
+
+export function compareContent(expected: Record<string, string>, restored: Record<string, string>) {
+  return Object.entries(expected).filter(([table, hash]) => restored[table] !== undefined && restored[table] !== hash)
+    .map(([table]) => `Table ${table} does not hold the same rows after the restore.`);
 }
 
 export function compareLedger(expected: { name: string; checksum: string }[], restored: { name: string; checksum: string }[]) {
