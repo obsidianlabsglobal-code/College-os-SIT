@@ -2,6 +2,7 @@ import type { PoolClient } from "pg";
 import { db, transaction } from "./db";
 import { saveFile, type Upload } from "./files";
 import type { Scope } from "./scope";
+import { phaseOrder, semesterJoin, type SemesterPhase } from "./semester-dates";
 import { WorkflowError } from "./workflow-error";
 
 export { WorkflowError };
@@ -93,16 +94,16 @@ export async function studentAssignmentSummaries(scope: Scope) {
 
 export async function offerings(scope: Scope, id?: string) {
   if (scope.role !== "faculty" && scope.role !== "student") return [];
-  return (await db.query<{ id: string; label: string; course: string; course_id: string; section: string; term: string; scheme: string; timezone: string; retired: boolean }>(
+  return (await db.query<{ id: string; label: string; course: string; course_id: string; section: string; term: string; scheme: string; timezone: string; retired: boolean; phase: SemesterPhase; first_day: string | null }>(
     `SELECT a.id,c.name || ' · ' || s.name || ' · ' || t.name AS label,c.name AS course,a.course_id,s.name AS section,t.name AS term,sc.name AS scheme,i.timezone,
-       a.retired_at IS NOT NULL AS retired
+       a.retired_at IS NOT NULL AS retired,w.phase,to_char(w.first_day,'YYYY-MM-DD') AS first_day
      FROM (SELECT id AS offering_id,id,institution_id,course_id,section_id,term_id,retired_at FROM offering) a
      JOIN course c ON (c.institution_id,c.id)=(a.institution_id,a.course_id)
      JOIN section s ON (s.institution_id,s.id)=(a.institution_id,a.section_id)
      JOIN academic_term t ON (t.institution_id,t.id)=(a.institution_id,a.term_id)
      JOIN academic_scheme sc ON (sc.institution_id,sc.id)=(t.institution_id,t.scheme_id)
-     JOIN institution i ON i.id=a.institution_id
-     WHERE a.institution_id=$1 AND ${activeRoster} AND ($4::uuid IS NULL OR a.id=$4) ORDER BY label,a.id`,
+     JOIN institution i ON i.id=a.institution_id ${semesterJoin("a")}
+     WHERE a.institution_id=$1 AND ${activeRoster} AND ($4::uuid IS NULL OR a.id=$4) ORDER BY ${phaseOrder("w.phase")},label,a.id`,
     [scope.institution, scope.account, scope.role,id ?? null],
   )).rows;
 }

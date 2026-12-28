@@ -6,6 +6,7 @@ import type { Scope } from "./scope";
 import { studentName } from "./student-name";
 import { batchVisible } from "./lab-batches";
 import { handedOverSince } from "./class-revision";
+import { semesterJoin } from "./semester-dates";
 import { applyBusDelayExcuses, hasBusExcuse } from "./bus-delay-excuse";
 
 const id = z.uuid();
@@ -284,12 +285,14 @@ export async function scheduleSlots(client:PoolClient,institution:string,start:s
 export const holidayOn = (day:string) => `(SELECT e.title FROM calendar_entry e WHERE e.institution_id=$1 AND e.kind='holiday' AND e.withdrawn_at IS NULL
   AND ${day} BETWEEN e.starts_on AND e.ends_on ORDER BY e.starts_on,e.id LIMIT 1)`;
 
-/** The occurrences of a weekly series that are on teaching days: on or before the offering's term end (when set) and not on a holiday. */
+/** The occurrences of a weekly series that are on teaching days: on or before the offering's term end (when set), not on a holiday and, for a
+ * class that moved semester, within that semester's own first and last day. */
 export async function usableSlots(client:Pick<PoolClient,"query">,institution:string,offering:string,ranges:string[]) {
   const {rows} = await client.query<{slot:string}>(`SELECT x.r::text AS slot FROM unnest($3::tstzrange[]) WITH ORDINALITY AS x(r,n)
     JOIN institution i ON i.id=$1 JOIN offering o ON o.institution_id=$1 AND o.id=$2
-    JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id)
-    WHERE (t.ends_on IS NULL OR (lower(x.r) AT TIME ZONE i.timezone)::date<=t.ends_on)
+    JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id) ${semesterJoin("o")}
+    WHERE coalesce((lower(x.r) AT TIME ZONE i.timezone)::date<=least(t.ends_on,w.last_day),true)
+      AND coalesce((lower(x.r) AT TIME ZONE i.timezone)::date>=w.first_day,true)
       AND ${holidayOn("(lower(x.r) AT TIME ZONE i.timezone)::date")} IS NULL ORDER BY x.n`,[institution,offering,ranges]);
   return rows.map(row=>row.slot);
 }

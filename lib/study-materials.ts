@@ -1,6 +1,7 @@
 import type { PoolClient } from "pg";
 import { db } from "./db";
 import type { Scope } from "./scope";
+import { phaseOrder, semesterJoin } from "./semester-dates";
 import { WorkflowError } from "./assignments";
 
 // Study materials (10 Dec): any staff member who has a stake in a class's subject can share notes, slides, question papers
@@ -43,9 +44,9 @@ export async function materialTargets(scope: Scope): Promise<MaterialTarget[]> {
         WHERE r.institution_id=o.institution_id AND r.offering_id=o.id AND r.role='student' AND r.ended_at IS NULL AND m.ended_at IS NULL) AS students
     FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
     JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
-    JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id)
+    JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id) ${semesterJoin("o")}
     WHERE o.institution_id=$1 AND o.retired_at IS NULL AND c.retired_at IS NULL AND ${manageableSql}
-    ORDER BY s.name,c.name,o.id`, [scope.institution, scope.account, scope.role])).rows;
+    ORDER BY ${phaseOrder("w.phase")},s.name,c.name,o.id`, [scope.institution, scope.account, scope.role])).rows;
 }
 
 export type StudyMaterial = { id: string; offering: string; title: string; subject: string; section: string; version: number;

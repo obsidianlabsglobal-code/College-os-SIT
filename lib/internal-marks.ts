@@ -4,6 +4,7 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import { csv } from "./exports";
 import type { Scope } from "./scope";
+import { phaseOrder, semesterJoin, type SemesterPhase } from "./semester-dates";
 import { studentName } from "./student-name";
 
 // SA-015 (marks): per-student internal (CIE) marks. lib/cie.ts holds the department-approved scheme (weights); this module
@@ -169,15 +170,15 @@ export function publishAssessment(scope: Scope, raw: unknown) {
 export type Assessment = { id: string; name: string; max_marks: number; weight: number | null; held_on: string | null; published_at: Date | null };
 export type Revision = { revision: number; marks: number | null; absent: boolean; reason: string | null; recorded_at: Date; by: string };
 export type GridStudent = { id: string; name: string; usn: string | null; entries: Record<string, Entry & { revisions: Revision[] }> };
-export type TeacherCourse = { offering_id: string; course: string; section: string; term: string; retired?: boolean };
+export type TeacherCourse = { offering_id: string; course: string; section: string; term: string; phase: SemesterPhase; retired?: boolean };
 
 /** Offerings the reader currently teaches; retired subjects (still readable) come last. */
 export async function teachingCourses(scope: Scope): Promise<TeacherCourse[]> {
   if (scope.role !== "faculty") return [];
-  return (await db.query<TeacherCourse>(`SELECT o.id AS offering_id,c.name AS course,s.name AS section,t.name AS term,o.retired_at IS NOT NULL AS retired FROM offering o
+  return (await db.query<TeacherCourse>(`SELECT o.id AS offering_id,c.name AS course,s.name AS section,t.name AS term,w.phase,o.retired_at IS NOT NULL AS retired FROM offering o
     JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
-    JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id)
-    WHERE o.institution_id=$1 AND ${teaching("o.id")} ORDER BY o.retired_at IS NOT NULL,c.name,s.name`, [scope.institution, scope.account])).rows;
+    JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id) ${semesterJoin("o")}
+    WHERE o.institution_id=$1 AND ${teaching("o.id")} ORDER BY o.retired_at IS NOT NULL,${phaseOrder("w.phase")},t.created_at DESC,c.name,s.name`, [scope.institution, scope.account])).rows;
 }
 
 /** The teacher's grid: the offering's current roster, every assessment (drafts too) and each entry with its revision trail. */
@@ -235,11 +236,11 @@ async function publishedFor(institution: string, student: string, offerings: Tea
     held_on: r.held_on, published_at: r.published_at, marks: r.marks === null ? null : Number(r.marks), absent: !!r.absent, entered: r.revision !== null,
     corrected: r.revision && r.revision > 1 ? { reason: r.reason, at: r.recorded_at! } : null })) }));
 }
-const enrolled = (student: string) => `SELECT o.id AS offering_id,c.name AS course,s.name AS section,t.name AS term FROM offering o
+const enrolled = (student: string) => `SELECT o.id AS offering_id,c.name AS course,s.name AS section,t.name AS term,w.phase FROM offering o
   JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
   JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id)
-  JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id) AND d.active
-  WHERE o.institution_id=$1 AND ${rostered("o.id", student)} ORDER BY c.name`;
+  JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id) AND d.active ${semesterJoin("o")}
+  WHERE o.institution_id=$1 AND ${rostered("o.id", student)} ORDER BY ${phaseOrder("w.phase")},t.created_at DESC,c.name`;
 
 /** A student's own published marks on the courses they are enrolled on now. */
 export async function ownMarks(scope: Scope): Promise<PublishedCourse[]> {
@@ -269,13 +270,13 @@ export type DepartmentAssessment = Assessment & { entered: number; absent: numbe
 /** The department head: published assessments on their department's offerings, with the average and distribution. */
 export async function departmentMarks(scope: Scope): Promise<(TeacherCourse & { assessments: DepartmentAssessment[] })[]> {
   if (scope.role !== "hod") return [];
-  const { rows: courses } = await db.query<TeacherCourse>(`SELECT o.id AS offering_id,c.name AS course,s.name AS section,t.name AS term FROM offering o
+  const { rows: courses } = await db.query<TeacherCourse>(`SELECT o.id AS offering_id,c.name AS course,s.name AS section,t.name AS term,w.phase FROM offering o
     JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
-    JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id)
+    JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id) ${semesterJoin("o")}
     WHERE o.institution_id=$1 AND EXISTS (SELECT 1 FROM membership h WHERE h.institution_id=$1 AND h.account_id=$2 AND h.role='hod'
       AND h.department_id=c.department_id AND h.ended_at IS NULL)
       AND EXISTS (SELECT 1 FROM internal_assessment a WHERE (a.institution_id,a.offering_id)=(o.institution_id,o.id) AND a.published_at IS NOT NULL)
-    ORDER BY c.name,s.name`, [scope.institution, scope.account]);
+    ORDER BY ${phaseOrder("w.phase")},t.created_at DESC,c.name,s.name`, [scope.institution, scope.account]);
   if (!courses.length) return [];
   // Students who have since left the course are not counted, so the figures match the class list.
   const { rows } = await db.query<Assessment & { offering_id: string; marks: (string | null)[] }>(`SELECT a.offering_id,a.id,a.name,a.max_marks,a.weight,

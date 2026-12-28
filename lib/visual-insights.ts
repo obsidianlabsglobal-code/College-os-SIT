@@ -2,6 +2,7 @@ import { attendanceShare } from "./attendance-math";
 import { db } from "./db";
 import { studentName } from "./student-name";
 import type { Scope } from "./scope";
+import { semesterPhase } from "./semester-dates";
 
 // Real-record data for the charts in Krishna's design PDFs (10 Dec): classes held and marked per day, how busy each
 // day and period is, each subject's classes held so far, and who teaches which class. Every figure comes from the
@@ -68,7 +69,7 @@ export async function subjectProgress(scope: Scope): Promise<SubjectProgress[]> 
       count(*) FILTER (WHERE upper(s.slot)<=clock_timestamp() AND ${marked})::int AS marked,
       min(lower(s.slot)) FILTER (WHERE lower(s.slot)>clock_timestamp()) AS next
     ${sessions}
-    WHERE s.institution_id=$1 AND s.state IN ('published','conducted') AND o.retired_at IS NULL AND ${reach}
+    WHERE s.institution_id=$1 AND s.state IN ('published','conducted') AND o.retired_at IS NULL AND ${semesterPhase("o")}='current' AND ${reach}
     GROUP BY o.id,c.name,sec.name ORDER BY c.name,sec.name`, [scope.institution, scope.account])).rows;
 }
 
@@ -89,13 +90,13 @@ export async function teachingNetwork(scope: Scope): Promise<Network | null> {
       JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section sec ON (sec.institution_id,sec.id)=(o.institution_id,o.section_id)
       JOIN "user" u ON u.id=f.account_id
       JOIN membership fm ON (fm.institution_id,fm.account_id,fm.role)=(f.institution_id,f.account_id,'faculty') AND fm.ended_at IS NULL
-      WHERE f.institution_id=$1 AND f.role='faculty' AND f.ended_at IS NULL AND o.retired_at IS NULL AND ${reach}
+      WHERE f.institution_id=$1 AND f.role='faculty' AND f.ended_at IS NULL AND o.retired_at IS NULL AND ${semesterPhase("o")}='current' AND ${reach}
       GROUP BY f.account_id,u.name,sec.name ORDER BY u.name,sec.name`, [scope.institution, scope.account]),
     db.query<{ section: string; students: number }>(`SELECT sec.name AS section,count(DISTINCT r.account_id) FILTER (WHERE sm.account_id IS NOT NULL)::int AS students
       FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section sec ON (sec.institution_id,sec.id)=(o.institution_id,o.section_id)
       LEFT JOIN roster r ON (r.institution_id,r.offering_id)=(o.institution_id,o.id) AND r.role='student' AND r.ended_at IS NULL
       LEFT JOIN membership sm ON (sm.institution_id,sm.account_id,sm.role)=(r.institution_id,r.account_id,'student') AND sm.ended_at IS NULL
-      WHERE o.institution_id=$1 AND o.retired_at IS NULL AND ${reach}
+      WHERE o.institution_id=$1 AND o.retired_at IS NULL AND ${semesterPhase("o")}='current' AND ${reach}
       GROUP BY sec.name ORDER BY sec.name`, [scope.institution, scope.account]),
   ]);
   const teachers = new Map<string, string>();
@@ -156,7 +157,7 @@ export async function departmentTree(scope: Scope): Promise<TreeClass[]> {
     LEFT JOIN membership sm ON (sm.institution_id,sm.account_id,sm.role)=(r.institution_id,r.account_id,'student') AND sm.ended_at IS NULL
     LEFT JOIN roster f ON (f.institution_id,f.offering_id)=(o.institution_id,o.id) AND f.role='faculty' AND f.ended_at IS NULL
     LEFT JOIN "user" u ON u.id=f.account_id
-    WHERE o.institution_id=$1 AND o.retired_at IS NULL AND ${reach}
+    WHERE o.institution_id=$1 AND o.retired_at IS NULL AND ${semesterPhase("o")}='current' AND ${reach}
     GROUP BY d.name,sec.name ORDER BY d.name,sec.name`, [scope.institution, scope.account])).rows;
 }
 
@@ -170,7 +171,7 @@ export async function attendanceVsMarks(scope: Scope): Promise<AttendanceMarksPo
     : scope.role === "hod" ? sessionReach("hod") : null;
   if (!reach) return [];
   return (await db.query<Omit<AttendanceMarksPoint, "attendance"> & { present: number; recorded: number }>(`WITH offs AS (SELECT o.institution_id,o.id FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
-      WHERE o.institution_id=$1 AND o.retired_at IS NULL AND ${reach}),
+      WHERE o.institution_id=$1 AND o.retired_at IS NULL AND ${semesterPhase("o")}='current' AND ${reach}),
     att AS (SELECT st.student_id,sum(st.present)::float8 AS present,sum(st.recorded)::float8 AS recorded FROM attendance_standing st
       JOIN offs ON (offs.institution_id,offs.id)=(st.institution_id,st.offering_id)
       JOIN roster r ON (r.institution_id,r.offering_id,r.account_id)=(st.institution_id,st.offering_id,st.student_id) AND r.role='student' AND r.ended_at IS NULL

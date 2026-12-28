@@ -63,7 +63,7 @@ const sectionTeachers = (institution: string, section: string) => `SELECT u.id,u
 
 type Manager = { department: string | null };
 /** The caller's current office or HOD membership (locked for writes); an HOD manages only their own department. */
-async function manager(client: Query, scope: Scope, lock: boolean): Promise<Manager> {
+export async function manager(client: Query, scope: Scope, lock: boolean): Promise<Manager> {
   if (scope.role !== "admin" && scope.role !== "hod") throw unavailable();
   const { rows: [me] } = await client.query<{ department_id: string | null }>(`SELECT department_id FROM membership
     WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL${lock ? " FOR SHARE" : ""}`, [scope.institution, scope.account, scope.role]);
@@ -71,9 +71,9 @@ async function manager(client: Query, scope: Scope, lock: boolean): Promise<Mana
   return { department: me.department_id };
 }
 
-type ManagedSection = { id: string; name: string; term: string; term_name: string; department: string | null };
+export type ManagedSection = { id: string; name: string; term: string; term_name: string; department: string | null };
 /** A section the caller manages, with its newest term and the department its subjects belong to. */
-async function managedSection(client: Query, scope: Scope, section: string, lock: boolean): Promise<ManagedSection> {
+export async function managedSection(client: Query, scope: Scope, section: string, lock: boolean): Promise<ManagedSection> {
   const me = await manager(client, scope, lock);
   const { rows: [s] } = await client.query<ManagedSection>(`SELECT s.id,s.name,t.id AS term,t.name AS term_name,
       coalesce($3::uuid,(SELECT c.department_id FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
@@ -122,14 +122,21 @@ export async function managedClasses(scope: Scope): Promise<ClassSummary[]> {
 
 export type Subject = { id: string; name: string; code: string | null; retired: boolean; shared: number; students: number;
   teachers: { id: string; name: string }[] };
-export type ClassSubjects = { section: ManagedSection; department: string | null; subjects: Subject[]; teachers: { id: string; name: string; own: boolean }[] };
-/** One class's subjects in its newest term (an HOD sees their department's), and the teachers who can be assigned. */
+export type ClassSubjects = { section: ManagedSection; department: string | null; subjects: Subject[]; teachers: { id: string; name: string; own: boolean }[];
+  /** After a move to the next semester (lib/semester-move.ts): the term the class came from, its subjects, and the new semester's first day. */
+  earlier: Subject[]; earlier_term: string | null; first_day: string | null; started: boolean };
+/** One class's subjects in its newest term (an HOD sees their department's), and the teachers who can be assigned. The subjects of the term it
+ * was moved from are listed apart: their marks and exams go on, so who teaches them can still change. */
 export async function classSubjects(scope: Scope, section: string): Promise<ClassSubjects | null> {
   if (!z.uuid().safeParse(section).success) return null;
   const managed = await managedSection(db, scope, section, false).catch(error => { if (error instanceof WorkflowError) return null; throw error; });
   if (!managed) return null;
+  const { rows: [move] } = await db.query<{ from_term: string; name: string; first_day: string; started: boolean }>(`SELECT mv.from_term_id AS from_term,t.name,
+      to_char(mv.first_day,'YYYY-MM-DD') AS first_day,mv.first_day<=(now() AT TIME ZONE i.timezone)::date AS started
+    FROM semester_move mv JOIN institution i ON i.id=mv.institution_id JOIN academic_term t ON (t.institution_id,t.id)=(mv.institution_id,mv.from_term_id)
+    WHERE mv.institution_id=$1 AND mv.section_id=$2 AND mv.to_term_id=$3 AND mv.undone_at IS NULL`, [scope.institution, section, managed.term]);
   const [subjects, teachers, department] = await Promise.all([
-    db.query<Subject>(`SELECT o.id,c.name,c.code,o.retired_at IS NOT NULL AS retired,
+    db.query<Subject & { term_id: string }>(`SELECT o.term_id, o.id,c.name,c.code,o.retired_at IS NOT NULL AS retired,
         (SELECT count(*)::int FROM offering x WHERE x.institution_id=o.institution_id AND x.course_id=c.id AND x.id<>o.id) AS shared,
         (SELECT count(*)::int FROM roster r JOIN membership m ON m.institution_id=r.institution_id AND m.account_id=r.account_id AND m.role='student' AND m.ended_at IS NULL
           WHERE r.institution_id=o.institution_id AND r.offering_id=o.id AND r.role='student' AND r.ended_at IS NULL) AS students,
@@ -137,25 +144,27 @@ export async function classSubjects(scope: Scope, section: string): Promise<Clas
           JOIN membership m ON m.institution_id=r.institution_id AND m.account_id=r.account_id AND m.role='faculty' AND m.ended_at IS NULL
           WHERE r.institution_id=o.institution_id AND r.offering_id=o.id AND r.role='faculty' AND r.ended_at IS NULL),'[]') AS teachers
       FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
-      WHERE o.institution_id=$1 AND o.section_id=$2 AND o.term_id=$3 AND ($4::text<>'hod' OR c.department_id=$5)
-      ORDER BY (o.retired_at IS NOT NULL),c.name,o.id`, [scope.institution, section, managed.term, scope.role, managed.department]),
+      WHERE o.institution_id=$1 AND o.section_id=$2 AND o.term_id=ANY($3::uuid[]) AND ($4::text<>'hod' OR c.department_id=$5)
+      ORDER BY (o.retired_at IS NOT NULL),c.name,o.id`, [scope.institution, section, [managed.term, ...(move ? [move.from_term] : [])], scope.role, managed.department]),
     db.query<{ id: string; name: string; own: boolean }>(`SELECT id,name,own FROM (${sectionTeachers("$1", "$2")}) t ORDER BY own DESC,name,id`, [scope.institution, section]),
     db.query<{ name: string }>("SELECT name FROM department WHERE institution_id=$1 AND id=$2", [scope.institution, managed.department]),
   ]);
-  return { section: managed, department: department.rows[0]?.name ?? null, subjects: subjects.rows, teachers: teachers.rows };
+  return { section: managed, department: department.rows[0]?.name ?? null, subjects: subjects.rows.filter(o => o.term_id === managed.term),
+    earlier: subjects.rows.filter(o => o.term_id !== managed.term), earlier_term: move?.name ?? null, first_day: move?.first_day ?? null, started: move?.started ?? true,
+    teachers: teachers.rows };
 }
 
 const account = z.string().min(1).max(128);
-const optionalCode = z.preprocess(v => typeof v === "string" && v.trim() === "" ? undefined : v,
+export const optionalCode = z.preprocess(v => typeof v === "string" && v.trim() === "" ? undefined : v,
   z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9 ./-]{0,15}$/, "Use up to 16 letters, digits, spaces, dots, slashes or dashes for the code.").optional());
-const subjectName = z.string().trim().min(2, "Enter the subject name.").max(120);
+export const subjectName = z.string().trim().min(2, "Enter the subject name.").max(120);
 const addInput = z.object({ section: z.uuid(), name: subjectName, code: optionalCode, teachers: z.array(account).max(12).default([]) });
 const teachersInput = z.object({ offering: z.uuid(), teachers: z.array(account).max(12).default([]) });
 const renameInput = z.object({ offering: z.uuid(), name: subjectName, code: optionalCode });
 const retireInput = z.object({ offering: z.uuid(), action: z.enum(["retired", "restored"]) });
 
 /** Makes exactly these teachers (from the section's teachers) the current teachers of the offering. */
-async function setTeachers(client: Query, institution: string, section: string, offering: string, chosen: string[]) {
+export async function setTeachers(client: Query, institution: string, section: string, offering: string, chosen: string[]) {
   const teachers = [...new Set(chosen)];
   if (teachers.length) {
     const { rows: [{ n }] } = await client.query<{ n: number }>(`SELECT count(*)::int AS n FROM (${sectionTeachers("$1", "$2")}) p WHERE p.id=ANY($3::text[])`,
@@ -168,6 +177,22 @@ async function setTeachers(client: Query, institution: string, section: string, 
     AND NOT (account_id=ANY($3::text[]))`, [institution, offering, teachers]);
 }
 
+/** The department's course with this name, made when it is new. A missing code is filled in; a different one is left as it is. */
+export async function courseFor(client: Query, scope: Scope, department: string, input: { name: string; code?: string }) {
+  const { rows: [existing] } = await client.query<{ id: string; retired: boolean }>(`SELECT id,retired_at IS NOT NULL AS retired FROM course
+    WHERE institution_id=$1 AND department_id=$2 AND lower(name)=lower($3) ORDER BY retired_at NULLS FIRST,id LIMIT 1 FOR UPDATE`,
+  [scope.institution, department, input.name]);
+  if (existing?.retired) throw new WorkflowError("A retired course has this name. Ask the office to restore it in College setup, or use another name.");
+  if (existing) {
+    if (input.code) await client.query("UPDATE course SET code=$3 WHERE institution_id=$1 AND id=$2 AND code IS NULL", [scope.institution, existing.id, input.code]);
+    return { course: existing.id, created: false };
+  }
+  const { rows: [added] } = await client.query<{ id: string }>("INSERT INTO course (institution_id,department_id,name,code) VALUES ($1,$2,$3,$4) RETURNING id",
+    [scope.institution, department, input.name, input.code ?? null]);
+  await audit(client as PoolClient, scope, added.id, "academic.course");
+  return { course: added.id, created: true };
+}
+
 /** Adds a real subject to a class: a course in the class's department (reused when the name exists) and an offering for the
  * newest term, with its teachers; then every approved student of the class is put on it. */
 export function addSubject(scope: Scope, raw: unknown) {
@@ -176,18 +201,7 @@ export function addSubject(scope: Scope, raw: unknown) {
     const section = await managedSection(client, scope, input.section, true);
     const { rowCount: on } = await client.query("SELECT 1 FROM department WHERE institution_id=$1 AND id=$2 AND active", [scope.institution, section.department]);
     if (!section.department || !on) throw new WorkflowError("This class’s department is not switched on. Ask the college office.");
-    const { rows: [existing] } = await client.query<{ id: string; retired: boolean }>(`SELECT id,retired_at IS NOT NULL AS retired FROM course
-      WHERE institution_id=$1 AND department_id=$2 AND lower(name)=lower($3) ORDER BY retired_at NULLS FIRST,id LIMIT 1 FOR UPDATE`,
-    [scope.institution, section.department, input.name]);
-    if (existing?.retired) throw new WorkflowError("A retired course has this name. Ask the office to restore it in College setup, or use another name.");
-    let course = existing?.id;
-    if (course) {
-      if (input.code) await client.query("UPDATE course SET code=$3 WHERE institution_id=$1 AND id=$2 AND code IS NULL", [scope.institution, course, input.code]);
-    } else {
-      course = (await client.query<{ id: string }>("INSERT INTO course (institution_id,department_id,name,code) VALUES ($1,$2,$3,$4) RETURNING id",
-        [scope.institution, section.department, input.name, input.code ?? null])).rows[0].id;
-      await audit(client, scope, course, "academic.course");
-    }
+    const { course } = await courseFor(client, scope, section.department, input);
     const { rows: [offering] } = await client.query<{ id: string }>(`INSERT INTO offering (institution_id,course_id,section_id,term_id) VALUES ($1,$2,$3,$4)
       ON CONFLICT (institution_id,course_id,section_id,term_id) DO NOTHING RETURNING id`, [scope.institution, course, section.id, section.term]);
     if (!offering) throw new WorkflowError(`${section.name} already has this subject. If it is retired, restore it from the list.`);

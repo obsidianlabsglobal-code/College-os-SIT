@@ -22,21 +22,23 @@ export async function termEnds(scope: Scope): Promise<TermEnd[]> {
     ORDER BY t.created_at DESC,t.name LIMIT 12`, [scope.institution, scope.account, scope.role])).rows;
 }
 
-/** Cancels (or, for drafts, removes) classes without attendance that fall after their term's end or on a holiday. $2: one term, or all. */
-export async function applyTeachingCalendar(client: PoolClient, scope: Scope, term: string | null = null) {
-  const hit = `SELECT s.id,s.state,CASE WHEN t.ends_on IS NOT NULL AND (lower(s.slot) AT TIME ZONE i.timezone)::date>t.ends_on THEN 'After the term end'
+/** Cancels (or, for drafts, removes) classes without attendance that fall after their term's end or on a holiday. $2: one term, or all;
+ * $3: one class, or all. A class that moved to the next semester (lib/semester-move.ts) stops on its own last day. */
+export async function applyTeachingCalendar(client: PoolClient, scope: Scope, term: string | null = null, section: string | null = null) {
+  const hit = `SELECT s.id,s.state,CASE WHEN (lower(s.slot) AT TIME ZONE i.timezone)::date>least(t.ends_on,w.last_day) THEN 'After the term end'
       ELSE 'Holiday: '||${holidayOn("(lower(s.slot) AT TIME ZONE i.timezone)::date")} END AS reason
     FROM class_session s JOIN institution i ON i.id=s.institution_id
     JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id) JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id)
-    WHERE s.institution_id=$1 AND ($2::uuid IS NULL OR o.term_id=$2) AND s.state IN ('draft','published')
+    JOIN offering_semester w ON (w.institution_id,w.offering_id)=(o.institution_id,o.id)
+    WHERE s.institution_id=$1 AND ($2::uuid IS NULL OR o.term_id=$2) AND ($3::uuid IS NULL OR o.section_id=$3) AND s.state IN ('draft','published')
       AND NOT EXISTS (SELECT 1 FROM class_attendance_revision v WHERE (v.institution_id,v.session_id)=(s.institution_id,s.id))`;
   const removed = await client.query(`DELETE FROM class_session WHERE institution_id=$1 AND id IN (SELECT id FROM (${hit}) h WHERE h.state='draft' AND h.reason IS NOT NULL)`,
-    [scope.institution, term]);
+    [scope.institution, term, section]);
   const { rows } = await client.query<{ id: string; revision: number }>(`UPDATE class_session s SET state='cancelled',change_reason=h.reason,revision=s.revision+1
-    FROM (${hit}) h WHERE s.institution_id=$1 AND s.id=h.id AND h.state='published' AND h.reason IS NOT NULL RETURNING s.id,s.revision`, [scope.institution, term]);
+    FROM (${hit}) h WHERE s.institution_id=$1 AND s.id=h.id AND h.state='published' AND h.reason IS NOT NULL RETURNING s.id,s.revision`, [scope.institution, term, section]);
   // Its own action, not class.cancelled: a holiday must not send one cancellation alert per class.
   for (const row of rows) await audit(client, scope, row.id, "class.calendar_cancelled", row.revision);
-  return { cancelled: rows.length, removed: removed.rowCount ?? 0 };
+  return { cancelled: rows.length, removed: removed.rowCount ?? 0, ids: rows.map(row => row.id) };
 }
 
 const termInput = z.object({ term: z.uuid(), ends: z.iso.date().nullable() });
@@ -51,6 +53,7 @@ export async function setTermEnd(scope: Scope, raw: unknown) {
     const updated = await client.query("UPDATE academic_term SET ends_on=$3 WHERE institution_id=$1 AND id=$2", [scope.institution, input.term, input.ends]);
     if (!updated.rowCount) throw new WorkflowError("This term is unavailable.");
     await audit(client, scope, input.term, "term.end_set");
-    return applyTeachingCalendar(client, scope, input.term);
+    const { cancelled, removed } = await applyTeachingCalendar(client, scope, input.term);
+    return { cancelled, removed };
   });
 }

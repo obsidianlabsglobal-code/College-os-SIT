@@ -7,7 +7,7 @@ import { audit, WorkflowError } from "./assignments";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
 import { notSuspendedSql } from "./suspension-sql";
-import { lockSectionRoster } from "./class-subjects";
+import { lockSectionRoster, newestTerm } from "./class-subjects";
 
 const previewEmail = z.string().trim().toLowerCase().max(254).regex(/^[a-z0-9][a-z0-9._+-]{0,63}@nexus\.example\.invalid$/);
 const approval = z.object({ email: previewEmail, section: z.uuid(), term: z.uuid() }).strict();
@@ -87,7 +87,9 @@ export async function revokePreviewStudent(current: Scope, input: unknown) {
         UNION ALL SELECT 1 FROM audit_event WHERE institution_id=$1 AND entity_id=$2 AND subject_id=$3 AND action='roster_import.student_admitted'`, [current.institution, entry.id, person.id]);
       if (admitted) await endStudentRosters(client, current.institution, person.id);
       await client.query(`UPDATE roster r SET ended_at=clock_timestamp() FROM offering o WHERE r.institution_id=$1 AND r.account_id=$2 AND r.role='student'
-        AND r.ended_at IS NULL AND (o.institution_id,o.id)=(r.institution_id,r.offering_id) AND o.section_id=$3 AND o.term_id=$4`,
+        AND r.ended_at IS NULL AND (o.institution_id,o.id)=(r.institution_id,r.offering_id) AND o.section_id=$3 AND (o.term_id=$4
+          OR o.term_id IN (SELECT mv.to_term_id FROM semester_move mv JOIN semester_move_student ms ON (ms.institution_id,ms.move_id)=(mv.institution_id,mv.id)
+            WHERE mv.institution_id=$1 AND mv.section_id=$3 AND ms.student_id=$2 AND ms.outcome='moved' AND mv.undone_at IS NULL))`,
       [current.institution, person.id, entry.section_id, entry.term_id]);
       await client.query(`UPDATE membership SET ended_at=clock_timestamp() WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL
         AND NOT EXISTS (SELECT 1 FROM roster WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL)`, [current.institution, person.id]);
@@ -220,14 +222,18 @@ export function decideJoinRequests(scope: Scope, raw: unknown) {
     const { rowCount: active } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL FOR SHARE",
       [scope.institution, scope.account, scope.role]);
     if (!active) throw unavailable();
+    // A student approved after their class moved to the next semester joins that semester, whatever the term was when they asked.
     for (const requestId of [...new Set(input.requests)]) {
       const { rows: [r] } = await client.query<{ state: string; account_id: string; section_id: string; term_id: string; usn: string; semester: number;
-        phone: string | null; email: string; allowed: boolean; open: boolean; name: string }>(`SELECT r.state,r.account_id,r.section_id,r.term_id,r.usn,r.semester,r.phone,r.name,
+        phone: string | null; email: string; allowed: boolean; open: boolean; name: string }>(`SELECT r.state,r.account_id,r.section_id,t.term_id,r.usn,r.phone,r.name,
+          coalesce((SELECT mv.to_semester FROM semester_move mv WHERE mv.institution_id=$1 AND mv.section_id=r.section_id AND mv.from_term_id=r.term_id AND mv.to_term_id=t.term_id
+            AND mv.from_semester=r.semester AND mv.undone_at IS NULL),r.semester) AS semester,
           lower(u.email) AS email,${approvesAs("r.section_id", "$4::text")} AS allowed,
           EXISTS (SELECT 1 FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
             JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id) AND d.active
-            WHERE o.institution_id=$1 AND o.section_id=r.section_id AND o.term_id=r.term_id) AS open
-        FROM signup_request r JOIN "user" u ON u.id=r.account_id WHERE r.institution_id=$1 AND r.id=$3 FOR UPDATE OF r`, [scope.institution, scope.account, requestId, scope.role]);
+            WHERE o.institution_id=$1 AND o.section_id=r.section_id AND o.term_id=t.term_id) AS open
+        FROM signup_request r JOIN "user" u ON u.id=r.account_id
+        CROSS JOIN LATERAL (SELECT ${newestTerm("$1", "r.section_id")} AS term_id) t WHERE r.institution_id=$1 AND r.id=$3 FOR UPDATE OF r`, [scope.institution, scope.account, requestId, scope.role]);
       if (!r || !r.allowed) throw new WorkflowError(scope.role === "faculty" ? "You can decide requests only for sections you teach or mentor."
         : "You can decide requests only for sections of your department.");
       if (r.state !== "pending") throw new WorkflowError("One of these requests was already decided. Refresh and try again.");

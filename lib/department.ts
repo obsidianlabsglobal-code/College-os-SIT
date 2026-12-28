@@ -1,5 +1,6 @@
 import { db } from "./db";
 import type { Scope } from "./scope";
+import { semesterPhase } from "./semester-dates";
 import { studentName } from "./student-name";
 import { attendancePolicyInForce } from "./policies";
 import { busDelayExcusedAbsence } from "./bus-delay-decisions";
@@ -14,7 +15,7 @@ export type Workload = { account: string; name: string; offerings: string[]; ass
 // Teaching and evaluation commitments per faculty member. `upcoming` = published classes in the next 7 days;
 // `unrecorded` = published classes that ended in the last 7 days without an attendance record.
 const workload = `SELECT u.id AS account,u.name,
-    array_agg(DISTINCT c.name || ' · ' || s.name ORDER BY c.name || ' · ' || s.name) AS offerings,
+    coalesce(array_agg(DISTINCT c.name || ' · ' || s.name ORDER BY c.name || ' · ' || s.name) FILTER (WHERE ${semesterPhase("o")}='current'),'{}') AS offerings,
     count(DISTINCT a.id)::int AS assignments,
     count(DISTINCT sub.id) FILTER (WHERE NOT EXISTS (SELECT 1 FROM grade g WHERE (g.institution_id,g.submission_id)=(sub.institution_id,sub.id)))::int AS pending,
     count(DISTINCT sub.id) FILTER (WHERE EXISTS (SELECT 1 FROM grade g WHERE (g.institution_id,g.submission_id)=(sub.institution_id,sub.id)
@@ -88,7 +89,7 @@ const sections = `SELECT o.id AS offering,c.name AS course,s.name AS section,t.n
     WHERE (cs.institution_id,cs.offering_id)=(o.institution_id,o.id) AND cs.state IN ('published','conducted')) att ON true
   LEFT JOIN LATERAL (SELECT percent,source FROM attendance_planning_target p WHERE (p.institution_id,p.offering_id)=(o.institution_id,o.id)
     ORDER BY revision DESC LIMIT 1) pt ON true
-  WHERE o.institution_id=$1`;
+  WHERE o.institution_id=$1 AND ${semesterPhase("o")}<>'earlier'`;
 
 /** DH-003 / DH-009: rosters by section with verified attendance (latest revision) beside the recorded planning target. */
 export async function departmentSections(scope: Scope) {
