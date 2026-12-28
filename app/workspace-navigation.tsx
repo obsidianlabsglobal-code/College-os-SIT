@@ -8,10 +8,10 @@ import Link from "next/link";
 import { useId, useRef, useState } from "react";
 import { openAsk } from "./search/ask-anywhere";
 
-type Destination = { href: string; label: string; icon: ComponentProps<typeof Icon>["name"]; active: boolean; badge?: number; badgeLabel?: string; hint?: string };
+type Destination = { href: string; label: string; short?: string; icon: ComponentProps<typeof Icon>["name"]; active: boolean; badge?: number; badgeLabel?: string; hint?: string };
 export type NavigationGroup = { name: string; items: Destination[] };
 /** The one big button a role's menu opens with (8 Dec): teachers get "Take attendance". */
-type MenuAction = { href: string; label: string; hint: string };
+type MenuAction = { href: string; label: string; hint: string; active?: boolean };
 
 function DestinationLink({ item, secondary = false, compact = false, onNavigate }: {
   item: Destination; secondary?: boolean; compact?: boolean; onNavigate?: () => void;
@@ -22,7 +22,7 @@ function DestinationLink({ item, secondary = false, compact = false, onNavigate 
   const describedBy = [item.hint && !compact ? hinted : "", item.badge ? described : ""].filter(Boolean).join(" ") || undefined;
   return <Link href={item.href} aria-current={item.active ? "page" : undefined} aria-describedby={describedBy}
     className={secondary ? "nav-secondary" : undefined} onNavigate={onNavigate}>
-    <Icon name={item.icon} /><span className="nx-link-text"><span>{item.label}</span>
+    <Icon name={item.icon} /><span className="nx-link-text">{item.short && compact && !secondary ? <><span className="nx-long">{item.label}</span><span className="nx-short" aria-hidden="true">{item.short}</span></> : <span>{item.label}</span>}
       {item.hint && !compact && <span className="nx-hint" id={hinted} aria-hidden="true">{item.hint}</span>}</span>
     {item.badge ? <span className="nx-badge" data-unread={item.badge} aria-hidden="true">{item.badge > 99 ? "99+" : item.badge}
       <span className="sr-only" id={described}>{item.badge} {item.badgeLabel ?? "unread"}</span></span> : null}
@@ -57,7 +57,7 @@ export function WorkspaceNavigation({ role, dock, groups, action }: { role: stri
     </div>
     <nav id="workspace-navigation" aria-label="Campus workflows">
       <p className="sidebar-role">{role}</p>
-      {action && <Link className="nx-menu-action" href={action.href}><Icon name="check" size={22} /><span>{action.label}</span></Link>}
+      {action && <Link className="nx-menu-action" href={action.href} aria-current={action.active ? "page" : undefined}><Icon name="check" size={22} /><span>{action.label}</span></Link>}
       {dock.map(item => <DestinationLink key={item.href} item={item} compact />)}
       {groups.map(group => <Group key={group.name} group={group} compact />)}
       <button type="button" className="more-trigger" aria-haspopup="dialog" disabled={!ready}

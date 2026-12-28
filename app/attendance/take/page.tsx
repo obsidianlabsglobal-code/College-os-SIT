@@ -33,7 +33,7 @@ export default async function TakeAttendance({ searchParams }: { searchParams: P
     if (picked) redirect(rollSheetHref(current, picked.id));
     const [upcoming, taught] = await Promise.all([waiting.length ? null : nextClass(current), offerings(current)]);
     const teaching = taught.filter(c => !c.retired);
-    return <Chrome user={user} current={current} section="/timetable" title="Take attendance"><div className={styles.page}>
+    return <Chrome user={user} current={current} section="/timetable" title="Take attendance" onAction><div className={styles.page}>
       <header className={styles.head}><h1>Take attendance</h1>
         <p className="meta">{waiting.length ? "Choose the class. These have started in the last 7 days and still need attendance." : "No class is waiting for attendance."}</p></header>
       {waiting.length > 0 && <ul className={styles.list} aria-label="Classes waiting for attendance">{[...waiting].sort((a, b) => Number(b.finish > now) - Number(a.finish > now)).map(c => <li key={c.id}>
@@ -57,7 +57,7 @@ export default async function TakeAttendance({ searchParams }: { searchParams: P
   const closed = row.state === "cancelled" ? `This class was cancelled${row.change_reason ? `: ${row.change_reason}` : ""}. There is no attendance to take.`
     : row.state === "draft" ? "This class is not published yet." : covered ? `${row.substitute} is covering this class and records its attendance.`
     : row.start > now ? "Attendance opens when the class starts." : !learners.length ? "No active students are on this class list yet. Your department head or the college office adds them." : null;
-  return <Chrome user={user} current={current} section="/timetable" title="Take attendance"><div className={`${styles.page} ${closed ? "" : styles.sheetPage}`}>
+  return <Chrome user={user} current={current} section="/timetable" title="Take attendance" onAction><div className={`${styles.page} ${closed ? "" : styles.sheetPage}`}>
     <header className={styles.head}><h1>{title}</h1>
       <p className="meta"><time dateTime={row.start.toISOString()}>{when.format(row.start)}</time> to {clock.format(row.finish)} · {row.room}{row.substitute_id === current.account ? ` · You are covering for ${row.teacher}` : ""}</p>
       <nav className={styles.links} aria-label="Attendance"><Link href={home}>Today</Link>

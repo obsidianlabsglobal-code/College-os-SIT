@@ -26,8 +26,9 @@ function inBrowserTab() {
   try { return !installed && sessionStorage.getItem("nexus-install-dismissed") !== "1"; } catch { return !installed; }
 }
 
-/** installableOnly: show only where the browser can install in one tap (the sign-in pages). */
-export function InstallBanner({ installableOnly = false }: { installableOnly?: boolean }) {
+/** installableOnly: show only where the browser can install in one tap (the sign-in pages). inline: the last quiet line of a page
+ * instead of a card floating over it, so it never covers someone's work. */
+export function InstallBanner({ installableOnly = false, inline = false }: { installableOnly?: boolean; inline?: boolean }) {
   const eligible = useSyncExternalStore(noSubscribe, inBrowserTab, () => false);  // false on the server: no hydration mismatch
   const canInstall = useSyncExternalStore(subscribe, () => offer !== null, () => false);
   const [closed, setClosed] = useState(false);
@@ -42,10 +43,10 @@ export function InstallBanner({ installableOnly = false }: { installableOnly?: b
     offer = null; notify();
     if (outcome === "accepted") setClosed(true);
   };
-  return <aside className={`install-banner row ${styles.banner}`} aria-label="Install College OS">
+  return <aside className={inline ? styles.inline : `install-banner row ${styles.banner}`} aria-label="Install College OS">
     <span>Get NEXUS as an app for alerts and one-tap access.</span>
-    {canInstall ? <button type="button" className="button" onClick={install}>Install NEXUS</button>
-      : <Link className="button" href="/get-app">How to install</Link>}
+    {canInstall ? <button type="button" className={inline ? "button secondary" : "button"} onClick={install}>Install NEXUS</button>
+      : <Link className={inline ? "button secondary" : "button"} href="/get-app">How to install</Link>}
     <button type="button" className="button secondary" onClick={() => { try { sessionStorage.setItem("nexus-install-dismissed", "1"); } catch { /* ignore */ } setClosed(true); }}>Not now</button>
   </aside>;
 }

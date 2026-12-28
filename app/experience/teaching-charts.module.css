@@ -90,7 +90,7 @@
 @media (max-width: 40rem) { .monthDays a span, .monthDays a b { display: none; } .monthDays a { min-block-size: 10px; padding: 0; block-size: 10px; } }
 
 /* Day and week calendar */
-.calendar { --row: 3.5rem; display: grid; grid-template-columns: 4.25rem repeat(var(--shown, var(--cols, 1)), minmax(0, 1fr)); grid-template-rows: auto calc(var(--hours) * var(--row)); column-gap: 4px; }
+.calendar { --row: 5rem; display: grid; grid-template-columns: 4.25rem repeat(var(--shown-cols, var(--cols, 1)), minmax(0, 1fr)); grid-template-rows: auto calc(var(--hours) * var(--row)); column-gap: 4px; }
 .calendar[data-days="7"] { min-inline-size: 48rem; }
 .corner { grid-row: 1; }
 .calHead { grid-row: 1; padding: .25rem .25rem .5rem; color: var(--muted); font: 600 var(--text-xs)/1.2 var(--font-mono); text-align: center; text-transform: uppercase; }
@@ -105,6 +105,7 @@
   background: var(--sky-tint); color: var(--sky-text); box-shadow: inset 3px 0 0 var(--sky-strong); font-size: var(--text-xs); line-height: 1.25; min-block-size: 24px; }
 .block strong { color: var(--ink); font-size: var(--text-sm); overflow-wrap: normal; word-break: normal; hyphens: manual;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.block > * { flex: none; }
 .block small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-xs); }
 .block:hover, .block:focus-visible { z-index: 2; outline: 2px solid var(--ink); outline-offset: 1px; }
 .block[data-kind="lab"] { background: var(--mint-tint); color: var(--mint-text); box-shadow: inset 3px 0 0 var(--mint-strong); }
@@ -154,35 +155,35 @@
 
 .figure:has(.pick[value="0"]:checked) .block:not([data-g="0"]), .figure:has(.pick[value="0"]:checked) .calHead[data-g]:not([data-g="0"]), .figure:has(.pick[value="0"]:checked) .calDay[data-g]:not([data-g="0"]) { display: none; }
 .figure:has(.pick[value="0"]:checked) .block { inset-inline-start: calc(100% * var(--glane) / var(--glanes) + 2px); inline-size: calc(100% / var(--glanes) - 4px); }
-.figure[data-columns]:has(.pick[value="0"]:checked) .calendar { --shown: 1; }
+.figure[data-columns]:has(.pick[value="0"]:checked) .calendar { --shown-cols: 1; }
 .figure:has(.pick[value="1"]:checked) .block:not([data-g="1"]), .figure:has(.pick[value="1"]:checked) .calHead[data-g]:not([data-g="1"]), .figure:has(.pick[value="1"]:checked) .calDay[data-g]:not([data-g="1"]) { display: none; }
 .figure:has(.pick[value="1"]:checked) .block { inset-inline-start: calc(100% * var(--glane) / var(--glanes) + 2px); inline-size: calc(100% / var(--glanes) - 4px); }
-.figure[data-columns]:has(.pick[value="1"]:checked) .calendar { --shown: 1; }
+.figure[data-columns]:has(.pick[value="1"]:checked) .calendar { --shown-cols: 1; }
 .figure:has(.pick[value="2"]:checked) .block:not([data-g="2"]), .figure:has(.pick[value="2"]:checked) .calHead[data-g]:not([data-g="2"]), .figure:has(.pick[value="2"]:checked) .calDay[data-g]:not([data-g="2"]) { display: none; }
 .figure:has(.pick[value="2"]:checked) .block { inset-inline-start: calc(100% * var(--glane) / var(--glanes) + 2px); inline-size: calc(100% / var(--glanes) - 4px); }
-.figure[data-columns]:has(.pick[value="2"]:checked) .calendar { --shown: 1; }
+.figure[data-columns]:has(.pick[value="2"]:checked) .calendar { --shown-cols: 1; }
 .figure:has(.pick[value="3"]:checked) .block:not([data-g="3"]), .figure:has(.pick[value="3"]:checked) .calHead[data-g]:not([data-g="3"]), .figure:has(.pick[value="3"]:checked) .calDay[data-g]:not([data-g="3"]) { display: none; }
 .figure:has(.pick[value="3"]:checked) .block { inset-inline-start: calc(100% * var(--glane) / var(--glanes) + 2px); inline-size: calc(100% / var(--glanes) - 4px); }
-.figure[data-columns]:has(.pick[value="3"]:checked) .calendar { --shown: 1; }
+.figure[data-columns]:has(.pick[value="3"]:checked) .calendar { --shown-cols: 1; }
 .figure:has(.pick[value="4"]:checked) .block:not([data-g="4"]), .figure:has(.pick[value="4"]:checked) .calHead[data-g]:not([data-g="4"]), .figure:has(.pick[value="4"]:checked) .calDay[data-g]:not([data-g="4"]) { display: none; }
 .figure:has(.pick[value="4"]:checked) .block { inset-inline-start: calc(100% * var(--glane) / var(--glanes) + 2px); inline-size: calc(100% / var(--glanes) - 4px); }
-.figure[data-columns]:has(.pick[value="4"]:checked) .calendar { --shown: 1; }
+.figure[data-columns]:has(.pick[value="4"]:checked) .calendar { --shown-cols: 1; }
 .figure:has(.pick[value="5"]:checked) .block:not([data-g="5"]), .figure:has(.pick[value="5"]:checked) .calHead[data-g]:not([data-g="5"]), .figure:has(.pick[value="5"]:checked) .calDay[data-g]:not([data-g="5"]) { display: none; }
 .figure:has(.pick[value="5"]:checked) .block { inset-inline-start: calc(100% * var(--glane) / var(--glanes) + 2px); inline-size: calc(100% / var(--glanes) - 4px); }
-.figure[data-columns]:has(.pick[value="5"]:checked) .calendar { --shown: 1; }
+.figure[data-columns]:has(.pick[value="5"]:checked) .calendar { --shown-cols: 1; }
 .figure:has(.pick[value="6"]:checked) .block:not([data-g="6"]), .figure:has(.pick[value="6"]:checked) .calHead[data-g]:not([data-g="6"]), .figure:has(.pick[value="6"]:checked) .calDay[data-g]:not([data-g="6"]) { display: none; }
 .figure:has(.pick[value="6"]:checked) .block { inset-inline-start: calc(100% * var(--glane) / var(--glanes) + 2px); inline-size: calc(100% / var(--glanes) - 4px); }
-.figure[data-columns]:has(.pick[value="6"]:checked) .calendar { --shown: 1; }
+.figure[data-columns]:has(.pick[value="6"]:checked) .calendar { --shown-cols: 1; }
 .figure:has(.pick[value="7"]:checked) .block:not([data-g="7"]), .figure:has(.pick[value="7"]:checked) .calHead[data-g]:not([data-g="7"]), .figure:has(.pick[value="7"]:checked) .calDay[data-g]:not([data-g="7"]) { display: none; }
 .figure:has(.pick[value="7"]:checked) .block { inset-inline-start: calc(100% * var(--glane) / var(--glanes) + 2px); inline-size: calc(100% / var(--glanes) - 4px); }
-.figure[data-columns]:has(.pick[value="7"]:checked) .calendar { --shown: 1; }
+.figure[data-columns]:has(.pick[value="7"]:checked) .calendar { --shown-cols: 1; }
 .figure[data-columns] .block { inset-inline-start: calc(100% * var(--glane) / var(--glanes) + 2px); inline-size: calc(100% / var(--glanes) - 4px); }
 @media (max-width: 40rem) {
   .chip[data-all] { display: none; }
   .figure:has(.pick[value="all"]:checked) .chip[data-g="0"] { background: var(--volt, var(--ink)); border-color: transparent; color: var(--volt-ink, var(--canvas)); }
   .figure:has(.pick[value="all"]:checked) .block[data-g]:not([data-g="0"]), .figure:has(.pick[value="all"]:checked) .calHead[data-g]:not([data-g="0"]), .figure:has(.pick[value="all"]:checked) .calDay[data-g]:not([data-g="0"]) { display: none; }
   .figure[data-multi]:has(.pick[value="all"]:checked) .block { inset-inline-start: calc(100% * var(--glane) / var(--glanes) + 2px); inline-size: calc(100% / var(--glanes) - 4px); }
-  .figure[data-columns]:has(.pick[value="all"]:checked) .calendar { --shown: 1; }
+  .figure[data-columns]:has(.pick[value="all"]:checked) .calendar { --shown-cols: 1; }
   .figure[data-multi] .calendar { --row: 5.5rem; }
   .block strong { font-size: var(--text-sm); }
 }

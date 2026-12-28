@@ -1,4 +1,4 @@
-.page { display: grid; gap: var(--space-4); padding-block: var(--space-3) var(--space-5); min-width: 0; }
+.page { display: grid; gap: var(--space-4); padding-block: 0 var(--space-5); min-width: 0; }
 .page a, .page button, .page summary { min-height: 44px; }
 .page :is(a, button, summary, input, select, textarea):focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .page summary { display: flex; align-items: center; cursor: pointer; font-weight: 600; }

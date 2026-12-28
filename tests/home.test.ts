@@ -166,8 +166,9 @@ test("leaders: what waits comes first, several of one kind are one line, and unm
     assert.equal((await myWork(who("mira"), "q")).filter(w => w.source === "Case").length, 2);
     assert.equal((await leaderHome(who("leela")))!.main.title, "Nothing is waiting for you");
   }, [...noClasses, "DELETE FROM case_record WHERE institution_id=$1"]);
-  assert.equal(pulseWords({ classes: 14, held: 9, marked: 8, unmarked: 1, scheduled: true, holiday: null }), "14 classes today. 9 are over. Attendance is taken for 8");
-  assert.equal(pulseWords({ classes: 0, held: 0, marked: 0, unmarked: 0, scheduled: true, holiday: "Founders' day" }), "Today is a holiday: Founders' day");
+  assert.equal(pulseWords({ classes: 14, held: 9, marked: 8, unmarked: 1, scheduled: true, holiday: null }), "14 classes today. 9 are over, 8 with attendance taken.");
+  assert.equal(pulseWords({ classes: 0, held: 0, marked: 0, unmarked: 0, scheduled: true, holiday: "Founders' day" }), "Today is a holiday: Founders' day.");
+  assert.equal(pulseWords({ classes: 1, held: 0, marked: 0, unmarked: 0, scheduled: true, holiday: null }), "1 class today, not over yet.");
 });
 
 test("transport office and driver: today's trip, only the driver's own, only in a mode that is switched on", async () => {

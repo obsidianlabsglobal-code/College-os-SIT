@@ -31,7 +31,7 @@ export default async function SemesterPage({ searchParams }: { searchParams: Pro
   const day = (value: string) => formats(viewerLocale(), "UTC").date(new Date(`${value}T00:00:00Z`));
   const home = `/admin/semester?${query}`;
   const inside = record || setups.length;
-  return <Chrome user={user} current={current} section="/subjects" title="Next semester">
+  return <Chrome user={user} current={current} section="/admin/semester">
     <PageHeader title={record ? `${record.name}: ${record.to}` : setups.length ? `Move ${setups.map(s => s.name).join(", ")}` : "Move to the next semester"}
       parent={inside ? { href: home, label: "All classes" } : { href: `/subjects?${query}`, label: "Class subjects" }}
       context={record ? `Moved from ${record.from} by ${record.by} on ${formats(viewerLocale(), timezone).date(record.moved_at)}.` : setups.length ? "Nothing is saved until the last step. You see everything that will change before you confirm."

@@ -4,14 +4,14 @@ import { offerings } from "../../lib/assignments";
 import { firstStepsHidden } from "../../lib/guide";
 import { workspaceQuery, type Scope } from "../../lib/scope";
 import { hideFirstStepsAction } from "../actions/guide";
-import { roleLabels } from "../chrome";
 import { ActionForm } from "../forms";
+import styles from "../home/home.module.css";
 
 type Step = { title: string; detail: string; href: string; action: string };
 
-/** Today for a brand-new staff member: who they are here and the first three things to do. Shown until they publish their
+/** One closed line for a brand-new staff member: the first three things to do. Shown until they publish their
  * first notice in this role or hide it ("Got it, hide this"). shortcut: one signal for "new", upgrade to a per-step checklist if staff ask for one. */
-export async function FirstSteps({ current, college }: { current: Scope; college: string }) {
+export async function FirstSteps({ current }: { current: Scope }) {
   if (!["faculty", "hod", "principal", "admin"].includes(current.role)) return null;
   if ((await Promise.all([hasPublishedNotice(current), firstStepsHidden(current)])).some(Boolean)) return null;
   const query = workspaceQuery(current);
@@ -35,14 +35,13 @@ export async function FirstSteps({ current, college }: { current: Scope; college
     { title: "Approve people joining", detail: "Students and staff who asked to join wait here.", href: `/approvals/students?${query}`, action: "Approvals" },
     { title: "Post a notice", detail: "Reach the whole college, one class or the people using one building.", href: `/notices?${query}`, action: "Notices" },
   ];
-  return <section className="panel stack first-steps" aria-labelledby="first-steps-title">
-    <p className="app-kicker">Welcome{college ? ` to ${college}` : ""}</p>
-    <h2 id="first-steps-title">You are signed in as {roleLabels[current.role].toLowerCase()}. Start here.</h2>
+  return <section aria-label="Start here"><details className={styles.held}>
+    <summary>New here? Your first three steps</summary>
     <ol className="first-steps-list">{steps.map((step, n) => <li key={step.title}>
       <span className="first-steps-n" aria-hidden="true">{n + 1}</span>
       <div><strong>{step.title}</strong><p className="meta">{step.detail}</p></div>
       <Link className="button secondary" href={step.href}>{step.action}</Link>
     </li>)}</ol>
     <ActionForm action={hideFirstStepsAction} context={current} label="Got it, hide this" secondary />
-  </section>;
+  </details></section>;
 }

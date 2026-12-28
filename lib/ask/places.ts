@@ -75,8 +75,8 @@ export const pages: Place[] = [
   { key: "page:/aura/agents", path: "/aura/agents", label: "AURA agents", hint: "Assistants that prepare work for you to check", roles: ["admin", "principal", "transport"], when: ["AURA"] },
   { key: "page:/settings", path: "/settings", label: "Settings", hint: "Language, text size, theme and alerts", roles: everyone, when: ["SETTINGS CHANGE? NOTICE?"] },
   { key: "page:/help", path: "/help", label: "Help", hint: "How to use College OS, step by step", roles: everyone, when: ["HELP HOW?"] },
-  { key: "page:/#class-attendance", path: "/#class-attendance", label: "Class attendance", hint: "Who is below the minimum in your classes", roles: ["faculty"], when: ["SHORTAGE ATTENDANCE? STUDENT? SHOW?"] },
-  { key: "page:/#department-attendance", path: "/#department-attendance", label: "Department attendance", hint: "Classes not marked today and the shortage list", roles: ["hod"], when: ["ATTENDANCE", "SHORTAGE ATTENDANCE? STUDENT? SHOW?", "ABSENT STUDENT? SHOW? WHO? TODAY?", "NOTMARKED ATTENDANCE? WHO? CLASS? WHAT?"] },
+  { key: "page:/#class-attendance", path: "/overview#class-attendance", label: "Class attendance", hint: "Who is below the minimum in your classes", roles: ["faculty"], when: ["SHORTAGE ATTENDANCE? STUDENT? SHOW?"] },
+  { key: "page:/#department-attendance", path: "/overview#department-attendance", label: "Department attendance", hint: "Classes not marked today and the shortage list", roles: ["hod"], when: ["ATTENDANCE", "SHORTAGE ATTENDANCE? STUDENT? SHOW?", "ABSENT STUDENT? SHOW? WHO? TODAY?", "NOTMARKED ATTENDANCE? WHO? CLASS? WHAT?"] },
 ];
 
 export const forms: Place[] = [
@@ -95,7 +95,7 @@ export const forms: Place[] = [
   { key: "do:bus_problem", path: "/cases", label: "Report a bus problem", hint: "Goes to the transport office", roles: ["student", "faculty", "driver"], free: true, when: ["BUS RASH DRIVER? REPORT?", "DRIVER RASH", "RASH", "BUS PROBLEM REPORT?", "BUS COMPLAINT", "BUS BROKEN", "DRIVER COMPLAINT"] },
   { key: "do:book_room", path: "/facilities", label: "Request a room or lab", hint: "Opens the booking form. The office decides", roles: ["student", "faculty", "hod"], free: true, when: ["BOOK LAB EVENT? CLUB?", "BOOK HALL EVENT? CLUB? MEETING?", "BOOK ROOM EVENT? CLUB? MEETING?", "HALL WANT", "LAB WANT", "ROOM WANT", "HALL APPLY", "LAB APPLY"] },
   { key: "do:notice", path: "/notices", label: "Write a notice", hint: "Opens the notice form. Nobody is told until you post it", roles: staff, free: true, when: ["NOTICE ADD HOLIDAY? CLASS? STUDENT? TEACHER? DEPARTMENT? ALL?", "NOTICE SEND HOLIDAY? CLASS? STUDENT? TEACHER? DEPARTMENT? ALL?", "SEND CLASS", "SEND STUDENT", "SEND STUDENT CLASS", "NOTICE HOLIDAY ALL? SEND?", "SEND HOLIDAY", "NOTICE ALL", "NOTICE DEPARTMENT", "NOTICE TEACHER", "NOTICE STUDENT"] },
-  { key: "do:assignment", path: "/#create-assignment", label: "Create an assignment", hint: "Opens the form. Students see it after you publish it", roles: ["faculty"], free: true, when: ["ASSIGNMENT ADD", "ASSIGNMENT SEND", "ASSIGNMENT SHOW", "ASSIGNMENT"] },
+  { key: "do:assignment", path: "/overview#create-assignment", label: "Create an assignment", hint: "Opens the form. Students see it after you publish it", roles: ["faculty"], free: true, when: ["ASSIGNMENT ADD", "ASSIGNMENT SEND", "ASSIGNMENT SHOW", "ASSIGNMENT"] },
   { key: "do:exam", path: "/exams#draft-title", label: "Draft an exam sitting", hint: "Opens the form. Nothing is published yet", roles: ["admin"], when: ["EXAM ADD", "EXAM TIMETABLE ADD", "EXAM SCHEDULE"] },
 ];
 
@@ -106,5 +106,5 @@ export const answers: Place[] = [
   { key: "answer:bus", path: "/transport", label: "Your bus", hint: "Your stop and the time", roles: ["student", "faculty"], when: ["BUS WHERE? WHEN? MY? REACH? NEXT? LATE? START?", "BUS STOP REACH WHEN? MY?", "BUS STOP WHERE MY?"] },
   { key: "answer:library_due", path: "/facilities#loans-title", label: "Your library books", hint: "What you have and when it is due", roles: ["student", "faculty", "hod"], when: ["LIBRARY PENDING BOOK? WHEN? MY?", "BOOK PENDING WHEN? MY?", "BOOK RENEW LIBRARY?", "LIBRARY RENEW", "BOOK RETURN LIBRARY? WHEN?", "LIBRARY RETURN", "BOOK BORROWED LIBRARY? MY?"] },
   { key: "answer:due_work", path: "/assignments", label: "Work to hand in", hint: "Earliest deadline first", roles: ["student"], when: ["ASSIGNMENT PENDING WHAT? WHEN? MY?", "WORK PENDING MY? WHAT?", "PENDING WHAT? MY?", "ASSIGNMENT WHEN", "WORK"] },
-  { key: "answer:absent_today", path: "/#class-attendance", label: "Who is absent today", hint: "From the classes you have marked", roles: ["faculty"], when: ["ABSENT STUDENT? SHOW? WHO? CLASS? ATTENDANCE?"] },
+  { key: "answer:absent_today", path: "/overview#class-attendance", label: "Who is absent today", hint: "From the classes you have marked", roles: ["faculty"], when: ["ABSENT STUDENT? SHOW? WHO? CLASS? ATTENDANCE?"] },
 ];

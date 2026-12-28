@@ -1,6 +1,6 @@
 import type { HomeItem } from "./home-prompts";
 
-// What every role's home shows, in the same order: one main thing, then at most five lines that need the person, then the menu's groups.
+// What every role's home shows, in the same order: one main thing, then at most five lines that need the person.
 // Each role has one function that builds this from its own records (lib/home-student.ts, lib/home-staff.ts); app/home draws it.
 export type HomeAction = { label: string; href: string };
 export type HomeMain = { /** Two or three words above the title: "Now", "Next class". */ eyebrow: string; live?: boolean; title: string; detail: string;

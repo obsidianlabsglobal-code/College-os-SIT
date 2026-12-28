@@ -142,7 +142,7 @@ export function HeatGrid({ cells, title, unit = "classes" }: { cells: readonly D
         })}</tr>)}</tbody>
       </table>
     </div>
-    <p className={styles.note}>{total} {unit} this week · busiest day {WEEKDAYS[busiest.d - 1]} with {busiest.n}.</p>
+    <p className={styles.note}>{total} {total === 1 ? unit.replace(/es$|s$/, "") : unit} this week · busiest day {WEEKDAYS[busiest.d - 1]} with {busiest.n}.</p>
   </figure>;
 }
 
