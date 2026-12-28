@@ -4,10 +4,11 @@ import assert from "node:assert/strict";
 import { globSync, readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { Pool } from "pg";
+import { notifications } from "../lib/automation";
 import { dataCopy } from "../lib/data-copy";
 import { db } from "../lib/db";
 import { officeExport } from "../lib/exports";
-import { accessFilter, accessLog, KEEP_DAYS, recordOpened, whoOpenedMine } from "../lib/record-access";
+import { accessFilter, accessLog, KEEP_DAYS, recordOpened, recordWatch, usual, whoOpenedMine } from "../lib/record-access";
 import { retentionRules, runRetention } from "../lib/retention";
 import type { Scope } from "../lib/scope";
 import { studentRecords } from "../lib/student-records";
@@ -66,6 +67,65 @@ test("the app can add a line but never change or remove one, and the worker remo
   assert.equal(retentionRules.find(r => r.table === "record_access")!.days, KEEP_DAYS);
   await runRetention(worker);
   assert.equal((await log()).length, 1);
+});
+
+test("opening far more people's records than usual tells the office once a day, names no student, and shows what was opened", async t => {
+  const people = Array.from({ length: 170 }, (_, n) => `watch-${n}`), teacher = one("faculty"), office = one("admin"), principal = one("principal");
+  await owner.query(`INSERT INTO "user" (id,name,email,"emailVerified","createdAt","updatedAt") SELECT x,'Fictional Student '||x,x||'@nexus.example.invalid',true,now(),now() FROM unnest($1::text[]) x`, [people]);
+  const clean = async () => {
+    await owner.query("DELETE FROM notification WHERE kind='record_watch'"); await owner.query("DELETE FROM record_watch"); await owner.query("DELETE FROM record_access");
+  };
+  t.after(async () => { await clean(); await owner.query("DELETE FROM audit_event WHERE action='privacy.many_records_opened'"); await owner.query('DELETE FROM "user" WHERE id=ANY($1)', [people]); });
+  const told = async (who: Scope) => (await notifications(who)).filter(n => n.kind === "record_watch");
+  const open = async (who: Scope, from: number, to: number) => { for (const p of people.slice(from, to)) await recordOpened(who, "details", [p]); };
+  const [hour, day] = usual.other;
+
+  // A normal day: a page and a file that list everybody, one's mentees one by one, and the same people again and again.
+  await clean();
+  await recordOpened(teacher, "attendance", people);
+  await recordOpened(teacher, "list", people);
+  await open(teacher, 0, hour);
+  await owner.query("UPDATE record_access SET opened_at=opened_at-interval '20 minutes' WHERE alone");
+  await open(teacher, 0, hour);
+  assert.deepEqual([(await told(office)).length, (await owner.query("SELECT 1 FROM record_watch")).rowCount], [0, 0], "a full page, a list and a normal round are no alert");
+
+  // One more different person within the hour is.
+  await open(teacher, hour, hour + 1);
+  const [alert, ...more] = await told(office);
+  assert.ok(alert && !more.length);
+  assert.equal(alert.title, `Riya Rao opened the private records of ${hour + 1} different people within an hour. See what was opened.`);
+  await open(teacher, hour + 1, hour + 30);
+  assert.equal((await told(office)).length, 1, "one alert for a person and a day");
+  assert.equal((await told(principal)).length, 0, "the principal hears only about the office itself");
+  assert.equal((await told(teacher)).length, 0);
+  const watch = (await recordWatch(office, alert.entity_id))!;
+  assert.deepEqual([watch.reader, watch.role, new Set(watch.opened.map(o => o.subject)).size], ["Riya Rao", "faculty", hour + 30]);
+  for (const who of ["faculty", "hod", "student"]) assert.equal(await recordWatch(one(who), alert.entity_id), null, `${who} does not see it`);
+  assert.equal(await recordWatch({ ...office, institution: f.otherInstitution }, alert.entity_id), null);
+
+  // Slowly over a day counts too.
+  await clean();
+  await open(teacher, 0, day);
+  await owner.query("DELETE FROM notification WHERE kind='record_watch'"); await owner.query("DELETE FROM record_watch");
+  await owner.query("UPDATE record_access SET opened_at=opened_at-interval '5 hours'");
+  await open(teacher, day, day + 1);
+  assert.match((await told(office))[0].title, new RegExp(`of ${day + 1} different people in a day`));
+
+  // A role that opens many every day gets room for it: the busiest ordinary day in the last month was 60, so 100 in a day is nothing new.
+  await clean();
+  await owner.query(`INSERT INTO record_access (institution_id,subject_id,reader_id,reader_role,what,alone,opened_at) SELECT $1,x,$2,'faculty','details',true,now()-interval '9 days' FROM unnest($3::text[]) x`, [f.institution, one("replacement").account, people.slice(0, 60)]);
+  await open(teacher, 0, hour + 15);
+  assert.equal((await told(office)).length, 0);
+  await open(teacher, hour + 15, hour + 25);
+  assert.equal((await told(office)).length, 1, "but not without end");
+
+  // What the office itself opened goes to the principal, not to the person.
+  await clean();
+  await open(office, 0, usual.admin![0] + 1);
+  assert.deepEqual([(await told(office)).length, (await told(principal)).length], [0, 1]);
+  assert.equal(await recordWatch(office, (await told(principal))[0].entity_id), null, "nobody reads the page about themselves");
+  assert.equal((await recordWatch(principal, (await told(principal))[0].entity_id))!.reader, "Mira Bose");
+  for (const change of ["UPDATE record_watch SET hour_people=0", "DELETE FROM record_watch"]) await assert.rejects(db.query(change), /permission denied/);
 });
 
 test("every page and download that opens one person's private record writes the line", () => {

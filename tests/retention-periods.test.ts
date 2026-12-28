@@ -35,7 +35,7 @@ test("the office sets this college's keep period within bounds, audited; other r
   const admin = as("admin", "admin");
   const before = (await retentionPeriods(admin))!;
   assert.deepEqual(before.map(p => [p.table, p.days, p.perCollege]), [["dev_mailbox", 1, false], ["sign_in_code_request", 7, false],
-    ["push_message", 7, true], ["sign_in_failure", 30, false], ["sign_in_lock", 2, false], ["search_recent", 90, true], ["record_access", 365, false]]);
+    ["push_message", 7, true], ["sign_in_failure", 30, false], ["sign_in_lock", 2, false], ["search_recent", 90, true], ["record_access", 365, false], ["record_watch", 365, false]]);
   for (const who of [as("faculty", "faculty"), as("hod", "hod"), as("principal", "principal"), as("student", "student")]) {
     await assert.rejects(setRetentionPeriod(who, { recordClass: "search_recent", days: 30, reason: "Shorter" }), /unavailable|out of date|can do this/);
     assert.equal(await retentionPeriods(who), null);

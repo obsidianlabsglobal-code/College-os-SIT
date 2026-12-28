@@ -122,10 +122,12 @@ export async function setPrivacyContact(scope: Scope, raw: unknown) {
 
 // ---- Asking for deletion -------------------------------------------------------------------------------------------------
 export const deletionStates = { open: "Waiting for the college", withdrawn: "You took it back", agreed: "Agreed", partly: "Agreed in part", declined: "Declined" } as const;
-export type DeletionRequest = { id: string; what: "everything" | "part"; details: string | null; state: keyof typeof deletionStates; asked_at: Date; answer: string | null; closed_at: Date | null };
+export type DeletionRequest = { id: string; what: "everything" | "part"; details: string | null; state: keyof typeof deletionStates; asked_at: Date; answer: string | null; closed_at: Date | null; /** The person may still take it back: nobody has carried it out. */ open: boolean };
 
 export async function myDeletionRequests(scope: Scope): Promise<DeletionRequest[]> {
-  return (await db.query<DeletionRequest>("SELECT id,what,details,state,asked_at,answer,closed_at FROM deletion_request WHERE institution_id=$1 AND account_id=$2 ORDER BY asked_at DESC LIMIT 20",
+  return (await db.query<DeletionRequest>(`SELECT r.id,r.what,r.details,r.state,r.asked_at,r.answer,r.closed_at,(r.state='open' OR r.state='agreed' AND r.what='everything'
+      AND NOT EXISTS (SELECT 1 FROM erasure e WHERE e.institution_id=r.institution_id AND e.request_id=r.id AND e.done_at IS NOT NULL)) AS open
+    FROM deletion_request r WHERE r.institution_id=$1 AND r.account_id=$2 ORDER BY r.asked_at DESC LIMIT 20`,
     [scope.institution, scope.account])).rows;
 }
 
@@ -148,14 +150,14 @@ export async function askDeletion(scope: Scope, raw: unknown) {
 export async function withdrawDeletion(scope: Scope, raw: unknown) {
   const id = z.uuid().parse(raw);
   return transaction(async client => {
-    const { rowCount } = await client.query("UPDATE deletion_request SET state='withdrawn',closed_at=clock_timestamp() WHERE institution_id=$1 AND id=$2 AND account_id=$3 AND state='open'",
-      [scope.institution, id, scope.account]);
-    if (!rowCount) throw new WorkflowError("This request is already closed.");
+    // Also after the college agreed, until a second person has carried it out (db/999_…_200).
+    const { rows: [{ taken }] } = await client.query<{ taken: boolean }>("SELECT public.take_back_erasure($1,$2,$3) AS taken", [scope.institution, id, scope.account]);
+    if (!taken) throw new WorkflowError("This request is already closed, so it cannot be taken back.");
     await audit(client, scope, id, "privacy.deletion_withdrawn", undefined, scope.account);
   });
 }
 
-export type OfficeDeletionRequest = DeletionRequest & { name: string; email: string; roles: string };
+export type OfficeDeletionRequest = Omit<DeletionRequest, "open"> & { name: string; email: string; roles: string };
 export async function deletionRequests(scope: Scope): Promise<OfficeDeletionRequest[] | null> {
   if (scope.role !== "admin") return null;
   return (await db.query<OfficeDeletionRequest>(`SELECT r.id,r.what,r.details,r.state,r.asked_at,r.answer,r.closed_at,${studentName("$1", "u.id", "u.name")} AS name,u.email,

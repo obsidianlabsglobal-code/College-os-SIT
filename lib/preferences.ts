@@ -9,7 +9,7 @@ import { stale } from "./workflow-error";
 // SL-010 / SL-011: a member's own display, locale, discovery and notification choices for one institution.
 export const notificationKinds = ["assignment", "reminder", "result", "class", "correction", "case", "attendance", "request", "followup", "escalation", "sport", "partnership", "meeting", "attendance_shortage", "attendance_digest", "fee", "library_hold", "loan_due"] as const;
 /** Kinds NEXUS sends to phones (push_message.kind). */
-export const phoneKinds = ["bus", "transport", "class", "reminder", "fee", "library_hold", "loan_due"] as const;
+export const phoneKinds = ["bus", "transport", "class", "reminder", "fee", "library_hold", "loan_due", "notice"] as const;
 export type Preferences = { large_text: boolean; reduced_motion: boolean; discoverable: boolean; muted_kinds: string[]; locale: FormatLocale; muted_push_kinds: string[] };
 const defaults: Preferences = { large_text: false, reduced_motion: false, discoverable: true, muted_kinds: [], locale: defaultLocale, muted_push_kinds: [] };
 
@@ -58,10 +58,11 @@ export function savePreferences(scope: Scope, raw: unknown) {
  * transport staff and route teachers get transport alerts (SOS, driver reports, overdue updates);
  * every role hears about a library book kept for them and a loan coming due (OP-003, OP-004). The office and the
  * principal get the safety page ('safety'), which is policy and cannot be muted, so it is not listed here. */
-const borrowing = ["library_hold", "loan_due"] as const;
+// Every role borrows and gets the college's notices. A notice switched off for the phone is still in the app, with its alert there.
+const everyone = ["library_hold", "loan_due", "notice"] as const;
 export const rolePhoneKinds: Record<Scope["role"], readonly string[]> = {
-  student: ["bus", "class", "reminder", "fee", ...borrowing], faculty: ["transport", ...borrowing], transport: ["transport", ...borrowing], admin: borrowing, principal: borrowing,
-  hod: borrowing, driver: borrowing,
+  student: ["bus", "class", "reminder", "fee", ...everyone], faculty: ["transport", ...everyone], transport: ["transport", ...everyone], admin: everyone, principal: everyone,
+  hod: everyone, driver: everyone,
 };
 
 /** Reminders written by the nightly pass, which never wakes a phone (21:00 to 07:00, lib/push.ts reminderKinds). Where alerts also go out

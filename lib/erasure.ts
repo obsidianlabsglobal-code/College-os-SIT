@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { tellDeciders } from "./waiting";
 import { onlyFor, stale } from "./workflow-error";
 
 // Carrying out an agreed request to delete one's data. The rules, one for every table, and the deletion itself are in the database
@@ -26,13 +27,6 @@ export type Erasure = { request: string; name: string; email: string; usn: strin
 
 const office = (scope: Scope) => scope.role === "admin" || scope.role === "principal";
 const holds = "EXISTS (SELECT 1 FROM membership a WHERE a.institution_id=$1 AND a.account_id=$2 AND a.role=$3 AND a.ended_at IS NULL)";
-
-/** How many checked deletions wait for this person's second look. */
-export async function erasuresWaiting(scope: Scope): Promise<{ n: number; since: Date | null }> {
-  if (!office(scope)) return { n: 0, since: null };
-  return (await db.query<{ n: number; since: Date | null }>(`SELECT count(*)::int AS n,min(e.prepared_at) AS since FROM erasure e JOIN deletion_request r ON (r.institution_id,r.id)=(e.institution_id,e.request_id)
-    WHERE e.institution_id=$1 AND e.done_at IS NULL AND e.prepared_by<>$2 AND r.account_id<>$2 AND e.prepared_at>clock_timestamp()-interval '14 days' AND ${holds}`, [scope.institution, scope.account, scope.role])).rows[0];
-}
 
 /** Every agreed request to delete everything that is not carried out, with what would happen now. The principal sees the ones already checked by the office. */
 export async function erasures(scope: Scope): Promise<Erasure[] | null> {
@@ -62,7 +56,10 @@ const input = z.object({ request: z.uuid(), name: z.string("Type the person's na
 export async function prepareErasure(scope: Scope, raw: unknown) {
   const x = input.parse(raw);
   if (scope.role !== "admin") throw onlyFor("admin");
-  await transaction(client => client.query("SELECT public.prepare_erasure($1,$2,$3,$4)", [scope.institution, x.request, scope.account, x.name]));
+  await transaction(async client => {
+    await client.query("SELECT public.prepare_erasure($1,$2,$3,$4)", [scope.institution, x.request, scope.account, x.name]);
+    await tellDeciders(client, scope.institution, scope.account, x.request, "privacy.erasure_prepared");
+  });
 }
 /** The second person has looked at the list, typed the name and pressed Delete. All of it happens, or nothing. */
 export async function carryOutErasure(scope: Scope, raw: unknown): Promise<Record<string, number>> {
