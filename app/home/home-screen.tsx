@@ -47,7 +47,7 @@ export function HomeScreen({ name, date, view, children }: { name: string; date:
           {main.second && <Link className="button secondary" href={main.second.href}>{main.second.label}</Link>}
         </p>}
       </section>
-      {(items.length > 0 || view.calm || view.missing?.length) && <section className={styles.needs} aria-labelledby="home-needs">
+      {Boolean(items.length || view.calm || view.missing?.length) && <section className={styles.needs} aria-labelledby="home-needs">
         <h2 id="home-needs">What needs you</h2>
         {items.length ? <HomeList items={items} /> : view.calm && !view.missing?.length && <p className={styles.calm}><Icon name="check" size={20} />{view.calm}</p>}
         {more && <Link className={styles.more} href={more.href}>See {more.count} more</Link>}
