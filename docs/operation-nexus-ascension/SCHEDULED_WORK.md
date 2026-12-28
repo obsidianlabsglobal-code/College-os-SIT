@@ -25,6 +25,7 @@ Never: it did not happen before this change, or still does not.
 | `library-reminders` (new) | due soon, today, overdue; hold ready | Yes in the app | `db/999_…_020`, `tests/nightly-pass.test.ts` | New. After missed nights only the current stage is sent |
 | `transport-upkeep` (new): bus positions over 7 days | promised at 168 hours | **Never** automatically; only the office's own purge button | Only `scripts/transport-maintenance.ts` did it and nothing calls that | Deleted nightly, without that script's phone messages |
 | `transport-upkeep` (new): driver documents 30 and 7 days ahead | exact day | **Never** | `transport_driver_enqueue_reminders` was called only by the same script | Nightly; the driver sees it in the driver app |
+| `transport-trips` (new, 28 Dec): the next 7 days' bus trips | nightly, India date | **Never** before: the office pressed a button every week | `db/999_…_070_trips_by_themselves.sql`, `tests/transport-week-trips.test.ts` | The button and the job call one database function. Holidays in the college calendar are left out. Off while `NEXUS_TRANSPORT_LIVE_ENABLED` is off, and for a college that turned it off on the Transport page. One night adds 7 days, so up to six missed nights leave no bus without a trip; the page says how far trips reach |
 
 Every interval must stay well under a day. A "24 hours" schedule would skip a day whenever the host starts a few minutes earlier than the day before
 (a test simulates 12 nights, each 9 minutes earlier).
@@ -63,7 +64,8 @@ pass finished 250 jobs in 23 s, and later steps still ran. Above roughly 250 eve
 
 ## Things that look scheduled but need no job
 
-- Bus trips are **not** created automatically: the office presses "Create trips for the next 7 days".
+- A holiday added after its trips were made cancels nothing by itself. The Transport page offers one press, which also tells the riders; a removed
+  holiday brings those trips back on the next pass or button press.
 - Study blocks have no reminder and promise none.
 - Duty, guardian grant, notice, club check-in and sign-in code expiry are checked when read, so they are always exact.
 - The 5 and 15 minute trip reminders run inside the driver app.
