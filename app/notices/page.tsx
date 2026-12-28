@@ -5,13 +5,15 @@ import { account, scope, workspaces, workspaceQuery } from "../../lib/scope";
 import { markNoticesRead, noticeBuildings, noticePage, NOTICES_SHOWN, noticeSections, noticeTargets } from "../../lib/connected";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
+import { prefill } from "../../lib/ask/prefill";
+import { FilledNote } from "../search/filled-note";
 import { connected } from "../actions/connected";
 import { localeDateFormat } from "../../lib/locale-format";
 import { documentAccept, documentHint } from "../../lib/files";
 
 const size = (bytes: number) => bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
-export default async function Notices({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string; filter?: string; show?: string; notice?: string }> }) {
+export default async function Notices({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [selection,user] = await Promise.all([searchParams,account()]);
   const current = await scope(selection.institution,selection.role);
   const filter = selection.filter === "published" || selection.filter === "draft" ? selection.filter : "all";
@@ -23,6 +25,9 @@ export default async function Notices({ searchParams }: { searchParams: Promise<
   // Opening Notices reads them: the unread badge clears and the author's reach counts this member. "New" marks what was unread.
   // The drafts view shows no published notice, so it reads none.
   if (filter !== "draft") await markNoticesRead(current);
+  const asked = prefill(selection, "notice"), choices = new Set([...targets.map(t => `${current.role === "faculty" ? "offering" : "department"}:${t.id}`), ...sections.map(s => `section:${s.id}`)]);
+  // A class that was named but not found, or none named: the person chooses, so a notice never starts on the wrong audience.
+  const audience = asked.audience && choices.has(asked.audience) ? asked.audience : asked.asked ? "" : undefined;
   const timezone = options.find(option => option.id === current.institution)?.timezone ?? "UTC";
   const query = workspaceQuery(current);
   const collegeWide = current.role === "admin" || current.role === "principal";
@@ -60,9 +65,11 @@ export default async function Notices({ searchParams }: { searchParams: Promise<
         {older && <p><Link className="button secondary" scroll={false} href={`/notices?${query}&filter=${filter}&show=${show + NOTICES_SHOWN}`}>Show older notices</Link></p>}
       </section>
       {canDraft && <section className="panel">
-        <h2>Create notice</h2>
-        <ActionForm action={connected} context={current} label="Post notice" operation="draft-notice">
-          <label>Audience<select name="audience" required>
+        <h2 id="create-title">Create notice</h2>
+        <FilledNote show={asked.asked} button="Post notice" />
+        <ActionForm key={JSON.stringify(asked)} action={connected} context={current} label="Post notice" operation="draft-notice">
+          <label>Audience<select name="audience" required defaultValue={audience}>
+            {asked.asked && <option value="" disabled>Choose who should read it</option>}
             {collegeWide && <option value="college">Whole college</option>}
             {targets.length > 0 && <optgroup label={current.role === "faculty" ? "Your courses" : "One department"}>{targets.map(target =>
               <option key={target.id} value={`${current.role === "faculty" ? "offering" : "department"}:${target.id}`}>{target.name}</option>)}</optgroup>}
@@ -71,7 +78,7 @@ export default async function Notices({ searchParams }: { searchParams: Promise<
             {buildings.length > 0 && <optgroup label="One building">{buildings.map(name =>
               <option key={name} value={`building:${name}`}>Only people using {name}</option>)}</optgroup>}
           </select>{buildings.length > 0 && <span className="meta">A building notice must be a maintenance or closure notice. It reaches people with a class or an approved booking there in the next 14 days.</span>}</label>
-          <label>Title<input name="title" required maxLength={160} /></label>
+          <label>Title<input name="title" required maxLength={160} defaultValue={asked.title} /></label>
           <label>Notice<textarea name="body" required maxLength={8000} /></label>
           <label>Attach files (optional)<input type="file" name="files" multiple accept={documentAccept} />
             <span className="meta">Up to 3 files: {documentHint} in all. Everyone who can read this notice can download them.</span></label>

@@ -1,6 +1,6 @@
 import type { Role } from "../scope";
 import { attendanceQuestion } from "../aura/attendance-question";
-import { plusDays, readDates } from "./dates";
+import { readDates } from "./dates";
 import { answers, forms, pages, type Place } from "./places";
 import { normal, read, weight, type Read } from "./words";
 
@@ -27,7 +27,8 @@ const sectionWords = /(?:^|\s)(?:(\d)(?:\s?(?:st|nd|rd|th))?\s?(?:sem|semester)\
 const roomWords = /(?:^|\s)((?:room|rm|hall|classroom)(?: no| number)? ([a-z]?-?\d{2,4}[a-z]?)|lab(?: no| number)? (\d{1,3}[a-z]?)|([a-z]?\d{3}[a-z]?))(?=\s|$)(?! (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|am|pm|people|students|days|classes))/;
 
 const subjectLetters = (name: string) => name.toLowerCase().split(/[^a-z0-9]+/).filter(w => w && !/^(and|of|the|for|in|to|with)$/.test(w));
-function namesSubject(word: string, subjects: readonly string[]) {
+/** Whether this word points to one of these subjects: a word of its name, the start of one, or its first letters. */
+export function namesSubject(word: string, subjects: readonly string[]) {
   return word.length >= 2 && subjects.some(name => { const parts = subjectLetters(name); return parts.some(p => p === word || word.length >= 4 && p.startsWith(word)) || parts.map(p => p[0]).join("") === word; });
 }
 
@@ -48,8 +49,9 @@ export function understand(text: string, setting: Setting): Understanding {
   const lower = normal(text).slice(0, 300), { role, today } = setting;
   // Class names and rooms first: "eee a" and "lab 3" are places, not words to weigh.
   const section = sectionWords.exec(lower), place = roomWords.exec(section ? lower.replace(section[0], " ") : lower);
-  const label = section ? `${section[2]} ${section[3]}` : undefined, room = place ? place[2] ?? place[4] ?? `lab ${place[3]}` : undefined;
-  let rest = section ? lower.replace(section[0], " ") : lower;
+  const letter = section ? null : /(?:^|\s)(section [a-f])(?=\s|$)/.exec(lower);
+  const label = section ? `${section[2]} ${section[3]}` : letter?.[1], room = place ? place[2] ?? place[4] ?? `lab ${place[3]}` : undefined;
+  let rest = section ? lower.replace(section[0], " ") : letter ? lower.replace(letter[1], " ") : lower;
   if (place) rest = rest.replace(place[1], place[2] ? "room" : place[3] ? "lab" : " ");
   const words = read(rest), { said, used } = readDates(words, today);
   const weights = new Map<string, number>(), names: string[] = [];
@@ -98,6 +100,7 @@ export function understand(text: string, setting: Setting): Understanding {
     if (key === "do:book_room") { if (said.from) d.date = said.from; if (said.time) d.time = said.time; if (said.people) d.people = said.people; if (said.minutes) d.minutes = said.minutes; const what = purpose(lower); if (what) d.purpose = what; }
     if (key === "do:book_room" || key === "do:repair") { if (room) d.room = room; }
     if (key === "do:repair") d.title = title(lower.replace(/^(?:please |pls |plz )?(?:i want to |want to |need to )?(?:report|complain about|complaint about|complaint)(?: that| a| an| the)? /, ""));
+    if (key === "do:request" && weights.has("FEES")) d.title = "fees";
     if (key === "do:certificate") { const what = purpose(lower); if (what) d.purpose = what; }
     if (key === "do:notice" || key === "do:take_attendance" || key === "do:assignment" || key === "answer:absent_today") { if (label) d.section = label; }
     if (key === "do:notice" && weights.has("HOLIDAY")) { d.title = "Holiday"; if (said.from) d.date = said.from; }
@@ -123,4 +126,3 @@ function purpose(lower: string) {
   return after ? after[0].toUpperCase() + after.slice(1) : undefined;
 }
 const title = (text: string) => { const t = text.replace(/\s+/g, " ").trim().slice(0, 140); return t ? t[0].toUpperCase() + t.slice(1) : undefined; };
-export { plusDays };

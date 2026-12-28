@@ -9,6 +9,8 @@ import { leaveAction } from "../actions/leave";
 import { account, scope, workspaceQuery, workspaces, type Scope } from "../../lib/scope";
 import { departmentLeave, leavePolicy, leaveQueue, myLeave, type LeaveRow } from "../../lib/staff-leave";
 import { formatters, LeaveCard, stateLabel, type Formatters } from "./leave-card";
+import { leaveKind, prefill } from "../../lib/ask/prefill";
+import { FilledNote } from "../search/filled-note";
 import styles from "./leave.module.css";
 
 const doneMessages = { requested: "Leave request sent to your department head.", approved: "Leave approved.", declined: "Leave declined. The teacher sees your note.",
@@ -31,7 +33,7 @@ export default async function Leave({ searchParams }: { searchParams: Promise<Re
   return <Chrome user={user} current={current} section="/leave"><div className={styles.page}>
     <PageHeader title="Leave" parent={{ href: `/?${query}`, label: "Today" }} context={context} />
     <DoneNotice done={params.done} messages={doneMessages} />
-    {current.role === "faculty" && <Teacher current={current} f={f} kinds={policy.kinds} after={policy.principalAfter} />}
+    {current.role === "faculty" && <Teacher current={current} f={f} kinds={policy.kinds} after={policy.principalAfter} asked={prefill(params, "leave")} />}
     {(current.role === "hod" || current.role === "principal") && <Queue current={current} f={f} />}
     {current.role === "hod" && <Department current={current} f={f} week={z.iso.date().safeParse(params.week).data} timezone={workspace.timezone} />}
     {(current.role === "admin" || current.role === "principal") && <section className="panel stack" aria-labelledby="settings-title">
@@ -46,16 +48,17 @@ export default async function Leave({ searchParams }: { searchParams: Promise<Re
   </div></Chrome>;
 }
 
-async function Teacher({ current, f, kinds, after }: { current: Scope; f: Formatters; kinds: string[]; after: number }) {
+async function Teacher({ current, f, kinds, after, asked }: { current: Scope; f: Formatters; kinds: string[]; after: number; asked: ReturnType<typeof prefill> }) {
   const mine = await myLeave(current);
   return <>
     <section className="panel stack" aria-labelledby="ask-title">
       <h2 id="ask-title">Ask for leave</h2>
-      <ActionForm action={leaveAction} context={current} operation="request" label="Send request">
-        <label>Kind of leave<select name="kind" required defaultValue="">
+      <FilledNote show={asked.asked} button="Send request" />
+      <ActionForm key={JSON.stringify(asked)} action={leaveAction} context={current} operation="request" label="Send request">
+        <label>Kind of leave<select name="kind" required defaultValue={leaveKind(asked.kind, kinds) ?? ""}>
           <option value="" disabled>Choose</option>{kinds.map(k => <option key={k} value={k}>{k}</option>)}</select></label>
-        <div className="row"><label>First day<input name="from" type="date" required /></label><label>Last day<input name="to" type="date" /></label></div>
-        <label><input type="checkbox" name="half" /> Half day (first day only)</label>
+        <div className="row"><label>First day<input name="from" type="date" required defaultValue={asked.from} /></label><label>Last day<input name="to" type="date" defaultValue={asked.to} /></label></div>
+        <label><input type="checkbox" name="half" defaultChecked={asked.half} /> Half day (first day only)</label>
         <label>Reason<textarea name="reason" rows={2} required maxLength={500} /></label>
         <p className="meta">Leave of more than {after} day{after === 1 ? "" : "s"} also needs the principal. Your classes in these dates are listed on the request so your department head can arrange cover.</p>
       </ActionForm>

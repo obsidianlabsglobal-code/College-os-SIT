@@ -5,6 +5,8 @@ import Link from "next/link";
 import { desks, requestCategories, requests, requestStaff, serviceDesks, type Desk, type QueueView, type RequestCategory } from "../../lib/connected";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
+import { prefill } from "../../lib/ask/prefill";
+import { FilledNote } from "../search/filled-note";
 import { RecordHistory } from "../record-history";
 import { recordHistories } from "../../lib/record-history";
 import { connected } from "../actions/connected";
@@ -26,14 +28,14 @@ const categoryLabel: Record<RequestCategory,string> = { enrollment_letter: "Enro
   library: "Library", transport: "Transport", other: "Something else" };
 const deskLabel: Record<Desk,string> = { general: "General office", examinations: "Examinations desk", accounts: "Accounts desk", library: "Library desk", transport: "Transport desk" };
 
-export default async function Requests({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string; view?: string; item?: string }> }) {
+export default async function Requests({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [selection,user] = await Promise.all([searchParams,account()]);
   const current = await scope(selection.institution,selection.role);
   if (current.role !== "admin" && current.role !== "student") notFound();
   const view: QueueView = selection.view === "mine" || selection.view === "unassigned" || selection.view === "desk" ? selection.view : "all";
   const [records, staff, board] = await Promise.all([requests(current, view), requestStaff(current), serviceDesks(current)]);
   const [steps, reviewMark] = await Promise.all([recordHistories(current, "service_request", records.map(r => r.id)), reviewTargetActive(current)]);  // OP-016
-  const now = new Date();
+  const now = new Date(), certificate = prefill(selection, "certificate"), general = prefill(selection, "request"), asked = certificate.asked || general.asked;
   const stepAt = (id: string, action: string) => steps.get(id)?.find(step => step.action === action)?.at ?? null;
   const eligible = (desk: Desk) => staff.filter(person => desk === "general" || person.desks.includes(desk));
   const query = workspaceQuery(current);
@@ -108,14 +110,15 @@ export default async function Requests({ searchParams }: { searchParams: Promise
         </div>}
       </section>
       {current.role === "student" && <section className="panel">
-        <h2>Make a request</h2>
+        <h2 id="ask-title">Make a request</h2>
         <p className="meta">Your request goes to the desk that handles it, or to the general office.</p>
-        <ActionForm action={connected} context={current} operation="create-request" label="Submit request">
+        <FilledNote show={asked} button="Submit request" />
+        <ActionForm key={`${certificate.purpose}|${asked}|${general.title}`} action={connected} context={current} operation="create-request" label="Submit request" draft={asked ? false : undefined}>
           <GuidedStep step={1} of={3} title="Choose what you need">
-            <label>Kind of request<select name="category" defaultValue="enrollment_letter">{requestCategories.map(c => <option key={c} value={c}>{categoryLabel[c]}</option>)}</select></label>
+            <label>Kind of request<select name="category" defaultValue={general.asked ? general.title === "fees" ? "fees" : "other" : "enrollment_letter"}>{requestCategories.map(c => <option key={c} value={c}>{categoryLabel[c]}</option>)}</select></label>
           </GuidedStep>
           <GuidedStep step={2} of={3} title="Say why and how you want it">
-            <label>Purpose and delivery needs<textarea name="description" maxLength={4000} required /></label>
+            <label>Purpose and delivery needs<textarea name="description" maxLength={4000} required defaultValue={certificate.asked ? `Bonafide certificate${certificate.purpose ? ` for ${certificate.purpose[0].toLowerCase()}${certificate.purpose.slice(1)}` : ""}.` : undefined} /></label>
           </GuidedStep>
           <GuidedStep step={3} of={3} title="Check and send">
             <p className="meta">Read it once more. After you submit, it appears under Your requests with where it stands.</p>

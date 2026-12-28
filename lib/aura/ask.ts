@@ -9,6 +9,8 @@ import { publishedPolicies } from "../policies";
 import { approvedPassages } from "./knowledge";
 import { attendanceAnswer, isAttendanceQuestion } from "./attendance-answer";
 import type { Scope } from "../scope";
+import { answerFor } from "../ask/answers";
+import { understand } from "../ask/understand";
 import { viewerLocale, localeDateFormat } from "../locale-format";
 
 // AI-017 / AI-011 (local, no model): a plain-language question is routed by keywords to readers that already enforce the
@@ -18,7 +20,7 @@ export type AskAnswer = { heading: string; lines: string[]; source: string; path
   /** The approved policy version quoted, when the answer cites one (AI-019). */
   policy?: { id: string; version: number } };
 /** Bumped whenever the keyword routing or quoting rules change, so a stored run says which reader produced it. */
-export const ASK_READER_VERSION = 2;
+export const ASK_READER_VERSION = 3;
 
 const words = (text: string) => text.toLowerCase().normalize("NFKD").replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(Boolean);
 const STOP = new Set(["a", "an", "the", "is", "are", "my", "me", "i", "do", "does", "how", "what", "when", "where", "which", "to", "of", "for", "and",
@@ -38,6 +40,13 @@ export async function askAura(scope: Scope, raw: string, timezone = "Asia/Kolkat
   if (await isAttendanceQuestion(scope, question)) {
     const answer = await attendanceAnswer(scope, "", question, asked);
     return [{ heading: "Your attendance", source: answer.source, path: "/academics", lines: [answer.summary, ...answer.items.map(item => `${item.title} · ${item.detail}`), ...answer.notes] }];
+  }
+  // The next exam, the bus and library books are read by the ask box's own readers (lib/ask), so both say the same.
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: timezone, dateStyle: "short" }).format(new Date());
+  const understood = understand(question, { role: scope.role, today, attendance: false }), [choice] = understood.choices;
+  if (understood.sure && ["answer:next_exam", "answer:bus", "answer:library_due"].includes(choice.key)) {
+    const answer = await answerFor(scope, choice, { timezone, today, now: new Date(), words: question, subjects: [] });
+    if (answer) return [{ heading: answer.title, lines: [answer.summary, ...answer.items.map(item => `${item.title} · ${item.detail}`), ...answer.notes], source: answer.source, path: answer.link.path.split("#")[0] }];
   }
   const tokens = words(question);
   const format = localeDateFormat({ timeZone: timezone, dateStyle: "medium", timeStyle: "short" });
@@ -80,6 +89,8 @@ export async function askAura(scope: Scope, raw: string, timezone = "Asia/Kolkat
         action: scope.role === "student" ? { label: "Open service requests", path: "/requests" } : undefined });
   }
   if (!answers.length) answers.push({ heading: "I could not match that", source: "AURA local lookup", path: "/aura",
+    // A page that fits is offered, never opened.
+    action: choice && choice.type !== "answer" && !/[?#]/.test(choice.path) ? { label: `Open ${choice.label}`, path: choice.path } : undefined,
     lines: ["Try “what is due this week”, “where is my next class”, “my attendance” or “how do I get a bonafide letter”."] });
   return answers;
 }

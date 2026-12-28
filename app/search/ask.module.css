@@ -1,0 +1,51 @@
+/* The ask box: one list of large rows, calm surfaces, the highlighter only for what was understood. */
+.trigger { display: inline-flex; align-items: center; gap: .625rem; flex: 0 1 24rem; min-width: 44px; min-height: 44px; margin-inline-start: auto; padding: 0 .75rem 0 .875rem; border: 1px solid var(--border);
+  border-radius: 999px; background: var(--surface); color: var(--muted); font: 500 .875rem/1 var(--font-body); text-decoration: none; }
+.trigger:hover { border-color: var(--border-strong); color: var(--ink); }
+.trigger kbd { margin-inline-start: auto; }
+.sheet h3 { margin: 0; }
+.bar { position: relative; display: flex; align-items: center; gap: .5rem; margin: .875rem 0 1rem; }
+.bar input { flex: 1 1 auto; min-width: 0; min-height: 52px; padding-inline: 1rem; border: 1px solid var(--control-border); border-radius: 16px; background: var(--surface); color: var(--ink); font-size: 1.0625rem; }
+.bar :global(.button) { flex: none; min-height: 52px; border-radius: 16px; }
+.voice { flex: none; display: contents; }
+.mic { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 52px; height: 52px; border: 1px solid var(--border-strong); border-radius: 16px; background: var(--surface); color: var(--ink); cursor: pointer; }
+.mic:hover { border-color: var(--ink); }
+.mic[data-listening] { background: var(--volt); border-color: var(--volt); color: var(--volt-ink); }
+.voicePanel { position: absolute; inset-inline: 0; top: calc(100% + .5rem); z-index: 2; display: grid; gap: .75rem; padding: 1rem; border: 1px solid var(--border-strong); border-radius: 16px; background: var(--surface-elevated, var(--surface));
+  color: var(--ink); box-shadow: var(--elevation-overlay); }
+.voicePanel p { margin: 0; }
+.voicePanel p:empty { display: none; }
+.languages { display: flex; gap: .5rem; }
+.languages button { min-width: 88px; min-height: 44px; padding: 0 .875rem; border: 1px solid var(--border-strong); border-radius: 999px; background: none; color: var(--ink); font: 550 .875rem/1.2 var(--font-body); cursor: pointer; }
+.languages button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--canvas); }
+.results { display: grid; gap: 1.25rem; }
+.lead { margin: 0; font-weight: 600; }
+.group { display: grid; gap: .5rem; }
+.group h3 { margin: 0; color: var(--muted); font: 600 .8125rem/1.3 var(--font-body); }
+.group ul { display: grid; gap: .375rem; margin: 0; padding: 0; list-style: none; }
+.group > div + div { margin-top: .375rem; }
+.result { display: flex; align-items: center; gap: .75rem; min-height: 56px; padding: .625rem .875rem; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--ink); text-decoration: none; }
+.result:hover { border-color: var(--ink); }
+.rowText { display: grid; gap: .125rem; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.rowText strong { font: 600 1rem/1.3 var(--font-body); }
+.rowDetail { color: var(--muted); font-size: .875rem; line-height: 1.4; }
+.known { display: flex; flex-wrap: wrap; gap: .375rem; margin-top: .25rem; }
+.known > span:not(:first-child) { padding: .125rem .5rem; border-radius: 8px; background: var(--volt-tint); color: var(--ink); font-size: .8125rem; font-weight: 550; }
+.go { flex: none; color: var(--muted); font-size: 1.25rem; line-height: 1; }
+.answer { display: grid; gap: .75rem; justify-items: start; padding: 1rem 1.125rem; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); }
+.answer h3 { margin: 0; color: var(--muted); font: 600 .8125rem/1.3 var(--font-body); }
+.summary { margin: 0; font: 650 1.1875rem/1.35 var(--font-display); }
+.answer dl { display: grid; width: 100%; margin: 0; }
+.answer dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .125rem 1rem; padding: .5rem 0; border-top: 1px solid var(--border); }
+.answer dt { font-weight: 550; }
+.answer dd { margin: 0; color: var(--muted); }
+.answer p { margin: 0; }
+.suggest { min-height: 44px; padding: 0 .25rem; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+@media (max-width: 54.99rem) {
+  .trigger { order: 2; flex: none; width: 44px; justify-content: center; margin: 0; padding: 0; border-color: transparent; background: none; color: var(--ink); }
+  .trigger span, .trigger kbd { display: none; }
+  .bar { flex-wrap: wrap; }
+  .bar input { flex: 1 1 calc(100% - 60px); }
+  .bar :global(.button) { flex: 1 0 100%; }
+  .voicePanel :global(.button) { flex: 1 1 auto; }
+}

@@ -8,8 +8,8 @@ import { caseAction } from "../actions/cases";
 import type { Scope } from "../../lib/scope";
 import { TemplatePreview } from "../experience/services-charts";
 
-export function LetterBuilder({institution,person,affiliation,context}:{institution:string;person:string;affiliation:string;context?:Pick<Scope,"institution"|"role">}) {
-  const [type,setType]=useState<"leave"|"permission">("leave");
+export function LetterBuilder({institution,person,affiliation,context,start}:{institution:string;person:string;affiliation:string;/** What the ask box understood. */start?:{type:"leave"|"permission";from?:string;through?:string};context?:Pick<Scope,"institution"|"role">}) {
+  const [type,setType]=useState<"leave"|"permission">(start?.type??"leave");
   const [draft,setDraft]=useState<string|null>(null);
   const [subject,setSubject]=useState("");
   const [error,setError]=useState("");
@@ -32,8 +32,8 @@ export function LetterBuilder({institution,person,affiliation,context}:{institut
         </select></label>
         <label>Addressed to<input name="recipient" maxLength={100} required placeholder="e.g. Head of Department"/></label>
         <div className="grid">
-          <label>From date<input type="date" name="from" required/></label>
-          <label>Through date<input type="date" name="through" required/></label>
+          <label>From date<input type="date" name="from" required defaultValue={start?.from}/></label>
+          <label>Through date<input type="date" name="through" required defaultValue={start?.through}/></label>
         </div>
         <label>{type==="leave"?"Brief reason (optional)":"Purpose of request"}
           <textarea name="reason" maxLength={250} required={type==="permission"}/>
