@@ -17,7 +17,7 @@ import { offerings } from "../../lib/assignments";
 import { workspaceQuery, type Scope } from "../../lib/scope";
 import { ActionForm } from "../forms";
 import { workflow } from "../actions/workflow";
-import { recordHeldClassAction } from "../actions/onboarding";
+import { HeldClassForm } from "../attendance/held-class-form";
 import { assignmentStatus, formatDate, href, plural } from "./format";
 import { ProgressLine } from "./progress-line";
 import { Icon } from "../experience/workspace-icon";
@@ -59,8 +59,6 @@ export async function MissionControl({ current, timezone, all }: { current: Scop
   // Default times for a class just held: the hour ending at the last 5-minute mark, in the college's time zone.
   const rightNow = new Date();
   const now = new Date(rightNow.getTime() - rightNow.getTime() % 300_000);
-  const clock = (minutes: number) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: timezone })
-    .format(new Date(now.getTime() + minutes * 60_000));
   const waiting = attendanceWork.filter(item=>item.state==="published");
   const progress = new Map((await subjectProgress(current)).map(p => [p.offering, p]));
   const teaching = courses.filter(c => !c.retired && c.phase === "current");
@@ -117,13 +115,7 @@ export async function MissionControl({ current, timezone, all }: { current: Scop
       </li>)}</ul> : <p className="empty-state">All done. No class is waiting for attendance. Taught a class that is not listed? Use the form just below.</p>}
       {teaching.length > 0 && <details className={styles.heldClass} open={nothingScheduled}>
         <summary>Class not listed? Record attendance for a class you held</summary>
-        <ActionForm action={recordHeldClassAction} context={current} label="Open roll sheet">
-          <label>Subject<select name="offering" required defaultValue={teaching.length === 1 ? teaching[0].id : ""}>
-            <option value="" disabled>Choose the subject you taught</option>{teaching.map(c => <option key={c.id} value={c.id}>{c.course} · {c.section}</option>)}</select></label>
-          <label>Date<input type="date" name="date" required defaultValue={day.format(new Date())} max={day.format(new Date())} /></label>
-          <label>Started at<input type="time" name="start" required defaultValue={clock(-60)} /></label>
-          <label>Ended at<input type="time" name="end" required defaultValue={clock(0)} /></label>
-        </ActionForm>
+        <HeldClassForm current={current} timezone={timezone} now={new Date()} teaching={teaching} />
       </details>}
     </section>
     </Fold>
