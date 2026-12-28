@@ -1,0 +1,15 @@
+/* The full overview's closed parts look like the groups on the home (app/home/home.module.css). */
+.fold { min-width: 0; }
+.fold > summary { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 64px; padding: .625rem 1rem .625rem 1.125rem; list-style: none; cursor: pointer;
+  border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface); box-shadow: var(--elevation-panel); }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary:hover { background: var(--control-hover); }
+.fold > summary > span { display: grid; gap: .125rem; min-width: 0; overflow-wrap: anywhere; }
+.fold > summary strong { font-size: var(--text-md); font-weight: 620; line-height: 1.35; }
+.fold > summary > span > span { color: var(--muted); font-size: var(--text-sm); line-height: 1.4; }
+.fold > summary > svg { flex: none; color: var(--faint); }
+.fold[open] > summary > svg { rotate: 90deg; }
+.body { display: grid; gap: 1rem; min-width: 0; margin-top: .75rem; }
+.body > * { min-width: 0; margin: 0; }
+@media (min-width: 55rem) { .body { gap: 1.25rem; } }
+.all { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--text-sm); font-weight: 600; }

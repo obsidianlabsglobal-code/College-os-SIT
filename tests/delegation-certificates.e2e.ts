@@ -22,11 +22,11 @@ test("the office delegates the exam cell, issues a certificate that anyone can v
   try {
     await page.setExtraHTTPHeaders({ "x-forwarded-for": "198.19.202.121" });
     await signIn(page, "admin");
-    await page.goto(at("admin", "/admin"));
-    const lend = page.getByRole("region", { name: "Delegated duties" });
+    await page.goto(at("admin", "/admin") + "&view=people");
+    const lend = page.getByRole("region", { name: "Office duties lent to staff" });
     await lend.getByLabel("Staff member").selectOption({ label: "Riya Rao" });
     await lend.getByLabel("Reason").fill(`Exam week ${tag}`);
-    await lend.getByRole("button", { name: "Delegate duty" }).click();
+    await lend.getByRole("button", { name: "Lend duty" }).click();
     await expect(lend.getByText(/Examination cell · Riya Rao · until .* · active/)).toBeVisible();
 
     await page.goto(at("admin", "/certificates"));

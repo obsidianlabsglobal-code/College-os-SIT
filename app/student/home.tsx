@@ -1,3 +1,4 @@
+import { Fold } from "../overview/fold";
 import { PageSkeleton } from "../skeleton";
 import { recordTransition } from "../experience/record-transition";
 import { QuickLookup } from "../aura/quick-lookup";
@@ -46,7 +47,7 @@ function duePriority(deadline: Date, submitted: boolean, accepting: boolean) {
 }
 
 /** The student part of the full overview. */
-export async function StudentHome({current, timezone}:{current:Scope;timezone:string}) {
+export async function StudentHome({current, timezone, all}:{current:Scope;timezone:string;all:boolean}) {
   const [assignments, courses, updates, next, attendance, opportunityCount, inbox, roomChanges, chosen, ptms, scheduled, materials, subjects,
     changes, sittings, plans, followUps] = await Promise.all([
     studentAssignmentSummaries(current), offerings(current), notices(current,"published",3), nextClasses(current),
@@ -182,8 +183,10 @@ export async function StudentHome({current, timezone}:{current:Scope;timezone:st
       </nav>
     </div>
 
-    {recorded > 0 && <AttendanceCharts current={current} timezone={timezone} heading="Your attendance at a glance" />}
+    {recorded > 0 && <div data-focus-secondary><Fold title="Attendance charts" hint="Day by day, by subject and week by week" open={all}>
+      <AttendanceCharts current={current} timezone={timezone} heading="Your attendance at a glance" /></Fold></div>}
 
+    <Fold title="Assignments, subjects, notices and materials" hint="Everything else about your semester" open={all}>
     <div className={styles.content}>
       <div className={styles.column}>
         <section id="student-assignments" tabIndex={-1} className={styles.panel} aria-labelledby="student-actions-title">
@@ -261,5 +264,6 @@ export async function StudentHome({current, timezone}:{current:Scope;timezone:st
         </nav>
       </div>
     </div>
+    </Fold>
   </StudentHomeFocus>;
 }

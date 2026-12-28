@@ -57,7 +57,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 768 
       await noOverflow(page);
 
       await signIn(page, "student");
-      await page.goto(`/overview?${q("student")}`);
+      await page.goto(`/overview?${q("student")}&all=1`);
       await expect(page.getByRole("heading", { name: "Parent–teacher meeting" })).toBeVisible();
       await expect(page.getByText(`Seminar hall ${tag}`).first()).toBeVisible();
       await page.goto(`/cases/anti-ragging?${q("student")}`);

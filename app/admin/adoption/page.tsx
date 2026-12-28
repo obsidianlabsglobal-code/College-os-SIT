@@ -29,13 +29,13 @@ export default async function Adoption({ searchParams }: { searchParams: Promise
   const sessions = [...Map.groupBy(data.invitations, i => i.session_id)];
   const staffLabel = (roles: string[]) => roles.map(r => roleLabels[r as keyof typeof roleLabels] ?? r).join(", ");
   return <Chrome user={user} current={current} section="/admin">
-    <PageHeader title="NEXUS rollout" parent={{ href: `/admin/pilot-health?${query}`, label: "Pilot health" }}
+    <PageHeader title="App use in the college" parent={{ href: `/admin/pilot-health?${query}`, label: "Setup progress" }}
       context="Decide with each area's owner whether NEXUS replaces the current system, works with it, sits beside it, or waits. Record staff training and answer staff questions." />
 
     <section className="panel stack" aria-labelledby="areas-title">
       <h2 id="areas-title">Decisions by area</h2>
       <p className="meta">{inForce.filter(([, d]) => d).length} of {adoptionAreas.length} areas decided · {inForce.filter(([, d]) => d?.confirmed_at).length} confirmed by their owner.
-        The owner confirms from their own account on their NEXUS rollout page.</p>
+        The owner confirms from their own account on their App use in the college page.</p>
       <ul className="items only-phone">{inForce.map(([area, d]) => <li key={area}><article aria-label={areaLabels[area]} className="stack">
         <div className="row spread"><h3>{areaLabels[area]}</h3>{d ? <span className="tag">{d.confirmed_at ? "Confirmed" : "Awaiting owner"}</span> : <span className="meta">Not decided</span>}</div>
         {d && <><p><strong>{choiceLabels[d.choice]}</strong>{d.current_system && <> · current system: {d.current_system}</>}</p>
@@ -110,7 +110,7 @@ export default async function Adoption({ searchParams }: { searchParams: Promise
             <label>Reply<textarea name="answer" required maxLength={300} /></label>
           </ActionForm>}
       </article></li>)}</ul> : <p className="empty-state">No help requests yet.</p>}
-      <p className="meta">Staff raise requests on their <Link href={`/adoption?${query}`}>NEXUS rollout page</Link>.</p>
+      <p className="meta">Staff raise requests on their <Link href={`/adoption?${query}`}>App use in the college page</Link>.</p>
     </section>
   </Chrome>;
 }

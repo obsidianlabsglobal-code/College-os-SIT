@@ -87,11 +87,11 @@ test("the office offboards a person after confirming, and the effects are report
   try {
     await page.setExtraHTTPHeaders({ "x-forwarded-for": "198.19.202.82" });
     await signIn(page, "admin");
-    await page.goto(`/admin?institution=${f.institution}&role=admin`);
-    const section = page.getByRole("region", { name: "Offboard a person" });
-    await section.getByLabel("Person to offboard").selectOption({ label: "Neel Das" });
-    await section.getByRole("button", { name: "Review offboarding" }).click();
-    await page.getByRole("dialog", { name: "Confirm offboarding" }).getByRole("button", { name: "End all access" }).click();
+    await page.goto(`/admin?institution=${f.institution}&role=admin&view=access`);
+    const section = page.getByRole("region", { name: "Someone has left the college" });
+    await section.getByLabel("Person who left").selectOption({ label: "Neel Das" });
+    await section.getByRole("button", { name: "Review what will end" }).click();
+    await page.getByRole("dialog", { name: "End all access?" }).getByRole("button", { name: "End all access" }).click();
     await expect(section.getByText(/^Access ended: 1 posts, 1 course rosters/)).toBeVisible();
   } finally {
     await db.query("UPDATE membership SET ended_at=NULL WHERE id=ANY($1)", [memberships]);

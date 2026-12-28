@@ -24,8 +24,8 @@ test("the office publishes a date and hides an offering; staff see their queue; 
   try {
     await page.setExtraHTTPHeaders({ "x-forwarded-for": "198.19.202.111" });
     await signIn(page, "admin");
-    await page.goto(at("admin", "/admin"));
-    const calendar = page.getByRole("region", { name: "Institution calendar" });
+    await page.goto(at("admin", "/admin") + "&view=college");
+    const calendar = page.getByRole("region", { name: "College calendar" });
     await calendar.getByLabel("Title").fill(`Sports day ${tag}`);
     await calendar.getByLabel("Type").selectOption("event");
     await calendar.getByLabel("From").fill(today());

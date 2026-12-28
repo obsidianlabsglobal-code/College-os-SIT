@@ -39,7 +39,7 @@ test("the HOD report shows the scheme minimum in force, and the principal compar
     await signIn(page, "hod");
     for (const [width, height] of sizes) {
       await page.setViewportSize({ width, height });
-      await page.goto(at("hod", "/overview"));
+      await page.goto(at("hod", "/overview") + "&all=1");
       const sections = page.getByRole("region", { name: "Sections and attendance" });
       await expect(sections).toContainText(`90% minimum for Fictional Engineering Scheme in ${title} (version 1)`);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);

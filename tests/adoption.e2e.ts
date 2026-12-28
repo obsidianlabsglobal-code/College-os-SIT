@@ -25,9 +25,9 @@ for (const [width, height, area] of [[390, 844, "Examinations"], [1366, 768, "Li
     try {
       await signIn(page, "admin");
       await page.goto(`/admin/pilot-health?institution=${f.institution}&role=admin`);
-      await expect(page.getByRole("region", { name: "NEXUS rollout" })).toBeVisible();
+      await expect(page.getByRole("region", { name: "App use in the college" })).toBeVisible();
       await page.getByRole("link", { name: "Record decisions, training and replies" }).click();
-      await expect(page.getByRole("heading", { level: 1, name: "NEXUS rollout" })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: "App use in the college" })).toBeVisible();
       await noSidewaysScroll(page, width);
 
       const decisions = page.getByRole("region", { name: "Decisions by area" });
@@ -59,7 +59,7 @@ for (const [width, height, area] of [[390, 844, "Examinations"], [1366, 768, "Li
 
       await signIn(page, "principal");
       await page.goto(`/work?institution=${f.institution}&role=principal`);
-      await page.getByRole("link", { name: "NEXUS rollout" }).click();
+      await page.getByRole("link", { name: "App use in the college" }).click();
       const owned = page.getByRole("region", { name: "Decisions you own" });
       const card = owned.getByRole("article", { name: area });
       await expect(card).toContainText("Awaiting you");

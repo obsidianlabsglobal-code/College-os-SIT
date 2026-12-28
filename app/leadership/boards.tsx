@@ -20,6 +20,7 @@ import { Inbox } from "../experience/inbox";
 import { plural } from "../faculty/format";
 import styles from "./boards.module.css";
 import { NeedsYou } from "./needs-you";
+import { Fold } from "../overview/fold";
 import { weeklyTimetablePublished } from "../../lib/timetable-grid";
 import { pendingNameCorrections } from "../../lib/student-records";
 import type { ReactNode } from "react";
@@ -51,7 +52,7 @@ function WeeklyDigest({ digest, timezone }: { digest: Digest | null; timezone: s
 }
 
 /** HOD board: what needs department attention first, then who carries which work, then each section's record. */
-export async function HodBoard({ current, attendance }: { current: Scope; attendance?: ReactNode }) {
+export async function HodBoard({ current, attendance, all }: { current: Scope; attendance?: ReactNode; all: boolean }) {
   const [summary, faculty, sections, delivery] = await Promise.all([departmentSummary(current), departmentFaculty(current), departmentSections(current),
     departmentDelivery(current)]);
   const [proposals, allocation, schemes, compliance, clubs, { pending, awaiting }] = await Promise.all([allocationProposals(current), allocationOptions(current),
@@ -62,6 +63,9 @@ export async function HodBoard({ current, attendance }: { current: Scope; attend
   const below = sections.filter(row => row.target !== null && row.marked > 0 && 100 * row.present / row.marked < row.target);
   const timezone = (await workspaces(current.account)).find(w => w.id === current.institution && w.role === current.role)?.timezone ?? "Asia/Kolkata";
   const asOf = readTime(timezone);
+  // One entry per class (a section in one term) holding its subjects, those with recorded classes first; the names are listed once per class.
+  const classes = [...[...sections].sort((a, b) => Number(b.classes > 0) - Number(a.classes > 0)).reduce((map, row) => {
+    const key = `${row.section} · ${row.term}`; return map.set(key, [...(map.get(key) ?? []), row]); }, new Map<string, typeof sections>())].sort((a, b) => a[0].localeCompare(b[0]));
   return <div className={styles.board}>
     <NeedsYou current={current} />
     <section className={`panel nx-slab ${styles.hero}`} aria-labelledby="hod-focus">
@@ -81,29 +85,56 @@ export async function HodBoard({ current, attendance }: { current: Scope; attend
       <p><Link href={`/attendance-exceptions?${workspaceQuery(current)}`}>{exceptions ? `${plural(exceptions, "attendance exception")} to decide` : "Attendance exceptions"}</Link></p>
       <Provenance className={styles.slabSource} source="your departments' submissions, grades, classes and attendance" word="as of" time={asOf} />
     </section>
-    {attendance}
+    <Fold title="Attendance" hint="Day by day, by class and subject, and who is short" open={all}>
+      {attendance}
+    </Fold>
+    <Fold title="Classes and class lists" hint="Every class with its subjects, teachers and students" open={all}>
     <section className="panel" aria-label="Departments and classes"><DepartmentTree title="Departments and classes" rows={await departmentTree(current)} /></section>
-
-    <section className="panel" data-art="lattice" aria-labelledby="activity-title">
-      <h2 id="activity-title">Department activity</h2>
-      <p className="meta">All recorded activity in your assigned departments. Turnaround measures the average time from submission to first publication.</p>
-      {summary.length ? <div className={`table-scroll department-report ${styles.stacked}`} role="region" aria-label="Department reports" tabIndex={0}><table>
-        <thead><tr><th scope="col">Department</th><th scope="col">Published assignments</th><th scope="col">Submissions</th><th scope="col">Published results</th><th scope="col">Average turnaround</th><th scope="col">Results progress</th></tr></thead>
-        <tbody>{summary.map(row => <tr key={row.name}><th scope="row">{row.name}</th><td data-label="Published assignments">{row.assignments}</td><td data-label="Submissions">{row.submissions}</td><td data-label="Published results">{row.results}</td><td data-label="Average turnaround">{row.hours === null ? "—" : `${row.hours.toFixed(1)} h`}</td><td data-label="Results progress">{row.submissions > 0 ? <SegmentedBar label={`${row.name} published results`} total={row.submissions}
-          rest="awaiting results" parts={[{ label: "published", value: row.results, tone: 1 }]} /> : "No submissions yet"}</td></tr>)}</tbody>
-      </table></div> : <p className="empty-state">No departments are assigned to this workspace.</p>}
-      {summary.length > 0 && <Provenance source="published assignments, submissions and results" word="as of" time={asOf} />}
-    </section>
-
-    {clubs.length > 0 && <section className="panel" aria-labelledby="department-clubs">
-      <h2 id="department-clubs">Department clubs</h2>
-      <p className="meta">Clubs the office has linked to your department. Members and upcoming published events only.</p>
-      <ul className="items">{clubs.map(club => <li key={club.id}><strong>{club.name}</strong>
-        <span className="meta"> · {club.department} · {club.state} · {club.members} active members · {club.upcoming} upcoming events
-          {club.coordinator ? ` · coordinator ${club.coordinator}` : " · no coordinator named"}</span></li>)}</ul>
-      <p><Link href={`/department-clubs?${workspaceQuery(current)}`}>Coordinate department clubs</Link></p>
-    </section>}
-
+      <section className="panel" aria-labelledby="sections-title">
+        <h2 id="sections-title">Sections and attendance</h2>
+        <p className="meta">Verified attendance from recorded classes. Planning targets are shown as recorded; they are not eligibility decisions.</p>
+        {classes.length ? <div className="stack">{classes.map(([name, rows]) => { const students = [...new Set(rows.flatMap(row => row.students))].sort((a, b) => a.localeCompare(b)); return <details key={name} className={styles.oneClass}>
+          <summary><strong>{name}</strong> <span className="meta">{plural(rows.length, "subject")} · {plural(students.length, "student")}</span></summary>
+          <ul className={styles.people}>{rows.map(row => <li key={row.offering} id={`section-${row.offering}`}>
+            <div className={styles.head}><h4>{row.course}</h4>
+              {row.target !== null && row.marked > 0 && 100 * row.present / row.marked < row.target && <span className="tag tag-attention">Below planning target</span>}</div>
+            <p className="meta">{row.term} · {row.faculty.join(", ") || "No faculty assigned"} · {row.classes} recorded classes · {rate(row.present, row.marked)} present
+              {row.target !== null && ` · target ${row.target}% (${row.target_source})`}</p>
+            {(() => { const c = compliance.find(x => x.offering === row.offering); return c && <p className="meta">
+              {c.below ? <strong>{c.below} of {c.measured}</strong> : `0 of ${c.measured}`} students below the {c.threshold}% minimum{c.scheme_rule && c.scheme ? ` for ${c.scheme}` : ""} in {c.policy} (version {c.version}), counted as student eligibility is</p>; })()}
+            {row.marked > 0 && <SegmentedBar label={`${row.course} ${row.section} attendance`} total={row.marked} rest="absent"
+              parts={[{ label: "present", value: row.present, tone: 1 }]} />}
+            {row.students.length !== students.length && <p className="meta">{plural(row.students.length, "student")} of this class take this subject.</p>}
+          </li>)}</ul>
+          <details><summary>Class list</summary>{students.length ? <ul className={styles.roster}>{students.map(student => <li key={student}>{student}</li>)}</ul> : <p className="empty-state">No students yet.</p>}</details>
+        </details>; })}</div> : <p className="empty-state">No classes in your departments yet.</p>}
+        {sections.length > 0 && <Provenance source="recorded classes and each class's latest attendance" word="as of" time={asOf} />}
+      </section>
+    </Fold>
+    <Fold title="Teachers and their work" hint="Classes, checking and mentoring for each teacher" open={all}>
+      <section className="panel" aria-labelledby="faculty-title">
+        <h2 id="faculty-title">Faculty responsibilities</h2>
+        <p className="meta">Current teaching assignments. Evaluation counts cover published assignments; classes cover the next and last seven days.</p>
+        {faculty.length > 0 && <WorkloadBars title="Workload by teacher" rows={faculty.map(row => ({ key: row.account, name: row.name, parts: [
+          { label: "Classes next 7 days", value: row.upcoming, family: "sky" as const },
+          { label: "Attendance not recorded", value: row.unrecorded, family: "apricot" as const },
+          { label: "Awaiting evaluation", value: row.pending, family: "lavender" as const },
+          { label: "Mentees", value: row.mentees, family: "rose" as const }] }))} />}
+        {faculty.length ? <ul className={styles.people}>{faculty.map(row => <li key={row.account} id={`faculty-${row.account}`}>
+          <h3>{row.name}</h3>
+          <p className="meta">{row.offerings.join(" · ")}</p>
+          <dl className={styles.chips}>
+            <div data-attention={row.pending > 0 || undefined}><dt>Awaiting evaluation</dt><dd>{row.pending}</dd></div>
+            <div><dt>Drafts unpublished</dt><dd>{row.awaiting}</dd></div>
+            <div><dt>Classes next 7 days</dt><dd>{row.upcoming}</dd></div>
+            <div data-attention={row.unrecorded > 0 || undefined}><dt>Attendance not recorded</dt><dd>{row.unrecorded}</dd></div>
+            <div><dt>Mentees</dt><dd>{row.mentees}</dd></div>
+          </dl>
+        </li>)}</ul> : <p className="empty-state">No faculty currently teach in your departments.</p>}
+        {faculty.length > 0 && <Provenance source="teaching assignments, the timetable, submissions and mentoring" word="as of" time={asOf} />}
+      </section>
+    </Fold>
+    <Fold title="Course plans" hint="Plans to decide, and what has been taught" open={all}>
     <section className="panel" aria-labelledby="delivery-title">
       <h2 id="delivery-title">Course plans and delivery</h2>
       <p className="meta">Coverage counts approved plan topics with at least one logged class. Logged classes are recorded classes with a delivery record.</p>
@@ -127,7 +158,8 @@ export async function HodBoard({ current, attendance }: { current: Scope; attend
           <td data-label="Topics covered">{row.plan === "approved" ? <>{`${row.covered} of ${row.topics}`}<Meter value={row.covered} max={row.topics} family="mint" label={`${row.covered} of ${row.topics} topics covered`} /></> : "—"}</td><td data-label="Classes logged">{row.logged} of {row.held}</td></tr>)}</tbody>
       </table></div> : <p className="empty-state">{delivery.length ? "No teacher has written a course plan or logged a class yet. Teachers do this on each subject's page." : "No subjects in your departments yet. Add them on Class subjects."}</p>}
     </section>
-
+    </Fold>
+    <Fold title="Subjects and who teaches them" hint="Put a teacher on a subject; subjects by scheme and term" open={all}>
     <div className={styles.columns}>
       <section className="panel" aria-labelledby="allocation-title">
         <h2 id="allocation-title">Teaching allocation</h2>
@@ -154,50 +186,28 @@ export async function HodBoard({ current, attendance }: { current: Scope; attend
           <h3>{row.course}</h3><p className="meta">{row.scheme} · {row.term} · {row.sections.join(", ")}</p></li>)}</ul> : <p className="empty-state">No subjects added to any class yet. Add them on Class subjects.</p>}
       </section>
     </div>
-
-    <div className={styles.columns}>
-      <section className="panel" aria-labelledby="faculty-title">
-        <h2 id="faculty-title">Faculty responsibilities</h2>
-        <p className="meta">Current teaching assignments. Evaluation counts cover published assignments; classes cover the next and last seven days.</p>
-        {faculty.length > 0 && <WorkloadBars title="Workload by teacher" rows={faculty.map(row => ({ key: row.account, name: row.name, parts: [
-          { label: "Classes next 7 days", value: row.upcoming, family: "sky" as const },
-          { label: "Attendance not recorded", value: row.unrecorded, family: "apricot" as const },
-          { label: "Awaiting evaluation", value: row.pending, family: "lavender" as const },
-          { label: "Mentees", value: row.mentees, family: "rose" as const }] }))} />}
-        {faculty.length ? <ul className={styles.people}>{faculty.map(row => <li key={row.account} id={`faculty-${row.account}`}>
-          <h3>{row.name}</h3>
-          <p className="meta">{row.offerings.join(" · ")}</p>
-          <dl className={styles.chips}>
-            <div data-attention={row.pending > 0 || undefined}><dt>Awaiting evaluation</dt><dd>{row.pending}</dd></div>
-            <div><dt>Drafts unpublished</dt><dd>{row.awaiting}</dd></div>
-            <div><dt>Classes next 7 days</dt><dd>{row.upcoming}</dd></div>
-            <div data-attention={row.unrecorded > 0 || undefined}><dt>Attendance not recorded</dt><dd>{row.unrecorded}</dd></div>
-            <div><dt>Mentees</dt><dd>{row.mentees}</dd></div>
-          </dl>
-        </li>)}</ul> : <p className="empty-state">No faculty currently teach in your departments.</p>}
-        {faculty.length > 0 && <Provenance source="teaching assignments, the timetable, submissions and mentoring" word="as of" time={asOf} />}
-      </section>
-
-      <section className="panel" aria-labelledby="sections-title">
-        <h2 id="sections-title">Sections and attendance</h2>
-        <p className="meta">Verified attendance from recorded classes. Planning targets are shown as recorded; they are not eligibility decisions.</p>
-        {sections.some(row => row.classes === 0) && <p className="meta">Subjects with recorded classes come first; {sections.filter(row => row.classes === 0).length} have none yet.</p>}
-        {sections.length ? <ul className={styles.people}>{[...sections].sort((a, b) => Number(b.classes > 0) - Number(a.classes > 0)).map(row => <li key={row.offering} id={`section-${row.offering}`}>
-          <div className={styles.head}><h3>{row.course} · {row.section}</h3>
-            {row.target !== null && row.marked > 0 && 100 * row.present / row.marked < row.target && <span className="tag tag-attention">Below planning target</span>}</div>
-          <p className="meta">{row.term} · {row.faculty.join(", ") || "No faculty assigned"} · {row.classes} recorded classes · {rate(row.present, row.marked)} present
-            {row.target !== null && ` · target ${row.target}% (${row.target_source})`}</p>
-          {(() => { const c = compliance.find(x => x.offering === row.offering); return c && <p className="meta">
-            {c.below ? <strong>{c.below} of {c.measured}</strong> : `0 of ${c.measured}`} students below the {c.threshold}% minimum{c.scheme_rule && c.scheme ? ` for ${c.scheme}` : ""} in {c.policy} (version {c.version}), counted as student eligibility is</p>; })()}
-          {row.marked > 0 && <SegmentedBar label={`${row.course} ${row.section} attendance`} total={row.marked} rest="absent"
-            parts={[{ label: "present", value: row.present, tone: 1 }]} />}
-          <details><summary>Class list · {plural(row.students.length, "student")}</summary>
-            {row.students.length ? <ul className={styles.roster}>{row.students.map(name => <li key={name}>{name}</li>)}</ul> : <p className="empty-state">No enrolled students.</p>}
-          </details>
-        </li>)}</ul> : <p className="empty-state">No classes in your departments yet.</p>}
-        {sections.length > 0 && <Provenance source="recorded classes and each class's latest attendance" word="as of" time={asOf} />}
-      </section>
-    </div>
+    </Fold>
+    <Fold title="Assignments and results" hint="Published work, submissions and results so far" open={all}>
+    <section className="panel" data-art="lattice" aria-labelledby="activity-title">
+      <h2 id="activity-title">Department activity</h2>
+      <p className="meta">All recorded activity in your assigned departments. Turnaround measures the average time from submission to first publication.</p>
+      {summary.length ? <div className={`table-scroll department-report ${styles.stacked}`} role="region" aria-label="Department reports" tabIndex={0}><table>
+        <thead><tr><th scope="col">Department</th><th scope="col">Published assignments</th><th scope="col">Submissions</th><th scope="col">Published results</th><th scope="col">Average turnaround</th><th scope="col">Results progress</th></tr></thead>
+        <tbody>{summary.map(row => <tr key={row.name}><th scope="row">{row.name}</th><td data-label="Published assignments">{row.assignments}</td><td data-label="Submissions">{row.submissions}</td><td data-label="Published results">{row.results}</td><td data-label="Average turnaround">{row.hours === null ? "—" : `${row.hours.toFixed(1)} h`}</td><td data-label="Results progress">{row.submissions > 0 ? <SegmentedBar label={`${row.name} published results`} total={row.submissions}
+          rest="awaiting results" parts={[{ label: "published", value: row.results, tone: 1 }]} /> : "No submissions yet"}</td></tr>)}</tbody>
+      </table></div> : <p className="empty-state">No departments are assigned to this workspace.</p>}
+      {summary.length > 0 && <Provenance source="published assignments, submissions and results" word="as of" time={asOf} />}
+    </section>
+    {clubs.length > 0 && <section className="panel" aria-labelledby="department-clubs">
+      <h2 id="department-clubs">Department clubs</h2>
+      <p className="meta">Clubs the office has linked to your department. Members and upcoming published events only.</p>
+      <ul className="items">{clubs.map(club => <li key={club.id}><strong>{club.name}</strong>
+        <span className="meta"> · {club.department} · {club.state} · {club.members} active members · {club.upcoming} upcoming events
+          {club.coordinator ? ` · coordinator ${club.coordinator}` : " · no coordinator named"}</span></li>)}</ul>
+      <p><Link href={`/department-clubs?${workspaceQuery(current)}`}>Coordinate department clubs</Link></p>
+    </section>}
+    </Fold>
+    <Fold title="More for your department" hint="Briefing, labs, sports and other pages" open={all}>
     <section className="panel" aria-labelledby="hod-tools">
       <h2 id="hod-tools">More for your department</h2>
       <p className={styles.tools}><Link href={`/aura/agents/department-briefing?${workspaceQuery(current)}`}>Ask for a department briefing</Link>
@@ -206,11 +216,11 @@ export async function HodBoard({ current, attendance }: { current: Scope; attend
         <Link href={`/aura/agents?${workspaceQuery(current)}`}>AURA agents</Link><Link href={`/innovation?${workspaceQuery(current)}`}>Innovation lab</Link>
         <Link href={`/sports/department?${workspaceQuery(current)}`}>Department sports</Link></p>
     </section>
+    </Fold>
   </div>;
 }
 
-/** Principal board: escalations and decisions first, then institution totals, then a like-for-like department comparison. */
-export async function PrincipalBoard({ current, timezone, attendance }: { current: Scope; timezone: string; attendance?: ReactNode }) {
+/** Principal board: escalations and decisions first, then institution totals, then a like-for-like department comparison. */export async function PrincipalBoard({ current, timezone, attendance, all }: { current: Scope; timezone: string; attendance?: ReactNode; all: boolean }) {
   const [overview, departments, escalations, inbox, digest, cohorts, quality, estate, rooms] = await Promise.all([institutionSummary(current), departmentComparison(current),
     escalatedRequests(current), notifications(current), latestDigest(current), cohortIndicators(current), qualityIndicators(current),
     campusOperations(current), resourcePlanning(current)]);
@@ -236,8 +246,10 @@ export async function PrincipalBoard({ current, timezone, attendance }: { curren
       </dl>)}
       <Provenance className={styles.slabSource} source="service requests, enrolments and published results" word="as of" time={asOf} />
     </section>
-    {attendance}
-    <section className="panel" aria-label="Departments and classes"><DepartmentTree title="Departments and classes" rows={await departmentTree(current)} /></section>
+    <Fold title="Attendance" hint="The college and each department, and the minimum" open={all}>
+      {attendance}
+    </Fold>
+    <Fold title="Requests that waited too long" hint="How long requests wait, and what was decided" open={all}>
     {await requestAgeing(current).then(data => data && <section className="panel" aria-label="Service request waiting times"><RequestAgeing title="Service requests: how long they have waited" data={data} /></section>)}
 
     <div className={styles.columns}>
@@ -256,20 +268,8 @@ export async function PrincipalBoard({ current, timezone, attendance }: { curren
       </section>
     </div>
 
-    <section className="panel">
-      <h2>Institution activity</h2>
-      <p className="meta">All recorded activity for this institution. Published results count each submission once.</p>
-      {overview.map(row => <dl className="metrics" key={row.name}>
-        <div><dt>Published assignments</dt><dd>{row.assignments}</dd></div>
-        <div><dt>Submissions</dt><dd>{row.submissions}</dd></div>
-        <div><dt>Published results</dt><dd>{row.results}</dd></div>
-        <div><dt>Open service requests</dt><dd>{row.open_requests}</dd></div>
-      </dl>)}
-      {overview.map(row => <SegmentedBar key={row.name} label="Submissions with published results" total={row.submissions} rest="awaiting results"
-        parts={[{ label: "with published results", value: row.results, tone: 1 }]} />)}
-      {overview.length > 0 && <Provenance source="assignments, submissions, results and service requests" word="as of" time={asOf} />}
-    </section>
-
+    </Fold>
+    <Fold title="Departments and classes" hint="The departments side by side, their classes, and a report to download" open={all}>
     <section className="panel" aria-labelledby="compare-title">
       <div className="row spread"><h2 id="compare-title">Departments compared</h2>
         <a href={`/records/export?${query}`} download>Download executive report (CSV)</a></div>
@@ -289,6 +289,23 @@ export async function PrincipalBoard({ current, timezone, attendance }: { curren
       </table></div></ColumnPicker>
         <Provenance source="active rosters, published assignments, results and attendance" word="as of" time={asOf} /></> : <p className="empty-state">No departments are configured.</p>}
     </section>
+    <section className="panel" aria-label="Departments and classes"><DepartmentTree title="Departments and classes" rows={await departmentTree(current)} /></section>
+    </Fold>
+    <Fold title="Assignments, results and progress" hint="College activity, and each class against its targets" open={all}>
+    <section className="panel">
+      <h2>College activity</h2>
+      <p className="meta">All recorded activity for this institution. Published results count each submission once.</p>
+      {overview.map(row => <dl className="metrics" key={row.name}>
+        <div><dt>Published assignments</dt><dd>{row.assignments}</dd></div>
+        <div><dt>Submissions</dt><dd>{row.submissions}</dd></div>
+        <div><dt>Published results</dt><dd>{row.results}</dd></div>
+        <div><dt>Open service requests</dt><dd>{row.open_requests}</dd></div>
+      </dl>)}
+      {overview.map(row => <SegmentedBar key={row.name} label="Submissions with published results" total={row.submissions} rest="awaiting results"
+        parts={[{ label: "with published results", value: row.results, tone: 1 }]} />)}
+      {overview.length > 0 && <Provenance source="assignments, submissions, results and service requests" word="as of" time={asOf} />}
+    </section>
+
 
     <section className="panel" aria-labelledby="cohort-title">
       <h2 id="cohort-title">Academic progress by cohort</h2>
@@ -306,6 +323,8 @@ export async function PrincipalBoard({ current, timezone, attendance }: { curren
         <dd className="meta">{i.definition} Target: {indicatorDirection[i.direction]} {i.target}%.</dd></div>)}</dl>}
       <Link href={`/indicators?${query}`}>Cohort indicators and their versions</Link>
     </section>
+    </Fold>
+    <Fold title="Rooms, repairs and equipment" hint="What is open, and how rooms are used" open={all}>
     <div className={styles.columns}>
       {estate && <section className="panel" aria-labelledby="estate-title">
         <h2 id="estate-title">Campus operations</h2>
@@ -328,6 +347,8 @@ export async function PrincipalBoard({ current, timezone, attendance }: { curren
         {rooms.oversized.length > 0 && <p className="meta">Sections larger than any room: {rooms.oversized.map(o => `${o.course} · ${o.section} (${o.students})`).join(", ")}</p>}
       </section>}
     </div>
+    </Fold>
+    <Fold title="Measures and the weekly report" hint="Each measure with what it means, and last week in numbers" open={all}>
     <section className="panel" aria-labelledby="quality-title">
       <h2 id="quality-title">Quality indicators</h2>
       <p className="meta">Each measure is computed from records with the definition shown. Read the limitation before comparing periods.</p>
@@ -337,11 +358,12 @@ export async function PrincipalBoard({ current, timezone, attendance }: { curren
       </table></div>
     </section>
     <WeeklyDigest digest={digest} timezone={timezone} />
+    </Fold>
   </div>;
 }
 
 /** Admin board: the office's open work first, then routed items and tools, then the 30-day operations record. */
-export async function AdminBoard({ current, timezone, settings, attendance }: { current: Scope; timezone: string; settings?: ReactNode; attendance?: ReactNode }) {
+export async function AdminBoard({ current, timezone, settings, attendance, all }: { current: Scope; timezone: string; settings?: ReactNode; attendance?: ReactNode; all: boolean }) {
   const [summary, inbox, ops, digest, proposals] = await Promise.all([adminRequestSummary(current), notifications(current), operationsReport(current),
     latestDigest(current), allocationProposals(current)]);
   const waiting = proposals.filter(p => p.state === "proposed");
@@ -365,14 +387,31 @@ export async function AdminBoard({ current, timezone, settings, attendance }: { 
       <div className="row"><Link className="button" href={`/requests?${query}&view=${ops?.unassigned ? "unassigned" : "mine"}`}>
         {ops?.unassigned ? "Assign waiting requests" : "Open my queue"}</Link></div>
     </section>
-    {attendance}
+    {waiting.length > 0 && <section className="panel" aria-labelledby="allocation-decisions">
+      <h2 id="allocation-decisions">Teaching allocation proposals</h2>
+      <ul className={styles.people}>{waiting.map(p => <li key={p.id}>
+        <h3>{p.faculty} → {p.offering}</h3><p className="meta">Proposed by {p.proposed_by}: {p.reason}</p>
+        <ActionForm action={planningAction} context={current} operation="allocation-decide" label="Record allocation decision">
+          <input type="hidden" name="proposal" value={p.id} />
+          <label>Decision<select name="decision" required defaultValue=""><option value="" disabled>Choose</option>
+            <option value="approve">Approve and add to the course</option><option value="reject">Reject</option></select></label>
+          <label>Reason<input name="reason" required maxLength={500} /></label>
+        </ActionForm>
+      </li>)}</ul>
+    </section>}
+    <Fold title="Attendance" hint="The whole college, day by day, by class and subject" open={all}>
+      {attendance}
+    </Fold>
+    <Fold title="Departments and classes" hint="Every department with its classes and students" open={all}>
     <section className="panel" aria-label="Departments and classes"><DepartmentTree title="Departments and classes" rows={await departmentTree(current)} /></section>
+    </Fold>
+    <Fold title="Requests and office work" hint="How long requests wait, items sent to the office, and tools" open={all}>
     {await requestAgeing(current).then(data => data && <section className="panel" aria-label="Service request waiting times"><RequestAgeing title="Service requests: how long they have waited" data={data} /></section>)}
 
     <div className={styles.columns}>
       <Inbox items={inbox} current={current} query={query} title="Routed to you" timezone={timezone} className="panel" />
       <section className="panel" aria-labelledby="admin-tools">
-        <h2 id="admin-tools">Institution operations</h2>
+        <h2 id="admin-tools">Office tools</h2>
         <ul className="items">
           <li><Link href={`/admin?${query}`}>College setup</Link><p className="meta">Set up departments, classes and staff roles.</p></li>
           <li><Link href={`/requests?${query}`}>Review the request queue</Link><p className="meta">Process student enrollment-letter requests.</p></li>
@@ -385,6 +424,8 @@ export async function AdminBoard({ current, timezone, settings, attendance }: { 
       </section>
     </div>
 
+    </Fold>
+    <Fold title="Last 30 days and last week" hint="What the office finished, and what was corrected" open={all}>
     {ops && (ops.unassigned || ops.resolved_30d || ops.declined_30d || ops.attendance_corrections_30d || ops.grade_corrections_30d || ops.reopened_30d || ops.oldest_open_hours !== null) && <section className="panel" aria-labelledby="ops-title">
       <h2 id="ops-title">Operations · last 30 days</h2>
       <p className="meta">Resolution time runs from submission to the recorded outcome. Corrections count new revisions of attendance and published results.</p>
@@ -398,19 +439,10 @@ export async function AdminBoard({ current, timezone, settings, attendance }: { 
         <div><dt>Reopened after closing</dt><dd>{ops.reopened_30d}</dd></div>
       </dl>
     </section>}
-    {waiting.length > 0 && <section className="panel" aria-labelledby="allocation-decisions">
-      <h2 id="allocation-decisions">Teaching allocation proposals</h2>
-      <ul className={styles.people}>{waiting.map(p => <li key={p.id}>
-        <h3>{p.faculty} → {p.offering}</h3><p className="meta">Proposed by {p.proposed_by}: {p.reason}</p>
-        <ActionForm action={planningAction} context={current} operation="allocation-decide" label="Record allocation decision">
-          <input type="hidden" name="proposal" value={p.id} />
-          <label>Decision<select name="decision" required defaultValue=""><option value="" disabled>Choose</option>
-            <option value="approve">Approve and add to the course</option><option value="reject">Reject</option></select></label>
-          <label>Reason<input name="reason" required maxLength={500} /></label>
-        </ActionForm>
-      </li>)}</ul>
-    </section>}
     <WeeklyDigest digest={digest} timezone={timezone} />
-    {settings}
+    </Fold>
+    <Fold title="Settings" hint="The lowest attendance the college allows" open={all}>
+      {settings}
+    </Fold>
   </div>;
 }

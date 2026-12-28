@@ -30,6 +30,6 @@ test("the office checks a student sheet and admits the clean rows", async ({ pag
   await page.getByRole("button", { name: "Add 1 students" }).click();
   await expect(page.getByRole("heading", { name: "Students imported" })).toBeVisible();
   await page.goto(`/admin/pilot-health?institution=${f.institution}&role=admin`);
-  await expect(page.getByRole("heading", { name: "Pilot health" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Pilot summary" })).toContainText("Waiting for approval");
+  await expect(page.getByRole("heading", { name: "Setup progress" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Summary" })).toContainText("Waiting for approval");
 });

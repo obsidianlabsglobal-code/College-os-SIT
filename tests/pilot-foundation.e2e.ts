@@ -51,7 +51,7 @@ test("a student reports a transport incident the transport office resolves, and 
 
     await page.setViewportSize({ width: 1280, height: 900 });
     await signIn(page, "admin");
-    await page.goto(at("admin", "/admin"));
+    await page.goto(at("admin", "/admin") + "&view=joining");
     const switches = page.getByRole("region", { name: "Departments switched on" });
     const mech = switches.getByRole("listitem").filter({ hasText: "Mechanical Engineering" });
     await mech.getByLabel("Reason").fill(`Pilot starts with ECE ${tag}`);

@@ -33,7 +33,7 @@ export async function NeedsYou({ current }: { current: Scope }) {
     { key: "subjects", title: "Class subjects", detail: "The subjects each class studies and who teaches them.", href: `/subjects?${query}`, action: "Set up subjects" },
     current.role === "hod"
       ? { key: "marks", title: "Internal marks", detail: "Marks teachers have entered for your department.", href: `/marks?${query}`, action: "See marks" }
-      : { key: "health", title: "Pilot health", detail: "Who is waiting, who cannot sign in, and what is left to set up.", href: `/admin/pilot-health?${query}`, action: "Check pilot health" },
+      : { key: "health", title: "Setup progress", detail: "Who is waiting, who cannot sign in, and what is left to set up.", href: `/admin/pilot-health?${query}`, action: "Check setup" },
   ];
   return <section className="panel" aria-labelledby="needs-you-title">
     <h2 id="needs-you-title">Needs you today</h2>

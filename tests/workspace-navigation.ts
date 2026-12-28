@@ -24,6 +24,8 @@ export async function menuLink(page:Page, name:string | RegExp) {
 
 /** The charts, lists and reports of the person's role: the same workspace as the page they are on. */
 export async function openOverview(page:Page) {
-  await page.goto("/overview" + new URL(page.url()).search);
+  // Its parts are closed until one is opened; ?all=1 opens them all.
+  const search = new URL(page.url()).searchParams; search.set("all", "1");
+  await page.goto(`/overview?${search}`);
   await expect(page.getByRole("heading",{name:"Full overview",level:1})).toBeVisible();
 }

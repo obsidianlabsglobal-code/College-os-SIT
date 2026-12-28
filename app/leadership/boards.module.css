@@ -74,3 +74,10 @@
 @media (min-width: 100rem) { :global(.app-main):has(.board) { max-width: 108rem; } }
 /* Row 377: the provenance line on the ink slab reads in the slab's own quiet colour. */
 .hero .slabSource { margin-top: .125rem; color: var(--slab-muted); }
+
+/* One class in the department's list: closed until it is opened. */
+.oneClass { border: 1px solid var(--border); border-radius: var(--radius-control); }
+.oneClass > summary { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; min-height: 52px; padding: .5rem 1rem; cursor: pointer; }
+.oneClass > :not(summary) { margin-inline: 1rem; }
+.oneClass > details { margin-block-end: .75rem; }
+.oneClass > details > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }

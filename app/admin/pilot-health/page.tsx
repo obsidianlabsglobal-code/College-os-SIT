@@ -26,14 +26,14 @@ export default async function PilotHealth({ searchParams }: { searchParams: Prom
   const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   const waiting = health.pending.reduce((n, p) => n + p.waiting, 0);
   const steps: [keyof typeof health.setup, string, string][] = [
-    ["college", "Set the academic year and campuses", "/admin"], ["departments", "Switch on the pilot departments", "/admin"],
-    ["privacy", "Require the approved privacy notice", "/admin"], ["teachers", "Import the teachers", "/admin/roster-import"],
-    ["courses", "Give every course a teacher", "/admin"], ["students", "Share the join link so students join", "/admin"],
+    ["college", "Set the academic year and campuses", "/admin?view=college"], ["departments", "Switch on the first departments", "/admin?view=joining"],
+    ["privacy", "Require the approved privacy notice", "/admin?view=joining"], ["teachers", "Import the teachers", "/admin/roster-import"],
+    ["courses", "Give every course a teacher", "/subjects"], ["students", "Share the join link so students join", "/admin?view=joining"],
     ["timetable", "Publish the timetable", "/timetable"], ["attendance", "Get the attendance policy approved", "/policies"]];
   return <Chrome user={user} current={current} section="/admin">
-    <PageHeader title="Pilot health" parent={{ href: `/admin?${query}`, label: "College setup" }}
+    <PageHeader title="Setup progress" parent={{ href: `/admin?${query}`, label: "College setup" }}
       context="Who is waiting, who has not accepted the privacy notice, who cannot sign in, and how many phones get bus alerts." />
-    <section className="panel" aria-label="Pilot summary">
+    <section className="panel" aria-label="Summary">
       <dl className="metrics">
         <div><dt>Waiting for approval</dt><dd>{waiting}</dd></div>
         <div><dt>Accepted the notice</dt><dd>{health.consent.required ? `${health.consent.accepted} of ${health.consent.members}` : "Not required"}</dd></div>
@@ -50,7 +50,7 @@ export default async function PilotHealth({ searchParams }: { searchParams: Prom
       </li>)}</ol>
     </section>
     <section className="panel stack" aria-labelledby="rollout-title">
-      <h2 id="rollout-title">NEXUS rollout</h2>
+      <h2 id="rollout-title">App use in the college</h2>
       <p>{health.adoption.decided} of {health.adoption.areas} areas decided · {health.adoption.confirmed} confirmed by their owner</p>
       <p>{health.adoption.trained} of {health.adoption.staff} staff trained{health.adoption.waiting ? ` · ${health.adoption.waiting} help ${health.adoption.waiting === 1 ? "request" : "requests"} waiting` : ""}</p>
       <p className="meta"><Link href={`/admin/adoption?${query}`}>Record decisions, training and replies</Link></p>
@@ -58,7 +58,7 @@ export default async function PilotHealth({ searchParams }: { searchParams: Prom
     <section className="panel stack" aria-labelledby="people-title">
       <h2 id="people-title">People</h2>
       {health.people.length ? <p>{health.people.map(p => `${roleLabels[p.role as keyof typeof roleLabels] ?? p.role}: ${p.n}`).join(" · ")}</p> : <p className="empty-state">No members yet.</p>}
-      <p className="meta">Departments on: {health.departments.filter(d => d.active).map(d => d.name).join(", ") || "none"}. <Link href={`/admin?${query}#pilot-departments`}>Change</Link></p>
+      <p className="meta">Departments on: {health.departments.filter(d => d.active).map(d => d.name).join(", ") || "none"}. <Link href={`/admin?${query}&view=joining#pilot-departments`}>Change</Link></p>
     </section>
     <section className="panel stack" aria-labelledby="waiting-title">
       <h2 id="waiting-title">Students waiting, by section</h2>
@@ -106,7 +106,7 @@ export default async function PilotHealth({ searchParams }: { searchParams: Prom
     </section>
     <section className="panel stack" aria-labelledby="notice-title">
       <h2 id="notice-title">Privacy notice</h2>
-      <p>{health.consent.required ? `${health.consent.members - health.consent.accepted} members have not accepted the current notice yet.` : "The notice is not required yet."} <Link href={`/admin?${query}#privacy-notice`}>Details</Link></p>
+      <p>{health.consent.required ? `${health.consent.members - health.consent.accepted} members have not accepted the current notice yet.` : "The notice is not required yet."} <Link href={`/admin?${query}&view=joining#privacy-notice`}>Details</Link></p>
     </section>
   </Chrome>;
 }

@@ -25,7 +25,7 @@ test("join and fictional approval are preview-only", async ({page}) => {
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button",{name:"Sign in",exact:true}).click();
   await page.waitForURL(url=>url.pathname==="/");
-  await page.goto(`/admin?institution=${fixtures.institution}&role=admin`);
+  await page.goto(`/admin?institution=${fixtures.institution}&role=admin&view=joining`);
   const area=page.getByRole("heading",{name:"Student admissions preview"}).locator("..");
   await expect(area).toBeVisible();
   const email=demoEmail("browser-"+randomUUID());

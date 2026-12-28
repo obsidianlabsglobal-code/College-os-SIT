@@ -20,14 +20,14 @@ test("the office suspends and reinstates a teacher's access", async ({ page }, t
   try {
     await page.setExtraHTTPHeaders({ "x-forwarded-for": "198.19.202.78" });
     await signIn(page, "admin");
-    await page.goto(`/admin?institution=${f.institution}&role=admin#suspension-title`);
-    const panel = page.getByRole("region", { name: "Suspend access for a while" });
-    await panel.getByLabel("Person to suspend").selectOption({ label: "Rohan Roy" });
+    await page.goto(`/admin?institution=${f.institution}&role=admin&view=access#suspension-title`);
+    const panel = page.getByRole("region", { name: "Pause access for a while" });
+    await panel.getByLabel("Person to pause").selectOption({ label: "Rohan Roy" });
     await panel.getByLabel("Reason").fill("Fictional inquiry");
-    await panel.getByRole("button", { name: "Review suspension" }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Suspend access" }).click();
-    await expect(page.getByRole("status")).toContainText("Access suspended");
-    await expect(panel).toContainText("Rohan Roy · Suspended until reinstated");
+    await panel.getByRole("button", { name: "Review pause" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Pause access" }).click();
+    await expect(page.getByRole("status")).toContainText("Access paused");
+    await expect(panel).toContainText("Rohan Roy · Paused until you give it back");
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await page.screenshot({ path: testInfo.outputPath("suspension-390.png"), fullPage: true });
@@ -40,10 +40,10 @@ test("the office suspends and reinstates a teacher's access", async ({ page }, t
     expect((await page.goto(`/timetable?institution=${f.institution}&role=faculty`))?.status()).toBe(404);
 
     await signIn(page, "admin");
-    await page.goto(`/admin?institution=${f.institution}&role=admin#suspension-title`);
-    await panel.getByRole("button", { name: "Reinstate access" }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Reinstate access" }).click();
-    await expect(page.getByRole("status")).toContainText("Access reinstated");
+    await page.goto(`/admin?institution=${f.institution}&role=admin&view=access#suspension-title`);
+    await panel.getByRole("button", { name: "Give access back" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Give access back" }).click();
+    await expect(page.getByRole("status")).toContainText("Access given back");
     await signIn(page, "replacement");
     await expect(page.getByRole("heading", { name: "Not joined yet" })).toHaveCount(0);
   } finally {

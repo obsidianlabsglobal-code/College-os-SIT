@@ -88,7 +88,7 @@ const more = {
   "/sports/department": { label: "Department sports", icon: "trophy", hint: "Teams and matches of your department" },
   "/publications": { label: "Publications", icon: "scroll", hint: "Papers written by teachers" },
   "/admin/students": { label: "Student records", icon: "people", hint: "Names, USNs and classes of every student" },
-  "/admin/pilot-health": { label: "Pilot health", icon: "target", hint: "Who is waiting and what is left to set up" },
+  "/admin/pilot-health": { label: "Setup progress", icon: "target", hint: "Who is waiting and what is left to set up" },
   "/admin/semester": { label: "Next semester", icon: "calendar", hint: "Move a class to its next semester" },
   "/transport/buses": { label: "Bus list", icon: "bus", hint: "Buses, riders and pickup times" },
   "/transport/setup": { label: "Set up routes", icon: "sliders", hint: "Put routes and stops on the map" },

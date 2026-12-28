@@ -45,7 +45,7 @@ test("faculty mission control leads from pending work through the evaluation que
   await page.getByLabel("Maximum marks").fill("10");
   await page.getByRole("button", { name: "Create draft" }).click();
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
-  await page.goto(`/overview?${workspace("faculty")}`);
+  await page.goto(`/overview?${workspace("faculty")}&all=1`);
   const unpublished = page.getByRole("region", { name: "What needs your attention" }).getByRole("listitem").filter({ hasText: title }).last();
   await expect(unpublished.getByText("Not published")).toBeVisible();
   await unpublished.getByRole("link", { name: title }).click();
@@ -58,7 +58,7 @@ test("faculty mission control leads from pending work through the evaluation que
   expect(denied?.status()).toBe(404);
   const forged = await page.goto(`/grading?${workspace("faculty")}`);
   expect(forged?.status()).toBe(404);
-  await page.goto(`/overview?${workspace("student")}`);
+  await page.goto(`/overview?${workspace("student")}&all=1`);
   await page.getByRole("region", {name:"My assignments",exact:true}).getByRole("link", { name: title,exact:true }).click();
   await page.getByLabel("Response").fill("The invariant holds before and after each iteration.");
   await page.getByRole("button", { name: "Submit assignment" }).click();
