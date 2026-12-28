@@ -222,3 +222,22 @@ test("approving a joiner: two approvers and a double press approve once; a rejec
   await rejects(() => decideJoinRequests(one("admin"), { requests: [request], decision: "rejected", reason: "Not ours" }), /already approved by somebody else/);
   await rejects(() => decideJoinRequests(one("tenant"), { requests: [request], decision: "approved" }), /Only|out of date|You can decide/);
 });
+
+test("two people approving students of the same two classes, listed the other way round, both finish", async () => {
+  const other = { id: randomUUID() };
+  await owner.query("INSERT INTO section (institution_id,id,name) VALUES ($1,$2,$3)", [i, other.id, `Crossed ${tag}`]);
+  await owner.query("INSERT INTO offering (institution_id,course_id,section_id,term_id) VALUES ($1,$2,$3,$4)", [i, f.course, other.id, f.term]);
+  for (let round = 0; round < 5; round++) {
+    // Answered in the order of their ids: one person meets the first class and then the second, the other the second and then the first.
+    const ids = [0, 1, 2, 3].map(n => `${n}${randomUUID().slice(1)}`);
+    for (const [n, id] of ids.entries()) {
+      const person = `${randomUUID()}-c`;
+      joiners.push(person);
+      await owner.query(`INSERT INTO "user"(id,name,email,"emailVerified") VALUES ($1,'Crossed Joiner',$2,true)`, [person, `${person}@nexus.example.invalid`]);
+      await owner.query("INSERT INTO signup_request(institution_id,id,account_id,name,usn,semester,section_id,term_id) VALUES ($1,$2,$3,'Crossed Joiner',$4,3,$5,$6)",
+        [i, id, person, `4XX${tag}${round}${n}`.toUpperCase(), n === 0 || n === 3 ? other.id : f.section, f.term]);
+    }
+    assert.deepEqual(await Promise.all([decideJoinRequests(one("admin"), { requests: [ids[0], ids[2]], decision: "approved" }), decideJoinRequests(one("hod"), { requests: [ids[1], ids[3]], decision: "approved" })]),
+      [{ done: 2, already: 0 }, { done: 2, already: 0 }]);
+  }
+});

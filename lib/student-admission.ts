@@ -227,12 +227,13 @@ export function decideJoinRequests(scope: Scope, raw: unknown) {
       [scope.institution, scope.account, scope.role]);
     if (!active) throw stale();
     let done = 0, already = 0;
+    // Every class list this answer touches is locked first, class by class in one order, so two people approving students of the same
+    // classes wait for each other instead of blocking each other.
+    if (input.decision === "approved") for (const { section_id } of (await client.query<{ section_id: string }>(`SELECT DISTINCT section_id FROM signup_request
+      WHERE institution_id=$1 AND id=ANY($2::uuid[]) ORDER BY section_id`, [scope.institution, input.requests])).rows) await lockSectionRoster(client, scope.institution, section_id);
     // A student approved after their class moved to the next semester joins that semester, whatever the term was when they asked. The
     // class list is locked before the term is read, so a move that is being made right now is waited for (lib/semester-move.ts).
-    // In one order for everybody, so two people approving the same list wait for each other instead of blocking each other.
     for (const requestId of [...new Set(input.requests)].sort()) {
-      const { rows: [asked] } = await client.query<{ section_id: string }>("SELECT section_id FROM signup_request WHERE institution_id=$1 AND id=$2", [scope.institution, requestId]);
-      if (asked && input.decision === "approved") await lockSectionRoster(client, scope.institution, asked.section_id);
       const { rows: [r] } = await client.query<{ state: string; decided_by: string | null; account_id: string; section_id: string; term_id: string; usn: string; semester: number;
         phone: string | null; email: string; allowed: boolean; open: boolean; name: string }>(`SELECT r.state,r.decided_by,r.account_id,r.section_id,t.term_id,r.usn,r.phone,r.name,
           coalesce((SELECT mv.to_semester FROM semester_move mv WHERE mv.institution_id=$1 AND mv.section_id=r.section_id AND mv.from_term_id=r.term_id AND mv.to_term_id=t.term_id
@@ -258,6 +259,9 @@ export function decideJoinRequests(scope: Scope, raw: unknown) {
       if (!r.open) throw new WorkflowError("This section's department is not switched on.");
       const { rowCount: usnTaken } = await client.query("SELECT 1 FROM person_detail WHERE institution_id=$1 AND usn=$2 AND account_id<>$3", [scope.institution, r.usn, r.account_id]);
       if (usnTaken) throw new WorkflowError(`USN ${r.usn} already belongs to another student.`);
+      // Kept for undoApproval: what the student's record said before, if they had one from an earlier time here.
+      await client.query(`UPDATE signup_request SET details_before=coalesce((SELECT jsonb_build_object('usn',p.usn,'semester',p.semester,'phone',p.phone) FROM person_detail p
+        WHERE p.institution_id=$1 AND p.account_id=$3),'{}') WHERE institution_id=$1 AND id=$2`, [scope.institution, requestId, r.account_id]);
       const admission = await admitStudent(client, { institution: scope.institution, account: r.account_id, email: r.email, section: r.section_id, term: r.term_id,
         approvedBy: scope.account, usn: r.usn, semester: r.semester, phone: r.phone });
       // A student who signed in by email code has no account name yet: use the name they typed when asking to join.
@@ -302,9 +306,12 @@ export function undoApproval(scope: Scope, raw: unknown) {
     await client.query("UPDATE student_admission SET revoked_at=clock_timestamp() WHERE institution_id=$1 AND id=$2 AND revoked_at IS NULL", [scope.institution, r.admission_id]);
     await endStudentRosters(client, scope.institution, r.account_id);
     await client.query("UPDATE membership SET ended_at=clock_timestamp() WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL", [scope.institution, r.account_id]);
-    // The USN is free again for the student it belongs to, in case the wrong person had typed it.
-    await client.query("UPDATE person_detail SET usn=NULL,updated_at=clock_timestamp() WHERE institution_id=$1 AND account_id=$2 AND usn=$3", [scope.institution, r.account_id, r.usn]);
-    await client.query("UPDATE signup_request SET state='pending',decided_by=NULL,decided_at=NULL,admission_id=NULL WHERE institution_id=$1 AND id=$2", [scope.institution, request]);
+    // The USN is free again for the student it belongs to, in case the wrong person had typed it. Somebody who studied here before gets back what
+    // their record said, unless it was corrected since.
+    await client.query(`UPDATE person_detail p SET usn=b.usn,semester=CASE WHEN b.was THEN b.semester ELSE p.semester END,phone=CASE WHEN b.was THEN b.phone ELSE p.phone END,updated_at=clock_timestamp()
+      FROM (SELECT coalesce(details_before ? 'usn',false) AS was,details_before->>'usn' AS usn,(details_before->>'semester')::smallint AS semester,details_before->>'phone' AS phone
+        FROM signup_request WHERE institution_id=$1 AND id=$4) b WHERE p.institution_id=$1 AND p.account_id=$2 AND p.usn=$3`, [scope.institution, r.account_id, r.usn, request]);
+    await client.query("UPDATE signup_request SET state='pending',decided_by=NULL,decided_at=NULL,admission_id=NULL,details_before=NULL WHERE institution_id=$1 AND id=$2", [scope.institution, request]);
     await audit(client, scope, request, "signup.approval_undone", undefined, r.account_id);
     return r.name;
   });

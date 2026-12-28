@@ -152,6 +152,27 @@ test("an approver undoes their own approval within minutes, before the student u
   assert.equal((await access(a.person)).posts, 1);
 });
 
+test("undoing the approval of somebody who studied here before gives their record back its USN, semester and phone", async () => {
+  const person = `${randomUUID()}-u`, request = randomUUID(), before = { usn: `4OL${tag}1`.toUpperCase(), semester: 7, phone: "+919900000001" };
+  joiners.push(person);
+  await owner.query(`INSERT INTO "user"(id,name,email,"emailVerified") VALUES ($1,'Earlier Student',$2,true)`, [person, `${person}@nexus.example.invalid`]);
+  await owner.query("INSERT INTO membership (institution_id,account_id,role,ended_at) VALUES ($1,$2,'student',now()-interval '300 days')", [i, person]);
+  await owner.query("INSERT INTO person_detail (institution_id,account_id,usn,semester,phone) VALUES ($1,$2,$3,$4,$5)", [i, person, before.usn, before.semester, before.phone]);
+  await owner.query("INSERT INTO signup_request (institution_id,id,account_id,name,usn,semester,section_id,term_id) VALUES ($1,$2,$3,'Earlier Student',$4,3,$5,$6)", [i, request, person, before.usn, f.section, f.term]);
+  const detail = async () => (await owner.query("SELECT usn,semester,phone FROM person_detail WHERE account_id=$1", [person])).rows[0];
+  const teacher = one("faculty");
+  await decideJoinRequests(teacher, { requests: [request], decision: "approved" });
+  assert.deepEqual(await detail(), { usn: before.usn, semester: 3, phone: null });
+  await undoApproval(teacher, { request });
+  assert.deepEqual(await detail(), before);
+  assert.equal((await owner.query("SELECT details_before FROM signup_request WHERE id=$1", [request])).rows[0].details_before, null, "kept only while it can be undone");
+  // A correction made after the approval is not overwritten.
+  await decideJoinRequests(teacher, { requests: [request], decision: "approved" });
+  await owner.query("UPDATE person_detail SET usn=$2 WHERE account_id=$1", [person, `4OL${tag}2`.toUpperCase()]);
+  await undoApproval(teacher, { request });
+  assert.equal((await detail()).usn, `4OL${tag}2`.toUpperCase());
+});
+
 test("a refusal names who can do the step", () => {
   assert.equal(onlyFor("admin").message, "Only the college office can do this.");
   assert.equal(onlyFor("faculty", "hod").message, "Only a teacher or a department head can do this.");

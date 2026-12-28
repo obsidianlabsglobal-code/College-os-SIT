@@ -8,11 +8,11 @@ import { Pool } from "pg";
 import { createAssignment, publishAssignment } from "../lib/assignments";
 import { alertsRightAway, automationOverview, notifications, runJobs, setQuickAlerts, setRuleState } from "../lib/automation";
 import { closeHostedWorkerPool, hostedWorkerPass } from "../lib/cron-worker";
-import { createRequest, draftNotice, publishNotice } from "../lib/connected";
+import { createRequest, draftNotice, publishNotice, withdrawNotice } from "../lib/connected";
 import { createDatabasePool, db, routeDatabase, transaction } from "../lib/db";
 import { quickSteps, runQuickPass, type QuickPass } from "../lib/quick-alerts";
 import { LOOK_EVERY_MS, setQueuedWork, startQuickAlerts } from "../lib/queued-work";
-import { savePushSubscription } from "../lib/push";
+import { savePushSubscription, takeAllPushMessages } from "../lib/push";
 import { WorkflowError } from "../lib/workflow-error";
 import { demoEmail, fixtures as f, personas } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
@@ -283,6 +283,18 @@ test("what the night held is dropped in the morning when it no longer helps: too
   await runQuickPass({ steps: steps() });
   assert.deepEqual([await phoneState("Late supper"), await phoneState("Forgotten"), calls.length],
     [{ phone_state: "skipped", attempts: 1, error_category: "expired" }, { phone_state: "skipped", attempts: 0, error_category: "expired" }, 0]);
+});
+
+test("a notice withdrawn before its phone alert went out rings no phone, and its words are not handed to one that asks", async () => {
+  await clockTo(22);
+  const id = await notice("Wrong hall");
+  await runQuickPass({ steps: steps() });
+  assert.equal((await phoneState("Wrong hall")).phone_state, "waiting", "held for the night");
+  await withdrawNotice(as.get("principal")!, id);
+  assert.equal((await takeAllPushMessages(account("student"))).filter(m => m.title.includes("Wrong hall")).length, 0);
+  await clockTo(8);
+  await runQuickPass({ steps: steps() });
+  assert.deepEqual([(await phoneState("Wrong hall")).phone_state, calls.length], ["skipped", 0]);
 });
 
 test("safety and transport-office alerts keep their own pace: a quick pass never touches them", async () => {

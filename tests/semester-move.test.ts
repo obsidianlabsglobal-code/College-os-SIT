@@ -154,6 +154,32 @@ test("a move with a mistake in it is refused in plain words and moves nothing", 
   assert.equal(await count("semester_move WHERE institution_id=$1 AND section_id=$2", [i, x.sections[0]]), 0);
 });
 
+test("attendance being saved while the class moves is kept: the class stays held, and the move is checked again", async () => {
+  const session = randomUUID(), [slot] = (await owner.query<{ start: Date }>("SELECT now()-interval '1 hour' AS start")).rows;
+  await owner.query(`INSERT INTO class_session (institution_id,id,series_id,offering_id,section_id,faculty_id,room_id,slot,state,created_by,published_at)
+    VALUES ($1,$2,gen_random_uuid(),$3,$4,$5,$6,tstzrange($7::timestamptz,$7::timestamptz+interval '50 minutes'),'published',$5,now())`, [i, session, x.offerings[1], x.sections[1], x.teachers[1], x.rooms[2], slot.start]);
+  const last = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date(slot.start.getTime() - 86400000));
+  const raw = input({ section: x.sections[1], subjects: `Held ${x.tag}` }, { lastDay: last, term: `Held term ${x.tag}` }), { seen } = await previewMove(hod, raw);
+  // The teacher's save, still open on its own connection when the move reaches the class.
+  const saving = await owner.connect();
+  try {
+    await saving.query("BEGIN");
+    await saving.query("SELECT 1 FROM class_session WHERE id=$1 FOR UPDATE", [session]);
+    await saving.query("INSERT INTO class_attendance_revision (institution_id,session_id,revision,actor_id) VALUES ($1,$2,1,$3)", [i, session, x.teachers[1]]);
+    await saving.query("INSERT INTO class_attendance_mark (institution_id,session_id,revision,student_id,status) SELECT $1,$2,1,unnest($3::text[]),'present'", [i, session, x.students[1]]);
+    await saving.query("UPDATE class_session SET state='conducted',revision=revision+1 WHERE id=$1", [session]);
+    const moving = moveClasses(hod, raw, seen).then(() => "moved", (error: Error) => error.message);
+    while (!(await count("pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query LIKE $1", ["%UPDATE class_session s SET state='cancelled'%"]))) await new Promise(r => setTimeout(r, 20));
+    await saving.query("COMMIT");
+    assert.match(await moving, /Something changed since you checked/);
+  } finally { saving.release(); }
+  assert.deepEqual((await owner.query("SELECT state,change_reason FROM class_session WHERE id=$1", [session])).rows, [{ state: "conducted", change_reason: null }]);
+  await owner.query("DELETE FROM class_attendance_mark WHERE session_id=$1", [session]);
+  await owner.query("DELETE FROM class_attendance_revision WHERE session_id=$1", [session]);
+  await owner.query("UPDATE class_session SET state='draft',published_at=NULL WHERE id=$1", [session]);
+  await owner.query("DELETE FROM class_session WHERE id=$1", [session]);
+});
+
 test("two presses at once move the class once", async () => {
   const raw = input({ leaveOut: [{ student: x.students[0][4], reason: "detained", note: "Office order" }] });
   const { seen } = await previewMove(hod, raw);
