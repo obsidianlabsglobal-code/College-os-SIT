@@ -47,7 +47,9 @@ export async function leaveAction(_state: ActionState, form: FormData): Promise<
     } else return { error: STALE };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message, fields: error.fields };
-    if (error instanceof z.ZodError) { const fields = fieldErrors(error, { halfDay: "half", principalAfter: "after" }); return { error: summary(fields), fields }; }
+    if (error instanceof z.ZodError) { const fields = fieldErrors(error, { halfDay: "half", principalAfter: "after" });
+      if (!text(form, "to") && fields.from) delete fields.to;  // the last day may stay empty, so only the first day is missing
+      return { error: summary(fields), fields }; }
     console.error("Leave write failed", { code: (error as { code?: string }).code ?? "unknown" });
     return { error: "We could not confirm this. What you typed is still here. Press the button again; nothing is sent twice." };
   }
