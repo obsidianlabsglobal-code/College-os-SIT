@@ -28,9 +28,9 @@ export function CieSection({ current, courses, sittings, timezone }: { current: 
   const day = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: timezone });
   const shown = current.role === "student" ? courses.filter(c => c.approved) : courses;
   return <section className="panel stack" aria-labelledby="cie-title">
-    <h2 id="cie-title">Internal assessment components</h2>
+    <h2 id="cie-title">{current.role === "student" ? "How your internal marks are made up" : "Internal assessment components"}</h2>
     <p className="meta">{current.role === "student"
-      ? "How each course's internal marks are made up, as approved by the department head. Weights total 100%."
+      ? "Which tests and tasks count in each subject, and how much each one is worth out of 100."
       : `The course teacher proposes the components; the department head approves or returns them. Weights must total ${CIE_TOTAL_WEIGHT}%. An approved set stays until a new version is approved.`}</p>
     {shown.length ? <ul className="items">{shown.map(c => <li key={c.offering_id}><article aria-label={`Components for ${c.course} ${c.section}`} className="stack">
       <div className="row spread"><h3>{c.course} · {c.section} · {c.term}</h3>
@@ -66,6 +66,6 @@ export function CieSection({ current, courses, sittings, timezone }: { current: 
           })}
           <label>Note for the department head (optional)<input name="note" maxLength={500} /></label>
         </ActionForm></details>}
-    </article></li>)}</ul> : <p>{current.role === "student" ? "No approved internal assessment components for your courses yet." : "No courses to show."}</p>}
+    </article></li>)}</ul> : <p className="empty-state">{current.role === "student" ? "Not decided yet. Your department head approves this for each subject." : "No courses to show."}</p>}
   </section>;
 }

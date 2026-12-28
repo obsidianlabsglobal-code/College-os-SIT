@@ -49,7 +49,7 @@ export function EtaHistory({ scheduled, changes }: { scheduled: string; changes:
         return <li key={c.at} data-kind={moved === null ? "first" : moved > 0 ? "later" : "earlier"}>
           <time dateTime={c.expected}>{clock.format(new Date(c.expected))}</time>
           <span>{moved === null ? "First estimate" : moved > 0 ? `${plural(moved, "minute", "minutes")} later` : `${plural(-moved, "minute", "minutes")} earlier`}
-            {" "}· at {clock.format(new Date(c.at))} IST</span>
+            {" "}· at {clock.format(new Date(c.at))}</span>
         </li>;
       })}
     </ol>

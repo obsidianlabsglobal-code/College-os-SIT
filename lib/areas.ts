@@ -24,7 +24,8 @@ export function areaOf(path: PagePath): Area {
   return path === "/" ? "today" : "college";
 }
 
-const hues = ["sky", "lavender", "gold", "fuchsia", "teal", "apricot", "rose", "mint"] as const;
+// Rose is left out: it is the colour of exams, and close to the red of a clash or a warning.
+const hues = ["sky", "lavender", "gold", "fuchsia", "teal", "apricot", "cyan", "mint"] as const;
 export type Hue = (typeof hues)[number];
 /** A subject keeps one colour on every page and every day. It is worked out from the name alone, so nothing has to be stored. */
 export function subjectHue(subject: string): Hue {

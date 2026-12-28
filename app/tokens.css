@@ -4,9 +4,10 @@
    Each part of college life (classes, attendance, marks, exams, bus, money, notices, clubs, help) has its own colour family, set at the end of
    this file by [data-area] and chosen in lib/areas.ts. Status colours (success, warning, danger, info) carry a word and a mark, never decoration.
    The names on the left are the app's existing token names, so every component and CSS module picks up the new values. */
-:root {
-  color-scheme: light dark;
-
+:root, .nx-slab > * {
+  /* Every colour that differs between light and dark. The ink slab is dark in both themes, so what stands on it takes the dark side of these
+     (.nx-slab > * is color-scheme: dark in app/nexus.css). The build writes light-dark() as variables that are settled where they are declared,
+     so they have to be declared on the slab too; one list, no second set of values. */
   /* Paper and ink */
   --canvas: light-dark(#F2F1EC, #0A0A0B);
   --surface: light-dark(#FFFFFF, #131315);
@@ -20,26 +21,88 @@
   --border: light-dark(#E1DFD8, #26262A);
   --border-strong: light-dark(#CBC8BE, #36363C);
   --control-border: light-dark(#7E7C76, #6E6E76);
-
-  /* The one main action of a page. Fill only, always under ink. */
-  --volt: #D4FF3F;
-  --volt-strong: #C2F21C;
-  --volt-ink: #0C0C0E;
   --volt-tint: light-dark(#EEFBC4, #232B0B);
   --volt-text: light-dark(#3F5400, #D4FF3F);
-
-  /* Ink slab: the dark stage used by the rail, the phone dock and each home's "now" card, in both themes. */
-  --slab: light-dark(#0C0C0E, #18181B);
-  --slab-2: light-dark(#1A1A1D, #222226);
-  --slab-line: #FFFFFF17;
-  --slab-text: #F4F4F1;
-  --slab-muted: #A6A6AD;
-
   /* Accent: ink. Buttons are ink with paper text; links are ink with a highlighter underline. */
   --accent: var(--ink);
   --accent-hover: light-dark(#2A2A2F, #D9D9D4);
   --accent-text: var(--ink);
   --on-accent: light-dark(#FFFFFF, #0A0A0B);
+  --sage: light-dark(#E3F4EA, #12291D);
+  --peach: light-dark(#FCEFD9, #2D2210);
+  --sky: light-dark(#E6EEFB, #121D33);
+  --rose: light-dark(#FBE7E5, #2E1414);
+  /* Status */
+  --success: light-dark(#0F7748, #5DD39C);
+  --warning: light-dark(#94560A, #F2BB55);
+  --warning-solid: light-dark(#99630E, #F2BB55);
+  --danger: light-dark(#B4241B, #FF8E84);
+  --danger-solid: light-dark(#C92A20, #FF8E84);
+  --info: light-dark(#2453B8, #93B4FF);
+  --on-status: light-dark(#FFFFFF, #0A0A0B);
+  --focus: var(--ink);
+  --control-rest: light-dark(#FFFFFF, #18181B);
+  --control-hover: light-dark(#F4F3EE, #222226);
+  /* Cards: a hairline border plus a barely-there lift (Stripe-style), so surfaces separate from paper without looking heavy. */
+  --elevation-panel: inset 0 1px 0 light-dark(#FFFFFF, #FFFFFF0D), 0 1px 2px light-dark(#0C0C0E0D, #00000000), 0 10px 26px -20px light-dark(#0C0C0E29, #00000000);
+  --elevation-raised: 0 1px 2px light-dark(#0C0C0E0D, #00000080), 0 12px 32px -12px light-dark(#0C0C0E29, #000000B3);
+  --glass-fill: light-dark(#F2F1ECD9, #0A0A0BD9);
+  --glass-stroke: light-dark(#0C0C0E14, #FFFFFF14);
+  /* The nine families: a tint (backgrounds), a strong (fills, edges, chart marks) and a text tone; their bright solids are below, the same in both themes. */
+  --lavender-tint: light-dark(#EFEAFB, #221D35);
+  --lavender-strong: light-dark(#7A5BD3, #8C76E0);
+  --lavender-text: light-dark(#4E3796, #CBBEFA);
+  --mint-tint: light-dark(#E1F3E9, #11261B);
+  --mint-strong: light-dark(#279163, #3BA474);
+  --mint-text: light-dark(#17603F, #93E0BA);
+  --sky-tint: light-dark(#E2EDFA, #111C31);
+  --sky-strong: light-dark(#2F6FC4, #5E90DA);
+  --sky-text: light-dark(#1D4F8F, #AECBF4);
+  --apricot-tint: light-dark(#FBEAD7, #2B1E0F);
+  --apricot-strong: light-dark(#B6711B, #D18A3E);
+  --apricot-text: light-dark(#80430A, #F5C995);
+  --rose-tint: light-dark(#F8E2E9, #2D1520);
+  --rose-strong: light-dark(#C9466F, #E0789A);
+  --rose-text: light-dark(#8C2747, #F5B5C8);
+  --teal-tint: light-dark(#D7F4F1, #07272A);
+  --teal-strong: light-dark(#0A8F8A, #1B9C97);
+  --teal-text: light-dark(#025D59, #8CE3DD);
+  --cyan-tint: light-dark(#D8F2FB, #072431);
+  --cyan-strong: light-dark(#038DAB, #1E98BA);
+  --cyan-text: light-dark(#045B6F, #8FDFF8);
+  --gold-tint: light-dark(#F9EDC8, #292108);
+  --gold-strong: light-dark(#967807, #B0921F);
+  --gold-text: light-dark(#665102, #E9D27F);
+  --fuchsia-tint: light-dark(#F9E6F7, #2C182B);
+  --fuchsia-strong: light-dark(#B455AC, #C56ABD);
+  --fuchsia-text: light-dark(#7F387A, #F2BDEC);
+  --steel-tint: light-dark(#E7E8ED, #1F2026);
+  --steel-strong: light-dark(#6E717C, #8B8E99);
+  --steel-text: light-dark(#43464F, #D3D5DD);
+  --slab-2: light-dark(#1A1A1D, #222226);
+  /* Data graphics */
+  --chart-2: light-dark(#6E6E76, #9A9AA2);
+  --chart-3: light-dark(#868272, #6E6E77);
+  --chart-success: light-dark(#1D925C, #5DD39C);
+  --chart-warning: light-dark(#A56C14, #F2BB55);
+  --chart-alert: light-dark(#D5483C, #FF8E84);
+  --chart-grid: light-dark(#E6E4DD, #242428);
+  --chart-track: light-dark(#E6E4DD, #242428);
+}
+:root {
+  color-scheme: light dark;
+
+  /* The one main action of a page. Fill only, always under ink. */
+  --volt: #D4FF3F;
+  --volt-strong: #C2F21C;
+  --volt-ink: #0C0C0E;
+
+  /* Ink slab: the dark stage used by the rail, the phone dock and each home's "now" card, in both themes. */
+  --slab: light-dark(#0C0C0E, #18181B);
+  --slab-line: #FFFFFF17;
+  --slab-text: #F4F4F1;
+  --slab-muted: #A6A6AD;
+
   --forest: var(--slab);
   --rail: var(--slab);
   --rail-text: var(--slab-text);
@@ -49,34 +112,14 @@
   --lilac: var(--steel-tint);
   --tint: var(--steel-tint);
   --tint-strong: light-dark(#DDF78A, #28310B);
-  --sage: light-dark(#E3F4EA, #12291D);
-  --peach: light-dark(#FCEFD9, #2D2210);
-  --sky: light-dark(#E6EEFB, #121D33);
-  --rose: light-dark(#FBE7E5, #2E1414);
 
-  /* Status */
-  --success: light-dark(#0F7748, #5DD39C);
-  --warning: light-dark(#94560A, #F2BB55);
-  --warning-solid: light-dark(#99630E, #F2BB55);
-  --danger: light-dark(#B4241B, #FF8E84);
-  --danger-solid: light-dark(#C92A20, #FF8E84);
-  --info: light-dark(#2453B8, #93B4FF);
-  --on-status: light-dark(#FFFFFF, #0A0A0B);
   /* A count waiting: unread notices, people to approve. Ink on it. */
   --badge: #FF9A8F;
 
-  /* Data graphics: ink scale plus status. */
+  /* Data graphics: the first line is ink, or the colour of the page (below); the rest is with the colours above. */
   --chart-1: var(--ink);
-  --chart-2: light-dark(#6E6E76, #9A9AA2);
-  --chart-3: light-dark(#868272, #6E6E77);
-  --chart-success: light-dark(#1D925C, #5DD39C);
-  --chart-warning: light-dark(#A56C14, #F2BB55);
-  --chart-alert: light-dark(#D5483C, #FF8E84);
-  --chart-grid: light-dark(#E6E4DD, #242428);
-  --chart-track: light-dark(#E6E4DD, #242428);
 
   /* Focus: an ink outline with a soft blue halo. */
-  --focus: var(--ink);
   --focus-width: 2px;
   --halo: #6FA8F5;
   --ring-focus: 0 0 0 2px var(--canvas), 0 0 0 4px var(--ink), 0 0 0 7px #6FA8F599;
@@ -115,8 +158,6 @@
   --space-8: 3rem;
   --space-9: 4rem;
   --control-height: 46px;
-  --control-rest: light-dark(#FFFFFF, #18181B);
-  --control-hover: light-dark(#F4F3EE, #222226);
   --control-shadow: none;
   --radius-tag: 999px;
   --radius-control: 14px;
@@ -127,12 +168,7 @@
   --radius-pill: 999px;
   --header-height: 4rem;
   --rail-width: 17rem;
-  /* Cards: a hairline border plus a barely-there lift (Stripe-style), so surfaces separate from paper without looking heavy. */
-  --elevation-panel: inset 0 1px 0 light-dark(#FFFFFF, #FFFFFF0D), 0 1px 2px light-dark(#0C0C0E0D, #00000000), 0 10px 26px -20px light-dark(#0C0C0E29, #00000000);
-  --elevation-raised: 0 1px 2px light-dark(#0C0C0E0D, #00000080), 0 12px 32px -12px light-dark(#0C0C0E29, #000000B3);
   --elevation-overlay: 0 2px 6px light-dark(#0C0C0E14, #00000080), 0 32px 80px -16px light-dark(#0C0C0E47, #000000E6);
-  --glass-fill: light-dark(#F2F1ECD9, #0A0A0BD9);
-  --glass-stroke: light-dark(#0C0C0E14, #FFFFFF14);
   --scrim: light-dark(#0C0C0E66, #000000B3);
   --atmosphere: var(--surface);
   --art-line: var(--ink);
@@ -168,36 +204,6 @@
   /* Premium colour families (Design Bible p4, Krishna 10 Dec: "keep black style ... add many colors too premium").
      Ink stays the base. Each family has a tint (backgrounds), a strong (fills, edges, chart marks), a text tone that passes 4.5:1 on its tint and on
      every paper, and a solid: the bright tile under a black icon, the same in dark and light. */
-  --lavender-tint: light-dark(#EFEAFB, #221D35);
-  --lavender-strong: light-dark(#7A5BD3, #8C76E0);
-  --lavender-text: light-dark(#4E3796, #CBBEFA);
-  --mint-tint: light-dark(#E1F3E9, #11261B);
-  --mint-strong: light-dark(#279163, #3BA474);
-  --mint-text: light-dark(#17603F, #93E0BA);
-  --sky-tint: light-dark(#E2EDFA, #111C31);
-  --sky-strong: light-dark(#2F6FC4, #5E90DA);
-  --sky-text: light-dark(#1D4F8F, #AECBF4);
-  --apricot-tint: light-dark(#FBEAD7, #2B1E0F);
-  --apricot-strong: light-dark(#B6711B, #D18A3E);
-  --apricot-text: light-dark(#80430A, #F5C995);
-  --rose-tint: light-dark(#F8E2E9, #2D1520);
-  --rose-strong: light-dark(#C9466F, #E0789A);
-  --rose-text: light-dark(#8C2747, #F5B5C8);
-  --teal-tint: light-dark(#D7F4F1, #07272A);
-  --teal-strong: light-dark(#0A8F8A, #1B9C97);
-  --teal-text: light-dark(#025D59, #8CE3DD);
-  --cyan-tint: light-dark(#D8F2FB, #072431);
-  --cyan-strong: light-dark(#038DAB, #1E98BA);
-  --cyan-text: light-dark(#045B6F, #8FDFF8);
-  --gold-tint: light-dark(#F9EDC8, #292108);
-  --gold-strong: light-dark(#967807, #B0921F);
-  --gold-text: light-dark(#665102, #E9D27F);
-  --fuchsia-tint: light-dark(#F9E6F7, #2C182B);
-  --fuchsia-strong: light-dark(#B455AC, #C56ABD);
-  --fuchsia-text: light-dark(#7F387A, #F2BDEC);
-  --steel-tint: light-dark(#E7E8ED, #1F2026);
-  --steel-strong: light-dark(#6E717C, #8B8E99);
-  --steel-text: light-dark(#43464F, #D3D5DD);
   --sky-solid: #8CC2FE;
   --mint-solid: #5DDA99;
   --lavender-solid: #BFB1FE;

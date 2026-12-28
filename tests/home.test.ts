@@ -227,6 +227,11 @@ test("transport office and driver: today's trip, only the driver's own, only in 
     const mine = (await driverHome(who("ravi"), tz))!.main;
     assert.deepEqual([mine.title, mine.action!.href], ["Fictional route 4", "/driver"]);
     assert.match(mine.detail, /^Bus 4 · leaves Today, .* · practice trip$/);
+    const count = async () => (await driverHome(who("ravi"), tz))!.figures!.map(x => x.value);
+    assert.deepEqual(await count(), [0, 1, 0], "on the road, still to start, finished");
+    await q("UPDATE transport_trip SET state='completed',started_at=now(),ended_at=now() WHERE schedule_id=$1", [schedule]);
+    assert.deepEqual([await count(), (await driverHome(who("ravi"), tz))!.main.title], [[0, 0, 1], "Your trips today are done"]);
+    await q("UPDATE transport_trip SET state='scheduled',started_at=NULL,ended_at=NULL WHERE schedule_id=$1", [schedule]);
     assert.equal((await driverHome(who("tara"), tz))!.main.title, "No trip for you", "another driver of the college");
     assert.equal((await driverHome(who("bus", "driver"), tz))!.main.title, "No trip for you", "somebody who is not a driver here");
     // The morning trip was never started: in the afternoon the driver's next trip is the one still to come.
@@ -345,7 +350,7 @@ test("the bus stands on home all day, from the college's list or from a chosen r
 test("a teacher's line of the day has their own classes and those they cover, and nobody else's", async () => {
   await during(async () => { await lesson(id.signals, until("12:00"), until("12:30")); await lesson(id.maths, until("13:00"), until("13:30"), "cancelled", "Fictional"); }, async () => {
     const line = (await teacherHome(who("riya"), tz))!.day;
-    assert.ok(line === null || line!.parts.filter(p => p.id).every(p => p.course === "Fictional Signals" && p.section === "EEE A"));
+    assert.ok(line === null || line!.blocks.every(p => p.course === "Fictional Signals" && p.section === "EEE A"));
     assert.deepEqual((await teacherDays(who("riya"), new Intl.DateTimeFormat("sv-SE", { timeZone: tz, dateStyle: "short" }).format(new Date()))).map(c => c.course), ["Fictional Signals"]);
     assert.deepEqual(await teacherDays(who("dev", "faculty"), "2027-01-01"), []);
     assert.deepEqual(await teacherDays(who("asha"), "2027-01-01"), []);

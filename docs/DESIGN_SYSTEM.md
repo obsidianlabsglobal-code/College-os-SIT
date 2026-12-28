@@ -17,6 +17,13 @@ See the [founder-selected Sites direction](NEXUS_SITES_DIRECTION.md), [route map
   wide for a phone, or let a wider one scroll.
 - **Contrast.** `tests/contrast.test.ts` works out every colour pair from the tokens: 4.5 for text, 3 for controls, focus and chart marks, light and dark. When a pair fails, move the
   lightness and keep the hue. Text on an apricot fill is `--volt-ink`; on the other filled families `--on-status`.
+- **One colour, one meaning.** A page, its place in the menu and every line that opens it share the colour of their part of the college (`lib/areas.ts`, `data-area`). A subject has one colour
+  everywhere (`subjectHue`, `data-hue`); rose is not among them, it belongs to exams. A clash is the red of a warning with stripes and "!".
+- **On the ink slab** everything takes the dark side of its colours, in both themes. A colour that differs between light and dark is declared in the first block of `app/tokens.css`, which
+  covers the page and the slab.
+- **First frame.** Parts of a page may move in but never start see-through (`tests/first-paint.test.ts`).
+- **The strip of the day** (`lib/home-day.ts`) runs from eight to five and stretches for earlier or later classes. The present moment is marked above it, never on a name; a phone shows it
+  from two classes on.
 - **Titles.** Every page exports `metadata` with a short title; the layout adds "· College OS". Never a person's name (`tests/page-titles.test.ts`).
 - **Loading.** A page checks who asks, draws the menu and its title, then sends its records inside `Framed` with a `PageFrame` in the page's shape (`app/skeleton.tsx`). Do not add a
   `loading.tsx`: it would answer 200 to someone who must get "not found".

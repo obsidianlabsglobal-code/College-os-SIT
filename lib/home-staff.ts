@@ -159,11 +159,11 @@ export async function leaderHome(scope: Scope, { unread = 0, alsoTeaches = false
     ...pulse && !pulse.scheduled && scope.role !== "principal" ? [item("timetable", "Publish the weekly timetable", "Until then nobody sees their classes, and missed attendance cannot be found", `/timetable/grid?${query}`)] : [],
     ...notices(news, query),
   ];
-  const [first, ...rest] = items, second = alsoTeaches ? { label: "Your own classes", href: `/?institution=${scope.institution}&role=faculty` } : { label: "Full overview", href: `/overview?${query}` };
-  const main: HomeMain = first && first.key !== "notices" ? { eyebrow: "First today", title: first.what, detail: first.why, note: pulseWords(pulse), action: { label: act[first.key] ?? "Open", href: first.href }, second }
+  const figures = pulseFigures(pulse), [first, ...rest] = items, second = alsoTeaches ? { label: "Your own classes", href: `/?institution=${scope.institution}&role=faculty` } : { label: "Full overview", href: `/overview?${query}` };
+  const main: HomeMain = first && first.key !== "notices" ? { eyebrow: "First today", title: first.what, detail: first.why, note: figures.length ? undefined : pulseWords(pulse), action: { label: act[first.key] ?? "Open", href: first.href }, second }
     : missing.length ? { eyebrow: "Not everything loaded", title: "Part of your list is missing", detail: pulseWords(pulse), action: { label: "Full overview", href: `/overview?${query}` }, ...alsoTeaches ? { second } : {} }
     : { eyebrow: "All clear", title: "Nothing is waiting for you", detail: pulseWords(pulse), action: { label: "Full overview", href: `/overview?${query}` }, ...alsoTeaches ? { second } : {} };
-  return { main, missing, figures: pulseFigures(pulse), ...cut(first && first.key !== "notices" ? rest : items, `/work?${query}`), calm: first ? "Nothing else needs you. Approvals, requests and missed attendance show here when they do." : "" };
+  return { main, missing, figures, figuresTitle: "Classes today", ...cut(first && first.key !== "notices" ? rest : items, `/work?${query}`), calm: first ? "Nothing else needs you. Approvals, requests and missed attendance show here when they do." : "" };
 }
 /** The main button says what the press does. */
 const act: Record<string, string> = { late: "See the requests", unmarked: "See the classes", students: "Review students", staff: "Review staff", timetable: "Open weekly timetable", "work:Leave": "Decide leave",
@@ -203,25 +203,28 @@ export async function transportHome(scope: Scope, { unread = 0, now = new Date()
       detail: [day.scheduled && day.active && `${day.scheduled} still to start`, day.completed && `${day.completed} finished`, day.cancelled && `${day.cancelled} cancelled`, day.delayed + day.paused > 0 && `${day.delayed + day.paused} late or stopped`].filter(Boolean).join(", ") || "None has started yet",
       action: { label: "Open the transport office", href: office }, second }
     : { eyebrow: "Today's buses", title: "No trips today", detail: "Trips show here on the days buses run.", action: { label: "Open the transport office", href: office }, second };
-  return { main, missing, figures, ...cut(items, office), calm: "Nothing else needs you. Bus problems, driver requests and rider changes show here when they do." };
+  return { main, missing, figures, figuresTitle: day?.mode === "live" ? "Trips today" : "Practice trips today", ...cut(items, office), calm: "Nothing else needs you. Bus problems, driver requests and rider changes show here when they do." };
 }
 
-type Trip = { id: string; route: string; vehicle: string; departure: Date; state: "scheduled" | "active"; mode: "live" | "simulated" };
+type Trip = { id: string; route: string; vehicle: string; departure: Date; state: "scheduled" | "active" | "completed"; today: boolean; mode: "live" | "simulated" };
 export async function driverHome(scope: Scope, timezone: string, { unread = 0, now = new Date() }: HomeOptions = {}): Promise<HomeView | null> {
   if (scope.role !== "driver") return null;
   const query = workspaceQuery(scope);
-  // The driver's own trips from today on, in the modes the college has switched on (the same rule as the bus phone's list).
+  // The driver's own trips from today on (today's finished ones only for the count), in the modes the college has switched on (the same rule as the bus phone's list).
   const missing: string[] = [];
-  const [{ rows }, news, cases] = await Promise.all([db.query<Trip>(`SELECT t.id,r.label AS route,v.label AS vehicle,t.scheduled_departure_at AS departure,t.state,t.mode FROM transport_trip t
+  const [{ rows }, news, cases] = await Promise.all([db.query<Trip>(`SELECT t.id,r.label AS route,v.label AS vehicle,t.scheduled_departure_at AS departure,t.state,t.mode,t.service_on=(statement_timestamp() AT TIME ZONE 'Asia/Kolkata')::date AS today FROM transport_trip t
       JOIN transport_route r ON (r.institution_id,r.id)=(t.institution_id,t.route_id) JOIN transport_vehicle v ON (v.institution_id,v.id)=(t.institution_id,t.vehicle_id)
-      WHERE t.institution_id=$1 AND t.driver_id=$2 AND t.state IN ('scheduled','active') AND t.service_on>=(statement_timestamp() AT TIME ZONE 'Asia/Kolkata')::date
+      WHERE t.institution_id=$1 AND t.driver_id=$2 AND t.service_on>=(statement_timestamp() AT TIME ZONE 'Asia/Kolkata')::date
+        AND (t.state IN ('scheduled','active') OR (t.state='completed' AND t.service_on=(statement_timestamp() AT TIME ZONE 'Asia/Kolkata')::date))
         AND t.mode=ANY($3) AND EXISTS (${transportMemberSql("$2", "'driver'")})
       -- A trip nobody started, two hours after it should have left, no longer stands before the next one.
-      ORDER BY t.state='active' DESC,t.scheduled_departure_at<clock_timestamp()-interval '2 hours',t.scheduled_departure_at,t.id LIMIT 12`, [scope.institution, scope.account, [...live() ? ["live"] : [], ...practice() ? ["simulated"] : []]]), unread, orMissing("home.cases", caseWork(scope, query), [], missing, "cases")]);
-  const [trip, after] = rows, second = { label: "In an emergency", href: `/transport/safety?${query}` };
+      ORDER BY t.state='completed' DESC,t.state='active' DESC,t.scheduled_departure_at<clock_timestamp()-interval '2 hours',t.scheduled_departure_at,t.id LIMIT 24`, [scope.institution, scope.account, [...live() ? ["live"] : [], ...practice() ? ["simulated"] : []]]), unread, orMissing("home.cases", caseWork(scope, query), [], missing, "cases")]);
+  const open = rows.filter(t => t.state !== "completed"), count = (state: Trip["state"]) => rows.filter(t => t.today && t.state === state).length;
+  const figures: HomeFigure[] = [{ label: "On the road", value: count("active"), tone: "done" }, { label: "Still to start", value: count("scheduled"), tone: "ahead" }, { label: "Finished", value: count("completed"), tone: "off" }];
+  const [trip, after] = open, second = { label: "In an emergency", href: `/transport/safety?${query}` };
   const main: HomeMain = trip ? { eyebrow: trip.state === "active" ? "Your trip now" : daysAway(trip.departure, now, timezone) === 0 ? "Next trip today" : "Next trip", live: trip.state === "active", title: trip.route,
       detail: `${trip.vehicle} · ${trip.state === "active" ? "started for" : "leaves"} ${dayWord(trip.departure, now, timezone)}, ${clockTime(trip.departure)}${trip.mode === "simulated" ? " · practice trip" : ""}`,
       note: after ? `Then ${after.route}, ${dayWord(after.departure, now, timezone)} at ${clockTime(after.departure)}` : "Start and end the trip on the bus phone", action: { label: trip.state === "active" ? "Open the trip" : "Go to start the trip", href: "/driver" }, second }
-    : { eyebrow: "Your trips", title: "No trip for you", detail: "The transport office gives you trips. They show here and on the bus phone.", action: { label: "Open the driver screen", href: "/driver" }, second };
-  return { main, missing, ...cut([...workLines(cases), ...notices(news, query)], `/cases?${query}`), calm: "Nothing else needs you. Messages from the college show here." };
+    : { eyebrow: "Your trips", title: count("completed") ? "Your trips today are done" : "No trip for you", detail: count("completed") ? "Your next ones show here and on the bus phone." : "The transport office gives you trips. They show here and on the bus phone.", action: { label: "Open the driver screen", href: "/driver" }, second };
+  return { main, missing, figures, figuresTitle: "Your trips today", ...cut([...workLines(cases), ...notices(news, query)], `/cases?${query}`), calm: "Nothing else needs you. Messages from the college show here." };
 }

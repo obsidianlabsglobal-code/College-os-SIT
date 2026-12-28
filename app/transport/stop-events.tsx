@@ -24,8 +24,8 @@ export async function StopEvents({scope}:{scope:Scope}){
           </select></label>
         </ActionForm>}
         <ol className="items">{t.stops.map(s=><li key={s.id}><strong>{s.label}</strong>
-          {s.arrival&&<> · Arrived <time dateTime={s.arrival}>{clock.format(new Date(s.arrival))} IST</time></>}
-          {s.departure&&<> · Departed <time dateTime={s.departure}>{clock.format(new Date(s.departure))} IST</time></>}
+          {s.arrival&&<> · Arrived <time dateTime={s.arrival}>{clock.format(new Date(s.arrival))}</time></>}
+          {s.departure&&<> · Departed <time dateTime={s.departure}>{clock.format(new Date(s.departure))}</time></>}
         </li>)}</ol>
       </details>;
     })}

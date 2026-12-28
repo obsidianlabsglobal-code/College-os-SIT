@@ -3,17 +3,17 @@ import type { ReactNode } from "react";
 import type { HomeItem } from "../../lib/home-prompts";
 import type { HomeView } from "../../lib/home-view";
 import { Icon, type IconName } from "../experience/workspace-icon";
-import { familyFor } from "../experience/marks-kit";
+import { areaOf, subjectHue } from "../../lib/areas";
+import type { PagePath } from "../../lib/workspace-menu";
 import { PartMissing } from "../part";
 import { DayFigures, DayLine } from "./day-line";
 import styles from "./home.module.css";
 
 
-// Colour with a meaning, from the app's own families: classes and buses blue, work to do orange, exams and marks violet, people and notices
-// rose, attendance and done things green. The words always say the same thing.
-const look: Record<string, [icon: IconName, family: string]> = { class: ["calendar", "sky"], stop: ["bus", "sky"], riders: ["bus", "sky"], timetable: ["calendar", "sky"],
-  exam: ["exam", "lavender"], feedback: ["grade", "lavender"], grading: ["grade", "apricot"], attendance: ["check", "mint"], unmarked: ["check", "mint"], notices: ["notice", "rose"],
-  students: ["usercheck", "rose"], staff: ["usercheck", "rose"], work: ["inbox", "apricot"], overdue: ["alert", "apricot"], late: ["alert", "apricot"], problems: ["alert", "apricot"], leave: ["clock", "apricot"] };
+const icons: Record<string, IconName> = { class: "calendar", stop: "bus", riders: "bus", timetable: "calendar", exam: "exam", feedback: "grade", grading: "grade", attendance: "check", unmarked: "check",
+  notices: "notice", students: "usercheck", staff: "usercheck", work: "inbox", overdue: "alert", late: "alert", problems: "alert", leave: "clock" };
+/** A line has the colour of the page it opens (lib/areas.ts), so the bus is orange here, in the menu and on its own page. */
+export const areaOfLink = (href: string) => areaOf(href.split(/[?#]/)[0] as PagePath);
 
 const tag: Record<HomeItem["tone"], string> = { danger: "tag tag-danger", attention: "tag tag-attention", info: "tag tag-info", neutral: "tag" };
 
@@ -21,7 +21,7 @@ const tag: Record<HomeItem["tone"], string> = { danger: "tag tag-danger", attent
 export function HomeList({ items }: { items: readonly HomeItem[] }) {
   return <ol className={styles.list}>{items.map(item => <li key={item.key} data-tone={item.tone}>
     <Link href={item.href}>
-      {(([icon, family]) => <span className={styles.mark} data-family={family}><Icon name={icon} size={18} /></span>)(look[item.key.split(":")[0]] ?? look.work)}
+      <span className={styles.mark} data-area={areaOfLink(item.href)}><Icon name={icons[item.key.split(":")[0]] ?? "inbox"} size={18} /></span>
       <span className={styles.text}><strong>{item.what}</strong><span className={styles.why}>{item.why}</span></span>
       {item.when && <span className={`${tag[item.tone]} ${styles.when}`}>{item.when}</span>}
       <Icon name="chevron" size={18} />
@@ -34,14 +34,14 @@ const verdictIcon = { ok: "check", warn: "alert", plain: "chart" } as const;
 /** Every role's home: one main thing with the line (or the figures) of the day, a short list of what needs the person, and nothing twice: every
  * other page is in the menu and in Ask or search. `children` is a role's own work that belongs right under the list (a teacher's attendance, the first steps of someone new). */
 export function HomeScreen({ name, date, view, children }: { name: string; date: string; view: HomeView; children?: ReactNode }) {
-  const { main, items, more, day, figures, bus } = view, numbers = Boolean(figures?.some(f => f.value > 0));
+  const { main, items, more, day, figures, bus } = view, numbers = Boolean(figures?.length);
   return <div className={styles.home}>
     <header className={styles.head}>
       <h1>{name ? <><span className="nx-serif">Good to see you,</span> {name}.</> : "Welcome back."}</h1>
       <p>{date}</p>
     </header>
     <div className={styles.top} data-wide={day || numbers ? "" : undefined}>
-      <section className={`nx-slab ${styles.main}`} aria-labelledby="home-main" data-family={main.subject ? familyFor(main.subject) : undefined} data-figures={numbers || undefined}>
+      <section className={`nx-slab ${styles.main}`} aria-labelledby="home-main" data-hue={main.subject ? subjectHue(main.subject) : undefined}>
         <div className={styles.say}>
           <p className={styles.eyebrow}>{main.live && <span className="nx-live" aria-hidden="true" />}{main.eyebrow}</p>
           <h2 id="home-main">{main.title}</h2>
@@ -54,10 +54,10 @@ export function HomeScreen({ name, date, view, children }: { name: string; date:
           {main.action && <Link className="button" href={main.action.href}>{main.action.label}</Link>}
           {main.second && <Link className="button secondary" href={main.second.href}>{main.second.label}</Link>}
         </p>}
-        {day ? <DayLine line={day} /> : figures && <DayFigures figures={figures} />}
+        {day ? <DayLine line={day} /> : figures && numbers && <DayFigures figures={figures} title={view.figuresTitle} />}
       </section>
       {bus && <Link className={styles.bus} href={bus.href}>
-        <span className={styles.mark} data-family="sky"><Icon name="bus" size={18} /></span>
+        <span className={styles.mark} data-area="bus"><Icon name="bus" size={18} /></span>
         <span className={styles.text}><strong>{bus.what}</strong><span className={styles.time}>{bus.when}</span></span>
         <Icon name="chevron" size={18} />
       </Link>}

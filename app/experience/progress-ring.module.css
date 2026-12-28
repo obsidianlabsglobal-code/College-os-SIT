@@ -21,8 +21,6 @@
 .ring strong { font-weight: 650; }
 @media (prefers-reduced-motion: no-preference) {
   .value { animation-duration: var(--motion-chart); animation-timing-function: var(--motion-easing); }
-  .target { animation: land var(--motion-reveal) var(--motion-easing) var(--motion-chart) both; }
-  @keyframes land { from { opacity: 0; } }
 }
 
 /* Premium families (10 Dec): met = mint, below = apricot, on a tinted track. The figure and target tick still say it in words. */

@@ -22,7 +22,7 @@ export default async function Results({ searchParams }: { searchParams: Promise<
   const [data, targets] = await Promise.all([myResults(current), examTargets(current)]);
   return <Chrome user={user} current={current} section="/results">
     <PageHeader title="Results and SGPA" parent={{ href: `/marks?${query}`, label: "Internal marks" }}
-      context={data ? "Copy your marks from the VTU results page. NEXUS works out each grade, your SGPA and your CGPA by the VTU 2022 rules. Only you can see what you type here."
+      context={data ? "Copy your marks from the VTU results page. You then see each grade, your SGPA and your CGPA (VTU 2022 rules). Only you can see this."
         : "Students keep their VTU results here and see their SGPA and CGPA. Only the student can see their own entries."} />
     <DoneNotice done={params.done} messages={{ saved: "Saved. Your grades and SGPA are updated.", removed: "Removed." }} />
     {data && <>

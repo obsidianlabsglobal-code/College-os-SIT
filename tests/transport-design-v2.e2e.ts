@@ -57,7 +57,7 @@ test("My Bus shows on-time, delayed and breakdown states at phone and laptop wid
       await page.setViewportSize({width,height:width===390?844:768});
       const scheduled=page.getByLabel("Upcoming dated trips");
       await expect(scheduled).toContainText(dayLabel);
-      await expect(scheduled).toContainText("Fern Square at 7:25 AM IST · Campus arrival: Northfield Campus at 7:35 AM IST");
+      await expect(scheduled).toContainText("Fern Square at 7:25 AM · Campus arrival: Northfield Campus at 7:35 AM");
     }
     // covers: TR-022
     const inApp=page.getByRole("checkbox",{name:"Show a pickup reminder in My Bus"});
@@ -190,7 +190,7 @@ test("My Bus shows on-time, delayed and breakdown states at phone and laptop wid
     await owner.query("UPDATE transport_position SET latitude=$3,longitude=$4 WHERE institution_id=$1 AND trip_id=$2",[f.institution,trip,points[0].lat,points[0].lon]);
     await owner.query("UPDATE transport_trip SET scheduled_departure_at=$3 WHERE institution_id=$1 AND id=$2",[f.institution,trip,new Date(+start-4*60_000)]);
     await page.reload();
-    await expect(bus.locator("s")).toContainText("IST");
+    await expect(bus.locator("s")).toContainText(/\d:\d\d [AP]M/);
     await capture("delayed","Delayed");
     delay=await changeDisruption(office,{operation:"open-disruption",trip,kind:"heavy_traffic",stop:stop.id,clock:"update",when:new Date(Date.now()+10*60_000).toISOString(),action:"wait_at_stop"});
     expect((await officeTripList(office)).trips.find(t=>t.id===trip)).toMatchObject({state:"active",service_state:"delayed"});

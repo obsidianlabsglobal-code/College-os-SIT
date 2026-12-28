@@ -200,7 +200,7 @@ export function ExamCalendar({ sittings, timezone }: { sittings: readonly Calend
         })}</div>
       </section>;
     })}
-    <p className={styles.note}>Sky marks an internal sitting, rose an external one; a dashed outline is a draft. Each one opens its full entry below.</p>
+    <p className={styles.note}>Blue is an exam of the college, pink one of the university. A dashed outline is not published yet. Press one to read it in full below.</p>
   </div>;
 }
 
@@ -256,7 +256,8 @@ export function DayCalendar({ days, entries, timezone, label, prefer }: { days: 
     <div className={styles.scroll} role="region" aria-label={label} tabIndex={0}>
       <div className={styles.calendar} data-days={days.length} style={{ "--cols": columns.length, "--hours": hours.length } as CSSProperties}>
         <span className={styles.corner} aria-hidden="true" />
-        {columns.map(c => <span key={c.key} className={styles.calHead} data-g={c.g} data-today={(!byColumns && c.today) || undefined}
+        {/* One day has its date right above; only a week, or several classes side by side, needs names over the columns. */}
+        {columns.length > 1 && columns.map(c => <span key={c.key} className={styles.calHead} data-g={c.g} data-today={(!byColumns && c.today) || undefined}
           data-name={byColumns ? c.head : undefined}>{byColumns ? null : c.head}</span>)}
         <div className={styles.hours} aria-hidden="true">{hours.map(h => <span key={h}>{clock(h * 60)}</span>)}</div>
         {columns.map(c => {
@@ -270,8 +271,8 @@ export function DayCalendar({ days, entries, timezone, label, prefer }: { days: 
       </div>
     </div>
     {/* Key words drawn by CSS so they never repeat a status word the page already shows. */}
-    <p className={styles.legend} role="img" aria-label="Colour key: each subject keeps its own colour; an outline marks a clash; cancelled classes are struck through.">
-      <span data-mark="clash" data-name="Clash" /><span data-mark="cancelled" data-name="Cancelled" /></p>
+    {placed.some(e => e.clash || e.cancelled) && <p className={styles.legend} role="img" aria-label="Key: red stripes and an exclamation mark show two classes at the same time; cancelled classes are struck through.">
+      {placed.some(e => e.clash) && <span data-mark="clash" data-name="Clash" />}{placed.some(e => e.cancelled) && <span data-mark="cancelled" data-name="Cancelled" />}</p>}
   </div>;
 }
 

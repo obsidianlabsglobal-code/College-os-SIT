@@ -10,7 +10,7 @@ import { Sparkline } from "./sparkline";
 
 export const pulseStyles = { ring: styles.pulseRing, label: styles.pulseLabel, labelText: styles.pulseLabelText };
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const ist = (d: Date | string) => `${clockTime(d)} IST`;
+const ist = (d: Date | string) => `${clockTime(d)}`;
 
 /* ---------- Row 132: fleet map ---------- */
 

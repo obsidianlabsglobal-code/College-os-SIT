@@ -31,8 +31,8 @@ export default async function GpsCheck({searchParams}:{searchParams:Promise<{ins
       <OpsEmpty href={`/transport/setup?${workspaceQuery(s)}`} action="Open the setup checklist">Add a bus, then bind a GPS phone to it.</OpsEmpty></div> :
       <ul className="items" aria-label="Fleet GPS status">{buses.map(b => <li key={b.id}>
         <strong>{b.bus}</strong> · {statusText[b.status]} · {b.devices} bound {b.devices===1?"phone":"phones"}
-        <p>Last accepted ping: {b.last_ping ? `${clock.format(b.last_ping)} IST` : "None in the last seven days"}</p>
-        {b.last_fix && <p className="meta">Position recorded: {clock.format(b.last_fix)} IST</p>}
+        <p>Last accepted ping: {b.last_ping ? `${clock.format(b.last_ping)}` : "None in the last seven days"}</p>
+        {b.last_fix && <p className="meta">Position recorded: {clock.format(b.last_fix)}</p>}
       </li>)}</ul>}
   </Chrome>;
 }

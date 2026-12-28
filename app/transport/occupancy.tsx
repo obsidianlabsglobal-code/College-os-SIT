@@ -18,7 +18,7 @@ export async function OfficeOccupancy({scope}:{scope:Scope}){
     <BoardingTimeline title="Boardings per trip, last 14 days" today={today} loads={loads.flatMap(l=>l.capacity===null?[]:[{...l,capacity:l.capacity}]).slice(0,40)}/>
     {trips.map(t=><details key={t.id}><summary>{t.vehicle} · {t.route}</summary>
       <p>{t.seats===null?"Seat count unavailable":`${t.seats} seats`} · {t.capacity===null?"seats not added yet":`${t.capacity} riders permitted`}</p>
-      {t.observation?<p>{t.observation.count} riders · Staff {t.observation.corrected?"corrected the":"recorded a"} count observed at <time dateTime={t.observation.at}>{clockTime(t.observation.at)} IST</time>
+      {t.observation?<p>{t.observation.count} riders · Staff {t.observation.corrected?"corrected the":"recorded a"} count observed at <time dateTime={t.observation.at}>{clockTime(t.observation.at)}</time>
         {t.capacity!==null&&t.observation.count>t.capacity&&<> · <strong>Above permitted capacity</strong></>}
       </p>:<p className="empty-state">No staff count recorded; current occupancy is unknown.</p>}
       <ActionForm action={transportAction} context={scope} operation="record-count" label="Record passenger count">

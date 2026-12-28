@@ -35,7 +35,7 @@ export default async function SemesterPage({ searchParams }: { searchParams: Pro
     <PageHeader title={record ? `${record.name}: ${record.to}` : setups.length ? `Move ${setups.map(s => s.name).join(", ")}` : "Move to the next semester"}
       parent={inside ? { href: home, label: "All classes" } : { href: `/subjects?${query}`, label: "Class subjects" }}
       context={record ? `Moved from ${record.from} by ${record.by} on ${formats(viewerLocale(), timezone).date(record.moved_at)}.` : setups.length ? "Nothing is saved until the last step. You see everything that will change before you confirm."
-        : "Close the old term for a class and open the new one: new subjects, the students who go on, and the first day. Marks, corrections, exams and results of the old term keep working."} />
+        : "Close the old term of a class and open the new one. Marks, exams and results of the old term stay."} />
     <DoneNotice done={one("done")} messages={done} />
     {one("section") && !record && !one("done") && <p className="error" role="alert">That class has not been moved, or it is not one you manage. Choose one below.</p>}
     {record ? <Moved current={current} query={query} record={record} day={day} />

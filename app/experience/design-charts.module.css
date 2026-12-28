@@ -235,6 +235,7 @@
 .meter { position: relative; display: block; inline-size: 100%; min-inline-size: 5rem; block-size: .5rem; margin-block: .375rem .125rem; border-radius: 999px; background: var(--chart-track); }
 .meter[data-family="sky"] { --fam: var(--sky-strong); } .meter[data-family="mint"] { --fam: var(--mint-strong); } .meter[data-family="apricot"] { --fam: var(--apricot-strong); }
 .meter[data-family="lavender"] { --fam: var(--lavender-strong); } .meter[data-family="rose"] { --fam: var(--rose-strong); }
+.meter[data-hue] { --fam: var(--area-strong); }
 .meterFill { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 999px; background: var(--fam); }
 .meterSecond { position: absolute; inset-block: 0; background: color-mix(in srgb, var(--fam) 40%, transparent); border-radius: 0 999px 999px 0; }
 .meterTick { position: absolute; inset-block: -.25rem; inline-size: 2px; background: var(--ink); opacity: .7; }
@@ -271,7 +272,7 @@
 .donutKey li::before { content: ""; display: inline-block; inline-size: .625rem; block-size: .625rem; margin-inline-end: .375rem; border-radius: 50%; background: var(--mint-strong); }
 .donutKey li[data-tone="warn"]::before { background: var(--apricot-strong); } .donutKey li[data-tone="low"]::before { background: var(--rose-strong); }
 .donutKey b { color: var(--ink); }
-@media (prefers-reduced-motion: no-preference) { .donut { animation: donutIn .5s ease-out both; } @keyframes donutIn { from { opacity: 0; transform: rotate(-30deg) scale(.92); } } }
+@media (prefers-reduced-motion: no-preference) { .donut { animation: donutIn .5s ease-out both; } @keyframes donutIn { from { transform: rotate(-30deg) scale(.92); } } }
 .treeBar[data-late] span { background: var(--rose-strong); }
 .fall { display: grid; gap: .375rem; margin: 0; padding: 0; list-style: none; }
 .fall li { display: grid; grid-template-columns: minmax(6rem, 10rem) 1fr minmax(5rem, auto); align-items: center; gap: .75rem; }

@@ -33,7 +33,7 @@ export default async function TransportSafety({searchParams}:{searchParams:Promi
       {/* Row 227: only the principal-approved record; no phone number or contact is added here. */}
       {current&&verified&&verified.id===current.id&&<article className="panel stack">
         <h3>Verified emergency information</h3>
-        <FactSheet facts={[["Approved by",`${verified.approved_by}, principal`],["Approved on",`${approvedOn.format(verified.approved_at)} IST`],
+        <FactSheet facts={[["Approved by",`${verified.approved_by}, principal`],["Approved on",`${approvedOn.format(verified.approved_at)}`],
           ["Where to get help",channel[verified.channel]],["Checked by","Written by the transport office, then approved by the principal"]]}/>
         <p className="meta">The steps below are the approved text, word for word. NEXUS keeps no verified emergency phone number, so none is shown. Use the channel above; in immediate danger, seek emergency help directly when safe.</p>
       </article>}
@@ -60,7 +60,7 @@ export default async function TransportSafety({searchParams}:{searchParams:Promi
       <h2>Dated trip crews</h2>
       <p className="meta">Assign an approved driver and, when needed, a different current transport team member as conductor. Changes stop once a trip has started.</p>
       {scheduled.length?<ul className="items">{scheduled.map(t=><li key={t.id}><article className="stack" aria-label={`${t.route} · ${t.day} ${wallTime(t.depart)}`}>
-        <h3>{t.route} · {t.vehicle}</h3><p>{t.day} at {wallTime(t.depart)} IST</p>
+        <h3>{t.route} · {t.vehicle}</h3><p>{t.day} at {wallTime(t.depart)}</p>
         <ActionForm action={transportSafetyAction} context={s} operation="save-crew" label="Save trip crew">
           <input type="hidden" name="trip" value={t.id}/>
           <label>Trip driver<select name="driver" required defaultValue={t.driver??""}><option value="">Choose a driver</option>
@@ -70,7 +70,7 @@ export default async function TransportSafety({searchParams}:{searchParams:Promi
         </ActionForm>
       </article></li>)}</ul>:<p className="empty-state">No dated trips are waiting to start.</p>}
       {recent.length>0&&<details><summary>Crews for started or closed trips</summary><ul className="items">
-        {recent.map(t=><li key={t.id}><strong>{t.route} · {t.vehicle}</strong> · {t.day} at {wallTime(t.depart)} IST
+        {recent.map(t=><li key={t.id}><strong>{t.route} · {t.vehicle}</strong> · {t.day} at {wallTime(t.depart)}
           <p>{t.driver_name?"Driver: "+t.driver_name:"No driver recorded"} · {t.conductor_name?"Conductor: "+t.conductor_name:"No conductor recorded"}</p></li>)}
       </ul></details>}
     </section>}

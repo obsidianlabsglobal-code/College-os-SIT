@@ -28,10 +28,12 @@
 .row[data-tone="teal"] { --tone: var(--teal-strong); }
 .row[data-tone="gold"] { --tone: var(--gold-strong); }
 .row[data-tone="fuchsia"] { --tone: var(--fuchsia-strong); }
+.row[data-tone="cyan"] { --tone: var(--cyan-strong); }
 .row[data-tone="neutral"] { --tone: var(--border-strong); }
 .row:has(a.title):hover, .row:focus-within { background: color-mix(in srgb, var(--tone) 9%, var(--surface)); }
 .row[data-emphasis="live"] { background: var(--mint-tint); }
-.row[data-emphasis="clash"] { box-shadow: inset 0 0 0 1px var(--rose-strong); }
+/* A clash is the red of a warning, striped, with its own words and "!"; no subject has that red. */
+.row[data-emphasis="clash"] { box-shadow: inset 0 0 0 1.5px var(--danger); background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--danger) 10%, transparent) 0 6px, transparent 6px 12px); }
 
 .body { flex: 1 1 auto; min-width: 0; display: grid; gap: .125rem; }
 .titleLine { margin: 0; }
@@ -42,12 +44,13 @@ a.title:focus-visible { outline: none; box-shadow: none; }
 .row:has(a.title:focus-visible) { outline: var(--focus-width) solid var(--ink); outline-offset: 1px; }
 .sub { margin: 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.4; }
 .note { margin: .125rem 0 0; color: var(--muted); font-size: var(--text-xs); line-height: 1.4; }
-.note[data-tone="danger"] { color: var(--rose-text); font-weight: 600; }
+.note[data-tone="danger"] { color: var(--danger); font-weight: 600; }
+.note[data-tone="danger"]::before { content: "!"; display: inline-grid; place-items: center; inline-size: 1.125rem; block-size: 1.125rem; margin-inline-end: .375rem; border-radius: 50%; background: var(--danger-solid); color: var(--on-status); font: 800 var(--text-xs)/1 var(--font-body); }
 
 .meta { flex: none; max-width: 45%; color: var(--muted); font: 550 var(--text-xs)/1.3 var(--font-body); text-align: end; }
 .meta[data-tone="live"] { padding: .125rem .5rem; border-radius: var(--radius-pill); background: var(--mint-solid); color: var(--volt-ink); font-weight: 650; }
 .meta[data-tone="success"] { color: var(--mint-text); }
-.meta[data-tone="danger"], .meta[data-tone="attention"] { color: var(--rose-text); font-weight: 600; }
+.meta[data-tone="danger"], .meta[data-tone="attention"] { color: var(--danger); font-weight: 600; }
 
 /* Cancelled: dimmed and struck through, still in its place. */
 .row[data-cancelled] { opacity: .62; }

@@ -38,21 +38,21 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const example = (locale: string) => { const f = formats(locale, timezone); return `${f.dateTime(new Date("2026-11-30T10:15:00Z"))} · ${f.number(123456.5)}`; };
   return <Chrome user={user} current={current} section="/settings">
     <PageHeader title="Settings" parent={{ href: `/?${workspaceQuery(current)}`, label: "Today" }}
-      context="Your own choices for this institution. They change what you see, never what others can do." />
+      context="Text size, alerts, how you sign in and your data. These are for you alone." />
     <section className="panel stack" data-art="lattice" aria-labelledby="settings-title">
-      <h2 id="settings-title">Display, format and discovery</h2>
+      <h2 id="settings-title">How the app looks</h2>
       <ActionForm action={planningAction} context={current} operation="preferences-save" label="Save preferences">
-        <fieldset><legend>Display</legend>
+        <fieldset><legend>Reading</legend>
           <label><input type="checkbox" name="large_text" defaultChecked={saved.large_text} /> Larger text</label>
           <label><input type="checkbox" name="reduced_motion" defaultChecked={saved.reduced_motion} /> Reduce motion</label>
         </fieldset>
-        {current.role === "student" && <fieldset><legend>Discovery</legend>
+        {current.role === "student" && <fieldset><legend>Who can find you</legend>
           <label><input type="checkbox" name="discoverable" defaultChecked={saved.discoverable} /> Show my name to classmates in study groups</label>
         </fieldset>}
         {current.role !== "student" && <input type="hidden" name="discoverable" value={saved.discoverable ? "on" : ""} />}
         <label>Date and number format
           <select name="locale" defaultValue={saved.locale} aria-describedby="locale-hint">
-            {formatLocales.map(l => <option key={l} value={l}>{localeLabels[l]}{l === collegeFormat ? " (college format)" : ""}: {example(l)}</option>)}
+            {formatLocales.map(l => <option key={l} value={l}>{localeLabels[l]}: {example(l)}{l === collegeFormat ? " (college format)" : ""}</option>)}
           </select></label>
         <p id="locale-hint" className="meta">Changes how dates, times and numbers are written for you. Words on screen stay in English. {ownLocale
           ? "Pick the college format to follow the college again." : "You follow the college format; if the office changes it, yours changes too."}</p>

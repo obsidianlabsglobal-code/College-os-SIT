@@ -16,7 +16,7 @@ export default function LoginPage() {
     <header className="top"><span className="brand"><Brand /></span><span className="meta">Obsidian Labs</span></header>
     <main className="login" id="main">
       <InstallBanner installableOnly />
-      <div className="hero"><h1>Sign in</h1><p className="meta">College OS · Sign in for students, teachers and staff</p></div>
+      <div className="hero"><h1>Sign in</h1><p className="meta">For students, teachers and staff</p></div>
       {process.env.NEXUS_FICTIONAL_PILOT === "true" &&
         <p className="panel"><strong>Usability test only.</strong> Use the test account provided by the organizer. Do not enter real grades, attendance, student details, or files.</p>}
       <GoogleSignIn />
@@ -24,7 +24,7 @@ export default function LoginPage() {
         <p><strong>Teachers and students</strong> sign in with a 6-digit code sent to their email. No password needed.</p>
         <div><Link className="button nx-main" href="/login/code">Sign in with an email code</Link></div>
       </section>
-      <section className="panel">
+      <section className="panel stack">
         <p className="meta"><strong>Office accounts</strong> use a password.</p>
         <ActionForm action={signIn} label="Sign in">
           <label>Email<input type="email" name="email" autoComplete="username" required /></label>

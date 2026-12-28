@@ -85,7 +85,7 @@ test("a teacher proposes CIE components, the department head approves and the st
       await expect(plan.getByRole("button", { name: "Send for approval" })).toHaveCount(0);
       await expect(page.getByRole("article", { name: new RegExp(title) }).first()).toContainText(`Counts as ${title} (Written test): out of 30 marks, 60% of internal marks.`);
       await fits(page, width);
-      await page.getByRole("region", { name: "Internal assessment components" }).screenshot({ path: info.outputPath(`cie-student-${width}.png`) });
+      await page.getByRole("region", { name: "How your internal marks are made up" }).screenshot({ path: info.outputPath(`cie-student-${width}.png`) });
     }
 
     await signIn(page, "outsider");

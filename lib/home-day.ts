@@ -1,16 +1,20 @@
 import { daysAway } from "./home-prompts";
 import { clockTime, dateFormat } from "./time-format";
 
-// The line of the day on a student's and a teacher's home: today's classes as long as they last, the free time between them, and where the
-// day stands now. When today's classes are over it is the next day that has any. A pure function over the timetable the home already read.
+// The line of the day on a student's and a teacher's home: today's classes at their hours in the college day, and where the day stands now. When
+// today's classes are over it is the next day that has any. A pure function over the timetable the home already read.
 
 export type DayClass = { id: string; course: string; /** Who is taught, on a teacher's line. */ section?: string; start: Date; finish: Date };
-export type DayPart = { /** Null: free time. */ id: string | null; /** The subject, which gives the colour. */ course: string; section?: string; /** "9:00": on a line that goes from morning to afternoon the words AM and PM add nothing. */ at: string; minutes: number; state: "over" | "now" | "next";
-  /** The present moment is inside this part: how much of it is gone (0 to 1), and the seconds left. */ now?: { gone: number; left: number } };
-export type DayLine = { /** "Today", "Tomorrow", "Friday 2 Jan". */ label: string; parts: DayPart[] };
+/** A place on the line, from 0 (where it begins) to 100. */
+type Place = number;
+export type DayBlock = { id: string; /** The subject, which gives the colour. */ course: string; section?: string; /** "9:00": the hours under the line say morning or afternoon. */ at: string;
+  minutes: number; state: "over" | "now" | "next"; from: Place; wide: Place };
+export type DayHour = { label: string; at: Place };
+export type DayLine = { /** "Today", "Tomorrow", "Friday 2 Jan". */ label: string; blocks: DayBlock[]; hours: DayHour[];
+  /** The present moment, while it is inside the line, and the seconds until the line ends. */ now: { at: Place; left: number } | null };
 
-/** A day is drawn at least from nine to four, so one class stands where it is in the day. */
-const FROM = 9 * 60, TO = 16 * 60, MINUTE = 60_000;
+/** The college day is drawn from eight to five, so one class stands where it is in the day; an earlier or later class stretches it. */
+const FROM = 8, TO = 17, MINUTE = 60_000, HOUR = 60 * MINUTE;
 
 /** "Today", "Tomorrow", or "Friday 2 Jan". */
 export function dayWord(at: Date, now: Date, timeZone: string) {
@@ -25,24 +29,25 @@ export function dayLine(classes: readonly DayClass[], now: Date, timeZone: strin
   if (!first) return null;
   const away = daysAway(first.start, now, timeZone), day = sorted.filter(c => daysAway(c.start, now, timeZone) === away);
   const clock = Object.fromEntries(dateFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).formatToParts(day[0].start).map(p => [p.type, Number(p.value)]));
-  const midnight = +day[0].start - (clock.hour * 60 + clock.minute) * MINUTE;
-  const from = Math.min(+day[0].start, midnight + FROM * MINUTE), to = Math.max(...day.map(c => +c.finish), midnight + TO * MINUTE);
-  const parts: DayPart[] = [], time = +now;
-  const add = (c: DayClass | null, start: number, finish: number) => {
-    if (finish - start < MINUTE) return;
-    const inside = away === 0 && start <= time && time < finish;
-    parts.push({ id: c?.id ?? null, course: c?.course ?? "", ...c?.section ? { section: c.section } : {}, at: c ? clockTime(start, timeZone).slice(0, -3) : "", minutes: Math.round((finish - start) / MINUTE), state: finish <= time ? "over" : inside ? "now" : "next",
-      ...inside ? { now: { gone: Math.round((time - start) / (finish - start) * 1000) / 1000, left: Math.round((finish - time) / 1000) } } : {} });
-  };
-  let end = from;
+  const midnight = +day[0].start - (clock.hour * 60 + clock.minute) * MINUTE, hour = (at: number) => (at - midnight) / HOUR;
+  const early = Math.floor(hour(+day[0].start)), late = Math.ceil(hour(Math.max(...day.map(c => +c.finish))));
+  // Classes that all lie outside the college day get a short day of their own, with an hour of air on both sides.
+  const outside = late <= FROM || early >= TO;
+  const start = outside ? Math.max(0, early - 1) : Math.min(early, FROM), end = outside ? late + 1 : Math.max(late, TO), span = end - start;
+  const place = (at: number) => Math.round((hour(at) - start) / span * 100_00) / 100, time = +now;
+  const blocks: DayBlock[] = [];
+  let last = -Infinity;
   for (const c of day) {
-    add(null, end, +c.start);
     // Two classes at the same time (a teacher's two batches) follow each other; the second begins where the first ends.
-    add(c, Math.max(+c.start, end), Math.max(+c.finish, end));
-    end = Math.max(end, +c.finish);
+    const from = Math.max(+c.start, last), to = +c.finish;
+    if (to - from < MINUTE) continue;
+    last = to;
+    blocks.push({ id: c.id, course: c.course, ...c.section ? { section: c.section } : {}, at: clockTime(from, timeZone).slice(0, -3), minutes: Math.round((to - from) / MINUTE),
+      state: to <= time ? "over" : away === 0 && from <= time ? "now" : "next", from: place(from), wide: Math.round((place(to) - place(from)) * 100) / 100 });
   }
-  add(null, end, to);
-  // The marker stands in one place only, and before the day begins at its very start.
-  if (away === 0 && time < from) parts[0].now = { gone: 0, left: 0 };
-  return { label: dayWord(first.start, now, timeZone), parts };
+  // Four hours at most, so a phone has room for them and a laptop stays quiet: each class says its own time there.
+  const step = Math.ceil(span / 3), hours: DayHour[] = [];
+  for (let h = start; h <= end; h += step) hours.push({ label: `${h % 12 || 12} ${h % 24 < 12 ? "AM" : "PM"}`, at: Math.round((h - start) / span * 100_00) / 100 });
+  const at = place(time);
+  return { label: dayWord(first.start, now, timeZone), blocks, hours, now: away === 0 && at >= 0 && at < 100 ? { at, left: Math.round((midnight + end * HOUR - time) / 1000) } : null };
 }

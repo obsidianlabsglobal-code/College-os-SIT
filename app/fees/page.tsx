@@ -30,7 +30,7 @@ export default async function Fees({searchParams}:{searchParams:Promise<Record<s
   const totals = role === "student" ? studentTotals : feesAggregateExample(role).reduce<{billed:number;paid:number}>(
     (sum,row)=>({billed:sum.billed+row.billed,paid:sum.paid+row.paid}),{billed:0,paid:0});
   return <Chrome user={user} current={current} section="/fees">
-    <ExperienceHeading title="Fees & dues" context="Fictional finance preview. No live records, receipt verification or payments." />
+    <ExperienceHeading title="Fees & dues" context="An example with made-up amounts. Nothing here is a real bill, and nothing can be paid here." />
     <section className={`panel ${styles.hero}`} aria-label="Fee totals">
       <span className="tag">Sample term · Indian rupees</span>
       <h2>{role === "student" ? "Your fee overview" : role === "hod" ? "Department fee overview" : role === "principal" ? "Institution fee overview" : "Office fee overview"}</h2>
@@ -43,13 +43,13 @@ export default async function Fees({searchParams}:{searchParams:Promise<Record<s
     {role === "student" ? <section className="panel" aria-labelledby="fee-breakdown">
       <h2 id="fee-breakdown">Your fee breakdown</h2>
       <ul className={styles.cards}>{studentExample.map(f=><li key={f.name}>
-        <div className="row spread"><h3>{f.name}</h3><span className={f.paid<f.billed?"tag tag-attention":"tag"}>{f.paid===f.billed?"Paid":f.paid?"Part paid":"Unpaid"}</span></div>
+        <div className="row spread"><h3>{f.name}</h3><span className="tag" data-tone={f.paid<f.billed?"attention":"success"}>{f.paid===f.billed?"Paid":f.paid?"Part paid":"Unpaid"}</span></div>
         <dl className={styles.metrics}>
           <div><dt>Billed</dt><dd>{money(f.billed)}</dd></div>
           <div><dt>Paid</dt><dd>{money(f.paid)}</dd></div>
-          <div><dt>Outstanding</dt><dd>{money(f.billed-f.paid)}</dd></div>
+          <div><dt>Still due</dt><dd>{money(f.billed-f.paid)}</dd></div>
         </dl>
-        {f.due && <p className="meta">Illustrative due date: {f.due}</p>}
+        {f.due && <p className="meta">Example due date: {f.due}</p>}
       </li>)}</ul>
     </section> : <section className="panel" aria-labelledby="fee-summary">
       <h2 id="fee-summary">Department totals</h2>
@@ -59,7 +59,7 @@ export default async function Fees({searchParams}:{searchParams:Promise<Record<s
         <dl className={styles.metrics}>
           <div><dt>Billed</dt><dd>{money(row.billed)}</dd></div>
           <div><dt>Paid</dt><dd>{money(row.paid)}</dd></div>
-          <div><dt>Outstanding</dt><dd>{money(row.billed-row.paid)}</dd></div>
+          <div><dt>Still due</dt><dd>{money(row.billed-row.paid)}</dd></div>
         </dl>
       </li>)}</ul>
     </section>}

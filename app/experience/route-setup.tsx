@@ -164,7 +164,7 @@ export function RouteMapEditor({ institution, route, start, base, tiles, home }:
       <input type="hidden" name="after" value={start.after} />
       <input type="hidden" name="stops" value={JSON.stringify(list)} />
       {problem ? <p className="meta" aria-live="polite">Before saving: {problem}</p> :
-        <p className="meta" aria-live="polite">{stops.length} stops · first pickup {wallTime(stops[0].time)} IST · last pickup {wallTime(stops.at(-1)!.time)} IST</p>}
+        <p className="meta" aria-live="polite">{stops.length} stops · first pickup {wallTime(stops[0].time)} · last pickup {wallTime(stops.at(-1)!.time)}</p>}
       <div><button className="button" disabled={busy || Boolean(problem)}>{busy ? "Saving…" : "Save as draft"}</button></div>
       {state.error && <p role="alert">{state.error}</p>}
       {state.message && <p role="status">{state.message}</p>}

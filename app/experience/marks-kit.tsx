@@ -1,21 +1,12 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Meter } from "./design-charts";
+import { subjectHue } from "../../lib/areas";
 import styles from "./marks-kit.module.css";
 
 // The /marks class chooser (Krishna, 11 Dec: "make this more organized ... easy to understand"): one card per subject with a
 // stable colour, its classes as small chips with real status, a class switcher that works without JavaScript, and an
 // optional search box (client, added by the page) that filters subjects by name.
-
-export type Family = "sky" | "mint" | "apricot" | "lavender" | "rose";
-const FAMILIES: readonly Family[] = ["sky", "mint", "apricot", "lavender", "rose"];
-
-/** The same subject always gets the same colour family. */
-export function familyFor(key: string): Family {
-  let h = 0;
-  for (const ch of key.toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return FAMILIES[h % FAMILIES.length];
-}
 
 export type ChipTag = { text: string; tone: "done" | "draft" | "plain" };
 export type ClassChip = {
@@ -56,9 +47,9 @@ export function SubjectChooser({ id, groups, search }: { id: string; groups: Sub
     {live.map((g, gi) => <div key={g.title ?? gi} className={styles.group}>
       {g.title && <div className={styles.groupHead}><h3>{g.title}</h3>{g.note && <p className="meta">{g.note}</p>}</div>}
       <ul className={styles.cards}>{g.subjects.map(s => {
-        const family = familyFor(s.name);
+        const hue = subjectHue(s.name);
         const chips = [...s.chips].sort((a, b) => natural(a.section, b.section));
-        return <li key={s.key} className={styles.card} data-family={family} data-subject={`${s.name} ${s.code ?? ""}`.trim().toLowerCase()}
+        return <li key={s.key} className={styles.card} data-hue={hue} data-subject={`${s.name} ${s.code ?? ""}`.trim().toLowerCase()}
           data-s={[...new Set(chips.map(c => index.get(c.section)))].join(" ")}>
           <div className={styles.cardHead}>
             <span className={styles.mark} aria-hidden="true" />
@@ -75,7 +66,7 @@ export function SubjectChooser({ id, groups, search }: { id: string; groups: Sub
               {c.retired && <span className={styles.retired}>Retired</span>}
             </span>
             {c.progress && <span className={styles.progress}>
-              <Meter value={c.progress.done} max={c.progress.total} label={c.progress.label} family={family} decorative />
+              <Meter value={c.progress.done} max={c.progress.total} label={c.progress.label} hue={hue} decorative />
               <span className={styles.line}>{c.progress.label}</span>
             </span>}
             {c.tags && c.tags.length > 0 && <span className={styles.tags}>{c.tags.map((t, i) => <span key={i} className={styles.tag} data-tone={t.tone}>{t.text}</span>)}</span>}

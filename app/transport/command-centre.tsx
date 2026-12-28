@@ -51,7 +51,7 @@ export async function CommandCentre({scope}:{scope:Scope}){
       <FreshnessBars title="Time since each bus’s last position" now={now} buses={data.buses.map(b=>({key:b.mode+":"+b.vehicle+":"+b.route,label:`${b.vehicle}${b.mode==="simulated"?" (fictional)":""}`,received:b.last_received}))}/>
       {data.buses.length?<ul className="items">{data.buses.map(b=><li key={b.mode+":"+b.vehicle+":"+b.route}>
         <strong>{b.vehicle}</strong> · {b.route} · {b.mode==="simulated"?"Fictional":"Live"} · {label[b.signal]}
-        {b.last_received&&<> · Last received {clockTime(b.last_received)} IST</>}
+        {b.last_received&&<> · Last received {clockTime(b.last_received)}</>}
       </li>)}</ul>:<p className="empty-state">No active trips.</p>}
     </div>}
     {office&&passes&&<PassRegisterView data={passes} title="Pass register"/>}
