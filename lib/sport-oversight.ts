@@ -133,7 +133,7 @@ export async function studentsAwayForSport(scope: Scope, day: unknown) {
       lower(f.slot) AS starts_at,upper(f.slot) AS ends_at,${missed("(f.slot * w.day)")} AS classes
     FROM w,${departments} JOIN sport_fixture f ON f.institution_id=$1 AND f.state<>'cancelled'
       JOIN sport_team h ON (h.institution_id,h.id)=(f.institution_id,f.home_team_id) JOIN sport_team a ON (a.institution_id,a.id)=(f.institution_id,f.away_team_id)
-      JOIN sport_team t ON (t.institution_id,t.id)=(f.institution_id,f.home_team_id) OR (t.institution_id,t.id)=(f.institution_id,f.away_team_id)
+      JOIN sport_team t ON t.institution_id=f.institution_id AND t.id IN (f.home_team_id,f.away_team_id)
       JOIN team_player p ON (p.institution_id,p.team_id)=(t.institution_id,t.id) AND p.state='selected' JOIN "user" u ON u.id=p.student_id
     WHERE f.slot && w.day AND ${inScope("t", "hd.department_id")} AND ${studentOf("p.student_id", "hd.department_id")} ${relevant("(f.slot * w.day)")}
     UNION ALL

@@ -280,7 +280,7 @@ const handlers: Record<string, (client: PoolClient, job: Job) => Promise<Result>
            WHEN 'safety' THEN 'Your safety report has been '
            ELSE 'Support case ' END || k.state
        FROM case_record k WHERE k.institution_id=$1 AND k.id=$2 AND k.state IN ('resolved','declined') AND k.opened_by<>
-         (SELECT actor_id FROM audit_event WHERE id=$3) ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, job.event_id]);
+         (SELECT actor_id FROM audit_event WHERE institution_id=$1 AND id=$3) ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, job.event_id]);
   },
   async "safety-escalate"(client, job) {
     // OP-011: re-read the report and the approved window each run, so a later assignment or a changed window wins.

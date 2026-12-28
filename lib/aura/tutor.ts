@@ -56,11 +56,11 @@ export async function explainTopic(scope:Scope,raw:unknown,request:unknown,send:
     const result=answer.parse(await response.json());
     const {input_tokens,output_tokens}=result.usage;
     await db.query(`UPDATE aura_tutor_usage SET state='answered',input_tokens=$2,output_tokens=$3,budget_microusd=$4,
-      provider_request=$5 WHERE id=$1`,[id,input_tokens,output_tokens,Math.ceil(input_tokens*inputPrice+output_tokens*outputPrice),response.headers.get("request-id")]);
+      provider_request=$5 WHERE institution_id=$6 AND id=$1`,[id,input_tokens,output_tokens,Math.ceil(input_tokens*inputPrice+output_tokens*outputPrice),response.headers.get("request-id"),scope.institution]);
     if (!(await db.query(granted,actor)).rowCount) throw new WorkflowError("Tutor access changed while preparing the explanation.");
     return result.content[0].text;
   } catch (error) {
-    await db.query("UPDATE aura_tutor_usage SET state='unconfirmed' WHERE id=$1 AND state='reserved'",[id]);
+    await db.query("UPDATE aura_tutor_usage SET state='unconfirmed' WHERE institution_id=$2 AND id=$1 AND state='reserved'",[id,scope.institution]);
     if (error instanceof WorkflowError) throw error;
     throw new WorkflowError("The tutor response could not be confirmed. There was no automatic retry.");
   }

@@ -105,7 +105,7 @@ export const offerings = cache(async function offerings(scope: Scope, id?: strin
   return (await db.query<{ id: string; label: string; course: string; course_id: string; section: string; term: string; scheme: string; timezone: string; retired: boolean; phase: SemesterPhase; first_day: string | null }>(
     `SELECT a.id,c.name || ' · ' || s.name || ' · ' || t.name AS label,c.name AS course,a.course_id,s.name AS section,t.name AS term,sc.name AS scheme,i.timezone,
        a.retired_at IS NOT NULL AS retired,w.phase,to_char(w.first_day,'YYYY-MM-DD') AS first_day
-     FROM (SELECT id AS offering_id,id,institution_id,course_id,section_id,term_id,retired_at FROM offering) a
+     FROM (SELECT id AS offering_id,id,institution_id,course_id,section_id,term_id,retired_at FROM offering WHERE institution_id=$1) a
      JOIN course c ON (c.institution_id,c.id)=(a.institution_id,a.course_id)
      JOIN section s ON (s.institution_id,s.id)=(a.institution_id,a.section_id)
      JOIN academic_term t ON (t.institution_id,t.id)=(a.institution_id,a.term_id)
