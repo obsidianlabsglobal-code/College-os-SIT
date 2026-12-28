@@ -91,6 +91,14 @@ const requestInput = z.object({
   .refine(v => !v.halfDay || v.from === v.to, { message: "A half day is a single day.", path: ["halfDay"] })
   .refine(v => leaveDays(v.from, v.to, false) <= 60, { message: "Ask for at most 60 days at a time.", path: ["to"] });
 
+/** Leave is often asked for afterwards; the same time back as a student's missed days (lib/attendance-exceptions.ts). */
+export const LEAVE_BACK_DAYS = 60;
+const inReach = async (client: Querier, institution: string, from: string) => {
+  const { rows: [d] } = await client.query<{ early: boolean }>(`SELECT $2::date<(clock_timestamp() AT TIME ZONE timezone)::date-${LEAVE_BACK_DAYS} AS early FROM institution WHERE id=$1`, [institution, from]);
+  const words = `Choose a day in the last ${LEAVE_BACK_DAYS} days, or later.`;
+  if (d.early) throw new WorkflowError(words, { from: words });
+};
+
 /** A teacher asks for leave. It goes to the HOD of the department they teach for. */
 export async function requestLeave(scope: Scope, raw: unknown, key?: string) {
   const v = requestInput.parse(raw);
@@ -99,6 +107,7 @@ export async function requestLeave(scope: Scope, raw: unknown, key?: string) {
     await lockActor(client, scope);
     // One request at a time from one person, so two for the same day cannot both pass the check below.
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`leave:${scope.institution}:${scope.account}`]);
+    await inReach(client, scope.institution, v.from);
     const policy = await loadPolicy(client, scope.institution);
     if (!policy.kinds.includes(v.kind)) throw new WorkflowError("Choose one of the kinds of leave listed.", { kind: "Choose one of the kinds of leave listed." });
     const { rows: [home] } = await client.query<{ department_id: string | null }>(`SELECT ${homeDepartment("$2")} AS department_id`, [scope.institution, scope.account]);
@@ -174,6 +183,7 @@ export async function recordAbsence(scope: Scope, raw: unknown) {
   if (scope.role !== "hod") throw onlyFor("hod");
   return transaction(async client => {
     const departments = await lockActor(client, scope);
+    await inReach(client, scope.institution, v.date);
     const { rows: [teacher] } = await client.query<{ department_id: string }>(`SELECT ${homeDepartment("$2")} AS department_id
       WHERE ${teachesIn("$2", "$3::uuid[]")}`, [scope.institution, v.teacher, departments]);
     if (!teacher || v.teacher === scope.account) throw new WorkflowError("Choose a teacher of your department.");

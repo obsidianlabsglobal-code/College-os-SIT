@@ -8,7 +8,7 @@ import { db } from "../lib/db";
 import { changeClass, seriesWeeks, timetable, usableSlots } from "../lib/academic-day";
 import { addCalendarEntry, withdrawCalendarEntry, withdrawnHolidayClasses } from "../lib/calendar";
 import { notifications } from "../lib/automation";
-import { assignCover, coverPlan, decideLeave, departmentLeave, endCover, leavePolicy, leaveQueue, myLeave, recordAbsence, requestLeave, saveLeavePolicy } from "../lib/staff-leave";
+import { assignCover, coverPlan, decideLeave, departmentLeave, endCover, leavePolicy, leaveQueue, myLeave, recordAbsence, requestLeave, saveLeavePolicy, takeBackLeave } from "../lib/staff-leave";
 import { setTermEnd, termEnds } from "../lib/term-end";
 import { firstClash } from "../lib/timetable-grid";
 import type { Scope } from "../lib/scope";
@@ -103,6 +103,17 @@ test("leave settings: suggested defaults until the office or principal saves the
   await saveLeavePolicy(as("admin", "admin"), body);
   await assert.rejects(saveLeavePolicy(as("principal", "principal"), body), /changed/);
   assert.equal((await leavePolicy(as("hod", "hod")))!.builtIn, false);
+});
+
+test("leave that was not asked for in time: two months back can still be put right, older days cannot", async () => {
+  const teacher = as("replacement", "faculty"), hod = as("hod", "hod");
+  const back = async (days: number) => (await owner.query<{ d: string }>(`SELECT to_char((clock_timestamp() AT TIME ZONE timezone)::date-$2::int,'YYYY-MM-DD') AS d FROM institution WHERE id=$1`, [f.institution, days])).rows[0].d;
+  const [edge, before, year] = [await back(60), await back(61), await back(365)];
+  const ask = (from: string, to = from) => requestLeave(teacher, { kind: "Casual leave", from, to, halfDay: false, reason: `Late ${tag}` });
+  await assert.rejects(ask(year), /last 60 days, or later/);
+  await assert.rejects(ask(before, edge), /last 60 days, or later/);
+  await assert.rejects(recordAbsence(hod, { teacher: id.get("faculty")!, date: year, halfDay: false }), /last 60 days, or later/);
+  await takeBackLeave(teacher, { leave: await ask(edge) });
 });
 
 test("leave requests: the HOD decides, longer leave also needs the principal, and the request lists its classes", async () => {
