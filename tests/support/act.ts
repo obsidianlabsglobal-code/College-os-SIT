@@ -54,6 +54,8 @@ export class Stage {
     return next;
   }
   private async guarded(statement: Statement) {
+    // The app's own savepoints must stay on the connection, not inside one of ours.
+    if (/^\s*(savepoint|release|rollback to)\b/i.test(statement.text)) return this.client.query(statement.text);
     const name = `s${++this.count}`;
     await this.client.query(`SAVEPOINT ${name}`);
     await this.client.query("SET LOCAL ROLE nexus_app");

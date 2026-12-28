@@ -74,9 +74,10 @@ export async function prepare({ q, id }: World) {
 const revisionOf = async (q: World["q"], table: string, id: string) => String((await q<{ revision: number }>(`SELECT revision FROM ${table} WHERE id=$1`, [id]))[0].revision);
 const pdf = (name: string) => new File([Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n")], name, { type: "application/pdf" });
 const tokenOf = (state: Record<string, unknown>) => String((state.preview as { token?: string } | undefined)?.token);
-const routeSheet = ["route_code,route_name,order,stop,latitude,longitude,pickup_time", "RF7,Refusal west,1,West Gate,12.24,76.6,07:00", "RF7,Refusal west,2,West Circle,12.25,76.61,07:15"].join("\n");
+const routeSheet = ["Route code,Route name,Stop order,Stop name,Latitude,Longitude,Pickup time", "RF7,Refusal west,1,West Gate,12.24,76.6,07:00", "RF7,Refusal west,2,West Circle,12.25,76.61,07:15"].join("\n");
 const fleet = ["bus,seats,capacity,route_code,route_name,direction,service_date,driver_email,stop_name,latitude,longitude,scheduled_time",
   ...["Gate,12.24,76.6,07:00", "Circle,12.25,76.61,07:15"].map(stop => `RF-9,40,40,RF9,Refusal north,inbound,${day(3)},${people.driver},${stop}`)].join("\n");
+const week = () => new File(["Day,9:00-10:00,10:00-11:00\nMonday,Refusal Physics,\nTuesday,,Refusal Physics\n"], "week.csv", { type: "text/csv" });
 let parentLink = "";
 const linkOf = () => parentLink;
 const busSheet = ["route\tarea\tdriver\tdriver_phone\tincharge\tincharge_phone\tno\tname\tpickup\tyear\ttime", "RF2\tNorth\tFictional Driver\t9000044444\t\t\t1\tTess Fictional\tNorth Gate\t1st year\t7.45 AM"].join("\n");
@@ -173,8 +174,8 @@ export const cases: Case[] = [
   { action: "actions/outcomes.ts#outcomesAction", name: "programme outcome", as: "admin", makes: true, form: { operation: "programme", code: "PO1", statement: "Engineering knowledge" }, keep: newest("programme_outcome", "po") },
   { action: "actions/outcomes.ts#outcomesAction", name: "course outcome", as: "faculty", others: ["faculty2"], form: ({ id }) => ({ operation: "propose", course: f.course, code: "CO1", statement: "Write loops", po: [id.po], [`level:${id.po}`]: "2" }), keep: newest("course_outcome", "outcome") },
   { action: "actions/outcomes.ts#outcomesAction", name: "approve an outcome", as: "hod", others: ["hod2"], form: ({ id }) => ({ operation: "decide", outcome: id.outcome, decision: "approved", reason: "Clear" }), keep: async () => undefined },
-  { action: "actions/learning-tools.ts#recoveryAction", name: "tag a quiz", as: "faculty", others: ["faculty2"], form: ({ id }) => ({ operation: "tag", quiz: id.quiz, outcome: id.outcome }), first: async ({ q, id }) => { await q("UPDATE practice_quiz SET published_at=NULL WHERE id=$1", [id.quiz]).catch(() => undefined); } },
-  { action: "actions/learning.ts#revisionAction", name: "schedule revision", as: "student", others: ["student2"], form: ({ id }) => ({ evidence: `quiz:${id.quiz}`, day: day(5), start: "17:00", minutes: "30" }) },
+  { action: "actions/learning-tools.ts#recoveryAction", name: "tag a quiz", as: "faculty", others: ["faculty2"], form: ({ id }) => ({ operation: "tag", quiz: id.quiz, outcome: id.outcome }), first: async ({ q, id }) => { await q("UPDATE practice_quiz SET published_at=NULL WHERE id=$1", [id.quiz]); } },
+  { action: "actions/learning.ts#revisionAction", name: "schedule revision", as: "student", others: ["student2"], first: async ({ q, id }) => { await q("UPDATE practice_quiz SET published_at=now() WHERE id=$1", [id.quiz]); }, form: ({ id }) => ({ evidence: `quiz:${id.quiz}`, day: day(5), start: "17:00", minutes: "30" }) },
   { action: "actions/internal-marks.ts#internalMarksAction", name: "add an assessment", as: "faculty", others: ["faculty2"], makes: true, form: { operation: "marks-create", offering: f.offering, name: "IA 1", max_marks: "50", weight: "20" }, keep: newest("internal_assessment", "assessment") },
   { action: "actions/internal-marks.ts#internalMarksAction", name: "enter marks", as: "faculty", others: ["faculty2"], form: ({ id, who }) => ({ operation: "marks-save", assessment: id.assessment, [`m:${who.student.id}`]: "33" }) },
   { action: "actions/lab-records.ts#labRecordAction", name: "lab scheme", as: "faculty", others: ["faculty2"], makes: true, form: { operation: "lab-scheme", offering: f.offering, conduct_max: "10", record_max: "10", viva_max: "5" } },
@@ -266,7 +267,7 @@ export const cases: Case[] = [
     await q("INSERT INTO club_community_affiliation (institution_id,account_id,kind,office_reference,verified_by,expires_at) VALUES ($1,$2,'alumni','R-1',$3,now()+interval '30 days')", [f.institution, who.nobody.id, who.admin.id]);
   }, form: ({ id }) => ({ institution: f.institution, community: id.community, operation: "affiliate-join" }) },
   { action: "clubverse/checkin/actions.ts#checkinAction", name: "check in", as: "student2", also: [], others: ["student3"], first: async ({ q, who, id }) => {
-    await q("UPDATE club_event SET state='in_progress',starts_at=now()-interval '1 hour',ends_at=now()+interval '2 hours' WHERE id=$1", [id.event]);
+    await q("UPDATE club_event SET state='in_progress',published_at=now(),starts_at=now()-interval '1 hour',ends_at=now()+interval '2 hours' WHERE id=$1", [id.event]);
     await q("INSERT INTO club_registration (institution_id,event_id,account_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING", [f.institution, id.event, who.student2.id]);
   }, form: async ({ id }) => ({ event: id.event, code: await (await import("../../lib/club-checkin")).checkinCode(f.institution, id.event) ?? "" }) },
   { action: "actions/department-oversight.ts#departmentClubAction", name: "note to a club", as: "hod", others: ["hod2"], first: async ({ q, id, who }) => {
@@ -285,10 +286,11 @@ export const cases: Case[] = [
     await q("INSERT INTO team_player (institution_id,team_id,student_id,state,decided_at) VALUES ($1,$2,$3,'selected',now())", [f.institution, id.team, who.student.id]);
   }, form: ({ id }) => ({ operation: "request", entry: `${id.team}|${id.tournament}`, destination: "Fictional City", purpose: "Cup", departs: at(14), returns: at(19) }) },
   { action: "actions/department-oversight.ts#sportOversightAction", name: "review", as: "hod", others: ["hod2"], first: async ({ q, id, who }) => {
-    const [venue] = await q<{ id: string }>("INSERT INTO sport_venue (institution_id,name,location,created_by,type) VALUES ($1,'Refusal Ground','East',$2,'field') RETURNING id", [f.institution, who.admin.id]);
+    const [venue] = [{ id: id.room }];
+    await q("INSERT INTO sport_venue (institution_id,resource_id,venue_type) VALUES ($1,$2,'court')", [f.institution, venue.id]);
     await q("UPDATE sport_team SET department_id=$2 WHERE id=$1", [id.team, f.department]);
     [{ id: id.training }] = await q<{ id: string }>("INSERT INTO team_training (institution_id,team_id,venue_id,slot,created_by) VALUES ($1,$2,$3,tstzrange(now()+interval '5 days',now()+interval '5 days 1 hour'),$4) RETURNING id", [f.institution, id.team, venue.id, who.faculty.id]);
-  }, form: ({ id }) => ({ kind: "training", id: id.training, department: f.department, decision: "reviewed" }) },
+  }, form: ({ id }) => ({ operation: "review", kind: "training", id: id.training, department: f.department, decision: "reviewed" }) },
   // Research
   { action: "actions/research-calls.ts#researchCallAction", name: "post a call", as: "hod", others: ["hod2"], makes: true, form: { operation: "post", department: f.department, kind: "funding", title: "Seed fund", sponsor: "Fictional Trust", summary: "Small grants", deadline: day(30) }, keep: newest("research_call", "call") },
   { action: "actions/research-calls.ts#researchCallAction", name: "interest", as: "faculty", others: ["faculty2"], form: ({ id }) => ({ operation: "interest", call: id.call }) },
@@ -303,7 +305,7 @@ export const cases: Case[] = [
   } },
   { action: "actions/research-records.ts#researchRecordAction", name: "experiment", as: "faculty", also: ["student"], others: ["faculty2", "student2"], form: ({ id }) => ({ operation: "experiment-start", project: id.project, title: "Run 1", method: "Measure", materials: "Meter", observations: "None yet", evidence: "Notebook page 1" }) },
   { action: "actions/research-references.ts#researchReferenceAction", name: "reference", as: "faculty", others: ["faculty2"], form: ({ id }) => ({ operation: "add", project: id.project, citation: "A. Writer, 2024", link: "" }) },
-  { action: "actions/publications.ts#publicationAction", name: "add", as: "faculty", others: ["faculty2"], makes: true, form: { operation: "add", department: f.department, kind: "article", title: "On sensors", authors: "Rao, Riya", year: "2025", venue: "Fictional Journal", identifier: "https://example.com/paper", access: "open", sharing: "department", source: "author", sourceNote: "" } },
+  { action: "actions/publications.ts#publicationAction", name: "add", as: "faculty", also: ["hod"], others: ["faculty2", "hod2"], makes: true, form: { operation: "add", department: f.department, kind: "article", title: "On sensors", authors: "Rao, Riya", year: "2025", venue: "Fictional Journal", identifier: "https://example.com/paper", access: "open", sharing: "department", source: "author", sourceNote: "" } },
   { action: "actions/training.ts#trainingAction", name: "nominate", as: "hod", others: ["hod2"], form: ({ who }) => ({ department: f.department, title: "Lab safety", target: day(30), hours: "6", faculty: [who.faculty.id] }) },
   { action: "actions/faculty-collaboration.ts#collaborationAction", name: "share", as: "faculty", others: ["faculty2"], form: ({ id, who }) => ({ operation: "share", item: `project:${id.project}`, collaborator: who.faculty2.id, note: "Please read" }), keep: newest("collaboration_share", "share") },
   { action: "actions/faculty-communities.ts#facultyGroupAction", name: "group", as: "faculty", makes: true, form: { operation: "create", name: "Lab teachers", purpose: "Share ideas" }, keep: newest("faculty_group", "group") },
@@ -313,7 +315,7 @@ export const cases: Case[] = [
   { action: "actions/employers.ts#employerAction", name: "employer", as: "admin", makes: true, form: { operation: "create", name: "Fictional Works", sector: "Power", contactName: "A. Person", contactEmail: "a.person@example.com", contactPhone: "" } },
   { action: "actions/ventures.ts#ideaAction", name: "idea", as: "student", also: ["faculty"], makes: true, form: { operation: "create", title: "Solar lamp", summary: "A cheap lamp" }, keep: newest("startup_idea", "idea") },
   { action: "actions/ventures.ts#ideaAction", name: "edit an idea", as: "student", others: ["student2"], form: ({ id }) => ({ operation: "invite", idea: id.idea, email: demoEmail("outsider") }) },
-  { action: "actions/ventures.ts#incubationAction", name: "apply", as: "student", others: ["student2"], first: async ({ q, id }) => { await q("UPDATE startup_idea SET share_incubation=true WHERE id=$1", [id.idea]); }, form: ({ id }) => ({ operation: "submit", idea: id.idea, pitch: "Lamps for all" }) },
+  { action: "actions/ventures.ts#incubationAction", name: "apply", as: "student", others: ["student2"], first: async ({ q, id }) => { await q("UPDATE startup_idea SET share_incubation=true,resources_used=false,funding_used=false,project_linked=false WHERE id=$1", [id.idea]); await q("UPDATE startup_idea_member SET contribution='Design' WHERE idea_id=$1", [id.idea]); }, form: ({ id }) => ({ operation: "submit", idea: id.idea, pitch: "Lamps for all" }) },
   { action: "actions/ventures.ts#disclosureAction", name: "disclose", as: "student", also: ["faculty"], makes: true, form: { operation: "create", title: "Lamp clip", description: "A new clip" } },
   { action: "actions/innovation.ts#innovationAction", name: "join a pilot", as: "student", makes: true, form: { operation: "join", experiment: "outcome-graph" } },
   // People, joining and records
@@ -377,18 +379,28 @@ export const cases: Case[] = [
     void who;
   }, form: ({ id }) => ({ operation: "set-bus-details", bus: id.bus, plate: "KA09AB1234", route: "", seats: "" }) },
   { action: "actions/bus-list.ts#busListAction", name: "my bus", as: "student", also: ["faculty"], form: ({ id }) => ({ operation: "change-my-bus", choice: `${id.bus}:${id.stop}` }), keep: async () => undefined },
-  { action: "actions/bus-list.ts#busTripsAction", name: "trips from the list", as: "transport", form: async ({ send, q }) => {
-    void q;
+  { action: "actions/bus-list.ts#busTripsAction", name: "trips from the list", as: "transport", first: async ({ q }) => {
+    const [bus] = await q<{ id: string }>("INSERT INTO transport_bus (institution_id,code,area) VALUES ($1,'RF8','South') RETURNING id", [f.institution]);
+    await q("INSERT INTO transport_bus_stop (institution_id,bus_id,stop_order,label,pickup_time) VALUES ($1,$2,1,'South Gate','07:45'),($1,$2,2,'South Circle','07:55')", [f.institution, bus.id]);
+  }, form: async ({ send }) => {
     return { intent: "confirm", seats: "40", days: ["1"], token: tokenOf(await send("actions/bus-list.ts#busTripsAction", "transport", "transport", { intent: "preview", seats: "40", days: ["1"] })) };
+  }, keep: async ({ q, id, who }) => {
+    const [stop] = await q<{ bus_id: string; id: string; route_id: string; route_stop_id: string }>("SELECT s.* FROM transport_bus_stop s JOIN transport_bus b ON (b.institution_id,b.id)=(s.institution_id,s.bus_id) WHERE b.institution_id=$1 AND b.code='RF8' ORDER BY s.stop_order LIMIT 1", [f.institution]);
+    id.busRoute = stop.route_id; id.routeStop = stop.route_stop_id;
+    await q("UPDATE transport_bus_rider SET bus_id=$2,stop_id=$3 WHERE account_id=$1", [who.student.id, stop.bus_id, stop.id]);
   } },
-  { action: "actions/bus-list.ts#returnTripsAction", name: "evening trips", as: "transport", also: ["admin"], makes: true, reads: true, form: { departure: "16:30", lead: "10", days: ["1"] } },
-  { action: "actions/bus-list.ts#saveStopPlaceAction", name: "stop place", as: "student", also: ["faculty"], others: ["student2"], reads: true, form: {}, call: (run, { institution, role }) => run(institution, role, { lat: 12.25, lon: 76.62, accuracy: 10 }) },
-  { action: "actions/bus-list.ts#stopPinAction", name: "pin", as: "transport", also: ["admin"], reads: true, form: {}, call: (run, { institution, role }) => run(institution, role, { operation: "clear", route: randomUUID(), stop: randomUUID() }) },
+  { action: "actions/bus-list.ts#returnTripsAction", name: "evening trips", as: "transport", also: ["admin"], makes: true, form: { departure: "16:30", lead: "10", days: ["1"] } },
+  { action: "actions/bus-list.ts#saveStopPlaceAction", name: "stop place", as: "student", others: ["student2"], form: {}, call: (run, { institution, role }) => run(institution, role, { lat: 12.25, lon: 76.62, accuracy: 10 }) },
+  { action: "actions/bus-list.ts#stopPinAction", name: "pin", as: "transport", also: ["admin"], form: ({ id }) => ({ route: id.busRoute, stop: id.routeStop }), call: (run, { institution, role, fields }) => run(institution, role, { operation: "place", ...fields, lat: 12.25, lon: 76.62 }) },
   { action: "actions/bus-list.ts#joinLookAlikesAction", name: "join stops", as: "transport", also: ["admin"], makes: true, reads: true, form: {} },
   { action: "actions/transport.ts#importFleetAction", name: "fleet", as: "transport", form: async ({ send }) => ({ intent: "confirm", csv: fleet, token: tokenOf(await send("actions/transport.ts#importFleetAction", "transport", "transport", { intent: "preview", csv: fleet })) }) },
   // Exam seating
   { action: "actions/exam-seating.ts#seatingAction", name: "easy seat", as: "admin", form: ({ who }) => ({ operation: "easy", student: who.student.id, needed: "yes" }) },
   // Timetable file
-  { action: "timetable/upload/actions.ts#readTimetableFile", name: "read a file", as: "faculty", also: ["hod", "admin", "principal"], others: ["faculty2"], makes: true, reads: true, form: { section: f.section, file: new File(["Day,9:00-10:00\nMonday,Programming\n"], "week.csv", { type: "text/csv" }) } },
-  { action: "timetable/upload/actions.ts#saveTimetableUpload", name: "save a week", as: "admin", also: ["hod", "principal", "faculty"], others: ["faculty2", "hod2"], makes: true, reads: true, form: { section: f.section, draft: "null" } },
+  { action: "timetable/upload/actions.ts#readTimetableFile", name: "read a file", as: "faculty", also: ["hod", "admin", "principal"], others: ["faculty2"], makes: true, reads: true, form: { section: f.section, file: week() } },
+  { action: "timetable/upload/actions.ts#saveTimetableUpload", name: "save a week", as: "admin", also: ["hod", "principal", "faculty"], others: ["faculty2", "hod2"], makes: true, form: async ({ send, who }) => {
+    const { draft } = await send("timetable/upload/actions.ts#readTimetableFile", "faculty", "faculty", { section: f.section, file: week() }) as { draft?: { cells: { entries: { teacher: string }[] }[] } };
+    for (const cell of draft?.cells ?? []) for (const entry of cell.entries) entry.teacher = who.faculty.id;
+    return { section: f.section, draft: JSON.stringify(draft ?? null) };
+  } },
 ];

@@ -99,4 +99,62 @@ test("every server action in the source has a case here or a written reason", ()
   assert.deepEqual(missing, [], "Add a refusal case in tests/support/action-cases.ts for each of these actions");
   assert.deepEqual(Object.keys(noRefusalCase).filter(name => !listed.includes(name) || covered.has(name)), [], "reasons only for actions that exist and have no case");
 });
-void load;
+
+// Route handlers: every address that writes, downloads a record or takes a device's report. A person of another college, someone
+// signed out and a device without its key get nothing back and change nothing.
+const own = (who: string) => () => new URLSearchParams({ institution: f.institution, role: rolesOf[who] });
+type Route = { file: string; method: "GET" | "POST"; as?: string; params?: () => Record<string, string>; query?: () => Record<string, string>; json?: unknown; headers?: Record<string, string>; open?: boolean };
+const routes: Route[] = [
+  { file: "files/[id]", method: "GET", as: "student", params: () => ({ id: world.id.submission }), query: () => ({ assignment: world.id.assignment }) },
+  { file: "resources/[id]", method: "GET", as: "faculty", params: () => ({ id: world.id.resource }), open: true },
+  { file: "records/export", method: "GET", as: "admin" }, { file: "eligibility/export", method: "GET", as: "hod", query: () => ({ offering: f.offering }) },
+  { file: "marks/export", method: "GET", as: "faculty", query: () => ({ offering: f.offering }), open: true },
+  { file: "degree-records/[id]", method: "GET", as: "student", params: () => ({ id: world.id.result }) }, { file: "cases/evidence/[id]", method: "GET", as: "student", params: () => ({ id: world.id.case }) },
+  { file: "files/research/[id]", method: "GET", as: "faculty", params: () => ({ id: world.id.project }) }, { file: "communities/files/[id]", method: "GET", as: "faculty", params: () => ({ id: world.id.group }) },
+  { file: "partnerships/[id]/document", method: "GET", as: "admin", params: () => ({ id: world.id.agreement }) }, { file: "collaboration/[share]/file", method: "GET", as: "faculty", params: () => ({ share: world.id.share }) },
+  { file: "notices/files/[id]", method: "GET", as: "student", params: () => ({ id: world.id.entry }) }, { file: "learning/plan.ics", method: "GET", as: "student", open: true },
+  { file: "timetable/upload/template", method: "GET", as: "admin", query: () => ({ section: f.section }) }, { file: "college-logo", method: "GET", as: "student" },
+  { file: "search/ask", method: "POST", as: "student", json: { q: "fees" } }, { file: "api/push", method: "GET", as: "student" },
+  { file: "api/transport/timeline", method: "GET", as: "student", open: true }, { file: "api/transport/office-alerts", method: "POST", as: "transport" },
+  { file: "api/transport/backup", method: "POST", as: "student", json: { trip: f.offering } }, { file: "api/transport/driver/photo", method: "GET", as: "transport", query: () => ({ report: f.offering }) },
+  ...(["GET", "POST"] as const).flatMap(method => ["api/transport/driver", "api/transport/boarding", "api/transport/osmand", "api/cron/worker"].map(file => ({ file, method, ...(method === "POST" ? { json: { operation: "start" } } : {}) }))),
+];
+/** Addresses anyone may open, each with its reason. */
+const openRoutes: Record<string, string> = {
+  "api/auth/[...all]": "The sign-in library's own addresses; its rules are in tests/account-security.test.ts and tests/pilot-access.test.ts",
+  "api/version": "Which release is running, nothing about a person", "api/health": "Whether the service is up, nothing about a person",
+  "driver/sw.js": "The driver app's own script", "driver/manifest.webmanifest": "The driver app's name and icon", ".well-known/assetlinks.json": "The Android app's public fingerprint",
+};
+for (const item of routes) test(`${item.method} /${item.file}`, async () => {
+  const module = await import(`../app/${item.file}/route.ts`) as Record<string, (request: Request, context: unknown) => Promise<Response>>;
+  const { NextRequest } = load("next/server") as { NextRequest: new (url: string, init: RequestInit) => Request };
+  const saved = { ...process.env };
+  Object.assign(process.env, { NEXUS_TRANSPORT_LIVE_ENABLED: "true", NEXUS_TRANSPORT_LOCAL_TEST: "1", NEXUS_TRANSPORT_RIDER_BACKUP_ENABLED: "true", CRON_SECRET: "a-fictional-secret-of-32-characters" });
+  const send = async (who: Person | null) => {
+    const query = new URLSearchParams({ ...(item.as ? Object.fromEntries(own(item.as)()) : {}), ...item.query?.() });
+    const body = item.json === undefined ? undefined : JSON.stringify({ ...(item.as ? Object.fromEntries(own(item.as)()) : {}), ...item.json as object });
+    signInAs(who);
+    const result = await stage.changes(() => routed(() => module[item.method](new NextRequest(`http://127.0.0.1:3000/${item.file}?${query}`, { method: item.method, ...(body ? { body } : {}),
+      headers: { origin: "http://127.0.0.1:3000", host: "127.0.0.1:3000", ...(body ? { "content-type": "application/json", "content-length": String(body.length) } : {}), ...item.headers } }),
+    { params: Promise.resolve(item.params?.() ?? {}) })));
+    signInAs(null);
+    return { ...outcomeOf(result.outcome), changed: result.changed };
+  };
+  try {
+    for (const [label, who] of [["Someone signed out", null], ["Someone of another college", world.who.rival], ...(item.as ? [] : [["A signed-in student", world.who.student] as const])] as const) {
+      const result = await send(who);
+      assert.deepEqual(result.changed, [], `${label} changed ${result.changed.join(", ")}`);
+      if (item.file === "api/push" && who) continue;  // answers with the caller's own messages only, whoever they are
+      assert.ok(result.kind !== "done" && result.kind !== "crashed", `${label} is refused, got ${result.kind}: ${result.text}`);
+    }
+    if (item.open) assert.equal((await send(world.who[item.as!])).kind, "done", "the right person gets it");
+  } finally { for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key]; Object.assign(process.env, saved); }
+});
+
+test("every route handler in the source is tried here or listed as open to anyone", () => {
+  const listed = globSync("app/**/route.ts").flatMap(file => [...readFileSync(file, "utf8").matchAll(/^export (?:async function|const) (GET|POST|PUT|PATCH|DELETE)\b/gm)]
+    .map(match => `${match[1]} ${file.replace(/\\/g, "/").replace(/^app\//, "").replace(/\/route\.ts$/, "")}`));
+  assert.ok(listed.length > 25, "the source was read");
+  const tried = new Set(routes.map(item => `${item.method} ${item.file}`));
+  assert.deepEqual(listed.filter(name => !tried.has(name) && !(name.split(" ")[1] in openRoutes)), [], "Add these to the routes table");
+});
