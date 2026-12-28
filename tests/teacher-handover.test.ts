@@ -108,7 +108,7 @@ test("a class moved or given a new room just before its subject changes teacher:
   await owner.query("INSERT INTO campus_resource (institution_id,id,name,kind,location,capacity) VALUES ($1,$2,$3,'room','Fictional block',60)", [i, spare, `Handover spare ${tag}`]);
   await owner.query("INSERT INTO teaching_room_alternative (institution_id,source_room_id,replacement_room_id) VALUES ($1,$2,$3)", [i, room, spare]);
   const admin = as("admin", "admin"), learner = as("learner", "student");
-  const [moved, rehoused, twice] = [await klass("old", "26 hours"), await klass("old", "28 hours"), await klass("old", "50 hours")];
+  const [moved, rehoused, twice] = [await klass("old", "26 hours"), await klass("old", "74 hours"), await klass("old", "50 hours")];
   await changeClass(admin, { operation: "move", session: moved, revision: 0, start: `${tomorrow}T07:00`, end: `${tomorrow}T07:50`, reason: "Fictional seminar" });
   await owner.query("UPDATE class_session SET slot=tstzrange(($2||'T09:00')::timestamp AT TIME ZONE 'Asia/Kolkata',($2||'T09:50')::timestamp AT TIME ZONE 'Asia/Kolkata') WHERE id=$1", [rehoused, tomorrow]);
   await changeClass(admin, { operation: "move-room", session: rehoused, revision: 0, room: spare, reason: "Fictional repair" });
