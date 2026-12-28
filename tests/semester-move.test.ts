@@ -203,6 +203,8 @@ test("between the two terms: old subjects first, nothing new on today's timetabl
   const grid = (await sectionGrid(hod, x.sections[0]))!;
   assert.ok(grid.offerings.some(o => o.id === fresh.id && o.phase === "next"));
   assert.ok(await firstClassDate(db, i, fresh.id, 1, "08:00") >= day(30));
+  // A teacher cannot record a class of a subject whose semester has not started; the old subject still can (below).
+  await rejects(() => recordHeldClass(teacher(0), { offering: fresh.id, date: day(-1), start: "12:00", end: "12:50" }), /belongs to the next semester, which starts on/);
 });
 
 test("the new week begins on the new semester's first day and leaves the old term's last classes alone", async () => {
