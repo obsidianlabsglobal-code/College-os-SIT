@@ -7,6 +7,7 @@ import { officeSecondStepOff } from "../../actions/account-security";
 import { yourDataAction } from "../../actions/your-data";
 import { Chrome, roleLabels } from "../../chrome";
 import { ActionForm } from "../../forms";
+import { Erasures } from "./erasures";
 import { PageHeader } from "../../page-header";
 
 export const metadata = { title: "Privacy and staff sign-in" };
@@ -14,6 +15,11 @@ export const metadata = { title: "Privacy and staff sign-in" };
 export default async function PrivacyDesk({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
+  // The principal comes here only as the second person for a deletion that the office checked.
+  if (current.role === "principal") return <Chrome user={user} current={current}>
+    <PageHeader title="Delete a person's data" parent={{ href: `/work?${workspaceQuery(current)}`, label: "My work" }} context="The office agreed to a request and checked it. You are the second person." />
+    <Erasures current={current} />
+  </Chrome>;
   const [requests, contact, staff] = await Promise.all([deletionRequests(current), privacyContact(current), staffSecondSteps(current)]);
   if (!requests) notFound();
   const when = localeDateFormat({ dateStyle: "medium", timeZone: "Asia/Kolkata" });
@@ -31,7 +37,7 @@ export default async function PrivacyDesk({ searchParams }: { searchParams: Prom
     </section>
     <section className="panel stack" aria-labelledby="requests-title">
       <h2 id="requests-title">Requests to delete data</h2>
-      <p className="meta">You decide and answer. Nothing is deleted by answering: agreed records are removed by hand, with a second person checking.</p>
+      <p className="meta">You decide and answer. Answering deletes nothing. When you agree to delete everything, the next step appears below. If you agree to a part, the office changes those records itself.</p>
       {open.length ? <ul className="items">{open.map(request => <li key={request.id} className="stack">
         <strong>{request.name || request.email}</strong><span className="meta">{request.email} · {request.roles} · asked on {when.format(request.asked_at)}</span>
         <span>{request.what === "everything" ? "Everything the college may delete." : "Some records."} {request.details}</span>
@@ -43,6 +49,7 @@ export default async function PrivacyDesk({ searchParams }: { searchParams: Prom
       {closed.length > 0 && <details><summary>{closed.length} answered or taken back</summary><ul className="items">{closed.map(request => <li key={request.id}>
         <strong>{request.name || request.email}</strong> · {deletionStates[request.state]}{request.closed_at ? ` · ${when.format(request.closed_at)}` : ""}{request.answer ? ` · ${request.answer}` : ""}</li>)}</ul></details>}
     </section>
+    <Erasures current={current} />
     <section className="panel stack" aria-labelledby="second-title">
       <h2 id="second-title">Second step for staff</h2>
       <p>{on.length} of {staff.length} office, HOD and principal {staff.length === 1 ? "account uses" : "accounts use"} a second step. Each person switches it on in their own Settings.</p>

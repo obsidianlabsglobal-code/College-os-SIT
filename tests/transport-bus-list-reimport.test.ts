@@ -13,6 +13,7 @@ import { demoEmail, fixtures as f, personas } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
 import { changeMyBus, importBusSheet, myBus, myStopRemoved, placeRouteStop, prepareBusTrips, prepareReturnTrips, saveMyStopPlace, type BusImportPreview, type BusImportResult,
   type BusTripPreview } from "../lib/transport/bus-list";
+import { retireService } from "../lib/transport/retire-service";
 import { changeTransportCatalog } from "../lib/transport/catalog";
 import { changeTransportOversight, transportOversight } from "../lib/transport/oversight";
 import { routeSetupStatus } from "../lib/transport/route-setup-store";
@@ -189,7 +190,7 @@ test("a cancelled or finished day never comes back after a new time, by the shee
   // By hand: the office retires day 3's and day 4's services and adds them a little later.
   for (const n of [3, 4]) {
     const old = await serviceOn(m, n);
-    await changeTransportCatalog(T, { operation: "retire-schedule", schedule: old.id });
+    await retireService(T, { schedule: old.id });
     await changeTransportCatalog(T, { operation: "create-schedule", route: m, vehicle: old.vehicle, weekday: weekday(n), departure: "07:35" });
   }
   await changeTransportTrip(T, { operation: "create-week-trips" });

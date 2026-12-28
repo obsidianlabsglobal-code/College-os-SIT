@@ -39,23 +39,28 @@ export class Stage {
 
   /** As the database owner: used only to set up fictional records and to compare tables. */
   owner<R = Record<string, unknown>>(text: string, values?: unknown[]) {
-    if (/^(savepoint|rollback)/i.test(text)) return this.lock(async () => (await this.client.query(text)).rows as R[]);
+    if (/^(savepoint|rollback|release)/i.test(text)) return this.lock(async () => (await this.client.query(text)).rows as R[]);
     return this.lock(async () => {
       const name = `o${++this.count}`;
       await this.client.query("RESET ROLE");
       await this.client.query(`SAVEPOINT ${name}`);
       try { const { rows } = await this.client.query(text, values); await this.client.query(`RELEASE SAVEPOINT ${name}`); return rows as R[]; }
-      catch (error) { await this.client.query(`ROLLBACK TO SAVEPOINT ${name}`); throw error; }
+      catch (error) { await this.undo(name); throw error; }
     });
   }
+  /** Puts everything since the savepoint back and lets the savepoint go too: one that stays open would hold a lock and sit around all that follows. */
+  private async undo(name: string) { await this.client.query(`ROLLBACK TO SAVEPOINT ${name}`); return this.client.query(`RELEASE SAVEPOINT ${name}`); }
   private lock<T>(run: () => Promise<T>): Promise<T> {
     const next = this.queue.then(run, run);
     this.queue = next.catch(nothing);
     return next;
   }
-  private async guarded(statement: Statement) {
+  private async guarded(statement: Statement, inside = false) {
     // The app's own savepoints must stay on the connection, not inside one of ours.
     if (/^\s*(savepoint|release|rollback to)\b/i.test(statement.text)) return this.client.query(statement.text);
+    // Inside a transaction of the app a failed statement spoils it until its ROLLBACK, as it does for real. Its own savepoint is enough:
+    // one for each statement would leave thousands of locks behind in this one long transaction.
+    if (inside) { await this.client.query("SET LOCAL ROLE nexus_app"); return this.client.query(statement.text, statement.values); }
     const name = `s${++this.count}`;
     await this.client.query(`SAVEPOINT ${name}`);
     await this.client.query("SET LOCAL ROLE nexus_app");
@@ -63,14 +68,14 @@ export class Stage {
       const result = await this.client.query(statement.text, statement.values);
       await this.client.query(`RELEASE SAVEPOINT ${name}`);
       return result;
-    } catch (error) { await this.client.query(`ROLLBACK TO SAVEPOINT ${name}`); throw error; }
+    } catch (error) { await this.undo(name); throw error; }
   }
   /** What the app sees as its connection pool. */
   pool(): Pool {
-    const query = (first: string | { text: string; values?: unknown[] }, second?: unknown, third?: unknown) => {
+    const query = (first: string | { text: string; values?: unknown[] }, second?: unknown, third?: unknown, inside = false) => {
       const statement = typeof first === "string" ? { text: first, values: Array.isArray(second) ? second : undefined } : { text: first.text, values: first.values ?? (Array.isArray(second) ? second : undefined) };
       const callback = [second, third].find(value => typeof value === "function") as undefined | ((error: unknown, result?: unknown) => void);
-      const result = this.lock(() => this.guarded(statement));
+      const result = this.lock(() => this.guarded(statement, inside));
       if (!callback) return result;
       result.then(value => callback(undefined, value), error => callback(error));
       return undefined;
@@ -80,7 +85,7 @@ export class Stage {
       const own = (first: string | { text: string; values?: unknown[] }, second?: unknown, third?: unknown) => {
         const text = (typeof first === "string" ? first : first.text).trim();
         const word = /^(begin|start transaction|commit|end|rollback)\b(?!\s+to)/i.exec(text)?.[1].toLowerCase();
-        if (!word) return query(first, second, third);
+        if (!word) return query(first, second, third, open.length > 0);
         const done = this.lock(async () => {
           if (word === "begin" || word === "start transaction") {
             const name = `t${++this.count}`;
@@ -89,10 +94,10 @@ export class Stage {
           }
           const name = open.pop();
           if (!name) return { rows: [], rowCount: 0 };
-          if (word === "rollback") return this.client.query(`ROLLBACK TO SAVEPOINT ${name}`);
+          if (word === "rollback") return this.undo(name);
           // A real COMMIT also checks the rules that wait for the end of a transaction.
           try { await this.client.query("SET CONSTRAINTS ALL IMMEDIATE"); await this.client.query("SET CONSTRAINTS ALL DEFERRED"); }
-          catch (error) { await this.client.query(`ROLLBACK TO SAVEPOINT ${name}`); throw error; }
+          catch (error) { await this.undo(name); throw error; }
           return this.client.query(`RELEASE SAVEPOINT ${name}`);
         });
         const callback = [second, third].find(value => typeof value === "function") as undefined | ((error: unknown, result?: unknown) => void);
@@ -107,7 +112,7 @@ export class Stage {
       if (callback) return void callback(undefined, client, nothing);
       return Promise.resolve(client);
     };
-    return { query, connect, on: nothing, end: async () => undefined } as unknown as Pool;
+    return { query: (first: string | { text: string; values?: unknown[] }, second?: unknown, third?: unknown) => query(first, second, third), connect, on: nothing, end: async () => undefined } as unknown as Pool;
   }
 
   private async touched() {
@@ -138,7 +143,7 @@ export class Stage {
     const written = [...await this.touched()].filter(([name, n]) => before.get(name) !== n && !this.skip.has(name)).map(([name]) => name);
     const now = new Map<string, string>();
     for (const table of written) now.set(table, await this.hash(table, college));
-    await this.owner(`ROLLBACK TO SAVEPOINT ${mark}`);
+    await this.lock(() => this.undo(mark));
     const changed: string[] = [];
     for (const [table, hash] of now) if (hash !== await this.hash(table, college)) changed.push(table);
     return { outcome, changed: changed.sort() };

@@ -8,7 +8,8 @@ import { WorkflowError } from "../lib/assignments";
 import { assignCase, cases, openCase, takeBackLetter } from "../lib/cases";
 import { assignRequest, createRequest, draftNotice, markNoticesRead, noticeFile, noticePage, notices, publishNotice, requests, takeBackRequest, withdrawNotice } from "../lib/connected";
 import { parts } from "../lib/data-copy";
-import { db } from "../lib/db";
+import { db, joinTransaction } from "../lib/db";
+import { saveMarks } from "../lib/internal-marks";
 import { recordHistories } from "../lib/record-history";
 import { workflowFlow } from "../lib/reporting";
 import { decideLeave, leaveQueue, myLeave, requestLeave, takeBackLeave } from "../lib/staff-leave";
@@ -38,6 +39,8 @@ after(async () => {
     await owner.query("DELETE FROM notification WHERE entity_id IN (SELECT id FROM notice WHERE title LIKE $1)", [like]);
     await owner.query("DELETE FROM job WHERE event_id IN (SELECT id FROM audit_event WHERE entity_id IN (SELECT id FROM notice WHERE title LIKE $1 UNION SELECT id FROM service_request WHERE description LIKE $1 UNION SELECT id FROM case_record WHERE body LIKE $1))", [like]);
     for (const [table, column] of [["notice", "title"], ["service_request", "description"], ["case_record", "body"], ["staff_leave", "reason"]]) await owner.query(`DELETE FROM ${table} WHERE ${column} LIKE $1`, [like]);
+    await owner.query("DELETE FROM internal_mark WHERE student_id=ANY($1)", [joiners]);
+    await owner.query("DELETE FROM internal_assessment WHERE name LIKE $1", [like]);
     await owner.query("DELETE FROM signup_request WHERE account_id=ANY($1)", [joiners]);
     await owner.query("DELETE FROM person_detail WHERE account_id=ANY($1)", [joiners]);
     await owner.query("DELETE FROM student_admission WHERE email=ANY($1)", [joiners.map(p => `${p}@nexus.example.invalid`)]);
@@ -166,6 +169,45 @@ test("an approver undoes their own approval within minutes, before the student u
   await owner.query("UPDATE signup_request SET decided_at=now()-interval '11 minutes' WHERE id=$1", [a.request]);
   await rejects(() => undoApproval(teacher, { request: a.request }), /no longer be undone/);
   assert.equal((await access(a.person)).posts, 1);
+});
+
+test("undoing an approval while a teacher saves that student's mark: whoever is second is refused in plain words", async () => {
+  const teacher = one("faculty"), assessment = randomUUID();
+  await owner.query("INSERT INTO internal_assessment (institution_id,id,offering_id,name,max_marks,created_by) VALUES ($1,$2,$3,$4,30,$5)", [i, assessment, f.offering, `Race ${tag}`, teacher.account]);
+  const join = async (n: number) => {
+    const person = `${randomUUID()}-u`, request = randomUUID();
+    joiners.push(person);
+    await owner.query(`INSERT INTO "user"(id,name,email,"emailVerified") VALUES ($1,$2,$3,true)`, [person, `Race ${n}`, `${person}@nexus.example.invalid`]);
+    await owner.query("INSERT INTO signup_request(institution_id,id,account_id,name,usn,semester,section_id,term_id) VALUES ($1,$2,$3,$4,$5,3,$6,$7)", [i, request, person, `Race ${n}`, `4RC${tag}${n}`.toUpperCase(), f.section, f.term]);
+    await decideJoinRequests(teacher, { requests: [request], decision: "approved" });
+    return { undo: () => undoApproval(teacher, { request }), save: () => saveMarks(teacher, { assessment, entries: [{ student: person, value: "21" }] }),
+      state: async () => (await owner.query(`SELECT (SELECT count(*) FROM internal_mark WHERE student_id=$1)::int AS marks,(SELECT count(*) FROM roster WHERE account_id=$1 AND ended_at IS NULL)::int>0 AS on_class,
+        (SELECT state FROM signup_request WHERE id=$2) AS request`, [person, request])).rows[0] };
+  };
+  // Two real connections: the first step is done but not finished (no COMMIT yet) when the second one starts and has to wait for it.
+  const race = async (first: () => Promise<unknown>, second: () => Promise<unknown>) => {
+    const client = await db.connect();
+    try {
+      await client.query("BEGIN");
+      const { rows: [{ pid }] } = await client.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
+      await joinTransaction(client, first);
+      const late = second().then(() => null, (error: unknown) => error);
+      for (let tries = 0; ; tries++) {
+        if ((await owner.query("SELECT 1 FROM pg_stat_activity WHERE $1=ANY(pg_blocking_pids(pid))", [pid])).rowCount) break;
+        assert.ok(tries < 200, "the second one waits for the first");
+        await new Promise(resolve => setTimeout(resolve, 20));
+      }
+      await client.query("COMMIT");
+      return await late;
+    } catch (error) { await client.query("ROLLBACK").catch(() => undefined); throw error; }
+    finally { client.release(); }
+  };
+  const a = await join(1), undone = await race(a.save, a.undo);
+  assert.ok(undone instanceof WorkflowError && /the student has already used the class/.test(undone.message), String(undone));
+  assert.deepEqual(await a.state(), { marks: 1, on_class: true, request: "approved" });
+  const b = await join(2), saved = await race(b.undo, b.save);
+  assert.ok(saved instanceof WorkflowError && /only for students currently on this course/.test(saved.message), String(saved));
+  assert.deepEqual(await b.state(), { marks: 0, on_class: false, request: "pending" });
 });
 
 test("undoing the approval of somebody who studied here before gives their record back its USN, semester and phone", async () => {

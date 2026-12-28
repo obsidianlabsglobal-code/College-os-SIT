@@ -13,6 +13,7 @@ import { db } from "../lib/db";
 import { demoEmail, fixtures as f } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
 import { changeMyBus, importBusSheet, myBus, placeRouteStop, prepareBusTrips, prepareReturnTrips, type BusImportPreview, type BusImportResult, type BusTripPreview } from "../lib/transport/bus-list";
+import { retireService } from "../lib/transport/retire-service";
 import { changeTransportCatalog } from "../lib/transport/catalog";
 import { recordStopEvent } from "../lib/transport/stop-events";
 import { changeTransportTrip } from "../lib/transport/trips";
@@ -145,7 +146,7 @@ async function sequence(start: number, steps: number) {
       const stops: { id?: string; label: string; lat: number; lon: number; offset: number }[] = m.map(x => ({ id: x.id, label: x.label, lat: x.lat ?? 12.3, lon: x.lon ?? 76.6, offset: x.offset - m[0]!.offset }));
       stops.splice(1, 0, { label: `Hand ${history.length}`, lat: 12.3, lon: 76.5, offset: 0 });
       for (let n = 1; n < stops.length; n++) stops[n]!.offset = Math.max(stops[n]!.offset, stops[n - 1]!.offset + 1);
-      for (const x of services) await changeTransportCatalog(T, { operation: "retire-schedule", schedule: x.id });
+      for (const x of services) await retireService(T, { schedule: x.id });
       const [r] = await rows<{ n: number }>("SELECT published_revision AS n FROM transport_route WHERE id=$1", [bus!.m]);
       await changeTransportCatalog(T, { operation: "publish-stops", route: bus!.m, expected: r!.n, stops });
       // Put back by hand, a few minutes later: still the same services.

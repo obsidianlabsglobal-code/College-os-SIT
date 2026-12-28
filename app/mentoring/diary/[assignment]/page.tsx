@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Chrome } from "../../../chrome";
 import { PageHeader } from "../../../page-header";
+import { recordOpened } from "../../../../lib/record-access";
 import { account, scope, workspaceQuery } from "../../../../lib/scope";
 import { parentContacts, proctorRecord } from "../../../../lib/proctor-diary";
 import { viewerLocale } from "../../../../lib/locale-format";
@@ -17,6 +18,7 @@ export default async function ProctorRecordPage({ params, searchParams }: { para
   const [{ assignment }, query, user] = await Promise.all([params, searchParams, account()]);
   const current = await scope(query.institution, query.role);
   const record = await proctorRecord(current, assignment);
+  await recordOpened(current, "mentoring", [record?.student_id]);
   if (!record) notFound();
   const day = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   const date = (iso: string) => day.format(new Date(`${iso}T00:00:00+05:30`));

@@ -3,8 +3,9 @@ import { NOTICE } from "../../../lib/consent";
 import { localeDateFormat } from "../../../lib/locale-format";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { deletionStates, keptRecords, myDeletionRequests, openChoices, privacyContact } from "../../../lib/your-data";
+import { openedWords, whoOpenedMine, type OpenedLine } from "../../../lib/record-access";
 import { yourDataAction } from "../../actions/your-data";
-import { Chrome } from "../../chrome";
+import { Chrome, roleLabels } from "../../chrome";
 import { ActionForm } from "../../forms";
 import { PageHeader } from "../../page-header";
 
@@ -14,9 +15,10 @@ export default async function YourData({ searchParams }: { searchParams: Promise
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
   const query = workspaceQuery(current);
-  const [choices, contact, requests] = await Promise.all([openChoices(current), privacyContact(current), myDeletionRequests(current)]);
+  const [choices, contact, requests, opened] = await Promise.all([openChoices(current), privacyContact(current), myDeletionRequests(current), current.role === "student" ? whoOpenedMine(current) : null]);
   const waiting = requests.find(request => request.state === "open");
-  const when = localeDateFormat({ dateStyle: "medium", timeZone: "Asia/Kolkata" });
+  const when = localeDateFormat({ dateStyle: "medium", timeZone: "Asia/Kolkata" }), moment = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
+  const line = (o: OpenedLine) => <li key={o.id}><strong>{openedWords[o.what]}</strong><br /><span className="meta">{o.reader}, {o.role === "guardian" ? "your parent or guardian" : roleLabels[o.role].toLowerCase()} · {moment.format(o.opened_at)}</span></li>;
   return <Chrome user={user} current={current} section="/settings">
     <PageHeader title="Your data" parent={{ href: `/settings?${query}`, label: "Settings" }} context="What the college keeps about you here, why, and what you can do about it." />
     <section className="panel stack" aria-labelledby="ask-title">
@@ -30,6 +32,13 @@ export default async function YourData({ searchParams }: { searchParams: Promise
         <strong>{line.what}</strong><span>{line.why}</span><span className="meta">{line.long}</span></li>)}</ul>
       <details><summary>The privacy notice in full</summary><ul>{NOTICE.points.map(point => <li key={point}>{point}</li>)}</ul></details>
     </section>
+    {opened && <section className="panel stack" aria-labelledby="opened-title">
+      <h2 id="opened-title">Who opened your records</h2>
+      <p className="meta">Every time someone other than you opens one of your private records. Kept for one year. Your teachers seeing the class list or marks of the whole class is not listed.</p>
+      {opened.length ? <><ul className="items">{opened.slice(0, 5).map(line)}</ul>
+        {opened.length > 5 && <details><summary>{opened.length - 5} more</summary><ul className="items">{opened.slice(5).map(line)}</ul></details>}</>
+        : <p className="empty-state">Nobody has opened them so far.</p>}
+    </section>}
     <section className="panel stack" aria-labelledby="copy-title">
       <h2 id="copy-title">A copy of your data</h2>
       <p>One file with your records at this college that you can open yourself. It opens on any phone or computer. It is private, so keep it somewhere only you can reach.</p>

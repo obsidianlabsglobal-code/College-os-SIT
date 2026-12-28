@@ -177,7 +177,7 @@ export async function pointsOverview(scope: Scope): Promise<StudentPoints[]> {
 /** The proof file, for the student who added it or anyone who may check it. */
 export async function entryProof(scope: Scope, id: string) {
   if (!z.uuid().safeParse(id).success) return null;
-  return (await db.query<{ filename: string; mime: string; bytes: Buffer }>(`SELECT e.proof_filename AS filename,e.proof_mime AS mime,e.proof_bytes AS bytes
+  return (await db.query<{ filename: string; mime: string; bytes: Buffer; from: string }>(`SELECT e.proof_filename AS filename,e.proof_mime AS mime,e.proof_bytes AS bytes,e.student_id AS "from"
     FROM student_record_entry e WHERE e.institution_id=$1 AND e.id=$4 AND e.proof_bytes IS NOT NULL
       AND ((e.student_id=$2 AND $3='student') OR ${checks("e.student_id")})`, [scope.institution, scope.account, scope.role, id])).rows[0] ?? null;
 }

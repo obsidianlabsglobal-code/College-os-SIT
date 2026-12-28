@@ -22,15 +22,16 @@ const NIL = "00000000-0000-0000-0000-000000000000";
 const unavailable = stale;
 
 // $1 institution. The department owning most of the subjects a teacher teaches now (ties: lowest id).
-const homeDepartment = (account: string) => `(SELECT c.department_id FROM roster r JOIN membership m USING (institution_id,account_id,role)
-  JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
-  WHERE r.institution_id=$1 AND r.account_id=${account} AND r.role='faculty' AND r.ended_at IS NULL AND m.ended_at IS NULL
-  GROUP BY c.department_id ORDER BY count(*) DESC,c.department_id LIMIT 1)`;
-// $1 institution. A current teacher with at least one subject in one of `departments` (a uuid[] expression).
-const teachesIn = (account: string, departments: string) => `EXISTS (SELECT 1 FROM roster r JOIN membership m USING (institution_id,account_id,role)
-  JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
-  WHERE r.institution_id=$1 AND r.account_id=${account} AND r.role='faculty' AND r.ended_at IS NULL AND m.ended_at IS NULL
-    AND c.department_id=ANY(${departments}))`;
+const homeDepartment = (account: string) => `(SELECT hc.department_id FROM roster hr JOIN membership hm USING (institution_id,account_id,role)
+  JOIN offering ho ON (ho.institution_id,ho.id)=(hr.institution_id,hr.offering_id) JOIN course hc ON (hc.institution_id,hc.id)=(ho.institution_id,ho.course_id)
+  WHERE hr.institution_id=$1 AND hr.account_id=${account} AND hr.role='faculty' AND hr.ended_at IS NULL AND hm.ended_at IS NULL
+  GROUP BY hc.department_id ORDER BY count(*) DESC,hc.department_id LIMIT 1)`;
+// $1 institution. A current teacher with at least one subject in one of `departments` (a uuid[] expression). The short names are its own
+// (tr, tm, tof, tc): a caller hands in m.account_id, and an m in here would hide it (tests/hidden-aliases.test.ts).
+const teachesIn = (account: string, departments: string) => `EXISTS (SELECT 1 FROM roster tr JOIN membership tm USING (institution_id,account_id,role)
+  JOIN offering tof ON (tof.institution_id,tof.id)=(tr.institution_id,tr.offering_id) JOIN course tc ON (tc.institution_id,tc.id)=(tof.institution_id,tof.course_id)
+  WHERE tr.institution_id=$1 AND tr.account_id=${account} AND tr.role='faculty' AND tr.ended_at IS NULL AND tm.ended_at IS NULL
+    AND tc.department_id=ANY(${departments}))`;
 const localDay = "(lower(s.slot) AT TIME ZONE i.timezone)::date";
 
 type Querier = Pick<PoolClient, "query">;

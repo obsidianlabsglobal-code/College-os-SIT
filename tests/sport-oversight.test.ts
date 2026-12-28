@@ -14,7 +14,7 @@ const as = new Map<string, Scope>();
 const i = fixtures.institution;
 const tag = randomUUID().slice(0, 8);
 const sport = `Hockey ${tag}`;
-const ids: Record<string, string> = { ground: randomUUID(), court: randomUUID(), session: randomUUID(), exam: randomUUID(), mech: `fictional-mech-${tag}`, tournament: randomUUID(),
+const ids: Record<string, string> = { ground: randomUUID(), court: randomUUID(), session: randomUUID(), exam: randomUUID(), laterExam: randomUUID(), mech: `fictional-mech-${tag}`, tournament: randomUUID(),
   past: randomUUID(), match: randomUUID(), other: randomUUID(), training: randomUUID(), travel: randomUUID() };
 const team: Record<"ece" | "open" | "mech" | "mechOpen" | "rival", string> = { ece: randomUUID(), open: randomUUID(), mech: randomUUID(), mechOpen: randomUUID(), rival: randomUUID() };
 const isoDay = (days: number) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date(Date.now() + days * 86400000));
@@ -60,6 +60,10 @@ before(async () => {
   await owner.query(`INSERT INTO exam_sitting (institution_id,id,offering_id,section_id,kind,title,slot,room_id,invigilator_id,state,created_by,published_at)
     SELECT $1,$2,$3,o.section_id,'internal',$4,$5::tstzrange,$6,$7,'published',$8,now() FROM offering o WHERE o.institution_id=$1 AND o.id=$3`,
   [i, ids.exam, fixtures.offering, `Internal test ${tag}`, range(next, "09:30", "11:00"), ids.ground, coach, admin]);
+  // Another exam of the same class, away from the training: it is no clash (it was shown as one).
+  await owner.query(`INSERT INTO exam_sitting (institution_id,id,offering_id,section_id,kind,title,slot,room_id,invigilator_id,state,created_by,published_at)
+    SELECT $1,$2,$3,o.section_id,'internal',$4,$5::tstzrange,$6,$7,'published',$8,now() FROM offering o WHERE o.institution_id=$1 AND o.id=$3`,
+  [i, ids.laterExam, fixtures.offering, `Later test ${tag}`, range(next, "14:00", "15:00"), ids.ground, coach, admin]);
   // Approved travel for the open team, from the morning of the match day to the next evening.
   await owner.query(`INSERT INTO sport_travel (institution_id,id,team_id,tournament_id,destination,purpose,journey,requested_by,state,decided_by,reason)
     VALUES ($1,$2,$3,$4,'Fictional City','Away leg',$5::tstzrange,$6,'approved',$7,'Fictional approval')`,
@@ -78,7 +82,7 @@ after(async () => {
   await owner.query("DELETE FROM sport_team WHERE institution_id=$1 AND id=ANY($2)", [i, teamIds]);
   await owner.query("DELETE FROM sport_tournament WHERE institution_id=$1 AND id=$2", [i, ids.tournament]);
   await owner.query("DELETE FROM class_session WHERE institution_id=$1 AND id=$2", [i, ids.session]);
-  await owner.query("DELETE FROM exam_sitting WHERE institution_id=$1 AND id=$2", [i, ids.exam]);
+  await owner.query("DELETE FROM exam_sitting WHERE institution_id=$1 AND id IN ($2,$3)", [i, ids.exam, ids.laterExam]);
   await owner.query("DELETE FROM campus_resource WHERE institution_id=$1 AND id IN ($2,$3)", [i, ids.ground, ids.court]);
   await owner.query("DELETE FROM roster WHERE institution_id=$1 AND account_id=$2", [i, ids.mech]);
   await owner.query("DELETE FROM membership WHERE institution_id=$1 AND account_id=$2", [i, ids.mech]);

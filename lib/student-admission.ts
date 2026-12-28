@@ -295,9 +295,12 @@ export function undoApproval(scope: Scope, raw: unknown) {
     const { rowCount: active } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL FOR SHARE",
       [scope.institution, scope.account, scope.role]);
     if (!active) throw stale();
-    const { rows: [asked] } = await client.query<{ section_id: string }>("SELECT section_id FROM signup_request WHERE institution_id=$1 AND id=$2", [scope.institution, request]);
+    const { rows: [asked] } = await client.query<{ section_id: string; account_id: string }>("SELECT section_id,account_id FROM signup_request WHERE institution_id=$1 AND id=$2", [scope.institution, request]);
     if (!asked) throw stale();
     await lockSectionRoster(client, scope.institution, asked.section_id);
+    // Marks, attendance and work handed in hold the student's places while they are saved. One that is being saved now is waited for here, so the
+    // next question sees it; one that comes later finds the places ended.
+    await client.query(`SELECT 1 FROM roster WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL ORDER BY offering_id FOR UPDATE`, [scope.institution, asked.account_id]);
     const { rows: [r] } = await client.query<{ account_id: string; admission_id: string; usn: string; name: string; undo: boolean; mine: boolean }>(
       `SELECT r.account_id,r.admission_id,r.usn,r.name,(${canUndo}) AS undo,(r.decided_by=$2 AND r.state='approved') AS mine FROM signup_request r WHERE r.institution_id=$1 AND r.id=$4 FOR UPDATE OF r`,
       [scope.institution, scope.account, scope.role, request]);

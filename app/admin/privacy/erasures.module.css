@@ -1,0 +1,9 @@
+/* What goes and what stays, one above the other on a phone, side by side on a laptop. */
+.sides { display: grid; gap: .75rem; }
+@media (min-width: 48rem) { .sides { grid-template-columns: 1fr 1fr; } }
+.sides > div { padding: 1rem 1.125rem; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
+.sides > div[data-side="goes"] { border-color: var(--warning); }
+.sides h3 { margin: 0 0 .5rem; }
+.sides ul { display: grid; gap: .625rem; margin: 0; padding: 0; list-style: none; }
+.sides li { display: grid; }
+.sides small { color: var(--muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }

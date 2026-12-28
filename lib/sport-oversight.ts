@@ -34,8 +34,8 @@ const clashes = (teams: string, slot: string) => `coalesce((SELECT json_agg(json
       JOIN section ks ON (ks.institution_id,ks.id)=(ko.institution_id,ko.section_id)
       WHERE r.institution_id=cp.institution_id AND r.account_id=cp.student_id AND r.role='student' AND r.ended_at IS NULL
     UNION ALL
-    SELECT 'exam',x.title,lower(x.slot) FROM roster r
-      JOIN exam_sitting x ON (x.institution_id,x.offering_id)=(r.institution_id,r.offering_id) AND x.state='published' AND x.slot && ${slot}
+    SELECT 'exam',ke.title,lower(ke.slot) FROM roster r
+      JOIN exam_sitting ke ON (ke.institution_id,ke.offering_id)=(r.institution_id,r.offering_id) AND ke.state='published' AND ke.slot && ${slot}
       WHERE r.institution_id=cp.institution_id AND r.account_id=cp.student_id AND r.role='student' AND r.ended_at IS NULL) k ON true
   WHERE cp.institution_id=$1 AND cp.team_id=ANY(${teams}) AND cp.state='selected' AND ${studentOf("cp.student_id", "hd.department_id")}),'[]')`;
 const latestReview = (column: "fixture_id" | "training_id", id: string) => `(SELECT json_build_object('decision',v.decision,'reason',v.reason,

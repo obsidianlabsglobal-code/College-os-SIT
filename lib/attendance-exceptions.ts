@@ -60,13 +60,13 @@ export async function decideException(scope: Scope, raw: unknown) {
   });
 }
 
-export type AttendanceException = { id: string; student: string; starts_on: string; ends_on: string; kind: keyof typeof exceptionKinds; reason: string;
+export type AttendanceException = { id: string; student_id: string; student: string; starts_on: string; ends_on: string; kind: keyof typeof exceptionKinds; reason: string;
   state: "requested" | "approved" | "declined"; decision_reason: string | null; decided_by: string | null; created_at: Date };
 
 /** The student's own requests, or an HOD's queue (open first, then the last 30 days of decisions). */
 export async function attendanceExceptions(scope: Scope): Promise<AttendanceException[]> {
   if (scope.role !== "student" && scope.role !== "hod") return [];
-  const { rows } = await db.query<AttendanceException>(`SELECT e.id,${studentName("e.institution_id", "e.student_id")} AS student,to_char(e.starts_on,'YYYY-MM-DD') AS starts_on,
+  const { rows } = await db.query<AttendanceException>(`SELECT e.id,e.student_id,${studentName("e.institution_id", "e.student_id")} AS student,to_char(e.starts_on,'YYYY-MM-DD') AS starts_on,
       to_char(e.ends_on,'YYYY-MM-DD') AS ends_on,e.kind,e.reason,e.state,e.decision_reason,d.name AS decided_by,e.created_at
     FROM attendance_exception e JOIN "user" u ON u.id=e.student_id LEFT JOIN "user" d ON d.id=e.decided_by
     WHERE e.institution_id=$1 AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)

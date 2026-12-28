@@ -7,8 +7,9 @@ import { ActionForm } from "../forms";
 import { prefill } from "../../lib/ask/prefill";
 import { FilledNote } from "../search/filled-note";
 import { caseAction } from "../actions/cases";
+import { recordOpened } from "../../lib/record-access";
 import { account, scope, workspaceQuery } from "../../lib/scope";
-import { caseKinds, coordinatorRole, evidenceKinds, caseStaff, cases, caseSummary, integrityPolicy, responsePolicy, studentDepartments, supportStudents, type CaseKind } from "../../lib/cases";
+import { caseKinds, coordinatorRole, evidenceKinds, caseStaff, cases, caseSummary, integrityPolicy, responsePolicy, studentDepartments, supportStudents, type CaseKind, privateKinds } from "../../lib/cases";
 import { assessmentHistory } from "../../lib/assignments";
 import { selectedItem } from "../../lib/queue-detail";
 import { RepresentativeDesk, Representatives } from "./representatives";
@@ -43,6 +44,7 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
   const [rows, summary, staff, students, departments, policy, assessments, response] = await Promise.all([cases(current, kind), caseSummary(current, kind),
     caseStaff(current, kind), supportStudents(current), studentDepartments(current), integrityPolicy(current), assessmentHistory(current),
     kind === "safety" ? responsePolicy(current) : null]);
+  if (privateKinds.includes(kind)) await recordOpened(current, kind === "support" ? "support" : "case", rows.map(r => r.subject_id));
   const query = workspaceQuery(current);
   const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   const coordinator = current.role === coordinatorRole(kind);

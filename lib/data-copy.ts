@@ -61,6 +61,8 @@ export const parts: Part[] = [
   { title: "Volunteering", roles: student, sql: `SELECT a.title AS "Activity",c.served_on::text AS "Day",c.hours AS "Hours",c.summary AS "Your words",c.state AS "State" FROM service_contribution c JOIN service_activity a ON (a.institution_id,a.id)=(c.institution_id,c.activity_id) WHERE c.institution_id=$1 AND c.student_id=$2 ORDER BY c.served_on` },
   { title: "Questions you asked AURA", sql: `SELECT ${at("q.created_at")} AS "Asked",q.question AS "Question" FROM (SELECT institution_id,created_at,question FROM aura_ask_run WHERE institution_id=$1 AND actor_id=$2 UNION ALL SELECT institution_id,created_at,message FROM aura_request WHERE institution_id=$1 AND actor_id=$2) q JOIN institution i ON i.id=q.institution_id ORDER BY q.created_at` },
   { title: "What you searched for", sql: `SELECT ${at("s.searched_at")} AS "When",s.query AS "Search" FROM search_recent s JOIN institution i ON i.id=s.institution_id WHERE s.institution_id=$1 AND s.account_id=$2 ORDER BY s.searched_at` },
+  { title: "Who opened your records", roles: student, sql: `SELECT ${at("a.opened_at")} AS "When",a.reader_role AS "Role",a.what AS "What" FROM record_access a JOIN institution i ON i.id=a.institution_id
+    WHERE a.institution_id=$1 AND a.subject_id=$2 AND a.what<>'support' ORDER BY a.id DESC LIMIT 1000` },
   { title: "What you did here", sql: `SELECT ${at("e.occurred_at")} AS "When",e.action AS "Action" FROM audit_event e JOIN institution i ON i.id=e.institution_id WHERE e.institution_id=$1 AND e.actor_id=$2 ORDER BY e.id DESC LIMIT 5000` },
 ];
 

@@ -1,3 +1,4 @@
+import { recordOpened } from "../../lib/record-access";
 import { ActionForm } from "../forms";
 import { financeAction } from "../actions/finance";
 import { feeImports, feeRecords, feeRupees, feeStateLabels, feeTemplate, myFeePayments, paymentStatus, resolutionLabels, resultLabels,
@@ -42,6 +43,7 @@ export async function StudentFees({ actor }: { actor: Scope }) {
 
 export async function PrincipalFees({ actor }: { actor: Scope }) {
   const rows = await feeRecords(actor);
+  await recordOpened(actor, "fees", rows.map(r => r.student_id));
   const pending = rows.filter(r => r.state === "proposed");
   const approved = rows.filter(r => r.state === "approved");
   const total = (list: FeeRecord[], key: "amount_paise" | "reconciled_paise") => list.reduce((sum, r) => sum + r[key], 0);
@@ -82,6 +84,7 @@ function ResolveLine({ actor, importId, line, records }: { actor: Scope; importI
 
 export async function OfficeFees({ actor }: { actor: Scope }) {
   const [records, batches] = await Promise.all([feeRecords(actor), feeImports(actor)]);
+  await recordOpened(actor, "fees", records.map(r => r.student_id));
   return <section className="panel stack" aria-labelledby="office-fees-title">
     <h2 id="office-fees-title">Fee reconciliation</h2>
     <p className="meta">Record each student&apos;s fee for the principal to approve, then import the fee system&apos;s transaction file. NEXUS matches each line to a student and an approved fee; anything else waits here for you to apply or exclude with a reason. No money moves in NEXUS.</p>

@@ -8,6 +8,7 @@ import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
 import { fleetImport, type FleetPreview } from "../../lib/transport/fleet-import";
 import { scope } from "../../lib/scope";
+import { retireService } from "../../lib/transport/retire-service";
 import { changeTransportCatalog } from "../../lib/transport/catalog";
 import { changeMaintenance } from "../../lib/transport/maintenance";
 import { driverOfficeAction } from "../../lib/transport/driver-office";
@@ -129,6 +130,10 @@ export async function transportAction(_prior:ActionState,form:FormData):Promise<
       revalidatePath("/transport");
       return {message:"Driver phone number saved."};
     }
+    if (operation==="retire-schedule"){
+      const {cancelled,told,left}=await retireService(s,{schedule:form.get("schedule"),trips:form.get("trips")==="cancel"?"cancel":"keep"});revalidatePath("/transport");
+      return {message:`Service retired. No new trips are made for it.${cancelled?` ${cancelled} trip${cancelled===1?"":"s"} cancelled.${told?" Riders were told.":""}`:""}${left?` ${left} trip${left===1?"":"s"} still planned.`:""}`};
+    }
     if (operation==="create-week-trips"){
       const made=Number(await changeTransportTrip(s,{operation}));
       revalidatePath("/transport");
@@ -165,6 +170,7 @@ export async function transportAction(_prior:ActionState,form:FormData):Promise<
       const outcome=await publishFictionalTransportPosition(s,{trip:form.get("trip"),fix:{observedAt:new Date().toISOString(),
         lat:number(form.get("lat")),lon:number(form.get("lon")),speedKmh:form.get("speed")?number(form.get("speed")):undefined,accuracy:15}});
       revalidatePath("/transport");
+      if (outcome==="no-trip") return {error:"This trip is not running as a simulation. Refresh the page."};
       return {message:`Simulation report: ${outcome}.`};
     }
     const stops=operation==="publish-stops"

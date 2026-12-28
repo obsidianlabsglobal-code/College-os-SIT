@@ -62,10 +62,13 @@ const readable = `CASE k.kind
 END`;
 
 export type CaseRow = { id: string; kind: CaseKind; title: string; body: string; state: "open" | "in_progress" | "resolved" | "declined";
-  subject: string; opener: string; opened_by: string; assignee: string | null; assigned_to: string | null; outcome: string | null; department: string | null; department_id: string | null;
+  subject: string; subject_id: string; opener: string; opened_by: string; assignee: string | null; assigned_to: string | null; outcome: string | null; department: string | null; department_id: string | null;
   created_at: Date; closed_at: Date | null; confirmed_at: Date | null; owner_current: boolean; escalated: boolean; reopened: number; /** Taken back by the sender before anybody acted. */ withdrawn: boolean; supporters: number; supported: boolean; policy: string | null; assignment: string | null; notes: { author: string; body: string; created_at: string }[];
   history: { action: string; actor: string | null; at: string }[];
   evidence: { id: string; stage: "report" | "resolution"; filename: string; mime: string; created_at: string }[] };
+
+/** Kinds that hold something private about a person; the others are about a place, a bus or an issue raised for everyone. */
+export const privateKinds: CaseKind[] = ["support", "grievance", "integrity", "department", "letter", "safety"];
 
 /** OP-007 / OP-015: kinds that take photo evidence from the reporter and resolution evidence from the owner. */
 export const evidenceKinds: CaseKind[] = ["facility", "safety"];
@@ -73,7 +76,7 @@ const MAX_REPORT_PHOTOS = 3;
 
 /** The kind's cases, open first, at most 100. `open` gives every open one and no closed ones (My work must not miss any). */
 export async function cases(scope: Scope, kind: CaseKind, { open = false }: { open?: boolean } = {}) {
-  return (await db.query<CaseRow>(`SELECT k.id,k.kind,k.title,k.body,k.state,${studentName("k.institution_id", "k.subject_id", "su.name")} AS subject,${studentName("k.institution_id", "k.opened_by", "ou.name")} AS opener,k.opened_by,au.name AS assignee,k.assigned_to,
+  return (await db.query<CaseRow>(`SELECT k.id,k.kind,k.title,k.body,k.state,${studentName("k.institution_id", "k.subject_id", "su.name")} AS subject,k.subject_id,${studentName("k.institution_id", "k.opened_by", "ou.name")} AS opener,k.opened_by,au.name AS assignee,k.assigned_to,
       k.outcome,d.name AS department,k.department_id,k.created_at,k.closed_at,k.confirmed_at,k.reopened,k.withdrawn_at IS NOT NULL AS withdrawn,
       -- OP-013: an owner whose staff membership has ended can no longer act on the case; the coordinator reassigns it.
       (k.assigned_to IS NULL OR EXISTS (SELECT 1 FROM membership x WHERE x.institution_id=k.institution_id AND x.account_id=k.assigned_to AND x.ended_at IS NULL
@@ -320,7 +323,7 @@ async function addEvidence(client: PoolClient, scope: Scope, caseId: string, sta
 /** OP-007 / OP-015: one evidence file, only for someone who can read its report right now. */
 export async function caseEvidenceFile(scope: Scope, id: string) {
   if (!z.uuid().safeParse(id).success) return null;
-  return (await db.query<{ filename: string; mime: string; bytes: Buffer }>(`SELECT e.filename,e.mime,e.bytes FROM case_evidence e
+  return (await db.query<{ filename: string; mime: string; bytes: Buffer; from: string }>(`SELECT e.filename,e.mime,e.bytes,k.opened_by AS "from" FROM case_evidence e
     JOIN case_record k ON (k.institution_id,k.id)=(e.institution_id,e.case_id)
     WHERE e.institution_id=$1 AND e.id=$4 AND k.kind IN ('facility','safety') AND ${readable}`, [scope.institution, scope.account, scope.role, id])).rows[0] ?? null;
 }

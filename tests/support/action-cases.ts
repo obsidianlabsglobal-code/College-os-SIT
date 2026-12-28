@@ -50,7 +50,7 @@ export const rolesOf: Record<string, Role> = { student: "student", student2: "st
 
 /** A day this many days from now in the college's own time, and a local time on it. */
 export const day = (offset: number) => new Date(Date.now() + 5.5 * 3600_000 + offset * 86400_000).toISOString().slice(0, 10);
-const at = (offset: number, time = "10:00") => `${day(offset)}T${time}`;
+export const at = (offset: number, time = "10:00") => `${day(offset)}T${time}`;
 
 export async function prepare({ q, id }: World) {
   const add = async (key: string, name: string, posts: [string, Role, string | null][]) => {
@@ -81,7 +81,7 @@ const week = () => new File(["Day,9:00-10:00,10:00-11:00\nMonday,Refusal Physics
 let parentLink = "";
 const linkOf = () => parentLink;
 const busSheet = ["route\tarea\tdriver\tdriver_phone\tincharge\tincharge_phone\tno\tname\tpickup\tyear\ttime", "RF2\tNorth\tFictional Driver\t9000044444\t\t\t1\tTess Fictional\tNorth Gate\t1st year\t7.45 AM"].join("\n");
-const newest = (table: string, key: string, where = "true", column = "id") => async ({ q, id }: World) => {
+export const newest = (table: string, key: string, where = "true", column = "id") => async ({ q, id }: World) => {
   const [row] = await q<Record<string, string>>(`SELECT ${column} AS id FROM ${table} WHERE institution_id=$1 AND ${where} ORDER BY ctid DESC LIMIT 1`, [f.institution]);
   if (!row) throw new Error(`Nothing was made in ${table}.`);
   id[key] = String(row.id);
@@ -98,7 +98,23 @@ export const noRefusalCase: Record<string, string> = {
   "actions/session.ts#signOutEverywhere": "Ends only the caller's own sessions",
 };
 
-export const cases: Case[] = [
+/** Operations whose refusals are tried elsewhere: the test, and the service it calls with the wrong people. An empty test: the reason says it all. */
+export const triedElsewhere: Record<string, { reason: string; test?: string; calls?: string }> = {
+  "actions/aura-agents.ts#decideAgentAction confirm": { reason: "Needs an agent's waiting draft", test: "tests/aura-agents-adapter.test.ts", calls: "decideAgentRun" },
+  "actions/aura.ts#auraAction proposal": { reason: "The same service as preview, which has a case here; the request it belongs to", test: "tests/aura-authority.test.ts", calls: "prepareEventPlan" },
+  "actions/aura.ts#auraAction retry-request": { reason: "Needs a failed request", test: "tests/aura-request-retry.test.ts", calls: "retryAuraRequest" },
+  "actions/publications.ts#publicationAction save-index": { reason: "Needs an answer of the outside index", test: "tests/literature-index.test.ts", calls: "saveIndexResult" },
+  "timetable/actions.ts#timetableAction bus-delay": { reason: "Needs a trip that ran late", test: "tests/bus-delay-decisions.test.ts", calls: "decideBusDelay" },
+  "timetable/upload/actions.ts#timetableUploadAction undo": { reason: "Needs an uploaded week", test: "tests/timetable-upload.test.ts", calls: "undoUpload" },
+  "actions/transport.ts#transportAction cancel-trip": { reason: "Refused for everyone: a trip is cancelled through a notice to its riders" },
+};
+
+/** A short way to write a case of an action that takes many operations: the operation is its name and goes with the form. */
+export const on = (action: string) => (operation: string, as: string, form: Case["form"], more: Partial<Case> = {}): Case => ({ action, name: operation, as, ...more,
+  form: typeof form === "function" ? async world => ({ operation, ...await form(world) }) : { operation, ...form } });
+
+/** The first part of the table. The other files under tests/support/cases/ go on with the records it makes. */
+export const firstCases: Case[] = [
   // Assignments
   { action: "actions/workflow.ts#workflow", name: "create", as: "faculty", others: ["faculty2"], makes: true, form: { operation: "create", offering: f.offering, title: "Loops", description: "Write three loops.", deadline: at(9), marks: "20", rubric: "" },
     keep: newest("assignment", "assignment") },
@@ -384,7 +400,7 @@ export const cases: Case[] = [
   { action: "actions/bus-list.ts#busListAction", name: "my bus", as: "student", also: ["faculty"], form: ({ id }) => ({ operation: "change-my-bus", choice: `${id.bus}:${id.stop}` }), keep: async () => undefined },
   { action: "actions/bus-list.ts#busTripsAction", name: "trips from the list", as: "transport", first: async ({ q }) => {
     const [bus] = await q<{ id: string }>("INSERT INTO transport_bus (institution_id,code,area) VALUES ($1,'RF8','South') RETURNING id", [f.institution]);
-    await q("INSERT INTO transport_bus_stop (institution_id,bus_id,stop_order,label,pickup_time) VALUES ($1,$2,1,'South Gate','07:45'),($1,$2,2,'South Circle','07:55')", [f.institution, bus.id]);
+    await q("INSERT INTO transport_bus_stop (institution_id,bus_id,stop_order,label,pickup_time) VALUES ($1,$2,1,'South Gate','07:45'),($1,$2,2,'South Circle','07:45'),($1,$2,3,'South Lake','08:05')", [f.institution, bus.id]);
   }, form: async ({ send }) => {
     return { intent: "confirm", seats: "40", days: ["1"], token: tokenOf(await send("actions/bus-list.ts#busTripsAction", "transport", "transport", { intent: "preview", seats: "40", days: ["1"] })) };
   }, keep: async ({ q, id, who }) => {
@@ -392,10 +408,10 @@ export const cases: Case[] = [
     id.busRoute = stop.route_id; id.routeStop = stop.route_stop_id;
     await q("UPDATE transport_bus_rider SET bus_id=$2,stop_id=$3 WHERE account_id=$1", [who.student.id, stop.bus_id, stop.id]);
   } },
-  { action: "actions/bus-list.ts#returnTripsAction", name: "evening trips", as: "transport", also: ["admin"], makes: true, form: { departure: "16:30", lead: "10", days: ["1"] } },
+  { action: "actions/bus-list.ts#returnTripsAction", name: "evening trips", as: "transport", also: ["admin"], makes: true, form: { operation: "return-trips", departure: "16:30", lead: "10", days: ["1"] } },
   { action: "actions/bus-list.ts#saveStopPlaceAction", name: "stop place", as: "student", others: ["student2"], form: {}, call: (run, { institution, role }) => run(institution, role, { lat: 12.25, lon: 76.62, accuracy: 10 }) },
-  { action: "actions/bus-list.ts#stopPinAction", name: "pin", as: "transport", also: ["admin"], form: ({ id }) => ({ route: id.busRoute, stop: id.routeStop }), call: (run, { institution, role, fields }) => run(institution, role, { operation: "place", ...fields, lat: 12.25, lon: 76.62 }) },
-  { action: "actions/bus-list.ts#joinLookAlikesAction", name: "join stops", as: "transport", also: ["admin"], makes: true, reads: true, form: {} },
+  { action: "actions/bus-list.ts#stopPinAction", name: "pin", as: "transport", also: ["admin"], form: ({ id }) => ({ operation: "place", route: id.busRoute, stop: id.routeStop }), call: (run, { institution, role, fields }) => run(institution, role, { ...fields, lat: 12.25, lon: 76.62 }) },
+  { action: "actions/bus-list.ts#joinLookAlikesAction", name: "join stops", as: "transport", also: ["admin"], makes: true, reads: true, form: { operation: "join-look-alikes" } },
   { action: "actions/transport.ts#importFleetAction", name: "fleet", as: "transport", form: async ({ send }) => ({ intent: "confirm", csv: fleet, token: tokenOf(await send("actions/transport.ts#importFleetAction", "transport", "transport", { intent: "preview", csv: fleet })) }) },
   // Exam seating
   { action: "actions/exam-seating.ts#seatingAction", name: "easy seat", as: "admin", form: ({ who }) => ({ operation: "easy", student: who.student.id, needed: "yes" }) },
@@ -423,4 +439,10 @@ export const cases: Case[] = [
   { action: "actions/your-data.ts#yourDataAction", name: "ask for deletion", as: "student", also: ["faculty", "hod", "admin", "principal", "transport", "driver"], makes: true, form: { operation: "delete-ask", what: "part", details: "My old goals" }, keep: newest("deletion_request", "deletion") },
   { action: "actions/your-data.ts#yourDataAction", name: "take the request back", as: "student", others: ["student2"], form: ({ id }) => ({ operation: "delete-withdraw", request: id.deletion }) },
   { action: "actions/your-data.ts#yourDataAction", name: "answer a request", as: "admin", form: ({ id }) => ({ operation: "delete-answer", request: id.deletion, decision: "agreed", answer: "We will delete them this week." }) },
+  { action: "actions/your-data.ts#yourDataAction", name: "check a deletion first", as: "admin", first: async ({ q, id, who }) => {
+    id.erasure = randomUUID();
+    await q("INSERT INTO deletion_request (institution_id,id,account_id,what,details,state,answer,answered_by,closed_at) VALUES ($1,$2,$3,'everything','All of it','agreed','Agreed',$4,now())", [f.institution, id.erasure, who.student3.id, who.admin.id]);
+  }, form: ({ id }) => ({ operation: "erase-prepare", request: id.erasure, name: "sam third  student" }), keep: async () => undefined },
+  { action: "actions/your-data.ts#yourDataAction", name: "carry a deletion out", as: "admin2", also: ["principal"], others: ["admin"], form: ({ id }) => ({ operation: "erase-now", request: id.erasure, name: "Sam Third Student" }) },
+  { action: "actions/your-data.ts#yourDataAction", name: "stop a deletion", as: "admin", also: ["principal"], form: ({ id }) => ({ operation: "erase-stop", request: id.erasure }) },
 ];
