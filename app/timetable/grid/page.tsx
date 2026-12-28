@@ -74,7 +74,7 @@ async function Planner({ current, params, plan, query }: { current: Awaited<Retu
     </>}
     {terms.length > 0 && <details className={`panel ${styles.periods}`} open={terms.some(t => !t.ends_on)}>
       <summary><h2>Term end</h2><span className="meta">{terms.every(t => t.ends_on) ? "Weekly classes stop on each term's last day" : "Not set for every term — weekly classes run 16 weeks until it is"}</span></summary>
-      <p className="meta">Weekly classes stop on this day and skip the holidays in the college calendar. Saving cancels classes after it that have no attendance yet; held classes are kept.</p>
+      <p className="meta">Weekly classes stop on this day and skip the holidays in the college calendar. Saving cancels classes after it that have no attendance yet; held classes are kept.{current.role !== "principal" && <> A class that starts a new semester: <Link href={`/admin/semester?${query}`}>Move to the next semester</Link>.</>}</p>
       {terms.map(t => <ActionForm key={t.id} action={timetableGridAction} context={context} operation="term-end" label={`Save ${t.name} end`} secondary>
         <input type="hidden" name="term" value={t.id} />
         <label>{t.name}: last teaching day<input name="ends" type="date" required defaultValue={t.ends_on ?? ""} /></label>

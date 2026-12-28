@@ -1,0 +1,58 @@
+/* Move a class to its next semester: one step at a time, one column on a phone. Tokens only. */
+.flow, .fields { display: grid; gap: var(--space-4); min-width: 0; }
+.fields { border: 0; margin: 0; padding: 0; max-width: 46rem; }
+.fields [hidden] { display: none; }
+.fields h2:focus { outline: none; }
+.fields h2:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+.fields label { display: grid; gap: .35rem; }
+.pair { display: grid; gap: var(--space-3); }
+.block { display: grid; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--border); min-width: 0; }
+.block:first-of-type { border-top: 0; padding-top: 0; }
+.block h3 { margin: 0; }
+.block textarea { min-height: 11rem; font-family: var(--font-mono); font-size: .9rem; line-height: 1.6; }
+
+.progress { display: flex; gap: var(--space-2); list-style: none; margin: 0; padding: 0 0 var(--space-3); border-bottom: 1px solid var(--border); }
+.progress li { display: flex; align-items: center; gap: .5rem; color: var(--muted); font-size: .875rem; }
+.progress span { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; border: 1px solid var(--border-strong); font-weight: 650; font-variant-numeric: tabular-nums; }
+.progress b { font-weight: 500; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.progress li[data-state="now"] { color: var(--ink); }
+.progress li[data-state="now"] span { background: var(--volt); border-color: var(--volt); color: var(--volt-ink); }
+.progress li[data-state="now"] b { position: static; width: auto; height: auto; clip-path: none; font-weight: 650; }
+.progress li[data-state="done"] span { background: var(--sage); border-color: transparent; color: var(--success); }
+
+.buttons { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--border); }
+.buttons > :last-child { margin-inline-start: auto; }
+
+.dates { display: grid; gap: var(--space-2); margin: 0; }
+.dates div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem var(--space-3); padding-bottom: var(--space-2); border-bottom: 1px solid var(--border); }
+.dates dt { color: var(--muted); }
+.dates dd { margin: 0; font-weight: 650; }
+.plan { display: grid; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface-elevated); min-width: 0; overflow-wrap: anywhere; }
+.plan h3, .plan p { margin: 0; }
+.facts { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.facts > li { display: grid; gap: .25rem; padding-top: var(--space-3); border-top: 1px solid var(--border); }
+.facts > li > strong { font-weight: 650; }
+.subjects { list-style: disc; margin: 0; padding-inline-start: 1.25rem; display: grid; gap: .25rem; }
+
+.found, .out, .names { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.found .button { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem var(--space-3); width: 100%; min-height: 44px; text-align: start; }
+.out > li { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--sunken); }
+.names { max-height: 20rem; overflow: auto; padding-block: var(--space-2); }
+
+.pick { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.pick label { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .125rem var(--space-3); min-height: 56px; padding: var(--space-3) var(--space-4); border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control); background: var(--surface); cursor: pointer; }
+.pick label:has(input:checked) { border-color: var(--ink); background: var(--volt-tint); }
+.pick label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pick input { width: 1.25rem; height: 1.25rem; min-height: 0; margin: 0; grid-row: span 2; }
+.pick .meta { grid-column: 2; }
+
+@media (min-width: 40rem) {
+  .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .progress b { position: static; width: auto; height: auto; clip-path: none; }
+  .progress { flex-wrap: wrap; gap: var(--space-4); }
+  .dates { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dates div { display: grid; border-bottom: 0; }
+  .out > li { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
+  .pick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

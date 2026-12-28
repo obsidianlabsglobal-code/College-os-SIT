@@ -156,7 +156,7 @@ async function CourseFiles({ current, query }: { current: Parameters<typeof cour
   const subjects = bySubject(files.map(f => {
     const st = statuses.get(f.offering_id);
     return { course: f.course, code: st?.code, chip: { key: f.offering_id, href: `/courses/${f.offering_id}/file?${query}`,
-      name: `${f.course} · ${f.section}${f.signed ? " · signed off" : ""}`, section: f.section, ...classStatus(st, ""),
+      name: `${f.course} · ${f.section}${f.phase === "current" ? "" : ` · ${f.term}`}${f.signed ? " · signed off" : ""}`, section: f.phase === "current" ? f.section : `${f.section} · ${f.term}`, ...classStatus(st, ""),
       tags: [{ text: f.signed ? "Signed off" : "Not signed off", tone: f.signed ? "done" : "plain" } as const, ...assessmentTags(st?.assessments ?? [], "")] } };
   }));
   return <section className="panel stack" aria-labelledby="course-files-title">
@@ -184,7 +184,7 @@ function classStatus(st: ClassStatus | undefined, publishedWord: string): Pick<C
 function ClassPicker({ courses, statuses, chosen, href }: { courses: Awaited<ReturnType<typeof teachingCourses>>; statuses: Map<string, ClassStatus>;
   chosen: string; href: (offering: string) => string }) {
   const rows = courses.map(c => ({ own: !!statuses.get(c.offering_id)?.own, course: c.course, code: statuses.get(c.offering_id)?.code, chip: {
-    key: c.offering_id, href: href(c.offering_id), name: `${c.course} · ${c.section}${c.retired ? " (retired)" : ""}`, section: c.section,
+    key: c.offering_id, href: href(c.offering_id), name: `${c.course} · ${c.section}${c.phase === "current" ? "" : ` · ${c.term}`}${c.retired ? " (retired)" : ""}`, section: c.phase === "current" ? c.section : `${c.section} · ${c.term}`,
     current: c.offering_id === chosen, retired: c.retired, ...classStatus(statuses.get(c.offering_id), "published") } }));
   const { groups, subjects, own } = ownFirst(rows);
   return <nav aria-label="Your courses" className="panel stack">

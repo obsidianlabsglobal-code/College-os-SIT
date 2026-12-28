@@ -119,7 +119,7 @@ function CellForm({ context, grid, periods, cell, onDone, onCancel }: {
       <fieldset disabled={save.pending} className="form-fields">
         {grid.offerings.length ? <label>Subject<select name="offering" required value={offering} onChange={event => setOffering(event.target.value)}>
           <option value="" disabled>Choose a subject</option>
-          {grid.offerings.map(o => <option key={o.id} value={o.id}>{o.course}</option>)}</select></label>
+          {grid.offerings.map(o => <option key={o.id} value={o.id}>{o.course}{o.phase === "next" ? " (next semester)" : ""}</option>)}</select></label>
           : <p className="empty-state">This class has no subjects yet. The office adds subjects and teachers in Courses.</p>}
         {offering && (teachers.length ? <label>Teacher<select name="faculty" required defaultValue={slot?.offering === offering && !slot.pending ? slot.faculty : teachers.length === 1 ? teachers[0].id : ""} key={offering}>
           <option value="" disabled>Choose a teacher</option>
