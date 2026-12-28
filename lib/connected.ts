@@ -261,8 +261,14 @@ const deskStaff = (desk: string, account: string) => `(EXISTS (SELECT 1 FROM mem
     AND dk.desk=${desk} AND dk.account_id=${account} AND dk.removed_at IS NULL)))`;
 const myDesk = (desk: string) => `EXISTS (SELECT 1 FROM service_desk_member md WHERE md.institution_id=$1 AND md.desk=${desk} AND md.account_id=$2 AND md.removed_at IS NULL)`;
 
-/** `open` leaves out closed requests: My work needs only what still waits, and needs all of it. */
-export async function requests(current: Scope, view: QueueView = "all", { open = false }: { open?: boolean } = {}) {
+// Which requests belong to an office view ($1 institution, $2 account, $3 role, $4 view); a student always sees their own.
+const inRequestView = (r: string) => `(${r}.institution_id=$1 AND ($3='admin' OR ${r}.student_id=$2)
+     AND ($4='all' OR $3<>'admin' OR ($4='mine' AND ${r}.assigned_to=$2) OR ($4='unassigned' AND ${r}.assigned_to IS NULL AND ${r}.status IN ('submitted','in_progress'))
+       OR ($4='desk' AND ${myDesk(`${r}.desk`)}))
+     AND EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL))`;
+
+/** `open` leaves out closed requests: My work needs only what still waits, and needs all of it. `only` keeps the given ids (requestPage). */
+export async function requests(current: Scope, view: QueueView = "all", { open = false, only }: { open?: boolean; only?: string[] } = {}) {
   if (current.role !== "admin" && current.role !== "student") return [];
   return (await db.query<{ id: string; student: string; description: string; status: string; outcome: string | null; handler: string | null;
     assigned_to: string | null; assignee: string | null; created_at: Date; category: RequestCategory; desk: Desk; my_desk: boolean; can_act: boolean; by_guardian: boolean;
@@ -273,13 +279,30 @@ export async function requests(current: Scope, view: QueueView = "all", { open =
      FROM service_request r JOIN "user" s ON s.id=r.student_id LEFT JOIN "user" h ON h.id=r.handled_by LEFT JOIN "user" a ON a.id=r.assigned_to
      -- The certificate prepared from this request (students see it once issued).
      LEFT JOIN certificate k ON (k.institution_id,k.request_id)=(r.institution_id,r.id) AND ($3='admin' OR k.state<>'draft')
-     WHERE r.institution_id=$1 AND ($3='admin' OR r.student_id=$2)
-     AND ($4='all' OR $3<>'admin' OR ($4='mine' AND r.assigned_to=$2) OR ($4='unassigned' AND r.assigned_to IS NULL AND r.status IN ('submitted','in_progress'))
-       OR ($4='desk' AND ${myDesk("r.desk")}))
-     AND (NOT $5 OR r.status IN ('submitted','in_progress'))
-     AND EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL)
-     ORDER BY ($3='admin' AND ${myDesk("r.desk")}) DESC,r.created_at DESC,r.id`, [current.institution,current.account,current.role,view,open],
+     WHERE ${inRequestView("r")} AND (NOT $5 OR r.status IN ('submitted','in_progress')) AND ($6::uuid[] IS NULL OR r.id=ANY($6))
+     ORDER BY ($3='admin' AND ${myDesk("r.desk")}) DESC,r.created_at DESC,r.id`, [current.institution,current.account,current.role,view,open,only ?? null],
   )).rows;
+}
+
+export const CLOSED_REQUESTS_SHOWN = 20;
+export type RequestCounts = Record<"submitted" | "in_progress" | "resolved" | "declined", number>;
+/** The service requests page (PR-026): every open request of the view, the `show` most recently closed ones, and the one a link opens,
+ * however old. Open ones come first. `older` says whether more closed ones are left out; `counts` covers the whole view, shown or not. */
+export async function requestPage(current: Scope, view: QueueView = "all", show = CLOSED_REQUESTS_SHOWN, linked?: string) {
+  const none: RequestCounts = { submitted: 0, in_progress: 0, resolved: 0, declined: 0 };
+  if (current.role !== "admin" && current.role !== "student") return { records: [], older: false, counts: none };
+  const values = [current.institution,current.account,current.role,view];
+  const [open, closed, totals] = await Promise.all([
+    db.query<{ id: string }>(`SELECT r.id FROM service_request r WHERE ${inRequestView("r")} AND r.status IN ('submitted','in_progress')`, values),
+    db.query<{ id: string }>(`SELECT r.id FROM service_request r WHERE ${inRequestView("r")} AND r.status IN ('resolved','declined')
+      ORDER BY r.closed_at DESC,r.id LIMIT $5`, [...values,show + 1]),
+    db.query<{ status: keyof RequestCounts; n: number }>(`SELECT r.status,count(*)::int AS n FROM service_request r WHERE ${inRequestView("r")} GROUP BY r.status`, values)]);
+  const link = z.uuid().safeParse(linked).success ? linked! : null;
+  const ids = [...new Set([...open.rows,...closed.rows.slice(0,show)].map(r => r.id).concat(link ?? []))];
+  const waiting = (r: { status: string }) => r.status === "submitted" || r.status === "in_progress";
+  const rows = await requests(current,view,{ only: ids });
+  return { records: [...rows.filter(waiting),...rows.filter(r => !waiting(r))], older: closed.rows.length > show,
+    counts: totals.rows.reduce((all,r) => ({ ...all,[r.status]: r.n }),none) };
 }
 
 /** Active administrative staff who can own a request, with the desks each is on (OP-012). */

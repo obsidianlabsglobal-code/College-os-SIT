@@ -6,7 +6,7 @@ import { after, before, test } from "node:test";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { cases } from "../lib/cases";
-import { markNoticesRead, noticePage, NOTICES_SHOWN, requests } from "../lib/connected";
+import { CLOSED_REQUESTS_SHOWN, markNoticesRead, noticePage, NOTICES_SHOWN, requestPage, requests } from "../lib/connected";
 import { db } from "../lib/db";
 import { auditEvents, departmentResourceDemand, qualityIndicators, resourcePlanning } from "../lib/reporting";
 import type { Scope } from "../lib/scope";
@@ -122,6 +122,39 @@ test("PR-018: My work reads open requests and cases only, and every one of them"
   const items = await myWork(admin, "x");
   assert.equal(items.filter(w => w.source === "Case" && w.title.includes(tag)).length, 120);
   assert.equal(items.filter(w => w.source === "Service request" && w.title.includes(tag)).length, 1);
+});
+
+test("PR-026: the requests page loads every open request and the newest closed ones, counts them all, and still opens an old link", async () => {
+  const admin = as.get("admin")!, student = as.get("student")!, word = `Page ${tag}`, total = CLOSED_REQUESTS_SHOWN + 5;
+  const before = (await requestPage(admin)).counts;
+  // Closed ahead of now, so requests other test files closed are not the newest. Number 1 was closed longest ago.
+  await owner.query(`INSERT INTO service_request (institution_id,student_id,description,status,outcome,closed_at,handled_by)
+    SELECT $1,$2,$3||' '||n,CASE WHEN n%5=0 THEN 'declined' ELSE 'resolved' END,'Fictional',now()+interval '1 day'+make_interval(mins=>n),$4 FROM generate_series(1,$5) n`, [i, student.account, word, admin.account, total]);
+  await owner.query("INSERT INTO service_request (institution_id,student_id,description,created_at) VALUES ($1,$2,$3||' waiting',now()-interval '300 days')", [i, student.account, word]);
+  const old = (await owner.query("SELECT id FROM service_request WHERE institution_id=$1 AND description=$2", [i, `${word} 1`])).rows[0].id;
+  const ours = (page: Awaited<ReturnType<typeof requestPage>>) => page.records.map(r => r.description).filter(d => d.startsWith(word));
+  for (const who of [admin, student]) {
+    const page = await requestPage(who);
+    assert.equal(page.older, true);
+    assert.equal(page.records.filter(r => r.status === "resolved" || r.status === "declined").length, CLOSED_REQUESTS_SHOWN);
+    assert.ok(ours(page).includes(`${word} waiting`), "an open request is always there, however old");
+    assert.ok(ours(page).includes(`${word} ${total}`) && !ours(page).includes(`${word} 1`), "the newest closed, not the oldest");
+    const states = page.records.map(r => r.status === "submitted" || r.status === "in_progress");
+    assert.ok(states.lastIndexOf(true) < states.indexOf(false), "open ones come first");
+    assert.ok(ours(await requestPage(who, "all", CLOSED_REQUESTS_SHOWN, old)).includes(`${word} 1`), "a link to an old one still opens it");
+    const all = await requestPage(who, "all", 3000);
+    assert.deepEqual([ours(all).length, all.older], [total + 1, false]);
+  }
+  // The chart's own counts cover requests the page does not load.
+  const { counts } = await requestPage(admin);
+  assert.deepEqual([counts.submitted - before.submitted, counts.resolved - before.resolved, counts.declined - before.declined], [1, 20, 5]);
+  assert.equal((await requestPage(admin, "unassigned")).records.every(r => r.status === "submitted" || r.status === "in_progress"), true);
+  // Nobody else gets anything: another role, a role the person does not hold, another college, or a student with someone else's link.
+  const tenant = as.get("tenant")!;
+  for (const other of [as.get("faculty")!, { ...student, role: "admin" as const }, { ...as.get("outsider")! }, { ...tenant, role: "admin" as const }])
+    assert.deepEqual(ours(await requestPage(other, "all", 3000, old)), []);
+  assert.deepEqual((await requestPage({ ...student, role: "admin" })).counts, { submitted: 0, in_progress: 0, resolved: 0, declined: 0 });
+  assert.match(readFileSync("app/requests/page.tsx", "utf8"), /requestPage\(current, view, show, selection\.item\)[\s\S]*Show older requests/);
 });
 
 test("PR-011: the notices page and the principal's board do not promise an alert at once", () => {

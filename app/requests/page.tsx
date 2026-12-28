@@ -2,7 +2,7 @@ import { PageHeader } from "../page-header";
 import { notFound } from "next/navigation";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import Link from "next/link";
-import { desks, requestCategories, requests, requestStaff, serviceDesks, type Desk, type QueueView, type RequestCategory } from "../../lib/connected";
+import { CLOSED_REQUESTS_SHOWN, desks, requestCategories, requestPage, requestStaff, serviceDesks, type Desk, type QueueView, type RequestCategory } from "../../lib/connected";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { RecordHistory } from "../record-history";
@@ -26,18 +26,21 @@ const categoryLabel: Record<RequestCategory,string> = { enrollment_letter: "Enro
   library: "Library", transport: "Transport", other: "Something else" };
 const deskLabel: Record<Desk,string> = { general: "General office", examinations: "Examinations desk", accounts: "Accounts desk", library: "Library desk", transport: "Transport desk" };
 
-export default async function Requests({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string; view?: string; item?: string }> }) {
+export default async function Requests({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string; view?: string; item?: string; show?: string }> }) {
   const [selection,user] = await Promise.all([searchParams,account()]);
   const current = await scope(selection.institution,selection.role);
   if (current.role !== "admin" && current.role !== "student") notFound();
   const view: QueueView = selection.view === "mine" || selection.view === "unassigned" || selection.view === "desk" ? selection.view : "all";
-  const [records, staff, board] = await Promise.all([requests(current, view), requestStaff(current), serviceDesks(current)]);
+  // PR-026: every open request and the newest closed ones; "Show older" adds more closed ones each time.
+  const show = Math.min(3000, Math.max(CLOSED_REQUESTS_SHOWN, Math.trunc(Number(selection.show)) || CLOSED_REQUESTS_SHOWN));
+  const [{ records, older, counts }, staff, board] = await Promise.all([requestPage(current, view, show, selection.item), requestStaff(current), serviceDesks(current)]);
   const [steps, reviewMark] = await Promise.all([recordHistories(current, "service_request", records.map(r => r.id)), reviewTargetActive(current)]);  // OP-016
   const now = new Date();
   const stepAt = (id: string, action: string) => steps.get(id)?.find(step => step.action === action)?.at ?? null;
   const eligible = (desk: Desk) => staff.filter(person => desk === "general" || person.desks.includes(desk));
   const query = workspaceQuery(current);
-  const base = `/requests?${query}${current.role === "admin" ? `&view=${view}` : ""}`;
+  const list = `/requests?${query}${current.role === "admin" ? `&view=${view}` : ""}`;
+  const base = show > CLOSED_REQUESTS_SHOWN ? `${list}&show=${show}` : list;
   // ID-015: ?item=<id> opens one request beside the list on laptops, and on its own on phones.
   const selected = selection.item === undefined ? undefined : selectedItem(records, selection.item);
   const requestArticle = (record: (typeof records)[number], open = false) => <article key={record.id} className="stack" aria-label={`${categoryLabel[record.category]}, reference ${record.id}`}>
@@ -85,9 +88,7 @@ export default async function Requests({ searchParams }: { searchParams: Promise
   return <Chrome user={user} current={current} section="/requests">
     <PageHeader title="Service requests" parent={{ href: `/?${workspaceQuery(current)}`, label: "Today" }} />
     {current.role === "admin" && view === "all" && records.length > 0 && <section className="panel" aria-label="Where requests stand">
-      <RequestFlow title="Where every request stands now" counts={{ submitted: records.filter(r => r.status === "submitted").length,
-        in_progress: records.filter(r => r.status === "in_progress").length, resolved: records.filter(r => r.status === "resolved").length,
-        declined: records.filter(r => r.status === "declined").length }} /></section>}
+      <RequestFlow title="Where every request stands now" counts={counts} /></section>}
     <div className={current.role === "student" ? "grid" : "stack"}>
       <section className="panel stack">
         <h2>{current.role === "admin" ? "Student request queue" : "Your requests"}</h2>
@@ -106,6 +107,7 @@ export default async function Requests({ searchParams }: { searchParams: Promise
             {selected ? requestArticle(selected) : <p>This request is not available to you, or it is in another view.</p>}
           </div>
         </div>}
+        {older && <p><Link className="button secondary" scroll={false} href={`${list}&show=${show + CLOSED_REQUESTS_SHOWN}${selection.item ? `&item=${encodeURIComponent(selection.item)}` : ""}`}>Show older requests</Link></p>}
       </section>
       {current.role === "student" && <section className="panel">
         <h2>Make a request</h2>
