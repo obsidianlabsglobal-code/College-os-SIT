@@ -9,6 +9,8 @@ import { Chrome, roleLabels } from "../../chrome";
 import { ActionForm } from "../../forms";
 import { PageHeader } from "../../page-header";
 
+export const metadata = { title: "Privacy and staff sign-in" };
+
 export default async function PrivacyDesk({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);

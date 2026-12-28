@@ -10,7 +10,7 @@ import { sendLetter } from "../../lib/letters";
 import { account, scope, workspaceQuery, workspaces } from "../../lib/scope";
 import { sendKey } from "../../lib/send-once";
 import { STALE } from "../../lib/workflow-error";
-import { roleLabels } from "../chrome";
+import { roleLabels } from "../../lib/role-labels";
 import { maxFileBytes, parseEvidence, type Upload } from "../../lib/files";
 import type { ActionState } from "./workflow";
 

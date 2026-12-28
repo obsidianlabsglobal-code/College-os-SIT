@@ -16,21 +16,14 @@ import { workspaces, workspaceQuery, type Scope } from "../lib/scope";
 import { menuPages, workspaceMenu, type MenuItem, type PagePath } from "../lib/workspace-menu";
 import { feesPreviewAvailable } from "../lib/fees-preview";
 import { preferences } from "../lib/preferences";
+import { roleLabels } from "../lib/role-labels";
 import { reportPart } from "../lib/part-failure";
 import { shellFacts } from "../lib/shell";
 import { pendingStudentCount } from "../lib/student-admission";
 import { pendingStaffCount } from "../lib/staff-join";
 import { redirect } from "next/navigation";
 
-export const roleLabels = {
-  student: "Student",
-  faculty: "Faculty",
-  hod: "Department head",
-  admin: "College office",
-  principal: "Principal",
-  transport: "Transport office",
-  driver: "Driver",
-} satisfies Record<Scope["role"], string>;
+export { roleLabels };
 
 /** The transport module is part of every build (app/transport); search still asks. */
 export const transportBuilt = true;

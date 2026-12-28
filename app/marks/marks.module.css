@@ -54,7 +54,7 @@
 @media (min-width: 40rem) { .test { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
 .box { display: flex; align-items: center; gap: .5rem; }
 .absent { min-height: 44px; padding: 0 .875rem; border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--control-rest);
-  color: var(--ink); font: inherit; font-size: .875rem; cursor: pointer; }
+  color: var(--ink); font: inherit; font-size: var(--text-sm); cursor: pointer; }
 .absent[aria-pressed="true"] { background: var(--lilac); border-color: var(--accent-text); color: var(--accent-text); font-weight: 650; }
 .clash { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .5rem; padding: .75rem; border: 1px solid var(--warning); border-radius: var(--radius-control); }
 .clash p { margin: 0; width: 100%; }

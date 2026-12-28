@@ -5,6 +5,8 @@ import { Brand } from "../../experience/brand";
 import { ActionForm } from "../../forms";
 import { safeNextPath } from "../../../lib/safe-next";
 
+export const metadata = { title: "Second step" };
+
 export default async function SecondStep({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const next = safeNextPath((await searchParams).next) ?? "";
   return <div className="shell nx-auth">

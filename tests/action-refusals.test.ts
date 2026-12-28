@@ -123,6 +123,7 @@ const routes: Route[] = [
 /** Addresses anyone may open, each with its reason. */
 const openRoutes: Record<string, string> = {
   "api/auth/[...all]": "The sign-in library's own addresses; its rules are in tests/account-security.test.ts and tests/pilot-access.test.ts",
+  "calendar/feed/[token]": "A phone's calendar has no session: the private address is the key, kept only as a fingerprint; its refusals are in tests/calendar-feed.test.ts",
   "api/version": "Which release is running, nothing about a person", "api/health": "Whether the service is up, nothing about a person",
   "driver/sw.js": "The driver app's own script", "driver/manifest.webmanifest": "The driver app's name and icon", ".well-known/assetlinks.json": "The Android app's public fingerprint",
 };
