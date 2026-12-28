@@ -1,0 +1,121 @@
+// Pictures and paint times of the pages people use most, on fictional data, for a person (or the rater) to look at. Not a pass or fail
+// gate. The pictures are printed to the run's log as text (SHOT lines), because the log is readable where artifact downloads are not;
+// scripts/read-shots.py turns a saved log back into pictures.
+import "../../scripts/environment";
+import { randomUUID } from "node:crypto";
+import { expect, test, type Page } from "@playwright/test";
+import { Client } from "pg";
+import { demoEmail, demoPassword, fixtures as f } from "../../scripts/fixtures";
+
+test.describe.configure({ mode: "serial" });
+const tag = randomUUID().slice(0, 8);
+let session = "";
+
+async function signIn(page: Page, person: string) {
+  await page.context().clearCookies();
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": `198.18.${Math.floor(Math.random() * 250) + 1}.${Math.floor(Math.random() * 250) + 1}` });
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(demoEmail(person));
+  await page.getByLabel("Password").fill(demoPassword);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+}
+const at = (path: string, role: string) => { const u = new URL(path, "http://x"); u.searchParams.set("institution", f.institution); u.searchParams.set("role", role); return u.pathname + u.search + u.hash; };
+
+async function shot(page: Page, name: string) {
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await page.waitForTimeout(500);
+  const data = (await page.screenshot({ type: "jpeg", quality: page.viewportSize()!.width < 600 ? 60 : 50 })).toString("base64");
+  const size = 7000, parts = Math.ceil(data.length / size);
+  for (let i = 0; i < parts; i++) console.log(`SHOT ${name} ${i + 1}/${parts} ${data.slice(i * size, (i + 1) * size)}`);
+}
+
+test.beforeAll(async () => {
+  const url = process.env.MIGRATION_DATABASE_URL;
+  if (!url || !["127.0.0.1", "localhost"].includes(new URL(url).hostname)) throw Error("Use a local fictional migration database.");
+  const db = new Client({ connectionString: url }), ids = Array.from({ length: 59 }, (_, i) => `${tag}-${i + 1}`), room = randomUUID();
+  const first = ["Aarav", "Bhavya", "Chetan", "Divya", "Esha", "Farhan", "Gowri", "Harsha", "Isha", "Jeevan"], last = ["Fictional", "Sample", "Example", "Demo", "Test", "Trial"];
+  session = randomUUID();
+  await db.connect();
+  const { rows: [faculty] } = await db.query<{ id: string }>('SELECT id FROM "user" WHERE email=$1', [demoEmail("faculty")]);
+  await db.query(`INSERT INTO "user"(id,name,email,"emailVerified") SELECT x.id,x.name,x.id||'@nexus.example.invalid',false FROM jsonb_to_recordset($1::jsonb) x(id text,name text)`,
+    [JSON.stringify(ids.map((id, i) => ({ id, name: `${first[i % 10]} ${last[Math.floor(i / 10)]}` })))]);
+  await db.query("INSERT INTO membership(institution_id,account_id,role) SELECT $1,unnest($2::text[]),'student'", [f.institution, ids]);
+  await db.query("INSERT INTO roster(institution_id,offering_id,account_id,role) SELECT $1,$2,unnest($3::text[]),'student'", [f.institution, f.offering, ids]);
+  await db.query("INSERT INTO person_detail(institution_id,account_id,usn) SELECT $1,x,'4QX25ZZ'||lpad(n::text,3,'0') FROM unnest($2::text[]) WITH ORDINALITY u(x,n)", [f.institution, ids]);
+  await db.query("INSERT INTO campus_resource(institution_id,id,name,kind,location) VALUES ($1,$2,$3,'room','Fictional campus')", [f.institution, room, `Room ${tag.slice(0, 3)}`]);
+  await db.query(`INSERT INTO class_session(institution_id,id,series_id,offering_id,section_id,faculty_id,room_id,slot,state,revision,created_by,published_at)
+    VALUES ($1,$2,$2,$3,$4,$5,$6,tstzrange(now()-interval '10 minutes',now()+interval '45 minutes','[)'),'published',1,$5,now())`, [f.institution, session, f.offering, f.section, faculty.id, room]);
+  await db.end();
+});
+
+const pages: [person: string, role: string, name: string, path: string][] = [
+  ["student", "student", "home", "/"], ["student", "student", "academics", "/academics"], ["student", "student", "timetable", "/timetable"], ["student", "student", "notices", "/notices"],
+  ["student", "student", "bus", "/transport"], ["student", "student", "request", "/requests"],
+  ["faculty", "faculty", "home", "/"], ["faculty", "faculty", "marks", "/marks"], ["faculty", "faculty", "leave", "/leave"], ["faculty", "faculty", "overview", "/overview"],
+  ["hod", "hod", "home", "/"], ["hod", "hod", "semester", "/admin/semester"], ["principal", "principal", "home", "/"],
+  ["admin", "admin", "home", "/"], ["admin", "admin", "approvals", "/approvals/students"], ["admin", "admin", "setup", "/admin"], ["admin", "admin", "automation", "/automation"],
+];
+for (const scheme of ["dark", "light"] as const) for (const [width, height] of [[390, 844], [1366, 768]] as const)
+  test(`pictures ${scheme} ${width}`, async ({ page }) => {
+    test.setTimeout(10 * 60_000);
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await page.setViewportSize({ width, height });
+    let who = "";
+    for (const [person, role, name, path] of pages) {
+      if (scheme === "light" && name !== "home") continue;
+      if (who !== person) { await signIn(page, person); who = person; }
+      try {
+        await page.goto(at(path, role), { waitUntil: "load" });
+        await shot(page, `${role}-${name}-${width}-${scheme}`);
+      } catch (error) { console.log(`SHOT-FAILED ${role}-${name}-${width} ${String(error).slice(0, 200)}`); }
+    }
+    if (scheme === "light") return;
+    await signIn(page, "faculty");
+    await page.goto(at(`/attendance/take?session=${session}`, "faculty"), { waitUntil: "load" });
+    for (const n of ["4", "17"]) await page.getByRole("checkbox", { name: new RegExp(`^${n},`) }).click();
+    await page.evaluate(() => scrollTo(0, 0));
+    await shot(page, `faculty-roll-${width}-dark`);
+    await page.getByRole("button", { name: "Review", exact: true }).click();
+    await shot(page, `faculty-roll-check-${width}-dark`);
+    await signIn(page, "student");
+    await page.goto(at("/", "student"));
+    await page.getByRole("link", { name: "Ask or search", exact: true }).click();
+    await page.getByLabel("Ask or search in your own words").fill("i need bonafide certificate");
+    await page.waitForTimeout(1500);
+    await shot(page, `student-ask-${width}-dark`);
+  });
+
+test("paint times on a slow phone", async ({ page, context }) => {
+  test.setTimeout(10 * 60_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const client = await context.newCDPSession(page);
+  const slow = async (on: boolean) => {
+    await client.send("Network.enable");
+    await client.send("Network.emulateNetworkConditions", on ? { offline: false, latency: 150, downloadThroughput: 1.6 * 1024 * 1024 / 8, uploadThroughput: 750 * 1024 / 8 } : { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+    await client.send("Emulation.setCPUThrottlingRate", { rate: on ? 4 : 1 });
+  };
+  const core: [string, string, string][] = [["student", "home", "/"], ["student", "attendance", "/academics"], ["student", "bus", "/transport"], ["student", "notices", "/notices"], ["student", "request", "/requests"],
+    ["faculty", "home", "/"], ["faculty", "roll", `/attendance/take?session=${session}`], ["faculty", "marks", "/marks"], ["faculty", "leave", "/leave"], ["admin", "approvals", "/approvals/students"]];
+  let who = "";
+  for (const [role, name, path] of core) {
+    if (who !== role) { await slow(false); await signIn(page, role); who = role; await slow(true); }
+    const runs: { lcp: number; cls: number; tbt: number; kb: number }[] = [];
+    for (let i = 0; i < 3; i++) {
+      await client.send("Network.clearBrowserCache");
+      await page.goto("about:blank");
+      await page.addInitScript(() => {
+        const w = window as unknown as { nx: { lcp: number; cls: number; tbt: number } }; w.nx = { lcp: 0, cls: 0, tbt: 0 };
+        new PerformanceObserver(l => { for (const e of l.getEntries()) w.nx.lcp = e.startTime; }).observe({ type: "largest-contentful-paint", buffered: true });
+        new PerformanceObserver(l => { for (const e of l.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) if (!e.hadRecentInput) w.nx.cls += e.value; }).observe({ type: "layout-shift", buffered: true });
+        new PerformanceObserver(l => { for (const e of l.getEntries()) w.nx.tbt += Math.max(0, e.duration - 50); }).observe({ type: "longtask", buffered: true });
+      });
+      await page.goto(at(path, role), { waitUntil: "load" });
+      await page.waitForTimeout(3000);
+      runs.push(await page.evaluate(() => ({ ...(window as unknown as { nx: { lcp: number; cls: number; tbt: number } }).nx,
+        kb: (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).reduce((n, r) => n + r.transferSize, (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).transferSize) / 1024 })));
+    }
+    const middle = (key: keyof (typeof runs)[number]) => runs.map(r => r[key]).sort((a, b) => a - b)[1];
+    console.log(`VITALS ${role} ${name} lcp=${Math.round(middle("lcp"))}ms cls=${middle("cls").toFixed(3)} tbt=${Math.round(middle("tbt"))}ms first-visit=${Math.round(middle("kb"))}KB`);
+  }
+});
