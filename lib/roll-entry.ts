@@ -50,7 +50,8 @@ export function parseRollEntry(text: string, students: readonly RollStudent[]): 
     let zero = d.codePointAt(0)!;
     while (/\p{Nd}/u.test(String.fromCodePoint(zero - 1)) && d.codePointAt(0)! - zero < 9) zero -= 1;
     return /\d/.test(d) ? d : String(d.codePointAt(0)! - zero);
-  }).toUpperCase().replace(/\s*[-\u2010-\u2015\u2212]\s*/g, "-").replace(/\bAND\b/g, " ");
+  }).toUpperCase().replace(/\s*[-\u2010-\u2015\u2212]\s*/g, "-").replace(/\bAND\b/g, " ")
+    .replace(/(\d)\s*(?:TO|TILL|THROUGH)\s*(?=\d)/g, "$1-");  // "4 to 7" is the same doubt as "4-7"
   for (const raw of plain.split(/[^\p{L}\p{N}-]+/u)) {
     let part = raw.replace(/^-+|-+$/g, "");
     if (/[A-Z]/.test(part)) part = part.replaceAll("-", "");  // "EE-004" is one USN ending
