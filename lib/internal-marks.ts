@@ -292,13 +292,16 @@ export async function marksSheet(scope: Scope, offering: string) {
 export type PublishedCourse = TeacherCourse & { items: (Assessment & { marks: number | null; absent: boolean; entered: boolean; corrected: { reason: string | null; at: Date } | null })[] };
 
 type PublishedRow = Assessment & { student_id: string; offering_id: string; marks: string | null; absent: boolean | null; revision: number | null; reason: string | null; recorded_at: Date | null };
-/** Published assessments with each student's latest entry, all in one read. `pairs` is SQL for (student, subject); $1 is the college. */
-const publishedRows = async (pairs: string, values: unknown[]) => (await db.query<PublishedRow>(
-  `SELECT q.student_id,a.offering_id,a.id,a.name,a.max_marks,a.weight,to_char(a.held_on,'YYYY-MM-DD') AS held_on,a.published_at,l.marks,l.absent,l.revision,l.reason,l.recorded_at
-   FROM ${pairs} q(student_id,offering_id) JOIN internal_assessment a ON (a.institution_id,a.offering_id)=($1,q.offering_id)
+/** Published assessments with each student's latest entry, all in one read: for the students and subjects named in pairs, and for `own`, one
+ * student's subjects now. */
+const publishedRows = async (institution: string, students: string[], offerings: string[], own: string | null = null) => (await db.query<PublishedRow>(
+  `WITH q AS (SELECT p.student_id,p.offering_id FROM unnest($2::text[],$3::uuid[]) p(student_id,offering_id)
+     UNION SELECT r.account_id,r.offering_id FROM roster r WHERE r.institution_id=$1 AND r.account_id=$4 AND r.role='student' AND r.ended_at IS NULL)
+   SELECT q.student_id,a.offering_id,a.id,a.name,a.max_marks,a.weight,to_char(a.held_on,'YYYY-MM-DD') AS held_on,a.published_at,l.marks,l.absent,l.revision,l.reason,l.recorded_at
+   FROM q JOIN internal_assessment a ON (a.institution_id,a.offering_id)=($1,q.offering_id)
    LEFT JOIN LATERAL (SELECT m.* FROM internal_mark m WHERE (m.institution_id,m.assessment_id)=(a.institution_id,a.id) AND m.student_id=q.student_id
      ORDER BY m.revision DESC LIMIT 1) l ON true
-   WHERE a.published_at IS NOT NULL ORDER BY a.held_on NULLS LAST,a.published_at`, values)).rows;
+   WHERE a.published_at IS NOT NULL ORDER BY a.held_on NULLS LAST,a.published_at`, [institution, students, offerings, own])).rows;
 const withItems = (offerings: TeacherCourse[], rows: PublishedRow[]): PublishedCourse[] => offerings.map(o => ({ ...o, items: rows.filter(r => r.offering_id === o.offering_id).map(r => ({ id: r.id, name: r.name, max_marks: r.max_marks, weight: r.weight,
   held_on: r.held_on, published_at: r.published_at, marks: r.marks === null ? null : Number(r.marks), absent: !!r.absent, entered: r.revision !== null,
   corrected: r.revision && r.revision > 1 ? { reason: r.reason, at: r.recorded_at! } : null })) }));
@@ -307,7 +310,7 @@ const withItems = (offerings: TeacherCourse[], rows: PublishedRow[]): PublishedC
 async function publishedFor(institution: string, students: { student: string; offerings: TeacherCourse[] }[]): Promise<PublishedCourse[][]> {
   const asked = students.flatMap(s => s.offerings.map(o => ({ student: s.student, offering: o.offering_id })));
   if (!asked.length) return students.map(() => []);
-  const found = Map.groupBy(await publishedRows("unnest($2::text[],$3::uuid[])", [institution, asked.map(q => q.student), asked.map(q => q.offering)]), r => r.student_id);
+  const found = Map.groupBy(await publishedRows(institution, asked.map(q => q.student), asked.map(q => q.offering)), r => r.student_id);
   return students.map(s => withItems(s.offerings, found.get(s.student) ?? []));
 }
 /** The subjects each of these students is on now, in the order they are shown. */
@@ -329,8 +332,7 @@ async function subjectsOf(institution: string, students: string[]) {
 export async function ownMarks(scope: Scope): Promise<PublishedCourse[]> {
   if (scope.role !== "student") return [];
   // Both at once, so a page that asks for them waits for the database once. Whose subjects count is decided by the first read alone.
-  const [subjects, rows] = await Promise.all([subjectsOf(scope.institution, [scope.account]), publishedRows(`(SELECT DISTINCT r.account_id,r.offering_id FROM roster r
-    WHERE r.institution_id=$1 AND r.account_id=$2 AND r.role='student' AND r.ended_at IS NULL)`, [scope.institution, scope.account])]);
+  const [subjects, rows] = await Promise.all([subjectsOf(scope.institution, [scope.account]), publishedRows(scope.institution, [], [], scope.account)]);
   return withItems(subjects.get(scope.account) ?? [], rows);
 }
 

@@ -17,13 +17,15 @@ import type { Scope } from "../lib/scope";
 registerHooks({ load: (url, context, next) => url.endsWith(".css") ? { format: "module", source: "export default new Proxy({}, { get: (_, name) => String(name) })", shortCircuit: true } : next(url, context) });
 const MOST_WORDS = 90, MOST_PRESSES = 7;
 const owner = new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL });
-const tz = "Asia/Kolkata", i = randomUUID(), tag = i.slice(0, 8), section = randomUUID(), term = randomUUID(), scheme = randomUUID(), department = randomUUID(), rooms = Array.from({ length: 9 }, () => randomUUID());
+// The college lies where it is nine in the morning now, so the day is as full whenever this runs.
+const ahead = ((9 - new Date().getUTCHours() + 36) % 24) - 12, tz = ahead ? `Etc/GMT${ahead > 0 ? "-" : "+"}${Math.abs(ahead)}` : "Etc/GMT";
+const i = randomUUID(), tag = i.slice(0, 8), section = randomUUID(), term = randomUUID(), scheme = randomUUID(), department = randomUUID(), rooms = Array.from({ length: 9 }, () => randomUUID());
 const subjects = ["Introduction to Programming", "Engineering Mathematics", "Basic Electrical Engineering", "Engineering Chemistry", "Communicative English", "Digital Electronics"].map(name => ({ name, id: randomUUID() }));
 const teacher: Scope = { institution: i, account: `words-riya-${tag}`, role: "faculty" }, spare: Scope = { ...teacher, account: `words-spare-${tag}` }, office = `words-office-${tag}`;
 const student = (name: string): Scope => ({ institution: i, account: `words-${name}-${tag}`, role: "student" });
 const q = (sql: string, values: unknown[] = []) => owner.query(sql, values);
-/** Minutes from now to a time today in India. */
-const until = (clock: string) => (Date.parse(`${new Intl.DateTimeFormat("sv-SE", { timeZone: tz, dateStyle: "short" }).format(new Date())}T${clock}:00+05:30`) - Date.now()) / 60_000;
+/** Minutes from now to a time today at the college. */
+const until = (hour: number) => (hour - 9) * 60 - new Date().getUTCMinutes();
 
 /** A class of subject `s`, in minutes from now, in a room of its own. */
 async function lesson(s: number, from: number, to: number, state = "published", more: { reason?: string; room?: number; by?: string } = {}) {
@@ -110,7 +112,7 @@ test("a student's and a teacher's first page stays within 90 words and seven pre
 
   // Two pieces of work closed, one still open, and a class in another room today.
   await lesson(0, 5, 55); await lesson(4, 1700, 1755);
-  const moved = await lesson(1, until("23:56"), until("23:57"), "published", { reason: "Room 202 is used for an exam", room: 6 });
+  const moved = await lesson(1, until(14), until(15), "published", { reason: "Room 202 is used for an exam", room: 6 });
   await q("INSERT INTO audit_event (institution_id,actor_id,entity_id,action,occurred_at) VALUES ($1,$2,$3,'class.moved',now())", [i, teacher.account, moved]);
   await lesson(3, 4400, 4455);
   await work(1, "Lab 1", -200); await work(3, "Lab 2", -300); const lab3 = await work(1, "Lab 3", 26);
@@ -119,7 +121,7 @@ test("a student's and a teacher's first page stays within 90 words and seven pre
   assert.doesNotMatch(late.html, /overdue/i);
 
   // Everything at once: another class off, an exam near, more work, a fee, a mark, a letter and the bus.
-  await lesson(2, until("23:58"), until("23:59"), "cancelled", { reason: "Teacher on leave" });
+  await lesson(2, until(15), until(16), "cancelled", { reason: "Teacher on leave" });
   const loops = await work(0, "Loops worksheet", 100); await work(2, "Circuits report", 150);
   await q(`INSERT INTO exam_sitting (institution_id,offering_id,section_id,kind,title,slot,room_id,invigilator_id,state,created_by,published_at) VALUES ($1,$2,$3,'internal','IA 2',tstzrange(now()+interval '50 hours',now()+interval '51 hours','[)'),$4,$5,'published',$5,now())`,
     [i, subjects[3].id, section, rooms[7], teacher.account]);
