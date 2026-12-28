@@ -17,8 +17,9 @@ function find(step: TourStep): Found | null {
     const links = [...document.querySelectorAll<HTMLElement>(`#workspace-navigation a[href^='${step.menu}?']`)];
     const link = links.find(shown);
     if (link) return { el: link, viaMore: false };
-    // Phones open the rest from the dock's More; laptops from "More pages" in the side menu.
-    const more = [...document.querySelectorAll<HTMLElement>("#workspace-navigation .more-trigger, #workspace-navigation .nx-all-pages")].find(shown);
+    // Phones open the rest from the dock's More; on a laptop the page sits in a closed group of the side menu, so that group is lit.
+    const more = links.map(l => l.closest("details")?.querySelector<HTMLElement>("summary")).find(shown)
+      ?? [...document.querySelectorAll<HTMLElement>("#workspace-navigation .more-trigger")].find(shown);
     return links.length && more ? { el: more, viaMore: true } : null;
   }
   if (!step.target) return { el: null, viaMore: false };
@@ -32,7 +33,7 @@ export type TourOutcome = "finished" | "skipped" | "turned_off";
 /** The card's own words; the NEXUS Driver bus-phone app passes Kannada or English. */
 export type TourWords = { step: (n: number, total: number) => string; again: string; back: string; skip: string; next: string; done: string; more: string };
 const english: TourWords = { step: (n, total) => `Step ${n} of ${total}`, again: "Don’t show again", back: "Back", skip: "Skip", next: "Next", done: "Done",
-  more: " Open More (on a laptop, More pages) to find it." };
+  more: " Open this part of the menu to find it." };
 
 /** save: how the choice is kept. The web page saves it for the signed-in member; the bus-phone app passes its own. */
 export function Walkthrough({ steps, institution, role, save, words = english }: { steps: TourStep[]; institution?: string; role?: string;

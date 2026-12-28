@@ -6,6 +6,7 @@ import { auth } from "./auth";
 import { db } from "./db";
 import { notSuspendedSql } from "./suspension-sql";
 import { setViewerLocale } from "./locale-format";
+import { localeChoice } from "./preferences";
 import { signInPath } from "./sign-in-path";
 
 export type Role = "student" | "faculty" | "hod" | "admin" | "principal" | "transport" | "driver";
@@ -33,10 +34,10 @@ export async function scope(institution: unknown, role: unknown): Promise<Scope>
   if (!id.success) notFound();
   const workspace = (await workspaces(user.id)).find(row => row.id === id.data && row.role === role);
   if (!workspace) notFound();
+  const current: Scope = { institution: workspace.id, account: user.id, role: workspace.role };
   // SL-010 / ID-011: dates and numbers on this page follow the viewer's own saved format, or else the college's.
-  setViewerLocale((await db.query<{ locale: string | null }>(`SELECT coalesce((SELECT locale FROM account_preference WHERE institution_id=$1 AND account_id=$2),
-    (SELECT locale FROM institution_profile WHERE institution_id=$1)) AS locale`, [workspace.id, user.id])).rows[0]?.locale);
-  return { institution: workspace.id, account: user.id, role: workspace.role };
+  setViewerLocale((await localeChoice(current)).preferences.locale);
+  return current;
 }
 
 export function workspaceQuery(scope: Scope) {

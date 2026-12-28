@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { z } from "zod";
 import { optionalPhone } from "./phone";
 import { db, transaction } from "./db";
@@ -110,10 +111,11 @@ export async function staffRequests(scope: Scope) {
     ORDER BY (r.state='pending') DESC, r.created_at LIMIT 300`, [scope.institution, scope.account])).rows;
 }
 
-export async function pendingStaffCount(scope: Scope) {
+// cache(): the menu's badge and the office's home ask for it in the same render.
+export const pendingStaffCount = cache(async function pendingStaffCount(scope: Scope) {
   if (scope.role !== "admin") return 0;
   return (await db.query<{ n: number }>("SELECT count(*)::int AS n FROM staff_join_request WHERE institution_id=$1 AND state='pending'", [scope.institution])).rows[0].n;
-}
+});
 
 const decision = z.object({ requests: z.array(z.uuid()).min(1).max(100), decision: z.enum(["approved", "rejected"]), reason: z.string().trim().max(300).optional(),
   subjects: z.array(z.uuid()).max(200).default([]) });

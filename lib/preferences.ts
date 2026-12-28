@@ -4,7 +4,6 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import { defaultLocale, formatLocales, type FormatLocale } from "./locale-format";
 import type { Scope } from "./scope";
-import { collegeLocale } from "./institution-profile";
 
 // SL-010 / SL-011: a member's own display, locale, discovery and notification choices for one institution.
 export const notificationKinds = ["assignment", "reminder", "result", "class", "correction", "case", "attendance", "request", "followup", "escalation", "sport", "partnership", "meeting", "attendance_shortage", "attendance_digest", "fee", "library_hold", "loan_due"] as const;
@@ -19,13 +18,14 @@ export async function preferences(scope: Scope): Promise<Preferences> {
 }
 
 /** The member's preferences with where their format comes from: `own` is null while they follow the college's format. */
-// cache(): Chrome and the page read it in the same render; one query pair per request.
+// cache(): scope() reads it first for the date format, then the menu and the page use the same answer. One query per page.
 export const localeChoice = cache(async function localeChoice(scope: Scope) {
-  const [row, college] = await Promise.all([
-    db.query<Omit<Preferences, "locale"> & { locale: FormatLocale | null }>("SELECT large_text,reduced_motion,discoverable,muted_kinds,locale,muted_push_kinds FROM account_preference WHERE institution_id=$1 AND account_id=$2",
-      [scope.institution, scope.account]).then(r => r.rows[0]),
-    collegeLocale(scope.institution)]);
-  return { preferences: { ...defaults, ...row, locale: row?.locale ?? college } as Preferences, own: row?.locale ?? null, college };
+  const { rows: [row] } = await db.query<{ saved: Omit<Preferences, "locale"> & { locale: FormatLocale | null } | null; college: string | null }>(`SELECT
+      (SELECT json_build_object('large_text',p.large_text,'reduced_motion',p.reduced_motion,'discoverable',p.discoverable,'muted_kinds',p.muted_kinds,'locale',p.locale,'muted_push_kinds',p.muted_push_kinds)
+        FROM account_preference p WHERE p.institution_id=$1 AND p.account_id=$2) AS saved,
+      (SELECT locale FROM institution_profile WHERE institution_id=$1) AS college`, [scope.institution, scope.account]);
+  const saved = row.saved, college = formatLocales.find(l => l === row.college) ?? defaultLocale;
+  return { preferences: { ...defaults, ...saved, locale: saved?.locale ?? college } as Preferences, own: saved?.locale ?? null, college };
 });
 
 const member = "EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL)";

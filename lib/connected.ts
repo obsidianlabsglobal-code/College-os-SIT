@@ -187,13 +187,14 @@ export async function noticeFile(current: Scope, id: string) {
   return file;
 }
 
-/** Unread notice alerts for the member in this workspace (the Notices badge). */
-export async function unreadNotices(current: Scope) {
-  const { rows: [row] } = await db.query<{ count: number }>(`SELECT count(*)::int AS count FROM notification nf JOIN notice n ON (n.institution_id,n.id)=(nf.institution_id,nf.entity_id)
+/** SQL for `unreadNotices`: $1 institution, $2 account, $3 role. */
+export const unreadNoticesSql = `(SELECT count(*)::int FROM notification nf JOIN notice n ON (n.institution_id,n.id)=(nf.institution_id,nf.entity_id)
     WHERE nf.institution_id=$1 AND nf.recipient_id=$2 AND nf.kind='notice' AND nf.read_at IS NULL AND n.published_at IS NOT NULL
       AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)
-      AND ${noticeAudience("n", "$2", "$3", false)}`, [current.institution,current.account,current.role]);
-  return row?.count ?? 0;
+      AND ${noticeAudience("n", "$2", "$3", false)})`;
+/** Unread notice alerts for the member in this workspace (the Notices badge). */
+export async function unreadNotices(current: Scope) {
+  return (await db.query<{ count: number }>(`SELECT ${unreadNoticesSql} AS count`, [current.institution,current.account,current.role])).rows[0].count;
 }
 
 /** Opening Notices marks the member's notice alerts there as read (this is what the author's reach counts). */
