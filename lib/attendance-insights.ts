@@ -57,6 +57,8 @@ export function termAdvice(present: number, counted: number, remaining: number |
 
 export type AttendancePlan = { offering_id: string; course: string; present: number; counted: number; excused: number; minimum: number | null;
   minimum_source: string | null; remaining: number | null; advice: string;
+  /** Of the classes left, those inside an approved exception: an absence there is not counted, so it makes no other absence possible. */ excused_ahead?: number;
+  /** Classes that are over and have no attendance yet: in none of the figures. */ unmarked?: number;
   /** From the same eligibility row: its verdict, whether the department head froze the list, and whether condonation can be asked for now. */
   status: Status | null; frozen: boolean; can_ask_condonation: boolean };
 
@@ -69,10 +71,13 @@ export type AttendancePlan = { offering_id: string; course: string; present: num
  */
 export async function studentAttendancePlans(scope: Scope): Promise<AttendancePlan[]> {
   if (scope.role !== "student") return [];
-  const [courses, minimum, schedule] = await Promise.all([ownEligibility(scope), attendanceMinimum(scope), db.query<{ offering_id: string; remaining: number | null }>(`
+  const [courses, minimum, schedule] = await Promise.all([ownEligibility(scope), attendanceMinimum(scope), db.query<{ offering_id: string; remaining: number | null; excused_ahead: number; unmarked: number }>(`
     SELECT o.id AS offering_id,CASE WHEN e.ends_on IS NULL THEN NULL WHEN d.today>e.ends_on THEN 0
         WHEN bool_or(s.state='draft' AND l.day BETWEEN d.today AND e.ends_on) OR coalesce(max(l.day) FILTER (WHERE s.state<>'draft'),'-infinity'::date)<e.ends_on-6 THEN NULL
-        ELSE count(*) FILTER (WHERE s.state='published' AND lower(s.slot)>=clock_timestamp() AND l.day<=e.ends_on AND ${holidayOn("l.day")} IS NULL)::int END AS remaining
+        ELSE count(*) FILTER (WHERE s.state='published' AND lower(s.slot)>=clock_timestamp() AND l.day<=e.ends_on AND ${holidayOn("l.day")} IS NULL)::int END AS remaining,
+        count(*) FILTER (WHERE s.state='published' AND upper(s.slot)>clock_timestamp() AND coalesce(l.day<=e.ends_on,true) AND ${holidayOn("l.day")} IS NULL AND EXISTS (SELECT 1 FROM attendance_exception x
+          WHERE x.institution_id=$1 AND x.student_id=$2 AND x.state='approved' AND l.day BETWEEN x.starts_on AND x.ends_on))::int AS excused_ahead,
+        count(*) FILTER (WHERE s.state='published' AND upper(s.slot)<=clock_timestamp() AND coalesce(l.day<=e.ends_on,true) AND ${holidayOn("l.day")} IS NULL)::int AS unmarked
     FROM roster r JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id)
     JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id) JOIN institution i ON i.id=o.institution_id ${semesterJoin("o")}
     CROSS JOIN LATERAL (SELECT least(t.ends_on,w.last_day) AS ends_on) e
@@ -81,15 +86,15 @@ export async function studentAttendancePlans(scope: Scope): Promise<AttendancePl
     LEFT JOIN LATERAL (SELECT (lower(s.slot) AT TIME ZONE i.timezone)::date AS day) l ON true
     WHERE r.institution_id=$1 AND r.account_id=$2 AND r.role='student' AND r.ended_at IS NULL
     GROUP BY o.id,e.ends_on,d.today`, [scope.institution, scope.account])]);
-  const left = new Map(schedule.rows.map(r => [r.offering_id, r.remaining]));
+  const left = new Map(schedule.rows.map(r => [r.offering_id, r]));
   // Subjects of an earlier semester have nothing left to plan; the exam eligibility page keeps showing them.
   return courses.filter(course => course.phase === "current").flatMap(course => course.rows.map(row => {
     const rule = course.rule;
     const percent = rule ? rule.attendance_min_percent : minimum.builtIn ? null : minimum.percent;
     const source = rule ? `the exam rule for ${rule.scheme}${rule.confirmed ? "" : ", not yet confirmed by the college"}` : percent === null ? null : "the college minimum";
-    const remaining = left.get(course.offering_id) ?? null;
+    const term = left.get(course.offering_id), remaining = term?.remaining ?? null;
     return { offering_id: course.offering_id, course: course.course, present: row.present, counted: row.counted, excused: row.excused, minimum: percent,
-      minimum_source: source, remaining, status: row.status, frozen: !!course.frozen, can_ask_condonation: row.status === "condonable" && !row.condonation && !course.frozen,
+      minimum_source: source, remaining, excused_ahead: term?.excused_ahead ?? 0, unmarked: term?.unmarked ?? 0, status: row.status, frozen: !!course.frozen, can_ask_condonation: row.status === "condonable" && !row.condonation && !course.frozen,
       advice: course.frozen ? `The department head has frozen this course's exam eligibility list${row.status ? `: ${statusLabels[row.status]}` : ""}.`
         : termAdvice(row.present, row.counted, remaining, percent, rule ? rule.condonation_floor_percent : null) };
   }));

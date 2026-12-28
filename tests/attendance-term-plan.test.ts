@@ -7,6 +7,7 @@ import { Pool } from "pg";
 import { db } from "../lib/db";
 import { meetsMinimum, termPlan } from "../lib/attendance-math";
 import { attendanceMinimum, studentAttendancePlans, termAdvice } from "../lib/attendance-insights";
+import { missWords } from "../lib/home-prompts";
 import { assess, ownEligibility } from "../lib/see-eligibility";
 import type { Scope } from "../lib/scope";
 import { demoEmail, fixtures as f, personas } from "../scripts/fixtures";
@@ -134,6 +135,17 @@ test("classes left come from the published timetable: cancelled, holiday, draft 
   assert.equal(p.advice, "Attend at least 5 of the next 6 classes to reach 70%. You are safe even if you miss 1."); // 12 of 16 = 75%; 11 of 16 = 68.75%
   assert.equal((await plan("outsider")).advice, "Attend at least 5 of the next 6 classes to reach 70%. You are safe even if you miss 1.", "zero held: 5 of 6 (4.2 rounded up)");
   assert.deepEqual([(await plan("outsider")).counted, (await plan("outsider")).remaining], [0, 6]);
+
+  // A class inside an approved leave is still left, but no absence there counts; a class that is over and not marked is in no figure.
+  await owner.query(`INSERT INTO attendance_exception (institution_id,student_id,starts_on,ends_on,kind,reason,state,decided_by,decided_at) VALUES
+    ($1,$2,$3::date,$4::date,'medical','Fictional plan exception','approved',$5,now())`, [f.institution, me("student").account, await localDay(4), await localDay(9), me("admin").account]);
+  const over = await session(-4, "published"), leave = await plan();
+  assert.deepEqual([leave.remaining, leave.excused_ahead, leave.unmarked, leave.present, leave.counted], [6, 2, 1, 7, 10]);
+  assert.deepEqual([(await plan("outsider")).excused_ahead, (await plan("outsider")).unmarked], [0, 1], "another student's leave is not theirs");
+  // 9 of 10 now: with all six counted 4 could be missed, with the leave's two left out 3 (10 of 14 is 71.4%, 9 of 14 is 64.3%).
+  assert.equal(missWords({ ...leave, present: 9, counted: 10 }, { live: false })!.text, "You can miss 3 more this term if you attend the rest. 1 class is not marked yet");
+  await owner.query("DELETE FROM attendance_exception WHERE institution_id=$1 AND reason='Fictional plan exception'", [f.institution]);
+  await owner.query("UPDATE class_session SET state='cancelled',change_reason='Fictional teacher unwell' WHERE institution_id=$1 AND id=$2", [f.institution, over]);
 
   // A class still in draft before the term end means the rest of the timetable is not published: no number is shown.
   const draft = await session(18, "draft");

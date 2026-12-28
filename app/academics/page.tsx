@@ -55,6 +55,7 @@ export default async function Academics({ searchParams }: { searchParams: Promis
 
       {standing.length > 0 && <section className="panel" aria-labelledby="miss-title">
         <h2 id="miss-title"><Icon name="check" />Can I miss a class?</h2>
+        <p className="meta">Counted from the classes in your timetable today. If some are cancelled later, you can miss fewer.</p>
         <ul className={styles.miss}>{standing.map(({ s, plan, words }) => <li key={s.id} data-tone={words.tone}>
           <a href={`#subject-${s.id}`}><strong>{s.course}</strong><span className={styles.words}>{words.text}</span></a>
           <Meter value={plan.present} max={plan.counted} target={plan.minimum === null ? undefined : plan.minimum * plan.counted / 100} family={familyFor(s.course)} label={`${s.percent}% attendance`} />

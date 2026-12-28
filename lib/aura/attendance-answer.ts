@@ -142,6 +142,10 @@ function spareWords(p: AttendancePlan, aim: number | null) {
   if (term.best === null) return { count: 0, text: "No classes are recorded or scheduled yet." };
   if (term.attend === null) return { count: 0, text: `None. Even attending ${every(p.remaining)} left gets you only ${term.best}%.` };
   if (!p.remaining) return { count: 0, text: `No more classes are scheduled this term. You finish at ${aim}% or above.` };
+  // An absence inside an approved exception is not counted, so it makes no other absence possible: those classes are left out of the number.
+  const away = Math.min(p.excused_ahead ?? 0, p.remaining), free = p.remaining - away;
+  if (away) { const miss = Math.min(term.miss, termPlan(p.present, p.counted, free, aim).miss);
+    return { count: miss, text: `${every(away)[0].toUpperCase()}${every(away).slice(1)} in your approved leave ${away === 1 ? "is" : "are"} not counted if you miss ${away === 1 ? "it" : "them"}. ${miss ? `Of the other ${free} left you can miss up to ${miss} and still finish at ${aim}% or above, if you attend the rest.` : free ? `You can't miss any of the other ${free} left.` : "No other class is left this term."}` }; }
   const next = term.miss && !meetsMinimum(p.present, p.counted + 1, aim) ? ` Missing the very next one would put you at ${attendancePercentage(p.present, p.counted + 1)}% until you catch up.` : "";
   return { count: term.miss, text: term.miss ? `You can miss up to ${term.miss} of the ${s(p.remaining)} left and still finish at ${aim}% or above${term.attend ? `, if you attend the other ${term.attend}` : ""}.${next}` : `You can't miss any of the ${s(p.remaining)} left.` };
 }
