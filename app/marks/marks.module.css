@@ -60,3 +60,25 @@
 .clash p { margin: 0; width: 100%; }
 .plainButton { min-height: 44px; padding: 0 .25rem; border: 0; background: none; color: var(--accent-text); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 @media (max-width: 54.99rem) { .box > :first-child { flex: 1; } }
+
+/* The sheet a teacher types in, on a phone: one line per student, name on the left and the box on the right, so a class of 60 stays short. */
+@media (max-width: 54.99rem) {
+  .sheet.entrySheet tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name entry" "usn entry"; column-gap: .75rem; align-items: center; margin: 0; padding: .625rem 0; border-width: 1px 0 0; border-radius: 0; background: none; }
+  .entrySheet tbody tr:first-child { border-top: 0; }
+  .entrySheet tr > * { padding: 0; }
+  .entrySheet tr > th { grid-area: name; align-self: end; }
+  .entrySheet tr > td:first-child { grid-area: usn; align-self: start; color: var(--muted); font-size: var(--text-sm); }
+  .entrySheet tr > td:first-child::before { content: none; }
+  .sheet.entrySheet .entry { grid-area: entry; }
+  .entrySheet .changes { grid-column: 1 / -1; padding-top: .375rem; }
+  .entrySheet .cell { width: 5rem; text-align: right; }
+  .entrySheet tr[data-clash] { grid-template-areas: "name name" "usn usn" "entry entry"; row-gap: .375rem; }
+}
+
+/* What goes out, before it does. */
+.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: .625rem; margin: 0; }
+.summary > div { display: grid; gap: .125rem; align-content: start; padding: .75rem .875rem; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); }
+.summary dt { color: var(--muted); font-size: var(--text-sm); }
+.summary dd { display: grid; margin: 0; font-size: var(--text-lg); font-weight: 650; font-variant-numeric: tabular-nums; }
+.summary small { color: var(--muted); font-size: var(--text-sm); font-weight: 400; overflow-wrap: anywhere; }
+.summary > div[data-attention] { border-color: var(--warning); }

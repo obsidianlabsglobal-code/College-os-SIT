@@ -4,6 +4,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import { csv } from "./exports";
+import { cellText, parseCell, type Entry } from "./mark-cell";
 import type { Scope } from "./scope";
 import { phaseOrder, semesterJoin, type SemesterPhase } from "./semester-dates";
 import { studentName } from "./student-name";
@@ -17,20 +18,10 @@ import { onlyFor, stale } from "./workflow-error";
 // earlier revisions stay as the correction trail. Students see their own published marks; mentors see their current mentees'
 // published marks; the course's department head sees published averages and distributions. Nobody else reads them.
 
+export { cellText, parseCell, type Entry };
+
 /** A published score below this share of the maximum is flagged to the mentor. */
 export const LOW_MARKS_PERCENT = 40;
-
-export type Entry = { marks: number | null; absent: boolean };
-/** Parses one grid cell: blank is "not entered", AB (any case) is absent, otherwise a mark in steps of 0.5 from 0 to max. */
-export function parseCell(raw: string, max: number): Entry | null | "invalid" {
-  const text = raw.trim();
-  if (!text) return null;
-  if (/^(ab|absent)$/i.test(text)) return { marks: null, absent: true };
-  if (!/^\d{1,3}(\.\d{1,2})?$/.test(text)) return "invalid";
-  const marks = Number(text);
-  return marks <= max && Number.isInteger(marks * 2) ? { marks, absent: false } : "invalid";
-}
-export const cellText = (e: Entry | undefined | null) => !e ? "" : e.absent ? "AB" : String(e.marks);
 
 export type Scored = { max_marks: number; weight: number | null; marks: number | null; absent: boolean };
 /**
@@ -112,12 +103,15 @@ export function deleteAssessment(scope: Scope, raw: unknown) {
 const entriesInput = z.array(z.object({ student: z.string().min(1).max(100), value: z.string().max(10),
   /** What the box held when the person opened the page. */ was: z.string().max(10).optional(),
   /** The person asked to take a saved draft mark away. An empty box alone never does. */ remove: z.boolean().optional() })).max(400);
-const saveInput = z.object({ assessment: z.uuid(), reason: z.string().trim().max(300, "Use at most 300 letters.").optional(), entries: entriesInput });
+/** The wish to publish in the same step, after the person saw the summary. `seen`: what was saved when their page was opened. */
+const publishInput = z.object({ confirm: z.literal("yes", "Check the summary and confirm it."), seen: z.string().max(64).optional() });
+const saveInput = z.object({ assessment: z.uuid(), reason: z.string().trim().max(300, "Use at most 300 letters.").optional(), entries: entriesInput, publish: publishInput.optional() });
 
 /** A mark the person changed that somebody else changed first. Neither is lost: the saved one stays and the person chooses. */
 export type MarkConflict = { student: string; name: string; mine: string; theirs: string; by: string | null };
 export type SavedMarks = { /** Marks written now. */ saved: number; /** Marks the person typed that were already saved. */ same: number;
-  /** Boxes the person emptied; the saved mark stayed. */ kept: number; conflicts: MarkConflict[] };
+  /** Boxes the person emptied; the saved mark stayed. */ kept: number; conflicts: MarkConflict[];
+  /** Asked to publish too: true when students see the marks now; false when they were only saved, because somebody else changed some first. */ published?: boolean };
 
 /**
  * Saves the marks a person changed on one assessment. Each box comes with what it held when the page was opened (`was`), so an old page
@@ -179,17 +173,29 @@ async function writeMarks(client: PoolClient, scope: Scope, input: z.infer<typeo
   return { saved: changes.length, same, kept, conflicts: clashes.map(c => ({ ...c, name: names!.get(c.student) ?? "" })) };
 }
 
-export function saveMarks(scope: Scope, raw: unknown, { replace = false }: { replace?: boolean } = {}): Promise<SavedMarks> {
-  const input = saveInput.parse(raw);
-  return transaction(client => writeMarks(client, scope, input, replace));
+/** Saves the marks and, when asked, publishes them in the same step. Marks a colleague changed since the page was opened are never published
+ * unseen: the person's own marks are saved then, and publishing waits until they have looked. */
+async function writeAndPublish(client: PoolClient, scope: Scope, input: z.infer<typeof saveInput>, replace: boolean): Promise<SavedMarks> {
+  if (!input.publish) return writeMarks(client, scope, input, replace);
+  const row = await lockAssessment(client, scope, input.assessment);
+  const behind = !row.published && input.publish.seen !== undefined && input.publish.seen !== await savedFingerprint(client, scope, input.assessment, row.offering_id);
+  const result = await writeMarks(client, scope, input, replace);
+  if (behind || result.conflicts.length) return { ...result, published: false };
+  await publishLocked(client, scope, input.assessment, row);
+  return { ...result, published: true };
 }
 
-/** A new test and its first marks in one step: both are stored, or neither. The same send twice makes one test. */
+export function saveMarks(scope: Scope, raw: unknown, { replace = false }: { replace?: boolean } = {}): Promise<SavedMarks> {
+  const input = saveInput.parse(raw);
+  return transaction(client => writeAndPublish(client, scope, input, replace));
+}
+
+/** A new test and its first marks in one step, published too when asked: all of it is stored, or nothing. The same send twice makes one test. */
 export function startAssessment(scope: Scope, raw: unknown, key?: string): Promise<SavedMarks & { assessment: string }> {
-  const input = createInput.extend({ entries: entriesInput }).parse(raw), { entries, ...test } = input;
+  const input = createInput.extend({ entries: entriesInput, publish: publishInput.optional() }).parse(raw), { entries, publish, ...test } = input;
   return transaction(async client => {
     const assessment = await once(client, scope, "marks-start", key, input, () => insertAssessment(client, scope, test));
-    return { assessment, ...await writeMarks(client, scope, { assessment, entries }, false) };
+    return { assessment, ...await writeAndPublish(client, scope, { assessment, entries, publish: publish && { confirm: publish.confirm } }, false) };
   });
 }
 
@@ -204,23 +210,27 @@ async function savedFingerprint(client: PoolClient, scope: Scope, assessment: st
   return marksFingerprint(rows.map(m => ({ student: m.student_id, text: cellText({ marks: m.marks === null ? null : Number(m.marks), absent: m.absent }) })));
 }
 
-/** Publishes an assessment to the students on the course. Needs at least one entered mark and an explicit confirmation. */
+/** Shows the marks to the students on the course. The caller holds the test's row and has checked the teacher. */
+async function publishLocked(client: PoolClient, scope: Scope, assessment: string, row: { published: boolean; published_by: string | null }) {
+  if (row.published) {
+    // The same person's second press, or the same send again: it is published, as they asked.
+    if (row.published_by === scope.account) return;
+    throw new WorkflowError("These marks are already published.");
+  }
+  if (!(await client.query("SELECT 1 FROM internal_mark WHERE institution_id=$1 AND assessment_id=$2 LIMIT 1", [scope.institution, assessment])).rowCount)
+    throw new WorkflowError("Enter at least one student's marks before publishing.");
+  await client.query("UPDATE internal_assessment SET published_by=$3,published_at=clock_timestamp() WHERE institution_id=$1 AND id=$2", [scope.institution, assessment, scope.account]);
+  await audit(client, scope, assessment, "internal_marks.published");
+}
+
+/** Publishes the marks as they are saved. Needs at least one entered mark and an explicit confirmation. */
 export function publishAssessment(scope: Scope, raw: unknown) {
-  const { assessment, seen } = z.object({ assessment: z.uuid(), confirm: z.literal("yes", "Tick the box to confirm the marks are checked."),
-    seen: z.string().max(64).optional() }).parse(raw);
+  const { assessment, seen } = publishInput.extend({ assessment: z.uuid() }).parse(raw);
   return transaction(async client => {
     const row = await lockAssessment(client, scope, assessment);
-    if (row.published) {
-      // The same person's second press, or the same send again: it is published, as they asked.
-      if (row.published_by === scope.account) return;
-      throw new WorkflowError("These marks are already published.");
-    }
-    if (!(await client.query("SELECT 1 FROM internal_mark WHERE institution_id=$1 AND assessment_id=$2 LIMIT 1", [scope.institution, assessment])).rowCount)
-      throw new WorkflowError("Enter at least one student's marks before publishing.");
-    if (seen !== undefined && seen !== await savedFingerprint(client, scope, assessment, row.offering_id))
+    if (!row.published && seen !== undefined && seen !== await savedFingerprint(client, scope, assessment, row.offering_id))
       throw new WorkflowError("Not published. Somebody changed these marks after you opened this page. Refresh, check them, then publish.");
-    await client.query("UPDATE internal_assessment SET published_by=$3,published_at=clock_timestamp() WHERE institution_id=$1 AND id=$2", [scope.institution, assessment, scope.account]);
-    await audit(client, scope, assessment, "internal_marks.published");
+    await publishLocked(client, scope, assessment, row);
   });
 }
 

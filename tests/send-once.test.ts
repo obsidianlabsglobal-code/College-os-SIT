@@ -8,8 +8,9 @@ import { WorkflowError } from "../lib/assignments";
 import { cases } from "../lib/cases";
 import { createRequest, draftNotice, notices } from "../lib/connected";
 import { db } from "../lib/db";
-import { savedWords } from "../lib/marks-words";
 import { marksFingerprint, publishAssessment, saveMarks, startAssessment, teacherGrid, deleteAssessment, createAssessment, cellText } from "../lib/internal-marks";
+import { sheetSummary } from "../lib/mark-cell";
+import { savedWords } from "../lib/marks-words";
 import { likelyClass, suggestedTest, type ClassStatus } from "../lib/marks-chooser";
 import { sendLetter } from "../lib/letters";
 import { requestBooking } from "../lib/operations";
@@ -134,8 +135,53 @@ test("marks: publishing and deleting wait for the marks the teacher has seen, an
   await owner.query("DELETE FROM internal_assessment WHERE id=$1", [assessment]);
 });
 
+test("save and publish is one step: all of it or none, once, and never a colleague's change unseen", async () => {
+  const [a, b] = learners, publish = { confirm: "yes" }, state = async (id: string) => (await owner.query(`SELECT published_at IS NOT NULL AS published,
+    (SELECT count(*)::int FROM internal_mark WHERE assessment_id=$1) AS marks FROM internal_assessment WHERE id=$1`, [id])).rows[0];
+  const add = (name: string, entries: object[], more: object, key?: string) => startAssessment(asha(), { offering: f.offering, name: `${name} ${tag}`, max_marks: "30", entries, ...more }, key);
+  const seenNow = async (id: string) => marksFingerprint(Object.entries(await page(id)).map(([student, text]) => ({ student, text })));
+  const made: string[] = [];
+  // A new test with its marks goes out in one step, and the same send twice makes one test, published once.
+  const key = randomUUID(), sent = () => add("One step", [{ student: a, value: "18", was: "" }, { student: b, value: "AB", was: "" }], { publish }, key);
+  const [first, second] = await Promise.all([sent(), sent()]);
+  made.push(first.assessment);
+  assert.equal(first.assessment, second.assessment);
+  assert.ok(first.published && second.published);
+  assert.deepEqual(await state(first.assessment), { published: true, marks: 2 });
+  assert.equal(await count("SELECT count(*) FROM audit_event WHERE entity_id=$1 AND action='internal_marks.published'", [first.assessment]), 1);
+  // Nothing typed, or a wrong box: no test is left behind. Without the confirmation nothing is sent.
+  await rejects(() => add("Nobody", [], { publish }), /at least one student's marks/);
+  await rejects(() => add("Wrong box", [{ student: a, value: "31", was: "" }], { publish }), /Nothing was saved/);
+  await assert.rejects(async () => add("No yes", [{ student: a, value: "3", was: "" }], { publish: { confirm: "no" } }));
+  assert.equal(await count("SELECT count(*) FROM internal_assessment WHERE name=ANY($1)", [["Nobody", "Wrong box", "No yes"].map(n => `${n} ${tag}`)]), 0);
+  // A colleague changes another student's mark after the page was opened: this teacher's marks are saved, but nothing goes out.
+  const { assessment } = await add("Two teachers", [{ student: a, value: "10", was: "" }], {}), old = await seenNow(assessment);
+  made.push(assessment);
+  await saveMarks(vikram(), { assessment, entries: [{ student: b, value: "3", was: "" }] });
+  const held = await saveMarks(asha(), { assessment, entries: [{ student: a, value: "12", was: "10" }], publish: { confirm: "yes", seen: old } });
+  assert.deepEqual([held.saved, held.published], [1, false]);
+  assert.deepEqual(await state(assessment), { published: false, marks: 2 });
+  assert.match(savedWords(held), /^Saved 1 mark\. Not published yet: somebody changed other marks/);
+  // Both changed the same mark: also held.
+  const clash = await saveMarks(asha(), { assessment, entries: [{ student: b, value: "4", was: "" }], publish: { confirm: "yes", seen: await seenNow(assessment) } });
+  assert.deepEqual([clash.conflicts.length, clash.published], [1, false]);
+  // Looked at and sent again: published. A second press of the same person is fine; the other teacher is told.
+  const go = async (who: () => ReturnType<typeof asha>) => saveMarks(who(), { assessment, entries: [{ student: a, value: "13", was: "12" }], publish: { confirm: "yes", seen: await seenNow(assessment) } });
+  assert.equal((await go(asha)).published, true);
+  assert.equal((await saveMarks(asha(), { assessment, entries: [{ student: a, value: "13", was: "12" }], publish: { confirm: "yes", seen: old } })).published, true);
+  await rejects(() => saveMarks(vikram(), { assessment, entries: [], publish: { confirm: "yes" } }), /already published/);
+  await owner.query("DELETE FROM internal_mark WHERE assessment_id=ANY($1)", [made]);
+  await owner.query("DELETE FROM internal_assessment WHERE id=ANY($1)", [made]);
+});
+
+test("the summary before publishing counts marks, absent and empty boxes and names the highest and lowest", () => {
+  const rows = [["Asha", "18.5"], ["Neel", "ab"], ["Ravi", ""], ["Uma", "4"], ["Zoya", "31"]].map(([name, value]) => ({ name, value }));
+  assert.deepEqual(sheetSummary(rows, 30), { students: 5, marked: 2, absent: 1, empty: 1, wrong: 1, highest: { name: "Asha", marks: 18.5 }, lowest: { name: "Uma", marks: 4 } });
+  assert.deepEqual(sheetSummary([{ name: "Neel", value: "AB" }], 30), { students: 1, marked: 0, absent: 1, empty: 0, wrong: 0, highest: null, lowest: null });
+});
+
 test("the marks page opens on the likely class and names the next test", async () => {
-  const status = (id: string, assessments: [string, boolean, number, number][], updated: string | null, own = true): [string, ClassStatus] => [id, { offering_id: id, code: null, own, students: 60,
+  const status = (id: string, assessments: [string, boolean, number, number][], updated: string | null, own = true): [string, ClassStatus] => [id, { offering_id: id, code: null, own, students: 60, plan: [],
     assessments: assessments.map(([name, published, entered, max_marks]) => ({ name, published, entered, max_marks })), updated: updated ? new Date(updated) : null }];
   const course = (offering_id: string) => ({ offering_id, course: "C", section: offering_id, term: "T", phase: "current" as const });
   const courses = ["A", "B", "C"].map(course);
@@ -143,9 +189,13 @@ test("the marks page opens on the likely class and names the next test", async (
   assert.equal(likelyClass(courses, half)?.offering_id, "B", "the test still being marked comes first");
   const next = new Map([status("A", [["IA-1", true, 60, 30]], "2026-12-05"), status("B", [["IA-1", true, 60, 30]], "2026-12-06"), status("C", [], null)]);
   assert.equal(likelyClass(courses, next)?.offering_id, "C", "then the class that has not had the test the others had");
-  assert.deepEqual(suggestedTest("C", courses, next), { name: "IA-1", max: 30 });
-  assert.deepEqual(suggestedTest("A", courses.slice(0, 2), next), { name: "IA-2", max: 30 });
-  assert.deepEqual(suggestedTest("C", [course("C")], next), { name: "IA-1", max: undefined }, "no guess at the maximum when there is nothing to go by");
+  assert.deepEqual(suggestedTest("C", courses, next), { name: "IA-1", max: 30, from: "as in your other class" });
+  assert.deepEqual(suggestedTest("A", courses.slice(0, 2), next), { name: "IA-2", max: 30, from: "as in IA-1" });
+  assert.deepEqual(suggestedTest("C", [course("C")], next), { name: "IA-1", max: 30, from: "as in IA-1, your last test" }, "a class of its own remembers the teacher's last maximum");
+  const planned = new Map([...next, status("C", [], null)]);
+  planned.get("C")!.plan = [{ name: "IA 1", max_marks: 50 }, { name: "IA 2", max_marks: 50 }];
+  assert.deepEqual(suggestedTest("C", [course("C")], planned), { name: "IA 1", max: 50, from: "as in the approved plan" });
+  assert.deepEqual(suggestedTest("C", [course("C")], new Map([status("C", [], null)])), { name: "IA-1", max: undefined }, "no guess at the maximum when there is nothing to go by");
   assert.equal(likelyClass(courses, new Map([status("A", [], null, false), status("B", [], null, true)]))?.offering_id, "B");
 });
 

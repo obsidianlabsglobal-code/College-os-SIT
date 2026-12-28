@@ -73,8 +73,9 @@ test("a teacher adds IA-1, enters marks from the keyboard and publishes; the stu
     await page.goto(at("faculty"));
     await entry.getByRole("button", { name: "Publish to students" }).click();
     const dialog = page.getByRole("dialog", { name: "Publish IA-1 marks?" });
-    await expect(dialog).toContainText("2 of 2 entered");
-    await dialog.getByRole("button", { name: "Publish" }).click();
+    await expect(dialog).toContainText("Every student of");
+    await expect(dialog).toContainText("18.5");
+    await dialog.getByRole("button", { name: "Publish", exact: true }).click();
     await expect(page.getByText("Published. Students on this course")).toBeVisible();
     await expect(entry).toContainText("Published to students");
     await expect(entry.getByRole("button", { name: "Save corrections" })).toBeVisible();
@@ -108,6 +109,36 @@ test("a teacher adds IA-1, enters marks from the keyboard and publishes; the stu
     expect((await page.request.get(`/marks/export?institution=${f.institution}&role=faculty&offering=${f.offering}`)).status()).toBe(404);
   } finally {
     await clean();
+    await db.end();
+  }
+});
+
+test("a new test goes out in one step from a phone: type, save and publish, confirm the summary", async ({ page }) => {
+  const db = new Client({ connectionString: process.env.MIGRATION_DATABASE_URL });
+  await db.connect();
+  const name = `One step ${randomUUID().slice(0, 6)}`;
+  try {
+    await page.setExtraHTTPHeaders({ "x-forwarded-for": "198.19.240.64" });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, "faculty");
+    await page.goto(`${at("faculty")}&offering=${f.offering}&new=1`);
+    const fresh = page.getByRole("region", { name: "New test" });
+    await fresh.getByLabel("Test name").fill(name);
+    await fresh.getByLabel("Out of (maximum marks)").fill("30");
+    await fresh.getByRole("button", { name: "Save and publish" }).click();
+    await expect(fresh.getByRole("alert")).toContainText("Type at least one mark first.");
+    await fresh.getByRole("textbox", { name: "Marks for Asha Sen" }).fill("21");
+    await fresh.getByRole("button", { name: "Save and publish" }).click();
+    const dialog = page.getByRole("dialog", { name: `Publish ${name} marks?` });
+    await expect(dialog).toContainText("Highest");
+    await fits(page, 390);
+    await page.screenshot({ path: `${evidence}/publish-summary-390.png` });
+    await dialog.getByRole("button", { name: "Publish", exact: true }).click();
+    await expect(page.getByText("Published. Students on this course")).toBeVisible();
+    await expect(page.getByRole("region", { name: `${name} marks` })).toContainText("Published to students");
+  } finally {
+    await db.query("DELETE FROM internal_mark WHERE institution_id=$1 AND assessment_id IN (SELECT id FROM internal_assessment WHERE institution_id=$1 AND name=$2)", [f.institution, name]);
+    await db.query("DELETE FROM internal_assessment WHERE institution_id=$1 AND name=$2", [f.institution, name]);
     await db.end();
   }
 });

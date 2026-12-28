@@ -16,7 +16,7 @@ const draftOperations = new Set(["create-request", "research-propose"]);
 
 export function ActionForm({
   action, context, operation, children, label, secondary = false, confirmation, confirmationTitle = "Review access change", confirmationLabel = "Confirm change", submissionDisabled = false,
-  draft, once = false, onSettled,
+  draft, once = false, onSettled, beside,
 }: {
   action: (state: ActionState, form: FormData) => Promise<ActionState>;
   /** Pages pass the whole scope; the account (when present) keeps one person's draft away from another's on a shared phone. */
@@ -35,6 +35,8 @@ export function ActionForm({
   once?: boolean;
   /** Told each answer of the action, for a form whose boxes belong to a client component. */
   onSettled?: (state: ActionState) => void;
+  /** A second choice in the row of the send button. */
+  beside?: ReactNode;
 }) {
   const ready = useClientReady();
   const [state, invoke, pending] = useActionState(orLost(action, once), {});
@@ -79,7 +81,7 @@ export function ActionForm({
       <fieldset disabled={!ready || pending} className="form-fields">
         <FormProblems value={state.fields}>{children}</FormProblems>
         {keep && <DraftStatus savedAt={savedAt} onDiscard={() => { clearDraft(); form.current?.reset(); }} />}
-        <div><button disabled={submissionDisabled} className={secondary ? "button secondary" : "button"}>{pending ? "Saving…" : label}</button></div>
+        <div className={beside ? "row" : undefined}><button disabled={submissionDisabled} className={secondary ? "button secondary" : "button"}>{pending ? "Saving…" : label}</button>{beside}</div>
       </fieldset>
       {confirmation && <dialog className="review-dialog" ref={review} aria-labelledby={reviewId}>
         <h2 id={reviewId}>{confirmationTitle}</h2>

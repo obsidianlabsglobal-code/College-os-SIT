@@ -29,7 +29,7 @@ export default async function Marks({ searchParams }: { searchParams: Promise<Re
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
   const query = workspaceQuery(current);
-  const context = { faculty: "Type each student's marks and save. Students see them only when you publish.",
+  const context = { faculty: "Type the marks. Students see them only when you publish.",
     student: "Your internal marks as your teachers publish them, for each subject you take now.",
     hod: "Published internal marks across your department: class averages and how marks are spread. Teachers enter and correct marks." }[current.role as string]
     ?? "Internal marks are shown to course teachers, students, their mentors and department heads.";
@@ -116,14 +116,9 @@ function MarksEntry({ current, grid, selected, label, day, start }: { current: P
     <div className="row spread"><h2 id="entry-title">{selected ? `${selected.name} marks · out of ${selected.max_marks}` : "New test"}</h2>
       <span className={published ? "tag" : "tag tag-attention"}>{published ? "Published to students" : "Draft"}</span></div>
     {selected && <p className="meta">Entered {values.length} of {grid.students.length} · {values.length - scored.length} absent{average !== null ? ` · class average ${average} of ${selected.max_marks}` : ""}</p>}
-    {grid.students.length ? <MarksForm context={{ institution: current.institution, role: current.role }} offering={offering} assessment={selected?.id ?? null} max={selected?.max_marks ?? null}
-      start={start} published={published} rows={rows} caption={`${selected?.name ?? "New test"} marks for ${label}`}
-      hint={`Type a mark, then Enter for the next student. Half marks like 12.5 are fine. Leave a box empty if it is not marked yet.${published ? " Changing a published mark needs a reason; the earlier mark is kept in the record." : ""}`}
-      publish={selected && !published && values.length > 0 ? <ActionForm action={internalMarksAction} context={current} operation="marks-publish" label="Publish to students" secondary
-        confirmationTitle={`Publish ${selected.name} marks?`} confirmationLabel="Publish" confirmation={`Students on ${label} will see their ${selected.name} marks, out of ${selected.max_marks} (${values.length} of ${grid.students.length} entered). After publishing, a change needs a reason and the earlier mark is kept.`}>
-        <input type="hidden" name="assessment" value={selected.id} /><input type="hidden" name="offering" value={offering} /><input type="hidden" name="confirm" value="yes" />
-        <input type="hidden" name="seen" value={seen} />
-      </ActionForm> : undefined} />
+    {grid.students.length ? <MarksForm key={published ? "published" : "draft"} context={{ institution: current.institution, role: current.role }} offering={offering} assessment={selected?.id ?? null}
+      test={selected?.name ?? null} max={selected?.max_marks ?? null} start={start} published={published} rows={rows} label={label} seen={seen}
+      hint={`Type a mark, then Enter for the next student. Half marks like 12.5 are fine. Leave a box empty if it is not marked yet.${published ? " Changing a published mark needs a reason; the earlier mark is kept in the record." : ""}`} />
       : <p className="empty-state">No students are on this course yet.</p>}
     {selected && !published && <details><summary>Delete this draft test</summary>
       <ActionForm action={internalMarksAction} context={current} operation="marks-delete" label={`Delete ${selected.name}`} secondary
