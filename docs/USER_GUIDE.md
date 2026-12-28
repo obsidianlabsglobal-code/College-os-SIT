@@ -83,7 +83,7 @@ Welcome tour: Welcome to NEXUS · What to do now · What needs you · Take atten
 
 ### Make and publish an assignment
 
-1. Open Full overview in the menu and fill in Create assignment: course, title, instructions, deadline and marks.
+1. Open Full overview in the menu, then Work to check, and your assignments. Fill in Create assignment: course, title, instructions, deadline and marks.
 2. Choose Create draft.
 3. Open the draft and choose Publish assignment. Students see it only then.
 
@@ -132,7 +132,7 @@ Welcome tour: Welcome to NEXUS · What to do now · What needs you · Everything
 
 ### Approve course plans
 
-1. Open Full overview in the menu and go to Course plans and delivery.
+1. Open Full overview in the menu, then Course plans.
 2. Open a plan waiting for you and record your decision.
 3. The table shows how much of each plan is taught.
 
@@ -150,7 +150,7 @@ Welcome tour: Welcome to NEXUS · What to do now · What needs you · Everything
 
 ### Watch sections
 
-1. Open Full overview in the menu and go to Sections and attendance.
+1. Open Full overview in the menu, then Classes and class lists.
 2. Sections below their target have a tag.
 
 ## College office
@@ -201,12 +201,12 @@ Welcome tour: Welcome to NEXUS · What to do now · What needs you · Everything
 
 ### Follow escalated requests
 
-1. Open Full overview in the menu and read Escalated requests and decisions.
+1. Open Full overview in the menu, then Requests that waited too long.
 2. The office still makes each decision. You can follow its progress.
 
 ### Compare departments
 
-1. Open Full overview in the menu and go to Departments compared.
+1. Open Full overview in the menu, then Departments and classes.
 2. Pick a start and end date to see each department.
 
 ### Reports and planning
