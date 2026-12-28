@@ -110,17 +110,17 @@ export async function studentHome(scope: Scope, timezone: string, { unread = 0, 
   const query = workspaceQuery(scope);
   // The day itself has to be there, or this is not a home. Anything else that cannot be read is named on the page.
   const missing: string[] = [];
-  const [day, assignments, sittings, plans, changes, followUps, bus, rider, news] = await Promise.all([studentDay(scope),
+  const [day, assignments, sittings, plans, changes, followUps, [bus, rider], news] = await Promise.all([studentDay(scope),
     orMissing("home.assignments", studentAssignmentSummaries(scope), [], missing, "your assignments"), orMissing("home.exams", exams(scope), [], missing, "your exams"),
     orMissing("home.attendance", studentAttendancePlans(scope), [], missing, "your attendance"), orMissing("home.changes", changedClasses(scope), [], missing, "changed classes"),
-    orMissing("home.replies", studentFollowUps(scope), [], missing, "replies to your requests"), orMissing("home.bus", myBus(scope), null, missing, "your bus"),
-    orMissing("home.bus-line", riderStop(scope), null, missing, "your bus"), unread]);
+    orMissing("home.replies", studentFollowUps(scope), [], missing, "replies to your requests"),
+    orMissing<[MyBus | null, RiderStop | null]>("home.bus", Promise.all([myBus(scope), riderStop(scope)]), [null, null], missing, "your bus"), unread]);
   // The seat is read only when an exam is close enough to be a prompt.
   const soon = sittings.some(e => e.state === "published" && e.finish > now && daysAway(e.start, now, timezone) <= EXAM_SOON_DAYS);
   const seats = soon ? await orMissing("home.seats", mySeats(scope), [], missing, "your exam seat") : [];
-  const lost = [...new Set(missing)], open = `/transport?${query}`;
+  const open = `/transport?${query}`;
   const extra: HomeItem[] = [
-    ...day.pickStop && !bus && !rider && !lost.includes("your bus") ? [{ key: "stop", what: "Pick your bus stop", why: "You then see your bus here", when: "", tone: "info" as const, at: null, href: open }] : [],
+    ...day.pickStop && !bus && !rider && !missing.includes("your bus") ? [{ key: "stop", what: "Pick your bus stop", why: "You then see your bus here", when: "", tone: "info" as const, at: null, href: open }] : [],
     ...bus?.removed ? [{ key: "stop", what: "Choose your bus stop again", why: "Your old stop is no longer on the bus list", when: "", tone: "attention" as const, at: null, href: open }] : [],
     ...news ? [{ key: "notices", what: plural(news, "new notice"), why: "From your teachers and the college", when: "", tone: "info" as const, at: null, href: `/notices?${query}` }] : [],
   ];
@@ -130,5 +130,5 @@ export async function studentHome(scope: Scope, timezone: string, { unread = 0, 
   // The rest is on My academics, except what only another page has (notices, the bus stop).
   const elsewhere = list.rest.length > 0 && list.rest.every(item => extra.includes(item));
   return { main, prompts: list.prompts, items: list.items, more: list.rest.length ? { count: list.rest.length, href: elsewhere ? list.rest[0].href : `/academics?${query}#needs-you` } : null,
-    day: dayLine(day.classes.flatMap(({ id, course, start, finish, holiday }) => holiday ? [] : [{ id, course, start, finish }]), now, timezone), bus: bus?.removed ? null : busLine(rider, bus, { now, timezone, query }), missing: lost, calm: "Nothing needs you right now." };
+    day: dayLine(day.classes.flatMap(({ id, course, start, finish, holiday }) => holiday ? [] : [{ id, course, start, finish }]), now, timezone), bus: bus?.removed ? null : busLine(rider, bus, { now, timezone, query }), missing, calm: "Nothing needs you right now." };
 }
