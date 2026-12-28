@@ -20,12 +20,15 @@ type Direct = (text: string, values?: unknown[]) => Promise<QueryResult<Row>>;
 type Known = { read: boolean; /** The columns of its answer, known after it has run once on this server. */ fields?: FieldDef[]; /** Milliseconds of its quickest run alone: a busy moment does not make a read a slow one. */ quickest?: number };
 type Ask = { text: string; values: unknown[]; fields: FieldDef[]; resolve: (r: QueryResult<Row>) => void; reject: (e: unknown) => void };
 
+/** Without the semicolon it may end with: a statement inside another cannot have one. */
+const bare = (text: string) => text.trim().replace(/;$/, "");
+
 const known = new Map<string, Known>();
 function about(text: string): Known {
   let k = known.get(text);
   if (!k) {
     if (known.size >= REMEMBERED) known.clear();
-    known.set(text, k = { read: isIdempotentRead(text) });
+    known.set(text, k = { read: isIdempotentRead(text) && !bare(text).includes(";") });
   }
   return k;
 }
@@ -46,7 +49,7 @@ export function joinReads(reads: readonly { text: string; values: readonly unkno
   const parts = reads.map((r, n) => {
     const shift = values.length;
     values.push(...r.values);
-    const sql = shiftParameters(r.text.trim().replace(/;$/, ""), shift);
+    const sql = shiftParameters(bare(r.text), shift);
     const cells = r.fields.map((f, c) => asJson.has(f.dataTypeID) ? `c${c}` : `c${c}::text`);
     return `(SELECT json_agg(json_build_array(${cells.join(",")})) FROM (\n${sql}\n) q(${r.fields.map((_, c) => `c${c}`).join(",")})) AS r${n}`;
   });
@@ -70,7 +73,11 @@ export function readAnswer(cells: unknown[][] | null, fields: FieldDef[]): Query
 /** Runs one read by itself and remembers what its answer looks like and how long it takes. `again`: its group ran into the statement limit,
  * so only this run counts. */
 async function alone(direct: Direct, text: string, values?: unknown[], again = false) {
-  const at = performance.now(), result = await direct(text, values), k = about(text), took = performance.now() - at;
+  const at = performance.now(), k = about(text), result = await direct(text, values).catch(error => {
+    // It ran into the statement limit alone: until it has answered once, it is asked alone, and the rest of the page does not wait for it twice.
+    if ((error as { code?: unknown })?.code === "57014") k.quickest = Infinity;
+    throw error;
+  }), took = performance.now() - at;
   k.fields = result.fields;
   k.quickest = again ? took : Math.min(took, k.quickest ?? took);
   return result;

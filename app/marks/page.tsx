@@ -2,6 +2,7 @@ import { DoneNotice } from "../done-notice";
 import Link from "next/link";
 import { Chrome } from "../chrome";
 import { PageHeader } from "../page-header";
+import { Part } from "../part";
 import { ActionForm } from "../forms";
 import { internalMarksAction } from "../actions/internal-marks";
 import { account, scope, workspaceQuery } from "../../lib/scope";
@@ -33,16 +34,17 @@ export default async function Marks({ searchParams }: { searchParams: Promise<Re
     <DoneNotice done={params.done} messages={{ published: "Published. Students on this course can now see their marks.", deleted: "Draft assessment deleted." }} />
     <p><Link className="button secondary" href={`/eligibility?${query}`}>{current.role === "student" ? "Can I sit the semester-end exam?" : "Exam eligibility"}</Link>
       {current.role === "student" && <> <Link className="button secondary" href={`/marks/lab?${query}`}>My lab record</Link> <Link className="button secondary" href={`/results?${query}`}>My results and SGPA</Link></>}</p>
-    {(current.role === "faculty" || current.role === "hod") && <section className="panel" aria-label="Attendance and marks">
-      <AttendanceMarksScatter title="Attendance and internal marks, one dot per student" points={await attendanceVsMarks(current)}
-        minimum={(await attendanceMinimum(current)).percent} /></section>}
+    {(current.role === "faculty" || current.role === "hod") && <Part name="marks.attendance-beside-marks" what="attendance beside marks" load={async () => {
+      const [points, minimum] = await Promise.all([attendanceVsMarks(current), attendanceMinimum(current)]);
+      return <section className="panel" aria-label="Attendance and marks"><AttendanceMarksScatter title="Attendance and internal marks, one dot per student" points={points} minimum={minimum.percent} /></section>;
+    }} />}
     {current.role === "faculty" && <>
       <TeacherView current={current} query={query} offering={params.offering} assessment={params.assessment} />
-      <MenteeView mentees={await menteeMarks(current)} />
+      <Part name="marks.mentees" what="your mentees" load={async () => <MenteeView mentees={await menteeMarks(current)} />} />
     </>}
     {current.role === "student" && <StudentView courses={await ownMarks(current)} />}
     {current.role === "hod" && <>
-      <CourseFiles current={current} query={query} />
+      <Part name="marks.course-files" what="the course files" load={() => CourseFiles({ current, query })} />
       <DepartmentView courses={await departmentMarks(current)} />
     </>}
   </Chrome>;

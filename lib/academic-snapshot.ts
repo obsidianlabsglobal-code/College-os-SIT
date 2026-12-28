@@ -6,6 +6,7 @@ import { db } from "./db";
 import { exams } from "./exams";
 import { internalScore, ownMarks } from "./internal-marks";
 import { learningGoals } from "./learning";
+import { orMissing } from "./part-failure";
 import { workspaceQuery, type Scope } from "./scope";
 import { studentActions, type FollowUp } from "./student-actions";
 import { groupByDue } from "./todo";
@@ -40,9 +41,13 @@ export async function studentFollowUps(scope: Scope): Promise<FollowUp[]> {
 /** Everything My academics shows. Each source is read once for all subjects, so the number of queries does not grow with them. */
 export async function academicSnapshot(scope: Scope, timezone: string, now = new Date()) {
   if (scope.role !== "student") return null;
+  // The subjects are what the page is about. What cannot be read of the rest is named on the page (`missing`), never shown as a zero.
+  const missing: string[] = [], or = <T,>(part: string, read: Promise<T>, instead: T, words: string) => orMissing(`academics.${part}`, read, instead, missing, words);
   const [courses, work, plans, marks, sittings, next, changes, followUps, recorded, results, goals] = await Promise.all([
-    offerings(scope), studentAssignmentSummaries(scope), studentAttendancePlans(scope), ownMarks(scope), exams(scope), nextClasses(scope),
-    changedClasses(scope), studentFollowUps(scope), attendanceSummary(scope), myResults(scope), learningGoals(scope)]);
+    offerings(scope), or("assignments", studentAssignmentSummaries(scope), [], "your assignments"), or("attendance", studentAttendancePlans(scope), [], "your attendance"),
+    or("marks", ownMarks(scope), [], "your internal marks"), or("exams", exams(scope), [], "your exams"), or("next-classes", nextClasses(scope), [], "your next classes"),
+    or("changes", changedClasses(scope), [], "changed classes"), or("replies", studentFollowUps(scope), [], "replies to your requests"),
+    or("targets", attendanceSummary(scope), [], "your attendance targets"), or("results", myResults(scope), null, "your results"), or("goals", learningGoals(scope), [], "your goals")]);
   // Subjects of the semester the class studies now. Those of an earlier semester stay on their own pages (exam eligibility, marks, exams).
   const current = courses.filter(c => !c.retired && c.phase === "current"), ids = new Set(current.map(c => c.id));
   const upcoming = sittings.filter(e => e.state === "published" && e.finish > now);
@@ -58,7 +63,7 @@ export async function academicSnapshot(scope: Scope, timezone: string, now = new
       exam: upcoming.find(e => e.offering_id === c.id) ?? null, nextClass: next.find(s => s.offering_id === c.id) ?? null };
   });
   const due = groupByDue(work, now);
-  return { subjects, results, goals: goals.filter(g => !g.done_at),
+  return { missing, subjects, results, goals: goals.filter(g => !g.done_at),
     actions: studentActions({ now, timezone, query: workspaceQuery(scope), changes, assignments: work, exams: sittings, plans: plans.filter(p => ids.has(p.offering_id)), next, followUps }),
     summary: { below: subjects.filter(s => s.stand === "below").length, counted: subjects.filter(s => s.plan?.counted).length,
       open: due.week.length + due.later.length, overdue: due.overdue.length, exam: upcoming[0] ?? null } };

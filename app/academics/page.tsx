@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Chrome } from "../chrome";
 import { PageHeader } from "../page-header";
+import { PartMissing } from "../part";
 import { Provenance } from "../experience/ui-kit";
 import { Icon } from "../experience/workspace-icon";
 import { NeedsYou } from "../student/needs-you";
@@ -26,28 +27,31 @@ export default async function Academics({ searchParams }: { searchParams: Promis
   const timezone = (await workspaces(user.id)).find(w => w.id === current.institution && w.role === "student")?.timezone ?? "UTC";
   const [data, chosen] = await Promise.all([academicSnapshot(current, timezone, now), preferences(current)]);
   if (!data) notFound();
-  const fmt = formats(chosen.locale, timezone), { actions, subjects, summary } = data;
+  const fmt = formats(chosen.locale, timezone), { actions, subjects, summary, missing } = data;
+  const lost = (words: string) => missing.includes(words), unread = <strong data-kind="word">Not loaded</strong>;
   const { shown, more } = visibleActions(actions, FIRST);
   return <Chrome user={user} current={current} section="/academics">
     <PageHeader title="My academics" parent={{ href: `/?${query}`, label: "Today" }}
       context="Every subject you take now, in one place. Each figure is the same one you see on the page it links to." />
     <div className={styles.page}>
+      <PartMissing what={missing} />
       <section id="needs-you" tabIndex={-1} className={`panel ${styles.needs}`} aria-labelledby="needs-you-title">
         <h2 id="needs-you-title"><Icon name="check" />What needs you</h2>
         {actions.length ? <>
           <NeedsYou items={shown} fmt={fmt} />
           {more > 0 && <details><summary>and {more} more</summary><NeedsYou items={actions.filter(a => !shown.includes(a))} fmt={fmt} compact /></details>}
-        </> : <p className="empty-state">Nothing needs you right now. Changed classes, work that is due, exams and attendance to catch up on appear here.</p>}
+        </> : !missing.length && <p className="empty-state">Nothing needs you right now. Changed classes, work that is due, exams and attendance to catch up on appear here.</p>}
       </section>
 
       <nav className="stat-tiles" aria-label="Academic summary">
         {summary.counted ? <a className="stat-tile" data-tone={summary.below ? "warning" : "success"} href="#subjects"><Icon name={summary.below ? "notice" : "check"} /><strong>{summary.below}</strong>
           <span>{summary.below === 1 ? "Subject" : "Subjects"} below the exam minimum, of {summary.counted} with attendance</span></a>
+          : lost("your attendance") ? <a className="stat-tile" href="#subjects"><Icon name="clock" />{unread}<span>Your attendance</span></a>
           : <a className="stat-tile" href="#subjects"><Icon name="clock" /><strong data-kind="word">Not started</strong><span>Attendance begins when your teachers mark a class</span></a>}
-        <Link className="stat-tile" href={`/assignments?${query}`}><Icon name="book" /><strong>{summary.open}</strong><span>Assignments to do</span></Link>
-        <Link className="stat-tile" data-tone={summary.overdue ? "warning" : undefined} href={`/assignments?${query}#todo-overdue`}><Icon name="notice" /><strong>{summary.overdue}</strong><span>Overdue, not handed in</span></Link>
-        <Link className="stat-tile" href={`/exams?${query}`}><Icon name="exam" /><strong data-kind="word">{summary.exam ? dayWords(summary.exam.start, now, timezone) : "None yet"}</strong>
-          <span>{summary.exam ? `Next exam: ${summary.exam.course}` : "No exam dates published"}</span></Link>
+        <Link className="stat-tile" href={`/assignments?${query}`}><Icon name="book" />{lost("your assignments") ? unread : <strong>{summary.open}</strong>}<span>Assignments to do</span></Link>
+        <Link className="stat-tile" data-tone={summary.overdue ? "warning" : undefined} href={`/assignments?${query}#todo-overdue`}><Icon name="notice" />{lost("your assignments") ? unread : <strong>{summary.overdue}</strong>}<span>Overdue, not handed in</span></Link>
+        <Link className="stat-tile" href={`/exams?${query}`}><Icon name="exam" />{lost("your exams") ? unread : <strong data-kind="word">{summary.exam ? dayWords(summary.exam.start, now, timezone) : "None yet"}</strong>}
+          <span>{summary.exam ? `Next exam: ${summary.exam.course}` : lost("your exams") ? "Your next exam" : "No exam dates published"}</span></Link>
       </nav>
 
       <section id="subjects" tabIndex={-1} className="panel" aria-labelledby="subjects-title">
