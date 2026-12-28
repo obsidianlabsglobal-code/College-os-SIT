@@ -430,7 +430,7 @@ a.stat-tile::after { content: none; }
 .day-timeline li > div { grid-column: 3; grid-row: 1; min-width: 0; }
 .day-timeline li > div > a { display: flex; align-items: center; min-height: 44px; color: var(--ink); font-size: var(--text-base); font-weight: 600; line-height: 1.25; text-decoration: none; }
 .day-timeline li > div > a:hover { text-decoration: underline; }
-.day-timeline li .meta { margin-top: -.5rem; font-size: var(--text-xs); }
+.day-timeline li .meta { margin-top: -.5rem; font-size: var(--text-sm); }
 .day-timeline li::before { content: ""; grid-column: 2; grid-row: 1; justify-self: center; position: relative; z-index: 1; width: 14px; height: 16px; margin-top: .85rem;
   clip-path: var(--nx-hex-shape); background: var(--border-strong); }
 .day-timeline li::after { content: ""; position: absolute; left: calc(3.75rem + .75rem + .625rem - 1px); top: 2.1rem; bottom: -.85rem; width: 2px; background: var(--border); }

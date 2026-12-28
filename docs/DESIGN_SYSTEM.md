@@ -27,6 +27,11 @@ See the [founder-selected Sites direction](NEXUS_SITES_DIRECTION.md), [route map
 - **Titles.** Every page exports `metadata` with a short title; the layout adds "· College OS". Never a person's name (`tests/page-titles.test.ts`).
 - **Loading.** A page checks who asks, draws the menu and its title, then sends its records inside `Framed` with a `PageFrame` in the page's shape (`app/skeleton.tsx`). Do not add a
   `loading.tsx`: it would answer 200 to someone who must get "not found".
+- **A shape for each main page.** Type, spacing and colours are shared; the form is not. Timetable is a day drawn as a line, each class a block as tall as it is long
+  (`SlotList line`); My academics starts with a ring for each subject; Examinations with a ticket that counts the days (`app/exams/ticket.tsx`); Notices is a page to read, without
+  boxes; My bus is one line of stops with the time as the largest words; fees say what is left. A thing is shown once on a screen.
+- **Nothing here yet.** `empty-state` is one short line with the page's icon and, where there is one, the next step. Never a large box.
+- **A full day.** `tests/support/full-day.ts` makes a college with a long name, six classes, long names and a class of 62 for the pictures, the colour check and the check with letters twice as large.
 - **Long pages.** An index of small views (`/admin`) or closed parts (`/overview`, `app/overview/fold.tsx`). A link with #… opens the part that holds it.
 
 ## Living Geometry, full pass (3 Dec 2026, branch design/living-geometry-full, not merged)

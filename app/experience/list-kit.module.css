@@ -92,6 +92,7 @@ a.title:focus-visible { outline: none; box-shadow: none; }
 .free { padding: .375rem 0 .375rem 6.25rem; color: var(--muted); font-size: var(--text-sm); }
 .free[data-now] { position: relative; color: var(--ink); font-weight: 600; }
 .free[data-now]::before { content: ""; position: absolute; inset-block-start: 50%; inset-inline-start: calc(5.375rem - 4px); inline-size: 10px; block-size: 10px; margin-block-start: -5px; border-radius: 50%; background: var(--mint-strong); }
+@media (max-width: 39.99rem) { .slots[data-line] .row { flex-wrap: wrap; gap: .5rem; align-content: flex-start; } .slots[data-line] .body { flex-basis: 100%; } .slots[data-line] .meta { max-width: 100%; } }
 @media (min-width: 55rem) { .slots[data-line] .row { padding: .875rem 1.125rem; } .slots[data-line] .title { font-size: var(--text-lg); } }
 
 @media (max-width: 24rem) {

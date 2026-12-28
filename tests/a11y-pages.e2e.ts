@@ -9,6 +9,7 @@ import { Client } from "pg";
 import type { Role } from "../lib/scope";
 import { demoEmail, fixtures as f } from "../scripts/fixtures";
 import { signInAs } from "./support/core-jobs";
+import { fullDay } from "./support/full-day";
 import { collectPage, judgePage, type Fault } from "./support/page-check";
 import { rolePages } from "./support/role-pages";
 
@@ -64,6 +65,52 @@ for (const [role, person, want, parts] of people) for (let part = 0; part < part
     console.log(`A11Y ${role} ${part + 1}/${parts}: ${mine.length} pages at 1366, 390 and 320 px, ${faults.size} different faults${text ? `\n${text}` : ""}`);
     expect([...faults.keys()]).toEqual([]);
   });
+
+// The pages with the most on them: six classes in a day with long names, a college with a long name, a class of 62, and the menu with its big button as the current page.
+const busy = ["/", "/timetable", "/timetable?view=week", "/academics", "/exams", "/finance", "/notices"];
+const inCollege = (path: string, institution: string, role: string) => { const u = new URL(path, "http://x"); u.searchParams.set("institution", institution); u.searchParams.set("role", role); return u.pathname + u.search; };
+
+test("a full day, the roll sheet and the menu on it", async ({ page }) => {
+  test.setTimeout(5 * 60_000);
+  const day = await fullDay(), faults: string[] = [];
+  for (const [person, role, paths] of [[day.student, "student", busy], [day.teacher, "faculty", ["/", "/timetable", `/attendance/take?session=${day.session}`]]] as const) {
+    await signInAs(page, person);
+    for (const path of paths) {
+      faults.push(...(await look(page, inCollege(path, day.institution, role))).map(x => `${role} ${short(path)} at ${x.width} ${x.theme}, ${x.rule}: ${x.at} ${x.detail ?? ""}`));
+      // Someone who asked for less motion gets a page that stands still. (What follows the scrolling is not a movement of its own.)
+      faults.push(...await page.evaluate(() => document.getAnimations().filter(a => a instanceof CSSAnimation && a.timeline instanceof DocumentTimeline && a.playState === "running").map(a => `moves although less motion is asked for: ${(a as CSSAnimation).animationName}`)));
+    }
+  }
+  expect(faults).toEqual([]);
+});
+
+test("letters twice as large lose nothing", async ({ page, context }) => {
+  test.setTimeout(5 * 60_000);
+  const day = await fullDay(), faults: string[] = [], browser = await context.newCDPSession(page);
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  for (const [person, role, paths] of [[day.student, "student", busy], [day.teacher, "faculty", ["/", `/attendance/take?session=${day.session}`]]] as const) {
+    await signInAs(page, person);
+    for (const path of paths) for (const [width, height] of [[1366, 768], [780, 844]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto(inCollege(path, day.institution, role));
+      // The browser's own setting for the size of letters, twice the usual 16 px, as a person sets it.
+      await browser.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+      await settled(page);
+      const seen = await page.evaluate(() => {
+        const cut = [...document.querySelectorAll<HTMLElement>("main *, .app-top *, #workspace-navigation *")].filter(el => {
+          const s = getComputedStyle(el), words = el.innerText?.trim();
+          if (!words || !el.checkVisibility() || el.closest("[aria-hidden=true], .sr-only") || s.clipPath !== "none" || el.clientWidth <= 2 || el.closest("[title]")) return false;
+          return ["hidden", "clip"].includes(s.overflowX) && el.scrollWidth > el.clientWidth + 1 || ["hidden", "clip"].includes(s.overflowY) && el.scrollHeight > el.clientHeight + 1;
+        }).map(el => `${el.tagName.toLowerCase()}.${String(el.className).split(" ")[0]} "${el.innerText.trim().slice(0, 40)}"`);
+        return { size: parseFloat(getComputedStyle(document.documentElement).fontSize), wide: document.documentElement.scrollWidth, cut };
+      });
+      expect(seen.size, "the letters are twice as large").toBe(32);
+      if (seen.wide > width) faults.push(`${role} ${short(path)} at ${width}: ${seen.wide} px wide`);
+      faults.push(...seen.cut.map(what => `${role} ${short(path)} at ${width}: cut off, ${what}`));
+    }
+  }
+  expect(faults).toEqual([]);
+});
 
 test("signed-out pages", async ({ page }) => {
   const faults: string[] = [];

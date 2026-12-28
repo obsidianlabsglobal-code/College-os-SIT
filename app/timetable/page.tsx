@@ -165,7 +165,7 @@ async function Shown({ params, user, current, mine, timezone }: { params: Record
         {replaces && <RowNote>Replaces a cancelled class</RowNote>}</>} />;
   };
   const grid = days === 7 && calendarEntries.length > 0;
-  const gaps = days === 1 ? dayGaps(slotsOf(sessions).map(([, slot]) => slot[0].item), now) : [];
+  const gaps = days === 1 && (current.role === "student" || current.role === "faculty") ? dayGaps(slotsOf(sessions).map(([, slot]) => slot[0].item), now) : [];
   const preferSection = current.role === "faculty" ? sessions.find(ownClass)?.section : sessions[0]?.section;
   return <div className={styles.page}>
     <PageHeader title="Timetable" actions={<>

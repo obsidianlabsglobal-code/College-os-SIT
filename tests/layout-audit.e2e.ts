@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { Pool } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
+import { fullDay } from "./support/full-day";
 
 const out = join("test-results", "layout-audit");
 const shots = join(out, "shots");
@@ -282,6 +283,21 @@ for (const [name, person, role] of plan) test(`layout audit: ${name}`, async ({ 
     error = String(caught).slice(0, 500);
   }
   writeReport(name, { person, pages, error }, visits, issues);
+});
+
+test("layout audit: a full day with long names", async ({ page }) => {
+  test.setTimeout(10 * 60_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const day = await fullDay(), issues: Issue[] = [], visits: Visit[] = [], pages: string[] = [];
+  for (const [person, role, paths] of [[day.student, "student", ["/", "/timetable", "/timetable?view=week", "/academics", "/exams", "/finance", "/notices"]], [day.teacher, "faculty", ["/", "/timetable", `/attendance/take?session=${day.session}`]]] as const) {
+    await page.context().clearCookies();
+    await signIn(page, person);
+    for (const [width, height] of widths) {
+      await page.setViewportSize({ width, height });
+      for (const path of paths) { const at = scoped(path, role).replace(f.institution, day.institution); pages.push(at); await auditPage(page, at, width, height, `full-day-${role}`, issues, visits); }
+    }
+  }
+  writeReport("full-day", { pages }, visits, issues);
 });
 
 test("layout audit: signed out (login and driver phone)", async ({ page }) => {

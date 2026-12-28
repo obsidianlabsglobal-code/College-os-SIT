@@ -15,9 +15,10 @@ import { exams } from "../lib/exams";
 import type { Scope } from "../lib/scope";
 import { fullDay, longCollege } from "./support/full-day";
 
-const kit = import("../app/experience/list-kit"), ticket = import("../app/exams/ticket"), rider = import("../app/experience/rider-charts"), fees = import("../app/finance/fees");
+const drawn = import("./support/day-line"), ticket = import("../app/exams/ticket"), rider = import("../app/experience/rider-charts"), fees = import("../app/finance/fees");
 const words = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/\s+/g, " ");
-let student: Scope, timezone = "Asia/Kolkata";
+let student: Scope;
+const timezone = "Asia/Kolkata";
 before(async () => { const day = await fullDay(); student = { institution: day.institution, account: day.student, role: "student" }; });
 after(() => db.end());
 
@@ -64,9 +65,7 @@ test("My bus has one drawing, and its largest words are the time", async () => {
 });
 
 test("a day is a line with free time between its classes", async () => {
-  const { FreeTime, ListRow, SlotList, TimeSlot } = await kit;
-  const html = renderToStaticMarkup(createElement(SlotList, { line: true, children: [createElement(FreeTime, { key: "f", now: true, children: "Free now" }),
-    createElement(TimeSlot, { key: "a", start: "9:00 AM", hours: 2, children: createElement(ListRow, { title: "Physics", tone: "sky" }) })] }));
+  const html = renderToStaticMarkup((await drawn).smallDay());
   assert.match(html, /data-line="true"/); assert.match(html, /--long:2/); assert.match(html, /data-hue="sky"/);
 });
 
