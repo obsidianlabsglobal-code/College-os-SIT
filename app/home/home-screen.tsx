@@ -3,12 +3,11 @@ import type { ReactNode } from "react";
 import type { HomeItem } from "../../lib/home-prompts";
 import type { HomeView } from "../../lib/home-view";
 import type { Role } from "../../lib/scope";
-import type { MenuItem } from "../../lib/workspace-menu";
 import { Icon, type IconName } from "../experience/workspace-icon";
 import { PartMissing } from "../part";
+import { HomeGroups, type Groups } from "./home-groups";
 import styles from "./home.module.css";
 
-type Groups = { name: string; items: MenuItem[] }[];
 
 // Colour with a meaning, from the app's own families: classes and buses blue, work to do orange, exams and marks violet, people and notices
 // rose, attendance and done things green. The words always say the same thing.
@@ -60,20 +59,4 @@ export function HomeScreen({ role, query, name, date, view, groups, children }: 
     {children}
     <HomeGroups groups={groups} query={query} role={role} />
   </div>;
-}
-
-/** Everything else, in the menu's own groups, closed until one is opened; and the search that finds all of it. */
-export function HomeGroups({ groups, role, query }: { groups: Groups; role: Role; query: string }) {
-  return <section className={styles.rest} aria-labelledby="home-rest">
-    <h2 id="home-rest">Everything else</h2>
-    <form method="get" action="/search" role="search" className={styles.find}>
-      <input type="hidden" name="institution" value={new URLSearchParams(query).get("institution") ?? ""} /><input type="hidden" name="role" value={role} />
-      <input type="search" name="q" minLength={2} maxLength={120} required aria-label="Find a person, subject or page" placeholder="Find a person, subject or page" />
-      <button className="button secondary">Find</button>
-    </form>
-    <div className={styles.groups}>{groups.map(group => <details key={group.name} className={styles.group}>
-      <summary><span><strong>{group.name}</strong><span>{group.items.slice(0, 3).map(i => i.label).join(", ")}</span></span><Icon name="chevron" size={18} /></summary>
-      <ul>{group.items.map(item => <li key={item.path}><Link href={item.href}><Icon name={item.icon} size={18} /><span><strong>{item.label}</strong><span>{item.hint}</span></span></Link></li>)}</ul>
-    </details>)}</div>
-  </section>;
 }
