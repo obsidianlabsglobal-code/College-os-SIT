@@ -264,7 +264,8 @@ export type ResourceDemand = { id: string; name: string; kind: string; location:
 
 /** HOD (AGHD-007): rooms and labs that the HOD's department uses over the next `days` days. Department hours are its
  * published or held classes and published exams; planned hours are office drafts; other hours are other departments'
- * classes and exams plus confirmed bookings; requested hours are bookings still awaiting a custodian. Hours are clipped
+ * classes and exams plus confirmed club bookings and approved room bookings (PR-023), whose time a class, an exam or a club
+ * event already holds is not counted a second time; requested hours are bookings still awaiting a decision. Hours are clipped
  * to the window. `largest_section` is the largest current student roster among the department's scheduled classes there. */
 export async function departmentResourceDemand(scope: Scope, days: number) {
   if (scope.role !== "hod" || !Number.isInteger(days) || days < 1 || days > 60) return [];
@@ -286,7 +287,16 @@ export async function departmentResourceDemand(scope: Scope, days: number) {
       WHERE e.institution_id=$1 AND e.state='published' AND e.slot && (SELECT w FROM win)
       UNION ALL
       SELECT b.resource_id,b.slot * (SELECT w FROM win),CASE WHEN b.state='confirmed' THEN 'other' ELSE 'requested' END,NULL
-      FROM resource_booking b WHERE b.institution_id=$1 AND b.state IN ('requested','confirmed') AND b.slot && (SELECT w FROM win))
+      FROM resource_booking b WHERE b.institution_id=$1 AND b.state IN ('requested','confirmed') AND b.slot && (SELECT w FROM win)
+      UNION ALL
+      SELECT b.resource_id,free.slot,CASE WHEN b.state='approved' THEN 'other' ELSE 'requested' END,NULL
+      FROM facility_booking b CROSS JOIN LATERAL unnest(tstzmultirange(b.slot * (SELECT w FROM win))
+        - CASE WHEN b.state='approved' THEN coalesce((SELECT range_agg(x.slot) FROM (
+          SELECT cs.slot FROM class_session cs WHERE cs.institution_id=$1 AND cs.room_id=b.resource_id AND cs.state IN ('published','conducted') AND cs.slot && b.slot
+          UNION ALL SELECT e.slot FROM exam_sitting e WHERE e.institution_id=$1 AND e.room_id=b.resource_id AND e.state='published' AND e.slot && b.slot
+          UNION ALL SELECT rb.slot FROM resource_booking rb WHERE rb.institution_id=$1 AND rb.resource_id=b.resource_id AND rb.state='confirmed' AND rb.slot && b.slot) x),
+          '{}') ELSE '{}'::tstzmultirange END) free(slot)
+      WHERE b.institution_id=$1 AND b.state IN ('requested','approved') AND b.slot && (SELECT w FROM win))
     SELECT r.id,r.name,r.kind,r.location,r.capacity,${hours("department")} AS department_hours,${hours("planned")} AS planned_hours,
       ${hours("other")} AS other_hours,${hours("requested")} AS requested_hours,max(u.students) AS largest_section,
       count(*) FILTER (WHERE u.demand IN ('department','planned'))::int AS sessions

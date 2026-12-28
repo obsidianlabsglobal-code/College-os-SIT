@@ -8,7 +8,7 @@ import { Pool } from "pg";
 import { cases } from "../lib/cases";
 import { markNoticesRead, noticePage, NOTICES_SHOWN, requests } from "../lib/connected";
 import { db } from "../lib/db";
-import { auditEvents, qualityIndicators, resourcePlanning } from "../lib/reporting";
+import { auditEvents, departmentResourceDemand, qualityIndicators, resourcePlanning } from "../lib/reporting";
 import type { Scope } from "../lib/scope";
 import { myWork } from "../lib/work";
 import { demoEmail, fixtures as f, personas } from "../scripts/fixtures";
@@ -58,6 +58,24 @@ test("PR-013: room use counts approved bookings, and time that a class and its b
   await owner.query(`INSERT INTO class_session (institution_id,id,series_id,offering_id,section_id,faculty_id,room_id,slot,state,created_by,published_at)
     SELECT $1,x,x,$2,$3,$4,$5,tstzrange(now()+interval '26 hours',now()+interval '28 hours','[)'),'published',$4,now() FROM gen_random_uuid() x`, [i, f.offering, f.section, faculty, room]);
   assert.equal(await hours(), 4, "24 to 27 booked and 26 to 28 taught is four hours of use, not five");
+});
+
+test("PR-023: the HOD's room demand counts approved room bookings as other hours, without the time a class already holds", async () => {
+  const hod = as.get("hod")!, faculty = as.get("faculty")!.account;
+  // The room from PR-013: booked 24 to 27 (approved) and 48 to 50 (only asked for), taught by the HOD's department 26 to 28.
+  const row = async (days = 7) => (await departmentResourceDemand(hod, days)).find(r => r.name === `Demand room ${tag}`)!;
+  const { department_hours, other_hours, requested_hours, sessions } = await row();
+  assert.deepEqual({ department_hours, other_hours, requested_hours, sessions }, { department_hours: 2, other_hours: 2, requested_hours: 2, sessions: 1 },
+    "24 to 26 is the booking's own time; 26 to 27 is already counted as the class");
+  // A booking that covers a whole class leaves two pieces and never counts the middle.
+  await owner.query(`UPDATE facility_booking SET slot=tstzrange(now()+interval '25 hours',now()+interval '30 hours','[)') WHERE institution_id=$1 AND resource_id=$2 AND state='approved'`, [i, room]);
+  assert.equal((await row()).other_hours, 3);
+  // A cancelled class no longer holds the time, and another role sees nothing.
+  await owner.query(`INSERT INTO class_session (institution_id,id,series_id,offering_id,section_id,faculty_id,room_id,slot,state,created_by,published_at)
+    SELECT $1,x,x,$2,$3,$4,$5,tstzrange(now()+interval '72 hours',now()+interval '73 hours','[)'),'published',$4,now() FROM gen_random_uuid() x`, [i, f.offering, f.section, faculty, room]);
+  await owner.query("UPDATE class_session SET state='cancelled',change_reason='Fictional' WHERE institution_id=$1 AND room_id=$2 AND lower(slot)<now()+interval '30 hours'", [i, room]);
+  assert.deepEqual([(await row()).department_hours, (await row()).other_hours], [1, 5]);
+  assert.deepEqual(await departmentResourceDemand({ ...hod, role: "faculty" }, 7), []);
 });
 
 test("PR-014: request resolution says it covers every kind of request", async () => {
