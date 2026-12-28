@@ -1,20 +1,20 @@
 import { calendar, type CalendarItem } from "../calendar";
 import { changedClasses, facultyAttendanceWork, timetable } from "../academic-day";
-import { assessmentHistory, studentAssignmentSummaries } from "../assignments";
-import { cases } from "../cases";
+import { studentAssignmentSummaries } from "../assignments";
 import { notices, requests } from "../connected";
 import { myRecords } from "../degree-records";
 import { seeExaminations } from "../exam-room";
 import { exams } from "../exams";
 import { feeRecords, feeRupees, paymentStatus } from "../fee-office";
 import { ownClass } from "../home-staff";
-import { ownMarks, teacherGrid, teachingCourses } from "../internal-marks";
+import { teacherGrid, teachingCourses } from "../internal-marks";
 import { mentorships } from "../mentoring";
 import { localeDateFormat } from "../locale-format";
 import { loans } from "../operations";
 import type { Scope } from "../scope";
 import { pendingStaffCount } from "../staff-join";
 import { pendingStudentCount } from "../student-admission";
+import { feesOwed, publishedMarks, sentRequests } from "../student-facts";
 import type { Answer, Setting } from "./answers";
 import { plusDays } from "./dates";
 import type { Choice, Details } from "./understand";
@@ -97,10 +97,8 @@ export async function moreAnswers(scope: Scope, choice: Choice, at: Setting): Pr
         (today?.length ? today : rows).slice(0, 5).map(n => ({ title: n.title, detail: `${n.unread ? "New. " : ""}${n.audience}, ${moment.format(n.published_at!)}` })));
     }
     case "answer:marks": {
-      const [courses, history] = await Promise.all([ownMarks(scope), assessmentHistory(scope)]);
-      const internal = about(courses.filter(c => c.phase === "current")).flatMap(c => c.items.map(m => ({ course: c.course, name: m.name, marks: m.absent ? "absent" : m.marks === null ? "not entered for you" : `${m.marks} of ${m.max_marks}`, at: m.published_at! })));
-      const work = about(history.filter(a => a.published_at && a.marks !== null)).map(a => ({ course: a.course, name: a.title, marks: `${a.marks} of ${a.max_marks}`, at: a.published_at! }));
-      const onlyInternal = /\b(ia|cie|internals?)\b/i.test(at.words), rows = (onlyInternal ? internal : [...internal, ...work]).sort((a, b) => +b.at - +a.at), [last] = rows;
+      const all = about(await publishedMarks(scope));
+      const onlyInternal = /\b(ia|cie|internals?)\b/i.test(at.words), rows = onlyInternal ? all.filter(m => m.internal) : all, [last] = rows;
       return reply("Your marks", "Marks your teachers have published", "Open Internal marks", "/marks", last ? `Latest: ${last.course}, ${last.name}: ${last.marks}.` : `No ${onlyInternal ? "internal marks are" : "marks are"} published for you${at.subjects.length ? ` in ${at.subjects.join(" or ")}` : ""} yet.`,
         rows.slice(1, 9).map(m => ({ title: `${m.course}, ${m.name}`, detail: m.marks })), last && /\bpass/i.test(at.words) ? ["Whether you pass is decided by your college and VTU. Exam eligibility shows where you stand."] : []);
     }
@@ -112,7 +110,7 @@ export async function moreAnswers(scope: Scope, choice: Choice, at: Setting): Pr
         first.room === seeExaminations || /, seat \d+$/.test(first.room) ? [] : ["No seat number is published for this exam. This is its room."]);
     }
     case "answer:fees": {
-      const rows = await feeRecords(scope), open = rows.filter(f => f.reconciled_paise < f.amount_paise), owed = open.reduce((n, f) => n + f.amount_paise - f.reconciled_paise, 0), source = "The college office's fee records", label = "Open Your fees";
+      const { all: rows, open, paise: owed } = await feesOwed(scope), source = "The college office's fee records", label = "Open Your fees";
       if (!rows.length) return reply("Your fees", source, label, "/finance", "No fee record is kept here for you. Ask the college office what you owe.");
       return reply("Your fees", source, label, "/finance", open.length ? `${feeRupees(owed)} is not paid yet. ${open[0].label} is ${open[0].due_on < at.today ? "past its date, " : "due "}${dayText(open[0].due_on)}.` : "Every fee recorded here is paid.",
         rows.slice(0, 8).map(f => ({ title: f.label, detail: `${feeRupees(f.amount_paise)}, due ${dayText(f.due_on)}. ${paymentStatus(f.amount_paise, f.reconciled_paise)}` })), ["Only payments the office has matched are counted, so a payment made today may not show yet."]);
@@ -139,11 +137,7 @@ export async function moreAnswers(scope: Scope, choice: Choice, at: Setting): Pr
         mine.entries.slice(0, 6).map(e => ({ title: e.title, detail: e.state === "approved" ? `${e.points_awarded} points approved` : e.state === "returned" ? "Sent back to you. Open it to see why" : "Waiting to be checked" })), mine.targetSet ? [] : ["The target is 100 for a student who joined in the first year. Change it on the page if you joined later."]);
     }
     case "answer:requests": {
-      const [asked, letters] = await Promise.all([requests(scope), cases(scope, "letter")]);
-      const state: Record<string, string> = { submitted: "Sent. The office has not opened it yet", in_progress: "The office is working on it", open: "Sent. The office has not opened it yet", resolved: "Done", declined: "Declined" };
-      const kinds: Record<string, string> = { enrollment_letter: "Bonafide or enrolment letter", examinations: "Examinations", fees: "Fees", library: "Library", transport: "Transport", other: "Request" };
-      const rows = [...asked.map(r => ({ title: kinds[r.category] ?? "Request", at: r.created_at, state: r.certificate_state === "issued" ? "Done. Your certificate is issued" : state[r.status] ?? r.status, note: r.outcome })),
-        ...letters.map(l => ({ title: l.title, at: l.created_at, state: state[l.state] ?? l.state, note: l.outcome }))].sort((a, b) => +b.at - +a.at), [last] = rows;
+      const rows = await sentRequests(scope), [last] = rows;
       return reply("Your requests", "What you sent to the office", "Open Service requests", "/requests", last ? `${last.title}, sent ${dayName.format(last.at)}: ${last.state.toLowerCase()}.${last.note ? ` ${last.note.slice(0, 140)}` : ""}` : "You have not sent the office a request yet.", rows.slice(1, 6).map(r => ({ title: r.title, detail: r.state })));
     }
     case "answer:marks_missing": {

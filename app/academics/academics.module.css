@@ -19,6 +19,10 @@
 .figures dt { color: var(--muted); font-size: var(--text-meta); }
 .figures dd { margin: .125rem 0 0; font: 700 1.5rem/1.2 var(--font-display); font-variant-numeric: tabular-nums; }
 .figures dd :global(.meta) { font: 500 .9375rem/1.5 var(--font-body); }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .5rem 1.5rem; margin: .5rem 0 0; }
+.facts dt { color: var(--muted); font-size: var(--text-meta); }
+.facts dd { display: grid; margin: 0; overflow-wrap: anywhere; }
+.facts dd a { display: flex; align-items: center; min-height: 2.75rem; font-weight: 650; }
 /* break-word, not anywhere: the columns stay at least as wide as their longest word. */
 @media (min-width: 75rem) { .subjects { overflow-wrap: break-word; } .subjects :is(th, td):nth-child(2) { width: 28%; } }
 @media (max-width: 74.99rem) {

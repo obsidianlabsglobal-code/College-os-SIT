@@ -5,6 +5,7 @@ import { PageHeader } from "../page-header";
 import { Provenance } from "../experience/ui-kit";
 import { Icon } from "../experience/workspace-icon";
 import { NeedsYou } from "../student/needs-you";
+import { studentFacts } from "../../lib/student-facts";
 import { academicSnapshot, type AcademicSnapshot, type SubjectSnapshot } from "../../lib/academic-snapshot";
 import { formats, type Formats } from "../../lib/locale-format";
 import { preferences } from "../../lib/preferences";
@@ -23,7 +24,7 @@ export default async function Academics({ searchParams }: { searchParams: Promis
   if (current.role !== "student") notFound();
   const query = workspaceQuery(current), now = new Date();
   const timezone = (await workspaces(user.id)).find(w => w.id === current.institution && w.role === "student")?.timezone ?? "UTC";
-  const [data, chosen] = await Promise.all([academicSnapshot(current, timezone, now), preferences(current)]);
+  const [data, chosen, facts] = await Promise.all([academicSnapshot(current, timezone, now), preferences(current), studentFacts(current, timezone)]);
   if (!data) notFound();
   const fmt = formats(chosen.locale, timezone), { actions, subjects, summary } = data;
   const { shown, more } = visibleActions(actions, FIRST);
@@ -48,6 +49,11 @@ export default async function Academics({ searchParams }: { searchParams: Promis
         <Link className="stat-tile" href={`/exams?${query}`}><Icon name="exam" /><strong data-kind="word">{summary.exam ? dayWords(summary.exam.start, now, timezone) : "None yet"}</strong>
           <span>{summary.exam ? `Next exam: ${summary.exam.course}` : "No exam dates published"}</span></Link>
       </nav>
+
+      <section className="panel" aria-labelledby="facts-title">
+        <h2 id="facts-title"><Icon name="service" />Also yours</h2>
+        <dl className={styles.facts}>{facts.map(fact => <div key={fact.key}><dt>{fact.label}</dt><dd><Link href={fact.href}>{fact.value}</Link><span className="meta">{fact.detail}</span></dd></div>)}</dl>
+      </section>
 
       <section id="subjects" tabIndex={-1} className="panel" aria-labelledby="subjects-title">
         <h2 id="subjects-title"><Icon name="book" />Your subjects</h2>

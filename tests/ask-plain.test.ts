@@ -8,6 +8,7 @@ import { ask } from "../lib/ask";
 import { plusDays } from "../lib/ask/dates";
 import { understand } from "../lib/ask/understand";
 import { exams } from "../lib/exams";
+import { studentFacts } from "../lib/student-facts";
 import { db } from "../lib/db";
 import type { Role, Scope } from "../lib/scope";
 import { demoEmail, fixtures as f } from "../scripts/fixtures";
@@ -95,6 +96,16 @@ test("the twenty questions a rater types, each with the right value first or the
   assert.match(await said(me, "status of my request"), /^Bonafide or enrolment letter, sent .*: the office is working on it\.$/);
   assert.match(await said(me, "classes tomorrow"), /^1 class tomorrow\. The first is Signals and Systems, 10:00/);
   assert.match(await said(me, "marks in signals"), /^No marks are published for you in Signals and Systems yet\.$/);
+});
+
+test("the five facts on My academics are the ask box's own values, and an empty record says so", async () => {
+  const facts = async (who: Scope) => Object.fromEntries((await studentFacts(who, "Asia/Kolkata")).map(x => [x.key, `${x.value} / ${x.detail}`]));
+  const mine = await facts(student(room)), none = await facts(student(empty));
+  assert.match(mine.fees, /^₹45,000 \/ Tuition fee, by /);
+  assert.equal(mine.mark, "18 of 25 / Control Systems, IA-1");
+  assert.match(mine.request, /^The office is working on it \/ Bonafide or enrolment letter, sent /);
+  assert.deepEqual([none.bus, none.fees, none.deadline, none.mark, none.request], ["No stop chosen / Choose your bus and stop", "No fee record is kept here / Ask the college office", "Nothing to hand in / New work shows here", "None published yet / Your teachers publish these", "None sent / Ask the office for a letter or other help"]);
+  assert.deepEqual([await studentFacts(room.teacher, "Asia/Kolkata"), (await facts({ ...student(room), institution: f.otherInstitution })).fees], [[], "No fee record is kept here / Ask the college office"], "not for a teacher, and nothing from another college");
 });
 
 test("a holiday is named, and a class on it is not promised", async () => {
