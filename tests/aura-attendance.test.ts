@@ -242,3 +242,15 @@ test("the plain-words page gives the same answer as the composer", async () => {
   assert.equal(answer.path, "/academics");
   assert.doesNotMatch(JSON.stringify(await askPage(room.teacher, "can i miss this class")), /41 of/);
 });
+
+test("classes inside an approved leave are left out of how many can be missed", async () => {
+  const reason = `Fictional leave ${randomUUID().slice(0, 6)}`;
+  await during(async () => room.owner.query(`INSERT INTO attendance_exception (institution_id,student_id,starts_on,ends_on,kind,reason,state,decided_by,decided_at) VALUES ($1,$2,$3::date,$4::date,'medical',$5,'approved',$2,now())`,
+    [room.student.institution, room.student.account, await localDay(1), await localDay(20), reason]), [`DELETE FROM attendance_exception WHERE reason='${reason}'`], async () => {
+    const p = (await studentAttendancePlans(room.student)).find(x => x.offering_id === room.offerings[NET])!, free = p.remaining! - p.excused_ahead!;
+    assert.ok(p.excused_ahead! > 0);
+    const miss = termPlan(p.present, p.counted, free, p.minimum!).miss, words = (await say("how many computer networks classes can I miss")).summary;
+    assert.ok(miss <= termPlan(p.present, p.counted, p.remaining!, p.minimum!).miss);
+    assert.match(words, new RegExp(`in your approved leave (is|are) not counted if you miss (it|them)\\. (Of the other ${free} left you can miss up to ${miss} |You can't miss any of the other ${free} left|No other class is left)`));
+  });
+});
