@@ -65,7 +65,7 @@ export default async function GuardianHome() {
           </div>
           <div className={homeStyles.needs}>
             {types.length > 1 && <ul className={homeStyles.list} aria-label={`More that ${l.student} shares`}>{types.slice(1).map(t => <li key={t}><Link href={`/guardian/${l.id}?view=${t}`}>
-              <span className={homeStyles.mark} data-family={shared[t].family}><Icon name={shared[t].icon} size={18} /></span>
+              <span className={homeStyles.mark} data-area={shared[t].area}><Icon name={shared[t].icon} size={18} /></span>
               <span className={homeStyles.text}><strong>{shared[t].what}</strong><span className={homeStyles.why}>{shared[t].why}</span></span>
               <Icon name="chevron" size={18} />
             </Link></li>)}</ul>}

@@ -20,14 +20,12 @@
 .verdict[data-tone="ok"] { background: var(--mint-tint); color: var(--mint-text) !important; }
 .verdict[data-tone="warn"] { background: var(--apricot-tint); color: var(--apricot-text) !important; }
 /* The colour of the subject, as light from the card's far corner. The words stand on the ink. */
-.main[data-family]::after { content: ""; position: absolute; z-index: -1; inset: 0; background: radial-gradient(60% 90% at 100% 0%, color-mix(in srgb, var(--glow) 26%, transparent), transparent 72%); }
-.main[data-family="sky"] { --glow: var(--sky-strong); }
-.main[data-family="lavender"] { --glow: var(--lavender-strong); }
-.main[data-family="mint"] { --glow: var(--mint-strong); }
-.main[data-family="apricot"] { --glow: var(--apricot-strong); }
-.main[data-family="rose"] { --glow: var(--rose-strong); }
+.main[data-hue]::after { content: ""; position: absolute; z-index: -1; inset: 0; background: radial-gradient(60% 90% at 100% 0%, color-mix(in srgb, var(--area-strong) 26%, transparent), transparent 72%); }
+.main[data-hue] { --slab-glow: var(--area-solid); }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .625rem 0 0; }
 .main .actions :global(.button) { min-height: 46px; }
+/* Two short buttons stay side by side on a phone. */
+@media (max-width: 39.99rem) { .main .actions :global(.button) { padding-inline: 1.125rem; } }
 
 /* The next bus, all day: one line, one press. */
 .bus { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .75rem; min-width: 0; min-height: 60px; padding: .625rem .75rem .625rem .875rem; border: 1px solid var(--border);
@@ -42,12 +40,7 @@
 .list { display: grid; margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface); overflow: hidden; }
 .list li + li { border-top: 1px solid var(--border); }
 .list li > a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .125rem .75rem; min-height: 60px; padding: .75rem .75rem .75rem .875rem; color: var(--ink); text-decoration: none; }
-.mark { grid-row: 1 / span 2; align-self: start; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 12px; background: var(--sunken); color: var(--ink); }
-.mark[data-family="sky"] { background: var(--sky-tint); color: var(--sky-text); }
-.mark[data-family="lavender"] { background: var(--lavender-tint); color: var(--lavender-text); }
-.mark[data-family="mint"] { background: var(--mint-tint); color: var(--mint-text); }
-.mark[data-family="apricot"] { background: var(--apricot-tint); color: var(--apricot-text); }
-.mark[data-family="rose"] { background: var(--rose-tint); color: var(--rose-text); }
+.mark { grid-row: 1 / span 2; align-self: start; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 12px; background: var(--area-tint); color: var(--area-text); }
 .list li > a:hover { background: var(--control-hover); }
 .list li > a:focus-visible { outline-offset: -3px; }
 .list li > a > svg { grid-column: 3; grid-row: 1; color: var(--faint); }
@@ -100,5 +93,5 @@
 .old { position: absolute; inset-block-start: 0; scroll-margin-top: 6rem; }
 .place:has(> .old:target) { background: var(--volt-tint); box-shadow: inset 3px 0 0 var(--ink); }
 
-/* The figures say it better than the sentence, where they have room. */
-@media (min-width: 64rem) { .main[data-figures] .note, .then { display: none; } }
+/* The strip of the day says it better where it has room for the names. */
+@media (min-width: 64rem) { .then { display: none; } }

@@ -7,7 +7,6 @@ export function AuthArt() {
     <span className="nx-orbit" data-art="orbital" aria-hidden="true" />
     <div className="nx-auth-brand"><BrandMark size={34} /><span>NEXUS<small>College OS</small></span></div>
     <div className="nx-auth-copy">
-      <p className="nx-auth-kicker">One campus. One place.</p>
       <p className="nx-auth-title"><span className="nx-serif">Your college day,</span> in&nbsp;one <mark>calm</mark> place.</p>
       <ul className="nx-auth-points">
         <li><span aria-hidden="true" />Your next class, room and bus at a glance</li>

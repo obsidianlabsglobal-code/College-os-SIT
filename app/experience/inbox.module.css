@@ -8,4 +8,4 @@
 .inbox li p { margin: .15rem 0 0; color: var(--muted); font-size: var(--text-sm); }
 .inbox li[data-unread] a::before { content: ""; display: inline-block; inline-size: .5rem; block-size: .5rem; margin-inline-end: .45rem; border-radius: 50%; background: var(--accent); vertical-align: middle; }
 @media (prefers-reduced-motion: no-preference) { .inbox li { animation: arrive var(--motion-reveal) var(--motion-easing) both; } }
-@keyframes arrive { from { opacity: 0; transform: translateY(4px); } }
+@keyframes arrive { from { transform: translateY(4px); } }

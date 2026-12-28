@@ -53,12 +53,13 @@ async function Shown({ selection, user, current }: { selection: Record<string, s
           : "The alert, in the app and on phones that have alerts on, is sent later and can take up to a day.")
         : "Notices from your teachers, your department, the office and the principal."} />
     <DoneNotice done={selection.done} messages={{ withdrawn: "Withdrawn. Nobody new can read it and its alerts have stopped. People who had read it see that it was withdrawn." }} />
-      <nav className="row" aria-label="Filter notices">
-        {canDraft && <a className="button" href="#create-title">Write a notice</a>}
-        {(["all","published",...(canDraft ? ["draft"] : [])]).map(value => <Link key={value}
+      {/* A reader has one list, so nothing to choose; a person who writes also has drafts. */}
+      {canDraft && <p className="nx-page-links"><a className="button" href="#create-title">Write a notice</a></p>}
+      {canDraft && <nav className="status-tabs" aria-label="Filter notices">
+        {["all", "published", "draft"].map(value => <Link key={value}
           href={`/notices?${query}&filter=${value}`} aria-current={value === filter ? "page" : undefined}>
           {value === "all" ? "All notices" : value === "draft" ? "Drafts" : "Published"}</Link>)}
-      </nav>
+      </nav>}
     <div className={canDraft ? "grid" : "stack"}>
       <section className="panel stack" aria-label="Notice list">
         {!records.length && <p className="empty-state">{filter === "draft" ? "You have no drafts." : canDraft

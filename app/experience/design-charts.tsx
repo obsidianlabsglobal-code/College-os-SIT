@@ -1,6 +1,7 @@
 import { attendancePercentage } from "../../lib/attendance-math";
 import { wallTime, hourLabel } from "../../lib/time-format";
 import type { CSSProperties } from "react";
+import type { Hue } from "../../lib/areas";
 import styles from "./design-charts.module.css";
 
 // The rest of the chart family from Krishna's "Graphs, Visuals" and "Living Geometry" PDFs (10 Dec), on real records only:
@@ -541,12 +542,12 @@ export function MonthGrid({ month, today, days, label }: { month: string; today:
 }
 
 /** Bible bullet bar: a value against its maximum, with an optional second segment (committed) and a target tick. */
-export function Meter({ value, max, second, target, label, family = "sky", decorative }: { value: number; max: number; second?: number; target?: number; label: string; family?: "sky" | "mint" | "apricot" | "lavender" | "rose"; decorative?: boolean }) {
+export function Meter({ value, max, second, target, label, family = "sky", hue, decorative }: { value: number; max: number; second?: number; target?: number; label: string; family?: "sky" | "mint" | "apricot" | "lavender" | "rose"; /** A subject's own colour, in place of a family. */ hue?: Hue; decorative?: boolean }) {
   if (!(max > 0)) return null;
   const w = (v: number) => `${Math.min(100, Math.max(0, 100 * v / max))}%`;
   // Every use sits beside text that states the same numbers, so the bar is hidden from screen readers (and from label lookups).
   void decorative;
-  return <span className={styles.meter} data-family={family} aria-hidden="true" title={label}>
+  return <span className={styles.meter} data-family={hue ? undefined : family} data-hue={hue} aria-hidden="true" title={label}>
     <span className={styles.meterFill} style={{ inlineSize: w(value) }} />
     {second !== undefined && second > 0 && <span className={styles.meterSecond} style={{ insetInlineStart: w(value), inlineSize: w(second) }} />}
     {target !== undefined && <span className={styles.meterTick} style={{ insetInlineStart: w(target) }} />}

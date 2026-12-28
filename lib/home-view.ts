@@ -11,7 +11,7 @@ export type HomeMain = { /** Two or three words above the title: "Now", "Next cl
 export type HomeFigure = { label: string; value: number; tone: "done" | "open" | "ahead" | "off" };
 export type HomeView = { main: HomeMain; items: HomeItem[]; more: { count: number; href: string } | null;
   /** The classes of the day with the present moment on it (student, teacher). */ day?: DayLine | null;
-  /** Instead of it, for leaders and the transport office. */ figures?: HomeFigure[];
+  /** Instead of it, for leaders and the transport office. */ figures?: HomeFigure[]; /** What the figures count: "Classes today". */ figuresTitle?: string;
   /** The student's next bus: one line, all day. */ bus?: { what: string; when: string; href: string } | null;
   /** Said in place of the list when nothing needs the person; empty when the main card already says so. */ calm: string;
   /** What could not be read just now ("your bus"): the screen says so, and then never that nothing is waiting. */ missing?: string[] };

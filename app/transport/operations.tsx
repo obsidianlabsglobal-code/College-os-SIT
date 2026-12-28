@@ -28,7 +28,7 @@ export async function OfficeOperations({current,catalog,ops,devices}:{
     <details><summary>Create a trip</summary>
       {schedules.length ? <ActionForm action={transportAction} context={current} operation="create-trip" label="Create dated trip">
         <label>Weekly schedule<select name="schedule" required defaultValue=""><option value="" disabled>Choose a schedule</option>
-          {schedules.map(q=><option key={q.id} value={q.id}>{q.route} · {q.vehicle} · {wallTime(q.departure)} IST</option>)}
+          {schedules.map(q=><option key={q.id} value={q.id}>{q.route} · {q.vehicle} · {wallTime(q.departure)}</option>)}
         </select></label>
         <label>Trip date (IST)<input name="day" type="date" required /></label>
         <label>Tracking mode<select name="mode"><option value="simulated">Simulated</option>{enabled && <option value="live">Live</option>}</select></label>
@@ -38,7 +38,7 @@ export async function OfficeOperations({current,catalog,ops,devices}:{
     </details>
     {ops.trips.length ? <ul className="items">{ops.trips.map(t=><li key={t.id}>
       <p><strong>{t.route}</strong> · {t.vehicle}</p>
-      <p>{t.day} {wallTime(t.departure)} IST · {t.mode==="simulated"?"Simulated":"Live"} · {transportLabel(t.service_state)}</p>
+      <p>{t.day} {wallTime(t.departure)} · {t.mode==="simulated"?"Simulated":"Live"} · {transportLabel(t.service_state)}</p>
       <p className="meta">{t.operator?`Assigned driver: ${t.operator}`:"No driver assigned"}</p>
       {t.operator_phone&&(t.state==="active"||t.state==="scheduled")&&<p><a className="button secondary" href={"tel:"+t.operator_phone.replace(/\s/g,"")}>Call {t.operator}</a></p>}
       {t.state==="scheduled" && t.service_state==="scheduled" && ops.drivers.length>0 && <ActionForm action={transportAction} context={current} operation="assign-driver" label={t.operator?"Change driver":"Assign driver"} secondary>

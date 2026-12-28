@@ -9,7 +9,7 @@ import type { TriageItem, VehicleStatusRow, PassRegister } from "../../lib/trans
 
 const dayName = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const ist = (d: Date | string) => `${clockTime(d)} IST`;
+const ist = (d: Date | string) => `${clockTime(d)}`;
 const ago = (seconds: number) => seconds < 90 ? `${Math.max(0, Math.round(seconds))} s ago` : seconds < 5400 ? `${Math.round(seconds / 60)} min ago` : `${Math.round(seconds / 3600)} h ago`;
 
 /** Empty board: what is missing and the step that adds it. */

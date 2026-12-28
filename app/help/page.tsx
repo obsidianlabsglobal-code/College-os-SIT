@@ -16,7 +16,7 @@ export default async function Help({ searchParams }: { searchParams: Promise<Rec
   const own = shown === current.role;
   return <Chrome user={user} current={current} section="/help">
     <PageHeader title={own ? "Help" : `Help for the ${roleNames[shown].toLowerCase()} role`} parent={{ href: `/?${query}`, label: "Today" }}
-      context={own ? `${roleNames[shown]} guide: your daily work in NEXUS, step by step.` : `${roleNames[shown]} guide: what this role does in NEXUS, step by step.`} />
+      context={own ? "How to do your everyday things here, one step at a time." : `${roleNames[shown]} guide: what this role does in NEXUS, step by step.`} />
     <section className="panel stack" aria-labelledby="tour-title">
       <h2 id="tour-title">Welcome tour</h2>
       <p>A short tour of your Today page, one part at a time.</p>

@@ -72,16 +72,16 @@ export function GuardianBusMapCard({ map, student, refreshHref }: { map: Guardia
       {etaText ? <p className={styles.etaNote}>{etaText}</p>
         : <p className={styles.etaValue}>{map.eta!.low}{map.eta!.high > map.eta!.low && <>–{map.eta!.high}</>} <span>min</span></p>}
       {mine && <p>{student}&apos;s {stopKind}: <strong>{mine.label}</strong>
-        {mine.arrived ? <> · arrived {time(mine.arrived)} IST</> : mine.expected && !mine.passed && map.eta ? <> · about {time(mine.expected)} IST</>
-          : <> · scheduled {time(mine.scheduled)} IST</>}</p>}
+        {mine.arrived ? <> · arrived {time(mine.arrived)}</> : mine.expected && !mine.passed && map.eta ? <> · about {time(mine.expected)}</>
+          : <> · scheduled {time(mine.scheduled)}</>}</p>}
     </div>
-    <p role="status" className={styles.fresh}><strong>{signal}</strong> · {updated(map)}{map.observedAt && <> · last position {time(map.observedAt)} IST</>}</p>
+    <p role="status" className={styles.fresh}><strong>{signal}</strong> · {updated(map)}{map.observedAt && <> · last position {time(map.observedAt)}</>}</p>
     <ol className={styles.stops} aria-label="Stops on this trip">{map.stops.map(s => <li key={s.id} data-mine={s.mine} data-passed={s.passed}>
       <span>{s.label}{s.mine && <em> · {student}&apos;s {stopKind}</em>}</span>
-      <small>{s.arrived ? `Arrived ${time(s.arrived)} IST` : s.passed ? "Passed" : s.expected && map.signal !== "no-signal" && !paused ? `About ${time(s.expected)} IST` : `Scheduled ${time(s.scheduled)} IST`}</small>
+      <small>{s.arrived ? `Arrived ${time(s.arrived)}` : s.passed ? "Passed" : s.expected && map.signal !== "no-signal" && !paused ? `About ${time(s.expected)}` : `Scheduled ${time(s.scheduled)}`}</small>
     </li>)}</ol>
     {map.mode === "simulated" && <p className="meta">Fictional trip, not real bus tracking.</p>}
-    <p className="meta">Shown only while this trip is running. Checked at {time(map.checkedAt)} IST.</p>
+    <p className="meta">Shown only while this trip is running. Checked at {time(map.checkedAt)}.</p>
     <a className="button secondary" href={refreshHref}>Check again</a>
   </section>;
 }

@@ -45,7 +45,7 @@ export function FleetImport({institution}:{institution:string}) {
         <p>No records written. Trips will be {state.preview.mode === "live" ? "scheduled for live operation" : "scheduled in simulated mode"}. Confirm within 15 minutes.</p>
         <ul className="items">{state.preview.lines.map(line=><li key={line.route+" "+line.direction}>
           <strong>{line.route}</strong> · {line.bus} · {line.direction==="inbound"?"To campus":"From campus"} · {line.driver}
-          <ul>{line.stops.map(stop=><li key={stop.name}>{wallTime(stop.time)} IST · {stop.name} ({stop.lat}, {stop.lon})</li>)}</ul>
+          <ul>{line.stops.map(stop=><li key={stop.name}>{wallTime(stop.time)} · {stop.name} ({stop.lat}, {stop.lon})</li>)}</ul>
         </li>)}</ul>
       </section>}
       {state.error&&<p role="alert">{state.error}</p>}

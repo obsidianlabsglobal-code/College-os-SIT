@@ -66,12 +66,12 @@ export function MyBusHero({ view: v }: { view: MyBusView }) {
       <div className={styles.when}>
         {eta && "low" in eta ? <p className={styles.eta}><strong>{eta.low}{eta.high !== null && eta.high > eta.low && <>–{eta.high}</>}</strong> min</p>
           : eta ? <p className={styles.etaWord}>{eta.word}</p>
-          : v.window ? <p className={styles.eta}><strong>{ist(v.window.from)}</strong> IST</p> : null}
+          : v.window ? <p className={styles.eta}><strong>{ist(v.window.from)}</strong></p> : null}
         {v.window && <p className={styles.window}>{v.window.kind === "estimate"
-          ? <>Pickup window <time dateTime={v.window.from}>{ist(v.window.from)}</time>{v.window.to && v.window.to !== v.window.from && <>–<time dateTime={v.window.to}>{ist(v.window.to)}</time></>} IST</>
-          : <>{v.day ? `${v.day} · ` : ""}scheduled, not live</>}</p>}
+          ? <>Pickup window <time dateTime={v.window.from}>{ist(v.window.from)}</time>{v.window.to && v.window.to !== v.window.from && <>–<time dateTime={v.window.to}>{ist(v.window.to)}</time></>}</>
+          : v.freshness.tone === "plan" ? v.day : <>{v.day ? `${v.day}, ` : ""}planned time, not live</>}</p>}
         <p className={styles.fresh} data-tone={v.freshness.tone}><span aria-hidden="true" />{v.freshness.text}
-          {v.freshness.at && <> · <time dateTime={v.freshness.at}>{ist(v.freshness.at)} IST</time></>}</p>
+          {v.freshness.at && <> · <time dateTime={v.freshness.at}>{ist(v.freshness.at)}</time></>}</p>
       </div>
     </div>
     {v.alert && <aside className={styles.alert} aria-label="Disruption on your route">
@@ -89,7 +89,7 @@ export function MyBusHero({ view: v }: { view: MyBusView }) {
         <p><strong>{v.seats.count}</strong> riders counted · {v.seats.seats} seats</p>
         <Meter value={v.seats.count} max={Math.max(v.seats.seats, v.seats.count)} target={v.seats.seats} family={v.seats.count > v.seats.seats ? "apricot" : "sky"}
           label={`${v.seats.count} counted of ${v.seats.seats} seats`} />
-        <p className={styles.note}>Last staff count <time dateTime={v.seats.at}>{ist(v.seats.at)} IST</time>{v.seats.corrected ? " (corrected)" : ""} · not a live count</p>
+        <p className={styles.note}>Last staff count <time dateTime={v.seats.at}>{ist(v.seats.at)}</time>{v.seats.corrected ? " (corrected)" : ""} · not a live count</p>
       </div>}
     <a className={styles.action} href={v.action.href}>{v.action.label}</a>
     {v.action.hint && <p className={styles.hint}>{v.action.hint}</p>}

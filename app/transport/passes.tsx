@@ -24,7 +24,7 @@ export async function RiderPass({scope}:{scope:Scope}){
     <h2>Your transport pass</h2>
     <WalletPass tone={p.status==="valid"?"valid":p.status==="pending"?"waiting":"ended"} starts={p.starts} ends={p.ends} today={todayIst()}>
       <p><strong>{status[p.status]}</strong> · {p.route}</p>
-      <p><time dateTime={p.starts}>{day.format(new Date(p.starts))}</time> through <time dateTime={p.ends}>{day.format(new Date(p.ends))}</time> (IST).</p>
+      <p><time dateTime={p.starts}>{day.format(new Date(p.starts))}</time> through <time dateTime={p.ends}>{day.format(new Date(p.ends))}</time>.</p>
     </WalletPass>
     <p className="meta">This is your office-issued route entitlement. It is not a boarding code or a payment receipt.</p>
     <p className="meta">To board, scan the QR code shown on your bus. The pass itself carries no code to scan.</p>

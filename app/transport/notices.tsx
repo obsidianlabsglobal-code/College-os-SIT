@@ -57,10 +57,10 @@ export function DisruptionOffice({current,data,routes,responses}:{current:Scope;
       <p>{e.location} · {transportLabel(e.state)} · {e.age} minutes {e.state==="resolved"?"to resolve":"since reporting"}</p>
       {e.photo && <p><a href={`/api/transport/driver/photo?institution=${current.institution}&incident=${e.id}`}>Open private driver photo</a></p>}
       {e.overdue && <p className="error" role="status">The promised update is overdue.</p>}
-      <ol className="items">{e.history.map(n=><li key={n.sequence}>Effective {time.format(new Date(n.at))} IST · {transportLabel(n.stage)} · {n.read} of {n.receipts} read
-        {n.expiresAt&&<> · {new Date(n.expiresAt).getTime()<=Date.now()?"Expired":"Expires"} {time.format(new Date(n.expiresAt))} IST</>}
+      <ol className="items">{e.history.map(n=><li key={n.sequence}>Effective {time.format(new Date(n.at))} · {transportLabel(n.stage)} · {n.read} of {n.receipts} read
+        {n.expiresAt&&<> · {new Date(n.expiresAt).getTime()<=Date.now()?"Expired":"Expires"} {time.format(new Date(n.expiresAt))}</>}
         {n.readers.length>0&&<details><summary>Read by</summary><p>{n.readers.join(", ")}</p></details>}</li>)}</ol>
-      {responses.filter(r=>r.incident===e.id).map((r,i)=><p key={i}>{r.name}: {r.response==="safe"?"Safe":"Needs help"} · {time.format(r.at)} IST</p>)}
+      {responses.filter(r=>r.incident===e.id).map((r,i)=><p key={i}>{r.name}: {r.response==="safe"?"Safe":"Needs help"} · {time.format(r.at)}</p>)}
       {e.state==="open" && data.trips.some(t=>t.state==="active") && <details><summary>Assign replacement trip</summary>
         <ActionForm action={transportAction} context={current} operation="replacement-trip" label="Save replacement trip">
           {hidden("incident",e.id)}<label>Replacement and meeting stop<select name="replacement" required defaultValue=""><option value="" disabled>Choose a replacement</option>
@@ -90,16 +90,16 @@ export async function DisruptionRider({current,notices,trip,replacements,fallbac
     <RefreshNoticesOnReconnect expiries={fallbackExpiries}/>
     <h2>Bus notices</h2>
     {replacements.map(r=><NoticeFreshness key={r.incident} expiry={expiry(notices.find(n=>n.id===r.incident))}><section className="panel stack"><h3>{r.mode==="simulated"?"Simulated replacement":"Replacement bus"}: {r.vehicle}</h3>
-      <p>Meeting stop: {r.stop} · {r.expected?`Estimated ${time.format(new Date(r.expected))} IST`:"No live estimate"}</p>
-      {r.updated&&<p className="meta">Last position update {time.format(new Date(r.updated))} IST</p>}
+      <p>Meeting stop: {r.stop} · {r.expected?`Estimated ${time.format(new Date(r.expected))}`:"No live estimate"}</p>
+      {r.updated&&<p className="meta">Last position update {time.format(new Date(r.updated))}</p>}
     </section></NoticeFreshness>)}
     {sheets.map(a=><NoticeFreshness key={`sheet:${a.incident}`} expiry={a.expires_at?.toISOString()??null}>
       <RouteCard title={`Alternate route sheet · ${a.route}`} tag={a.alternative?"Replacement announced":"Read the notice below"} tone="attention"
         from={{label:"Your route",place:a.route,time:`${kinds[a.kind as keyof typeof kinds]??transportLabel(a.kind)} near ${a.stop}`}}
         to={a.alternative?{label:"Take instead",place:a.alternative,time:`Board at ${a.board_at}`}:{label:"Other bus",place:"None announced yet"}}
-        facts={[["Expected delay",a.delay_minutes?`About ${a.delay_minutes} minutes${a.delayed_eta?`, arriving ${time.format(a.delayed_eta)} IST`:""}`:null],
-          ["Next update",a.update_by?`${a.update_overdue?"Was due":"By"} ${time.format(a.update_by)} IST`:null],
-          ["Notice ends",a.expires_at?`${time.format(a.expires_at)} IST`:null],
+        facts={[["Expected delay",a.delay_minutes?`About ${a.delay_minutes} minutes${a.delayed_eta?`, arriving ${time.format(a.delayed_eta)}`:""}`:null],
+          ["Next update",a.update_by?`${a.update_overdue?"Was due":"By"} ${time.format(a.update_by)}`:null],
+          ["Notice ends",a.expires_at?`${time.format(a.expires_at)}`:null],
           ["Mode",a.mode==="simulated"?"Simulated trip (practice)":null]]} />
     </NoticeFreshness>)}
     {notices.map(n=><div className="stack" key={`${n.id}:${n.seq}`}>

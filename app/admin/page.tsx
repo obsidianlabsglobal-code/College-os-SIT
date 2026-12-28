@@ -6,19 +6,20 @@ import { pendingStudentCount } from "../../lib/student-admission";
 import { Chrome } from "../chrome";
 import { Icon, type IconName } from "../experience/workspace-icon";
 import { PageHeader } from "../page-header";
+import type { Hue } from "../../lib/areas";
 import styles from "../home/home.module.css";
 import { AccessView, ClassesView, CollegeView, JoiningView, PeopleView, SubjectsView } from "./views";
 
 // The index of College setup: six places, each a small view of its own. `holds` lists the ids of the sections inside, so an old link such as
 // /admin#admin-rosters scrolls to the right line here (a browser never sends the part after # to the server).
 type View = "people" | "classes" | "subjects" | "joining" | "access" | "college";
-const views: Record<View, { title: string; hint: string; icon: IconName; family: string; holds: string[] }> = {
-  people: { title: "People and roles", hint: "Give or end a role, find a person, lend an office duty", icon: "people", family: "rose", holds: ["admin-access", "delegation-title", "permission-matrix-title"] },
-  classes: { title: "Classes", hint: "See who is in a class, add a person or take one out", icon: "grad", family: "sky", holds: ["admin-rosters"] },
-  subjects: { title: "Subjects and terms", hint: "Departments, subjects, sections and terms, and their names", icon: "book", family: "lavender", holds: ["admin-catalog", "admin-structure", "rename-title", "retire-title"] },
-  joining: { title: "Joining the college", hint: "Join codes, new staff and students, departments switched on, privacy notice", icon: "usercheck", family: "mint", holds: ["pilot-onboarding", "join-codes", "pilot-departments", "privacy-notice", "student-admission"] },
-  access: { title: "Pause or end access", hint: "For someone who is away, leaving on a date, or has left", icon: "shield", family: "apricot", holds: ["suspension-title", "schedule-end-title", "offboard-title"] },
-  college: { title: "College details", hint: "Name, logo, date format, campuses and the college calendar", icon: "building", family: "sky", holds: ["college-title", "calendar-title"] },
+const views: Record<View, { title: string; hint: string; icon: IconName; hue: Hue | "steel"; holds: string[] }> = {
+  people: { title: "People and roles", hint: "Give or end a role, find a person, lend an office duty", icon: "people", hue: "cyan", holds: ["admin-access", "delegation-title", "permission-matrix-title"] },
+  classes: { title: "Classes", hint: "See who is in a class, add a person or take one out", icon: "grad", hue: "sky", holds: ["admin-rosters"] },
+  subjects: { title: "Subjects and terms", hint: "Departments, subjects, sections and terms, and their names", icon: "book", hue: "lavender", holds: ["admin-catalog", "admin-structure", "rename-title", "retire-title"] },
+  joining: { title: "Joining the college", hint: "Join codes, new staff and students, departments switched on, privacy notice", icon: "usercheck", hue: "mint", holds: ["pilot-onboarding", "join-codes", "pilot-departments", "privacy-notice", "student-admission"] },
+  access: { title: "Pause or end access", hint: "For someone who is away, leaving on a date, or has left", icon: "shield", hue: "gold", holds: ["suspension-title", "schedule-end-title", "offboard-title"] },
+  college: { title: "College details", hint: "Name, logo, date format, campuses and the college calendar", icon: "building", hue: "steel", holds: ["college-title", "calendar-title"] },
 };
 type Search = { institution?: string; role?: string; view?: string; done?: string; roster?: string; people?: string; q?: string };
 // Addresses from before the views existed still open the right one.
@@ -58,7 +59,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<Se
       <ul className={styles.list} aria-label="Parts of College setup">{(Object.entries(views) as [View, (typeof views)[View]][]).map(([key, v]) => <li key={key} className={styles.place}>
         {v.holds.map(id => <span key={id} id={id} className={styles.old} />)}
         <Link href={`/admin?${query}&view=${key}`}>
-          <span className={styles.mark} data-family={v.family}><Icon name={v.icon} size={18} /></span>
+          <span className={styles.mark} data-hue={v.hue}><Icon name={v.icon} size={18} /></span>
           <span className={styles.text}><strong>{v.title}</strong><span className={styles.why}>{v.hint}</span></span>
           <Icon name="chevron" size={18} />
         </Link></li>)}</ul>

@@ -67,14 +67,14 @@ export async function RiderMyBus({ scope, live }: { scope: Scope; live: boolean 
     stop: stop.label, day: pickup ? dayWords(pickup.day, today) : null,
     window: pickup ? { kind: "scheduled", from: istInstant(pickup.day, pickup.time), to: null } : null,
     eta: pickup ? null : { word: "No trips published yet" },
-    freshness: next ? { tone: "plan", text: next.mode === "simulated" ? "Simulated trip · timetable time" : "Timetable time · live tracking starts with the trip", at: null }
-      : weekly ? { tone: "plan", text: "From the weekly timetable", at: null }
+    freshness: next ? { tone: "plan", text: next.mode === "simulated" ? "Simulated trip · timetable time" : "Planned time. You see the bus live once the trip starts", at: null }
+      : weekly ? { tone: "plan", text: "Planned time, from the weekly timetable", at: null }
       : { tone: "none", text: "Nothing scheduled for your stop", at: null },
     step: pickup ? 0 : null,
     tone: cancelled ? "stopped" : notice ? "late" : "calm",
     stops: route.stops.map(t => ({ id: t.id, label: t.label, pickup: t.id === stop.id, passed: false })),
     busAfter: null, seats: null,
-    alert: cancelled ? { title: `Trip cancelled: ${dayWords(cancelled.day, today)} at ${wallTime(cancelled.pickup_at)} IST`, body: null, href: "#bus-notices", link: "Read the notice" }
+    alert: cancelled ? { title: `Trip cancelled: ${dayWords(cancelled.day, today)} at ${wallTime(cancelled.pickup_at)}`, body: null, href: "#bus-notices", link: "Read the notice" }
       : notice ? { title: notice.stage === "cancelled" ? "Trip cancelled" : "New bus notice", body: notice.body, lang: notice.locale, href: "#bus-notices", link: "Read the notice" }
       : null,
     action: { label: "See full route", href: `#route-${route.id}`,
@@ -95,7 +95,7 @@ export async function RiderRoute({ scope }: { scope: Scope }) {
   return <div className={styles.grid}>
       <section className="panel stack" aria-label="Your route timetable">
         <h2>Your route timetable</h2>
-        <p className="meta">{route.label} · published weekly times in IST. Your stop’s time adds its minutes from the first stop.</p>
+        <p className="meta">{route.label} · the weekly times. Your stop’s time adds its minutes from the first stop.</p>
         {route.schedules.length ? <div className={styles.scroll}><table className={styles.table}>
           <thead><tr><th scope="col">Day</th><th scope="col">Leaves {first.label}</th><th scope="col">At your stop</th><th scope="col">{arrival}</th></tr></thead>
           <tbody>{route.schedules.map(t => <tr key={t.id} data-today={t.day === weekdayToday || undefined}>

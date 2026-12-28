@@ -132,12 +132,12 @@ async function Shown({p,s}:{p:Record<string,string|undefined>;s:Scope}){
     <PageHeader title={office?"Transport office":firstRun?"Choose your bus and stop":"My bus"} parent={timeline&&!firstRun?undefined:{href:`/?${workspaceQuery(s)}`,label:"Today"}}
       context={office?"Set up routes, their stops in order, buses and the weekly timetable.":firstRun
         ?"Pick your route and pickup stop below. You can change it for future trips."
-        :timeline?undefined:"Choose your bus and pickup stop. A change applies to your next trip."} />
+        :timeline?undefined:"When your bus comes to your stop, and the way it goes."} />
     {!office && <NoBusesToday days={noBuses}/>}
     {yourBus(timeline&&!firstRun?"#bus-map-heading":null)}
     {!catalog && <p className="panel">Transport is not available for this department.</p>}
-    {catalog && <p className="nx-page-links"><Link className="button secondary" href={`/transport/safety?${workspaceQuery(s)}`}>{office?"Transport safety and crews":"Transport safety guidance"}</Link></p>}
-    {catalog && office && <p className="row"><Link className="button secondary" href={`/transport/gps-check?${workspaceQuery(s)}`}>Fleet GPS check</Link>
+    {catalog && office && <p className="row nx-page-links"><Link className="button secondary" href={`/transport/safety?${workspaceQuery(s)}`}>Transport safety and crews</Link>
+      <Link className="button secondary" href={`/transport/gps-check?${workspaceQuery(s)}`}>Fleet GPS check</Link>
       <Link className="button secondary" href={`/transport/buses?${workspaceQuery(s)}`}>Bus list</Link></p>}
     {catalog && plan && <WeekTrips current={s} plan={plan} skipped={noBuses} today={collegeDay()}/>}
     {catalog && office && <Part name="transport.today" what="today's trips" load={()=>CommandCentre({scope:s})}/>}
@@ -171,10 +171,10 @@ async function Shown({p,s}:{p:Record<string,string|undefined>;s:Scope}){
     {catalog && !office && !firstRun && <Part name="transport.my-bus" what="your bus today" load={()=>RiderMyBus({scope:s,live:Boolean(timeline)})}/>}
     {timeline && !firstRun && showLiveMap && <BusTimeline key={`${timeline.trip}:${timeline.boarded}:${backup?.opted??false}`} initial={timeline} institution={s.institution} tiles={tiles} backupOpted={Boolean(backup?.opted)} noticeExpiries={noticeExpiries} />}
     {catalog && !office && !firstRun && <section className="panel stack nx-slab nx-trip" aria-label="Next trip preference">
-      <h2>Your next trip preference</h2>
+      <h2>Your bus and stop</h2>
       {selected && stop ? <p>{routeName(selected)} · {stop.label}</p> : <p className="empty-state">No bus or stop selected.</p>}
-      <p className="meta">Scheduled times are not live arrival predictions.</p>
-      {active && <p><strong>{active.mode==="simulated"?"Simulated active trip":"Active trip"}</strong>: {active.route} · {active.vehicle} · {active.stop} at {wallTime(active.scheduled_at)} IST (scheduled)</p>}
+      <p className="meta">The times come from the timetable. On the day the bus can be a little early or late.</p>
+      {active && <p><strong>{active.mode==="simulated"?"Simulated active trip":"Active trip"}</strong>: {active.route} · {active.vehicle} · {active.stop} at {wallTime(active.scheduled_at)} (scheduled)</p>}
       {active?.driver_phone && <p><a className="button" href={"tel:"+active.driver_phone.replace(/\s/g,"")}>Call driver{active.driver?` · ${active.driver}`:""}</a></p>}
     </section>}
     {!office && !firstRun && selected && stop && <Part name="transport.schedule" what="the timetable of your route" load={()=>RiderSchedule({scope:s,noBuses})}/>}
@@ -182,7 +182,7 @@ async function Shown({p,s}:{p:Record<string,string|undefined>;s:Scope}){
     {!office && !firstRun && selected && stop && process.env.NEXUS_TRANSPORT_SIMULATION_ENABLED === "true" && <section className="panel stack" aria-labelledby="demo-pass">
       <h2 id="demo-pass">Fictional bus pass</h2>
       <p><strong>{active?.mode === "simulated" ? "Valid for this simulated trip" : "Not valid: no active simulated trip"}</strong></p>
-      <p>{active?.mode === "simulated" ? `${active.route} · ${active.stop} · ${wallTime(active.scheduled_at)} IST` : `${routeName(selected)} · ${stop.label}`}</p>
+      <p>{active?.mode === "simulated" ? `${active.route} · ${active.stop} · ${wallTime(active.scheduled_at)}` : `${routeName(selected)} · ${stop.label}`}</p>
       <p className="meta">Demonstration only. Not a real travel pass, payment receipt or boarding code.</p>
     </section>}
     {catalog && !office && !firstRun && <RiderPass scope={s}/>}
@@ -226,7 +226,7 @@ async function Shown({p,s}:{p:Record<string,string|undefined>;s:Scope}){
       <RouteGeometry route={r} geometry={geometries.get(r.id)}/>
       {r.stops.length>0 && <ol className="items" aria-label="Ordered route stops">{r.stops.map(t=><li key={t.id} id={`stop-${r.id}-${t.id}`} tabIndex={-1} style={{scrollMarginBlock:"var(--space-9)"}}>{t.label} · +{t.offset} min from departure</li>)}</ol>}
       {r.schedules.length>0 ? <ul className="items">{r.schedules.map(t=><li key={t.id}>
-        {day[t.day]} {wallTime(t.departure)} IST · {t.vehicle}
+        {day[t.day]} {wallTime(t.departure)} · {t.vehicle}
         {office && <details><summary>Retire<span className="sr-only"> {day[t.day]} {wallTime(t.departure)}</span></summary><ActionForm action={transportAction} context={s} operation="retire-schedule" label="Retire this service" secondary>{h("schedule",t.id)}
           <p>No new trips are made for it.</p>
           {t.trips.length>0 && <label className="row"><input type="checkbox" name="trips" value="cancel" defaultChecked/> Also cancel the {t.trips.length===1?"trip":`${t.trips.length} trips`} already made for {tripDays(t.trips)}. Riders are told.</label>}
@@ -264,6 +264,8 @@ async function Shown({p,s}:{p:Record<string,string|undefined>;s:Scope}){
     </section>)}
     {catalog && !firstRun && <LostItems scope={s}/>}
     {catalog && !office && !firstRun && <RiderSafety scope={s}/>}
+    {/* Last on the page: a rider comes for the bus first. */}
+    {catalog && !office && <p className="nx-page-links"><Link className="button secondary" href={`/transport/safety?${workspaceQuery(s)}`}>Transport safety guidance</Link></p>}
     {catalog && office && <OfficeOccupancy scope={s}/>}
     {catalog && office && <StopEvents scope={s} />}
     {catalog && office && <DisruptionOffice current={s} data={incidents} routes={catalog.routes} responses={accidents} />}

@@ -148,12 +148,12 @@ export function BusTimeline({initial,institution,tiles,backupOpted,noticeExpirie
       </header>
       <div className={styles.eta} data-state={status}>
         <p className={etaCopy?styles.etaTitle:styles.etaValue}>{etaCopy??<>{minutes}{upper!==null&&upper>minutes!&&<>–{upper}</>} <span>min</span></>}</p>
-        {replacement?<p>{replacement.simulated?"Simulated pickup":"Pickup"} at {replacement.stop}{replacement.expected&&<> at <strong>{time(replacement.expected)} IST</strong></>}</p>
+        {replacement?<p>{replacement.simulated?"Simulated pickup":"Pickup"} at {replacement.stop}{replacement.expected&&<> at <strong>{time(replacement.expected)}</strong></>}</p>
           :pickup&&(pickup.passed?<p>The bus has passed this stop.</p>
-          :pickup.expected&&minutes!==null?<p>{status==="delayed"?"Now arriving at ":"Arrives at "}{pickup.label} at <strong>{time(pickup.expected)} IST</strong>
-            {status==="delayed"&&pickup.delay!==null&&pickup.delay>0&&<> · was <s>{time(pickup.scheduled)} IST</s></>}</p>
-          :<p>{pickup.label} · Scheduled {time(pickup.scheduled)} IST</p>)}
-        {etaCopy===null&&data.observedAt&&<p className={styles.muted}>Estimate from the bus position at <time dateTime={data.observedAt}>{time(data.observedAt)} IST</time>{upper!==null&&upper>minutes!?" · the range allows for time since then":""}</p>}
+          :pickup.expected&&minutes!==null?<p>{status==="delayed"?"Now arriving at ":"Arrives at "}{pickup.label} at <strong>{time(pickup.expected)}</strong>
+            {status==="delayed"&&pickup.delay!==null&&pickup.delay>0&&<> · was <s>{time(pickup.scheduled)}</s></>}</p>
+          :<p>{pickup.label} · Scheduled {time(pickup.scheduled)}</p>)}
+        {etaCopy===null&&data.observedAt&&<p className={styles.muted}>Estimate from the bus position at <time dateTime={data.observedAt}>{time(data.observedAt)}</time>{upper!==null&&upper>minutes!?" · the range allows for time since then":""}</p>}
       </div>
       {(status==="delayed"||status==="breakdown")&&<aside className={styles.incident} data-state={status} aria-label="Current disruption">
         <span aria-hidden="true">!</span><div><strong>{status==="breakdown"?"Bus service interrupted":"Bus running late"}</strong>
@@ -163,10 +163,10 @@ export function BusTimeline({initial,institution,tiles,backupOpted,noticeExpirie
       {terminus&&<div aria-label="Final stop arrival">
         <strong>{data.direction==="inbound"?"Campus arrival":"Final stop"} · {terminus.label}</strong>
         <p className={styles.muted}>{terminus.arrival
-          ? <>Arrived <time dateTime={terminus.arrival}>{time(terminus.arrival)} IST</time> · recorded by transport staff.</>
+          ? <>Arrived <time dateTime={terminus.arrival}>{time(terminus.arrival)}</time> · recorded by transport staff.</>
           :terminusEstimate
-          ? <>Estimated <time dateTime={terminusEstimate}>{time(terminusEstimate)} IST</time> · {data.usedBackup?"approximate rider signal":data.state==="recent"?"bus position is not recent":"may change with traffic"}.</>
-          : <>Scheduled <time dateTime={terminus.scheduled}>{time(terminus.scheduled)} IST</time> · {terminus.passed?"already passed":"no current estimate"}.</>}</p>
+          ? <>Estimated <time dateTime={terminusEstimate}>{time(terminusEstimate)}</time> · {data.usedBackup?"approximate rider signal":data.state==="recent"?"bus position is not recent":"may change with traffic"}.</>
+          : <>Scheduled <time dateTime={terminus.scheduled}>{time(terminus.scheduled)}</time> · {terminus.passed?"already passed":"no current estimate"}.</>}</p>
       </div>}
       {pickup&&<EtaHistory scheduled={pickup.scheduled} changes={estimates}/>}
       <h3 id="bus-stops-heading" tabIndex={-1} ref={stopsHeading}>Stop timeline</h3>
@@ -177,9 +177,9 @@ export function BusTimeline({initial,institution,tiles,backupOpted,noticeExpirie
           </svg>}</span></span>
         <div className={styles.stopContent}>
         <div className={styles.stopHeading}><strong>{t.label}</strong>{t.pickup&&<span className={styles.pickup}>Your pickup</span>}</div>
-        <p className={styles.muted}>{t.departure?<>Departed <time dateTime={t.departure}>{time(t.departure)} IST</time> · recorded by transport staff</>
-          :t.arrival?<>Arrived <time dateTime={t.arrival}>{time(t.arrival)} IST</time> · recorded by transport staff</>:t.passed?"Passed":t.expected&&!offline&&status!=="breakdown"?
-          <><time dateTime={t.expected}>{time(t.expected)} IST</time> estimated</>:<>Scheduled <time dateTime={t.scheduled}>{time(t.scheduled)} IST</time></>}</p>
+        <p className={styles.muted}>{t.departure?<>Departed <time dateTime={t.departure}>{time(t.departure)}</time> · recorded by transport staff</>
+          :t.arrival?<>Arrived <time dateTime={t.arrival}>{time(t.arrival)}</time> · recorded by transport staff</>:t.passed?"Passed":t.expected&&!offline&&status!=="breakdown"?
+          <><time dateTime={t.expected}>{time(t.expected)}</time> estimated</>:<>Scheduled <time dateTime={t.scheduled}>{time(t.scheduled)}</time></>}</p>
         {t.delay!==null&&t.delay>0&&!offline&&status!=="breakdown"&&<p className={styles.delay}>Delayed by about {t.delay} min</p>}
         </div>
       </li>)}</ol>
@@ -187,16 +187,16 @@ export function BusTimeline({initial,institution,tiles,backupOpted,noticeExpirie
         :<><a className={styles.sheetAction} href="#bus-boarding">Scan to board</a><p className={styles.boardHint}>Scan only when you step onto your bus.</p></>}
       {data.alertedAt&&<>
         {data.closeToPickup&&!offline&&status!=="breakdown"&&<p className="tag"><strong>Your bus is estimated about 5 minutes away.</strong></p>}
-        <p className="meta">Pickup reminder recorded in My Bus at {time(data.alertedAt)} IST. Check the current signal above.</p>
+        <p className="meta">Pickup reminder recorded in My Bus at {time(data.alertedAt)}. Check the current signal above.</p>
       </>}
       {data.mode==="simulated"&&<p className={styles.muted}>Fictional trip, not real bus tracking.</p>}
-      <p role="status" className={styles.muted}><strong>{signal}</strong>{data.observedAt?` · Last updated ${time(data.observedAt)} IST`:" · Waiting for a position"}</p>
+      <p role="status" className={styles.muted}><strong>{signal}</strong>{data.observedAt?` · Last updated ${time(data.observedAt)}`:" · Waiting for a position"}</p>
       {backupOpted&&<BackupSignal institution={institution} trip={data.trip} ready={!offline&&(data.state==="no-signal"||data.usedBackup)}/>}
       <div aria-label="Vehicle capacity">
         <p className={styles.muted}>{data.seats===null?"Seating capacity was not recorded for this trip.":`${data.seats} seats.`} {data.capacity===null?"":`${data.capacity} riders permitted.`}</p>
-        {data.occupancy&&<p className={styles.muted}>{data.occupancy.count} riders in the last staff count at <time dateTime={data.occupancy.at}>{time(data.occupancy.at)} IST</time>{data.occupancy.corrected?" (corrected)":""}. Not a live count.</p>}
+        {data.occupancy&&<p className={styles.muted}>{data.occupancy.count} riders in the last staff count at <time dateTime={data.occupancy.at}>{time(data.occupancy.at)}</time>{data.occupancy.corrected?" (corrected)":""}. Not a live count.</p>}
         <p className={styles.muted}>{data.boardedAt
-          ? <>{data.boarded} boarding check-ins as of <time dateTime={data.boardedAt}>{time(data.boardedAt)} IST</time>. This is not a live passenger count.</>
+          ? <>{data.boarded} boarding check-ins as of <time dateTime={data.boardedAt}>{time(data.boardedAt)}</time>. This is not a live passenger count.</>
           : "No boarding check-ins yet."}</p>
         <SeatAvailability data={data} unavailable={offline||status==="breakdown"}/>
       </div>

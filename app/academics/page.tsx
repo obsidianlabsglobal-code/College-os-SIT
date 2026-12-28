@@ -4,9 +4,10 @@ import { Chrome } from "../chrome";
 import { PageHeader } from "../page-header";
 import { PartMissing } from "../part";
 import { Meter } from "../experience/design-charts";
-import { familyFor } from "../experience/marks-kit";
+import { areaOf, subjectHue } from "../../lib/areas";
+import type { PagePath } from "../../lib/workspace-menu";
 import { Provenance } from "../experience/ui-kit";
-import { Icon } from "../experience/workspace-icon";
+import { Icon, type IconName } from "../experience/workspace-icon";
 import { NeedsYou } from "../student/needs-you";
 import { studentFacts } from "../../lib/student-facts";
 import { academicSnapshot, type AcademicSnapshot, type SubjectSnapshot } from "../../lib/academic-snapshot";
@@ -22,6 +23,7 @@ import { dateFormat } from "../../lib/time-format";
 // current subject with its official figures, and what the student
 // typed themselves kept apart. Each figure comes from the function behind the page it links to (lib/academic-snapshot.ts).
 const FIRST = 6;
+const factIcon: Record<string, IconName> = { bus: "bus", fees: "wallet", deadline: "clock", mark: "grade", request: "send", exam: "exam" };
 const classes = (n: number) => `${n} class${n === 1 ? "" : "es"}`;
 
 export const metadata = { title: "My academics" };
@@ -42,7 +44,7 @@ export default async function Academics({ searchParams }: { searchParams: Promis
   const { shown, more } = visibleActions(actions, FIRST);
   return <Chrome user={user} current={current} section="/academics">
     <PageHeader title="My academics" parent={{ href: `/?${query}`, label: "Today" }}
-      context="Every subject you take now." />
+      context="Attendance, marks and work in every subject you take now." />
     <div className={styles.page}>
       <PartMissing what={missing} />
       <section id="needs-you" tabIndex={-1} className={`panel ${styles.needs}`} aria-labelledby="needs-you-title">
@@ -57,14 +59,17 @@ export default async function Academics({ searchParams }: { searchParams: Promis
         <h2 id="miss-title"><Icon name="check" />Can I miss a class?</h2>
         <ul className={styles.miss}>{standing.map(({ s, plan, words }) => <li key={s.id} data-tone={words.tone}>
           <a href={`#subject-${s.id}`}><strong>{s.course}</strong><span className={styles.words}>{words.text}</span></a>
-          <Meter value={plan.present} max={plan.counted} target={plan.minimum === null ? undefined : plan.minimum * plan.counted / 100} family={familyFor(s.course)} label={`${s.percent}% attendance`} />
+          <Meter value={plan.present} max={plan.counted} target={plan.minimum === null ? undefined : plan.minimum * plan.counted / 100} hue={subjectHue(s.course)} label={`${s.percent}% attendance`} />
           <span className={styles.percent}>{s.percent}%</span></li>)}</ul>
       </section>}
 
       {(known.length > 0 || none.length > 0) && <section className="panel" aria-labelledby="facts-title">
         <h2 id="facts-title"><Icon name="service" />Also yours</h2>
-        {known.length > 0 && <dl className={styles.facts}>{known.map(fact => <div key={fact.key}><dt>{fact.label}</dt><dd><Link href={fact.href}>{fact.value}</Link><span className="meta">{fact.detail}</span></dd></div>)}</dl>}
-        {none.length > 0 && <p className={styles.none}><span>Nothing yet</span>{none.map(fact => <Link key={fact.key} href={fact.href}>{fact.label}</Link>)}</p>}
+        {known.length > 0 && <ul className={styles.facts}>{known.map(fact => <li key={fact.key}><Link href={fact.href}>
+          <span className="nx-tile" data-area={areaOf(fact.href.split("?")[0] as PagePath)}><Icon name={factIcon[fact.key]} size={20} /></span>
+          <span className={styles.fact}><span className={styles.label}>{fact.label}</span><strong>{fact.value}</strong><span className="meta">{fact.detail}</span></span>
+          <Icon name="chevron" size={18} /></Link></li>)}</ul>}
+        {none.length > 0 && <p className={styles.none}><span>Nothing yet for</span>{none.map(fact => <Link key={fact.key} href={fact.href}>{fact.label}</Link>)}</p>}
       </section>}
 
       <section id="subjects" tabIndex={-1} className="panel" aria-labelledby="subjects-title">
