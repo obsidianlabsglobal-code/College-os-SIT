@@ -69,7 +69,7 @@
 .heat td[data-level="1"] { background: var(--sky-tint); }
 .heat td[data-level="2"] { background: color-mix(in srgb, var(--sky-strong) 40%, var(--sky-tint)); }
 .heat td[data-level="3"] { background: color-mix(in srgb, var(--sky-strong) 75%, var(--sky-tint)); color: #fff; }
-.heat td[data-level="4"] { background: var(--sky-text); color: #fff; }
+.heat td[data-level="4"] { background: var(--sky-text); color: var(--surface); }
 
 /* KPI tiles with trend + count-up */
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: .75rem; margin: 0; }

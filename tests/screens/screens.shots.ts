@@ -123,13 +123,17 @@ test("paint times on a slow phone", async ({ page, context }) => {
   for (const [role, name, path] of core) {
     if (who !== role) { await slow(false); await signIn(page, role); who = role; await slow(true); }
     const runs: { lcp: number; cls: number; tbt: number; kb: number }[] = [];
+    let moved: string[] = [];
     for (let i = 0; i < 3; i++) {
       await client.send("Network.clearBrowserCache");
       await page.goto("about:blank");
       await page.addInitScript(() => {
-        const w = window as unknown as { nx: { lcp: number; cls: number; tbt: number } }; w.nx = { lcp: 0, cls: 0, tbt: 0 };
+        const w = window as unknown as { nx: { lcp: number; cls: number; tbt: number; moved: string[] } }; w.nx = { lcp: 0, cls: 0, tbt: 0, moved: [] };
         new PerformanceObserver(l => { for (const e of l.getEntries()) w.nx.lcp = e.startTime; }).observe({ type: "largest-contentful-paint", buffered: true });
-        new PerformanceObserver(l => { for (const e of l.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) if (!e.hadRecentInput) w.nx.cls += e.value; }).observe({ type: "layout-shift", buffered: true });
+        new PerformanceObserver(l => { for (const e of l.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean; sources?: { node: Node | null; previousRect: DOMRect; currentRect: DOMRect }[] })[]) if (!e.hadRecentInput) {
+          w.nx.cls += e.value;
+          for (const s of e.sources ?? []) w.nx.moved.push(`${s.node?.nodeName}.${(s.node as Element | null)?.className ?? ""} "${s.node?.textContent?.slice(0, 30) ?? ""}" ${Math.round(s.previousRect.y)}+${Math.round(s.previousRect.height)} to ${Math.round(s.currentRect.y)}+${Math.round(s.currentRect.height)}`);
+        } }).observe({ type: "layout-shift", buffered: true });
         new PerformanceObserver(l => { for (const e of l.getEntries()) w.nx.tbt += Math.max(0, e.duration - 50); }).observe({ type: "longtask", buffered: true });
       });
       await page.goto(at(path, role), { waitUntil: "load" });
@@ -137,8 +141,10 @@ test("paint times on a slow phone", async ({ page, context }) => {
       runs.push(await page.evaluate(() => ({ ...(window as unknown as { nx: { lcp: number; cls: number; tbt: number } }).nx,
         kb: (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).reduce((n, r) => n + r.transferSize, (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).transferSize) / 1024 })));
     }
+    moved = await page.evaluate(() => (window as unknown as { nx: { moved: string[] } }).nx.moved);
     const middle = (key: keyof (typeof runs)[number]) => runs.map(r => r[key]).sort((a, b) => a - b)[1];
     console.log(`VITALS ${role} ${name} lcp=${Math.round(middle("lcp"))}ms cls=${middle("cls").toFixed(3)} tbt=${Math.round(middle("tbt"))}ms first-visit=${Math.round(middle("kb"))}KB`);
+    if (middle("cls") > 0.03) console.log(`MOVED ${role} ${name} ${JSON.stringify(moved.slice(0, 6))}`);
   }
 });
 
