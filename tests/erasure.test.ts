@@ -88,7 +88,7 @@ test("a made-up student with a record in every table: nothing of theirs is left 
     const special: Record<string, Record<string, string>> = { membership: { role: "student" }, person_detail: { phone, usn: "4ZZ26EE001" }, signup_request: { name, phone, institution_id: i }, record_name: { name }, custody_loan: { returned_at: "2026-01-05T10:00:00Z" }, ragging_report: { state: "closed" },
       certificate: { body: `This certifies that ${name} ${secret}` }, guardian_link: { guardian_id: one("tenant").account }, transport_bus_rider: { name } };
     const found: Record<string, Record<string, string>> = { "notification|title": { title: `${name}'s bus is late` }, "push_message|body": { body: `${name}'s bus is late` }, "roster_import|rows": { rows: JSON.stringify([{ name, email }]) }, "transport_bus|import_notes": { import_notes: `{"${name} moved"}` },
-      "person_detail_change|usn": { field: "usn", account_id: person }, "person_detail_change|account_id": { field: "phone" }, "fee_record|decision_reason": { student_id: person }, "team_player|reason": { student_id: person }, "alumni_record|contact_email": { contact_email: email, name },
+      "person_detail_change|usn": { field: "usn", account_id: person }, "person_detail_change|account_id": { field: "phone" }, "fee_record|decision_reason": { student_id: person }, "team_player|reason": { student_id: person }, "service_request|handled_by": { student_id: person }, "alumni_record|contact_email": { contact_email: email, name },
       "student_admission|email": { email }, "import_reconciliation_row|outside_email": { outside_email: email }, "sign_in_code_request|email": { email }, "sign_in_failure|email": { email }, "sign_in_lock|email": { email: `${email} password code` }, "dev_mailbox|to_email": { to_email: email }, "verification|identifier": { identifier: `sign-in-otp-${email}` }, "dev_sms|to_phone": { to_phone: phone } };
     let rows = 0;
     const filled = new Set<string>();
@@ -282,4 +282,22 @@ test("a person of two colleges who is deleted in both keeps no sign-in account; 
   await carryOutErasure(admins[1], { request: there, name: a.name });
   assert.equal((await kept(account)).name, "Deleted person");
   for (const word of [a.name, email]) assert.deepEqual(await tablesWith(owner, word), [], word);
+});
+
+test("a student who took back a request or ran a club's volunteering can be deleted; somebody else's request that they handled still stops it", async () => {
+  const a = await student(5, "Fifth one."), who = a.who.account, activity = randomUUID(), foreign = randomUUID();
+  await a.agree();
+  await owner.query(`INSERT INTO service_request (institution_id,student_id,description,status,handled_by,outcome,closed_at,withdrawn_at) VALUES ($1,$2,'My words','declined',$2,'Taken back by the student.',now(),now())`, [i, who]);
+  await owner.query(`INSERT INTO service_activity (institution_id,id,title,description,location,starts_on,ends_on,coordinator_id,coordinator_role,published_by) VALUES ($1,$2,'Clean lake day','My words','Lake',current_date,current_date,$3,'faculty',$3)`, [i, activity, who]);
+  await owner.query(`INSERT INTO service_request (institution_id,id,student_id,description,status,handled_by) VALUES ($1,$2,$3,'Not theirs','in_progress',$4)`, [i, foreign, one("outsider").account, who]);
+  try {
+    await assert.rejects(prepareErasure(one("admin"), { request: a.request, name: a.name }), /staff post/);
+    await owner.query("DELETE FROM service_request WHERE id=$1", [foreign]);
+    await prepareErasure(one("admin"), { request: a.request, name: a.name });
+    await carryOutErasure(admin2, { request: a.request, name: a.name });
+    assert.equal((await kept(who)).name, "Deleted person");
+    assert.deepEqual(await tablesWith(owner, "My words"), []);
+  } finally {
+    await owner.query("DELETE FROM service_request WHERE student_id=$1 OR id=$2", [who, foreign]); await owner.query("DELETE FROM service_activity WHERE id=$1", [activity]);
+  }
 });
