@@ -154,9 +154,7 @@ export async function routeSetupStatus(s: Scope): Promise<SetupStatus | null> {
     vehicles AS (SELECT * FROM transport_vehicle v WHERE v.institution_id=$1 AND v.active),
     schedules AS (SELECT x.* FROM transport_schedule x JOIN routes r ON r.id=x.route_id AND r.published_revision=x.revision
       JOIN vehicles v ON v.id=x.vehicle_id WHERE x.institution_id=$1 AND x.active),
-    week AS (SELECT x.service_id,d.day FROM schedules x
-      CROSS JOIN LATERAL (SELECT ((clock_timestamp() AT TIME ZONE 'Asia/Kolkata')::date+n) AS day FROM generate_series(0,6) n) d
-      WHERE x.weekday=EXTRACT(ISODOW FROM d.day) AND (d.day+x.departure) AT TIME ZONE 'Asia/Kolkata'>clock_timestamp())
+    week AS MATERIALIZED (SELECT w.made FROM public.transport_week($1) w WHERE w.holiday IS NULL)
     SELECT (SELECT count(*) FROM routes)::int AS routes,
       (SELECT count(*) FROM routes WHERE published_revision IS NOT NULL)::int AS published,
       (SELECT count(*) FROM routes r WHERE EXISTS (SELECT 1 FROM transport_route_revision v WHERE v.institution_id=$1 AND v.route_id=r.id
@@ -174,8 +172,7 @@ export async function routeSetupStatus(s: Scope): Promise<SetupStatus | null> {
       (SELECT count(*) FROM transport_trip t WHERE t.institution_id=$1 AND t.state<>'cancelled'
         AND t.service_on BETWEEN (clock_timestamp() AT TIME ZONE 'Asia/Kolkata')::date AND (clock_timestamp() AT TIME ZONE 'Asia/Kolkata')::date+6)::int AS trips,
       (SELECT count(*) FROM week)::int AS "expectedTrips",
-      (SELECT count(*) FROM week w WHERE EXISTS (SELECT 1 FROM transport_trip t JOIN transport_schedule o ON (o.institution_id,o.id)=(t.institution_id,t.schedule_id)
-        WHERE t.institution_id=$1 AND t.service_on=w.day AND o.service_id=w.service_id))::int AS "coveredTrips",
+      (SELECT count(*) FROM week w WHERE w.made)::int AS "coveredTrips",
       (SELECT count(*) FROM vehicles v WHERE EXISTS (SELECT 1 FROM transport_boarding_device b WHERE b.institution_id=$1 AND b.vehicle_id=v.id
         AND b.revoked_at IS NULL) OR EXISTS (SELECT 1 FROM transport_sticker k WHERE k.institution_id=$1 AND k.vehicle_id=v.id))::int AS "boardingBuses"
     WHERE EXISTS (${transportMemberSql("$2", "'transport'")})`, [s.institution, s.account, draftFloor]);
@@ -201,7 +198,7 @@ export function setupSteps(x: SetupStatus): SetupStep[] {
       next: x.drivers ? "Give every timetabled bus a NEXUS Driver phone with its main driver." : "A college admin adds drivers first (Admin, Add transport office staff or a bus driver)." },
     { key: "trips", title: "Create trips for the next 7 days", done: x.expectedTrips > 0 && x.coveredTrips >= x.expectedTrips,
       count: x.expectedTrips ? `${x.coveredTrips} of ${plural(x.expectedTrips, "trip")} due this week created` : `No trips due yet · ${plural(x.trips, "trip")} in the next 7 days`,
-      next: !x.live ? "Live operation is off on this server, so live trips can’t be created yet." : x.expectedTrips ? "Create the week’s trips in one step." : "Set a weekly timetable first." },
+      next: !x.live ? "Live operation is off on this server, so live trips can’t be created yet." : x.expectedTrips ? "The button makes them now. The Transport page shows whether they are also made every night." : "Set a weekly timetable first." },
     { key: "boarding", title: "Set up boarding screens", done: x.vehicles > 0 && x.boardingBuses >= x.vehicles, count: x.vehicles ? `${x.boardingBuses} of ${plural(x.vehicles, "bus", "buses")} ready` : "No buses yet",
       next: x.vehicles ? "Give each bus a boarding screen credential or a printed sticker." : "Add a bus first." },
   ];

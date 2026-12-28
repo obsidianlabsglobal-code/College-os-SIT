@@ -119,7 +119,7 @@ export function DriverBoard({ trips, today, title, drivers }: { trips: readonly 
             <span className={styles.who}>{t.operator ?? "No driver"}</span>
           </dd>)}
       </dl>)}</div>
-    </> : <OpsEmpty href="#trip-operations" action="Create trips">No trips are scheduled for the next 7 days.</OpsEmpty>}
+    </> : <OpsEmpty href="#week-trips" action="Create trips">No trips are scheduled for the next 7 days.</OpsEmpty>}
   </figure>;
 }
 

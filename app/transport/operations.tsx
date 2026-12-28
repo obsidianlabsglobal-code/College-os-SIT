@@ -25,9 +25,6 @@ export async function OfficeOperations({current,catalog,ops,devices}:{
     <p className="meta">Live operation is {enabled?"enabled for authorized devices":"off"}.</p>
     <DriverBoard trips={ops.trips} drivers={ops.drivers.length} today={today} title="Who drives each trip, next 7 days"/>
     {(rehearsal||ops.trips.some(t=>t.mode==="simulated"&&(t.state==="active"||t.state==="scheduled")))&&<RehearsalZone on={rehearsal}/>}
-    {enabled&&schedules.length>0&&<ActionForm action={transportAction} context={current} operation="create-week-trips" label="Create trips for the next 7 days">
-      <p className="meta">Adds a live trip for every weekly service from today to the next 7 days, with each bus phone’s main driver. Existing trips are kept.</p>
-    </ActionForm>}
     <details><summary>Create a trip</summary>
       {schedules.length ? <ActionForm action={transportAction} context={current} operation="create-trip" label="Create dated trip">
         <label>Weekly schedule<select name="schedule" required defaultValue=""><option value="" disabled>Choose a schedule</option>
