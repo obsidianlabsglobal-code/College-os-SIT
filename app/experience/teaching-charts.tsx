@@ -200,7 +200,7 @@ export function ExamCalendar({ sittings, timezone }: { sittings: readonly Calend
         })}</div>
       </section>;
     })}
-    <p className={styles.note}>Sky marks an internal sitting, rose an external one; a dashed outline is a draft. Each one opens its full entry below.</p>
+    <p className={styles.note}>Blue is an exam of the college, pink one of the university. A dashed outline is not published yet. Press one to read it in full below.</p>
   </div>;
 }
 

@@ -20,8 +20,7 @@ test("each class stands at its hour in the college day, eight to five, and the p
   assert.equal(line.label, "Today");
   assert.deepEqual(say(line), ["a 60 now 11.11+11.11", "b 60 next 33.33+11.11"]);
   assert.deepEqual([line.blocks[0].at, line.now], ["9:00", { at: 13.89, left: 7.75 * 3600 }]);
-  assert.deepEqual([line.hours[0], line.hours.at(-1), line.hours.length], [{ label: "8 AM", at: 0, main: true }, { label: "5 PM", at: 100, main: true }, 10]);
-  assert.deepEqual(line.hours.filter(h => h.main).map(h => h.label), ["8 AM", "11 AM", "2 PM", "5 PM"], "a phone has room for four");
+  assert.deepEqual(line.hours.map(h => `${h.label} ${h.at}`), ["8 AM 0", "11 AM 33.33", "2 PM 66.67", "5 PM 100"], "a phone has room for four");
   assert.deepEqual(say(dayLine(day, at(0, "10:30"), tz)).map(x => x.split(" ")[2]), ["over", "next"]);
   assert.equal(dayLine(day, at(0, "07:00"), tz)!.now, null, "before the day begins nothing marks the moment");
 });
@@ -37,9 +36,9 @@ test("when today is over it is the next day that has classes, without a present 
 });
 
 test("an early or evening class stretches the day; classes all outside it get a short day of their own", () => {
-  const hours = (from: string, to: string, more: DayClass[] = []) => { const h = dayLine([c("x", 0, from, to), ...more], at(0, "00:00"), tz)!.hours; return `${h[0].label} to ${h.at(-1)!.label}`; };
-  assert.deepEqual([hours("10:00", "11:00"), hours("07:30", "08:30"), hours("17:00", "18:30", [c("m", 0, "09:00", "10:00")])], ["8 AM to 5 PM", "7 AM to 5 PM", "8 AM to 7 PM"]);
-  assert.deepEqual([hours("01:37", "02:32"), hours("18:00", "20:00"), hours("22:00", "23:30")], ["12 AM to 4 AM", "5 PM to 9 PM", "9 PM to 1 AM"]);
+  const hours = (from: string, to: string, more: DayClass[] = []) => { const line = dayLine([c("x", 0, from, to), ...more], at(0, "00:00"), tz)!, x = line.blocks.at(-1)!; return [line.hours[0].label, Math.round(x.minutes / x.wide * 100 / 60)]; };
+  assert.deepEqual([hours("10:00", "11:00"), hours("07:30", "08:30"), hours("17:00", "18:30", [c("m", 0, "09:00", "10:00")])], [["8 AM", 9], ["7 AM", 10], ["8 AM", 11]]);
+  assert.deepEqual([hours("01:37", "02:32"), hours("18:00", "20:00"), hours("22:00", "23:30")], [["12 AM", 4], ["5 PM", 4], ["9 PM", 4]]);
 });
 
 test("one, five and seven classes and two batches at one time: nothing lies over anything else and nothing leaves the line", () => {

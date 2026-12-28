@@ -9,7 +9,7 @@ export type DayClass = { id: string; course: string; /** Who is taught, on a tea
 type Place = number;
 export type DayBlock = { id: string; /** The subject, which gives the colour. */ course: string; section?: string; /** "9:00": the hours under the line say morning or afternoon. */ at: string;
   minutes: number; state: "over" | "now" | "next"; from: Place; wide: Place };
-export type DayHour = { label: string; at: Place; /** One of the few that a phone has room for. */ main: boolean };
+export type DayHour = { label: string; at: Place };
 export type DayLine = { /** "Today", "Tomorrow", "Friday 2 Jan". */ label: string; blocks: DayBlock[]; hours: DayHour[];
   /** The present moment, while it is inside the line, and the seconds until the line ends. */ now: { at: Place; left: number } | null };
 
@@ -45,9 +45,9 @@ export function dayLine(classes: readonly DayClass[], now: Date, timeZone: strin
     blocks.push({ id: c.id, course: c.course, ...c.section ? { section: c.section } : {}, at: clockTime(from, timeZone).slice(0, -3), minutes: Math.round((to - from) / MINUTE),
       state: to <= time ? "over" : away === 0 && from <= time ? "now" : "next", from: place(from), wide: Math.round((place(to) - place(from)) * 100) / 100 });
   }
-  // One hour in two on a long day; a phone shows about four of them.
-  const step = span > 12 ? 2 : 1, few = Math.max(step, Math.ceil(span / 3 / step) * step), hours: DayHour[] = [];
-  for (let h = start; h <= end; h += step) hours.push({ label: `${h % 12 || 12} ${h % 24 < 12 ? "AM" : "PM"}`, at: Math.round((h - start) / span * 100_00) / 100, main: (h - start) % few === 0 });
+  // Four hours at most, so a phone has room for them and a laptop stays quiet: each class says its own time there.
+  const step = Math.ceil(span / 3), hours: DayHour[] = [];
+  for (let h = start; h <= end; h += step) hours.push({ label: `${h % 12 || 12} ${h % 24 < 12 ? "AM" : "PM"}`, at: Math.round((h - start) / span * 100_00) / 100 });
   const at = place(time);
   return { label: dayWord(first.start, now, timeZone), blocks, hours, now: away === 0 && at >= 0 && at < 100 ? { at, left: Math.round((midnight + end * HOUR - time) / 1000) } : null };
 }

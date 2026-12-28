@@ -442,7 +442,7 @@ a.stat-tile::after { content: none; }
 /* ---------- Signature: the ink slab ---------- */
 .nx-slab { position: relative; isolation: isolate; overflow: hidden; border-radius: var(--radius-focus); background: var(--slab) var(--nx-hex) right -10px top -10px / 34.64px 60px;
   color: var(--slab-text); border-color: transparent; box-shadow: none; }
-/* What stands on the slab is drawn as in the dark, in both themes: tints, subjects, borders and buttons. */
+/* What stands on the slab is drawn as in the dark, in both themes: tints, subjects, borders and buttons (the colours are declared for it in app/tokens.css). */
 .nx-slab > * { color-scheme: dark; }
 .nx-slab::before { content: ""; position: absolute; z-index: -1; inset: 0;
   background: radial-gradient(110% 120% at 0% 0%, var(--slab) 42%, transparent 75%), radial-gradient(22rem 15rem at 104% 108%, color-mix(in srgb, var(--slab-glow, var(--area-solid)) 22%, transparent), transparent); }

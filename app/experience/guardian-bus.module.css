@@ -9,7 +9,7 @@
 .chip[data-signal="no-signal"] { background: var(--chart-track); color: var(--muted); }
 .map { position: relative; overflow: hidden; border-radius: var(--radius-panel); border: 1px solid var(--border); background: var(--sunken); aspect-ratio: 4 / 3; max-height: 420px; }
 .map svg { width: 100%; height: 100%; }
-.mine { fill: none; stroke: var(--sky-strong); stroke-width: 2; stroke-dasharray: 3 3; }
+.mine { fill: none; stroke: var(--apricot-strong); stroke-width: 2; stroke-dasharray: 3 3; }
 .caption { position: absolute; inset-inline-end: var(--space-3); inset-block-end: var(--space-2); margin: 0; padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-pill); background: var(--glass-fill); color: var(--muted); font-size: var(--text-xs); }
 .eta { display: grid; gap: var(--space-1); }
@@ -24,7 +24,7 @@
 .stops li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) var(--space-3); padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-control); background: var(--sunken); }
 .stops li[data-passed="true"] { color: var(--muted); }
-.stops li[data-mine="true"] { background: var(--sky-tint); color: var(--sky-text); font-weight: 600; }
+.stops li[data-mine="true"] { background: var(--apricot-tint); color: var(--apricot-text); font-weight: 600; }
 .stops em { font-style: normal; }
 .stops small { color: inherit; opacity: .85; }
 .card :global(.button) { min-height: 44px; justify-self: start; }

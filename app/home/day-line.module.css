@@ -20,7 +20,6 @@
 @media (max-width: 63.99rem) {
   .day[data-one] { display: none; }
   .name, .at { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .hours span[data-words] { display: none; }
 }
 
 /* A laptop: a class says its subject and when it begins, as long as it is wide enough to be read. */
