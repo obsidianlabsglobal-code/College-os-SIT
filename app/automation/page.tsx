@@ -44,8 +44,8 @@ export default async function AutomationCentre({ searchParams }: { searchParams:
         <div><dt>Phone alerts waiting</dt><dd>{alerts.phones_waiting}</dd></div>
       </dl>
       {current.role === "admin" && <ActionForm key={String(alerts.college_on)} action={automation} context={current} operation="quick-alerts" secondary
-        label={alerts.college_on ? "Send alerts only at night" : "Send alerts right away"}
-        confirmation={alerts.college_on ? "Send alerts only at night? A cancelled class or a new notice is then announced the next morning. You can switch it back here."
+        label={alerts.college_on ? "Send alerts only at night" : "Send alerts right away"} confirmationTitle="Hold alerts for the night" confirmationLabel="Yes, only at night"
+        confirmation={alerts.college_on ? "A cancelled class or a new notice is then announced the next morning, in the app. You can switch it back here."
           : undefined}>
         <input type="hidden" name="state" value={alerts.college_on ? "off" : "on"} />
       </ActionForm>}

@@ -148,6 +148,8 @@ test("deadline reminders wait for T-24h, follow a moved deadline, skip submitter
   await submitAssignment(as("student", "student"), submitted, randomUUID(), "Done early", null);
   await owner.query("UPDATE assignment SET deadline=now()+interval '12 hours' WHERE id = ANY($1)", [[submitted, open]]);
   await owner.query("UPDATE assignment SET deadline=now()-interval '1 minute' WHERE id=$1", [late]);
+  // Days have passed since "New assignment"; right after it a reminder would say nothing new (N4, tests/quick-alerts.test.ts).
+  await owner.query("UPDATE notification SET created_at=created_at-interval '1 day' WHERE kind='assignment' AND entity_id = ANY($1)", [[submitted, open]]);
   await dueNow(rule);
   await drain();
   assert.equal((await inbox("student", "student", open)).filter(n => n.kind === "reminder").length, 1);

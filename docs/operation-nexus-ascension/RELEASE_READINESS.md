@@ -12,8 +12,8 @@ functions (011 also points the bus fee record at the student instead of their st
 
 ## Decisions that are the founder's or the college's
 
-1. Timely alerts: the host runs the worker once a night. Either turn on the 15-minute caller (two repository secrets) or run a small pass after a
-   web request. Until then most alerts arrive the next morning.
+1. Timely alerts: done on `next/alerts` (28 December). Alerts go out seconds after a request, without a new secret (SCHEDULED_WORK.md, "Alerts right
+   after a change"). The office can switch it off on the Automation page. After the deploy, publish one test notice and check that its reach appears.
 2. SOS and safety alerts on office phones: they show on the Transport and Cases pages but no phone rings. Needs the college's approved response
    policy (who answers, when, and that it does not replace emergency services).
 3. One attendance minimum and one way to compare: four minimums are stored today, and the policy page treats 84.95% to 84.99% as 85% while exam
@@ -39,12 +39,14 @@ Added 25 December 2026. Nothing on the live app was read or changed.
 **Why it matters.** The live build handles 10 jobs a night, so older ones may be waiting. The new build clears the queue in one pass. The live app has real
 students, so count first and decide before that pass runs.
 
-**What the new build drops by itself.** Results, decided requests and corrections, closed cases, sports news, moved meetings and notices older than 7 days;
+**What the new build drops by itself.** Results, decided requests and corrections, closed cases, sports news and notices older than 7 days;
 attendance summaries older than 3; notices past their last day; meetings and classes already over; assignments past their deadline. Work still waiting
 for someone (a request to review, a correction to decide, a case to handle) has no age limit, because an old one matters more.
 
-**What does not happen.** Going live sends nothing by itself. The backlog goes out only in the nightly pass, between 03:00 and 03:59 India time. No student's
-phone rings then: notices and reminders stay silent from 21:00 to 07:00, and the alerts wait in the app's inbox.
+**What does not happen.** Going live sends nothing of the backlog by itself: alerts right after a change take only what became due in the 10 minutes before
+the first one, or later. The backlog goes out only in the nightly pass, between 03:00 and 03:59 India time. No student's
+phone rings then: notices and reminders stay silent from 21:00 to 07:00. Those that the night pass prepared (a notice still within its days, fees, library)
+reach phones after 07:00, when somebody first uses the app.
 
 ## Order of steps
 
@@ -88,10 +90,10 @@ All in the office's Automation page, one kind at a time, with no deploy.
 - **Never pause or clear** "safety report without an owner". Do not clear deadline reminders, agreement renewals or requests waiting over 48 hours: that also
   cancels the ones set for a later day.
 
-Two kinds have no button:
+Two kinds have no button on the live build:
 
-- **Notices.** The Automation page leaves this kind out, on the live build too (PR-027). Notices older than 7 days are dropped anyway, so at most one week of
-  notices goes out. A hold would need one row written to the live database.
+- **Notices.** The live build's Automation page leaves this kind out; the new one shows it, so after the deploy it can be paused like the rest (PR-027).
+  Notices older than 7 days are dropped anyway.
 - **Library reminders.** One per book due within 2 days or overdue. If there are too many, the reminder's next run can be moved in the live database.
 
 Both are changes to the live database, so each needs Krishna's yes first. I would not turn off the whole nightly pass: it also ends access that has expired and

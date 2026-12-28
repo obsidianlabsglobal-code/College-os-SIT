@@ -166,7 +166,7 @@ test("a write outside the request that made the connection is still credited to 
   const web = server();
   await web.request(() => db.query("SELECT 1")); await web.settled();
   // The same pooled connections serve many requests; each signal must land in the request using the connection at that moment.
-  const both = await Promise.all(Array.from({ length: 8 }, (_, n) => web.request(() => n % 2 ? cancelClass(10 + n) : db.query("SELECT pg_sleep(0.01)"))));
+  const both = await Promise.all(Array.from({ length: 8 }, (_, n) => web.request(() => n % 2 ? cancelClass(10 + n) : db.query("SELECT pg_sleep(0.01)").then(() => ""))));
   assert.deepEqual(both.map(r => r.scheduled), [0, 1, 0, 1, 0, 1, 0, 1]);
   await web.settled();
 });
@@ -256,6 +256,11 @@ test("at night the app is told at once and no phone rings; the first request aft
     await web.request(() => db.query("SELECT 1")); await web.settled();
     assert.equal(calls.length, 0, `${hour}:00`);
   }
+  // A late bus still rings at night, and does not take the held notice along.
+  await owner.query("INSERT INTO push_message (institution_id,account_id,title,body,url,kind) VALUES ($1,$2,$3,'','/transport','bus')", [i, account("student"), `Bus late ${tag}`]);
+  await runQuickPass({ steps: steps() });
+  assert.deepEqual([(await phoneState("Bus late")).phone_state, (await phoneState("Hostel gate")).phone_state, calls.length], ["sent", "waiting", 1]);
+  calls.length = 0;
   // Nine hours have passed. Any request will do; nobody has to publish anything.
   await owner.query("UPDATE push_message SET created_at=created_at-interval '9 hours',next_attempt_at=next_attempt_at-interval '9 hours' WHERE title LIKE $1", [`%Hostel gate ${tag}`]);
   await owner.query("UPDATE quick_alert_pass SET since=since-interval '9 hours'");
