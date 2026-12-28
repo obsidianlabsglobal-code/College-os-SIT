@@ -1,5 +1,6 @@
 import { scope } from "../../../lib/scope";
 import { executiveReport, facultyReport, officeExport, studentRecord } from "../../../lib/exports";
+import { collegeDay } from "../../../lib/time-format";
 
 // SA-022 / FC-028 / LE-019 / ID-012: private CSV downloads (own records, or the office's student and attendance exports). Other roles get 404.
 export async function GET(request: Request) {
@@ -13,7 +14,7 @@ export async function GET(request: Request) {
     : { student: "academic-record", faculty: "teaching-report", principal: "executive-report" }[current.role as "student"];
   return new Response(body, { headers: {
     "Content-Type": "text/csv; charset=utf-8",
-    "Content-Disposition": `attachment; filename="${name}-${new Date().toISOString().slice(0, 10)}.csv"`,
+    "Content-Disposition": `attachment; filename="${name}-${collegeDay()}.csv"`,
     "X-Content-Type-Options": "nosniff",
     "Cache-Control": "private, no-store",
   } });

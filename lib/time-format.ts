@@ -4,6 +4,9 @@
 
 export const collegeTimeZone = "Asia/Kolkata";
 
+/** The college's date, "2026-12-28", at a moment. The server runs on UTC, where the day changes only at 5:30 in the morning in India. */
+export const collegeDay = (at: Date = new Date()) => new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: collegeTimeZone }).format(at);
+
 type Part = Intl.DateTimeFormatPart | Intl.DateTimeRangeFormatPart;
 
 /** Options with the 12-hour clock forced on wherever an hour is shown (an explicit `hour` or a `timeStyle`). */

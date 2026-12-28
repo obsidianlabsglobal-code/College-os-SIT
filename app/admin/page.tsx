@@ -1,4 +1,4 @@
-import { twelveHourText } from "../../lib/time-format";
+import { collegeDay, twelveHourText } from "../../lib/time-format";
 import { PageHeader } from "../page-header";
 import { notFound } from "next/navigation";
 import { account, scope, workspaceQuery } from "../../lib/scope";
@@ -232,7 +232,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           <label>Reason<input name="reason" required maxLength={500} /></label>
         </ActionForm>
         {lent.length > 0 && <ul className="items">{lent.map(d => <li key={d.id}><div className="row spread">
-          <span>{dutyLabel[d.duty]}{d.lab ? ` · ${d.lab}` : ""} · {d.delegate} · until {d.expires_at.toISOString().slice(0, 10)} · {d.active ? "active" : d.revoked_at ? "revoked" : "expired"}</span>
+          <span>{dutyLabel[d.duty]}{d.lab ? ` · ${d.lab}` : ""} · {d.delegate} · until {collegeDay(d.expires_at)} · {d.active ? "active" : d.revoked_at ? "revoked" : "expired"}</span>
           {d.active && <ActionForm action={planningAction} context={current} operation="delegation-revoke" label="Revoke" secondary><input type="hidden" name="delegation" value={d.id} /></ActionForm>}
         </div></li>)}</ul>}
       </section>

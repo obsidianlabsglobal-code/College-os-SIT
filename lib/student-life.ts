@@ -143,7 +143,7 @@ export function saveInterests(scope: Scope, raw: unknown) {
 export type PortfolioEntry = { source: "certificate" | "milestone" | "result" | "participation"; source_id: string; title: string; detail: string; included: boolean; place: number | null };
 export async function portfolioCandidates(scope: Scope, student = scope.account, reader: typeof db | PoolClient = db) {
   const { rows } = await reader.query<PortfolioEntry>(`WITH items AS (
-      SELECT 'certificate'::text AS source,k.id AS source_id,'Certificate: '||k.kind AS title,'Issued '||to_char(k.issued_at,'DD Mon YYYY') AS detail
+      SELECT 'certificate'::text AS source,k.id AS source_id,'Certificate: '||k.kind AS title,'Issued '||to_char(k.issued_at AT TIME ZONE 'Asia/Kolkata','DD Mon YYYY') AS detail
         FROM certificate k WHERE k.institution_id=$1 AND k.student_id=$2 AND k.state='issued'
       UNION ALL SELECT 'milestone',e.id,'Project milestone: '||m.title,'Accepted · '||t.name
         FROM milestone_evidence e JOIN team_milestone m ON (m.institution_id,m.id)=(e.institution_id,e.milestone_id)
@@ -171,7 +171,7 @@ export async function portfolioCandidates(scope: Scope, student = scope.account,
 export type PortfolioListing = Omit<PortfolioEntry, "source"> & { source: PortfolioEntry["source"] | "contribution" | "club" | "skill" };
 export async function verifiedContributions(scope: Scope, student = scope.account) {
   return (await db.query<PortfolioListing>(`SELECT 'contribution' AS source,c.id AS source_id,'Research contribution: '||c.title AS title,
-      'Verified by '||r.name||' · '||to_char(c.reviewed_at,'DD Mon YYYY') AS detail,true AS included
+      'Verified by '||r.name||' · '||to_char(c.reviewed_at AT TIME ZONE 'Asia/Kolkata','DD Mon YYYY') AS detail,true AS included
     FROM research_contribution c JOIN "user" r ON r.id=c.reviewer_id
     WHERE c.institution_id=$1 AND c.student_id=$2 AND c.state='verified' AND c.withdrawn_at IS NULL ORDER BY c.reviewed_at DESC,c.id`,
   [scope.institution, student])).rows;

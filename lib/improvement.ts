@@ -4,6 +4,7 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import { checkGoalLink } from "./improvement-plans";
 import type { Scope } from "./scope";
+import { collegeDay } from "./time-format";
 
 // LE-010 / LE-011 / DH-025: improvement actions. The principal sets institution actions owned by an HOD, admin or
 // themself; an HOD sets department actions owned by a teacher in that department or themself. Only the owner posts
@@ -46,7 +47,7 @@ export function actionMeasures(rows: Action[]) {
   const done = rows.filter(a => a.state === "done");
   const milestones = rows.flatMap(a => a.milestones ?? []);
   return { open: rows.filter(a => a.state === "open").length, overdue: rows.filter(a => a.overdue).length, done: done.length,
-    onTime: done.filter(a => a.closed_at && a.closed_at.toISOString().slice(0, 10) <= a.due_on).length,
+    onTime: done.filter(a => a.closed_at && collegeDay(a.closed_at) <= a.due_on).length,
     milestones: milestones.length, milestonesMet: milestones.filter(m => m.done_on).length,
     milestonesOnTime: milestones.filter(m => m.on_time).length, milestonesOverdue: milestones.filter(m => m.overdue).length };
 }

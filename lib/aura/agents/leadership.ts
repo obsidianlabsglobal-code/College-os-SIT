@@ -9,6 +9,7 @@ import { campusOperations, institutionSummary, latestDigest, operationsReport, q
 import { institutionOpenings } from "../../research-openings";
 import { z } from "zod";
 import { count, defineAgent, formatDate, localDate, optionalText, plural, type AgentTool, type CatalogAgent, type PreviewItem, type PreviewSection } from "./types";
+import { collegeDay } from "../../time-format";
 
 // AURA catalog · leadership (AGEX). Principal-facing agents over records leadership may already read.
 
@@ -389,7 +390,7 @@ export const accreditationEvidence = defineAgent({
           title: `${offering.label} · ${row.code}`, detail: `Level ${row.level} of 3 · ${row.attained} of ${plural(row.assessed, "assessed student")} attained it (${row.percent}%).`,
           href: `/outcomes?${query}&offering=${offering.id}`, tone: row.level >= 2 ? "ok" as const : "attention" as const }))).slice(0, 40) },
         { heading: "Continuous improvement: completed actions", empty: "No improvement action has been completed.", items: done.slice(0, 40).map(action => ({
-          title: action.title, detail: clip(`${action.owner} · closed ${formatDate(action.closed_at!)}${new Date(action.closed_at!).toISOString().slice(0, 10) <= action.due_on ? " on time" : " after the due date"} · measure: ${action.measure}`, 590),
+          title: action.title, detail: clip(`${action.owner} · closed ${formatDate(action.closed_at!)}${collegeDay(new Date(action.closed_at!)) <= action.due_on ? " on time" : " after the due date"} · measure: ${action.measure}`, 590),
           href: `/improvement?${query}` })) },
         { heading: "Quality indicators", empty: "No indicator could be calculated.", items: indicators.map(indicator => ({
           title: `${indicator.name}: ${indicator.value}`, detail: clip(`${indicator.definition} Limit: ${indicator.limitation}`, 590), href: `/?${query}`, tone: "info" as const })) },

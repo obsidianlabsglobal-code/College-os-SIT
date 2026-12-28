@@ -6,7 +6,7 @@ import { ideaAction, incubationAction } from "../actions/ventures";
 import { viewerLocale } from "../../lib/locale-format";
 
 const yesNo = (value: boolean | null) => value === null ? "Not answered yet" : value ? "Yes" : "No";
-const when = (date: Date) => date.toLocaleDateString(viewerLocale(), { day: "numeric", month: "short", year: "numeric" });
+const when = (date: Date) => date.toLocaleDateString(viewerLocale(), { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 export const sharingLabel = (idea: Pick<Idea, "share_mentor" | "share_incubation">) => idea.share_mentor && idea.share_incubation
   ? "Shared with your mentor and the incubation cell" : idea.share_mentor ? "Shared with your mentor"
     : idea.share_incubation ? "Shared with the incubation cell" : "Private to the founders";

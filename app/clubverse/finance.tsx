@@ -37,7 +37,7 @@ export function ClubFinancePanel({current,club,officer,records}:{
       {record.kind==="sponsorship" && record.sponsor_message && <div className="stack">
         <p><strong>Message to {record.sponsor_name}</strong></p>
         <p className="prose-text">{record.sponsor_message}</p>
-        <p className="meta">{record.sent_at ? `Sent to the sponsor, recorded ${new Intl.DateTimeFormat(viewerLocale(),{dateStyle:"medium"}).format(record.sent_at)}.`
+        <p className="meta">{record.sent_at ? `Sent to the sponsor, recorded ${new Intl.DateTimeFormat(viewerLocale(),{dateStyle:"medium",timeZone:"Asia/Kolkata"}).format(record.sent_at)}.`
           : record.decision==="approved" ? "Approved. You can now send this exact message to the sponsor yourself."
           : record.decision==="declined" ? "Declined. Do not contact the sponsor about this proposal."
           : "Do not contact the sponsor until the college office approves this message."}</p>

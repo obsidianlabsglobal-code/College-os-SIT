@@ -6,7 +6,7 @@ import { disclosureAction } from "../actions/ventures";
 import { viewerLocale } from "../../lib/locale-format";
 
 const yesNo = (value: boolean | null) => value === null ? "Not answered yet" : value ? "Yes" : "No";
-const when = (date: Date) => date.toLocaleDateString(viewerLocale(), { day: "numeric", month: "short", year: "numeric" });
+const when = (date: Date) => date.toLocaleDateString(viewerLocale(), { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 
 function Details({ d }: { d: Disclosure }) {
   return <>
