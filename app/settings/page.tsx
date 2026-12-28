@@ -12,13 +12,17 @@ import { pushPublicKey } from "../../lib/push";
 import { PushToggle } from "../experience/push-toggle";
 import { signOutEverywhere } from "../actions/session";
 import { mySessions } from "../../lib/my-sessions";
+import { calendarFeed } from "../../lib/calendar-feed";
+import { CalendarAddress } from "./calendar-address";
 
 export default async function Settings({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, account()]);
   const current = await scope(params.institution, params.role);
   const [{ preferences: saved, own: ownLocale, college: collegeFormat }, profile, places, publicKey] = await Promise.all([localeChoice(current), current.role === "student" ? readProfile(current, current.account) : null, workspaces(user.id), pushPublicKey()]);
   const timezone = places.find(w => w.id === current.institution && w.role === current.role)?.timezone ?? "UTC";
-  const sessions = await mySessions();
+  const inCalendar = current.role === "student" || current.role === "faculty";
+  const [sessions, feed] = await Promise.all([mySessions(), calendarFeed(current)]);
+  const moment = formats(saved.locale, timezone).dateTime;
   // A fixed moment and amount, so each choice shows how it looks.
   const example = (locale: string) => { const f = formats(locale, timezone); return `${f.dateTime(new Date("2026-11-30T10:15:00Z"))} · ${f.number(123456.5)}`; };
   return <Chrome user={user} current={current} section="/settings">
@@ -63,8 +67,21 @@ export default async function Settings({ searchParams }: { searchParams: Promise
     </section>
     {publicKey && <section className="panel stack" aria-labelledby="phone-alerts">
       <h2 id="phone-alerts">Phone alerts</h2>
-      <p className="meta">Get a notification on this phone when your bus is about 15, 10, 5 and 2 minutes from your stop, or when the transport office posts a notice about it. The notification service never sees the message; your phone fetches it from NEXUS.</p>
+      {current.role === "student" && <p>This phone tells you when a class is cancelled, moved or in a new room, when work is due within a day, and when your bus is near.</p>}
+      <p className="meta">Bus alerts come about 15, 10, 5 and 2 minutes before your stop, and when the transport office posts a notice about your bus. The notification service never sees the message; your phone fetches it from NEXUS.</p>
+      {current.role === "student" && <p className="meta">No ringing for classes and work from 9 PM to 7 AM. A change to a class before 10 the next morning may ring until 10 PM and from 6 AM.</p>}
       <PushToggle publicKey={publicKey} context={{ institution: current.institution, role: current.role }} />
+      <p><Link href={`/notifications?${workspaceQuery(current)}#receive-title`}>Choose which alerts ring this phone</Link></p>
+    </section>}
+    {inCalendar && <section className="panel stack" aria-labelledby="calendar-address">
+      <h2 id="calendar-address">Your classes in your phone&apos;s calendar</h2>
+      <p>Your classes, exams, deadlines and holidays, kept up to date by themselves. Only subjects, rooms and times. Anyone who has the address can see them, so keep it to yourself.</p>
+      {feed && <p className="meta">Your address was made {moment(feed.created_at)}. {feed.last_read_at ? `A calendar last read it ${moment(feed.last_read_at)}.` : "No calendar has read it yet."} A new address stops the old one.</p>}
+      <CalendarAddress context={{ institution: current.institution, role: current.role }} active={Boolean(feed)} />
+      <ul className="meta">
+        <li>iPhone: make the address, press Add on iPhone, then Subscribe.</li>
+        <li>Android: on a computer open calendar.google.com, press + beside Other calendars, choose From URL and paste the address. It then shows in the Calendar app on your phone.</li>
+      </ul>
     </section>}
   </Chrome>;
 }

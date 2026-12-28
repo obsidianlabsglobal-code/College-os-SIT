@@ -3,6 +3,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import { blockEvidence } from "./revision-evidence";
+import { icsFile, icsMoment, icsText } from "./ics";
 import type { Scope } from "./scope";
 
 // PL-004 / PL-005 / PL-007 / PL-011 / PL-014 / PL-015: the student's private learning space ("My learning").
@@ -168,17 +169,12 @@ export async function studyPlanCalendar(scope: Scope, now = new Date()) {
       WHERE b.institution_id=$1 AND b.student_id=$2 AND b.removed_at IS NULL AND b.day BETWEEN ${today} AND ${today} + 60
         AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='student' AND m.ended_at IS NULL)
       ORDER BY b.day,b.starts_at,b.id LIMIT 500`, [scope.institution, scope.account]);
-  // RFC 5545: escape text, CRLF line ends, fold lines over 75 octets.
-  const esc = (v: string) => v.replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
-  const fold = (line: string) => { const out: string[] = []; let rest = Buffer.from(line);
-    while (rest.length > 75) { let cut = out.length ? 74 : 75; while ((rest[cut] & 0xc0) === 0x80) cut--; out.push(rest.subarray(0, cut).toString()); rest = rest.subarray(cut); }
-    out.push(rest.toString()); return out.join("\r\n "); };
-  const stamp = now.toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
+  const esc = icsText, stamp = icsMoment(now);
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//NEXUS//Study plan//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "X-WR-CALNAME:My study plan",
     "BEGIN:VTIMEZONE", "TZID:Asia/Kolkata", "BEGIN:STANDARD", "DTSTART:19700101T000000", "TZOFFSETFROM:+0530", "TZOFFSETTO:+0530", "TZNAME:IST", "END:STANDARD", "END:VTIMEZONE"];
   for (const b of rows) lines.push("BEGIN:VEVENT", `UID:${b.id}@study-plan.nexus`, `DTSTAMP:${stamp}`, `DTSTART;TZID=Asia/Kolkata:${b.day}T${b.start}`,
     `DURATION:PT${b.minutes}M`, `SUMMARY:${esc(`${b.done ? "Done: " : "Study: "}${b.topic}`)}`, ...(b.goal ? [`DESCRIPTION:${esc(`Revision for your goal: ${b.goal}`)}`] : []),
     "STATUS:CONFIRMED", "TRANSP:OPAQUE", "END:VEVENT");
   lines.push("END:VCALENDAR");
-  return lines.map(fold).join("\r\n") + "\r\n";
+  return icsFile(lines);
 }
