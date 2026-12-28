@@ -64,17 +64,17 @@ export function subjectSaid(words: readonly string[], subjects: readonly string[
 
 export type TimeSaid = { at?: string; after?: string; before?: string; /** Which class of the day: "first", "last" or its number. */ nth?: number | "first" | "last"; /** The words for it, taken out before the rest is weighed. */ text: string[] };
 const hour = (h: string, m: string | undefined, end: string | undefined) => { const n = Number(h), pm = end === "pm" && n < 12 ? n + 12 : end === "am" && n === 12 ? 0 : !end && n < 8 ? n + 12 : n; return pm < 24 && Number(m ?? 0) < 60 ? `${String(pm).padStart(2, "0")}:${m ?? "00"}` : undefined; };
-const ordinals: Record<string, number> = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, "1st": 1, "2nd": 2, "3rd": 3, "4th": 4, "5th": 5, "6th": 6, "7th": 7, modalane: 1, mottamodala: 1 };
+const ordinals: Record<string, number> = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, "1st": 1, "2nd": 2, "3rd": 3, "4th": 4, "5th": 5, "6th": 6, "7th": 7, modalane: 1, mottamodala: 1, pehla: 1, pehli: 1, dusra: 2, dusri: 2, doosra: 2, teesra: 3, teesri: 3, aakhri: 0, koneya: 0, kone: 0, eradane: 2, muurane: 3 };
 const clockText = String.raw`(\d{1,2})(?:[:.](\d{2}))?(?:\s?(am|pm))?(?:\s?(?:o ?clock|baje|gante|gantege|ghante))?(?!\s?(?:st|nd|rd|th|days?|weeks?|marks|classes|people|students|minutes|mins|hours|hrs|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|percent)\b)(?!\s?(?:to|till|until|upto)\s)(?![\d/-])`;
 const said = { after: new RegExp(String.raw`\b(?:after|from|since|past)\s${clockText}`), before: new RegExp(String.raw`\b(?:before|until|till|upto)\s${clockText}`), at: new RegExp(String.raw`\b(?:at|around|by)\s${clockText}`),
-  plain: /\b(\d{1,2})(?:[:.](\d{2}))?\s?(?:(am|pm)|(?:o ?clock|baje|gante|gantege))\b/, nth: /\b(first|last|second|third|fourth|fifth|sixth|seventh|\d ?(?:st|nd|rd|th))\s(?:hour|period|class|lecture|hr)\b(?! test)/ };
+  plain: /\b(\d{1,2})(?:[:.](\d{2}))?\s?(?:(am|pm)|(?:o ?clock|baje|gante|gantege))\b/, nth: /\b(modalane|mottamodala|pehla|pehli|dusra|dusri|doosra|teesra|teesri|aakhri|koneya|kone|eradane|muurane|first|last|second|third|fourth|fifth|sixth|seventh|\d ?(?:st|nd|rd|th))\s(?:hour|period|class|lecture|hr)\b(?! test)/ };
 
 /** The time of day that was said, and which class of the day. `text` is normalised (./words.ts). */
 export function timeSaid(text: string): TimeSaid {
   const out: TimeSaid = { text: [] };
   for (const key of ["after", "before", "at"] as const) { const m = said[key].exec(text), value = m && hour(m[1], m[2], m[3]); if (value) { out[key] = value; out.text.push(m[0]); } }
   if (!out.at && !out.after && !out.before) { const m = said.plain.exec(text), value = m && hour(m[1], m[2], m[3]); if (value) { out.at = value; out.text.push(m[0]); } }
-  const nth = said.nth.exec(text); if (nth) { const word = nth[1].replace(" ", ""), n = ordinals[word]; out.nth = word === "last" ? "last" : n === 1 ? "first" : n; out.text.push(nth[0]); }
+  const nth = said.nth.exec(text); if (nth) { const word = nth[1].replace(" ", ""), n = ordinals[word]; out.nth = word === "last" || n === 0 ? "last" : n === 1 ? "first" : n; out.text.push(nth[0]); }
   return out;
 }
 

@@ -14,7 +14,7 @@ export const plusDays = (day: string, n: number) => new Date(Date.parse(`${day}T
 const real = (y: number, m: number, d: number) => { const at = new Date(Date.UTC(y, m, d)); return at.getUTCMonth() === m && at.getUTCDate() === d ? at.toISOString().slice(0, 10) : null; };
 
 /** Words that put the sentence in the past, so "friday" and "kal" are behind us. */
-export const pastTense = /\b(?:was|were|did|didnt|had|missed|happened|tha|thi|thay|hua|hui|hue|gaya|gayi|gaye|aaya|aayi|ittu|itta|aytu|aytha|aaytu|aaytha|hodru|bandilla)\b/;
+export const pastTense = /\b(?:was|were|did|didnt|had|got|missed|happened|tha|thi|thay|hua|hui|hue|gaya|gayi|gaye|aaya|aayi|ittu|itta|aytu|aytha|aaytu|aaytha|hodru|bandilla)\b/;
 /** How long after a date without a year it is still that date and not the next one: "28 dec" on 29 December, "20 nov" in January. */
 const justGone = { month: 60, day: 7 };
 

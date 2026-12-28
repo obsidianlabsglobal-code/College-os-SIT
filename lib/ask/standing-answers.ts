@@ -76,7 +76,7 @@ export async function ownStudent(scope: Scope, said: string[]): Promise<{ answer
 }
 
 export async function standingAnswers(scope: Scope, choice: Choice, at: Setting): Promise<Answer | null> {
-  const write = dayWriter(at.today, at.timezone), date = localeDateFormat({ timeZone: "UTC", weekday: "short", day: "numeric", month: "short", year: "numeric" }), dayText = (day: string) => date.format(new Date(`${day}T12:00:00Z`)), about = <T extends { course: string }>(rows: T[]) => at.subjects.length ? rows.filter(r => at.subjects.includes(r.course)) : rows;
+  const write = dayWriter(at.today, at.timezone), date = localeDateFormat({ timeZone: "UTC", weekday: "short", day: "numeric", month: "short", year: "numeric" }), dayText = (day: string) => date.format(new Date(`${day}T12:00:00Z`)).replace(/(\p{L}), (?=20\d\d)/u, "$1 "), about = <T extends { course: string }>(rows: T[]) => at.subjects.length ? rows.filter(r => at.subjects.includes(r.course)) : rows;
   const reply = (title: string, source: string, label: string, path: string, summary: string, items: Answer["items"] = [], notes: string[] = []): Answer => ({ title, source, summary, items, notes, link: { label, path } });
   switch (choice.key) {
     case "answer:can_write": case "answer:pass": {

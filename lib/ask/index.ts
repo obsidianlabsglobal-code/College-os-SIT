@@ -109,7 +109,7 @@ export async function ask(scope: Scope, raw: unknown, { fees = false, now = new 
   const workspace = new URLSearchParams({ institution: scope.institution, role: scope.role }).toString();
   const wants = (key: string) => u.choices.some(c => c.key === key);
   // A subject of nobody here, or of other students: said plainly, and never answered with the figures of all their subjects.
-  const notTheirs = u.otherSubject && u.choices[0]?.type === "answer" ? own.length ? `No subject of yours is called “${u.otherSubject}” here. Yours are ${own.slice(0, 8).join(", ")}.` : "You are not on any subject here yet." : "";
+  const notTheirs = u.otherSubject && u.choices[0]?.type === "answer" && u.choices[0].key !== "answer:hod" ? own.length ? `No subject of yours is called “${u.otherSubject}” here. Yours are ${own.slice(0, 8).join(", ")}.` : "You are not on any subject here yet." : "";
   // "Ravi's attendance", from a teacher: a student of their own classes, or nobody.
   const about = scope.role === "faculty" && u.words.some(w => ["ATTENDANCE", "SHORTAGE", "PERCENT", "ABSENT"].includes(w.meaning ?? "")) && !u.words.some(w => ["TAKE", "ENTER", "ADD", "SEND"].includes(w.meaning ?? "")) ? u.words.filter(w => !w.meaning && /^\p{L}{3,}$/u.test(w.word)).map(w => w.word) : [];
   const person = about.length && about.length <= 3 ? await ownStudent(scope, about) : null;
