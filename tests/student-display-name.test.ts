@@ -100,7 +100,8 @@ after(async () => {
     "attendance_correction"]) await owner.query(`DELETE FROM ${table} WHERE student_id=ANY($1)`, [people]);
   await owner.query("DELETE FROM custody_loan WHERE borrower_id=ANY($1)", [people]);
   await owner.query("DELETE FROM course_discussion WHERE author_id=ANY($1)", [people]);
-  await owner.query("DELETE FROM club_member WHERE account_id=ANY($1)", [people]);
+  for (const table of ["club_grant", "club_member"]) await owner.query(`DELETE FROM ${table} WHERE club_id=$1`, [ids.pr25]);
+  for (const table of ["club", "club_proposal"]) await owner.query(`DELETE FROM ${table} WHERE id=$1`, [ids.pr25]);
   for (const table of ["scholarship_scheme", "opportunity_listing", "service_activity", "sport_team", "study_group", "library_item"]) await owner.query(`DELETE FROM ${table} WHERE id=$1`, [ids.pr25]);
   await owner.query("DELETE FROM submission WHERE student_id=ANY($1)", [people]);
   await owner.query("DELETE FROM assignment WHERE id=ANY($1)", [[ids.a1, ids.a2, ids.o1, ids.o2]]);
@@ -241,7 +242,12 @@ test("PR-025: scholarships, representatives, careers, sports, clubs, volunteerin
   await put("sport_team", { institution_id: i, id, sport: "Chess", name: `Chess ${tag}`, created_by: a });
   await put("study_group", { institution_id: i, id, offering_id: f.offering, capacity: 5, name: `Group ${tag}`, created_by: learner });
   await put("library_item", { institution_id: i, id, title: `Book ${tag}`, author: "Fictional", copies: 1, created_by: a });
-  const { rows: [club] } = await owner.query("SELECT c.id FROM club c JOIN club_proposal p USING (institution_id,id) WHERE c.institution_id=$1 AND c.state='active' ORDER BY c.id LIMIT 1", [i]);
+  // A club led by another student, who sees its member list.
+  const leader = as.get("student")!;
+  await put("club_proposal", { institution_id: i, id, founder_id: leader.account, category_id: "technical", name: `Club ${tag}`, purpose: "Fictional", rules: "Fictional", joining: "open", audience: "campus", state: "approved" });
+  await put("club", { institution_id: i, id });
+  await put("club_member", { institution_id: i, club_id: id, account_id: leader.account, state: "active" });
+  await put("club_grant", { institution_id: i, club_id: id, account_id: leader.account, kind: "lead" });
   for (const student_id of both) {
     await put("student_representative", { institution_id: i, student_id, position: `Member ${student_id}`, basis: "appointed", reason: "Fictional", recorded_by: a });
     await put("scholarship_application", { institution_id: i, scheme_id: id, student_id, statement: "Fictional", checks: "[]", eligible: true });
@@ -252,7 +258,7 @@ test("PR-025: scholarships, representatives, careers, sports, clubs, volunteerin
     await put("study_group_member", { institution_id: i, group_id: id, student_id });
     await put("course_discussion", { institution_id: i, offering_id: f.offering, author_id: student_id, author_role: "student", title: `Question ${tag}`, body: "Fictional" });
     await put("attendance_correction", { institution_id: i, session_id: ids.session, student_id, challenged_revision: 1, reason: "Fictional" }).catch(error => { if (error.code !== "23503") throw error; });
-    if (club) await put("club_member", { institution_id: i, club_id: club.id, account_id: student_id, state: "active" });
+    await put("club_member", { institution_id: i, club_id: id, account_id: student_id, state: "active" });
   }
   await put("custody_loan", { institution_id: i, book_id: id, borrower_id: learner, issued_by: a, due_on: ahead });
   const student: Scope = { institution: i, account: learner, role: "student" };
@@ -272,10 +278,7 @@ test("PR-025: scholarships, representatives, careers, sports, clubs, volunteerin
   };
   for (const [list, names] of Object.entries(lists)) assert.deepEqual(ours(names), shown, list);
   for (const [list, names] of Object.entries({ loans: (await loans(admin)).map(l => l.borrower), "library desk": (await libraryDeskLoans(admin)).map(l => l.borrower) })) assert.deepEqual(ours(names), [corrected], list);
-  if (club) {
-    const lead = (await owner.query("SELECT account_id FROM club_grant WHERE institution_id=$1 AND club_id=$2 AND kind='lead' AND ended_at IS NULL LIMIT 1", [i, club.id])).rows[0]?.account_id;
-    if (lead) assert.deepEqual(ours(((await clubView({ institution: i, account: lead, role: "student" }, club.id))?.members ?? []).map(m => m.name)), shown, "club members");
-  }
+  assert.deepEqual(ours(((await clubView(leader, id))?.people ?? []).map(m => m.name)), shown, "club members");
   assert.ok((await resumeDraft(student))!.startsWith(corrected), "the resume draft starts with the corrected name");
   assert.ok((await corrections(riya)).every(c => !c.student.includes(signInName)));
   // The audit log shows the corrected name and finds the person by either name.
