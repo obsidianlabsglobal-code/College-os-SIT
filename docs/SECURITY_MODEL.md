@@ -21,6 +21,8 @@ Every page visit gets its own script mark (a nonce, `proxy.ts` and `lib/page-hea
 
 `tests/action-refusals.test.ts` reads every server action and route handler from the source and tries each one signed out, from another college, in every other role and, where a record belongs to one person, as another person. Each must be refused with nothing written. A new action without a case fails the test.
 
+`tests/college-filter.test.ts` reads every SQL text of the app and fails when a college-owned table is not held to one college; the few exceptions stand in it with their reasons. See [Row rules](operation-nexus-ascension/ROW_RULES.md).
+
 ### Release and assistant trust boundaries
 
 | Threat | Enforced control | Residual exposure |
