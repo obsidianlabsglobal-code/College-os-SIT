@@ -9,7 +9,8 @@ import { daysAway, EXAM_SOON_DAYS, heldClasses, studentHomeList, type BusToday, 
 import { plural, type HomeMain, type HomeView } from "./home-view";
 import { batchVisible } from "./lab-batches";
 import { workspaceQuery, type Scope } from "./scope";
-import { clockTime } from "./time-format";
+import { clockTime, dateFormat } from "./time-format";
+import { orMissing } from "./part-failure";
 import { mergeLive } from "./transport/bus-list-sheet";
 import { myBus, type MyBus } from "./transport/bus-list";
 
@@ -88,28 +89,32 @@ export function studentMain({ day, sittings, now, timezone, query }: { day: Home
   return { eyebrow: "Next class", title: "No classes coming up", detail: "Your published timetable has no more classes for your subjects.", note: holiday, action: timetable };
 }
 
-const localDate = (at: Date, timeZone: string) => new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone }).format(at);
+const localDate = (at: Date, timeZone: string) => dateFormat("sv-SE", { dateStyle: "short", timeZone }).format(at);
 /** "Today", "Tomorrow", or "Friday 2 Jan". */
 export function dayWord(at: Date, now: Date, timeZone: string) {
   const days = daysAway(at, now, timeZone);
-  return days === 0 ? "Today" : days === 1 ? "Tomorrow" : new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "short", timeZone }).format(at);
+  return days === 0 ? "Today" : days === 1 ? "Tomorrow" : dateFormat("en-IN", { weekday: "long", day: "numeric", month: "short", timeZone }).format(at);
 }
 
 /** Everything the student's home shows, or null for anyone who is not a student. `now` is the moment the page is drawn. */
-export async function studentHome(scope: Scope, timezone: string, { unread = 0, now = new Date() }: { unread?: number; now?: Date } = {}): Promise<HomeView & { prompts: HomeItem[] } | null> {
+export async function studentHome(scope: Scope, timezone: string, { unread = 0, now = new Date() }: { unread?: number | Promise<number>; now?: Date } = {}): Promise<HomeView & { prompts: HomeItem[] } | null> {
   if (scope.role !== "student") return null;
   const query = workspaceQuery(scope);
-  const [day, assignments, sittings, plans, changes, followUps, bus] = await Promise.all([studentDay(scope), studentAssignmentSummaries(scope), exams(scope), studentAttendancePlans(scope),
-    changedClasses(scope), studentFollowUps(scope), myBus(scope)]);
+  // The day itself has to be there, or this is not a home. Anything else that cannot be read is named on the page.
+  const missing: string[] = [];
+  const [day, assignments, sittings, plans, changes, followUps, bus, news] = await Promise.all([studentDay(scope),
+    orMissing("home.assignments", studentAssignmentSummaries(scope), [], missing, "your assignments"), orMissing("home.exams", exams(scope), [], missing, "your exams"),
+    orMissing("home.attendance", studentAttendancePlans(scope), [], missing, "your attendance"), orMissing("home.changes", changedClasses(scope), [], missing, "changed classes"),
+    orMissing("home.replies", studentFollowUps(scope), [], missing, "replies to your requests"), orMissing("home.bus", myBus(scope), null, missing, "your bus"), unread]);
   // The seat is read only when an exam is close enough to be a prompt.
   const soon = sittings.some(e => e.state === "published" && e.finish > now && daysAway(e.start, now, timezone) <= EXAM_SOON_DAYS);
-  const seats = soon ? await mySeats(scope) : [];
+  const seats = soon ? await orMissing("home.seats", mySeats(scope), [], missing, "your exam seat") : [];
   const extra: HomeItem[] = [
-    ...day.pickStop && !bus ? [{ key: "stop", what: "Pick your bus stop", why: "You then see your bus and get its alert before it reaches you", when: "", tone: "info" as const, at: null, href: `/transport?${query}` }] : [],
+    ...day.pickStop && !bus && !missing.includes("your bus") ? [{ key: "stop", what: "Pick your bus stop", why: "You then see your bus and get its alert before it reaches you", when: "", tone: "info" as const, at: null, href: `/transport?${query}` }] : [],
     ...bus?.removed ? [{ key: "stop", what: "Choose your bus stop again", why: "Your old stop is no longer on the bus list", when: "", tone: "attention" as const, at: null, href: `/transport?${query}` }] : [],
-    ...unread ? [{ key: "notices", what: plural(unread, "new notice"), why: "From your teachers and the college", when: "", tone: "info" as const, at: null, href: `/notices?${query}` }] : [],
+    ...news ? [{ key: "notices", what: plural(news, "new notice"), why: "From your teachers and the college", when: "", tone: "info" as const, at: null, href: `/notices?${query}` }] : [],
   ];
   const list = studentHomeList({ now, timezone, query, changes, assignments, exams: sittings, plans: plans.filter(p => day.subjects.includes(p.offering_id)), followUps, classes: day.classes, seats, bus: busToday(bus) }, extra);
   return { main: studentMain({ day, sittings, now, timezone, query }), prompts: list.prompts, items: list.items, more: list.more ? { count: list.more, href: `/academics?${query}#needs-you` } : null,
-    calm: "Nothing needs you right now. New work, changes and notices show here." };
+    missing, calm: "Nothing needs you right now. New work, changes and notices show here." };
 }

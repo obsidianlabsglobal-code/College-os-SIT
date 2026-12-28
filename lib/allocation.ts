@@ -17,11 +17,11 @@ export type Proposal = { id: string; offering: string; offering_id: string; facu
 
 export async function allocationProposals(scope: Scope) {
   if (scope.role !== "hod" && scope.role !== "admin") return [];
-  return (await db.query<Proposal>(`SELECT p.id,c.name||' · '||s.name||' · '||t.name AS offering,p.offering_id,fu.name AS faculty,pu.name AS proposed_by,
+  return (await db.query<Proposal>(`SELECT p.id,c.name||' · '||s.name||' · '||t.name AS offering,p.offering_id,(SELECT fu.name FROM "user" fu WHERE fu.id=p.faculty_id) AS faculty,(SELECT pu.name FROM "user" pu WHERE pu.id=p.proposed_by) AS proposed_by,
       p.reason,p.state,p.decision_reason,p.created_at
     FROM allocation_proposal p JOIN offering o ON (o.institution_id,o.id)=(p.institution_id,p.offering_id)
     JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
-    JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id) JOIN "user" fu ON fu.id=p.faculty_id JOIN "user" pu ON pu.id=p.proposed_by
+    JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id)
     WHERE p.institution_id=$1 AND CASE $3 WHEN 'admin' THEN EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='admin' AND m.ended_at IS NULL)
       ELSE ${hodOf("p.offering_id")} END
     ORDER BY (p.state='proposed') DESC,p.created_at DESC LIMIT 100`, [scope.institution, scope.account, scope.role])).rows;

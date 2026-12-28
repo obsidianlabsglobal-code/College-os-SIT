@@ -17,6 +17,7 @@ import { classStatuses, type ClassStatus } from "../../lib/marks-chooser";
 import { SubjectSearch } from "./subject-search";
 import { attendanceVsMarks } from "../../lib/visual-insights";
 import { attendanceMinimum } from "../../lib/attendance-insights";
+import { dateFormat } from "../../lib/time-format";
 
 // SA-015: internal (CIE) marks. Teachers enter and publish; students, mentors and department heads read published marks.
 export default async function Marks({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -53,7 +54,7 @@ async function TeacherView({ current, query, offering, assessment }: { current: 
   const chosen = courses.find(c => c.offering_id === offering) ?? courses.find(c => statuses.get(c.offering_id)?.own) ?? courses[0];
   const grid = (await teacherGrid(current, chosen.offering_id))!;
   const selected = grid.assessments.find(a => a.id === assessment) ?? grid.assessments.find(a => !a.published_at) ?? grid.assessments[0];
-  const day = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+  const day = dateFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   const link = (extra: Record<string, string>) => `/marks?${query}&${new URLSearchParams(extra)}`;
   const label = `${chosen.course} · ${chosen.section}`;
   const entered = (id: string) => grid.students.filter(s => s.entries[id]).length;
@@ -166,7 +167,7 @@ async function CourseFiles({ current, query }: { current: Parameters<typeof cour
   </section>;
 }
 
-const shortDay = () => new Intl.DateTimeFormat(viewerLocale(), { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+const shortDay = () => dateFormat(viewerLocale(), { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 // A class's status line from real records only: students now on it, how many are marked in its latest assessment, which

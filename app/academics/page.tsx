@@ -11,6 +11,7 @@ import { preferences } from "../../lib/preferences";
 import { account, scope, workspaceQuery, workspaces } from "../../lib/scope";
 import { dayWords, visibleActions } from "../../lib/student-actions";
 import styles from "./academics.module.css";
+import { dateFormat } from "../../lib/time-format";
 
 // My academics: what needs the student, a short summary, then every current subject with its official figures, and what the student
 // typed themselves kept apart. Each figure comes from the function behind the page it links to (lib/academic-snapshot.ts).
@@ -73,7 +74,7 @@ const standTag = { below: "tag tag-danger", edge: "tag tag-attention", ok: "tag"
 
 function Subject({ s, query, fmt, now, timezone }: { s: SubjectSnapshot; query: string; fmt: Formats; now: Date; timezone: string }) {
   const { plan, marks, work, exam, nextClass } = s, score = marks.score;
-  const day = (d: Date) => new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: timezone }).format(d);
+  const day = (d: Date) => dateFormat("sv-SE", { dateStyle: "short", timeZone: timezone }).format(d);
   return <tr id={`subject-${s.id}`} tabIndex={-1}>
     <th scope="row"><Link href={`/courses/${s.id}?${query}`}>{s.course}</Link><span className="meta">{s.section}</span></th>
     <td data-label="Attendance">
@@ -102,7 +103,7 @@ function Subject({ s, query, fmt, now, timezone }: { s: SubjectSnapshot; query: 
 
 function Own({ data, query }: { data: AcademicSnapshot; query: string }) {
   const { results, goals } = data, latest = results?.semesters.at(-1);
-  const goalDay = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+  const goalDay = dateFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
   return <section className={`panel ${styles.own}`} aria-labelledby="own-title">
     <h2 id="own-title"><Icon name="user" />Your own entries (not college records)</h2>
     <p className="meta">You typed these. Only you see your results, and the college does not check them. Your official grade card from VTU always decides.</p>

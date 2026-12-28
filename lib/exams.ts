@@ -158,13 +158,13 @@ const visible = `${member} AND CASE WHEN ${holdsDuty("exam_cell")} THEN true ELS
 /** The sittings this person may see. For a student `room` is their own place under a published seating plan (lib/exam-room.ts). */
 export async function exams(scope: Scope) {
   const student = scope.role === "student";
-  return (await db.query<Sitting>(`SELECT e.id,e.offering_id,e.kind,e.title,c.name AS course,s.name AS section,lower(e.slot) AS start,upper(e.slot) AS finish,
-      ${student ? seatRoom("seat", "room.name") : "room.name"} AS room,u.name AS invigilator,e.invigilator_id,e.source,e.state,e.change_reason,e.revision,room.capacity,
+  return (await db.query<Sitting>(`SELECT e.id,e.offering_id,e.kind,e.title,c.name AS course,(SELECT s.name FROM section s WHERE (s.institution_id,s.id)=(e.institution_id,e.section_id)) AS section,
+      lower(e.slot) AS start,upper(e.slot) AS finish,${student ? seatRoom("seat", "room.name") : "room.name"} AS room,(SELECT u.name FROM "user" u WHERE u.id=e.invigilator_id) AS invigilator,e.invigilator_id,e.source,e.state,e.change_reason,e.revision,room.capacity,
       (SELECT count(*)::int FROM roster r WHERE (r.institution_id,r.offering_id)=(e.institution_id,e.offering_id) AND r.role='student' AND r.ended_at IS NULL) AS enrolled
     FROM exam_sitting e JOIN offering o ON (o.institution_id,o.id)=(e.institution_id,e.offering_id)
-    JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section s ON (s.institution_id,s.id)=(e.institution_id,e.section_id)
-    JOIN campus_resource room ON (room.institution_id,room.id)=(e.institution_id,e.room_id) JOIN "user" u ON u.id=e.invigilator_id
-    ${student ? `LEFT JOIN LATERAL ${ownSeat("e", "$2")} seat ON e.state='published'` : ""}
+    JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+    JOIN campus_resource room ON (room.institution_id,room.id)=(e.institution_id,e.room_id)
+    ${student ? `LEFT JOIN LATERAL (SELECT * FROM ${ownSeat("e", "$2")} own OFFSET 0) seat ON e.state='published'` : ""}
     WHERE e.institution_id=$1 AND ${visible} AND upper(e.slot) > clock_timestamp()-interval '30 days'
     ORDER BY lower(e.slot),e.id LIMIT 200`, [scope.institution, scope.account, scope.role])).rows;
 }

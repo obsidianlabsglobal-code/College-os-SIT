@@ -5,11 +5,12 @@ import type { Scope } from "../../lib/scope";
 import { HeldClassForm } from "../attendance/held-class-form";
 import { formatDate } from "../faculty/format";
 import styles from "./home.module.css";
+import { dateFormat } from "../../lib/time-format";
 
 /** A teacher's attendance, on their home: every class of the last seven days still without it, and the form for a class that was not on the
  * timetable. /attendance and the menu's Take attendance button land here. */
 export async function TeacherToday({ current, timezone }: { current: Scope; timezone: string }) {
-  const day = new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: timezone }), now = new Date(), today = day.format(now);
+  const day = dateFormat("sv-SE", { dateStyle: "short", timeZone: timezone }), now = new Date(), today = day.format(now);
   const [week, courses] = await Promise.all([teacherWeek(current, today), offerings(current)]);
   const waiting = week.filter(c => c.state === "published" && ownClass(current, c));
   const teaching = courses.filter(c => !c.retired && c.phase === "current");  // retired and earlier subjects keep their records but take no new attendance

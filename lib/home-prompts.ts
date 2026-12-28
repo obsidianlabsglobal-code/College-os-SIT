@@ -2,7 +2,7 @@ import { attendancePercentage, attendanceStand, classesNeeded, termPlan } from "
 import type { MySeat } from "./exam-seating";
 import { inRoom } from "./exam-room";
 import { studentActions, type ActionSources, type StudentAction } from "./student-actions";
-import { clockTime, minutesClock } from "./time-format";
+import { clockTime, minutesClock, dateFormat } from "./time-format";
 
 // The student's home list: what to do before they ask. A pure function over records the page already read; no AI service, no score.
 // Every figure comes from the function that owns it (lib/attendance-math.ts for attendance, lib/exam-seating.ts for the seat, the bus
@@ -28,14 +28,14 @@ export type BusToday = { code: string; stop: string; /** Minutes after midnight.
 export type HomeSources = Omit<ActionSources, "next"> & { classes: readonly ComingClass[]; seats: readonly MySeat[]; bus: BusToday | null };
 
 const DAY = 86_400_000;
-const localDay = (at: Date, timeZone: string) => new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone }).format(at);
+const localDay = (at: Date, timeZone: string) => dateFormat("sv-SE", { dateStyle: "short", timeZone }).format(at);
 /** Whole college days from `now` to `at`: 0 today, 1 tomorrow. */
 export const daysAway = (at: Date, now: Date, timeZone: string) => Math.round((Date.parse(localDay(at, timeZone)) - Date.parse(localDay(now, timeZone))) / DAY);
 /** "today", "tomorrow", "on Friday", or "on 14 Jan" beyond a week. */
 export function dayPhrase(at: Date, now: Date, timeZone: string) {
   const days = daysAway(at, now, timeZone);
   return days === 0 ? "today" : days === 1 ? "tomorrow"
-    : `on ${new Intl.DateTimeFormat("en-IN", days > 1 && days < 7 ? { weekday: "long", timeZone } : { day: "numeric", month: "short", timeZone }).format(at)}`;
+    : `on ${dateFormat("en-IN", days > 1 && days < 7 ? { weekday: "long", timeZone } : { day: "numeric", month: "short", timeZone }).format(at)}`;
 }
 
 /** Classes that are still held: not over, and not on a holiday. Cancelled classes never reach this list. */
@@ -68,7 +68,7 @@ function workPrompts({ now, timezone, query, assignments }: HomeSources): HomeIt
   return assignments.flatMap((a): HomeItem[] => {
     const days = daysAway(a.deadline, now, timezone);
     if (a.submitted || a.result_published_at || !a.accepting || a.deadline <= now || days > 1) return [];
-    const time = clockTime(a.deadline, timezone), hour = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: timezone }).format(a.deadline));
+    const time = clockTime(a.deadline, timezone), hour = Number(dateFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: timezone }).format(a.deadline));
     return [{ key: `work:${a.id}`, what: `${a.title} is due ${days ? "tomorrow" : hour >= 18 ? "tonight" : "today"}`, why: `${a.course}. You have not handed it in yet`,
       when: `By ${time}`, tone: "attention", at: a.deadline, href: `/assignments/${a.id}?${query}` }];
   });

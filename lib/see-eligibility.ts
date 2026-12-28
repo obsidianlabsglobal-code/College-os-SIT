@@ -110,13 +110,13 @@ async function load(q: Q, institution: string, offerings: string[], students: st
     q.query<{ offering_id: string; id: string; max_marks: number; weight: number | null; student_id: string | null; marks: string | null; absent: boolean | null }>(
       `SELECT a.offering_id,a.id,a.max_marks,a.weight,l.student_id,l.marks,l.absent FROM internal_assessment a
        LEFT JOIN LATERAL (SELECT DISTINCT ON (m.student_id) m.student_id,m.marks,m.absent FROM internal_mark m
-         WHERE (m.institution_id,m.assessment_id)=(a.institution_id,a.id) ORDER BY m.student_id,m.revision DESC) l ON true
-       WHERE a.institution_id=$1 AND a.offering_id=ANY($2) AND a.published_at IS NOT NULL`, args),
+         WHERE (m.institution_id,m.assessment_id)=(a.institution_id,a.id) AND ($3::text[] IS NULL OR m.student_id=ANY($3)) ORDER BY m.student_id,m.revision DESC) l ON true
+       WHERE a.institution_id=$1 AND a.offering_id=ANY($2) AND a.published_at IS NOT NULL`, [...args, students]),
     q.query<Condonation & { offering_id: string; student_id: string }>(
       `SELECT DISTINCT ON (k.offering_id,k.student_id) k.offering_id,k.student_id,k.id,k.state,k.reason,k.requester_role,k.hod_reason,k.decision_reason,k.created_at
-       FROM attendance_condonation k WHERE k.institution_id=$1 AND k.offering_id=ANY($2) ORDER BY k.offering_id,k.student_id,k.created_at DESC`, args),
+       FROM attendance_condonation k WHERE k.institution_id=$1 AND k.offering_id=ANY($2) AND ($3::text[] IS NULL OR k.student_id=ANY($3)) ORDER BY k.offering_id,k.student_id,k.created_at DESC`, [...args, students]),
     q.query<{ offering_id: string; student_id: string; status: "eligible" | "not_eligible"; cie_percent: string | null; attendance_percent: string | null; reason: string }>(
-      "SELECT offering_id,student_id,status,cie_percent,attendance_percent,reason FROM see_eligibility_entry WHERE institution_id=$1 AND offering_id=ANY($2)", args),
+      "SELECT offering_id,student_id,status,cie_percent,attendance_percent,reason FROM see_eligibility_entry WHERE institution_id=$1 AND offering_id=ANY($2) AND ($3::text[] IS NULL OR student_id=ANY($3))", [...args, students]),
     rules(q, institution),
   ]);
   return meta.rows.map(o => {

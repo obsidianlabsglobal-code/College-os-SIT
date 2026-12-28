@@ -1,4 +1,5 @@
 import type { PoolClient } from "pg";
+import { cache } from "react";
 import { db } from "./db";
 import type { Scope } from "./scope";
 
@@ -8,8 +9,10 @@ import type { Scope } from "./scope";
 
 export type SemesterPhase = "current" | "next" | "earlier";
 
-/** SQL: joins offering `o` to its semester as `w`. */
-export const semesterJoin = (o: string, w = "w") => `JOIN offering_semester ${w} ON (${w}.institution_id,${w}.offering_id)=(${o}.institution_id,${o}.id)`;
+/** SQL: joins offering `o` to its semester as `w`. OFFSET 0 lets PostgreSQL plan the view by itself: joined into the reader's own query, its four
+ * tables more than doubled the time spent on choosing a plan, on every page view (docs/operation-nexus-ascension/SPEED.md). */
+export const semesterJoin = (o: string, w = "w") => `CROSS JOIN LATERAL (SELECT vw.section_id,vw.first_day,vw.last_day,vw.next_first_day,vw.phase FROM offering_semester vw
+  WHERE (vw.institution_id,vw.offering_id)=(${o}.institution_id,${o}.id) OFFSET 0) ${w}`;
 /** SQL: the phase of offering `o`, where a join is not handy. */
 export const semesterPhase = (o: string) => `(SELECT sw.phase FROM offering_semester sw WHERE (sw.institution_id,sw.offering_id)=(${o}.institution_id,${o}.id))`;
 /** SQL order: this semester's subjects first, then the next, then earlier ones. */
@@ -34,11 +37,11 @@ export type SemesterNote = { section: string; term: string; last_day: string; fi
  * ended, and when the next semester starts. Empty when there is nothing to say. `unplaced`: a student whose class has started the new
  * semester without them, so an empty timetable is not read as a free day.
  */
-export async function semesterNotes(scope: Scope): Promise<{ notes: SemesterNote[]; unplaced: boolean }> {
+export const semesterNotes = cache(async function semesterNotes(scope: Scope): Promise<{ notes: SemesterNote[]; unplaced: boolean }> {
   if (scope.role !== "student" && scope.role !== "faculty") return { notes: [], unplaced: false };
   const args = [scope.institution, scope.account, scope.role];
-  const mine = `roster r JOIN membership m USING (institution_id,account_id,role) JOIN offering_semester w ON (w.institution_id,w.offering_id)=(r.institution_id,r.offering_id)
-    WHERE r.institution_id=$1 AND r.account_id=$2 AND r.role=$3 AND r.ended_at IS NULL AND m.ended_at IS NULL`;
+  const mine = `roster r JOIN membership m USING (institution_id,account_id,role) CROSS JOIN LATERAL (SELECT vw.section_id,vw.phase FROM offering_semester vw
+      WHERE (vw.institution_id,vw.offering_id)=(r.institution_id,r.offering_id) OFFSET 0) w WHERE r.institution_id=$1 AND r.account_id=$2 AND r.role=$3 AND r.ended_at IS NULL AND m.ended_at IS NULL`;
   const [{ rows: notes }, { rows: [placed] }] = await Promise.all([
     db.query<SemesterNote>(`SELECT s.name AS section,t.name AS term,to_char(mv.last_day,'YYYY-MM-DD') AS last_day,to_char(mv.first_day,'YYYY-MM-DD') AS first_day,
         mv.last_day < (now() AT TIME ZONE i.timezone)::date AS ended
@@ -50,4 +53,4 @@ export async function semesterNotes(scope: Scope): Promise<{ notes: SemesterNote
       : { rows: [{ any: false, here: true }] },
   ]);
   return { notes, unplaced: placed.any && !placed.here };
-}
+});

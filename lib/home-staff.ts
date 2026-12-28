@@ -8,10 +8,11 @@ import { dayPhrase, daysAway, LIST, type HomeItem, type HomeTone } from "./home-
 import { dayWord } from "./home-student";
 import { rollSheetHref } from "./roll-entry";
 import { plural, type HomeMain, type HomeView } from "./home-view";
+import { orMissing } from "./part-failure";
 import { workspaceQuery, type Scope } from "./scope";
 import { pendingStaffCount } from "./staff-join";
 import { pendingStudentCount } from "./student-admission";
-import { clockTime } from "./time-format";
+import { clockTime, dateFormat } from "./time-format";
 import { transportMemberSql } from "./transport/catalog";
 import { transportCommandCentre } from "./transport/command-centre";
 import { officeDriverQueue } from "./transport/driver-office";
@@ -20,9 +21,9 @@ import { caseWork, myWork, type WorkItem } from "./work";
 
 // The homes of everyone who works for the college. What waits comes from the functions behind the pages that own it (lib/work.ts, the
 // grading queue, the transport office), so a line here can never show something its page would not. Several of one kind are one line.
-export type HomeOptions = { unread?: number; alsoTeaches?: boolean; now?: Date };
+export type HomeOptions = { /** Unread notices, or the read that is on its way. */ unread?: number | Promise<number>; alsoTeaches?: boolean; now?: Date };
 
-const localDate = (at: Date, timeZone: string) => new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone }).format(at);
+const localDate = (at: Date, timeZone: string) => dateFormat("sv-SE", { dateStyle: "short", timeZone }).format(at);
 const item = (key: string, what: string, why: string, href: string, tone: HomeTone = "attention", when = ""): HomeItem => ({ key, what, why, when, tone, at: null, href });
 const notices = (unread: number, query: string) => unread ? [item("notices", plural(unread, "new notice"), "From the college", `/notices?${query}`, "info")] : [];
 const cut = (items: HomeItem[], href: string) => ({ items: items.slice(0, LIST), more: items.length > LIST ? { count: items.length - LIST, href } : null });
@@ -67,7 +68,10 @@ export const teacherWeek = cache((scope: Scope, today: string) => facultyAttenda
 export async function teacherHome(scope: Scope, timezone: string, { unread = 0, now = new Date() }: HomeOptions = {}): Promise<HomeView | null> {
   if (scope.role !== "faculty") return null;
   const query = workspaceQuery(scope), today = localDate(now, timezone);
-  const [week, next, totals, work, joining, rooms] = await Promise.all([teacherWeek(scope, today), nextClass(scope), evaluationTotals(scope), myWork(scope, query), pendingStudentCount(scope), myRooms(scope)]);
+  const missing: string[] = [];
+  const [week, next, totals, work, joining, rooms, news] = await Promise.all([teacherWeek(scope, today), nextClass(scope),
+    orMissing<{ pending: number; awaiting: number }>("home.marking", evaluationTotals(scope), { pending: 0, awaiting: 0 }, missing, "work to mark"), myWork(scope, query, missing),
+    orMissing("home.joining", pendingStudentCount(scope), 0, missing, "students waiting to join"), orMissing("home.exam-duty", myRooms(scope), [], missing, "your exam duty"), unread]);
   const waiting = week.filter(c => c.state === "published" && ownClass(scope, c)), sheet = (c: { id: string }) => rollSheetHref(scope, c.id),
     page = (c: { id: string; start: Date }) => `/timetable?${query}&day=${localDate(c.start, timezone)}&view=day&session=${c.id}#class-details`;
   // A class waiting from today is the main thing (the one on now first); an older one only when no class is coming up today.
@@ -91,9 +95,9 @@ export async function teacherHome(scope: Scope, timezone: string, { unread = 0, 
     ...workLines(work),
     ...totals.pending ? [item("grading", `${plural(totals.pending, "submission")} to check`, "Handed in and not marked yet", `/grading?${query}&status=pending`)] : [],
     ...totals.awaiting ? [item("feedback", `${plural(totals.awaiting, "result")} not sent yet`, "You marked them. Students see marks after you publish", `/grading?${query}&status=awaiting`)] : [],
-    ...notices(unread, query),
+    ...notices(news, query),
   ];
-  return { main, ...cut(items, `/work?${query}`), calm: "Nothing else needs you. Attendance, marking and approvals show here when they do." };
+  return { main, missing, ...cut(items, `/work?${query}`), calm: "Nothing else needs you. Attendance, marking and approvals show here when they do." };
 }
 
 // ---- Department head, college office, principal ----
@@ -132,7 +136,9 @@ export function pulseWords(p: DayPulse | null) {
 export async function leaderHome(scope: Scope, { unread = 0, alsoTeaches = false }: HomeOptions = {}): Promise<HomeView | null> {
   if (!["hod", "admin", "principal"].includes(scope.role)) return null;
   const query = workspaceQuery(scope);
-  const [pulse, work, joining, staff, escalated] = await Promise.all([dayPulse(scope), myWork(scope, query), pendingStudentCount(scope), pendingStaffCount(scope), escalatedRequests(scope)]);
+  const missing: string[] = [];
+  const [pulse, work, joining, staff, escalated, news] = await Promise.all([dayPulse(scope), myWork(scope, query, missing), orMissing("home.joining", pendingStudentCount(scope), 0, missing, "students waiting to join"),
+    orMissing("home.staff-joining", pendingStaffCount(scope), 0, missing, "staff requests"), orMissing("home.late-requests", escalatedRequests(scope), [], missing, "requests that waited too long"), unread]);
   const late = escalated.filter(r => r.status === "submitted" || r.status === "in_progress").length;
   const items = [
     ...late ? [item("late", `${late === 1 ? "1 request has" : `${late} requests have`} waited too long`, "The office has not looked at it for 48 hours", `/overview?${query}#decisions-title`, "danger")] : [],
@@ -141,12 +147,13 @@ export async function leaderHome(scope: Scope, { unread = 0, alsoTeaches = false
     ...staff ? [item("staff", `${plural(staff, "staff request")} waiting`, "Teachers and department heads who asked to join", `/approvals/staff?${query}`)] : [],
     ...workLines(work),
     ...pulse && !pulse.scheduled && scope.role !== "principal" ? [item("timetable", "Publish the weekly timetable", "Until then nobody sees their classes, and missed attendance cannot be found", `/timetable/grid?${query}`)] : [],
-    ...notices(unread, query),
+    ...notices(news, query),
   ];
   const [first, ...rest] = items, second = alsoTeaches ? { label: "Your own classes", href: `/?institution=${scope.institution}&role=faculty` } : { label: "Full overview", href: `/overview?${query}` };
   const main: HomeMain = first && first.key !== "notices" ? { eyebrow: "First today", title: first.what, detail: first.why, note: pulseWords(pulse), action: { label: act[first.key] ?? "Open", href: first.href }, second }
+    : missing.length ? { eyebrow: "Not everything loaded", title: "Part of your list is missing", detail: pulseWords(pulse), action: { label: "Full overview", href: `/overview?${query}` }, ...alsoTeaches ? { second } : {} }
     : { eyebrow: "All clear", title: "Nothing is waiting for you", detail: pulseWords(pulse), action: { label: "Full overview", href: `/overview?${query}` }, ...alsoTeaches ? { second } : {} };
-  return { main, ...cut(first && first.key !== "notices" ? rest : items, `/work?${query}`), calm: first ? "Nothing else needs you. Approvals, requests and missed attendance show here when they do." : "" };
+  return { main, missing, ...cut(first && first.key !== "notices" ? rest : items, `/work?${query}`), calm: first ? "Nothing else needs you. Approvals, requests and missed attendance show here when they do." : "" };
 }
 /** The main button says what the press does. */
 const act: Record<string, string> = { late: "See the requests", unmarked: "See the classes", students: "Review students", staff: "Review staff", timetable: "Open weekly timetable", "work:Leave": "Decide leave",
@@ -161,7 +168,10 @@ export const SOS_MINUTES = 60;
 export async function transportHome(scope: Scope, { unread = 0, now = new Date() }: HomeOptions = {}): Promise<HomeView | null> {
   if (scope.role !== "transport") return null;
   const query = workspaceQuery(scope), office = `/transport?${query}`;
-  const [centre, sos, drivers, cases, changes] = await Promise.all([transportCommandCentre(scope), busSosDesk(scope), officeDriverQueue(scope), caseWork(scope, query),
+  const missing: string[] = [];
+  // Today's trips and the SOS desk have to be there; the rest is named when it cannot be read.
+  const [centre, sos, drivers, cases, news, changes] = await Promise.all([transportCommandCentre(scope), busSosDesk(scope),
+    orMissing("home.driver-requests", officeDriverQueue(scope), { requests: [], messages: [] }, missing, "driver requests"), orMissing("home.cases", caseWork(scope, query), [], missing, "cases"), unread,
     db.query<{ n: number }>(`SELECT count(*)::int AS n FROM transport_bus_change WHERE institution_id=$1 AND seen_at IS NULL AND EXISTS (${transportMemberSql("$2", "'transport'")})`, [scope.institution, scope.account])]);
   const modes = centre?.counts ?? [], total = (m: (typeof modes)[number]) => m.scheduled + m.active + m.completed + m.cancelled;
   const day = modes.find(m => m.mode === "live" && total(m)) ?? modes.find(m => total(m)), problems = modes.reduce((n, m) => n + m.disruptions, 0), overdue = modes.reduce((n, m) => n + m.overdue, 0);
@@ -172,7 +182,7 @@ export async function transportHome(scope: Scope, { unread = 0, now = new Date()
     ...asks ? [item("leave", `${plural(asks, "driver request")} to decide`, "Leave, or a swap with the backup driver", office)] : [],
     ...workLines(cases),
     ...unseen ? [item("riders", unseen === 1 ? "1 rider changed bus or stop" : `${unseen} riders changed bus or stop`, "Check that the bus still has room", `/transport/buses?${query}`)] : [],
-    ...notices(unread, query),
+    ...notices(news, query),
   ];
   const second = { label: "Bus list", href: `/transport/buses?${query}` };
   const main: HomeMain = alarm.length ? { eyebrow: "SOS now", live: true, title: `SOS from ${alarm[0].vehicle}`, detail: `Last signal at ${clockTime(alarm[0].signal)}${alarm[0].position ? `, near ${alarm[0].position}` : ""}`,
@@ -181,7 +191,7 @@ export async function transportHome(scope: Scope, { unread = 0, now = new Date()
       detail: [day.scheduled && day.active && `${day.scheduled} still to start`, day.completed && `${day.completed} finished`, day.cancelled && `${day.cancelled} cancelled`, day.delayed + day.paused > 0 && `${day.delayed + day.paused} late or stopped`].filter(Boolean).join(", ") || "None has started yet",
       action: { label: "Open the transport office", href: office }, second }
     : { eyebrow: "Today's buses", title: "No trips today", detail: "Trips show here on the days buses run.", action: { label: "Open the transport office", href: office }, second };
-  return { main, ...cut(items, office), calm: "Nothing else needs you. Bus problems, driver requests and rider changes show here when they do." };
+  return { main, missing, ...cut(items, office), calm: "Nothing else needs you. Bus problems, driver requests and rider changes show here when they do." };
 }
 
 type Trip = { id: string; route: string; vehicle: string; departure: Date; state: "scheduled" | "active"; mode: "live" | "simulated" };
@@ -189,15 +199,16 @@ export async function driverHome(scope: Scope, timezone: string, { unread = 0, n
   if (scope.role !== "driver") return null;
   const query = workspaceQuery(scope);
   // The driver's own trips from today on, in the modes the college has switched on (the same rule as the bus phone's list).
-  const [{ rows }, cases] = await Promise.all([db.query<Trip>(`SELECT t.id,r.label AS route,v.label AS vehicle,t.scheduled_departure_at AS departure,t.state,t.mode FROM transport_trip t
+  const missing: string[] = [];
+  const [{ rows }, news, cases] = await Promise.all([db.query<Trip>(`SELECT t.id,r.label AS route,v.label AS vehicle,t.scheduled_departure_at AS departure,t.state,t.mode FROM transport_trip t
       JOIN transport_route r ON (r.institution_id,r.id)=(t.institution_id,t.route_id) JOIN transport_vehicle v ON (v.institution_id,v.id)=(t.institution_id,t.vehicle_id)
       WHERE t.institution_id=$1 AND t.driver_id=$2 AND t.state IN ('scheduled','active') AND t.service_on>=(statement_timestamp() AT TIME ZONE 'Asia/Kolkata')::date
         AND t.mode=ANY($3) AND EXISTS (${transportMemberSql("$2", "'driver'")})
-      ORDER BY t.state='active' DESC,t.scheduled_departure_at,t.id LIMIT 12`, [scope.institution, scope.account, [...live() ? ["live"] : [], ...practice() ? ["simulated"] : []]]), caseWork(scope, query)]);
+      ORDER BY t.state='active' DESC,t.scheduled_departure_at,t.id LIMIT 12`, [scope.institution, scope.account, [...live() ? ["live"] : [], ...practice() ? ["simulated"] : []]]), unread, orMissing("home.cases", caseWork(scope, query), [], missing, "cases")]);
   const [trip, after] = rows, second = { label: "In an emergency", href: `/transport/safety?${query}` };
   const main: HomeMain = trip ? { eyebrow: trip.state === "active" ? "Your trip now" : daysAway(trip.departure, now, timezone) === 0 ? "Next trip today" : "Next trip", live: trip.state === "active", title: trip.route,
       detail: `${trip.vehicle} · ${trip.state === "active" ? "started for" : "leaves"} ${dayWord(trip.departure, now, timezone)}, ${clockTime(trip.departure)}${trip.mode === "simulated" ? " · practice trip" : ""}`,
       note: after ? `Then ${after.route}, ${dayWord(after.departure, now, timezone)} at ${clockTime(after.departure)}` : "Start and end the trip on the bus phone", action: { label: trip.state === "active" ? "Open the trip" : "Go to start the trip", href: "/driver" }, second }
     : { eyebrow: "Your trips", title: "No trip for you", detail: "The transport office gives you trips. They show here and on the bus phone.", action: { label: "Open the driver screen", href: "/driver" }, second };
-  return { main, ...cut([...workLines(cases), ...notices(unread, query)], `/cases?${query}`), calm: "Nothing else needs you. Messages from the college show here." };
+  return { main, missing, ...cut([...workLines(cases), ...notices(news, query)], `/cases?${query}`), calm: "Nothing else needs you. Messages from the college show here." };
 }

@@ -1,3 +1,4 @@
+import { dateFormat } from "./time-format";
 // Student to-do: sorts the student's own assignment summaries (already tenant-, role- and roster-scoped by
 // studentAssignmentSummaries) into due-state groups, the way Google Classroom's To-do and Linear's "My issues" do.
 export const dueGroups = ["overdue", "week", "later", "done"] as const;
@@ -26,7 +27,7 @@ export function groupByDue<T extends { deadline: Date; submitted: boolean }>(ite
 
 /** Short plain-English due phrase for an open item: "Due today", "Due tomorrow", "Due in 3 days", "2 days late". */
 export function dueIn(deadline: Date, now: Date, timeZone: string) {
-  const day = (d: Date) => new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone }).format(d);
+  const day = (d: Date) => dateFormat("sv-SE", { dateStyle: "short", timeZone }).format(d);
   const days = Math.round((Date.parse(day(deadline)) - Date.parse(day(now))) / 86_400_000);
   if (days < 0) return days === -1 ? "1 day late" : `${-days} days late`;
   if (days === 0) return deadline < now ? "Deadline passed today" : "Due today";

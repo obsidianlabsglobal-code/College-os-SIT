@@ -3,6 +3,7 @@ import { databaseConnection } from "./database-target";
 import { isDroppedConnectionError, isIdempotentRead, isTransientConnectError, poolSettings, withRetry, type DbEnv, type PoolSettings } from "./db-connect";
 import { Pool, type PoolClient, type PoolConfig, type QueryResult, type QueryResultRow } from "pg";
 import { JOB_QUEUED, queuedWork } from "./queued-work";
+import { pageReads } from "./read-batch";
 import { WorkflowError } from "./workflow-error";
 
 type ConnectCallback = (err: Error | undefined, client: PoolClient | undefined, done: (release?: Error | boolean) => void) => void;
@@ -61,12 +62,23 @@ export class NexusPool extends Pool {
   }
 }
 
+/** The web app's own pool. While a page is drawn, the plain reads its parts ask for at the same moment go out as one request (lib/read-batch.ts). */
+class PagePool extends NexusPool {
+  private readonly direct = (text: string, values?: unknown[]) => super.query(text, values);
+  // pg's own query() has many forms; only the plain one, text and values, is a page's read.
+  override query = ((...args: Parameters<Pool["query"]>) => {
+    const [text, values, callback] = args as unknown as [unknown, unknown[] | undefined, unknown];
+    const reads = typeof text === "string" && !callback && typeof values !== "function" && !routed.getStore() ? pageReads(this.direct) : null;
+    return reads ? reads.read(text as string, values) : super.query(...args);
+  }) as Pool["query"];
+}
+
 /** A separate small pool for one purpose (the hosted worker route uses "worker"), checked like every other connection. */
 export function createDatabasePool(purpose: "runtime" | "worker", env: DbEnv = process.env, extra: Omit<PoolConfig, "connectionString"> = {}) {
   return new NexusPool(databaseConnection(purpose, env), poolSettings(env), extra);
 }
 
-export const db = new NexusPool(databaseConnection(process.env.NEXUS_DB_ROLE === "worker" ? "worker" : "runtime"), poolSettings());
+export const db = new PagePool(databaseConnection(process.env.NEXUS_DB_ROLE === "worker" ? "worker" : "runtime"), poolSettings());
 
 /** Runs `run` with every use of `db` (queries and transactions) served by `pool`. */
 export function routeDatabase<T>(pool: Pool, run: () => Promise<T>): Promise<T> {

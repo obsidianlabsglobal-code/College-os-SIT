@@ -1,32 +1,31 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
 import { feesPreviewAvailable } from "../lib/fees-preview";
 import { guardianHome } from "../lib/guardian";
 import { shellFacts } from "../lib/shell";
 import { tours } from "../lib/guide-content";
 import { mySuspensions } from "../lib/lifecycle";
 import { formats, viewerLocale } from "../lib/locale-format";
-import { account, scope, workspaceQuery, workspaces, type Scope } from "../lib/scope";
-import { defaultInstitution, myStaffRequests, staffRoleName } from "../lib/staff-join";
-import { myJoinRequests } from "../lib/student-admission";
+import { account, expectScope, scope, workspaceQuery, workspaces } from "../lib/scope";
+import { defaultInstitution, myStaffRequests, pendingStaffCount, staffRoleName } from "../lib/staff-join";
+import { myJoinRequests, pendingStudentCount } from "../lib/student-admission";
 import { workspaceMenu } from "../lib/workspace-menu";
 import { Chrome, roleLabels } from "./chrome";
 import { FirstSteps } from "./experience/first-steps";
 import { Walkthrough } from "./experience/walkthrough";
-import { HomeLoading, HomeScreen } from "./home/home-screen";
+import { HomeScreen } from "./home/home-screen";
 import { TeacherToday } from "./home/teacher-today";
 import { homeView } from "../lib/home";
+import { Part } from "./part";
 import { SemesterNote } from "./semester-note";
 
 // Today: one calm screen for every role. What to do now, at most five lines that need the person, then the menu's groups. Charts, reports
 // and long lists are on /overview.
 export default async function Home({ searchParams }: { searchParams: Promise<{ institution?: string; role?: string; tour?: string }> }) {
-  const user = await account();
-  const options = await workspaces(user.id);
-  const params = await searchParams;
-  const preferred = new URLSearchParams((await cookies()).get("nexus_workspace")?.value);
+  const [user, params, jar] = await Promise.all([account(), searchParams, cookies()]);
+  const preferred = new URLSearchParams(jar.get("nexus_workspace")?.value);
+  const [options] = await Promise.all([workspaces(user.id), expectScope(params.institution ?? preferred.get("institution"), params.role ?? preferred.get("role"))]);
   const first = options.find(option => option.id === preferred.get("institution") && option.role === preferred.get("role")) ?? options[0];
   const current = first ? await scope(params.institution ?? first.id, params.role ?? first.role) : null;
   if (!current) {
@@ -51,22 +50,20 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
   }
   const here = options.find(option => option.id === current.institution && option.role === current.role)!;
   const also = options.some(o => o.id === current.institution && o.role === "faculty") && ["hod", "admin", "principal"].includes(current.role);
+  // Everything the screen shows is asked for here, at the same moment, so it reaches the database as one request (lib/read-batch.ts); the frame
+  // below asks for its own part of it again and gets the same answer. The day is awaited before anything is sent: when it cannot be read the
+  // person gets the error page and its status, never a normal page with a hole in it. The other parts fail one by one.
+  const now = new Date(), query = workspaceQuery(current), day = formats(viewerLocale(), here.timezone).weekday(now), facts = shellFacts(current);
+  const note = (current.role === "faculty" || current.role === "student") && Part({ name: "home.semester", what: "the dates of your semester", load: () => SemesterNote({ current }) });
+  const attendance = current.role === "faculty" && Part({ name: "home.take-attendance", what: "the classes that wait for attendance", load: () => TeacherToday({ current, timezone: here.timezone }) });
+  const steps = Part({ name: "home.first-steps", what: "your first steps", load: () => FirstSteps({ current, college: here.name }) });
+  const [view, { tour }] = await Promise.all([homeView(current, here.timezone, { unread: facts.then(f => f.unread), alsoTeaches: also, now }), facts, pendingStudentCount(current).catch(() => 0), pendingStaffCount(current).catch(() => 0)]);
   return <Chrome user={user} current={current}>
     {/* ID-017: the walkthrough opens on first sign-in per role until finished, skipped or turned off; Help can replay it (?tour=1). */}
-    {(params.tour === "1" || (await shellFacts(current)).tour) && <Walkthrough steps={tours[current.role]} institution={current.institution} role={current.role} />}
-    <Suspense fallback={<HomeLoading />}><Today user={user} current={current} college={here.name} timezone={here.timezone} alsoTeaches={also} /></Suspense>
+    {(params.tour === "1" || tour) && <Walkthrough steps={tours[current.role]} institution={current.institution} role={current.role} />}
+    <HomeScreen role={current.role} query={query} name={user.name.trim().split(/\s+/)[0]} date={current.role === "student" ? day : `${day} · ${roleLabels[current.role]}`} view={view}
+      groups={workspaceMenu(current.role, query, { fees: feesPreviewAvailable(current, user) }).groups}>
+      {note}{attendance}{steps}
+    </HomeScreen>
   </Chrome>;
-}
-
-type TodayProps = { user: { id: string; name: string; email: string }; current: Scope; college: string; timezone: string; alsoTeaches: boolean };
-/** The role's own day, streamed behind "Loading your day" so the page frame shows at once. */
-async function Today({ user, current, college, timezone, alsoTeaches }: TodayProps) {
-  const now = new Date(), query = workspaceQuery(current), day = formats(viewerLocale(), timezone).weekday(now);
-  const view = await homeView(current, timezone, { unread: (await shellFacts(current)).unread, alsoTeaches, now });
-  return <HomeScreen role={current.role} query={query} name={user.name.trim().split(/\s+/)[0]} date={current.role === "student" ? day : `${day} · ${roleLabels[current.role]}`} view={view}
-    groups={workspaceMenu(current.role, query, { fees: feesPreviewAvailable(current, user) }).groups}>
-    {(current.role === "faculty" || current.role === "student") && <SemesterNote current={current} />}
-    {current.role === "faculty" && <TeacherToday current={current} timezone={timezone} />}
-    <FirstSteps current={current} college={college} />
-  </HomeScreen>;
 }
