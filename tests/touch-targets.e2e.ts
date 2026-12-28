@@ -8,10 +8,10 @@ import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
 // (inline links inside running text are exempt, as in WCAG 2.5.8). At 1366x768 the first focus stops reached with Tab
 // must each draw an outline or a focus ring. Fictional data only.
 const plan: [string, string, string[]][] = [
-  ["student", "student", ["/", "/timetable", "/transport", "/notices", "/cases", "/settings", "/learning"]],
+  ["student", "student", ["/", "/timetable", "/transport", "/notices", "/cases", "/settings", "/settings/data", "/learning"]],
   ["faculty", "faculty", ["/", "/timetable", "/grading", "/approvals/students", "/facilities", "/attendance/take"]],
   ["hod", "hod", ["/", "/cases", "/attendance-exceptions"]],
-  ["admin", "admin", ["/", "/admin/pilot-health", "/admin/students", "/cases"]],
+  ["admin", "admin", ["/", "/admin/pilot-health", "/admin/privacy", "/settings", "/admin/students", "/cases"]],
 ];
 
 async function signIn(page: Page, person: string) {

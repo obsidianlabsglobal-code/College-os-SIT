@@ -7,10 +7,10 @@ import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
 // and HOD dashboards) must not scroll sideways. Screenshots go to the test output for the evidence folder.
 const sizes = { phone: { width: 390, height: 844 }, laptop: { width: 1366, height: 768 }, wide: { width: 1920, height: 1080 } };
 const plan: [string, string, string[], (keyof typeof sizes)[]][] = [
-  ["student", "student", ["/", "/timetable", "/transport", "/clubverse", "/notices", "/cases", "/search?q=exam", "/settings", "/learning", "/attendance-exceptions"], ["phone", "laptop"]],
+  ["student", "student", ["/", "/timetable", "/transport", "/clubverse", "/notices", "/cases", "/search?q=exam", "/settings", "/settings/data", "/learning", "/attendance-exceptions"], ["phone", "laptop"]],
   ["faculty", "faculty", ["/", "/timetable", "/attendance/take", "/grading", "/approvals/students", "/facilities", `/courses/${f.offering}`], ["phone", "laptop"]],
   ["hod", "hod", ["/", "/cases", "/timetable", "/attendance-exceptions"], ["phone", "laptop", "wide"]],
-  ["admin", "admin", ["/", "/admin/pilot-health", "/admin/students", "/facilities", "/cases"], ["phone", "laptop", "wide"]],
+  ["admin", "admin", ["/", "/admin/pilot-health", "/admin/privacy", "/settings", "/admin/students", "/facilities", "/cases"], ["phone", "laptop", "wide"]],
 ];
 
 for (const [person, role, paths, which] of plan) test(`${person} pages fit at ${which.join(", ")}`, async ({ page }, testInfo) => {

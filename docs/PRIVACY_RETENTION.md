@@ -12,6 +12,7 @@ The background worker (`npm run worker`, role `nexus_worker`) deletes these abou
 | Sign-in code request times | 7 days | No (tied to an email) | Limits how many codes one email can request |
 | Phone alert messages | 7 days | 1 to 30 days | Woken phones fetch them once; the in-app view reads the same queue |
 | Failed sign-in records | 30 days | No (tied to an email) | Pilot health shows who cannot sign in |
+| Wrong password counts | 2 days | No (tied to an email) | The wait at sign-in after several wrong passwords on one email |
 | Recent searches | 90 days | 7 to 180 days | Offered back to the same person in the search bar |
 
 ### Per-college periods
@@ -28,6 +29,33 @@ These records are kept, so decisions and marks stay traceable:
 - transport boarding and incident records.
 
 Ending a membership or roster hides these records from the person and from their former classmates. Deletion requests for a real college follow its policy and must be approved by a human. No deletion tool exists yet.
+
+## What each person can do about their data
+
+Settings has a **Your data** page for everyone who signs in (`app/settings/data`, `lib/your-data.ts`, `lib/data-copy.ts`):
+
+| Duty | What the app does | What stays with the college |
+| --- | --- | --- |
+| Say what is kept and why | Plain lines on the page, and the privacy notice in full | Read the wording and correct it. **Needs the college's review** |
+| Give a copy | One file (a page, or JSON) with the person's own records at that college that they can open themselves. No other person's name, no unpublished mark. Each copy is recorded | Answer questions about what the file leaves out |
+| Correct it | Students use the existing name and USN requests; staff find the office | Check and decide |
+| Take a choice back | Every optional choice that is on is listed with one button: phone alerts, being found by classmates, profile and sports visibility, research and mentor listings, trials, parent access, skill passport links, phone help for bus trips | Nothing |
+| Ask for deletion | A request with a date, a state and the college's written answer (`deletion_request`). The office answers on College setup, Privacy and staff sign-in. Nobody answers their own | Decide, remove agreed records by hand with a second person checking, and note it in the register that `docs/BACKUP_AND_RESTORE.md` asks for |
+| Name a contact | The office sets a person or office and how to reach them. Until then the page says that there is no contact yet | Name the contact before real records are used. **Needs the college's review** |
+
+The app does not claim that a college meets India's Digital Personal Data Protection Act or its rules. The words on the page, the notice, the answer times and which records must be kept **need review by the college and its adviser** before real records are used.
+
+## If personal data may have been exposed
+
+Steps for the operator and the college. The legal duties, time limits and message wording in steps 5 and 6 **need the college's review**; check the rules in force on the day.
+
+1. **Write down the time and what was seen.** Who noticed, when, and which screen, file, account or address. Keep a private note outside this public repository, and do not copy the exposed data into it.
+2. **Stop it.** Whichever fits: the account's owner uses "End sessions on all devices" and changes the password; the office ends a membership; the operator rotates the exposed secret (database login, sign-in secret, provider key) or puts the previous release back. Rotating the sign-in secret signs everyone out.
+3. **Keep the evidence.** Do not delete logs or records. Take a backup (`docs/BACKUP_AND_RESTORE.md`), because failed sign-ins and code requests are cleaned up after days.
+4. **Find out who is affected.** The audit log shows which records an account opened or changed and when (Audit log). Failed sign-ins are on Pilot health. List the people, the kinds of record and the period, and say what is not known.
+5. **Tell the college's named contact at once,** with what is known and unknown. The college decides on, and sends, the notice to the Data Protection Board and to each affected person, without delay. A follow-up report with more detail is usually expected within 72 hours.
+6. **Tell each affected person in plain words:** what happened, which of their data, what it could lead to, what has been done, what they can do now, and who to ask.
+7. **Fix the cause, with a test that would have caught it,** and record the date, the cause and the fix. Describe the fix in the public repository only once it is live, and without details that would help someone repeat it.
 
 ## Backups
 

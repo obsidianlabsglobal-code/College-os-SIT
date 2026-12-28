@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { PHASE_PRODUCTION_SERVER } from "next/constants";
+import { basePolicy, HTTPS_ONLY } from "./lib/page-headers";
 import { assertTransportStartup } from "./lib/transport/test-environment";
 
 const config: NextConfig = {
@@ -14,8 +15,11 @@ const config: NextConfig = {
     return [{source:"/:path*",headers:[
       {key:"X-Content-Type-Options",value:"nosniff"},
       {key:"Referrer-Policy",value:"strict-origin-when-cross-origin"},
-      {key:"Content-Security-Policy",value:"frame-ancestors 'none'; object-src 'none'; base-uri 'self'"},
-    ]}];
+      // Pages get the full rule with a one-time script number from proxy.ts, which replaces this one.
+      {key:"Content-Security-Policy",value:basePolicy},
+    ]},
+    // Only when the visit itself came over HTTPS, so a local or plain-HTTP run is never locked out.
+    {source:"/:path*",has:[{type:"header",key:"x-forwarded-proto",value:"https"}],headers:[{key:"Strict-Transport-Security",value:HTTPS_ONLY}]}];
   },
   poweredByHeader: false,
   // Development server only (no effect on next build / next start). The Dec 2 demo runs in development mode with

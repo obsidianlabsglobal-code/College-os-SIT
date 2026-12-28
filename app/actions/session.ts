@@ -2,9 +2,10 @@
 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { auth, CODES_PER_EMAIL_PER_HOUR, googleSignInEnabled, secondsUntilNewCode, signInCodesThisHour } from "../../lib/auth";
+import { auth, WAIT_CODE, CODES_PER_EMAIL_PER_HOUR, googleSignInEnabled, secondsUntilNewCode, signInCodesThisHour } from "../../lib/auth";
 import { signInPath } from "../../lib/sign-in-path";
 import { safeNextPath } from "../../lib/safe-next";
+import { SECOND_STEP_PAGE } from "../../lib/second-step-plugin";
 import { db } from "../../lib/db";
 import { signInLimitMessage, withSignInAllowance } from "../../lib/email/quota";
 
@@ -23,12 +24,16 @@ async function forwardCookies(response: Response) {
   }
 }
 
+/** The person switched on a second step: no session exists yet, only a short-lived ticket for the second step's page. */
+const needsSecondStep = async (response: Response) => ((await response.clone().json().catch(() => null)) as { twoFactorRedirect?: boolean } | null)?.twoFactorRedirect === true;
+
 export async function signIn(_state: ActionState, form: FormData): Promise<ActionState> {
   const email = form.get("email");
   const password = form.get("password");
   if (typeof email !== "string" || typeof password !== "string" || email.length > 254 || password.length > 128) {
     return { error: "Enter a valid email and password." };
   }
+  let second = false;
   try {
     const url = new URL("/api/auth/sign-in/email", process.env.BETTER_AUTH_URL);
     const requestHeaders = new Headers(await headers());
@@ -40,14 +45,17 @@ export async function signIn(_state: ActionState, form: FormData): Promise<Actio
       body: JSON.stringify({ email, password }),
     }));
     if (!response.ok) {
+      const refusal = await response.json().catch(() => null) as { code?: string; message?: string } | null;
+      if (refusal?.code === WAIT_CODE && refusal.message) return { error: refusal.message };
       await recordFailure(email, "password");
       return { error: response.status === 429 ? "Too many attempts. Try again shortly." : "Sign-in failed. Check your email and password." };
     }
     await forwardCookies(response);
+    second = await needsSecondStep(response);
   } catch {
     return { error: "Sign-in is temporarily unavailable." };
   }
-  redirect("/");
+  redirect(second ? SECOND_STEP_PAGE : "/");
 }
 
 async function authPost(path: string, body: unknown, extra: Record<string, string> = {}) {
@@ -96,6 +104,7 @@ export async function signInWithCode(_state: ActionState, form: FormData): Promi
   const typed = form.get("code");
   const otp = typeof typed === "string" ? typed.replace(/[\s-]/g, "") : "";
   if (!email || !/^\d{6}$/.test(otp)) return { error: "Enter the 6-digit code from the email." };
+  let second = false;
   try {
     const response = await authPost("/sign-in/email-otp", { email, otp });
     if (response.status === 429) return { error: "Too many attempts. Try again shortly." };
@@ -110,10 +119,13 @@ export async function signInWithCode(_state: ActionState, form: FormData): Promi
           : "That code is not right. Check the 6 digits in your newest NEXUS email; an older email's code stops working once a new one is sent." };
     }
     await forwardCookies(response);
+    second = await needsSecondStep(response);
   } catch {
     return { error: "Sign-in is temporarily unavailable." };
   }
-  redirect(safeNext(form.get("next")) ?? "/");
+  const next = safeNext(form.get("next"));
+  if (second) redirect(`${SECOND_STEP_PAGE}${next ? `?next=${encodeURIComponent(next)}` : ""}`);
+  redirect(next ?? "/");
 }
 
 /** "Continue with Google": Google confirms the email, so no code email is needed. Returns to `next` (same site only). */
