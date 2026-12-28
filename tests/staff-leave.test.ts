@@ -49,6 +49,11 @@ before(async () => {
   // The teacher on leave teaches A and T; the substitute teaches only B (so they are not on A's roll).
   await owner.query(`INSERT INTO roster (institution_id,offering_id,account_id,role) VALUES ($1,$2,$4,'faculty'),($1,$2,$5,'student'),($1,$3,$6,'faculty'),
     ($1,$7,$4,'faculty'),($1,$7,$5,'student')`, [f.institution, A.offering, B.offering, id.get("faculty"), id.get("student"), id.get("replacement"), T.offering]);
+  // A teacher whose only class is in the other department.
+  id.set("elsewhere", `leave-elsewhere-${tag}`);
+  await owner.query(`INSERT INTO "user" (id,name,email,"emailVerified","createdAt","updatedAt") VALUES ($1,'Esha Elsewhere',$2,true,now(),now())`, [id.get("elsewhere"), `leave.elsewhere.${tag}@nexus.example.invalid`]);
+  await owner.query("INSERT INTO membership (institution_id,account_id,role) VALUES ($1,$2,'faculty')", [f.institution, id.get("elsewhere")]);
+  await owner.query("INSERT INTO roster (institution_id,offering_id,account_id,role) VALUES ($1,$2,$3,'faculty')", [f.institution, f.otherDepartmentOffering, id.get("elsewhere")]);
   // The office's (admin's) HOD seat in another department, to show a foreign HOD is refused.
   await owner.query("INSERT INTO membership (institution_id,account_id,role,department_id) VALUES ($1,$2,'hod',$3) ON CONFLICT DO NOTHING",
     [f.institution, id.get("admin"), f.otherDepartment]);
@@ -73,6 +78,8 @@ after(async () => {
     await owner.query("DELETE FROM staff_leave_policy WHERE institution_id=$1", [f.institution]);
     await owner.query("DELETE FROM calendar_entry WHERE institution_id=$1 AND title LIKE $2", [f.institution, `% ${tag}`]);
     await owner.query("DELETE FROM roster WHERE institution_id=$1 AND offering_id=ANY($2::uuid[])", [f.institution, offerings]);
+    for (const table of ["roster", "membership"]) await owner.query(`DELETE FROM ${table} WHERE account_id=$1`, [id.get("elsewhere")]);
+    await owner.query('DELETE FROM "user" WHERE id=$1', [id.get("elsewhere")]);
     await owner.query("DELETE FROM offering WHERE institution_id=$1 AND id=ANY($2::uuid[])", [f.institution, offerings]);
     await owner.query("DELETE FROM section WHERE institution_id=$1 AND id=ANY($2::uuid[])", [f.institution, [A.section, B.section, T.section]]);
     await owner.query("DELETE FROM academic_term WHERE institution_id=$1 AND id=$2", [f.institution, T.term]);
@@ -133,7 +140,11 @@ test("leave requests: the HOD decides, longer leave also needs the principal, an
   await assert.rejects(decideLeave(hod, { leave: longer, decision: "decline", note: "Changed my mind" }), /already decided/);
   assert.equal(await decideLeave(principal, { leave: longer, decision: "approve", note: "Approved" }), "approved");
 
+  // A teacher who teaches only in another department is not on this head's lists.
+  const elsewhere = id.get("elsewhere")!;
   const week = (await departmentLeave(hod, day))!;
+  assert.ok(!week.teachers.some(t => t.id === elsewhere), "the absence list names this department's teachers only");
+  assert.ok((await departmentLeave(as("admin", "hod"), day))!.teachers.some(t => t.id === elsewhere), "their own head sees them");
   assert.ok(week.week.some(l => l.id === short) && week.teachers.some(t => t.id === id.get("faculty")));
   assert.equal(await departmentLeave(teacher, day), null);
 });
@@ -148,6 +159,8 @@ test("cover: only free teachers, the substitute is told and may mark that one cl
 
   const plan = (await coverPlan(hod, leave.id))!;
   assert.deepEqual(plan.classes.map(c => [c.id, c.free.some(t => t.id === sub.account)]), [[s1, true], [s2, false]]);
+  assert.ok(!plan.classes.some(c => c.free.some(t => t.id === id.get("elsewhere"))), "the cover list offers this department's teachers only");
+  await assert.rejects(assignCover(hod, { leave: leave.id, session: s1, substitute: id.get("elsewhere")! }), /teacher of your department/);
   assert.equal(await coverPlan(as("admin", "hod"), leave.id), null);
   assert.equal(await coverPlan(sub, leave.id), null);
 

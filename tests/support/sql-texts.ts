@@ -6,6 +6,8 @@ import { dirname, join, resolve } from "node:path";
 import ts from "typescript";
 
 export const UNKNOWN = "\u0001";
+/** With `marks`, where the text of a helper function begins and ends, and where what was handed to it stands. */
+export const MARK = { helper: "\u0002", helperEnd: "\u0003", given: "\u0004", givenEnd: "\u0005" };
 export type SqlText = { file: string; line: number; /** The function the text stands in, or the constant that holds it. */ where: string; text: string };
 
 type Bound = Map<string, string>;
@@ -18,7 +20,7 @@ export class Sources {
   private files = new Map<string, ts.SourceFile | null>();
   /** Constants and functions whose text was put into another one: they are read there, with what surrounds them. */
   private used = new Set<ts.Node>();
-  constructor(private readonly root: string, private readonly given: Record<string, string> = {}) {}
+  constructor(private readonly root: string, private readonly given: Record<string, string> = {}, private readonly marks = false) {}
   file(path: string) {
     if (!this.files.has(path)) {
       let text: string | null = this.given[path] ?? null;
@@ -87,13 +89,13 @@ export class Sources {
       is.parameters.forEach((p, n) => {
         if (!ts.isIdentifier(p.name)) return;
         const arg = node.arguments[n];
-        inside.set(p.name.text, arg ? go(arg) : p.initializer ? this.text(p.initializer, first, inside, depth + 1) : UNKNOWN);
+        inside.set(p.name.text, arg ? this.marks ? MARK.given + go(arg) + MARK.givenEnd : go(arg) : p.initializer ? this.text(p.initializer, first, inside, depth + 1) : UNKNOWN);
       });
-      if (!ts.isBlock(is.body)) { this.used.add(is.body); return this.text(is.body, first, inside, depth + 1); }
+      const made = (body: ts.Node) => { this.used.add(body); const text = this.text(body, first, inside, depth + 1); return this.marks ? MARK.helper + text + MARK.helperEnd : text; };
+      if (!ts.isBlock(is.body)) return made(is.body);
       const returns = is.body.statements.filter(ts.isReturnStatement);
       if (returns.length !== 1 || !returns[0].expression) return UNKNOWN;
-      this.used.add(returns[0].expression);
-      return this.text(returns[0].expression, first, inside, depth + 1);
+      return made(returns[0].expression);
     }
     return UNKNOWN;
   }
@@ -106,7 +108,7 @@ export class Sources {
       const file = this.file(path);
       if (!file) continue;
       const read = (node: ts.Node, sent: boolean) => {
-        for (const text of new Set([this.text(node, true), this.text(node, false)])) if (/\b(FROM|JOIN|UPDATE|INTO)\s+["\w\u0001(]/.test(text) && /\b(SELECT|INSERT INTO|UPDATE|DELETE FROM|JOIN|FROM)\b/.test(text))
+        for (const text of new Set([this.text(node, true), this.text(node, false)])) if (/\b(FROM|JOIN|UPDATE|INTO)\s+["\w\u0001\u0002\u0004(]/.test(text) && /\b(SELECT|INSERT INTO|UPDATE|DELETE FROM|JOIN|FROM)\b/.test(text))
           found.push({ file: path, line: file.getLineAndCharacterOfPosition(node.getStart()).line + 1, where: whereOf(node), text, node, sent });
       };
       const visit = (node: ts.Node) => {
@@ -140,8 +142,8 @@ function whereOf(node: ts.Node): string {
   return name || "(file)";
 }
 
-export function sqlTexts(root = resolve(import.meta.dirname, "../..")): { texts: SqlText[]; unread: Sources["unread"] } {
-  const sources = new Sources(root);
+export function sqlTexts(root = resolve(import.meta.dirname, "../.."), marks = false): { texts: SqlText[]; unread: Sources["unread"] } {
+  const sources = new Sources(root, {}, marks);
   const paths = globSync(["lib/**/*.ts", "lib/**/*.tsx", "app/**/*.ts", "app/**/*.tsx"], { cwd: root }).map(p => p.replace(/\\/g, "/")).filter(p => !p.endsWith(".d.ts")).sort();
   return { texts: sources.texts(paths), unread: sources.unread };
 }
