@@ -3,12 +3,13 @@ import { useActionState, useRef, useState } from "react";
 import { importBusListAction, type BusImportState } from "../../actions/bus-list";
 import { twelveHour } from "../../../lib/transport/bus-list-sheet";
 import styles from "./bus-list.module.css";
+import { orLost } from "../../../lib/lost-answer";
 
 const header = "route, area, driver, driver_phone, incharge, incharge_phone, no, name, pickup, year, time";
 
 /** The college's bus list from a sheet: preview every bus with its stops, riders and rows to check, then save. */
 export function BusImport({ institution, role }: { institution: string; role: string }) {
-  const [state, run, busy] = useActionState(importBusListAction, {} as BusImportState);
+  const [state, run, busy] = useActionState(orLost(importBusListAction, false), {} as BusImportState);
   const [sheet, setSheet] = useState("");
   const [reviewed, setReviewed] = useState("");
   const [fileError, setFileError] = useState("");

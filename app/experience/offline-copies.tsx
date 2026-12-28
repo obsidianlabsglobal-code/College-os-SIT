@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import { createPortal } from "react-dom";
 import styles from "./offline-copies.module.css";
 
 // The service worker's page-copy cache (public/offline-copy.js). Deleted here as well as in the worker, so a sign-out clears
@@ -45,6 +46,8 @@ export function OfflineCopies() {
   const first = useRef(true);
   const [offline, setOffline] = useState(false);
   const [blocked, setBlocked] = useState(false);
+  // An open window covers the whole page, this note as well, so the note is then shown inside that window.
+  const [over, setOver] = useState<HTMLDialogElement | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -56,16 +59,17 @@ export function OfflineCopies() {
   }, [pathname]);
 
   useEffect(() => {
-    const sync = () => { setOffline(!navigator.onLine); if (navigator.onLine) setBlocked(false); };
+    const sync = () => { setOver(document.querySelector<HTMLDialogElement>("dialog[open]")); setOffline(!navigator.onLine); if (navigator.onLine) setBlocked(false); };
     sync();
     const onSubmit = (event: SubmitEvent) => {
       const form = event.target as HTMLFormElement | null;
       if (form?.hasAttribute("data-sign-out")) void clearCopies();
-      // A form that keeps its own unsent work and says so itself (the roll sheet) is left to do that.
-      if (navigator.onLine || form?.hasAttribute("data-keeps-unsent")) return;
+      // A form that keeps its own unsent work and says so itself (the roll sheet) is left to do that. A window's Close button sends nothing.
+      if (navigator.onLine || form?.hasAttribute("data-keeps-unsent") || form?.getAttribute("method")?.toLowerCase() === "dialog") return;
       // Captured on window, before React's own listener: nothing is sent and nothing typed is lost.
       event.preventDefault();
       event.stopPropagation();
+      setOver(form?.closest<HTMLDialogElement>("dialog[open]") ?? null);
       setOffline(true);
       setBlocked(true);
     };
@@ -87,6 +91,9 @@ export function OfflineCopies() {
     window.addEventListener("online", sync);
     window.addEventListener("offline", sync);
     window.addEventListener("submit", onSubmit, true);
+    // Closing that window puts the note back on the page. A window's close event does not bubble, so it is caught on the way down.
+    const onClose = () => setOver(document.querySelector<HTMLDialogElement>("dialog[open]"));
+    window.addEventListener("close", onClose, true);
     window.addEventListener("pageshow", stop);
     window.addEventListener("popstate", stop);
     // Capture on window: Next.js links cancel the click's default before a bubbling listener would see it.
@@ -96,17 +103,19 @@ export function OfflineCopies() {
       window.removeEventListener("online", sync);
       window.removeEventListener("offline", sync);
       window.removeEventListener("submit", onSubmit, true);
+      window.removeEventListener("close", onClose, true);
       window.removeEventListener("pageshow", stop);
       window.removeEventListener("popstate", stop);
       window.removeEventListener("click", onClick, true);
     };
   }, []);
 
+  const note = offline && <div className={styles.note} role={blocked ? "alert" : "status"}>
+    {blocked ? "You're offline. Nothing was sent; what you typed is still here. Try again when you're connected."
+      : "You're offline. You can keep reading; changes can't be sent until you reconnect."}
+  </div>;
   return <>
     {loading && <div className={styles.progress} data-nav-progress aria-hidden="true" />}
-    {offline && <div className={styles.note} role={blocked ? "alert" : "status"}>
-      {blocked ? "You're offline. Nothing was sent; what you typed is still here. Try again when you're connected."
-        : "You're offline. You can keep reading; changes can't be sent until you reconnect."}
-    </div>}
+    {over?.isConnected ? createPortal(note, over) : note}
   </>;
 }

@@ -84,7 +84,7 @@ export default async function Transport({searchParams}:{searchParams:Promise<Rec
   </Chrome>;
   if(s.role==="faculty") {
     const [assigned,bus,choices,removed,noBuses]=await Promise.all([busSosDesk(s),myBus(s),busChoices(s),myStopRemoved(s),noBusDays(s.institution)]);
-    return <Chrome user={user} current={s} section="/transport"><NoBusesToday days={noBuses}/><YourBus scope={s} data={bus} choices={choices} removed={removed} view={await busView(p.view)}
+    return <Chrome user={user} current={s} section="/transport"><PageHeader title="My bus" parent={{href:`/?${workspaceQuery(s)}`,label:"Today"}}/><NoBusesToday days={noBuses}/><YourBus scope={s} data={bus} choices={choices} removed={removed} view={await busView(p.view)}
       base={`/transport?${workspaceQuery(s)}`} publicKey={await pushPublicKey()}/><SosDesk alerts={assigned}/></Chrome>;
   }
   if(s.role!=="transport" && s.role!=="student") notFound();

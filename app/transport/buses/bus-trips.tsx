@@ -3,13 +3,14 @@ import { useActionState, useState } from "react";
 import { busTripsAction, type BusTripsState } from "../../actions/bus-list";
 import { minutesClock } from "../../../lib/time-format";
 import styles from "./bus-list.module.css";
+import { orLost } from "../../../lib/lost-answer";
 
 const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const driverWords = { new: "a new driver is added", existing: "driver already in NEXUS", none: "no driver", unclear: "driver unclear" } as const;
 
 /** "Get these buses ready for trips": seats for new vehicles and service days, a preview of every bus, then confirm. */
 export function BusTrips({ institution, role, waiting }: { institution: string; role: string; waiting: number }) {
-  const [state, run, busy] = useActionState(busTripsAction, {} as BusTripsState);
+  const [state, run, busy] = useActionState(orLost(busTripsAction, false), {} as BusTripsState);
   const [form, setForm] = useState("");
   const [reviewed, setReviewed] = useState("");
   const preview = form === reviewed ? state.preview : undefined;

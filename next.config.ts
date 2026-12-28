@@ -10,6 +10,9 @@ const config: NextConfig = {
     NEXUS_APP_VERSION: process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_GIT_COMMIT_SHA || process.env.NEXUS_BUILD_REVISION || "dev",
   },
   experimental: {
+    // A page asked for at the press of a link (app/experience/open-ahead.tsx) is kept by the router for a while. Five minutes is its own choice; half a
+    // minute, the least it allows, keeps a page that is opened again from showing old records. Saving anything clears it at once.
+    staleTimes: { dynamic: 0, static: 30 },
     serverActions: { bodySizeLimit: "4400kb" },
     // Each page sent the styles of every chart in the app (three of four kilobytes were for other pages). This keeps the order of the rules and
     // prefers one more small file over a large shared one (docs/operation-nexus-ascension/SPEED.md).
