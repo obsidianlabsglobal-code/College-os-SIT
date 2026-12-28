@@ -27,6 +27,14 @@ export type RuleValues = { cie_max_marks: number; cie_min_percent: number; atten
 export type Rule = RuleValues & { scheme_id: string; scheme: string; revision: number; confirmed: boolean; source: string | null; set_at: Date };
 export const statusLabels: Record<Status, string> = { eligible: "Eligible", not_eligible: "Not eligible", condonable: "Condonation possible" };
 
+/** Nothing speaks against the student: only the internal marks are still to come. The verdict and the frozen list stay as they are; this says
+ * it in words, because "Not eligible" on a subject nobody has marked yet reads as a decision. Attendance below what can be condoned is one. */
+export const marksToCome = (r: { status: Status | null; cie_percent: number | null; present: number; counted: number }, rule: RuleValues | null) =>
+  r.status === "not_eligible" && r.cie_percent === null && !!rule && 100 * r.present >= rule.condonation_floor_percent * r.counted;
+/** The word beside a subject or a student. */
+export const standing = (r: Parameters<typeof marksToCome>[0], rule: RuleValues | null, frozen = false) =>
+  r.status === null ? "Not assessed yet" : !frozen && marksToCome(r, rule) ? "Marks not published yet" : statusLabels[r.status];
+
 /**
  * The verdict for one student and course, in plain words. `reason` is the short line staff and the CSV read; `next` tells the
  * student what to do. Attendance comparisons are exact integer arithmetic; the shown percentage is attendanceShare's.
@@ -45,6 +53,8 @@ export function assess(cie: number | null, present: number, counted: number, rul
     ? `${rule.condonation_floor_percent}% needed even with condonation` : `${rule.attendance_min_percent}% needed`}`);
   const notYet = (next: string) => ({ status: "not_eligible" as Status, reason: `Not yet: ${shortfalls.join(", and ")}`, next });
   if (shortfalls.length) return { attendance, ...notYet(cie === null && !counted ? "Check again once your teachers publish internal marks and attendance."
+    : cie === null && attendanceOk ? "Nothing to do now. Check again once your teacher publishes the internal marks."
+    : cie === null ? "Talk to your mentor or department head about your attendance."
     : !cieOk ? "Talk to your course teacher about your internal marks." : "Talk to your mentor or department head about your attendance.") };
   if (attendanceOk) return { attendance, status: "eligible" as Status, reason: "Eligible", next: "Nothing to do. Keep attending your classes." };
   const band = `attendance is ${attendance}%, below the ${rule.attendance_min_percent}% needed but within the ${rule.condonation_floor_percent}–${rule.attendance_min_percent}% condonation band`;
@@ -186,7 +196,7 @@ export async function menteeEligibility(scope: Scope) {
   const offerings = (await db.query<{ id: string }>(`SELECT DISTINCT o.id FROM offering o JOIN roster r ON (r.institution_id,r.offering_id)=(o.institution_id,o.id)
     WHERE o.institution_id=$1 AND r.account_id=ANY($2) AND r.role='student' AND r.ended_at IS NULL AND ${semesterPhase("o")}<>'next'`, [scope.institution, ids])).rows.map(r => r.id);
   return (await load(db, scope.institution, offerings, ids)).flatMap(c => c.rows.filter(r => r.status && r.status !== "eligible")
-    .map(r => ({ ...r, offering_id: c.offering_id, course: c.course, section: c.section, frozen: !!c.frozen })));
+    .map(r => ({ ...r, offering_id: c.offering_id, course: c.course, section: c.section, rule: c.rule, frozen: !!c.frozen })));
 }
 
 export type QueueItem = { id: string; offering_id: string; course: string; section: string; student: string; usn: string | null; attendance_percent: number;

@@ -3,7 +3,7 @@ import { cache } from "react";
 import { db, transaction } from "./db";
 import { saveFile, type Upload } from "./files";
 import type { Scope } from "./scope";
-import { phaseOrder, semesterJoin, type SemesterPhase } from "./semester-dates";
+import { phaseOrder, semesterJoin, subjectClosed, type SemesterPhase } from "./semester-dates";
 import { stale, WorkflowError } from "./workflow-error";
 import { studentName } from "./student-name";
 import { fileMarks, once } from "./send-once";
@@ -82,9 +82,12 @@ export async function studentAssignmentSummaries(scope: Scope) {
   const { rows } = await db.query<{
     id: string; title: string; course: string; section: string; deadline: Date; accepting: boolean;
     submitted: boolean; result_published_at: Date | null; offering_id: string; timezone: string;
+    /** Its deadline had passed when the student's request to join this class was approved: it was never theirs to hand in. */ before_joining: boolean;
   }>(
     `SELECT a.id,a.title,c.name AS course,sec.name AS section,a.deadline,a.offering_id,i.timezone,
        a.deadline >= clock_timestamp() AS accepting,s.id IS NOT NULL AS submitted,
+       s.id IS NULL AND coalesce(a.deadline < (SELECT min(q.decided_at) FROM signup_request q WHERE q.institution_id=$1 AND q.account_id=$2 AND q.section_id=o.section_id
+         AND q.state='approved'),false) AS before_joining,
        (SELECT max(g.published_at) FROM grade g
         WHERE (g.institution_id,g.submission_id)=(s.institution_id,s.id)) AS result_published_at
      FROM assignment a
@@ -104,7 +107,7 @@ export const offerings = cache(async function offerings(scope: Scope, id?: strin
   if (scope.role !== "faculty" && scope.role !== "student") return [];
   return (await db.query<{ id: string; label: string; course: string; course_id: string; section: string; term: string; scheme: string; timezone: string; retired: boolean; phase: SemesterPhase; first_day: string | null }>(
     `SELECT a.id,c.name || ' · ' || s.name || ' · ' || t.name AS label,c.name AS course,a.course_id,s.name AS section,t.name AS term,sc.name AS scheme,i.timezone,
-       a.retired_at IS NOT NULL AS retired,w.phase,to_char(w.first_day,'YYYY-MM-DD') AS first_day
+       ${subjectClosed("a")} AS retired,w.phase,to_char(w.first_day,'YYYY-MM-DD') AS first_day
      FROM (SELECT id AS offering_id,id,institution_id,course_id,section_id,term_id,retired_at FROM offering WHERE institution_id=$1) a
      JOIN course c ON (c.institution_id,c.id)=(a.institution_id,a.course_id)
      JOIN section s ON (s.institution_id,s.id)=(a.institution_id,a.section_id)

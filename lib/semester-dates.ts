@@ -15,6 +15,14 @@ export const semesterJoin = (o: string, w = "w") => `CROSS JOIN LATERAL (SELECT 
   WHERE (vw.institution_id,vw.offering_id)=(${o}.institution_id,${o}.id) OFFSET 0) ${w}`;
 /** SQL: the phase of offering `o`, where a join is not handy. */
 export const semesterPhase = (o: string) => `(SELECT sw.phase FROM offering_semester sw WHERE (sw.institution_id,sw.offering_id)=(${o}.institution_id,${o}.id))`;
+/**
+ * SQL: subject `o` is really closed. "Retire" ticked while a class is moved early marks its old subjects at once, though their classes go on
+ * until the new semester's first day: until then they are still taught, and everything that asks "which subjects now" has to keep them.
+ * A subject retired by hand on Class subjects is closed from that moment.
+ */
+export const subjectClosed = (o: string) => `(${o}.retired_at IS NOT NULL AND NOT EXISTS (SELECT 1 FROM semester_move rm JOIN institution ri ON ri.id=rm.institution_id
+  WHERE rm.institution_id=${o}.institution_id AND rm.section_id=${o}.section_id AND rm.from_term_id=${o}.term_id AND rm.undone_at IS NULL AND ${o}.id=ANY(rm.retired)
+    AND rm.first_day>(now() AT TIME ZONE ri.timezone)::date))`;
 /** SQL order: this semester's subjects first, then the next, then earlier ones. */
 export const phaseOrder = (phase: string) => `array_position(ARRAY['current','next','earlier'],${phase})`;
 

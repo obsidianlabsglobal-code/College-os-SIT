@@ -2,6 +2,7 @@ import { z } from "zod";
 import { transaction } from "./db";
 import { audit, WorkflowError } from "./assignments";
 import type { Scope } from "./scope";
+import { subjectClosed } from "./semester-dates";
 import { onlyFor } from "./workflow-error";
 
 // "Record attendance for a class you just held": a teacher whose class is not on the timetable yet adds that one class
@@ -25,7 +26,7 @@ export function recordHeldClass(scope: Scope, raw: unknown) {
       JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id) AND d.active
       JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id) JOIN institution i ON i.id=o.institution_id
       WHERE r.institution_id=$1 AND r.offering_id=$2 AND r.account_id=$3 AND r.role='faculty' AND r.ended_at IS NULL AND m.ended_at IS NULL
-        AND o.retired_at IS NULL
+        AND NOT ${subjectClosed("o")}
       FOR SHARE OF r,m`, [scope.institution, v.offering, scope.account]);
     if (!own) throw new WorkflowError("Choose one of the subjects you teach.");
     const { rows: [slot] } = await client.query<{ slot: string | null; problem: string | null }>(`WITH t AS (

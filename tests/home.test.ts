@@ -4,14 +4,20 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
-import { nextClasses } from "../lib/academic-day";
+import { nextClasses, teacherDays } from "../lib/academic-day";
+import { academicSnapshot } from "../lib/academic-snapshot";
+import { offerings, studentAssignmentSummaries } from "../lib/assignments";
 import { hodInsights } from "../lib/attendance-insights";
 import { db } from "../lib/db";
 import { homeView } from "../lib/home";
+import { riderStop } from "../lib/home-bus";
 import { dayPulse, driverHome, leaderHome, pulseWords, teacherHome, transportHome } from "../lib/home-staff";
 import { studentDay, studentHome, studentMain } from "../lib/home-student";
 import type { Role, Scope } from "../lib/scope";
 import { shellFacts } from "../lib/shell";
+import { studentFacts } from "../lib/student-facts";
+import { clockTime } from "../lib/time-format";
+import { groupByDue } from "../lib/todo";
 import { collegeBranding } from "../lib/institution-profile";
 import { consentNeeded, NOTICE } from "../lib/consent";
 import { unreadNotices } from "../lib/connected";
@@ -139,9 +145,19 @@ test("student: a prompt says what My academics says, from the student's own mark
     await lesson(id.signals, 60, 120);
     await q(`INSERT INTO attendance_minimum (institution_id,revision,percent,actor_id) VALUES ($1,1,85,$2)`, [i, who("mira").account]);
   }, async () => {
-    const [first] = (await studentHome(who("asha"), tz))!.prompts;
-    assert.match(first.what, /^You can't miss Fictional Signals (today|tomorrow)$/);
-    assert.equal(first.why, "Missing it takes you from 85.0% to 80.9%, below the 85% the exam needs");
+    const view = (await studentHome(who("asha"), tz))!;
+    // The next class is said on its own card, with the college's own minimum, and not once more in the list.
+    assert.deepEqual([view.main.title, view.main.verdict, view.items], ["Fictional Signals", { text: "Don't miss it: 85.0% now", tone: "warn" }, []]);
+    // Another subject comes first now: this one is then a line of the list.
+    await lesson(id.maths, 10, 40);
+    const other = (await studentHome(who("asha"), tz))!;
+    assert.deepEqual([other.main.title, other.main.verdict], ["Fictional Maths", { text: "No attendance marked yet", tone: "plain" }], "nothing is invented");
+    assert.match(other.prompts[0].what, /^You can't miss Fictional Signals (today|tomorrow)$/);
+    assert.equal(other.prompts[0].why, "One miss takes you to 80.9%. The exam needs 85%");
+    // A lower minimum of the college's own turns the same record into room to miss.
+    await q("INSERT INTO attendance_minimum (institution_id,revision,percent,actor_id) VALUES ($1,2,75,$2)", [i, who("mira").account]);
+    await q("DELETE FROM class_session WHERE institution_id=$1 AND offering_id=$2", [i, id.maths]);
+    assert.deepEqual((await studentHome(who("asha"), tz))!.main.verdict, { text: "You can miss 2 more", tone: "ok" });
   }, [...noClasses, "DELETE FROM attendance_minimum WHERE institution_id=$1"]);
 });
 
@@ -189,9 +205,9 @@ test("leaders: what waits comes first, several of one kind are one line, and unm
     assert.equal((await myWork(who("mira"), "q")).filter(w => w.source === "Case").length, 2);
     assert.equal((await leaderHome(who("leela")))!.main.title, "Nothing is waiting for you");
   }, [...noClasses, "DELETE FROM case_record WHERE institution_id=$1"]);
-  assert.equal(pulseWords({ classes: 14, held: 9, marked: 8, unmarked: 1, scheduled: true, holiday: null }), "14 classes today. 9 are over, 8 with attendance taken.");
-  assert.equal(pulseWords({ classes: 0, held: 0, marked: 0, unmarked: 0, scheduled: true, holiday: "Founders' day" }), "Today is a holiday: Founders' day.");
-  assert.equal(pulseWords({ classes: 1, held: 0, marked: 0, unmarked: 0, scheduled: true, holiday: null }), "1 class today, not over yet.");
+  assert.equal(pulseWords({ classes: 14, held: 9, marked: 8, done: 8, unmarked: 1, scheduled: true, holiday: null }), "14 classes today. 9 are over, 8 with attendance taken.");
+  assert.equal(pulseWords({ classes: 0, held: 0, marked: 0, done: 0, unmarked: 0, scheduled: true, holiday: "Founders' day" }), "Today is a holiday: Founders' day.");
+  assert.equal(pulseWords({ classes: 1, held: 0, marked: 0, done: 0, unmarked: 0, scheduled: true, holiday: null }), "1 class today, not over yet.");
 });
 
 test("transport office and driver: today's trip, only the driver's own, only in a mode that is switched on", async () => {
@@ -231,4 +247,105 @@ test("the page frame reads its facts in one query, each equal to the function th
   assert.equal((await same({ ...who("asha") })).consent, false);
   assert.deepEqual([(await same(who("left"))).tour, (await same(who("asha", "student", elsewhere))).branding], [false, null], "an ended membership and another college");
   assert.ok((await homeView(who("asha"), tz)).main.title);
+});
+
+test("moving a class early with its old subjects retired hides nothing while they are still taught", async () => {
+  const next = randomUUID();
+  await during(async () => {
+    for (let n = 1; n <= 4; n++) {
+      const session = await lesson(id.signals, -n * 1440, -n * 1440 + 30, "conducted");
+      await q("INSERT INTO class_attendance_revision (institution_id,session_id,revision,actor_id) VALUES ($1,$2,1,$3)", [i, session, who("riya").account]);
+      await q("INSERT INTO class_attendance_mark (institution_id,session_id,revision,student_id,status) VALUES ($1,$2,1,$3,$4)", [i, session, who("asha").account, n === 1 ? "absent" : "present"]);
+    }
+    await lesson(id.signals, 60, 120);
+    await q("INSERT INTO attendance_minimum (institution_id,revision,percent,actor_id) VALUES ($1,1,75,$2)", [i, who("mira").account]);
+  }, async () => {
+    const seen = async () => { const [home, page, own] = await Promise.all([studentHome(who("asha"), tz), academicSnapshot(who("asha"), tz), offerings(who("asha"))]);
+      return { verdict: home!.main.verdict?.text, subjects: page!.subjects.map(s => [s.course, s.percent]), closed: own.filter(o => o.retired).map(o => o.course) }; };
+    const before = await seen();
+    assert.deepEqual(before, { verdict: "Don't miss it: 75.0% now", subjects: [["Fictional Maths", null], ["Fictional Signals", "75.0"]], closed: [] });
+    // The office moves the class today for a semester that starts in ten days, and ticks Retire for every old subject.
+    await q("INSERT INTO academic_term (institution_id,id,scheme_id,name) VALUES ($1,$2,$3,'Term 2')", [i, next, id.scheme]);
+    await q("UPDATE offering SET retired_at=now(),retired_by=$2 WHERE institution_id=$1 AND section_id=$3", [i, who("mira").account, id.section]);
+    const { rows: [move] } = await q(`INSERT INTO semester_move (institution_id,section_id,from_term_id,to_term_id,last_day,first_day,retired,moved_by)
+      VALUES ($1,$2,$3,$4,current_date+5,current_date+10,$5,$6) RETURNING id`, [i, id.section, id.term, next, [id.signals, id.maths], who("mira").account]);
+    assert.deepEqual(await seen(), before, "the classes go on, and so do the figures and the warning");
+    assert.deepEqual((await studentDay(who("asha"))).subjects.sort(), [id.signals, id.maths].sort());
+    // Once the new semester has begun they are over; and a subject retired by hand is over at once.
+    await q("UPDATE semester_move SET last_day=current_date-9,first_day=current_date-2 WHERE id=$1", [move.id]);
+    assert.deepEqual((await seen()).closed.sort(), ["Fictional Maths", "Fictional Signals"]);
+    await q("UPDATE semester_move SET last_day=current_date+5,first_day=current_date+10,retired=$2 WHERE id=$1", [move.id, [id.signals]]);
+    assert.deepEqual((await seen()).closed, ["Fictional Maths"]);
+  }, ["DELETE FROM semester_move WHERE institution_id=$1", "UPDATE offering SET retired_at=NULL,retired_by=NULL WHERE institution_id=$1", "DELETE FROM academic_term WHERE institution_id=$1 AND name='Term 2'",
+    "DELETE FROM attendance_minimum WHERE institution_id=$1", ...noClasses]);
+});
+
+test("a student who joins today is not told that work closed before they came is overdue", async () => {
+  await during(async () => {
+    for (const [title, hours] of [["Fictional closed long ago", -72], ["Fictional closed after", -1], ["Fictional open", 30]] as const)
+      await q("INSERT INTO assignment (institution_id,offering_id,title,description,deadline,max_marks,author_id,published_at) VALUES ($1,$2,$3,'Fictional',now()+make_interval(hours=>$4),10,$5,now()-interval '9 days')", [i, id.signals, title, hours, who("riya").account]);
+  }, async () => {
+    const overdue = async () => ({ home: (await studentHome(who("asha"), tz))!.items.map(x => x.what), late: groupByDue(await studentAssignmentSummaries(who("asha")), new Date()).overdue.map(a => a.title) });
+    assert.deepEqual((await overdue()).late, ["Fictional closed after", "Fictional closed long ago"], "someone who was there from the start");
+    await q(`INSERT INTO signup_request (institution_id,account_id,name,usn,semester,section_id,term_id,state,decided_by,decided_at)
+      VALUES ($1,$2,'Fictional asha','FIC00001',5,$3,$4,'approved',$5,now()-interval '2 hours')`, [i, who("asha").account, id.section, id.term, who("mira").account]);
+    const joined = await overdue(), groups = groupByDue(await studentAssignmentSummaries(who("asha")), new Date());
+    assert.deepEqual(joined.late, ["Fictional closed after"], "what closed after they came is still theirs");
+    assert.deepEqual(groups.before.map(a => a.title), ["Fictional closed long ago"], "it can still be read");
+    assert.ok(joined.home.includes("Fictional closed after") && !joined.home.some(x => /2 assignments|long ago/.test(x)), joined.home.join());
+  }, ["DELETE FROM signup_request WHERE institution_id=$1", "DELETE FROM assignment WHERE institution_id=$1"]);
+});
+
+test("the bus stands on home all day, from the college's list or from a chosen route stop, and then says the next day", async () => {
+  const desk = who("bus"), bus = randomUUID(), stop = randomUUID(), line = async () => (await studentHome(who("asha"), tz))!.bus;
+  const soon = new Date(Date.now() + 2 * 3_600_000), gone = new Date(Date.now() - 2 * 3_600_000), wall = (d: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
+  assert.equal(await line(), null, "no stop, no line");
+  try {
+    // The college's own list, with no weekly service behind it: every day but Sunday.
+    await q("INSERT INTO transport_bus (institution_id,id,code,area) VALUES ($1,$2,'F1','Fictional area')", [i, bus]);
+    await q("INSERT INTO transport_bus_stop (institution_id,id,bus_id,stop_order,label,pickup_time) VALUES ($1,$2,$3,1,'Fern Square',$4)", [i, stop, bus, wall(soon)]);
+    await q("INSERT INTO transport_bus_rider (institution_id,bus_id,stop_id,name,kind,account_id,source) VALUES ($1,$2,$3,'Fictional asha','student',$4,'self')", [i, bus, stop, who("asha").account]);
+    const listed = (await line())!, rider = (await riderStop(who("asha")))!;
+    assert.deepEqual([listed.what, rider.from, rider.bus], ["Bus from Fern Square", "list", "F1"]);
+    assert.ok(rider.next!.at > new Date() && clockTime(rider.next!.at, tz) === clockTime(soon, tz) && listed.when.endsWith(clockTime(soon, tz)));
+    // Its time today is over: the next day's, never yesterday's and never a Sunday.
+    await q("UPDATE transport_bus_stop SET pickup_time=$2 WHERE id=$1", [stop, wall(gone)]);
+    const later = (await riderStop(who("asha")))!.next!, dayOf = (d: Date) => new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short" }).format(d);
+    assert.ok(later.at > new Date() && dayOf(later.at) !== "Sun" && +later.at - Date.now() < 48 * 3_600_000);
+    // A holiday on that day: the bus after it.
+    await q("INSERT INTO calendar_entry (institution_id,id,title,kind,starts_on,ends_on,created_by) VALUES ($1,gen_random_uuid(),'Fictional holiday','holiday',($2::timestamptz AT TIME ZONE $3)::date,($2::timestamptz AT TIME ZONE $3)::date,$4)", [i, later.at, tz, who("mira").account]);
+    assert.ok((await riderStop(who("asha")))!.next!.at > later.at);
+    await q("DELETE FROM calendar_entry WHERE institution_id=$1", [i]);
+    await q("UPDATE transport_bus_stop SET pickup_time=NULL WHERE id=$1", [stop]);
+    assert.deepEqual(await line(), { what: "Bus from Fern Square", when: "No time set yet", href: listed.href });
+    await q("DELETE FROM transport_bus_rider WHERE institution_id=$1", [i]);
+    assert.equal(await line(), null);
+    // A stop picked on a published route: the same line, and My academics says the same stop and time.
+    const route = await changeTransportCatalog(desk, { operation: "create-route", code: `S${tag}`, title: "Fictional route 5", direction: "inbound" });
+    await changeTransportCatalog(desk, { operation: "publish-stops", route, expected: 0, stops: [{ label: "Depot", offset: 0, lat: 12.29, lon: 76.59 }, { label: "Cedar Gate", offset: 5, lat: 12.3, lon: 76.6 }, { label: "College", offset: 25, lat: 12.31, lon: 76.61 }] });
+    const { rows: [picked] } = await q("SELECT stop_id FROM transport_route_stop WHERE institution_id=$1 AND route_id=$2 AND label='Cedar Gate'", [i, route]);
+    await changeTransportCatalog(who("asha"), { operation: "student-choice", route, stop: picked.stop_id });
+    assert.equal((await line())!.when, "No time set yet");
+    const vehicle = await changeTransportCatalog(desk, { operation: "create-vehicle", title: "Bus 5", seats: 30, capacity: 35 }), leaves = new Date(Date.now() + 3 * 86_400_000);
+    const weekday = new Date(`${new Intl.DateTimeFormat("sv-SE", { timeZone: tz, dateStyle: "short" }).format(leaves)}T00:00:00Z`).getUTCDay() || 7;
+    await changeTransportCatalog(desk, { operation: "create-schedule", route, vehicle, weekday, departure: "07:20" });
+    const route5 = (await line())!, facts = (await studentFacts(who("asha"), tz)).find(x => x.key === "bus")!;
+    assert.equal(route5.what, "Bus from Cedar Gate");
+    assert.match(route5.when, /, 7:25 AM$/);
+    assert.deepEqual([facts.value, facts.detail], ["Cedar Gate, 7:25 AM", "Fictional route 5, planned time"]);
+    assert.equal(await riderStop(who("left")), null, "a student who left");
+    assert.equal(await riderStop(who("asha", "student", elsewhere)), null, "another college");
+  } finally {
+    for (const table of ["transport_choice", "transport_bus_rider", "transport_bus_stop", "transport_bus", "calendar_entry"]) await q(`DELETE FROM ${table} WHERE institution_id=$1`, [i]);
+  }
+});
+
+test("a teacher's line of the day has their own classes and those they cover, and nobody else's", async () => {
+  await during(async () => { await lesson(id.signals, until("12:00"), until("12:30")); await lesson(id.maths, until("13:00"), until("13:30"), "cancelled", "Fictional"); }, async () => {
+    const line = (await teacherHome(who("riya"), tz))!.day;
+    assert.ok(line === null || line!.parts.filter(p => p.id).every(p => p.name === "Fictional Signals, EEE A"));
+    assert.deepEqual((await teacherDays(who("riya"), new Intl.DateTimeFormat("sv-SE", { timeZone: tz, dateStyle: "short" }).format(new Date()))).map(c => c.course), ["Fictional Signals"]);
+    assert.deepEqual(await teacherDays(who("dev", "faculty"), "2027-01-01"), []);
+    assert.deepEqual(await teacherDays(who("asha"), "2027-01-01"), []);
+  }, noClasses);
 });

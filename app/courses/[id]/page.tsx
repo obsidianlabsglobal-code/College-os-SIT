@@ -122,7 +122,7 @@ export default async function CourseWorkspace({params, searchParams}: {
             if (!row) return null;
             const group = dueGroup(row, now);
             return <span className={group === "overdue" || group === "week" ? "tag tag-attention" : "tag"}>
-              {group === "done" ? (row.result_published_at ? "Marked" : "Submitted") : group === "overdue" ? "Missing" : dueIn(row.deadline, now, row.timezone)}</span>;
+              {group === "done" ? (row.result_published_at ? "Marked" : "Submitted") : group === "overdue" ? "Missing" : group === "before" ? "Before you joined" : dueIn(row.deadline, now, row.timezone)}</span>;
           })()}</div>
         <p className="meta">Due {date.format(item.deadline)}</p>
         {(() => {

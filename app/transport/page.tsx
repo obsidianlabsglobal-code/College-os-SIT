@@ -100,7 +100,7 @@ async function Shown({p,s}:{p:Record<string,string|undefined>;s:Scope}){
   const view=await busView(p.view), publicKey=office?null:await pushPublicKey();
   // The page already shows the running trip or the next pickup of the stop picked on a published route; an empty bus list above it would say the opposite.
   const pickup=Boolean(timeline||catalog?.routes.some(r=>r.id===catalog.choice?.route_id&&r.stops.some(t=>t.id===catalog.choice?.stop_id)));
-  const yourBus=(liveHref:string|null)=>office||(!bus&&!removed&&!busList.length&&pickup)?null:<YourBus scope={s} data={bus} choices={busList} removed={removed} view={view} base={`/transport?${workspaceQuery(s)}`}
+  const yourBus=(liveHref:string|null)=>office||(!bus&&!removed&&!busList.length&&pickup)?null:<YourBus scope={s} data={bus} choices={busList} removed={removed} picked={pickup} view={view} base={`/transport?${workspaceQuery(s)}`}
     publicKey={publicKey} updatedAt={timeline?.observedAt??null}
     live={bus?.liveTrip&&timeline?.trip===bus.liveTrip?timeline.timeline:null} liveHref={liveHref}/>;
   // With a bus on the college list, the live map is the Map view; the Stops view already carries the live times.

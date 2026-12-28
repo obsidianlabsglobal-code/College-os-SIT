@@ -1,13 +1,13 @@
 import { cache } from "react";
-import { facultyAttendanceWork, holidayOn, nextClass, notReplaced } from "./academic-day";
+import { facultyAttendanceWork, holidayOn, nextClass, notReplaced, teacherDays } from "./academic-day";
 import { db } from "./db";
 import { escalatedRequests } from "./department";
 import { myRooms } from "./exam-seating";
 import { evaluationTotals } from "./faculty";
 import { dayPhrase, daysAway, LIST, type HomeItem, type HomeTone } from "./home-prompts";
-import { dayWord } from "./home-student";
+import { dayLine, dayWord } from "./home-day";
 import { rollSheetHref } from "./roll-entry";
-import { plural, type HomeMain, type HomeView } from "./home-view";
+import { plural, type HomeFigure, type HomeMain, type HomeView } from "./home-view";
 import { orMissing } from "./part-failure";
 import { workspaceQuery, type Scope } from "./scope";
 import { pendingStaffCount } from "./staff-join";
@@ -69,7 +69,7 @@ export async function teacherHome(scope: Scope, timezone: string, { unread = 0, 
   if (scope.role !== "faculty") return null;
   const query = workspaceQuery(scope), today = localDate(now, timezone);
   const missing: string[] = [];
-  const [week, next, totals, work, joining, rooms, news] = await Promise.all([teacherWeek(scope, today), nextClass(scope),
+  const [week, next, days, totals, work, joining, rooms, news] = await Promise.all([teacherWeek(scope, today), nextClass(scope), orMissing("home.day", teacherDays(scope, today), [], missing, "your classes today"),
     orMissing<{ pending: number; awaiting: number }>("home.marking", evaluationTotals(scope), { pending: 0, awaiting: 0 }, missing, "work to mark"), myWork(scope, query, missing),
     orMissing("home.joining", pendingStudentCount(scope), 0, missing, "students waiting to join"), orMissing("home.exam-duty", myRooms(scope), [], missing, "your exam duty"), unread]);
   const waiting = week.filter(c => c.state === "published" && ownClass(scope, c)), sheet = (c: { id: string }) => rollSheetHref(scope, c.id),
@@ -80,9 +80,9 @@ export async function teacherHome(scope: Scope, timezone: string, { unread = 0, 
   const mark = fresh ?? (soon ? undefined : waiting[0]);
   const hours = (c: { start: Date; finish: Date }) => `${dayWord(c.start, now, timezone)}, ${clockTime(c.start, timezone)} to ${clockTime(c.finish, timezone)}`;
   const timetable = { label: "My timetable", href: `/timetable?${query}` }, after = later ? `Next: ${later.course}, ${later.section}, ${dayPhrase(later.start, now, timezone)} at ${clockTime(later.start, timezone)}` : undefined;
-  const main: HomeMain = mark ? { eyebrow: mark === on ? "Class now" : "Attendance not taken", live: mark === on, title: `${mark.course}, ${mark.section}`, detail: `${hours(mark)} · ${mark.room}`, note: after,
+  const main: HomeMain = mark ? { eyebrow: mark === on ? "Class now" : "Attendance not taken", live: mark === on, title: `${mark.course}, ${mark.section}`, subject: mark.course, detail: `${hours(mark)} · ${mark.room}`, note: after,
       action: { label: "Take attendance", href: sheet(mark) }, second: timetable }
-    : next ? { eyebrow: next.start <= now ? "Class now" : "Next class", live: next.start <= now, title: `${next.course}, ${next.section}`, detail: `${hours(next)} · ${next.room}`,
+    : next ? { eyebrow: next.start <= now ? "Class now" : "Next class", live: next.start <= now, title: `${next.course}, ${next.section}`, subject: next.course, detail: `${hours(next)} · ${next.room}`,
       note: soon || next.start <= now ? undefined : "No more classes today", action: { label: "Open this class", href: page(next) }, second: timetable }
     : { eyebrow: "Next class", title: "No classes coming up", detail: "Your classes show here once the weekly timetable is published. Taught a class that is not listed? Record it below.", action: timetable };
   const left = waiting.filter(c => c !== mark), room = rooms.find(r => r.finish > now && daysAway(r.start, now, timezone) <= 3);
@@ -97,18 +97,18 @@ export async function teacherHome(scope: Scope, timezone: string, { unread = 0, 
     ...totals.awaiting ? [item("feedback", `${plural(totals.awaiting, "result")} not sent yet`, "You marked them. Students see marks after you publish", `/grading?${query}&status=awaiting`)] : [],
     ...notices(news, query),
   ];
-  return { main, missing, ...cut(items, `/work?${query}`), calm: "Nothing else needs you. Attendance, marking and approvals show here when they do." };
+  return { main, missing, day: dayLine(days, now, timezone), ...cut(items, `/work?${query}`), calm: "Nothing else needs you. Attendance, marking and approvals show here when they do." };
 }
 
 // ---- Department head, college office, principal ----
 
-export type DayPulse = { classes: number; held: number; marked: number; unmarked: number; scheduled: boolean; holiday: string | null };
+export type DayPulse = { classes: number; held: number; /** Classes with attendance; `done` are those of them that are over (a teacher may record while the class runs). */ marked: number; done: number; unmarked: number; scheduled: boolean; holiday: string | null };
 /** Today's classes in what this leader looks after (a department head: their departments). `unmarked` is the department page's own count:
  * classes that are over, have students on the roll and no attendance. */
 export async function dayPulse(scope: Scope): Promise<DayPulse | null> {
   if (!["hod", "admin", "principal"].includes(scope.role)) return null;
   return (await db.query<DayPulse>(`SELECT count(s.id)::int AS classes,count(s.id) FILTER (WHERE upper(s.slot)<=clock_timestamp())::int AS held,
-      count(s.id) FILTER (WHERE s.state='conducted')::int AS marked,
+      count(s.id) FILTER (WHERE s.state='conducted')::int AS marked,count(s.id) FILTER (WHERE s.state='conducted' AND upper(s.slot)<=clock_timestamp())::int AS done,
       count(s.id) FILTER (WHERE s.state='published' AND upper(s.slot)<=clock_timestamp() AND EXISTS (SELECT 1 FROM roster sr
         JOIN membership sm ON (sm.institution_id,sm.account_id,sm.role)=(sr.institution_id,sr.account_id,'student') AND sm.ended_at IS NULL
         WHERE (sr.institution_id,sr.offering_id)=(s.institution_id,s.offering_id) AND sr.role='student' AND sr.ended_at IS NULL))::int AS unmarked,
@@ -131,7 +131,16 @@ export function pulseWords(p: DayPulse | null) {
   if (!p.scheduled) return "The weekly timetable is not published yet.";
   if (!p.classes) return "No classes today.";
   const today = `${plural(p.classes, "class", "classes")} today`;
-  return p.held ? `${today}. ${p.held} ${p.held === 1 ? "is" : "are"} over, ${p.marked} with attendance taken.` : p.marked ? `${today}. Attendance is taken for ${p.marked}.` : `${today}, ${p.classes === 1 ? "not over" : "none over"} yet.`;
+  return p.held ? `${today}. ${p.held} ${p.held === 1 ? "is" : "are"} over, ${p.done} with attendance taken.` : p.marked ? `${today}. Attendance is taken for ${p.marked}.` : `${today}, ${p.classes === 1 ? "not over" : "none over"} yet.`;
+}
+
+/** The same day as parts that add up to it: what has attendance, what lacks it, what is still to come. */
+export function pulseFigures(p: DayPulse | null): HomeFigure[] {
+  if (!p || p.holiday || !p.classes) return [];
+  // Over, with nobody on the class list: no attendance can be missing, so it is in none of the three.
+  const empty = p.held - p.done - p.unmarked, ahead = p.classes - p.marked - p.unmarked - empty;
+  return [{ label: "Attendance taken", value: p.marked, tone: "done" }, { label: "Not marked", value: p.unmarked, tone: "open" }, { label: "Still to come", value: ahead, tone: "ahead" },
+    ...empty > 0 ? [{ label: "No students yet", value: empty, tone: "off" as const }] : []];
 }
 
 export async function leaderHome(scope: Scope, { unread = 0, alsoTeaches = false }: HomeOptions = {}): Promise<HomeView | null> {
@@ -154,7 +163,7 @@ export async function leaderHome(scope: Scope, { unread = 0, alsoTeaches = false
   const main: HomeMain = first && first.key !== "notices" ? { eyebrow: "First today", title: first.what, detail: first.why, note: pulseWords(pulse), action: { label: act[first.key] ?? "Open", href: first.href }, second }
     : missing.length ? { eyebrow: "Not everything loaded", title: "Part of your list is missing", detail: pulseWords(pulse), action: { label: "Full overview", href: `/overview?${query}` }, ...alsoTeaches ? { second } : {} }
     : { eyebrow: "All clear", title: "Nothing is waiting for you", detail: pulseWords(pulse), action: { label: "Full overview", href: `/overview?${query}` }, ...alsoTeaches ? { second } : {} };
-  return { main, missing, ...cut(first && first.key !== "notices" ? rest : items, `/work?${query}`), calm: first ? "Nothing else needs you. Approvals, requests and missed attendance show here when they do." : "" };
+  return { main, missing, figures: pulseFigures(pulse), ...cut(first && first.key !== "notices" ? rest : items, `/work?${query}`), calm: first ? "Nothing else needs you. Approvals, requests and missed attendance show here when they do." : "" };
 }
 /** The main button says what the press does. */
 const act: Record<string, string> = { late: "See the requests", unmarked: "See the classes", students: "Review students", staff: "Review staff", timetable: "Open weekly timetable", "work:Leave": "Decide leave",
@@ -186,13 +195,15 @@ export async function transportHome(scope: Scope, { unread = 0, now = new Date()
     ...notices(news, query),
   ];
   const second = { label: "Bus list", href: `/transport/buses?${query}` };
+  const figures: HomeFigure[] = day && !alarm.length ? [{ label: "On the road", value: day.active, tone: "done" }, { label: "Still to start", value: day.scheduled, tone: "ahead" }, { label: "Finished", value: day.completed, tone: "off" },
+    { label: "Cancelled", value: day.cancelled, tone: "open" }] : [];
   const main: HomeMain = alarm.length ? { eyebrow: "SOS now", live: true, title: `SOS from ${alarm[0].vehicle}`, detail: `Last signal at ${clockTime(alarm[0].signal)}${alarm[0].position ? `, near ${alarm[0].position}` : ""}`,
       note: alarm.length > 1 ? `${alarm.length - 1} more in the last hour` : undefined, action: { label: "Open the SOS desk", href: office } }
     : day ? { eyebrow: day.mode === "live" ? "Today's buses" : "Today's practice trips", title: day.active ? `${plural(day.active, "bus", "buses")} on the road` : day.scheduled ? `${plural(day.scheduled, "trip")} still to start` : "Today's trips are done",
       detail: [day.scheduled && day.active && `${day.scheduled} still to start`, day.completed && `${day.completed} finished`, day.cancelled && `${day.cancelled} cancelled`, day.delayed + day.paused > 0 && `${day.delayed + day.paused} late or stopped`].filter(Boolean).join(", ") || "None has started yet",
       action: { label: "Open the transport office", href: office }, second }
     : { eyebrow: "Today's buses", title: "No trips today", detail: "Trips show here on the days buses run.", action: { label: "Open the transport office", href: office }, second };
-  return { main, missing, ...cut(items, office), calm: "Nothing else needs you. Bus problems, driver requests and rider changes show here when they do." };
+  return { main, missing, figures, ...cut(items, office), calm: "Nothing else needs you. Bus problems, driver requests and rider changes show here when they do." };
 }
 
 type Trip = { id: string; route: string; vehicle: string; departure: Date; state: "scheduled" | "active"; mode: "live" | "simulated" };
