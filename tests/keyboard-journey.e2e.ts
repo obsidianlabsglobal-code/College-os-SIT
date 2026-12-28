@@ -23,6 +23,8 @@ async function open(page: Page, person: string, path: string, role = person) {
 
 /** Presses Tab until this control has the focus, and looks at every stop. */
 async function tabTo(page: Page, target: Locator, most = 60) {
+  // Tab goes past a box that is still switched off: a form is, until its own scripts run.
+  await expect(target).toBeEnabled();
   const passed: string[] = [];
   for (let n = 0; n < most; n++) {
     await page.keyboard.press("Tab");
@@ -136,9 +138,9 @@ test("approvals: a waiting student let in", async ({ page }) => {
 
 test("bus: another stop chosen", async ({ page }) => {
   await open(page, "student", "/transport");
-  const form = page.locator("#main form").filter({ has: page.locator("input[name=operation][value=change-my-bus]") }), group = page.locator("#main details").filter({ has: form }).first(), stop = form.locator("select[name=choice]");
-  // The page's frame stands before its bus list has come, and the form's boxes take the focus once its scripts run.
-  await expect(form.locator("fieldset.form-fields").first()).toBeEnabled();
+  const form = page.locator("#main form").filter({ has: page.locator("input[name=operation][value=change-my-bus]") }), group = page.locator("#main details").filter({ has: page.locator("input[name=operation][value=change-my-bus]") }).first(), stop = form.locator("select[name=choice]");
+  // The page's frame stands before its bus list has come.
+  await expect(form).toBeAttached();
   if (await group.count() && !await group.evaluate((el: HTMLDetailsElement) => el.open)) {
     await tabTo(page, group.locator("summary").first());
     await page.keyboard.press("Enter");
