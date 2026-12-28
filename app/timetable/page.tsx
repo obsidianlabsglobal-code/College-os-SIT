@@ -14,7 +14,10 @@ import { attendanceGroupDraft } from "../../lib/attendance-group-draft";
 import { roomChangeMessage } from "../../lib/prepared-message";
 import { PreparedMessage } from "../experience/prepared-message";
 import { AttendanceGroupCopy } from "./attendance-group-copy";
-import { AttendanceForm } from "./attendance-form";
+import { RollSheet } from "../attendance/roll-sheet";
+import { nextWaiting } from "../attendance/next-waiting";
+import { inRollOrder, rollSheetHref } from "../../lib/roll-entry";
+import { waitingClasses } from "../../lib/roll-sheet";
 import { busDelayReview } from "../../lib/bus-delay-decisions";
 import { departmentDrafts } from "../../lib/timetable-planning";
 import { planningOptions } from "../../lib/attendance-planning";
@@ -75,6 +78,9 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
   const [alternatives,changes] = detail ? await Promise.all([campusChangeAlternatives(current,detail.row.id),upcomingRoomChanges(current,detail.row.id)]) : [[],[]];
   const proposals = detail ? await classProposals(current,detail.row.id) : [];
   const query = workspaceQuery(current);
+  const rollOpen = current.role==="faculty" && detail && (detail.row.state==="published" || detail.row.state==="conducted") && detail.row.start<=new Date() &&
+    detail.learners.length>0 && (!detail.row.substitute_id || detail.row.substitute_id===current.account);
+  const work = rollOpen ? await waitingClasses(current) : null;
   const clashes = (d:{section_clash:boolean;teacher_clash:boolean;room_clash:boolean;booking_clash:boolean}) =>
     [d.section_clash && "section busy", d.teacher_clash && "teacher busy", d.room_clash && "room busy", d.booking_clash && "room booked"].filter(Boolean) as string[];
   const base = `/timetable?${query}`;
@@ -358,10 +364,10 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
           })}</ul>
           <p className="meta">Record what you observed. Nothing changes until the teacher or the office accepts a delay for a recorded late arrival or absence; an accepted absence is left out of attendance like an approved exception. The original mark is kept.</p>
         </section>}
-        {current.role==="faculty" && (detail.row.state==="published" || detail.row.state==="conducted") && detail.row.start<=new Date() && detail.learners.length>0 &&
-          (!detail.row.substitute_id || detail.row.substitute_id===current.account) &&
-          <AttendanceForm key={`${detail.row.id}:${detail.row.revision}`} current={{institution:current.institution,role:current.role}} session={detail.row.id}
-            revision={detail.row.revision} learners={detail.learners} correction={detail.row.state==="conducted"} />}
+        {detail && rollOpen && work && <RollSheet key={detail.row.id} current={{institution:current.institution,account:current.account}} session={detail.row.id}
+          revision={detail.row.revision} learners={inRollOrder(detail.learners)} correction={detail.row.state==="conducted"} headingLevel={3}
+          title={`${detail.row.course} · ${detail.row.section}`} when={`${periodLabel.format(new Date(date.format(detail.row.start)))}, ${time.format(detail.row.start)}`}
+          next={nextWaiting(current,work.waiting,detail.row.id,work.now,timezone)} selfHref={rollSheetHref(current,detail.row.id)} homeHref={`/?${query}`} />}
         {current.role==="faculty" && detail.row.state==="published" && (detail.row.start>new Date() || !detail.learners.length)
           && <p className="meta">{detail.row.start>new Date() ? "Attendance opens when the class starts." : "No active students are rostered for this class."}</p>}
         {current.role==="faculty" && detail.row.state==="published" && detail.row.start>new Date() && !proposals.some(p=>p.status==="pending") && <details>

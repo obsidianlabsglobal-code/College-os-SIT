@@ -10,6 +10,7 @@ import { applyStudentImport, applyTeacherImport, previewStudentImport, previewTe
 import { decideJoinRequests, requestToJoin } from "../../lib/student-admission";
 import { decideStaffRequests, requestStaffJoin, staffJoinRole } from "../../lib/staff-join";
 import { acceptNotice, setConsentRequired } from "../../lib/consent";
+import { rollSheetHref } from "../../lib/roll-entry";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import type { ActionState } from "./workflow";
 
@@ -158,5 +159,5 @@ export async function recordHeldClassAction(_state: ActionState, form: FormData)
     created = await recordHeldClass(current, { offering: form.get("offering"), date: form.get("date"), start: form.get("start"), end: form.get("end") });
   } catch (error) { return fail(error, "Choose a class, the date and the start and end times."); }
   revalidatePath("/", "layout");
-  redirect(`/timetable?${workspaceQuery(current)}&day=${created.day}&view=day&session=${created.session}#class-details`);
+  redirect(rollSheetHref(current, created.session));
 }
