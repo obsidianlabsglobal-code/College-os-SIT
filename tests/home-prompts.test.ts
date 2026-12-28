@@ -40,7 +40,7 @@ test("below the minimum: the number of classes that brings them back is the smal
     const n = classesNeeded(present, counted, 85)!, [p] = studentPrompts(from({ plans: [plan("a", present, counted, { remaining: 200 })], classes: [lesson("a", 2, "10:00")] }));
     assert.ok(meetsMinimum(present + n, counted + n, 85) && !meetsMinimum(present + n - 1, counted + n - 1, 85));
     assert.equal(p.what, n === 1 ? "Attend the next Subject a class" : `Attend the next ${n} Subject a classes`);
-    assert.match(p.why, new RegExp(`^That brings you back to 85%\\. You are at [\\d.]+% now, ${present} of ${counted} classes$`));
+    assert.match(p.why, new RegExp(`^That brings you back to 85%\\. You are at [\\d.]+% now, ${present} of ${counted} class${counted === 1 ? "" : "es"}$`));
     assert.equal(p.when, "Next class on Wednesday, 10:00 AM");
   }
   const lost = studentPrompts(from({ plans: [plan("a", 5, 20, { remaining: 3, can_ask_condonation: true })] }))[0];
