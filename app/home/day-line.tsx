@@ -12,10 +12,10 @@ const Marker = ({ gone, left }: { gone: number; left: number }) =>
  * present moment on it. A phone shows the bare line; a laptop writes the subject and its time on it. */
 export function DayLine({ line }: { line: Line }) {
   return <div className={styles.day}>
-    <p className={styles.label} id="home-day">{line.label}</p>
+    <p className={styles.label} id="home-day" data-words="laptop">{line.label}</p>
     <ol className={styles.parts} aria-labelledby="home-day">{line.parts.map((p, i) => p.id
       ? <li key={p.id} className={styles.class} data-family={familyFor(p.course)} data-state={p.state} aria-current={p.state === "now" ? "time" : undefined} style={{ flexGrow: p.minutes }}>
-        <span className={styles.name}>{p.course}</span> <span className={styles.at}>{p.at}{p.section && ` · ${p.section}`}</span>{p.now && <Marker {...p.now} />}</li>
+        <span className={styles.name} data-words="laptop">{p.course}</span> <span className={styles.at} data-words="laptop">{p.at}{p.section && ` · ${p.section}`}</span>{p.now && <Marker {...p.now} />}</li>
       : <li key={i} className={styles.free} aria-hidden="true" style={{ flexGrow: p.minutes }}>{p.now && <Marker {...p.now} />}</li>)}</ol>
   </div>;
 }

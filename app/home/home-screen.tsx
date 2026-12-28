@@ -47,6 +47,7 @@ export function HomeScreen({ name, date, view, children }: { name: string; date:
           <h2 id="home-main">{main.title}</h2>
           <p className={styles.detail}>{main.detail}</p>
           {main.verdict && <p className={styles.verdict} data-tone={main.verdict.tone}><Icon name={verdictIcon[main.verdict.tone]} size={16} />{main.verdict.text}</p>}
+          {main.then && <p className={`${styles.note} ${styles.then}`} data-words="phone">{main.then}</p>}
           {main.note && <p className={styles.note}>{main.note}</p>}
         </div>
         {(main.action || main.second) && <p className={styles.actions}>

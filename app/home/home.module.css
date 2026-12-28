@@ -101,4 +101,4 @@
 .place:has(> .old:target) { background: var(--volt-tint); box-shadow: inset 3px 0 0 var(--ink); }
 
 /* The figures say it better than the sentence, where they have room. */
-@media (min-width: 64rem) { .main[data-figures] .note { display: none; } }
+@media (min-width: 64rem) { .main[data-figures] .note, .then { display: none; } }

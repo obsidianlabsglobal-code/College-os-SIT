@@ -6,7 +6,7 @@ import type { HomeItem } from "./home-prompts";
 export type HomeAction = { label: string; href: string };
 export type HomeMain = { /** Two or three words above the title: "Now", "Next class". */ eyebrow: string; live?: boolean; title: string; detail: string; /** The subject it is about: its colour warms the card. */ subject?: string;
   /** A student's own answer to "can I miss it". */ verdict?: { text: string; tone: "ok" | "warn" | "plain" };
-  /** One more plain line, for example what comes after. */ note?: string; action?: HomeAction; second?: HomeAction };
+  /** What comes after it the same day: for a phone, where the line of the day has no words. */ then?: string; /** One more plain line. */ note?: string; action?: HomeAction; second?: HomeAction };
 /** The day in numbers, for those who look after many classes or buses. The parts add up to the whole day. */
 export type HomeFigure = { label: string; value: number; tone: "done" | "open" | "ahead" | "off" };
 export type HomeView = { main: HomeMain; items: HomeItem[]; more: { count: number; href: string } | null;

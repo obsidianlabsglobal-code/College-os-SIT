@@ -7,7 +7,7 @@
 //   npx tsx scripts/measure-home.ts http://127.0.0.1:3101 busy
 // makes a class of twelve made-up students on their busiest day (six classes, a cancelled one, work due and overdue, an exam, notices, a bus, a
 // semester move) in the same local database, each with a different record, and counts what the main part of each one's home holds: words and
-// things to press, as a phone shows them, as a laptop shows them, and all the text in the page. What the page loads later (the line about
+// things to press, as a phone shows them and as a laptop shows them. What the page loads later (the line about
 // installing, from the third visit on) is said apart, because it is not in the page the server sends.
 import "./environment";
 import { randomUUID } from "node:crypto";
@@ -98,9 +98,9 @@ function mainPart(html: string) {
   main = main.replace(/<details(?![^>]*\bopen\b)[^>]*>([\s\S]*?)<\/details>/g, (_all, inside: string) => inside.match(/<summary[\s\S]*?<\/summary>/)?.[0] ?? "");
   const words = (part: string) => part.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&amp;/g, "&").split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w)).length;
   const press = (part: string) => (part.match(/<(a|button|summary|select|textarea|input(?![^>]*type="hidden"))\b/g) ?? []).length;
-  // On a phone the line of the day has no words, and a laptop leaves "Then ..." to it when it writes the day out (app/home/day-line.module.css).
-  const phone = main.replace(/<(span|p)[^>]*class="[^"]*day-line[^"]*__(name|at|label)[^"]*"[^>]*>[\s\S]*?<\/\1>/g, "");
-  return { all: words(main), phone: words(phone), press: press(main), text: phone.replace(/<\/(p|h1|h2|a|li|span|strong)>/g, " | ").replace(/<[^>]+>/g, "").replace(/(\s*\|\s*)+/g, " | ").replace(/&#x27;/g, "'") };
+  // Words that only one of the two shows carry data-words: a phone draws the line of the day bare, a laptop needs no "Then ..." beside it.
+  const without = (who: "phone" | "laptop") => main.replace(new RegExp(`<(span|p)[^>]*data-words="${who}"[^>]*>[\\s\\S]*?</\\1>`, "g"), ""), phone = without("laptop");
+  return { laptop: words(without("phone")), phone: words(phone), press: press(main), text: phone.replace(/<\/(p|h1|h2|a|li|span|strong)>/g, " | ").replace(/<[^>]+>/g, "").replace(/(\s*\|\s*)+/g, " | ").replace(/&#x27;/g, "'") };
 }
 
 async function busy(base: string) {
@@ -108,15 +108,15 @@ async function busy(base: string) {
   await client.connect();
   try {
     const students = await busyDay(client);
-    let worst = { all: 0, phone: 0, press: 0 };
+    let worst = { laptop: 0, phone: 0, press: 0 };
     for (const x of students) {
       const signIn = await fetch(`${base}/api/auth/sign-in/email`, { method: "POST", headers: { "content-type": "application/json", origin: base }, body: JSON.stringify({ email: x.email, password: demoPassword }) });
       if (!signIn.ok) throw new Error(`Sign-in failed: ${signIn.status}`);
       const cookie = signIn.headers.getSetCookie().map(c => c.split(";")[0]).join("; "), page = await fetch(`${base}/?institution=${f.institution}&role=student`, { headers: { cookie } }), m = mainPart(await page.text());
-      worst = { all: Math.max(worst.all, m.all), phone: Math.max(worst.phone, m.phone), press: Math.max(worst.press, m.press) };
-      console.log(`${x.s.note.padEnd(20)} ${page.status}  phone ${String(m.phone).padStart(3)} words  all text ${String(m.all).padStart(3)}  to press ${m.press}\n    ${m.text}`);
+      worst = { laptop: Math.max(worst.laptop, m.laptop), phone: Math.max(worst.phone, m.phone), press: Math.max(worst.press, m.press) };
+      console.log(`${x.s.note.padEnd(20)} ${page.status}  phone ${String(m.phone).padStart(3)} words  laptop ${String(m.laptop).padStart(3)}  to press ${m.press}\n    ${m.text}`);
     }
-    console.log(`worst of ${students.length}: phone ${worst.phone} words, all text ${worst.all}, ${worst.press} to press. From the third visit in a browser tab: 9 words and 2 to press more, last on the page.`);
+    console.log(`worst of ${students.length}: phone ${worst.phone} words, laptop ${worst.laptop}, ${worst.press} to press. From the third visit in a browser tab: 9 words and 2 to press more, last on the page.`);
   } finally { await client.end(); }
 }
 
