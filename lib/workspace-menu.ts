@@ -123,7 +123,7 @@ export const menus: Record<Role, Menu> = {
     ["Attendance and marks", ["/marks", "/eligibility", "/attendance-exceptions", "/exams", "/activity-points", "/internships"]],
     ["Requests and buying", ["/cases", "/cases/anti-ragging", "/department/dependencies", "/procurement", "/budgets", "/letters"]],
     ["Reports and plans", ["/overview", "/accreditation", "/improvement", "/partnerships", "/decisions", "/innovation", "/policies"]],
-    ["Campus and settings", ["/facilities", "/facilities/labs", "/department-clubs", "/sports", "/support", "/notifications", "/search", "/settings", "/help"]],
+    ["Campus and settings", ["/facilities", "/facilities/labs", "/department-clubs", "/sports", "/sports/department", "/support", "/notifications", "/search", "/settings", "/help"]],
   ] },
   admin: { dock: ["/", "/approvals/students", "/admin", "/notices"], groups: [
     ["People", ["/approvals/staff", "/admin/students", "/work", "/leave", "/meetings", "/mentoring", "/guardians"]],
