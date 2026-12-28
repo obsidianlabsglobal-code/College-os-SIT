@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
+import { certificatePreview } from "../lib/certificates";
 import { changeClass, attendanceSummary, nextClass, timetable } from "../lib/academic-day";
 import { academicSnapshot } from "../lib/academic-snapshot";
 import { WorkflowError, assignments, createAssignment, offerings, publishAssignment, submissions, submitAssignment, updateGrade } from "../lib/assignments";
@@ -22,7 +23,8 @@ import { firstClassDate, semesterNotes } from "../lib/semester-dates";
 import { moveClasses, moveRecord, moveSetup, movableClasses, openTerms, parseSubjects, placeStudent, previewMove, undoMove, type MoveInput } from "../lib/semester-move";
 import { admitStudent, decideJoinRequests, joinOptions, requestToJoin } from "../lib/student-admission";
 import { studentRecord } from "../lib/student-records";
-import { sectionGrid, publishSection, saveSlot } from "../lib/timetable-grid";
+import { defaultPeriods, sectionGrid, publishSection, saveSlot } from "../lib/timetable-grid";
+import { saveUpload, undoUpload } from "../lib/timetable-upload";
 import { transaction } from "../lib/db";
 import { demoEmail, fixtures as f } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
@@ -203,6 +205,32 @@ test("between the two terms: old subjects first, nothing new on today's timetabl
   assert.ok(await firstClassDate(db, i, fresh.id, 1, "08:00") >= day(30));
 });
 
+test("the new week begins on the new semester's first day and leaves the old term's last classes alone", async () => {
+  const fresh = (await classSubjects(hod, x.sections[0]))!.subjects.find(s => s.teachers.length)!;
+  const state = async (offering: string) => (await owner.query(`SELECT state,to_char(lower(slot) AT TIME ZONE 'Asia/Kolkata','YYYY-MM-DD') AS day FROM class_session
+    WHERE institution_id=$1 AND offering_id=$2 AND lower(slot)>now() ORDER BY slot`, [i, offering])).rows as { state: string; day: string }[];
+  const before = await state(x.offerings[0]);
+  // On the grid: a full 16 weeks from the first day, not from today.
+  await saveSlot(hod, { section: x.sections[0], day: 3, period: 0, span: 1, offering: fresh.id, faculty: x.teachers[0] });
+  await publishSection(hod, { section: x.sections[0] });
+  const week = await state(fresh.id);
+  assert.ok(week.every(c => c.state === "published" && c.day >= day(30)), JSON.stringify(week[0]));
+  assert.ok(week.length >= 14, `${week.length} classes`);
+  // From a file: it replaces that new week and nothing of the old term.
+  const cell = { day: 4, slot: 0, span: 1, entries: [{ text: "", subject: fresh.id, teacher: x.teachers[0], batch: "", room: "", skip: false, teacherHint: "" }] };
+  const saved = (await saveUpload(hod, { section: x.sections[0], draft: { version: 1, fileName: "new.xlsx", tables: ["Week"], table: 0, periods: defaultPeriods, filePeriods: null, useFilePeriods: false,
+    cells: [cell], subjects: [], batches: [], room: "", notes: [] } }))!;
+  assert.equal(saved.cancelled, week.length);
+  assert.deepEqual(await state(x.offerings[0]), before, "tomorrow's class of the old term is still on");
+  assert.equal((await nextClass(student(0)))?.offering_id, x.offerings[0]);
+  assert.ok((await state(fresh.id)).filter(c => c.state === "published").every(c => c.day >= day(30)));
+  assert.match((await moveRecord(hod, x.sections[0]))!.no_undo!, /classes on the timetable/);
+  await undoUpload(hod, { upload: saved.upload });
+  assert.deepEqual(await state(x.offerings[0]), before);
+  await owner.query("DELETE FROM timetable_upload WHERE id=$1", [saved.upload]);
+  await owner.query("DELETE FROM class_session WHERE institution_id=$1 AND offering_id=$2", [i, fresh.id]);
+});
+
 test("the old term keeps working for the student, the teacher, the HOD and the office", async () => {
   const [me, t] = [student(0), teacher(0)];
   // Attendance: the class still to hold, a correction of the one held, the correction request and what each side sees.
@@ -342,6 +370,10 @@ test("after the first day: the new semester is what every page shows first, old 
   assert.deepEqual((await departmentFaculty(hod)).find(w => w.account === t.account)!.offerings, [`Power Systems ${x.tag} · Fictional section ${x.tag} 1`], "the teaching load is this semester's");
   assert.deepEqual(await semesterNotes(me), { notes: [], unplaced: false });
   assert.deepEqual(await semesterNotes(student(4)), { notes: [], unplaced: true }, "a student without a class is told so");
+  const paper = (n: number, kind: string) => certificatePreview(admin, { student: x.students[0][n], kind }).then(c => c.body);
+  assert.ok(!(await paper(0, "bonafide")).includes("Term 1") && (await paper(0, "bonafide")).includes(term), "enrolled in the semester that runs now");
+  assert.match(await paper(0, "attendance"), new RegExp(`Fictional course ${x.tag} 1.*: 2 of 2 classes`), "with the old term's attendance on record");
+  assert.match(await paper(4, "bonafide"), /Term 1/, "a student without a new class keeps the old one on paper");
   // The class can hold and record its new subject today.
   const fresh = (await classSubjects(hod, x.sections[0]))!.subjects.find(s => s.teachers.length)!;
   const grid = (await sectionGrid(hod, x.sections[0]))!;
@@ -352,5 +384,4 @@ test("after the first day: the new semester is what every page shows first, old 
   await move(hod, input({ from: (await classSubjects(hod, x.sections[0]))!.section.term, semester: 6, subjects: `Third semester subject ${x.tag}` }, { lastDay: day(100), firstDay: day(130), term: `Odd term ${x.tag}` }));
   await rejects(() => undoMove(hod, { move: first.id }), /has moved on again/);
   assert.deepEqual((await offerings(me)).map(o => o.phase).sort(), ["current", "current", "current", "earlier", "next"]);
-  void publishSection; void saveSlot;
 });

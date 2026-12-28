@@ -119,7 +119,7 @@ export default async function ClassSubjectsPage({ searchParams }: { searchParams
     {!data.teachers.length && <p className="panel subject-note" role="note">No teachers have joined the college yet. Teachers ask to join with the staff join link; once the office approves them, they appear here.</p>}
 
     <section className="panel stack" aria-labelledby="subjects-title">
-      <div className="row spread"><h2 id="subjects-title">Subjects this term ({active.length})</h2></div>
+      <div className="row spread"><h2 id="subjects-title">{starts ? `Subjects of ${data.section.term_name}` : "Subjects this term"} ({active.length})</h2></div>
       <details className="sheet add-subject" open={!active.length || undefined}>
         <summary className="button">Add subject</summary>
         <ActionForm action={classSubjectAction} context={current} operation="add" label="Add subject">

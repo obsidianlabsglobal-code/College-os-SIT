@@ -126,7 +126,8 @@ export async function moveSetup(scope: Scope, sections: string[]): Promise<MoveS
       db.query<MoveSetup["subjects"][number]>(`SELECT o.id,c.name,c.code,(SELECT count(*)::int FROM class_session cs WHERE cs.institution_id=o.institution_id
           AND cs.offering_id=o.id AND cs.state='conducted') AS held
         FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
-        WHERE o.institution_id=$1 AND o.section_id=$2 AND o.term_id=$3 AND o.retired_at IS NULL ORDER BY c.name,o.id`, [scope.institution, id, s.term]),
+        WHERE o.institution_id=$1 AND o.section_id=$2 AND o.term_id=$3 AND o.retired_at IS NULL AND ($4::text<>'hod' OR c.department_id=$5) ORDER BY c.name,o.id`,
+      [scope.institution, id, s.term, scope.role, s.department]),
       db.query<MoveSetup["students"][number]>(`SELECT u.id,${studentName("$1", "u.id")} AS name,p.usn,p.semester FROM (${classStudents}) x JOIN "user" u ON u.id=x.id
         LEFT JOIN person_detail p ON p.institution_id=$1 AND p.account_id=u.id ORDER BY p.usn NULLS LAST,name,u.id`, [scope.institution, id, s.term]),
       db.query<{ ends: string | null }>("SELECT to_char(ends_on,'YYYY-MM-DD') AS ends FROM academic_term WHERE institution_id=$1 AND id=$2", [scope.institution, s.term]),
