@@ -6,6 +6,7 @@ import { myRooms } from "./exam-seating";
 import { evaluationTotals } from "./faculty";
 import { dayPhrase, daysAway, LIST, type HomeItem, type HomeTone } from "./home-prompts";
 import { dayWord } from "./home-student";
+import { rollSheetHref } from "./roll-entry";
 import { plural, type HomeMain, type HomeView } from "./home-view";
 import { workspaceQuery, type Scope } from "./scope";
 import { pendingStaffCount } from "./staff-join";
@@ -57,6 +58,9 @@ export function workLines(work: readonly WorkItem[]): HomeItem[] {
 
 // ---- Teachers ----
 
+/** A class another teacher covers is theirs to record. */
+export const ownClass = (scope: Scope, c: { substitute_id: string | null }) => !c.substitute_id || c.substitute_id === scope.account;
+
 /** Every class of this teacher that started in the last seven days, marked or not; the home and its attendance section read it once. */
 export const teacherWeek = cache((scope: Scope, today: string) => facultyAttendanceWork(scope, today));
 
@@ -64,7 +68,8 @@ export async function teacherHome(scope: Scope, timezone: string, { unread = 0, 
   if (scope.role !== "faculty") return null;
   const query = workspaceQuery(scope), today = localDate(now, timezone);
   const [week, next, totals, work, joining, rooms] = await Promise.all([teacherWeek(scope, today), nextClass(scope), evaluationTotals(scope), myWork(scope, query), pendingStudentCount(scope), myRooms(scope)]);
-  const waiting = week.filter(c => c.state === "published"), sheet = (c: { id: string; start: Date }) => `/timetable?${query}&day=${localDate(c.start, timezone)}&view=day&session=${c.id}#class-details`;
+  const waiting = week.filter(c => c.state === "published" && ownClass(scope, c)), sheet = (c: { id: string }) => rollSheetHref(scope, c.id),
+    page = (c: { id: string; start: Date }) => `/timetable?${query}&day=${localDate(c.start, timezone)}&view=day&session=${c.id}#class-details`;
   // A class waiting from today is the main thing (the one on now first); an older one only when no class is coming up today.
   const on = waiting.find(c => c.start <= now && c.finish > now), fresh = on ?? waiting.find(c => daysAway(c.start, now, timezone) === 0);
   const later = next && next.start > now ? next : undefined, soon = later && daysAway(later.start, now, timezone) === 0;
@@ -74,7 +79,7 @@ export async function teacherHome(scope: Scope, timezone: string, { unread = 0, 
   const main: HomeMain = mark ? { eyebrow: mark === on ? "Class now" : "Attendance not taken", live: mark === on, title: `${mark.course}, ${mark.section}`, detail: `${hours(mark)} · ${mark.room}`, note: after,
       action: { label: "Take attendance", href: sheet(mark) }, second: timetable }
     : next ? { eyebrow: next.start <= now ? "Class now" : "Next class", live: next.start <= now, title: `${next.course}, ${next.section}`, detail: `${hours(next)} · ${next.room}`,
-      note: soon || next.start <= now ? undefined : "No more classes today", action: { label: "Open this class", href: sheet(next) }, second: timetable }
+      note: soon || next.start <= now ? undefined : "No more classes today", action: { label: "Open this class", href: page(next) }, second: timetable }
     : { eyebrow: "Next class", title: "No classes coming up", detail: "Your classes show here once the weekly timetable is published. Taught a class that is not listed? Record it below.", action: timetable };
   const left = waiting.filter(c => c !== mark), room = rooms.find(r => r.finish > now && daysAway(r.start, now, timezone) <= 3);
   const items = [

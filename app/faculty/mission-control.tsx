@@ -11,6 +11,7 @@ import { CourseMicro, WorkloadBars } from "../experience/design-charts";
 import { busyWeek, subjectProgress } from "../../lib/visual-insights";
 import { assignmentProgress, evaluationTotals } from "../../lib/faculty";
 import { facultyWorkload } from "../../lib/department";
+import { rollSheetHref } from "../../lib/roll-entry";
 import { offerings } from "../../lib/assignments";
 import { workspaceQuery, type Scope } from "../../lib/scope";
 import { ActionForm } from "../forms";
@@ -61,7 +62,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
     .format(new Date(now.getTime() + minutes * 60_000));
   const waiting = attendanceWork.filter(item=>item.state==="published");
   const progress = new Map((await subjectProgress(current)).map(p => [p.offering, p]));
-  const teaching = courses.filter(c => !c.retired);
+  const teaching = courses.filter(c => !c.retired && c.phase === "current");
   // Count subjects and classes, not offerings (10 Dec): ten subjects across four classes is "10 subjects in 4 classes", not 40.
   const subjectCount = new Set(teaching.map(c => c.course)).size, classCount = new Set(teaching.map(c => c.section)).size;
   // The "class you held" form opens by itself only when nothing is queued and nothing is on today's published timetable.
@@ -102,7 +103,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
     {courses.length > 0 && <section className="panel" aria-label="Your week ahead"><WorkloadBars rows={weekLoad} title="Your next 7 days: hours of classes and meetings" /></section>}
     <section className={`panel ${styles.attendanceWork}`} id="attendance-workbench" tabIndex={-1} aria-labelledby="attendance-work-title">
       <div><p className="app-kicker">Attendance</p><h2 id="attendance-work-title">Take attendance</h2>
-        <p className="meta">Classes that have started, today or in the last 7 days, that still need attendance. Tap Open roll sheet, mark each student present or absent, then save.</p></div>
+        <p className="meta">Classes that have started, today or in the last 7 days, that still need attendance. Tap Open roll sheet, tap who is absent, then save.</p></div>
       <StatusBreakdown label="Class attendance records" segments={[
         {label:"To record",count:waiting.length,tone:"attention"},
         {label:"Recorded",count:attendanceWork.length-waiting.length,tone:"primary"},
@@ -110,7 +111,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
       <Provenance source="your published timetable and the attendance you recorded" word="as of" time={readAt} />
       {waiting.length ? <ul className={styles.attendanceList}>{waiting.map(item=><li key={item.id}>
         <div><h3>{item.course} · {item.section}</h3><p className="meta">{formatDate(item.start,timezone)} · {item.room}</p></div>
-        <a href={href("/timetable",query,{day:day.format(item.start),view:"day",session:item.id})+"#class-details"}
+        <a href={rollSheetHref(current, item.id)}
           aria-label={`Open roll sheet for ${item.course}, ${item.section}, ${formatDate(item.start,timezone)}`}>Open roll sheet</a>
       </li>)}</ul> : <p className="empty-state">All done. No class is waiting for attendance. Taught a class that is not listed? Use the form just below.</p>}
       {teaching.length > 0 && <details className={styles.heldClass} open={nothingScheduled}>

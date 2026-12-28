@@ -18,6 +18,7 @@ import { Walkthrough } from "./experience/walkthrough";
 import { HomeLoading, HomeScreen } from "./home/home-screen";
 import { TeacherToday } from "./home/teacher-today";
 import { homeView } from "../lib/home";
+import { SemesterNote } from "./semester-note";
 
 // Today: one calm screen for every role. What to do now, at most five lines that need the person, then the menu's groups. Charts, reports
 // and long lists are on /overview.
@@ -64,6 +65,7 @@ async function Today({ user, current, college, timezone, alsoTeaches }: TodayPro
   const view = await homeView(current, timezone, { unread: (await shellFacts(current)).unread, alsoTeaches, now });
   return <HomeScreen role={current.role} query={query} name={user.name.trim().split(/\s+/)[0]} date={current.role === "student" ? day : `${day} · ${roleLabels[current.role]}`} view={view}
     groups={workspaceMenu(current.role, query, { fees: feesPreviewAvailable(current, user) }).groups}>
+    {(current.role === "faculty" || current.role === "student") && <SemesterNote current={current} />}
     {current.role === "faculty" && <TeacherToday current={current} timezone={timezone} />}
     <FirstSteps current={current} college={college} />
   </HomeScreen>;

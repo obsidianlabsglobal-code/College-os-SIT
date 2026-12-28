@@ -2,7 +2,7 @@ import type { Role } from "./scope";
 import type { IconName } from "../app/experience/workspace-icon";
 
 // The one menu of the app (28 Dec): which pages each role has, in at most six plain groups, with a short dock for the pages used every
-// day. The side menu, the phone's More sheet, "Find a page" and the groups on each home all read this file, so they can never differ.
+// day. The side menu, the phone's More sheet, the search and the groups on each home all read this file, so they can never differ.
 // It only decides what is offered. Every page checks the person's role and college again when it opens.
 type Page = { label: string; icon: IconName; hint: string };
 
@@ -89,6 +89,7 @@ const more = {
   "/publications": { label: "Publications", icon: "scroll", hint: "Papers written by teachers" },
   "/admin/students": { label: "Student records", icon: "people", hint: "Names, USNs and classes of every student" },
   "/admin/pilot-health": { label: "Pilot health", icon: "target", hint: "Who is waiting and what is left to set up" },
+  "/admin/semester": { label: "Next semester", icon: "calendar", hint: "Move a class to its next semester" },
   "/transport/buses": { label: "Bus list", icon: "bus", hint: "Buses, riders and pickup times" },
   "/transport/setup": { label: "Set up routes", icon: "sliders", hint: "Put routes and stops on the map" },
   "/transport/gps-check": { label: "Bus location check", icon: "target", hint: "Whether each bus phone sends its place" },
@@ -119,7 +120,7 @@ export const menus: Record<Role, Menu> = {
   ] },
   hod: { dock: ["/", "/timetable", "/notices", "/approvals/students"], groups: [
     ["People", ["/work", "/leave", "/meetings", "/mentoring/diary", "/mentoring/ptm", "/guardians"]],
-    ["Classes and teaching", ["/subjects", "/timetable/grid", "/materials", "/catalog", "/outcomes", "/growth"]],
+    ["Classes and teaching", ["/subjects", "/admin/semester", "/timetable/grid", "/materials", "/catalog", "/outcomes", "/growth"]],
     ["Attendance and marks", ["/marks", "/eligibility", "/attendance-exceptions", "/exams", "/activity-points", "/internships"]],
     ["Requests and buying", ["/cases", "/cases/anti-ragging", "/department/dependencies", "/procurement", "/budgets", "/letters"]],
     ["Reports and plans", ["/overview", "/accreditation", "/improvement", "/partnerships", "/decisions", "/innovation", "/policies"]],
@@ -127,7 +128,7 @@ export const menus: Record<Role, Menu> = {
   ] },
   admin: { dock: ["/", "/approvals/students", "/admin", "/notices"], groups: [
     ["People", ["/approvals/staff", "/admin/students", "/work", "/leave", "/meetings", "/mentoring", "/guardians"]],
-    ["Classes and exams", ["/subjects", "/timetable", "/exams", "/materials", "/catalog", "/outcomes", "/activity-points", "/internships"]],
+    ["Classes and exams", ["/subjects", "/admin/semester", "/timetable", "/exams", "/materials", "/catalog", "/outcomes", "/activity-points", "/internships"]],
     ["Requests and letters", ["/requests", "/cases", "/cases/anti-ragging", "/certificates", "/letters", "/support", "/policies"]],
     ["Money", ["/fees", "/finance", "/scholarships", "/budgets", "/procurement"]],
     ["Campus", ["/transport/buses", "/facilities", "/clubverse", "/sports", "/volunteering", "/careers", "/opportunities", "/partnerships", "/growth"]],

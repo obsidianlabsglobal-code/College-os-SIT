@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
 
-// The ask box: on the Search page at phone and laptop size, and from any page once the shell shows it (app/search/ask-anywhere.tsx).
+// The ask box: on the Search page at phone and laptop size, and from any page (app/search/ask-anywhere.tsx).
 async function signIn(page: Page, alias: string) {
   await page.setExtraHTTPHeaders({ "x-forwarded-for": `198.18.${Math.floor(Math.random() * 250) + 1}.${Math.floor(Math.random() * 250) + 1}` });
   await page.goto("/login");
@@ -70,7 +70,6 @@ for (const [width, height] of [[390, 844], [1366, 768]]) {
     await signIn(page, "student");
     await page.goto(`/timetable?institution=${f.institution}&role=student`);
     const button = page.getByRole("link", { name: "Ask or search", exact: true });
-    test.skip(!(await button.count()), "The shell does not show the ask box yet (one line in app/chrome.tsx).");
     const dialog = page.getByRole("dialog", { name: "What do you need?" });
     if (width === 390) { expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44); await button.click(); }
     else await expect(async () => { await page.keyboard.press("/"); await expect(dialog).toBeVisible({ timeout: 500 }); }).toPass();

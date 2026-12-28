@@ -23,6 +23,7 @@ import { NeedsYou } from "./needs-you";
 import { weeklyTimetablePublished } from "../../lib/timetable-grid";
 import { pendingNameCorrections } from "../../lib/student-records";
 import type { ReactNode } from "react";
+import { alertsRightAway } from "../../lib/automation";
 import { cohortIndicators, indicatorDirection } from "../../lib/indicators";
 import { localeDateFormat } from "../../lib/locale-format";
 
@@ -213,7 +214,7 @@ export async function PrincipalBoard({ current, timezone, attendance }: { curren
   const [overview, departments, escalations, inbox, digest, cohorts, quality, estate, rooms] = await Promise.all([institutionSummary(current), departmentComparison(current),
     escalatedRequests(current), notifications(current), latestDigest(current), cohortIndicators(current), qualityIndicators(current),
     campusOperations(current), resourcePlanning(current)]);
-  const [grievances, names] = await Promise.all([cases(current, "grievance").then(list => list.filter(g => g.escalated)), pendingNameCorrections(current)]);
+  const [grievances, names] = await Promise.all([cases(current, "grievance").then(list => list.filter(g => g.escalated)), pendingNameCorrections(current)]), soon = await alertsRightAway(current.institution);
   const query = workspaceQuery(current);
   const open = escalations.filter(row => row.status === "submitted" || row.status === "in_progress");
   const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: timezone });
@@ -226,7 +227,7 @@ export async function PrincipalBoard({ current, timezone, attendance }: { curren
     <section className={`panel nx-slab ${styles.hero}`} aria-labelledby="principal-focus">
       <p className={styles.eyebrow}>College at a glance</p>
       <h2 id="principal-focus">{open.length ? `${open.length} ${open.length === 1 ? "request has" : "requests have"} waited too long` : "Nothing had waited too long at the last check"}</h2>
-      <p className="meta">A request lands here when the office has not looked at it for 48 hours. NEXUS checks once a day, so it can show up to a day late. The office still decides it.</p>
+      <p className="meta">A request lands here when the office has not looked at it for 48 hours. {soon ? "It shows here soon after that, once someone uses the app." : "NEXUS checks once a day, so it can show up to a day late."} The office still decides it.</p>
       {overview.map(row => <dl className={styles.kpis} key={row.name}>
         <div><dt>Departments</dt><dd>{departments.length}</dd></div>
         <div><dt>Students enrolled</dt><dd>{departments.reduce((n, d) => n + d.students, 0)}</dd></div>

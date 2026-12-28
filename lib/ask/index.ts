@@ -87,7 +87,7 @@ export async function ask(scope: Scope, raw: unknown, { fees = false, now = new 
     WHERE i.id=$1 AND EXISTS (SELECT 1 FROM membership m WHERE (m.institution_id,m.account_id,m.role)=($1,$2,$3) AND m.ended_at IS NULL AND ${notSuspendedSql("m.institution_id", "m.account_id")})`,
   [scope.institution, scope.account, scope.role]);
   if (!place) return nothing;
-  const own = [...new Set((await offerings(scope)).filter(o => !o.retired).map(o => o.course))];
+  const own = [...new Set((await offerings(scope)).filter(o => !o.retired && o.phase === "current").map(o => o.course))];
   const attendance = scope.role === "student" && attendanceQuestion(words) !== null && await isAttendanceQuestion(scope, words);
   const u = understand(words, { role: scope.role, today: place.today, subjects: own, attendance, fees });
   const workspace = new URLSearchParams({ institution: scope.institution, role: scope.role }).toString();

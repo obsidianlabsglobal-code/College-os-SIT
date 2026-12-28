@@ -95,7 +95,7 @@ for (const [person, dock] of Object.entries(docks)) {
     const more = nav.getByRole("button", { name: "More", exact: true });
     await expect(more).toBeVisible();
     expect((await more.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    // Everything else sits in a few closed groups in the More sheet, and Find a page searches all of it.
+    // Everything else sits in a few closed groups in the More sheet, and Ask or search finds all of it.
     await more.click();
     const sheet = page.getByRole("dialog", { name: /menu/ });
     const groups = sheet.locator("details.nx-nav-group");
@@ -109,8 +109,9 @@ for (const [person, dock] of Object.entries(docks)) {
     expect((await dockLabels(page)).slice(0, dock.length)).toEqual(dock);
     expect(await nav.locator("details.nx-nav-group").count()).toBeLessThanOrEqual(6);
     await page.keyboard.press("Control+k");
-    await page.getByLabel("Page name").fill("Policies");
-    await expect(page.getByRole("navigation", { name: "Matching pages" }).getByRole("link", { name: "Policies" })).toBeVisible();
+    const ask = page.getByRole("dialog", { name: "What do you need?" });
+    await ask.getByLabel("Ask or search in your own words").fill("Policies");
+    await expect(ask.getByRole("region", { name: "Pages" }).getByRole("link", { name: /^Policies/ })).toBeVisible();
     await page.keyboard.press("Escape");
     await shots(page, `${person}-today`);
   });

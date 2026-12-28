@@ -30,7 +30,7 @@ const s = (n: number, word = "class") => `${n} ${word}${n === 1 ? "" : word.ends
 
 // cache(): one page shows several past questions; each reader runs once per render.
 const ownSubjects = cache(async (scope: Scope): Promise<{ subjects: Subject[]; timezone: string }> => {
-  const own = (await offerings(scope)).filter(o => !o.retired);
+  const own = (await offerings(scope)).filter(o => !o.retired && o.phase === "current");
   const { rows } = await db.query<{ id: string; code: string | null }>(`SELECT o.id,c.code FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
     WHERE o.institution_id=$1 AND o.id=ANY($2::uuid[])`, [scope.institution, own.map(o => o.id)]);
   const code = new Map(rows.map(r => [r.id, r.code]));

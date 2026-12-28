@@ -102,12 +102,10 @@ test("calendar, catalog, exports and the page finder work for each role", async 
   await page.getByRole("button", { name: "Search" }).click();
   await expect(page.getByRole("region", { name: /offerings$/ }).first().getByText("Enrolled").first()).toBeVisible();
 
-  await expect(page.getByRole("button", { name: /^Find a page/ }).first()).toBeEnabled();  // the shortcut is attached on hydration
-  await page.keyboard.press("Control+k");
-  const finder = page.getByRole("dialog", { name: "Find a page" });
-  await expect(finder).toBeVisible();
-  await finder.getByLabel("Page name").fill("history");
-  await finder.getByLabel("Page name").press("Enter");
+  const finder = page.getByRole("dialog", { name: "What do you need?" });
+  await expect(async () => { await page.keyboard.press("Control+k"); await expect(finder).toBeVisible({ timeout: 500 }); }).toPass();  // the shortcut is attached on hydration
+  await finder.getByLabel("Ask or search in your own words").fill("assessment history");
+  await finder.getByRole("link", { name: /^Assessment history/ }).click();
   await expect(page.getByRole("heading", { name: "Assessment history" })).toBeVisible();
 
   await signIn(page, "faculty");

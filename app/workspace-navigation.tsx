@@ -1,13 +1,12 @@
 "use client";
 
 import { useClientReady } from "./experience/use-client-ready";
-import { findWorkspacePages } from "../lib/workspace-page-search";
 
 import { Icon } from "./experience/workspace-icon";
 import type { ComponentProps } from "react";
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useId, useRef, useState } from "react";
+import { openAsk } from "./search/ask-anywhere";
 
 type Destination = { href: string; label: string; icon: ComponentProps<typeof Icon>["name"]; active: boolean; badge?: number; badgeLabel?: string; hint?: string };
 export type NavigationGroup = { name: string; items: Destination[] };
@@ -43,28 +42,14 @@ function Group({ group, compact, onNavigate }: { group: NavigationGroup; compact
 }
 
 // The menu (28 Dec): the few pages used every day, then at most six named groups (lib/workspace-menu.ts). Laptops keep it in the side
-// rail; phones show the everyday pages in the dock and the groups in the More sheet. "Find a page" (Ctrl K) searches all of them.
+// rail; phones show the everyday pages in the dock and the groups in the More sheet. "Ask or search" at the top (Ctrl K) finds all of them.
 export function WorkspaceNavigation({ role, dock, groups, action }: { role: string; dock: Destination[]; groups: NavigationGroup[]; action?: MenuAction }) {
   const ready = useClientReady();
   const [collapsed, setCollapsed] = useState(false);
   const sheet = useRef<HTMLDialogElement>(null);
-  const palette = useRef<HTMLDialogElement>(null);
-  const [search, setSearch] = useState("");
-  const router = useRouter();
-  const matches = findWorkspacePages([...dock, ...groups.flatMap(g => g.items.map(item => ({ ...item, group: g.name })))], search);
   const close = () => sheet.current?.close();
-  const openPalette = () => { sheet.current?.close(); setSearch(""); palette.current?.showModal(); };
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") { event.preventDefault(); openPalette(); }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
   return <div className="app-sidebar" data-collapsed={collapsed}>
     <div className="nx-rail-tools">
-      <button className="button secondary sidebar-toggle" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K"
-        disabled={!ready} onClick={openPalette}><Icon name="search" size={16} /><span>Find a page</span> <kbd>Ctrl K</kbd></button>
       <button className="button secondary sidebar-toggle nx-collapse" type="button" aria-controls="workspace-navigation"
         aria-expanded={!collapsed} disabled={!ready} onClick={() => setCollapsed(value => !value)}>
         {collapsed ? "Show navigation" : "Hide navigation"}
@@ -85,20 +70,10 @@ export function WorkspaceNavigation({ role, dock, groups, action }: { role: stri
         <form method="dialog"><button className="button secondary">Close</button></form></div>
       {action && <Link className="nx-menu-action nx-sheet-action" href={action.href} onNavigate={close}>
         <Icon name="check" size={24} /><span className="nx-link-text"><span>{action.label}</span><span className="nx-hint" aria-hidden="true">{action.hint}</span></span></Link>}
-      <button type="button" className="button secondary nx-sheet-find" onClick={openPalette}><Icon name="search" size={18} />Find a page</button>
+      <button type="button" className="button secondary nx-sheet-find" onClick={() => { close(); openAsk(); }}><Icon name="search" size={18} />Ask or search</button>
       {/* The sheet and the finder are closed until pressed, so their links are drawn once scripts run and never sent twice. */}
       <nav aria-label="More workflows" className="nx-sheet-nav">{ready && groups.map(group => <Group key={group.name} group={group} onNavigate={close} />)}</nav>
       <div id="more-account" className="more-account" />
-    </dialog>
-    <dialog ref={palette} aria-labelledby="palette-title" className="workspace-sheet palette">
-      <div className="row spread"><h2 id="palette-title">Find a page</h2>
-        <form method="dialog"><button className="button secondary">Close</button></form></div>
-      <form role="search" onSubmit={event => { event.preventDefault(); if (matches[0]) { palette.current?.close(); router.push(matches[0].href); } }}>
-        <label>Page name<input placeholder="Try bus, marks or course notes" type="search" value={search} autoFocus autoComplete="off" aria-controls="palette-results"
-          onChange={event => setSearch(event.target.value)} /></label>
-      </form>
-      <nav id="palette-results" aria-label="Matching pages">{!ready ? null : matches.length ? matches.map(item =>
-        <DestinationLink key={item.href} item={item} onNavigate={() => palette.current?.close()} />) : <p className="empty-state">No page matches “{search}”.</p>}</nav>
     </dialog>
   </div>;
 }

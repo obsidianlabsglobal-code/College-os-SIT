@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { Brand } from "./experience/brand";
 import { ThemePicker } from "./experience/theme";
 import { InstallApp } from "./experience/app-shell";
-import { GlobalSearch } from "./experience/global-search";
+import { AskAnywhere } from "./search/ask-anywhere";
 import { PhoneMoreSlot } from "./experience/phone-more-slot";
 import { InstallBanner } from "./experience/install-banner";
 import { themePreference } from "./experience/theme-preference";
@@ -107,7 +107,7 @@ export async function Chrome({ user, current, section = "/", title, children, sk
             {branding?.logo_version && <img className="college-logo" src={`/college-logo?${query}&v=${branding.logo_version}`} alt="College logo" width={32} height={32} />}
             <span className="nx-college-name" title={branding?.short_name ? selected.name : undefined}>{collegeName}</span> <span className="institution-role">· {roleLabels[selected.role]}</span>
           </span></span>}
-        {current && <GlobalSearch institution={current.institution} role={current.role} />}
+        {current && <AskAnywhere institution={current.institution} role={current.role} account={current.account} />}
         <div className="account-tools">{signOutForm("top")}</div>
       </header>
       {/* Bible p13 role carousel: an account with two or more roles switches with one tap, through the same switch as the
