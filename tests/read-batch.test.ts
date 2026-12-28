@@ -29,7 +29,7 @@ test("joined reads give the same rows, values and types as reading one by one", 
   const reads: [string, unknown[]][] = [
     [kinds, ["it's \"quoted\" \\ and $1 long", 5]],
     [`SELECT n,to_char(n,'"$1"') AS label FROM generate_series(1,$1::int) n ORDER BY n DESC /* ${tag} */;`, [4]],
-    [`WITH x AS (SELECT $1::text AS a) SELECT a FROM x WHERE a=$2 -- none ${tag}`, ["one", "two"]],
+    [`WITH x AS (SELECT $1::text AS a) SELECT a FROM x WHERE a=$2 AND a<>';' -- none; a semicolon here ends nothing ${tag}`, ["one", "two"]],
   ];
   const plain = await Promise.all(reads.map(([text, values]) => db.query(text, values)));
   const { sent, direct } = counted(), batch = new ReadBatch(direct);

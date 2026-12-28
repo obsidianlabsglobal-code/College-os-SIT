@@ -70,10 +70,10 @@
   .top[data-wide] { grid-template-columns: minmax(0, 1fr); }
   .top[data-wide] .main { grid-template-columns: minmax(0, 1fr) auto; align-items: end; column-gap: 2rem; }
   .needs h2 { margin-top: .25rem; }
-  /* A student's two lines stand side by side and the facts in one row under them, so the page is as wide as its card. */
-  .top:has(> .facts) .list:has(> :nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .top:has(> .facts) .list:has(> :nth-child(2):last-child) li + li { border-top: 0; border-inline-start: 1px solid var(--border); }
-  .facts { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  /* Under a wide card two lines stand side by side, and a student's facts in one row under them, so the page is as wide as its card. */
+  .top[data-wide] .list:has(> :nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .top[data-wide] .list:has(> :nth-child(2):last-child) li + li { border-top: 0; border-inline-start: 1px solid var(--border); }
+  .facts { grid-column: 1 / -1; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
   .facts li:last-child:nth-child(odd) { grid-column: auto; }
   .facts a { padding: .875rem 1rem; }
   .list li > a { grid-template-columns: auto minmax(0, 1fr) auto auto; }

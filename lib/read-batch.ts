@@ -28,7 +28,8 @@ function about(text: string): Known {
   let k = known.get(text);
   if (!k) {
     if (known.size >= REMEMBERED) known.clear();
-    known.set(text, k = { read: isIdempotentRead(text) && !bare(text).includes(";") });
+    // A semicolon in a comment or in quotes ends nothing: such a read was always sent alone, one more request for its page.
+    known.set(text, k = { read: isIdempotentRead(text) && (!text.replace(quotedOrParameter, "").includes(";") || !bare(text).includes(";")) });
   }
   return k;
 }
