@@ -59,13 +59,15 @@ export function understand(text: string, setting: Setting): Understanding {
     if (used.has(i) || item.meaning === "FILLER") return;
     let meaning = item.meaning;
     if (!meaning && setting.subjects && namesSubject(item.word, setting.subjects)) meaning = "SUBJECT";
-    if (!meaning) { if (/^(st|nd|rd|th|day|days|week|date|\d+)$/.test(item.word)) return; weights.set("?", (weights.get("?") ?? 0) + 1); names.push(item.word); return; }
+    if (!meaning) { if (/^(st|nd|rd|th|day|days|week|weeks|month|months|\d+)$/.test(item.word)) return; weights.set("?", (weights.get("?") ?? 0) + 1); names.push(item.word); return; }
     if (meaning !== "SHOW" && meaning !== "WANT") names.push(item.word);
     // The same meaning twice ("bus transport") is said once.
     if (!weights.has(meaning)) weights.set(meaning, weight(meaning) * (item.slip ? 0.95 : 1));
   });
   if (words.some((x, i) => used.has(i) && x.meaning === "TODAY")) weights.set("TODAY", 0.15);
   if (words.some((x, i) => used.has(i) && x.meaning === "TOMORROW")) weights.set("TOMORROW", 0.05);
+  // Another named day ("friday", "2 jan"): a question about a day's classes needs to know that one was said.
+  else if (said.from !== null && said.from !== today) weights.set("ONDAY", 0.05);
   const total = [...weights.values()].reduce((a, b) => a + b, 0), turned = [...weights.keys()].some(m => turns.has(m));
 
   const asked = said.from !== null || ["WANT", "APPLY", "LETTER", "HALF"].some(m => weights.has(m)) || Object.keys(kinds).some(m => weights.has(m));
@@ -84,7 +86,10 @@ export function understand(text: string, setting: Setting): Understanding {
   weigh(answers, "answer", 0.01);
 
   // "Can I miss this class?" has its own reader, which also decides what it does not understand.
-  const question = role === "student" && setting.attendance !== false ? attendanceQuestion(text) : null;
+  // "How to take leave" is the leave form, and "any shortage" is the plain figure, unless missing classes is said as well.
+  const plainAsk = !weights.has("MISS") && (weights.has("LEAVE") && weights.has("HOW") && !weights.has("ATTENDANCE") && !weights.has("PERCENT")
+    || weights.has("SHORTAGE") && !weights.has("HOW") && !weights.has("WHAT") && !weights.has("HOWMUCH"));
+  const question = role === "student" && setting.attendance !== false && !plainAsk ? attendanceQuestion(text) : null;
   // Without a class word it counts only when it names one of the person's subjects ("can i skip networks", not "can i skip breakfast").
   if (question) found.push({ key: "answer:miss", type: "answer", path: "/academics", label: "Your attendance if you miss class", hint: "Worked out from your own attendance",
     score: question.sure || setting.attendance || weights.has("SUBJECT") && !question.about ? 1.2 : 0.5, explained: 9, details: {} });
@@ -104,7 +109,7 @@ export function understand(text: string, setting: Setting): Understanding {
     if (key === "do:certificate") { const what = purpose(lower); if (what) d.purpose = what; }
     if (key === "do:notice" || key === "do:take_attendance" || key === "do:assignment" || key === "answer:absent_today") { if (label) d.section = label; }
     if (key === "do:notice" && weights.has("HOLIDAY")) { d.title = "Holiday"; if (said.from) d.date = said.from; }
-    if (key === "page:/timetable" && said.from) d.date = said.from;
+    if (["page:/timetable", "answer:day_classes", "answer:changes", "answer:holiday", "answer:due_work"].includes(key) && said.from) d.date = said.from;
     return d;
   };
   const ranked = found.sort((a, b) => b.score - a.score || b.explained - a.explained || a.key.localeCompare(b.key));

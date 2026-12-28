@@ -98,6 +98,16 @@ for a time that falls due later, with the first request that looks after it.
 | Research feeds | every 6 hours | Off (no setting). If on: once a night, 3 feeds | `lib/research-feeds.ts` | Batches repeat |
 | "Promised bus update overdue" | promised time passes | Only while a Transport page is open | `app/api/transport/office-alerts` checks it; the nightly script does not run | None |
 
+## Class changes and work due soon on phones
+
+- A cancelled class, a new time and a new room (`class`) and work due within a day that was not handed in (`reminder`) are written by the same jobs as the alerts in
+  the app, for students who switched phone alerts on, and leave with the pass after the request. Each kind has its own switch on the Notifications page.
+- Quiet from 21:00 to 07:00 college time. A change to a class that starts before 10:00 the next morning may ring until 22:00 and from 06:00.
+- Looked at again when sent: a class that has started, was changed once more or is no longer the student's, and work that was handed in, is dropped.
+- A cancellation or a new room rings only within 7 days of the class, so a subject taken off the timetable for the term rings once and not for every week.
+- An alert that waits (for the morning, or for a second try) leaves with the next request that looks. On a server nobody opens, it waits for the nightly pass.
+- `tests/phone-class-alerts.test.ts` sends 100 changes to 60 students through the real queue and prints how long each alert took.
+
 ## Things that look scheduled but need no job
 
 - A holiday added after its trips were made cancels nothing by itself. The Transport page offers one press, which also tells the riders; a removed

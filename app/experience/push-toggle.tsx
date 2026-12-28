@@ -39,7 +39,7 @@ export function PushToggle({ publicKey, context }: { publicKey: string; context:
   return <div className="stack" aria-live="polite">
     {state === "unsupported" && <p className="meta">This browser cannot show phone notifications. On iPhone, add NEXUS to the home screen first. Alerts still appear inside the app.</p>}
     {state === "blocked" && <p className="meta">Notifications are blocked for this site in the browser settings. Alerts still appear inside the app.</p>}
-    {state === "off" && <div><button type="button" className="button secondary" onClick={turnOn}>Turn on bus alerts on this phone</button></div>}
+    {state === "off" && <div><button type="button" className="button secondary" onClick={turnOn}>Turn on alerts on this phone</button></div>}
     {state === "on" && <div className="row"><span className="tag">Phone alerts on</span><button type="button" className="button secondary" onClick={turnOff}>Turn off</button></div>}
     {error && <p role="alert" className="error">{error}</p>}
   </div>;

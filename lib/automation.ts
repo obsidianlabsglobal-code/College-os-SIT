@@ -22,13 +22,31 @@ const notify = async (client: PoolClient, sql: string, params: unknown[]) => ({ 
 const students = `JOIN roster r ON r.institution_id=o.institution_id AND r.offering_id=o.id AND r.role='student' AND r.ended_at IS NULL
   JOIN membership m ON m.institution_id=r.institution_id AND m.account_id=r.account_id AND m.role='student' AND m.ended_at IS NULL`;
 
-async function classChange(client: PoolClient, job: Job, state: string, title: string): Promise<Result> {
+// A phone alert names the subject, the time and the room, nothing else: it shows on a locked phone.
+const phoneWhen = (column: string) => `to_char(${column} AT TIME ZONE i.timezone,'FMDy FMDD Mon, FMHH12:MI am')`;
+const hasPhone = `EXISTS (SELECT 1 FROM push_subscription ps WHERE ps.institution_id=r.institution_id AND ps.account_id=r.account_id) AND ${notSuspendedSql("m.institution_id", "m.account_id")}`;
+/** The same change on the phones of students who switched phone alerts on. Never for a class that has started. A cancelled class or a new room rings only
+ * within a week of the class: a subject taken off the timetable cancels every week of the term at once, and one ring is enough. */
+const classChangePhone = (client: PoolClient, job: Job, phone: { title: string; anyDay?: boolean }) => client.query(
+  `INSERT INTO push_message (institution_id,account_id,title,body,url,kind,session_id,session_revision)
+   SELECT s.institution_id,r.account_id,$3,left(c.name,200)||', '||${phoneWhen("lower(s.slot)")}||', '||left(room.name,60),
+     '/timetable?institution='||s.institution_id||'&role=student&session='||s.id||'#class-details','class',s.id,coalesce($4::int,s.revision)
+   FROM class_session s JOIN institution i ON i.id=s.institution_id JOIN offering o ON o.institution_id=s.institution_id AND o.id=s.offering_id
+   JOIN course c ON c.institution_id=o.institution_id AND c.id=o.course_id
+   JOIN campus_resource room ON room.institution_id=s.institution_id AND room.id=s.room_id ${students}
+   WHERE s.institution_id=$1 AND s.id=$2 AND lower(s.slot)>clock_timestamp()${phone.anyDay ? "" : " AND lower(s.slot)<=clock_timestamp()+interval '7 days'"}
+     AND ${batchVisible("s", "r.account_id")} AND ${hasPhone}
+   ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, phone.title, job.revision]);
+const pushIsLive = async (client: PoolClient) => (await currentPushStatus({ pool: client })).state === "live";
+
+async function classChange(client: PoolClient, job: Job, state: string, title: string, phone: { title: string; anyDay?: boolean }): Promise<Result> {
   const { rows: [session] } = await client.query<{ state: string; current: boolean; long_over: boolean }>(
     `SELECT s.state,$3::int IS NULL OR s.revision=$3::int+${handedOverSince("s", "$3::int")} AS current,upper(s.slot)<clock_timestamp()-interval '24 hours' AS long_over
      FROM class_session s WHERE s.institution_id=$1 AND s.id=$2`, [job.institution_id, job.entity_id, job.revision]);
   if (!session || session.state !== state) return { skip: "state_changed" };
   if (!session.current) return { skip: "superseded" };  // a later change has its own job; a new teacher is not one
   if (session.long_over) return { skip: "class_over" };  // a job that waited days must not announce a class long past
+  if (await pushIsLive(client)) await classChangePhone(client, job, phone);
   return notify(client,
     `INSERT INTO notification (institution_id,recipient_id,event_id,kind,entity_id,title)
      SELECT s.institution_id,r.account_id,$3,'class',s.id,left(${title},300)
@@ -84,7 +102,7 @@ const handlers: Record<string, (client: PoolClient, job: Job) => Promise<Result>
     const result = await notify(client, `INSERT INTO notification (institution_id,recipient_id,event_id,kind,entity_id,title)
       SELECT DISTINCT n.institution_id,m.account_id,$3::bigint,'notice',n.id,left('New notice: '||n.title,300) ${noticeMembers}
       ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, job.event_id]);
-    if ((await currentPushStatus({ pool: client })).state === "live") await client.query(`INSERT INTO push_message (institution_id,account_id,title,body,url,kind)
+    if (await pushIsLive(client)) await client.query(`INSERT INTO push_message (institution_id,account_id,title,body,url,kind)
       SELECT DISTINCT ON (m.account_id) n.institution_id,m.account_id,left('New notice: '||n.title,120),left(n.body,300),
         '/notices?institution='||n.institution_id||'&role='||m.role||'#notice-'||n.id,'notice' ${noticeMembers}
         AND EXISTS (SELECT 1 FROM push_subscription ps WHERE ps.institution_id=n.institution_id AND ps.account_id=m.account_id)
@@ -115,6 +133,15 @@ const handlers: Record<string, (client: PoolClient, job: Job) => Promise<Result>
     if (a.deadline <= a.now) return { skip: "deadline_passed" };
     const due = new Date(a.deadline.getTime() - DAY);
     if (a.now < due) return { defer: due };  // re-read on every run, so a moved deadline moves the reminder
+    // On phones "work due soon" is the only alert about this work, so it does not matter whether the app has just named the deadline.
+    if (await pushIsLive(client)) await client.query(`INSERT INTO push_message (institution_id,account_id,title,body,url,kind,assignment_id)
+      SELECT a.institution_id,r.account_id,'Work due soon',left(c.name,200)||', due '||${phoneWhen("a.deadline")},
+        '/assignments/'||a.id||'?institution='||a.institution_id||'&role=student','reminder',a.id
+      FROM assignment a JOIN institution i ON i.id=a.institution_id JOIN offering o ON o.institution_id=a.institution_id AND o.id=a.offering_id
+      JOIN course c ON c.institution_id=o.institution_id AND c.id=o.course_id ${students}
+      WHERE a.institution_id=$1 AND a.id=$2 AND ${hasPhone}
+        AND NOT EXISTS (SELECT 1 FROM submission s WHERE s.institution_id=a.institution_id AND s.assignment_id=a.id AND s.student_id=r.account_id)
+      ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id]);
     return notify(client,
       `INSERT INTO notification (institution_id,recipient_id,event_id,kind,entity_id,title)
        SELECT a.institution_id,r.account_id,$3,'reminder',a.id,left('Due within 24 hours: '||a.title||' · '||${when("a.deadline")},300)
@@ -135,9 +162,9 @@ const handlers: Record<string, (client: PoolClient, job: Job) => Promise<Result>
        FROM submission s JOIN assignment a ON a.institution_id=s.institution_id AND a.id=s.assignment_id
        WHERE s.institution_id=$1 AND s.id=$2 ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, job.event_id]);
   },
-  "class-change-notify": (client, job) => classChange(client, job, "published", `'Class moved: '||c.name||' · now '||${when("lower(s.slot)")}||' · '||room.name`),
-  "class-cancel-notify": (client, job) => classChange(client, job, "cancelled", `'Class cancelled: '||c.name||' · '||${when("lower(s.slot)")}`),
-  "class-room-notify": (client, job) => classChange(client, job, "published", `'Room changed: '||c.name||' · '||${when("lower(s.slot)")}||' · now in '||room.name`),
+  "class-change-notify": (client, job) => classChange(client, job, "published", `'Class moved: '||c.name||' · now '||${when("lower(s.slot)")}||' · '||room.name`, { title: "Class moved to a new time", anyDay: true }),
+  "class-cancel-notify": (client, job) => classChange(client, job, "cancelled", `'Class cancelled: '||c.name||' · '||${when("lower(s.slot)")}`, { title: "Class cancelled" }),
+  "class-room-notify": (client, job) => classChange(client, job, "published", `'Room changed: '||c.name||' · '||${when("lower(s.slot)")}||' · now in '||room.name`, { title: "Class in a new room" }),
   async "attendance-summary-prepare"(client, job) {
     const { rows: [s] } = await client.query<{ revision: number }>(
       "SELECT max(revision) AS revision FROM class_attendance_revision WHERE institution_id=$1 AND session_id=$2", [job.institution_id, job.entity_id]);
@@ -466,8 +493,9 @@ async function notificationRows(current: Scope, includeMuted: boolean, limit: nu
          WHEN n.kind='meeting' THEN EXISTS (
            SELECT 1 FROM meeting_participant mp WHERE mp.institution_id=n.institution_id AND mp.meeting_id=n.entity_id AND mp.account_id=n.recipient_id)
          -- Attendance insights (db/930): a student's shortage alert while still on that subject's roll; a mentor's digest while still a class mentor.
-         WHEN n.kind='attendance_shortage' THEN EXISTS (SELECT 1 FROM roster r WHERE r.institution_id=n.institution_id AND r.offering_id=n.entity_id
-           AND r.account_id=n.recipient_id AND r.role='student' AND r.ended_at IS NULL)
+         WHEN n.kind='attendance_shortage' THEN EXISTS (SELECT 1 FROM roster r JOIN offering_semester w ON (w.institution_id,w.offering_id)=(r.institution_id,r.offering_id)
+           WHERE r.institution_id=n.institution_id AND r.offering_id=n.entity_id AND r.account_id=n.recipient_id AND r.role='student' AND r.ended_at IS NULL
+             AND w.phase<>'earlier')
          WHEN n.kind='attendance_digest' THEN EXISTS (SELECT 1 FROM section_mentor sm WHERE sm.institution_id=n.institution_id
            AND sm.account_id=n.recipient_id AND sm.ended_at IS NULL)
          -- A class the HOD gave this teacher to cover (db/977), while that cover stands. Not mutable: it is their teaching duty.
@@ -585,7 +613,7 @@ export async function automationOverview(current: Scope) {
            AND p.kind=ANY($2) AND p.created_at>clock_timestamp()-interval '18 hours')::int AS phones_waiting
        FROM quick_alert_pass q LEFT JOIN channel_setting c ON c.institution_id=$1
        CROSS JOIN LATERAL (SELECT count(*)::int AS waiting,(count(*) FILTER (WHERE ${quickJob}))::int AS quick FROM job j WHERE j.institution_id=$1 AND ${runnableJob}) w`,
-      [current.institution, nightHeldKinds]),
+      [current.institution, [...nightHeldKinds, "class", "reminder"]]),
   ]);
   return { rules: rules.rows, failures: failures.rows, active: active.rows, schedules: schedules.rows, health: health.rows[0], workersLive: workers.rows[0].live,
     workerSeenAt: workers.rows[0].seen_at, workerOnTimer: workers.rows[0].nightly, workerLive: workers.rows[0].live > 0, effort,

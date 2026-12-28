@@ -63,5 +63,7 @@ Steps for the operator and the college. The legal duties, time limits and messag
 
 ## Not covered yet
 
+- **Calendar addresses:** only a SHA-256 fingerprint of the address is kept (`calendar_feed`), with when it was made and last read. The file holds the person's own subjects,
+  rooms, times and holidays, no names. It stops when they stop it, make a new one, are suspended or leave.
 - **Transport positions:** Dot's transport work owns their retention.
 - **Per-college periods for email-keyed records:** the development mailbox, sign-in code requests and failed sign-ins are not tied to one college, so they keep one period for everyone.

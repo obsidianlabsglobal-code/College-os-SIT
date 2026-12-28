@@ -4,6 +4,8 @@ import { WorkflowError } from "./assignments";
 import { db } from "./db";
 import { mailSenderAddress } from "./email";
 import { guardianTransportSql, type GuardianActor } from "./guardian";
+import { batchVisible } from "./lab-batches";
+import { handedOverSince } from "./class-revision";
 import { quickWindow } from "./quick-alerts-sql";
 import { notSuspendedSql } from "./suspension-sql";
 import type { Scope } from "./scope";
@@ -153,7 +155,7 @@ export async function removeGuardianPushSubscriptions(actor: GuardianActor, link
     AND (s.institution_id,s.account_id)=(l.institution_id,l.guardian_id)`, [id, actor.id]);
 }
 
-export type PushKind = "bus" | "transport" | "safety" | "notice" | "fee" | "library_hold" | "loan_due";
+export type PushKind = "bus" | "transport" | "safety" | "notice" | "fee" | "library_hold" | "loan_due" | "class" | "reminder";
 export type PushNote = { title: string; body: string; url: string; kind?: "bus" | "transport" };
 type Fetcher = (url: string, init: { method: string; headers: Record<string, string>; redirect: "manual"; signal: AbortSignal }) => Promise<{ status: number }>;
 const keysFrom = (env: Env) => ({ publicKey: env.NEXUS_PUSH_PUBLIC_KEY?.trim() || undefined, privateKey: env.NEXUS_PUSH_PRIVATE_KEY?.trim() || undefined,
@@ -195,12 +197,29 @@ export const MAX_PUSH_ATTEMPTS = 5;
 export const pushBackoffSeconds = (attempt: number) => Math.min(30 * 2 ** Math.max(attempt - 1, 0), 3600);
 /** A phone wake-up older than this is not sent any more: a late bus or SOS alert would only mislead. A notice or a reminder is
  * still true later the same day, so one written at night can go out in the morning. */
-const freshFor = "CASE WHEN p.kind IN ('notice','fee','library_hold','loan_due') THEN interval '18 hours' ELSE interval '1 hour' END";
+const freshFor = "CASE WHEN p.kind IN ('notice','fee','library_hold','loan_due','class','reminder') THEN interval '18 hours' ELSE interval '1 hour' END";
 /** Kinds that can wait for the morning: `holdAtNight` keeps them queued from 21:00 to 07:00 college time. */
 export const reminderKinds = ["fee", "library_hold", "loan_due"] as const satisfies readonly PushKind[];
 
 const night = (institution: string) => `EXISTS (SELECT 1 FROM institution i WHERE i.id=${institution}
          AND extract(hour FROM clock_timestamp() AT TIME ZONE i.timezone) NOT BETWEEN 7 AND 20)`;
+/** Two kinds keep the quiet hours (21:00 to 07:00 college time) in every pass. The one exception: a change to a class that starts before 10:00
+ * the next morning may ring until 22:00 and from 06:00, because by 07:00 the student may be on the way to it. */
+const quietNow = `(p.kind='reminder' AND ${night("p.institution_id")} OR p.kind='class' AND ${night("p.institution_id")} AND NOT EXISTS (
+         SELECT 1 FROM institution qi JOIN class_session qs ON (qs.institution_id,qs.id)=(p.institution_id,p.session_id)
+         CROSS JOIN LATERAL (SELECT clock_timestamp() AT TIME ZONE qi.timezone AS now) c
+         WHERE qi.id=p.institution_id AND c.now::time>='06:00' AND c.now::time<'22:00'
+           AND lower(qs.slot) AT TIME ZONE qi.timezone < (c.now-interval '7 hours')::date+1+time '10:00'))`;
+/** An alert about a class or work that no longer helps: the class has started, was changed once more or is not this student's any more; the work
+ * was handed in, is past its deadline or was taken back. False for every other kind. */
+const pastUse = `(p.kind='class' AND NOT EXISTS (SELECT 1 FROM class_session us WHERE (us.institution_id,us.id)=(p.institution_id,p.session_id)
+         AND us.state IN ('published','cancelled') AND lower(us.slot)>clock_timestamp()
+         AND us.revision=p.session_revision+${handedOverSince("us", "p.session_revision")} AND ${batchVisible("us", "p.account_id")}
+         AND EXISTS (SELECT 1 FROM roster ur WHERE (ur.institution_id,ur.offering_id,ur.account_id)=(us.institution_id,us.offering_id,p.account_id) AND ur.role='student' AND ur.ended_at IS NULL))
+       OR p.kind='reminder' AND NOT EXISTS (SELECT 1 FROM assignment ua JOIN roster ur ON (ur.institution_id,ur.offering_id,ur.account_id)=(ua.institution_id,ua.offering_id,p.account_id)
+           AND ur.role='student' AND ur.ended_at IS NULL
+         WHERE (ua.institution_id,ua.id)=(p.institution_id,p.assignment_id) AND ua.published_at IS NOT NULL AND ua.deadline>clock_timestamp()
+           AND NOT EXISTS (SELECT 1 FROM submission uw WHERE (uw.institution_id,uw.assignment_id,uw.student_id)=(ua.institution_id,ua.id,p.account_id))))`;
 /** What a worker pass on free hosting holds at night, and what it never sends (lib/cron-worker.ts says why). */
 export const nightHeldKinds = ["notice", ...reminderKinds] as const satisfies readonly PushKind[];
 export const neverHostedKinds = ["safety", "transport"] as const satisfies readonly PushKind[];
@@ -208,7 +227,7 @@ const list = (kinds: readonly string[]) => kinds.map(k => `'${k}'`).join(",");
 const duePush = `p.phone_state IN ('waiting','failed') AND p.next_attempt_at<=clock_timestamp() AND (p.lease_until IS NULL OR p.lease_until<clock_timestamp())`;
 const quickRecent = `${quickWindow("p.institution_id", "p.next_attempt_at")} AND p.kind NOT IN (${list(neverHostedKinds)})`;
 /** Phone alerts a quick pass would send now (lib/quick-alerts.ts): recent, not a safety or transport-office alert, not held for the night. */
-export const quickPush = `${duePush} AND ${quickRecent} AND NOT (p.kind IN (${list(nightHeldKinds)}) AND ${night("p.institution_id")})`;
+export const quickPush = `${duePush} AND ${quickRecent} AND NOT (p.kind IN (${list(nightHeldKinds)}) AND ${night("p.institution_id")}) AND NOT ${quietNow}`;
 
 type Claimed = { institution_id: string; id: string; account_id: string; kind: PushKind; attempts: number; member: boolean; open: boolean; over: boolean };
 type Wake = "ok" | "gone" | "retry" | "refused";
@@ -257,7 +276,7 @@ export async function deliverPush({ pool = db, env = process.env, fetch: fetcher
   const token = randomUUID();
   const { rows } = await pool.query<Claimed>(
     `WITH next AS (SELECT p.institution_id,p.id FROM push_message p WHERE ${due} AND NOT p.kind = ANY($6)
-       AND NOT (p.kind = ANY($5) AND ${night("p.institution_id")})
+       AND NOT (p.kind = ANY($5) AND ${night("p.institution_id")}) AND NOT ${quietNow}
        ORDER BY p.next_attempt_at,p.id LIMIT $2 FOR UPDATE SKIP LOCKED)
      UPDATE push_message p SET attempts=least(p.attempts+1,10),lease_token=$4,lease_until=clock_timestamp()+make_interval(secs=>$3)
      FROM next WHERE (p.institution_id,p.id)=(next.institution_id,next.id)
@@ -272,7 +291,7 @@ export async function deliverPush({ pool = db, env = process.env, fetch: fetcher
        (p.case_id IS NULL OR EXISTS (SELECT 1 FROM case_record k WHERE k.institution_id=p.institution_id AND k.id=p.case_id
          AND k.kind='safety' AND k.state='open' AND k.assigned_to IS NULL)) AS open,
        -- A notice held for the morning may be past its last day by then: readers no longer see it, so the alert would open nothing.
-       p.kind='notice' AND EXISTS (SELECT 1 FROM notice n JOIN institution i ON i.id=n.institution_id WHERE n.institution_id=p.institution_id
+       ${pastUse} OR p.kind='notice' AND EXISTS (SELECT 1 FROM notice n JOIN institution i ON i.id=n.institution_id WHERE n.institution_id=p.institution_id
          AND n.id::text=substring(p.url from '#notice-(.+)$') AND n.expires_on<(clock_timestamp() AT TIME ZONE i.timezone)::date) AS over`,
     [only, limit, leaseSeconds, token, holdAtNight, leave]);
   const record = async (claimed: Claimed[], sql: string, params: unknown[] = []) => claimed.length
@@ -388,6 +407,8 @@ export async function takeAllPushMessages(account: string) {
   return (await db.query<PushNote & { id: string }>(`UPDATE push_message p SET fetched_at=clock_timestamp()
     WHERE p.account_id=$1 AND p.fetched_at IS NULL AND p.created_at > clock_timestamp()-interval '1 day'
       AND p.phone_state<>'muted' AND NOT ${mutedNow("p")}
+      -- Another alert woke the phone: a class change or a reminder that is held for the night stays held, and one that no longer helps is not shown.
+      AND NOT ${quietNow} AND NOT ${pastUse}
       AND (EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=p.institution_id AND m.account_id=$1 AND m.ended_at IS NULL AND ${notSuspendedSql("m.institution_id", "m.account_id")}
         -- A notice addressed to one role (its link names it) is delivered only while that role is still held.
         AND m.role=coalesce(substring(p.url from '[?&]role=([a-z_]+)'),m.role))
