@@ -37,22 +37,22 @@ test("a student edits and removes their own cards and renames a deck; nobody els
     const edited = (await myLearning(asha))!.cards.find(c => c.id === card)!;
     assert.deepEqual([edited.front, edited.back, edited.box, edited.due], ["Nyquist rate of a signal?", "Twice the highest frequency.", before.box, before.due]);
     for (const who of [neel, as("faculty", "faculty"), as("tenant", "student", fixtures.otherInstitution)]) {
-      await assert.rejects(changeLearning(who, { operation: "card-edit", card, deck: "Mine", front: "x", back: "y" }), /unavailable/);
-      await assert.rejects(changeLearning(who, { operation: "card-remove", card }), /unavailable/);
-      await assert.rejects(changeLearning(who, { operation: "deck-rename", deck: "Signals", name: "Taken" }), /unavailable/);
+      await assert.rejects(changeLearning(who, { operation: "card-edit", card, deck: "Mine", front: "x", back: "y" }), /unavailable|out of date|can do this/);
+      await assert.rejects(changeLearning(who, { operation: "card-remove", card }), /unavailable|out of date|can do this/);
+      await assert.rejects(changeLearning(who, { operation: "deck-rename", deck: "Signals", name: "Taken" }), /unavailable|out of date|can do this/);
     }
     await assert.rejects(changeLearning(asha, { operation: "card-edit", card, deck: "Signals", front: " ", back: "y" }), "an empty front is refused");
     assert.equal((await myLearning(asha))!.cards.find(c => c.id === card)!.front, "Nyquist rate of a signal?", "a refused edit changes nothing");
 
     // Renaming moves every card of the deck; the same name or an unknown deck is refused.
-    await assert.rejects(changeLearning(asha, { operation: "deck-rename", deck: "Signals", name: "Signals" }), /unavailable/);
-    await assert.rejects(changeLearning(asha, { operation: "deck-rename", deck: "No such deck", name: "New" }), /unavailable/);
+    await assert.rejects(changeLearning(asha, { operation: "deck-rename", deck: "Signals", name: "Signals" }), /unavailable|out of date|can do this/);
+    await assert.rejects(changeLearning(asha, { operation: "deck-rename", deck: "No such deck", name: "New" }), /unavailable|out of date|can do this/);
     await changeLearning(asha, { operation: "deck-rename", deck: "Signals", name: "Signals and systems" });
     assert.deepEqual((await myLearning(asha))!.cards.map(c => c.deck), ["Signals and systems", "Signals and systems"]);
 
     // Removing deletes only that card.
     await changeLearning(asha, { operation: "card-remove", card: other });
-    await assert.rejects(changeLearning(asha, { operation: "card-remove", card: other }), /unavailable/);
+    await assert.rejects(changeLearning(asha, { operation: "card-remove", card: other }), /unavailable|out of date|can do this/);
     assert.deepEqual((await myLearning(asha))!.cards.map(c => c.id), [card]);
     const { rows } = await owner.query<{ action: string }>("SELECT action FROM audit_event WHERE institution_id=$1 AND actor_id=$2 AND action IN ('learning.card-edit','learning.card-remove','learning.deck-rename')",
       [i, asha.account]);

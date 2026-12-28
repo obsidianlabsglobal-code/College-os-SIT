@@ -6,6 +6,7 @@ import { WorkflowError } from "../../lib/assignments";
 import { changeEmployer } from "../../lib/placement-employers";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 // AD-028: office-managed employer records for placement drives. lib/placement-employers.ts owns every check.
 const messages: Record<string, string> = { create: "Employer recorded.", update: "Employer details saved.", archive: "Employer archived.", link: "Drive linked to the employer." };
@@ -14,7 +15,7 @@ export async function employerAction(_state: ActionState, form: FormData): Promi
   const current = await scope(form.get("institution"), form.get("role"));
   const operation = String(form.get("operation"));
   const value = (name: string) => { const v = form.get(name); return typeof v === "string" ? v : undefined; };
-  if (!messages[operation]) return { error: "This action is unavailable." };
+  if (!messages[operation]) return { error: STALE };
   try {
     await changeEmployer(current, { operation, employer: value("employer"), listing: value("listing"), name: value("name"), sector: value("sector"),
       contactName: value("contactName"), contactEmail: value("contactEmail"), contactPhone: value("contactPhone") });

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { onlyFor, stale } from "./workflow-error";
 
 // DH-024 / LE-017: accreditation evidence cites one existing record. Department heads cite records of their department, the
 // office cites any; the principal approves or returns with a reason. Every read re-resolves the cited record, so the page shows
@@ -10,7 +11,7 @@ import type { Scope } from "./scope";
 // principal approves, returns or retires. An institution-level criterion takes evidence from the office; a department-level
 // criterion takes evidence for one department (an HOD for their own, the office for any). Evidence recorded before the
 // catalogue keeps its free-text criterion and is shown as not yet catalogued until the office files it.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 export const sourceKinds = ["course_outcome", "development_record", "research_project", "improvement_action"] as const;
 export type SourceKind = typeof sourceKinds[number];
 
@@ -123,7 +124,7 @@ const submitInput = z.object({ criterion: z.uuid({ message: "Choose an approved 
   kind: z.enum(sourceKinds), source: z.uuid() });
 export function submitEvidence(scope: Scope, raw: unknown) {
   const input = submitInput.parse(raw);
-  if (scope.role !== "hod" && scope.role !== "admin") throw unavailable();
+  if (scope.role !== "hod" && scope.role !== "admin") throw onlyFor("hod", "admin");
   return transaction(async client => {
     if (!(await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL FOR SHARE",
       [scope.institution, scope.account, scope.role])).rowCount) throw unavailable();
@@ -181,7 +182,7 @@ const decideInput = z.object({ evidence: z.uuid(), decision: z.enum(["approve", 
 /** The principal decides items they did not submit; approval needs the cited record to still be approved. */
 export function decideEvidence(scope: Scope, raw: unknown) {
   const input = decideInput.parse(raw);
-  if (scope.role !== "principal") throw unavailable();
+  if (scope.role !== "principal") throw onlyFor("principal");
   return transaction(async client => {
     if (!(await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='principal' AND ended_at IS NULL FOR SHARE",
       [scope.institution, scope.account])).rowCount) throw unavailable();

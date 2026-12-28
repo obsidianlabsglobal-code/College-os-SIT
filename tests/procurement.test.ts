@@ -39,9 +39,9 @@ test("a teacher requests goods, the office compares proposals and only the princ
   const faculty = as.get("faculty")!, hod = as.get("hod")!, admin = as.get("admin")!, principal = as.get("principal")!;
   assert.deepEqual((await requestDepartments(faculty)).map(d => d.id), [fixtures.department]);
   const ask = { department: fixtures.department, item: `Oscilloscope probes ${tag}`, quantity: 10, purpose: "Power electronics lab.", needed_by: date(30) };
-  for (const alias of ["student", "admin", "principal", "tenant", "outsider"]) await rejects(() => requestPurchase(as.get(alias)!, ask), /unavailable/);
-  await rejects(() => requestPurchase(faculty, { ...ask, department: fixtures.otherDepartment }), /unavailable/);
-  await rejects(() => requestPurchase(hod, { ...ask, department: fixtures.otherDepartment }), /unavailable/);
+  for (const alias of ["student", "admin", "principal", "tenant", "outsider"]) await rejects(() => requestPurchase(as.get(alias)!, ask), /unavailable|out of date|can do this/);
+  await rejects(() => requestPurchase(faculty, { ...ask, department: fixtures.otherDepartment }), /unavailable|out of date|can do this/);
+  await rejects(() => requestPurchase(hod, { ...ask, department: fixtures.otherDepartment }), /unavailable|out of date|can do this/);
   await rejects(() => requestPurchase(faculty, { ...ask, needed_by: date(-1) }), /not passed/);
   await rejects(() => requestPurchase(faculty, { ...ask, quantity: 0 }));
   const request = await requestPurchase(faculty, ask);
@@ -51,13 +51,13 @@ test("a teacher requests goods, the office compares proposals and only the princ
   for (const alias of ["replacement", "student", "tenant", "principal"]) assert.ok(!(await purchaseRequests(as.get(alias)!)).some(r => r.id === request), alias);
 
   const quote = { request, vendor: "Fictional Instruments", amount: "18500.00", delivery_days: 14 };
-  for (const alias of ["faculty", "hod", "principal", "tenant"]) await rejects(() => recordProposal(as.get(alias)!, quote), /unavailable/);
+  for (const alias of ["faculty", "hod", "principal", "tenant"]) await rejects(() => recordProposal(as.get(alias)!, quote), /unavailable|out of date|can do this/);
   await rejects(() => recordProposal(admin, { ...quote, amount: "-5" }));
   await rejects(() => recordProposal(admin, { ...quote, amount: "10.555" }));
   await recordProposal(admin, quote);
   await rejects(() => advanceRequest(admin, { operation: "submit", request, recommendation: "Cheapest" }), /at least 2/);
   const cheaper = await recordProposal(admin, { ...quote, vendor: "Fictional Labs Supply", amount: "16999.50", delivery_days: 21, note: "Slower delivery" });
-  for (const alias of ["faculty", "hod", "principal"]) await rejects(() => advanceRequest(as.get(alias)!, { operation: "submit", request, recommendation: "Go" }), /unavailable/);
+  for (const alias of ["faculty", "hod", "principal"]) await rejects(() => advanceRequest(as.get(alias)!, { operation: "submit", request, recommendation: "Go" }), /unavailable|out of date|can do this/);
   await rejects(() => advanceRequest(principal, { operation: "authorize", request, proposal: cheaper, reason: "Early" }), /moved on/);
   await advanceRequest(admin, { operation: "submit", request, recommendation: "Lower price; delivery is still before the lab starts." });
   await rejects(() => recordProposal(admin, { ...quote, vendor: "Late quote" }), /only while the request is open/);
@@ -67,7 +67,7 @@ test("a teacher requests goods, the office compares proposals and only the princ
   assert.deepEqual(seen.proposals.map(p => [p.vendor, p.amount, p.lowest]), [["Fictional Labs Supply", "16999.50", true], ["Fictional Instruments", "18500.00", false]]);
 
   const foreign = (await owner.query("SELECT id FROM procurement_proposal WHERE institution_id=$1 AND request_id<>$2 LIMIT 1", [i, request])).rows[0]?.id ?? randomUUID();
-  for (const alias of ["admin", "faculty", "hod", "tenant"]) await rejects(() => advanceRequest(as.get(alias)!, { operation: "authorize", request, proposal: cheaper, reason: "Yes" }), /unavailable/);
+  for (const alias of ["admin", "faculty", "hod", "tenant"]) await rejects(() => advanceRequest(as.get(alias)!, { operation: "authorize", request, proposal: cheaper, reason: "Yes" }), /unavailable|out of date|can do this/);
   await rejects(() => advanceRequest(principal, { operation: "authorize", request, proposal: foreign, reason: "Yes" }), /this request's proposals/);
   await rejects(() => advanceRequest(principal, { operation: "authorize", request, proposal: cheaper, reason: "" }));
   await advanceRequest(principal, { operation: "authorize", request, proposal: cheaper, reason: "Lower price meets the lab date." });
@@ -83,8 +83,8 @@ test("a teacher requests goods, the office compares proposals and only the princ
     "procurement_request.submitted", "procurement_request.authorized"]);
   assert.equal(rows[4].subject_id, faculty.account);
 
-  await rejects(() => advanceRequest(as.get("replacement")!, { operation: "withdraw", request: other }), /unavailable/);
-  await rejects(() => advanceRequest(hod, { operation: "withdraw", request: other }), /unavailable/);
+  await rejects(() => advanceRequest(as.get("replacement")!, { operation: "withdraw", request: other }), /unavailable|out of date|can do this/);
+  await rejects(() => advanceRequest(hod, { operation: "withdraw", request: other }), /unavailable|out of date|can do this/);
   await advanceRequest(faculty, { operation: "withdraw", request: other });
   assert.ok(!(await purchaseRequests(principal)).some(r => r.id === other), "withdrawn requests never reach the principal");
 });

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { db, transaction } from "./db";
 import { audit, WorkflowError } from "./assignments";
 import type { Scope } from "./scope";
+import { onlyFor, stale } from "./workflow-error";
 
 // SA-002: the institution's course catalog for any active member. Offerings the office hides are listed only to admins
 // and to people on their roster. Shows course, department, term, section and the
@@ -44,7 +45,7 @@ export async function courseCatalog(scope: Scope, search = "") {
 
 /** Office: show or hide an offering in the catalog. Rosters and records are unaffected. */
 export function setCatalogVisibility(scope: Scope, offering: string, visible: boolean) {
-  if (scope.role !== "admin" || !/^[0-9a-f-]{36}$/i.test(offering)) throw new WorkflowError("This action is unavailable.");
+  if (scope.role !== "admin" || !/^[0-9a-f-]{36}$/i.test(offering)) throw stale();
   return transaction(async client => {
     const { rowCount } = await client.query(`UPDATE offering SET catalog_visible=$3 WHERE institution_id=$1 AND id=$2 AND catalog_visible<>$3
       AND EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$4 AND role='admin' AND ended_at IS NULL)`, [scope.institution, offering, visible, scope.account]);
@@ -58,13 +59,13 @@ const details = z.object({ course: z.uuid(), credits: z.union([z.literal("").tra
 
 /** AGST-005: office records a course's credits and replaces its prerequisite courses (same institution, not itself). */
 export async function setCourseDetails(scope: Scope, input: unknown) {
-  if (scope.role !== "admin") throw new WorkflowError("This action is unavailable.");
+  if (scope.role !== "admin") throw onlyFor("admin");
   const data = details.parse(input);
   const prerequisites = [...new Set(data.prerequisites)];
   if (prerequisites.includes(data.course)) throw new WorkflowError("A course cannot be its own prerequisite.");
   return transaction(async client => {
     const { rowCount: member } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL FOR SHARE", [scope.institution, scope.account]);
-    if (!member) throw new WorkflowError("This action is unavailable.");
+    if (!member) throw stale();
     const { rowCount } = await client.query("UPDATE course SET credits=$3 WHERE institution_id=$1 AND id=$2", [scope.institution, data.course, data.credits]);
     if (!rowCount) throw new WorkflowError("This course is unavailable.");
     const { rows: [found] } = await client.query<{ n: number }>("SELECT count(*)::int AS n FROM course WHERE institution_id=$1 AND id=ANY($2::uuid[])", [scope.institution, prerequisites]);
@@ -79,11 +80,11 @@ const seats = z.object({ offering: z.uuid(), seats: z.union([z.literal("").trans
 
 /** AGST-005: office records or clears the seat count of one offering in its own college. */
 export async function setOfferingSeats(scope: Scope, input: unknown) {
-  if (scope.role !== "admin") throw new WorkflowError("This action is unavailable.");
+  if (scope.role !== "admin") throw onlyFor("admin");
   const data = seats.parse(input);
   return transaction(async client => {
     const { rowCount: member } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL FOR SHARE", [scope.institution, scope.account]);
-    if (!member) throw new WorkflowError("This action is unavailable.");
+    if (!member) throw stale();
     const { rowCount } = await client.query("UPDATE offering SET seat_limit=$3 WHERE institution_id=$1 AND id=$2", [scope.institution, data.offering, data.seats]);
     if (!rowCount) throw new WorkflowError("This offering is unavailable.");
     await audit(client, scope, data.offering, "offering.seats");

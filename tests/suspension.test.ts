@@ -50,7 +50,7 @@ test("the office suspends a member: workspaces there stop at once, records and g
 
   // Only the office may suspend; never yourself.
   for (const who of [as("faculty", "faculty"), as("hod", "hod"), as("student", "student")])
-    await assert.rejects(changeSuspension(who, { operation: "suspend", account: lecturer, reason: "Inquiry" }), /unavailable/);
+    await assert.rejects(changeSuspension(who, { operation: "suspend", account: lecturer, reason: "Inquiry" }), /unavailable|out of date|can do this/);
   await assert.rejects(changeSuspension(admin, { operation: "suspend", account: admin.account, reason: "x" }), /your own access/);
   await assert.rejects(changeSuspension(admin, { operation: "suspend", account: randomUUID(), reason: "x" }), /no current post/);
   await assert.rejects(changeSuspension(admin, { operation: "suspend", account: lecturer, reason: "x", until: ist(0) }), /after today/);
@@ -68,7 +68,7 @@ test("the office suspends a member: workspaces there stop at once, records and g
   assert.equal(shown?.lifted_at, null);
   assert.deepEqual(await suspensions(as("faculty", "faculty")), [], "only the office sees suspensions");
 
-  await assert.rejects(changeSuspension(as("faculty", "faculty"), { operation: "reinstate", account: lecturer }), /unavailable/);
+  await assert.rejects(changeSuspension(as("faculty", "faculty"), { operation: "reinstate", account: lecturer }), /unavailable|out of date|can do this/);
   await changeSuspension(admin, { operation: "reinstate", account: lecturer });
   await assert.rejects(changeSuspension(admin, { operation: "reinstate", account: lecturer }), /not suspended/);
   assert.equal((await workspaces(lecturer)).length, 2, "access is back at once");
@@ -84,7 +84,7 @@ test("another institution's admin cannot suspend here, and a suspended admin can
   const lecturer = await person("Fictional lecturer two", [[f.institution, "faculty"]]);
   // Its own institution has no post for this person, and posing as our admin fails the membership check.
   await assert.rejects(changeSuspension({ institution: f.otherInstitution, account: outsideAdmin, role: "admin" }, { operation: "suspend", account: lecturer, reason: "x" }), /no current post/);
-  await assert.rejects(changeSuspension({ institution: f.institution, account: outsideAdmin, role: "admin" }, { operation: "suspend", account: lecturer, reason: "x" }), /unavailable/);
+  await assert.rejects(changeSuspension({ institution: f.institution, account: outsideAdmin, role: "admin" }, { operation: "suspend", account: lecturer, reason: "x" }), /unavailable|out of date|can do this/);
   assert.deepEqual(await suspensions({ institution: f.institution, account: outsideAdmin, role: "admin" }), []);
 
   // A second office member: the first may suspend them because an active admin remains.
@@ -93,7 +93,7 @@ test("another institution's admin cannot suspend here, and a suspended admin can
   await changeSuspension(admin, { operation: "suspend", account: deputy, reason: "Leave of absence", until: ist(10) });
   assert.equal((await suspensions(admin)).find(s => s.account_id === deputy)?.until, ist(10));
   // While suspended the deputy cannot act, and cannot suspend the last active admin.
-  await assert.rejects(changeSuspension(deputyScope, { operation: "suspend", account: admin.account, reason: "x" }), /unavailable/);
+  await assert.rejects(changeSuspension(deputyScope, { operation: "suspend", account: admin.account, reason: "x" }), /unavailable|out of date|can do this/);
   await assert.rejects(changeSuspension(deputyScope, { operation: "reinstate", account: deputy }), /your own access/);
   assert.equal((await workspaces(deputy)).length, 0);
   await changeSuspension(admin, { operation: "reinstate", account: deputy });

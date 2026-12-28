@@ -2,11 +2,12 @@ import { z } from "zod";
 import { audit, gradeIn, visibleToTeacher, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { onlyFor, stale } from "./workflow-error";
 
 // FC-010: a teacher of the offering sets rubric criteria whose points add up to the assignment's maximum marks, before any
 // grade exists. Scoring a submission by criterion saves an ordinary grade draft whose marks are the criterion total, with
 // the scores tied to that revision; publication, corrections and the student's view follow the existing grade flow.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 
 /** A current teacher of the assignment's offering, or a current student of it once the assignment is published. */
 const reads = `EXISTS (SELECT 1 FROM assignment a JOIN roster r ON (r.institution_id,r.offering_id)=(a.institution_id,a.offering_id)
@@ -26,7 +27,7 @@ const criteriaInput = z.object({ assignment: z.uuid(), criteria: z.array(z.objec
 /** Replace the criteria (an empty list removes the rubric). Only before any grade exists, and the points must add up. */
 export function setRubric(scope: Scope, raw: unknown) {
   const input = criteriaInput.parse(raw);
-  if (scope.role !== "faculty") throw unavailable();
+  if (scope.role !== "faculty") throw onlyFor("faculty");
   return transaction(async client => {
     const { rows: [a] } = await client.query<{ max_marks: number; graded: boolean }>(`SELECT a.max_marks,
         EXISTS (SELECT 1 FROM grade g JOIN submission s ON (s.institution_id,s.id)=(g.institution_id,g.submission_id) WHERE s.institution_id=a.institution_id AND s.assignment_id=a.id) AS graded
@@ -56,7 +57,7 @@ const scoreInput = z.object({ assignment: z.uuid(), submission: z.uuid(), expect
 /** Saves a grade draft whose marks are the criterion total, with each criterion's score on the same revision. */
 export function scoreByRubric(scope: Scope, raw: unknown) {
   const input = scoreInput.parse(raw);
-  if (scope.role !== "faculty") throw unavailable();
+  if (scope.role !== "faculty") throw onlyFor("faculty");
   return transaction(async client => {
     const { rows: criteria } = await client.query<{ id: string; points: number; name: string }>(
       "SELECT id,points,name FROM rubric_criterion WHERE institution_id=$1 AND assignment_id=$2", [scope.institution, input.assignment]);

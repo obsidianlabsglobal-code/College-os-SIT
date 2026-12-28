@@ -6,6 +6,7 @@ import { WorkflowError } from "../../lib/assignments";
 import { addSubject, renameSubject, retireSubject, setSubjectTeachers } from "../../lib/class-subjects";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 const fail = (error: unknown): ActionState => {
   if (error instanceof WorkflowError) return { error: error.message };
@@ -41,7 +42,7 @@ export async function classSubjectAction(_state: ActionState, form: FormData): P
       case "rename": await renameSubject(current, { offering: text("offering"), name: text("name"), code: text("code") }); message = "Subject renamed."; break;
       case "retire": await retireSubject(current, { offering: text("offering"), action: "retired" }); message = "Subject retired. Its records stay readable."; break;
       case "restore": await retireSubject(current, { offering: text("offering"), action: "restored" }); message = "Subject restored."; break;
-      default: return { error: "This action is unavailable." };
+      default: return { error: STALE };
     }
   } catch (error) { return fail(error); }
   revalidatePath("/", "layout");

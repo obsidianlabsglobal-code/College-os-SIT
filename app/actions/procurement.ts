@@ -5,6 +5,7 @@ import { z } from "zod";
 import { scope } from "../../lib/scope";
 import { WorkflowError } from "../../lib/assignments";
 import { advanceRequest, recordOrder, recordProposal, recordReceipt, requestPurchase } from "../../lib/procurement";
+import { sendKey } from "../../lib/send-once";
 import type { ActionState } from "./workflow";
 
 const done: Record<string, string> = { request: "Request sent to the office.", proposal: "Proposal recorded.", submit: "Sent to the principal.",
@@ -19,7 +20,7 @@ export async function procurementAction(_state: ActionState, form: FormData): Pr
   const operation = form.get("operation") === "decide" ? (decline ? "decline" : "authorize") : String(form.get("operation"));
   try {
     if (operation === "request") {
-      await requestPurchase(current, { department: field("department"), item: field("item"), quantity: field("quantity"), purpose: field("purpose"), needed_by: field("needed_by") });
+      await requestPurchase(current, { department: field("department"), item: field("item"), quantity: field("quantity"), purpose: field("purpose"), needed_by: field("needed_by") }, sendKey(form));
     } else if (operation === "proposal") {
       await recordProposal(current, { request: field("request"), vendor: field("vendor"), amount: field("amount"), delivery_days: field("delivery_days"), note: field("note") });
     } else if (operation === "order") {

@@ -9,6 +9,7 @@ import { cancelParentMeeting, editParentMeeting, recordParentMeetingOutcome, sch
 import { addRaggingNote, changeCommittee, closeRaggingReport, recordUndertaking, reportRagging, revealRaggingReporter } from "../../lib/anti-ragging";
 import { scope, workspaceQuery } from "../../lib/scope";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 const messages: Record<string, string> = {
   "diary-meeting": "Meeting saved with today’s attendance and marks.", "diary-summary": "Semester summary saved.",
@@ -44,7 +45,7 @@ export async function studentCareAction(_state: ActionState, form: FormData): Pr
     else if (operation === "ragging-reveal") await revealRaggingReporter(current, { report: value("report"), reason: value("reason") });
     else if (operation === "undertaking") await recordUndertaking(current, { student: value("student"), submitted: value("submitted"),
       submitted_on: value("submitted_on") || undefined });
-    else return { error: "This action is unavailable." };
+    else return { error: STALE };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
     if (error instanceof z.ZodError) return { error: error.issues.find(issue => !issue.message.startsWith("Invalid") && !issue.message.startsWith("Too"))?.message ?? "Check the required fields." };

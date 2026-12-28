@@ -3,6 +3,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { stale } from "./workflow-error";
 
 // OP-017: resource use with documented provenance. The office records each month's figure per building and resource with its
 // source (kind, reference, date) and recorder; corrections are new versions with a reason and never overwrite. The office and the
@@ -13,7 +14,7 @@ export type ResourceKey = keyof typeof resources;
 export const sourceKinds = { meter: "Meter reading", bill: "Utility bill", delivery: "Delivery note", weighing: "Weighing record" } as const;
 export type SourceKind = keyof typeof sourceKinds;
 export const WHOLE_CAMPUS = "Whole campus";
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 const resourceKeys = Object.keys(resources) as [ResourceKey, ...ResourceKey[]];
 const sourceKeys = Object.keys(sourceKinds) as [SourceKind, ...SourceKind[]];
 

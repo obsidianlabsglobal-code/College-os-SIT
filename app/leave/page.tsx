@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { Chrome } from "../chrome";
 import { DoneNotice } from "../done-notice";
+import { DayField } from "../day-field";
+import { Field } from "../field";
 import { ActionForm } from "../forms";
 import { PageHeader } from "../page-header";
 import { Part } from "../part";
@@ -12,10 +14,12 @@ import { account, scope, workspaceQuery, workspaces, type Scope } from "../../li
 import { departmentLeave, leavePolicy, leaveQueue, myLeave, type LeaveRow } from "../../lib/staff-leave";
 import { formatters, LeaveCard, stateLabel, type Formatters } from "./leave-card";
 import { leaveKind, prefill } from "../../lib/ask/prefill";
+import { quickDays } from "../../lib/quick-days";
+import { viewerLocale } from "../../lib/locale-format";
 import { FilledNote } from "../search/filled-note";
 import styles from "./leave.module.css";
 
-const doneMessages = { requested: "Leave request sent to your department head.", approved: "Leave approved.", declined: "Leave declined. The teacher sees your note.",
+const doneMessages = { requested: "Leave request sent to your department head. You see the answer below, and you can take the request back until then.", withdrawn: "Taken back. Your department head no longer needs to decide it.", approved: "Leave approved.", declined: "Leave declined. The teacher sees your note.",
   with_principal: "Approved by you and sent to the principal, because it is longer than the college's limit.", policy: "Leave settings saved." };
 
 export const metadata = { title: "Leave" };
@@ -38,7 +42,7 @@ export default async function Leave({ searchParams }: { searchParams: Promise<Re
     <PageHeader title="Leave" parent={{ href: `/?${query}`, label: "Today" }} context={context} />
     <DoneNotice done={params.done} messages={doneMessages} />
     <Framed fallback={<PageFrame label="Loading leave" shape={current.role === "faculty" ? "form-list" : "list"} />}>
-    {current.role === "faculty" && <Teacher current={current} f={f} kinds={policy.kinds} after={policy.principalAfter} asked={prefill(params, "leave")} />}
+    {current.role === "faculty" && <Teacher current={current} f={f} timezone={workspace.timezone} kinds={policy.kinds} after={policy.principalAfter} asked={prefill(params, "leave")} />}
     {(current.role === "hod" || current.role === "principal") && <Queue current={current} f={f} />}
     {current.role === "hod" && <Part name="leave.department-week" what="who is away this week" load={() => Department({ current, f, week: z.iso.date().safeParse(params.week).data, timezone: workspace.timezone })} />}
     </Framed>
@@ -54,24 +58,29 @@ export default async function Leave({ searchParams }: { searchParams: Promise<Re
   </div></Chrome>;
 }
 
-async function Teacher({ current, f, kinds, after, asked }: { current: Scope; f: Formatters; kinds: string[]; after: number; asked: ReturnType<typeof prefill> }) {
+async function Teacher({ current, f, timezone, kinds, after, asked }: { current: Scope; f: Formatters; timezone: string; kinds: string[]; after: number; asked: ReturnType<typeof prefill> }) {
   const mine = await myLeave(current);
+  // The kind asked for last time, or the college's first kind, is chosen already; it is shown first so it is easy to change.
+  const usual = mine.find(l => !l.recorded_by_hod && kinds.includes(l.kind))?.kind ?? kinds[0];
   return <>
     <section className="panel stack" aria-labelledby="ask-title">
       <h2 id="ask-title">Ask for leave</h2>
       <FilledNote show={asked.asked} button="Send request" />
-      <ActionForm key={JSON.stringify(asked)} action={leaveAction} context={current} operation="request" label="Send request">
-        <label>Kind of leave<select name="kind" required defaultValue={leaveKind(asked.kind, kinds) ?? ""}>
-          <option value="" disabled>Choose</option>{kinds.map(k => <option key={k} value={k}>{k}</option>)}</select></label>
-        <div className="row"><label>First day<input name="from" type="date" required defaultValue={asked.from} /></label><label>Last day<input name="to" type="date" defaultValue={asked.to} /></label></div>
-        <label><input type="checkbox" name="half" defaultChecked={asked.half} /> Half day (first day only)</label>
-        <label>Reason<textarea name="reason" rows={2} required maxLength={500} /></label>
+      <ActionForm key={JSON.stringify(asked)} action={leaveAction} context={current} operation="request" label="Send request" once>
+        <Field label="Kind of leave" name="kind" as="select" required defaultValue={leaveKind(asked.kind, kinds) ?? usual}>
+          {kinds.map(k => <option key={k} value={k}>{k}</option>)}</Field>
+        <DayField label="First day" name="from" required start={asked.from} days={quickDays(timezone, viewerLocale())} />
+        <Field label="Last day" name="to" type="date" defaultValue={asked.to} hint="Leave empty for one day." />
+        <Field label="Reason" name="reason" as="textarea" rows={2} missing="Enter a reason." required maxLength={500} />
+        <label className="row"><input type="checkbox" name="half" defaultChecked={asked.half} /> Half day (first day only)</label>
         <p className="meta">Leave of more than {after} day{after === 1 ? "" : "s"} also needs the principal. Your classes in these dates are listed on the request so your department head can arrange cover.</p>
       </ActionForm>
     </section>
     <section className="panel stack" aria-labelledby="mine-title">
       <h2 id="mine-title">Your leave</h2>
-      {mine.length ? <ul className={styles.cards}>{mine.map(l => <LeaveCard key={l.id} leave={l} f={f} />)}</ul>
+      {mine.length ? <ul className={styles.cards}>{mine.map(l => <LeaveCard key={l.id} leave={l} f={f}>
+        {l.state === "pending" && !l.recorded_by_hod && <ActionForm action={leaveAction} context={current} operation="take-back" label="Take back" secondary>
+          <input type="hidden" name="leave" value={l.id} /></ActionForm>}</LeaveCard>)}</ul>
         : <p className="empty-state">You have not asked for leave yet.</p>}
     </section>
   </>;
@@ -90,7 +99,7 @@ async function Queue({ current, f }: { current: Scope; f: Formatters }) {
         <details><summary>Decline</summary>
           <ActionForm action={leaveAction} context={current} operation="decide" label="Decline" secondary>
             <input type="hidden" name="leave" value={l.id} /><input type="hidden" name="decision" value="decline" />
-            <label>Why (the teacher sees this)<input name="note" required maxLength={500} /></label>
+            <Field label="Why (the teacher sees this)" name="note" missing="Say why you are declining." required maxLength={500} />
           </ActionForm>
         </details>
       </div>

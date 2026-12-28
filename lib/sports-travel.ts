@@ -4,9 +4,10 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
+import { onlyFor, stale } from "./workflow-error";
 
 // AD-033: team travel to a tournament, requested by the team's coach and approved or declined by the office with a reason.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 const lockMember = (client: PoolClient, scope: Scope) => client.query(
   "SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL FOR SHARE", [scope.institution, scope.account, scope.role]).then(r => !!r.rowCount);
 const local = z.iso.datetime({ local: true });
@@ -16,7 +17,7 @@ const requestInput = z.object({ team: z.uuid(), tournament: z.uuid(), destinatio
 /** The coach of an internal team asks to travel with the currently selected squad to a tournament the team is entered in. */
 export function requestTravel(scope: Scope, raw: unknown) {
   const input = requestInput.parse(raw);
-  if (scope.role !== "faculty" && scope.role !== "hod") throw unavailable();
+  if (scope.role !== "faculty" && scope.role !== "hod") throw onlyFor("faculty", "hod");
   return transaction(async client => {
     if (!(await lockMember(client, scope))) throw unavailable();
     const { rows: [team] } = await client.query<{ coach_id: string | null }>("SELECT coach_id FROM sport_team WHERE institution_id=$1 AND id=$2 FOR SHARE",
@@ -45,7 +46,7 @@ export function requestTravel(scope: Scope, raw: unknown) {
 /** The office approves or declines a waiting request with a reason. */
 export function decideTravel(scope: Scope, raw: unknown) {
   const input = z.object({ travel: z.uuid(), decision: z.enum(["approved", "declined"]), reason: z.string().trim().min(1).max(500) }).parse(raw);
-  if (scope.role !== "admin") throw unavailable();
+  if (scope.role !== "admin") throw onlyFor("admin");
   return transaction(async client => {
     if (!(await lockMember(client, scope))) throw unavailable();
     const { rows: [t] } = await client.query<{ state: string; future: boolean }>(

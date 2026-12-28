@@ -2,6 +2,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { onlyFor, stale } from "./workflow-error";
 
 // SL-007: a directory of college offices with their requirements and service channels. The office (admin) publishes and
 // withdraws entries; every current member of the institution reads the current ones.
@@ -24,11 +25,11 @@ const input = z.discriminatedUnion("operation", [
 
 export async function changeOfficeDirectory(scope: Scope, raw: unknown) {
   const x = input.parse(raw);
-  if (scope.role !== "admin") throw new WorkflowError("This action is unavailable.");
+  if (scope.role !== "admin") throw onlyFor("admin");
   return transaction(async client => {
     const { rowCount } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL FOR SHARE",
       [scope.institution, scope.account]);
-    if (!rowCount) throw new WorkflowError("This action is unavailable.");
+    if (!rowCount) throw stale();
     let id: string;
     if (x.operation === "publish") {
       id = (await client.query<{ id: string }>(`INSERT INTO office_directory_entry (institution_id,name,location,hours,requirements,channel,contact,created_by)

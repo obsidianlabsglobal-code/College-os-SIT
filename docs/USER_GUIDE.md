@@ -102,8 +102,8 @@ Welcome tour: Welcome to NEXUS · What to do now · What needs you · Take atten
 ### Approve new students
 
 1. Open Student approvals in the menu.
-2. Tick the students who belong in your section.
-3. Choose Approve selected or Reject selected.
+2. Check the name and USN, then choose Approve beside the student.
+3. Approved the wrong person? Choose Undo within 10 minutes.
 
 ### Notices and AURA
 
@@ -178,8 +178,8 @@ Welcome tour: Welcome to NEXUS · What to do now · What needs you · Everything
 ### Publish a notice
 
 1. Open Notices in the menu.
-2. Fill in Create notice and choose Post notice.
-3. To keep it back, tick Save as a draft instead and choose Publish notice later.
+2. Choose Write a notice, say who should read it, and choose Post notice.
+3. Something wrong? Choose Withdraw notice on it. To keep a notice back, open More choices and tick Save as a draft.
 
 ### Check who changed what
 

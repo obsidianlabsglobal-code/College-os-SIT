@@ -6,6 +6,7 @@ import { scope } from "../../lib/scope";
 import { WorkflowError } from "../../lib/assignments";
 import { closeActivity, logHours, publishActivity, reviewHours } from "../../lib/volunteering";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 const messages: Record<string, string> = {
   "activity-publish": "Activity published. Students can now find it.", "activity-close": "Activity closed to new hours.",
@@ -24,7 +25,7 @@ export async function volunteeringAction(_state: ActionState, form: FormData): P
       case "activity-close": await closeActivity(actor, { activity: value("activity") }); break;
       case "hours-log": await logHours(actor, { activity: value("activity"), served: value("served"), hours: value("hours"), summary: value("summary") }); break;
       case "hours-review": await reviewHours(actor, { entry: value("entry"), decision: value("decision"), note: value("note") ?? "" }); break;
-      default: return { error: "This action is unavailable." };
+      default: return { error: STALE };
     }
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };

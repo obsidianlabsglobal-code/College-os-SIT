@@ -75,7 +75,7 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
         <><p>Taken (classes and approved bookings):</p><ul className="items">{busy.map((b, n) =>
           <li key={n}>{time.format(b.starts_at)} – {time.format(b.ends_at)} <span className="meta">· {b.kind === "class" ? "Class" : "Booked"}</span></li>)}</ul></>}</div>}
       <FilledNote show={asked.asked} button="Request booking" />
-      <ActionForm key={JSON.stringify([asked, askedRoom])} action={operationsAction} context={current} operation="book" label="Request booking">
+      <ActionForm key={JSON.stringify([asked, askedRoom])} action={operationsAction} context={current} operation="book" once label="Request booking">
         <label>Room or lab<select name="room" required defaultValue={asked.asked ? askedRoom ?? "" : undefined}>{asked.asked && <option value="" disabled>Choose</option>}{choices.rooms.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
         <label>Purpose<input name="purpose" required maxLength={300} defaultValue={asked.purpose} /></label>
         <label>People expected<input type="number" name="attendance" min={1} max={5000} required defaultValue={asked.people} /></label>
@@ -92,7 +92,7 @@ export default async function Facilities({ searchParams }: { searchParams: Promi
         const starts = Math.max(+free.starts_at, soon), minutes = Math.floor((+free.ends_at - starts) / 60000);
         if (minutes < 15) return null;
         return <SlotDrawer summary={`Request ${time.format(new Date(starts))} – ${time.format(free.ends_at)}`}>
-          <ActionForm action={operationsAction} context={current} operation="book" label="Send this request">
+          <ActionForm action={operationsAction} context={current} operation="book" once label="Send this request">
             <input type="hidden" name="room" value={weekRoom!.id} /><input type="hidden" name="start" value={istLocal(new Date(starts))} />
             <p className="meta">{day.label}, from {time.format(new Date(starts))} in {weekRoom!.name}. The office decides it.</p>
             <label>What it is for<input name="purpose" required maxLength={300} /></label>

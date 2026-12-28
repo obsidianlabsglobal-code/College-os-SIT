@@ -10,6 +10,7 @@ import { changeBatch } from "../../lib/lab-batches";
 import { decideCorrection, requestCorrection } from "../../lib/corrections";
 import { decideBusDelay } from "../../lib/bus-delay-decisions";
 import { WorkflowError } from "../../lib/assignments";
+import { sendKey } from "../../lib/send-once";
 import { scope, workspaceQuery } from "../../lib/scope";
 import type { ActionState } from "../actions/workflow";
 
@@ -28,7 +29,7 @@ export async function timetableAction(_state:ActionState, form:FormData):Promise
       return {message:"Planning target saved."};
     }
     if (operation === "correction-request" || operation === "correction-decide") {
-      if (operation === "correction-request") await requestCorrection(current,{session:form.get("session"),reason:form.get("reason")});
+      if (operation === "correction-request") await requestCorrection(current,{session:form.get("session"),reason:form.get("reason")},sendKey(form));
       else await decideCorrection(current,{correction:form.get("correction"),decision:form.get("decision"),reason:form.get("reason")});
       revalidatePath("/", "layout");
       return {message:operation === "correction-request" ? "Correction request sent to your teacher." : "Decision recorded."};

@@ -7,6 +7,7 @@ import { addProgrammeOutcome, decideCourseOutcome, proposeCourseOutcome, raiseCo
 import { addConcept, decideConcept, tagPracticeQuestion } from "../../lib/concepts";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 const messages: Record<string, string> = { programme: "Programme outcome added.", propose: "Sent to the department head.", decide: "Decision recorded.",
   tag: "Assessment tagged.", untag: "Tag removed.", corrective: "Corrective action raised. The owner reports progress on Improvement actions.",
@@ -29,7 +30,7 @@ export async function outcomesAction(_state: ActionState, form: FormData): Promi
     else if (operation === "concept-decide") await decideConcept(current, { concept: value("concept"), decision: value("decision"), reason: value("reason") });
     else if (operation === "concept-tag" || operation === "concept-untag") await tagPracticeQuestion(current, { quiz: value("quiz"), position: value("position"),
       concept: value("concept"), tagged: operation === "concept-tag" });
-    else return { error: "This action is unavailable." };
+    else return { error: STALE };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
     if (error instanceof z.ZodError && operation === "concept-decide") return { error: "Choose a decision and give a reason." };

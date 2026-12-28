@@ -7,10 +7,11 @@ import { attainedDepartments, attainedWords, courseDepartments, labReaderAllowed
 import { interestWords, portfolio } from "./student-life";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
+import { onlyFor, stale } from "./workflow-error";
 
 // CR-010 / CR-015 / CR-016 / CR-031 / CR-032 / CR-033: application tracking on verified listings, office-recorded placement
 // outcomes, and an outcome summary that counts only office-recorded placement offers.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 
 /** A current student, and for a department listing a current course in that department. */
 export const eligible = (listing: string, student: string) => `(EXISTS (SELECT 1 FROM membership em WHERE em.institution_id=${listing}.institution_id
@@ -111,7 +112,7 @@ export async function compareListings(scope: Scope, raw: unknown): Promise<Compa
 
 export function trackListing(scope: Scope, id: unknown) {
   const listing = z.uuid().parse(id);
-  if (scope.role !== "student") throw unavailable();
+  if (scope.role !== "student") throw onlyFor("student");
   return transaction(async client => {
     const { rows: [l] } = await client.query(`SELECT 1 FROM opportunity_listing l JOIN institution i ON i.id=l.institution_id
       WHERE l.institution_id=$1 AND l.id=$2 AND ${open} AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$3 AND m.role='student' AND m.ended_at IS NULL)`,
@@ -132,7 +133,7 @@ const draftInput = z.object({ listing: z.uuid(), statement: z.string().trim().ma
 /** CR-015 / CR-016: save the draft statement; submitting needs eligibility, an open listing and a statement. */
 export function saveApplication(scope: Scope, raw: unknown) {
   const input = draftInput.parse(raw);
-  if (scope.role !== "student") throw unavailable();
+  if (scope.role !== "student") throw onlyFor("student");
   return transaction(async client => {
     if (!(await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL FOR SHARE",
       [scope.institution,scope.account])).rowCount) throw unavailable();
@@ -162,7 +163,7 @@ export function saveApplication(scope: Scope, raw: unknown) {
 
 export function withdrawApplication(scope: Scope, id: unknown) {
   const listing = z.uuid().parse(id);
-  if (scope.role !== "student") throw unavailable();
+  if (scope.role !== "student") throw onlyFor("student");
   return transaction(async client => {
     const { rowCount } = await client.query(`UPDATE opportunity_application SET state='withdrawn',updated_at=clock_timestamp()
       WHERE institution_id=$1 AND listing_id=$2 AND student_id=$3 AND state IN ('saved','submitted','shortlisted')`, [scope.institution, listing, scope.account]);

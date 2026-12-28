@@ -36,7 +36,7 @@ test("the office records agreements, the principal approves, and responsible sta
   const admin = as.get("admin")!, principal = as.get("principal")!, hod = as.get("hod")!, faculty = as.get("faculty")!, student = as.get("student")!;
   const terms = { purpose: "Internships and a guest lecture series", starts: day(0), ends: day(365) };
   for (const alias of ["principal", "hod", "faculty", "student"]) await rejects(() => recordAgreement(as.get(alias)!, { partner: "Test partner x", ...terms }));
-  await rejects(() => recordAgreement({ ...admin, institution: fixtures.otherInstitution }, { partner: "Test partner x", ...terms }), /unavailable/);
+  await rejects(() => recordAgreement({ ...admin, institution: fixtures.otherInstitution }, { partner: "Test partner x", ...terms }), /unavailable|out of date|can do this/);
   await rejects(() => recordAgreement(admin, { partner: "Test partner x", ...terms, starts: day(10), ends: day(5) }), /end on or after/);
   await rejects(() => recordAgreement(admin, { partner: "Test partner x", ...terms, department: "00000000-0000-4000-8000-000000000999" }), /department/);
 

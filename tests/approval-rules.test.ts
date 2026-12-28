@@ -63,7 +63,7 @@ test("the principal lends policy decisions to a named head for a period; decisio
   const principal = as.get("principal")!, admin = as.get("admin")!, hod = as.get("hod")!, faculty = as.get("faculty")!;
   const draft = (n: number) => draftPolicy(admin, { kind: "general", title: `Lab safety ${n} ${tag}`, audience: "everyone", body: `Wear goggles in lab ${n}.` });
   const first = await draft(1);
-  await rejects(() => decidePolicy(hod, { policy: first.policy, version: 1, decision: "approve", reason: "No rule yet" }), /unavailable/);
+  await rejects(() => decidePolicy(hod, { policy: first.policy, version: 1, decision: "approve", reason: "No rule yet" }), /unavailable|out of date|can do this/);
   assert.deepEqual(await delegatedQueue(hod), []);
 
   // Validation and authority.
@@ -71,12 +71,12 @@ test("the principal lends policy decisions to a named head for a period; decisio
   assert.ok((await ruleOptions(principal))!.people.some(p => p.id === hod.account));
   assert.equal(await ruleOptions(faculty), null);
   await rejects(() => grantApprovalRule(principal, { delegate: as.get("student")!.account, days: 7, reason: `x ${tag}` }), /department head or faculty member/);
-  await rejects(() => grantApprovalRule(principal, { delegate: principal.account, days: 7, reason: `x ${tag}` }), /unavailable/);
+  await rejects(() => grantApprovalRule(principal, { delegate: principal.account, days: 7, reason: `x ${tag}` }), /unavailable|out of date|can do this/);
   await rejects(() => grantApprovalRule(principal, { delegate: hod.account, days: 0, reason: `x ${tag}` }));
   await rejects(() => grantApprovalRule(principal, { delegate: hod.account, days: 7, reason: " " }));
-  await rejects(() => grantApprovalRule(admin, { delegate: hod.account, days: 7, reason: `x ${tag}` }), /unavailable/);
-  await rejects(() => grantApprovalRule(faculty, { delegate: hod.account, days: 7, reason: `x ${tag}` }), /unavailable/);
-  await rejects(() => grantApprovalRule({ ...principal, institution: fixtures.otherInstitution }, { delegate: hod.account, days: 7, reason: `x ${tag}` }), /unavailable/);
+  await rejects(() => grantApprovalRule(admin, { delegate: hod.account, days: 7, reason: `x ${tag}` }), /unavailable|out of date|can do this/);
+  await rejects(() => grantApprovalRule(faculty, { delegate: hod.account, days: 7, reason: `x ${tag}` }), /unavailable|out of date|can do this/);
+  await rejects(() => grantApprovalRule({ ...principal, institution: fixtures.otherInstitution }, { delegate: hod.account, days: 7, reason: `x ${tag}` }), /unavailable|out of date|can do this/);
 
   const rule = await grantApprovalRule(principal, { delegate: hod.account, days: 7, reason: `Principal on leave ${tag}` });
   assert.equal(await audited(rule, "approval_rule.granted"), 1);
@@ -93,7 +93,7 @@ test("the principal lends policy decisions to a named head for a period; decisio
   assert.deepEqual(decisions, [{ rule_id: rule, subject_id: first.policy, revision: 1, decision: "approved", decided_by: hod.account }]);
   assert.equal(await audited(rule, "approval_rule.used"), 1);
   await rejects(() => decidePolicy(hod, { policy: first.policy, version: 1, decision: "reject", reason: "Twice" }), /not awaiting a decision/);
-  await rejects(() => decidePolicy(faculty, { policy: first.policy, version: 1, decision: "approve", reason: "No rule" }), /unavailable/);
+  await rejects(() => decidePolicy(faculty, { policy: first.policy, version: 1, decision: "approve", reason: "No rule" }), /unavailable|out of date|can do this/);
 
   // What each side sees.
   const lent = (await approvalRules(principal)).find(r => r.id === rule)!;
@@ -113,20 +113,20 @@ test("the principal lends policy decisions to a named head for a period; decisio
   await rejects(() => decidePolicy(hod, { policy: own.policy, version: 1, decision: "approve", reason: "Own draft" }), /not awaiting a decision/);
 
   // Revocation stops it; only the principal's authority revokes; revoking twice is refused.
-  await rejects(() => revokeApprovalRule(admin, rule), /unavailable/);
+  await rejects(() => revokeApprovalRule(admin, rule), /unavailable|out of date|can do this/);
   await rejects(() => revokeApprovalRule(hod, rule), /not active/);
   await revokeApprovalRule(principal, rule);
   assert.equal(await audited(rule, "approval_rule.revoked"), 1);
   await rejects(() => revokeApprovalRule(principal, rule), /not active/);
   const second = await draft(3);
-  await rejects(() => decidePolicy(hod, { policy: second.policy, version: 1, decision: "approve", reason: "After revocation" }), /unavailable/);
+  await rejects(() => decidePolicy(hod, { policy: second.policy, version: 1, decision: "approve", reason: "After revocation" }), /unavailable|out of date|can do this/);
   assert.deepEqual(await delegatedQueue(hod), []);
   assert.equal((await approvalRules(principal)).find(r => r.id === rule)!.active, false);
 
   // Expiry stops it too.
   const short = await grantApprovalRule(principal, { delegate: hod.account, days: 1, reason: `Short cover ${tag}` });
   await owner.query("UPDATE approval_rule SET starts_at=now()-interval '2 days',expires_at=now()-interval '1 second' WHERE institution_id=$1 AND id=$2", [i, short]);
-  await rejects(() => decidePolicy(hod, { policy: second.policy, version: 1, decision: "approve", reason: "After expiry" }), /unavailable/);
+  await rejects(() => decidePolicy(hod, { policy: second.policy, version: 1, decision: "approve", reason: "After expiry" }), /unavailable|out of date|can do this/);
   await rejects(() => revokeApprovalRule(principal, short), /not active/);
   await decidePolicy(principal, { policy: second.policy, version: 1, decision: "reject", reason: "Principal decides directly" });
   assert.equal(Number((await owner.query("SELECT count(*) FROM delegated_decision WHERE institution_id=$1 AND subject_id=$2", [i, second.policy])).rows[0].count), 0,
@@ -137,7 +137,7 @@ test("a department head lends course-plan decisions for their department; the de
   const hod = as.get("hod")!, faculty = as.get("faculty")!, deputy = as.get("replacement")!, principal = as.get("principal")!;
   await savePlan(faculty, { offering, topics: ["Ohm's law", "Kirchhoff's laws"] });
   await submitPlan(faculty, offering);
-  await rejects(() => decidePlan(deputy, { offering, decision: "approve", reason: "No rule" }), /unavailable/);
+  await rejects(() => decidePlan(deputy, { offering, decision: "approve", reason: "No rule" }), /unavailable|out of date|can do this/);
 
   const options = (await ruleOptions(hod))!;
   assert.deepEqual(options.kinds, ["course_plan"]);
@@ -149,14 +149,14 @@ test("a department head lends course-plan decisions for their department; the de
   // The teacher of the course may hold a rule but still cannot decide their own plan.
   const teacherRule = await grantApprovalRule(hod, { delegate: faculty.account, days: 5, reason: `Teacher cover ${tag}` });
   assert.equal((await delegatedQueue(faculty)).some(q => q.subject === offering), false);
-  await rejects(() => decidePlan(faculty, { offering, decision: "approve", reason: "Own course" }), /unavailable/);
+  await rejects(() => decidePlan(faculty, { offering, decision: "approve", reason: "Own course" }), /unavailable|out of date|can do this/);
   await revokeApprovalRule(hod, teacherRule);
 
   const rule = await grantApprovalRule(hod, { delegate: deputy.account, days: 5, reason: `Department cover ${tag}` });
   const queued = (await delegatedQueue(deputy)).find(q => q.subject === offering)!;
   assert.equal(queued.kind, "course_plan");
   assert.equal(queued.detail, "Ohm's law; Kirchhoff's laws");
-  await rejects(() => decidePlan(deputy, { offering: fixtures.otherDepartmentOffering, decision: "approve", reason: "Other department" }), /unavailable/);
+  await rejects(() => decidePlan(deputy, { offering: fixtures.otherDepartmentOffering, decision: "approve", reason: "Other department" }), /unavailable|out of date|can do this/);
   await rejects(() => decidePlan(deputy, { offering, decision: "approve", reason: "" }));
   await decidePlan(deputy, { offering, decision: "return", reason: "Add a lab topic" });
   assert.equal((await coursePlan(faculty, offering))!.state, "returned");
@@ -173,8 +173,8 @@ test("a department head lends course-plan decisions for their department; the de
   assert.deepEqual(lent.decisions.map(d => d.decision), ["approved", "returned"]);
   assert.equal((await approvalRules(principal)).some(r => r.id === rule), false, "the principal does not see a department's course-plan rules");
   await rejects(() => revokeApprovalRule(principal, rule), /not active/);
-  await rejects(() => revokeApprovalRule(deputy, rule), /unavailable/);
-  await rejects(() => revokeApprovalRule({ ...hod, institution: fixtures.otherInstitution }, rule), /unavailable/);
+  await rejects(() => revokeApprovalRule(deputy, rule), /unavailable|out of date|can do this/);
+  await rejects(() => revokeApprovalRule({ ...hod, institution: fixtures.otherInstitution }, rule), /unavailable|out of date|can do this/);
   await revokeApprovalRule(hod, rule);
   assert.equal((await approvalRules(deputy)).find(r => r.id === rule)!.active, false);
 });
@@ -189,7 +189,7 @@ test("a rule stops when the approver who lent it leaves that role", async () => 
     assert.equal((await approvalRules(deputy)).find(r => r.id === rule)!.active, true);
     await owner.query("UPDATE membership SET ended_at=now() WHERE institution_id=$1 AND account_id=$2", [i, head]);
     assert.equal((await approvalRules(deputy)).find(r => r.id === rule)!.active, false, "the rule no longer counts once its approver has left");
-    await rejects(() => grantApprovalRule(acting, { delegate: deputy.account, days: 5, reason: `again ${tag}` }), /unavailable/);
+    await rejects(() => grantApprovalRule(acting, { delegate: deputy.account, days: 5, reason: `again ${tag}` }), /unavailable|out of date|can do this/);
   } finally {
     const rules = (await owner.query("SELECT id FROM approval_rule WHERE institution_id=$1 AND granted_by=$2", [i, head])).rows.map(r => r.id);
     await owner.query("DELETE FROM approval_rule WHERE institution_id=$1 AND id=ANY($2)", [i, rules]);
@@ -202,8 +202,8 @@ test("a rule stops when the approver who lent it leaves that role", async () => 
 test("the principal lends scholarship and purchase decisions; a delegate never decides their own item or one they routed or sent", async () => {
   const principal = as.get("principal")!, admin = as.get("admin")!, hod = as.get("hod")!, faculty = as.get("faculty")!, student = as.get("student")!;
   const date = (days: number) => new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(Date.now() + days * 86400000));
-  await rejects(() => grantApprovalRule(principal, { kind: "course_plan", delegate: hod.account, days: 5, reason: `x ${tag}` }), /unavailable/);
-  await rejects(() => grantApprovalRule(hod, { kind: "scholarship", delegate: faculty.account, days: 5, reason: `x ${tag}` }), /unavailable/);
+  await rejects(() => grantApprovalRule(principal, { kind: "course_plan", delegate: hod.account, days: 5, reason: `x ${tag}` }), /unavailable|out of date|can do this/);
+  await rejects(() => grantApprovalRule(hod, { kind: "scholarship", delegate: faculty.account, days: 5, reason: `x ${tag}` }), /unavailable|out of date|can do this/);
   await rejects(() => grantApprovalRule(principal, { kind: "scholarship", delegate: student.account, days: 5, reason: `x ${tag}` }), /office member/);
   await rejects(() => grantApprovalRule(principal, { kind: "grants", delegate: hod.account, days: 5, reason: `x ${tag}` }));
   await rejects(() => grantApprovalRule(principal, { kind: "policy", delegate: admin.account, days: 5, reason: `x ${tag}` }), /department head or faculty member/);
@@ -213,10 +213,10 @@ test("the principal lends scholarship and purchase decisions; a delegate never d
     min_semester: 1, max_semester: 10, closes_on: date(20) }) as string;
   const application = await applyForScholarship(student, { scheme, statement: "First in my class." }) as string;
   await advanceApplication(admin, { operation: "route", application, note: "Record checked" });
-  await rejects(() => advanceApplication(hod, { operation: "decide", application, decision: "awarded", reason: "No rule" }), /unavailable/);
+  await rejects(() => advanceApplication(hod, { operation: "decide", application, decision: "awarded", reason: "No rule" }), /unavailable|out of date|can do this/);
   const officeRule = await grantApprovalRule(principal, { kind: "scholarship", delegate: admin.account, days: 5, reason: `Office cover ${tag}` });
   assert.equal((await delegatedQueue(admin)).some(q => q.subject === application), false, "the person who routed it is not offered it");
-  await rejects(() => advanceApplication(admin, { operation: "decide", application, decision: "awarded", reason: "Routed it myself" }), /unavailable/);
+  await rejects(() => advanceApplication(admin, { operation: "decide", application, decision: "awarded", reason: "Routed it myself" }), /unavailable|out of date|can do this/);
   const hodRule = await grantApprovalRule(principal, { kind: "scholarship", delegate: hod.account, days: 5, reason: `Scholarship cover ${tag}` });
   const offered = (await delegatedQueue(hod)).find(q => q.subject === application)!;
   assert.equal(offered.kind, "scholarship");
@@ -247,19 +247,19 @@ test("the principal lends scholarship and purchase decisions; a delegate never d
   assert.equal(buyQueue.some(q => q.subject === fromHead), false, "a head is not offered their own request");
   const teacherItem = buyQueue.find(q => q.subject === fromTeacher)!;
   assert.deepEqual(teacherItem.choices.map(c => c.label), ["Fictional Supply · Rs 1200.00 · 7 days", "Fictional Traders · Rs 1350.00 · 3 days"]);
-  await rejects(() => advanceRequest(hod, { operation: "authorize", request: fromHead, proposal: proposals[fromHead], reason: "My own" }), /unavailable/);
-  await rejects(() => advanceRequest(faculty, { operation: "authorize", request: fromTeacher, proposal: proposals[fromTeacher], reason: "No rule" }), /unavailable/);
+  await rejects(() => advanceRequest(hod, { operation: "authorize", request: fromHead, proposal: proposals[fromHead], reason: "My own" }), /unavailable|out of date|can do this/);
+  await rejects(() => advanceRequest(faculty, { operation: "authorize", request: fromTeacher, proposal: proposals[fromTeacher], reason: "No rule" }), /unavailable|out of date|can do this/);
   await advanceRequest(hod, { operation: "authorize", request: fromTeacher, proposal: proposals[fromTeacher], reason: "Lowest price" });
   assert.equal((await purchaseRequests(faculty)).find(r => r.id === fromTeacher)!.state, "authorized");
   const { rows: bought } = await owner.query("SELECT rule_id,decision FROM delegated_decision WHERE institution_id=$1 AND subject_id=$2", [i, fromTeacher]);
   assert.deepEqual(bought, [{ rule_id: buyRule, decision: "authorized" }]);
   const officeBuy = await grantApprovalRule(principal, { kind: "procurement", delegate: admin.account, days: 5, reason: `Office purchase cover ${tag}` });
-  await rejects(() => advanceRequest(admin, { operation: "decline", request: fromHead, reason: "Sent it myself" }), /unavailable/);
+  await rejects(() => advanceRequest(admin, { operation: "decline", request: fromHead, reason: "Sent it myself" }), /unavailable|out of date|can do this/);
   await revokeApprovalRule(principal, officeBuy);
 
   // Expiry stops it; the principal still decides directly, with no rule recorded.
   await owner.query("UPDATE approval_rule SET starts_at=now()-interval '6 days',expires_at=now()-interval '1 second' WHERE institution_id=$1 AND id=$2", [i, buyRule]);
-  await rejects(() => advanceRequest(hod, { operation: "decline", request: fromHead, reason: "After expiry" }), /unavailable/);
+  await rejects(() => advanceRequest(hod, { operation: "decline", request: fromHead, reason: "After expiry" }), /unavailable|out of date|can do this/);
   assert.equal((await delegatedQueue(hod)).some(q => q.kind === "procurement"), false);
   await advanceRequest(principal, { operation: "decline", request: fromHead, reason: "Not this year" });
   assert.equal(Number((await owner.query("SELECT count(*) FROM delegated_decision WHERE institution_id=$1 AND subject_id=$2", [i, fromHead])).rows[0].count), 0);

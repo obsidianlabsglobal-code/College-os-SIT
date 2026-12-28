@@ -7,6 +7,7 @@ import { WorkflowError } from "../../lib/assignments";
 import { addRehearsal, addRole, decideRequest, recordProduction, requestRole } from "../../lib/cultural-productions";
 import { scope, workspaceQuery } from "../../lib/scope";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 const messages: Record<string, string> = {
   production: "Production recorded. Students can now find it.", rehearsal: "Rehearsal added.", part: "Part added.",
@@ -30,7 +31,7 @@ export async function productionAction(_state: ActionState, form: FormData): Pro
         await decideRequest(actor, { role, student, decision: value("decision"), reason: value("reason") });
         break;
       }
-      default: return { error: "This action is unavailable." };
+      default: return { error: STALE };
     }
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };

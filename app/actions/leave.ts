@@ -5,7 +5,10 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
 import { scope, workspaceQuery } from "../../lib/scope";
-import { assignCover, decideLeave, endCover, recordAbsence, requestLeave, saveLeavePolicy } from "../../lib/staff-leave";
+import { assignCover, decideLeave, endCover, recordAbsence, requestLeave, saveLeavePolicy, takeBackLeave } from "../../lib/staff-leave";
+import { fieldErrors, summary } from "../../lib/field-errors";
+import { sendKey } from "../../lib/send-once";
+import { STALE } from "../../lib/workflow-error";
 import type { ActionState } from "./workflow";
 
 const text = (form: FormData, name: string) => { const value = form.get(name); return typeof value === "string" ? value.trim() : ""; };
@@ -20,8 +23,11 @@ export async function leaveAction(_state: ActionState, form: FormData): Promise<
   try {
     if (operation === "request") {
       await requestLeave(current, { kind: text(form, "kind"), from: text(form, "from"), to: text(form, "to") || text(form, "from"),
-        halfDay: form.get("half") === "on", reason: text(form, "reason") });
+        halfDay: form.get("half") === "on", reason: text(form, "reason") }, sendKey(form));
       destination = `/leave?${query}&done=requested`;
+    } else if (operation === "take-back") {
+      await takeBackLeave(current, { leave: form.get("leave") });
+      destination = `/leave?${query}&done=withdrawn`;
     } else if (operation === "decide") {
       const state = await decideLeave(current, { leave: form.get("leave"), decision: form.get("decision"), note: text(form, "note") });
       destination = `/leave?${query}&done=${state}`;
@@ -38,12 +44,14 @@ export async function leaveAction(_state: ActionState, form: FormData): Promise<
       await saveLeavePolicy(current, { revision: Number(form.get("revision")), principalAfter: Number(form.get("after")),
         kinds: text(form, "kinds").split("\n").map(kind => kind.trim()).filter(Boolean) });
       destination = `/leave?${query}&done=policy`;
-    } else return { error: "This leave action is unavailable." };
+    } else return { error: STALE };
   } catch (error) {
-    if (error instanceof WorkflowError) return { error: error.message };
-    if (error instanceof z.ZodError) return { error: error.issues.find(issue => issue.message && !issue.message.startsWith("Invalid"))?.message ?? "Check the highlighted fields." };
+    if (error instanceof WorkflowError) return { error: error.message, fields: error.fields };
+    if (error instanceof z.ZodError) { const fields = fieldErrors(error, { halfDay: "half", principalAfter: "after" });
+      if (!text(form, "to") && fields.from) delete fields.to;  // the last day may stay empty, so only the first day is missing
+      return { error: summary(fields), fields }; }
     console.error("Leave write failed", { code: (error as { code?: string }).code ?? "unknown" });
-    return { error: "Could not confirm the change. Refresh to check the current record." };
+    return { error: "We could not confirm this. What you typed is still here. Press the button again; nothing is sent twice." };
   }
   revalidatePath("/", "layout");
   redirect(destination);

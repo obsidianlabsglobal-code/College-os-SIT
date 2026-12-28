@@ -6,11 +6,12 @@ import { db, transaction } from "./db";
 import { countedPhrase, meetsMinimum, publishedMarksOf, type PublishedMarks } from "./published-marks";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
+import { onlyFor, stale } from "./workflow-error";
 
 // AD-014: the office posts scholarship schemes; a current student applies with a statement and NEXUS records an eligibility
 // check against the student's college record. The office routes each application, with a note, to the principal, who awards
 // or declines it with a reason. NEXUS records the request, the checks and the decision; it never decides and moves no money.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 const today = `(clock_timestamp() AT TIME ZONE (SELECT timezone FROM institution WHERE id=$1))::date`;
 const active = (role: string, account = "$2") =>
   `SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=${account} AND role='${role}' AND ended_at IS NULL FOR SHARE`;
@@ -50,7 +51,7 @@ const schemeInput = z.discriminatedUnion("operation", [
 ]);
 export function changeScheme(scope: Scope, raw: unknown) {
   const input = schemeInput.parse(raw);
-  if (scope.role !== "admin") throw unavailable();
+  if (scope.role !== "admin") throw onlyFor("admin");
   return transaction(async client => {
     if (!(await client.query(active("admin"), [scope.institution, scope.account])).rowCount) throw unavailable();
     if (input.operation === "withdraw") {
@@ -72,7 +73,7 @@ export function changeScheme(scope: Scope, raw: unknown) {
 const applyInput = z.object({ scheme: z.uuid(), statement: z.string().trim().min(1).max(2000) });
 export function applyForScholarship(scope: Scope, raw: unknown) {
   const input = applyInput.parse(raw);
-  if (scope.role !== "student") throw unavailable();
+  if (scope.role !== "student") throw onlyFor("student");
   return transaction(async client => {
     if (!(await client.query(active("student"), [scope.institution, scope.account])).rowCount) throw unavailable();
     const { rows: [scheme] } = await client.query<SchemeRule>(`SELECT min_semester,max_semester,min_marks_percent FROM scholarship_scheme

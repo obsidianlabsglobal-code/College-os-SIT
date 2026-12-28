@@ -8,6 +8,7 @@ import {
   replyToGuardian, requestGuardianMeeting, revokeGuardianGrant, sendGuardianMessage, withdrawGuardianPolicy,
 } from "../../lib/guardian";
 import { account, scope } from "../../lib/scope";
+import { sendKey } from "../../lib/send-once";
 import type { ActionState } from "./workflow";
 
 const text = (form: FormData, key: string) => { const value = form.get(key); return typeof value === "string" ? value : undefined; };
@@ -103,7 +104,7 @@ export async function guardianSelf(_state: ActionState, form: FormData): Promise
         message = "You have left this link.";
         break;
       case "raise-request":
-        await raiseGuardianRequest(actor, { link: text(form, "link"), category: text(form, "category"), description: text(form, "description") });
+        await raiseGuardianRequest(actor, { link: text(form, "link"), category: text(form, "category"), description: text(form, "description") }, sendKey(form));
         message = "Request sent to the college office.";
         break;
       case "message":

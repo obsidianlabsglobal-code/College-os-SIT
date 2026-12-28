@@ -29,17 +29,17 @@ test("a teacher publishes a practice quiz; only students on the course take it a
   try {
     // Only a teacher on the course can write one, and every question needs a valid answer.
     for (const who of [asha, as("admin", "admin"), as("replacement", "faculty"), as("tenant", "faculty")])
-      await assert.rejects(changeQuiz(who, { operation: "create", offering, title: "Not allowed", questions }), /unavailable/);
+      await assert.rejects(changeQuiz(who, { operation: "create", offering, title: "Not allowed", questions }), /unavailable|out of date|can do this/);
     await assert.rejects(changeQuiz(riya, { operation: "create", offering, title: "Bad", questions: [{ ...questions[1], answer: 2 }] }));
     quiz = await changeQuiz(riya, { operation: "create", offering, title: "Signals warm-up", questions });
 
     // A draft is invisible to students and cannot be attempted.
     assert.equal((await courseQuizzes(asha, offering)).length, 0);
     assert.equal(await quizDetail(asha, quiz), null);
-    await assert.rejects(changeQuiz(asha, { operation: "attempt", quiz, answers: [1, 0] }), /unavailable/);
-    await assert.rejects(changeQuiz(as("replacement", "faculty"), { operation: "publish", quiz }), /unavailable/);
+    await assert.rejects(changeQuiz(asha, { operation: "attempt", quiz, answers: [1, 0] }), /unavailable|out of date|can do this/);
+    await assert.rejects(changeQuiz(as("replacement", "faculty"), { operation: "publish", quiz }), /unavailable|out of date|can do this/);
     await changeQuiz(riya, { operation: "publish", quiz });
-    await assert.rejects(changeQuiz(riya, { operation: "publish", quiz }), /unavailable/);
+    await assert.rejects(changeQuiz(riya, { operation: "publish", quiz }), /unavailable|out of date|can do this/);
 
     // Before attempting, the student sees questions but not the answers.
     const fresh = (await quizDetail(asha, quiz))!;
@@ -47,7 +47,7 @@ test("a teacher publishes a practice quiz; only students on the course take it a
     assert.equal((await quizDetail(riya, quiz))!.questions[0].answer, 1, "the teacher sees the answer key");
 
     // Students not on the course are refused; a short answer list is refused.
-    await assert.rejects(changeQuiz(neel, { operation: "attempt", quiz, answers: [1, 0] }), /unavailable/);
+    await assert.rejects(changeQuiz(neel, { operation: "attempt", quiz, answers: [1, 0] }), /unavailable|out of date|can do this/);
     assert.equal(await quizDetail(neel, quiz), null);
     await assert.rejects(changeQuiz(asha, { operation: "attempt", quiz, answers: [1] }), /Answer every question/);
 
@@ -67,7 +67,7 @@ test("a teacher publishes a practice quiz; only students on the course take it a
     // Withdrawn quizzes disappear for students.
     await changeQuiz(riya, { operation: "withdraw", quiz });
     assert.equal((await courseQuizzes(asha, offering)).length, 0);
-    await assert.rejects(changeQuiz(asha, { operation: "attempt", quiz, answers: [1, 0] }), /unavailable/);
+    await assert.rejects(changeQuiz(asha, { operation: "attempt", quiz, answers: [1, 0] }), /unavailable|out of date|can do this/);
 
     const { rows } = await owner.query<{ action: string }>("SELECT action FROM audit_event WHERE institution_id=$1 AND entity_id IN ($2,$3) ORDER BY action",
       [fixtures.institution, quiz, first]);

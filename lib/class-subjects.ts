@@ -4,6 +4,7 @@ import { db, transaction } from "./db";
 import { audit, WorkflowError } from "./assignments";
 import type { Scope } from "./scope";
 import { lockSchedule } from "./academic-day";
+import { onlyFor, stale } from "./workflow-error";
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Class subjects. The office (admin) or the head of the department sets up the real subjects of one class (section):
@@ -11,7 +12,7 @@ import { lockSchedule } from "./academic-day";
 // section's teachers. Every approved student of the section is on every current subject (roster sync). A subject that is
 // no longer taught is retired, never deleted: its classes, attendance and marks stay readable.
 // ---------------------------------------------------------------------------------------------------------------------
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 type Query = Pick<PoolClient, "query">;
 
 /** SQL: the newest term a section has an offering in, by when the term was added (term ids are random UUIDs). */
@@ -64,7 +65,7 @@ const sectionTeachers = (institution: string, section: string) => `SELECT u.id,u
 type Manager = { department: string | null };
 /** The caller's current office or HOD membership (locked for writes); an HOD manages only their own department. */
 export async function manager(client: Query, scope: Scope, lock: boolean): Promise<Manager> {
-  if (scope.role !== "admin" && scope.role !== "hod") throw unavailable();
+  if (scope.role !== "admin" && scope.role !== "hod") throw onlyFor("admin", "hod");
   const { rows: [me] } = await client.query<{ department_id: string | null }>(`SELECT department_id FROM membership
     WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL${lock ? " FOR SHARE" : ""}`, [scope.institution, scope.account, scope.role]);
   if (!me) throw unavailable();

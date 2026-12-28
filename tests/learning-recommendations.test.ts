@@ -76,7 +76,7 @@ test("suggestions come from the student's own records with a reason, and the stu
     assert.ok(!(await learningSuggestions(neel))!.suggestions.some(mine(inputs)));
 
     // Correct an input: the topic is already understood. Every suggestion from it goes; the rest stay.
-    await assert.rejects(correctSuggestions(riya, { operation: "understood", input: `outcome:${outcome.id}` }), /unavailable/);
+    await assert.rejects(correctSuggestions(riya, { operation: "understood", input: `outcome:${outcome.id}` }), /unavailable|out of date|can do this/);
     await assert.rejects(correctSuggestions(neel, { operation: "understood", input: `outcome:${outcome.id}` }), /no longer shown/);
     await assert.rejects(correctSuggestions(asha, { operation: "understood", input: `deadline:${due}` }), /no longer shown/, "a deadline is not a topic");
     await assert.rejects(correctSuggestions(asha, { operation: "understood", input: "outcome:not-a-key" }));
@@ -95,9 +95,9 @@ test("suggestions come from the student's own records with a reason, and the stu
     assert.equal(view.corrections.find(c => c.id === dismissed)!.label, `Dismissed: Plan “Convolution ${tag}” again`);
 
     // Undo restores; only the owner can undo, once.
-    await assert.rejects(correctSuggestions(neel, { operation: "undo", correction: understood }), /unavailable/);
+    await assert.rejects(correctSuggestions(neel, { operation: "undo", correction: understood }), /unavailable|out of date|can do this/);
     await correctSuggestions(asha, { operation: "undo", correction: understood });
-    await assert.rejects(correctSuggestions(asha, { operation: "undo", correction: understood }), /unavailable/);
+    await assert.rejects(correctSuggestions(asha, { operation: "undo", correction: understood }), /unavailable|out of date|can do this/);
     view = (await learningSuggestions(asha))!;
     assert.ok(view.suggestions.some(s => s.input === `outcome:${outcome.id}`));
     assert.ok(!view.corrections.some(c => c.id === understood));

@@ -24,7 +24,7 @@ test("the office records an elected representative with a reason and ends the te
   const record = { operation: "record", student: asha.account, position, department: f.department, basis: "elected", reason: "Elected in the class vote on 12 November" };
   try {
     for (const who of [asha, as("faculty", "faculty"), as("hod", "hod"), as("principal", "principal"), as("admin", "admin", f.otherInstitution)])
-      await assert.rejects(changeRepresentative(who, record), /unavailable/);
+      await assert.rejects(changeRepresentative(who, record), /unavailable|out of date|can do this/);
     await assert.rejects(changeRepresentative(admin, { ...record, reason: " " }));
     await assert.rejects(changeRepresentative(admin, { ...record, basis: "self" }));
     await assert.rejects(changeRepresentative(admin, { ...record, student: id.get("faculty") }), /current student/);
@@ -43,7 +43,7 @@ test("the office records an elected representative with a reason and ends the te
     assert.equal((await representatives(as("tenant", "student", f.otherInstitution))).some(r => r.id === rep), false);
     assert.equal((await representatives(as("student", "admin"))).some(r => r.id === rep), false, "a role the account does not hold");
 
-    await assert.rejects(changeRepresentative(asha, { operation: "end", representative: rep, reason: "Stepping down" }), /unavailable/);
+    await assert.rejects(changeRepresentative(asha, { operation: "end", representative: rep, reason: "Stepping down" }), /unavailable|out of date|can do this/);
     await assert.rejects(changeRepresentative(admin, { operation: "end", representative: rep, reason: "" }));
     await changeRepresentative(admin, { operation: "end", representative: rep, reason: "Stepped down at the end of semester" });
     await assert.rejects(changeRepresentative(admin, { operation: "end", representative: rep, reason: "Again" }), /already ended/);

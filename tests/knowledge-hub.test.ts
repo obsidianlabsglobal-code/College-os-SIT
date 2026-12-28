@@ -42,7 +42,7 @@ test("a student organizes readable references with tags and search; access is ch
   const temp = await tempOffering(owner, [[neel.account, "student"], [riya.account, "faculty"]]);
   try {
     for (const who of [riya, admin, as("tenant", "student"), { ...asha, institution: fixtures.otherInstitution } as Scope])
-      await assert.rejects(changeKnowledgeHub(who, { operation: "collection-add", name: "Not mine" }), /unavailable/);
+      await assert.rejects(changeKnowledgeHub(who, { operation: "collection-add", name: "Not mine" }), /unavailable|out of date|can do this/);
     assert.equal(await knowledgeHub(riya), null);
     assert.equal(await knowledgeHub({ ...asha, institution: fixtures.otherInstitution }), null);
 
@@ -61,10 +61,10 @@ test("a student organizes readable references with tags and search; access is ch
     await assert.rejects(changeKnowledgeHub(asha, { operation: "reference-add", collection: admin2, kind: "notice", target: elsewhere }), /published notice you can read/);
     const refPolicy = await changeKnowledgeHub(asha, { operation: "reference-add", collection: admin2, kind: "policy", target: forStudents, tags: "rules" });
     await assert.rejects(changeKnowledgeHub(asha, { operation: "reference-add", collection: admin2, kind: "policy", target: forStaff }), /published policy you can read/);
-    await assert.rejects(changeKnowledgeHub(neel, { operation: "reference-add", collection: signals, kind: "material", target: material }), /unavailable/, "another student's collection");
+    await assert.rejects(changeKnowledgeHub(neel, { operation: "reference-add", collection: signals, kind: "material", target: material }), /unavailable|out of date|can do this/, "another student's collection");
     const neelBox = await changeKnowledgeHub(neel, { operation: "collection-add", name: "Mine" });
     await assert.rejects(changeKnowledgeHub(neel, { operation: "reference-add", collection: neelBox, kind: "material", target: material }), /course you are on/);
-    await assert.rejects(changeKnowledgeHub(neel, { operation: "link-add", collection: signals, url: "https://example.org/a", title: "Into Asha's" }), /unavailable/);
+    await assert.rejects(changeKnowledgeHub(neel, { operation: "link-add", collection: signals, url: "https://example.org/a", title: "Into Asha's" }), /unavailable|out of date|can do this/);
 
     // Outside links: http or https only, kept as typed; tags are validated.
     const refLink = await changeKnowledgeHub(asha, { operation: "link-add", collection: signals, url: "https://example.org/fourier", title: "Fourier series primer", tags: "filters" });
@@ -93,7 +93,7 @@ test("a student organizes readable references with tags and search; access is ch
 
     // Edits by the owner only.
     await changeKnowledgeHub(asha, { operation: "reference-edit", reference: refLink, note: "Chapter 2", tags: "fourier" });
-    await assert.rejects(changeKnowledgeHub(neel, { operation: "reference-edit", reference: refLink, note: "x" }), /unavailable/);
+    await assert.rejects(changeKnowledgeHub(neel, { operation: "reference-edit", reference: refLink, note: "x" }), /unavailable|out of date|can do this/);
     assert.deepEqual(await titles({ tag: "fourier" }), ["Fourier series primer"]);
     assert.deepEqual(await titles({ tag: "filters" }), [`Filter design ${tag}`]);
 
@@ -113,10 +113,10 @@ test("a student organizes readable references with tags and search; access is ch
 
     // Removal
     await changeKnowledgeHub(asha, { operation: "reference-remove", reference: refPolicy });
-    await assert.rejects(changeKnowledgeHub(asha, { operation: "reference-remove", reference: refPolicy }), /unavailable/);
+    await assert.rejects(changeKnowledgeHub(asha, { operation: "reference-remove", reference: refPolicy }), /unavailable|out of date|can do this/);
     await changeKnowledgeHub(asha, { operation: "collection-rename", collection: admin2, name: "Campus" });
     await changeKnowledgeHub(asha, { operation: "collection-remove", collection: signals });
-    await assert.rejects(changeKnowledgeHub(asha, { operation: "link-add", collection: signals, url: "https://example.org/z", title: "Gone" }), /unavailable/);
+    await assert.rejects(changeKnowledgeHub(asha, { operation: "link-add", collection: signals, url: "https://example.org/z", title: "Gone" }), /unavailable|out of date|can do this/);
     hub = (await knowledgeHub(asha))!;
     assert.deepEqual(hub.collections.map(c => c.name), ["Campus"]);
     assert.ok((await owner.query("SELECT 1 FROM knowledge_reference WHERE institution_id=$1 AND id=$2 AND removed_at IS NOT NULL", [i, refMaterial])).rowCount);

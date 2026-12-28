@@ -61,14 +61,14 @@ test("a teacher moves their own students between the section's lab batches; the 
     assert.equal((await classBatches(teacher, f.offering))!.placed[student], undefined);
 
     // Denials: creating batches, a teacher not on the course, a student not on the teacher's course, other roles and colleges.
-    await rejects(() => changeBatch(teacher, { operation: "create", section: f.section, number: 7, name: `Extra ${tag}` }), /unavailable/);
+    await rejects(() => changeBatch(teacher, { operation: "create", section: f.section, number: 7, name: `Extra ${tag}` }), /unavailable|out of date|can do this/);
     await rejects(() => changeBatch(actor("replacement", "faculty"), { operation: "assign", batch: batches[0], student }), /course you teach/);
     await rejects(() => changeBatch(actor("replacement", "faculty"), { operation: "remove", section: f.section, student }), /course you teach/);
     await rejects(() => changeBatch(teacher, { operation: "assign", batch: batches[0], student: accounts.get("outsider")! }), /course you teach/);
-    await rejects(() => changeBatch(actor("faculty", "faculty", f.otherInstitution), { operation: "assign", batch: batches[0], student }), /unavailable/);
+    await rejects(() => changeBatch(actor("faculty", "faculty", f.otherInstitution), { operation: "assign", batch: batches[0], student }), /unavailable|out of date|can do this/);
     for (const [alias, role] of [["student", "student"], ["hod", "hod"], ["tenant", "student"]] as const)
-      await rejects(() => changeBatch(actor(alias, role), { operation: "assign", batch: batches[0], student }), /unavailable/);
-    await rejects(() => changeBatch(actor("student", "faculty"), { operation: "assign", batch: batches[0], student }), /unavailable/);
+      await rejects(() => changeBatch(actor(alias, role), { operation: "assign", batch: batches[0], student }), /unavailable|out of date|can do this/);
+    await rejects(() => changeBatch(actor("student", "faculty"), { operation: "assign", batch: batches[0], student }), /unavailable|out of date|can do this/);
     assert.equal((await classBatches(teacher, f.offering))!.placed[student], undefined, "refused moves change nothing");
 
     assert.equal(await classBatches(actor("replacement", "faculty"), f.offering), null);

@@ -7,6 +7,7 @@ import { addLabItem, closeMaintenance, placeEquipment, recordMaintenance } from 
 import { applyImport, discardImport, reviewImportRow, stageCatalogue } from "../../lib/library-import";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 const messages: Record<string, string> = { "lab-place": "Equipment placed in the lab.", "lab-item": "Item added to the lab.", "lab-maintenance": "Maintenance recorded.",
   "lab-close": "Maintenance closed.", "import-row": "Choice saved.", "import-discard": "File discarded. Nothing was added." };
@@ -36,7 +37,7 @@ export async function deskAction(_state: ActionState, form: FormData): Promise<A
       message = `Applied: ${done.added} new, ${done.merged} added to existing holdings, ${done.skipped} skipped.`;
     }
     else if (operation === "import-discard") await discardImport(current, value("import"));
-    else return { error: "This action is unavailable." };
+    else return { error: STALE };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
     if (error instanceof z.ZodError) return { error: "Check the required fields." };

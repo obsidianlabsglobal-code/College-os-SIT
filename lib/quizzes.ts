@@ -5,10 +5,11 @@ import { measurableOffering } from "./course-delivery";
 import { db, transaction } from "./db";
 import { outcomeAttainmentWindows, type WindowAttainment } from "./outcomes";
 import type { Scope } from "./scope";
+import { stale } from "./workflow-error";
 
 // PL-008: practice quizzes. Teachers on the course write and publish them; students on the course attempt them.
 // Practice only: a score is private to the student and never becomes a mark.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 const text = (max: number) => z.string().trim().min(1).max(max);
 const question = z.object({
   prompt: text(1000),

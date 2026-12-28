@@ -136,9 +136,10 @@ test("a course notice and enrollment letter request reach the right users", asyn
   await page.getByRole("textbox",{ name:"Title", exact:true }).fill(title);
   await page.getByLabel("Notice",{ exact:true }).fill("Bring your lab notebook.");
   await expect(page.getByLabel("Title",{ exact:true })).toHaveValue(title);
+  await page.getByText("More choices: files, an end date, a draft").click();
   await page.getByLabel(/Save as a draft instead/).check();
   await page.getByRole("button", { name: "Post notice" }).click();
-  await expect(page.getByRole("status").filter({hasText:"Saved."})).toBeVisible();
+  await expect(page.getByRole("status").filter({hasText:"Saved as a draft."})).toBeVisible();
   const notice = page.getByRole("article").filter({ hasText:title });
   await notice.getByRole("button",{ name:"Publish notice" }).click();
   await expect(notice.getByRole("button",{ name:"Publish notice" })).toHaveCount(0);

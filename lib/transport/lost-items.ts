@@ -4,6 +4,7 @@ import {audit,WorkflowError} from "../assignments";
 import {db,transaction} from "../db";
 import {accountInActiveDepartmentSql} from "../active-departments";
 import {holdRiderDepartment,holdTransportMember,transportMemberSql} from "./catalog";
+import {once} from "../send-once";
 export const itemCategories=["bag","electronics","clothing","documents","other"] as const;
 const entry=z.object({trip:z.uuid(),category:z.enum(itemCategories),details:z.string().trim().min(3).max(300)});
 const form=z.discriminatedUnion("operation",[
@@ -12,9 +13,9 @@ const form=z.discriminatedUnion("operation",[
   z.object({operation:z.literal("resolve-lost-item"),lost:z.uuid(),found:z.uuid()}),
 ]);
 const unavailable=()=>new WorkflowError("This item or trip is not available.");
-export function changeLostItem(s:Scope,raw:unknown){
+export function changeLostItem(s:Scope,raw:unknown,key?:string){
   const i=form.parse(raw);
-  return transaction(async c=>{
+  return transaction(c=> once(c, s, "transport-item", key, i, async () => {
     const isRider=i.operation==="report-lost-item";
     await holdTransportMember(c,s,isRider?"student":"transport",isRider);
     if(isRider)await holdRiderDepartment(c,s);
@@ -39,7 +40,7 @@ export function changeLostItem(s:Scope,raw:unknown){
       VALUES($1,$2,$3,$4,$5,$6) RETURNING id`,[s.institution,i.trip,s.account,isRider?"lost":"found",i.category,i.details]);
     await audit(c,s,item.id,isRider?"transport.lost_item_reported":"transport.found_item_recorded");
     return item.id;
-  });
+  }));
 }
 type Trip={id:string;label:string;day:string};
 type LostItem={id:string;trip:string;kind:"lost"|"found";category:typeof itemCategories[number];details:string;closed:boolean};

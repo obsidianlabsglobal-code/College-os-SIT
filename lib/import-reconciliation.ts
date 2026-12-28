@@ -6,6 +6,7 @@ import { db, transaction } from "./db";
 import { MAX_CSV_CHARS, MAX_ROWS, parseCsv, sourceAuthority } from "./roster-import";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
+import { onlyFor, stale } from "./workflow-error";
 
 // ID-012: the office compares an outside system's student list (for example the university's) with the college's active
 // students and keeps the report. Read and report only: nothing here changes a student, an account or a membership.
@@ -18,12 +19,12 @@ type OutsideRow = { line: number; name: string; email: string; usn: string };
 type Student = { id: string; name: string; email: string; usn: string | null };
 type Result = { outcome: Outcome; line: number | null; account: string | null; fields: Field[]; outside: Partial<Record<Field, string>> };
 
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 const emailSchema = z.email().max(254);
 const tidy = (value: string) => value.trim().replace(/\s+/g, " ");
 
 async function requireAdmin(client: PoolClient | typeof db, scope: Scope, lock = false) {
-  if (scope.role !== "admin") throw unavailable();
+  if (scope.role !== "admin") throw onlyFor("admin");
   const { rowCount } = await client.query(`SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL${lock ? " FOR SHARE" : ""}`,
     [scope.institution, scope.account]);
   if (!rowCount) throw unavailable();

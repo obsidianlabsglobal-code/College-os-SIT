@@ -4,11 +4,12 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
+import { stale } from "./workflow-error";
 
 // SP-*: the office (admin) creates tournaments and teams, assigns coaches and match officials, and schedules fixtures.
 // Coaches run trials, training and announcements for their own team. Officials record and revise results with a reason.
 // Standings and achievements derive only from completed fixtures and verified participation.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 export const canOfficiate = (role: Scope["role"]) => role === "faculty" || role === "hod" || role === "admin";
 const text = (max: number) => z.string().trim().min(1).max(max);
 

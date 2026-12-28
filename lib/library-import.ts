@@ -6,13 +6,14 @@ import { holdsDuty } from "./delegation";
 import { tellNextInQueue, wakePhones } from "./operations";
 import { parseCsv } from "./roster-import";
 import type { Scope } from "./scope";
+import { stale } from "./workflow-error";
 
 // AD-025: external library integration without a network. The office (or the library desk) loads a catalogue file exported
 // from another library system: a CSV with either plain headers (title,author,isbn,copies) or MARC-style field tags
 // (245a,100a,020a,copies; "245$a" also works). Loading only stages the rows and marks each one that duplicates a holding
 // (same ISBN, or same title and author) or an earlier line of the file. Nothing reaches the holdings until the office
 // reviews the rows and applies them; the office may also discard the file. The file is fictional test data.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 const MAX_ROWS = 1000;
 const headers: Record<string, "title" | "author" | "isbn" | "copies"> = {
   title: "title", author: "author", isbn: "isbn", copies: "copies", "245a": "title", "100a": "author", "020a": "isbn",

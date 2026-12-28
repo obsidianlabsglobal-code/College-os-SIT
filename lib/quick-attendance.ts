@@ -2,6 +2,7 @@ import { z } from "zod";
 import { transaction } from "./db";
 import { audit, WorkflowError } from "./assignments";
 import type { Scope } from "./scope";
+import { onlyFor } from "./workflow-error";
 
 // "Record attendance for a class you just held": a teacher whose class is not on the timetable yet adds that one class
 // (today or in the last 7 days, already ended, up to 4 hours) and goes straight to its roll sheet. The class is stored as a
@@ -16,7 +17,7 @@ const input = z.object({
 });
 
 export function recordHeldClass(scope: Scope, raw: unknown) {
-  if (scope.role !== "faculty") throw new WorkflowError("This action is unavailable.");
+  if (scope.role !== "faculty") throw onlyFor("faculty");
   const v = input.parse(raw);
   return transaction(async client => {
     const { rows: [own] } = await client.query<{ section_id: string; section: string; timezone: string }>(`SELECT o.section_id,s.name AS section,i.timezone

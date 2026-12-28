@@ -28,9 +28,9 @@ test("a student moves only their own unfinished study block, to today or up to 6
   try {
     const block = await changeLearning(asha, { operation: "plan-add", day: ist(1), start: "18:30", minutes: 45, topic: tag });
     for (const who of [neel, as("faculty", "faculty"), as("tenant", "student", fixtures.otherInstitution)])
-      await assert.rejects(moveStudyBlock(who, { block, day: ist(2), start: "07:00" }), /unavailable/);
-    await assert.rejects(moveStudyBlock(asha, { block, day: ist(-1), start: "07:00" }), /unavailable/, "not into the past");
-    await assert.rejects(moveStudyBlock(asha, { block, day: ist(61), start: "07:00" }), /unavailable/, "not past 60 days");
+      await assert.rejects(moveStudyBlock(who, { block, day: ist(2), start: "07:00" }), /unavailable|out of date|can do this/);
+    await assert.rejects(moveStudyBlock(asha, { block, day: ist(-1), start: "07:00" }), /unavailable|out of date|can do this/, "not into the past");
+    await assert.rejects(moveStudyBlock(asha, { block, day: ist(61), start: "07:00" }), /unavailable|out of date|can do this/, "not past 60 days");
     await assert.rejects(moveStudyBlock(asha, { block, day: ist(2), start: "24:00" }));
     await moveStudyBlock(asha, { block, day: ist(2), start: "07:15" });
     const moved = (await myLearning(asha))!.plan.find(b => b.id === block)!;
@@ -38,7 +38,7 @@ test("a student moves only their own unfinished study block, to today or up to 6
     const { rows: [audit] } = await owner.query<{ n: number }>("SELECT count(*)::int AS n FROM audit_event WHERE institution_id=$1 AND entity_id=$2 AND action='learning.plan-move'", [i, block]);
     assert.equal(audit.n, 1);
     await changeLearning(asha, { operation: "plan-done", block });
-    await assert.rejects(moveStudyBlock(asha, { block, day: ist(3), start: "07:15" }), /unavailable/, "done blocks stay put");
+    await assert.rejects(moveStudyBlock(asha, { block, day: ist(3), start: "07:15" }), /unavailable|out of date|can do this/, "done blocks stay put");
   } finally {
     await owner.query("DELETE FROM study_block WHERE institution_id=$1 AND student_id=$2 AND topic=$3", [i, id.get("student"), tag]);
   }

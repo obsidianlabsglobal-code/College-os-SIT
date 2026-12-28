@@ -44,9 +44,9 @@ test("equipment goes for repair, back into service, and is retired only when it 
   assert.equal((await item(admin, kit.projector))?.lifecycle, "in_service");
   for (const other of [faculty, student, as.get("hod")!]) {
     assert.deepEqual(await equipmentLifecycle(other), [], `${other.role} does not read the lifecycle register`);
-    await rejects(() => changeLifecycle(other, { item: kit.projector, to: "under_repair", reason: "x" }), /unavailable/);
+    await rejects(() => changeLifecycle(other, { item: kit.projector, to: "under_repair", reason: "x" }), /unavailable|out of date|can do this/);
   }
-  await rejects(() => changeLifecycle({ ...as.get("tenant")!, role: "admin" }, { item: kit.projector, to: "under_repair", reason: "x" }), /unavailable/);
+  await rejects(() => changeLifecycle({ ...as.get("tenant")!, role: "admin" }, { item: kit.projector, to: "under_repair", reason: "x" }), /unavailable|out of date|can do this/);
   await rejects(() => changeLifecycle(admin, { item: kit.projector, to: "disposed", reason: "x" }), /not available/);
   await rejects(() => changeLifecycle(admin, { item: kit.projector, to: "in_service", reason: "x" }), /not available/);
 
@@ -96,8 +96,8 @@ test("disposal of a retired item needs the principal; a disposed item is final",
   assert.equal((await item(principal, kit.printer))?.proposal?.proposer, "Mira Bose");
   await rejects(() => changeLifecycle(admin, { item: kit.printer, to: "disposed", reason: "Again" }), /already waiting/);
   await rejects(() => changeLifecycle(admin, { item: kit.printer, to: "in_service", reason: "Changed my mind" }), /waiting for the principal/);
-  await rejects(() => decideDisposal(admin, { change: first, decision: "approved", reason: "x" }), /unavailable/);
-  await rejects(() => decideDisposal({ ...as.get("tenant")!, role: "principal" }, { change: first, decision: "approved", reason: "x" }), /unavailable/);
+  await rejects(() => decideDisposal(admin, { change: first, decision: "approved", reason: "x" }), /unavailable|out of date|can do this/);
+  await rejects(() => decideDisposal({ ...as.get("tenant")!, role: "principal" }, { change: first, decision: "approved", reason: "x" }), /unavailable|out of date|can do this/);
   await decideDisposal(principal, { change: first, decision: "declined", reason: "Offer it to the school first" });
   assert.equal((await item(admin, kit.printer))?.lifecycle, "retired");
   const second = await changeLifecycle(admin, { item: kit.printer, to: "disposed", reason: "No school wanted it" });

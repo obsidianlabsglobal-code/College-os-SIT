@@ -29,8 +29,8 @@ test("the office schedules an end of access; on the day the worker ends posts, r
   await owner.query("INSERT INTO section_mentor(institution_id,section_id,account_id,assigned_by) VALUES($1,$3,$2,$4)", [...args, f.section, admin.account]);
   try {
     for (const who of [as("faculty", "faculty"), as("hod", "hod")])
-      await assert.rejects(scheduleAccess(who, { operation: "schedule", account: person, endsOn: ist(5), reason: "Contract ends" }), /unavailable/);
-    await assert.rejects(scheduleAccess(admin, { operation: "schedule", account: admin.account, endsOn: ist(5), reason: "x" }), /unavailable/, "not yourself");
+      await assert.rejects(scheduleAccess(who, { operation: "schedule", account: person, endsOn: ist(5), reason: "Contract ends" }), /unavailable|out of date|can do this/);
+    await assert.rejects(scheduleAccess(admin, { operation: "schedule", account: admin.account, endsOn: ist(5), reason: "x" }), /unavailable|out of date|can do this/, "not yourself");
     await assert.rejects(scheduleAccess(admin, { operation: "schedule", account: person, endsOn: ist(0), reason: "Today" }), /future date/);
     await assert.rejects(scheduleAccess(admin, { operation: "schedule", account: randomUUID(), endsOn: ist(5), reason: "x" }), /no current post/);
     await scheduleAccess(admin, { operation: "schedule", account: person, endsOn: ist(5), reason: "Contract ends" });
@@ -51,7 +51,7 @@ test("the office schedules an end of access; on the day the worker ends posts, r
     assert.equal(await runScheduledEnds(worker), 0, "runs once");
     const listed = (await scheduledEnds(admin)).find(e => e.account_id === person);
     assert.deepEqual([listed?.done, listed?.coming_classes], [true, 0]);
-    await assert.rejects(scheduleAccess(admin, { operation: "cancel", account: person }), /unavailable/, "a completed end cannot be cancelled");
+    await assert.rejects(scheduleAccess(admin, { operation: "cancel", account: person }), /unavailable|out of date|can do this/, "a completed end cannot be cancelled");
   } finally {
     await owner.query("DELETE FROM account_expiry WHERE institution_id=$1 AND account_id=$2", args);
     await owner.query("DELETE FROM audit_event WHERE institution_id=$1 AND subject_id=$2", args);

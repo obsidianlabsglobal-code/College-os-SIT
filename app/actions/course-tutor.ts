@@ -8,6 +8,7 @@ import { changeConceptNote, forgetTutorQuestion, saveTutorQuestion } from "../..
 import { changeGuidedSet } from "../../lib/guided-questions";
 import { scope, workspaceQuery } from "../../lib/scope";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 const value = (form: FormData, name: string) => { const v = form.get(name); return typeof v === "string" && v.trim() ? v : undefined; };
 const messages: Record<string, string> = {
@@ -52,7 +53,7 @@ export async function tutorAction(_state: ActionState, form: FormData): Promise<
     } else if (operation === "guided-answer") {
       const { id } = await changeGuidedSet(current, { operation: "answer", attempt: value(form, "attempt"), position: Number(form.get("position")), answer: value(form, "answer") });
       redirectTo = `/aura/tutor/guided/${value(form, "set")}?${workspaceQuery(current)}&attempt=${id}#step`;
-    } else return { error: "This action is unavailable." };
+    } else return { error: STALE };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
     if (error instanceof z.ZodError) return { error: operation === "guided-create"

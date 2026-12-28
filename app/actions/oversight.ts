@@ -10,6 +10,7 @@ import { setRenewalReminder, uploadAgreementDocument } from "../../lib/partnersh
 import { decidePlan, draftPlan, linkActionToPlan, MAX_GOALS, revisePlan } from "../../lib/improvement-plans";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 // Leadership oversight writes added by claude-builder-3 (LE-011 plans and the rows that follow). Each call goes through its domain service.
 const messages: Record<string, string> = { "plan-draft": "Plan sent to the principal.", "plan-revise": "Revised plan sent to the principal.",
@@ -67,7 +68,7 @@ export async function oversightAction(_state: ActionState, form: FormData): Prom
     else if (operation === "budget-spend") await recordExpenditure(current, { head: value("head"), amount: value("amount"), spent_on: value("spent_on"),
       reference: value("reference"), description: value("description"), request: value("request") });
     else if (operation === "budget-void") await voidExpenditure(current, { entry: value("entry"), reason: value("reason") });
-    else return { error: "This action is unavailable." };
+    else return { error: STALE };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
     if (error instanceof z.ZodError) return { error: error.issues.find(i => i.code === "custom" || ((i.code === "too_small" || i.code === "too_big") && ["goals", "heads", "reason", "days", "remind_days"].includes(String(i.path[0]))))?.message ?? "Check the required fields." };

@@ -53,10 +53,10 @@ test("a teacher of the course links quiz questions to bank topics they can read,
   const { rows } = await owner.query("SELECT action,revision FROM audit_event WHERE institution_id=$1 AND entity_id=$2 AND action LIKE 'quiz.topic%' ORDER BY id", [i, quiz]);
   assert.deepEqual(rows, [{ action: "quiz.topic_linked", revision: 1 }, { action: "quiz.topic_linked", revision: 2 }]);
 
-  await assert.rejects(() => linkQuizTopic(student, { quiz, position: 3, topic }), /unavailable/);
-  await assert.rejects(() => linkQuizTopic(replacement, { quiz, position: 3, topic }), /unavailable/, "not a teacher of this course");
-  await assert.rejects(() => linkQuizTopic({ ...faculty, institution: f.otherInstitution }, { quiz, position: 3, topic }), /unavailable/);
-  await assert.rejects(() => linkQuizTopic(faculty, { quiz, position: 9, topic }), /unavailable/, "no such question");
+  await assert.rejects(() => linkQuizTopic(student, { quiz, position: 3, topic }), /unavailable|out of date|can do this/);
+  await assert.rejects(() => linkQuizTopic(replacement, { quiz, position: 3, topic }), /unavailable|out of date|can do this/, "not a teacher of this course");
+  await assert.rejects(() => linkQuizTopic({ ...faculty, institution: f.otherInstitution }, { quiz, position: 3, topic }), /unavailable|out of date|can do this/);
+  await assert.rejects(() => linkQuizTopic(faculty, { quiz, position: 9, topic }), /unavailable|out of date|can do this/, "no such question");
   await assert.rejects(() => linkQuizTopic(faculty, { quiz, position: 3, topic: "Not in any bank" }), /question bank/);
   await assert.rejects(() => linkQuizTopic(faculty, { quiz, position: 3, topic: hiddenTopic }), /question bank/, "another teacher's private topic");
   assert.equal((await quizTopics(replacement, quiz)).size, 0, "only teachers of the course read the links");

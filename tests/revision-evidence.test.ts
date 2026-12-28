@@ -54,7 +54,7 @@ test("a student schedules revision from their own released evidence; it stays pr
     await changeQuiz(riya, { operation: "withdraw", quiz: withdrawn });
     // A try recorded on a draft quiz (written straight to the table) is not released evidence either.
     await owner.query("INSERT INTO quiz_attempt (institution_id,quiz_id,student_id,answers,score,total) VALUES ($1,$2,$3,'{1}',0,1)", [i, draft, asha.account]);
-    await assert.rejects(changeQuiz(asha, { operation: "attempt", quiz: draft, answers: [0] }), /unavailable/);
+    await assert.rejects(changeQuiz(asha, { operation: "attempt", quiz: draft, answers: [0] }), /unavailable|out of date|can do this/);
 
     // Suggestions: her own weak quiz try and her own low published marks; nothing unreleased.
     const mine = (list: Awaited<ReturnType<typeof revisionSuggestions>>) => list.filter(s => [`quiz:${sampling}`, `quiz:${withdrawn}`, `quiz:${draft}`,
@@ -74,11 +74,11 @@ test("a student schedules revision from their own released evidence; it stays pr
     assert.equal(mine(await revisionSuggestions(neel)).length, 0, "another student never sees Asha's evidence");
     assert.deepEqual(mine(await revisionSuggestions({ ...asha, institution: fixtures.otherInstitution })), []);
     const plan = { evidence: `quiz:${sampling}`, day: ist(1), start: "18:00", minutes: 45 };
-    await assert.rejects(scheduleRevision(riya, plan), /unavailable/);
-    await assert.rejects(scheduleRevision(as("admin", "admin"), plan), /unavailable/);
+    await assert.rejects(scheduleRevision(riya, plan), /unavailable|out of date|can do this/);
+    await assert.rejects(scheduleRevision(as("admin", "admin"), plan), /unavailable|out of date|can do this/);
     await assert.rejects(scheduleRevision(as("tenant", "student", fixtures.otherInstitution), plan), /unavailable|no longer/);
-    await assert.rejects(scheduleRevision({ ...asha, institution: fixtures.otherInstitution }, plan), /unavailable/);
-    await assert.rejects(scheduleRevision({ institution: i, account: `nobody-${tag}`, role: "student" }, plan), /unavailable/);
+    await assert.rejects(scheduleRevision({ ...asha, institution: fixtures.otherInstitution }, plan), /unavailable|out of date|can do this/);
+    await assert.rejects(scheduleRevision({ institution: i, account: `nobody-${tag}`, role: "student" }, plan), /unavailable|out of date|can do this/);
     await assert.rejects(scheduleRevision(neel, plan), /no longer in your results/, "Neel has no such evidence of his own");
     await assert.rejects(scheduleRevision(asha, { ...plan, evidence: `quiz:${withdrawn}` }), /no longer in your results/, "withdrawn quiz");
     await assert.rejects(scheduleRevision(asha, { ...plan, evidence: `quiz:${draft}` }), /no longer in your results/, "unpublished quiz");
@@ -114,7 +114,7 @@ test("a student schedules revision from their own released evidence; it stays pr
     assert.equal((await blockEvidence(riya, [quizBlock])).size, 0);
     assert.equal((await blockEvidence(neel, [quizBlock, outcomeBlock])).size, 0);
     assert.ok(!(await myLearning(neel))!.plan.some(b => b.id === quizBlock));
-    await assert.rejects(changeLearning(neel, { operation: "plan-remove", block: quizBlock }), /unavailable/);
+    await assert.rejects(changeLearning(neel, { operation: "plan-remove", block: quizBlock }), /unavailable|out of date|can do this/);
 
     // A later try at 3 of 5 (60%, the line) resolves the quiz weakness: the suggestion drops off and the session reads "Evidence improved".
     await changeQuiz(asha, { operation: "attempt", quiz: sampling, answers: [0, 0, 0, 1, 1] });

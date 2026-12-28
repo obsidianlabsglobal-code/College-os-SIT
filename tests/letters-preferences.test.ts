@@ -79,7 +79,7 @@ test("muting a notification kind hides it from that member only, without touchin
   await savePreferences(student, quiet);
   assert.ok((await notifications(student)).some(n => n.entity_id === id));
   await rejects(() => savePreferences(student, { ...quiet, muted_kinds: ["payroll"] }));
-  await rejects(() => savePreferences({ ...student, role: "admin" }, quiet), /unavailable/);
+  await rejects(() => savePreferences({ ...student, role: "admin" }, quiet), /unavailable|out of date|can do this/);
 });
 
 test("display preferences are per member and per institution, and discovery hides a student's name in study groups", async () => {
@@ -100,7 +100,7 @@ test("display preferences are per member and per institution, and discovery hide
 test("support services are published and withdrawn by the office and listed to every current member by category", async () => {
   const admin = as.get("admin")!;
   const service = { category: "accessibility", name: `Assistive technology desk ${tag}`, description: "Fictional: screen readers and exam scribes.", contact: "Room 104", hours: "Mon–Fri 9:30–16:30" };
-  for (const alias of ["student", "faculty", "hod", "principal"]) await rejects(() => publishService(as.get(alias)!, service), /unavailable/);
+  for (const alias of ["student", "faculty", "hod", "principal"]) await rejects(() => publishService(as.get(alias)!, service), /unavailable|out of date|can do this/);
   await rejects(() => publishService(admin, { ...service, category: "parking" }));
   const id = await publishService(admin, service);
   for (const alias of ["student", "faculty", "hod", "principal"]) assert.ok((await supportServices(as.get(alias)!)).some(s => s.id === id));

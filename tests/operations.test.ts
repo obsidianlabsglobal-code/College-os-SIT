@@ -43,9 +43,9 @@ test("requests have one accountable owner; others cannot act until reassigned", 
   const admin = as.get("admin")!, id = await newRequest(`Assignment ${randomUUID()}`);
   assert.ok((await requestStaff(admin)).some(person => person.id === colleague.account));
   assert.ok((await requests(admin, "unassigned")).some(r => r.id === id));
-  await assert.rejects(assignRequest(as.get("student")!, id, admin.account), /unavailable/);
+  await assert.rejects(assignRequest(as.get("student")!, id, admin.account), /unavailable|out of date|can do this/);
   await assert.rejects(assignRequest(admin, id, as.get("faculty")!.account), /active administrative staff/);
-  await assert.rejects(assignRequest({ ...admin, institution: fixtures.otherInstitution }, id, admin.account), /unavailable/);
+  await assert.rejects(assignRequest({ ...admin, institution: fixtures.otherInstitution }, id, admin.account), /unavailable|out of date|can do this/);
   const tries = await Promise.allSettled([assignRequest(admin, id, colleague.account), assignRequest(admin, id, colleague.account)]);
   assert.equal(tries.filter(t => t.status === "fulfilled").length, 1, "a duplicate assignment is rejected, not double-audited");
   assert.ok((await requests(colleague, "mine")).some(r => r.id === id));

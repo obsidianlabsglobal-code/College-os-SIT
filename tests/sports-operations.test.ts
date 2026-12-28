@@ -62,14 +62,14 @@ after(async()=>{
 // covers: SP-013, SP-014
 test("coach requests stay private; only the office can approve, issue and receive kit or approve a team trip",async()=>{
   const request={team,resource:kit,start:date(20),end:date(24)};
-  await assert.rejects(()=>requestKit(student,request),/unavailable/);
+  await assert.rejects(()=>requestKit(student,request),/unavailable|out of date|can do this/);
   await assert.rejects(()=>requestKit(coach,{...request,resource:room}),/Choose equipment/);
   const id=await requestKit(coach,request);
   const second=await requestKit(coach,request);
   assert.ok((await sportOperations(coach)).kit.some(x=>x.id===id));
   assert.ok(!(await sportOperations(student)).kit.length);
-  await assert.rejects(()=>moveKit(coach,{id,state:"approved",note:"No permission"}),/unavailable/);
-  await assert.rejects(()=>moveKit(recipient,{id,state:"approved",note:"Other college"}),/unavailable/);
+  await assert.rejects(()=>moveKit(coach,{id,state:"approved",note:"No permission"}),/unavailable|out of date|can do this/);
+  await assert.rejects(()=>moveKit(recipient,{id,state:"approved",note:"Other college"}),/unavailable|out of date|can do this/);
   await moveKit(admin,{id,state:"approved",note:"Confirmed kit"});
   await assert.rejects(()=>moveKit(admin,{id:second,state:"approved",note:"Conflicting kit"}),/reservation already holds/);
   await assert.rejects(()=>moveKit(admin,{id,state:"issued",note:"Too early"}),/approved time/);
@@ -84,7 +84,7 @@ test("coach requests stay private; only the office can approve, issue and receiv
   await assert.rejects(()=>requestSportTravel(coach,{...trip,start:date(56)}),/upcoming fixture/);
   const travel=await requestSportTravel(coach,trip);
   await assert.rejects(()=>requestSportTravel(coach,trip),/one open request/);
-  await assert.rejects(()=>decideSportTravel(coach,{id:travel,state:"approved",note:"No permission"}),/unavailable/);
+  await assert.rejects(()=>decideSportTravel(coach,{id:travel,state:"approved",note:"No permission"}),/unavailable|out of date|can do this/);
   await decideSportTravel(admin,{id:travel,state:"approved",note:"Approved campus van schedule",vehicle:bus});
   assert.equal((await sportOperations(coach)).travel.find(x=>x.id===travel)?.state,"approved");
   assert.deepEqual((await sportOperations(recipient)).travel,[]);
@@ -92,11 +92,11 @@ test("coach requests stay private; only the office can approve, issue and receiv
 
 // covers: SP-021
 test("an opted-in college receives a one-use verified result snapshot, never player identities",async()=>{
-  await assert.rejects(()=>makeSportShareInvitation(student),/unavailable/);
+  await assert.rejects(()=>makeSportShareInvitation(student),/unavailable|out of date|can do this/);
   const code=await makeSportShareInvitation(recipient);
   assert.match(code,/^[A-Za-z0-9_-]{32}$/);
   await assert.rejects(()=>sendSportResult(admin,{fixture:future,code}),/verified intercollege result/);
-  await assert.rejects(()=>sendSportResult(coach,{fixture:played,code}),/unavailable/);
+  await assert.rejects(()=>sendSportResult(coach,{fixture:played,code}),/unavailable|out of date|can do this/);
   const share=await sendSportResult(admin,{fixture:played,code});
   await assert.rejects(()=>sendSportResult(admin,{fixture:played,code}),/invitation is not usable/);
   const record=(await sportSharedResults(recipient)).find(x=>x.id===share);

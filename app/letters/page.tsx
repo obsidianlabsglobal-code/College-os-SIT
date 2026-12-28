@@ -4,6 +4,8 @@ import { Chrome, roleLabels } from "../chrome";
 import { ExperienceHeading } from "../experience/heading";
 import { prefill } from "../../lib/ask/prefill";
 import { FilledNote } from "../search/filled-note";
+import { quickDays } from "../../lib/quick-days";
+import { viewerLocale } from "../../lib/locale-format";
 import { LetterBuilder } from "./letter-builder";
 
 export const metadata = { title: "Letter drafts" };
@@ -15,9 +17,9 @@ export default async function Letters({searchParams}:{searchParams:Promise<Recor
   if(!workspace)notFound();
   const asked=prefill(params,"letter");
   return <Chrome user={user} current={current} section="/letters">
-    <ExperienceHeading title="Letter drafts" context="Prepare a clear request to review, copy or submit to the office. A draft does not issue an official letter." />
-    <FilledNote show={asked.asked} button="Generate draft" />
-    <LetterBuilder key={`${workspace.id}:${workspace.role}:${JSON.stringify(asked)}`} start={{type:asked.kind==="permission"?"permission":"leave",from:asked.from,through:asked.to}} institution={workspace.name} person={user.name} affiliation={roleLabels[current.role]}
+    <ExperienceHeading title="Letter drafts" context="Choose the days, read the letter and send it to the office. You can take it back until the office takes it up." />
+    <FilledNote show={asked.asked} button="Send to the office" />
+    <LetterBuilder days={quickDays(workspace.timezone,viewerLocale())} key={`${workspace.id}:${workspace.role}:${JSON.stringify(asked)}`} start={{type:asked.kind==="permission"?"permission":"leave",from:asked.from,through:asked.to}} institution={workspace.name} person={user.name} affiliation={roleLabels[current.role]}
       context={current.role === "admin" || current.role === "principal" ? undefined : {institution:current.institution,role:current.role}}/>
   </Chrome>;
 }

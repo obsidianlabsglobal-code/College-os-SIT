@@ -1,13 +1,14 @@
 import type { PoolClient } from "pg";
 import { z } from "zod";
-import { audit, WorkflowError } from "./assignments";
+import { audit } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
+import { onlyFor, stale } from "./workflow-error";
 
 // SL-017: course discussions. Anyone on the course's active roster (students and teachers) starts threads and
 // replies; a teacher on the course hides posts with a reason. Hidden text stays visible to teachers only.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 const text = (max: number) => z.string().trim().min(1).max(max);
 const input = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("start"), offering: z.uuid(), title: text(160), body: text(4000) }),
@@ -17,7 +18,7 @@ const input = z.discriminatedUnion("operation", [
 
 // Active roster entry for the caller's role on the offering, locked with its membership for the transaction.
 async function onRoster(client: PoolClient, scope: Scope, offering: string, role?: "faculty") {
-  if (scope.role !== "faculty" && scope.role !== "student") throw unavailable();
+  if (scope.role !== "faculty" && scope.role !== "student") throw onlyFor("faculty", "student");
   if (role && scope.role !== role) throw unavailable();
   const { rowCount } = await client.query(`SELECT 1 FROM roster r JOIN membership m USING (institution_id,account_id,role)
     WHERE r.institution_id=$1 AND r.offering_id=$2 AND r.account_id=$3 AND r.role=$4 AND r.ended_at IS NULL AND m.ended_at IS NULL

@@ -4,6 +4,7 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { hasDuty } from "./delegation";
+import { stale } from "./workflow-error";
 
 // SA-015: continuous internal evaluation components. A current teacher of an offering proposes the whole set (each component's
 // name, kind, maximum marks, weight and optionally the published internal sitting it is held in); weights must total 100.
@@ -14,7 +15,7 @@ export const CIE_TOTAL_WEIGHT = 100;
 export const CIE_ROWS = 6;
 export const cieKinds = { written_test: "Written test", quiz: "Quiz", assignment: "Assignment", lab: "Lab work", project: "Project" } as const;
 export type CieKind = keyof typeof cieKinds;
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 
 const component = z.object({
   name: z.string().trim().min(1).max(120),

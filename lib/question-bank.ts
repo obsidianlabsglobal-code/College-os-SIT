@@ -2,13 +2,14 @@ import { z } from "zod";
 import { audit, createAssignment, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { onlyFor, stale } from "./workflow-error";
 
 // FC-009: a teacher's versioned question bank, private or shared with a department they teach in.
 // FC-008: each version names the approved course outcomes it assesses; a composed draft cites each question's version and
 // outcomes, states marks per outcome, and is tagged with the outcomes of its own course so attainment (FC-014) uses it.
 // FC-008 concepts: a version may also name approved concepts (finer than outcomes, each under one approved outcome); a composed draft
 // lists every approved concept of its course with the marks it gives it, zero meaning not assessed, recorded with the draft.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 const teachesIn = `SELECT DISTINCT c.department_id FROM roster r JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id)
   JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
   JOIN membership m ON m.institution_id=r.institution_id AND m.account_id=r.account_id AND m.role='faculty' AND m.ended_at IS NULL
@@ -55,7 +56,7 @@ const saveInput = z.object({ question: z.uuid().optional(), department: z.uuid()
 /** Create a question, or add a new version of one you own. Earlier versions stay as they were. */
 export async function saveQuestion(scope: Scope, raw: unknown) {
   const input = saveInput.parse(raw);
-  if (scope.role !== "faculty") throw unavailable();
+  if (scope.role !== "faculty") throw onlyFor("faculty");
   return transaction(async client => {
     let id = input.question;
     if (id) {
@@ -188,7 +189,7 @@ const topicLink = z.object({ quiz: z.uuid(), position: z.coerce.number().int().m
  */
 export async function linkQuizTopic(scope: Scope, raw: unknown) {
   const input = topicLink.parse(raw);
-  if (scope.role !== "faculty") throw unavailable();
+  if (scope.role !== "faculty") throw onlyFor("faculty");
   return transaction(async client => {
     const { rowCount } = await client.query(`SELECT 1 FROM practice_question p
       JOIN practice_quiz q ON (q.institution_id,q.id)=(p.institution_id,p.quiz_id)

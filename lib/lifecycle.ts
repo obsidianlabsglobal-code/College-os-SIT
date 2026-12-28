@@ -5,11 +5,12 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
+import { onlyFor, stale } from "./workflow-error";
 
 // ID-009: scheduled end of access. The office schedules a date (audited as that admin); on that date (India time) the
 // worker ends the person's memberships, rosters, mentoring and class mentor posts here, as an office offboard would, and records done_at.
 // The worker role never writes the audit log.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 const today = "(now() AT TIME ZONE 'Asia/Kolkata')::date";
 const input = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("schedule"), account: z.string().min(1).max(100), endsOn: z.iso.date(), reason: z.string().trim().min(1).max(300) }),
@@ -95,7 +96,7 @@ const suspendInput = z.discriminatedUnion("operation", [
 
 export async function changeSuspension(scope: Scope, raw: unknown) {
   const x = suspendInput.parse(raw);
-  if (scope.role !== "admin") throw unavailable();
+  if (scope.role !== "admin") throw onlyFor("admin");
   if (x.account === scope.account) throw new WorkflowError("You cannot suspend or reinstate your own access.");
   return transaction(async client => {
     // The acting admin must hold a current, unsuspended admin post here.

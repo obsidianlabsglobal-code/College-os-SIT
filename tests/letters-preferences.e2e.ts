@@ -27,10 +27,10 @@ test("a student submits a letter the office decides, sets larger text, and finds
     await page.getByLabel("From date").fill("2026-12-21");
     await page.getByLabel("Through date").fill("2026-12-22");
     await page.getByLabel("Brief reason").fill("a family function");
-    await page.getByRole("button", { name: "Generate draft" }).click();
-    const submit = page.getByRole("region", { name: "Submit to the office" });
-    await submit.getByRole("button", { name: "Submit letter" }).click();
-    await expect(submit.getByRole("status")).toHaveText("Case opened.");
+    await expect(page.getByLabel("Letter text")).toHaveValue(new RegExp(`To: Office ${tag}`));
+    await page.getByRole("button", { name: "Send to the office" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Sent to the office." })).toBeVisible();
+    await expect(page.getByLabel("From date")).toHaveValue("");
     await page.goto(at("student", "/cases") + "&kind=letter");
     const mine = page.getByRole("article", { name: "Leave request · 2026-12-21 to 2026-12-22" }).first();
     await expect(mine).toContainText(`Office ${tag}`);

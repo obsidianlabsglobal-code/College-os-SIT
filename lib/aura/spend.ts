@@ -1,6 +1,7 @@
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import { audit, WorkflowError } from "../assignments";
+import { STALE } from "../workflow-error";
 import { db, transaction } from "../db";
 import type { Scope } from "../scope";
 
@@ -82,7 +83,7 @@ export async function reserveFeatureSpend(scope: Scope, raw: z.input<typeof rese
   return transaction(async client => {
     const member = await client.query("SELECT 1 FROM membership WHERE (institution_id,account_id,role)=($1,$2,$3) AND ended_at IS NULL FOR SHARE",
       [scope.institution, scope.account, scope.role]);
-    if (!member.rowCount) throw new WorkflowError("This action is unavailable.");
+    if (!member.rowCount) throw new WorkflowError(STALE);
     const denied = await capDenial(client, scope.institution, input.feature, input.reserveMicros);
     if (denied) return { denied };
     const { rows: [row] } = await client.query<{ id: string }>(

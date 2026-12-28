@@ -41,7 +41,7 @@ after(async () => {
 // covers: SP-008, SP-009, SP-012, SP-024
 test("a published knockout bracket advances verified winners, prevents conflicts, and only reveals times for an approved ground", async () => {
   const venueSpec = { name: `First field ${tag}`, location: "Fictional campus", type: "field" };
-  await assert.rejects(() => addSportVenue(student, venueSpec), /unavailable/);
+  await assert.rejects(() => addSportVenue(student, venueSpec), /unavailable|out of date|can do this/);
   const field = await addSportVenue(admin, venueSpec);
   grounds.push(field);
   await assert.rejects(() => addSportVenue(admin, venueSpec), /already listed/);
@@ -51,7 +51,7 @@ test("a published knockout bracket advances verified winners, prevents conflicts
   tournaments.push(cup);
   for (const name of ["Alpha","Bravo","Charlie","Delta","Echo"]) teams.push(await createTeam(admin, { name:`${name} ${tag}`, sport, external:false }));
   const base = { tournament:cup, venue:field, official:teacher.account, minutes:60 };
-  await assert.rejects(() => startBracket(student, cup), /unavailable/);
+  await assert.rejects(() => startBracket(student, cup), /unavailable|out of date|can do this/);
   await assert.rejects(() => startBracket(admin, cup), /Enter 2/);
   for (const team of teams.slice(0,4)) await enterTeam(admin, { tournament:cup, team });
   await startBracket(admin, cup);
@@ -63,20 +63,20 @@ test("a published knockout bracket advances verified winners, prevents conflicts
   const final = { ...base, round:2, position:1, start:date(-2) };
   assert.equal((await brackets(student)).find(x => x.tournament===cup && x.round===2)?.home, null);
   await assert.rejects(() => scheduleBracketMatch(admin,final), /both teams/);
-  await assert.rejects(() => scheduleBracketMatch(teacher,first), /unavailable/);
+  await assert.rejects(() => scheduleBracketMatch(teacher,first), /unavailable|out of date|can do this/);
   const match = await scheduleBracketMatch(admin,first);
   await assert.rejects(() => scheduleBracketMatch(admin,{...second, venue:court, start:first.start}), /match official/);
   const match2 = await scheduleBracketMatch(admin,second);
   await assert.rejects(() => recordResult(teacher,{fixture:match, home:1, away:1}), /need a winner/);
-  await assert.rejects(() => recordResult(admin,{fixture:match, home:2, away:1}), /unavailable/);
+  await assert.rejects(() => recordResult(admin,{fixture:match, home:2, away:1}), /unavailable|out of date|can do this/);
   const studentRole = await owner.query<{id:string}>(`INSERT INTO membership (institution_id,account_id,role) VALUES ($1,$2,'student')
     ON CONFLICT DO NOTHING RETURNING id`, [i,teacher.account]);
   try {
-    await assert.rejects(() => recordResult({ ...teacher, role:"student" },{fixture:match,home:2,away:1}), /unavailable/);
+    await assert.rejects(() => recordResult({ ...teacher, role:"student" },{fixture:match,home:2,away:1}), /unavailable|out of date|can do this/);
     const { rows: facultyRows } = await owner.query<{id:string}>(`UPDATE membership SET ended_at=clock_timestamp()
       WHERE institution_id=$1 AND account_id=$2 AND role='faculty' AND ended_at IS NULL RETURNING id`, [i,teacher.account]);
     try {
-      await assert.rejects(() => recordResult(teacher,{fixture:match,home:2,away:1}), /unavailable/);
+      await assert.rejects(() => recordResult(teacher,{fixture:match,home:2,away:1}), /unavailable|out of date|can do this/);
       assert.equal((await brackets(student)).find(x=>x.fixture_id===match)?.winner,null);
     } finally {
       await owner.query("UPDATE membership SET ended_at=NULL WHERE id=ANY($1)",[facultyRows.map(x=>x.id)]);

@@ -1,14 +1,14 @@
 import type { PoolClient } from "pg";
-import { WorkflowError } from "./assignments";
 import type { Scope } from "./scope";
+import { onlyFor, stale } from "./workflow-error";
 
 // Shared access rules for the personal learning tools (PL-009, PL-010, PL-012, PL-013).
-export const unavailable = () => new WorkflowError("This action is unavailable.");
+export const unavailable = stale;
 export const istToday = "(now() AT TIME ZONE 'Asia/Kolkata')::date";
 
 /** The caller is a current student of the institution; the membership is locked for the transaction. */
 export async function lockStudent(client: PoolClient, scope: Scope) {
-  if (scope.role !== "student") throw unavailable();
+  if (scope.role !== "student") throw onlyFor("student");
   const { rowCount } = await client.query(`SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL FOR SHARE`,
     [scope.institution, scope.account]);
   if (!rowCount) throw unavailable();

@@ -7,19 +7,20 @@ import { WorkflowError } from "../../lib/assignments";
 import { usnMessage } from "../../lib/usn";
 import { phoneMessage } from "../../lib/phone";
 import { applyStudentImport, applyTeacherImport, previewStudentImport, previewTeacherImport } from "../../lib/roster-import";
-import { decideJoinRequests, requestToJoin } from "../../lib/student-admission";
+import { decideJoinRequests, requestToJoin, undoApproval } from "../../lib/student-admission";
 import { decideStaffRequests, requestStaffJoin, staffJoinRole } from "../../lib/staff-join";
 import { acceptNotice, setConsentRequired } from "../../lib/consent";
 import { rollSheetHref } from "../../lib/roll-entry";
 import { account, scope, workspaceQuery } from "../../lib/scope";
+import { STALE } from "../../lib/workflow-error";
 import type { ActionState } from "./workflow";
 
 const fail = (error: unknown, fallback = "Check the required fields."): ActionState => {
-  if (error instanceof WorkflowError) return { error: error.message };
+  if (error instanceof WorkflowError) return { error: error.message, fields: error.fields };
   // A USN the server could not read gets its own plain message, not the generic one.
   if (error instanceof z.ZodError) return { error: error.issues.some(i => i.path[0] === "usn") ? usnMessage : error.issues.some(i => i.path[0] === "phone") ? phoneMessage : fallback };
   console.error("Onboarding write failed", { code: (error as { code?: string }).code ?? "unknown" });
-  return { error: "Could not confirm the change. Refresh to check the current record." };
+  return { error: "We could not confirm this. Press the button again, or refresh to see what is saved. Nothing is done twice." };
 };
 
 /** ID-012: where the list came from and who in the college authorized it, as typed on the form. */
@@ -62,10 +63,19 @@ export async function decideJoinAction(_state: ActionState, form: FormData): Pro
   if (!requests.length) return { error: "Select at least one request." };
   if (requests.length > 300) return { error: `You selected ${requests.length} students. Decide up to 300 at a time, for example one class at a time.` };
   try {
-    const count = await decideJoinRequests(current, { requests, decision, reason: String(form.get("reason") ?? "").trim() || undefined });
+    const result = await decideJoinRequests(current, { requests, decision, reason: String(form.get("reason") ?? "").trim() || undefined });
     revalidatePath("/", "layout");
-    return { message: `${count} ${count === 1 ? "request" : "requests"} ${decision}.` };
+    return { message: decided(result, decision, "student", "students") };
   } catch (error) { return fail(error); }
+}
+const decided = ({ done, already }: { done: number; already: number }, decision: string, one: string, many: string) =>
+  [done || !already ? `${done} ${done === 1 ? one : many} ${decision}.` : "", already ? `${already} ${already === 1 ? "was" : "were"} already ${decision}.` : ""].filter(Boolean).join(" ");
+
+export async function undoApprovalAction(_state: ActionState, form: FormData): Promise<ActionState> {
+  const current = await scope(form.get("institution"), form.get("role"));
+  try { await undoApproval(current, { request: form.get("request") }); } catch (error) { return fail(error); }
+  revalidatePath("/", "layout");
+  redirect(`/approvals/students?${workspaceQuery(current)}&done=undone`);
 }
 
 export async function acceptNoticeAction(_state: ActionState, form: FormData): Promise<ActionState> {
@@ -117,7 +127,7 @@ export async function nameCorrectionAction(_state: ActionState, form: FormData):
   try {
     if (operation === "name-request") await requestNameCorrection(current, { account: form.get("account"), name: String(form.get("name") ?? ""), reason: form.get("reason") });
     else if (operation === "name-decide") await decideNameCorrection(current, { correction: form.get("correction"), decision: form.get("decision"), reason: form.get("reason") });
-    else return { error: "This action is unavailable." };
+    else return { error: STALE };
   } catch (error) { return fail(error, "Check the name (2 to 120 letters) and give a reason."); }
   revalidatePath("/", "layout");
   return { message: operation === "name-request" ? "Correction requested. Another office member or the principal decides it." : "Decision recorded." };
@@ -144,10 +154,10 @@ export async function decideStaffJoinAction(_state: ActionState, form: FormData)
   const decision = form.get("decision") === "rejected" ? "rejected" : "approved";
   if (!requests.length) return { error: "Select at least one request." };
   try {
-    const count = await decideStaffRequests(current, { requests, decision, reason: String(form.get("reason") ?? "").trim() || undefined,
+    const result = await decideStaffRequests(current, { requests, decision, reason: String(form.get("reason") ?? "").trim() || undefined,
       subjects: form.getAll("subject").map(String).filter(Boolean) });
     revalidatePath("/", "layout");
-    return { message: `${count} ${count === 1 ? "request" : "requests"} ${decision}.` };
+    return { message: decided(result, decision, "person", "people") };
   } catch (error) { return fail(error); }
 }
 

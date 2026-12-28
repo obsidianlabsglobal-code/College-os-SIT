@@ -6,7 +6,9 @@ import { WorkflowError } from "../../lib/assignments";
 import { addHolding, endorseBooking, setRoomDetails, moveEquipment, cancelBooking, cancelHold, decideBooking, issueLoan, placeHold, releaseHold, renewLoan, requestBooking, restoreCopy, returnLoan } from "../../lib/operations";
 import { changeLabInduction } from "../../lib/lab-induction";
 import { scope } from "../../lib/scope";
+import { sendKey } from "../../lib/send-once";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 const messages: Record<string, string> = { book: "Booking requested from the office.", decide: "Decision recorded.", cancel: "Booking cancelled.",
   holding: "Added to the library.", issue: "Loan issued.", return: "Return recorded.", "restore-copy": "The copy is back on the shelf.",
@@ -20,7 +22,7 @@ export async function operationsAction(_state: ActionState, form: FormData): Pro
   const value = (name: string) => form.get(name) || undefined;
   try {
     if (operation === "book") await requestBooking(current, { room: value("room"), purpose: value("purpose"), supervisor: value("supervisor"), start: value("start"), minutes: value("minutes"),
-      attendance: value("attendance") });
+      attendance: value("attendance") }, sendKey(form));
     else if (operation === "decide") await decideBooking(current, { booking: value("booking"), decision: value("decision"), reason: value("reason"),
       room: value("decision") === "approved" ? value("room") : undefined });
     else if (operation === "room-details") await setRoomDetails(current, { room: value("room"), capacity: value("capacity"), type: value("type") });
@@ -37,7 +39,7 @@ export async function operationsAction(_state: ActionState, form: FormData): Pro
     else if (operation === "endorse") await endorseBooking(current, { booking: value("booking"), decision: value("decision"), reason: value("reason") });
     else if (operation==="lab-policy" || operation==="lab-clear-policy" || operation==="lab-verify" || operation==="lab-revoke")
       await changeLabInduction(current,{operation,room:value("room"),department:value("department"),student:value("student"),validThrough:value("validThrough")});
-    else return { error: "This action is unavailable." };
+    else return { error: STALE };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
     if (error instanceof z.ZodError) return { error: "Check the required fields." };

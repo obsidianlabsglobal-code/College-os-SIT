@@ -3,9 +3,11 @@ import { PageHeader } from "../page-header";
 import Link from "next/link";
 import { z } from "zod";
 import { account, scope, workspaces, workspaceQuery, type Scope } from "../../lib/scope";
-import { markNoticesRead, noticeBuildings, noticePage, NOTICES_SHOWN, noticeSections, noticeTargets } from "../../lib/connected";
+import { lastAudience, markNoticesRead, noticeBuildings, noticePage, NOTICES_SHOWN, noticeSections, noticeTargets } from "../../lib/connected";
 import { alertsRightAway } from "../../lib/automation";
 import { Chrome } from "../chrome";
+import { DoneNotice } from "../done-notice";
+import { Field } from "../field";
 import { ActionForm } from "../forms";
 import { prefill } from "../../lib/ask/prefill";
 import { FilledNote } from "../search/filled-note";
@@ -31,14 +33,14 @@ async function Shown({ selection, user, current }: { selection: Record<string, s
   // PR-018: the newest notices and everything unread; "Show older" adds a page of older ones each time.
   const show = Math.min(3000, Math.max(NOTICES_SHOWN, Math.trunc(Number(selection.show)) || NOTICES_SHOWN));
   const linked = z.uuid().safeParse(selection.notice).data;
-  const [{ records, older },targets,sections,options,buildings,quick] = await Promise.all([noticePage(current,filter,show,linked),noticeTargets(current),noticeSections(current),
-    workspaces(user.id),noticeBuildings(current),alertsRightAway(current.institution)]);
+  const [{ records, older },targets,sections,options,buildings,quick,last] = await Promise.all([noticePage(current,filter,show,linked),noticeTargets(current),noticeSections(current),
+    workspaces(user.id),noticeBuildings(current),alertsRightAway(current.institution),lastAudience(current)]);
   // Opening Notices reads them: the unread badge clears and the author's reach counts this member. "New" marks what was unread.
   // The drafts view shows no published notice, so it reads none.
   if (filter !== "draft") await markNoticesRead(current);
   const asked = prefill(selection, "notice"), choices = new Set([...targets.map(t => `${current.role === "faculty" ? "offering" : "department"}:${t.id}`), ...sections.map(s => `section:${s.id}`)]);
   // A class that was named but not found, or none named: the person chooses, so a notice never starts on the wrong audience.
-  const audience = asked.audience && choices.has(asked.audience) ? asked.audience : asked.asked ? "" : undefined;
+  const audience = asked.audience && choices.has(asked.audience) ? asked.audience : asked.asked ? "" : last && (choices.has(last) || (last === "college" && (current.role === "admin" || current.role === "principal"))) ? last : undefined;
   const timezone = options.find(option => option.id === current.institution)?.timezone ?? "UTC";
   const query = workspaceQuery(current);
   const collegeWide = current.role === "admin" || current.role === "principal";
@@ -50,7 +52,9 @@ async function Shown({ selection, user, current }: { selection: Record<string, s
         + (quick ? "The alert, in the app and on phones that have alerts on, usually follows within a minute. Phones stay silent from 9 PM to 7 AM and get it after 7 AM."
           : "The alert, in the app and on phones that have alerts on, is sent later and can take up to a day.")
         : "Notices from your teachers, your department, the office and the principal."} />
+    <DoneNotice done={selection.done} messages={{ withdrawn: "Withdrawn. Nobody new can read it and its alerts have stopped. People who had read it see that it was withdrawn." }} />
       <nav className="row" aria-label="Filter notices">
+        {canDraft && <a className="button" href="#create-title">Write a notice</a>}
         {(["all","published",...(canDraft ? ["draft"] : [])]).map(value => <Link key={value}
           href={`/notices?${query}&filter=${value}`} aria-current={value === filter ? "page" : undefined}>
           {value === "all" ? "All notices" : value === "draft" ? "Drafts" : "Published"}</Link>)}
@@ -62,17 +66,22 @@ async function Shown({ selection, user, current }: { selection: Record<string, s
           : "No notices yet. When your teachers, department or the principal post one, it appears here at once." + (quick ? "" : " The alert about it can come up to a day later.")}</p>}
         {records.map(record => <article className="stack" id={`notice-${record.id}`} key={record.id}>
           <div><h2>{record.title}</h2>
-            {record.unread && <span className="tag tag-attention">New</span>}
+            {record.withdrawn_at && <span className="tag tag-attention">Withdrawn</span>}{record.unread && <span className="tag tag-attention">New</span>}
             {record.kind === "operational" && <span className="tag">Maintenance or closure</span>}{record.for_guardians && <span className="tag">Also shared with guardians</span>}
-            <p className="meta">{record.expires_on ? `Until ${record.expires_on} · ` : ""}{record.author} · {record.audience} · {record.published_at ? when.format(record.published_at) : "Draft"}</p></div>
-          <p className="prose-text">{record.body}</p>
+            <p className="meta">{record.expires_on ? `Until ${record.expires_on} · ` : ""}{record.author} · {record.audience} · {record.published_at ? when.format(record.published_at) : record.withdrawn_at ? `${record.first_posted_at ? `Posted ${when.format(record.first_posted_at)} · ` : ""}withdrawn ${when.format(record.withdrawn_at)}` : "Draft"}</p></div>
+          {record.withdrawn_at && <p>{record.mine ? "You withdrew this notice. Only you can still see its words." : `${record.author} withdrew this notice. Please do not follow it.`}</p>}
+          {record.body && <p className="prose-text">{record.body}</p>}
           {record.files.length > 0 && <ul className="stack" aria-label="Attached files">{record.files.map(file => <li key={file.id}>
             <a href={`/notices/files/${file.id}?${query}`} download>{file.name}</a> <span className="meta">{size(file.size)}</span></li>)}</ul>}
           {record.mine && record.published_at && <p className="meta notice-reach">{record.reached
             ? `Reach: sent to ${record.reached} ${record.reached === 1 ? "person" : "people"} · ${record.opened} opened it`
             : quick ? "Reach: people can read this now. Their alert is on its way. This count starts when it is sent."
             : "Reach: people can read this now. Their alert has not been sent yet; it can take up to a day. This count starts after that."}</p>}
-          {!record.published_at && <ActionForm action={connected} context={current} label="Publish notice" operation="publish-notice" secondary>
+          {record.mine && record.published_at && <ActionForm action={connected} context={current} label="Withdraw notice" operation="withdraw-notice" secondary
+            confirmationTitle={`Withdraw "${record.title}"?`} confirmationLabel="Withdraw" confirmation="Nobody new will be able to read it, and alerts not sent yet stop. People who already read it will see that you withdrew it.">
+            <input type="hidden" name="id" value={record.id} />
+          </ActionForm>}
+          {!record.published_at && !record.withdrawn_at && <ActionForm action={connected} context={current} label="Publish notice" operation="publish-notice" secondary>
             <input type="hidden" name="id" value={record.id} />
           </ActionForm>}
         </article>)}
@@ -81,8 +90,9 @@ async function Shown({ selection, user, current }: { selection: Record<string, s
       {canDraft && <section className="panel">
         <h2 id="create-title">Create notice</h2>
         <FilledNote show={asked.asked} button="Post notice" />
-        <ActionForm key={JSON.stringify(asked)} action={connected} context={current} label="Post notice" operation="draft-notice">
-          <label>Audience<select name="audience" required defaultValue={audience}>
+        <ActionForm key={JSON.stringify(asked)} action={connected} context={current} label="Post notice" operation="draft-notice" once>
+          <Field label="Audience" name="audience" as="select" missing="Choose who should read it." required defaultValue={audience}
+            hint={buildings.length > 0 ? "A building notice must be a maintenance or closure notice. It reaches people with a class or an approved booking there in the next 14 days." : undefined}>
             {asked.asked && <option value="" disabled>Choose who should read it</option>}
             {collegeWide && <option value="college">Whole college</option>}
             {targets.length > 0 && <optgroup label={current.role === "faculty" ? "Your courses" : "One department"}>{targets.map(target =>
@@ -91,17 +101,18 @@ async function Shown({ selection, user, current }: { selection: Record<string, s
               <option key={section.id} value={`section:${section.id}`}>{section.name}</option>)}</optgroup>}
             {buildings.length > 0 && <optgroup label="One building">{buildings.map(name =>
               <option key={name} value={`building:${name}`}>Only people using {name}</option>)}</optgroup>}
-          </select>{buildings.length > 0 && <span className="meta">A building notice must be a maintenance or closure notice. It reaches people with a class or an approved booking there in the next 14 days.</span>}</label>
-          <label>Title<input name="title" required maxLength={160} defaultValue={asked.title} /></label>
-          <label>Notice<textarea name="body" required maxLength={8000} /></label>
-          <label>Attach files (optional)<input type="file" name="files" multiple accept={documentAccept} />
-            <span className="meta">Up to 3 files: {documentHint} in all. Everyone who can read this notice can download them.</span></label>
-          <label>Kind<select name="kind"><option value="general">General</option><option value="operational">Maintenance or closure</option></select></label>
-          <label>Show until (optional)<input type="date" name="expires" /></label>
-          {current.role === "admin" && <><label><input type="checkbox" name="for-guardians" /> Also share with guardians</label>
-            <p className="meta">Only for a notice to the whole college. Guardians see it only while guardian access is switched on and a student allows notices.</p></>}
-          <label><input type="checkbox" name="draft-only" /> Save as a draft instead (nobody is told until you publish it)</label>
-          <p className="meta">People can read the notice here as soon as you publish it{quick ? ". Their alert usually follows within a minute, and phones get it after 7 AM if you publish at night." : ", but their alert can take up to a day."} If it is urgent, also tell them another way. Notices are never sent by email.</p>
+          </Field>
+          <Field label="Title" name="title" missing="Give the notice a title." required maxLength={160} defaultValue={asked.title} />
+          <Field label="Notice" name="body" as="textarea" missing="Write the notice." required maxLength={8000} />
+          <details><summary>More choices: files, an end date, a draft</summary><div className="form-fields">
+            <Field label="Attach files (optional)" name="files" type="file" multiple accept={documentAccept} hint={`Up to 3 files: ${documentHint} in all. Everyone who can read this notice can download them.`} />
+            <Field label="Kind" name="kind" as="select"><option value="general">General</option><option value="operational">Maintenance or closure</option></Field>
+            <Field label="Show until (optional)" name="expires" type="date" />
+            {current.role === "admin" && <><label className="row"><input type="checkbox" name="for-guardians" /> Also share with guardians</label>
+              <p className="meta">Only for a notice to the whole college. Guardians see it only while guardian access is switched on and a student allows notices.</p></>}
+            <label className="row"><input type="checkbox" name="draft-only" /> Save as a draft instead (nobody is told until you publish it)</label>
+          </div></details>
+          <p className="meta">People can read the notice here as soon as you post it{quick ? ". Their alert usually follows within a minute, and phones get it after 7 AM if you post at night." : ", but their alert can take up to a day."} If it is urgent, also tell them another way. Notices are never sent by email.</p>
         </ActionForm>
       </section>}
     </div>

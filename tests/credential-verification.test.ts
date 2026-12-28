@@ -154,8 +154,8 @@ test("only a current office post can check or record, and input is validated", a
   const { code: c } = await issued();
   const base = { code: c, holder: "Asha Sen", issuer: institutionName };
   for (const who of [as("student", "student"), as("faculty", "faculty"), as("principal", "principal"), as("admin", "admin", fixtures.otherInstitution), as("faculty", "admin")]) {
-    await rejects(() => checkCredential(who, base), /unavailable/);
-    await rejects(() => recordCredentialCheck(who, { ...base, outcome: "needs_follow_up", note: "x" }), /unavailable/);
+    await rejects(() => checkCredential(who, base), /unavailable|out of date|can do this/);
+    await rejects(() => recordCredentialCheck(who, { ...base, outcome: "needs_follow_up", note: "x" }), /unavailable|out of date|can do this/);
     assert.deepEqual(await credentialChecks(who.role === "admin" ? who : as("student", "student")), []);
   }
   await rejects(() => checkCredential(as("admin", "admin"), { ...base, code: "NOT-A-CODE" }), /twelve-character/);

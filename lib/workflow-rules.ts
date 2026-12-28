@@ -1,6 +1,7 @@
 import type { PoolClient } from "pg";
 import { audit, WorkflowError } from "./assignments";
 import type { Scope } from "./scope";
+import { onlyFor, stale } from "./workflow-error";
 
 // AD-020: the transition, ownership and audit rules shared by NEXUS workflows. The case engine (lib/cases.ts, ten kinds),
 // fee review (lib/fee-review-record.ts) and purchase orders (lib/procurement.ts) go through these, so each step:
@@ -16,8 +17,9 @@ export async function holdsRole(client: PoolClient, scope: Scope, role: string =
 }
 
 /** Throws unless the actor currently holds the role. */
-export async function requireRole(client: PoolClient, scope: Scope, role: string = scope.role, message = "This action is unavailable.") {
-  if (scope.role !== role || !(await holdsRole(client, scope, role))) throw new WorkflowError(message);
+export async function requireRole(client: PoolClient, scope: Scope, role: Scope["role"] = scope.role, message?: string) {
+  if (scope.role !== role) throw message ? new WorkflowError(message) : onlyFor(role);
+  if (!(await holdsRole(client, scope, role))) throw message ? new WorkflowError(message) : stale();
 }
 
 /** A second person decides: the checker may not be the maker. */

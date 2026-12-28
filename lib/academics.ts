@@ -3,6 +3,7 @@ import { db, transaction } from "./db";
 import { WorkflowError, audit } from "./assignments";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
+import { onlyFor, stale } from "./workflow-error";
 
 type Option = { id: string; name: string };
 type RosterEntry = { offering_id: string; account_id: string; role: "faculty" | "student"; person: string; offering: string; ended_at: Date | null };
@@ -11,7 +12,7 @@ export const ROSTER_SHOWN = 200;
 /** The setup page's lists. `roster` names the offering whose roster to read; with `limit`, a college with more entries than that gets none
  * until one is named, because every entry on the page is a form (6,000 of them for 1,000 students). */
 export async function adminCatalog(scope: Scope, { roster: chosen, limit }: { roster?: string; limit?: number } = {}) {
-  if (scope.role !== "admin") throw new WorkflowError("This action is unavailable.");
+  if (scope.role !== "admin") throw onlyFor("admin");
   const values = [scope.institution, scope.account];
   const allowed = "EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL)";
   const catalog = (table: "department" | "course" | "section" | "academic_term") =>
@@ -47,11 +48,11 @@ type Change =
   | { operation: "add-roster" | "end-roster"; offering: string; account: string; role: "faculty" | "student" };
 
 export async function changeCatalog(scope: Scope, change: Change) {
-  if (scope.role !== "admin") throw new WorkflowError("This action is unavailable.");
+  if (scope.role !== "admin") throw onlyFor("admin");
   return transaction(async client => {
     const tenant = scope.institution;
     const admin = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL FOR SHARE", [tenant,scope.account]);
-    if (!admin.rowCount) throw new WorkflowError("This action is unavailable.");
+    if (!admin.rowCount) throw stale();
     let result;
     switch (change.operation) {
       case "course":
@@ -90,12 +91,12 @@ export async function changeCatalog(scope: Scope, change: Change) {
 
 /** AD-008 slice: correct a course or section name, keeping the old name, reason and who changed it. */
 export async function renameCatalog(scope: Scope, input: { entity: "course" | "section"; id: string; name: string; reason: string }) {
-  if (scope.role !== "admin" || !["course", "section"].includes(input.entity) || !/^[0-9a-f-]{36}$/i.test(input.id)) throw new WorkflowError("This action is unavailable.");
+  if (scope.role !== "admin" || !["course", "section"].includes(input.entity) || !/^[0-9a-f-]{36}$/i.test(input.id)) throw stale();
   const name = input.name.trim(), reason = input.reason.trim();
   if (!name || name.length > 160 || !reason || reason.length > 500) throw new WorkflowError("Enter the corrected name and a reason.");
   return transaction(async client => {
     const admin = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL FOR SHARE", [scope.institution, scope.account]);
-    if (!admin.rowCount) throw new WorkflowError("This action is unavailable.");
+    if (!admin.rowCount) throw stale();
     const { rows: [old] } = await client.query<{ name: string }>(`SELECT name FROM ${input.entity} WHERE institution_id=$1 AND id=$2 FOR UPDATE`, [scope.institution, input.id]);
     if (!old || old.name === name) throw new WorkflowError("No change was made. Check the current name.");
     await client.query(`UPDATE ${input.entity} SET name=$3 WHERE institution_id=$1 AND id=$2`, [scope.institution, input.id, name]);
@@ -118,13 +119,13 @@ const retirementInput = z.object({ entity: z.enum(["course", "section"]), id: z.
  * history stay; a retired record only stops getting new offerings. */
 export function retireCatalog(scope: Scope, raw: unknown) {
   const input = retirementInput.parse(raw);
-  if (scope.role !== "admin") throw new WorkflowError("This action is unavailable.");
+  if (scope.role !== "admin") throw onlyFor("admin");
   return transaction(async client => {
     const admin = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL FOR SHARE", [scope.institution, scope.account]);
-    if (!admin.rowCount) throw new WorkflowError("This action is unavailable.");
+    if (!admin.rowCount) throw stale();
     const { rows: [row] } = await client.query<{ retired: boolean }>(`SELECT retired_at IS NOT NULL AS retired FROM ${input.entity} WHERE institution_id=$1 AND id=$2 FOR UPDATE`,
       [scope.institution, input.id]);
-    if (!row) throw new WorkflowError("This action is unavailable.");
+    if (!row) throw stale();
     if (row.retired === (input.action === "retired")) throw new WorkflowError(input.action === "retired" ? "This is already retired." : "This is not retired.");
     if (input.action === "retired") {
       const { rowCount } = await client.query(`SELECT 1 FROM roster r JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id)

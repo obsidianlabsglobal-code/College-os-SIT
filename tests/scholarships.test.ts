@@ -53,7 +53,7 @@ test("the office posts a scheme, a student applies with a recorded check, the of
   const admin = as.get("admin")!, student = as.get("student")!, principal = as.get("principal")!;
   const post = { operation: "post", name: `Merit support ${tag}`, sponsor: "Fictional Education Trust", summary: "Tuition support for strong results.",
     min_semester: 3, max_semester: 6, closes_on: date(20) };
-  for (const alias of ["student", "faculty", "hod", "principal", "tenant"]) await rejects(() => changeScheme(as.get(alias)!, post), /unavailable/);
+  for (const alias of ["student", "faculty", "hod", "principal", "tenant"]) await rejects(() => changeScheme(as.get(alias)!, post), /unavailable|out of date|can do this/);
   await rejects(() => changeScheme(admin, { ...post, closes_on: date(-1) }), /has not passed/);
   await rejects(() => changeScheme(admin, { ...post, min_semester: 6, max_semester: 3 }));
   const scheme = await changeScheme(admin, post);
@@ -62,7 +62,7 @@ test("the office posts a scheme, a student applies with a recorded check, the of
   assert.ok((await scholarshipSchemes(student)).some(s => s.id === scheme));
   for (const alias of ["tenant", "faculty", "principal"]) assert.ok(!(await scholarshipSchemes(as.get(alias)!)).some(s => s.id === scheme), alias);
 
-  for (const alias of ["admin", "faculty", "principal", "tenant"]) await rejects(() => applyForScholarship(as.get(alias)!, { scheme, statement: "Please" }), /unavailable|not open/);
+  for (const alias of ["admin", "faculty", "principal", "tenant"]) await rejects(() => applyForScholarship(as.get(alias)!, { scheme, statement: "Please" }), /unavailable|not open|out of date|can do this/);
   const application = await applyForScholarship(student, { scheme, statement: "First in my class last semester." });
   await rejects(() => applyForScholarship(student, { scheme, statement: "Again" }), /already applied/);
   const ineligible = await applyForScholarship(student, { scheme: narrow, statement: "Applying early." });
@@ -75,8 +75,8 @@ test("the office posts a scheme, a student applies with a recorded check, the of
 
   // Nobody but the principal decides, and only after the office routes it.
   await rejects(() => advanceApplication(principal, { operation: "decide", application, decision: "awarded", reason: "Strong" }), /moved on/);
-  for (const alias of ["student", "faculty", "hod", "principal", "tenant"]) await rejects(() => advanceApplication(as.get(alias)!, { operation: "route", application, note: "Checked" }), /unavailable/);
-  await rejects(() => advanceApplication(as.get("outsider")!, { operation: "withdraw", application }), /unavailable/);
+  for (const alias of ["student", "faculty", "hod", "principal", "tenant"]) await rejects(() => advanceApplication(as.get(alias)!, { operation: "route", application, note: "Checked" }), /unavailable|out of date|can do this/);
+  await rejects(() => advanceApplication(as.get("outsider")!, { operation: "withdraw", application }), /unavailable|out of date|can do this/);
   await owner.query("UPDATE person_detail SET semester=7 WHERE institution_id=$1 AND account_id=$2", [i, student.account]);
   await advanceApplication(admin, { operation: "route", application, note: "Statement and record checked." });
   const routed = (await scholarshipApplications(principal)).find(a => a.id === application)!;
@@ -84,7 +84,7 @@ test("the office posts a scheme, a student applies with a recorded check, the of
   assert.equal(routed.eligible, false, "the check is re-run when routed, against the corrected record");
   assert.ok(routed.checks.some(c => !c.passed && c.label.startsWith("In semesters")));
   await rejects(() => advanceApplication(admin, { operation: "route", application, note: "Again" }), /moved on/);
-  for (const alias of ["admin", "student", "hod", "tenant"]) await rejects(() => advanceApplication(as.get(alias)!, { operation: "decide", application, decision: "awarded", reason: "Yes" }), /unavailable/);
+  for (const alias of ["admin", "student", "hod", "tenant"]) await rejects(() => advanceApplication(as.get(alias)!, { operation: "decide", application, decision: "awarded", reason: "Yes" }), /unavailable|out of date|can do this/);
   await rejects(() => advanceApplication(principal, { operation: "decide", application, decision: "awarded", reason: " " }));
   await advanceApplication(principal, { operation: "decide", application, decision: "declined", reason: "Outside the semester range after correction." });
   await rejects(() => advanceApplication(principal, { operation: "decide", application, decision: "awarded", reason: "Changed mind" }), /moved on/);
@@ -164,7 +164,7 @@ test("only the student's own published marks on current courses count, at submis
     const listed = await scholarshipSchemes(student);
     assert.equal(listed.find(s => s.id === blank)!.min_marks_percent, null);
     assert.equal(listed.find(s => s.id === sixty)!.min_marks_percent, 60);
-    for (const alias of ["tenant", "outsider"]) await rejects(() => applyForScholarship({ ...as.get(alias)!, institution: fixtures.otherInstitution }, { scheme: sixty, statement: "Please" }), /unavailable|not open/);
+    for (const alias of ["tenant", "outsider"]) await rejects(() => applyForScholarship({ ...as.get(alias)!, institution: fixtures.otherInstitution }, { scheme: sixty, statement: "Please" }), /unavailable|not open|out of date|can do this/);
 
     const a60 = await applyForScholarship(student, { scheme: sixty, statement: "Steady results." });
     const a61 = await applyForScholarship(student, { scheme: higher, statement: "Steady results." });

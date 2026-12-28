@@ -117,10 +117,10 @@ test("the verdict in plain words for every case", () => {
 
 test("the office or a department head sets a scheme's values as revisions; others cannot", async () => {
   const values = { scheme, revision: 0, cie_max_marks: 50, cie_min_percent: 40, attendance_min_percent: 85, condonation_floor_percent: 75 };
-  for (const alias of ["student", "faculty", "principal"]) await rejects(() => saveEligibilityRule(me(alias), values), /unavailable/);
-  await rejects(() => saveEligibilityRule(me("tenant"), values), /unavailable/);
-  await rejects(() => saveEligibilityRule({ ...me("admin"), institution: f.otherInstitution }, values), /unavailable/, "another college");
-  await ended("admin", () => rejects(() => saveEligibilityRule(me("admin"), values), /unavailable/));
+  for (const alias of ["student", "faculty", "principal"]) await rejects(() => saveEligibilityRule(me(alias), values), /unavailable|out of date|can do this/);
+  await rejects(() => saveEligibilityRule(me("tenant"), values), /unavailable|out of date|can do this/);
+  await rejects(() => saveEligibilityRule({ ...me("admin"), institution: f.otherInstitution }, values), /unavailable|out of date|can do this/, "another college");
+  await ended("admin", () => rejects(() => saveEligibilityRule(me("admin"), values), /unavailable|out of date|can do this/));
   await rejects(() => saveEligibilityRule(me("admin"), { ...values, condonation_floor_percent: 90 }), /condonation band/);
   await rejects(() => saveEligibilityRule(me("admin"), { ...values, confirmed: "yes" }), /source/);
   await saveEligibilityRule(me("admin"), { ...values, attendance_min_percent: 80 });
@@ -161,10 +161,10 @@ test("the read model: CIE scaled to the scheme maximum, attendance after approve
 test("condonation: the student or their mentor asks, the department head recommends, the principal decides", async () => {
   const ask = { offering, reason: "Fictional family emergency" };
   await rejects(() => requestCondonation(me("outsider"), ask), /condonation band/, "not in the band");
-  await rejects(() => requestCondonation(me("replacement"), { ...ask, student: me("student").account }), /unavailable/, "not their mentor");
-  await rejects(() => requestCondonation(me("hod"), { ...ask, student: me("student").account }), /unavailable/, "wrong role");
-  await rejects(() => requestCondonation({ ...me("student"), institution: f.otherInstitution }, ask), /unavailable/, "another college");
-  await ended("student", () => rejects(() => requestCondonation(me("student"), ask), /unavailable/));
+  await rejects(() => requestCondonation(me("replacement"), { ...ask, student: me("student").account }), /unavailable|out of date|can do this/, "not their mentor");
+  await rejects(() => requestCondonation(me("hod"), { ...ask, student: me("student").account }), /unavailable|out of date|can do this/, "wrong role");
+  await rejects(() => requestCondonation({ ...me("student"), institution: f.otherInstitution }, ask), /unavailable|out of date|can do this/, "another college");
+  await ended("student", () => rejects(() => requestCondonation(me("student"), ask), /unavailable|out of date|can do this/));
   await owner.query("INSERT INTO mentor_assignment (institution_id,mentor_id,student_id,assigned_by) VALUES ($1,$2,$3,$4)",
     [f.institution, me("replacement").account, me("student").account, me("admin").account]);
   assert.ok((await menteeEligibility(me("replacement"))).some(r => r.offering_id === offering && r.status === "condonable"), "the mentor sees the mentee's course");
@@ -173,15 +173,15 @@ test("condonation: the student or their mentor asks, the department head recomme
   assert.equal((await row("student")).status, "condonable");
 
   await rejects(() => decideCondonation(me("principal"), { condonation: id, decision: "approve", reason: "Fictional" }), /not reviewed/);
-  for (const alias of ["faculty", "student", "admin", "principal"]) await rejects(() => reviewCondonation(me(alias), { condonation: id, decision: "recommend", reason: "Fictional" }), /unavailable/);
-  await rejects(() => reviewCondonation({ ...me("hod"), institution: f.otherInstitution }, { condonation: id, decision: "recommend", reason: "x" }), /unavailable/);
-  await ended("hod", () => rejects(() => reviewCondonation(me("hod"), { condonation: id, decision: "recommend", reason: "x" }), /unavailable/));
+  for (const alias of ["faculty", "student", "admin", "principal"]) await rejects(() => reviewCondonation(me(alias), { condonation: id, decision: "recommend", reason: "Fictional" }), /unavailable|out of date|can do this/);
+  await rejects(() => reviewCondonation({ ...me("hod"), institution: f.otherInstitution }, { condonation: id, decision: "recommend", reason: "x" }), /unavailable|out of date|can do this/);
+  await ended("hod", () => rejects(() => reviewCondonation(me("hod"), { condonation: id, decision: "recommend", reason: "x" }), /unavailable|out of date|can do this/));
   await rejects(() => reviewCondonation(me("hod"), { condonation: id, decision: "recommend", reason: "" }));
   assert.ok((await condonationQueue(me("hod"))).some(q => q.id === id && q.requester_role === "mentor"));
   await reviewCondonation(me("hod"), { condonation: id, decision: "recommend", reason: "Fictional: documents seen" });
   assert.ok((await condonationQueue(me("principal"))).some(q => q.id === id && q.state === "recommended"));
-  await rejects(() => decideCondonation(me("hod"), { condonation: id, decision: "approve", reason: "x" }), /unavailable/);
-  await ended("principal", () => rejects(() => decideCondonation(me("principal"), { condonation: id, decision: "approve", reason: "x" }), /unavailable/));
+  await rejects(() => decideCondonation(me("hod"), { condonation: id, decision: "approve", reason: "x" }), /unavailable|out of date|can do this/);
+  await ended("principal", () => rejects(() => decideCondonation(me("principal"), { condonation: id, decision: "approve", reason: "x" }), /unavailable|out of date|can do this/));
   await decideCondonation(me("principal"), { condonation: id, decision: "approve", reason: "Fictional: approved" });
   const after = await row("student");
   assert.deepEqual([after.status, after.reason], ["eligible", "Eligible after condonation (attendance 80%)"]);
@@ -191,9 +191,9 @@ test("condonation: the student or their mentor asks, the department head recomme
 });
 
 test("the department head freezes the list once; not-eligible students are recorded through the exam service", async () => {
-  await rejects(() => freezeEligibility(me("faculty"), { offering, confirm: "yes" }), /unavailable/);
-  await rejects(() => freezeEligibility({ ...me("hod"), institution: f.otherInstitution }, { offering, confirm: "yes" }), /unavailable/);
-  await ended("hod", () => rejects(() => freezeEligibility(me("hod"), { offering, confirm: "yes" }), /unavailable/));
+  await rejects(() => freezeEligibility(me("faculty"), { offering, confirm: "yes" }), /unavailable|out of date|can do this/);
+  await rejects(() => freezeEligibility({ ...me("hod"), institution: f.otherInstitution }, { offering, confirm: "yes" }), /unavailable|out of date|can do this/);
+  await ended("hod", () => rejects(() => freezeEligibility(me("hod"), { offering, confirm: "yes" }), /unavailable|out of date|can do this/));
   await rejects(() => freezeEligibility(me("hod"), { offering }));
   assert.deepEqual(await freezeEligibility(me("hod"), { offering, confirm: "yes" }), { eligible: 1, notEligible: 1, sittings: 1 });
   await rejects(() => freezeEligibility(me("hod"), { offering, confirm: "yes" }), /already frozen/);

@@ -30,7 +30,7 @@ export default async function AttendanceExceptions({ searchParams }: { searchPar
 
     {student && <section className="panel stack" aria-labelledby="ask-title">
       <h2 id="ask-title">Ask for an exception</h2>
-      <ActionForm action={exceptionAction} context={current} operation="request" label="Send to the HOD">
+      <ActionForm action={exceptionAction} context={current} operation="request" once label="Send to the HOD">
         <label>Reason type<select name="kind" required defaultValue="medical">{Object.entries(exceptionKinds).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <label>First day<input name="from" type="date" required defaultValue={today} /></label>
         <label>Last day<input name="to" type="date" required defaultValue={today} /></label>

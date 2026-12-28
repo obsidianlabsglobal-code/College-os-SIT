@@ -7,6 +7,7 @@ import { WorkflowError } from "../../lib/assignments";
 import { removeResultEntry, saveResultEntry } from "../../lib/vtu-results";
 import { scope, workspaceQuery } from "../../lib/scope";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 /** A student's own result entries. Authorization and validation live in lib/vtu-results. */
 export async function resultsAction(_state: ActionState, form: FormData): Promise<ActionState> {
@@ -22,7 +23,7 @@ export async function resultsAction(_state: ActionState, form: FormData): Promis
     } else if (operation === "remove") {
       await removeResultEntry(current, { entry: value("entry") });
       done = "removed";
-    } else return { error: "This action is unavailable." };
+    } else return { error: STALE };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
     if (error instanceof z.ZodError) return { error: error.issues.find(i => !i.message.startsWith("Invalid") && !i.message.startsWith("Too"))?.message

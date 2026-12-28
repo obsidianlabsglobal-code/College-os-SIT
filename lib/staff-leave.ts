@@ -5,6 +5,8 @@ import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { lockSchedule } from "./academic-day";
 import { firstClash } from "./timetable-grid";
+import { once } from "./send-once";
+import { onlyFor, stale } from "./workflow-error";
 
 // Staff leave and class cover. A teacher asks for leave; the HOD of their department approves or declines with a note, and
 // leave longer than the college's threshold also needs the principal. For approved leave (or an absence the HOD records),
@@ -17,7 +19,7 @@ export const BUILT_IN_PRINCIPAL_AFTER = 3;
 const ABSENCE = "Absence";
 const NIL = "00000000-0000-0000-0000-000000000000";
 
-const unavailable = () => new WorkflowError("This leave action is unavailable.");
+const unavailable = stale;
 
 // $1 institution. The department owning most of the subjects a teacher teaches now (ties: lowest id).
 const homeDepartment = (account: string) => `(SELECT c.department_id FROM roster r JOIN membership m USING (institution_id,account_id,role)
@@ -64,7 +66,7 @@ const policyInput = z.object({
 /** The office or the principal sets the leave kinds and the principal's threshold. A stale revision is refused. */
 export async function saveLeavePolicy(scope: Scope, raw: unknown) {
   const input = policyInput.parse(raw);
-  if (scope.role !== "admin" && scope.role !== "principal") throw unavailable();
+  if (scope.role !== "admin" && scope.role !== "principal") throw onlyFor("admin", "principal");
   await transaction(async client => {
     await lockActor(client, scope);
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`leave-policy:${scope.institution}`]);
@@ -81,49 +83,72 @@ export async function saveLeavePolicy(scope: Scope, raw: unknown) {
 export const leaveDays = (from: string, to: string, halfDay: boolean) => halfDay ? 0.5 : (Date.parse(to) - Date.parse(from)) / 86400000 + 1;
 
 const requestInput = z.object({
-  kind: z.string().trim().min(1, "Choose the kind of leave.").max(40),
+  kind: z.string("Choose the kind of leave.").trim().min(1, "Choose the kind of leave.").max(40, "Choose one of the kinds listed."),
   from: z.iso.date("Choose the first day."), to: z.iso.date("Choose the last day."), halfDay: z.boolean(),
-  reason: z.string().trim().min(1, "Enter a reason.").max(500),
+  reason: z.string("Enter a reason.").trim().min(1, "Enter a reason.").max(500, "Use at most 500 letters."),
 }).refine(v => v.to >= v.from, { message: "The last day must not be before the first day.", path: ["to"] })
   .refine(v => !v.halfDay || v.from === v.to, { message: "A half day is a single day.", path: ["halfDay"] })
   .refine(v => leaveDays(v.from, v.to, false) <= 60, { message: "Ask for at most 60 days at a time.", path: ["to"] });
 
 /** A teacher asks for leave. It goes to the HOD of the department they teach for. */
-export async function requestLeave(scope: Scope, raw: unknown) {
+export async function requestLeave(scope: Scope, raw: unknown, key?: string) {
   const v = requestInput.parse(raw);
-  if (scope.role !== "faculty") throw unavailable();
-  return transaction(async client => {
+  if (scope.role !== "faculty") throw onlyFor("faculty");
+  return transaction(client => once(client, scope, "leave-request", key, v, async () => {
     await lockActor(client, scope);
+    // One request at a time from one person, so two for the same day cannot both pass the check below.
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`leave:${scope.institution}:${scope.account}`]);
     const policy = await loadPolicy(client, scope.institution);
-    if (!policy.kinds.includes(v.kind)) throw new WorkflowError("Choose one of the kinds of leave listed.");
+    if (!policy.kinds.includes(v.kind)) throw new WorkflowError("Choose one of the kinds of leave listed.", { kind: "Choose one of the kinds of leave listed." });
     const { rows: [home] } = await client.query<{ department_id: string | null }>(`SELECT ${homeDepartment("$2")} AS department_id`, [scope.institution, scope.account]);
     if (!home?.department_id) throw new WorkflowError("You have no subjects yet, so there is no department head to ask. Ask the office to add your subjects.");
     const overlap = await client.query(`SELECT 1 FROM staff_leave WHERE institution_id=$1 AND account_id=$2 AND state<>'declined'
       AND daterange(starts_on,ends_on,'[]') && daterange($3::date,$4::date,'[]')`, [scope.institution, scope.account, v.from, v.to]);
-    if (overlap.rowCount) throw new WorkflowError("You already have leave on some of these days.");
+    if (overlap.rowCount) throw new WorkflowError("You already have leave on some of these days.", { from: "You already have leave on some of these days. See Your leave below." });
     const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO staff_leave
         (institution_id,account_id,department_id,kind,starts_on,ends_on,half_day,reason,needs_principal,requested_by)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$2) RETURNING id`,
     [scope.institution, scope.account, home.department_id, v.kind, v.from, v.to, v.halfDay, v.reason, leaveDays(v.from, v.to, v.halfDay) > policy.principalAfter]);
     await audit(client, scope, row.id, "leave.requested");
     return row.id;
+  }));
+}
+
+/** The teacher takes back their own request while the department head has not decided. The record stays, marked as taken back. */
+export function takeBackLeave(scope: Scope, raw: unknown) {
+  const { leave } = z.object({ leave: z.uuid() }).parse(raw);
+  if (scope.role !== "faculty") throw onlyFor("faculty");
+  return transaction(async client => {
+    await lockActor(client, scope);
+    const { rows: [row] } = await client.query<{ state: string; withdrawn: boolean }>(`SELECT state,withdrawn_at IS NOT NULL AS withdrawn FROM staff_leave
+      WHERE institution_id=$1 AND id=$2 AND account_id=$3 AND requested_by=$3 FOR UPDATE`, [scope.institution, leave, scope.account]);
+    if (!row) throw stale();
+    if (row.withdrawn) return;
+    if (row.state !== "pending") throw new WorkflowError("Your department head has already decided this request, so it cannot be taken back. Talk to them if your plans changed.");
+    await client.query("UPDATE staff_leave SET state='declined',withdrawn_at=clock_timestamp() WHERE institution_id=$1 AND id=$2", [scope.institution, leave]);
+    await audit(client, scope, leave, "leave.withdrawn");
   });
 }
 
 const decisionInput = z.object({ leave: z.uuid(), decision: z.enum(["approve", "decline"]), note: z.string().trim().max(500).default("") })
-  .refine(v => v.decision === "approve" || v.note, { message: "Say why you are declining.", path: ["note"] });
+  .refine(v => v.decision === "approve" || v.note, { message: "Say why you are declining. The teacher sees this.", path: ["note"] });
 
 /** The HOD decides a pending request of their department; the principal decides one the HOD passed on. */
 export async function decideLeave(scope: Scope, raw: unknown) {
   const v = decisionInput.parse(raw);
-  if (scope.role !== "hod" && scope.role !== "principal") throw unavailable();
+  if (scope.role !== "hod" && scope.role !== "principal") throw onlyFor("hod", "principal");
   return transaction(async client => {
     const departments = await lockActor(client, scope);
-    const { rows: [leave] } = await client.query<{ state: string; needs_principal: boolean; department_id: string; account_id: string }>(
-      "SELECT state,needs_principal,department_id,account_id FROM staff_leave WHERE institution_id=$1 AND id=$2 FOR UPDATE", [scope.institution, v.leave]);
-    if (!leave || leave.account_id === scope.account) throw unavailable();
+    const { rows: [leave] } = await client.query<{ state: string; needs_principal: boolean; department_id: string; account_id: string; hod_by: string | null; principal_by: string | null; withdrawn: boolean }>(
+      "SELECT state,needs_principal,department_id,account_id,hod_by,principal_by,withdrawn_at IS NOT NULL AS withdrawn FROM staff_leave WHERE institution_id=$1 AND id=$2 FOR UPDATE", [scope.institution, v.leave]);
+    if (!leave || leave.account_id === scope.account) throw stale();
     const note = v.note || null;
     let state: string;
+    // The same person's second press of the same decision: it stands, and nothing is written again.
+    const agrees = v.decision === "decline" ? leave.state === "declined" : leave.state === "approved" || (scope.role === "hod" && leave.state === "with_principal");
+    const decidedBy = scope.role === "hod" ? leave.hod_by : leave.principal_by;
+    if (agrees && decidedBy === scope.account && (scope.role !== "hod" || departments.includes(leave.department_id))) return leave.state;
+    if (leave.withdrawn && scope.role === "hod" && departments.includes(leave.department_id)) throw new WorkflowError("The teacher took this request back, so there is nothing to decide.");
     if (scope.role === "hod") {
       if (leave.state !== "pending" || !departments.includes(leave.department_id)) throw new WorkflowError("This request was already decided or is not in your department.");
       state = v.decision === "decline" ? "declined" : leave.needs_principal ? "with_principal" : "approved";
@@ -145,7 +170,7 @@ const absenceInput = z.object({ teacher: z.string().min(1).max(100), date: z.iso
 /** The HOD records a single absence (no request), approved at once, so its classes can be covered. */
 export async function recordAbsence(scope: Scope, raw: unknown) {
   const v = absenceInput.parse(raw);
-  if (scope.role !== "hod") throw unavailable();
+  if (scope.role !== "hod") throw onlyFor("hod");
   return transaction(async client => {
     const departments = await lockActor(client, scope);
     const { rows: [teacher] } = await client.query<{ department_id: string }>(`SELECT ${homeDepartment("$2")} AS department_id
@@ -165,12 +190,12 @@ export async function recordAbsence(scope: Scope, raw: unknown) {
 
 export type LeaveClass = { id: string; course: string; section: string; start: Date; finish: Date; state: string; substitute: string | null };
 export type LeaveRow = { id: string; teacher: string; teacher_id: string; kind: string; starts_on: string; ends_on: string; half_day: boolean; reason: string;
-  state: "pending" | "with_principal" | "approved" | "declined"; needs_principal: boolean; hod_note: string | null; principal_note: string | null;
+  state: "pending" | "with_principal" | "approved" | "declined" | "withdrawn"; needs_principal: boolean; hod_note: string | null; principal_note: string | null;
   recorded_by_hod: boolean; created_at: Date; classes: LeaveClass[] };
 
 // The teacher's classes on the leave's days (published or held), with any active cover.
 const leaveSelect = `SELECT l.id,u.name AS teacher,l.account_id AS teacher_id,l.kind,to_char(l.starts_on,'YYYY-MM-DD') AS starts_on,
-    to_char(l.ends_on,'YYYY-MM-DD') AS ends_on,l.half_day,l.reason,l.state,l.needs_principal,l.hod_note,l.principal_note,
+    to_char(l.ends_on,'YYYY-MM-DD') AS ends_on,l.half_day,l.reason,CASE WHEN l.withdrawn_at IS NOT NULL THEN 'withdrawn' ELSE l.state END AS state,l.needs_principal,l.hod_note,l.principal_note,
     l.requested_by<>l.account_id AS recorded_by_hod,l.created_at,
     coalesce((SELECT json_agg(json_build_object('id',s.id,'course',c.name,'section',sec.name||coalesce(' · '||lb.name,''),'start',lower(s.slot),
         'finish',upper(s.slot),'state',s.state,'substitute',(SELECT su.name FROM class_substitution cs JOIN "user" su ON su.id=cs.substitute_id
@@ -252,7 +277,7 @@ const coverInput = z.object({ leave: z.uuid(), session: z.uuid(), substitute: z.
 /** HOD: give one affected class to a free teacher of the department (replacing any earlier cover) and tell them in the app. */
 export async function assignCover(scope: Scope, raw: unknown) {
   const v = coverInput.parse(raw);
-  if (scope.role !== "hod") throw unavailable();
+  if (scope.role !== "hod") throw onlyFor("hod");
   return transaction(async client => {
     const departments = await lockActor(client, scope);
     await lockSchedule(client, scope.institution);
@@ -291,7 +316,7 @@ const endInput = z.object({ session: z.uuid() });
 /** HOD: take back a cover (the substitute loses the class at once). */
 export async function endCover(scope: Scope, raw: unknown) {
   const v = endInput.parse(raw);
-  if (scope.role !== "hod") throw unavailable();
+  if (scope.role !== "hod") throw onlyFor("hod");
   return transaction(async client => {
     const departments = await lockActor(client, scope);
     const { rowCount } = await client.query(`UPDATE class_substitution cs SET ended_at=clock_timestamp(),ended_by=$3

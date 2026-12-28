@@ -79,7 +79,8 @@ test("staff join links: faculty, HOD, principal and office ask for a role and ge
   // Subjects picked must belong to the classes the teacher asked for.
   await rejects(() => decideStaffRequests(admin, { requests: [asked], decision: "approved", subjects: [fixtures.offering] }), /classes the selected teachers asked for/);
   await decideStaffRequests(admin, { requests: [asked, hodAsk], decision: "approved", subjects: [fixtures.otherOffering] });
-  await rejects(() => decideStaffRequests(admin, { requests: [asked], decision: "approved" }), /already decided/);
+  assert.deepEqual(await decideStaffRequests(admin, { requests: [asked], decision: "approved" }), { done: 0, already: 1 }, "a second press writes nothing");
+  await rejects(() => decideStaffRequests(admin, { requests: [asked], decision: "rejected", reason: "Changed my mind" }), /already approved/);
 
   const { rows: [t] } = await owner.query(`SELECT
       EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='faculty' AND ended_at IS NULL) AS member,

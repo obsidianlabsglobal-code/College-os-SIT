@@ -5,6 +5,7 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
+import { onlyFor, stale } from "./workflow-error";
 
 // AD-005: student records. The office finds a current or former student here and corrects USN, semester or phone with a
 // reason; each change keeps its old and new value. A student reads their own record. Names come from the sign-in account,
@@ -71,7 +72,7 @@ export function requestNameCorrection(scope: Scope, raw: unknown) {
   return transaction(async client => {
     const { rowCount } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL FOR SHARE",
       [scope.institution, scope.account]);
-    if (scope.role !== "admin" || !rowCount) throw new WorkflowError("This action is unavailable.");
+    if (scope.role !== "admin" || !rowCount) throw stale();
     const { rows: [student] } = await client.query<{ name: string }>(`SELECT coalesce(rn.name,u.name) AS name FROM "user" u
       LEFT JOIN record_name rn ON rn.institution_id=$1 AND rn.account_id=u.id
       WHERE u.id=$2 AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='student')`, [scope.institution, input.account]);
@@ -93,14 +94,14 @@ const nameDecision = z.object({ correction: z.uuid(), decision: z.enum(["approve
 /** A second office member, or the principal, approves or rejects a waiting correction. Never the person who asked. */
 export function decideNameCorrection(scope: Scope, raw: unknown) {
   const input = nameDecision.parse(raw);
-  if (scope.role !== "admin" && scope.role !== "principal") throw new WorkflowError("This action is unavailable.");
+  if (scope.role !== "admin" && scope.role !== "principal") throw onlyFor("admin", "principal");
   return transaction(async client => {
     const { rowCount } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL FOR SHARE",
       [scope.institution, scope.account, scope.role]);
-    if (!rowCount) throw new WorkflowError("This action is unavailable.");
+    if (!rowCount) throw stale();
     const { rows: [c] } = await client.query<{ account_id: string; new_name: string; state: string; requested_by: string }>(
       "SELECT account_id,new_name,state,requested_by FROM name_correction WHERE institution_id=$1 AND id=$2 FOR UPDATE", [scope.institution, input.correction]);
-    if (!c) throw new WorkflowError("This action is unavailable.");
+    if (!c) throw stale();
     if (c.state !== "requested") throw new WorkflowError("This correction has already been decided.");
     if (c.requested_by === scope.account) throw new WorkflowError("Another office member or the principal must decide a correction you asked for.");
     const state = input.decision === "approve" ? "approved" : "rejected";
@@ -130,7 +131,7 @@ export function correctRecord(scope: Scope, raw: unknown) {
   return transaction(async client => {
     const { rowCount } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL FOR SHARE",
       [scope.institution, scope.account]);
-    if (scope.role !== "admin" || !rowCount) throw new WorkflowError("This action is unavailable.");
+    if (scope.role !== "admin" || !rowCount) throw stale();
     const { rows: [student] } = await client.query<{ old: string | null }>(`SELECT (SELECT p.${input.field}::text FROM person_detail p WHERE p.institution_id=$1 AND p.account_id=$2) AS old
       WHERE EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='student')`, [scope.institution, input.account]);
     if (!student) throw new WorkflowError("This student is unavailable.");

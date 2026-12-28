@@ -8,6 +8,7 @@ import type { Scope } from "./scope";
 import { studentName } from "./student-name";
 import { notSuspendedSql } from "./suspension-sql";
 import { tripServiceStateSql } from "./transport/service-state";
+import { once } from "./send-once";
 
 // GU-001 to GU-011, built against the PROPOSED policy in docs/GUARDIAN_POLICY_PROPOSAL.md, which no college has approved.
 // Nothing works for a college until its office records that the college approved a guardian policy (the switch). A guardian
@@ -595,18 +596,20 @@ export function guardianRequests(actor: GuardianActor, link: unknown): Promise<{
 
 const raiseInput = z.object({ link: z.uuid(), category: z.enum(requestCategories), description: z.string().trim().min(1).max(4000) });
 /** GU-009: a guardian starts a request of a kind the student delegated. It is the student's request, routed like any other. */
-export function raiseGuardianRequest(actor: GuardianActor, raw: unknown) {
+export function raiseGuardianRequest(actor: GuardianActor, raw: unknown, key?: string) {
   const input = raiseInput.parse(raw);
   return transaction(async client => {
     const access = await holdAccess(client, actor, input.link, "service_requests", "raise");
     if (!access.categories.includes(input.category)) throw new WorkflowError("The student has not delegated this kind of request.");
-    const { rows: [request] } = await client.query<{ id: string }>(`INSERT INTO service_request (institution_id,student_id,description,category,desk,guardian_link_id)
-      SELECT $1,$2,$3,$4,coalesce((SELECT rt.desk FROM service_request_route rt WHERE rt.institution_id=$1 AND rt.category=$4
-        AND (rt.desk='general' OR EXISTS (SELECT 1 FROM service_desk_member k JOIN membership m ON m.institution_id=k.institution_id AND m.account_id=k.account_id
-          AND m.role='admin' AND m.ended_at IS NULL WHERE k.institution_id=$1 AND k.desk=rt.desk AND k.removed_at IS NULL))),'general'),$5
-      RETURNING id`, [access.institution_id, access.student_id, input.description, input.category, input.link]);
-    await log(client, access.institution_id, actor.id, request.id, "service_request.submitted", access.student_id);
-    return request.id;
+    return once(client, { institution: access.institution_id, account: actor.id }, "guardian-request", key, input, async () => {
+      const { rows: [request] } = await client.query<{ id: string }>(`INSERT INTO service_request (institution_id,student_id,description,category,desk,guardian_link_id)
+        SELECT $1,$2,$3,$4,coalesce((SELECT rt.desk FROM service_request_route rt WHERE rt.institution_id=$1 AND rt.category=$4
+          AND (rt.desk='general' OR EXISTS (SELECT 1 FROM service_desk_member k JOIN membership m ON m.institution_id=k.institution_id AND m.account_id=k.account_id
+            AND m.role='admin' AND m.ended_at IS NULL WHERE k.institution_id=$1 AND k.desk=rt.desk AND k.removed_at IS NULL))),'general'),$5
+        RETURNING id`, [access.institution_id, access.student_id, input.description, input.category, input.link]);
+      await log(client, access.institution_id, actor.id, request.id, "service_request.submitted", access.student_id);
+      return request.id;
+    });
   });
 }
 

@@ -58,9 +58,9 @@ test("the office records credits and prerequisites, and course discovery shows a
 });
 
 test("only the office of the same college can record course details, with valid values", async () => {
-  for (const who of [student, faculty]) await assert.rejects(() => setCourseDetails(who, { course: ids.a, credits: "3", prerequisites: [] }), /unavailable/);
+  for (const who of [student, faculty]) await assert.rejects(() => setCourseDetails(who, { course: ids.a, credits: "3", prerequisites: [] }), /unavailable|out of date|can do this/);
   // An admin scope for a college the account has no post in.
-  await assert.rejects(() => setCourseDetails({ ...admin, institution: f.otherInstitution }, { course: ids.other, credits: "3", prerequisites: [] }), /unavailable/);
+  await assert.rejects(() => setCourseDetails({ ...admin, institution: f.otherInstitution }, { course: ids.other, credits: "3", prerequisites: [] }), /unavailable|out of date|can do this/);
   await assert.rejects(() => setCourseDetails(admin, { course: ids.other, credits: "3", prerequisites: [] }), /course is unavailable/);
   await assert.rejects(() => setCourseDetails(admin, { course: ids.a, credits: "3", prerequisites: [ids.other] }), /prerequisite course is unavailable/);
   await assert.rejects(() => setCourseDetails(admin, { course: ids.a, credits: "3", prerequisites: [ids.a] }), /own prerequisite/);

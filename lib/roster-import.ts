@@ -6,6 +6,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { stale } from "./workflow-error";
 
 // ID-012: the office imports teachers from a CSV. A preview validates every row and stores the checked rows; nothing else
 // is written. Applying writes exactly the previewed rows, after re-checking, and only when every row is valid.
@@ -15,7 +16,7 @@ import type { Scope } from "./scope";
 export const TEACHER_COLUMNS = ["name", "email", "phone", "department", "teaches", "mentor_of"] as const;
 export const MAX_ROWS = 400;
 export const MAX_CSV_CHARS = 400_000;
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 
 // ID-012: every list the office brings in names the outside system it came from and who in the college authorized it.
 export type SourceAuthority = { system: string; authorizedBy: string };

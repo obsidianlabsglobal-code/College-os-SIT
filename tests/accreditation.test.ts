@@ -57,7 +57,7 @@ test("department heads cite approved department records; the principal approves;
   await rejects(() => submitEvidence(hod, cite("research_project", research)), /approved record/);
   await rejects(() => submitEvidence(hod, cite("research_project", verified)), /approved record/);
   for (const alias of ["faculty", "principal", "student"]) await rejects(() => submitEvidence(as.get(alias)!, cite("development_record", verified)));
-  await rejects(() => submitEvidence({ ...hod, institution: fixtures.otherInstitution }, cite("development_record", verified)), /unavailable/);
+  await rejects(() => submitEvidence({ ...hod, institution: fixtures.otherInstitution }, cite("development_record", verified)), /unavailable|out of date|can do this/);
   await rejects(() => submitEvidence(hod, { ...cite("development_record", verified), criterion: " " }));
 
   const mine = await submitEvidence(hod, cite("development_record", verified));

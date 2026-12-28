@@ -9,6 +9,7 @@ import { addSittings, bringUpToDate, changeInvigilators, copySeating, draftSeati
 import type { SeatRef } from "../../lib/exam-seating-layout";
 import { scope, workspaceQuery } from "../../lib/scope";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 const text = (form: FormData, name: string) => { const value = form.get(name); return typeof value === "string" ? value.trim() : ""; };
 const list = (form: FormData, name: string) => form.getAll(name).map(String).filter(Boolean);
@@ -53,7 +54,7 @@ export async function seatingAction(_state: ActionState, form: FormData): Promis
     else if (operation === "withdraw") { await withdrawSeating(current, { ...target, reason: text(form, "reason") }); destination = `/exams/seating?${query}&done=withdrawn`; }
     else if (operation === "absent" || operation === "present") { await recordInRoom(current, { plan: target.plan, room: text(form, "room"), kind: operation, student: text(form, "student") }); message = operation === "absent" ? "Marked absent." : "Marked present."; }
     else if (operation === "incident") { await recordInRoom(current, { plan: target.plan, room: text(form, "room"), kind: "incident", note: text(form, "note") }); message = "Note added."; }
-    else return { error: "This action is unavailable." };
+    else return { error: STALE };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
     if (error instanceof z.ZodError) return { error: error.issues.find(issue => issue.message && !issue.message.startsWith("Invalid") && !issue.message.startsWith("Too"))?.message ?? "Check the highlighted fields." };

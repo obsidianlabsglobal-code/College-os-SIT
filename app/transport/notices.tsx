@@ -44,7 +44,7 @@ export function DisruptionOffice({current,data,routes,responses}:{current:Scope;
     <h2>Bus disruptions</h2>
     <p>In-app notices use each rider’s selected language. To cancel a trip, select Trip cancelled and promise the next update. Only confirmed transport information should be published.</p>
     {data.trips.map(t=><details key={t.id}><summary>{t.name} · {t.mode==="simulated"?"Simulated":"Live"} · {transportLabel(t.state)}</summary>
-      <ActionForm action={transportAction} context={current} operation="open-disruption" label="Publish disruption notice" confirmation="Confirm the incident, timing and what riders should do.">
+      <ActionForm action={transportAction} context={current} operation="open-disruption" once label="Publish disruption notice" confirmation="Confirm the incident, timing and what riders should do.">
         {hidden("trip",t.id)}
         <label>Incident type<select name="kind">{disruptionKinds.filter(k=>t.state==="active"||k==="trip_cancelled").map(k=><option key={k} value={k}>{kinds[k]}</option>)}</select></label>
         <label>Closest confirmed stop<select name="stop" defaultValue="" required><option value="" disabled>Choose a named stop</option>{t.stops.map(s=><option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
@@ -118,7 +118,7 @@ export async function DisruptionRider({current,notices,trip,replacements,fallbac
         {hidden("incident",n.id)}{hidden("sequence",n.seq)}</ActionForm>}
     </div>)}
     {trip && <details><summary>Report a problem with this ride</summary>
-      <ActionForm action={transportAction} context={current} operation="report-bus" label="Send ride report">
+      <ActionForm action={transportAction} context={current} operation="report-bus" once label="Send ride report">
         {hidden("trip",trip)}
         <label>Summary<input name="summary" required maxLength={120}/></label>
         <label>What happened on the ride?<textarea name="body" required maxLength={1000}/></label>

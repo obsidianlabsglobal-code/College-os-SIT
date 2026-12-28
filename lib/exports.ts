@@ -87,7 +87,7 @@ export async function executiveReport(scope: Scope, window?: { from: string; to:
   const windowed = range ? (await db.query<{ submitted: number; resolved: number; declined: number; attendance: number; results: number }>(`SELECT
       (SELECT count(*)::int FROM service_request r WHERE r.institution_id=i.id AND r.created_at>=f AND r.created_at<t) AS submitted,
       (SELECT count(*)::int FROM service_request r WHERE r.institution_id=i.id AND r.status='resolved' AND r.closed_at>=f AND r.closed_at<t) AS resolved,
-      (SELECT count(*)::int FROM service_request r WHERE r.institution_id=i.id AND r.status='declined' AND r.closed_at>=f AND r.closed_at<t) AS declined,
+      (SELECT count(*)::int FROM service_request r WHERE r.institution_id=i.id AND r.status='declined' AND r.withdrawn_at IS NULL AND r.closed_at>=f AND r.closed_at<t) AS declined,
       (SELECT count(*)::int FROM class_attendance_revision v WHERE v.institution_id=i.id AND v.revision>1 AND v.recorded_at>=f AND v.recorded_at<t) AS attendance,
       (SELECT count(*)::int FROM grade g WHERE g.institution_id=i.id AND g.revision>1 AND g.published_at>=f AND g.published_at<t) AS results
     FROM institution i, LATERAL (SELECT $2::date::timestamp AT TIME ZONE i.timezone AS f, ($3::date+1)::timestamp AT TIME ZONE i.timezone AS t) w

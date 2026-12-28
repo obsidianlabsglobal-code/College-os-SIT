@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
+import { DoneNotice } from "../done-notice";
+import { Field } from "../field";
 import { ActionForm } from "../forms";
 import { prefill } from "../../lib/ask/prefill";
 import { FilledNote } from "../search/filled-note";
@@ -14,7 +16,7 @@ import { localeDateFormat } from "../../lib/locale-format";
 
 // OP-016: plain-language names for the recorded steps on a repair or safety report.
 const stepLabel: Record<string, string> = { "case.opened": "Reported", "case.assigned": "Owner assigned", "case.started": "Work started", "case.noted": "Note added",
-  "case.closed": "Outcome recorded", "case.reopened": "Reopened", "case.confirmed": "Confirmed fixed", "case.evidence_report": "Photo added",
+  "case.closed": "Outcome recorded", "case.reopened": "Reopened", "case.confirmed": "Confirmed fixed", "case.withdrawn": "Taken back by the sender", "case.evidence_report": "Photo added",
   "case.evidence_resolution": "Evidence of the fix added" };
 const stateLabel = { open: "Open", in_progress: "In progress", resolved: "Resolved", declined: "Declined" };
 const kindLabel: Record<CaseKind, string> = { support: "Student support", grievance: "Grievances", facility: "Repairs", integrity: "Integrity appeals", department: "Department requests", representation: "Student representation", letter: "Letters", transport_incident: "Transport incidents", lost_and_found: "Lost and found", safety: "Safety incidents" };
@@ -52,13 +54,15 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
   const selected = params.item === undefined ? undefined : selectedItem(rows, params.item);
   const caseArticle = (row: (typeof rows)[number], open = false) =>
         <article aria-label={row.title} className="stack">
-          <div className="row spread"><h3>{open ? <Link className="queue-open" href={`${base}&item=${row.id}`}>{row.title}</Link> : row.title}</h3><span className={row.state === "open" ? "tag tag-attention" : "tag"}>{stateLabel[row.state]}{row.escalated && " · escalated"}{row.reopened > 0 && ` · reopened ×${row.reopened}`}{row.confirmed_at && (kind === "transport_incident" ? " · verified by reporter" : " · confirmed fixed")}</span></div>
+          <div className="row spread"><h3>{open ? <Link className="queue-open" href={`${base}&item=${row.id}`}>{row.title}</Link> : row.title}</h3><span className={row.state === "open" ? "tag tag-attention" : "tag"}>{row.withdrawn ? "Taken back" : stateLabel[row.state]}{row.escalated && " · escalated"}{row.reopened > 0 && ` · reopened ×${row.reopened}`}{row.confirmed_at && (kind === "transport_incident" ? " · verified by reporter" : " · confirmed fixed")}</span></div>
           {current.role !== "student" && !row.owner_current && (row.state === "open" || row.state === "in_progress") && <p className="tag tag-attention">The owner is no longer on the staff. Reassign this case.</p>}
           <p className="meta">{current.role !== "student" && row.opened_by !== current.account && row.opener !== row.subject ? `${row.subject} · ` : ""}{current.role !== "student" ? `Opened by ${row.opener} · ` : ""}{row.department && `${row.department} · `}Opened {when.format(row.created_at)}
             {current.role !== "student" && ` · ${row.assignee ? `Owner ${row.assignee}` : "No owner"}`}</p>
           {(row.policy || row.assignment) && <p className="meta">{row.assignment && `Assessment: ${row.assignment}`}{row.policy && ` · Policy: ${row.policy}`}</p>}
           {current.role !== "principal" && <p style={kind === "letter" ? { whiteSpace: "pre-wrap" } : undefined}>{row.body}</p>}
-          {row.outcome && <p><strong>Outcome:</strong> {row.outcome}</p>}
+          {row.outcome && !row.withdrawn && <p><strong>Outcome:</strong> {row.outcome}</p>}
+          {kind === "letter" && row.opened_by === current.account && row.state === "open" && !row.assigned_to && !row.notes.length && <ActionForm action={caseAction} context={current} operation="take-back" label="Take back" secondary>
+            <p className="meta">Nobody at the office has taken this up yet, so you can still take it back.</p><input type="hidden" name="case" value={row.id} /></ActionForm>}
           {(["report", "resolution"] as const).map(stage => {
             const files = row.evidence.filter(e => e.stage === stage);
             return files.length > 0 && <div key={stage} className="stack" role="group" aria-label={stage === "report" ? "Photos from the report" : "Evidence of the fix"}>
@@ -104,6 +108,7 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
         </article>;
   return <Chrome user={user} current={current} section="/cases">
     <PageHeader title="Cases and requests" parent={{ href: `/?${query}`, label: "Today" }} context={about[kind]} />
+    <DoneNotice done={params.done} messages={{ "taken-back": "Taken back. The office no longer needs to act on it. It stays in your list." }} />
     <p className="panel row spread"><span>Ragging is never acceptable. You can report it by name or anonymously.</span>
       <Link className="button secondary" href={`/cases/anti-ragging?${query}`}>Anti-ragging help and reports</Link></p>
     {kinds.length > 1 && <nav aria-label="Case type" className="row">{kinds.map(k => <Link key={k} href={`/cases?${query}&kind=${k}`}
@@ -138,7 +143,7 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
       <h2 id="open-title">{{ support: "Open a support case", grievance: "Raise a grievance", facility: "Report a repair", integrity: "Appeal an integrity decision", department: "Request from a department", representation: "Raise an issue for students", letter: "", transport_incident: "Report a transport incident", lost_and_found: "Report a lost or found item", safety: "Report a safety incident" }[kind]}</h2>
       {kind === "integrity" && policy && <p className="meta">Your appeal will cite {policy.title}, version {policy.version}.</p>}
       <FilledNote show={asked.asked} button="Report repair" />
-      <ActionForm key={`${kind}|${asked.title}`} action={caseAction} context={current} operation="open" label={{ support: "Open case", grievance: "Submit grievance", facility: "Report repair", integrity: "Submit appeal", department: "Send request", representation: "Raise issue", letter: "", transport_incident: "Send report", lost_and_found: "Send report", safety: "Send report" }[kind]}>
+      <ActionForm key={`${kind}|${asked.title}`} action={caseAction} context={current} operation="open" once label={{ support: "Open case", grievance: "Submit grievance", facility: "Report repair", integrity: "Submit appeal", department: "Send request", representation: "Raise issue", letter: "", transport_incident: "Send report", lost_and_found: "Send report", safety: "Send report" }[kind]}>
         <input type="hidden" name="kind" value={kind} />
         {kind === "support" && <label>Student<select name="subject" required defaultValue=""><option value="" disabled>Choose a student</option>
           {students.map(s => <option key={`${s.id}|${s.department}`} value={`${s.id}|${s.department}`}>{s.name} · {s.department_name}</option>)}</select></label>}
@@ -146,8 +151,8 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
           {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>}
         {kind === "integrity" && <label>Assessment<select name="assignment" required defaultValue=""><option value="" disabled>Choose</option>
           {assessments.map(a => <option key={a.id} value={a.id}>{a.course} · {a.title}</option>)}</select></label>}
-        <label>Subject<input name="title" required maxLength={160} defaultValue={asked.title} /></label>
-        <label>Details<textarea name="body" required maxLength={4000} /></label>
+        <Field label="Subject" name="title" missing="Give it a short subject." required maxLength={160} defaultValue={asked.title} />
+        <Field label="Details" name="body" as="textarea" missing="Say what it is about." required maxLength={4000} />
         {evidenceKinds.includes(kind) && <label>Photos (optional, JPEG or PNG, up to 3, 4 MiB in total)
           <input name="photo" type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" multiple /></label>}
       </ActionForm>
@@ -158,7 +163,7 @@ export default async function Cases({ searchParams }: { searchParams: Promise<Re
         : <div className="queue-detail">
           <nav className="queue-detail-list stack" aria-label={`All ${kindLabel[kind].toLowerCase()}`}>
             {rows.length ? <ul>{rows.map(row => <li key={row.id}><Link className="queue-detail-link" href={`${base}&item=${row.id}`} aria-current={row.id === selected?.id ? "true" : undefined}>
-              <span>{row.title}</span><span className="tag">{stateLabel[row.state]}</span></Link></li>)}</ul> : <p className="empty-state">No cases.</p>}
+              <span>{row.title}</span><span className="tag">{row.withdrawn ? "Taken back" : stateLabel[row.state]}</span></Link></li>)}</ul> : <p className="empty-state">No cases.</p>}
           </nav>
           <div className="stack" aria-label="Chosen case" role="region">
             <Link className="queue-detail-back" href={base}>Back to all {kindLabel[kind].toLowerCase()}</Link>

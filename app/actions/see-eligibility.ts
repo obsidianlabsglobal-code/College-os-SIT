@@ -7,6 +7,7 @@ import { WorkflowError } from "../../lib/assignments";
 import { decideCondonation, freezeEligibility, requestCondonation, reviewCondonation, saveEligibilityRule } from "../../lib/see-eligibility";
 import { scope, workspaceQuery } from "../../lib/scope";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 /** SA-016 / SA-007 eligibility writes. Authorization and validation live in lib/see-eligibility. */
 export async function eligibilityAction(_state: ActionState, form: FormData): Promise<ActionState> {
@@ -31,7 +32,7 @@ export async function eligibilityAction(_state: ActionState, form: FormData): Pr
     } else if (operation === "freeze") {
       await freezeEligibility(current, { offering: value("offering"), confirm: value("confirm") });
       done = "frozen";
-    } else return { error: "This action is unavailable." };
+    } else return { error: STALE };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
     if (error instanceof z.ZodError) return { error: error.issues.find(i => !i.message.startsWith("Invalid") && !i.message.startsWith("Too"))?.message

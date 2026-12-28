@@ -6,9 +6,12 @@ import { z } from "zod";
 import { createAssignment, publishAssignment, submitAssignment, updateGrade, WorkflowError } from "../../lib/assignments";
 import { parseDocument } from "../../lib/files";
 import { parseCriteria, scoreByRubric, setRubric } from "../../lib/rubrics";
+import { sendKey } from "../../lib/send-once";
 import { scope, workspaceQuery } from "../../lib/scope";
+import { STALE } from "../../lib/workflow-error";
 
-export type ActionState = { error?: string; message?: string };
+/** `fields`: what is wrong with each box, by its name. `next`: where to follow up after it worked. */
+export type ActionState = { error?: string; message?: string; fields?: Record<string, string>; next?: { href: string; label: string } };
 
 const id = z.uuid();
 const required = (label: string, length: number) => z.string().trim().min(1, `Enter ${label}.`).max(length);
@@ -38,7 +41,7 @@ export async function workflow(_state: ActionState, form: FormData): Promise<Act
         marks: integer("maximum marks", 1, 10000).parse(form.get("marks")),
         rubric: z.string().trim().max(8000).parse(form.get("rubric")) || undefined,
         file: await upload(form.get("file")),
-      });
+      }, sendKey(form));
       destination = `/assignments/${created}?${workspaceQuery(current)}&done=created`;
     } else {
       const assignment = id.parse(form.get("assignment"));
@@ -77,7 +80,7 @@ export async function workflow(_state: ActionState, form: FormData): Promise<Act
           }),
         });
       } else {
-        throw new WorkflowError("This action is unavailable.");
+        throw new WorkflowError(STALE);
       }
     }
   } catch (error) {

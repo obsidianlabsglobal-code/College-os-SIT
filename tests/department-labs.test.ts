@@ -78,7 +78,7 @@ test("an allocation request becomes one booking per date in the office's queue; 
   await rejects(() => requestLabAllocation(hod, { ...weekly, first_on: date(-7) }), /future/);
   await rejects(() => requestLabAllocation(hod, { ...weekly, repeat: "daily", first_on: date(4), last_on: date(100) }), /at most 40 dates/);
   await rejects(() => requestLabAllocation(hod, { ...weekly, last_on: date(2) }), /on or after/);
-  for (const other of [faculty, student, admin, principal, { ...hod, institution: f.otherInstitution }]) await rejects(() => requestLabAllocation(other, weekly), /unavailable/);
+  for (const other of [faculty, student, admin, principal, { ...hod, institution: f.otherInstitution }]) await rejects(() => requestLabAllocation(other, weekly), /unavailable|out of date|can do this/);
 
   const made = await requestLabAllocation(hod, weekly);
   assert.equal(made.dates, 3, "weekly on the first date's weekday, three weeks");
@@ -99,8 +99,8 @@ test("an allocation request becomes one booking per date in the office's queue; 
   assert.deepEqual(day.free.map(t => [clock(t.starts_at), clock(t.ends_at)]), [["08:00", "18:00"]]);
 
   // Only the office decides; approval is visible to the department and the lab becomes taken.
-  await rejects(() => decideLabAllocation(hod, { allocation: made.id, decision: "approved", reason: "x" }), /unavailable/);
-  await rejects(() => decideLabAllocation({ ...admin, institution: f.otherInstitution }, { allocation: made.id, decision: "approved", reason: "x" }), /unavailable/);
+  await rejects(() => decideLabAllocation(hod, { allocation: made.id, decision: "approved", reason: "x" }), /unavailable|out of date|can do this/);
+  await rejects(() => decideLabAllocation({ ...admin, institution: f.otherInstitution }, { allocation: made.id, decision: "approved", reason: "x" }), /unavailable|out of date|can do this/);
   assert.equal(await decideLabAllocation(admin, { allocation: made.id, decision: "approved", reason: `Lab assistant on duty ${tag}` }), 3);
   const approved = (await labAllocations(hod)).find(row => row.id === made.id)!;
   assert.equal(approved.state, "approved");
@@ -143,8 +143,8 @@ test("the office records which rooms and equipment are a department's labs", asy
   const listed = await labResources(admin);
   assert.ok(listed?.resources.some(r => r.id === ids.plain && r.department === null));
   assert.equal(await labResources(hod), null);
-  await rejects(() => setLabDepartment(hod, { resource: ids.plain, department: f.department }), /unavailable/);
-  await rejects(() => setLabDepartment({ ...admin, institution: f.otherInstitution }, { resource: ids.plain, department: f.department }), /unavailable/);
+  await rejects(() => setLabDepartment(hod, { resource: ids.plain, department: f.department }), /unavailable|out of date|can do this/);
+  await rejects(() => setLabDepartment({ ...admin, institution: f.otherInstitution }, { resource: ids.plain, department: f.department }), /unavailable|out of date|can do this/);
   await rejects(() => setLabDepartment(admin, { resource: ids.plain, department: randomUUID() }), /department/);
   await setLabDepartment(admin, { resource: ids.plain, department: f.department });
   assert.ok((await departmentLabs(hod, { date: date(3) }))!.rooms.some(r => r.id === ids.plain));

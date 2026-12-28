@@ -3,6 +3,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { stale } from "./workflow-error";
 
 // PL-003: guided (Socratic) questions. A teacher on the course writes a sequence of guiding questions for a topic; each
 // step lists the key points a good answer covers and the phrases that count as covering each one. A student on the course
@@ -11,7 +12,7 @@ import type { Scope } from "./scope";
 // "no", "never", "without", "isn't" ...) stands in the three words before it, and a paraphrase the teacher did not list is not
 // recognized, so the teacher's key points and hints carry the teaching. Answers stay private to the student; teachers see counts.
 
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 const text = (max: number) => z.string().trim().min(1).max(max);
 const point = z.object({ label: text(200), phrases: z.array(text(60)).min(1).max(8) });
 const step = z.object({ prompt: text(1000), hint: text(1000), points: z.array(point).min(1).max(6) });

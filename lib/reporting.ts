@@ -54,9 +54,9 @@ export async function operationsReport(scope: Scope) {
        count(*) FILTER (WHERE r.status IN ('submitted','in_progress') AND r.assigned_to IS NULL)::int AS unassigned,
        round((extract(epoch FROM clock_timestamp()-min(r.created_at) FILTER (WHERE r.status IN ('submitted','in_progress')))/3600)::numeric,1)::float8 AS oldest_open_hours,
        count(*) FILTER (WHERE r.status='resolved' AND r.closed_at > clock_timestamp()-interval '30 days')::int AS resolved_30d,
-       count(*) FILTER (WHERE r.status='declined' AND r.closed_at > clock_timestamp()-interval '30 days')::int AS declined_30d,
+       count(*) FILTER (WHERE r.status='declined' AND r.withdrawn_at IS NULL AND r.closed_at > clock_timestamp()-interval '30 days')::int AS declined_30d,
        round((percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM r.closed_at-r.created_at)/3600)
-         FILTER (WHERE r.closed_at > clock_timestamp()-interval '30 days'))::numeric,1)::float8 AS median_resolution_hours,
+         FILTER (WHERE r.withdrawn_at IS NULL AND r.closed_at > clock_timestamp()-interval '30 days'))::numeric,1)::float8 AS median_resolution_hours,
        (SELECT count(*)::int FROM class_attendance_revision v WHERE v.institution_id=$1 AND v.revision>1 AND v.recorded_at > clock_timestamp()-interval '30 days') AS attendance_corrections_30d,
        (SELECT count(*)::int FROM grade g WHERE g.institution_id=$1 AND g.revision>1 AND g.published_at > clock_timestamp()-interval '30 days') AS grade_corrections_30d,
        (SELECT count(*)::int FROM audit_event e WHERE e.institution_id=$1 AND e.action='case.reopened' AND e.occurred_at > clock_timestamp()-interval '30 days') AS reopened_30d

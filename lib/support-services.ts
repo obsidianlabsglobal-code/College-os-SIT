@@ -3,6 +3,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { stale } from "./workflow-error";
 
 // SL-015: support services published by the office for every current member; withdrawn services disappear from the directory.
 export const serviceCategories = ["accessibility", "counselling", "health", "financial", "academic", "safety"] as const;
@@ -21,7 +22,7 @@ const serviceInput = z.object({ category: z.enum(serviceCategories), name: text(
 const requireAdmin = async (client: PoolClient, scope: Scope) => {
   const { rowCount } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL FOR SHARE",
     [scope.institution, scope.account]);
-  if (scope.role !== "admin" || !rowCount) throw new WorkflowError("This action is unavailable.");
+  if (scope.role !== "admin" || !rowCount) throw stale();
 };
 
 export function publishService(scope: Scope, raw: unknown) {

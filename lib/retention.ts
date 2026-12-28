@@ -3,6 +3,7 @@ import { z } from "zod";
 import { WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { onlyFor, stale } from "./workflow-error";
 
 // ID-010: short-lived personal data and how long it is kept. Academic records, consent records and the audit log are
 // kept; see docs/PRIVACY_RETENTION.md. The worker runs this about once an hour as the nexus_worker role.
@@ -72,14 +73,14 @@ const periodInput = z.object({
 /** Office: set this college's keep period for one record class, within its floor and ceiling. Audited. */
 export async function setRetentionPeriod(scope: Scope, raw: unknown) {
   const x = periodInput.parse(raw);
-  if (scope.role !== "admin") throw new WorkflowError("This action is unavailable.");
+  if (scope.role !== "admin") throw onlyFor("admin");
   const rule = collegeRules.find(r => r.table === x.recordClass)!;
   if (x.days < rule.perCollege.floor || x.days > rule.perCollege.ceiling)
     throw new WorkflowError(`${rule.label} can be kept for ${rule.perCollege.floor} to ${rule.perCollege.ceiling} days.`);
   return transaction(async client => {
     const { rowCount } = await client.query(`SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL FOR SHARE`,
       [scope.institution, scope.account]);
-    if (!rowCount) throw new WorkflowError("This action is unavailable.");
+    if (!rowCount) throw stale();
     await client.query(`INSERT INTO retention_setting (institution_id,record_class,keep_days,reason,set_by) VALUES ($1,$2,$3,$4,$5)
       ON CONFLICT (institution_id,record_class) DO UPDATE SET keep_days=EXCLUDED.keep_days,reason=EXCLUDED.reason,set_by=EXCLUDED.set_by,set_at=clock_timestamp()`,
       [scope.institution, x.recordClass, x.days, x.reason, scope.account]);

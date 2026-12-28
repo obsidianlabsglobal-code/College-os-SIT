@@ -4,6 +4,7 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import { decideOne } from "./operations";
 import type { Scope } from "./scope";
+import { onlyFor, stale } from "./workflow-error";
 
 // DH-018: department laboratories. The office records which rooms and pieces of equipment are a department's labs.
 // The head of that department sees each lab room's taken and free times for a day or a week, the state of the lab's
@@ -12,14 +13,14 @@ import type { Scope } from "./scope";
 // booking queue and with the same clash checks (OP-014), one date at a time or all waiting dates together. Requests
 // that clash with a class, a published exam, an approved booking or a confirmed event booking are refused up front.
 
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 const OPEN = "08:00", CLOSE = "18:00";
 export const repeatLabels = { once: "Once", daily: "Every day except Sunday", weekly: "Every week on the same day" } as const;
 const MAX_DATES = 40;
 
 const hodDepartments = `SELECT department_id FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='hod' AND ended_at IS NULL`;
 async function lockHod(client: PoolClient, scope: Scope) {
-  if (scope.role !== "hod") throw unavailable();
+  if (scope.role !== "hod") throw onlyFor("hod");
   const { rowCount } = await client.query(`${hodDepartments} FOR SHARE`, [scope.institution, scope.account]);
   if (!rowCount) throw unavailable();
 }

@@ -4,9 +4,10 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { onlyFor, stale } from "./workflow-error";
 
 const text = (max: number) => z.string().trim().min(1).max(max);
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 const localTime = z.iso.datetime({ local: true, offset: false }).refine(t => !t.endsWith("Z"));
 const active = `EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL)`;
 const owner = "(t.coach_id=$2 AND $3 IN ('faculty','hod'))";
@@ -19,7 +20,7 @@ async function requireSportsMember(c: PoolClient, scope: Scope, officeOnly = fal
   if (!rowCount) throw unavailable();
 }
 async function requireTeamCoach(c: PoolClient, scope: Scope, id: string) {
-  if (scope.role !== "faculty" && scope.role !== "hod") throw unavailable();
+  if (scope.role !== "faculty" && scope.role !== "hod") throw onlyFor("faculty", "hod");
   await requireSportsMember(c,scope);
   if (!(await c.query("SELECT 1 FROM sport_team WHERE institution_id=$1 AND id=$2 AND coach_id=$3 AND NOT external FOR SHARE",
     [scope.institution,id, scope.account])).rowCount) throw unavailable();

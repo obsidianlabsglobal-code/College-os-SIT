@@ -48,3 +48,15 @@
 
 /* Lab records: the students × experiments sheet scrolls inside its panel when a course has many experiments. */
 .scroll { overflow-x: auto; max-width: 100%; }
+
+/* Entering marks: the box, Absent beside it, and the choice when a colleague saved another mark first. */
+.test { display: grid; gap: .8rem; }
+@media (min-width: 40rem) { .test { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+.box { display: flex; align-items: center; gap: .5rem; }
+.absent { min-height: 44px; padding: 0 .875rem; border: 1px solid var(--control-border); border-radius: var(--radius-control); background: var(--control-rest);
+  color: var(--ink); font: inherit; font-size: .875rem; cursor: pointer; }
+.absent[aria-pressed="true"] { background: var(--lilac); border-color: var(--accent-text); color: var(--accent-text); font-weight: 650; }
+.clash { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .5rem; padding: .75rem; border: 1px solid var(--warning); border-radius: var(--radius-control); }
+.clash p { margin: 0; width: 100%; }
+.plainButton { min-height: 44px; padding: 0 .25rem; border: 0; background: none; color: var(--accent-text); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+@media (max-width: 54.99rem) { .box > :first-child { flex: 1; } }

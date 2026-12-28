@@ -5,11 +5,12 @@ import { db, transaction } from "./db";
 import { checkGoalLink } from "./improvement-plans";
 import type { Scope } from "./scope";
 import { collegeDay } from "./time-format";
+import { stale } from "./workflow-error";
 
 // LE-010 / LE-011 / DH-025: improvement actions. The principal sets institution actions owned by an HOD, admin or
 // themself; an HOD sets department actions owned by a teacher in that department or themself. Only the owner posts
 // progress and closes the action. Readers: the creator's level and the owner.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 
 const readable = `(a.owner_id=$2 OR a.created_by=$2
   OR (a.department_id IS NULL AND $3 IN ('principal','hod','admin') AND EXISTS (SELECT 1 FROM membership x WHERE x.institution_id=a.institution_id AND x.account_id=$2 AND x.role=$3 AND x.ended_at IS NULL))

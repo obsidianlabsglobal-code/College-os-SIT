@@ -3,10 +3,11 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { stale } from "./workflow-error";
 
 // DH-019: equipment maintenance schedule. The office schedules one open service per item and records its outcome;
 // the office and department heads read the schedule. No borrower names appear here.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 
 export type Maintenance = { id: string; name: string; location: string; service_id: string | null; task: string | null; due_on: string | null;
   overdue: boolean; last_outcome: "serviced" | "needs_repair" | "retired" | null; last_done_on: string | null };

@@ -44,7 +44,7 @@ test("the portfolio agent proposes an order and saves it only after the student 
   assert.deepEqual(run?.preview?.sections[0].items.map(item => item.title), ["1. Certificate: attendance", "2. Certificate: bonafide", "3. Certificate: results"]);
   assert.equal(run?.draft?.fields.order, [certs.attendance, certs.bonafide, certs.results].map(key).join(","));
   assert.deepEqual(await savedTitles(), ["Certificate: results", "Certificate: bonafide", "Certificate: attendance"], "nothing is saved before confirmation");
-  await assert.rejects(() => decideAgentRun(outsider, id, "confirmed"), /unavailable/);
+  await assert.rejects(() => decideAgentRun(outsider, id, "confirmed"), /unavailable|out of date|can do this/);
   await assert.rejects(() => decideAgentRun(student, id, "confirmed", { order: key(certs.results) }), /own fields/);
   assert.deepEqual(await decideAgentRun(student, id, "confirmed"), { entity: certs.attendance, href: "/profile", message: "Portfolio order saved." });
   assert.deepEqual(await savedTitles(), ["Certificate: attendance", "Certificate: bonafide", "Certificate: results"]);
@@ -61,9 +61,9 @@ test("the portfolio agent proposes an order and saves it only after the student 
 
 test("a stale order, another student or another role cannot change the saved order", async () => {
   const current = [certs.attendance, certs.bonafide, certs.results].map(key);
-  await assert.rejects(() => orderPortfolio(faculty, { order: current }), /unavailable/);
+  await assert.rejects(() => orderPortfolio(faculty, { order: current }), /unavailable|out of date|can do this/);
   await assert.rejects(() => orderPortfolio(outsider, { order: current }), /changed/);
-  await assert.rejects(() => orderPortfolio({ ...student, institution: f.otherInstitution }, { order: current }), /unavailable/);
+  await assert.rejects(() => orderPortfolio({ ...student, institution: f.otherInstitution }, { order: current }), /unavailable|out of date|can do this/);
   await assert.rejects(() => orderPortfolio(student, { order: current.slice(0, 2) }), /changed/);
   await assert.rejects(() => orderPortfolio(student, { order: [current[0], current[0], current[1]] }), /changed/);
   await assert.rejects(() => orderPortfolio(student, { order: ["grade:x"] }));

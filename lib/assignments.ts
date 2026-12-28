@@ -4,8 +4,9 @@ import { db, transaction } from "./db";
 import { saveFile, type Upload } from "./files";
 import type { Scope } from "./scope";
 import { phaseOrder, semesterJoin, type SemesterPhase } from "./semester-dates";
-import { WorkflowError } from "./workflow-error";
+import { stale, WorkflowError } from "./workflow-error";
 import { studentName } from "./student-name";
+import { fileMarks, once } from "./send-once";
 
 export { WorkflowError };
 
@@ -28,14 +29,14 @@ const ownOfferings = `ARRAY(SELECT r.offering_id FROM roster r JOIN membership m
 export const visibleToTeacher = (a: string, account: string) => `(${a}.published_at IS NOT NULL OR ${a}.author_id IS NULL OR ${a}.author_id=${account})`;
 
 async function requireRoster(client: PoolClient, scope: Scope, offering: string, role: "student" | "faculty") {
-  if (scope.role !== role) throw new WorkflowError("This action is unavailable.");
+  if (scope.role !== role) throw stale();
   const result = await client.query(
     `SELECT 1 FROM membership m JOIN roster r USING (institution_id,account_id,role)
      WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3 AND r.offering_id=$4
      AND m.ended_at IS NULL AND r.ended_at IS NULL AND ${departmentOn("$4")} FOR SHARE OF m,r`,
     [scope.institution, scope.account, role, offering],
   );
-  if (!result.rowCount) throw new WorkflowError("This action is unavailable.");
+  if (!result.rowCount) throw stale();
 }
 
 export async function audit(client: PoolClient, scope: Scope, entity: string, action: string, revision?: number, subject?: string) {
@@ -116,8 +117,8 @@ export const offerings = cache(async function offerings(scope: Scope, id?: strin
 });
 
 export function createAssignment(scope: Scope, input: { offering: string; title: string; description: string; deadline: string; marks: number; rubric?: string; file: Upload | null;
-  outcomes?: string[]; concepts?: { id: string; marks: number }[] }) {
-  return transaction(async client => {
+  outcomes?: string[]; concepts?: { id: string; marks: number }[] }, key?: string) {
+  return transaction(client => once(client, scope, "assignment-create", key, [{ ...input, file: null }, fileMarks(input.file ? [input.file] : [])], async () => {
     await requireRoster(client, scope, input.offering, "faculty");
     const { rows: [created] } = await client.query<{ id: string }>(
       `INSERT INTO assignment (institution_id,offering_id,title,description,deadline,max_marks,rubric,author_id)
@@ -148,17 +149,17 @@ export function createAssignment(scope: Scope, input: { offering: string; title:
     }
     await audit(client, scope, created.id, "assignment.created");
     return created.id;
-  });
+  }));
 }
 
 async function lockAssignment(client: PoolClient, scope: Scope, id: string, role: "student" | "faculty", lock: "SHARE" | "UPDATE") {
   const { rows: [assignment] } = await client.query<Assignment>(
     `SELECT * FROM assignment WHERE institution_id=$1 AND id=$2 FOR ${lock}`, [scope.institution, id],
   );
-  if (!assignment) throw new WorkflowError("This action is unavailable.");
+  if (!assignment) throw stale();
   await requireRoster(client, scope, assignment.offering_id, role);
   // Another teacher's unpublished draft is not theirs to publish, grade or change.
-  if (!assignment.published_at && assignment.author_id && assignment.author_id !== scope.account) throw new WorkflowError("This action is unavailable.");
+  if (!assignment.published_at && assignment.author_id && assignment.author_id !== scope.account) throw stale();
   return assignment;
 }
 
@@ -179,7 +180,7 @@ export async function submitAssignment(scope: Scope, id: string, request: string
   if (!body && !file) throw new WorkflowError("Enter a response or attach a file.");
   return transaction(async client => {
     const assignment = await lockAssignment(client, scope, id, "student", "SHARE");
-    if (!assignment.published_at) throw new WorkflowError("This action is unavailable.");
+    if (!assignment.published_at) throw stale();
     const values = [scope.institution, id, scope.account, request, body || null];
     const result = await client.query<{ id: string }>(
       `WITH received AS (SELECT clock_timestamp() AS at)
@@ -251,7 +252,7 @@ export async function gradeIn(client: PoolClient, scope: Scope, input: GradeInpu
       "SELECT id FROM submission WHERE institution_id=$1 AND id=$2 AND assignment_id=$3",
       [scope.institution, input.submission, input.assignment],
     );
-    if (!submission.rowCount) throw new WorkflowError("This action is unavailable.");
+    if (!submission.rowCount) throw stale();
     const key = [scope.institution, input.submission];
     const { rows: [latest] } = await client.query<Grade>(
       "SELECT * FROM grade WHERE institution_id=$1 AND submission_id=$2 ORDER BY revision DESC LIMIT 1", key,

@@ -68,7 +68,7 @@ test("lab batches run in parallel, each seen and marked only by its own students
   const student = actor("student", "student"), mate = actor("peer", "student");
   const create = (number: number) => ({ operation: "create", section: f.section, number, name: `Batch ${number} ${tag}` });
   for (const [alias, role] of [["faculty", "faculty"], ["hod", "hod"], ["student", "student"]] as const) await rejects(() => changeBatch(actor(alias, role), create(1)));
-  await rejects(() => changeBatch(admin, { ...create(1), section: foreignSection }), /unavailable/);
+  await rejects(() => changeBatch(admin, { ...create(1), section: foreignSection }), /unavailable|out of date|can do this/);
   const b1 = await changeBatch(admin, create(1)), b2 = await changeBatch(admin, create(2));
   await rejects(() => changeBatch(admin, { ...create(2), name: `Again ${tag}` }), /already has a batch/);
   await changeBatch(admin, { operation: "assign", batch: b1, student: student.account });

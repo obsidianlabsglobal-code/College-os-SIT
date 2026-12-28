@@ -7,6 +7,7 @@ import { decideFee, importFeeTransactions, recordFee, resolveFeeLine } from "../
 import { changeInvoice } from "../../lib/finance-invoices";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 // AD-013 and AD-030: fee reconciliation and finance office invoices. The domain modules own every check.
 const messages: Record<string, string> = {
@@ -40,7 +41,7 @@ export async function financeAction(_state: ActionState, form: FormData): Promis
     else if (operation.startsWith("invoice-")) await changeInvoice(current, { operation: operation.slice(8), invoice: value("invoice"), expected: value("expected"),
       vendor: value("vendor"), number: value("number"), description: value("description"), amount: value("amount"), invoiceDate: value("invoiceDate"),
       due: value("due"), note: value("note"), payment: value("payment"), paidOn: value("paidOn"), statement: value("statement"), purchase: value("purchase") });
-    else return { error: "This action is unavailable." };
+    else return { error: STALE };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
     if (error instanceof z.ZodError) return { error: error.issues.map(issue => issue.message).find(text => /^(Enter|Use|Give|Write)\b/.test(text)) ?? "Check the required fields." };

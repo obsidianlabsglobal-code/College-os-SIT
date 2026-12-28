@@ -5,11 +5,13 @@ import { db, transaction } from "./db";
 import { checkLabInduction } from "./lab-induction";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
+import { once } from "./send-once";
+import { stale } from "./workflow-error";
 
 // OP-003: member equipment requests, the supervising teacher's endorsement, the office's decision and the hand-over that opens
 // the custody loan (returned and inspected through `returnLoan`). OP-005: the equipment lifecycle (in service, under repair,
 // retired, disposed) with reasons and history; disposal needs the principal. The office is the admin role.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 const today = "(clock_timestamp() AT TIME ZONE (SELECT timezone FROM institution WHERE id=$1))::date";
 async function lockRole(client: PoolClient, scope: Scope, role: Scope["role"]) {
   if (scope.role !== role || !(await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL FOR SHARE",
@@ -57,10 +59,10 @@ export async function requestableEquipment(scope: Scope) {
 const requestInput = z.object({ item: z.uuid(), purpose: z.string().trim().min(1).max(300), from: z.iso.date(), to: z.iso.date(),
   supervisor: z.string().max(100).optional() }).refine(v => v.from <= v.to, { message: "The return date must be on or after the start." });
 /** OP-003: a current member asks for an item in service for up to 31 days from today; a student names a current teacher. */
-export function requestEquipment(scope: Scope, raw: unknown) {
+export function requestEquipment(scope: Scope, raw: unknown, key?: string) {
   const input = requestInput.parse(raw);
   if (scope.role === "admin" || scope.role === "principal") throw unavailable();
-  return transaction(async client => {
+  return transaction(client => once(client, scope, "equipment-request", key, input, async () => {
     await lockRole(client, scope, scope.role);
     const item = await lockEquipment(client, scope, input.item, "SHARE");
     if (item.lifecycle !== "in_service") throw new WorkflowError("This equipment is not in service.");
@@ -79,7 +81,7 @@ export function requestEquipment(scope: Scope, raw: unknown) {
       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`, [scope.institution, input.item, scope.account, supervisor, input.purpose, input.from, input.to]);
     await audit(client, scope, row.id, "equipment_request.requested", 1);
     return row.id;
-  });
+  }));
 }
 
 const decision = z.object({ request: z.uuid(), decision: z.enum(["approved", "declined"]), reason: z.string().trim().min(1).max(500) });

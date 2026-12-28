@@ -2,6 +2,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { stale } from "./workflow-error";
 
 // Pilot switch: everything is built for every department, and the office decides which departments are on. Sign-up,
 // imports and live transport check these helpers, so widening the pilot is a setting, not code.
@@ -36,7 +37,7 @@ export function setDepartmentActive(scope: Scope, raw: unknown) {
   return transaction(async client => {
     const { rowCount: admin } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL FOR SHARE",
       [scope.institution, scope.account]);
-    if (scope.role !== "admin" || !admin) throw new WorkflowError("This action is unavailable.");
+    if (scope.role !== "admin" || !admin) throw stale();
     const { rowCount } = await client.query("UPDATE department SET active=$3 WHERE institution_id=$1 AND id=$2 AND active<>$3",
       [scope.institution, input.department, input.active]);
     if (!rowCount) throw new WorkflowError("This department is unavailable or already in that state.");

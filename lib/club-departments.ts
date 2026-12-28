@@ -6,9 +6,10 @@ import type { Scope } from "./scope";
 import { clubAccess, lockClubActor } from "./clubverse";
 import { notSuspendedSql } from "./suspension-sql";
 import { studentName } from "./student-name";
+import { onlyFor, stale } from "./workflow-error";
 
 // DH-020: departmental associations. Only the office links or unlinks a club; the department's current HOD sees an overview.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 
 export function linkClubDepartment(scope: Scope, raw: unknown) {
   const input = z.object({ club: z.uuid(), department: z.uuid().or(z.literal("")) }).parse(raw);
@@ -77,7 +78,7 @@ const teacherOf = (account: string, dept: string) => `EXISTS (SELECT 1 FROM rost
 
 /** Locks the club's department link for a current HOD of that department; refuses every other caller. */
 async function lockHodLink(client: PoolClient, scope: Scope, club: string) {
-  if (scope.role !== "hod") throw unavailable();
+  if (scope.role !== "hod") throw onlyFor("hod");
   const { rows: [link] } = await client.query<{ department_id: string; state: string }>(`SELECT cd.department_id,c.state FROM club_department cd
     JOIN club c ON (c.institution_id,c.id)=(cd.institution_id,cd.club_id)
     JOIN membership m ON m.institution_id=cd.institution_id AND m.account_id=$3 AND m.role='hod' AND m.department_id=cd.department_id AND m.ended_at IS NULL

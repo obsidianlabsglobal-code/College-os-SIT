@@ -21,7 +21,7 @@ export function EquipmentRequests({ current, items, requests, teachers, steps }:
   return <section className="panel stack" aria-labelledby="equipment-requests-title">
     <h2 id="equipment-requests-title">{admin ? "Equipment requests" : "Borrow equipment"}</h2>
     {!admin && current.role !== "principal" && items.length > 0 && <details><summary className="touch">Ask for equipment</summary>
-      <ActionForm action={equipmentAction} context={current} operation="request" label="Send request">
+      <ActionForm action={equipmentAction} context={current} operation="request" once label="Send request">
         <label>Equipment<select name="item" required defaultValue=""><option value="" disabled>Choose</option>
           {items.map(e => <option key={e.id} value={e.id}>{e.name} · {e.location}</option>)}</select></label>
         <label>Purpose<input name="purpose" required maxLength={300} /></label>

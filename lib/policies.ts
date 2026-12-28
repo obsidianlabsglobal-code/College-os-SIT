@@ -6,10 +6,11 @@ import { recordDelegatedDecision, ruleFor } from "./approval-rules";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { onlyFor, stale } from "./workflow-error";
 
 // AD-021 / AD-016 slice: versioned institutional policies. An admin drafts; the principal approves or rejects with a
 // reason; only approved versions are published, to their audience. SA-007 reads the latest approved attendance policy.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 export type PolicyKind = "general" | "attendance" | "service" | "integrity";
 const audienceFor = (role: Scope["role"]) => role === "student" ? ["everyone", "students"] : ["everyone", "staff"];
 
@@ -53,7 +54,7 @@ const draftInput = z.object({
 /** Draft a new policy, or a new version of an existing one. One open draft per policy. */
 export function draftPolicy(scope: Scope, raw: unknown) {
   const input = draftInput.parse(raw);
-  if (scope.role !== "admin") throw unavailable();
+  if (scope.role !== "admin") throw onlyFor("admin");
   return transaction(async client => {
     const { rowCount } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL FOR SHARE",
       [scope.institution, scope.account]);
@@ -94,7 +95,7 @@ const decideInput = z.object({ policy: z.uuid(), version: z.coerce.number().int(
  * principal, for versions they did not draft, and the decision records the rule. */
 export function decidePolicy(scope: Scope, raw: unknown) {
   const input = decideInput.parse(raw);
-  if (scope.role !== "principal" && scope.role !== "hod" && scope.role !== "faculty") throw unavailable();
+  if (scope.role !== "principal" && scope.role !== "hod" && scope.role !== "faculty") throw onlyFor("principal", "hod", "faculty");
   return transaction(async client => {
     let rule: string | null = null;
     if (scope.role === "principal") {

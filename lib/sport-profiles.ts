@@ -3,11 +3,12 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
+import { onlyFor, stale } from "./workflow-error";
 
 // SP-002: a current student controls their sporting profile. They choose the audience (their team-mates and coach, or
 // everyone currently at their college), whether their position appears, and which of their officially verified results
 // appear. Readers only ever receive the items the player chose; sharing can be switched off at any time.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 const text = (max: number) => z.string().trim().min(1).max(max);
 
 const profileInput = z.object({
@@ -19,7 +20,7 @@ const profileInput = z.object({
 /** Saves the caller's own profile. Omitted choices keep their saved value (a new profile shares with the college). */
 export function saveSportProfile(scope: Scope, raw: unknown) {
   const input = profileInput.parse(raw);
-  if (scope.role !== "student") throw unavailable();
+  if (scope.role !== "student") throw onlyFor("student");
   return transaction(async client => {
     if (!(await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL FOR SHARE",
       [scope.institution, scope.account])).rowCount) throw unavailable();

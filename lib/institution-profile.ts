@@ -3,10 +3,11 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import { defaultLocale, formatLocales, type FormatLocale } from "./locale-format";
 import type { Scope } from "./scope";
+import { onlyFor, stale } from "./workflow-error";
 
 // ID-011: the office keeps the college's short name, current academic year, campuses, logo and date and number format
 // (locale). Every member can read them. The interface text stays in English.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 const input = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("profile"), shortName: z.string().trim().max(24).optional(),
     academicYear: z.string().trim().regex(/^20\d{2}-\d{2}$/, "Write the academic year like 2026-27.").optional() }),
@@ -17,7 +18,7 @@ const input = z.discriminatedUnion("operation", [
 
 // The office's own, current admin membership, held for the rest of the transaction.
 async function office(client: import("pg").PoolClient, scope: Scope) {
-  if (scope.role !== "admin") throw unavailable();
+  if (scope.role !== "admin") throw onlyFor("admin");
   const { rowCount } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL FOR SHARE",
     [scope.institution, scope.account]);
   if (!rowCount) throw unavailable();
@@ -25,7 +26,7 @@ async function office(client: import("pg").PoolClient, scope: Scope) {
 
 export async function changeInstitution(scope: Scope, raw: unknown) {
   const x = input.parse(raw);
-  if (scope.role !== "admin") throw unavailable();
+  if (scope.role !== "admin") throw onlyFor("admin");
   if (x.operation === "profile" && x.academicYear) {
     const [from, to] = x.academicYear.split("-").map(Number);
     if ((from + 1) % 100 !== to) throw new WorkflowError("The second year must follow the first, like 2026-27.");
@@ -154,7 +155,7 @@ export async function parseLogo(entry: FormDataEntryValue | null): Promise<Logo 
 
 /** The office replaces the college's logo, or removes it with `null`. */
 export async function changeCollegeLogo(scope: Scope, logo: Logo | null) {
-  if (scope.role !== "admin") throw unavailable();
+  if (scope.role !== "admin") throw onlyFor("admin");
   if (logo) {
     const image = readLogoImage(logo.bytes);  // re-read: callers must pass checked bytes
     if (!image || image.mime !== logo.mime || logo.bytes.length > maxLogoBytes || [image.width, image.height].some(side => side < 32 || side > 2048))

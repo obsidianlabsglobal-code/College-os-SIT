@@ -130,7 +130,7 @@ test("a lost or damaged copy is not promised or counted as available until the d
   await rejects(() => issueLoan(me("admin"), { item: book, kind: "book", borrower: me("student").account, due: day(5) }), /No copy/);
   assert.deepEqual((await copiesOutOfUse(me("admin"))).filter(c => c.title.endsWith(tag)).map(c => c.reason).sort(), ["damaged", "lost"]);
   assert.deepEqual(await copiesOutOfUse(me("student")), []);
-  for (const other of [me("student"), me("faculty"), { ...me("admin"), institution: f.otherInstitution }]) await rejects(() => restoreCopy(other, loans[1]), /unavailable/);
+  for (const other of [me("student"), me("faculty"), { ...me("admin"), institution: f.otherInstitution }]) await rejects(() => restoreCopy(other, loans[1]), /unavailable|out of date|can do this/);
   // Two clicks at once: one puts it back, one is told it is done, one person hears.
   const twice = await Promise.allSettled([restoreCopy(me("admin"), loans[1]), restoreCopy(me("admin"), loans[1])]);
   assert.deepEqual(twice.map(r => r.status).sort(), ["fulfilled", "rejected"]);
@@ -194,7 +194,7 @@ test("the library desk releases an uncollected hold with a reason: that member a
   await back(loans[0]);
   assert.deepEqual(await ready(book), ["student"]);
   for (const who of [me("student"), me("outsider"), me("faculty"), desk, { ...me("admin"), institution: f.otherInstitution }, me("tenant")])
-    await rejects(() => releaseHold(who, { hold: held.student, reason }), /unavailable/);
+    await rejects(() => releaseHold(who, { hold: held.student, reason }), /unavailable|out of date|can do this/);
   await rejects(() => releaseHold(me("admin"), { hold: held.student, reason: "  " }));
   // Lent the library-desk duty, a head of department may; two clicks at once release it once.
   await grantDelegation(me("admin"), { duty: "library", delegate: desk.account, days: 5, reason: `Fictional desk ${tag}` });

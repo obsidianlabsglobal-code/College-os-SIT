@@ -17,7 +17,7 @@ export async function LostItems({scope}:{scope:Scope}){
     <h2>Bus lost and found</h2>
     <p className="meta">{office?"Compare reports privately. Mark an item returned only after verifying ownership and handing it over.":"The transport office reviews your report privately. Do not include passwords, card numbers, or identity document numbers."}</p>
     {!!trips.length&&<details><summary>{office?"Record a found item":"Report a lost item"}</summary>
-      <ActionForm action={transportAction} context={scope} operation={office?"record-found-item":"report-lost-item"} label={office?"Save found item":"Send private lost-item report"}>
+      <ActionForm action={transportAction} context={scope} operation={office?"record-found-item":"report-lost-item"} once label={office?"Save found item":"Send private lost-item report"}>
         <label>Trip<select name="trip" required defaultValue=""><option value="" disabled>Choose trip</option>
           {trips.map(t=><option value={t.id} key={t.id}>{t.label} · {t.day}</option>)}
         </select></label>

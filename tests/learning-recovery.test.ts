@@ -69,7 +69,7 @@ test("a student picks a low outcome, practises teacher-written questions and rea
     // Only a real gap of one's own can be picked.
     await assert.rejects(changeRecovery(asha, { operation: "start", offering: fixtures.offering, outcome: untouched.id }), /below 60%/);
     await assert.rejects(changeRecovery(neel, { operation: "start", offering: fixtures.offering, outcome: weak.id }), /below 60%/);
-    await assert.rejects(changeRecovery(riya, { operation: "start", offering: fixtures.offering, outcome: weak.id }), /unavailable/);
+    await assert.rejects(changeRecovery(riya, { operation: "start", offering: fixtures.offering, outcome: weak.id }), /unavailable|out of date|can do this/);
     await assert.rejects(changeRecovery({ ...asha, institution: fixtures.otherInstitution }, { operation: "start", offering: fixtures.offering, outcome: weak.id }));
     await assert.rejects(changeRecovery(asha, { operation: "start", offering: "nope", outcome: weak.id }));
 
@@ -80,15 +80,15 @@ test("a student picks a low outcome, practises teacher-written questions and rea
     assert.ok(detail.practice.every(x => x.answer === null && x.explanation === null), "answers stay hidden until practice is checked");
     assert.equal(await recoveryDetail(neel, recovery), null, "another student cannot open it");
     assert.equal(await recoveryDetail(riya, recovery), null, "nor can the teacher");
-    await assert.rejects(changeRecovery(neel, { operation: "practice", recovery, answers: [0, 0] }), /unavailable/);
-    await assert.rejects(changeRecovery(asha, { operation: "reassess", recovery, answers: [0, 0] }), /unavailable/, "reassess before practice");
+    await assert.rejects(changeRecovery(neel, { operation: "practice", recovery, answers: [0, 0] }), /unavailable|out of date|can do this/);
+    await assert.rejects(changeRecovery(asha, { operation: "reassess", recovery, answers: [0, 0] }), /unavailable|out of date|can do this/, "reassess before practice");
     await assert.rejects(changeRecovery(asha, { operation: "practice", recovery, answers: [0] }), /Answer every question/);
     await assert.rejects(changeRecovery(asha, { operation: "practice", recovery, answers: [0, -1] }), /Answer every question/);
 
     // Practice: one right, one wrong. Explanations appear; the reassessment uses the other two questions.
     const practiceKey = await key(recovery, "practice");
     await changeRecovery(asha, { operation: "practice", recovery, answers: [practiceKey[0], (practiceKey[1] + 1) % 3] });
-    await assert.rejects(changeRecovery(asha, { operation: "practice", recovery, answers: practiceKey }), /unavailable/, "practice is checked once");
+    await assert.rejects(changeRecovery(asha, { operation: "practice", recovery, answers: practiceKey }), /unavailable|out of date|can do this/, "practice is checked once");
     detail = (await recoveryDetail(asha, recovery))!;
     assert.deepEqual([detail.state, detail.practice_score, detail.practice_total, detail.reassess.length], ["reassessing", 1, 2, 2]);
     assert.ok(detail.practice.every(x => x.answer !== null && x.explanation!.startsWith("Because of")));
@@ -98,8 +98,8 @@ test("a student picks a low outcome, practises teacher-written questions and rea
 
     // Reassessment: both right. The new evidence is recorded next to the old.
     await changeRecovery(asha, { operation: "reassess", recovery, answers: await key(recovery, "reassess") });
-    await assert.rejects(changeRecovery(asha, { operation: "reassess", recovery, answers: [0, 0] }), /unavailable/);
-    await assert.rejects(changeRecovery(asha, { operation: "stop", recovery }), /unavailable/, "a completed recovery cannot be stopped");
+    await assert.rejects(changeRecovery(asha, { operation: "reassess", recovery, answers: [0, 0] }), /unavailable|out of date|can do this/);
+    await assert.rejects(changeRecovery(asha, { operation: "stop", recovery }), /unavailable|out of date|can do this/, "a completed recovery cannot be stopped");
     detail = (await recoveryDetail(asha, recovery))!;
     assert.deepEqual([detail.state, detail.before_percent, detail.after_score, detail.after_total, detail.after_percent], ["completed", 30, 2, 2, 100]);
     assert.ok(detail.reassess.every(x => x.answer !== null && x.chosen === x.answer));
@@ -115,8 +115,8 @@ test("a student picks a low outcome, practises teacher-written questions and rea
     detail = (await recoveryDetail(asha, second))!;
     assert.deepEqual([detail.gap_source, detail.before_percent, detail.practice.length], ["quiz", 0, 1]);
     await changeRecovery(asha, { operation: "stop", recovery: second });
-    await assert.rejects(changeRecovery(asha, { operation: "stop", recovery: second }), /unavailable/);
-    await assert.rejects(changeRecovery(asha, { operation: "practice", recovery: second, answers: [0] }), /unavailable/);
+    await assert.rejects(changeRecovery(asha, { operation: "stop", recovery: second }), /unavailable|out of date|can do this/);
+    await assert.rejects(changeRecovery(asha, { operation: "practice", recovery: second, answers: [0] }), /unavailable|out of date|can do this/);
     assert.deepEqual((await recoveryDetail(asha, second))!.practice, [], "nothing answered, nothing shown");
     const third = await changeRecovery(asha, { operation: "start", offering: fixtures.offering, outcome: practised.id });
     await changeQuiz(riya, { operation: "withdraw", quiz: filters });
@@ -134,7 +134,7 @@ test("a student picks a low outcome, practises teacher-written questions and rea
     assert.deepEqual([(await recoveryDetail(neel, neels))!.practice.length, (await recoveryDetail(neel, neels))!.before_percent], [2, 0]);
     await temp.end(neel.account);
     assert.equal(await recoveryDetail(neel, neels), null);
-    await assert.rejects(changeRecovery(neel, { operation: "practice", recovery: neels, answers: [0, 0] }), /unavailable/);
+    await assert.rejects(changeRecovery(neel, { operation: "practice", recovery: neels, answers: [0, 0] }), /unavailable|out of date|can do this/);
 
     // Each student's records list only their own.
     const list = await myRecoveries(asha);

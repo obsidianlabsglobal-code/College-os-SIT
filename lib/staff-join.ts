@@ -3,6 +3,7 @@ import { z } from "zod";
 import { optionalPhone } from "./phone";
 import { db, transaction } from "./db";
 import { audit, WorkflowError } from "./assignments";
+import { onlyFor, stale } from "./workflow-error";
 import type { Scope } from "./scope";
 import { joinOptions } from "./student-admission";
 import { newestTerm } from "./class-subjects";
@@ -123,23 +124,27 @@ const decision = z.object({ requests: z.array(z.uuid()).min(1).max(100), decisio
 /** The office approves or rejects one or many requests; all succeed or none do. */
 export function decideStaffRequests(scope: Scope, raw: unknown) {
   const input = decision.parse(raw);
-  if (input.decision === "rejected" && !input.reason) throw new WorkflowError("Give a reason the person will see.");
-  if (scope.role !== "admin") throw new WorkflowError("This action is unavailable.");
+  if (input.decision === "rejected" && !input.reason) throw new WorkflowError("Give a reason the person will see.", { reason: "Give a reason the person will see." });
+  if (scope.role !== "admin") throw onlyFor("admin");
   return transaction(async client => {
     const { rowCount: admin } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL FOR SHARE",
       [scope.institution, scope.account]);
-    if (!admin) throw new WorkflowError("This action is unavailable.");
+    if (!admin) throw stale();
+    let done = 0, already = 0;
     const assigned = new Set<string>();
-    for (const id of [...new Set(input.requests)]) {
-      const { rows: [r] } = await client.query<{ state: string; account_id: string; role: StaffJoinRole; department_id: string | null; sections: string[];
-        mentor_section_id: string | null; phone: string | null; name: string }>(`SELECT state,account_id,role,department_id,sections,mentor_section_id,phone,name
+    for (const id of [...new Set(input.requests)].sort()) {
+      const { rows: [r] } = await client.query<{ state: string; decided_by: string | null; account_id: string; role: StaffJoinRole; department_id: string | null; sections: string[];
+        mentor_section_id: string | null; phone: string | null; name: string }>(`SELECT state,decided_by,account_id,role,department_id,sections,mentor_section_id,phone,name
         FROM staff_join_request WHERE institution_id=$1 AND id=$2 FOR UPDATE`, [scope.institution, id]);
-      if (!r) throw new WorkflowError("One of these requests is unavailable. Refresh and try again.");
-      if (r.state !== "pending") throw new WorkflowError("One of these requests was already decided. Refresh and try again.");
+      if (!r) throw stale();
+      // A second press, or the same answer from somebody else a moment ago: it stands, and nothing is written twice.
+      if (r.state === input.decision && (r.state === "approved" || r.decided_by === scope.account)) { already++; continue; }
+      if (r.state !== "pending") throw new WorkflowError(`${r.name} was already ${r.state} by somebody else, so nothing here was changed. Refresh and try again.`);
       if (input.decision === "rejected") {
         await client.query("UPDATE staff_join_request SET state='rejected',reason=$3,decided_by=$4,decided_at=clock_timestamp() WHERE institution_id=$1 AND id=$2",
           [scope.institution, id, input.reason, scope.account]);
         await audit(client, scope, id, "staff_join.rejected", undefined, r.account_id);
+        done++;
         continue;
       }
       await client.query(`INSERT INTO membership (institution_id,account_id,role,department_id) VALUES ($1,$2,$3,$4)
@@ -166,9 +171,10 @@ export function decideStaffRequests(scope: Scope, raw: unknown) {
       await client.query("UPDATE staff_join_request SET state='approved',decided_by=$3,decided_at=clock_timestamp() WHERE institution_id=$1 AND id=$2",
         [scope.institution, id, scope.account]);
       await audit(client, scope, id, "staff_join.approved", undefined, r.account_id);
+      done++;
     }
-    if (input.decision === "approved" && input.subjects.some(subject => !assigned.has(subject)))
+    if (input.decision === "approved" && done && input.subjects.some(subject => !assigned.has(subject)))
       throw new WorkflowError("Choose subjects of the classes the selected teachers asked for.");
-    return input.requests.length;
+    return { done, already };
   });
 }

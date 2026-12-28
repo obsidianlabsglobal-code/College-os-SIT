@@ -3,6 +3,7 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
+import { stale } from "./workflow-error";
 
 // SA-009: the office splits a section into numbered lab batches and places each student in at most one batch.
 // A class drafted for a batch is shown to, and marked for, that batch's students only.
@@ -12,7 +13,7 @@ export const batchVisible = (s: string, student: string) => `(${s}.batch_id IS N
   OR EXISTS (SELECT 1 FROM lab_batch_member bm WHERE (bm.institution_id,bm.section_id,bm.batch_id)=(${s}.institution_id,${s}.section_id,${s}.batch_id) AND bm.student_id=${student})
   OR EXISTS (SELECT 1 FROM class_attendance_mark bk WHERE (bk.institution_id,bk.session_id)=(${s}.institution_id,${s}.id) AND bk.student_id=${student}))`;
 
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 const command = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("create"), section: z.uuid(), number: z.coerce.number().int().min(1).max(9), name: z.string().trim().min(1).max(40) }),
   z.object({ operation: z.literal("assign"), batch: z.uuid(), student: z.string().min(1).max(100) }),

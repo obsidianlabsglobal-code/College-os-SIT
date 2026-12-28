@@ -1,6 +1,5 @@
 import { z } from "zod";
 import type { Pool, PoolClient } from "pg";
-import { WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import { ChannelError, type Env, type FetchLike } from "./channel-transport";
 import { mailStatus, sendMail } from "./email";
@@ -9,6 +8,7 @@ import { e164, sendSms, smsStatus } from "./sms";
 import { currentPushStatus, pushStatus } from "./push";
 import { heldCase, quickWindow } from "./quick-alerts-sql";
 import type { Scope } from "./scope";
+import { onlyFor, stale } from "./workflow-error";
 
 // AD-023 and OP-011: the worker step that sends staff email and the safety text page. The notification trigger
 // (db/665) already captured each destination, so this step reads only channel_delivery, channel_setting, membership and
@@ -128,10 +128,10 @@ export async function deliverChannels({ pool = db as Pick<Pool, "query">, env = 
 // ---- Office settings and read model ----
 
 async function requireOffice(client: PoolClient, current: Scope) {
-  if (current.role !== "admin") throw new WorkflowError("This action is unavailable.");
+  if (current.role !== "admin") throw onlyFor("admin");
   const { rowCount } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL FOR SHARE",
     [current.institution, current.account]);
-  if (!rowCount) throw new WorkflowError("This action is unavailable.");
+  if (!rowCount) throw stale();
 }
 
 // webPush is optional so a caller that only changes email and SMS keeps the phone alert switch as it is.

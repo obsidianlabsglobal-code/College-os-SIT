@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { PageHeader } from "../../page-header";
 import { Chrome } from "../../chrome";
+import { Field } from "../../field";
 import { ActionForm } from "../../forms";
 import { decideStaffJoinAction } from "../../actions/onboarding";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
@@ -25,6 +26,10 @@ export default async function StaffApprovals({ searchParams }: { searchParams: P
       context="Faculty, HOD, principal and office staff who asked to join through a join link. Approve only people you know hold that role; approval gives them that access." />
     <section className="panel stack" aria-labelledby="pending-title">
       <h2 id="pending-title">Waiting for a decision ({pending.length})</h2>
+      {pending.filter(r => r.role !== "faculty" || !r.sections.length).map(r => <div key={r.id} className="row spread"><span>{line(r)}</span>
+        <ActionForm action={decideStaffJoinAction} context={current} label={`Approve ${r.name}`} secondary confirmationTitle={`Approve ${r.name}?`} confirmationLabel="Approve"
+          confirmation={`${r.name} gets the ${staffRoleName[r.role]} role straight away. Approve only if you know they hold it.`}>
+          <input type="hidden" name="decision" value="approved" /><input type="hidden" name="request" value={r.id} /></ActionForm></div>)}
       {pending.length ? <ActionForm action={decideStaffJoinAction} context={current} label="Approve selected"
         confirmation="Approve the selected people with the roles shown? They get that access straight away." confirmationTitle="Approve staff access" confirmationLabel="Approve">
         <input type="hidden" name="decision" value="approved" />
@@ -40,7 +45,7 @@ export default async function StaffApprovals({ searchParams }: { searchParams: P
         <ActionForm action={decideStaffJoinAction} context={current} label="Reject selected">
           <input type="hidden" name="decision" value="rejected" />
           <fieldset><legend>Select people</legend>{pending.map(r => <label key={r.id}><input type="checkbox" name="request" value={r.id} /> {staffRoleName[r.role]} · {r.name} · {r.email}</label>)}</fieldset>
-          <label>Reason they will see<input name="reason" required maxLength={300} /></label>
+          <Field label="Reason they will see" name="reason" missing="Give a reason they will see." required maxLength={300} />
         </ActionForm></details>}
     </section>
     {requests.some(r => r.state !== "pending") && <section className="panel stack" aria-labelledby="decided-title">

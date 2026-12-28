@@ -3,6 +3,7 @@ import { db, transaction } from "./db";
 import { audit, WorkflowError } from "./assignments";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
+import { onlyFor, stale } from "./workflow-error";
 
 export const delegatedRoles = ["student","faculty","hod","principal","transport","driver"] as const;
 type DelegatedRole = (typeof delegatedRoles)[number];
@@ -17,7 +18,7 @@ type InstitutionChange =
   | { operation: "add-staff"; name: string; email?: string; phone?: string; role: TransportStaffRole };
 
 export async function institutionCatalog(current: Scope) {
-  if (current.role !== "admin") throw new WorkflowError("This action is unavailable.");
+  if (current.role !== "admin") throw onlyFor("admin");
   const parameters = [current.institution,current.account];
   const allowed = "EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL)";
   const [schemes,grants] = await Promise.all([
@@ -32,14 +33,14 @@ export async function institutionCatalog(current: Scope) {
 }
 
 export async function changeInstitution(current: Scope, input: InstitutionChange) {
-  if (current.role !== "admin") throw new WorkflowError("This action is unavailable.");
+  if (current.role !== "admin") throw onlyFor("admin");
   return transaction(async client => {
     const institution = current.institution;
     const admin = await client.query(
       "SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL FOR SHARE",
       [institution,current.account],
     );
-    if (!admin.rowCount) throw new WorkflowError("This action is unavailable.");
+    if (!admin.rowCount) throw stale();
     let result;
     switch (input.operation) {
       case "department":

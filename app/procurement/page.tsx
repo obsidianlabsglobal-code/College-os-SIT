@@ -74,7 +74,7 @@ export default async function Procurement({ searchParams }: { searchParams: Prom
 
     {departments.length > 0 && <section className="panel stack" aria-labelledby="request-title">
       <h2 id="request-title">Request goods</h2>
-      <ActionForm action={procurementAction} context={current} operation="request" label="Send request">
+      <ActionForm action={procurementAction} context={current} operation="request" once label="Send request">
         <label>Department<select name="department" required defaultValue={departments.length === 1 ? departments[0].id : ""}>
           {departments.length > 1 && <option value="" disabled>Choose</option>}
           {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select></label>

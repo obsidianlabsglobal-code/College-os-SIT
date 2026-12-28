@@ -7,6 +7,7 @@ import { WorkflowError } from "../../lib/assignments";
 import { addExperiment, copyLabTotals, saveLabMarks, setLabScheme } from "../../lib/lab-records";
 import { scope, workspaceQuery } from "../../lib/scope";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 /** Lab record writes. Authorization and validation live in lib/lab-records. Cells arrive as c:/r:/v:<student>. */
 export async function labRecordAction(_state: ActionState, form: FormData): Promise<ActionState> {
@@ -30,7 +31,7 @@ export async function labRecordAction(_state: ActionState, form: FormData): Prom
     } else if (operation === "lab-copy") {
       const { changed } = await copyLabTotals(current, { offering: value("offering") });
       message = changed ? `Copied ${changed} lab total${changed === 1 ? "" : "s"} into internal marks as a draft. Check and publish them on the internal marks page.` : "Internal marks already match the lab totals.";
-    } else return { error: "This action is unavailable." };
+    } else return { error: STALE };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
     if (error instanceof z.ZodError) return { error: error.issues.find(i => !i.message.startsWith("Invalid") && !i.message.startsWith("Too"))?.message ?? "Check the details and try again." };

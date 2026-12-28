@@ -33,7 +33,7 @@ test("a student builds a private concept map linked to readable materials and th
   try {
     // Only a current student of this institution has a concept map.
     for (const who of [riya, as("admin", "admin"), as("tenant", "student"), { ...asha, institution: fixtures.otherInstitution } as Scope])
-      await assert.rejects(changeConceptMap(who, { operation: "concept-add", title: "Not mine" }), /unavailable/);
+      await assert.rejects(changeConceptMap(who, { operation: "concept-add", title: "Not mine" }), /unavailable|out of date|can do this/);
     assert.equal(await conceptMap(riya), null);
     assert.equal(await conceptMap({ ...asha, institution: fixtures.otherInstitution }), null);
 
@@ -50,12 +50,12 @@ test("a student builds a private concept map linked to readable materials and th
     // Links join two of the student's own live concepts, once, in either direction.
     await changeConceptMap(asha, { operation: "link-add", from: sampling, to: nyquist, label: "needs at least" });
     await changeConceptMap(asha, { operation: "link-add", from: nyquist, to: aliasing });
-    await assert.rejects(changeConceptMap(asha, { operation: "link-add", from: nyquist, to: sampling }), /unavailable/, "reverse of an existing link");
+    await assert.rejects(changeConceptMap(asha, { operation: "link-add", from: nyquist, to: sampling }), /unavailable|out of date|can do this/, "reverse of an existing link");
     await assert.rejects(changeConceptMap(asha, { operation: "link-add", from: sampling, to: nyquist }), /already linked/);
     await assert.rejects(changeConceptMap(asha, { operation: "link-add", from: sampling, to: sampling }), /two different/);
     const neelConcept = await changeConceptMap(neel, { operation: "concept-add", title: "Sampling" });
-    await assert.rejects(changeConceptMap(neel, { operation: "link-add", from: neelConcept, to: sampling }), /unavailable/, "another student's concept");
-    await assert.rejects(changeConceptMap(asha, { operation: "link-add", from: sampling, to: neelConcept }), /unavailable/);
+    await assert.rejects(changeConceptMap(neel, { operation: "link-add", from: neelConcept, to: sampling }), /unavailable|out of date|can do this/, "another student's concept");
+    await assert.rejects(changeConceptMap(asha, { operation: "link-add", from: sampling, to: neelConcept }), /unavailable|out of date|can do this/);
 
     // Sources: only a material the student can read now; goals: only their own.
     await changeConceptMap(asha, { operation: "source-add", concept: sampling, resource: material });
@@ -93,16 +93,16 @@ test("a student builds a private concept map linked to readable materials and th
     assert.deepEqual([(await conceptMap(neel))!.concepts[0].sources.length, (await conceptMap(neel))!.concepts[0].hidden_sources], [0, 1]);
 
     // Edits and removals by the owner only; a removed concept takes its links with it.
-    await assert.rejects(changeConceptMap(neel, { operation: "concept-edit", concept: sampling, title: "Mine now" }), /unavailable/);
+    await assert.rejects(changeConceptMap(neel, { operation: "concept-edit", concept: sampling, title: "Mine now" }), /unavailable|out of date|can do this/);
     await changeConceptMap(asha, { operation: "concept-edit", concept: aliasing, title: "Aliasing (folding)" });
-    await assert.rejects(changeConceptMap(neel, { operation: "concept-remove", concept: nyquist }), /unavailable/);
+    await assert.rejects(changeConceptMap(neel, { operation: "concept-remove", concept: nyquist }), /unavailable|out of date|can do this/);
     await changeConceptMap(asha, { operation: "concept-remove", concept: nyquist });
-    await assert.rejects(changeConceptMap(asha, { operation: "concept-remove", concept: nyquist }), /unavailable/, "already removed");
-    await assert.rejects(changeConceptMap(asha, { operation: "link-add", from: sampling, to: nyquist }), /unavailable/);
+    await assert.rejects(changeConceptMap(asha, { operation: "concept-remove", concept: nyquist }), /unavailable|out of date|can do this/, "already removed");
+    await assert.rejects(changeConceptMap(asha, { operation: "link-add", from: sampling, to: nyquist }), /unavailable|out of date|can do this/);
     map = (await conceptMap(asha))!;
     assert.deepEqual([map.concepts.map(k => k.title), map.links.length], [["Aliasing (folding)", "Sampling"], 0]);
     await changeConceptMap(asha, { operation: "goal-unlink", concept: sampling, goal });
-    await assert.rejects(changeConceptMap(asha, { operation: "goal-unlink", concept: sampling, goal }), /unavailable/);
+    await assert.rejects(changeConceptMap(asha, { operation: "goal-unlink", concept: sampling, goal }), /unavailable|out of date|can do this/);
     await changeConceptMap(asha, { operation: "source-remove", concept: sampling, resource: material });
     assert.equal((await conceptMap(asha))!.concepts.find(k => k.id === sampling)!.hidden_sources, 0);
 

@@ -4,6 +4,7 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import { defaultLocale, formatLocales, type FormatLocale } from "./locale-format";
 import type { Scope } from "./scope";
+import { stale } from "./workflow-error";
 
 // SL-010 / SL-011: a member's own display, locale, discovery and notification choices for one institution.
 export const notificationKinds = ["assignment", "reminder", "result", "class", "correction", "case", "attendance", "request", "followup", "escalation", "sport", "partnership", "meeting", "attendance_shortage", "attendance_digest", "fee", "library_hold", "loan_due"] as const;
@@ -47,7 +48,7 @@ export function savePreferences(scope: Scope, raw: unknown) {
         locale=CASE WHEN $9 THEN $8 ELSE account_preference.locale END,updated_at=clock_timestamp()`,
     [scope.institution, scope.account, scope.role, value.large_text, value.reduced_motion, value.discoverable,
       value.muted_kinds ? [...new Set(value.muted_kinds)] : null, own, value.locale !== undefined]);
-    if (!rowCount) throw new WorkflowError("This action is unavailable.");
+    if (!rowCount) throw stale();
     await audit(client, scope, scope.institution, "preferences.updated", undefined, scope.account);
   });
 }
@@ -85,7 +86,7 @@ export function saveSubscriptions(scope: Scope, roleInApp: readonly string[], ra
         muted_push_kinds=ARRAY(SELECT DISTINCT k FROM unnest(array_cat(ARRAY(SELECT unnest(account_preference.muted_push_kinds) EXCEPT SELECT unnest($6::text[])),$7::text[])) k ORDER BY k),
         updated_at=clock_timestamp()`,
     [scope.institution, scope.account, scope.role, [...roleInApp], mutedInApp, [...rolePhone], mutedPhone]);
-    if (!rowCount) throw new WorkflowError("This action is unavailable.");
+    if (!rowCount) throw stale();
     await audit(client, scope, scope.institution, "preferences.notifications_updated", undefined, scope.account);
   });
 }
