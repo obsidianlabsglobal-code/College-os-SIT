@@ -55,8 +55,8 @@ async function sittingClash(client: PoolClient, institution: string, exam: strin
       UNION ALL SELECT 'A confirmed booking holds the room at this time.' FROM exam_sitting e JOIN resource_booking b
         ON b.institution_id=e.institution_id AND b.resource_id=e.room_id AND b.state='confirmed' AND b.slot && e.slot WHERE e.institution_id=$1 AND e.id=$2
       UNION ALL SELECT CASE WHEN x.room_id=e.room_id THEN 'A published seating plan uses the room at this time.' ELSE 'The invigilator looks after a room in a published seating plan at this time.' END
-        FROM exam_sitting e JOIN (SELECT institution_id,plan_id,slot,room_id,NULL AS account_id FROM exam_seating_room WHERE live
-          UNION ALL SELECT institution_id,plan_id,slot,NULL,account_id FROM exam_seating_invigilator WHERE live) x
+        FROM exam_sitting e JOIN (SELECT institution_id,plan_id,slot,room_id,NULL AS account_id FROM exam_seating_room WHERE institution_id=$1 AND live
+          UNION ALL SELECT institution_id,plan_id,slot,NULL,account_id FROM exam_seating_invigilator WHERE institution_id=$1 AND live) x
           ON x.institution_id=e.institution_id AND x.slot && e.slot AND (x.room_id=e.room_id OR x.account_id=e.invigilator_id)
         WHERE e.institution_id=$1 AND e.id=$2 AND NOT EXISTS (SELECT 1 FROM exam_seating_sitting own WHERE (own.institution_id,own.plan_id,own.sitting_id)=(e.institution_id,x.plan_id,e.id))
       LIMIT 1`, [institution, exam]);

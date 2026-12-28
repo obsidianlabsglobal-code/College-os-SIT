@@ -5,19 +5,20 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { WorkflowError } from "../../lib/assignments";
-import { auth, WEAK_CODE } from "../../lib/auth";
+import { setFirstPassword, tellPasswordChange } from "../../lib/account-password";
+import { auth } from "../../lib/auth";
+import { transaction } from "../../lib/db";
+import { weakPassword } from "../../lib/password-rules";
 import { safeNextPath } from "../../lib/safe-next";
 import { account, scope } from "../../lib/scope";
 import { scanPicture, secondStepState, switchOffFor } from "../../lib/second-step";
+import { authPost, sendCode } from "../../lib/sign-in-code";
 import { clearTries, countTry } from "../../lib/sign-in-lock";
 import type { ActionState } from "./workflow";
 
 // The person's own password and second step, and the step's page at sign-in. Every change asks for the password or a code again.
 async function call(path: string, body: unknown) {
-  const sent = new Headers(await headers());
-  sent.set("content-type", "application/json");
-  sent.delete("content-length");
-  const response = await auth.handler(new Request(new URL(`/api/auth${path}`, process.env.BETTER_AUTH_URL), { method: "POST", headers: sent, body: JSON.stringify(body) }));
+  const response = await authPost(path, body);
   if (response.ok) {
     const jar = await cookies();
     const { parseSetCookieHeader, toCookieOptions } = await import("better-auth/cookies");
@@ -29,24 +30,56 @@ const text = (form: FormData, name: string) => { const value = form.get(name); r
 const code = (form: FormData) => text(form, "code").trim().replace(/\s/g, "");
 const slow = (seconds: number) => `Too many wrong tries. Wait ${Math.ceil(seconds / 60)} ${Math.ceil(seconds / 60) === 1 ? "minute" : "minutes"}, then try again.`;
 
+const twice = { again: "The two new passwords are not the same." };
+
+/** Someone with a password changes it by giving the present one. */
 export async function changePasswordAction(_state: ActionState, form: FormData): Promise<ActionState> {
   const user = await account();
-  if (text(form, "new") !== text(form, "again")) return { error: "The two new passwords are not the same." };
+  // Everything about the new password first: it says nothing about the present one, so it is not a try and never clears the count.
+  if (text(form, "new") !== text(form, "again")) return { error: twice.again, fields: twice };
+  const weak = weakPassword(text(form, "new"), [user.name, user.email]);
+  if (weak) return { error: weak, fields: { new: weak } };
+  if (text(form, "new") === text(form, "current")) return { error: "This is your present password. Choose a new one.", fields: { new: "This is your present password. Choose a new one." } };
   const wait = await countTry(user.email);
   if (wait) return { error: slow(wait) };
   try {
     const answer = await call("/change-password", { currentPassword: text(form, "current"), newPassword: text(form, "new"), revokeOtherSessions: true });
     if (!answer.ok) {
-      if (answer.body.code === WEAK_CODE || answer.body.code === "PASSWORD_TOO_SHORT" || answer.body.code === "PASSWORD_TOO_LONG") {
-        await clearTries(user.email);  // a weak new password is not a wrong try at the old one
-        return { error: String(answer.body.message) };
-      }
-      return { error: "Your present password is not right." };
+      if (answer.status === 429) return { error: "Too many tries. Wait a moment, then try again." };
+      return { error: "Your present password is not right.", fields: { current: "Your present password is not right." } };
     }
   } catch { return { error: "The password could not be changed right now. Your old one still works." }; }
   await clearTries(user.email);
+  // The password is changed whatever happens to the notice.
+  await transaction(client => tellPasswordChange(client, user.id, "account.password_changed", "Your password was changed. If this was not you, sign in with an email code and tell the college office."))
+    .catch(error => console.error("Password notice failed", { code: (error as { code?: string }).code ?? "unknown" }));
   revalidatePath("/settings");
   return { message: "Password changed. Every other device was signed out." };
+}
+
+/** A code to the person's own email, to prove it is them before a first password. No form field names the email. */
+export async function sendPasswordCode(): Promise<ActionState> {
+  const user = await account();
+  if ((await secondStepState(user.id)).password) return { error: "Your account already has a password. Change it with your present one." };
+  const refusal = await sendCode(user.email, { "x-nexus-code-for": "password" });
+  return refusal ? { error: refusal } : { message: `Code sent to ${user.email}. It works once, for 10 minutes. Check Spam too.` };
+}
+
+/** Someone who signs in with an email code or Google sets a first password. */
+export async function setPasswordAction(_state: ActionState, form: FormData): Promise<ActionState> {
+  const user = await account(), session = await auth.api.getSession({ headers: await headers() });
+  if (text(form, "new") !== text(form, "again")) return { error: twice.again, fields: twice };
+  try {
+    const refusal = await setFirstPassword({ id: user.id, email: user.email, name: user.name, session: session!.session.id }, { password: text(form, "new"), code: text(form, "code").replace(/[\s-]/g, "") });
+    if (refusal?.stale) revalidatePath("/settings");  // the page then shows the box this needs
+    if (refusal) { const error = refusal.wait ? slow(refusal.wait) : refusal.error; return { error, ...(refusal.box ? { fields: { [refusal.box]: error } } : {}) }; }
+  } catch (error) {
+    if (error instanceof WorkflowError) return { error: error.message };
+    console.error("Password could not be set", { code: (error as { code?: string }).code ?? "unknown" });
+    return { error: "The password could not be set right now. You can still sign in with an email code." };
+  }
+  revalidatePath("/settings");
+  return { message: "Password set. You can now sign in with it or with an email code. Every other device was signed out." };
 }
 
 export type SecondStepState = ActionState & { setup?: { picture: { size: number; path: string }; key: string; codes: string[] } };

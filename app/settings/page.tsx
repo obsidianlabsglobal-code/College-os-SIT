@@ -1,6 +1,7 @@
 import { twelveHourFormat } from "../../lib/time-format";
 import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
+import { Field } from "../field";
 import { ActionForm } from "../forms";
 import { planningAction } from "../actions/planning";
 import { account, scope, workspaceQuery, workspaces } from "../../lib/scope";
@@ -12,9 +13,11 @@ import { pushPublicKey } from "../../lib/push";
 import { PushToggle } from "../experience/push-toggle";
 import { signOutEverywhere } from "../actions/session";
 import { mySessions } from "../../lib/my-sessions";
+import { signedInJustNow } from "../../lib/account-password";
+import { PASSWORD_MIN } from "../../lib/password-rules";
 import { secondStepState } from "../../lib/second-step";
 import { myWrongPasswords } from "../../lib/sign-in-lock";
-import { changePasswordAction, stopSecondStep } from "../actions/account-security";
+import { changePasswordAction, sendPasswordCode, setPasswordAction, stopSecondStep } from "../actions/account-security";
 import { SecondStepSetup } from "./second-step-setup";
 import { calendarFeed } from "../../lib/calendar-feed";
 import { CalendarAddress } from "./calendar-address";
@@ -28,6 +31,8 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const timezone = places.find(w => w.id === current.institution && w.role === current.role)?.timezone ?? "UTC";
   const inCalendar = current.role === "student" || current.role === "faculty";
   const [sessions, second, wrong, feed] = await Promise.all([mySessions(), secondStepState(user.id), myWrongPasswords(user.email), calendarFeed(current)]);
+  const here = sessions.find(x => x.current);
+  const justIn = !second.password && !!here && await signedInJustNow(user.id, here.id);
   const moment = formats(saved.locale, timezone).dateTime;
   // A fixed moment and amount, so each choice shows how it looks.
   const example = (locale: string) => { const f = formats(locale, timezone); return `${f.dateTime(new Date("2026-11-30T10:15:00Z"))} · ${f.number(123456.5)}`; };
@@ -72,16 +77,22 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       {wrong.count > 0 && wrong.last && <p role="status">{wrong.count === 1 ? "1 wrong password was" : `${wrong.count} wrong passwords were`} tried on your account in the last 30 days, the last on {twelveHourFormat("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: timezone }).format(wrong.last)}. {second.password ? "If that was not you, change your password." : "You sign in with an email code, so no password opens your account."}</p>}
       <form action={signOutEverywhere} data-sign-out><button className="button secondary">End sessions on all devices</button></form>
     </section>
-    {second.password && <section className="panel stack" aria-labelledby="password-title">
-      <h2 id="password-title">Password</h2>
-      <p className="meta">At least 10 letters, numbers or signs. Three or four words that do not belong together are easy to remember and hard to guess.</p>
-      <ActionForm action={changePasswordAction} label="Change password">
+    <section className="panel stack" aria-labelledby="password-title">
+      <h2 id="password-title">Password <span className="tag">{second.password ? "Set" : "Not set"}</span></h2>
+      <p className="meta">{second.password ? "To change it, give your present one. Forgot it? You can always sign in with an email code."
+        : justIn ? "You sign in with an email code or Google. A password is a second way in, for when an email is slow. The email code keeps working."
+        : `You sign in with an email code or Google. To add a password, first show that it is you: we email a code to ${user.email}.`}</p>
+      {!second.password && !justIn && <ActionForm key="code" action={sendPasswordCode} label="Email me a code" secondary />}
+      <ActionForm key="password" action={second.password ? changePasswordAction : setPasswordAction} label={second.password ? "Change password" : "Set password"}>
         <input type="hidden" name="username" autoComplete="username" value={user.email} readOnly />
-        <label>Present password<input type="password" name="current" autoComplete="current-password" required maxLength={128} /></label>
-        <label>New password<input type="password" name="new" autoComplete="new-password" required minLength={10} maxLength={128} /></label>
-        <label>New password again<input type="password" name="again" autoComplete="new-password" required minLength={10} maxLength={128} /></label>
+        {second.password && <Field label="Present password" type="password" name="current" autoComplete="current-password" required maxLength={128} />}
+        {!second.password && !justIn && <Field label="6 numbers from the email" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="\s*[0-9]{3}[\s\-]?[0-9]{3}\s*" title="6 numbers" maxLength={12} required />}
+        <Field label="New password" type="password" name="new" autoComplete="new-password" required minLength={PASSWORD_MIN} maxLength={128}
+          hint={`At least ${PASSWORD_MIN} letters, numbers or signs. Three or four words that do not belong together are easy to remember and hard to guess.`} />
+        <Field label="New password again" type="password" name="again" autoComplete="new-password" required minLength={PASSWORD_MIN} maxLength={128} />
       </ActionForm>
-    </section>}
+      <p className="meta">Every other device is signed out, and you get a note in your notifications.</p>
+    </section>
     {second.offered && <section className="panel stack" aria-labelledby="second-step-title">
       <h2 id="second-step-title">Second step when you sign in <span className="tag">{second.on ? "On" : "Off"}</span></h2>
       <p className="meta">After your password, email code or Google, you also enter 6 numbers from an authenticator app on your phone. Someone who knows your password or can read your email still cannot get in. It is your choice.</p>

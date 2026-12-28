@@ -408,6 +408,8 @@ export const cases: Case[] = [
   } },
   // The person's own sign-in: no form can name someone else, so signed out is the case; the changes themselves are in tests/account-security.test.ts
   { action: "actions/account-security.ts#changePasswordAction", name: "change", as: "student", personal: true, reads: true, form: { current: "not the present one", new: "seven quiet yellow boats", again: "seven quiet yellow boats" } },
+  { action: "actions/account-security.ts#sendPasswordCode", name: "code for a first password", as: "student3", personal: true, form: {} },
+  { action: "actions/account-security.ts#setPasswordAction", name: "first password", as: "student3", personal: true, others: ["student"], form: { new: "seven quiet yellow boats", again: "seven quiet yellow boats" } },
   { action: "actions/account-security.ts#startSecondStep", name: "start", as: "hod2", personal: true, others: ["student", "faculty", "transport"], form: {}, keep: async () => undefined },
   { action: "actions/account-security.ts#confirmSecondStep", name: "confirm", as: "hod2", personal: true, reads: true, others: ["student"], form: { code: "000000" } },
   { action: "actions/account-security.ts#stopSecondStep", name: "stop", as: "hod2", personal: true, reads: true, others: ["student"], form: { code: "000000" } },

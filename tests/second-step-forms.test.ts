@@ -29,6 +29,10 @@ after(async () => {
   await owner.query("DELETE FROM verification WHERE value=$1", [id]);
   await owner.query("DELETE FROM sign_in_lock WHERE email LIKE $1", [`${email}%`]);
   await owner.query("DELETE FROM sign_in_failure WHERE email=$1", [email]);
+  await owner.query("DELETE FROM notification WHERE recipient_id=$1", [id]);
+  await owner.query("ALTER TABLE audit_event DISABLE TRIGGER USER");
+  await owner.query("DELETE FROM audit_event WHERE actor_id=$1", [id]);
+  await owner.query("ALTER TABLE audit_event ENABLE TRIGGER USER");
   await owner.query("DELETE FROM membership WHERE account_id=$1", [id]);
   await owner.query('DELETE FROM "user" WHERE id=$1', [id]);
   await owner.end(); await (await import("../lib/db")).db.end();

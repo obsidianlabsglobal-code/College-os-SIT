@@ -280,7 +280,7 @@ const handlers: Record<string, (client: PoolClient, job: Job) => Promise<Result>
            WHEN 'safety' THEN 'Your safety report has been '
            ELSE 'Support case ' END || k.state
        FROM case_record k WHERE k.institution_id=$1 AND k.id=$2 AND k.state IN ('resolved','declined') AND k.opened_by<>
-         (SELECT actor_id FROM audit_event WHERE id=$3) ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, job.event_id]);
+         (SELECT actor_id FROM audit_event WHERE institution_id=$1 AND id=$3) ON CONFLICT DO NOTHING`, [job.institution_id, job.entity_id, job.event_id]);
   },
   async "safety-escalate"(client, job) {
     // OP-011: re-read the report and the approved window each run, so a later assignment or a changed window wins.
@@ -460,7 +460,7 @@ async function notificationRows(current: Scope, includeMuted: boolean, limit: nu
        EXISTS (SELECT 1 FROM account_preference p WHERE p.institution_id=n.institution_id AND p.account_id=n.recipient_id AND n.kind = ANY(p.muted_kinds)) AS muted
      FROM notification n
      WHERE n.institution_id=$1 AND n.recipient_id=$2 AND (n.kind = ANY($4) OR n.kind='notice' OR (n.kind='mail_limit' AND $3='admin') OR (n.kind='cover' AND $3='faculty')
-         OR (n.kind='exam_seat' AND $3 IN ('student','faculty'))
+         OR (n.kind='exam_seat' AND $3 IN ('student','faculty')) OR n.kind='account'
          OR (n.kind IN ('bus','bus_eta') AND $3 IN ('student','faculty')))
        AND ($5 OR NOT EXISTS (SELECT 1 FROM account_preference p WHERE p.institution_id=n.institution_id AND p.account_id=n.recipient_id AND n.kind = ANY(p.muted_kinds)))
        AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=n.institution_id AND m.account_id=n.recipient_id AND m.role=$3 AND m.ended_at IS NULL)
@@ -519,6 +519,8 @@ async function notificationRows(current: Scope, includeMuted: boolean, limit: nu
            AND l.borrower_id=n.recipient_id AND l.returned_at IS NULL)
            AND NOT EXISTS (SELECT 1 FROM audit_event e WHERE e.institution_id=n.institution_id AND e.entity_id=n.entity_id AND e.action='loan.renewed' AND e.id>n.event_id)
          -- Bus alerts (lib/transport/bus-alerts.ts): a bus notice for a week, a countdown heads-up only while it can still matter.
+         -- The person's own password was set or changed (lib/account-password.ts), in every role they have. Not mutable.
+         WHEN n.kind='account' THEN n.created_at>clock_timestamp()-interval '30 days'
          WHEN n.kind='bus' THEN n.created_at>clock_timestamp()-interval '7 days'
          WHEN n.kind='bus_eta' THEN n.created_at>clock_timestamp()-interval '3 hours'
          -- AD-023: the office's notice that email reached its limit (db/820). Policy, like the safety page: not mutable.
