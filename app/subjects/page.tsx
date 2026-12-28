@@ -6,6 +6,7 @@ import { ActionForm } from "../forms";
 import { classSubjectAction } from "../actions/class-subjects";
 import { account, scope, workspaceQuery, type Scope } from "../../lib/scope";
 import { classSubjects, managedClasses, type ClassSubjects, type Subject } from "../../lib/class-subjects";
+import { formats, viewerLocale } from "../../lib/locale-format";
 
 // Class subjects: the office or the HOD sets up the real subjects of each class, and who teaches them.
 // Phones get cards, laptops a table; one "Manage" panel per chosen subject holds every change.
@@ -33,7 +34,8 @@ function ClassList({ current, query, classes }: { current: Scope; query: string;
   </section>;
   const open = (id: string) => `/subjects?${query}&section=${id}`;
   return <section className="panel stack" aria-labelledby="classes-title">
-    <h2 id="classes-title">Choose a class</h2>
+    <div className="row spread"><h2 id="classes-title">Choose a class</h2>
+      <Link className="button secondary" href={`/admin/semester?${query}`}>Move to the next semester</Link></div>
     <ul className="only-phone subject-cards">{classes.map(c => <li key={c.id}>
       <Link className="subject-card-link" href={open(c.id)}><strong>{c.name}</strong><span className="meta">{c.term}</span>
         <span className="meta">{plural(c.subjects, "subject")} · {plural(c.teachers, "teacher")} · {plural(c.students, "student")}</span></Link>
@@ -48,16 +50,17 @@ function ClassList({ current, query, classes }: { current: Scope; query: string;
 }
 
 function Manage({ current, data, subject, back }: { current: Scope; data: ClassSubjects; subject: Subject; back: string }) {
+  const earlier = data.earlier.some(s => s.id === subject.id);
   return <section className="panel stack" id="manage" tabIndex={-1} aria-labelledby="manage-title">
     <p className="meta"><Link href={back}>Back to all subjects</Link></p>
     <h2 id="manage-title">{subject.name}{subject.code && <span className="tag">{subject.code}</span>}</h2>
-    {subject.retired ? <>
+    {subject.retired ? earlier ? <p className="meta">Retired in {data.earlier_term}. Its classes, attendance and marks stay readable.</p> : <>
       <p className="meta">Retired. Its classes, attendance and marks stay readable; it is not offered for new attendance or students.</p>
       <ActionForm action={classSubjectAction} context={current} operation="restore" label="Restore subject">
         <input type="hidden" name="offering" value={subject.id} />
       </ActionForm>
     </> : <>
-      <p className="meta">{plural(subject.students, "student")} · every approved student of {data.section.name} is on this subject automatically.</p>
+      <p className="meta">{plural(subject.students, "student")} · {earlier ? `a subject of ${data.earlier_term}. Its class list no longer changes; its marks and exams go on.` : `every approved student of ${data.section.name} is on this subject automatically.`}</p>
       <h3>Who teaches it</h3>
       <ActionForm action={classSubjectAction} context={current} operation="teachers" label="Save teachers">
         <input type="hidden" name="offering" value={subject.id} />
@@ -100,7 +103,8 @@ export default async function ClassSubjectsPage({ searchParams }: { searchParams
   </Chrome>;
 
   const active = data.subjects.filter(s => !s.retired), retired = data.subjects.filter(s => s.retired);
-  const chosen = data.subjects.find(s => s.id === params.subject);
+  const chosen = [...data.subjects, ...data.earlier].find(s => s.id === params.subject);
+  const starts = data.first_day && !data.started ? formats(viewerLocale(), "UTC").date(new Date(`${data.first_day}T00:00:00Z`)) : null;
   const base = `/subjects?${query}&section=${data.section.id}`;
   const manage = (s: Subject) => `${base}&subject=${s.id}#manage`;
   return <Chrome user={user} current={current} section="/subjects">{header}
@@ -112,10 +116,11 @@ export default async function ClassSubjectsPage({ searchParams }: { searchParams
         <li><strong>Retire the old single entry</strong>{active[0] ? ` (${active[0].name})` : ""} once the real subjects are in. Its attendance stays readable.</li>
       </ol>
     </section>}
+    {starts && <p className="panel subject-note" role="note">{data.section.term_name} starts on {starts}. Until then the class studies its {data.earlier_term} subjects, listed at the end of this page.</p>}
     {!data.teachers.length && <p className="panel subject-note" role="note">No teachers have joined the college yet. Teachers ask to join with the staff join link; once the office approves them, they appear here.</p>}
 
     <section className="panel stack" aria-labelledby="subjects-title">
-      <div className="row spread"><h2 id="subjects-title">Subjects this term ({active.length})</h2></div>
+      <div className="row spread"><h2 id="subjects-title">{starts ? `Subjects of ${data.section.term_name}` : "Subjects this term"} ({active.length})</h2></div>
       <details className="sheet add-subject" open={!active.length || undefined}>
         <summary className="button">Add subject</summary>
         <ActionForm action={classSubjectAction} context={current} operation="add" label="Add subject">
@@ -142,6 +147,14 @@ export default async function ClassSubjectsPage({ searchParams }: { searchParams
     </section>
 
     {chosen && <Manage current={current} data={data} subject={chosen} back={base} />}
+
+    {data.earlier.length > 0 && <section className="panel stack" aria-labelledby="earlier-title">
+      <h2 id="earlier-title">Subjects of {data.earlier_term} ({data.earlier.length})</h2>
+      <p className="meta">The term this class was moved from. Marks, corrections, exam eligibility and exams go on here, so you can still change who teaches a subject. <Link href={`/admin/semester?${query}&section=${data.section.id}`}>See the move</Link></p>
+      <ul className="items">{data.earlier.map(s => <li key={s.id} className="row spread"><span>{s.name}{s.code && <> <span className="meta">{s.code}</span></>}{s.retired && <> <span className="tag">Retired</span></>}
+        <br /><span className="meta">{s.teachers.length ? s.teachers.map(t => t.name).join(", ") : "No teacher"}</span></span>
+        <Link className="table-action" href={manage(s)} aria-label={`Open ${s.name} of ${data.earlier_term}`}>Open</Link></li>)}</ul>
+    </section>}
 
     {retired.length > 0 && <section className="panel stack" aria-labelledby="retired-title">
       <h2 id="retired-title">Retired subjects ({retired.length})</h2>

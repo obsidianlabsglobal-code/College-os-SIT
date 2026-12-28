@@ -8,6 +8,7 @@ import { writeRegistrations } from "./exams";
 import { csv } from "./exports";
 import { internalScore } from "./internal-marks";
 import type { Scope } from "./scope";
+import { phaseOrder, semesterJoin, semesterPhase, type SemesterPhase } from "./semester-dates";
 import { studentName } from "./student-name";
 
 // SA-016 / SA-007: eligibility for the semester-end examination (SEE) per course offering. A read model: the published internal
@@ -60,7 +61,7 @@ export type Condonation = { id: string; state: CondonationState; reason: string;
   decision_reason: string | null; created_at: Date };
 export type EligibilityRow = { student_id: string; name: string; usn: string | null; cie_percent: number | null; cie_scaled: number | null; present: number;
   counted: number; excused: number; attendance_percent: number | null; status: Status | null; reason: string; next: string; condonation: Condonation | null };
-export type EligibilityCourse = { offering_id: string; course: string; section: string; term: string; department_id: string; rule: Rule | null;
+export type EligibilityCourse = { offering_id: string; course: string; section: string; term: string; phase: SemesterPhase; department_id: string; rule: Rule | null;
   frozen: { at: Date; by: string } | null; rows: EligibilityRow[] };
 
 /** VTU B.E./B.Tech. 2022 regulations: CIE out of 50, at least 40% of it (4.2(5)), attendance 85% per course, condonable by up
@@ -85,12 +86,12 @@ async function load(q: Q, institution: string, offerings: string[], students: st
   if (!offerings.length) return [];
   const args = [institution, offerings];
   const [meta, roster, marks, condonations, frozen, schemeRules] = await Promise.all([
-    q.query<{ offering_id: string; course: string; section: string; term: string; department_id: string; scheme_id: string; frozen_at: Date | null; frozen_by: string | null }>(
-      `SELECT o.id AS offering_id,c.name AS course,s.name AS section,t.name AS term,c.department_id,t.scheme_id,f.frozen_at,fu.name AS frozen_by
+    q.query<{ offering_id: string; course: string; section: string; term: string; phase: SemesterPhase; department_id: string; scheme_id: string; frozen_at: Date | null; frozen_by: string | null }>(
+      `SELECT o.id AS offering_id,c.name AS course,s.name AS section,t.name AS term,w.phase,c.department_id,t.scheme_id,f.frozen_at,fu.name AS frozen_by
        FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
-       JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id)
+       JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id) ${semesterJoin("o")}
        LEFT JOIN see_eligibility_freeze f ON (f.institution_id,f.offering_id)=(o.institution_id,o.id) LEFT JOIN "user" fu ON fu.id=f.frozen_by
-       WHERE o.institution_id=$1 AND o.id=ANY($2) ORDER BY c.name,s.name`, args),
+       WHERE o.institution_id=$1 AND o.id=ANY($2) ORDER BY ${phaseOrder("w.phase")},t.created_at DESC,c.name,s.name`, args),
     q.query<{ offering_id: string; student_id: string; name: string; usn: string | null; present: number; recorded: number; excused: number }>(
       // Present, recorded and excused in one pass over these courses' conducted classes, each class by its newest saved roll.
       `WITH st AS (SELECT s.offering_id,m.student_id,count(*) FILTER (WHERE m.status='present')::int AS present,count(*)::int AS recorded,
@@ -143,7 +144,7 @@ async function load(q: Q, institution: string, offerings: string[], students: st
       const verdict = assess(cie, r.present, counted, rule, condonation?.state ?? null);
       return { ...base, attendance_percent: verdict.attendance, status: verdict.status, reason: verdict.reason, next: verdict.next };
     });
-    return { offering_id: o.offering_id, course: o.course, section: o.section, term: o.term, department_id: o.department_id, rule,
+    return { offering_id: o.offering_id, course: o.course, section: o.section, term: o.term, phase: o.phase, department_id: o.department_id, rule,
       frozen: o.frozen_at ? { at: o.frozen_at, by: o.frozen_by! } : null, rows };
   });
 }
@@ -158,7 +159,7 @@ const enrolled = (student: string) => `EXISTS (SELECT 1 FROM roster er JOIN memb
   AND em.ended_at IS NULL WHERE (er.institution_id,er.offering_id)=(o.institution_id,o.id) AND er.account_id=${student} AND er.role='student' AND er.ended_at IS NULL)`;
 
 async function offeringsWhere(q: Q, scope: Scope, condition: string, extra: unknown[] = []) {
-  return (await q.query<{ id: string }>(`SELECT o.id FROM offering o WHERE o.institution_id=$1 AND ${condition}`, [scope.institution, scope.account, ...extra])).rows.map(r => r.id);
+  return (await q.query<{ id: string }>(`SELECT o.id FROM offering o WHERE o.institution_id=$1 AND ${semesterPhase("o")}<>'next' AND ${condition}`, [scope.institution, scope.account, ...extra])).rows.map(r => r.id);
 }
 
 /** The department head's offerings, or a teacher's own classes. Everyone else: none. */
@@ -182,7 +183,7 @@ export async function menteeEligibility(scope: Scope) {
   if (!mentees.length) return [];
   const ids = mentees.map(m => m.student_id);
   const offerings = (await db.query<{ id: string }>(`SELECT DISTINCT o.id FROM offering o JOIN roster r ON (r.institution_id,r.offering_id)=(o.institution_id,o.id)
-    WHERE o.institution_id=$1 AND r.account_id=ANY($2) AND r.role='student' AND r.ended_at IS NULL`, [scope.institution, ids])).rows.map(r => r.id);
+    WHERE o.institution_id=$1 AND r.account_id=ANY($2) AND r.role='student' AND r.ended_at IS NULL AND ${semesterPhase("o")}<>'next'`, [scope.institution, ids])).rows.map(r => r.id);
   return (await load(db, scope.institution, offerings, ids)).flatMap(c => c.rows.filter(r => r.status && r.status !== "eligible")
     .map(r => ({ ...r, offering_id: c.offering_id, course: c.course, section: c.section, frozen: !!c.frozen })));
 }

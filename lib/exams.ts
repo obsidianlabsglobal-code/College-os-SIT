@@ -3,6 +3,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { phaseOrder, semesterJoin } from "./semester-dates";
 import { hasDuty, holdsDuty } from "./delegation";
 import { ownSeat, seatRoom } from "./exam-room";
 import { studentName } from "./student-name";
@@ -182,7 +183,7 @@ export async function examOptions(scope: Scope) {
   const [offerings, rooms, faculty] = await Promise.all([
     db.query<{ id: string; label: string }>(`SELECT o.id,c.name||' · '||s.name||' · '||t.name AS label FROM offering o
       JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
-      JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id) WHERE o.institution_id=$1 ORDER BY label`, [scope.institution]),
+      JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id) ${semesterJoin("o")} WHERE o.institution_id=$1 ORDER BY ${phaseOrder("w.phase")},label`, [scope.institution]),
     db.query<{ id: string; label: string }>(`SELECT id,name||' · '||location||coalesce(' · '||capacity||' seats','') AS label FROM campus_resource
       WHERE institution_id=$1 AND kind='room' ORDER BY name`, [scope.institution]),
     db.query<{ id: string; name: string }>(`SELECT DISTINCT u.id,u.name FROM membership m JOIN "user" u ON u.id=m.account_id

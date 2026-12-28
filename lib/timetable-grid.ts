@@ -3,6 +3,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { firstClassDate, phaseOrder, semesterJoin, type SemesterPhase } from "./semester-dates";
 import { defaultPeriods, placeSlot, weekdays, type Period } from "./timetable-periods";
 import { activeCover, insertDraftSeries, lockFaculty, lockSchedule, publishSeries, scheduleConflict, scheduleSlots, seriesWeeks, usableSlots } from "./academic-day";
 
@@ -93,7 +94,7 @@ export async function gridSections(scope: Scope): Promise<GridSection[]> {
 
 export type GridSlot = { series: string; state: "draft" | "published"; offering: string; course: string; faculty: string; teacher: string; pending: string | null;
   room: string | null; batch: string | null; batch_name: string | null; weekday: number; starts: string; ends: string; from: string; change_reason: string | null };
-export type SectionGrid = { id: string; name: string; offerings: { id: string; course: string; teachers: { id: string; name: string }[] }[];
+export type SectionGrid = { id: string; name: string; offerings: { id: string; course: string; phase: SemesterPhase; teachers: { id: string; name: string }[] }[];
   batches: { id: string; name: string }[]; slots: GridSlot[] };
 
 /** The weekly pattern of a section: each series with a class still to come, shown by its next occurrence. */
@@ -104,13 +105,13 @@ export async function sectionGrid(scope: Scope, section: string): Promise<Sectio
     WHERE sec.institution_id=$1 AND sec.id=$4 AND sec.retired_at IS NULL AND ${manages}`, args);
   if (!head) return null;
   const [offerings, batches, slots] = await Promise.all([
-    db.query<SectionGrid["offerings"][number]>(`SELECT o.id,c.name AS course,
+    db.query<SectionGrid["offerings"][number]>(`SELECT o.id,c.name AS course,w.phase,
         coalesce((SELECT json_agg(json_build_object('id',u.id,'name',u.name) ORDER BY u.name,u.id) FROM roster r
           JOIN membership m USING (institution_id,account_id,role) JOIN "user" u ON u.id=r.account_id
           WHERE (r.institution_id,r.offering_id)=(o.institution_id,o.id) AND r.role='faculty' AND r.ended_at IS NULL AND m.ended_at IS NULL),'[]') AS teachers
       FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
-      JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id) AND d.active
-      WHERE o.institution_id=$1 AND o.section_id=$2 AND c.retired_at IS NULL AND o.retired_at IS NULL ORDER BY c.name,o.id`, [scope.institution, section]),
+      JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id) AND d.active ${semesterJoin("o")}
+      WHERE o.institution_id=$1 AND o.section_id=$2 AND c.retired_at IS NULL AND o.retired_at IS NULL AND w.phase<>'earlier' ORDER BY ${phaseOrder("w.phase")},c.name,o.id`, [scope.institution, section]),
     db.query<{ id: string; name: string }>("SELECT id,name FROM lab_batch WHERE institution_id=$1 AND section_id=$2 ORDER BY number", [scope.institution, section]),
     db.query<GridSlot>(`SELECT * FROM (SELECT DISTINCT ON (s.series_id) s.series_id AS series,s.state,s.offering_id AS offering,c.name AS course,
         s.faculty_id AS faculty,coalesce(s.teacher_pending||' (not joined yet)',u.name) AS teacher,s.teacher_pending AS pending,CASE WHEN r.location='${NOT_SET}' AND r.name LIKE '%(room not recorded)' THEN NULL ELSE r.name END AS room,
@@ -228,11 +229,9 @@ export async function saveSlot(scope: Scope, raw: unknown) {
 
       let created = 0;
       for (const day of days) {
-        const { rows: [next] } = await client.query<{ date: string }>(`SELECT to_char(d,'YYYY-MM-DD') AS date FROM institution i
-          CROSS JOIN LATERAL generate_series((now() AT TIME ZONE i.timezone)::date,(now() AT TIME ZONE i.timezone)::date+7,interval '1 day') d
-          WHERE i.id=$1 AND extract(isodow FROM d)=$2 AND d::date+$3::time > now() AT TIME ZONE i.timezone ORDER BY d LIMIT 1`, [institution, day, first.start]);
-        const start = `${next.date}T${first.start}`, end = `${next.date}T${last.end}`;
-        const weeks = await seriesWeeks(client, institution, v.offering, next.date);
+        const date = await firstClassDate(client, institution, v.offering, day, first.start);
+        const start = `${date}T${first.start}`, end = `${date}T${last.end}`;
+        const weeks = await seriesWeeks(client, institution, v.offering, date);
         await check(await usableSlots(client, institution, v.offering, await scheduleSlots(client, institution, start, end, weeks)), v.series ? [v.series] : []);
         await insertDraftSeries(client, scope, { offering: v.offering, faculty: v.faculty, room, start, end, weeks, batch: v.batch });
         created++;

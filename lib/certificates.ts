@@ -5,6 +5,7 @@ import { attendancePercentage } from "./attendance-math";
 import { moveRequest, takeLetterRequest, takeOverRequest } from "./connected";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { semesterJoin, type SemesterPhase } from "./semester-dates";
 import { studentName } from "./student-name";
 
 // AD-011 / AD-012: certificates drafted from current records (with the source records listed), issued by an
@@ -24,15 +25,18 @@ export const holderName = `coalesce(substring(k.body from 'This is to certify th
 async function compose(institution: string, student: string, kind: CertificateKind) {
   const { rows: [who] } = await db.query<{ name: string; institution: string; today: string }>(`SELECT ${studentName("$1", "u.id")} AS name,i.name AS institution,
       to_char(clock_timestamp() AT TIME ZONE i.timezone,'DD Mon YYYY') AS today FROM "user" u, institution i WHERE u.id=$2 AND i.id=$1`, [institution, student]);
-  const { rows: offerings } = await db.query<{ id: string; label: string }>(`SELECT o.id,c.name||' · '||s.name||' · '||t.name||' · '||sc.name AS label
+  const { rows: offerings } = await db.query<{ id: string; label: string; phase: SemesterPhase }>(`SELECT o.id,c.name||' · '||s.name||' · '||t.name||' · '||sc.name AS label,w.phase
     FROM roster r JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
     JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id) JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id)
-    JOIN academic_scheme sc ON (sc.institution_id,sc.id)=(t.institution_id,t.scheme_id)
+    JOIN academic_scheme sc ON (sc.institution_id,sc.id)=(t.institution_id,t.scheme_id) ${semesterJoin("o")}
     WHERE r.institution_id=$1 AND r.account_id=$2 AND r.role='student' AND r.ended_at IS NULL ORDER BY label`, [institution, student]);
   if (!offerings.length) throw new WorkflowError("This student has no current enrollment to certify.");
+  // After a class moved semester, the older class lists stay open for exams: a student is enrolled in the semester that runs now. Someone
+  // without a class in it is certified with the lists they have. Attendance leaves out a semester that has not started.
+  const running = offerings.filter(o => o.phase === "current"), enrolled = running.length ? running : offerings;
   const header = `${who.institution}\n${kindLabel[kind]} certificate · ${who.today}\n\nThis is to certify that ${who.name}`;
-  if (kind === "bonafide") return { body: `${header} is a current student enrolled in:\n${offerings.map(o => `• ${o.label}`).join("\n")}`,
-    sources: offerings.map(o => `offering:${o.id}`) };
+  if (kind === "bonafide") return { body: `${header} is a current student enrolled in:\n${enrolled.map(o => `• ${o.label}`).join("\n")}`,
+    sources: enrolled.map(o => `offering:${o.id}`) };
   if (kind === "attendance") {
     const { rows } = await db.query<{ offering: string; present: number; marked: number; sessions: string[] }>(`SELECT cs.offering_id AS offering,
         count(*) FILTER (WHERE m.status='present')::int AS present,count(*)::int AS marked,array_agg(cs.id::text||' r'||m.revision) AS sessions
@@ -40,7 +44,7 @@ async function compose(institution: string, student: string, kind: CertificateKi
       WHERE cs.institution_id=$1 AND cs.offering_id=ANY($3) AND cs.state='conducted'
         AND m.revision=(SELECT max(revision) FROM class_attendance_revision v WHERE (v.institution_id,v.session_id)=(cs.institution_id,cs.id))
       GROUP BY cs.offering_id`, [institution, student, offerings.map(o => o.id)]);
-    return { body: `${header} has the following recorded attendance (each class's latest record):\n${offerings.map(o => {
+    return { body: `${header} has the following recorded attendance (each class's latest record):\n${offerings.filter(o => o.phase !== "next").map(o => {
         const r = rows.find(x => x.offering === o.id);
         return `• ${o.label}: ${r ? `${r.present} of ${r.marked} classes (${attendancePercentage(r.present, r.marked)}%)` : "no recorded classes"}`; }).join("\n")}`,
       sources: rows.flatMap(r => r.sessions.map(x => `class_session:${x}`)) };

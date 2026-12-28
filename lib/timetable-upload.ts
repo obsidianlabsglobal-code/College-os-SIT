@@ -5,6 +5,8 @@ import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { insertDraftSeries, lockSchedule, publishSeries, scheduleConflict, scheduleSlots, seriesWeeks, usableSlots } from "./academic-day";
 import { newestTerm, syncSectionRoster } from "./class-subjects";
+import { firstClassDate } from "./semester-dates";
+import { applyTeachingCalendar } from "./term-end";
 import { clashMessage, firstClash, manages, roomFor } from "./timetable-grid";
 import { defaultPeriods, weekdays, type Period } from "./timetable-periods";
 import { entryProblems, pendingName, personKeys, type ClassContext, type Draft } from "./timetable-draft";
@@ -121,6 +123,10 @@ const cellName = (draft: Pick<Draft, "periods">, periods: Period[], cell: { day:
   return `${weekdays[cell.day]} ${classes[cell.slot]?.label ?? `period ${cell.slot + 1}`}${subject ? ` (${subject})` : ""}`;
 };
 
+/** SQL: a class that belongs to the week being replaced: any, except the old term's while the class waits for a semester that has not started. */
+const ofWeek = `(offering_id IN (SELECT w.offering_id FROM offering_semester w WHERE w.institution_id=$1 AND w.section_id=$2 AND w.phase='next')
+  OR NOT EXISTS (SELECT 1 FROM offering_semester w WHERE w.institution_id=$1 AND w.section_id=$2 AND w.phase='next'))`;
+
 /** Saves a checked draft as the class's week, replacing the classes still to come. Returns what changed. */
 export async function saveUpload(scope: Scope, raw: unknown) {
   const { section, draft, upload } = saveInput.parse(raw);
@@ -235,13 +241,14 @@ export async function saveUpload(scope: Scope, raw: unknown) {
         if (covered.some(p => p.kind !== "class")) throw new WorkflowError(`${cellName(draft, periods, cell, offering.name)} runs across a break. Make it shorter.`);
       }
 
-      // 4. The class's coming week is replaced: drafts removed (kept here for Undo), coming classes cancelled.
+      // 4. The class's coming week is replaced: drafts removed (kept here for Undo), coming classes cancelled. When the class is moving to a
+      // semester that has not started, its week is that semester's: the old term's classes up to its last day are left alone.
       const { rows: drafts } = await client.query<{ row: object }>(`SELECT jsonb_build_object('id',id,'series_id',series_id,'offering_id',offering_id,'faculty_id',faculty_id,
           'room_id',room_id,'slot',slot::text,'created_by',created_by,'batch_id',batch_id,'batch_number',batch_number,'revision',revision) AS row
-        FROM class_session WHERE institution_id=$1 AND section_id=$2 AND state='draft' AND lower(slot)>clock_timestamp()`, [institution, section]);
-      await client.query("DELETE FROM class_session WHERE institution_id=$1 AND section_id=$2 AND state='draft'", [institution, section]);
+        FROM class_session WHERE institution_id=$1 AND section_id=$2 AND state='draft' AND lower(slot)>clock_timestamp() AND ${ofWeek}`, [institution, section]);
+      await client.query(`DELETE FROM class_session WHERE institution_id=$1 AND section_id=$2 AND state='draft' AND ${ofWeek}`, [institution, section]);
       const { rows: cancelled } = await client.query<{ id: string; revision: number }>(`UPDATE class_session SET state='cancelled',change_reason=$3,revision=revision+1
-        WHERE institution_id=$1 AND section_id=$2 AND state='published' AND lower(slot)>clock_timestamp() AND NOT recorded_after RETURNING id,revision`,
+        WHERE institution_id=$1 AND section_id=$2 AND state='published' AND lower(slot)>clock_timestamp() AND NOT recorded_after AND ${ofWeek} RETURNING id,revision`,
       [institution, section, REPLACED]);
       // Its own action, not class.cancelled: replacing a week must not send one cancellation alert per class.
       for (const row of cancelled) await audit(client, scope, row.id, "class.timetable_replaced", row.revision);
@@ -253,11 +260,9 @@ export async function saveUpload(scope: Scope, raw: unknown) {
         const name = cellName(draft, periods, cell, offering.name);
         try {
           const first = classPeriods[cell.slot], last = classPeriods[cell.slot + cell.span - 1];
-          const { rows: [next] } = await client.query<{ date: string }>(`SELECT to_char(d,'YYYY-MM-DD') AS date FROM institution i
-            CROSS JOIN LATERAL generate_series((now() AT TIME ZONE i.timezone)::date,(now() AT TIME ZONE i.timezone)::date+7,interval '1 day') d
-            WHERE i.id=$1 AND extract(isodow FROM d)=$2 AND d::date+$3::time > now() AT TIME ZONE i.timezone ORDER BY d LIMIT 1`, [institution, cell.day, first.start]);
-          const start = `${next.date}T${first.start}`, end = `${next.date}T${last.end}`;
-          const weeks = await seriesWeeks(client, institution, offering.id, next.date);
+          const date = await firstClassDate(client, institution, offering.id, cell.day, first.start);
+          const start = `${date}T${first.start}`, end = `${date}T${last.end}`;
+          const weeks = await seriesWeeks(client, institution, offering.id, date);
           const room = await roomFor(client, institution, entry.room || (batch ? undefined : draft.room) || undefined, batch ? `${cls.name} · ${batch.name}` : cls.name);
           const slots = await usableSlots(client, institution, offering.id, await scheduleSlots(client, institution, start, end, weeks));
           if (!slots.length) throw new WorkflowError("every one of these classes falls on a holiday or after the term ends.");
@@ -457,6 +462,7 @@ export async function undoUpload(scope: Scope, raw: unknown) {
         SELECT $1,x.id,x.series_id,x.offering_id,$2,x.faculty_id,x.room_id,x.slot::tstzrange,x.created_by,x.batch_id,x.batch_number,x.revision
         FROM jsonb_to_recordset($3::jsonb) AS x(id uuid,series_id uuid,offering_id uuid,faculty_id text,room_id uuid,slot text,created_by text,batch_id uuid,batch_number smallint,revision int)
         WHERE lower(x.slot::tstzrange)>clock_timestamp() ON CONFLICT DO NOTHING`, [institution, row.section_id, JSON.stringify(row.removed_drafts)]);
+      await applyTeachingCalendar(client, scope, null, row.section_id);  // what came back still stops on its semester's last day
       if (row.previous_periods && row.periods_revision !== null) {
         const now = await plan(client, institution);
         if (now.revision === row.periods_revision) {

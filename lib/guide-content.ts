@@ -128,11 +128,13 @@ export const help: Record<Role, HelpSection[]> = {
     { title: "Decide attendance exceptions", steps: ["On Today, choose Attendance exceptions.", "Read each request and record your decision."] },
     { title: "Approve course plans", steps: ["On Today, go to Course plans and delivery.", "Open a plan waiting for you and record your decision.", "The table shows how much of each plan is taught."] },
     { title: "Choose who teaches what", steps: ["Open Class subjects in the menu and pick a class.", "Tick the teachers on each subject and choose Save teachers.", "Teachers from other classes are listed after the class's own."] },
+    { title: "Move a class to the next semester", steps: ["Open Class subjects in the menu and choose Move to the next semester.", "Fill in the dates, the new subjects and the students who do not go on.", "Read what will change, then confirm. The old term's marks and exams stay open."] },
     { title: "Watch sections", steps: ["On Today, go to Sections and attendance.", "Sections below their target have a tag."] },
   ],
   admin: [
     { title: "Handle requests", steps: ["On Today, choose Assign waiting requests or Open my queue.", "Open a request and choose Start review.", "Choose Record outcome when it is done."] },
     { title: "Set up courses and people", steps: ["Open College setup in the menu.", "Add departments, classes and staff roles there. Subjects and their teachers go on Class subjects.", "Use the roster import to add many teachers or students from a sheet."] },
+    { title: "Move a class to the next semester", steps: ["Open Class subjects in the menu and choose Move to the next semester.", "Fill in the dates, the new subjects and the students who do not go on.", "Read what will change, then confirm. The old term's marks and exams stay open."] },
     { title: "Publish a notice", steps: ["Open Notices in the menu.", "Fill in Create notice and choose Post notice.", "To keep it back, tick Save as a draft instead and choose Publish notice later."] },
     { title: "Check who changed what", steps: ["Open Audit log in the menu.", "Filter by area or date. It shows who acted and when, not the record itself."] },
     { title: "Help your staff", steps: ["Every person has Help in their menu with their own guide.", "Below you can read the guide for every role."] },

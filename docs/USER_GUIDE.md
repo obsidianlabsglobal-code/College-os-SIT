@@ -136,6 +136,12 @@ Welcome tour: Welcome to NEXUS · What needs attention · Department activity ·
 2. Tick the teachers on each subject and choose Save teachers.
 3. Teachers from other classes are listed after the class's own.
 
+### Move a class to the next semester
+
+1. Open Class subjects in the menu and choose Move to the next semester.
+2. Fill in the dates, the new subjects and the students who do not go on.
+3. Read what will change, then confirm. The old term's marks and exams stay open.
+
 ### Watch sections
 
 1. On Today, go to Sections and attendance.
@@ -156,6 +162,12 @@ Welcome tour: Welcome to NEXUS · Requests waiting · Sent to you · Office shor
 1. Open College setup in the menu.
 2. Add departments, classes and staff roles there. Subjects and their teachers go on Class subjects.
 3. Use the roster import to add many teachers or students from a sheet.
+
+### Move a class to the next semester
+
+1. Open Class subjects in the menu and choose Move to the next semester.
+2. Fill in the dates, the new subjects and the students who do not go on.
+3. Read what will change, then confirm. The old term's marks and exams stay open.
 
 ### Publish a notice
 

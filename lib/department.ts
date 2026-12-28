@@ -1,5 +1,6 @@
 import { db } from "./db";
 import type { Scope } from "./scope";
+import { semesterPhase } from "./semester-dates";
 import { studentName } from "./student-name";
 import { attendancePolicyInForce } from "./policies";
 import { busDelayExcusedAbsence } from "./bus-delay-decisions";
@@ -14,7 +15,7 @@ export type Workload = { account: string; name: string; offerings: string[]; ass
 // Teaching and evaluation commitments per faculty member. `upcoming` = published classes in the next 7 days;
 // `unrecorded` = published classes that ended in the last 7 days without an attendance record.
 const workload = `SELECT u.id AS account,u.name,
-    array_agg(DISTINCT c.name || ' · ' || s.name ORDER BY c.name || ' · ' || s.name) AS offerings,
+    coalesce(array_agg(DISTINCT c.name || ' · ' || s.name ORDER BY c.name || ' · ' || s.name) FILTER (WHERE ${semesterPhase("o")}='current'),'{}') AS offerings,
     count(DISTINCT a.id)::int AS assignments,
     count(DISTINCT sub.id) FILTER (WHERE NOT EXISTS (SELECT 1 FROM grade g WHERE (g.institution_id,g.submission_id)=(sub.institution_id,sub.id)))::int AS pending,
     count(DISTINCT sub.id) FILTER (WHERE EXISTS (SELECT 1 FROM grade g WHERE (g.institution_id,g.submission_id)=(sub.institution_id,sub.id)
@@ -72,7 +73,7 @@ const rosterName = studentName("r.institution_id", "r.account_id");
 // Attendance uses each class's latest revision only, so corrections replace rather than add to the record.
 // The head's own offerings are chosen first, so the attendance of other departments' classes is never added up.
 const sections = `WITH mine AS MATERIALIZED (SELECT o.* FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
-    WHERE o.institution_id=$1 AND c.department_id IN (${hodDepartments}))
+    WHERE o.institution_id=$1 AND c.department_id IN (${hodDepartments}) AND ${semesterPhase("o")}<>'earlier')
   SELECT o.id AS offering,c.name AS course,s.name AS section,t.name AS term,
     coalesce(array_agg(DISTINCT u.name ORDER BY u.name) FILTER (WHERE r.role='faculty'),'{}') AS faculty,
     coalesce(array_agg(DISTINCT ${rosterName} ORDER BY ${rosterName}) FILTER (WHERE r.role='student'),'{}') AS students,

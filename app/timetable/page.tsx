@@ -10,6 +10,7 @@ import { attendancePercentage } from "../../lib/attendance-math";
 import { attendanceSummary,campusChangeAlternatives,nextClass,sessionDetail,timetable,timetableOptions,upcomingRoomChanges } from "../../lib/academic-day";
 import { ActionForm } from "../forms";
 import { Chrome } from "../chrome";
+import { SemesterNote } from "../semester-note";
 import { attendanceGroupDraft } from "../../lib/attendance-group-draft";
 import { roomChangeMessage } from "../../lib/prepared-message";
 import { PreparedMessage } from "../experience/prepared-message";
@@ -148,6 +149,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
       {current.role==="student" && <a className={styles.shortcut} href="#attendance">My attendance</a>}
       {editor && <Link className={styles.shortcut} href={`/timetable/grid?${new URLSearchParams({institution:current.institution,role:editor.role})}`}>Edit class timetables</Link>}
     </header>
+    {(current.role==="student" || current.role==="faculty") && <SemesterNote current={current} />}
     {upcoming && <section className={`panel nx-slab ${styles.next}`} aria-labelledby="next-class">
       <h2 id="next-class">{upcoming.start<=new Date() ? "Class in progress" : "Next class"}</h2>
       <Link href={upcomingLink}>{upcoming.course}</Link>

@@ -67,7 +67,7 @@ function StudentView({ current, courses }: { current: Scope; courses: Eligibilit
   return <section className="panel stack" aria-labelledby="mine-title">
     <h2 id="mine-title">Your courses</h2>
     <ul className={styles.courses}>{courses.map(c => { const r = c.rows[0]; if (!r) return null; return <li key={c.offering_id} className={styles.course}>
-      <div className="row spread"><h3>{c.course}</h3><span className={tag(r.status)}>{r.status ? statusLabels[r.status] : "Not assessed yet"}</span></div>
+      <div className="row spread"><h3>{c.course}{c.phase === "earlier" && <span className="meta"> · {c.term}</span>}</h3><span className={tag(r.status)}>{r.status ? statusLabels[r.status] : "Not assessed yet"}</span></div>
       <p className={styles.headline}>{r.status === "eligible" ? `You can sit the exam in ${c.course}.` : r.reason}</p>
       <dl className={styles.figures}>
         <div><dt>Internal marks</dt><dd>{marksText(r, c.rule)}</dd></div>
@@ -93,7 +93,7 @@ function ClassView({ current, query, courses, offering }: { current: Scope; quer
   const day = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   return <>
     {courses.length > 1 && <nav aria-label="Courses" className="panel"><ul className={styles.picker}>{courses.map(c =>
-      <li key={c.offering_id}><Link href={`/eligibility?${query}&offering=${c.offering_id}`} aria-current={c.offering_id === chosen.offering_id ? "page" : undefined}>{c.course} · {c.section}</Link></li>)}</ul></nav>}
+      <li key={c.offering_id}><Link href={`/eligibility?${query}&offering=${c.offering_id}`} aria-current={c.offering_id === chosen.offering_id ? "page" : undefined}>{c.course} · {c.section}{c.phase === "earlier" && ` · ${c.term}`}</Link></li>)}</ul></nav>}
     <section className="panel stack" aria-labelledby="class-title">
       <div className="row spread"><h2 id="class-title">{label}</h2>
         {chosen.rows.length > 0 && <a className="button secondary" href={`/eligibility/export?${query}&offering=${chosen.offering_id}`} download>Download list (CSV)</a>}</div>

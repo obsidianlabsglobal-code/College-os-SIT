@@ -7,6 +7,7 @@ import { studentName } from "./student-name";
 import { classesNeeded, classesSpare, meetsMinimum, termPlan } from "./attendance-math";
 import { holidayOn, notReplaced } from "./academic-day";
 import { batchVisible } from "./lab-batches";
+import { semesterJoin } from "./semester-dates";
 import { ownEligibility, statusLabels, type Status } from "./see-eligibility";
 
 // Attendance insights for every role, from conducted classes' latest marks (db/930 views). Each subject is measured against its
@@ -69,18 +70,20 @@ export type AttendancePlan = { offering_id: string; course: string; present: num
 export async function studentAttendancePlans(scope: Scope): Promise<AttendancePlan[]> {
   if (scope.role !== "student") return [];
   const [courses, minimum, schedule] = await Promise.all([ownEligibility(scope), attendanceMinimum(scope), db.query<{ offering_id: string; remaining: number | null }>(`
-    SELECT o.id AS offering_id,CASE WHEN t.ends_on IS NULL THEN NULL WHEN d.today>t.ends_on THEN 0
-        WHEN bool_or(s.state='draft' AND l.day BETWEEN d.today AND t.ends_on) OR coalesce(max(l.day) FILTER (WHERE s.state<>'draft'),'-infinity'::date)<t.ends_on-6 THEN NULL
-        ELSE count(*) FILTER (WHERE s.state='published' AND lower(s.slot)>=clock_timestamp() AND l.day<=t.ends_on AND ${holidayOn("l.day")} IS NULL)::int END AS remaining
+    SELECT o.id AS offering_id,CASE WHEN e.ends_on IS NULL THEN NULL WHEN d.today>e.ends_on THEN 0
+        WHEN bool_or(s.state='draft' AND l.day BETWEEN d.today AND e.ends_on) OR coalesce(max(l.day) FILTER (WHERE s.state<>'draft'),'-infinity'::date)<e.ends_on-6 THEN NULL
+        ELSE count(*) FILTER (WHERE s.state='published' AND lower(s.slot)>=clock_timestamp() AND l.day<=e.ends_on AND ${holidayOn("l.day")} IS NULL)::int END AS remaining
     FROM roster r JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id)
-    JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id) JOIN institution i ON i.id=o.institution_id
+    JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id) JOIN institution i ON i.id=o.institution_id ${semesterJoin("o")}
+    CROSS JOIN LATERAL (SELECT least(t.ends_on,w.last_day) AS ends_on) e
     CROSS JOIN LATERAL (SELECT (clock_timestamp() AT TIME ZONE i.timezone)::date AS today) d
     LEFT JOIN class_session s ON (s.institution_id,s.offering_id)=(o.institution_id,o.id) AND ${notReplaced("s")} AND ${batchVisible("s", "$2")}
     LEFT JOIN LATERAL (SELECT (lower(s.slot) AT TIME ZONE i.timezone)::date AS day) l ON true
     WHERE r.institution_id=$1 AND r.account_id=$2 AND r.role='student' AND r.ended_at IS NULL
-    GROUP BY o.id,t.ends_on,d.today`, [scope.institution, scope.account])]);
+    GROUP BY o.id,e.ends_on,d.today`, [scope.institution, scope.account])]);
   const left = new Map(schedule.rows.map(r => [r.offering_id, r.remaining]));
-  return courses.flatMap(course => course.rows.map(row => {
+  // Subjects of an earlier semester have nothing left to plan; the exam eligibility page keeps showing them.
+  return courses.filter(course => course.phase === "current").flatMap(course => course.rows.map(row => {
     const rule = course.rule;
     const percent = rule ? rule.attendance_min_percent : minimum.builtIn ? null : minimum.percent;
     const source = rule ? `the exam rule for ${rule.scheme}${rule.confirmed ? "" : ", not yet confirmed by the college"}` : percent === null ? null : "the college minimum";
@@ -144,6 +147,8 @@ const scoped = `FROM roster r JOIN membership m ON (m.institution_id,m.account_i
   JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
   JOIN section sec ON (sec.institution_id,sec.id)=(o.institution_id,o.section_id)
   JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id)
+  -- Once a class has started its next semester, the figures here are that semester's; the old ones stay on the exam eligibility page.
+  JOIN offering_semester semester ON (semester.institution_id,semester.offering_id)=(o.institution_id,o.id) AND semester.phase<>'earlier'
   JOIN "user" u ON u.id=r.account_id`;
 
 // SQL: the newest saved roll of class `s` as `latest.revision`. Over the whole college one grouped read is quicker than a look-up per class.

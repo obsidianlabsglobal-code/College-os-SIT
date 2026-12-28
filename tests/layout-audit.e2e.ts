@@ -67,6 +67,7 @@ async function menuPages(page: Page, role: string) {
   if (role === "transport") extras.push("/transport/setup");
   if (role === "student") extras.push("/academics", "/exams", "/facilities");
   if (role === "admin") extras.push("/exams/seating", "/facilities", "/facilities/desk", "/transport/buses");
+  if (role === "admin" || role === "hod") extras.push("/admin/semester", `/admin/semester?class=${f.section}`);
   for (const extra of extras) {
     const path = scoped(extra, role);
     if (!seen.has(path) && (extra !== "/timetable?view=week" || list.some(p => p.startsWith("/timetable")))) { seen.add(path); list.push(path); }

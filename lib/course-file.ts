@@ -6,6 +6,7 @@ import { db, transaction } from "./db";
 import { departmentMarks, teacherGrid } from "./internal-marks";
 import { type Attainment, courseOutcomes, offeringAttainment, programmeAttainment } from "./outcomes";
 import type { Scope } from "./scope";
+import { phaseOrder, semesterJoin, type SemesterPhase } from "./semester-dates";
 
 // Course file (batch Q): one read-only page per offering that gathers the records already kept elsewhere: lesson plan and its
 // delivery log, course materials, course outcomes with their attainment, the approved CIE plan, internal marks and lab
@@ -98,10 +99,10 @@ export function signCourseFile(scope: Scope, raw: unknown) {
 /** Offerings whose course file the reader may open: those they teach now, or every offering of the department they head. */
 export async function courseFileOfferings(scope: Scope) {
   if (scope.role !== "faculty" && scope.role !== "hod") return [];
-  return (await db.query<{ offering_id: string; course: string; section: string; term: string; signed: boolean }>(`SELECT o.id AS offering_id,c.name AS course,
-      s.name AS section,t.name AS term,EXISTS (SELECT 1 FROM course_file_signoff f WHERE (f.institution_id,f.offering_id)=(o.institution_id,o.id)) AS signed
+  return (await db.query<{ offering_id: string; course: string; section: string; term: string; phase: SemesterPhase; signed: boolean }>(`SELECT o.id AS offering_id,c.name AS course,
+      s.name AS section,t.name AS term,w.phase,EXISTS (SELECT 1 FROM course_file_signoff f WHERE (f.institution_id,f.offering_id)=(o.institution_id,o.id)) AS signed
     FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
-    JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id)
+    JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id) ${semesterJoin("o")}
     WHERE o.institution_id=$1 AND ${reader("o.id")}
-    ORDER BY c.name,s.name`, [scope.institution, scope.account, scope.role])).rows;
+    ORDER BY ${phaseOrder("w.phase")},t.created_at DESC,c.name,s.name`, [scope.institution, scope.account, scope.role])).rows;
 }

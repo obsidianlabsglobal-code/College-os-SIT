@@ -43,7 +43,8 @@ export async function academicSnapshot(scope: Scope, timezone: string, now = new
   const [courses, work, plans, marks, sittings, next, changes, followUps, recorded, results, goals] = await Promise.all([
     offerings(scope), studentAssignmentSummaries(scope), studentAttendancePlans(scope), ownMarks(scope), exams(scope), nextClasses(scope),
     changedClasses(scope), studentFollowUps(scope), attendanceSummary(scope), myResults(scope), learningGoals(scope)]);
-  const current = courses.filter(c => !c.retired), ids = new Set(current.map(c => c.id));
+  // Subjects of the semester the class studies now. Those of an earlier semester stay on their own pages (exam eligibility, marks, exams).
+  const current = courses.filter(c => !c.retired && c.phase === "current"), ids = new Set(current.map(c => c.id));
   const upcoming = sittings.filter(e => e.state === "published" && e.finish > now);
   const subjects = current.map(c => {
     const plan = plans.find(p => p.offering_id === c.id) ?? null, items = marks.find(m => m.offering_id === c.id)?.items ?? [];
