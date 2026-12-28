@@ -170,6 +170,16 @@ test("quiet from 21:00 to 07:00, except a change to a class before 10:00 the nex
   assert.equal(await at(6, 1, "09:00"), "waiting 0", "tomorrow's class waits until 07:00");
   assert.equal(await at(7, 0, "11:00"), "sent 1");
 
+  // Moved at 21:xx from tomorrow 08:00 to three days on: the student would set out for the old time.
+  for (const [from, state] of [["08:00", "sent 1"], ["11:00", "waiting 0"]] as const) {
+    await clockTo(21); calls.length = 0;
+    const id = await lesson(1, from), on = (await rows<{ d: string }>("SELECT to_char((clock_timestamp() AT TIME ZONE timezone)::date+4,'YYYY-MM-DD') AS d FROM institution WHERE id=$1", [i]))[0].d;
+    await changeClass(office, { operation: "move", session: id, revision: 0, reason: "Fictional reason", start: `${on}T11:00`, end: `${on}T11:50` }); await pass();
+    assert.equal(`${(await states(id))[0]} ${calls.length}`, state, `moved away from ${from}`);
+    await owner.query("UPDATE push_message SET phone_state='skipped',next_attempt_at=NULL WHERE session_id=$1", [id]);
+    await owner.query("UPDATE class_session SET state='cancelled' WHERE id=$1", [id]);
+  }
+
   // Held at 23:xx, it rings at 06:xx; a bus alert in between does not take it along.
   await clockTo(23);
   const held = await lesson(1, "08:30"); await cancel(held); await pass();

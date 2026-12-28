@@ -204,12 +204,13 @@ export const reminderKinds = ["fee", "library_hold", "loan_due"] as const satisf
 const night = (institution: string) => `EXISTS (SELECT 1 FROM institution i WHERE i.id=${institution}
          AND extract(hour FROM clock_timestamp() AT TIME ZONE i.timezone) NOT BETWEEN 7 AND 20)`;
 /** Two kinds keep the quiet hours (21:00 to 07:00 college time) in every pass. The one exception: a change to a class that starts before 10:00
- * the next morning may ring until 22:00 and from 06:00, because by 07:00 the student may be on the way to it. */
+ * the next morning may ring until 22:00 and from 06:00, because by 07:00 the student may be on the way to it. A moved class counts by its old
+ * time too (db/999_…_165): that is the one they would set out for. */
 const quietNow = `(p.kind='reminder' AND ${night("p.institution_id")} OR p.kind='class' AND ${night("p.institution_id")} AND NOT EXISTS (
          SELECT 1 FROM institution qi JOIN class_session qs ON (qs.institution_id,qs.id)=(p.institution_id,p.session_id)
          CROSS JOIN LATERAL (SELECT clock_timestamp() AT TIME ZONE qi.timezone AS now) c
          WHERE qi.id=p.institution_id AND c.now::time>='06:00' AND c.now::time<'22:00'
-           AND lower(qs.slot) AT TIME ZONE qi.timezone < (c.now-interval '7 hours')::date+1+time '10:00'))`;
+           AND least(lower(qs.slot),CASE WHEN qs.moved_from>clock_timestamp() THEN qs.moved_from END) AT TIME ZONE qi.timezone < (c.now-interval '7 hours')::date+1+time '10:00'))`;
 /** An alert about a class or work that no longer helps: the class has started, was changed once more or is not this student's any more; the work
  * was handed in, is past its deadline or was taken back; the notice was withdrawn or is past its last day. False for every other kind. */
 const pastUse = `(p.kind='class' AND NOT EXISTS (SELECT 1 FROM class_session us WHERE (us.institution_id,us.id)=(p.institution_id,p.session_id)
