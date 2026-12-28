@@ -12,7 +12,7 @@ export const roleNames: Record<Role, string> = {
   transport: "Transport office", driver: "Driver",
 };
 
-const helpStep: TourStep = { title: "Help is always here", text: "Open Help any time to read your guide or take this tour again.", menu: "/help" };
+const helpStep: TourStep = { title: "Help is always here", text: "The question mark at the top of every page opens your guide. You can take this tour again from there.", target: ".app-top a[href^='/help']" };
 
 const mainStep = (text: string): TourStep => ({ title: "What to do now", text, target: "[aria-labelledby='home-main']" });
 const needsStep = (text: string): TourStep => ({ title: "What needs you", text, target: "[aria-labelledby='home-needs']" });
@@ -135,7 +135,7 @@ export const help: Record<Role, HelpSection[]> = {
     { title: "Move a class to the next semester", steps: ["Open Class subjects in the menu and choose Move to the next semester.", "Fill in the dates, the new subjects and the students who do not go on.", "Read what will change, then confirm. The old term's marks and exams stay open."] },
     { title: "Publish a notice", steps: ["Open Notices in the menu.", "Choose Write a notice, say who should read it, and choose Post notice.", "Something wrong? Choose Withdraw notice on it. To keep a notice back, open More choices and tick Save as a draft."] },
     { title: "Check who changed what", steps: ["Open Audit log in the menu.", "Filter by area or date. It shows who acted and when, not the record itself."] },
-    { title: "Help your staff", steps: ["Every person has Help in their menu with their own guide.", "Below you can read the guide for every role."] },
+    { title: "Help your staff", steps: ["Every person has Help at the top of every page, with their own guide.", "Below you can read the guide for every role."] },
   ],
   principal: [
     { title: "See the college at a glance", steps: ["Open Today for what waits for you, and Full overview in the menu for key counts."] },

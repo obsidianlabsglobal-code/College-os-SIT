@@ -37,7 +37,7 @@ try {
     await page.getByLabel("Email").fill(demoEmail(role));
     await page.getByLabel("Password").fill(demoPassword);
     await page.getByRole("button",{name:"Sign in"}).click();
-    await expect(page.getByRole("button",{name:"Sign out"})).toBeVisible();
+    await expect(page.getByRole("button", { name: "Your account" })).toBeVisible();
     const routes = mode==="after" && role==="student" ? ["/","/timetable","/aura","/clubverse","/opportunities"] : ["/"];
     for (const path of routes) {
       const name = path === "/" ? role : path.slice(1);

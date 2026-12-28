@@ -430,7 +430,7 @@ a.stat-tile::after { content: none; }
 .nx-slab { position: relative; isolation: isolate; overflow: hidden; border-radius: var(--radius-focus); background: var(--slab) var(--nx-hex) right -10px top -10px / 34.64px 60px;
   color: var(--slab-text); }
 .nx-slab::before { content: ""; position: absolute; z-index: -1; inset: 0;
-  background: radial-gradient(110% 120% at 0% 0%, var(--slab) 42%, transparent 75%), radial-gradient(22rem 15rem at 104% 108%, color-mix(in srgb, var(--slab-glow, var(--area-solid)) 34%, transparent), transparent); }
+  background: radial-gradient(110% 120% at 0% 0%, var(--slab) 42%, transparent 75%), radial-gradient(22rem 15rem at 104% 108%, color-mix(in srgb, var(--slab-glow, var(--area-solid)) 22%, transparent), transparent); }
 [data-area="today"] { --slab-glow: var(--lavender-solid); }
 .nx-slab :is(h1, h2, h3, strong) { color: var(--slab-text); }
 .nx-slab a:not(.button) { color: var(--slab-text); }
@@ -444,7 +444,7 @@ a.stat-tile::after { content: none; }
   font: 650 var(--text-sm)/1 var(--font-body); white-space: nowrap; }
 .nx-hl { padding: 0 .08em; background: linear-gradient(transparent 52%, var(--area-tint) 52%, var(--area-tint) 92%, transparent 92%); color: inherit; }
 /* The one signature line: a light greeting and a heavy name, in the same face. */
-.nx-serif { font-family: var(--font-display); font-weight: 300; color: var(--muted); }
+.nx-serif { font-family: var(--font-display); font-weight: 400; color: var(--muted); }
 .nx-live { display: inline-block; width: .55rem; height: .62rem; background: var(--mint-solid); clip-path: var(--nx-hex-shape); }
 
 /* ---------- Banners and odds and ends ---------- */
@@ -726,8 +726,8 @@ form:has(> label[for="aura-message"]) > p[role="status"].meta:not(:empty)::befor
 }
 /* Living Geometry status chip morph: a tag that comes back in a new state after a form is sent settles into it. */
 @media (prefers-reduced-motion: no-preference) {
-  .tag[data-nx-morph] { animation: nx-chip-morph 560ms var(--motion-easing); }
-  .tag[data-nx-morph]::before { animation: nx-hex-turn 560ms var(--motion-easing); }
+  .tag[data-nx-morph] { animation: nx-chip-morph 300ms var(--motion-easing); }
+  .tag[data-nx-morph]::before { animation: nx-hex-turn 300ms var(--motion-easing); }
 }
 @keyframes nx-chip-morph { 0% { transform: scale(.82); opacity: .5; box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 35%, transparent); }
   55% { transform: scale(1.06); opacity: 1; box-shadow: 0 0 0 .3rem transparent; } 100% { transform: none; } }
