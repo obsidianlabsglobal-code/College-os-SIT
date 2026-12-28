@@ -160,10 +160,29 @@ Every day at 20:15 UTC (01:45 in India) **Daily backup and restore drill**:
 
 To keep a copy longer than 3 days, download the encrypted artifact within those days into the team's encrypted store, and delete it there after 35 days at most ([Backup and restore](BACKUP_AND_RESTORE.md)). To restore it: `gpg --decrypt <file>.dump.gpg > <file>.dump` (and the same for the manifest), then follow the restore drill in that document.
 
+## 7. Know when something fails
+
+`https://<your-app>.vercel.app/api/health` says one of three things, without a sign-in and without anything about a person:
+
+| Answer | Meaning |
+| --- | --- |
+| `"status":"ok"` | The app and its database answer. |
+| `"status":"degraded"` | They answer, but in the last 15 minutes a part of a page could not be read on this release. `failed` lists the part, a short code and how often: `{"part":"home.bus","code":"timeout","failures":3}`. The person saw that part say so; the rest of their page worked. A part that starts with `page/` is a page that failed as a whole. |
+| `"status":"unavailable"` with HTTP 503 | The database cannot be reached. |
+
+With `?strict=1` the answer is HTTP 503 for "degraded" too, so a monitor that only looks at the status notices both.
+
+Codes: `timeout` (a query ran into its 5 second limit), `database-busy` (no free connection), `database-down`, `db-` and PostgreSQL's own code (`db-42P01`: a table is missing, so a migration has not run), `error` (anything else; the server's log has the line).
+
+**A free watch without a new account.** In GitHub, open **Settings → Secrets and variables → Actions → Variables** and add `NEXUS_HEALTH_URL`: `https://<your-app>.vercel.app/api/health`. The **Is the app well** workflow then asks every 30 minutes and fails when the app is down or degraded, and GitHub emails the person who last changed the schedule in that file. Check that address and that "Actions" is on under your GitHub **Settings → Notifications**. GitHub can start a scheduled run late, and in a public repository it stops schedules after 60 days without a commit, so this is a safety net, not an alarm to the minute.
+
+**A quicker outside watch (your step, it needs an account).** Any free uptime service that can check a web address every few minutes works. Give it `https://<your-app>.vercel.app/api/health?strict=1`, tell it that only HTTP 200 is good, and put your own email or phone in as the contact. Nothing has to be installed and no key is needed. Neon Free counts the time the database is awake, and a check every five minutes keeps it awake all day; every 30 minutes on the hour and half hour, together with the worker, costs next to nothing.
+
 ## Checking it later
 
 - **Storage:** run `npx tsx scripts/storage-budget.ts` with the step 3 migration variables, or read the backup workflow's storage line. Add `--strict` to make it fail at 80%.
 - **Worker:** the Automation Centre shows schedules with their last run and outcome. A heartbeat named `hosted-cron` is the route's.
+- **JIT:** if `SHOW jit;` says `on` on your database, run `ALTER ROLE nexus_app SET jit = off;` once. The pages' queries are short; compiling them would take longer than running them.
 - **Cold starts:** the first request after a quiet spell is slower; repeated failures in Vercel's logs ("could not start") mean the database or its credentials are wrong, not a cold start.
 
 ## When SIT permits real data

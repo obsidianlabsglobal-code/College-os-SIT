@@ -72,3 +72,109 @@ design step with its own checks, not an index.
 | College setup | All 6,360 roster entries and 1,000 student roles, each one a form | Above 200 entries: one course at a time, and student roles on request |
 | Service requests | Every request ever made | Open ones and the newest 20 closed, with Show older requests |
 | Timetable, office | 1,440 classes for one week of the whole college (0.8 MB of data) | Not changed: see the registry, PR-034 |
+
+# Pages as a person gets them (28 Dec 2026, round 2)
+
+The same fictional college of 1,000 students, but whole pages this time: a production build (`next build`, `next start`), signed in over HTTP, on a machine with 4
+cores shared with other builders. Before is commit fed6d23c, after is `r2/fast`. The ids of the college had to be real UUIDs, or every page answered 404.
+
+## Database requests and time, one person at a time
+
+20 views after a warm-up. "Requests" are counted by PostgreSQL itself and include the session, the workspaces, the menu and its badges
+(`scripts/measure-home.ts`; the older script waited too short for the counters and could show fewer). Time is from the request to the last byte, so drawing the page is in it.
+
+| Page | Requests before | after | 75% within, before | after | Slowest, before | after |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Student home | 24.5 | 4.0 | 70 ms | 52 ms | 159 ms | 101 ms |
+| Student, my academics | 27.5 | 5.0 | 174 ms | 65 ms | 195 ms | 96 ms |
+| Student, bus | 21.6 | 6.2 | 37 ms | 36 ms | 79 ms | 57 ms |
+| Student, notices | 10.2 | 6.0 | 37 ms | 31 ms | 68 ms | 50 ms |
+| Student, requests | 10.2 | 6.0 | 26 ms | 19 ms | 60 ms | 36 ms |
+| Teacher home | 18.3 | 4.8 | 67 ms | 49 ms | 102 ms | 66 ms |
+| Teacher, roll sheet | 10.1 | 7.0 | 49 ms | 35 ms | 74 ms | 56 ms |
+| Teacher, marks | 51.6 | 7.2 | 288 ms | 77 ms | 360 ms | 94 ms |
+| Teacher, leave | 10.1 | 7.0 | 19 ms | 20 ms | 43 ms | 36 ms |
+| Office, student approvals | 8.2 | 4.0 | 26 ms | 24 ms | 42 ms | 39 ms |
+| Department head's home | 17.4 | 5.2 | 35 ms | 34 ms | 70 ms | 65 ms |
+| Office home | 14.2 | 4.0 | 33 ms | 26 ms | 70 ms | 50 ms |
+| Principal's home | 14.3 | 4.0 | 28 ms | 27 ms | 55 ms | 45 ms |
+| Transport office home | 12.3 | 4.0 | 24 ms | 31 ms | 79 ms | 64 ms |
+| Driver's home | 7.1 | 3.1 | 18 ms | 18 ms | 50 ms | 40 ms |
+
+On the small demo college the homes went from 25.0 (student), 17.5 (teacher), 16.6 (department head), 13.3 (office) and 14.5 (principal) to between 3.1 and 4.3.
+
+The first view of a page on a server that has just started still sends each read by itself (see below), so it has the old number once.
+
+## Many students opening their home at the same moment
+
+Different students, signed in before, one server process on one machine that also ran the database and the script (`scripts/measure-load.ts`; every answer was checked to be a
+whole page for that very person). A server that has already answered some pages:
+
+| At once | 95% within, before | after | Failed before | after |
+| ---: | ---: | ---: | --- | --- |
+| 50 | 1,734 ms | 0.83 to 0.99 s | 0 | 0 |
+| 100 | 3,590 ms | 1.4 to 1.8 s | 0 | 0 |
+| 300 | 13,277 ms | 4.5 to 5.3 s | 3 answers 500, 3 without a part | 0 |
+
+The very first burst after a start is slower: 95% within 0.9 to 1.2 s for 50. With three database connections, as on Vercel (`NEXUS_DB_SERVERLESS=true`), 50 took 0.87 to 0.91 s and 300 took
+4.6 s, none failed. When the other builders kept all four cores busy, 50 took up to 1.3 s: these figures are a machine's, not a promise. A hosted server
+and Neon Free have not been measured.
+
+What limited it, by processor time for one page: the server 26 to 28 ms and the database 60 ms before; 12 to 15 ms and 31 to 35 ms after. One server process draws one page at a time,
+so 50 pages can never take less than 50 times the server's share. Raising the pool size would not have helped, and it was not changed.
+
+## What changed
+
+- **One request for what a page asks at the same moment** (`lib/read-batch.ts`). While React draws a page, the plain reads its parts ask for together go out as one SQL statement; each part gets the
+  rows and types it would have got alone (`tests/read-batch.test.ts`). Nothing is kept between views, so no answer can be old or another person's. Never joined: writes,
+  locks, transactions, server actions, route handlers, the worker, and a read that took over 150 ms alone. The columns of a read are learned the first time it runs on a server.
+- **The home asks for everything at once**: the menu, the day, the semester note, a teacher's waiting classes. It used to wait for the menu first, then for the day.
+- **Less planning.** More than half of the database's time went into choosing how to run queries, not running them: the view that says which semester a subject belongs to was
+  spelled out inside each query, and name lookups were joined in. They are planned apart now. A student's home: 35 ms of planning and 15 ms of running before, 17 and 8 after.
+- **Own rows first.** A student's changed classes, next classes and attendance summary, a teacher's next class and waiting classes, and attendance beside marks started from every class of the college.
+  They start from the person's own subjects. My academics: 197 ms of running to 10 ms. Attendance beside marks: 198 to 9 ms for a teacher, 72 ms for a department head.
+- **A mentor's mentees** took two queries each for their marks (35 in all for 17 mentees); now three in all.
+- **Date formats** are made once. Making one cost more than anything else the server did for a page: about a fifth of its time.
+
+Prepared statements were tried for the joined request and left out: they were not faster (28 ms plain, 31 ms prepared), and a pooled database may not allow them. A lower
+`join_collapse_limit` was tried on 400 functions and left out: some got faster, `subjectProgress` for a student got ten times slower.
+
+Same answers: old and new code side by side, 2,535 calls (every data function of the most used pages, 15 accounts) on a college with corrected rolls, changed and covered
+classes, lab batches, exams, a holiday, condonation requests and ten classes between two semesters, 1,303 of them with content: no difference. And 131 whole pages read
+from the old and the new build: the same words and links.
+
+## When a part cannot be read
+
+Tried on the production build by taking away the right to read a table, by locking a table until the 5 second limit, and by closing the database.
+
+| What failed | The person sees | Answer |
+| --- | --- | --- |
+| Something a page can do without (the bus, exams, one kind of work, mentees) | The page, and "We could not load your bus just now. The rest of this page works." with Try again. Never "nothing is waiting" | 200 |
+| What the page is about (the day on a home, the notices, the approvals) | "This page didn't load", with Try again (drawn by the page's script) | 500 |
+| The database takes no connections | The same | 500, and `/api/health` 503 |
+
+Each failure is one line in the log with a part and a short code, and is counted in `part_failure`; `/api/health` says "degraded" for 15 minutes ([Know when something fails](../DEPLOY_FREE.md)).
+The first view that runs into a locked table waits twice (10 seconds), later ones once (5 seconds).
+
+## Weight of the first signed-in page (student home)
+
+Compressed with gzip, as the files are served; fonts are compressed already.
+
+| | Before | After |
+| --- | ---: | ---: |
+| HTML | 20.8 KB | 16.8 KB |
+| Styles | 65.6 KB | 28.5 KB |
+| Scripts | 156.0 KB | 156.5 KB |
+| Fonts loaded at once | 156.8 KB | 126.4 KB |
+| Serif for the greeting, loaded after | 15.0 KB | 15.0 KB |
+| **All** | **414 KB** | **343 KB** |
+
+With Brotli, which Vercel uses, about 330 KB. Styles: each page used to send the styles of every chart in the app; `cssChunking` in `next.config.ts` now cuts them by page. The order of the rules was
+compared on 105 pages and 13,731 elements: the only rules that changed places set the same margin. Fonts: headings first load a file with the letters English uses; the full file comes only for other letters.
+Scripts: about 130 of the 156 KB are React and Next.js; what is left is small and spread out.
+
+## Not done
+
+- Not measured on Vercel and Neon, and the pages were not looked at in a browser here: CI takes the pictures.
+- One process stays the limit for a burst. On Vercel more servers start; 50 students on one server is the worst case.
+- The marks page still sends 299 KB of HTML (30 KB compressed) for a teacher with 17 mentees.
