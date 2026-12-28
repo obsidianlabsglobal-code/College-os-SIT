@@ -4,6 +4,7 @@ import { studentAttendancePlans, teacherInsights } from "../attendance-insights"
 import { attendancePercentage } from "../attendance-math";
 import { attendanceAnswer } from "../aura/attendance-answer";
 import { ownClass } from "../home-staff";
+import { plusDays } from "./dates";
 import { localeDateFormat } from "../locale-format";
 import { loans } from "../operations";
 import type { Scope } from "../scope";
@@ -12,6 +13,7 @@ import { chosenStop } from "../transport/catalog";
 import { mergeLive, type RailStop } from "../transport/bus-list-sheet";
 import { pickupLine, updatedLine } from "../transport/bus-view";
 import { isSection, moreAnswers } from "./more-answers";
+import { standingAnswers } from "./standing-answers";
 import type { Choice } from "./understand";
 
 // Answers College OS already works out, read through the same functions as the page each one links to, so the two cannot disagree and
@@ -29,12 +31,18 @@ export async function answerFor(scope: Scope, choice: Choice, at: Setting): Prom
   const none = { items: [], notes: [] as string[] };
   switch (choice.key) {
     case "answer:miss": {
-      const a = await attendanceAnswer(scope, "", at.words, at.now);
+      const a = await attendanceAnswer(scope, "", choice.details.ask ? `${choice.details.ask}${at.subjects.length === 1 ? ` in ${at.subjects[0]}` : ""}` : at.words, at.now);
       return { title: "Your attendance if you miss class", summary: a.summary, items: a.items.slice(0, 6).map(({ title, detail }) => ({ title, detail })), source: a.source, notes: a.notes,
         link: { label: "Open My academics", path: "/academics" } };
     }
     case "answer:attendance": {
       const rows = about(await studentAttendancePlans(scope)), present = rows.reduce((n, r) => n + r.present, 0), counted = rows.reduce((n, r) => n + r.counted, 0);
+      // "Which subject has my lowest attendance": that subject first, by the same figures as the list.
+      const asked = /\b(lowest|least|worst|highest|most|best)\b/i.exec(at.words)?.[1].toLowerCase(), ranked = rows.filter(r => r.counted).sort((a, b) => a.present / a.counted - b.present / b.counted), edge = asked && ranked.length > 1 ? /highest|most|best/.test(asked) ? ranked.at(-1) : ranked[0] : undefined;
+      if (edge) return { title: "Your attendance", source: "Your recorded attendance and the exam attendance rule", link: { label: "Open My academics", path: "/academics" }, notes: ["Classes your teacher hasn't marked yet are not in these numbers."],
+        summary: `${/highest|most|best/.test(asked!) ? "Highest" : "Lowest"}: ${edge.course}, ${edge.present} of ${plural(edge.counted, "class")}, ${attendancePercentage(edge.present, edge.counted)}%.`, items: ranked.slice(0, 10).map(r => ({ title: r.course, detail: `${r.present} of ${r.counted}, ${attendancePercentage(r.present, r.counted)}%` })) };
+      if (/\b(absent|missed|skipped|bunked)\b/i.test(at.words) && counted) return { title: "Classes you missed", source: "Your recorded attendance", link: { label: "Open My academics", path: "/academics" }, notes: ["Classes your teacher hasn't marked yet are not in these numbers."],
+        summary: `You missed ${counted - present} of ${plural(counted, "class")}${rows.length === 1 ? ` in ${rows[0].course}` : ""}.`, items: rows.length === 1 ? [] : [...rows].sort((a, b) => b.counted - b.present - a.counted + a.present).slice(0, 10).map(r => ({ title: r.course, detail: `${r.counted - r.present} of ${r.counted} missed` })) };
       return { title: "Your attendance", source: "Your recorded attendance and the exam attendance rule", link: { label: "Open My academics", path: "/academics" }, notes: counted ? ["Classes your teacher hasn't marked yet are not in these numbers."] : [],
         summary: !rows.length ? "You are not on any subject yet, so there is no attendance to show." : !counted ? "No attendance has been recorded yet."
           : rows.length === 1 ? `${rows[0].course}: ${present} of ${plural(counted, "class")}, ${attendancePercentage(present, counted)}%.` : `${present} of ${plural(counted, "class")} across your subjects, ${attendancePercentage(present, counted)}%.`,
@@ -42,7 +50,15 @@ export async function answerFor(scope: Scope, choice: Choice, at: Setting): Prom
           .map(r => ({ title: r.course, detail: r.counted ? `${r.present} of ${r.counted}, ${attendancePercentage(r.present, r.counted)}%${r.minimum === null ? "" : `. ${r.minimum}% needed`}` : "No classes counted yet" })) : [] };
     }
     case "answer:next_exam": {
-      const rows = about((await exams(scope)).filter(e => e.state === "published" && e.finish > at.now)).slice(0, 3), [first] = rows, link = { label: "Open Examinations", path: "/exams" }, source = "Published exam sittings";
+      const link = { label: "Open Examinations", path: "/exams" }, source = "Published exam sittings", { date: day, test } = choice.details, coming = about((await exams(scope)).filter(e => e.state === "published" && e.finish > at.now)).filter(e => !test || e.title.match(/\d+/g)?.includes(test));
+      const rows = coming.slice(0, 3), [first] = rows;
+      // "Is there an exam today": yes with the sitting, or no, and the next one beside it.
+      if (day) {
+        const when = day === at.today ? "today" : day === plusDays(at.today, 1) ? "tomorrow" : `on ${dayText(day)}`, held = coming.filter(e => localDay(e.start) === day), of = at.subjects.length ? ` of ${at.subjects.join(" or ")}` : "";
+        return { title: `Exams ${when}`, source, link, summary: held.length ? `Yes. ${held[0].course}, ${long.format(held[0].start)}, ${held[0].room}.` : `No exam${of} is published for you ${when}.`, items: held.slice(1, 6).map(e => ({ title: e.course, detail: `${long.format(e.start)}, ${e.room}` })), notes: held.length || !first ? [] : [`Your next exam is ${first.course}, ${long.format(first.start)}.`] };
+      }
+      if (/\bthis week\b|\bweek\b/i.test(at.words)) { const end = plusDays(at.today, 7), soon = coming.filter(e => localDay(e.start) <= end); if (!soon.length) return { title: "Exams in the next 7 days", summary: "No exam is published for you in the next 7 days.", source, link, items: [], notes: first ? [`Your next exam is ${first.course}, ${long.format(first.start)}.`] : [] }; }
+      if (!first && test) return { title: "Your next exam", summary: `No date is published for test ${test}${at.subjects.length ? ` in ${at.subjects.join(" or ")}` : ""} yet.`, source, link, ...none };
       if (!first) return { title: "Your next exam", summary: at.subjects.length ? `No exam of ${at.subjects.join(" or ")} is published yet.` : "No exam is published for you yet.", source, link, ...none };
       return { title: "Your next exam", summary: `${first.course}, ${long.format(first.start)}, ${first.room}.`, source, link, notes: first.change_reason ? [`Changed: ${first.change_reason}`] : [],
         items: rows.slice(1).map(e => ({ title: e.course, detail: `${long.format(e.start)}, ${e.room}` })) };
@@ -64,9 +80,9 @@ export async function answerFor(scope: Scope, choice: Choice, at: Setting): Prom
       if (!mine) return { title: "Your bus", summary: "You are not on a bus yet. Choose your bus and stop on the Transport page.", source, link, ...none };
       // The same rail the Transport page shows: the running trip's times where there is one, else the planned ones.
       const planned: RailStop[] = mine.bus.stops.map(s => ({ id: s.id, label: s.label, planned: s.time, expected: null, passed: false, routeStop: s.routeStop }));
-      const live = mine.live?.stops.length ? mine.live : null, stops = live ? mergeLive(planned, live.stops) : planned;
+      const later = choice.details.date !== undefined && choice.details.date !== at.today, live = !later && mine.live?.stops.length ? mine.live : null, stops = live ? mergeLive(planned, live.stops) : planned;
       const isLive = Boolean(live), line = mine.removed ? "Your stop is no longer on the bus list. Choose another on the Transport page." : pickupLine(stops, mine.stop, isLive, "Your", Boolean(mine.evening));
-      return { title: `Your bus, ${mine.bus.code}`, summary: line ?? "Choose your stop to see its time.", source, link, notes: isLive ? [updatedLine(true, live!.updatedAt, at.now.getTime())] : ["This is the planned time. The bus is not being tracked now."],
+      return { title: `Your bus, ${mine.bus.code}`, summary: line ?? "Choose your stop to see its time.", source, link, notes: isLive ? [updatedLine(true, live!.updatedAt, at.now.getTime())] : [later ? "This is the planned time." : "This is the planned time. The bus is not being tracked now."],
         items: [{ title: "Bus", detail: [mine.bus.code, mine.bus.area].filter(Boolean).join(", ") }] };
     }
     case "answer:library_due": {
@@ -87,5 +103,5 @@ export async function answerFor(scope: Scope, choice: Choice, at: Setting): Prom
         items: held.slice(0, 8).map(h => ({ title: `${h.label}, ${time.format(h.at)}`, detail: h.absent.length ? h.absent.slice(0, 40).join(", ") + (h.absent.length > 40 ? ` and ${h.absent.length - 40} more` : "") : "Nobody absent" })) };
     }
   }
-  return moreAnswers(scope, choice, at);
+  return await standingAnswers(scope, choice, at) ?? moreAnswers(scope, choice, at);
 }

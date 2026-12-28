@@ -11,9 +11,10 @@ import { search, type SearchHit } from "../search";
 import { notSuspendedSql } from "../suspension-sql";
 import { answerFor, type Answer } from "./answers";
 import { waitingRolls } from "./more-answers";
+import { openAbsences, ownStudent, type Absence } from "./standing-answers";
 import { pages } from "./places";
 import { fillParams, type FormName } from "./prefill";
-import { namesSubject, understand, type Choice, type Details } from "./understand";
+import { understand, type Choice, type Details } from "./understand";
 
 // The ask box's server side: one understanding step (./understand.ts, no model and no network), then the records of this person's own
 // workspace. Every record comes from the reader of the page it is on. Asking changes nothing: a form opens filled in and the person sends it.
@@ -39,7 +40,7 @@ function address(path: string, workspace: string, extra: [string, string][] = []
 /** The one room, or the one class or subject, whose name holds what was said; nothing when several do. */
 const only = <T extends { name: string }>(list: T[], fits: (name: string) => boolean) => { const found = list.filter(x => fits(x.name)); return found.length === 1 ? found[0] : undefined; };
 
-async function open(scope: Scope, choice: Choice, workspace: string, rows: { rooms?: { id: string; name: string }[]; audiences?: { id: string; name: string }[]; rolls?: Awaited<ReturnType<typeof waitingRolls>>; timezone: string; now: Date }): Promise<AskItem> {
+async function open(scope: Scope, choice: Choice, workspace: string, rows: { absences?: Absence[]; rooms?: { id: string; name: string }[]; audiences?: { id: string; name: string }[]; rolls?: Awaited<ReturnType<typeof waitingRolls>>; timezone: string; now: Date }): Promise<AskItem> {
   const d = choice.details, known: string[] = [], item = (path: string, extra: [string, string][] = [], detail = choice.hint): AskItem => ({ key: choice.key, title: choice.label, detail, href: address(path, workspace, extra), known });
   const form = (path: string, name: FormName, values: Parameters<typeof fillParams>[1], more: [string, string][] = []) => item(path, [...more, ...fillParams(name, values)]);
   if (d.from) known.push(d.to && d.to !== d.from ? `${dayText(d.from)} to ${dayText(d.to)}` : dayText(d.from));
@@ -57,6 +58,12 @@ async function open(scope: Scope, choice: Choice, workspace: string, rows: { roo
       if (roll) { known.push(`${roll.course}, ${roll.section}`, at(roll)); return { ...item(choice.path, [], "Open the roll sheet of this class"), href: rollSheetHref(scope, roll.id) }; }
       if (rolls.length) { known.push(`${rolls.length} classes wait. Choose one`); return { ...item(choice.path), href: rollSheetHref(scope) }; }
       return item(choice.path, [], said ? `No class of ${said} is waiting for attendance. See all your classes` : choice.hint);
+    }
+    // One absence fits what was said: its class opens at the correction form. The teacher of the class decides.
+    case "do:correction": {
+      const list = rows.absences ?? [], [one] = list, when = (x: Date) => new Intl.DateTimeFormat("en-IN", { timeZone: rows.timezone, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(x);
+      if (list.length === 1) { known.push(one.course, when(one.start)); return { ...item("/timetable#class-details", [["session", one.id], ["fill", "correction"]], "Opens this class with the request started. Your teacher decides"), key: `do:correction:${one.id}` }; }
+      return item("/timetable#corrections", d.date ? [["day", d.date], ["view", "day"]] : []);
     }
     case "do:certificate": if (d.purpose) known.push(`For ${d.purpose.toLowerCase()}`); return form("/requests#ask-title", "certificate", { purpose: d.purpose });
     case "do:request": return form("/requests#ask-title", "request", { title: d.title });
@@ -102,30 +109,45 @@ export async function ask(scope: Scope, raw: unknown, { fees = false, now = new 
   const u = understand(words, { role: scope.role, today: place.today, subjects: own, attendance, fees });
   const workspace = new URLSearchParams({ institution: scope.institution, role: scope.role }).toString();
   const wants = (key: string) => u.choices.some(c => c.key === key);
-  // "Control systems" also holds a word of "Signals and Systems": the subject that more of the words name is the one that was said.
-  const said = own.map(name => ({ name, hits: u.words.filter(x => !x.meaning && namesSubject(x.word, [name])).length })), most = Math.max(1, ...said.map(x => x.hits));
-  const subjects = said.filter(x => x.hits === most).map(x => x.name);
+  // A subject of nobody here, or of other students: said plainly, and never answered with the figures of all their subjects.
+  const notTheirs = u.otherSubject && u.choices[0]?.type === "answer" ? own.length ? `No subject of yours is called “${u.otherSubject}” here. Yours are ${own.slice(0, 8).join(", ")}.` : "You are not on any subject here yet." : "";
+  // "Ravi's attendance", from a teacher: a student of their own classes, or nobody.
+  const about = scope.role === "faculty" && u.words.some(w => ["ATTENDANCE", "SHORTAGE", "PERCENT", "ABSENT"].includes(w.meaning ?? "")) && !u.words.some(w => ["TAKE", "ENTER", "ADD", "SEND"].includes(w.meaning ?? "")) ? u.words.filter(w => !w.meaning && /^\p{L}{3,}$/u.test(w.word)).map(w => w.word) : [];
+  const person = about.length && about.length <= 3 ? await ownStudent(scope, about) : null;
   const [first] = u.choices, looksForRecord = !u.sure || first?.type === "page";
-  const [answer, rooms, targets, rolls, found] = await Promise.all([
-    u.sure && first.type === "answer" ? answerFor(scope, first, { timezone: place.timezone, today: place.today, now, words, subjects }) : null,
+  const correcting = u.choices.find(c => c.key === "do:correction");
+  const [answered, rooms, targets, rolls, absences, found] = await Promise.all([
+    u.sure && first.type === "answer" ? answerFor(scope, first, { timezone: place.timezone, today: place.today, now, words, subjects: first.details.subjects ?? [] }) : null,
     wants("do:book_room") ? bookableRooms(scope) : [], wants("do:notice") ? audiences(scope) : [],
     wants("do:take_attendance") ? waitingRolls(scope, place.today, u.choices.find(c => c.key === "do:take_attendance")!.details.section) : [],
+    correcting ? openAbsences(scope, correcting.details.subjects ?? [], correcting.details.date) : [],
     // A clear ask to do something, or a question with an answer, needs no list of records under it.
     looksForRecord ? search(scope, (u.names.length ? u.names.join(" ") : words).slice(0, 120)).catch(error => { if ((error as Error).name === "ZodError") return { hits: [] as SearchHit[], didYouMean: null }; throw error; }) : { hits: [] as SearchHit[], didYouMean: null },
   ]);
-  const items = await Promise.all(u.choices.map(c => open(scope, c, workspace, { rooms, audiences: targets, rolls, timezone: place.timezone, now })));
-  const typed = u.choices.map((c, i) => ({ c, item: items[i] }));
-  const goto = typed.filter(x => x.c.type !== "do").map(x => x.item), shown = new Set(goto.map(p => p.href));
-  // The office's own related words reach pages through the search box's page names; only pages this role has are added.
+  const rows = { rooms, audiences: targets, rolls, timezone: place.timezone, now };
+  // Several absences fit "I was present": each is a choice of its own, three at most. None fits: that is the answer.
+  const several = first?.key === "do:correction" && u.sure && absences.length > 1, sure = Boolean(person?.answer) || u.sure && !several && !notTheirs;
+  const none = first?.key === "do:correction" && u.sure && !absences.length ? correctionNone(correcting!.details) : null;
+  const answer = person?.answer ?? none ?? answered;
+  const items = several ? await Promise.all(absences.slice(0, 3).map(a => open(scope, first, workspace, { ...rows, absences: [a] }))) : await Promise.all(u.choices.map(c => open(scope, c, workspace, { ...rows, absences })));
+  const typed = several ? items.map(item => ({ c: first, item })) : u.choices.map((c, i) => ({ c, item: items[i] }));
+  const goto = typed.filter(x => x.c.type !== "do").map(x => x.item), does = typed.filter(x => x.c.type === "do" && !(none && x.c.key === "do:correction")).map(x => x.item), shown = new Set(goto.map(p => p.href));
+  // The office's own related words reach pages through the search box's page names; only pages this role has are added, and never past three choices.
   const mine = new Set(pages.filter(p => p.roles.includes(scope.role)).map(p => p.path.split("#")[0]));
-  for (const hit of found.hits.filter(h => h.kind === "Go to" && mine.has(h.path.split("#")[0])).slice(0, 2)) { const href = address(hit.path, workspace); if (!shown.has(href) && goto.length < 4 && !u.sure) { shown.add(href); goto.push({ key: `page:${hit.path}`, title: hit.title, detail: "Open the page", href, known: [] }); } }
-  const records = found.hits.filter(h => h.kind !== "Go to").slice(0, 12).map((h, i) => ({ key: `record:${i}`, kind: h.kind, title: h.title, detail: h.detail, href: address(h.path, workspace), known: [] }));
-  const any = u.choices.length + goto.length + records.length > 0;
+  if (!sure) for (const hit of found.hits.filter(h => h.kind === "Go to" && mine.has(h.path.split("#")[0]))) { const href = address(hit.path, workspace); if (!shown.has(href) && goto.length + does.length < 3) { shown.add(href); goto.push({ key: `page:${hit.path}`, title: hit.title, detail: "Open the page", href, known: [] }); } }
+  // Never a wall: three records beside a choice, and six when a name was looked up and nothing else fits.
+  const records = person?.answer ? [] : found.hits.filter(h => h.kind !== "Go to").slice(0, goto.length + does.length ? 3 : 6).map((h, i) => ({ key: `record:${i}`, kind: h.kind, title: h.title, detail: h.detail, href: address(h.path, workspace), known: [] }));
+  const any = typed.length + goto.length + records.length > 0;
   return {
-    sure: u.sure, first: u.sure && first.type !== "answer" ? items[0] : null,
-    lead: u.sure ? "" : u.choices.length + goto.length ? "I'm not sure what you want. Did you mean one of these?" : records.length ? "" : any ? "" : "I don't know that one. Try a page name, a person, or words like “apply leave Friday” or “my attendance”.",
+    sure, first: sure && !answer && first.type !== "answer" ? items[0] : null,
+    lead: sure ? "" : several ? "Which class was it? Choose it and the request opens." : notTheirs ? notTheirs : typed.length + goto.length ? "I'm not sure what you want. Did you mean one of these?" : records.length ? "" : any ? "" : "I don't know that one. Try a page name, a person, or words like “apply leave Friday” or “my attendance”.",
     answer: answer && { ...answer, link: { label: answer.link.label, href: address(answer.link.path, workspace) } },
-    do: typed.filter(x => x.c.type === "do").map(x => x.item), pages: goto.filter(p => !(answer && p.key === first.key)), records, didYouMean: any ? null : found.didYouMean,
+    do: does, pages: person?.answer ? [] : goto.filter(p => !(answered && p.key === first.key)), records, didYouMean: any ? null : found.didYouMean,
   };
+}
+/** "I was present but marked absent", where no absence of theirs fits what was said. */
+function correctionNone(d: Details): Answer {
+  return { title: "Attendance correction", summary: `No absence is recorded for you${d.subjects?.length ? ` in ${d.subjects.join(" or ")}` : ""}${d.date ? ` on ${dayText(d.date)}` : ""}, so there is nothing to correct.`, items: [], source: "Your recorded attendance", notes: ["A class shows here after your teacher marks it."],
+    link: d.date ? { label: "Open that day", path: `/timetable?day=${d.date}&view=day#class-schedule` } : { label: "Open My academics", path: "/academics" } };
 }
 export type { Choice, Details };

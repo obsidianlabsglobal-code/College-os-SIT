@@ -35,7 +35,7 @@
   {"role": "student", "words": "show my ia marks", "accept": ["answer:marks"], "half": "held-out"},
   {"role": "student", "words": "how much did i score", "accept": ["answer:marks"], "half": "tuning"},
   {"role": "student", "words": "internal marks out", "accept": ["answer:marks"], "half": "held-out"},
-  {"role": "student", "words": "did i pass the internals", "accept": ["answer:marks"], "half": "tuning"},
+  {"role": "student", "words": "did i pass the internals", "accept": ["answer:pass", "answer:marks"], "half": "tuning"},
   {"role": "student", "words": "latest marks", "accept": ["answer:marks"], "half": "held-out"},
   {"role": "student", "words": "cie score", "accept": ["answer:marks"], "half": "tuning"},
   {"role": "student", "words": "exam dates", "accept": ["answer:next_exam", "page:/exams"], "half": "tuning"},

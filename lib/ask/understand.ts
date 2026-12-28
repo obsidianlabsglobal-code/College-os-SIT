@@ -1,7 +1,9 @@
 import type { Role } from "../scope";
 import { attendanceQuestion } from "../aura/attendance-question";
-import { readDates } from "./dates";
+import { plusDays, readDates } from "./dates";
 import { answers, forms, pages, type Place } from "./places";
+import { frames, quiet, type Heard } from "./frames";
+import { periodSaid, senderSaid, subjectSaid, testSaid, timeSaid, type Sender } from "./slots";
 import { normal, read, weight, type Read } from "./words";
 
 // One understanding step for everything a person can type or say. Pure: no database, no model, no network. It only names a page, a form
@@ -9,16 +11,22 @@ import { normal, read, weight, type Read } from "./words";
 // person presses the button. When the words fit nothing well, it says so instead of choosing (`sure` is false).
 
 export type Details = { from?: string; to?: string; half?: boolean; kind?: "casual" | "earned" | "duty"; room?: string; section?: string; date?: string; time?: string;
-  people?: number; minutes?: number; title?: string; purpose?: string };
+  people?: number; minutes?: number; title?: string; purpose?: string;
+  /** The person's own subjects that were named, the part of the day, which class of the day or test, and who a notice is from. */
+  subjects?: string[]; at?: string; after?: string; before?: string; nth?: number | "first" | "last"; test?: string; sender?: Sender; who?: "hod" | "principal"; festival?: string; fee?: string;
+  /** The question in the words of the attendance reader, where the person used others. */ ask?: string };
 export type Choice = { key: string; type: "page" | "do" | "answer"; path: string; label: string; hint: string; score: number; details: Details };
 export type Understanding = { sure: boolean; choices: Choice[]; words: Read[];
   /** What is left when the small words are taken away, for looking up a record by name. */
-  names: string[] };
+  names: string[];
+  /** A subject that was named and is none of the person's own. */ otherSubject?: string };
 export type Setting = { role: Role; today: string; /** The person's own subjects, so "control" is a subject and not an unknown word. */ subjects?: readonly string[];
   /** False when the attendance reader has looked and the question names none of the person's subjects. */
   attendance?: boolean; fees?: boolean };
 
 const kinds: Record<string, Details["kind"]> = { CASUAL: "casual", EARNED: "earned", DUTY: "duty" };
+/** The kinds of fee people ask about by name; "college fees" is all of them. */
+const feeKind = /\b(exam|examination|hostel|mess|bus|transport|library|tuition|sports|lab|admission|development|registration|caution|convocation) fees?\b/;
 /** Words that turn an ask around. College OS never guesses what to undo, so these always stop a sure choice. */
 const turns = new Set(["NOT", "CANCEL", "DELETE", "REJECT"]);
 const stateChange = /^(ADD|SEND|ENTER|TAKE|APPROVE|UPLOAD|ASSIGN|IMPORT|CHANGE)$/;
@@ -26,11 +34,12 @@ const stateChange = /^(ADD|SEND|ENTER|TAKE|APPROVE|UPLOAD|ASSIGN|IMPORT|CHANGE)$
 const sectionWords = /(?:^|\s)(?:(\d)(?:\s?(?:st|nd|rd|th))?\s?(?:sem|semester)\s)?(eee|ece|cse|ise|mech|civil|aiml|ec|ee|cs|cv)[\s-]?([a-f])(?=\s|$)(?:\s(?:section|sec|class))?/;
 const roomWords = /(?:^|\s)((?:room|rm|hall|classroom)(?: no| number)? ([a-z]?-?\d{2,4}[a-z]?)|lab(?: no| number)? (\d{1,3}[a-z]?)|([a-z]?\d{3}[a-z]?))(?=\s|$)(?! (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|am|pm|people|students|days|classes))/;
 
-const subjectLetters = (name: string) => name.toLowerCase().split(/[^a-z0-9]+/).filter(w => w && !/^(and|of|the|for|in|to|with)$/.test(w));
-/** Whether this word points to one of these subjects: a word of its name, the start of one, or its first letters. */
-export function namesSubject(word: string, subjects: readonly string[]) {
-  return word.length >= 2 && subjects.some(name => { const parts = subjectLetters(name); return parts.some(p => p === word || word.length >= 4 && p.startsWith(word)) || parts.map(p => p[0]).join("") === word; });
-}
+/** Words of College OS that are also words of subject names ("Innovation and Design Thinking"): a subject when the person is on it. */
+const lent = new Set(["INNOVATION", "OPPORTUNITY", "RESOURCE", "RESEARCH", "PARTNER", "DECISION", "PRACTICE", "INDICATORS", "BUDGET", "PURCHASE", "DEPARTMENT", "FINANCE", "GRADE", "THING", "SETUP", "AUTOMATION", "AURA", "CASES", "SUPPORT"]);
+
+/** What each answer can narrow itself to. A part of the question that the answer can't use means the box is not sure of it. */
+const takes: Record<string, string> = { "answer:attendance": "subject", "answer:marks": "subject test", "answer:next_exam": "subject day test week", "answer:seat": "subject day", "answer:next_class": "subject", "answer:day_classes": "subject day time", "answer:changes": "subject day",
+  "answer:holiday": "day month", "answer:notices": "sender week", "answer:due_work": "subject day week", "answer:teacher": "subject", "answer:can_write": "subject", "answer:pass": "subject", "answer:corrections": "subject", "answer:miss": "subject day time test month week", "answer:absent_today": "day week month", "answer:marks_missing": "subject test", "answer:term": "month", "answer:bus": "day", "answer:day_marks": "subject day" };
 
 /** Scores one phrase against the words: how much of what was said it explains. Zero when a meaning it needs isn't there. */
 function fit(phrase: string, said: Map<string, number>, total: number, free: boolean) {
@@ -42,7 +51,9 @@ function fit(phrase: string, said: Map<string, number>, total: number, free: boo
     if (value !== undefined) explained += value; else if (!optional) return { score: 0, explained: 0 };
   }
   const unknown = free ? (said.get("?") ?? 0) * 0.85 : 0;
-  return { score: total ? Math.min(1, (explained + unknown) / total) : 0, explained };
+  // A small word the phrase doesn't list ("where can i see my hall ticket") shapes the sentence; it is half as heavy as what it is about.
+  const small = [...said].filter(([m]) => quiet.has(m) && !phrase.split(" ").some(x => x.replace("?", "") === m)).reduce((n, [, w]) => n + w, 0) * 0.5;
+  return { score: total ? Math.min(1, (explained + unknown) / (total - small)) : 0, explained };
 }
 
 export function understand(text: string, setting: Setting): Understanding {
@@ -53,13 +64,20 @@ export function understand(text: string, setting: Setting): Understanding {
   const label = section ? `${section[2]} ${section[3]}` : letter?.[1], room = place ? place[2] ?? place[4] ?? `lab ${place[3]}` : undefined;
   let rest = section ? lower.replace(section[0], " ") : letter ? lower.replace(letter[1], " ") : lower;
   if (place) rest = rest.replace(place[1], place[2] ? "room" : place[3] ? "lab" : " ");
+  const time = timeSaid(rest), test = testSaid(rest), sender = senderSaid(rest);
+  // "First hour" is a class. The times themselves stay for ./dates.ts, which gives a booking its hour.
+  if (time.nth) rest = rest.replace(time.text.at(-1)!, " class ");
   const words = read(rest), { said, used } = readDates(words, today);
+  // The subject is looked for in the words that mean nothing else here, and in the few that a subject's name shares with a page's.
+  const loose = words.flatMap((x, i) => used.has(i) || x.meaning && !x.slip && !lent.has(x.meaning) && x.meaning !== "LAB" ? [] : [x.word]), subject = subjectSaid(loose, setting.subjects ?? []);
+  const isSubject = (x: Read) => subject.words.has(x.word) && (!x.meaning || x.slip || lent.has(x.meaning) && subject.subjects.length > 0);
   const weights = new Map<string, number>(), names: string[] = [];
+  let unknown = 0;
   words.forEach((item, i) => {
     if (used.has(i) || item.meaning === "FILLER") return;
     let meaning = item.meaning;
-    if (!meaning && setting.subjects && namesSubject(item.word, setting.subjects)) meaning = "SUBJECT";
-    if (!meaning) { if (/^(st|nd|rd|th|day|days|week|weeks|month|months|\d+)$/.test(item.word)) return; weights.set("?", (weights.get("?") ?? 0) + 1); names.push(item.word); return; }
+    if (isSubject(item)) meaning = subject.subjects.length || role !== "student" ? "SUBJECT" : null;
+    if (!meaning) { if (/^(st|nd|rd|th|day|days|week|weeks|month|months|\d+)$/.test(item.word)) return; unknown++; weights.set("?", (weights.get("?") ?? 0) + 1); names.push(item.word); return; }
     if (meaning !== "SHOW" && meaning !== "WANT") names.push(item.word);
     // The same meaning twice ("bus transport") is said once.
     if (!weights.has(meaning)) weights.set(meaning, weight(meaning) * (item.slip ? 0.95 : 1));
@@ -75,6 +93,7 @@ export function understand(text: string, setting: Setting): Understanding {
   const weigh = (list: Place[], type: Choice["type"], lift: number) => {
     for (const item of list) {
       if (!item.roles.includes(role)) continue;
+      if (!item.when.length) continue;
       const best = item.when.map(phrase => fit(phrase, weights, total, item.free === "asked" ? asked : item.free ?? false)).sort((a, b) => b.score - a.score || b.explained - a.explained)[0];
       if (best.score > 0) found.push({ key: item.key, type, path: item.path, label: item.label, hint: item.hint, score: best.score + lift, explained: best.explained, details: {} });
     }
@@ -94,8 +113,36 @@ export function understand(text: string, setting: Setting): Understanding {
   if (question) found.push({ key: "answer:miss", type: "answer", path: "/academics", label: "Your attendance if you miss class", hint: "Worked out from your own attendance",
     score: question.sure || setting.attendance || weights.has("SUBJECT") && !question.about ? 1.2 : 0.5, explained: 9, details: {} });
 
+  // Frames: the same meanings read as record, question, subject, person, day and time (./frames.ts).
+  const has = (...m: string[]) => m.some(x => weights.has(x)), number = /\b(\d{2,3})\b(?! ?(?:st|nd|rd|th|am|pm))/.exec(rest)?.[1];
+  const heard: Heard = { role, text: rest, has, all: (...m) => m.every(x => weights.has(x)), subject: subject.subjects.length > 0 || role !== "student" && !!subject.other, other: !!subject.other, time, sender,
+    day: day !== null || words.some((x, i) => used.has(i) && x.meaning === "YESTERDAY"), past: words.some((x, i) => used.has(i) && x.meaning === "YESTERDAY"), section: !!label, number: number ? Number(number) : null };
+  const allowed = new Set<string>(), framed = new Set<string>();
+  for (const frame of frames) {
+    if (!frame.roles.includes(role) || !frame.when(heard)) continue;
+    const uses = new Set(frame.uses.split(" ")), left = [...weights.keys()].filter(m => m !== "?" && !uses.has(m) && !quiet.has(m) && !(m === "NOT" && frame.key.startsWith("answer:"))).reduce((n, m) => n + weight(m) * 0.4, 0);
+    // A subject that is not theirs is no doubt about what is asked; lib/ask/index.ts says that they are not on it.
+    const strange = Math.max(0, unknown - (subject.other && role === "student" ? 1 : 0)), key = frame.key === "answer:goal" ? "answer:miss" : frame.key, place = [...pages, ...forms, ...answers].find(p => p.key === key && p.roles.includes(role));
+    const value = key.startsWith("answer:");
+    const points = (frame.worth ?? 1.1) - left * (value ? 1.5 : 1) - strange * (value ? 0.4 : key.startsWith("do:") && key !== "do:correction" ? 0.08 : 0.24);
+    if (frame.not) allowed.add(key);
+    if (points <= 0.3) continue;
+    framed.add(key);
+    found.push(key === "answer:miss" ? { key, type: "answer", path: "/academics", label: "Your attendance if you miss class", hint: "Worked out from your own attendance", score: points, explained: 8, details: { ask: `how many classes do i need to reach ${number}% attendance` } }
+      : { key, type: key.startsWith("do:") ? "do" : key.startsWith("page:") ? "page" : "answer", path: place!.path, label: place!.label, hint: place!.hint, score: points, explained: 8, details: {} });
+  }
+
   const detailsFor = (key: string): Details => {
-    const d: Details = {};
+    const d: Details = {}, able = takes[key] ?? "";
+    if (subject.subjects.length && (able.includes("subject") || key === "do:correction")) d.subjects = subject.subjects;
+    if (able.includes("time")) { if (time.at) d.at = time.at; if (time.after) d.after = time.after; if (time.before) d.before = time.before; if (time.nth) d.nth = time.nth; }
+    if (able.includes("test") && test && key !== "answer:miss") d.test = test;
+    if (key === "answer:notices" && sender) d.sender = sender;
+    if (key === "answer:fees") { const kind = feeKind.exec(rest)?.[1]; if (kind) d.fee = kind; }
+    if (key === "answer:hod") d.who = weights.has("PRINCIPAL") ? "principal" : "hod";
+    if (key === "answer:holiday") { const named = words.find(x => x.meaning === "FESTIVAL"); if (named) d.festival = named.word; }
+    // An absence is always behind us: "friday" is the last Friday.
+    if (key === "do:correction" || key === "answer:day_marks") { const at = past ? plusDays(today, -1) : said.from; if (at) d.date = at <= today ? at : /-/.test(at) && words.some(x => /DAY$/.test(x.meaning ?? "") && !/^(TODAY|YESTERDAY)$/.test(x.meaning!)) ? plusDays(at, -7) : `${Number(at.slice(0, 4)) - 1}${at.slice(4)}`; }
     if (key === "do:leave" || key === "do:letter") {
       if (said.from) d.from = said.from;
       if (said.to) d.to = said.to;
@@ -109,7 +156,8 @@ export function understand(text: string, setting: Setting): Understanding {
     if (key === "do:certificate") { const what = purpose(lower); if (what) d.purpose = what; }
     if (key === "do:notice" || key === "do:take_attendance" || key === "do:assignment" || key === "answer:absent_today") { if (label) d.section = label; }
     if (key === "do:notice" && weights.has("HOLIDAY")) { d.title = "Holiday"; if (said.from) d.date = said.from; }
-    if (["page:/timetable", "answer:day_classes", "answer:changes", "answer:holiday", "answer:due_work"].includes(key) && said.from) d.date = said.from;
+    if (["page:/timetable", "answer:day_classes", "answer:changes", "answer:holiday", "answer:due_work", "answer:next_exam", "answer:seat", "answer:miss", "answer:bus"].includes(key) && said.from) d.date = said.from;
+    if (key === "page:/timetable" && past) d.date = plusDays(today, -1);
     return d;
   };
   const ranked = found.sort((a, b) => b.score - a.score || b.explained - a.explained || a.key.localeCompare(b.key));
@@ -117,15 +165,21 @@ export function understand(text: string, setting: Setting): Understanding {
   // Nothing here looks back, and "next week" is not today or tomorrow: an answer about another day would read as the answer to what was asked.
   const range = said.to !== null && said.to !== said.from, past = words.some((x, i) => used.has(i) && x.meaning === "YESTERDAY");
   const shown = ranked.filter(c => !(otherDay && (c.key === "answer:absent_today" || c.key === "answer:next_class")) && !(range && c.key === "answer:next_class")
-    && !(said.unclear && c.key === "answer:changes") && !(past && ["answer:attendance", "answer:due_work", "answer:holiday", "answer:notices"].includes(c.key)));
+    && !(said.unclear && c.key === "answer:changes") && !(past && c.type === "answer" && !["answer:requests", "answer:corrections", "answer:day_marks"].includes(c.key)));
   const unique = shown.filter((c, i) => shown.findIndex(o => o.key === c.key) === i);
   const [first, second] = unique;
   const close = second && first.score - second.score < 0.025 && second.explained >= first.explained && first.type !== "answer" && second.path !== first.path;
   // A short word read as a slip of the pen ("mach" for "match") is only ever a suggestion.
   const guess = words.some((x, i) => x.slip && x.word.length < 6 && weight(x.meaning!) === 1 && !used.has(i));
-  const sure = Boolean(first) && !turned && first.score >= 0.78 && !close && !(guess && first.type !== "answer" && first.score < 1.2);
-  return { sure, words, names, choices: unique.filter(c => c.score >= 0.34 && !(turned && stateChange.test(c.key))).slice(0, 3)
-    .map(({ explained: _, ...c }) => { void _; return { ...c, score: Math.round(c.score * 100) / 100, details: detailsFor(c.key) }; }) };
+  // "Not" belongs to some readings ("fan not working", "if i do not come"); an order to undo something never does.
+  const undoes = turned && !(!weights.has("CANCEL") && !weights.has("DELETE") && first && (allowed.has(first.key) || first.type === "answer" && framed.has(first.key) && !weights.has("REJECT") || first.key === "answer:miss" && first.score > 1));
+  // Every part that was said has to be used by the answer; one that is left over ("my fees for physics", "attendance last month") is asked back.
+  const able = first ? takes[first.key] ?? "" : "", stretch = periodSaid(words.filter((_, i) => !used.has(i)).map(x => x.word).join(" ")) ?? (/\bweeks?\b/.test(rest) ? "week" : undefined);
+  const leftOver = first?.type === "answer" && (room !== undefined || time.text.length > 0 && !able.includes("time") || subject.subjects.length > 0 && !able.includes("subject") && !weights.has("TEACHER") || test && !able.includes("test") && !["answer:pass", "answer:can_write", "answer:seat"].includes(first.key)
+    || day !== null && day !== today && !able.includes("day") || range && first.key !== "answer:miss" || stretch && !able.includes(stretch.includes("week") ? "week" : "month") || weights.has("OTHERPERSON") || role === "student" && /\b(?:who|whose|whom)\b/.test(rest) && ["answer:marks", "answer:attendance", "answer:pass", "answer:miss", "answer:can_write"].includes(first.key));
+  const sure = Boolean(first) && !undoes && !leftOver && first.score >= 0.78 && !close && !(guess && first.type !== "answer" && first.score < 1.2) && !words.some((x, i) => x.far && !used.has(i) && !isSubject(x));
+  return { sure, words, names, ...(subject.other && role === "student" ? { otherSubject: subject.other } : {}), choices: unique.filter(c => c.score >= 0.34 && !(undoes && stateChange.test(c.key))).slice(0, 3)
+    .map(({ explained: _, ...c }) => { void _; return { ...c, score: Math.round(c.score * 100) / 100, details: { ...detailsFor(c.key), ...c.details } }; }) };
 }
 
 /** What it is for: the words after "for", without a date. Only used for forms whose purpose the person would type anyway. */
