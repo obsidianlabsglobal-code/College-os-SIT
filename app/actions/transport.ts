@@ -170,6 +170,7 @@ export async function transportAction(_prior:ActionState,form:FormData):Promise<
       const outcome=await publishFictionalTransportPosition(s,{trip:form.get("trip"),fix:{observedAt:new Date().toISOString(),
         lat:number(form.get("lat")),lon:number(form.get("lon")),speedKmh:form.get("speed")?number(form.get("speed")):undefined,accuracy:15}});
       revalidatePath("/transport");
+      if (outcome==="no-trip") return {error:"This trip is not running as a simulation. Refresh the page."};
       return {message:`Simulation report: ${outcome}.`};
     }
     const stops=operation==="publish-stops"

@@ -2,25 +2,37 @@
 // someone signed out, someone of another college, every role the action is not for, and (where the record belongs to a person)
 // another person of the same role. After each attempt every table that is not a log is compared, by row count and content.
 // Then the right person sends the very same form and it does write, which shows the refusals were not caused by a bad form.
-// The list of actions is read from the source, so a new one without a case fails the last test. Real PostgreSQL, the app's own
+// The lists of actions and of their operations are read from the source, so a new one without a case fails. Real PostgreSQL, the app's own
 // database role, one transaction that is rolled back.
 import assert from "node:assert/strict";
 import { globSync, readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { formOf, load, outcomeOf, person, signInAs, Stage, type Fields, type Person } from "./support/act";
-import { cases, noRefusalCase, people, prepare, rolesOf, type Case, type World } from "./support/action-cases";
+import { firstCases, noRefusalCase, people, prepare, rolesOf, triedElsewhere, type Case, type World } from "./support/action-cases";
+import { clubCases } from "./support/cases/clubs";
+import { peopleCases } from "./support/cases/people";
+import { officeCases } from "./support/cases/office";
+import { researchCases } from "./support/cases/research";
+import { teachingCases } from "./support/cases/teaching";
+import { planningCases } from "./support/cases/planning";
+import { campusCases } from "./support/cases/campus";
+import { transportCases } from "./support/cases/transport";
+import { everydayCases } from "./support/cases/everyday";
+import { operations } from "./support/operations";
 import { leftOf, tablesWith } from "./support/person-left";
 import { fixtures as f } from "../scripts/fixtures";
 import type { Role } from "../lib/scope";
 
 /** Tables that only record that something was tried or seen; a refusal may add to them. */
 const logs = ["session", "rateLimit", "sign_in_failure", "sign_in_code_request", "sign_in_lock", "verification", "dev_mailbox", "mail_quota"];
+const cases: Case[] = [...firstCases, ...clubCases, ...everydayCases, ...transportCases, ...campusCases, ...planningCases, ...researchCases, ...teachingCases, ...officeCases, ...peopleCases];
 const stage = new Stage();
 const world = { q: (text: string, values?: unknown[]) => stage.owner(text, values), who: {} as Record<string, Person>, id: {} as Record<string, string>,
   send: async (action, who, role, fields) => {
     const run = await actionOf(action);
     signInAs(world.who[who]);
     try { return await routed(() => run({}, formOf({ institution: f.institution, role, ...fields }))) as Record<string, unknown>; }
+    catch (error) { if ((error as { digest?: string }).digest?.startsWith("NEXT_REDIRECT")) return {}; throw error; }
     finally { signInAs(null); }
   } } as World;
 let routed: <T>(run: () => Promise<T>) => Promise<T>;
@@ -52,9 +64,11 @@ async function attempt(item: Case, who: Person | null, institution: string, role
     ? item.call(run, { institution, role, fields })
     : run.length === 1 ? run(formOf({ institution, role, ...fields })) : run({}, formOf({ institution, role, ...fields }))), extra.college);
   signInAs(null);
-  return { ...outcomeOf(result.outcome), changed: result.changed };
+  return { ...outcomeOf(result.outcome), changed: result.changed, operation: typeof fields.operation === "string" ? fields.operation : "" };
 }
 
+/** "action operation" of every case whose refusals and whose right form were both tried. */
+const triedOperations = new Set<string>();
 for (const item of cases) test(`${item.action} ${item.name}`, async () => {
   await item.first?.(world);
   const role = item.role ?? rolesOf[item.as];
@@ -80,6 +94,7 @@ for (const item of cases) test(`${item.action} ${item.name}`, async () => {
   for (const other of item.others ?? []) await refused(`Another person (${other})`, world.who[other], f.institution, item.personal ? "" : rolesOf[other]);
   const done = await attempt(item, right, f.institution, role);
   assert.ok(done.changed.length || item.reads, `The right person's same form writes, got ${done.kind}: ${done.text}`);
+  triedOperations.add(`${item.action} ${done.operation}`.trim());
   if (!item.keep) return;
   // Kept for the cases that follow: the same form again, not put back this time.
   const run = await actionOf(item.action);
@@ -99,6 +114,16 @@ test("every server action in the source has a case here or a written reason", ()
   const missing = listed.filter(name => !covered.has(name) && !(name in noRefusalCase));
   assert.deepEqual(missing, [], "Add a refusal case in tests/support/action-cases.ts for each of these actions");
   assert.deepEqual(Object.keys(noRefusalCase).filter(name => !listed.includes(name) || covered.has(name)), [], "reasons only for actions that exist and have no case");
+});
+
+test("every operation the source answers to has a refusal here or a written reason", () => {
+  const listed = operations().filter(o => !(o.action in noRefusalCase)).map(o => `${o.action} ${o.operation}`.trim());
+  assert.ok(listed.length > 800, "the source was read");
+  const here = listed.filter(name => triedOperations.has(name)), missing = listed.filter(name => !triedOperations.has(name) && !(name in triedElsewhere));
+  assert.deepEqual(missing, [], "Add a refusal case under tests/support/cases for each of these operations");
+  assert.ok(here.length >= 0.9 * listed.length, `${here.length} of ${listed.length} operations are tried here`);
+  assert.deepEqual(Object.keys(triedElsewhere).filter(name => !listed.includes(name) || triedOperations.has(name)), [], "reasons only for operations that exist and have no case");
+  for (const [name, { test: file, calls }] of Object.entries(triedElsewhere)) if (file) assert.match(readFileSync(file, "utf8"), new RegExp(`rejects\\((?:\\(\\) => )?${calls}\\(`), `${file} still refuses someone for ${name}`);
 });
 
 // Route handlers: every address that writes, downloads a record or takes a device's report. A person of another college, someone
@@ -164,7 +189,11 @@ test("every route handler in the source is tried here or listed as open to anyon
 
 // Last, because it takes Asha away: by now she has records in many modules, made by the app itself, under every rule of the tables.
 test("a student who used the whole app is deleted by two people, and none of her words, names or contacts stay", async () => {
-  const her = world.who.student, client = { query: async (text: string, values?: unknown[]) => { const rows = await stage.owner(text, values); return { rows, rowCount: rows.length }; } } as unknown as Parameters<typeof tablesWith>[0];
+  const her = world.who.student, client = { query: async (text: string, values?: unknown[]) => {
+    // Reads every table; put back each time, so the one long transaction does not hold a lock on all of them.
+    await stage.owner("SAVEPOINT scan");
+    try { const rows = await stage.owner(text, values); return { rows, rowCount: rows.length }; } finally { await stage.owner("ROLLBACK TO SAVEPOINT scan"); await stage.owner("RELEASE SAVEPOINT scan"); }
+  } } as unknown as Parameters<typeof tablesWith>[0];
   const { rows: [account] } = await client.query<{ name: string; email: string }>('SELECT name,email FROM "user" WHERE id=$1', [her.id]);
   const request = "aaaaaaaa-0000-4000-8000-00000000e4a5";
   await stage.owner("UPDATE custody_loan SET returned_at=clock_timestamp(),received_by=$2,condition='good' WHERE borrower_id=$1 AND returned_at IS NULL", [her.id, world.who.admin.id]);
@@ -175,7 +204,7 @@ test("a student who used the whole app is deleted by two people, and none of her
   const first = await world.send("actions/your-data.ts#yourDataAction", "admin", "admin", { operation: "erase-prepare", request, name: account.name });
   assert.equal(first.error, undefined);
   const done = await world.send("actions/your-data.ts#yourDataAction", "admin2", "admin", { operation: "erase-now", request, name: account.name });
-  assert.equal(done.error, undefined);
+  assert.equal(done.error, undefined, String(done.error));
   for (const word of [account.name, account.email]) assert.deepEqual(await tablesWith(client, word), [], word);
   assert.equal((await stage.owner<{ n: string }>("SELECT count(*) AS n FROM membership WHERE account_id=$1 AND ended_at IS NULL", [her.id]))[0].n, "0");
 });
