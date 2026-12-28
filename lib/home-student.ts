@@ -72,7 +72,7 @@ export function studentMain({ day, sittings, now, timezone, query }: { day: Home
   const exam = sittings.filter(e => e.state === "published" && e.finish > now).sort((a, b) => a.start.getTime() - b.start.getTime())[0];
   const hours = (e: { start: Date; finish: Date }) => `${dayWord(e.start, now, timezone)}, ${clockTime(e.start, timezone)} to ${clockTime(e.finish, timezone)}`;
   const holiday = day.holiday ? `Today is a holiday: ${day.holiday}` : undefined;
-  if (exam && (!next || exam.start <= next.start)) return { eyebrow: exam.start <= now ? "Exam now" : "Next: your exam", live: exam.start <= now, title: `${exam.course} exam`, detail: `${hours(exam)} · ${exam.room}`,
+  if (exam && (!next || exam.start <= next.start || exam.start <= now)) return { eyebrow: exam.start <= now ? "Exam now" : "Next: your exam", live: exam.start <= now, title: `${exam.course} exam`, detail: `${hours(exam)} · ${exam.room}`,
     note: holiday, action: { label: "See exam details", href: `/exams?${query}#exam-${exam.id}` }, second: timetable };
   if (next) {
     const live = next.start <= now, today = daysAway(next.start, now, timezone) === 0;

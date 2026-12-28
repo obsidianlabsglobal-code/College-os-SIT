@@ -204,14 +204,15 @@ export const reminderKinds = ["fee", "library_hold", "loan_due"] as const satisf
 const night = (institution: string) => `EXISTS (SELECT 1 FROM institution i WHERE i.id=${institution}
          AND extract(hour FROM clock_timestamp() AT TIME ZONE i.timezone) NOT BETWEEN 7 AND 20)`;
 /** Two kinds keep the quiet hours (21:00 to 07:00 college time) in every pass. The one exception: a change to a class that starts before 10:00
- * the next morning may ring until 22:00 and from 06:00, because by 07:00 the student may be on the way to it. */
+ * the next morning may ring until 22:00 and from 06:00, because by 07:00 the student may be on the way to it. A moved class counts by its old
+ * time too (db/999_…_165): that is the one they would set out for. */
 const quietNow = `(p.kind='reminder' AND ${night("p.institution_id")} OR p.kind='class' AND ${night("p.institution_id")} AND NOT EXISTS (
          SELECT 1 FROM institution qi JOIN class_session qs ON (qs.institution_id,qs.id)=(p.institution_id,p.session_id)
          CROSS JOIN LATERAL (SELECT clock_timestamp() AT TIME ZONE qi.timezone AS now) c
          WHERE qi.id=p.institution_id AND c.now::time>='06:00' AND c.now::time<'22:00'
-           AND lower(qs.slot) AT TIME ZONE qi.timezone < (c.now-interval '7 hours')::date+1+time '10:00'))`;
+           AND least(lower(qs.slot),CASE WHEN qs.moved_from>clock_timestamp() THEN qs.moved_from END) AT TIME ZONE qi.timezone < (c.now-interval '7 hours')::date+1+time '10:00'))`;
 /** An alert about a class or work that no longer helps: the class has started, was changed once more or is not this student's any more; the work
- * was handed in, is past its deadline or was taken back; the notice was withdrawn (its first words stand in the alert). False for every other kind. */
+ * was handed in, is past its deadline or was taken back; the notice was withdrawn or is past its last day. False for every other kind. */
 const pastUse = `(p.kind='class' AND NOT EXISTS (SELECT 1 FROM class_session us WHERE (us.institution_id,us.id)=(p.institution_id,p.session_id)
          AND us.state IN ('published','cancelled') AND lower(us.slot)>clock_timestamp()
          AND us.revision=p.session_revision+${handedOverSince("us", "p.session_revision")} AND ${batchVisible("us", "p.account_id")}
@@ -220,7 +221,8 @@ const pastUse = `(p.kind='class' AND NOT EXISTS (SELECT 1 FROM class_session us 
            AND ur.role='student' AND ur.ended_at IS NULL
          WHERE (ua.institution_id,ua.id)=(p.institution_id,p.assignment_id) AND ua.published_at IS NOT NULL AND ua.deadline>clock_timestamp()
            AND NOT EXISTS (SELECT 1 FROM submission uw WHERE (uw.institution_id,uw.assignment_id,uw.student_id)=(ua.institution_id,ua.id,p.account_id)))
-       OR p.kind='notice' AND EXISTS (SELECT 1 FROM notice un WHERE un.institution_id=p.institution_id AND un.id::text=substring(p.url from '#notice-(.+)$') AND un.published_at IS NULL))`;
+       OR p.kind='notice' AND EXISTS (SELECT 1 FROM notice un JOIN institution ui ON ui.id=un.institution_id WHERE un.institution_id=p.institution_id
+         AND un.id::text=substring(p.url from '#notice-(.+)$') AND (un.published_at IS NULL OR un.expires_on<(clock_timestamp() AT TIME ZONE ui.timezone)::date)))`;
 /** What a worker pass on free hosting holds at night, and what it never sends (lib/cron-worker.ts says why). */
 export const nightHeldKinds = ["notice", ...reminderKinds] as const satisfies readonly PushKind[];
 export const neverHostedKinds = ["safety", "transport"] as const satisfies readonly PushKind[];
@@ -291,9 +293,7 @@ export async function deliverPush({ pool = db, env = process.env, fetch: fetcher
            AND gl.guardian_id=p.account_id AND gl.ended_at IS NULL))) AS member,
        (p.case_id IS NULL OR EXISTS (SELECT 1 FROM case_record k WHERE k.institution_id=p.institution_id AND k.id=p.case_id
          AND k.kind='safety' AND k.state='open' AND k.assigned_to IS NULL)) AS open,
-       -- A notice held for the morning may be past its last day by then: readers no longer see it, so the alert would open nothing.
-       ${pastUse} OR p.kind='notice' AND EXISTS (SELECT 1 FROM notice n JOIN institution i ON i.id=n.institution_id WHERE n.institution_id=p.institution_id
-         AND n.id::text=substring(p.url from '#notice-(.+)$') AND n.expires_on<(clock_timestamp() AT TIME ZONE i.timezone)::date) AS over`,
+       ${pastUse} AS over`,
     [only, limit, leaseSeconds, token, holdAtNight, leave]);
   const record = async (claimed: Claimed[], sql: string, params: unknown[] = []) => claimed.length
     ? (await pool.query(`UPDATE push_message SET ${sql} WHERE institution_id=$1 AND id=ANY($2::uuid[]) AND lease_token=$3 AND phone_state IN ('waiting','failed')`,

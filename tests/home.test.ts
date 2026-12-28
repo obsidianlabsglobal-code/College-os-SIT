@@ -9,7 +9,7 @@ import { hodInsights } from "../lib/attendance-insights";
 import { db } from "../lib/db";
 import { homeView } from "../lib/home";
 import { dayPulse, driverHome, leaderHome, pulseWords, teacherHome, transportHome } from "../lib/home-staff";
-import { studentDay, studentHome } from "../lib/home-student";
+import { studentDay, studentHome, studentMain } from "../lib/home-student";
 import type { Role, Scope } from "../lib/scope";
 import { shellFacts } from "../lib/shell";
 import { collegeBranding } from "../lib/institution-profile";
@@ -121,6 +121,14 @@ test("student: the next class is the timetable's, a cancelled one is said and ne
   }, [...noClasses, "DELETE FROM calendar_entry WHERE institution_id=$1"]);
 });
 
+test("student: an exam that is on now comes before a class of another section at the same time", () => {
+  const now = new Date(), at = (minutes: number) => new Date(now.getTime() + minutes * 60_000);
+  const lessonNow = { id: "c", offering_id: "o", course: "Fictional Maths", section: "EEE B", room: "Room 5", teacher: "Fictional riya", substitute: null, start: at(-30), finish: at(30), holiday: null };
+  const sitting = { id: "e", state: "published", course: "Fictional Signals", start: at(-10), finish: at(50), room: "Hall 1" } as unknown as Parameters<typeof studentMain>[0]["sittings"][number];
+  const main = studentMain({ day: { classes: [lessonNow], holiday: null, subjects: ["o"], scheduled: true, pickStop: false }, sittings: [sitting], now, timezone: tz, query: "" });
+  assert.deepEqual([main.eyebrow, main.title], ["Exam now", "Fictional Signals exam"]);
+});
+
 test("student: a prompt says what My academics says, from the student's own marks", async () => {
   await during(async () => {
     for (let n = 1; n <= 20; n++) {
@@ -147,6 +155,21 @@ test("teacher: the class that waits for attendance is the main thing, until it i
     const done = (await teacherHome(who("riya"), tz))!;
     assert.deepEqual([done.main.title, done.items], ["No classes coming up", []]);
   }, noClasses);
+});
+
+test("teacher: a class another teacher covers is not their class now or next; it is the covering teacher's", async () => {
+  await during(async () => {
+    const covered = await lesson(id.signals, -30, 30), leave = randomUUID();
+    await lesson(id.maths, 3000, 3060);
+    await q(`INSERT INTO staff_leave (institution_id,id,account_id,department_id,kind,starts_on,ends_on,reason,needs_principal,state,requested_by,hod_by,hod_at)
+      VALUES ($1,$2,$3,$4,'Casual',current_date-1,current_date+1,'Fictional',false,'approved',$3,$5,now())`, [i, leave, who("riya").account, id.department, who("dev").account]);
+    await q("INSERT INTO membership (institution_id,account_id,role) VALUES ($1,$2,'faculty')", [i, who("dev").account]);
+    await q("INSERT INTO class_substitution (institution_id,session_id,leave_id,substitute_id,assigned_by) VALUES ($1,$2,$3,$4,$4)", [i, covered, leave, who("dev").account]);
+  }, async () => {
+    const away = (await teacherHome(who("riya"), tz))!, cover = (await teacherHome(who("dev", "faculty"), tz))!;
+    assert.deepEqual([away.main.eyebrow, away.main.title, away.items], ["Next class", "Fictional Maths, EEE A", []]);
+    assert.deepEqual([cover.main.eyebrow, cover.main.title, cover.main.action!.label], ["Class now", "Fictional Signals, EEE A", "Take attendance"]);
+  }, ["DELETE FROM class_substitution WHERE institution_id=$1", "DELETE FROM staff_leave WHERE institution_id=$1", "DELETE FROM membership WHERE institution_id=$1 AND role='faculty' AND account_id LIKE 'home-dev-%'", ...noClasses]);
 });
 
 test("leaders: what waits comes first, several of one kind are one line, and unmarked classes equal the department page", async () => {
@@ -188,6 +211,12 @@ test("transport office and driver: today's trip, only the driver's own, only in 
     assert.match(mine.detail, /^Bus 4 · leaves Today, .* · practice trip$/);
     assert.equal((await driverHome(who("tara"), tz))!.main.title, "No trip for you", "another driver of the college");
     assert.equal((await driverHome(who("bus", "driver"), tz))!.main.title, "No trip for you", "somebody who is not a driver here");
+    // The morning trip was never started: in the afternoon the driver's next trip is the one still to come.
+    const early = await changeTransportCatalog(desk, { operation: "create-schedule", route, vehicle, weekday: 3, departure: "05:00" });
+    await q(`INSERT INTO transport_trip (institution_id,schedule_id,route_id,revision,vehicle_id,service_on,scheduled_departure_at,mode,state,created_by,driver_id)
+      VALUES ($1,$2,$3,1,$4,(now() AT TIME ZONE 'Asia/Kolkata')::date,now()-interval '9 hours','simulated','scheduled',$5,$6)`, [i, early, route, vehicle, who("bus").account, who("ravi").account]);
+    assert.equal((await driverHome(who("ravi"), tz))!.main.detail, mine.detail);
+    await q("DELETE FROM transport_trip WHERE schedule_id=$1", [early]);
     const office = (await transportHome(who("bus")))!.main;
     assert.deepEqual([office.eyebrow, office.title, office.detail], ["Today's practice trips", "1 trip still to start", "None has started yet"]);
   } finally { if (was === undefined) delete process.env.NEXUS_TRANSPORT_SIMULATION_ENABLED; else process.env.NEXUS_TRANSPORT_SIMULATION_ENABLED = was; }

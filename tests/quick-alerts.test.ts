@@ -285,16 +285,17 @@ test("what the night held is dropped in the morning when it no longer helps: too
     [{ phone_state: "skipped", attempts: 1, error_category: "expired" }, { phone_state: "skipped", attempts: 0, error_category: "expired" }, 0]);
 });
 
-test("a notice withdrawn before its phone alert went out rings no phone, and its words are not handed to one that asks", async () => {
+test("a notice withdrawn at night does not ring in the morning, and its words do not reach a phone another alert woke", async () => {
   await clockTo(22);
-  const id = await notice("Wrong hall");
+  const author = as.get("principal")!, id = await draftNotice(author, `Wrong hall ${tag}`, "Fictional.");
+  await publishNotice(author, id);
   await runQuickPass({ steps: steps() });
-  assert.equal((await phoneState("Wrong hall")).phone_state, "waiting", "held for the night");
-  await withdrawNotice(as.get("principal")!, id);
-  assert.equal((await takeAllPushMessages(account("student"))).filter(m => m.title.includes("Wrong hall")).length, 0);
+  assert.deepEqual([(await phoneState("Wrong hall")).phone_state, calls.length], ["waiting", 0]);
+  await withdrawNotice(author, id);
+  assert.equal((await takeAllPushMessages(account("student"))).some(m => m.title.includes(`Wrong hall ${tag}`)), false);
   await clockTo(8);
   await runQuickPass({ steps: steps() });
-  assert.deepEqual([(await phoneState("Wrong hall")).phone_state, calls.length], ["skipped", 0]);
+  assert.deepEqual([await phoneState("Wrong hall"), calls.length], [{ phone_state: "skipped", attempts: 1, error_category: "expired" }, 0]);
 });
 
 test("safety and transport-office alerts keep their own pace: a quick pass never touches them", async () => {

@@ -28,7 +28,7 @@ test("a number that is unknown, fits several students or could be a range is nam
   assert.deepEqual([two.matched, two.rest], [["s17"], ["4"]]);
   assert.equal(two.problems[0], "4 fits 2 students: Student 4 (4XX25EE004), Repeat Four (4XX24EE004). Tap the right one in the list.");
   assert.deepEqual(read("24EE004", [...sixty, repeat]).matched, ["r4"], "more of the USN tells them apart");
-  for (const range of ["4-7", "4 - 7", "4–7"]) {
+  for (const range of ["4-7", "4 - 7", "4–7", "4 to 7", "4to7"]) {
     assert.deepEqual(read(range).matched, []);
     assert.match(read(range).problems[0], /can mean two numbers or all between them/);
   }

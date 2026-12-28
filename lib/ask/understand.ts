@@ -114,7 +114,10 @@ export function understand(text: string, setting: Setting): Understanding {
   };
   const ranked = found.sort((a, b) => b.score - a.score || b.explained - a.explained || a.key.localeCompare(b.key));
   // A day other than today turns "who is absent" and "next class" into a look at that day, which is the timetable's.
-  const shown = ranked.filter(c => !(otherDay && (c.key === "answer:absent_today" || c.key === "answer:next_class")));
+  // Nothing here looks back, and "next week" is not today or tomorrow: an answer about another day would read as the answer to what was asked.
+  const range = said.to !== null && said.to !== said.from, past = words.some((x, i) => used.has(i) && x.meaning === "YESTERDAY");
+  const shown = ranked.filter(c => !(otherDay && (c.key === "answer:absent_today" || c.key === "answer:next_class")) && !(range && c.key === "answer:next_class")
+    && !(said.unclear && c.key === "answer:changes") && !(past && ["answer:attendance", "answer:due_work", "answer:holiday", "answer:notices"].includes(c.key)));
   const unique = shown.filter((c, i) => shown.findIndex(o => o.key === c.key) === i);
   const [first, second] = unique;
   const close = second && first.score - second.score < 0.025 && second.explained >= first.explained && first.type !== "answer" && second.path !== first.path;
