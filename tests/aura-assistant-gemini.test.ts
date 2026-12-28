@@ -80,7 +80,8 @@ const ask = (scope: Scope, message: string, deps = {}, allowModel = true) => ask
 
 // A club the student leads, named after the student (a member name in a record value, not only in the typed message).
 async function officerClub() {
-  const name = `Asha Sen robotics circle ${tag}${randomUUID().slice(0, 4)}`;
+  // Letters only: a random suffix made mostly of digits looks like a phone or roll number and the guard rightly hides it, name and all.
+  const name = `Asha Sen robotics circle ${`${tag}${randomUUID().slice(0, 4)}`.replace(/\d/g, digit => "ghijklmnop"[Number(digit)])}`;
   const club = await changeClub(faculty, { operation: "draft", name, purpose: "Plan workshops.", rules: "Be kind.", joining: "open", category: "technical", audience: "campus" });
   await changeClub(faculty, { operation: "proposal", id: club, revision: 0, next: "submitted" });
   await changeClub(admin, { operation: "proposal", id: club, revision: 1, next: "under_review" });

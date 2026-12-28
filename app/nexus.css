@@ -301,7 +301,7 @@ input::placeholder, textarea::placeholder { color: var(--faint); }
 
 .button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 44px; padding: .375rem 1.25rem; border: 1px solid var(--ink);
   border-radius: 999px; background: var(--ink); color: var(--on-accent); box-shadow: none; font: 600 var(--text-base)/1.2 var(--font-body); letter-spacing: -.005em;
-  text-align: center; text-decoration: none; cursor: pointer; }
+  text-align: center; text-wrap: balance; text-decoration: none; cursor: pointer; }
 .button:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--on-accent); }
 .button.secondary { background: var(--surface); color: var(--ink); border-color: var(--border-strong); box-shadow: var(--elevation-panel); }
 .button.secondary:hover:not(:disabled) { background: var(--control-hover); border-color: var(--control-border); color: var(--ink); }
