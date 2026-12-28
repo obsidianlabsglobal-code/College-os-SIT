@@ -43,9 +43,9 @@ export async function moreAnswers(scope: Scope, choice: Choice, at: Setting): Pr
   const dayText = (day: string) => dayName.format(new Date(`${day}T12:00:00Z`)), onDay = (day: string) => day === at.today ? "today" : day === plusDays(at.today, 1) ? "tomorrow" : `on ${dayText(day)}`;
   const about = <T extends { course: string }>(rows: T[]) => at.subjects.length ? rows.filter(r => at.subjects.includes(r.course)) : rows;
   const reply = (title: string, source: string, label: string, path: string, summary: string, items: Answer["items"] = [], notes: string[] = []): Answer => ({ title, source, summary, items, notes, link: { label, path } });
-  /** Holidays in the college calendar from this day on, for about three months. */
-  const holidays = async (from: string) => {
-    const months = [0, 1, 2, 3].map(n => { const [y, m] = from.split("-").map(Number); return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7); });
+  /** Holidays in the college calendar from this day on, to the end of its month or of a later one. */
+  const holidays = async (from: string, ahead = 0) => {
+    const months = Array.from({ length: ahead + 1 }, (_, n) => n).map(n => { const [y, m] = from.split("-").map(Number); return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7); });
     const rows = (await Promise.all(months.map(month => calendar(scope, { month, kind: "institution" })))).flat().filter((e: CalendarItem) => e.state === "holiday");
     return [...new Map(rows.map(e => [e.id, { title: e.title, from: localDay(e.at), to: localDay(new Date(e.finish!.getTime() - 1)) }])).values()].filter(e => e.to >= from).sort((a, b) => a.from.localeCompare(b.from));
   };
@@ -68,7 +68,7 @@ export async function moreAnswers(scope: Scope, choice: Choice, at: Setting): Pr
     }
     case "answer:changes": {
       const days = d.date ? [d.date] : [at.today, plusDays(at.today, 1)], source = "Your published timetable", asked = d.date ? onDay(d.date) : "today or tomorrow";
-      const [rows, changed, free] = await Promise.all([Promise.all(days.map(classesOn)).then(all => all.flat()), changedClasses(scope), holidays(at.today)]);
+      const [rows, changed, free] = await Promise.all([Promise.all(days.map(classesOn)).then(all => all.flat()), changedClasses(scope), holidays(at.today, days.some(day => day.slice(0, 7) !== at.today.slice(0, 7)) ? 1 : 0)]);
       const change = new Map(changed.map(c => [c.id, c])), held = rows.filter(c => c.state !== "cancelled");
       const news = rows.flatMap(c => { const seen = change.get(c.id), what = c.state === "cancelled" ? "Cancelled" : seen ? { cancelled: "Cancelled", time: "New time", room: `New room, ${c.room}`, updated: "Changed" }[seen.change] : scope.role === "faculty" && c.change_reason ? "Changed" : ""; return what ? [{ c, what }] : []; });
       const off = free.filter(h => days.some(day => h.from <= day && h.to >= day)), name = at.subjects.length === 1 ? `${at.subjects[0]} class` : "class", first = news[0];
@@ -78,7 +78,7 @@ export async function moreAnswers(scope: Scope, choice: Choice, at: Setting): Pr
       return reply("Changes to your classes", source, "Open Timetable", daily(days[0]), summary, (news.length ? news : held.map(c => ({ c, what: "As planned" }))).slice(0, 8).map(({ c, what }) => ({ title: `${c.course}${who(c)}`, detail: `${moment.format(c.start)}, ${c.room}. ${what}` })));
     }
     case "answer:holiday": {
-      const from = d.date ?? at.today, all = await holidays(from), source = "The college calendar", label = "Open Calendar", items = (list: typeof all) => list.slice(0, 8).map(h => ({ title: h.title, detail: span(h) }));
+      const from = d.date ?? at.today, all = await holidays(from, 3), source = "The college calendar", label = "Open Calendar", items = (list: typeof all) => list.slice(0, 8).map(h => ({ title: h.title, detail: span(h) }));
       const path = `/calendar?month=${from.slice(0, 7)}`, next = all.find(h => h.to > from || !d.date);
       if (!d.date) {
         const month = /\bmonth\b/i.test(at.words) ? all.filter(h => h.from.slice(0, 7) === at.today.slice(0, 7)) : null;

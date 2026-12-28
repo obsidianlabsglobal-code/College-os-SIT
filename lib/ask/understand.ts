@@ -86,7 +86,10 @@ export function understand(text: string, setting: Setting): Understanding {
   weigh(answers, "answer", 0.01);
 
   // "Can I miss this class?" has its own reader, which also decides what it does not understand.
-  const question = role === "student" && setting.attendance !== false ? attendanceQuestion(text) : null;
+  // "How to take leave" is the leave form, and "any shortage" is the plain figure, unless missing classes is said as well.
+  const plainAsk = !weights.has("MISS") && (weights.has("LEAVE") && weights.has("HOW") && !weights.has("ATTENDANCE") && !weights.has("PERCENT")
+    || weights.has("SHORTAGE") && !weights.has("HOW") && !weights.has("WHAT") && !weights.has("HOWMUCH"));
+  const question = role === "student" && setting.attendance !== false && !plainAsk ? attendanceQuestion(text) : null;
   // Without a class word it counts only when it names one of the person's subjects ("can i skip networks", not "can i skip breakfast").
   if (question) found.push({ key: "answer:miss", type: "answer", path: "/academics", label: "Your attendance if you miss class", hint: "Worked out from your own attendance",
     score: question.sure || setting.attendance || weights.has("SUBJECT") && !question.about ? 1.2 : 0.5, explained: 9, details: {} });

@@ -5,10 +5,12 @@ import { offerings } from "../assignments";
 import { noticeSections, noticeTargets } from "../connected";
 import { db } from "../db";
 import { bookableRooms } from "../operations";
+import { pickClass, rollSheetHref } from "../roll-entry";
 import type { Scope } from "../scope";
 import { search, type SearchHit } from "../search";
 import { notSuspendedSql } from "../suspension-sql";
 import { answerFor, type Answer } from "./answers";
+import { waitingRolls } from "./more-answers";
 import { pages } from "./places";
 import { fillParams, type FormName } from "./prefill";
 import { namesSubject, understand, type Choice, type Details } from "./understand";
@@ -37,7 +39,7 @@ function address(path: string, workspace: string, extra: [string, string][] = []
 /** The one room, or the one class or subject, whose name holds what was said; nothing when several do. */
 const only = <T extends { name: string }>(list: T[], fits: (name: string) => boolean) => { const found = list.filter(x => fits(x.name)); return found.length === 1 ? found[0] : undefined; };
 
-async function open(scope: Scope, choice: Choice, workspace: string, rows: { rooms?: { id: string; name: string }[]; audiences?: { id: string; name: string }[] }): Promise<AskItem> {
+async function open(scope: Scope, choice: Choice, workspace: string, rows: { rooms?: { id: string; name: string }[]; audiences?: { id: string; name: string }[]; rolls?: Awaited<ReturnType<typeof waitingRolls>>; timezone: string; now: Date }): Promise<AskItem> {
   const d = choice.details, known: string[] = [], item = (path: string, extra: [string, string][] = [], detail = choice.hint): AskItem => ({ key: choice.key, title: choice.label, detail, href: address(path, workspace, extra), known });
   const form = (path: string, name: FormName, values: Parameters<typeof fillParams>[1], more: [string, string][] = []) => item(path, [...more, ...fillParams(name, values)]);
   if (d.from) known.push(d.to && d.to !== d.from ? `${dayText(d.from)} to ${dayText(d.to)}` : dayText(d.from));
@@ -47,6 +49,14 @@ async function open(scope: Scope, choice: Choice, workspace: string, rows: { roo
       if (d.kind) known.push({ casual: "Casual leave", earned: "Earned leave", duty: "On duty" }[d.kind]);
       const values = { from: d.from, to: d.to ?? d.from, half: d.half, kind: d.kind };
       return choice.path === "/leave" ? form("/leave#ask-title", "leave", values) : form("/letters#letter-setup", "letter", { from: d.from, to: d.to ?? d.from, kind: choice.key === "do:leave" ? "leave" : "permission" });
+    }
+    // The class that was named, or the only one that can be meant, opens at its roll sheet. Two that fit are left to the teacher.
+    case "do:take_attendance": {
+      const rolls = rows.rolls ?? [], roll = pickClass(rolls, rows.now) ?? undefined, said = d.section?.toUpperCase();
+      const at = (c: { start: Date }) => new Intl.DateTimeFormat("en-IN", { timeZone: rows.timezone, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true }).format(c.start);
+      if (roll) { known.push(`${roll.course}, ${roll.section}`, at(roll)); return { ...item(choice.path, [], "Open the roll sheet of this class"), href: rollSheetHref(scope, roll.id) }; }
+      if (rolls.length) { known.push(`${rolls.length} classes wait. Choose one`); return { ...item(choice.path), href: rollSheetHref(scope) }; }
+      return item(choice.path, [], said ? `No class of ${said} is waiting for attendance. See all your classes` : choice.hint);
     }
     case "do:certificate": if (d.purpose) known.push(`For ${d.purpose.toLowerCase()}`); return form("/requests#ask-title", "certificate", { purpose: d.purpose });
     case "do:request": return form("/requests#ask-title", "request", { title: d.title });
@@ -94,13 +104,14 @@ export async function ask(scope: Scope, raw: unknown, { fees = false, now = new 
   const wants = (key: string) => u.choices.some(c => c.key === key);
   const subjects = own.filter(name => u.words.some(x => !x.meaning && namesSubject(x.word, [name])));
   const [first] = u.choices, looksForRecord = !u.sure || first?.type === "page";
-  const [answer, rooms, targets, found] = await Promise.all([
+  const [answer, rooms, targets, rolls, found] = await Promise.all([
     u.sure && first.type === "answer" ? answerFor(scope, first, { timezone: place.timezone, today: place.today, now, words, subjects }) : null,
     wants("do:book_room") ? bookableRooms(scope) : [], wants("do:notice") ? audiences(scope) : [],
+    wants("do:take_attendance") ? waitingRolls(scope, place.today, u.choices.find(c => c.key === "do:take_attendance")!.details.section) : [],
     // A clear ask to do something, or a question with an answer, needs no list of records under it.
     looksForRecord ? search(scope, (u.names.length ? u.names.join(" ") : words).slice(0, 120)).catch(error => { if ((error as Error).name === "ZodError") return { hits: [] as SearchHit[], didYouMean: null }; throw error; }) : { hits: [] as SearchHit[], didYouMean: null },
   ]);
-  const items = await Promise.all(u.choices.map(c => open(scope, c, workspace, { rooms, audiences: targets })));
+  const items = await Promise.all(u.choices.map(c => open(scope, c, workspace, { rooms, audiences: targets, rolls, timezone: place.timezone, now })));
   const typed = u.choices.map((c, i) => ({ c, item: items[i] }));
   const goto = typed.filter(x => x.c.type !== "do").map(x => x.item), shown = new Set(goto.map(p => p.href));
   // The office's own related words reach pages through the search box's page names; only pages this role has are added.

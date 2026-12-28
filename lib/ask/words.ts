@@ -10,9 +10,9 @@ const english: Record<string, string> = {
   FILLER: `talk speak contact a an the this that these those it is am are was were be been being i we me mine you your u of on at to in for from by with and or n as if so then than
     do does did can could may might shall should will would have has had having get got please pls plz plss kindly hey hi hello hii bro sir madam mam maam yaar bhai da dude ok okay or or_not
     hai hain ho hu hun hoon hoga ka ki ke ko mein se tak bhi aur na toh to ji karna karne karo karni kar de do dijiye batao bata kya there any some also just only now abhi here
-    im ive id its wanna want_to about regarding related us our ours one ones really actually college app nexus until till upto up sem semester term after`,
-  LATEST: "latest newest new recent recently unread unopened", DATE: "date dates last_date", DETAIL: "name number location place amount degree", FIRST: "first", DAYPART: "after_lunch lunch morning afternoon evening", OK: "safe enough", HAPPEN: "happening happen held conducted",
-  PAY: "pay paid paying owe owed balance", FINE: "fine penalty", CANCELLED: "cancelled canceled called_off", MOVED: "moved shifted rescheduled postponed preponed", WAITING: "waiting wait", UNENTERED: "not_entered not_yet_entered not_filled not_uploaded unentered",
+    im ive id its wanna want_to about regarding related us our ours one ones really actually college app nexus until till upto up sem semester term after anything something yet still already`,
+  LATEST: "latest newest new recent recently unread unopened out released", DATE: "date dates last_date", DETAIL: "name number location place amount degree", FIRST: "first", DAYPART: "after_lunch lunch morning afternoon evening", OK: "safe enough", HAPPEN: "happening happen held conducted",
+  PAY: "pay paid paying owe owed balance", FINE: "fine penalty", CANCELLED: "cancelled canceled called_off", MOVED: "moved shifted rescheduled postponed preponed", WAITING: "waiting wait not_answered not_replied unanswered", OFFICE: "office", UNENTERED: "not_entered not_yet_entered not_filled not_uploaded unentered",
   WANT: "want need needed require required chahiye chaiye chahie", SHOW: "show search see view open check find go_to goto list display dikhao dikha dekhna dekho look give get_me tell",
   WHERE: "where wheres kahan kaha kidhar", WHEN: "when whens kab", HOW: "how why kaise", HOWMUCH: "how_much how_many kitna kitni kitne", WHAT: "what whats which wat", WHO: "who whos whom kaun kon",
   MY: "my mera meri mere mujhe", NEXT: "next upcoming coming agla", ALL: "all every whole entire", STATUS: "status progress track ready reply replied answered",
@@ -28,7 +28,7 @@ const english: Record<string, string> = {
   NOTES: "notes note_s material materials study_material study_materials slides ppt ppts pdf textbook", SYLLABUS: "syllabus curriculum", COURSE: "course courses subject subjects sub paper",
   ACTIVITYPOINTS: "activity_points activity_point aicte aicte_points points", INTERNSHIP: "internship internships intern", PROJECT: "project projects mini_project major_project final_year_project",
   PLACEMENT: "placement placements job jobs company_drive drives drive career careers", OPPORTUNITY: "hackathon hackathons competition competitions opportunity opportunities contest workshop workshops",
-  ASSIGNMENT: "assignment assignments homework hw asgmt assgn", START: "start started starting starts begin", COMPANY: "company companies", WORK: "what_should_i_do what_to_do have_to_do work task tasks todo to_do", ARRANGE: "arrange", FORMS: "applications", WISE: "wise", GRADE: "correct correction evaluate evaluation grading valuation evaluate_papers correct_papers check_work to_correct",
+  ASSIGNMENT: "assignment assignments homework hw asgmt assgn", START: "start started starting starts begin", COMPANY: "company companies", WORK: "what_should_i_do what_to_do have_to_do work task tasks todo to_do", ARRANGE: "arrange arrangement arrangements", FORMS: "applications", WISE: "wise", GRADE: "correct correction evaluate evaluation grading valuation evaluate_papers correct_papers check_work to_correct",
   FEEDBACK: "feedback comments remarks", LEARNING: "study_plan learning_plan goals planner", REVISION: "revision revise practice_questions",
   LEAVE: "leave leaves leav chutti chhutti chuti", CASUAL: "casual cl", EARNED: "earned el", MEDICAL: "sick medical ml sl fever unwell ill bimar", DUTY: "duty od on_duty", HALF: "half_day halfday half aadha", SUBSTITUTE: "substitute substitution cover_class arrange_cover replacement",
   PERMISSION: "permission permit", LETTER: "letter application", FOLDER: "file files desk_page", AGAINST: "against", PRACTICE: "practice training coaching",
@@ -57,7 +57,7 @@ const english: Record<string, string> = {
 };
 
 /** Meanings that only shape a sentence: they count little when a meaning is weighed, but two asks can differ by them. */
-const light = new Set(["WANT", "SHOW", "WHERE", "WHEN", "HOW", "HOWMUCH", "WHAT", "WHO", "MY", "NEXT", "ALL", "REACH", "PERCENT", "PEOPLE", "PREVIOUS", "SECTION", "SUBJECT", "PROBLEM", "AGAINST", "FOLDER", "PRACTICE", "WISE", "ARRANGE", "START", "COMPANY", "FORMS", "LATEST", "DATE", "DETAIL", "FIRST", "DAYPART", "OK", "HAPPEN", "PAY", "FINE"]);
+const light = new Set(["WANT", "SHOW", "WHERE", "WHEN", "HOW", "HOWMUCH", "WHAT", "WHO", "MY", "NEXT", "ALL", "REACH", "PERCENT", "PEOPLE", "PREVIOUS", "SECTION", "SUBJECT", "PROBLEM", "AGAINST", "FOLDER", "PRACTICE", "WISE", "ARRANGE", "START", "COMPANY", "FORMS", "LATEST", "DATE", "DETAIL", "FIRST", "DAYPART", "OK", "HAPPEN", "PAY", "FINE", "OFFICE"]);
 const medium = new Set(["APPLY", "ADD", "SEND", "ENTER", "TAKE", "STATUS", "UPLOAD", "SUBMIT", "REPORT", "CHANGE", "REQUEST", "STUDENT", "CLASS"]);
 export const weight = (meaning: string) => light.has(meaning) ? 0.25 : medium.has(meaning) ? 0.6 : 1;
 
