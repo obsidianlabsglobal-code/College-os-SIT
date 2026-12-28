@@ -1,5 +1,6 @@
 // covers: ID-004, FC-001, FC-007, FC-011, FC-012, FC-013
 import { expect, test, type Page } from "@playwright/test";
+import { openOverview } from "./workspace-navigation";
 import { randomUUID } from "node:crypto";
 import { demoEmail, demoPassword, fixtures } from "../scripts/fixtures";
 
@@ -30,9 +31,10 @@ test("faculty mission control leads from pending work through the evaluation que
   const title = `Queue journey ${randomUUID().slice(0, 8)}`;
   await signIn(page, "faculty");
   await page.setViewportSize({width:390,height:844});
+  await openOverview(page);
   await expect(page.getByRole("heading", { name: "What needs your attention" })).toBeVisible();
   const create = page.getByRole("link", { name: "Give an assignment", exact:true });
-  await expect(create).toBeInViewport();
+  await expect(create).toBeVisible();
   await create.press("Enter");
   await expect(page.getByRole("heading", {name:"Create assignment",exact:true})).toBeFocused();
   await page.getByRole("textbox", { name: "Title", exact: true }).fill(title);
@@ -43,7 +45,7 @@ test("faculty mission control leads from pending work through the evaluation que
   await page.getByLabel("Maximum marks").fill("10");
   await page.getByRole("button", { name: "Create draft" }).click();
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
-  await page.goto(`/?${workspace("faculty")}`);
+  await page.goto(`/overview?${workspace("faculty")}`);
   const unpublished = page.getByRole("region", { name: "What needs your attention" }).getByRole("listitem").filter({ hasText: title }).last();
   await expect(unpublished.getByText("Not published")).toBeVisible();
   await unpublished.getByRole("link", { name: title }).click();
@@ -56,7 +58,7 @@ test("faculty mission control leads from pending work through the evaluation que
   expect(denied?.status()).toBe(404);
   const forged = await page.goto(`/grading?${workspace("faculty")}`);
   expect(forged?.status()).toBe(404);
-  await page.goto(`/?${workspace("student")}`);
+  await page.goto(`/overview?${workspace("student")}`);
   await page.getByRole("region", {name:"My assignments",exact:true}).getByRole("link", { name: title,exact:true }).click();
   await page.getByLabel("Response").fill("The invariant holds before and after each iteration.");
   await page.getByRole("button", { name: "Submit assignment" }).click();
@@ -64,6 +66,7 @@ test("faculty mission control leads from pending work through the evaluation que
   await signOut(page);
 
   await signIn(page, "faculty");
+  await openOverview(page);
   const cards = page.getByRole("navigation", { name: "Teaching overview" });
   await expect(cards.getByRole("link")).toHaveCount(4);
   await expect(cards.getByRole("link",{name:/Pending evaluations/})).toHaveAttribute("href",/\/grading\?.*role=faculty.*status=pending/);

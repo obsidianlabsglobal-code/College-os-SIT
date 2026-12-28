@@ -64,18 +64,18 @@ const briefing = defineAgent({
 
     const results: AgentItem[] = [];
     for (const row of faculty) {
-      if (row.pending) results.push({ title: `${row.name}: ${plural(row.pending, "submission")} awaiting evaluation`, detail: `Across ${plural(row.offerings.length, "offering")} in your department.`, href: `/#faculty-${row.account}`, source: "Submissions and grades" });
-      if (row.awaiting) results.push({ title: `${row.name}: ${plural(row.awaiting, "result")} drafted but not published`, detail: "Students see results only after the teacher publishes them.", href: `/#faculty-${row.account}`, source: "Draft grades" });
+      if (row.pending) results.push({ title: `${row.name}: ${plural(row.pending, "submission")} awaiting evaluation`, detail: `Across ${plural(row.offerings.length, "offering")} in your department.`, href: `/overview#faculty-${row.account}`, source: "Submissions and grades" });
+      if (row.awaiting) results.push({ title: `${row.name}: ${plural(row.awaiting, "result")} drafted but not published`, detail: "Students see results only after the teacher publishes them.", href: `/overview#faculty-${row.account}`, source: "Draft grades" });
     }
     const attendance: AgentItem[] = [];
-    for (const row of faculty) if (row.unrecorded) attendance.push({ title: `${row.name}: ${plural(row.unrecorded, "class", "classes")} without attendance`, detail: "Published classes that ended in the last 7 days with no attendance record.", href: `/#faculty-${row.account}`, source: "Class attendance records" });
+    for (const row of faculty) if (row.unrecorded) attendance.push({ title: `${row.name}: ${plural(row.unrecorded, "class", "classes")} without attendance`, detail: "Published classes that ended in the last 7 days with no attendance record.", href: `/overview#faculty-${row.account}`, source: "Class attendance records" });
     for (const row of sections) if (row.target !== null && isBelow(row.present, row.marked, row.target))
-      attendance.push({ title: `${row.course} · ${row.section}: attendance below target`, detail: `${attendanceShare(row.present, row.marked)}% present against a planning target of ${row.target}%.`, href: `/#section-${row.offering}`, source: "Latest attendance revisions and planning targets" });
+      attendance.push({ title: `${row.course} · ${row.section}: attendance below target`, detail: `${attendanceShare(row.present, row.marked)}% present against a planning target of ${row.target}%.`, href: `/overview#section-${row.offering}`, source: "Latest attendance revisions and planning targets" });
     for (const row of compliance) if (row.below)
-      attendance.push({ title: `${label.get(row.offering) ?? "A department section"}: ${plural(row.below, "student")} below the attendance minimum`, detail: `${row.below} of ${row.measured} measured students are under ${row.threshold}% (${row.policy}, version ${row.version}).`, href: `/#section-${row.offering}`, source: "Approved attendance policy" });
+      attendance.push({ title: `${label.get(row.offering) ?? "A department section"}: ${plural(row.below, "student")} below the attendance minimum`, detail: `${row.below} of ${row.measured} measured students are under ${row.threshold}% (${row.policy}, version ${row.version}).`, href: `/overview#section-${row.offering}`, source: "Approved attendance policy" });
     const decisions: AgentItem[] = [
       ...exceptions.map(row => ({ title: `${exceptionKinds[row.kind]} request`, detail: `${day(row.starts_on, timezone)} to ${day(row.ends_on, timezone)} · ${waited(row.created_at)}`, href: `/attendance-exceptions#exception-${row.id}`, source: "Attendance exception requests" })),
-      ...plans.map(row => ({ title: `${row.course} · ${row.section}: course plan awaiting your decision`, detail: row.submitted_by ? `Submitted by ${row.submitted_by}.` : "Submitted for approval.", href: `/#plan-${row.offering}`, source: "Course plans" })),
+      ...plans.map(row => ({ title: `${row.course} · ${row.section}: course plan awaiting your decision`, detail: row.submitted_by ? `Submitted by ${row.submitted_by}.` : "Submitted for approval.", href: `/overview#plan-${row.offering}`, source: "Course plans" })),
     ];
     const unowned = (rows: CaseRow[], kind: string, source: string) => rows.filter(row => row.state === "open" && !row.assigned_to)
       .map(row => ({ title: clip(row.title, 140), detail: `Not yet assigned · opened ${day(row.created_at, timezone)}`, href: `/cases?kind=${kind}#case-${row.id}`, source }));
@@ -83,8 +83,8 @@ const briefing = defineAgent({
     const attention = results.length + attendance.length + decisions.length + openCases.length;
     const totals: AgentItem[] = summary.map(row => ({ title: row.name,
       detail: `${plural(row.assignments, "published assignment")} · ${plural(row.submissions, "submission")} · ${plural(row.results, "published result")}${row.hours === null ? "" : ` · average turnaround ${hoursText(row.hours)}`}`,
-      href: "/#activity-title", source: "Department activity records" }));
-    totals.push({ title: "Teaching", detail: `${plural(faculty.length, "teacher")} on ${plural(sections.length, "section")} · ${plural(support.filter(row => row.state === "open" || row.state === "in_progress").length, "open support case")}`, href: "/#faculty-title", source: "Rosters and cases" });
+      href: "/overview#activity-title", source: "Department activity records" }));
+    totals.push({ title: "Teaching", detail: `${plural(faculty.length, "teacher")} on ${plural(sections.length, "section")} · ${plural(support.filter(row => row.state === "open" || row.state === "in_progress").length, "open support case")}`, href: "/overview#faculty-title", source: "Rosters and cases" });
     return {
       summary: attention ? `${plural(attention, "item")} need${attention === 1 ? "s" : ""} your attention across ${plural(summary.length || 1, "department")}.` : "Department records are up to date. Nothing needs your attention right now.",
       sections: [
@@ -178,14 +178,14 @@ const workload = defineAgent({
         { heading: "Current teaching load", empty: "No teachers are on your department's rosters yet.",
           items: [...loads].sort((a, b) => b.offerings - a.offerings || a.name.localeCompare(b.name)).slice(0, 40).map(row => ({ title: row.name,
             detail: `${plural(row.offerings, "offering")} · ${plural(row.upcoming, "class", "classes")} in the next 7 days · ${limitText(row)} · ${plural(row.pending, "submission")} to evaluate · ${plural(row.mentees, "mentee")}${row.offerings > mean + 1 ? " · above the department average" : ""}`,
-            href: "/#faculty-title", source: "Rosters, classes, submissions and the office's teaching-hour limits" })) },
+            href: "/overview#faculty-title", source: "Rosters, classes, submissions and the office's teaching-hour limits" })) },
         { heading: "At or over the teaching-hour limit", empty: loads.some(row => row.limit !== null) ? "No teacher is at or over their weekly limit." : "The office has not recorded a teaching-hour limit for any of your teachers.",
           items: loads.filter(atLimit).sort((a, b) => (b.hours - b.limit!) - (a.hours - a.limit!) || a.name.localeCompare(b.name)).slice(0, 40)
-            .map(row => ({ title: row.name, detail: `${limitText(row)} in published classes over the next 7 days.`, href: "/#faculty-title", source: "Published timetable and the office's teaching-hour limits" })) },
+            .map(row => ({ title: row.name, detail: `${limitText(row)} in published classes over the next 7 days.`, href: "/overview#faculty-title", source: "Published timetable and the office's teaching-hour limits" })) },
         { heading: "Balanced proposal for offerings without a teacher", empty: unallocated.length ? "Every offering without a teacher already has a proposal waiting for the office." : "Every offering in your department has a teacher.",
           items: plan.slice(0, 40).map(row => ({ title: row.offering.label, detail: `Suggested: ${row.teacher.name}, who would go from ${plural(row.teacher.offerings, "offering")} to ${row.teacher.offerings + 1} (${limitText(row.teacher)}).`, source: "Least-loaded department teacher" })) },
         { heading: "Proposals waiting for the office", empty: "No allocation proposals are waiting.",
-          items: pending.slice(0, 40).map(row => ({ title: row.offering, detail: `${row.faculty} · proposed by ${row.proposed_by} · ${waited(row.created_at)}`, href: "/#allocation-title", source: "Allocation proposals" })) },
+          items: pending.slice(0, 40).map(row => ({ title: row.offering, detail: `${row.faculty} · proposed by ${row.proposed_by} · ${waited(row.created_at)}`, href: "/overview#allocation-title", source: "Allocation proposals" })) },
         { heading: "How the load is measured", items: [{ title: "Offerings, scheduled hours and the weekly limit",
           detail: "Load is the number of department offerings, then published classes in the next 7 days, compared with the department average. Scheduled hours are compared with the weekly teaching-hour limit the office records for each teacher; a teacher at or over it is suggested last.", source: "Department rosters, published timetable and teaching-hour limits" }] },
       ],
@@ -201,7 +201,7 @@ const workload = defineAgent({
     if (offering.length !== 1) throw new WorkflowError("Choose an offering in your department by its exact name.");
     if (teachers.length !== 1) throw new WorkflowError(teachers.length ? "More than one teacher has this name. Use the allocation form on your department page." : "Enter the exact name of a current teacher.");
     const id = await proposeAllocation(scope, { offering: offering[0].id, faculty: teachers[0].id, reason: fields.reason });
-    return { entity: id, href: "/#allocation-title", message: "Allocation proposal sent to the office for a decision." };
+    return { entity: id, href: "/overview#allocation-title", message: "Allocation proposal sent to the office for a decision." };
   },
 });
 
@@ -330,7 +330,7 @@ const quality = defineAgent({
         ...(input.offering ? [{ heading: "Programme outcome levels for this offering", empty: "No programme outcome levels yet for this offering.",
           items: programme.map(row => ({ title: row.code, detail: `Level ${row.level}, the mapping-weighted mean of its course outcome levels.`, href: "/outcomes", source: "Outcome mapping and attainment" })) }] : []),
         { heading: "Results: published evaluation", empty: "No departments are assigned to your post.",
-          items: results.map(row => ({ title: row.name, href: "/#hod-focus", source: "Published results",
+          items: results.map(row => ({ title: row.name, href: "/overview#hod-focus", source: "Published results",
             detail: `${row.results} of ${plural(row.submissions, "submission")} have a published result (${percent(row.results, row.submissions)}%)${row.hours === null ? "" : ` · average turnaround ${hoursText(row.hours)}`}.` })) },
         { heading: "Quality improvement: department actions", empty: "No department improvement actions recorded.",
           items: actions.length ? [{ title: "Action measures", detail: `${measures.open} open · ${measures.overdue} overdue · ${measures.done} done, ${measures.onTime} of them by the due date.`, href: "/improvement", source: "Improvement actions" },
@@ -388,14 +388,14 @@ const workflow = defineAgent({
       ...outcomes.map(row => ({ workflow: "Course outcomes", since: null, title: `${row.course} · ${row.code} proposed by ${row.proposer}`, detail: clip(row.statement, 200), href: "/outcomes", source: "Course outcome proposals" })),
       ...projects.map(row => ({ workflow: "Research projects", since: at(row.created_at), title: clip(row.title, 160), detail: `Proposed by ${row.lead}`, href: "/growth", source: "Research project proposals" })),
       ...records.map(row => ({ workflow: "Development records", since: at(row.created_at), title: clip(row.title, 160), detail: `${row.faculty} · ${row.hours} h completed ${day(row.completed_on, timezone)}`, href: "/growth", source: "Professional development records" })),
-      ...plans.map(row => ({ workflow: "Course plans", since: null, title: `${row.course} · ${row.section} course plan`, detail: row.submitted_by ? `Submitted by ${row.submitted_by}` : "Submitted for approval", href: "/#delivery-title", source: "Course plans" })),
+      ...plans.map(row => ({ workflow: "Course plans", since: null, title: `${row.course} · ${row.section} course plan`, detail: row.submitted_by ? `Submitted by ${row.submitted_by}` : "Submitted for approval", href: "/overview#delivery-title", source: "Course plans" })),
       ...openCases.filter(({ row }) => row.state === "open" && !row.assigned_to).map(({ row, kind, name }) => ({ workflow: `${name} to assign`, since: at(row.created_at), title: clip(row.title, 160), detail: "Needs an owner", href: `/cases?kind=${kind}`, source: name })),
     ];
     const others: Waiting[] = [
-      ...allocations.map(row => ({ workflow: "Allocation proposals with the office", since: at(row.created_at), title: row.offering, detail: `${row.faculty} · the office decides`, href: "/#allocation-title", source: "Allocation proposals" })),
+      ...allocations.map(row => ({ workflow: "Allocation proposals with the office", since: at(row.created_at), title: row.offering, detail: `${row.faculty} · the office decides`, href: "/overview#allocation-title", source: "Allocation proposals" })),
       ...signups.filter(row => row.pending).map(row => ({ workflow: "Student sign-ups with teachers", since: row.oldest, title: `${row.section}: ${plural(row.pending, "sign-up request")}`,
-        detail: `Decided by the section's teachers or class mentor${row.decided ? ` · ${row.decided} decided in the last 30 days` : ""}`, href: "/#sections-title", source: "Student sign-up requests (counts only)" })),
-      ...corrections.map(row => ({ workflow: "Attendance corrections with teachers", since: at(row.oldest), title: `${row.course} · ${row.section}: ${plural(row.open, "correction request")}`, detail: row.teachers.length ? `Decided by ${row.teachers.join(", ")}` : "No teacher is on this subject now, so nobody can decide these. Choose one in Class subjects", href: "/#sections-title", source: "Attendance correction requests" })),
+        detail: `Decided by the section's teachers or class mentor${row.decided ? ` · ${row.decided} decided in the last 30 days` : ""}`, href: "/overview#sections-title", source: "Student sign-up requests (counts only)" })),
+      ...corrections.map(row => ({ workflow: "Attendance corrections with teachers", since: at(row.oldest), title: `${row.course} · ${row.section}: ${plural(row.open, "correction request")}`, detail: row.teachers.length ? `Decided by ${row.teachers.join(", ")}` : "No teacher is on this subject now, so nobody can decide these. Choose one in Class subjects", href: "/overview#sections-title", source: "Attendance correction requests" })),
       ...openCases.filter(({ row }) => row.assigned_to).map(({ row, kind, name }) => ({ workflow: `${name} in progress`, since: at(row.created_at), title: clip(row.title, 160), detail: `With ${row.assignee ?? "an assigned teacher"} · ${row.state === "open" ? "not started" : "in progress"}`, href: `/cases?kind=${kind}`, source: name })),
     ];
     const show = (rows: Waiting[]) => ordered(rows).slice(0, 40).map(({ title, detail, href, source, since, workflow: name }) => ({ title, detail: `${name} · ${detail} · ${age(since)}`, href, source }));

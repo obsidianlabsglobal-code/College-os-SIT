@@ -1,6 +1,7 @@
 // covers: ID-017, ID-015
 import "../scripts/environment";
 import { expect, test, type Page } from "@playwright/test";
+import { openWorkflow } from "./workspace-navigation";
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { Client } from "pg";
@@ -70,7 +71,7 @@ for (const role of ["student", "faculty"] as const) test(`a new ${role} gets the
     await expect(page.locator("dialog.guide-tour"), "finished: not shown again after a reload").toHaveCount(0);
 
     await page.setViewportSize({ width: 1366, height: 768 });
-    await page.getByRole("navigation", { name: "Campus workflows" }).getByRole("link", { name: "Help", exact: true }).click();
+    await openWorkflow(page, "Help");
     await expect(page.getByRole("heading", { level: 1, name: "Help" })).toBeVisible();
     for (const section of help[role]) await expect(page.getByRole("heading", { level: 2, name: section.title })).toBeVisible();
     await expect(page.getByText(help[role][0].steps[0])).toBeVisible();

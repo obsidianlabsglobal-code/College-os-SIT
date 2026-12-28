@@ -45,7 +45,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 768 
       await page.screenshot({ path: info.outputPath(`ptm-changed-${viewport.width}.png`), fullPage: true });
 
       await signIn(page, "student");
-      await page.goto(`/?${q("student")}`);
+      await page.goto(`/overview?${q("student")}`);
       await expect(page.getByRole("link", { name: new RegExp(`Time changed: .*${place}`) })).toBeVisible();
 
       await signIn(page, "faculty");

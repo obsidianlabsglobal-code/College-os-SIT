@@ -38,7 +38,7 @@ const steps = `WITH dept AS (SELECT department_id AS id FROM membership WHERE in
       AND ($3::uuid IS NULL OR department_id=$3)),
   step AS (
     SELECT 'outgoing' AS direction,'allocation' AS workflow,'Your department' AS from_unit,'Office' AS to_unit,p.id,p.created_at AS start_at,p.decided_at AS end_at,
-      'Teaching allocation · '||c.name||' · '||s.name AS title,'/#allocation-title' AS href
+      'Teaching allocation · '||c.name||' · '||s.name AS title,'/overview#allocation-title' AS href
     FROM allocation_proposal p JOIN offering o ON (o.institution_id,o.id)=(p.institution_id,p.offering_id)
     JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
     WHERE p.institution_id=$1 AND c.department_id IN (SELECT id FROM dept)

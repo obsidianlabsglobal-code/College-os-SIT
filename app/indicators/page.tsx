@@ -41,7 +41,7 @@ export default async function CohortIndicators({ searchParams }: { searchParams:
       {approved ? <>
         <p className="meta">Version {approved.version} · proposed by {approved.proposer} · approved by {approved.decider}{approved.decided_at ? ` on ${day.format(approved.decided_at)}` : ""} · {approved.reason}</p>
         <Indicators set={approved} label="Approved indicators" />
-        {current.role === "principal" && <Link href={`/?${query}#cohort-title`}>See the cohort board</Link>}
+        {current.role === "principal" && <Link href={`/overview?${query}#cohort-title`}>See the cohort board</Link>}
       </> : <p className="empty-state">No indicators are approved yet. The cohort board shows enrolment only until a set is approved.</p>}
     </section>
 

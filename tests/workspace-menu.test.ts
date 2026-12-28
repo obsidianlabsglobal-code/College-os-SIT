@@ -1,6 +1,6 @@
 // covers: SL-002, ID-014
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { Role } from "../lib/scope";
 import { menuPages, menus, workspaceMenu, type PagePath } from "../lib/workspace-menu";
@@ -60,4 +60,14 @@ test("every group and page can be found by its own words", () => {
     }
   }
   assert.match(readFileSync("app/chrome.tsx", "utf8"), /workspaceMenu\(current\.role/);
+});
+
+test("a link to one part of the old boards opens the full overview, where that part now is", () => {
+  const read = (folder: string) => readdirSync(folder, { recursive: true, encoding: "utf8" }).filter(f => /\.tsx?$/.test(f)).map(f => readFileSync(`${folder}/${f}`, "utf8")).join("\n");
+  const code = `${read("lib")}\n${read("app")}`;
+  // The home keeps only a teacher's attendance; every other anchor on "/" would open the home and stop there.
+  for (const [, anchor] of code.matchAll(/["'`]\/(?:\?[^"'`#]*)?#([\w-]+)/g)) assert.equal(anchor, "attendance-workbench");
+  const anchors = [...new Set([...code.matchAll(/["'`]\/overview(?:\?[^"'`#]*)?#([\w-]+)["'`]/g)].map(m => m[1]))];
+  assert.ok(anchors.length >= 6, anchors.join());
+  for (const anchor of anchors) assert.ok(code.includes(`id="${anchor}"`), `#${anchor} is on the full overview`);
 });

@@ -1,6 +1,7 @@
 // covers: AD-018, AD-022, AD-024, SA-017
 import "../scripts/environment";
 import { expect, test, type Page } from "@playwright/test";
+import { openWorkflow } from "./workspace-navigation";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
@@ -38,7 +39,7 @@ test("admin claims a request from the unassigned queue, then finds the change in
   await page.screenshot({ path: testInfo.outputPath("requests-mine-390.png"), fullPage: true });
 
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.getByRole("link", { name: "Audit log" }).first().click();
+  await openWorkflow(page, "Audit log");
   await page.getByLabel("Area").selectOption({ label: "Service request" });
   await page.getByRole("button", { name: "Search" }).click();
   const events = page.getByRole("region", { name: "Audit events" });
@@ -51,7 +52,7 @@ test("admin claims a request from the unassigned queue, then finds the change in
   await signIn(page, "student");
   expect((await page.goto(`/audit?institution=${f.institution}&role=student`))?.status()).toBe(404);
   await page.goto(`/?institution=${f.institution}&role=student`);
-  await page.getByRole("link", { name: "Assessment history" }).first().click();
+  await openWorkflow(page, "Assessment history");
   await expect(page.getByRole("heading", { name: "All assessments, newest first" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Assessment record" }).getByRole("row").nth(1)).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });

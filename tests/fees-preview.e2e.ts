@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openWorkflow } from "./workspace-navigation";
 import { demoEmail, demoPassword, fixtures } from "../scripts/fixtures";
 
 async function signIn(page:Page,person:string) {
@@ -18,8 +19,7 @@ test("student sees four fictional fee categories and an internally consistent ba
   test.skip(!enabled,"The fictional view must be explicitly enabled");
   await page.setViewportSize({width:390,height:844});
   await signIn(page,"student");
-  await page.getByRole("button",{name:"More",exact:true}).click();
-  await page.getByRole("dialog").getByRole("link",{name:"Fees & dues"}).click();
+  await openWorkflow(page,"Fees & dues");
   await expect(page.getByRole("heading",{name:"Fees & dues"})).toBeVisible();
   for (const category of ["College fees","Transport fees","Hostel fees","Other fees"]) {
     await expect(page.getByRole("heading",{name:category,exact:true})).toBeVisible();

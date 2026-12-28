@@ -58,7 +58,7 @@ function attendancePrompts({ now, timezone, query, plans, classes }: HomeSources
     const needed = classesNeeded(p.present, p.counted, p.minimum);
     if (needed !== null && (p.remaining === null || needed <= p.remaining)) return [{ ...item,
       what: needed === 1 ? `Attend the next ${p.course} class` : `Attend the next ${needed} ${p.course} classes`,
-      why: `That brings you back to ${p.minimum}%. You are at ${percent}% now, ${p.present} of ${p.counted} classes` }];
+      why: `That brings you back to ${p.minimum}%. You are at ${percent}% now, ${p.present} of ${p.counted === 1 ? "1 class" : `${p.counted} classes`}` }];
     return [{ ...item, tone: "danger", what: `${p.course} attendance needs help`, why: p.advice, when: `${percent}% now`,
       href: p.can_ask_condonation ? `/eligibility?${query}` : item.href }];
   });

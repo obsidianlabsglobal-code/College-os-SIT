@@ -1,6 +1,7 @@
 // covers: TR-025, TO-012
 import "../scripts/environment";
 import { expect, test, type Page } from "@playwright/test";
+import { menuLink } from "./workspace-navigation";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
@@ -33,8 +34,8 @@ test("a student reports a transport incident the transport office resolves, and 
 
     await signIn(page, "replacement");
     await page.goto(at("transport", "/"));
-    await expect(page.getByRole("heading", { name: "Transport office" })).toBeVisible();
-    await expect(page.getByRole("navigation").getByRole("link", { name: "Cases" }).first()).toBeVisible();
+    await expect(page.getByRole("main").getByText(/ · Transport office$/)).toBeVisible();
+    await expect(await menuLink(page, "Cases")).toBeVisible();
     await page.goto(at("transport", "/cases") + "&kind=transport_incident");
     const report = page.getByRole("article", { name: `Bus 3 skipped Hebbal ${tag}` });
     await report.getByLabel("Owner").selectOption({ label: "Rohan Roy" });

@@ -24,6 +24,10 @@ Krishna's brief: the app looked the same after earlier passes, "messy and vague"
 - One slab per screen.
 - Every accessible name, route and test contract stays as it was; the design changes markup only where a layout needs it.
 
+- **Home is one calm screen for every role** (28 December): one slab with what to do now, at most five lines that need the person, then closed groups
+  and a search box. A new page goes into one group of `lib/workspace-menu.ts` (at most six groups a role), never onto the home. Charts, reports and
+  long lists go on `/overview`.
+
 ## Sources
 
 - Linear, "A calmer interface for a product in motion": https://linear.app/now/behind-the-latest-design-refresh

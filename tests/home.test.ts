@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
-import { nextClasses, timetable } from "../lib/academic-day";
+import { nextClasses } from "../lib/academic-day";
 import { hodInsights } from "../lib/attendance-insights";
 import { db } from "../lib/db";
 import { homeView } from "../lib/home";
@@ -24,7 +24,7 @@ import { myWork } from "../lib/work";
 const owner = new Pool({ connectionString: process.env.MIGRATION_DATABASE_URL });
 const tz = "Asia/Kolkata", i = randomUUID(), elsewhere = randomUUID(), tag = i.slice(0, 8);
 const id = { department: randomUUID(), other: randomUUID(), scheme: randomUUID(), term: randomUUID(), section: randomUUID(), room: randomUUID(), signals: randomUUID(), maths: randomUUID(), foreign: randomUUID() };
-const roles: Record<string, Role> = { asha: "student", left: "student", riya: "faculty", dev: "hod", mira: "admin", leela: "principal", bus: "transport", ravi: "driver" };
+const roles: Record<string, Role> = { asha: "student", left: "student", riya: "faculty", dev: "hod", mira: "admin", leela: "principal", bus: "transport", ravi: "driver", tara: "driver", gone: "admin" };
 const who = (name: string, role = roles[name], institution = i): Scope => ({ institution, account: `home-${name}-${tag}`, role });
 const q = (sql: string, values: unknown[] = []) => owner.query(sql, values);
 
@@ -62,7 +62,7 @@ before(async () => {
   }
   for (const [offering, name] of [[id.signals, "asha"], [id.maths, "asha"], [id.foreign, "left"], [id.signals, "riya"], [id.maths, "riya"], [id.foreign, "riya"]])
     await q("INSERT INTO roster (institution_id,offering_id,account_id,role) VALUES ($1,$2,$3,$4)", [i, offering, who(name).account, roles[name]]);
-  await q("UPDATE membership SET ended_at=now() WHERE institution_id=$1 AND account_id=$2", [i, who("left").account]);
+  await q("UPDATE membership SET ended_at=now() WHERE institution_id=$1 AND account_id=ANY($2)", [i, [who("left").account, who("gone").account]]);
 });
 after(async () => {
   try {
@@ -91,6 +91,7 @@ test("each role's home answers only that role, in its own college, while the mem
     assert.equal(await dayPulse(who("dev", "hod", elsewhere)), null);
     assert.equal((await dayPulse(who("dev")))!.classes, 1, "the head of one department does not count another's class");
     assert.equal((await dayPulse(who("mira")))!.classes, 2);
+    assert.equal(await dayPulse(who("gone")), null, "an office person whose role ended");
     assert.equal((await transportHome(who("asha", "transport")))!.main.title, "No trips today");
   }, noClasses);
 });
@@ -184,6 +185,7 @@ test("transport office and driver: today's trip, only the driver's own, only in 
     const mine = (await driverHome(who("ravi"), tz))!.main;
     assert.deepEqual([mine.title, mine.action!.href], ["Fictional route 4", "/driver"]);
     assert.match(mine.detail, /^Bus 4 · leaves Today, .* · practice trip$/);
+    assert.equal((await driverHome(who("tara"), tz))!.main.title, "No trip for you", "another driver of the college");
     assert.equal((await driverHome(who("bus", "driver"), tz))!.main.title, "No trip for you", "somebody who is not a driver here");
     const office = (await transportHome(who("bus")))!.main;
     assert.deepEqual([office.eyebrow, office.title, office.detail], ["Today's practice trips", "1 trip still to start", "None has started yet"]);

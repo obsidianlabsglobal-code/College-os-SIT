@@ -1,5 +1,6 @@
 // covers: ID-004, FC-005
 import {expect,test,type Page} from "@playwright/test";
+import { openOverview } from "./workspace-navigation";
 import {randomUUID} from "node:crypto";
 import {Client} from "pg";
 import {fixtures as f,demoEmail,demoPassword} from "../scripts/fixtures";
@@ -35,10 +36,12 @@ test("a 60-person fictional roll sheet preserves exceptions, undo, scope and sav
     await page.emulateMedia({reducedMotion:"reduce"});
     await signIn(page,"faculty");
     const queue=page.getByRole("region",{name:"Take attendance"});
-    const reviewQueue=page.getByRole("main").getByRole("link",{name:"Take attendance",exact:true});
-    await reviewQueue.press("Enter");
+    // The figures of the week are on the full overview; the class waiting for its roll is on the home.
+    await openOverview(page);
+    await page.getByRole("main").getByRole("link",{name:"Take attendance",exact:true}).press("Enter");
     await expect(queue).toBeFocused();
     await expect(queue.getByRole("figure",{name:"Class attendance records"})).toContainText("1 To record");
+    await page.goto("/");
     const rollLink=queue.getByRole("link",{name:/Open roll sheet for Introduction to Programming/});
     const route=await rollLink.getAttribute("href");
     if (!route) throw Error("Expected a scoped roll-sheet link");
@@ -94,8 +97,10 @@ test("a 60-person fictional roll sheet preserves exceptions, undo, scope and sav
       count(*) FILTER(WHERE status='absent')::int AS absent FROM class_attendance_mark WHERE session_id=$1`,[session]);
     expect(evidence.rows[0]).toEqual({present:59,absent:1});
     await page.goto("/");
-    await expect(queue.getByRole("figure",{name:"Class attendance records"})).toContainText("1 Recorded");
+    await expect(queue).toBeVisible();
     await expect(queue.getByRole("link",{name:/Open roll sheet/})).toHaveCount(0);
+    await openOverview(page);
+    await expect(queue.getByRole("figure",{name:"Class attendance records"})).toContainText("1 Recorded");
   } finally {
     await db.query("DELETE FROM class_attendance_mark WHERE session_id=$1",[session]);
     await db.query("DELETE FROM class_attendance_revision WHERE session_id=$1",[session]);

@@ -37,6 +37,14 @@
 .calm svg { flex: none; color: var(--success); }
 .more { display: inline-flex; align-items: center; min-height: 44px; padding-inline: .25rem; font-size: .875rem; font-weight: 600; }
 
+/* A guardian's home: a panel in place of the slab for a second student, and the rare "stop" folded away. */
+:global(.panel).main .eyebrow, :global(.panel).main .note { color: var(--muted) !important; }
+:global(.panel).main .detail { color: var(--ink) !important; }
+:global(.panel).main h2 { color: var(--ink); }
+.fold { margin-top: .5rem; }
+.fold summary { display: flex; align-items: center; min-height: 44px; padding-inline: .25rem; color: var(--muted); font-size: .875rem; cursor: pointer; }
+.invitation h2 { margin: 0; font: 700 clamp(1.5rem, 3.4vw, 2.25rem)/1.1 var(--font-display); letter-spacing: -.03em; }
+
 .rest { min-width: 0; }
 .find { display: flex; gap: .5rem; margin: 0 0 .75rem; }
 .find input[type="search"] { flex: 1 1 auto; min-width: 0; width: 100%; }

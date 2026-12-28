@@ -15,7 +15,7 @@ test("an HOD asks for a department briefing from the dashboard and gets source-l
   await page.setExtraHTTPHeaders({ "x-forwarded-for": "198.19.230.34" });
   await signIn(page, "hod");
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`/?institution=${f.institution}&role=hod`);
+  await page.goto(`/overview?institution=${f.institution}&role=hod`);
   await page.getByRole("link", { name: "Ask for a department briefing" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Department briefing");
   await page.getByRole("button", { name: "Check now" }).click();

@@ -65,13 +65,13 @@ test("what needs me on Today, then every subject on My academics", async ({ page
       };
       await page.setViewportSize({ width, height });
       await page.goto(`/?institution=${i}&role=student`);
-      const card = page.locator("[aria-labelledby='next-coursework']");
+      const card = page.getByRole("region", { name: "What needs you" });
       await expect(card.getByRole("heading", { name: "What needs you" })).toBeVisible();
       const due = card.getByRole("listitem").filter({ hasText: titles.due });
-      await expect(due.getByText("Not handed in yet")).toBeVisible();
-      // Past its deadline and still on Today, with what to do about it.
-      await expect(card.getByRole("listitem").filter({ hasText: "so ask your teacher" }).first()).toBeVisible();
-      await expect(card.getByRole("link", { name: /Review \d+ missed assignment/ })).toBeVisible();
+      await expect(due).toBeVisible();
+      // Past its deadline and still on Today, with what to do about it. Never more than five lines.
+      await expect(card.getByRole("listitem").filter({ hasText: /ask your teacher|talk to your teachers/i }).first()).toBeVisible();
+      expect(await card.getByRole("listitem").count()).toBeLessThanOrEqual(5);
       for (const link of await card.getByRole("listitem").getByRole("link").all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await fits("today");
 

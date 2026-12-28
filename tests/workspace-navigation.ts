@@ -21,3 +21,9 @@ export async function menuLink(page:Page, name:string | RegExp) {
   await expect(link).toBeVisible();
   return link;
 }
+
+/** The charts, lists and reports of the person's role: the same workspace as the page they are on. */
+export async function openOverview(page:Page) {
+  await page.goto("/overview" + new URL(page.url()).search);
+  await expect(page.getByRole("heading",{name:"Full overview",level:1})).toBeVisible();
+}

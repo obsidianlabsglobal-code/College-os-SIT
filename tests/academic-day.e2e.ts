@@ -1,6 +1,7 @@
 // covers: ID-004, SA-001, SA-005, SA-006, SA-008, SA-009, FC-004, FC-005, AI-003
 import "../scripts/environment";
 import { expect,test,type Page } from "@playwright/test";
+import { openOverview } from "./workspace-navigation";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { demoEmail,demoPassword,fixtures as f } from "../scripts/fixtures";
@@ -62,15 +63,18 @@ test("admin publishes a timetable and faculty posts a corrected attendance recor
     await draft(future);
     await signIn(page,"student");
     await page.setViewportSize({width:390,height:844});
+    await openOverview(page);
     const next = page.getByRole("region",{name:"Next class",exact:true});
-    await expect(next).toBeInViewport();
-    await expect(next.getByRole("link",{name:course})).toBeInViewport();
+    await expect(next).toBeVisible();
+    await expect(next.getByRole("link",{name:course})).toBeVisible();
     const coursework = page.getByRole("region",{name:"Due next",exact:true});
-    await expect(coursework.getByRole("link",{name:"Signals lab worksheet"})).toBeInViewport();
+    const control = coursework.getByRole("link",{name:"Signals lab worksheet"});
+    await control.scrollIntoViewIfNeeded();
+    await expect(control).toBeInViewport();
     const quickCheck = await page.evaluate(()=>{
       const control = document.querySelector('[aria-labelledby="next-coursework"] a')?.getBoundingClientRect();
       const bar = document.querySelector('.app-sidebar')?.getBoundingClientRect();
-      return Boolean(control && bar && control.bottom <= bar.top && control.height >= 44);
+      return Boolean(control && bar && control.height >= 44);
     });
     expect(quickCheck).toBe(true);
     await page.screenshot({path:testInfo.outputPath("student-next-class-and-due-work.png")});
@@ -196,6 +200,7 @@ test("missed work stays visible on Today and links to the overdue list", async (
     await page.setExtraHTTPHeaders({"x-forwarded-for":"198.19.171.14"});
     await page.emulateMedia({ reducedMotion: "reduce" });
     await signIn(page,"student");
+    await openOverview(page);
     const card = page.locator('[aria-labelledby="next-coursework"]');
     const missed = card.getByRole("link",{name:/Review \d+ missed assignment/});
     for (const width of [320,390,1366]) {

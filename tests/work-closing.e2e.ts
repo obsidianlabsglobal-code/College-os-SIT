@@ -1,6 +1,7 @@
 // covers: AD-018, SA-010, SA-002, LE-019
 import "../scripts/environment";
 import { expect, test, type Page } from "@playwright/test";
+import { openOverview } from "./workspace-navigation";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
@@ -50,6 +51,7 @@ test("the office publishes a date and hides an offering; staff see their queue; 
     await signIn(page, "principal");
     const report = await context.request.get(`/records/export?institution=${f.institution}&role=principal&from=${today()}&to=${today()}`);
     expect(await report.text()).toContain(`${today()} to ${today()}`);
+    await openOverview(page);
     await expect(page.getByRole("form", { name: "Executive report for dates" })).toBeVisible();
   } finally {
     await db.query("DELETE FROM calendar_entry WHERE title=$1", [`Sports day ${tag}`]);

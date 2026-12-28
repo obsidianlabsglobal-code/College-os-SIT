@@ -1,6 +1,7 @@
 // covers: DH-007, DH-004, LE-004, FC-017, FC-018, ID-009
 import "../scripts/environment";
 import { expect, test, type Page } from "@playwright/test";
+import { openOverview } from "./workspace-navigation";
 import { Client } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
 
@@ -29,6 +30,7 @@ test("allocation goes from the department head to the office, and teams submit m
     await cleanup();
     await page.setExtraHTTPHeaders({ "x-forwarded-for": "198.19.202.81" });
     await signIn(page, "hod");
+    await openOverview(page);
     const allocation = page.getByRole("region", { name: "Teaching allocation" });
     await allocation.locator("select[name=offering]").selectOption({ label: "Introduction to Programming · Section A · Term 1" });
     await allocation.locator("select[name=faculty]").selectOption({ label: "Rohan Roy" });
@@ -38,6 +40,7 @@ test("allocation goes from the department head to the office, and teams submit m
     await expect(page.getByRole("region", { name: "Subjects by scheme and term" })).toContainText("Introduction to Programming");
 
     await signIn(page, "admin");
+    await openOverview(page);
     const decisions = page.getByRole("region", { name: "Teaching allocation proposals" });
     await decisions.getByLabel("Decision").selectOption("approve");
     await decisions.getByLabel("Reason").fill("Within workload limits");
@@ -67,6 +70,7 @@ test("allocation goes from the department head to the office, and teams submit m
     await page.screenshot({ path: testInfo.outputPath("team-student-1280.png"), fullPage: true });
 
     await signIn(page, "principal");
+    await openOverview(page);
     await expect(page.getByRole("region", { name: "Quality indicators" })).toContainText("Attendance correction rate");
   } finally {
     await cleanup();

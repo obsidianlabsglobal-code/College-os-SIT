@@ -1,6 +1,7 @@
 // covers: AI-013
 import "../scripts/environment";
 import { expect, test } from "@playwright/test";
+import { openWorkflow } from "./workspace-navigation";
 import { randomUUID } from "node:crypto";
 import { demoEmail, demoPassword } from "../scripts/fixtures";
 
@@ -11,7 +12,7 @@ test("the Automation Centre shows recurring schedules and work that can be cance
   await page.getByLabel("Email").fill(demoEmail("admin"));
   await page.getByLabel("Password").fill(demoPassword);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await page.getByRole("link", { name: "Automation" }).first().click();
+  await openWorkflow(page, "Automation");
   const schedules = page.getByRole("region", { name: "Recurring schedules" });
   await expect(schedules.getByRole("heading", { name: "Remove short-lived personal data past its keep period" })).toBeVisible();
   await expect(schedules.getByText(/Every 60 minutes · next run/).first()).toBeVisible();

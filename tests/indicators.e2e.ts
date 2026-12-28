@@ -55,7 +55,7 @@ test("the office proposes cohort indicators, the principal approves them and the
 
     for (const [width, height] of [[1366, 768], [1920, 1080]]) {
       await page.setViewportSize({ width, height });
-      await page.goto(`/?institution=${f.institution}&role=principal`);
+      await page.goto(`/overview?institution=${f.institution}&role=principal`);
       const board = page.getByRole("region", { name: "Cohort progress" });
       await expect(board).toContainText("Section A");
       await expect(board).toContainText("Attendance (target at least 75%)");

@@ -8,11 +8,11 @@ import { shellFacts } from "../lib/shell";
 import { tours } from "../lib/guide-content";
 import { mySuspensions } from "../lib/lifecycle";
 import { formats, viewerLocale } from "../lib/locale-format";
-import { account, scope, workspaceQuery, workspaces } from "../lib/scope";
+import { account, scope, workspaceQuery, workspaces, type Scope } from "../lib/scope";
 import { defaultInstitution, myStaffRequests, staffRoleName } from "../lib/staff-join";
 import { myJoinRequests } from "../lib/student-admission";
 import { workspaceMenu } from "../lib/workspace-menu";
-import { Chrome } from "./chrome";
+import { Chrome, roleLabels } from "./chrome";
 import { FirstSteps } from "./experience/first-steps";
 import { Walkthrough } from "./experience/walkthrough";
 import { HomeLoading, HomeScreen } from "./home/home-screen";
@@ -49,19 +49,22 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ i
     </Chrome>;
   }
   const here = options.find(option => option.id === current.institution && option.role === current.role)!;
-  const query = workspaceQuery(current), now = new Date(), firstName = user.name.trim().split(/\s+/)[0];
   const also = options.some(o => o.id === current.institution && o.role === "faculty") && ["hod", "admin", "principal"].includes(current.role);
-  async function Today() {
-    const view = await homeView(current!, here.timezone, { unread: (await shellFacts(current!)).unread, alsoTeaches: also, now });
-    return <HomeScreen role={current!.role} query={query} name={firstName} date={formats(viewerLocale(), here.timezone).weekday(now)} view={view}
-      groups={workspaceMenu(current!.role, query, { fees: feesPreviewAvailable(current!, user) }).groups}>
-      {current!.role === "faculty" && <TeacherToday current={current!} timezone={here.timezone} />}
-      <FirstSteps current={current!} college={here.name} />
-    </HomeScreen>;
-  }
   return <Chrome user={user} current={current}>
     {/* ID-017: the walkthrough opens on first sign-in per role until finished, skipped or turned off; Help can replay it (?tour=1). */}
     {(params.tour === "1" || (await shellFacts(current)).tour) && <Walkthrough steps={tours[current.role]} institution={current.institution} role={current.role} />}
-    <Suspense fallback={<HomeLoading />}><Today /></Suspense>
+    <Suspense fallback={<HomeLoading />}><Today user={user} current={current} college={here.name} timezone={here.timezone} alsoTeaches={also} /></Suspense>
   </Chrome>;
+}
+
+type TodayProps = { user: { id: string; name: string; email: string }; current: Scope; college: string; timezone: string; alsoTeaches: boolean };
+/** The role's own day, streamed behind "Loading your day" so the page frame shows at once. */
+async function Today({ user, current, college, timezone, alsoTeaches }: TodayProps) {
+  const now = new Date(), query = workspaceQuery(current), day = formats(viewerLocale(), timezone).weekday(now);
+  const view = await homeView(current, timezone, { unread: (await shellFacts(current)).unread, alsoTeaches, now });
+  return <HomeScreen role={current.role} query={query} name={user.name.trim().split(/\s+/)[0]} date={current.role === "student" ? day : `${day} · ${roleLabels[current.role]}`} view={view}
+    groups={workspaceMenu(current.role, query, { fees: feesPreviewAvailable(current, user) }).groups}>
+    {current.role === "faculty" && <TeacherToday current={current} timezone={timezone} />}
+    <FirstSteps current={current} college={college} />
+  </HomeScreen>;
 }

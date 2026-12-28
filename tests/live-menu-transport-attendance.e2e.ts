@@ -1,6 +1,7 @@
 // Transport stays reachable before any bus route is published (8 Dec: Krishna found no Transport option in the live app).
 import "../scripts/environment";
 import { expect, test, type Page } from "@playwright/test";
+import { menuLink, openWorkflow } from "./workspace-navigation";
 import { Pool } from "pg";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
 
@@ -23,10 +24,7 @@ test("student finds Transport in the More menu and a plain no-routes page at 390
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, "student");
   await page.goto(`/?institution=${f.institution}&role=student`);
-  await page.getByRole("button", { name: "More", exact: true }).click();
-  const sheet = page.getByRole("dialog");
-  await expect(sheet.getByRole("link", { name: "Transport" })).toBeVisible();
-  await sheet.getByRole("link", { name: "Transport" }).click();
+  await openWorkflow(page, "Transport");
   await expect(page.getByRole("heading", { name: "Bus routes aren’t published yet" })).toBeVisible();
   await expect(page.getByText("Choose your bus and stop")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -35,7 +33,7 @@ test("student finds Transport in the More menu and a plain no-routes page at 390
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.reload();
   await expect(page.getByRole("heading", { name: "Bus routes aren’t published yet" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Campus workflows" }).getByRole("link", { name: "Transport" })).toBeVisible();
+  await expect(await menuLink(page, "Transport")).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("student-transport-no-routes-1366.png") });
 });
 
@@ -44,14 +42,13 @@ test("the office menu leaves out Transport, which has no office page", async ({ 
   await signIn(page, "admin");
   await page.goto(`/?institution=${f.institution}&role=admin`);
   await expect(page.getByRole("navigation", { name: "Campus workflows" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Campus workflows" }).getByRole("link", { name: "Transport", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Campus workflows" }).getByRole("link", { name: "Transport", exact: true, includeHidden: true })).toHaveCount(0);
 });
 
-test("teachers see Take attendance at the top of Today", async ({ page }) => {
+test("teachers see Take attendance on Today", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, "faculty");
   await page.goto(`/?institution=${f.institution}&role=faculty`);
-  await page.getByRole("link", { name: "Take attendance" }).first().click();
   await expect(page.getByRole("region", { name: "Take attendance" })).toBeVisible();
   await expect(page.getByText("Record attendance for a class you held")).toBeVisible();
 });

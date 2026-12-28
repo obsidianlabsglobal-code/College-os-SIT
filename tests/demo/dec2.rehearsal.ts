@@ -129,6 +129,7 @@ test.describe.serial("Dec 2 fictional campus day", () => {
     await signIn(page, "student");
     await page.goto(at("student", "/"));
     await expect(page.getByRole("heading", { name: "Good to see you, Asha." })).toBeVisible();
+    await page.goto(at("student", "/overview"));
     await expect(page.getByText("Lab 3 · Signals and sampling").first()).toBeVisible();
     await shot("01-student-today");
 
@@ -158,7 +159,7 @@ test.describe.serial("Dec 2 fictional campus day", () => {
     await page.goto(at("student", "/search") + "&q=assessment");
     await expect(page.getByRole("article", { name: "Internal assessment circular" })).toContainText("Notice");
     await expect(page.getByRole("article", { name: "Internal assessment week" })).toContainText("College date");
-    await page.goto(at("student", "/"));
+    await page.goto(at("student", "/overview"));
 
 
   });
@@ -187,7 +188,7 @@ test.describe.serial("Dec 2 fictional campus day", () => {
   // covers: SA-021, SA-008
   test("3. Attendance correction", async () => {
     // 3. Attendance correction
-    await page.goto(at("student", "/"));
+    await page.goto(at("student", "/overview"));
     await follow(page, page.getByRole("region", { name: /Today.s classes/ }).getByRole("link", { name: "Introduction to Programming" }).first());
     const detail = page.locator("#class-details");
     await expect(detail.getByText("Your attendance: absent")).toBeVisible();
@@ -249,7 +250,7 @@ test.describe.serial("Dec 2 fictional campus day", () => {
     const shot = (name: string) => page.screenshot({ path: testInfo.outputPath(`${name}.png`), fullPage: true, caret: "initial" });
     // 5. Teacher grades and publishes Lab 2
     await signIn(page, "faculty");
-    await page.goto(at("faculty", "/"));
+    await page.goto(at("faculty", "/overview"));
     await expect(page.getByText("2 submissions awaiting evaluation").first()).toBeVisible();
     await shot("05-faculty-home");
     await page.goto(at("faculty", "/grading"));
@@ -322,7 +323,7 @@ test.describe.serial("Dec 2 fictional campus day", () => {
     const shot = (name: string) => page.screenshot({ path: testInfo.outputPath(`${name}.png`), fullPage: true, caret: "initial" });
     // 8. Student sees the results
     await signIn(page, "student");
-    await page.goto(at("student", "/"));
+    await page.goto(at("student", "/overview"));
     await expect(page.getByRole("link", { name: "Result published: Lab 2 · Sorting algorithms", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: /Attendance correction accepted:/ })).toBeVisible();
     await expect(page.getByRole("link", { name: "You were selected for ECE XI", exact: true })).toBeVisible();
@@ -331,7 +332,7 @@ test.describe.serial("Dec 2 fictional campus day", () => {
     await page.goto(at("student", "/sports"));
     await expect(page.getByRole("article", { name: "ECE XI", exact: true })).toContainText("Selected · Quick and composed");
     await expect(page.getByRole("table", { name: "Standings for Inter-department Football 2026" }).getByRole("row", { name: /^ECE XI 1 1 0 0 2 1 3$/ })).toBeVisible();
-    await page.goto(at("student", "/"));
+    await page.goto(at("student", "/overview"));
     await follow(page, page.getByRole("region", { name: /Today.s classes/ }).getByRole("link", { name: "Introduction to Programming" }).first());
     await expect(page.locator("#class-details").getByText("Your attendance: present")).toBeVisible();
     await expect(page.getByRole("region", { name: "Attendance corrections", exact: true }).getByText("Decision: Register signature verified")).toBeVisible();
@@ -417,7 +418,7 @@ test.describe.serial("Dec 2 fictional campus day", () => {
     const shot = (name: string) => page.screenshot({ path: testInfo.outputPath(`${name}.png`), fullPage: true, caret: "initial" });
     // 13. Principal
     await signIn(page, "principal");
-    await page.goto(at("principal", "/"));
+    await page.goto(at("principal", "/overview"));
     for (const heading of ["Departments compared", "Academic progress by cohort", "Campus operations", "Room use · next 7 days", "Quality indicators"]) {
       await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
     }
