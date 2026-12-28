@@ -9,7 +9,12 @@ const config: NextConfig = {
     // One value per deployment (lib/app-version.ts): an open app compares it with /api/version to pick up a new release.
     NEXUS_APP_VERSION: process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_GIT_COMMIT_SHA || process.env.NEXUS_BUILD_REVISION || "dev",
   },
-  experimental: { serverActions: { bodySizeLimit: "4400kb" } },
+  experimental: {
+    serverActions: { bodySizeLimit: "4400kb" },
+    // Each page sent the styles of every chart in the app (three of four kilobytes were for other pages). This keeps the order of the rules and
+    // prefers one more small file over a large shared one (docs/operation-nexus-ascension/SPEED.md).
+    cssChunking: { type: "graph", requestCost: 6_000, weightDistribution: 0.3 },
+  },
   agentRules: false,
   async headers() {
     return [{source:"/:path*",headers:[

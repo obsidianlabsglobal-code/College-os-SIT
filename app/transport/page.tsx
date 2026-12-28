@@ -41,6 +41,7 @@ import { transportAction } from "../actions/transport";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { PageHeader } from "../page-header";
+import { Part } from "../part";
 import { busChoices, myBus, myStopRemoved } from "../../lib/transport/bus-list";
 import { YourBus } from "./your-bus";
 import { cookies } from "next/headers";
@@ -137,9 +138,9 @@ async function Shown({p,s}:{p:Record<string,string|undefined>;s:Scope}){
     {catalog && office && <p className="row"><Link className="button secondary" href={`/transport/gps-check?${workspaceQuery(s)}`}>Fleet GPS check</Link>
       <Link className="button secondary" href={`/transport/buses?${workspaceQuery(s)}`}>Bus list</Link></p>}
     {catalog && plan && <WeekTrips current={s} plan={plan} skipped={noBuses} today={collegeDay()}/>}
-    {catalog && office && <CommandCentre scope={s}/>}
-    {catalog && office && <OfficePasses scope={s}/>}
-    {catalog && office && <FleetTable scope={s}/>}
+    {catalog && office && <Part name="transport.today" what="today's trips" load={()=>CommandCentre({scope:s})}/>}
+    {catalog && office && <Part name="transport.passes" what="bus passes" load={()=>OfficePasses({scope:s})}/>}
+    {catalog && office && <Part name="transport.fleet" what="the list of buses" load={()=>FleetTable({scope:s})}/>}
     {catalog && office && <FleetImport institution={s.institution}/>}
     {catalog && office && <section className="panel stack">
       <h2>Transport setup</h2>
@@ -165,7 +166,7 @@ async function Shown({p,s}:{p:Record<string,string|undefined>;s:Scope}){
       <p>Review the routes below, choose the stop you use, then save. A full route isn’t open to new riders.</p>
       <p className="meta">If none of these routes is yours, contact the transport office before choosing one.</p>
     </section>}
-    {catalog && !office && !firstRun && <RiderMyBus scope={s} live={Boolean(timeline)}/>}
+    {catalog && !office && !firstRun && <Part name="transport.my-bus" what="your bus today" load={()=>RiderMyBus({scope:s,live:Boolean(timeline)})}/>}
     {timeline && !firstRun && showLiveMap && <BusTimeline key={`${timeline.trip}:${timeline.boarded}:${backup?.opted??false}`} initial={timeline} institution={s.institution} tiles={tiles} backupOpted={Boolean(backup?.opted)} noticeExpiries={noticeExpiries} />}
     {catalog && !office && !firstRun && <section className="panel stack nx-slab nx-trip" aria-label="Next trip preference">
       <h2>Your next trip preference</h2>
@@ -174,8 +175,8 @@ async function Shown({p,s}:{p:Record<string,string|undefined>;s:Scope}){
       {active && <p><strong>{active.mode==="simulated"?"Simulated active trip":"Active trip"}</strong>: {active.route} · {active.vehicle} · {active.stop} at {wallTime(active.scheduled_at)} IST (scheduled)</p>}
       {active?.driver_phone && <p><a className="button" href={"tel:"+active.driver_phone.replace(/\s/g,"")}>Call driver{active.driver?` · ${active.driver}`:""}</a></p>}
     </section>}
-    {!office && !firstRun && selected && stop && <RiderSchedule scope={s} noBuses={noBuses}/>}
-    {catalog && !office && !firstRun && <RiderRoute scope={s}/>}
+    {!office && !firstRun && selected && stop && <Part name="transport.schedule" what="the timetable of your route" load={()=>RiderSchedule({scope:s,noBuses})}/>}
+    {catalog && !office && !firstRun && <Part name="transport.route" what="the stops of your route" load={()=>RiderRoute({scope:s})}/>}
     {!office && !firstRun && selected && stop && process.env.NEXUS_TRANSPORT_SIMULATION_ENABLED === "true" && <section className="panel stack" aria-labelledby="demo-pass">
       <h2 id="demo-pass">Fictional bus pass</h2>
       <p><strong>{active?.mode === "simulated" ? "Valid for this simulated trip" : "Not valid: no active simulated trip"}</strong></p>

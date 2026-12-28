@@ -1,0 +1,35 @@
+name: Is the app well
+# docs/DEPLOY_FREE.md, "Know when something fails". Every 30 minutes this asks /api/health?strict=1 and fails when the app is down or a part of a
+# page could not be read in the last 15 minutes. GitHub then emails the person who last changed this schedule, so it needs no account
+# and no secret. Off until the repository VARIABLE NEXUS_HEALTH_URL is set, for example https://<your-app>.vercel.app/api/health
+# This repository is public, and so is this log: it prints the answer (part names, short codes, counts), never the address.
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: nexus-health-watch
+  cancel-in-progress: true
+jobs:
+  ask:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ask the app how it is
+        env:
+          NEXUS_HEALTH_URL: ${{ vars.NEXUS_HEALTH_URL }}
+        run: |
+          if [ -z "$NEXUS_HEALTH_URL" ]; then echo "NEXUS_HEALTH_URL is not set. Nothing to do."; exit 0; fi
+          case "$NEXUS_HEALTH_URL" in
+            https://*/api/health) ;;
+            *) echo "NEXUS_HEALTH_URL must be the https address of /api/health." >&2; exit 1 ;;
+          esac
+          # A database that was asleep takes a few seconds to answer, so one bad answer is asked again before it counts.
+          for try in 1 2 3; do
+            code=$(curl --silent --max-time 30 -o "$RUNNER_TEMP/health.json" -w '%{http_code}' "$NEXUS_HEALTH_URL?strict=1" 2>/dev/null || true)
+            if [ "$code" = 200 ]; then break; fi
+            sleep 15
+          done
+          jq -c '{status, failed}' "$RUNNER_TEMP/health.json" 2>/dev/null || echo "No readable answer (HTTP $code)"
+          if [ "$code" != 200 ]; then echo "The app needs a look: HTTP $code." >&2; exit 1; fi

@@ -1,4 +1,5 @@
 import type { PoolClient } from "pg";
+import { cache } from "react";
 import { db, transaction } from "./db";
 import { saveFile, type Upload } from "./files";
 import type { Scope } from "./scope";
@@ -18,6 +19,10 @@ const activeRoster = `EXISTS (
  ON m.institution_id=r.institution_id AND m.account_id=r.account_id AND m.role=r.role
  WHERE r.institution_id=a.institution_id AND r.offering_id=a.offering_id
  AND r.account_id=$2 AND r.role=$3 AND r.ended_at IS NULL AND m.ended_at IS NULL) AND ${departmentOn("a.offering_id")}`;
+
+/** The same rule as `activeRoster`, worked out once as a list and not again for every row. */
+const ownOfferings = `ARRAY(SELECT r.offering_id FROM roster r JOIN membership m USING (institution_id,account_id,role)
+  WHERE r.institution_id=$1 AND r.account_id=$2 AND r.role=$3 AND r.ended_at IS NULL AND m.ended_at IS NULL AND ${departmentOn("r.offering_id")})`;
 
 /** A draft is private to its author until published; drafts from before authors were recorded (no author) stay shared. */
 export const visibleToTeacher = (a: string, account: string) => `(${a}.published_at IS NOT NULL OR ${a}.author_id IS NULL OR ${a}.author_id=${account})`;
@@ -87,13 +92,14 @@ export async function studentAssignmentSummaries(scope: Scope) {
      JOIN section sec ON (sec.institution_id,sec.id)=(o.institution_id,o.section_id)
      JOIN institution i ON i.id=a.institution_id
      LEFT JOIN submission s ON (s.institution_id,s.assignment_id,s.student_id)=(a.institution_id,a.id,$2)
-     WHERE a.institution_id=$1 AND ${activeRoster} AND a.published_at IS NOT NULL
+     WHERE a.institution_id=$1 AND a.offering_id=ANY(${ownOfferings}) AND a.published_at IS NOT NULL
      ORDER BY a.deadline,a.id`, [scope.institution,scope.account,scope.role],
   );
   return rows;
 }
 
-export async function offerings(scope: Scope, id?: string) {
+/** The person's own subjects. cache(): several parts of one page ask for them. */
+export const offerings = cache(async function offerings(scope: Scope, id?: string) {
   if (scope.role !== "faculty" && scope.role !== "student") return [];
   return (await db.query<{ id: string; label: string; course: string; course_id: string; section: string; term: string; scheme: string; timezone: string; retired: boolean; phase: SemesterPhase; first_day: string | null }>(
     `SELECT a.id,c.name || ' · ' || s.name || ' · ' || t.name AS label,c.name AS course,a.course_id,s.name AS section,t.name AS term,sc.name AS scheme,i.timezone,
@@ -104,10 +110,10 @@ export async function offerings(scope: Scope, id?: string) {
      JOIN academic_term t ON (t.institution_id,t.id)=(a.institution_id,a.term_id)
      JOIN academic_scheme sc ON (sc.institution_id,sc.id)=(t.institution_id,t.scheme_id)
      JOIN institution i ON i.id=a.institution_id ${semesterJoin("a")}
-     WHERE a.institution_id=$1 AND ${activeRoster} AND ($4::uuid IS NULL OR a.id=$4) ORDER BY ${phaseOrder("w.phase")},label,a.id`,
+     WHERE a.institution_id=$1 AND a.id=ANY(${ownOfferings}) AND ($4::uuid IS NULL OR a.id=$4) ORDER BY ${phaseOrder("w.phase")},label,a.id`,
     [scope.institution, scope.account, scope.role,id ?? null],
   )).rows;
-}
+});
 
 export function createAssignment(scope: Scope, input: { offering: string; title: string; description: string; deadline: string; marks: number; rubric?: string; file: Upload | null;
   outcomes?: string[]; concepts?: { id: string; marks: number }[] }) {

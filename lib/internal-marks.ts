@@ -223,30 +223,42 @@ export async function marksSheet(scope: Scope, offering: string) {
 
 export type PublishedCourse = TeacherCourse & { items: (Assessment & { marks: number | null; absent: boolean; entered: boolean; corrected: { reason: string | null; at: Date } | null })[] };
 
-// Published assessments of the given offerings with one student's latest entry.
-async function publishedFor(institution: string, student: string, offerings: TeacherCourse[]): Promise<PublishedCourse[]> {
-  if (!offerings.length) return [];
-  const { rows } = await db.query<Assessment & { offering_id: string; marks: string | null; absent: boolean | null; revision: number | null; reason: string | null; recorded_at: Date | null }>(
-    `SELECT a.offering_id,a.id,a.name,a.max_marks,a.weight,to_char(a.held_on,'YYYY-MM-DD') AS held_on,a.published_at,l.marks,l.absent,l.revision,l.reason,l.recorded_at
-     FROM internal_assessment a LEFT JOIN LATERAL (SELECT m.* FROM internal_mark m WHERE (m.institution_id,m.assessment_id)=(a.institution_id,a.id) AND m.student_id=$2
+// Published assessments of the given subjects with each student's latest entry, all in one read: a teacher's thirty mentees took sixty.
+async function publishedFor(institution: string, students: { student: string; offerings: TeacherCourse[] }[]): Promise<PublishedCourse[][]> {
+  const asked = students.flatMap(s => s.offerings.map(o => ({ student: s.student, offering: o.offering_id })));
+  if (!asked.length) return students.map(() => []);
+  const { rows } = await db.query<Assessment & { student_id: string; offering_id: string; marks: string | null; absent: boolean | null; revision: number | null; reason: string | null; recorded_at: Date | null }>(
+    `SELECT q.student_id,a.offering_id,a.id,a.name,a.max_marks,a.weight,to_char(a.held_on,'YYYY-MM-DD') AS held_on,a.published_at,l.marks,l.absent,l.revision,l.reason,l.recorded_at
+     FROM unnest($2::text[],$3::uuid[]) q(student_id,offering_id) JOIN internal_assessment a ON (a.institution_id,a.offering_id)=($1,q.offering_id)
+     LEFT JOIN LATERAL (SELECT m.* FROM internal_mark m WHERE (m.institution_id,m.assessment_id)=(a.institution_id,a.id) AND m.student_id=q.student_id
        ORDER BY m.revision DESC LIMIT 1) l ON true
-     WHERE a.institution_id=$1 AND a.offering_id=ANY($3) AND a.published_at IS NOT NULL ORDER BY a.held_on NULLS LAST,a.published_at`,
-  [institution, student, offerings.map(o => o.offering_id)]);
-  return offerings.map(o => ({ ...o, items: rows.filter(r => r.offering_id === o.offering_id).map(r => ({ id: r.id, name: r.name, max_marks: r.max_marks, weight: r.weight,
+     WHERE a.published_at IS NOT NULL ORDER BY a.held_on NULLS LAST,a.published_at`,
+  [institution, asked.map(q => q.student), asked.map(q => q.offering)]);
+  const found = Map.groupBy(rows, r => `${r.student_id} ${r.offering_id}`);
+  return students.map(s => s.offerings.map(o => ({ ...o, items: (found.get(`${s.student} ${o.offering_id}`) ?? []).map(r => ({ id: r.id, name: r.name, max_marks: r.max_marks, weight: r.weight,
     held_on: r.held_on, published_at: r.published_at, marks: r.marks === null ? null : Number(r.marks), absent: !!r.absent, entered: r.revision !== null,
-    corrected: r.revision && r.revision > 1 ? { reason: r.reason, at: r.recorded_at! } : null })) }));
+    corrected: r.revision && r.revision > 1 ? { reason: r.reason, at: r.recorded_at! } : null })) })));
 }
-const enrolled = (student: string) => `SELECT o.id AS offering_id,c.name AS course,s.name AS section,t.name AS term,w.phase FROM offering o
-  JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
-  JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id)
-  JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id) AND d.active ${semesterJoin("o")}
-  WHERE o.institution_id=$1 AND ${rostered("o.id", student)} ORDER BY ${phaseOrder("w.phase")},t.created_at DESC,c.name`;
+/** The subjects each of these students is on now, in the order they are shown. */
+async function subjectsOf(institution: string, students: string[]) {
+  if (!students.length) return new Map<string, TeacherCourse[]>();
+  const { rows } = await db.query<TeacherCourse & { student_id: string }>(`WITH mine AS (SELECT DISTINCT sr.account_id AS student_id,sr.offering_id FROM roster sr JOIN membership sm USING (institution_id,account_id,role)
+      WHERE sr.institution_id=$1 AND sr.account_id=ANY($2::text[]) AND sr.role='student' AND sr.ended_at IS NULL AND sm.ended_at IS NULL)
+    SELECT mine.student_id,o.id AS offering_id,c.name AS course,s.name AS section,t.name AS term,w.phase FROM mine JOIN offering o ON (o.institution_id,o.id)=($1,mine.offering_id)
+    JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
+    JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id)
+    JOIN department d ON (d.institution_id,d.id)=(c.institution_id,c.department_id) AND d.active ${semesterJoin("o")}
+    ORDER BY ${phaseOrder("w.phase")},t.created_at DESC,c.name`, [institution, students]);
+  const of = new Map<string, TeacherCourse[]>(students.map(s => [s, []]));
+  for (const { student_id, ...course } of rows) of.get(student_id)!.push(course);
+  return of;
+}
 
 /** A student's own published marks on the courses they are enrolled on now. */
 export async function ownMarks(scope: Scope): Promise<PublishedCourse[]> {
   if (scope.role !== "student") return [];
-  const { rows } = await db.query<TeacherCourse>(enrolled("$2"), [scope.institution, scope.account]);
-  return publishedFor(scope.institution, scope.account, rows);
+  const offerings = (await subjectsOf(scope.institution, [scope.account])).get(scope.account) ?? [];
+  return (await publishedFor(scope.institution, [{ student: scope.account, offerings }]))[0];
 }
 
 /** A mentor's current mentees, each with their published marks per course. */
@@ -258,8 +270,9 @@ export async function menteeMarks(scope: Scope): Promise<{ student_id: string; n
       AND EXISTS (SELECT 1 FROM membership x WHERE x.institution_id=$1 AND x.account_id=$2 AND x.role='faculty' AND x.ended_at IS NULL)
       AND EXISTS (SELECT 1 FROM membership x WHERE x.institution_id=$1 AND x.account_id=a.student_id AND x.role='student' AND x.ended_at IS NULL)
     ORDER BY name`, [scope.institution, scope.account]);
-  return Promise.all(mentees.map(async m => ({ ...m,
-    courses: await publishedFor(scope.institution, m.student_id, (await db.query<TeacherCourse>(enrolled("$2"), [scope.institution, m.student_id])).rows) })));
+  const subjects = await subjectsOf(scope.institution, mentees.map(m => m.student_id));
+  const courses = await publishedFor(scope.institution, mentees.map(m => ({ student: m.student_id, offerings: subjects.get(m.student_id) ?? [] })));
+  return mentees.map((m, i) => ({ ...m, courses: courses[i] }));
 }
 
 /** Histogram bands of the maximum, in percent. */

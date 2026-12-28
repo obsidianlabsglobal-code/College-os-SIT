@@ -3,6 +3,7 @@ import { DoneNotice } from "../done-notice";
 import Link from "next/link";
 import { Chrome } from "../chrome";
 import { PageHeader } from "../page-header";
+import { Part } from "../part";
 import { ActionForm } from "../forms";
 import { internalMarksAction } from "../actions/internal-marks";
 import { account, scope, workspaceQuery, type Scope } from "../../lib/scope";
@@ -18,6 +19,7 @@ import { classStatuses, type ClassStatus } from "../../lib/marks-chooser";
 import { SubjectSearch } from "./subject-search";
 import { attendanceVsMarks } from "../../lib/visual-insights";
 import { attendanceMinimum } from "../../lib/attendance-insights";
+import { dateFormat } from "../../lib/time-format";
 
 export const metadata = { title: "Internal marks" };
 
@@ -41,16 +43,17 @@ export default async function Marks({ searchParams }: { searchParams: Promise<Re
 
 async function Shown({ params, current, query }: { params: Record<string, string | undefined>; current: Scope; query: string }) {
   return <>
-    {(current.role === "faculty" || current.role === "hod") && <section className="panel" aria-label="Attendance and marks">
-      <AttendanceMarksScatter title="Attendance and internal marks, one dot per student" points={await attendanceVsMarks(current)}
-        minimum={(await attendanceMinimum(current)).percent} /></section>}
+    {(current.role === "faculty" || current.role === "hod") && <Part name="marks.attendance-beside-marks" what="attendance beside marks" load={async () => {
+      const [points, minimum] = await Promise.all([attendanceVsMarks(current), attendanceMinimum(current)]);
+      return <section className="panel" aria-label="Attendance and marks"><AttendanceMarksScatter title="Attendance and internal marks, one dot per student" points={points} minimum={minimum.percent} /></section>;
+    }} />}
     {current.role === "faculty" && <>
       <TeacherView current={current} query={query} offering={params.offering} assessment={params.assessment} />
-      <MenteeView mentees={await menteeMarks(current)} />
+      <Part name="marks.mentees" what="your mentees" load={async () => <MenteeView mentees={await menteeMarks(current)} />} />
     </>}
     {current.role === "student" && <StudentView courses={await ownMarks(current)} />}
     {current.role === "hod" && <>
-      <CourseFiles current={current} query={query} />
+      <Part name="marks.course-files" what="the course files" load={() => CourseFiles({ current, query })} />
       <DepartmentView courses={await departmentMarks(current)} />
     </>}
   </>;
@@ -62,7 +65,7 @@ async function TeacherView({ current, query, offering, assessment }: { current: 
   const chosen = courses.find(c => c.offering_id === offering) ?? courses.find(c => statuses.get(c.offering_id)?.own) ?? courses[0];
   const grid = (await teacherGrid(current, chosen.offering_id))!;
   const selected = grid.assessments.find(a => a.id === assessment) ?? grid.assessments.find(a => !a.published_at) ?? grid.assessments[0];
-  const day = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
+  const day = dateFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   const link = (extra: Record<string, string>) => `/marks?${query}&${new URLSearchParams(extra)}`;
   const label = `${chosen.course} · ${chosen.section}`;
   const entered = (id: string) => grid.students.filter(s => s.entries[id]).length;
@@ -175,7 +178,7 @@ async function CourseFiles({ current, query }: { current: Parameters<typeof cour
   </section>;
 }
 
-const shortDay = () => new Intl.DateTimeFormat(viewerLocale(), { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+const shortDay = () => dateFormat(viewerLocale(), { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 // A class's status line from real records only: students now on it, how many are marked in its latest assessment, which

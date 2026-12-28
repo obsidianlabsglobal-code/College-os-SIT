@@ -4,8 +4,21 @@
 
 export const collegeTimeZone = "Asia/Kolkata";
 
+const made = new Map<string, Intl.DateTimeFormat>();
+/** A date formatter, made once for each kind. Making one takes longer than formatting a hundred dates with it, and a page asks for the same few
+ * hundreds of times. They never change, so everyone can use the same one. */
+export function dateFormat(locale: string | undefined, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${locale} ${JSON.stringify(options)}`;
+  let format = made.get(key);
+  if (!format) {
+    if (made.size > 500) made.clear();
+    made.set(key, format = new Intl.DateTimeFormat(locale, options));
+  }
+  return format;
+}
+
 /** The college's date, "2026-12-28", at a moment. The server runs on UTC, where the day changes only at 5:30 in the morning in India. */
-export const collegeDay = (at: Date = new Date()) => new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: collegeTimeZone }).format(at);
+export const collegeDay = (at: Date = new Date()) => dateFormat("sv-SE", { dateStyle: "short", timeZone: collegeTimeZone }).format(at);
 
 type Part = Intl.DateTimeFormatPart | Intl.DateTimeRangeFormatPart;
 
@@ -24,7 +37,7 @@ const tidy = (parts: Part[]) => parts.map(p => p.type === "dayPeriod" ? p.value.
 
 /** An Intl.DateTimeFormat look-alike that always shows 12-hour time ("2:30 PM"); dates are left to the locale. */
 export function twelveHourFormat(locale: string | undefined, options: Intl.DateTimeFormatOptions) {
-  const format = new Intl.DateTimeFormat(locale, twelveHourOptions(options));
+  const format = dateFormat(locale, twelveHourOptions(options));
   return {
     format: (value?: Date | number) => tidy(format.formatToParts(value)),
     formatToParts: (value?: Date | number) => format.formatToParts(value),

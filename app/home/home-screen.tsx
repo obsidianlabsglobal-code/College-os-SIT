@@ -3,10 +3,9 @@ import type { ReactNode } from "react";
 import type { HomeItem } from "../../lib/home-prompts";
 import type { HomeView } from "../../lib/home-view";
 import { Icon, type IconName } from "../experience/workspace-icon";
-import { PageSkeleton } from "../skeleton";
+import { PartMissing } from "../part";
 import styles from "./home.module.css";
 
-export const HomeLoading = () => <div className={styles.home}><PageSkeleton label="Loading your day" /></div>;
 
 // Colour with a meaning, from the app's own families: classes and buses blue, work to do orange, exams and marks violet, people and notices
 // rose, attendance and done things green. The words always say the same thing.
@@ -48,10 +47,11 @@ export function HomeScreen({ name, date, view, children }: { name: string; date:
           {main.second && <Link className="button secondary" href={main.second.href}>{main.second.label}</Link>}
         </p>}
       </section>
-      {(items.length > 0 || view.calm) && <section className={styles.needs} aria-labelledby="home-needs">
+      {(items.length > 0 || view.calm || view.missing?.length) && <section className={styles.needs} aria-labelledby="home-needs">
         <h2 id="home-needs">What needs you</h2>
-        {items.length ? <HomeList items={items} /> : <p className={styles.calm}><Icon name="check" size={20} />{view.calm}</p>}
+        {items.length ? <HomeList items={items} /> : view.calm && !view.missing?.length && <p className={styles.calm}><Icon name="check" size={20} />{view.calm}</p>}
         {more && <Link className={styles.more} href={more.href}>See {more.count} more</Link>}
+        {view.missing && <PartMissing what={view.missing} />}
       </section>}
     </div>
     {children}

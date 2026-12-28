@@ -16,6 +16,7 @@ import { workspaces, workspaceQuery, type Scope } from "../lib/scope";
 import { menuPages, workspaceMenu, type MenuItem, type PagePath } from "../lib/workspace-menu";
 import { feesPreviewAvailable } from "../lib/fees-preview";
 import { preferences } from "../lib/preferences";
+import { reportPart } from "../lib/part-failure";
 import { shellFacts } from "../lib/shell";
 import { pendingStudentCount } from "../lib/student-admission";
 import { pendingStaffCount } from "../lib/staff-join";
@@ -34,6 +35,9 @@ export const roleLabels = {
 /** The transport module is part of every build (app/transport); search still asks. */
 export const transportBuilt = true;
 
+/** A badge that cannot be counted is left out; the page around it stays. */
+const noBadge = (error: unknown) => { reportPart("menu.badge", error); return 0; };
+
 export async function Chrome({ user, current, section = "/", title, children, skipConsent = false, onAction = false }: {
   user: { id: string; name: string; email?: string };
   current: Scope | null;
@@ -51,7 +55,7 @@ export async function Chrome({ user, current, section = "/", title, children, sk
     workspaces(user.id), cookies(), current ? preferences(current) : null,
     // Waiting join requests badge the approvals link for each approver: a teacher's own sections, the HOD's department, the
     // office's college (the same rule as the approvals list; other roles count 0).
-    current ? pendingStudentCount(current) : 0, current ? pendingStaffCount(current) : 0]);
+    current ? pendingStudentCount(current).catch(noBadge) : 0, current ? pendingStaffCount(current).catch(noBadge) : 0]);
   const branding = shell?.branding, unread = shell?.unread ?? 0;
   if (current && shell?.consent && !skipConsent) redirect(`/consent?${workspaceQuery(current)}`);
   const selected = options.find(option => option.id === current?.institution && option.role === current.role);

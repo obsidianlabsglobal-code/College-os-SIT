@@ -5,3 +5,11 @@ export async function register() {
     startQuickAlerts(after);
   }
 }
+
+/** A page, action or route that failed as a whole: Next has logged it, this adds it to the count behind /api/health. The route's own pattern is
+ * kept ("/courses/[id]"), never the address with its ids. */
+export async function onRequestError(error: unknown, _request: unknown, context: { routePath?: string }) {
+  if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  const { countFailure } = await import("./lib/part-failure");
+  countFailure(`page${context.routePath ?? ""}`, error);
+}

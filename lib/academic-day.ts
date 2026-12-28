@@ -40,6 +40,10 @@ const readable = `${membership("s")} AND ${notReplaced("s")} AND ($3='admin' OR 
   OR (${roster} AND (($3='student' AND ${batchVisible("s","$2")}) OR ($3='faculty' AND s.faculty_id=$2)))
   OR ($3='faculty' AND ${activeCover("s.institution_id","s.id","$2")}))))`;
 
+/** SQL: a student's current subjects, as a list: `readable` for a student begins here instead of at every class of the college. */
+const ownSubjects = `ARRAY(SELECT mr.offering_id FROM roster mr JOIN membership mm USING (institution_id,account_id,role)
+  WHERE mr.institution_id=$1 AND mr.account_id=$2 AND mr.role='student' AND mr.ended_at IS NULL AND mm.ended_at IS NULL)`;
+
 type Session = {
   id:string; offering_id:string; section_id:string; room_id:string; faculty_id:string;
   state:"draft"|"published"|"cancelled"|"conducted"; revision:number; series_id:string; change_reason:string|null;
@@ -57,7 +61,7 @@ const sessionSelect = `SELECT s.id,s.offering_id,s.section_id,s.room_id,s.facult
   JOIN "user" u ON u.id=s.faculty_id
   LEFT JOIN LATERAL (SELECT cu.id,cu.name FROM class_substitution cs JOIN "user" cu ON cu.id=cs.substitute_id
     JOIN staff_leave cl ON (cl.institution_id,cl.id)=(cs.institution_id,cs.leave_id) AND cl.state='approved'
-    WHERE (cs.institution_id,cs.session_id)=(s.institution_id,s.id) AND cs.ended_at IS NULL) cover ON true
+    WHERE (cs.institution_id,cs.session_id)=(s.institution_id,s.id) AND cs.ended_at IS NULL OFFSET 0) cover ON true
   LEFT JOIN LATERAL (
     SELECT CASE WHEN m.observed_late THEN CASE WHEN NOT m.teacher_counts_late AND ${hasBusExcuse("m")}
           THEN 'bus delay excuse' ELSE 'late' END ELSE m.status END AS effective
@@ -74,9 +78,15 @@ export async function timetable(scope:Scope, day:string, days:1|7) {
     ORDER BY lower(s.slot),s.id`,[scope.institution,scope.account,scope.role,day,days])).rows;
 }
 
+/** SQL: where a teacher's own classes are looked for: their subjects' classes that are theirs, and the ones they cover. `readable` still decides;
+ * this only keeps the database from checking every class of the college against it. */
+const teachersOwn = (when:string,first="") => `s.id=ANY(ARRAY((SELECT x.id FROM roster mr JOIN class_session x ON x.institution_id=$1 AND x.offering_id=mr.offering_id AND x.faculty_id=$2 AND ${when}
+      WHERE mr.institution_id=$1 AND mr.account_id=$2 AND mr.role='faculty' AND mr.ended_at IS NULL ${first})
+    UNION ALL SELECT cs.session_id FROM class_substitution cs WHERE cs.institution_id=$1 AND cs.substitute_id=$2 AND cs.ended_at IS NULL)) AND`;
+
 export async function nextClass(scope:Scope) {
   return (await db.query<Session>(`${sessionSelect}
-    WHERE s.institution_id=$1 AND ${readable} AND s.state='published' AND upper(s.slot)>now()
+    WHERE s.institution_id=$1 AND ${scope.role==="faculty" ? teachersOwn("x.state='published' AND upper(x.slot)>now()","ORDER BY lower(x.slot) LIMIT 20") : ""} ${readable} AND s.state='published' AND upper(s.slot)>now()
     -- Same start time across classes: the caller's own (or covered) class first, then by class name, so it reads EEE A before EEE B.
     ORDER BY lower(s.slot),(s.faculty_id=$2 OR cover.id=$2) DESC,sec.name,lb.name NULLS FIRST,s.id LIMIT 1`,[scope.institution,scope.account,scope.role])).rows[0];
 }
@@ -85,9 +95,9 @@ export async function nextClass(scope:Scope) {
 export async function nextClasses(scope:Scope) {
   if (scope.role!=="student") return [];
   return (await db.query<Session>(`${sessionSelect}
-    WHERE s.institution_id=$1 AND s.id IN (SELECT DISTINCT ON (s.offering_id) s.id FROM class_session s
-      JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
-      WHERE s.institution_id=$1 AND ${readable} AND s.state='published' AND upper(s.slot)>now() ORDER BY s.offering_id,lower(s.slot),s.id)
+    WHERE s.institution_id=$1 AND s.id=ANY(ARRAY(SELECT DISTINCT ON (s.offering_id) s.id FROM class_session s
+      WHERE s.institution_id=$1 AND s.offering_id=ANY(${ownSubjects}) AND ${notReplaced("s")} AND ${batchVisible("s","$2")}
+        AND s.state='published' AND upper(s.slot)>now() ORDER BY s.offering_id,lower(s.slot),s.id))
     ORDER BY lower(s.slot),sec.name,lb.name NULLS FIRST,s.id`,[scope.institution,scope.account,scope.role])).rows;
 }
 
@@ -99,23 +109,25 @@ export type ClassChange = Pick<Session,"id"|"course"|"start"|"finish"|"room"|"ch
  */
 export async function changedClasses(scope:Scope) {
   if (scope.role!=="student") return [];
-  return (await db.query<ClassChange>(`SELECT s.id,c.name AS course,lower(s.slot) AS start,upper(s.slot) AS finish,room.name AS room,s.change_reason,
+  // `readable` for a student, starting from their own subjects instead of every class of the college.
+  return (await db.query<ClassChange>(`SELECT s.id,(SELECT c.name FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+        WHERE (o.institution_id,o.id)=(s.institution_id,s.offering_id)) AS course,lower(s.slot) AS start,upper(s.slot) AS finish,
+      (SELECT room.name FROM campus_resource room WHERE (room.institution_id,room.id)=(s.institution_id,s.room_id)) AS room,s.change_reason,
       CASE WHEN s.state='cancelled' THEN 'cancelled' WHEN x.revision IS NOT NULL THEN 'room' WHEN last.action='class.moved' THEN 'time' ELSE 'updated' END AS change,
       CASE WHEN s.state<>'cancelled' THEN x.from_room_name END AS from_room
     FROM class_session s JOIN institution i ON i.id=s.institution_id
-    JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id) JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
-    JOIN campus_resource room ON (room.institution_id,room.id)=(s.institution_id,s.room_id)
     LEFT JOIN class_room_change x ON (x.institution_id,x.session_id,x.to_room_id)=(s.institution_id,s.id,s.room_id) AND x.revision+${handedOverSince("s","x.revision")}=s.revision
     LEFT JOIN LATERAL (SELECT e.action,e.occurred_at FROM audit_event e WHERE e.institution_id=s.institution_id AND e.entity_id=s.id AND e.action LIKE 'class.%'
       AND e.action<>'class.teacher_handed_over'
       ORDER BY e.occurred_at DESC,e.id DESC LIMIT 1) last ON true
-    WHERE s.institution_id=$1 AND ${readable} AND s.change_reason IS NOT NULL AND s.state IN ('published','cancelled') AND upper(s.slot)>now()
+    WHERE s.institution_id=$1 AND s.offering_id=ANY(${ownSubjects})
+      AND ${notReplaced("s")} AND ${batchVisible("s","$2")} AND s.change_reason IS NOT NULL AND s.state IN ('published','cancelled') AND upper(s.slot)>now()
       AND lower(s.slot) < ((now() AT TIME ZONE i.timezone)::date+2)::timestamp AT TIME ZONE i.timezone
       AND (last.occurred_at > now()-interval '7 days' OR NOT EXISTS (SELECT 1 FROM class_session w WHERE (w.institution_id,w.series_id)=(s.institution_id,s.series_id)
         AND w.id<>s.id AND w.state=s.state AND w.change_reason=s.change_reason))
       AND NOT (s.state='cancelled' AND EXISTS (SELECT 1 FROM class_session t WHERE (t.institution_id,t.offering_id,t.slot)=(s.institution_id,s.offering_id,s.slot)
         AND t.state IN ('published','conducted') AND t.batch_id IS NOT DISTINCT FROM s.batch_id))
-    ORDER BY lower(s.slot),s.id`,[scope.institution,scope.account,scope.role])).rows;
+    ORDER BY lower(s.slot),s.id`,[scope.institution,scope.account])).rows;
 }
 
 // Sessions that have started (attendance opens at the start of class) for the caller’s still-authorized teaching assignment. The window
@@ -124,7 +136,7 @@ export async function facultyAttendanceWork(scope:Scope, today:string) {
   if (scope.role!=="faculty") return [];
   const {rows} = await db.query<Session>(`${sessionSelect}
     JOIN institution i ON i.id=s.institution_id
-    WHERE s.institution_id=$1 AND ${readable} AND lower(s.slot)<=now()
+    WHERE s.institution_id=$1 AND ${teachersOwn("lower(x.slot)<=now() AND upper(x.slot)>=($4::date-8)::timestamp AT TIME ZONE 'UTC'")} ${readable} AND lower(s.slot)<=now()
       AND upper(s.slot)>=(($4::date-6)::timestamp AT TIME ZONE i.timezone)
       AND (s.state='conducted' OR (s.state='published' AND EXISTS (
         SELECT 1 FROM roster r JOIN membership m USING (institution_id,account_id,role)
@@ -135,23 +147,23 @@ export async function facultyAttendanceWork(scope:Scope, today:string) {
   return rows;
 }
 
+/** A student's marks in each subject they are on. Only their own marks are read, class by class at the newest saved roll; the names and the planning
+ * target are looked up once for each subject. */
 export async function attendanceSummary(scope:Scope) {
   if (scope.role!=="student") return [];
   return (await db.query<{offering_id:string;course:string;term:string;present:number;recorded:number;target:number;source:string|null}>(`
-    SELECT s.offering_id,c.name AS course,t.name AS term,count(*) FILTER (WHERE m.status='present')::int AS present,
-      count(*)::int AS recorded,ot.target,CASE WHEN ot.college_minimum THEN 'College attendance minimum' ELSE p.source END AS source
-    FROM class_attendance_mark m JOIN class_session s ON (s.institution_id,s.id)=(m.institution_id,m.session_id)
-    JOIN class_attendance_revision v ON (v.institution_id,v.session_id,v.revision)=(m.institution_id,m.session_id,m.revision)
-    JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id)
+    WITH counted AS (SELECT s.offering_id,count(*) FILTER (WHERE m.status='present')::int AS present,count(*)::int AS recorded
+      FROM class_session s CROSS JOIN LATERAL (SELECT max(v.revision) AS revision FROM class_attendance_revision v WHERE (v.institution_id,v.session_id)=(s.institution_id,s.id)) latest
+      JOIN class_attendance_mark m ON (m.institution_id,m.session_id,m.revision,m.student_id)=(s.institution_id,s.id,latest.revision,$2)
+      WHERE s.institution_id=$1 AND s.state='conducted' AND s.offering_id=ANY(${ownSubjects}) GROUP BY s.offering_id)
+    SELECT n.offering_id,c.name AS course,t.name AS term,n.present,n.recorded,ot.target,CASE WHEN ot.college_minimum THEN 'College attendance minimum' ELSE p.source END AS source
+    FROM counted n JOIN offering o ON (o.institution_id,o.id)=($1,n.offering_id)
     JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
     JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id)
     LEFT JOIN LATERAL (SELECT percent,source FROM attendance_planning_target
-      WHERE (institution_id,offering_id)=(s.institution_id,s.offering_id) ORDER BY revision DESC LIMIT 1) p ON true
-    JOIN attendance_offering_target ot ON (ot.institution_id,ot.offering_id)=(s.institution_id,s.offering_id)
-    WHERE s.institution_id=$1 AND m.student_id=$2 AND s.state='conducted' AND ${readable}
-      AND v.revision=(SELECT max(v2.revision) FROM class_attendance_revision v2
-        WHERE (v2.institution_id,v2.session_id)=(s.institution_id,s.id))
-    GROUP BY s.offering_id,c.name,t.name,ot.target,ot.college_minimum,p.source ORDER BY c.name,t.name,s.offering_id`,[scope.institution,scope.account,scope.role])).rows;
+      WHERE (institution_id,offering_id)=($1,n.offering_id) ORDER BY revision DESC LIMIT 1) p ON true
+    CROSS JOIN LATERAL (SELECT x.target,x.college_minimum FROM attendance_offering_target x WHERE (x.institution_id,x.offering_id)=($1,n.offering_id) OFFSET 0) ot
+    ORDER BY c.name,t.name,n.offering_id`,[scope.institution,scope.account])).rows;
 }
 
 export async function sessionDetail(scope:Scope, session:string) {

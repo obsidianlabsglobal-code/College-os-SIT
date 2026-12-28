@@ -66,6 +66,6 @@ const paths = {
 export type IconName = keyof typeof paths;
 
 export function Icon({name, size = 20}: {name: IconName; size?: number}) {
-  return <svg className="nx-icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
-    strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={paths[name]} /></svg>;
+  // The line style is in app/nexus.css: a page shows about a hundred icons, and each one repeated it twice.
+  return <svg className="nx-icon" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><path d={paths[name]} /></svg>;
 }

@@ -604,7 +604,7 @@ test("Student overview links to the most recently released feedback", async ({ p
   }
 });
 
-test("student home shows a loading state and recovers after a database timeout",async ({page})=>{
+test("student home says which part did not load, fails as a page without the day itself, and recovers",async ({page})=>{
   const migrationUrl = process.env.MIGRATION_DATABASE_URL;
   if (!migrationUrl || !["127.0.0.1","localhost"].includes(new URL(migrationUrl).hostname)) {
     throw new Error("Local test database required.");
@@ -619,8 +619,19 @@ test("student home shows a loading state and recovers after a database timeout",
     await lock.query("BEGIN");
     await lock.query("LOCK TABLE assignment IN ACCESS EXCLUSIVE MODE");
     await page.reload({waitUntil:"commit"});
-    await expect(page.getByRole("status").filter({hasText:"Loading your day"})).toBeVisible();
-    await expect(page.getByRole("heading",{name:"This page didn’t load"})).toBeVisible({timeout:12000});
+    // The work list cannot be read: the class, the menu and the rest stay, and that part says so (lib/part-failure.ts).
+    await expect(page.getByText(/We could not load .*your assignments.* just now/)).toBeVisible({timeout:20000});
+    await expect(home).toBeVisible();
+    await expect(page.locator("#home-main")).toBeVisible();
+    await lock.query("ROLLBACK");
+    await page.getByRole("link",{name:"Try again"}).click();
+    await expect(home).toBeVisible();
+    await expect(page.getByText(/We could not load/)).toHaveCount(0);
+    // Without the classes there is no home to show.
+    await lock.query("BEGIN");
+    await lock.query("LOCK TABLE class_session IN ACCESS EXCLUSIVE MODE");
+    await page.reload({waitUntil:"commit"});
+    await expect(page.getByRole("heading",{name:"This page didn’t load"})).toBeVisible({timeout:20000});
   } finally {
     await lock.query("ROLLBACK").finally(()=>lock.end());
   }

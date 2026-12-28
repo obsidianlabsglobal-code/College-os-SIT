@@ -5,6 +5,7 @@ import { corrections } from "./corrections";
 import { departmentDelivery } from "./course-delivery";
 import { requests } from "./connected";
 import { developmentRecords, researchProjects } from "./faculty-records";
+import { orMissing } from "./part-failure";
 import { policyVersions } from "./policies";
 import type { Scope } from "./scope";
 import { pendingNameCorrections } from "./student-records";
@@ -30,11 +31,13 @@ export async function caseWork(scope: Scope, query: string): Promise<WorkItem[]>
 
 const leaveDays = (l: { starts_on: string; ends_on: string }) => `${l.starts_on}${l.ends_on !== l.starts_on ? ` to ${l.ends_on}` : ""}`;
 
-/** Every source is read at the same time; the order of equal items is the order of the sources below. */
-export async function myWork(scope: Scope, query: string): Promise<WorkItem[]> {
-  const items: WorkItem[] = [];
+/** Every source is read at the same time; the order of equal items is the order of the sources below. With `missing`, a source that cannot be
+ * read is named there and left out; without it the whole queue fails. */
+export async function myWork(scope: Scope, query: string, missing?: string[]): Promise<WorkItem[]> {
+  const items: WorkItem[] = [], or = <T,>(part: string, read: Promise<T[]>, words: string) => missing ? orMissing(`work.${part}`, read, [], missing, words) : read;
   if (scope.role === "admin") {
-    const [open, proposals, mine] = await Promise.all([requests(scope, "all", { open: true }), allocationProposals(scope), caseWork(scope, query)]);
+    const [open, proposals, mine] = await Promise.all([or("requests", requests(scope, "all", { open: true }), "student requests"),
+      or("allocation", allocationProposals(scope), "teaching proposals"), or("cases", caseWork(scope, query), "cases")]);
     for (const r of open)
       if (r.assigned_to === scope.account || !r.assigned_to)
         items.push({ source: "Service request", title: r.description.slice(0, 80), detail: r.assigned_to ? "Assigned to you" : "Needs an owner",
@@ -45,8 +48,10 @@ export async function myWork(scope: Scope, query: string): Promise<WorkItem[]> {
   }
   if (scope.role === "hod") {
     // 8 Dec sweep: the HOD's daily decisions belong here too, so My work never says "nothing is waiting" while they wait.
-    const [delivery, development, research, joining, leave, condonations, mine] = await Promise.all([departmentDelivery(scope), developmentRecords(scope), researchProjects(scope),
-      pendingStudentCount(scope), leaveQueue(scope), condonationQueue(scope), caseWork(scope, query)]);
+    const [delivery, development, research, joining, leave, condonations, mine] = await Promise.all([or("course-plans", departmentDelivery(scope), "course plans"),
+      or("development", developmentRecords(scope), "development records"), or("research", researchProjects(scope), "research proposals"),
+      missing ? orMissing("work.joining", pendingStudentCount(scope), 0, missing, "students waiting to join") : pendingStudentCount(scope),
+      or("leave", leaveQueue(scope), "leave requests"), or("condonation", condonationQueue(scope), "condonation requests"), or("cases", caseWork(scope, query), "cases")]);
     for (const d of delivery) if (d.plan === "submitted")
       items.push({ source: "Course plan", title: `${d.course} · ${d.section}`, detail: "Awaiting your approval", href: `/overview?${query}#plan-${d.offering}`, since: null });
     for (const r of development) if (r.state === "submitted")
@@ -61,7 +66,8 @@ export async function myWork(scope: Scope, query: string): Promise<WorkItem[]> {
     items.push(...mine);
   }
   if (scope.role === "principal") {
-    const [policies, names, leave, condonations] = await Promise.all([policyVersions(scope), pendingNameCorrections(scope), leaveQueue(scope), condonationQueue(scope)]);
+    const [policies, names, leave, condonations] = await Promise.all([or("policies", policyVersions(scope), "policies"),
+      or("names", pendingNameCorrections(scope), "name corrections"), or("leave", leaveQueue(scope), "leave requests"), or("condonation", condonationQueue(scope), "condonation requests")]);
     for (const v of policies) if (v.state === "draft")
       items.push({ source: "Policy", title: `${v.title} · version ${v.version}`, detail: "Awaiting your approval", href: `/policies?${query}`, since: null });
     for (const n of names)
@@ -71,7 +77,7 @@ export async function myWork(scope: Scope, query: string): Promise<WorkItem[]> {
       items.push({ source: "Attendance condonation", title: `${k.student} · ${k.course}`, detail: "Recommended by the HOD", href: `/eligibility?${query}`, since: k.created_at });
   }
   if (scope.role === "faculty") {
-    const [asked, mine] = await Promise.all([corrections(scope), caseWork(scope, query)]);
+    const [asked, mine] = await Promise.all([or("corrections", corrections(scope), "attendance corrections"), or("cases", caseWork(scope, query), "cases")]);
     for (const c of asked)
       items.push({ source: "Attendance correction", title: `${c.course} · ${c.section}`, detail: c.student, href: `/timetable?${query}#corrections`, since: c.created_at });
     items.push(...mine);

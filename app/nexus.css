@@ -49,6 +49,8 @@ kbd { padding: .05rem .4rem; border: 1px solid var(--border-strong); border-radi
   letter-spacing: .06em; text-transform: uppercase; }
 .app-kicker::before { content: ""; flex: none; width: .55rem; height: .62rem; background: var(--ink); clip-path: var(--nx-hex-shape); }
 .nx-icon { flex: none; }
+/* No specificity, like the attributes it replaces: any rule of a page still wins. */
+:where(.nx-icon) { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ---------- Shell: laptop (55rem and wider) ---------- */
 .app-shell { display: grid; min-height: 100dvh; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; background: var(--canvas); }

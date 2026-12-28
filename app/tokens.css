@@ -80,7 +80,7 @@
 
   /* Type */
   --font-body: var(--font-geist, "Geist"), var(--font-noto-kannada, "Noto Sans Kannada"), system-ui, sans-serif;
-  --font-display: var(--font-bricolage, "Bricolage Grotesque"), var(--font-geist, "Geist"), var(--font-noto-kannada, "Noto Sans Kannada"), system-ui, sans-serif;
+  --font-display: var(--font-bricolage-basic, "Bricolage Grotesque"), var(--font-bricolage, "Bricolage Grotesque"), var(--font-geist, "Geist"), var(--font-noto-kannada, "Noto Sans Kannada"), system-ui, sans-serif;
   --font-serif: var(--font-instrument, "Instrument Serif"), Georgia, serif;
   --font-editorial: var(--font-serif);
   --font-kannada: var(--font-noto-kannada, "Noto Sans Kannada"), var(--font-geist, "Geist"), sans-serif;

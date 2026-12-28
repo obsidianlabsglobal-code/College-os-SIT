@@ -86,13 +86,12 @@ export async function decideCorrection(scope: Scope, raw: unknown) {
 export type Correction = { id: string; session_id: string; course: string; section: string; start: Date; student: string;
   reason: string; status: "submitted" | "accepted" | "declined"; decision_reason: string | null; decided_at: Date | null; created_at: Date };
 
-const correctionSelect = `SELECT k.id,k.session_id,c.name AS course,sec.name AS section,lower(s.slot) AS start,${studentName("k.institution_id", "u.id", "u.name")} AS student,
+// The names are looked up for the rows that are shown; joined in, they made PostgreSQL weigh every order of nine tables on each view.
+const correctionSelect = `SELECT k.id,k.session_id,(SELECT c.name FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
+      WHERE (o.institution_id,o.id)=(s.institution_id,s.offering_id)) AS course,(SELECT sec.name FROM section sec WHERE (sec.institution_id,sec.id)=(s.institution_id,s.section_id)) AS section,lower(s.slot) AS start,${studentName("k.institution_id", "u.id", "u.name")} AS student,
     k.reason,k.status,k.decision_reason,k.decided_at,k.created_at
   FROM attendance_correction k
   JOIN class_session s ON (s.institution_id,s.id)=(k.institution_id,k.session_id)
-  JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id)
-  JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
-  JOIN section sec ON (sec.institution_id,sec.id)=(s.institution_id,s.section_id)
   JOIN "user" u ON u.id=k.student_id
   JOIN membership m ON m.institution_id=k.institution_id AND m.account_id=$2 AND m.role=$3 AND m.ended_at IS NULL`;
 

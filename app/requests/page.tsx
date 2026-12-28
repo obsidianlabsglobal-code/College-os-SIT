@@ -1,5 +1,7 @@
 import { Framed, PageFrame } from "../skeleton";
 import { PageHeader } from "../page-header";
+import { PartMissing } from "../part";
+import { orMissing } from "../../lib/part-failure";
 import { notFound } from "next/navigation";
 import { account, scope, workspaceQuery, type Scope } from "../../lib/scope";
 import Link from "next/link";
@@ -46,7 +48,8 @@ async function Shown({ selection, current }: { selection: Record<string, string 
   // PR-026: every open request and the newest closed ones; "Show older" adds more closed ones each time.
   const show = Math.min(3000, Math.max(CLOSED_REQUESTS_SHOWN, Math.trunc(Number(selection.show)) || CLOSED_REQUESTS_SHOWN));
   const [{ records, older, counts }, staff, board] = await Promise.all([requestPage(current, view, show, selection.item), requestStaff(current), serviceDesks(current)]);
-  const [steps, reviewMark] = await Promise.all([recordHistories(current, "service_request", records.map(r => r.id)), reviewTargetActive(current)]);  // OP-016
+  const missing: string[] = [];
+  const [steps, reviewMark] = await Promise.all([orMissing<Awaited<ReturnType<typeof recordHistories>>>("requests.steps", recordHistories(current, "service_request", records.map(r => r.id)), new Map(), missing, "the steps of each request"), reviewTargetActive(current)]);  // OP-016
   const now = new Date(), certificate = prefill(selection, "certificate"), general = prefill(selection, "request"), asked = certificate.asked || general.asked;
   const stepAt = (id: string, action: string) => steps.get(id)?.find(step => step.action === action)?.at ?? null;
   const eligible = (desk: Desk) => staff.filter(person => desk === "general" || person.desks.includes(desk));
@@ -98,6 +101,7 @@ async function Shown({ selection, current }: { selection: Record<string, string 
           <RecordHistory steps={steps.get(record.id)} />
         </article>;
   return <>
+    <PartMissing what={missing} />
     {current.role === "admin" && view === "all" && records.length > 0 && <section className="panel" aria-label="Where requests stand">
       <RequestFlow title="Where every request stands now" counts={counts} /></section>}
     <div className={current.role === "student" ? "grid" : "stack"}>

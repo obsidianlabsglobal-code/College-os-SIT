@@ -173,9 +173,8 @@ export async function attendanceVsMarks(scope: Scope): Promise<AttendanceMarksPo
   return (await db.query<Omit<AttendanceMarksPoint, "attendance"> & { present: number; recorded: number }>(`WITH offs AS (SELECT o.institution_id,o.id FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
       WHERE o.institution_id=$1 AND o.retired_at IS NULL AND ${semesterPhase("o")}='current' AND ${reach}),
     att AS (SELECT st.student_id,sum(st.present)::float8 AS present,sum(st.recorded)::float8 AS recorded FROM attendance_standing st
-      JOIN offs ON (offs.institution_id,offs.id)=(st.institution_id,st.offering_id)
       JOIN roster r ON (r.institution_id,r.offering_id,r.account_id)=(st.institution_id,st.offering_id,st.student_id) AND r.role='student' AND r.ended_at IS NULL
-      GROUP BY st.student_id),
+      WHERE st.institution_id=$1 AND st.offering_id=ANY(ARRAY(SELECT id FROM offs)) GROUP BY st.student_id),
     mk AS (SELECT l.student_id,sum(l.marks)::float8 AS got,sum(a.max_marks)::float8 AS outof FROM internal_assessment a
       JOIN offs ON (offs.institution_id,offs.id)=(a.institution_id,a.offering_id)
       CROSS JOIN LATERAL (SELECT DISTINCT ON (m.student_id) m.student_id,m.marks FROM internal_mark m WHERE m.institution_id=$1 AND m.assessment_id=a.id

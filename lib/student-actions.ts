@@ -5,6 +5,7 @@ import type { AttendancePlan } from "./attendance-insights";
 import type { Sitting } from "./exams";
 import { inRoom } from "./exam-room";
 import { dueIn } from "./todo";
+import { dateFormat } from "./time-format";
 
 // "What needs you": one ordered list for a student, on Today and at the top of My academics. A pure function over records the
 // pages already load (lib/academic-snapshot.ts and app/student/home.tsx). No scores, no model and no label on the person: each item
@@ -38,13 +39,13 @@ export const WORK_DAYS = 7, EXAM_DAYS = 14, FEEDBACK_DAYS = 14;
 
 /** "Today", "Tomorrow", "In 3 days", "Yesterday", "3 days ago", by college dates. */
 export function dayWords(at: Date, now: Date, timeZone: string) {
-  const day = (d: Date) => Date.parse(new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone }).format(d));
+  const day = (d: Date) => Date.parse(dateFormat("sv-SE", { dateStyle: "short", timeZone }).format(d));
   const days = Math.round((day(at) - day(now)) / DAY);
   return days === 0 ? "Today" : days === 1 ? "Tomorrow" : days === -1 ? "Yesterday" : days > 0 ? `In ${days} days` : `${-days} days ago`;
 }
 
 export function studentActions({ now, timezone, query, changes, assignments, exams, plans, next, followUps }: ActionSources): StudentAction[] {
-  const localDay = (d: Date) => new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: timezone }).format(d);
+  const localDay = (d: Date) => dateFormat("sv-SE", { dateStyle: "short", timeZone: timezone }).format(d);
   const words = (at: Date) => dayWords(at, now, timezone);
   const rank = new Map<string, number>();
   const items: StudentAction[] = [];

@@ -2,7 +2,7 @@
 //   1. npm run db:seed && npm run db:seed-demo (NEXUS_DEMO_SEED=1, a local database that is only for this)
 //   2. start the app on a local port, then: npx tsx scripts/measure-home.ts http://127.0.0.1:3101 [path, "/" by default] [role alias …]
 // "Reads" are database round trips: committed transactions counted by PostgreSQL itself (every query outside a transaction is one),
-// divided by the number of page views. They include the session check and the menu. Nothing is written and no other host is called.
+// divided by the number of page views. They include the session check and the menu. A page's reads that go out joined (lib/read-batch.ts) are one. Nothing is written and no other host is called.
 import "./environment";
 import { Client } from "pg";
 import { databaseConnection } from "../lib/database-target";
@@ -17,14 +17,15 @@ async function main() {
   if (!local(base) || !local(process.env.MIGRATION_DATABASE_URL ?? "http://unset")) throw new Error("This measures a local app on a local database only.");
   const client = new Client({ connectionString: databaseConnection("migration") });
   await client.connect();
-  const commits = async () => { await pause(2_500); return Number((await client.query("SELECT xact_commit FROM pg_stat_database WHERE datname=current_database()")).rows[0].xact_commit); };
+  // A connection hands in its last counts when it has been quiet for ten seconds, so shorter waits miss some of them.
+  const commits = async () => { await pause(10_800); return Number((await client.query("SELECT xact_commit FROM pg_stat_database WHERE datname=current_database()")).rows[0].xact_commit); };
   try {
     for (const [, alias, role] of Object.values(personas).filter(([, a]) => only.length ? only.includes(a) : !["outsider", "replacement", "tenant"].includes(a))) {
       const signIn = await fetch(`${base}/api/auth/sign-in/email`, { method: "POST", headers: { "content-type": "application/json", origin: base },
         body: JSON.stringify({ email: demoEmail(alias), password: demoPassword }) });
       if (!signIn.ok) throw new Error(`Sign-in as ${alias} failed: ${signIn.status}`);
       const cookie = signIn.headers.getSetCookie().map(c => c.split(";")[0]).join("; ");
-      const url = `${base}${path}?institution=${f.institution}&role=${role}`;
+      const url = `${base}${path}${path.includes("?") ? "&" : "?"}institution=${f.institution}&role=${role}`;
       const view = async () => { const at = performance.now(), page = await fetch(url, { headers: { cookie } }), html = await page.text(); return { ms: performance.now() - at, status: page.status, size: html.length }; };
       for (let i = 0; i < 3; i++) await view();  // compile and warm up
       const idleAt = await commits(), times: number[] = [];

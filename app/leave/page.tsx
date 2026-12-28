@@ -6,6 +6,7 @@ import { Chrome } from "../chrome";
 import { DoneNotice } from "../done-notice";
 import { ActionForm } from "../forms";
 import { PageHeader } from "../page-header";
+import { Part } from "../part";
 import { leaveAction } from "../actions/leave";
 import { account, scope, workspaceQuery, workspaces, type Scope } from "../../lib/scope";
 import { departmentLeave, leavePolicy, leaveQueue, myLeave, type LeaveRow } from "../../lib/staff-leave";
@@ -39,7 +40,7 @@ export default async function Leave({ searchParams }: { searchParams: Promise<Re
     <Framed fallback={<PageFrame label="Loading leave" shape={current.role === "faculty" ? "form-list" : "list"} />}>
     {current.role === "faculty" && <Teacher current={current} f={f} kinds={policy.kinds} after={policy.principalAfter} asked={prefill(params, "leave")} />}
     {(current.role === "hod" || current.role === "principal") && <Queue current={current} f={f} />}
-    {current.role === "hod" && <Department current={current} f={f} week={z.iso.date().safeParse(params.week).data} timezone={workspace.timezone} />}
+    {current.role === "hod" && <Part name="leave.department-week" what="who is away this week" load={() => Department({ current, f, week: z.iso.date().safeParse(params.week).data, timezone: workspace.timezone })} />}
     </Framed>
     {(current.role === "admin" || current.role === "principal") && <section className="panel stack" aria-labelledby="settings-title">
       <h2 id="settings-title">Leave settings</h2>

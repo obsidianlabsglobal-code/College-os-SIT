@@ -28,15 +28,26 @@ export const workspaces = cache(async function workspaces(accountId: string) {
   return rows;
 });
 
+// One object for one workspace of one person in one page view, so everything that is read once per scope is.
+const asked = cache((institution: string, account: string, role: Role): Scope => ({ institution, account, role }));
+
+/** For a page that already knows which workspace it will most likely open (from the address or the cookie): asks early for what `scope` needs, in the
+ * same request as the workspaces. It decides nothing and shows nothing. */
+export async function expectScope(institution: unknown, role: unknown) {
+  const id = z.uuid().safeParse(institution);
+  if (id.success) await localeChoice(asked(id.data, (await account()).id, role as Role)).catch(() => undefined);
+}
+
 export async function scope(institution: unknown, role: unknown): Promise<Scope> {
   const user = await account();
   const id = z.uuid().safeParse(institution);
   if (!id.success) notFound();
-  const workspace = (await workspaces(user.id)).find(row => row.id === id.data && row.role === role);
-  if (!workspace) notFound();
-  const current: Scope = { institution: workspace.id, account: user.id, role: workspace.role };
-  // SL-010 / ID-011: dates and numbers on this page follow the viewer's own saved format, or else the college's.
-  setViewerLocale((await localeChoice(current)).preferences.locale);
+  // SL-010 / ID-011: dates and numbers on this page follow the viewer's own saved format, or else the college's. It is read together with
+  // the workspaces, one request; nothing of it is used, and nothing else is read, before the membership is found.
+  const current = asked(id.data, user.id, role as Role);
+  const [mine, choice] = await Promise.all([workspaces(user.id), localeChoice(current)]);
+  if (!mine.some(row => row.id === id.data && row.role === role)) notFound();
+  setViewerLocale(choice.preferences.locale);
   return current;
 }
 
