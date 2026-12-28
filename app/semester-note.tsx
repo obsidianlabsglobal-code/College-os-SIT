@@ -1,4 +1,4 @@
-import { formats, viewerLocale } from "../lib/locale-format";
+import { localeDateFormat } from "../lib/locale-format";
 import type { Scope } from "../lib/scope";
 import { semesterNotes } from "../lib/semester-dates";
 
@@ -7,11 +7,11 @@ import { semesterNotes } from "../lib/semester-dates";
 export async function SemesterNote({ current }: { current: Scope }) {
   const { notes, unplaced } = await semesterNotes(current);
   if (!notes.length && !unplaced) return null;
-  const day = (value: string) => formats(viewerLocale(), "UTC").date(new Date(`${value}T00:00:00Z`));
+  const day = (value: string) => localeDateFormat({ day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`));
   return <section className="panel stack" aria-label="Your next semester">
     {unplaced && <p>Your class has started a new semester and you are not on its list. Ask the college office which class you are in. Your earlier marks and exams are still here.</p>}
     {notes.map(n => <p key={n.section}><strong>{current.role === "faculty" ? `${n.section}: ` : ""}{n.term} starts on {day(n.first_day)}.</strong>{" "}
-      {n.ended ? `Classes of the last semester ended on ${day(n.last_day)}. Marks, corrections and exams of that semester are still open.`
-        : `Classes of this semester go on until ${day(n.last_day)}.`}</p>)}
+      {n.ended ? `The last classes were on ${day(n.last_day)}. Marks, corrections and exams are still open.`
+        : `Classes go on until ${day(n.last_day)}.`}</p>)}
   </section>;
 }

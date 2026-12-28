@@ -97,7 +97,7 @@ export async function StudentHome({current, timezone, all}:{current:Scope;timezo
       <span className={styles.status} data-tone={item.submitted ? "complete" : item.accepting ? "open" : "neutral"}>{status}</span>
     </li>;
   })}</ul>;
-  const overdue = assignments.filter(item=>!item.accepting && !item.submitted).length;
+  const overdue = assignments.filter(item=>!item.accepting && !item.submitted && !item.before_joining).length;
   const history = assignments.filter(item=>!item.accepting || item.submitted);
   const live = upcoming && upcoming.start <= now;
   const nowCard = <section className={styles.now} style={upcoming ? recordTransition(current,"session",upcoming.id) : undefined} aria-label="Next class">

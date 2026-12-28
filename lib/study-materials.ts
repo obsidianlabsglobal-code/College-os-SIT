@@ -1,7 +1,7 @@
 import type { PoolClient } from "pg";
 import { db } from "./db";
 import type { Scope } from "./scope";
-import { phaseOrder, semesterJoin } from "./semester-dates";
+import { phaseOrder, semesterJoin, subjectClosed } from "./semester-dates";
 import { stale } from "./workflow-error";
 
 // Study materials (10 Dec): any staff member who has a stake in a class's subject can share notes, slides, question papers
@@ -29,7 +29,7 @@ const unavailable = stale;
 
 /** Throws unless the actor may add or change materials of this class's subject. Locks nothing; the insert re-checks the offering. */
 export async function requireManage(client: PoolClient, scope: Scope, offering: string) {
-  const { rowCount } = await client.query(`SELECT 1 FROM offering o WHERE o.institution_id=$1 AND o.id=$4 AND o.retired_at IS NULL AND ${manageableSql}`,
+  const { rowCount } = await client.query(`SELECT 1 FROM offering o WHERE o.institution_id=$1 AND o.id=$4 AND NOT ${subjectClosed("o")} AND ${manageableSql}`,
     [scope.institution, scope.account, scope.role, offering]);
   if (!rowCount) throw unavailable();
 }
@@ -45,7 +45,7 @@ export async function materialTargets(scope: Scope): Promise<MaterialTarget[]> {
     FROM offering o JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
     JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
     JOIN academic_term t ON (t.institution_id,t.id)=(o.institution_id,o.term_id) ${semesterJoin("o")}
-    WHERE o.institution_id=$1 AND o.retired_at IS NULL AND c.retired_at IS NULL AND ${manageableSql}
+    WHERE o.institution_id=$1 AND NOT ${subjectClosed("o")} AND c.retired_at IS NULL AND ${manageableSql}
     ORDER BY ${phaseOrder("w.phase")},s.name,c.name,o.id`, [scope.institution, scope.account, scope.role])).rows;
 }
 

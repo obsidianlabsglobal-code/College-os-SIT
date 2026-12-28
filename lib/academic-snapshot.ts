@@ -59,7 +59,7 @@ export async function academicSnapshot(scope: Scope, timezone: string, now = new
       stand: plan ? attendanceStand(plan.present, plan.counted, plan.remaining, plan.minimum) : "none" as const,
       target: target?.source && target.source !== "College attendance minimum" ? { percent: target.target, source: target.source } : null,
       marks: { published: items.length, score: internalScore(items) },
-      work: { posted: due.overdue.length + due.week.length + due.later.length + due.done.length, open: due.week.length + due.later.length, overdue: due.overdue.length, next: due.week[0] ?? due.later[0] ?? null },
+      work: { posted: due.overdue.length + due.week.length + due.later.length + due.done.length, before: due.before.length, open: due.week.length + due.later.length, overdue: due.overdue.length, next: due.week[0] ?? due.later[0] ?? null },
       exam: upcoming.find(e => e.offering_id === c.id) ?? null, nextClass: next.find(s => s.offering_id === c.id) ?? null };
   });
   const due = groupByDue(work, now);

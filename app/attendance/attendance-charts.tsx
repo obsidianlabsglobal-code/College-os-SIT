@@ -3,6 +3,7 @@ import { attendanceCharts } from "../../lib/attendance-insights";
 import { attendancePercentage, attendanceShare } from "../../lib/attendance-math";
 import { db } from "../../lib/db";
 import type { Scope } from "../../lib/scope";
+import { subjectClosed } from "../../lib/semester-dates";
 import { AttendanceBars, AttendanceDays, BandBar, attendanceBands } from "../experience/charts";
 import { AttendanceHeat, Donut, GroupedBars, Treemap, HeldMarkedArea, KpiTiles, ShortageTrend, TeachingNetwork, TrendLine, type Kpi } from "../experience/design-charts";
 import { classDays, teachingNetwork } from "../../lib/visual-insights";
@@ -14,7 +15,7 @@ async function studentsPerClass(scope: Scope) {
   return (await db.query<{ section: string; students: number }>(`SELECT s.name AS section,count(DISTINCT r.account_id)::int AS students
     FROM roster r JOIN membership m ON (m.institution_id,m.account_id,m.role)=(r.institution_id,r.account_id,'student') AND m.ended_at IS NULL
     JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id) JOIN section s ON (s.institution_id,s.id)=(o.institution_id,o.section_id)
-    WHERE r.institution_id=$1 AND r.role='student' AND r.ended_at IS NULL AND o.retired_at IS NULL
+    WHERE r.institution_id=$1 AND r.role='student' AND r.ended_at IS NULL AND NOT ${subjectClosed("o")}
       AND EXISTS (SELECT 1 FROM membership a WHERE a.institution_id=$1 AND a.account_id=$2 AND a.role IN ('admin','principal','hod') AND a.ended_at IS NULL)
     GROUP BY s.name ORDER BY s.name`, [scope.institution, scope.account])).rows;
 }

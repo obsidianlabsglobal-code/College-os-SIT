@@ -5,7 +5,7 @@ import { ActionForm } from "../forms";
 import { PageHeader } from "../page-header";
 import { eligibilityAction } from "../actions/see-eligibility";
 import { account, scope, workspaceQuery, type Scope } from "../../lib/scope";
-import { condonationQueue, eligibilityCourses, eligibilityRules, menteeEligibility, ownEligibility, statusLabels,
+import { condonationQueue, eligibilityCourses, eligibilityRules, menteeEligibility, marksToCome, ownEligibility, standing,
   type EligibilityCourse, type EligibilityRow, type QueueItem, type Rule } from "../../lib/see-eligibility";
 import { viewerLocale } from "../../lib/locale-format";
 import styles from "./eligibility.module.css";
@@ -19,7 +19,8 @@ const done = {
   approved: "Approved. The student now counts as eligible for that course.",
   frozen: "Frozen. Students not eligible are recorded on the course's published university sittings.",
 };
-const tag = (status: EligibilityRow["status"]) => status === "eligible" ? "tag" : status === "condonable" ? "tag tag-attention" : status ? "tag tag-danger" : "tag tag-info";
+const tag = (r: EligibilityRow, rule: Rule | null, frozen = false) => !frozen && marksToCome(r, rule) ? "tag tag-info" : statusTag(r.status);
+const statusTag = (status: EligibilityRow["status"]) => status === "eligible" ? "tag" : status === "condonable" ? "tag tag-attention" : status ? "tag tag-danger" : "tag tag-info";
 const stateWords = { requested: "Waiting for the department head", recommended: "Recommended by the department head; waiting for the principal",
   approved: "Approved by the principal", declined: "Declined" } as const;
 
@@ -64,13 +65,18 @@ const attendanceText = (r: EligibilityRow) => r.attendance_percent === null ? "N
   : `${r.attendance_percent}% (${r.present} of ${r.counted}${r.excused ? `, ${r.excused} excused` : ""})`;
 const marksText = (r: EligibilityRow, rule: Rule | null) => r.cie_percent === null ? "None published" : rule ? `${r.cie_scaled} of ${rule.cie_max_marks} (${r.cie_percent}%)` : `${r.cie_percent}%`;
 
+/** Before any internal marks: what is already known, the attendance, in one line. */
+const waiting = (r: EligibilityRow, rule: Rule) => !r.counted ? "No marks and no attendance are recorded yet."
+  : r.present * 100 >= rule.attendance_min_percent * r.counted ? "Your attendance is enough so far. Only the marks are missing."
+  : `Your attendance is below ${rule.attendance_min_percent}%. The marks are missing too.`;
+
 function StudentView({ current, courses }: { current: Scope; courses: EligibilityCourse[] }) {
   if (!courses.length) return <section className="panel"><p className="empty-state">You are not on any course right now, so there is nothing to check.</p></section>;
   return <section className="panel stack" aria-labelledby="mine-title">
     <h2 id="mine-title">Your courses</h2>
     <ul className={styles.courses}>{courses.map(c => { const r = c.rows[0]; if (!r) return null; return <li key={c.offering_id} className={styles.course}>
-      <div className="row spread"><h3>{c.course}{c.phase === "earlier" && <span className="meta"> · {c.term}</span>}</h3><span className={tag(r.status)}>{r.status ? statusLabels[r.status] : "Not assessed yet"}</span></div>
-      <p className={styles.headline}>{r.status === "eligible" ? `You can sit the exam in ${c.course}.` : r.reason}</p>
+      <div className="row spread"><h3>{c.course}{c.phase === "earlier" && <span className="meta"> · {c.term}</span>}</h3><span className={tag(r, c.rule, !!c.frozen)}>{standing(r, c.rule, !!c.frozen)}</span></div>
+      <p className={styles.headline}>{r.status === "eligible" ? `You can sit the exam in ${c.course}.` : !c.frozen && marksToCome(r, c.rule) ? waiting(r, c.rule!) : r.reason}</p>
       <dl className={styles.figures}>
         <div><dt>Internal marks</dt><dd>{marksText(r, c.rule)}</dd></div>
         <div><dt>Attendance</dt><dd>{attendanceText(r)}</dd></div>
@@ -92,6 +98,7 @@ function ClassView({ current, query, courses, offering }: { current: Scope; quer
   const chosen = courses.find(c => c.offering_id === offering) ?? courses[0];
   const label = `${chosen.course} · ${chosen.section}`;
   const count = (s: EligibilityRow["status"]) => chosen.rows.filter(r => r.status === s).length;
+  const toCome = chosen.frozen ? 0 : chosen.rows.filter(r => marksToCome(r, chosen.rule)).length;
   const day = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   return <>
     {courses.length > 1 && <nav aria-label="Courses" className="panel"><ul className={styles.picker}>{courses.map(c =>
@@ -102,7 +109,8 @@ function ClassView({ current, query, courses, offering }: { current: Scope; quer
       <RuleNote rule={chosen.rule} />
       {chosen.frozen ? <p><span className="tag">Frozen by {chosen.frozen.by} on {day.format(chosen.frozen.at)}</span></p> : <p className="meta">Live: this list changes as marks and attendance change until the department head freezes it.</p>}
       {chosen.rows.length > 0 && <ul className={styles.summary} aria-label="Summary">
-        <li><strong>{count("eligible")}</strong> eligible</li><li><strong>{count("condonable")}</strong> condonation possible</li><li><strong>{count("not_eligible")}</strong> not eligible</li></ul>}
+        <li><strong>{count("eligible")}</strong> eligible</li><li><strong>{count("condonable")}</strong> condonation possible</li><li><strong>{count("not_eligible") - toCome}</strong> not eligible</li>
+        {toCome > 0 && <li><strong>{toCome}</strong> waiting for marks</li>}</ul>}
       {chosen.rows.length ? <table className={styles.sheet} aria-label={`Exam eligibility for ${label}`}>
         <thead><tr><th scope="col">Student</th><th scope="col">USN</th><th scope="col">Internal marks</th><th scope="col">Attendance</th><th scope="col">Status</th><th scope="col">Reason</th></tr></thead>
         <tbody>{chosen.rows.map(r => <tr key={r.student_id}>
@@ -110,7 +118,7 @@ function ClassView({ current, query, courses, offering }: { current: Scope; quer
           <td data-label="USN" className={styles.num}>{r.usn ?? "—"}</td>
           <td data-label="Internal marks" className={styles.num}>{marksText(r, chosen.rule)}</td>
           <td data-label="Attendance" className={styles.num}>{attendanceText(r)}</td>
-          <td data-label="Status"><span className={tag(r.status)}>{r.status ? statusLabels[r.status] : "Not assessed"}</span></td>
+          <td data-label="Status"><span className={tag(r, chosen.rule, !!chosen.frozen)}>{standing(r, chosen.rule, !!chosen.frozen)}</span></td>
           <td data-label="Reason">{r.reason}{r.condonation && !chosen.frozen ? ` · Condonation: ${stateWords[r.condonation.state].toLowerCase()}` : ""}</td>
         </tr>)}</tbody>
       </table> : <p className="empty-state">No students are on this course yet.</p>}
@@ -129,7 +137,7 @@ function MenteeView({ current, rows }: { current: Scope; rows: Awaited<ReturnTyp
     <h2 id="mentees-title">Your mentees</h2>
     <p className="meta">Courses where a mentee is not yet eligible. You can ask for condonation on their behalf when their attendance is in the condonation band.</p>
     <ul className={styles.courses}>{rows.map(r => <li key={`${r.offering_id}-${r.student_id}`} className={styles.course}>
-      <div className="row spread"><h3>{r.name}</h3><span className={tag(r.status)}>{r.status ? statusLabels[r.status] : ""}</span></div>
+      <div className="row spread"><h3>{r.name}</h3><span className={tag(r, r.rule, r.frozen)}>{standing(r, r.rule, r.frozen)}</span></div>
       <p>{r.course} · {r.section}</p>
       <p className="meta">{r.reason}</p>
       {r.condonation && <p className="meta">Condonation: {stateWords[r.condonation.state]}</p>}

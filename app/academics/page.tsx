@@ -3,11 +3,14 @@ import { notFound } from "next/navigation";
 import { Chrome } from "../chrome";
 import { PageHeader } from "../page-header";
 import { PartMissing } from "../part";
+import { Meter } from "../experience/design-charts";
+import { familyFor } from "../experience/marks-kit";
 import { Provenance } from "../experience/ui-kit";
 import { Icon } from "../experience/workspace-icon";
 import { NeedsYou } from "../student/needs-you";
 import { studentFacts } from "../../lib/student-facts";
 import { academicSnapshot, type AcademicSnapshot, type SubjectSnapshot } from "../../lib/academic-snapshot";
+import { standWords } from "../../lib/home-prompts";
 import { formats, type Formats } from "../../lib/locale-format";
 import { preferences } from "../../lib/preferences";
 import { account, scope, workspaceQuery, workspaces } from "../../lib/scope";
@@ -15,7 +18,8 @@ import { dayWords, visibleActions } from "../../lib/student-actions";
 import styles from "./academics.module.css";
 import { dateFormat } from "../../lib/time-format";
 
-// My academics: what needs the student, a short summary, then every current subject with its official figures, and what the student
+// My academics: what needs the student, which class they can miss, what else is theirs (what has no record yet is one quiet line), then every
+// current subject with its official figures, and what the student
 // typed themselves kept apart. Each figure comes from the function behind the page it links to (lib/academic-snapshot.ts).
 const FIRST = 6;
 const classes = (n: number) => `${n} class${n === 1 ? "" : "es"}`;
@@ -31,11 +35,14 @@ export default async function Academics({ searchParams }: { searchParams: Promis
   const [data, chosen, facts] = await Promise.all([academicSnapshot(current, timezone, now), preferences(current), studentFacts(current, timezone)]);
   if (!data) notFound();
   const fmt = formats(chosen.locale, timezone), { actions, subjects, summary, missing } = data;
-  const lost = (words: string) => missing.includes(words), unread = <strong data-kind="word">Not loaded</strong>;
+  // Lowest first: the subject to be careful with leads. A subject with no class counted yet has nothing to say here.
+  const standing = subjects.flatMap(s => s.plan?.counted ? [{ s, plan: s.plan, words: standWords(s.plan) }] : []).sort((a, b) => a.plan.present / a.plan.counted - b.plan.present / b.plan.counted || a.s.course.localeCompare(b.s.course));
+  const all = [...facts, ...missing.includes("your exams") ? [] : [{ key: "exam", label: "Next exam", empty: !summary.exam, value: summary.exam ? summary.exam.course : "", href: `/exams?${query}`,
+    detail: summary.exam ? `${dayWords(summary.exam.start, now, timezone)}, ${summary.exam.title}` : "" }]], known = all.filter(fact => !fact.empty), none = all.filter(fact => fact.empty);
   const { shown, more } = visibleActions(actions, FIRST);
   return <Chrome user={user} current={current} section="/academics">
     <PageHeader title="My academics" parent={{ href: `/?${query}`, label: "Today" }}
-      context="Every subject you take now, in one place. Each figure is the same one you see on the page it links to." />
+      context="Every subject you take now." />
     <div className={styles.page}>
       <PartMissing what={missing} />
       <section id="needs-you" tabIndex={-1} className={`panel ${styles.needs}`} aria-labelledby="needs-you-title">
@@ -46,21 +53,19 @@ export default async function Academics({ searchParams }: { searchParams: Promis
         </> : !missing.length && <p className="empty-state">Nothing needs you right now. Changed classes, work that is due, exams and attendance to catch up on appear here.</p>}
       </section>
 
-      <nav className="stat-tiles" aria-label="Academic summary">
-        {summary.counted ? <a className="stat-tile" data-tone={summary.below ? "warning" : "success"} href="#subjects"><Icon name={summary.below ? "notice" : "check"} /><strong>{summary.below}</strong>
-          <span>{summary.below === 1 ? "Subject" : "Subjects"} below the exam minimum, of {summary.counted} with attendance</span></a>
-          : lost("your attendance") ? <a className="stat-tile" href="#subjects"><Icon name="clock" />{unread}<span>Your attendance</span></a>
-          : <a className="stat-tile" href="#subjects"><Icon name="clock" /><strong data-kind="word">Not started</strong><span>Attendance begins when your teachers mark a class</span></a>}
-        <Link className="stat-tile" href={`/assignments?${query}`}><Icon name="book" />{lost("your assignments") ? unread : <strong>{summary.open}</strong>}<span>Assignments to do</span></Link>
-        <Link className="stat-tile" data-tone={summary.overdue ? "warning" : undefined} href={`/assignments?${query}#todo-overdue`}><Icon name="notice" />{lost("your assignments") ? unread : <strong>{summary.overdue}</strong>}<span>Overdue, not handed in</span></Link>
-        <Link className="stat-tile" href={`/exams?${query}`}><Icon name="exam" />{lost("your exams") ? unread : <strong data-kind="word">{summary.exam ? dayWords(summary.exam.start, now, timezone) : "None yet"}</strong>}
-          <span>{summary.exam ? `Next exam: ${summary.exam.course}` : lost("your exams") ? "Your next exam" : "No exam dates published"}</span></Link>
-      </nav>
+      {standing.length > 0 && <section className="panel" aria-labelledby="miss-title">
+        <h2 id="miss-title"><Icon name="check" />Can I miss a class?</h2>
+        <ul className={styles.miss}>{standing.map(({ s, plan, words }) => <li key={s.id} data-tone={words.tone}>
+          <a href={`#subject-${s.id}`}><strong>{s.course}</strong><span className={styles.words}>{words.text}</span></a>
+          <Meter value={plan.present} max={plan.counted} target={plan.minimum === null ? undefined : plan.minimum * plan.counted / 100} family={familyFor(s.course)} label={`${s.percent}% attendance`} />
+          <span className={styles.percent}>{s.percent}%</span></li>)}</ul>
+      </section>}
 
-      <section className="panel" aria-labelledby="facts-title">
+      {(known.length > 0 || none.length > 0) && <section className="panel" aria-labelledby="facts-title">
         <h2 id="facts-title"><Icon name="service" />Also yours</h2>
-        <dl className={styles.facts}>{facts.map(fact => <div key={fact.key}><dt>{fact.label}</dt><dd><Link href={fact.href}>{fact.value}</Link><span className="meta">{fact.detail}</span></dd></div>)}</dl>
-      </section>
+        {known.length > 0 && <dl className={styles.facts}>{known.map(fact => <div key={fact.key}><dt>{fact.label}</dt><dd><Link href={fact.href}>{fact.value}</Link><span className="meta">{fact.detail}</span></dd></div>)}</dl>}
+        {none.length > 0 && <p className={styles.none}><span>Nothing yet</span>{none.map(fact => <Link key={fact.key} href={fact.href}>{fact.label}</Link>)}</p>}
+      </section>}
 
       <section id="subjects" tabIndex={-1} className="panel" aria-labelledby="subjects-title">
         <h2 id="subjects-title"><Icon name="book" />Your subjects</h2>
@@ -102,7 +107,7 @@ function Subject({ s, query, fmt, now, timezone }: { s: SubjectSnapshot; query: 
     <td data-label="Internal marks">{!marks.published ? <span className="meta">Nothing published yet. Your teacher publishes these.</span>
       : <><Link href={`/marks?${query}`}>{score.counted ? `${score.scored} of ${score.max} (${score.percent}%)` : "Not marked for you yet"}</Link>
         <span className="meta">{score.weighted !== null && `Weighted ${score.weighted}% · `}{marks.published} assessment{marks.published === 1 ? "" : "s"} published</span></>}</td>
-    <td data-label="Assignments">{!work.posted ? <span className="meta">None posted yet. Your teacher posts these.</span>
+    <td data-label="Assignments">{!work.posted ? <span className="meta">{work.before ? "Nothing to hand in yet." : "None posted yet. Your teacher posts these."}</span>
       : <><Link href={`/assignments?${query}${work.overdue ? "#todo-overdue" : ""}`}>{[work.open && `${work.open} to do`, work.overdue && `${work.overdue} overdue`].filter(Boolean).join(", ") || "All handed in"}</Link>
         {work.next && <span className="meta">Next due <time dateTime={work.next.deadline.toISOString()}>{fmt.dayMonth(work.next.deadline)}</time></span>}</>}</td>
     <td data-label="Next exam">{!exam ? <span className="meta">No date published yet. The college office publishes these.</span>

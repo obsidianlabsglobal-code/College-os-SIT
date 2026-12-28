@@ -44,8 +44,16 @@ for (const [index, [person, role]] of people.entries())
         const seen = await home.evaluate(el => { const shown = (e: Element) => e.checkVisibility() && !e.closest(".sr-only");
           return { press: [...el.querySelectorAll("a, button, summary, input, select, textarea")].filter(shown).map(e => e.textContent!.trim()), words: (el as HTMLElement).innerText.split(/\s+/).filter(w => /\w/.test(w)).length }; });
         console.log(`HOME ${role} ${width} press=${seen.press.length} words=${seen.words}`);
-        expect(seen.press.length, seen.press.join(" | ")).toBeLessThanOrEqual(12);
-        expect(seen.words, `${role} words`).toBeLessThanOrEqual(150);
+        // A student's home is the smallest: one card, the bus, two lines and the rest.
+        expect(seen.press.length, seen.press.join(" | ")).toBeLessThanOrEqual(role === "student" ? 8 : 12);
+        expect(seen.words, `${role} words`).toBeLessThanOrEqual(role === "student" ? 110 : 150);
+        if (role === "student" && await needs.count()) expect(await lines.count()).toBeLessThanOrEqual(2);
+        // On a laptop the card with the day on it is as wide as the page.
+        const line = main.getByRole("list", { name: /^(Today|Tomorrow|\w+day)/ });
+        if (width === 1366 && await line.count()) {
+          expect((await main.boundingBox())!.width).toBeGreaterThan(900);
+          await expect(line.getByRole("listitem").first()).toBeVisible();
+        }
         expect(await page.evaluate(() => document.documentElement.scrollWidth), `${role} at ${width}`).toBe(width);
         await page.screenshot({ path: info.outputPath(`home-${role}-${width}.png`), fullPage: true });
 

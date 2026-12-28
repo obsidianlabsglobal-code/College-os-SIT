@@ -8,7 +8,7 @@ import { db } from "../lib/db";
 import { WorkflowError } from "../lib/assignments";
 import { recordRegistration } from "../lib/exams";
 import { assess, condonationQueue, decideCondonation, eligibilityCourses, eligibilityRules, eligibilitySheet, freezeEligibility, menteeEligibility,
-  ownEligibility, requestCondonation, reviewCondonation, saveEligibilityRule } from "../lib/see-eligibility";
+  ownEligibility, requestCondonation, reviewCondonation, saveEligibilityRule, standing } from "../lib/see-eligibility";
 import type { Scope } from "../lib/scope";
 import { demoEmail, fixtures as f, personas } from "../scripts/fixtures";
 
@@ -113,6 +113,14 @@ test("the verdict in plain words for every case", () => {
   assert.match(assess(30, 9, 10, rule, null).next, /course teacher/);
   assert.equal(assess(30, 8, 10, rule, "approved").status, "not_eligible", "condonation does not cover low internal marks");
   assert.equal(assess(null, 0, 0, rule, null).reason, "Not yet: no internal marks are published yet, and no attendance is recorded yet");
+  // No marks yet is no verdict against the student: the word says what is missing, the verdict itself stays.
+  const row = (cie: number | null, present: number, counted: number) => { const v = assess(cie, present, counted, rule, null); return { status: v.status, cie_percent: cie, present, counted, next: v.next }; };
+  assert.deepEqual([row(null, 8, 9).status, standing(row(null, 8, 9), rule), row(null, 8, 9).next], ["not_eligible", "Marks not published yet", "Nothing to do now. Check again once your teacher publishes the internal marks."]);
+  assert.deepEqual([standing(row(null, 0, 0), rule), standing(row(null, 8, 10), rule)], ["Marks not published yet", "Marks not published yet"]);
+  assert.match(row(null, 8, 10).next, /about your attendance/);
+  assert.equal(standing(row(null, 7, 10), rule), "Not eligible", "attendance below what can be condoned speaks for itself");
+  assert.equal(standing(row(null, 8, 9), rule, true), "Not eligible", "a frozen list is final");
+  assert.deepEqual([standing(row(30, 9, 10), rule), standing(row(60, 9, 10), rule), standing({ status: null, cie_percent: null, present: 0, counted: 0 }, null)], ["Not eligible", "Eligible", "Not assessed yet"]);
 });
 
 test("the office or a department head sets a scheme's values as revisions; others cannot", async () => {

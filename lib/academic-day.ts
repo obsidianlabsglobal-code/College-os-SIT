@@ -96,6 +96,19 @@ export async function nextClass(scope:Scope) {
     ORDER BY lower(s.slot),(s.faculty_id=$2 OR cover.id=$2) DESC,sec.name,lb.name NULLS FIRST,s.id LIMIT 1`,[scope.institution,scope.account,scope.role])).rows[0];
 }
 
+/** A teacher's own classes, and those they cover, for the week from `today`: what their home draws as the line of the day. */
+export async function teacherDays(scope:Scope, today:string) {
+  if (scope.role!=="faculty") return [];
+  return (await db.query<{id:string;course:string;section:string;start:Date;finish:Date}>(`SELECT s.id,c.name AS course,sec.name||coalesce(' · '||lb.name,'') AS section,lower(s.slot) AS start,upper(s.slot) AS finish
+    FROM class_session s JOIN institution i ON i.id=s.institution_id JOIN offering o ON (o.institution_id,o.id)=(s.institution_id,s.offering_id)
+    JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id) JOIN section sec ON (sec.institution_id,sec.id)=(s.institution_id,s.section_id)
+    LEFT JOIN lab_batch lb ON (lb.institution_id,lb.id)=(s.institution_id,s.batch_id)
+    WHERE s.institution_id=$1 AND ${teachersOwn(`x.state IN ('published','conducted') AND x.slot && tstzrange($3::date::timestamp AT TIME ZONE 'UTC'-interval '1 day',($3::date+8)::timestamp AT TIME ZONE 'UTC')`)}
+      s.state IN ('published','conducted') AND NOT ${takenOver("s")} AND EXISTS (SELECT 1 FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role='faculty' AND m.ended_at IS NULL)
+      AND (lower(s.slot) AT TIME ZONE i.timezone)::date BETWEEN $3::date AND $3::date+7 AND ${holidayOn("(lower(s.slot) AT TIME ZONE i.timezone)::date")} IS NULL
+    ORDER BY lower(s.slot),s.id`,[scope.institution,scope.account,today])).rows;
+}
+
 /** A student's next class in every subject, earliest first, by the same rule as `nextClass` (so the first one is that class). One query. */
 export async function nextClasses(scope:Scope) {
   if (scope.role!=="student") return [];

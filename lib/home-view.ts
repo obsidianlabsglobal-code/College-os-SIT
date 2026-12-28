@@ -1,11 +1,18 @@
+import type { DayLine } from "./home-day";
 import type { HomeItem } from "./home-prompts";
 
-// What every role's home shows, in the same order: one main thing, then at most five lines that need the person.
+// What every role's home shows, in the same order: one main thing, then at most five lines that need the person (a student: two).
 // Each role has one function that builds this from its own records (lib/home-student.ts, lib/home-staff.ts); app/home draws it.
 export type HomeAction = { label: string; href: string };
-export type HomeMain = { /** Two or three words above the title: "Now", "Next class". */ eyebrow: string; live?: boolean; title: string; detail: string;
-  /** One more plain line, for example what comes after. */ note?: string; action?: HomeAction; second?: HomeAction };
+export type HomeMain = { /** Two or three words above the title: "Now", "Next class". */ eyebrow: string; live?: boolean; title: string; detail: string; /** The subject it is about: its colour warms the card. */ subject?: string;
+  /** A student's own answer to "can I miss it". */ verdict?: { text: string; tone: "ok" | "warn" | "plain" };
+  /** What comes after it the same day: for a phone, where the line of the day has no words. */ then?: string; /** One more plain line. */ note?: string; action?: HomeAction; second?: HomeAction };
+/** The day in numbers, for those who look after many classes or buses. The parts add up to the whole day. */
+export type HomeFigure = { label: string; value: number; tone: "done" | "open" | "ahead" | "off" };
 export type HomeView = { main: HomeMain; items: HomeItem[]; more: { count: number; href: string } | null;
+  /** The classes of the day with the present moment on it (student, teacher). */ day?: DayLine | null;
+  /** Instead of it, for leaders and the transport office. */ figures?: HomeFigure[];
+  /** The student's next bus: one line, all day. */ bus?: { what: string; when: string; href: string } | null;
   /** Said in place of the list when nothing needs the person; empty when the main card already says so. */ calm: string;
   /** What could not be read just now ("your bus"): the screen says so, and then never that nothing is waiting. */ missing?: string[] };
 

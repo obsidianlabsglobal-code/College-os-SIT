@@ -73,6 +73,7 @@ for (const [width, height] of sizes) {
 
   test(`install banner at ${width}: the last quiet line of Today, clear of the dock and never over the page; Internal marks in the menu`, async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width, height }, userAgent: width === 390 ? IPHONE : undefined, extraHTTPHeaders: { "x-forwarded-for": ip() } });
+    await context.addInitScript(() => { if (!sessionStorage.getItem("nexus-visit")) localStorage.setItem("nexus-visits", "2"); });  // their third visit
     const page = await context.newPage();
     await page.goto("/login");
     await page.getByLabel("Email").fill(demoEmail("student"));

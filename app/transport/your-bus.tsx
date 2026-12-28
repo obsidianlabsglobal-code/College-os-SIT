@@ -72,9 +72,9 @@ export function BusViewSwitch({ view, base }: { view: BusViewChoice; base: strin
 }
 
 /** "Your bus" for a student or teacher on /transport: Stops or Map, the change form and the bus alerts. */
-export function YourBus({ scope, data, choices, live, liveHref, view = "stops", base, updatedAt = null, publicKey = null, removed = false }: { scope: Scope;
+export function YourBus({ scope, data, choices, live, liveHref, view = "stops", base, updatedAt = null, publicKey = null, removed = false, picked = false }: { scope: Scope;
   data: MyBus | null; choices: BusChoice[]; live?: readonly LiveStop[] | null; liveHref?: string | null; view?: BusViewChoice; base: string;
-  updatedAt?: string | null; publicKey?: string | null; removed?: boolean }) {
+  updatedAt?: string | null; publicKey?: string | null; removed?: boolean; /** Their stop is on a published route, shown on this page. */ picked?: boolean }) {
   // Keyed by the saved choice: after a save the list remounts on the new stop, so the form reset can’t bring back the old one.
   const current = data?.stop ? `${data.bus.id}:${data.stop}` : "";
   const form = choices.length ? <details className={styles.change} open={removed || data?.removed || undefined}><summary className={styles.summary}>{removed || data?.removed ? "Choose another stop" : "Change bus or stop"}</summary>
@@ -91,8 +91,8 @@ export function YourBus({ scope, data, choices, live, liveHref, view = "stops", 
   const parents = process.env.NEXUS_GUARDIAN_BUS_MAP_ENABLED === "true" && scope.role === "student";
   const alerts = <AlertsPrompt publicKey={publicKey} target={{ institution: scope.institution, role: scope.role }} />;
   if (!data) return <section className="panel stack" aria-labelledby="your-bus-heading">
-    <h2 id="your-bus-heading">Your bus</h2>
-    <p>{removed ? removedLine : "You’re not on a bus list yet."}</p>
+    <h2 id="your-bus-heading">{picked && !removed ? "The college bus list" : "Your bus"}</h2>
+    <p>{removed ? removedLine : picked ? "Your stop is below. If your bus is also on this list, choose it here." : "You’re not on a bus list yet."}</p>
     {form}
   </section>;
   const own = data.bus.stops.find(s => s.id === data.stop);

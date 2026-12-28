@@ -1,0 +1,56 @@
+/* The line of the day on the main card. It always stands on the ink slab, in both themes. */
+.day { grid-column: 1 / -1; min-width: 0; margin-top: .5rem; }
+.parts { position: relative; display: flex; align-items: stretch; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.class, .free { position: relative; flex: 1 1 0; min-width: 0; }
+.class { min-width: .75rem; border-radius: 999px; }
+.class[data-family="sky"] { --tint: var(--sky-tint); --strong: var(--sky-strong); --text: var(--sky-text); }
+.class[data-family="lavender"] { --tint: var(--lavender-tint); --strong: var(--lavender-strong); --text: var(--lavender-text); }
+.class[data-family="mint"] { --tint: var(--mint-tint); --strong: var(--mint-strong); --text: var(--mint-text); }
+.class[data-family="apricot"] { --tint: var(--apricot-tint); --strong: var(--apricot-strong); --text: var(--apricot-text); }
+.class[data-family="rose"] { --tint: var(--rose-tint); --strong: var(--rose-strong); --text: var(--rose-text); }
+/* Free time: a hairline through the middle. */
+.free { background: linear-gradient(var(--slab-line), var(--slab-line)) center / 100% 1px no-repeat; }
+/* The present moment: the one highlighter mark on the line. */
+.now { position: absolute; z-index: 1; inset-block: -4px; left: var(--gone); width: 3px; margin-left: -1px; border-radius: 3px; background: var(--volt); box-shadow: 0 0 0 2px var(--slab); }
+@media (prefers-reduced-motion: no-preference) {
+  .now[data-moves] { animation: day-moves var(--left) linear forwards; }
+}
+@keyframes day-moves { to { left: 100%; } }
+
+/* A phone: the bare line. Its words are for people who listen; the next class stands above in full. */
+@media (max-width: 63.99rem) {
+  .parts { height: 10px; }
+  .class { background: var(--strong); }
+  .class[data-state="over"] { background: color-mix(in srgb, var(--strong) 38%, var(--slab)); }
+  .label, .name, .at { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+
+/* A laptop: every class says its subject and when it begins. */
+@media (min-width: 64rem) {
+  .day { margin-top: 1rem; }
+  .label { margin: 0 0 .625rem; color: var(--slab-muted); font: 600 var(--text-sm)/1.3 var(--font-body); }
+  .parts { gap: 4px; }
+  .class { display: grid; align-content: space-between; gap: .5rem; min-width: 5rem; min-height: 5rem; padding: .625rem .75rem; border-radius: 14px; background: var(--tint); color: var(--text);
+    box-shadow: inset 0 3px 0 var(--strong); overflow-wrap: anywhere; }
+  .class[data-state="over"] { background: var(--slab-2); color: var(--slab-muted); }
+  .class[data-state="now"] { background: var(--text); color: var(--tint); box-shadow: none; }
+  .name { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font: 620 var(--text-sm)/1.3 var(--font-body); }
+  .at { font: 500 var(--text-sm)/1.2 var(--font-body); font-variant-numeric: tabular-nums; }
+}
+
+.figures { display: none; }
+@media (min-width: 64rem) {
+  .figures { grid-column: 1 / -1; display: grid; gap: .75rem; min-width: 0; margin-top: 1.25rem; }
+  .bar { display: flex; gap: 4px; height: 12px; }
+  .bar span { flex: 1 1 0; min-width: .75rem; border-radius: 999px; background: var(--tone); }
+  .figures dl { display: flex; gap: 4px; margin: 0; }
+  .figures dl > div { flex: 1 1 0; display: flex; flex-direction: column-reverse; min-width: 8.5rem; }
+  .figures dt { display: flex; align-items: center; gap: .5rem; color: var(--slab-muted); font-size: var(--text-sm); }
+  .figures dt::before { content: ""; width: .5rem; height: .5rem; border-radius: 999px; background: var(--tone); }
+  .figures dd { margin: 0; color: var(--slab-text); font: 700 var(--text-title)/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
+}
+.figures [data-tone="done"] { --tone: var(--mint-strong); }
+.figures [data-tone="open"] { --tone: var(--apricot-strong); }
+.figures [data-tone="ahead"] { --tone: var(--sky-strong); }
+.figures [data-tone="off"] { --tone: var(--slab-muted); }
+@media (forced-colors: active) { .now, .bar span, .class { forced-color-adjust: none; } }

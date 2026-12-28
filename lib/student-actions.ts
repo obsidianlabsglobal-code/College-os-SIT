@@ -27,7 +27,7 @@ export type FollowUp = { source: "record" | "repair" | "read"; id: string; kind:
 export type ActionSources = {
   now: Date; timezone: string; /** Workspace query for links. */ query: string;
   changes: readonly ClassChange[];
-  assignments: readonly Pick<Awaited<ReturnType<typeof studentAssignmentSummaries>>[number], "id" | "title" | "course" | "deadline" | "accepting" | "submitted" | "result_published_at">[];
+  assignments: readonly (Pick<Awaited<ReturnType<typeof studentAssignmentSummaries>>[number], "id" | "title" | "course" | "deadline" | "accepting" | "submitted" | "result_published_at"> & { before_joining?: boolean })[];
   exams: readonly Pick<Sitting, "id" | "title" | "course" | "kind" | "state" | "start" | "finish" | "room" | "change_reason">[];
   plans: readonly AttendancePlan[];
   next: readonly { offering_id: string; start: Date }[];
@@ -76,6 +76,7 @@ export function studentActions({ now, timezone, query, changes, assignments, exa
       const at = a.result_published_at, seen = read.get(a.id);
       if (now.getTime() - at.getTime() <= FEEDBACK_DAYS * DAY && !(seen && seen >= at)) items.push({ ...base, band: "feedback", why: `${a.course}. Your teacher returned it with marks`, when: words(at), at });
     } else if (a.submitted) continue;
+    else if (a.before_joining) continue;  // set, due and closed before they came
     else if (!a.accepting) items.push({ ...base, band: "overdue", why: `${a.course}. Submissions are closed, so ask your teacher`, when: dueIn(a.deadline, now, timezone), at: a.deadline });
     else if (a.deadline.getTime() - now.getTime() <= WORK_DAYS * DAY) items.push({ ...base, band: "soon", why: `${a.course}. Not handed in yet`, when: dueIn(a.deadline, now, timezone), at: a.deadline });
   }

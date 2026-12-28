@@ -25,7 +25,8 @@ test("to-do groups open work by due state and keeps submitted work in Done", () 
     { id: "g", deadline: at(500), submitted: false },
   ], now);
   assert.deepEqual(Object.fromEntries(Object.entries(groups).map(([k, v]) => [k, v.map(x => x.id)])),
-    { overdue: ["d", "c"], week: ["b", "a"], later: ["g"], done: ["f", "e"] });
+    { overdue: ["d", "c"], week: ["b", "a"], later: ["g"], done: ["f", "e"], before: [] });
+  assert.equal(dueGroup({ deadline: at(-48), submitted: false, before_joining: true }, now), "before", "closed before they joined: never overdue");
 });
 
 test("due phrases count calendar days in the college's time zone", () => {

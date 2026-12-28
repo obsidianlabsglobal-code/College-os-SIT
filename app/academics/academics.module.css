@@ -19,6 +19,18 @@
 .figures dt { color: var(--muted); font-size: var(--text-sm); }
 .figures dd { margin: .125rem 0 0; font: 700 var(--text-xl)/1.2 var(--font-display); font-variant-numeric: tabular-nums; }
 .figures dd :global(.meta) { font: 500 var(--text-base)/1.5 var(--font-body); }
+/* Which class can be missed: subject and answer, then how far the attendance is, with a mark at what the exam needs. */
+.miss { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: .25rem 2.5rem; margin: .5rem 0 0; padding: 0; list-style: none; }
+.miss li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .25rem .875rem; min-width: 0; padding-block: .25rem .75rem; }
+.miss a { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; align-content: center; gap: 0 1rem; min-height: 2.75rem; color: var(--ink); text-decoration: none; }
+.miss a:hover strong { text-decoration: underline; text-underline-offset: .2em; }
+.miss strong { font-size: var(--text-base); font-weight: 620; }
+.words { color: var(--muted); font-size: var(--text-base); font-weight: 600; font-variant-numeric: tabular-nums; }
+.miss li[data-tone="ok"] .words { color: var(--mint-text); }
+.miss li[data-tone="warn"] .words { color: var(--apricot-text); }
+.percent { color: var(--muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.none { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; margin: .5rem 0 0; color: var(--muted); font-size: var(--text-sm); }
+.none a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--ink); }
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: .5rem 1.5rem; margin: .5rem 0 0; }
 .facts dt { color: var(--muted); font-size: var(--text-sm); }
 .facts dd { display: grid; margin: 0; overflow-wrap: anywhere; }

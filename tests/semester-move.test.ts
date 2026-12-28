@@ -330,7 +330,10 @@ test("undo puts a class back while nothing is recorded, and says why not afterwa
   // It can be moved again, into the same term; a subject retired by a move comes back with an undo, and so does the semester.
   await move(hod, input({ section: x.sections[1], subjects: "", copyFrom: x.sections[0], retire: [x.offerings[1]] }));
   assert.equal(await count("person_detail WHERE institution_id=$1 AND account_id=ANY($2) AND semester=6", [i, x.students[1]]), 6);
-  assert.equal((await offerings(student(0, 1)))[0].retired, true);
+  // Retired with the move, but taught until the new semester's first day: still one of their subjects now.
+  const [running] = await offerings(student(0, 1));
+  assert.deepEqual([running.id, running.retired, running.phase], [x.offerings[1], false, "current"]);
+  assert.equal(await count("offering WHERE institution_id=$1 AND id=$2 AND retired_at IS NOT NULL", [i, x.offerings[1]]), 1);
   await undoMove(admin, { move: (await moveRecord(admin, x.sections[1]))!.id });
   assert.equal(await count("person_detail WHERE institution_id=$1 AND account_id=ANY($2) AND semester=5", [i, x.students[1]]), 6);
   assert.equal((await offerings(student(0, 1)))[0].retired, false);
