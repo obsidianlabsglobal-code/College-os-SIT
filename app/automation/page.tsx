@@ -51,7 +51,7 @@ export default async function AutomationCentre({ searchParams }: { searchParams:
       </ActionForm>}
     </section>
     <p className={styles.worker} data-live={overview.workerLive || undefined} role="status">
-      {overview.workerOnTimer && !overview.workerLive ? <><strong>Worker runs on a timer</strong>{` · last run ${when.format(overview.workerSeenAt!)}. `}
+      {overview.workerOnTimer && !overview.workerLive ? <><strong>Automatic jobs run on a timer</strong>{` · last run ${when.format(overview.workerSeenAt!)}. `}
         {alerts.quick ? "The night run does the rest: reminders, clean-up and anything left over." : "This server runs it at set times, not all day, so alerts prepared here can arrive hours later, often the next morning."}</> : <>
       <strong>{overview.workerLive ? "Automatic jobs are running" : "Automatic jobs are not running"}</strong>
       {!overview.workerLive && alerts.quick ? " · That is normal here: alerts go out right after a change, and a night run does the rest."

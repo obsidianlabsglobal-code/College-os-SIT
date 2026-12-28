@@ -1,7 +1,7 @@
 // covers: ID-004, SA-001, SA-005, SA-006, SA-008, SA-009, FC-004, FC-005, AI-003
 import "../scripts/environment";
 import { expect,test,type Page } from "@playwright/test";
-import { openOverview } from "./workspace-navigation";
+import { openOverview, openWorkflow } from "./workspace-navigation";
 import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 import { demoEmail,demoPassword,fixtures as f } from "../scripts/fixtures";
@@ -36,7 +36,7 @@ test("admin publishes a timetable and faculty posts a corrected attendance recor
     const course = "Introduction to Programming";
     const path = (role:string,day:string,session="") => `/timetable?institution=${f.institution}&role=${role}&day=${day}${session}`;
     await signIn(page,"admin");
-    await page.getByRole("link",{name:"Timetable",exact:true}).click();
+    await openWorkflow(page,"Timetable");
     const policy = page.locator("details").filter({has:page.locator("summary").filter({hasText:course+" · Section A · Term 1"})}).first();
     await policy.locator("summary").click();
     await policy.getByLabel("Target percentage").fill("80");

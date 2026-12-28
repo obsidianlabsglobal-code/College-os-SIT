@@ -51,7 +51,7 @@ test("a published assignment reaches the student inbox through the worker, and a
   await signIn(page, "admin");
   await openWorkflow(page, "Automation");
   await expect(page.getByRole("heading", { name: "Automation Centre" })).toBeVisible();
-  await expect(page.getByRole("status").filter({ hasText: /Worker (running|not running)/ })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: /Automatic jobs are (running|not running)/ })).toBeVisible();
   const rule = page.getByRole("listitem").filter({ hasText: "Tell enrolled students about a newly published assignment" });
   await expect(rule.getByRole("img", { name: /runs: \d+ completed/ })).toBeVisible();
   // Wait for the committed re-render before reloading, then confirm the state persisted.

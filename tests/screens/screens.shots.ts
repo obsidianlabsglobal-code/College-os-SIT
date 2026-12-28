@@ -111,6 +111,16 @@ for (const scheme of ["dark", "light"] as const) for (const [width, height] of [
 test("paint times on a slow phone", async ({ page, context }) => {
   test.setTimeout(10 * 60_000);
   await page.setViewportSize({ width: 390, height: 844 });
+  // Once for the whole test: added inside the loop, every earlier copy would count the same shift and the same long task again.
+  await page.addInitScript(() => {
+    const w = window as unknown as { nx: { lcp: number; cls: number; tbt: number; moved: string[] } }; w.nx = { lcp: 0, cls: 0, tbt: 0, moved: [] };
+    new PerformanceObserver(l => { for (const e of l.getEntries()) w.nx.lcp = e.startTime; }).observe({ type: "largest-contentful-paint", buffered: true });
+    new PerformanceObserver(l => { for (const e of l.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean; sources?: { node: Node | null; previousRect: DOMRect; currentRect: DOMRect }[] })[]) if (!e.hadRecentInput) {
+      w.nx.cls += e.value;
+      for (const s of e.sources ?? []) w.nx.moved.push(`${s.node?.nodeName}.${(s.node as Element | null)?.className ?? ""} "${s.node?.textContent?.slice(0, 30) ?? ""}" ${Math.round(s.previousRect.y)}+${Math.round(s.previousRect.height)} to ${Math.round(s.currentRect.y)}+${Math.round(s.currentRect.height)}`);
+    } }).observe({ type: "layout-shift", buffered: true });
+    new PerformanceObserver(l => { for (const e of l.getEntries()) w.nx.tbt += Math.max(0, e.duration - 50); }).observe({ type: "longtask", buffered: true });
+  });
   const client = await context.newCDPSession(page);
   const slow = async (on: boolean) => {
     await client.send("Network.enable");
@@ -127,15 +137,6 @@ test("paint times on a slow phone", async ({ page, context }) => {
     for (let i = 0; i < 3; i++) {
       await client.send("Network.clearBrowserCache");
       await page.goto("about:blank");
-      await page.addInitScript(() => {
-        const w = window as unknown as { nx: { lcp: number; cls: number; tbt: number; moved: string[] } }; w.nx = { lcp: 0, cls: 0, tbt: 0, moved: [] };
-        new PerformanceObserver(l => { for (const e of l.getEntries()) w.nx.lcp = e.startTime; }).observe({ type: "largest-contentful-paint", buffered: true });
-        new PerformanceObserver(l => { for (const e of l.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean; sources?: { node: Node | null; previousRect: DOMRect; currentRect: DOMRect }[] })[]) if (!e.hadRecentInput) {
-          w.nx.cls += e.value;
-          for (const s of e.sources ?? []) w.nx.moved.push(`${s.node?.nodeName}.${(s.node as Element | null)?.className ?? ""} "${s.node?.textContent?.slice(0, 30) ?? ""}" ${Math.round(s.previousRect.y)}+${Math.round(s.previousRect.height)} to ${Math.round(s.currentRect.y)}+${Math.round(s.currentRect.height)}`);
-        } }).observe({ type: "layout-shift", buffered: true });
-        new PerformanceObserver(l => { for (const e of l.getEntries()) w.nx.tbt += Math.max(0, e.duration - 50); }).observe({ type: "longtask", buffered: true });
-      });
       await page.goto(at(path, role), { waitUntil: "load" });
       await page.waitForTimeout(3000);
       runs.push(await page.evaluate(() => ({ ...(window as unknown as { nx: { lcp: number; cls: number; tbt: number } }).nx,

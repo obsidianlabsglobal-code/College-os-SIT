@@ -2,8 +2,23 @@
 // with one button; attendance sits right under the focus slab; nothing overflows at 390, 1366 or 1920 px.
 import "../scripts/environment";
 import { expect, test, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { Client } from "pg";
 import { openOverview } from "./workspace-navigation";
-import { demoEmail, demoPassword } from "../scripts/fixtures";
+import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
+
+// The department has a published timetable: until then the overview asks for one instead of counting missed attendance.
+const lesson = randomUUID();
+const withDb = async (run: (db: Client) => Promise<unknown>) => { const db = new Client({ connectionString: process.env.MIGRATION_DATABASE_URL }); await db.connect(); try { await run(db); } finally { await db.end(); } };
+test.beforeAll(() => withDb(async db => {
+  await db.query("INSERT INTO campus_resource(institution_id,id,name,kind,location) VALUES ($1,$2,$3,'room','Fictional campus')", [f.institution, lesson, `Room ${lesson.slice(0, 6)}`]);
+  await db.query(`INSERT INTO class_session(institution_id,id,series_id,offering_id,section_id,faculty_id,room_id,slot,state,revision,created_by,published_at)
+    SELECT $1,$2,$2,$3,$4,id,$2,tstzrange(now()+interval '40 days',now()+interval '40 days 1 hour','[)'),'published',1,id,now() FROM "user" WHERE email=$5`, [f.institution, lesson, f.offering, f.section, demoEmail("faculty")]);
+}));
+test.afterAll(() => withDb(async db => {
+  await db.query("DELETE FROM class_session WHERE id=$1", [lesson]);
+  await db.query("DELETE FROM campus_resource WHERE id=$1", [lesson]);
+}));
 
 async function signIn(page: Page, person: string) {
   if (await page.getByRole("button", { name: "Sign out" }).isVisible()) await page.getByRole("button", { name: "Sign out" }).click();

@@ -35,6 +35,7 @@ async function walk(page: Page, role: Role, width: number) {
     expect(titles.has(title), `"${title}" is one of the ${role} steps`).toBe(true);
     const target = page.locator("[data-guide-target]");
     if (await target.count()) {
+      expect(await target.evaluate(el => el.checkVisibility()), `${role} ${width}px: "${title}" lights something a person can see`).toBe(true);
       // The spotlight settles around the lit part once it has scrolled into view.
       await expect.poll(async () => {
         const [t, s] = [await target.boundingBox(), await page.locator(".guide-spotlight").boundingBox()];

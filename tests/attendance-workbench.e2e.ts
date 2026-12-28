@@ -163,8 +163,9 @@ test("a refresh and a lost connection keep the marks on the phone, and sign out 
     await expect(sheet.getByText("60 present, 0 absent", { exact: true })).toBeVisible();
     await page.goto(take(fx.sessions[0]));
     await expect(student(sheet, 17)).toBeChecked();
-    await sheet.getByRole("button", { name: "Review", exact: true }).click();
+    // The connection drops before Review: checking still works, and Save says the marks are safe on this phone.
     await context.setOffline(true);
+    await sheet.getByRole("button", { name: "Review", exact: true }).click();
     await check.getByRole("button", { name: "Save 58 present, 2 absent" }).click();
     await expect(check.getByRole("alert")).toContainText("Your marks are kept on this phone");
     await context.setOffline(false);
