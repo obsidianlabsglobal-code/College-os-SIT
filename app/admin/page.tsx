@@ -275,7 +275,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
       </section>
       <section className="panel stack" aria-labelledby="offboard-title">
         <h2 id="offboard-title">Offboard a person</h2>
-        <p className="meta">Ends every post, course roster and mentoring pairing the person holds in this institution, in one step. Their records and history are kept. Open cases and requests they own are reported for reassignment. Administrator posts are not offboarded here.</p>
+        <p className="meta">Ends every post, course roster, mentoring pairing and class mentor post the person holds in this institution, in one step. Their records and history are kept. Open cases, requests and coming classes in their name are counted, so you can give them to someone else. Administrator posts are not offboarded here.</p>
         <ActionForm action={planningAction} context={current} operation="offboard" label="Review offboarding"
           confirmationTitle="Confirm offboarding" confirmationLabel="End all access"
           confirmation="All current posts, course rosters and mentoring pairings for the selected person in this institution will end now. This cannot be undone from this screen; access can be granted again later.">
@@ -286,7 +286,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
         <h2 id="schedule-end-title">Scheduled end of access</h2>
         <p className="meta">Set the day a person&apos;s access ends, such as the end of a contract or a course. On that day the background worker ends their posts, course rosters and mentoring, the same as Offboard a person, and records it under your name.</p>
         {ends.length > 0 && <ul className="items">{ends.map(e => <li key={e.account_id} className="row spread">
-          <span><strong>{e.name}</strong> · {e.done ? "Ended" : "Ends"} {e.ends_on} · {e.reason}</span>
+          <span><strong>{e.name}</strong> · {e.done ? "Ended" : "Ends"} {e.ends_on} · {e.reason}{e.coming_classes > 0 && <span className="meta"> · {e.coming_classes === 1 ? "1 coming class is" : `${e.coming_classes} coming classes are`} in their name. <Link href={`/subjects?${workspaceQuery(current)}`}>Choose a new teacher</Link></span>}</span>
           {!e.done && <ActionForm action={planningAction} context={current} operation="access-cancel" label={`Cancel the end date for ${e.name}`} secondary>
             <input type="hidden" name="account" value={e.account_id} /></ActionForm>}
         </li>)}</ul>}

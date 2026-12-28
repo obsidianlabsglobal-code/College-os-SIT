@@ -2,6 +2,7 @@
 import "../scripts/environment";
 import assert from "node:assert/strict";
 import { test, before, after } from "node:test";
+import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { db } from "../lib/db";
 import { WorkflowError } from "../lib/assignments";
@@ -112,4 +113,29 @@ test("department schemes and quality indicators are scoped and carry definitions
   assert.ok((await qualityIndicators(as.get("admin")!)).length === 7);
   for (const alias of ["faculty", "hod", "student"]) assert.deepEqual(await qualityIndicators(as.get(alias)!), []);
   assert.deepEqual(await qualityIndicators({ ...as.get("tenant")!, role: "principal" }), []);
+});
+
+test("offboarding a teacher ends their class mentor post, so it does not come back with a later post, and counts their coming classes", async () => {
+  const admin = as.get("admin")!, person = randomUUID(), args = [i, person];
+  await owner.query('INSERT INTO "user"(id,name,email,"emailVerified") VALUES($1,\'Fictional leaver\',$2,true)', [person, `${person}@nexus.example.invalid`]);
+  await owner.query("INSERT INTO membership(institution_id,account_id,role) VALUES($1,$2,'faculty')", args);
+  await owner.query("INSERT INTO section_mentor(institution_id,section_id,account_id,assigned_by) VALUES($1,$3,$2,$4)", [...args, fixtures.section, admin.account]);
+  const room = randomUUID();
+  await owner.query("INSERT INTO campus_resource (institution_id,id,name,kind,location) VALUES ($1,$2,$3,'room','Not recorded')", [i, room, `Leaver ${person}`]);
+  await owner.query(`INSERT INTO class_session (institution_id,series_id,offering_id,section_id,faculty_id,room_id,slot,state,created_by,published_at,recorded_after,teacher_pending)
+    SELECT $1,gen_random_uuid(),$3,$4,$2,$5,tstzrange(now()+d,now()+d+interval '50 minutes'),'published',$2,now(),true,p
+    FROM (VALUES (interval '90 days',NULL),(interval '91 days',NULL),(interval '92 days','Dr Not Joined'),(interval '-90 days',NULL)) x(d,p)`, [...args, fixtures.offering, fixtures.section, room]);
+  try {
+    const effects = await offboard(admin, person);
+    assert.deepEqual([effects.memberships, effects.class_mentor, effects.coming_classes], [1, 1, 2]);
+    await owner.query("UPDATE membership SET ended_at=NULL WHERE institution_id=$1 AND account_id=$2", args);
+    assert.equal((await owner.query("SELECT 1 FROM section_mentor WHERE institution_id=$1 AND account_id=$2 AND ended_at IS NULL", args)).rowCount, 0);
+  } finally {
+    await owner.query("DELETE FROM class_session WHERE institution_id=$1 AND faculty_id=$2", args);
+    await owner.query("DELETE FROM campus_resource WHERE institution_id=$1 AND id=$2", [i, room]);
+    await owner.query("DELETE FROM section_mentor WHERE institution_id=$1 AND account_id=$2", args);
+    await owner.query("DELETE FROM audit_event WHERE institution_id=$1 AND subject_id=$2", args);
+    await owner.query("DELETE FROM membership WHERE institution_id=$1 AND account_id=$2", args);
+    await owner.query('DELETE FROM "user" WHERE id=$1', [person]);
+  }
 });

@@ -62,7 +62,7 @@ export async function planningAction(_state: ActionState, form: FormData): Promi
     else if (operation === "offboard") {
       const e = await offboard(current, value("account"));
       revalidatePath("/", "layout");
-      return { message: `Access ended: ${e.memberships} posts, ${e.rosters} course rosters, ${e.mentoring} mentoring pairings. Needs a new owner: ${e.open_cases} cases, ${e.open_requests} requests.` };
+      return { message: `Access ended: ${e.memberships} posts, ${e.rosters} course rosters, ${e.mentoring} mentoring pairings, ${e.class_mentor} class mentor posts. Needs a new owner: ${e.open_cases} cases, ${e.open_requests} requests, ${e.coming_classes} coming classes.${e.coming_classes ? " Choose their new teacher on Class subjects." : ""}` };
     }
     else if (operation === "team-create") await createTeam(current, { offering: value("offering"), name: value("name"), students: form.getAll("students").map(String) });
     else if (operation === "milestone-add") await addMilestone(current, { offering: value("offering"), title: value("title"), due: value("due") });

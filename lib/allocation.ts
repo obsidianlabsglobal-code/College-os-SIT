@@ -104,10 +104,16 @@ export async function departmentSchemes(scope: Scope) {
 
 // ---- ID-009: offboarding within one institution ----
 
-export type OffboardEffects = { memberships: number; rosters: number; mentoring: number; open_cases: number; open_requests: number };
+export type OffboardEffects = { memberships: number; rosters: number; mentoring: number; class_mentor: number; open_cases: number;
+  open_requests: number; coming_classes: number };
 
-/** Ends every non-admin post, roster and mentoring pairing the person holds here, in one audited transaction, and
- * reports work that now needs a new owner. Admin posts and the caller's own account are refused. */
+/** SQL: published classes still to come in the name of `account`, for the office to give to someone else. A class kept for a teacher who
+ * has not joined yet (teacher_pending) only borrows a name, so it is not counted. */
+export const comingClasses = (institution: string, account: string) => `(SELECT count(*)::int FROM class_session cc WHERE cc.institution_id=${institution}
+  AND cc.faculty_id=${account} AND cc.state='published' AND cc.teacher_pending IS NULL AND lower(cc.slot)>clock_timestamp())`;
+
+/** Ends every non-admin post, roster, mentoring pairing and class mentor post the person holds here, in one audited transaction,
+ * and reports work that now needs a new owner. Admin posts and the caller's own account are refused. */
 export function offboard(scope: Scope, raw: unknown) {
   const account = z.string().min(1).max(100).parse(raw);
   if (scope.role !== "admin" || account === scope.account) throw unavailable();
@@ -122,10 +128,13 @@ export function offboard(scope: Scope, raw: unknown) {
       memberships: await ended("UPDATE membership SET ended_at=clock_timestamp() WHERE institution_id=$1 AND account_id=$2 AND ended_at IS NULL"),
       rosters: await ended("UPDATE roster SET ended_at=clock_timestamp() WHERE institution_id=$1 AND account_id=$2 AND ended_at IS NULL"),
       mentoring: await ended("UPDATE mentor_assignment SET ended_at=clock_timestamp() WHERE institution_id=$1 AND (mentor_id=$2 OR student_id=$2) AND ended_at IS NULL"),
+      // Left open, a class mentor post would come back by itself if the person were given any teaching post again.
+      class_mentor: await ended("UPDATE section_mentor SET ended_at=clock_timestamp() WHERE institution_id=$1 AND account_id=$2 AND ended_at IS NULL"),
       open_cases: Number((await client.query("SELECT count(*) FROM case_record WHERE institution_id=$1 AND assigned_to=$2 AND state IN ('open','in_progress')",
         [scope.institution, account])).rows[0].count),
       open_requests: Number((await client.query("SELECT count(*) FROM service_request WHERE institution_id=$1 AND assigned_to=$2 AND status IN ('submitted','in_progress')",
         [scope.institution, account])).rows[0].count),
+      coming_classes: (await client.query<{ n: number }>(`SELECT ${comingClasses("$1", "$2")} AS n`, [scope.institution, account])).rows[0].n,
     };
     if (!effects.memberships) throw new WorkflowError("This person holds no current post here.");
     await audit(client, scope, scope.institution, "account.offboarded", undefined, account);

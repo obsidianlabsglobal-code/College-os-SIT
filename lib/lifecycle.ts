@@ -1,11 +1,12 @@
 import type { Pool } from "pg";
 import { z } from "zod";
+import { comingClasses } from "./allocation";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 
 // ID-009: scheduled end of access. The office schedules a date (audited as that admin); on that date (India time) the
-// worker ends the person's memberships, rosters and mentoring here, as an office offboard would, and records done_at.
+// worker ends the person's memberships, rosters, mentoring and class mentor posts here, as an office offboard would, and records done_at.
 // The worker role never writes the audit log.
 const unavailable = () => new WorkflowError("This action is unavailable.");
 const today = "(now() AT TIME ZONE 'Asia/Kolkata')::date";
@@ -41,8 +42,8 @@ export async function scheduleAccess(scope: Scope, raw: unknown) {
 
 export async function scheduledEnds(scope: Scope) {
   if (scope.role !== "admin") return [];
-  return (await db.query<{ account_id: string; name: string; ends_on: string; reason: string; done: boolean }>(`SELECT e.account_id,u.name,
-      to_char(e.ends_on,'YYYY-MM-DD') AS ends_on,e.reason,e.done_at IS NOT NULL AS done
+  return (await db.query<{ account_id: string; name: string; ends_on: string; reason: string; done: boolean; coming_classes: number }>(`SELECT e.account_id,u.name,
+      to_char(e.ends_on,'YYYY-MM-DD') AS ends_on,e.reason,e.done_at IS NOT NULL AS done,${comingClasses("e.institution_id", "e.account_id")} AS coming_classes
     FROM account_expiry e JOIN "user" u ON u.id=e.account_id
     WHERE e.institution_id=$1 AND EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL)
       AND (e.done_at IS NULL OR e.done_at > now() - interval '30 days')
@@ -66,6 +67,7 @@ export async function runScheduledEnds(pool: Pool = db) {
         await client.query("UPDATE membership SET ended_at=clock_timestamp() WHERE institution_id=$1 AND account_id=$2 AND ended_at IS NULL AND role<>'admin'", args);
         await client.query("UPDATE roster SET ended_at=clock_timestamp() WHERE institution_id=$1 AND account_id=$2 AND ended_at IS NULL", args);
         await client.query("UPDATE mentor_assignment SET ended_at=clock_timestamp() WHERE institution_id=$1 AND (mentor_id=$2 OR student_id=$2) AND ended_at IS NULL", args);
+        await client.query("UPDATE section_mentor SET ended_at=clock_timestamp() WHERE institution_id=$1 AND account_id=$2 AND ended_at IS NULL", args);
         ended++;
       }
       await client.query("COMMIT");

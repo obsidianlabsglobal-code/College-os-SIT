@@ -26,6 +26,7 @@ test("the office schedules an end of access; on the day the worker ends posts, r
   await owner.query('INSERT INTO "user"(id,name,email,"emailVerified") VALUES($1,$2,$3,true)', [person, "Fictional visiting lecturer", `${person}@nexus.example.invalid`]);
   await owner.query("INSERT INTO membership(institution_id,account_id,role) VALUES($1,$2,'faculty')", args);
   await owner.query("INSERT INTO roster(institution_id,offering_id,account_id,role) VALUES($1,$3,$2,'faculty')", [...args, f.offering]);
+  await owner.query("INSERT INTO section_mentor(institution_id,section_id,account_id,assigned_by) VALUES($1,$3,$2,$4)", [...args, f.section, admin.account]);
   try {
     for (const who of [as("faculty", "faculty"), as("hod", "hod")])
       await assert.rejects(scheduleAccess(who, { operation: "schedule", account: person, endsOn: ist(5), reason: "Contract ends" }), /unavailable/);
@@ -42,16 +43,19 @@ test("the office schedules an end of access; on the day the worker ends posts, r
     assert.ok(await runScheduledEnds(worker) >= 1);
     assert.equal((await owner.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND ended_at IS NULL", args)).rowCount, 0);
     assert.equal((await owner.query("SELECT 1 FROM roster WHERE institution_id=$1 AND account_id=$2 AND ended_at IS NULL", args)).rowCount, 0);
+    assert.equal((await owner.query("SELECT 1 FROM section_mentor WHERE institution_id=$1 AND account_id=$2 AND ended_at IS NULL", args)).rowCount, 0, "the class mentor post ends too");
     const { rows: [event] } = await owner.query<{ actor_id: string }>("SELECT actor_id FROM audit_event WHERE institution_id=$1 AND subject_id=$2 AND action='account.expiry_scheduled'", args);
     assert.equal(event.actor_id, admin.account, "the schedule is audited as the admin who set it");
     const { rows: [done] } = await owner.query<{ done_at: Date }>("SELECT done_at FROM account_expiry WHERE institution_id=$1 AND account_id=$2", args);
     assert.ok(done.done_at, "the worker records when it ended access");
     assert.equal(await runScheduledEnds(worker), 0, "runs once");
-    assert.equal((await scheduledEnds(admin)).find(e => e.account_id === person)?.done, true);
+    const listed = (await scheduledEnds(admin)).find(e => e.account_id === person);
+    assert.deepEqual([listed?.done, listed?.coming_classes], [true, 0]);
     await assert.rejects(scheduleAccess(admin, { operation: "cancel", account: person }), /unavailable/, "a completed end cannot be cancelled");
   } finally {
     await owner.query("DELETE FROM account_expiry WHERE institution_id=$1 AND account_id=$2", args);
     await owner.query("DELETE FROM audit_event WHERE institution_id=$1 AND subject_id=$2", args);
+    await owner.query("DELETE FROM section_mentor WHERE institution_id=$1 AND account_id=$2", args);
     await owner.query("DELETE FROM roster WHERE institution_id=$1 AND account_id=$2", args);
     await owner.query("DELETE FROM membership WHERE institution_id=$1 AND account_id=$2", args);
     await owner.query('DELETE FROM "user" WHERE id=$1', [person]);
