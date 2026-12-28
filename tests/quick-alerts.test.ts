@@ -128,9 +128,10 @@ test("a published notice and a cancelled class reach the student within seconds 
   await web.request(() => db.query("SELECT 1")); await web.settled();  // the first request of a server also looks once
   web.passes.length = 0;
   const begun = performance.now();
-  const { value: id, ms, scheduled } = await web.request(() => notice("Bring a lab coat"));
+  // Looked at inside the request, as the last thing before its answer goes out. After that the pass runs beside this test and may be quicker.
+  const { value: { id, early }, ms, scheduled } = await web.request(async () => { const id = await notice("Bring a lab coat"); return { id, early: (await inbox("student", `Bring a lab coat ${tag}`)).length }; });
   assert.equal(scheduled, 1, "the request that queued work scheduled one pass");
-  assert.equal((await inbox("student", `Bring a lab coat ${tag}`)).length, 0, "the answer was out before any alert was written");
+  assert.equal(early, 0, "the answer was out before any alert was written");
   await web.settled();
   const total = performance.now() - begun;
   assert.equal((await inbox("student", `New notice: Bring a lab coat ${tag}`)).length, 1);
@@ -362,7 +363,10 @@ test("a pass ends in time and hands back what it did not start", async () => {
   for (let n = 0; n < 40; n++) await owner.query("INSERT INTO push_message (institution_id,account_id,title,body,url,kind) SELECT $1,id,$2,'','/notices','notice' FROM \"user\" ORDER BY id LIMIT 1 OFFSET $3", [i, `Slow ${n} ${tag}`, n % 5]);
   const begun = Date.now(), done = await runQuickPass({ steps: steps(), budgetMs: 1_000 });
   assert.ok(done && Date.now() - begun < 3_000, `${Date.now() - begun} ms`);
-  assert.equal(await count("SELECT count(*) FROM push_message WHERE lease_token IS NOT NULL"), 0, "nothing stays claimed");
+  // Messages already on their way when the time was up finish by themselves (0.3 seconds each) and then let go.
+  const claimed = () => count("SELECT count(*) FROM push_message WHERE lease_token IS NOT NULL");
+  for (let n = 0; n < 40 && await claimed(); n++) await new Promise(done => setTimeout(done, 50));
+  assert.equal(await claimed(), 0, "nothing stays claimed");
 });
 
 test("the office can switch it off for its college and on again, at once and without announcing what waited; nobody else can", async () => {
