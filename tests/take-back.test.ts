@@ -7,8 +7,10 @@ import { Pool } from "pg";
 import { WorkflowError } from "../lib/assignments";
 import { assignCase, cases, openCase, takeBackLetter } from "../lib/cases";
 import { assignRequest, createRequest, draftNotice, markNoticesRead, noticeFile, noticePage, notices, publishNotice, requests, takeBackRequest, withdrawNotice } from "../lib/connected";
+import { parts } from "../lib/data-copy";
 import { db } from "../lib/db";
 import { recordHistories } from "../lib/record-history";
+import { workflowFlow } from "../lib/reporting";
 import { decideLeave, leaveQueue, myLeave, requestLeave, takeBackLeave } from "../lib/staff-leave";
 import { decideJoinRequests, sectionRequests, undoApproval } from "../lib/student-admission";
 import { onlyFor, STALE } from "../lib/workflow-error";
@@ -91,6 +93,20 @@ test("a student takes back a request and a letter until the office takes them up
   // Only letters: a grievance is not taken back this way.
   const grievance = await openCase(student, { kind: "grievance", title: "Fictional", body: `Fictional ${tag}` });
   await rejects(() => takeBackLetter(student, { case: grievance }), stale);
+});
+
+test("what was taken back is not counted as declined by the office, and the person's own copy says who ended it", async () => {
+  const student = one("student"), today = new Date(), span = (days: number) => new Date(+today + days * 86400000).toISOString().slice(0, 10);
+  const figures = async () => (await workflowFlow(one("admin"), { from: span(-2), to: span(2) })).filter(r => r.workflow === "request" || r.workflow === "letter").map(r => [r.workflow, r.submitted, r.declined, r.resubmitted]);
+  const before = await figures();
+  await takeBackRequest(student, await createRequest(student, `Second thoughts ${tag}`));
+  await takeBackLetter(student, { case: await openCase(student, { kind: "letter", title: "Leave request", body: `Second thoughts ${tag}` }) });
+  assert.deepEqual(await figures(), before);
+  const leave = await requestLeave(one("faculty"), { kind: "Casual leave", from: "2099-05-04", to: "2099-05-04", halfDay: false, reason: `Copy ${tag}` });
+  await takeBackLeave(one("faculty"), { leave });
+  const states = async (who: Scope, title: string, words: string) => (await db.query<Record<string, unknown>>(parts.find(p => p.title === title)!.sql, [who.institution, who.account])).rows.filter(r => Object.values(r).includes(words)).map(r => r.State);
+  assert.deepEqual([await states(student, "Requests to the office", `Second thoughts ${tag}`), await states(student, "Cases you opened", `Second thoughts ${tag}`), await states(one("faculty"), "Leave you asked for", `Copy ${tag}`)],
+    [["taken back"], ["taken back"], ["taken back"]]);
 });
 
 test("an author withdraws a notice: readers see that, nobody else does, its file closes and the words stay with the author", async () => {

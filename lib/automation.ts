@@ -370,10 +370,10 @@ export async function deliverDigests() {
     SELECT i.id,w.this_week-7,jsonb_build_object(
       'submitted',(SELECT count(*) FROM service_request r WHERE r.institution_id=i.id AND r.created_at>=w.from_at AND r.created_at<w.to_at),
       'resolved',(SELECT count(*) FROM service_request r WHERE r.institution_id=i.id AND r.status='resolved' AND r.closed_at>=w.from_at AND r.closed_at<w.to_at),
-      'declined',(SELECT count(*) FROM service_request r WHERE r.institution_id=i.id AND r.status='declined' AND r.closed_at>=w.from_at AND r.closed_at<w.to_at),
+      'declined',(SELECT count(*) FROM service_request r WHERE r.institution_id=i.id AND r.status='declined' AND r.withdrawn_at IS NULL AND r.closed_at>=w.from_at AND r.closed_at<w.to_at),
       'open_at_end',(SELECT count(*) FROM service_request r WHERE r.institution_id=i.id AND r.created_at<w.to_at AND (r.closed_at IS NULL OR r.closed_at>=w.to_at)),
       'median_resolution_hours',(SELECT round((percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM r.closed_at-r.created_at)/3600))::numeric,1)
-        FROM service_request r WHERE r.institution_id=i.id AND r.closed_at>=w.from_at AND r.closed_at<w.to_at),
+        FROM service_request r WHERE r.institution_id=i.id AND r.withdrawn_at IS NULL AND r.closed_at>=w.from_at AND r.closed_at<w.to_at),
       'attendance_corrections',(SELECT count(*) FROM class_attendance_revision v WHERE v.institution_id=i.id AND v.revision>1 AND v.recorded_at>=w.from_at AND v.recorded_at<w.to_at),
       'result_corrections',(SELECT count(*) FROM grade g WHERE g.institution_id=i.id AND g.revision>1 AND g.published_at>=w.from_at AND g.published_at<w.to_at))
     FROM institution i

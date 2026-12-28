@@ -126,9 +126,9 @@ export async function qualityIndicators(scope: Scope): Promise<Indicator[]> {
       (SELECT count(DISTINCT submission_id)::int FROM grade WHERE institution_id=$1 AND published_at IS NOT NULL) AS results,
       (SELECT count(DISTINCT submission_id)::int FROM grade WHERE institution_id=$1 AND published_at IS NOT NULL AND revision>1) AS regraded,
       (SELECT round((percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM closed_at-created_at)/3600))::numeric,1)::float8
-        FROM service_request WHERE institution_id=$1 AND closed_at > clock_timestamp()-interval '90 days') AS request_hours,
+        FROM service_request WHERE institution_id=$1 AND withdrawn_at IS NULL AND closed_at > clock_timestamp()-interval '90 days') AS request_hours,
       (SELECT round((percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM closed_at-created_at)/3600))::numeric,1)::float8
-        FROM case_record WHERE institution_id=$1 AND closed_at > clock_timestamp()-interval '90 days') AS case_hours`,
+        FROM case_record WHERE institution_id=$1 AND withdrawn_at IS NULL AND closed_at > clock_timestamp()-interval '90 days') AS case_hours`,
   [scope.institution, scope.account, scope.role]);
   if (!q.ok) return [];
   const pct = (a: number, b: number) => b ? `${attendancePercentage(a, b)}%` : "No records";
@@ -324,6 +324,7 @@ const hours = (expression: string) => `extract(epoch FROM ${expression})/3600`;
 const median = (expression: string) =>
   `CASE WHEN count(${expression}) >= 3 THEN round((percentile_cont(0.5) WITHIN GROUP (ORDER BY ${expression}))::numeric,1)::float8 END`;
 const officeCase = `('grievance','facility','representation','letter','safety')`, transportCase = `('transport_incident','lost_and_found')`;
+// What its sender took back before anybody acted is no work of the college: it is not in these figures.
 const flowRecords = `WITH me AS (SELECT m.role,m.department_id FROM membership m WHERE m.institution_id=$1 AND m.account_id=$2 AND m.role=$3
     AND m.role IN ('admin','principal','hod') AND m.ended_at IS NULL LIMIT 1),
   win AS (SELECT ($4::date)::timestamp AT TIME ZONE i.timezone AS lo,($5::date+1)::timestamp AT TIME ZONE i.timezone AS hi,
@@ -332,9 +333,9 @@ const flowRecords = `WITH me AS (SELECT m.role,m.department_id FROM membership m
     SELECT 'request'::text AS workflow,r.id,'Students'::text AS requester,'Office'::text AS router,'Office'::text AS decider,
       r.created_at,r.assigned_at AS acted_at,r.closed_at,r.status AS state,(r.outcome IS NOT NULL) AS evidenced,0 AS reopened,
       EXISTS (SELECT 1 FROM service_request p WHERE p.institution_id=r.institution_id AND p.student_id=r.student_id AND p.id<>r.id
-        AND p.status='declined' AND p.closed_at <= r.created_at AND p.closed_at > r.created_at-interval '14 days') AS resubmitted,
+        AND p.status='declined' AND p.withdrawn_at IS NULL AND p.closed_at <= r.created_at AND p.closed_at > r.created_at-interval '14 days') AS resubmitted,
       NULL::uuid AS department_id
-    FROM service_request r WHERE r.institution_id=$1
+    FROM service_request r WHERE r.institution_id=$1 AND r.withdrawn_at IS NULL
     UNION ALL
     SELECT CASE WHEN k.kind='letter' THEN 'letter' WHEN k.kind IN ('support','department','integrity') THEN 'department_case'
         WHEN k.kind IN ${transportCase} THEN 'transport_case' ELSE 'office_case' END,k.id,
@@ -346,9 +347,9 @@ const flowRecords = `WITH me AS (SELECT m.role,m.department_id FROM membership m
           AND h.department_id=k.department_id) THEN 'Head of department' ELSE 'Faculty' END,
       k.created_at,k.assigned_at,k.closed_at,k.state,(k.outcome IS NOT NULL),k.reopened,
       EXISTS (SELECT 1 FROM case_record p WHERE p.institution_id=k.institution_id AND p.kind=k.kind AND p.opened_by=k.opened_by AND p.id<>k.id
-        AND p.state='declined' AND p.closed_at <= k.created_at AND p.closed_at > k.created_at-interval '14 days'),
+        AND p.state='declined' AND p.withdrawn_at IS NULL AND p.closed_at <= k.created_at AND p.closed_at > k.created_at-interval '14 days'),
       k.department_id
-    FROM case_record k WHERE k.institution_id=$1
+    FROM case_record k WHERE k.institution_id=$1 AND k.withdrawn_at IS NULL
     UNION ALL
     SELECT 'correction',a.id,'Students','Faculty',NULL,a.created_at,a.decided_at,a.decided_at,a.status,(a.decision_reason IS NOT NULL),0,
       EXISTS (SELECT 1 FROM attendance_correction p WHERE (p.institution_id,p.session_id,p.student_id)=(a.institution_id,a.session_id,a.student_id)
@@ -423,7 +424,7 @@ export async function requestAgeing(scope: Scope) {
       FROM (SELECT clock_timestamp()-r.created_at AS age FROM service_request r WHERE r.institution_id=$1 AND r.status IN ('submitted','in_progress') AND ${access}) x`, args),
     db.query<{ week: string; closed: number; median_hours: number | null }>(`SELECT to_char(date_trunc('week',r.closed_at),'YYYY-MM-DD') AS week, count(*)::int AS closed,
         round((percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM r.closed_at-r.created_at)/3600))::numeric,1)::float8 AS median_hours
-      FROM service_request r WHERE r.institution_id=$1 AND r.closed_at > date_trunc('week',clock_timestamp()) - interval '7 weeks' AND ${access}
+      FROM service_request r WHERE r.institution_id=$1 AND r.withdrawn_at IS NULL AND r.closed_at > date_trunc('week',clock_timestamp()) - interval '7 weeks' AND ${access}
       GROUP BY 1 ORDER BY 1`, args),
   ]);
   return { open: open.rows[0], weeks: weeks.rows };
