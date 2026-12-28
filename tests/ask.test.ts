@@ -76,7 +76,8 @@ test("the pages offered to each role are the pages in that role's menu", t => {
 });
 
 test("words that undo, refuse or say no never open anything by themselves", () => {
-  for (const [words, role] of [["cancel my leave", "student"], ["dont apply leave", "student"], ["delete notice", "faculty"], ["reject all students", "faculty"], ["remove ragging complaint", "student"], ["delete my account", "student"], ["delete route", "transport"]] as const)
+  for (const [words, role] of [["cancel my leave", "student"], ["dont apply leave", "student"], ["delete notice", "faculty"], ["reject all students", "faculty"], ["remove ragging complaint", "student"], ["delete my account", "student"], ["delete route", "transport"],
+    ["cancel the casual leave letter i want to apply", "faculty"]] as const)
     assert.equal(say(words, role).sure, false, words);
   assert.equal(say("projector not working in 217", "faculty").sure, true, "\"not working\" is a repair, not a no");
 });
