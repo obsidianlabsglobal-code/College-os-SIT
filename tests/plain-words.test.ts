@@ -21,7 +21,7 @@ function shown(file: string) {
     if (ts.isJsxText(node)) add(node, node.text);
     else if (ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) {
       const attribute = ts.isJsxAttribute(node.parent) ? node.parent.name.getText() : "";
-      const sentence = /[a-z] [a-z]/i.test(node.text) && !/\b(SELECT|FROM|WHERE|JOIN|INSERT|UPDATE|AND [a-z]\.|ORDER BY)\b/.test(node.text);
+      const sentence = /[a-z] [a-z]/i.test(node.text) && !/^[#.[]/.test(node.text) && !/\b(SELECT|FROM|WHERE|JOIN|INSERT|UPDATE|AND [a-z]\.|ORDER BY)\b/.test(node.text);
       if (!/^(className|href|id|name|value|key|action|operation|type|d|viewBox)$/.test(attribute) && (sentence || /^(label|title|hint|placeholder|alt|aria-label|heading|detail)$/.test(attribute))) add(node, node.text);
     }
     ts.forEachChild(node, visit);

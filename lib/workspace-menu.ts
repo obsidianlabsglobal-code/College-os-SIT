@@ -73,7 +73,7 @@ const main = {
 
 /** Pages with their own address that used to be reachable only from a home board or another page. */
 const more = {
-  "/overview": { label: "Full overview", icon: "chart", hint: "Charts, lists and reports for your role on one page" },
+  "/overview": { label: "Full overview", icon: "chart", hint: "Charts, lists and reports for your role" },
   "/notifications": { label: "Your alerts", icon: "notice", hint: "Everything the app has told you" },
   "/assignments": { label: "My assignments", icon: "check", hint: "Work to hand in, by when it is due" },
   "/eligibility": { label: "Exam eligibility", icon: "check", hint: "Who can sit each exam, and condonation" },

@@ -1,7 +1,8 @@
+import { Framed, PageFrame } from "../skeleton";
 import { PageHeader } from "../page-header";
 import Link from "next/link";
 import { z } from "zod";
-import { account, scope, workspaces, workspaceQuery } from "../../lib/scope";
+import { account, scope, workspaces, workspaceQuery, type Scope } from "../../lib/scope";
 import { markNoticesRead, noticeBuildings, noticePage, NOTICES_SHOWN, noticeSections, noticeTargets } from "../../lib/connected";
 import { alertsRightAway } from "../../lib/automation";
 import { Chrome } from "../chrome";
@@ -19,6 +20,13 @@ export const metadata = { title: "Notices" };
 export default async function Notices({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [selection,user] = await Promise.all([searchParams,account()]);
   const current = await scope(selection.institution,selection.role);
+  return <Chrome user={user} current={current} section="/notices">
+    <Framed fallback={<><PageHeader title="Notices" parent={{ href: `/?${workspaceQuery(current)}`, label: "Today" }} /><PageFrame label="Loading notices" shape="list" /></>}>
+      <Shown selection={selection} user={user} current={current} /></Framed>
+  </Chrome>;
+}
+
+async function Shown({ selection, user, current }: { selection: Record<string, string | undefined>; user: { id: string }; current: Scope }) {
   const filter = selection.filter === "published" || selection.filter === "draft" ? selection.filter : "all";
   // PR-018: the newest notices and everything unread; "Show older" adds a page of older ones each time.
   const show = Math.min(3000, Math.max(NOTICES_SHOWN, Math.trunc(Number(selection.show)) || NOTICES_SHOWN));
@@ -36,7 +44,7 @@ export default async function Notices({ searchParams }: { searchParams: Promise<
   const collegeWide = current.role === "admin" || current.role === "principal";
   const canDraft = collegeWide || targets.length + sections.length > 0;
   const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: timezone });
-  return <Chrome user={user} current={current} section="/notices">
+  return <>
     <PageHeader title="Notices" parent={{ href: `/?${query}`, label: "Today" }}
       context={canDraft ? "Post to the people you are responsible for. They can read a notice here as soon as you post it. "
         + (quick ? "The alert, in the app and on phones that have alerts on, usually follows within a minute. Phones stay silent from 9 PM to 7 AM and get it after 7 AM."
@@ -97,5 +105,5 @@ export default async function Notices({ searchParams }: { searchParams: Promise<
         </ActionForm>
       </section>}
     </div>
-  </Chrome>;
+  </>;
 }

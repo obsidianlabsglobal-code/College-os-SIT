@@ -1,5 +1,4 @@
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
 import { account, scope, workspaceQuery, workspaces } from "../../lib/scope";
 import { AttendanceCharts } from "../attendance/attendance-charts";
 import { HodAttendance } from "../attendance/hod-attendance";
@@ -8,9 +7,10 @@ import { PrincipalAttendance } from "../attendance/principal-attendance";
 import { Chrome } from "../chrome";
 import { MissionControl } from "../faculty/mission-control";
 import { AdminBoard, HodBoard, PrincipalBoard } from "../leadership/boards";
-import { OpenAtHash } from "./open-at-hash";
+import { OpenAtHash } from "../experience/open-at-hash";
 import styles from "./fold.module.css";
 import Link from "next/link";
+import { Framed } from "../skeleton";
 import { PageHeader } from "../page-header";
 import { StudentHome, StudentHomeLoading } from "../student/home";
 
@@ -28,8 +28,8 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   return <Chrome user={user} current={current} section="/overview">
     <PageHeader title="Full overview" parent={{ href: `/?${query}`, label: "Today" }} context="Charts, lists and reports for your role. Open the part you want." />
     <p><Link className={styles.all} href={`/overview?${query}${all ? "" : "&all=1"}`}>{all ? "Close all parts" : "Open all parts"}</Link></p>
-    <OpenAtHash />
-    {current.role === "student" && <Suspense fallback={<StudentHomeLoading />}><StudentHome key={String(all)} current={current} timezone={timezone} all={all} /></Suspense>}
+    {current.role !== "student" && <OpenAtHash />}
+    {current.role === "student" && <Framed fallback={<StudentHomeLoading />}><StudentHome key={String(all)} current={current} timezone={timezone} all={all} /></Framed>}
     {current.role === "faculty" && <MissionControl key={String(all)} current={current} timezone={timezone} all={all} />}
     {/* Leaders: the day's decisions first, attendance right under the focus slab, settings last. */}
     {current.role === "principal" && <PrincipalBoard key={String(all)} all={all} current={current} timezone={timezone} attendance={<>{charts("College attendance at a glance")}<PrincipalAttendance current={current} /></>} />}
