@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 import { randomBytes } from "node:crypto";
 import { demoEmail, demoPassword, fixtures as f } from "../scripts/fixtures";
 
-for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 768 }]) test(`only the app's own scripts run at ${viewport.width} px`, async ({ page }) => {
+for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 768 }]) test(`only the app's own scripts run at ${viewport.width} px`, async ({ page, browser, baseURL }) => {
   await page.setViewportSize(viewport);
   const blocked: string[] = [];
   page.on("console", message => { if (/Content Security Policy/i.test(message.text())) blocked.push(message.text()); });
@@ -23,11 +23,17 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1366, height: 768 
     const html = await response!.text();
     const without = [...html.matchAll(/<script\b[^>]*>/g)].map(match => match[0]).filter(tag => !tag.includes(`nonce="${number}"`));
     expect(without, `${path} has no script without the number`).toEqual([]);
-    await page.waitForLoadState("networkidle");
+    // The page's own scripts have run: React has taken over the page's elements. (/driver asks the server every few seconds, so "no traffic" is no sign.)
+    await expect.poll(() => page.evaluate(() => [...document.querySelectorAll("body *")].some(element => Object.keys(element).some(key => key.startsWith("__reactFiber$")))),
+      { message: `${path}: the app's own scripts ran` }).toBe(true);
   }
   expect(blocked, "nothing of the app was blocked").toEqual([]);
+  // The browser tests block service workers (playwright.config.ts), so this one needs a visit that allows them.
+  const visit = await browser.newContext({ serviceWorkers: "allow", baseURL, viewport }), door = await visit.newPage();
+  await door.goto("/login");
+  expect(await door.evaluate(() => navigator.serviceWorker.register("/sw.js").then(found => new URL(found.scope).pathname))).toBe("/");
+  await visit.close();
   await page.goto("/login");
-  expect(await page.evaluate(() => navigator.serviceWorker.register("/sw.js").then(() => true))).toBe(true);
   const ran = await page.evaluate(() => {
     document.body.insertAdjacentHTML("beforeend", "<img src=\"x:\" onerror=\"window.stranger=1\">");
     const script = document.createElement("div");

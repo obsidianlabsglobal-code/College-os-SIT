@@ -108,6 +108,25 @@ test("the five facts on My academics are the ask box's own values, and an empty 
   assert.deepEqual([await studentFacts(room.teacher, "Asia/Kolkata"), (await facts({ ...student(room), institution: f.otherInstitution })).fees], [[], "No fee record is kept here / Ask the college office"], "not for a teacher, and nothing from another college");
 });
 
+test("a stop picked on a published route is named by the ask box and by My academics, as on the Transport page", async () => {
+  const me = student(room), route = randomUUID(), stop = randomUUID();
+  await q("INSERT INTO transport_route (institution_id,id,code,label,direction) VALUES ($1,$2,$3,$4,'inbound')", [i, route, `P${tag}`.toUpperCase(), `Hill line ${tag}`]);
+  try {
+    await q("INSERT INTO transport_route_revision (institution_id,route_id,revision,published_at) VALUES ($1,$2,1,now())", [i, route]);
+    await q("INSERT INTO transport_stop (institution_id,route_id,id) VALUES ($1,$2,$3)", [i, route, stop]);
+    await q("INSERT INTO transport_route_stop (institution_id,route_id,revision,stop_id,stop_order,label,lat,lon,arrival_offset_min) VALUES ($1,$2,1,$3,1,'Fictional Square',12.3,76.6,5)", [i, route, stop]);
+    await q("INSERT INTO transport_choice (institution_id,student_id,route_id,stop_id) VALUES ($1,$2,$3,$4)", [i, me.account, route, stop]);
+    const bus = async () => (await studentFacts(me, "Asia/Kolkata")).find(x => x.key === "bus")!;
+    assert.equal((await bus()).value, "No stop chosen", "not before the route is published");
+    await q("UPDATE transport_route SET published_revision=1 WHERE id=$1", [route]);
+    assert.deepEqual([(await bus()).value, (await bus()).detail], ["Fictional Square", `Hill line ${tag}`]);
+    assert.match(await said(me, "where is my bus stop"), /^Your stop is Fictional Square, on Hill line /);
+  } finally {
+    await q("UPDATE transport_route SET published_revision=NULL WHERE id=$1", [route]);
+    for (const [table, key] of [["transport_choice", "route_id"], ["transport_route_stop", "route_id"], ["transport_stop", "route_id"], ["transport_route_revision", "route_id"], ["transport_route", "id"]]) await q(`DELETE FROM ${table} WHERE ${key}=$1`, [route]);
+  }
+});
+
 test("a holiday is named, and a class on it is not promised", async () => {
   await q("INSERT INTO calendar_entry (institution_id,id,title,kind,starts_on,ends_on,created_by) VALUES ($1,$2,$3,'holiday',$4,$4,$5)", [i, ids.holiday, `Fictional Fair ${tag}`, plusDays(today, 1), admin]);
   assert.match(await said(student(room), "is tomorrow a holiday"), new RegExp(`^Yes\\. .* is a holiday: Fictional Fair ${tag}\\.$`));

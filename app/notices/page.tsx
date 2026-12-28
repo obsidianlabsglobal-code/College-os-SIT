@@ -22,7 +22,7 @@ export const metadata = { title: "Notices" };
 export default async function Notices({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const [selection,user] = await Promise.all([searchParams,account()]);
   const current = await scope(selection.institution,selection.role);
-  return <Chrome user={user} current={current} section="/notices">
+  return <Chrome user={user} current={current} section="/notices" noticesRead={selection.filter !== "draft"}>
     <Framed fallback={<><PageHeader title="Notices" parent={{ href: `/?${workspaceQuery(current)}`, label: "Today" }} /><PageFrame label="Loading notices" shape="list" /></>}>
       <Shown selection={selection} user={user} current={current} /></Framed>
   </Chrome>;

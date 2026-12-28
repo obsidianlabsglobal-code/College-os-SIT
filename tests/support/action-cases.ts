@@ -415,8 +415,9 @@ export const cases: Case[] = [
     form: ({ who }) => ({ account: who.hod2.id, checked: "on" }) },
   // Privacy
   { action: "actions/your-data.ts#yourDataAction", name: "who to contact", as: "admin", makes: true, form: { operation: "contact", name: "College office", reach: "Room 2" } },
-  { action: "actions/your-data.ts#yourDataAction", name: "take a choice back", as: "student", others: ["student2"], first: ({ q, who }) =>
-    q("INSERT INTO account_preference (institution_id,account_id,discoverable) VALUES ($1,$2,true) ON CONFLICT (institution_id,account_id) DO UPDATE SET discoverable=true", [f.institution, who.student.id]), form: { operation: "take-back", choice: "discoverable" } },
+  { action: "actions/your-data.ts#yourDataAction", name: "take a choice back", as: "student", makes: true, others: ["student2"], first: ({ q, who }) =>
+    // The other student has said no already, so there is nothing of their own that the same press could take back.
+    q("INSERT INTO account_preference (institution_id,account_id,discoverable) VALUES ($1,$2,true),($1,$3,false) ON CONFLICT (institution_id,account_id) DO UPDATE SET discoverable=EXCLUDED.discoverable", [f.institution, who.student.id, who.student2.id]), form: { operation: "take-back", choice: "discoverable" } },
   { action: "actions/your-data.ts#yourDataAction", name: "ask for deletion", as: "student", also: ["faculty", "hod", "admin", "principal", "transport", "driver"], makes: true, form: { operation: "delete-ask", what: "part", details: "My old goals" }, keep: newest("deletion_request", "deletion") },
   { action: "actions/your-data.ts#yourDataAction", name: "take the request back", as: "student", others: ["student2"], form: ({ id }) => ({ operation: "delete-withdraw", request: id.deletion }) },
   { action: "actions/your-data.ts#yourDataAction", name: "answer a request", as: "admin", form: ({ id }) => ({ operation: "delete-answer", request: id.deletion, decision: "agreed", answer: "We will delete them this week." }) },

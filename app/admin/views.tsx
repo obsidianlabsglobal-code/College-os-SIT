@@ -41,7 +41,7 @@ export async function PeopleView({ current, q = "", everyone }: { current: Scope
   const now = named.filter(g => !g.ended_at), past = named.filter(g => g.ended_at), students = setup.grants.filter(g => !g.ended_at && g.role === "student").length;
   return <div className="grid">
     <section className="panel stack">
-      <h2 id="admin-access" tabIndex={-1}>People and roles</h2>
+      <h2 id="admin-access" tabIndex={-1}>Give a role</h2>
       <ActionForm action={institution} context={current} operation="grant" confirmation="Give this person the role in this college. They can use it straight away." label="Assign role">
         <Choices label="Person" field="account" options={Array.from(new Map(setup.grants.map(grant => [grant.account_id,{ id: grant.account_id, name: grant.account_name }])).values())} />
         <Choices label="Role" field="grant-role" options={delegatedRoles.map(role => ({ id: role, name: roleName(role) }))} />
@@ -97,7 +97,7 @@ export async function PeopleView({ current, q = "", everyone }: { current: Scope
     <section className="panel stack" aria-labelledby="permission-matrix-title">
       <h2 id="permission-matrix-title">What each role can do</h2>
       <p className="meta">Read only. Change what a person can do by giving or ending a role above, or by lending one office duty.</p>
-      <PermissionMatrix title="What each role can do" roles={matrixRoles.map(role => ({ key: role, label: roleLabels[role] }))} permissions={permissions} />
+      <PermissionMatrix title="Every task, role by role" roles={matrixRoles.map(role => ({ key: role, label: roleLabels[role] }))} permissions={permissions} />
     </section>
   </div>;
 }
@@ -325,7 +325,7 @@ export async function CollegeView({ current }: { current: Scope }) {
   const example = (locale: string) => { const f = formats(locale, college?.timezone ?? "Asia/Kolkata"); return `${f.dateTime(new Date("2026-11-30T10:15:00Z"))} · ${f.number(123456.5)}`; };
   return <div className="grid">
     {college && <section className="panel stack" aria-labelledby="college-title">
-      <h2 id="college-title">College details</h2>
+      <h2 id="college-title">Name, logo and date format</h2>
       <p className="meta">{college.name} · times shown in {college.timezone}. The interface is in English. Departments and terms are under Subjects and terms.</p>
       <ActionForm action={planningAction} context={current} operation="institution-profile" label="Save college details">
         <label>Short name for headings (optional)<input name="shortName" maxLength={24} defaultValue={college.short_name ?? ""} /></label>

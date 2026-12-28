@@ -73,7 +73,7 @@ export async function takeBack(scope: Scope, raw: unknown) {
     await audit(client, scope, scope.institution, action, undefined, scope.account);
   });
   if (kind === "alerts") return removePushSubscriptions(scope);
-  if (kind === "discoverable") return own(`INSERT INTO account_preference (institution_id,account_id,discoverable) VALUES ($1,$2,false)
+  if (kind === "discoverable" && scope.role === "student") return own(`INSERT INTO account_preference (institution_id,account_id,discoverable) VALUES ($1,$2,false)
     ON CONFLICT (institution_id,account_id) DO UPDATE SET discoverable=false,updated_at=clock_timestamp() WHERE account_preference.discoverable`, "privacy.discovery_off");
   if (kind === "profile") return own("UPDATE student_profile SET visibility='private',updated_at=clock_timestamp() WHERE institution_id=$1 AND student_id=$2 AND visibility<>'private'", "privacy.profile_private");
   if (kind === "sport") return own("UPDATE sport_player_profile SET visible=false,updated_at=clock_timestamp() WHERE institution_id=$1 AND student_id=$2 AND visible", "privacy.sport_hidden");

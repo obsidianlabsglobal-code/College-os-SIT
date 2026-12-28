@@ -12,7 +12,7 @@ test("student drafts and copies a personal letter without submitting it; role sc
   await openWorkflow(page,"Letter drafts");
   await expect(page.getByRole("heading",{name:"Letter drafts",exact:true})).toBeVisible();
   await page.getByLabel("Addressed to").fill("Head of Department");
-  await page.getByLabel("From date").fill("2026-12-17");
+  await page.getByLabel("From date", { exact: true }).fill("2026-12-17");
   await page.getByLabel("Through date").fill("2026-12-16");
   await expect(page.getByText("The last day cannot be before the first day.")).toBeVisible();
   await page.getByLabel("Through date").fill("2026-12-18");

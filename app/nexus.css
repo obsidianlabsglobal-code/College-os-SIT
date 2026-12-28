@@ -238,6 +238,8 @@ dialog::backdrop { background: var(--scrim); -webkit-backdrop-filter: blur(4px);
 /* PageHeader (.hero) matches ExperienceHeading: the same breadcrumb, one readable line of context, a hairline before the content. */
 .app-main > .hero { margin-bottom: 1.5rem; padding-block: 0 1.25rem; border-bottom: 1px solid var(--border); }
 .app-main > .hero h1 { margin-bottom: 0; }
+/* The same heading when a page keeps everything in one grid: at the same height, its gap below comes from the grid. */
+.app-main > div:first-child > .hero:first-child { padding-block: 0 1.25rem; border-bottom: 1px solid var(--border); }
 .hero > p.meta { max-width: 62ch; margin: .75rem 0 0; font-size: var(--text-md); line-height: var(--leading-md); }
 .hero > nav[aria-label="Breadcrumb"] { margin-top: 1.5rem; font: 600 var(--text-xs)/1.2 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; }
 .hero > nav[aria-label="Breadcrumb"] a { color: var(--muted); text-decoration: none; }
@@ -297,7 +299,7 @@ input[type=checkbox], input[type=radio] { width: 1.25rem; height: 1.25rem; accen
 input::placeholder, textarea::placeholder { color: var(--faint); }
 @media (max-width: 54.99rem) { input:not([type=hidden],[type=checkbox],[type=radio],[type=file],[type=range],[type=color]), textarea, select { font-size: var(--text-md); } }
 
-.button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 44px; padding: 0 1.25rem; border: 1px solid var(--ink);
+.button { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 44px; padding: .375rem 1.25rem; border: 1px solid var(--ink);
   border-radius: 999px; background: var(--ink); color: var(--on-accent); box-shadow: none; font: 600 var(--text-base)/1.2 var(--font-body); letter-spacing: -.005em;
   text-align: center; text-decoration: none; cursor: pointer; }
 .button:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--on-accent); }

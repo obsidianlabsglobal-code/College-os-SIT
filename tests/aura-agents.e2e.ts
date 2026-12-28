@@ -1,8 +1,9 @@
 // Screen check for every AURA catalog agent (AGST, AGFT, AGHD). Add a covers line once a recorded Chromium run of this file passes.
 import "../scripts/environment";
 import { expect, test, type Page } from "@playwright/test";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
+import { Client } from "pg";
 import { catalogFor } from "../lib/aura/catalog/runtime";
 import { demoEmail, demoPassword, fixtures } from "../scripts/fixtures";
 
@@ -23,6 +24,16 @@ async function noOverflow(page: Page, width: number) {
   await page.setViewportSize({ width, height: width === 390 ? 844 : 768 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 }
+
+// The seed has no room that can be booked, and the room agent answers only when there is one: this file brings its own.
+const room = randomUUID();
+async function records(sql: string, values: unknown[]) {
+  const db = new Client({ connectionString: process.env.MIGRATION_DATABASE_URL });
+  await db.connect();
+  try { await db.query(sql, values); } finally { await db.end(); }
+}
+test.beforeAll(() => records("INSERT INTO campus_resource (institution_id,id,name,kind,location,capacity) VALUES ($1,$2,$3,'room','Fictional block',60)", [fixtures.institution, room, `Agent lab ${room.slice(0, 6)}`]));
+test.afterAll(() => records("DELETE FROM campus_resource WHERE institution_id=$1 AND id=$2", [fixtures.institution, room]));
 
 for (const role of ["student", "faculty", "hod"] as const) {
   test(`${role} can open and run each AURA agent at phone and laptop sizes`, async ({ browser, baseURL }) => {

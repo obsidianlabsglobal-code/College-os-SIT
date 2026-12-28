@@ -7,6 +7,7 @@ import { localeDateFormat } from "./locale-format";
 import { workspaceQuery, type Scope } from "./scope";
 import { minutesClock } from "./time-format";
 import { myBus } from "./transport/bus-list";
+import { chosenStop } from "./transport/catalog";
 
 // Five things a student asks for every week that live on five different pages: the bus stop, money due, the next deadline, the latest mark and where
 // their request stands. Read through the functions behind those pages, once, for the ask box (lib/ask/more-answers.ts) and for My academics.
@@ -41,11 +42,13 @@ export type Fact = { key: "bus" | "fees" | "deadline" | "mark" | "request"; labe
 export async function studentFacts(scope: Scope, timezone: string): Promise<Fact[]> {
   if (scope.role !== "student") return [];
   const [bus, fees, work, marks, sent] = await Promise.all([myBus(scope), feesOwed(scope), studentAssignmentSummaries(scope), publishedMarks(scope), sentRequests(scope)]);
+  // On no bus list, a stop picked on a published route is the one the Transport page shows.
+  const picked = bus ? null : await chosenStop(scope);
   const query = workspaceQuery(scope), day = localeDateFormat({ timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }), moment = localeDateFormat({ timeZone: timezone, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   const stop = bus?.stop ? bus.bus.stops.find(s => s.id === bus.stop) : undefined, next = work.filter(a => a.accepting && !a.submitted)[0], [mark] = marks, [request] = sent, dueOn = (d: string) => day.format(new Date(`${d}T12:00:00Z`));
   const link = (path: string) => `${path}${path.includes("?") ? "&" : "?"}${query}`;
   return [
-    { key: "bus", label: "Bus stop", href: link("/transport"), value: stop ? `${stop.label}${stop.time === null ? "" : `, ${minutesClock(stop.time)}`}` : "No stop chosen", detail: stop ? `Bus ${bus!.bus.code}, planned time` : "Choose your bus and stop" },
+    { key: "bus", label: "Bus stop", href: link("/transport"), value: stop ? `${stop.label}${stop.time === null ? "" : `, ${minutesClock(stop.time)}`}` : picked?.stop ?? "No stop chosen", detail: stop ? `Bus ${bus!.bus.code}, planned time` : picked ? picked.route : "Choose your bus and stop" },
     { key: "fees", label: "Money due", href: link("/finance"), value: fees.open.length ? feeRupees(fees.paise) : fees.known ? "Nothing due" : "No fee record is kept here", detail: fees.open.length ? `${fees.open[0].label}, by ${dueOn(fees.open[0].due_on)}` : fees.known ? "Every fee recorded here is paid" : "Ask the college office" },
     { key: "deadline", label: "Next deadline", href: link(next ? `/assignments/${next.id}` : "/assignments"), value: next ? moment.format(next.deadline) : "Nothing to hand in", detail: next ? `${next.title}, ${next.course}` : "New work shows here" },
     { key: "mark", label: "Latest mark", href: link(mark && !mark.internal ? "/history" : "/marks"), value: mark ? mark.marks : "None published yet", detail: mark ? `${mark.course}, ${mark.name}` : "Your teachers publish these" },

@@ -18,7 +18,7 @@ const sizes = [[390, 844], [1366, 768], [1920, 1080]] as const;
 
 test("the HOD report shows the scheme minimum in force, and the principal compares two decisions", async ({ page }, info) => {
   const tag = randomUUID().slice(0, 6), title = `Report rule ${tag}`;
-  const ids = { room: randomUUID(), session: randomUUID(), policy: randomUUID() };
+  const ids = { room: randomUUID(), session: randomUUID(), policy: randomUUID(), assignment: randomUUID() };
   const db = new Client({ connectionString: process.env.MIGRATION_DATABASE_URL });
   await db.connect();
   try {
@@ -34,6 +34,12 @@ test("the HOD report shows the scheme minimum in force, and the principal compar
       FROM offering o WHERE o.institution_id=$1 AND o.id=$3`, [f.institution, ids.session, f.offering, people.faculty, ids.room]);
     await db.query("INSERT INTO class_attendance_revision (institution_id,session_id,revision,actor_id) VALUES ($1,$2,1,$3)", [f.institution, ids.session, people.faculty]);
     await db.query("INSERT INTO class_attendance_mark VALUES ($1,$2,1,$3,'absent')", [f.institution, ids.session, people.student]);
+    // One published result, so the support cut-off has something to compare on a new database too.
+    await db.query(`INSERT INTO assignment (institution_id,id,offering_id,title,description,deadline,max_marks,published_at)
+      VALUES ($1,$2,$3,$4,'Fictional work',now()-interval '1 day',10,now()-interval '3 days')`, [f.institution, ids.assignment, f.offering, `Report work ${tag}`]);
+    const { rows: [submission] } = await db.query(`INSERT INTO submission (institution_id,assignment_id,student_id,body,submitted_at,request_id)
+      VALUES ($1,$2,$3,'Fictional answer',now()-interval '2 days',gen_random_uuid()) RETURNING id`, [f.institution, ids.assignment, people.student]);
+    await db.query("INSERT INTO grade (institution_id,submission_id,revision,marks,feedback,published_at) VALUES ($1,$2,1,5,'Fictional',now())", [f.institution, submission.id]);
 
     await page.setExtraHTTPHeaders({ "x-forwarded-for": "198.19.202.181" });
     await signIn(page, "hod");
@@ -66,6 +72,9 @@ test("the HOD report shows the scheme minimum in force, and the principal compar
     await page.getByRole("form", { name: "Scenario", exact: true }).getByRole("button", { name: "Compare" }).click();
     await expect(page).toHaveURL(/threshold=80.*cutoff=70|cutoff=70.*threshold=80/);
   } finally {
+    await db.query("DELETE FROM grade WHERE institution_id=$1 AND submission_id IN (SELECT id FROM submission WHERE institution_id=$1 AND assignment_id=$2)", [f.institution, ids.assignment]);
+    await db.query("DELETE FROM submission WHERE institution_id=$1 AND assignment_id=$2", [f.institution, ids.assignment]);
+    await db.query("DELETE FROM assignment WHERE institution_id=$1 AND id=$2", [f.institution, ids.assignment]);
     await db.query("DELETE FROM policy_scheme_threshold WHERE institution_id=$1 AND policy_id=$2", [f.institution, ids.policy]);
     await db.query("DELETE FROM policy_version WHERE institution_id=$1 AND policy_id=$2", [f.institution, ids.policy]);
     await db.query("DELETE FROM policy WHERE institution_id=$1 AND id=$2", [f.institution, ids.policy]);

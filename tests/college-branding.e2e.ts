@@ -49,7 +49,7 @@ test("the office uploads the college logo and picks the date format; members see
     await page.setViewportSize({ width: 390, height: 844 });
     await signIn(page, "admin");
     await page.goto(at("admin", "/admin") + "&view=college");
-    const college = page.getByRole("region", { name: "College details" });
+    const college = page.getByRole("region", { name: "Name, logo and date format" });
     await expect(college.getByText("No logo yet.")).toBeVisible();
     await expect(headerLogo(page)).toHaveCount(0);
 
@@ -75,7 +75,7 @@ test("the office uploads the college logo and picks the date format; members see
     await college.getByRole("button", { name: "Save format" }).click();
     await expect(college.getByText("Date and number format saved.")).toBeVisible();
     await page.reload();
-    await expect(page.getByRole("region", { name: "College details" }).getByLabel("College date and number format")).toHaveValue("en-US");
+    await expect(page.getByRole("region", { name: "Name, logo and date format" }).getByLabel("College date and number format")).toHaveValue("en-US");
 
     // The logo is served to the college's own members only.
     const own = await page.request.get(logoUrl("admin"));
@@ -89,7 +89,7 @@ test("the office uploads the college logo and picks the date format; members see
       await page.setViewportSize({ width, height });
       await expect(headerLogo(page)).toBeVisible();
       await noOverflow(page, width);
-      await page.getByRole("region", { name: "College details" }).screenshot({ path: info.outputPath(`college-branding-office-${width}.png`) });
+      await page.getByRole("region", { name: "Name, logo and date format" }).screenshot({ path: info.outputPath(`college-branding-office-${width}.png`) });
       await page.locator("header.app-top").screenshot({ path: info.outputPath(`college-branding-header-${width}.png`) });
     }
 
@@ -117,13 +117,13 @@ test("the office uploads the college logo and picks the date format; members see
     await page.setViewportSize({ width: 1366, height: 768 });
     await signIn(page, "admin");
     await page.goto(at("admin", "/admin") + "&view=college");
-    const details = page.getByRole("region", { name: "College details" });
+    const details = page.getByRole("region", { name: "Name, logo and date format" });
     await details.getByRole("button", { name: "Remove logo" }).click();
     await details.getByRole("dialog").getByRole("button", { name: "Yes, remove it" }).click();
     await expect(details.getByText("Logo removed.")).toBeVisible();
     await page.reload();
     await expect(headerLogo(page)).toHaveCount(0);
-    await expect(page.getByRole("region", { name: "College details" }).getByText("No logo yet.")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Name, logo and date format" }).getByText("No logo yet.")).toBeVisible();
     expect((await page.request.get(logoUrl("admin"))).status()).toBe(404);
   } finally {
     await db.query("DELETE FROM institution_logo WHERE institution_id=$1", [f.institution]);

@@ -31,7 +31,7 @@ export const transportBuilt = true;
 /** A badge that cannot be counted is left out; the page around it stays. */
 const noBadge = (error: unknown) => { reportPart("menu.badge", error); return 0; };
 
-export async function Chrome({ user, current, section = "/", title, children, skipConsent = false, onAction = false }: {
+export async function Chrome({ user, current, section = "/", title, children, skipConsent = false, onAction = false, noticesRead = false }: {
   user: { id: string; name: string; email?: string };
   current: Scope | null;
   section?: PagePath;
@@ -41,6 +41,8 @@ export async function Chrome({ user, current, section = "/", title, children, sk
   skipConsent?: boolean;
   /** This page is the menu's one big button (a teacher's Take attendance), so that button is the current place and no other line is. */
   onAction?: boolean;
+  /** Opening this page reads the notices, at the same moment as the menu is counted, so their badge is left out already. */
+  noticesRead?: boolean;
 }) {
   // A college that requires the privacy notice shows it before any workspace page. Read together with the menu's own facts
   // (lib/shell.ts, one round trip); the redirect still happens before anything renders.
@@ -49,7 +51,7 @@ export async function Chrome({ user, current, section = "/", title, children, sk
     // Waiting join requests badge the approvals link for each approver: a teacher's own sections, the HOD's department, the
     // office's college (the same rule as the approvals list; other roles count 0).
     current ? pendingStudentCount(current).catch(noBadge) : 0, current ? pendingStaffCount(current).catch(noBadge) : 0]);
-  const branding = shell?.branding, unread = shell?.unread ?? 0;
+  const branding = shell?.branding, unread = noticesRead ? 0 : shell?.unread ?? 0;
   if (current && shell?.consent && !skipConsent) redirect(`/consent?${workspaceQuery(current)}`);
   const selected = options.find(option => option.id === current?.institution && option.role === current.role);
   const query = current ? workspaceQuery(current) : "";

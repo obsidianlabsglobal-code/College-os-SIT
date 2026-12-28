@@ -230,7 +230,7 @@ test("administrators configure academic records and manage delegated roles", asy
   await expect(page.getByRole("heading",{ name:label })).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText:"Asha Sen" })).toBeVisible();
   await page.getByText("Take a student out of this class").click();
-  await page.getByLabel("Student", { exact:true }).selectOption({ label:"Asha Sen" });
+  await page.getByRole("combobox",{ name:"Student", exact:true }).selectOption({ label:"Asha Sen" });
   await page.getByRole("button",{ name:"End access" }).click();
   await page.getByRole("dialog",{name:"Review access change"}).getByRole("button",{name:"Confirm change"}).click();
   await page.getByText("Taken out earlier (1)").click();
@@ -278,10 +278,12 @@ test("the sign-in form observes PostgreSQL-backed throttling", async ({ page, pl
   const extraHTTPHeaders = testClientHeaders();
   const api = await playwright.request.newContext({ baseURL, extraHTTPHeaders });
   try {
-    // 60 password tries a minute per address (lib/auth.ts): a class on one Wi-Fi shares an address.
+    // 60 password tries a minute per address (lib/auth.ts): a class on one Wi-Fi shares an address. Each try names another email, because
+    // the wait after six wrong passwords on one email (lib/sign-in-lock.ts) is a separate rule and would shut out the demo student.
+    const marker = randomUUID().slice(0,8);
     for (let attempt = 0; attempt < 60; attempt++) {
       const response = await api.post("/api/auth/sign-in/email", {
-        data: { email: demoEmail("student"), password: "wrong-for-test" },
+        data: { email: `throttle-${marker}-${attempt}@nexus.example.invalid`, password: "wrong-for-test" },
       });
       expect(response.status()).toBe(401);
     }

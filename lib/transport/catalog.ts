@@ -150,6 +150,16 @@ export async function transportCatalog(s:Scope){
   return {routes:routes.rows,vehicles:vehicles.rows,choice:choice.rows[0]??null};
 }
 
+/** The published route and stop a student picked on the Transport page, for places that only name it. Null when none is picked. */
+export async function chosenStop(s:Scope){
+  if(s.role!=="student") return null;
+  const {rows:[row]}=await db.query<{route:string;stop:string}>(`SELECT r.label AS route,t.label AS stop FROM transport_choice c
+    JOIN transport_route r ON (r.institution_id,r.id)=(c.institution_id,c.route_id) AND r.active
+    JOIN transport_route_stop t ON (t.institution_id,t.route_id,t.revision,t.stop_id)=(r.institution_id,r.id,r.published_revision,c.stop_id)
+    WHERE c.institution_id=$1 AND c.student_id=$2 AND EXISTS (${transportMemberSql("$2","'student'")}) AND ${accountInActiveDepartmentSql("$2")}`,[s.institution,s.account]);
+  return row??null;
+}
+
 /** Whether the college has at least one active, published bus route. Until it does, Transport stays out of the menu and the
  * "pick your bus stop" prompt is not shown (the page itself is still reachable by its address). */
 export const transportRoutesPublished = cache(async (institution: string) =>
