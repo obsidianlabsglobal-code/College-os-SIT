@@ -38,7 +38,7 @@ test("the office moves equipment with a reason and keeps where it was", async ()
   const move = { item: ids.meter, location: "High voltage lab", reason: "Needed for the transformer practical" };
   for (const alias of ["student", "faculty", "hod", "principal"]) await rejects(() => moveEquipment(as.get(alias)!, move));
   await rejects(() => moveEquipment({ ...as.get("tenant")!, role: "admin" }, move));
-  await rejects(() => moveEquipment(admin, { ...move, item: ids.room }), /unavailable/);
+  await rejects(() => moveEquipment(admin, { ...move, item: ids.room }), /unavailable|out of date|can do this/);
   await rejects(() => moveEquipment(admin, { ...move, reason: " " }));
   await rejects(() => moveEquipment(admin, { ...move, location: "EEE store" }), /already there/);
   await rejects(() => moveEquipment(admin, { ...move, location: "Machines lab" }), /already at that location/);

@@ -60,7 +60,7 @@ test("a negated phrase does not count as covering a key point", () => {
 test("a teacher writes guided questions; a student answers step by step and sees the reasoning gaps", async () => {
   const riya = as("faculty", "faculty"), asha = as("student", "student"), neel = as("outsider", "student");
   for (const who of [asha, as("replacement", "faculty"), as("admin", "admin"), as("faculty", "faculty", fixtures.otherInstitution)])
-    await rejects(() => changeGuidedSet(who, { operation: "create", offering, topic, steps }), /unavailable/);
+    await rejects(() => changeGuidedSet(who, { operation: "create", offering, topic, steps }), /unavailable|out of date|can do this/);
   await rejects(() => changeGuidedSet(riya, { operation: "create", offering, topic, steps: [] }));
   await rejects(() => changeGuidedSet(riya, { operation: "create", offering, topic, steps: [{ ...steps[0], points: [] }] }));
   await rejects(() => changeGuidedSet(riya, { operation: "create", offering, topic, steps: [{ ...steps[0], points: [{ label: "x", phrases: [] }] }] }));
@@ -69,13 +69,13 @@ test("a teacher writes guided questions; a student answers step by step and sees
   // A draft cannot be seen or started by students.
   assert.equal((await guidedSets(asha, offering)).filter(s => s.id === set).length, 0);
   assert.equal(await guidedSetDetail(asha, set), null);
-  await rejects(() => changeGuidedSet(asha, { operation: "start", set }), /unavailable/);
+  await rejects(() => changeGuidedSet(asha, { operation: "start", set }), /unavailable|out of date|can do this/);
   await changeGuidedSet(riya, { operation: "publish", set });
   await rejects(() => changeGuidedSet(riya, { operation: "publish", set }), /already published/);
 
   // Outsiders and the other college see nothing.
   assert.equal(await guidedSetDetail(neel, set), null);
-  await rejects(() => changeGuidedSet(neel, { operation: "start", set }), /unavailable/);
+  await rejects(() => changeGuidedSet(neel, { operation: "start", set }), /unavailable|out of date|can do this/);
   assert.equal((await guidedSets(as("tenant", "student", fixtures.otherInstitution), offering)).filter(s => s.id === set).length, 0);
 
   const { id: attempt } = await changeGuidedSet(asha, { operation: "start", set });
@@ -86,7 +86,7 @@ test("a teacher writes guided questions; a student answers step by step and sees
 
   // Out of order, by someone else, or empty: refused.
   await rejects(() => changeGuidedSet(asha, { operation: "answer", attempt, position: 2, answer: "smaller" }), /not open yet/);
-  await rejects(() => changeGuidedSet(neel, { operation: "answer", attempt, position: 1, answer: "base case" }), /unavailable/);
+  await rejects(() => changeGuidedSet(neel, { operation: "answer", attempt, position: 1, answer: "base case" }), /unavailable|out of date|can do this/);
   await rejects(() => changeGuidedSet(asha, { operation: "answer", attempt, position: 1, answer: "  " }));
 
   const first = await changeGuidedSet(asha, { operation: "answer", attempt, position: 1, answer: "It needs a base case." });
@@ -134,7 +134,7 @@ test("a teacher writes guided questions; a student answers step by step and sees
   await changeGuidedSet(riya, { operation: "withdraw", set });
   await rejects(() => changeGuidedSet(riya, { operation: "withdraw", set }), /Only published/);
   assert.equal(await guidedSetDetail(asha, set), null);
-  await rejects(() => changeGuidedSet(asha, { operation: "answer", attempt: again, position: 1, answer: "base case" }), /unavailable/);
+  await rejects(() => changeGuidedSet(asha, { operation: "answer", attempt: again, position: 1, answer: "base case" }), /unavailable|out of date|can do this/);
 
   const { rows } = await owner.query<{ action: string; revision: number | null }>(
     "SELECT action,revision FROM audit_event WHERE institution_id=$1 AND entity_id IN ($2,$3,$4) ORDER BY id", [i, set, attempt, again]);

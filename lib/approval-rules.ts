@@ -4,6 +4,7 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
+import { stale } from "./workflow-error";
 
 // AD-016: general delegation rules for administrative approvals. An approver lends one named kind of decision to one named
 // person for a period: the principal lends policy decisions to a department head or faculty member; a department head
@@ -23,7 +24,7 @@ const delegateRoles: Record<ApprovalKind, string[]> = { policy: ["hod", "faculty
   procurement: ["hod", "faculty", "admin"] };
 const delegateWords: Record<string, string> = { "hod,faculty": "Choose a current department head or faculty member.", faculty: "Choose a current faculty member.",
   "hod,faculty,admin": "Choose a current department head, faculty member or office member." };
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 
 /** SQL predicate on rule alias `r`: live now, delegate a current member in role $3, approver still in the granting role. */
 const live = `r.revoked_at IS NULL AND clock_timestamp() >= r.starts_at AND clock_timestamp() < r.expires_at

@@ -1,12 +1,13 @@
 import type { PoolClient } from "pg";
 import { z } from "zod";
-import { audit, WorkflowError } from "./assignments";
+import { audit } from "./assignments";
 import { db, transaction } from "./db";
 import { blockEvidence } from "./revision-evidence";
 import type { Scope } from "./scope";
+import { onlyFor, stale } from "./workflow-error";
 
 // PL-004 / PL-005 / PL-007 / PL-011 / PL-014 / PL-015: the student's private learning space ("My learning").
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 const today = "(now() AT TIME ZONE 'Asia/Kolkata')::date";
 const text = (max: number) => z.string().trim().min(1).max(max);
 // Students on an active roster of the material's course, as in course-delivery's read rule.
@@ -33,7 +34,7 @@ const input = z.discriminatedUnion("operation", [
 ]);
 
 async function student(client: PoolClient, scope: Scope) {
-  if (scope.role !== "student") throw unavailable();
+  if (scope.role !== "student") throw onlyFor("student");
   const { rowCount } = await client.query(`SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL FOR SHARE`,
     [scope.institution, scope.account]);
   if (!rowCount) throw unavailable();

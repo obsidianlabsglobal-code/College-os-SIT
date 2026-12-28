@@ -7,13 +7,15 @@ import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import type { invoiceStateLabels } from "./finance-invoices";
 import { recordTransition, requireRole } from "./workflow-rules";
+import { once } from "./send-once";
+import { onlyFor, stale } from "./workflow-error";
 
 // AD-015: a teacher or department head requests goods for a department; the office records vendor proposals, compares
 // them and sends the request, with a recommendation, to the principal, who authorizes one proposal or declines with a
 // reason. NEXUS records the request, the comparison and the human authorization. The office then records the purchase
 // order it issued to the authorized vendor, the requester or the office records the goods' receipt, and payment is recorded
 // on the finance invoice that bills the request (lib/finance-invoices.ts). NEXUS sends nothing to vendors and moves no money.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 const today = `(clock_timestamp() AT TIME ZONE (SELECT timezone FROM institution WHERE id=$1))::date`;
 const active = (role: string) => `SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='${role}' AND ended_at IS NULL FOR SHARE`;
 /** Departments the actor may request for ($1 institution, $2 account): an HOD's own departments, or those a teacher currently teaches in. */
@@ -58,11 +60,11 @@ export async function departmentBalance(q: Pick<PoolClient, "query">, institutio
 
 const requestInput = z.object({ department: z.uuid(), item: z.string().trim().min(1).max(160), quantity: z.coerce.number().int().min(1).max(10000),
   purpose: z.string().trim().min(1).max(1000), needed_by: z.iso.date() });
-export function requestPurchase(scope: Scope, raw: unknown) {
+export function requestPurchase(scope: Scope, raw: unknown, key?: string) {
   const input = requestInput.parse(raw);
   const role = scope.role;
   if (role !== "faculty" && role !== "hod") throw unavailable();
-  return transaction(async client => {
+  return transaction(client => once(client, scope, "purchase-request", key, input, async () => {
     if (!(await client.query(active(role), [scope.institution, scope.account])).rowCount) throw unavailable();
     if (!(await client.query(`SELECT 1 FROM (${ownDepartments(role)}) d WHERE d.department_id=$3`, [scope.institution, scope.account, input.department])).rowCount) throw unavailable();
     const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO procurement_request (institution_id,department_id,requested_by,item,quantity,purpose,needed_by)
@@ -71,7 +73,7 @@ export function requestPurchase(scope: Scope, raw: unknown) {
     if (!row) throw new WorkflowError("Choose a date that has not passed.");
     await audit(client, scope, row.id, "procurement_request.created");
     return row.id;
-  });
+  }));
 }
 
 const proposalInput = z.object({ request: z.uuid(), vendor: z.string().trim().min(1).max(160), amount: z.string().trim().regex(/^\d{1,10}(\.\d{1,2})?$/).refine(v => Number(v) > 0),
@@ -79,7 +81,7 @@ const proposalInput = z.object({ request: z.uuid(), vendor: z.string().trim().mi
 /** The office records a vendor's proposal on an open request. */
 export function recordProposal(scope: Scope, raw: unknown) {
   const input = proposalInput.parse(raw);
-  if (scope.role !== "admin") throw unavailable();
+  if (scope.role !== "admin") throw onlyFor("admin");
   return transaction(async client => {
     if (!(await client.query(active("admin"), [scope.institution, scope.account])).rowCount) throw unavailable();
     if (!(await client.query("SELECT 1 FROM procurement_request WHERE institution_id=$1 AND id=$2 AND state='open' FOR SHARE", [scope.institution, input.request])).rowCount) {

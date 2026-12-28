@@ -94,7 +94,7 @@ test("only the college's own office sets and removes its logo; only its own curr
   await owner.query("DELETE FROM institution_logo WHERE institution_id=ANY($1)", [[f.institution, f.otherInstitution]]);
   for (const who of [as("faculty", "faculty"), as("student", "student"), as("principal", "principal"), as("hod", "hod"), { ...admin, institution: f.otherInstitution },
     { ...admin, role: "faculty" as const }])
-    await refused(() => changeCollegeLogo(who, logo), /unavailable/);
+    await refused(() => changeCollegeLogo(who, logo), /unavailable|out of date|can do this/);
   await refused(() => changeCollegeLogo(admin, { mime: "image/png", bytes: svg, width: 64, height: 64 }), /PNG, JPEG or WebP/);  // checked again, whatever the caller says
   await refused(() => changeCollegeLogo(admin, null), /no logo to remove/);
   assert.equal((await collegeBranding(as("student", "student")))?.logo_version, null);
@@ -121,7 +121,7 @@ test("only the college's own office sets and removes its logo; only its own curr
   await changeCollegeLogo(admin, { ...readLogoImage(jpeg(200, 80))!, bytes: jpeg(200, 80) } as Logo);
   assert.equal((await collegeLogo(admin))?.mime, "image/jpeg", "a new logo replaces the old one");
   assert.notEqual((await collegeBranding(admin))?.logo_version, undefined);
-  await refused(() => changeCollegeLogo(as("faculty", "faculty"), null), /unavailable/);
+  await refused(() => changeCollegeLogo(as("faculty", "faculty"), null), /unavailable|out of date|can do this/);
   await changeCollegeLogo(admin, null);
   assert.equal(await collegeLogo(as("student", "student")), null);
   assert.equal((await collegeBranding(as("student", "student")))?.logo_version, null);
@@ -144,7 +144,7 @@ test("the office picks the college's date and number format; members follow it u
   assert.deepEqual([india.date(at), india.number(123456.5)], ["30 Nov 2026", "1,23,456.5"]);
 
   for (const who of [faculty, student, as("principal", "principal"), as("hod", "hod"), { ...admin, institution: f.otherInstitution }])
-    await refused(() => changeInstitution(who, { operation: "locale", locale: "en-US" }), /unavailable/);
+    await refused(() => changeInstitution(who, { operation: "locale", locale: "en-US" }), /unavailable|out of date|can do this/);
   await refused(() => changeInstitution(admin, { operation: "locale", locale: "fr-FR" }), /Choose one of the listed formats/);
 
   await savePreferences(faculty, { ...quiet, locale: "kn-IN" });  // the teacher's own choice

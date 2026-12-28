@@ -19,7 +19,7 @@ export const BUILT_IN_PRINCIPAL_AFTER = 3;
 const ABSENCE = "Absence";
 const NIL = "00000000-0000-0000-0000-000000000000";
 
-const unavailable = () => new WorkflowError("This leave action is unavailable.");
+const unavailable = stale;
 
 // $1 institution. The department owning most of the subjects a teacher teaches now (ties: lowest id).
 const homeDepartment = (account: string) => `(SELECT c.department_id FROM roster r JOIN membership m USING (institution_id,account_id,role)
@@ -66,7 +66,7 @@ const policyInput = z.object({
 /** The office or the principal sets the leave kinds and the principal's threshold. A stale revision is refused. */
 export async function saveLeavePolicy(scope: Scope, raw: unknown) {
   const input = policyInput.parse(raw);
-  if (scope.role !== "admin" && scope.role !== "principal") throw unavailable();
+  if (scope.role !== "admin" && scope.role !== "principal") throw onlyFor("admin", "principal");
   await transaction(async client => {
     await lockActor(client, scope);
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [`leave-policy:${scope.institution}`]);
@@ -170,7 +170,7 @@ const absenceInput = z.object({ teacher: z.string().min(1).max(100), date: z.iso
 /** The HOD records a single absence (no request), approved at once, so its classes can be covered. */
 export async function recordAbsence(scope: Scope, raw: unknown) {
   const v = absenceInput.parse(raw);
-  if (scope.role !== "hod") throw unavailable();
+  if (scope.role !== "hod") throw onlyFor("hod");
   return transaction(async client => {
     const departments = await lockActor(client, scope);
     const { rows: [teacher] } = await client.query<{ department_id: string }>(`SELECT ${homeDepartment("$2")} AS department_id
@@ -277,7 +277,7 @@ const coverInput = z.object({ leave: z.uuid(), session: z.uuid(), substitute: z.
 /** HOD: give one affected class to a free teacher of the department (replacing any earlier cover) and tell them in the app. */
 export async function assignCover(scope: Scope, raw: unknown) {
   const v = coverInput.parse(raw);
-  if (scope.role !== "hod") throw unavailable();
+  if (scope.role !== "hod") throw onlyFor("hod");
   return transaction(async client => {
     const departments = await lockActor(client, scope);
     await lockSchedule(client, scope.institution);
@@ -316,7 +316,7 @@ const endInput = z.object({ session: z.uuid() });
 /** HOD: take back a cover (the substitute loses the class at once). */
 export async function endCover(scope: Scope, raw: unknown) {
   const v = endInput.parse(raw);
-  if (scope.role !== "hod") throw unavailable();
+  if (scope.role !== "hod") throw onlyFor("hod");
   return transaction(async client => {
     const departments = await lockActor(client, scope);
     const { rowCount } = await client.query(`UPDATE class_substitution cs SET ended_at=clock_timestamp(),ended_by=$3

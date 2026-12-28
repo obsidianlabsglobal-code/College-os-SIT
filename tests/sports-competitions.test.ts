@@ -88,8 +88,8 @@ test("the office seeds a five-team knockout, previews the draw, byes advance, an
   await rejects(() => enterTeam(admin, { tournament: cup, team: team.Delta, seed: 1 }), /Seed 1 is already given/);
   await enterTeam(admin, { tournament: cup, team: team.Delta, seed: 3 });
   for (const n of ["Alpha", "Bravo", "Charlie"]) await enterTeam(admin, { tournament: cup, team: team[n] });
-  await rejects(() => setEntrySeed(student, { tournament: cup, team: team.Delta, seed: 2 }), /unavailable/);
-  await rejects(() => setEntrySeed(otherOffice, { tournament: cup, team: team.Delta, seed: 2 }), /unavailable/);
+  await rejects(() => setEntrySeed(student, { tournament: cup, team: team.Delta, seed: 2 }), /unavailable|out of date|can do this/);
+  await rejects(() => setEntrySeed(otherOffice, { tournament: cup, team: team.Delta, seed: 2 }), /unavailable|out of date|can do this/);
   await setEntrySeed(admin, { tournament: cup, team: team.Delta, seed: 2 });
   assert.equal((await owner.query("SELECT seed FROM tournament_entry WHERE institution_id=$1 AND tournament_id=$2 AND team_id=$3", [i, cup, team.Delta])).rows[0].seed, 2);
 
@@ -120,15 +120,15 @@ test("the office seeds a five-team knockout, previews the draw, byes advance, an
 
   // SP-024: no rule, no winner from a level score.
   await rejects(() => recordResult(teacher, { fixture: opener, home: 1, away: 1 }), /need a winner.*tie-break rule/);
-  await rejects(() => setTiebreakRule(student, { tournament: cup, rule: "penalties" }), /unavailable/);
-  await rejects(() => setTiebreakRule(otherOffice, { tournament: cup, rule: "penalties" }), /unavailable/);
+  await rejects(() => setTiebreakRule(student, { tournament: cup, rule: "penalties" }), /unavailable|out of date|can do this/);
+  await rejects(() => setTiebreakRule(otherOffice, { tournament: cup, rule: "penalties" }), /unavailable|out of date|can do this/);
   await rejects(() => setTiebreakRule(admin, { tournament: league, rule: "penalties" }), /Only knockout/);
   await setTiebreakRule(admin, { tournament: cup, rule: "penalties" });
   await rejects(() => recordResult(teacher, { fixture: opener, home: 1, away: 1 }), /penalty shootout score as well/);
   await rejects(() => recordResult(teacher, { fixture: opener, home: 1, away: 1, tiebreakHome: 3, tiebreakAway: 3 }), /must have a winner/);
   await rejects(() => recordResult(teacher, { fixture: opener, home: 2, away: 1, tiebreakHome: 3, tiebreakAway: 4 }), /only when the match ends level/);
-  await rejects(() => recordResult(admin, { fixture: opener, home: 1, away: 1, tiebreakHome: 3, tiebreakAway: 4 }), /unavailable/);
-  await rejects(() => recordResult(hod, { fixture: opener, home: 1, away: 1, tiebreakHome: 3, tiebreakAway: 4 }), /unavailable/);
+  await rejects(() => recordResult(admin, { fixture: opener, home: 1, away: 1, tiebreakHome: 3, tiebreakAway: 4 }), /unavailable|out of date|can do this/);
+  await rejects(() => recordResult(hod, { fixture: opener, home: 1, away: 1, tiebreakHome: 3, tiebreakAway: 4 }), /unavailable|out of date|can do this/);
   assert.equal((await owner.query("SELECT state FROM sport_fixture WHERE institution_id=$1 AND id=$2", [i, opener])).rows[0].state, "scheduled");
   await recordResult(teacher, { fixture: opener, home: 1, away: 1, tiebreakHome: 3, tiebreakAway: 4 });
   assert.deepEqual((await owner.query("SELECT home_score,away_score,tiebreak_home,tiebreak_away FROM sport_fixture WHERE institution_id=$1 AND id=$2", [i, opener])).rows[0],
@@ -163,9 +163,9 @@ test("only an external opponent the office has verified can be scheduled, and it
   await rejects(() => scheduleFixture(admin, fixture), /verified this external opponent/);
   assert.deepEqual(await draftSportPlan(admin, { tournament: cup, home, away: visitor, venue: rooms.ground, official: teacher.account, day: day(3) }), []);
   const record = { team: visitor, institution: `Fictional Institute ${tag}`, contactRole: "Physical Education Director", method: "official_letter" };
-  await rejects(() => verifyExternalOpponent(teacher, record), /unavailable/);
-  await rejects(() => verifyExternalOpponent(student, record), /unavailable/);
-  await rejects(() => verifyExternalOpponent(otherOffice, record), /unavailable/);
+  await rejects(() => verifyExternalOpponent(teacher, record), /unavailable|out of date|can do this/);
+  await rejects(() => verifyExternalOpponent(student, record), /unavailable|out of date|can do this/);
+  await rejects(() => verifyExternalOpponent(otherOffice, record), /unavailable|out of date|can do this/);
   await rejects(() => verifyExternalOpponent(admin, { ...record, team: home }), /Only external opponents/);
   await rejects(() => verifyExternalOpponent(admin, { ...record, contactRole: "coach@example.invalid" }), /role/);
   await rejects(() => verifyExternalOpponent(admin, { ...record, contactRole: "+91 98765 43210" }), /role/);

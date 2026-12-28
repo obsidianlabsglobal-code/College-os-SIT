@@ -8,6 +8,7 @@ import { changeChallenge, changeProposal } from "../../lib/industry-challenges";
 import { changeCollaboration } from "../../lib/industry-collaboration";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 // CR-021 / CR-026 / CR-027: one server action for the industry, alumni and collaboration forms on the Careers page.
 const messages: Record<string, string> = {
@@ -39,7 +40,7 @@ export async function industryAction(_state: ActionState, form: FormData): Promi
     else if (operation === "share") await changeCollaboration(current, { ...fields, student: value("student"), proposal: value("proposal") });
     else if (operation === "participant-respond") await changeCollaboration(current, { operation, collaboration: value("collaboration"), consent: fields.consent === "yes" });
     else if (["collab-decide", "collab-close", "participant-invite", "participant-withdraw"].includes(operation)) await changeCollaboration(current, fields);
-    else return { error: "This action is unavailable." };
+    else return { error: STALE };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
     if (error instanceof z.ZodError) return { error: "Check the required fields and their lengths." };

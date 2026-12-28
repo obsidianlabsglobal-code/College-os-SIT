@@ -4,6 +4,7 @@ import type { Scope } from "./scope";
 import { WorkflowError } from "./assignments";
 import type { Upload } from "./files";
 import { studentName } from "./student-name";
+import { stale } from "./workflow-error";
 
 // VTU degree requirements a student records and staff check (10 Dec): AICTE activity points (100 for the degree, 75 for lateral
 // entry, 50 for transfer into the 5th semester; VTU 2022 regulation 6.9.1) and internships and projects (22OB 3.2.3, 7.5).
@@ -36,7 +37,7 @@ const checks = (student: string) => `(
   OR ($3 IN ('admin','principal') AND EXISTS (SELECT 1 FROM membership a WHERE a.institution_id=$1 AND a.account_id=$2 AND a.role=$3 AND a.ended_at IS NULL)
       AND EXISTS (SELECT 1 FROM membership sm2 WHERE sm2.institution_id=$1 AND sm2.account_id=${student} AND sm2.role='student')))`;
 
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 const isStudent = async (scope: Scope) => scope.role === "student" && (await db.query(
   "SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL", [scope.institution, scope.account])).rowCount === 1;
 const proofTypes = ["application/pdf", "image/jpeg", "image/png", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/msword"];

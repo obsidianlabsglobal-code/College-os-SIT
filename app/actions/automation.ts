@@ -6,6 +6,7 @@ import { WorkflowError } from "../../lib/assignments";
 import { cancelJob, markNotificationRead, retryJob, setQuickAlerts, setRuleState } from "../../lib/automation";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 export async function automation(_state: ActionState, form: FormData): Promise<ActionState> {
   const current = await scope(form.get("institution"), form.get("role"));
@@ -17,7 +18,7 @@ export async function automation(_state: ActionState, form: FormData): Promise<A
     else if (operation === "quick-alerts") await setQuickAlerts(current, z.enum(["on", "off"]).parse(form.get("state")) === "on");
     else if (operation === "retry-job" || operation === "cancel-job")
       await (operation === "retry-job" ? retryJob : cancelJob)(current, z.string().regex(/^\d{1,18}$/).parse(form.get("id")));
-    else throw new WorkflowError("This action is unavailable.");
+    else throw new WorkflowError(STALE);
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
     if (error instanceof z.ZodError) return { error: "Check the form and try again." };

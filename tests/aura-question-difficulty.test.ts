@@ -41,7 +41,7 @@ test("the bank records each version's difficulty, and only valid values from a t
   const mine = (await bankQuestions(faculty)).filter(q => q.topic === topic);
   assert.deepEqual(mine.map(q => q.difficulty).sort(), ["easy", "easy", "hard", "medium", null]);
   await assert.rejects(() => saveQuestion(faculty, { department: f.department, topic, prompt: "Bad level", marks: 2, difficulty: "extreme" }));
-  await assert.rejects(() => saveQuestion(student, { department: f.department, topic, prompt: "Not a teacher", marks: 2, difficulty: "easy" }), /unavailable/);
+  await assert.rejects(() => saveQuestion(student, { department: f.department, topic, prompt: "Not a teacher", marks: 2, difficulty: "easy" }), /unavailable|out of date|can do this/);
   // A new version records its own difficulty; the earlier version keeps its value.
   const first = made[4];
   assert.deepEqual(await saveQuestion(faculty, { question: first, prompt: "Sketch and label a fictional circuit board.", marks: 4, difficulty: "medium" }), { question: first, version: 2 });
@@ -67,5 +67,5 @@ test("assessment creation picks questions by recorded difficulty, and a mix rise
   assert.ok(any.picked.some(t => t.endsWith("4 marks · difficulty not set")), "any difficulty includes unrated questions");
   assert.equal(any.run!.preview!.sections.find(s => s.heading === "Difficulty not recorded"), undefined);
   await assert.rejects(() => runAgent(faculty, "assessment-creation", { offering: f.offering, topic, level: "extreme" }));
-  await assert.rejects(() => runAgent(student, "assessment-creation", { offering: f.offering, topic, level: "easy" }), /unavailable/);
+  await assert.rejects(() => runAgent(student, "assessment-creation", { offering: f.offering, topic, level: "easy" }), /unavailable|out of date|can do this/);
 });

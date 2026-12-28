@@ -6,6 +6,7 @@ import { WorkflowError } from "../../lib/assignments";
 import { decideIndicators, indicatorCatalogue, proposeIndicators } from "../../lib/indicators";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 const messages: Record<string, string> = { "indicators-propose": "Sent to the principal for approval.", "indicators-decide": "Decision recorded." };
 
@@ -18,7 +19,7 @@ export async function indicatorsAction(_state: ActionState, form: FormData): Pro
     if (operation === "indicators-propose") await proposeIndicators(current, { note: value("note"),
       indicators: Object.keys(indicatorCatalogue).filter(k => form.get(`use:${k}`)).map(k => ({ indicator: k, target: value(`target:${k}`) })) });
     else if (operation === "indicators-decide") await decideIndicators(current, { set: value("set"), decision: value("decision"), reason: value("reason") });
-    else return { error: "This action is unavailable." };
+    else return { error: STALE };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
     if (error instanceof z.ZodError) return { error: operation === "indicators-decide" ? "Choose a decision and give a reason."

@@ -28,6 +28,7 @@ import { setRetentionPeriod } from "../../lib/retention";
 import { setChannels } from "../../lib/channel-delivery";
 import { scope, workspaceQuery } from "../../lib/scope";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 const messages: Record<string, string> = { "exam-draft": "Sitting drafted.", "exam-publish": "Sitting published.", "exam-cancel": "Sitting cancelled.",
   "action-create": "Action created.", "action-update": "Progress recorded.", "allocation-propose": "Allocation proposed to the office.",
@@ -140,7 +141,7 @@ export async function planningAction(_state: ActionState, form: FormData): Promi
     else if (operation === "campus-add") await changeInstitution(current, { operation: "campus-add", name: value("name"), address: value("address") || undefined });
     else if (operation === "campus-retire") await changeInstitution(current, { operation: "campus-retire", campus: value("campus") });
     else if (operation === "department-switch") await setDepartmentActive(current, { department: value("department"), active: form.get("active") === "true", reason: value("reason") });
-    else return { error: "This action is unavailable." };
+    else return { error: STALE };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
     if (error instanceof z.ZodError) return { error: error.issues.find(i => !i.message.startsWith("Invalid") && !i.message.startsWith("Too"))?.message ?? "Check the required fields." };

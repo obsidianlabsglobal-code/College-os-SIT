@@ -112,11 +112,11 @@ test("the HOD marks a fixture reviewed or flags a concern with a reason, only wi
   const review = { kind: "fixture", id: ids.match, department: fixtures.department, decision: "reviewed" } as const;
   await assert.rejects(reviewSportActivity(hod, { ...review, decision: "concern" }), /reason for the concern/);
   for (const who of [coach, admin, as.get("principal")!, as.get("student")!, { ...as.get("tenant")!, role: "hod" as const }])
-    await assert.rejects(reviewSportActivity(who, review), /unavailable/);
-  await assert.rejects(reviewSportActivity(hod, { ...review, department: fixtures.otherDepartment }), /unavailable/, "a department the HOD does not hold");
-  await assert.rejects(reviewSportActivity(hod, { ...review, id: ids.other }), /unavailable/, "the other department's fixture");
-  await assert.rejects(reviewSportActivity(hod, { ...review, id: ids.past }), /unavailable/, "a fixture that has already happened");
-  await assert.rejects(reviewSportActivity(hod, { ...review, kind: "training", id: ids.match }), /unavailable/);
+    await assert.rejects(reviewSportActivity(who, review), /unavailable|out of date|can do this/);
+  await assert.rejects(reviewSportActivity(hod, { ...review, department: fixtures.otherDepartment }), /unavailable|out of date|can do this/, "a department the HOD does not hold");
+  await assert.rejects(reviewSportActivity(hod, { ...review, id: ids.other }), /unavailable|out of date|can do this/, "the other department's fixture");
+  await assert.rejects(reviewSportActivity(hod, { ...review, id: ids.past }), /unavailable|out of date|can do this/, "a fixture that has already happened");
+  await assert.rejects(reviewSportActivity(hod, { ...review, kind: "training", id: ids.match }), /unavailable|out of date|can do this/);
 
   await reviewSportActivity(hod, review);
   await reviewSportActivity(hod, { kind: "training", id: ids.training, department: fixtures.department, decision: "concern", reason: "Asha has an internal test at 9:30." });

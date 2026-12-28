@@ -7,10 +7,11 @@ import { ownClubMemberships } from "./club-views";
 import { clubRecords } from "./club-records";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
+import { onlyFor, stale } from "./workflow-error";
 
 // SL-014: opt-in study groups inside an offering, open to its current students. SL-009: a student's own profile
 // fields with a visibility choice (private, teachers, classmates); teachers include the current mentor.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 // A listed group member must still be a student here and still on the group's course (security review, 28 Nov).
 const currentMember = `EXISTS (SELECT 1 FROM membership cm JOIN roster cr ON cr.institution_id=cm.institution_id AND cr.account_id=cm.account_id
   AND cr.role='student' AND cr.ended_at IS NULL WHERE cm.institution_id=x.institution_id AND cm.account_id=x.student_id AND cm.role='student'
@@ -35,7 +36,7 @@ export async function studyGroups(scope: Scope) {
 const groupInput = z.object({ offering: z.uuid(), name: z.string().trim().min(1).max(80), capacity: z.coerce.number().int().min(2).max(30) });
 export function createStudyGroup(scope: Scope, raw: unknown) {
   const input = groupInput.parse(raw);
-  if (scope.role !== "student") throw unavailable();
+  if (scope.role !== "student") throw onlyFor("student");
   return transaction(async client => {
     try {
       const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO study_group (institution_id,offering_id,name,capacity,created_by)
@@ -53,7 +54,7 @@ export function createStudyGroup(scope: Scope, raw: unknown) {
 
 export function joinStudyGroup(scope: Scope, id: unknown) {
   const group = z.uuid().parse(id);
-  if (scope.role !== "student") throw unavailable();
+  if (scope.role !== "student") throw onlyFor("student");
   return transaction(async client => {
     const { rows: [g] } = await client.query<{ offering_id: string; capacity: number }>(
       "SELECT offering_id,capacity FROM study_group WHERE institution_id=$1 AND id=$2 FOR UPDATE", [scope.institution, group]);
@@ -112,7 +113,7 @@ export async function discoverableProfiles(scope: Scope, limit = 100) {
 const profileInput = z.object({ bio: z.string().trim().max(1000), interests: z.string().trim().max(300), visibility: z.enum(["private", "teachers", "classmates"]) });
 export function saveProfile(scope: Scope, raw: unknown) {
   const input = profileInput.parse(raw);
-  if (scope.role !== "student") throw unavailable();
+  if (scope.role !== "student") throw onlyFor("student");
   return transaction(async client => {
     const { rowCount } = await client.query(`INSERT INTO student_profile (institution_id,student_id,bio,interests,visibility)
       SELECT $1,$2,$3,$4,$5 WHERE EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL)
@@ -126,7 +127,7 @@ export function saveProfile(scope: Scope, raw: unknown) {
 /** SL-010: interests edited from Settings. They are the same profile field, so the description and visibility are kept. */
 export function saveInterests(scope: Scope, raw: unknown) {
   const { interests } = profileInput.pick({ interests: true }).parse(raw);
-  if (scope.role !== "student") throw unavailable();
+  if (scope.role !== "student") throw onlyFor("student");
   return transaction(async client => {
     const { rowCount } = await client.query(`INSERT INTO student_profile (institution_id,student_id,interests)
       SELECT $1,$2,$3 WHERE EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL)
@@ -228,7 +229,7 @@ export const inSavedOrder = <T extends { included: boolean; place: number | null
 /** AGST-015: saves the order of the student's own portfolio. `order` must list exactly the entries now included. */
 export async function orderPortfolio(scope: Scope, raw: unknown) {
   const input = z.object({ order: z.array(z.string().regex(/^(certificate|milestone|result|participation|club):[0-9a-f-]{36}$/)).min(1).max(200) }).strict().parse(raw);
-  if (scope.role !== "student") throw unavailable();
+  if (scope.role !== "student") throw onlyFor("student");
   return transaction(async client => {
     const { rowCount: member } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL FOR SHARE", [scope.institution, scope.account]);
     if (!member) throw unavailable();
@@ -245,7 +246,7 @@ export async function orderPortfolio(scope: Scope, raw: unknown) {
 
 export async function setPortfolioItem(scope: Scope, raw: unknown) {
   const input = z.object({ source: z.enum(["certificate", "milestone", "result", "participation", "club"]), id: z.uuid(), include: z.boolean() }).parse(raw);
-  if (scope.role !== "student") throw unavailable();
+  if (scope.role !== "student") throw onlyFor("student");
   return transaction(async client => {
     const { rowCount } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL FOR SHARE",
       [scope.institution, scope.account]);

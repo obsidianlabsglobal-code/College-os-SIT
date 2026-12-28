@@ -8,6 +8,7 @@ import { parseDocument } from "../../lib/files";
 import { lockExperiment, reviewContribution, reviewOutput, reviseExperiment, startExperiment, submitContribution, submitOutput,
   withdrawContribution } from "../../lib/research-records";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 const messages: Record<string, string> = {
   "output-submit": "Output sent to the supervisor.", "output-review": "Review recorded.", "experiment-start": "Experiment record started.",
@@ -35,7 +36,7 @@ export async function researchRecordAction(_state: ActionState, form: FormData):
         consent: value("consent") }, await file()); break;
       case "contribution-review": await reviewContribution(actor, { contribution: value("contribution"), decision: value("decision"), note: value("note") ?? "" }); break;
       case "contribution-withdraw": await withdrawContribution(actor, { contribution: value("contribution") }); break;
-      default: return { error: "This action is unavailable." };
+      default: return { error: STALE };
     }
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };

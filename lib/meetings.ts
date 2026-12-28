@@ -2,10 +2,11 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { stale } from "./workflow-error";
 
 // FC-027: staff meetings. The organizer invites current staff, records minutes and assigns follow-up actions to
 // participants; each owner closes their own action. Only participants (and the organizer) see a meeting.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 const staff = `('faculty','hod','admin','principal')`;
 const meStaff = `EXISTS (SELECT 1 FROM membership me WHERE me.institution_id=$1 AND me.account_id=$2 AND me.role=$3 AND me.role IN ${staff} AND me.ended_at IS NULL)`;
 const participant = `EXISTS (SELECT 1 FROM meeting_participant mp WHERE (mp.institution_id,mp.meeting_id)=(mt.institution_id,mt.id) AND mp.account_id=$2)`;

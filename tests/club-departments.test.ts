@@ -29,8 +29,8 @@ test("only the office links a club to a department; that department's HOD sees i
     await changeClub(who, { operation: "proposal", id: club, revision, next });
   await changeClub(as.get("student")!, { operation: "join", club });
 
-  for (const who of [founder, hod, as.get("principal")!]) await assert.rejects(linkClubDepartment(who, { club, department: fixtures.department }), /unavailable/);
-  await assert.rejects(linkClubDepartment({ ...as.get("tenant")!, role: "admin" }, { club, department: fixtures.department }), /unavailable/);
+  for (const who of [founder, hod, as.get("principal")!]) await assert.rejects(linkClubDepartment(who, { club, department: fixtures.department }), /unavailable|out of date|can do this/);
+  await assert.rejects(linkClubDepartment({ ...as.get("tenant")!, role: "admin" }, { club, department: fixtures.department }), /unavailable|out of date|can do this/);
   await assert.rejects(linkClubDepartment(admin, { club, department: randomUUID() }), /department of this college/);
   await linkClubDepartment(admin, { club, department: fixtures.department });
   assert.equal((await clubDepartment(admin, club))?.id, fixtures.department);
@@ -65,14 +65,14 @@ test("the linked department's HOD names a coordinator, endorses or returns upcom
   await changeClub(lead, { operation: "event-state", club, id: dropped, revision: 0, next: "cancelled" });
 
   // Before the club is linked, nobody coordinates it.
-  await assert.rejects(nameClubCoordinator(hod, { club, teacher: teacher.account }), /unavailable/);
+  await assert.rejects(nameClubCoordinator(hod, { club, teacher: teacher.account }), /unavailable|out of date|can do this/);
   await linkClubDepartment(admin, { club, department: fixtures.department });
 
   // Other roles, another institution and an unlinked department are refused.
   for (const who of [teacher, admin, lead, as.get("principal")!, { ...as.get("tenant")!, role: "hod" as const }]) {
-    await assert.rejects(nameClubCoordinator(who, { club, teacher: teacher.account }), /unavailable/);
-    await assert.rejects(decideClubEventEndorsement(who, { club, event, decision: "endorsed" }), /unavailable/);
-    await assert.rejects(sendClubDepartmentNote(who, { club, kind: "note", body: "Hello" }), /unavailable/);
+    await assert.rejects(nameClubCoordinator(who, { club, teacher: teacher.account }), /unavailable|out of date|can do this/);
+    await assert.rejects(decideClubEventEndorsement(who, { club, event, decision: "endorsed" }), /unavailable|out of date|can do this/);
+    await assert.rejects(sendClubDepartmentNote(who, { club, kind: "note", body: "Hello" }), /unavailable|out of date|can do this/);
   }
   assert.deepEqual((await departmentClubCoordination(teacher)).clubs, []);
 
@@ -89,7 +89,7 @@ test("the linked department's HOD names a coordinator, endorses or returns upcom
   // Endorsement: upcoming events of this club only, a reason to return, and the event itself is unchanged.
   await assert.rejects(decideClubEventEndorsement(hod, { club, event, decision: "returned" }), /reason/);
   await assert.rejects(decideClubEventEndorsement(hod, { club, event: dropped, decision: "endorsed" }), /upcoming/);
-  await assert.rejects(decideClubEventEndorsement(hod, { club, event: randomUUID(), decision: "endorsed" }), /unavailable/);
+  await assert.rejects(decideClubEventEndorsement(hod, { club, event: randomUUID(), decision: "endorsed" }), /unavailable|out of date|can do this/);
   await decideClubEventEndorsement(hod, { club, event, decision: "returned", reason: "Clashes with the internal assessment week." });
   let position = (await departmentClubCoordination(hod)).events.find(e => e.id === event)?.endorsement;
   assert.deepEqual([position?.decision, position?.reason], ["returned", "Clashes with the internal assessment week."]);
@@ -142,7 +142,7 @@ test("the linked department's HOD names a coordinator, endorses or returns upcom
   await linkClubDepartment(admin, { club, department: fixtures.otherDepartment });
   assert.equal((await clubDepartment(admin, club))?.coordinator, null);
   await assert.rejects(replyToDepartmentNote(lead,{club,note:request.id,body:"Stale department thread"}));
-  await assert.rejects(sendClubDepartmentNote(hod, { club, kind: "note", body: "Still here?" }), /unavailable/);
+  await assert.rejects(sendClubDepartmentNote(hod, { club, kind: "note", body: "Still here?" }), /unavailable|out of date|can do this/);
   assert.equal(await clubDepartmentRecords(teacher, club, [event]), null, "the old coordinator no longer reads department records");
   assert.deepEqual((await clubDepartmentRecords(lead, club, [event]))?.notes, [], "the new department has sent nothing");
 

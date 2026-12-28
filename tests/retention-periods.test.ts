@@ -37,11 +37,11 @@ test("the office sets this college's keep period within bounds, audited; other r
   assert.deepEqual(before.map(p => [p.table, p.days, p.perCollege]), [["dev_mailbox", 1, false], ["sign_in_code_request", 7, false],
     ["push_message", 7, true], ["sign_in_failure", 30, false], ["search_recent", 90, true]]);
   for (const who of [as("faculty", "faculty"), as("hod", "hod"), as("principal", "principal"), as("student", "student")]) {
-    await assert.rejects(setRetentionPeriod(who, { recordClass: "search_recent", days: 30, reason: "Shorter" }), /unavailable/);
+    await assert.rejects(setRetentionPeriod(who, { recordClass: "search_recent", days: 30, reason: "Shorter" }), /unavailable|out of date|can do this/);
     assert.equal(await retentionPeriods(who), null);
   }
   // Posing as an admin of this college without the post is refused.
-  await assert.rejects(setRetentionPeriod({ institution: f.institution, account: outsideAdmin, role: "admin" }, { recordClass: "search_recent", days: 30, reason: "x" }), /unavailable/);
+  await assert.rejects(setRetentionPeriod({ institution: f.institution, account: outsideAdmin, role: "admin" }, { recordClass: "search_recent", days: 30, reason: "x" }), /unavailable|out of date|can do this/);
   assert.equal(await retentionPeriods({ institution: f.institution, account: outsideAdmin, role: "admin" }), null);
   // Bounds: never shorter than the floor, never longer than the ceiling; email-keyed records cannot be set per college.
   await assert.rejects(setRetentionPeriod(admin, { recordClass: "search_recent", days: 6, reason: "Too short" }), /7 to 180 days/);

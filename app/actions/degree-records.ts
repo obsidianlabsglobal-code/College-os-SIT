@@ -7,6 +7,7 @@ import { addEntry, decideEntry, setPointsTarget, withdrawEntry } from "../../lib
 import { parseDocument } from "../../lib/files";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 const messages: Record<string, string> = {
   add: "Sent for checking. You'll see here when it is approved.", withdraw: "Taken back.", decide: "Decision saved and the student told.",
@@ -31,7 +32,7 @@ export async function degreeRecordAction(_state: ActionState, form: FormData): P
       case "withdraw": await withdrawEntry(current, String(value("id"))); break;
       case "decide": await decideEntry(current, { id: value("id"), decision: value("decision"), points: value("points"), note: value("note") }); break;
       case "target": await setPointsTarget(current, value("target")); break;
-      default: return { error: "This action is unavailable." };
+      default: return { error: STALE };
     }
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };

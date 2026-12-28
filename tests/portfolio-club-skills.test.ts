@@ -44,7 +44,7 @@ test("a verified club achievement can be included; an evidenced skill shows with
     assert.deepEqual(mine.map(e => [e.source_id, e.title, e.included]), [[verified, "Club achievement: Led the soldering bench", false]], "only own verified claims");
     await assert.rejects(setPortfolioItem(asha, { source: "club", id: others, include: true }), /Only your own/);
     await assert.rejects(setPortfolioItem(neel, { source: "club", id: verified, include: true }), /Only your own/);
-    await assert.rejects(setPortfolioItem(riya, { source: "club", id: verified, include: true }), /unavailable/);
+    await assert.rejects(setPortfolioItem(riya, { source: "club", id: verified, include: true }), /unavailable|out of date|can do this/);
     await assert.rejects(setPortfolioItem(as("student", "student", f.otherInstitution), { source: "club", id: verified, include: true }));
     await setPortfolioItem(asha, { source: "club", id: verified, include: true });
 

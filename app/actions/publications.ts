@@ -7,6 +7,7 @@ import { addPublication, removePublication } from "../../lib/publications";
 import { saveIndexResult } from "../../lib/literature-index";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 const text = (form: FormData, name: string) => { const value = form.get(name); return typeof value === "string" ? value : undefined; };
 
@@ -26,7 +27,7 @@ export async function publicationAction(_state: ActionState, form: FormData): Pr
     } else if (form.get("operation") === "remove") {
       await removePublication(current, { publication: form.get("publication") });
       message = "Publication removed from the library.";
-    } else return { error: "This action is unavailable." };
+    } else return { error: STALE };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
     if (error instanceof z.ZodError) {

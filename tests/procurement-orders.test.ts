@@ -59,7 +59,7 @@ test("the office records the order it issued, the requester records the receipt,
 
   const request = await authorized("Multimeters");
   const order = { request, reference: `po-${tag}-1`, ordered_on: date(0) };
-  for (const alias of ["faculty", "hod", "principal", "student", "tenant", "outsider"]) await rejects(() => recordOrder(as.get(alias)!, order), /unavailable/);
+  for (const alias of ["faculty", "hod", "principal", "student", "tenant", "outsider"]) await rejects(() => recordOrder(as.get(alias)!, order), /unavailable|out of date|can do this/);
   await rejects(() => recordOrder(admin, { ...order, ordered_on: date(2) }), /future/);
   await rejects(() => recordOrder(admin, { ...order, ordered_on: date(-3) }), /before the authorization/);
   await rejects(() => recordOrder(admin, { ...order, reference: "bad ref!" }));
@@ -70,9 +70,9 @@ test("the office records the order it issued, the requester records the receipt,
   await rejects(() => recordOrder(admin, { ...order, request: second }), /already used/);
 
   // Only the requester or the office records the receipt; another teacher's or the HOD's attempt is refused.
-  await rejects(() => recordReceipt(as.get("replacement")!, { request, received_on: date(0), note: "Two meters." }), /unavailable/);
-  await rejects(() => recordReceipt(hod, { request, received_on: date(0), note: "Two meters." }), /unavailable/);
-  await rejects(() => recordReceipt(principal, { request, received_on: date(0), note: "Two meters." }), /unavailable/);
+  await rejects(() => recordReceipt(as.get("replacement")!, { request, received_on: date(0), note: "Two meters." }), /unavailable|out of date|can do this/);
+  await rejects(() => recordReceipt(hod, { request, received_on: date(0), note: "Two meters." }), /unavailable|out of date|can do this/);
+  await rejects(() => recordReceipt(principal, { request, received_on: date(0), note: "Two meters." }), /unavailable|out of date|can do this/);
   await rejects(() => recordReceipt(faculty, { request, received_on: date(1), note: "Two meters." }), /future/);
   await recordReceipt(faculty, { request, received_on: date(0), note: "Two meters, both working." });
   await rejects(() => recordReceipt(admin, { request, received_on: date(0), note: "Again." }), /already recorded/);

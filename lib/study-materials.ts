@@ -2,7 +2,7 @@ import type { PoolClient } from "pg";
 import { db } from "./db";
 import type { Scope } from "./scope";
 import { phaseOrder, semesterJoin } from "./semester-dates";
-import { WorkflowError } from "./assignments";
+import { stale } from "./workflow-error";
 
 // Study materials (10 Dec): any staff member who has a stake in a class's subject can share notes, slides, question papers
 // and other files with that class; every student of the subject sees and downloads them. Built on the existing versioned
@@ -25,7 +25,7 @@ export const readableSql = `(${manageableSql}
   OR ($3='student' AND EXISTS (SELECT 1 FROM roster r JOIN membership m USING (institution_id,account_id,role)
     WHERE r.institution_id=o.institution_id AND r.offering_id=o.id AND r.account_id=$2 AND r.role='student' AND r.ended_at IS NULL AND m.ended_at IS NULL)))`;
 
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 
 /** Throws unless the actor may add or change materials of this class's subject. Locks nothing; the insert re-checks the offering. */
 export async function requireManage(client: PoolClient, scope: Scope, offering: string) {

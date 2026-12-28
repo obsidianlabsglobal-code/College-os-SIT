@@ -2,10 +2,11 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { onlyFor, stale } from "./workflow-error";
 
 // FC-025 / DH-016: professional development records verified by the department head.
 // DH-017 / FC-021 / LE-012: departmental research projects approved by the HOD, with milestones and evidence.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 // Departments the caller currently teaches in ($1 institution, $2 account).
 const teachesIn = `SELECT DISTINCT c.department_id FROM roster r JOIN offering o ON (o.institution_id,o.id)=(r.institution_id,r.offering_id)
   JOIN course c ON (c.institution_id,c.id)=(o.institution_id,o.course_id)
@@ -35,7 +36,7 @@ const devInput = z.object({ department: z.uuid(), title: z.string().trim().min(1
   hours: z.coerce.number().positive().max(500), evidence: z.string().trim().min(1).max(1000), plan: z.uuid().optional() });
 export function addDevelopmentRecord(scope: Scope, raw: unknown) {
   const input = devInput.parse(raw);
-  if (scope.role !== "faculty") throw unavailable();
+  if (scope.role !== "faculty") throw onlyFor("faculty");
   return transaction(async client => {
     const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO development_record (institution_id,faculty_id,department_id,title,completed_on,hours,evidence)
       SELECT $1,$2,$3,$4,$5,$6,$7 FROM institution i WHERE i.id=$1 AND $3::uuid IN (${teachesIn})
@@ -60,7 +61,7 @@ const planInput = z.discriminatedUnion("operation", [
 ]);
 export async function changeDevelopmentPlan(scope: Scope, raw: unknown) {
   const input = planInput.parse(raw);
-  if (scope.role !== "faculty") throw unavailable();
+  if (scope.role !== "faculty") throw onlyFor("faculty");
   return transaction(async client => {
     let id: string;
     if (input.operation === "plan") {
@@ -87,7 +88,7 @@ const nominateInput = z.object({ department: z.uuid(), title: z.string().trim().
   hours: z.coerce.number().positive().max(500), faculty: z.array(z.string().min(1).max(100)).min(1).max(60) });
 export function nominateTraining(scope: Scope, raw: unknown) {
   const input = nominateInput.parse(raw);
-  if (scope.role !== "hod") throw unavailable();
+  if (scope.role !== "hod") throw onlyFor("hod");
   const faculty = [...new Set(input.faculty)];
   return transaction(async client => {
     const { rowCount } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='hod' AND department_id=$3 AND ended_at IS NULL FOR SHARE",
@@ -151,7 +152,7 @@ export async function developmentPlans(scope: Scope) {
 const decideDev = z.object({ record: z.uuid(), decision: z.enum(["verify", "return"]), reason: z.string().trim().min(1).max(500) });
 export function decideDevelopmentRecord(scope: Scope, raw: unknown) {
   const input = decideDev.parse(raw);
-  if (scope.role !== "hod") throw unavailable();
+  if (scope.role !== "hod") throw onlyFor("hod");
   return transaction(async client => {
     const { rowCount } = await client.query(`UPDATE development_record SET state=$4,decided_by=$2,decided_at=clock_timestamp(),decision_reason=$5
       WHERE institution_id=$1 AND id=$3 AND state='submitted' AND faculty_id<>$2 AND department_id IN (${hodDepartments})`,
@@ -199,7 +200,7 @@ export async function researchPortfolio(scope: Scope) {
 const proposeInput = z.object({ department: z.uuid(), title: z.string().trim().min(1).max(200), summary: z.string().trim().min(1).max(2000) });
 export function proposeProject(scope: Scope, raw: unknown) {
   const input = proposeInput.parse(raw);
-  if (scope.role !== "faculty") throw unavailable();
+  if (scope.role !== "faculty") throw onlyFor("faculty");
   return transaction(async client => {
     const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO research_project (institution_id,department_id,lead_id,title,summary)
       SELECT $1,$3,$2,$4,$5 WHERE $3::uuid IN (${teachesIn}) RETURNING id`, [scope.institution, scope.account, input.department, input.title, input.summary]);
@@ -213,7 +214,7 @@ const decideProjectInput = z.object({ project: z.uuid(), decision: z.enum(["appr
   disclosure: z.enum(["department", "institution"]).default("department") });
 export function decideProject(scope: Scope, raw: unknown) {
   const input = decideProjectInput.parse(raw);
-  if (scope.role !== "hod") throw unavailable();
+  if (scope.role !== "hod") throw onlyFor("hod");
   return transaction(async client => {
     const { rowCount } = await client.query(`UPDATE research_project SET state=$4,disclosure=$5,decided_by=$2,decision_reason=$6
       WHERE institution_id=$1 AND id=$3 AND state='proposed' AND department_id IN (${hodDepartments})`,
@@ -261,7 +262,7 @@ const referenceInput = z.discriminatedUnion("operation", [
 ]);
 export async function changeResearchReference(scope: Scope, raw: unknown) {
   const input = referenceInput.parse(raw);
-  if (scope.role !== "faculty") throw unavailable();
+  if (scope.role !== "faculty") throw onlyFor("faculty");
   return transaction(async client => {
     const project = input.operation === "add" ? input.project : (await client.query<{ project_id: string }>(
       "SELECT project_id FROM research_reference WHERE institution_id=$1 AND id=$2", [scope.institution, input.reference])).rows[0]?.project_id;

@@ -10,6 +10,7 @@ import { publishedPolicies } from "./policies";
 import { supportServices } from "./support-services";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
+import { stale } from "./workflow-error";
 
 // ID-014: one search box. Each kind is read through its existing reader, so membership, roster, section and audience rules
 // are the same as on that kind's own page. This module only scores those already-allowed rows against what was typed:
@@ -188,7 +189,7 @@ export function addRelatedWords(scope: Scope, raw: unknown) {
   const words = wordsInput.parse(raw);
   return transaction(async client => {
     const office = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL FOR SHARE", [scope.institution, scope.account]);
-    if (scope.role !== "admin" || !office.rowCount) throw new WorkflowError("This action is unavailable.");
+    if (scope.role !== "admin" || !office.rowCount) throw stale();
     const { rows: [row] } = await client.query<{ id: string }>("INSERT INTO search_synonym (institution_id,words,created_by) VALUES ($1,$2,$3) RETURNING id", [scope.institution, words, scope.account]);
     await audit(client, scope, row.id, "search.related_added");
   });
@@ -197,7 +198,7 @@ export function removeRelatedWords(scope: Scope, raw: unknown) {
   const id = z.uuid().parse(raw);
   return transaction(async client => {
     const office = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL FOR SHARE", [scope.institution, scope.account]);
-    if (scope.role !== "admin" || !office.rowCount) throw new WorkflowError("This action is unavailable.");
+    if (scope.role !== "admin" || !office.rowCount) throw stale();
     if (!(await client.query("DELETE FROM search_synonym WHERE institution_id=$1 AND id=$2", [scope.institution, id])).rowCount) throw new WorkflowError("Already removed.");
     await audit(client, scope, id, "search.related_removed");
   });

@@ -55,10 +55,10 @@ test("the office staffs desks and routes kinds of request; a request reaches its
   const admin = as.get("admin")!;
   for (const other of ["student", "faculty", "hod", "principal"]) {
     assert.equal(await serviceDesks(as.get(other)!), null);
-    await rejects(() => addDeskMember(as.get(other)!, { desk: "examinations", account: colleague.account }), /unavailable/);
-    await rejects(() => setRequestRoute(as.get(other)!, { category: "examinations", desk: "examinations" }), /unavailable/);
+    await rejects(() => addDeskMember(as.get(other)!, { desk: "examinations", account: colleague.account }), /unavailable|out of date|can do this/);
+    await rejects(() => setRequestRoute(as.get(other)!, { category: "examinations", desk: "examinations" }), /unavailable|out of date|can do this/);
   }
-  await rejects(() => addDeskMember({ ...as.get("tenant")!, role: "admin" }, { desk: "examinations", account: colleague.account }), /unavailable/);
+  await rejects(() => addDeskMember({ ...as.get("tenant")!, role: "admin" }, { desk: "examinations", account: colleague.account }), /unavailable|out of date|can do this/);
   await rejects(() => addDeskMember(admin, { desk: "examinations", account: as.get("faculty")!.account }), /current member of the office staff/);
   await rejects(() => addDeskMember(admin, { desk: "general", account: colleague.account }), undefined);
   const seat = await addDeskMember(admin, { desk: "examinations", account: colleague.account });
@@ -88,7 +88,7 @@ test("the office staffs desks and routes kinds of request; a request reaches its
 
   // OP-013: only current members of the desk may own or claim a desk request.
   await rejects(() => assignRequest(admin, exam.id, admin.account), /member of the desk/);
-  await rejects(() => advanceRequest(admin, exam.id, "in_progress"), /unavailable/);
+  await rejects(() => advanceRequest(admin, exam.id, "in_progress"), /unavailable|out of date|can do this/);
   await assignRequest(admin, exam.id, colleague.account);
   await advanceRequest(colleague, exam.id, "in_progress");
   await advanceRequest(colleague, exam.id, "resolved", "Revaluation fee waived; result in two weeks");
@@ -110,7 +110,7 @@ test("the office staffs desks and routes kinds of request; a request reaches its
   const moved = (await requests(admin)).find(r => r.id === fees.id)!;
   assert.deepEqual([moved.desk, moved.assigned_to], ["examinations", null]);
   await rejects(() => rerouteRequest(admin, { id: fees.id, desk: "examinations" }), /already on that desk/);
-  await rejects(() => rerouteRequest(as.get("student")!, { id: fees.id, desk: "general" }), /unavailable/);
+  await rejects(() => rerouteRequest(as.get("student")!, { id: fees.id, desk: "general" }), /unavailable|out of date|can do this/);
   await rejects(() => rerouteRequest(admin, { id: exam.id, desk: "general" }), /closed/);
 
   // Taking someone off a desk ends their authority there; with nobody left the kind falls back to the general office.
@@ -134,7 +134,7 @@ test("tasks go only to currently authorized staff: a desk member who leaves the 
   try {
     assert.equal((await serviceDesks(admin))!.desks.find(d => d.desk === "library")?.members.length, 0, "a person who left the office is not shown on a desk");
     assert.equal((await ask("library", "Library card replacement")).desk, "general", "a desk with no current member falls back to the general office");
-    await rejects(() => advanceRequest(colleague, overdue.id, "in_progress"), /unavailable/);
+    await rejects(() => advanceRequest(colleague, overdue.id, "in_progress"), /unavailable|out of date|can do this/);
     await rejects(() => assignRequest(admin, overdue.id, colleague.account), /active administrative staff/);
     await rejects(() => assignCase(admin, { case: repair, assignee: colleague.account }), /current staff/);
     await rejects(() => addDeskMember(admin, { desk: "transport", account: colleague.account }), /current member of the office staff/);

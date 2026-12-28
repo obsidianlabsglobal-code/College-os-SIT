@@ -14,6 +14,7 @@ import {expiredDisruptionCopy} from "./expired-notice";
 import {queueRiderPhoneAlerts} from "./rider-phone-alerts";
 import {fanOutBusNotice,wakeBusPhones} from "./bus-alerts";
 import {transportLabel} from "./display-labels";
+import {once} from "../send-once";
 
 const roleProblem=()=>new WorkflowError("This transport incident is not available to this workspace.");
 const text=(n:number)=>z.string().trim().min(1).max(n);
@@ -26,11 +27,11 @@ const input=z.discriminatedUnion("operation",[
   z.object({operation:z.literal("read-disruption"),incident:z.uuid(),sequence:z.number().int().min(1)}),
   z.object({operation:z.literal("report-bus"),trip:z.uuid(),summary:text(120),body:text(1000)}),
 ]);
-export function changeDisruption(s:Scope,raw:unknown,boardKey?:string){
+export function changeDisruption(s:Scope,raw:unknown,boardKey?:string,key?:string){
   const i=input.parse(raw);
   // Phone alerts of a published notice are woken straight after commit: hosts without an always-on worker never wait.
   const wake:string[]=[];
-  return transaction(c=>writeDisruption(c,s,i,boardKey?{boardKey}:undefined,wake)).then(async id=>{await wakeBusPhones(wake);return id;});
+  return transaction(c=>once(c,s,"transport-notice",key,i,()=>writeDisruption(c,s,i,boardKey?{boardKey}:undefined,wake))).then(async id=>{await wakeBusPhones(wake);return id;});
 }
 async function writeDisruption(c:PoolClient,s:Scope,i:z.infer<typeof input>,driver?:{boardKey:string}|{stopped:true},wake:string[]=[]){
     const tenant=s.institution;

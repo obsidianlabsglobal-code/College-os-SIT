@@ -10,6 +10,7 @@ import { studentName } from "./student-name";
 import { notSuspendedSql } from "./suspension-sql";
 import { applyTeachingCalendar } from "./term-end";
 import { personKeys } from "./timetable-draft";
+import { stale } from "./workflow-error";
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Moving a class to its next semester. The office, or the head of the department that owns most of the class's subjects, closes the
@@ -23,7 +24,7 @@ import { personKeys } from "./timetable-draft";
 // ---------------------------------------------------------------------------------------------------------------------
 
 type Query = Pick<PoolClient, "query">;
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 export const leaveReasons = { left: "Left the college", detained: "Detained or repeating the semester", other: "Another reason" } as const;
 export type LeaveReason = keyof typeof leaveReasons;
 

@@ -50,12 +50,12 @@ test("the project lead keeps a reference list that readers of the project can re
   const { rows } = await owner.query("SELECT action FROM audit_event WHERE institution_id=$1 AND entity_id=$2 AND action LIKE 'research.reference%'", [i, projects.mine]);
   assert.equal(rows.length, 2);
 
-  await assert.rejects(() => changeResearchReference(replacement, { operation: "add", project: projects.mine, citation: "Not the lead" }), /unavailable/);
-  await assert.rejects(() => changeResearchReference(replacement, { operation: "remove", reference: first }), /unavailable/);
-  await assert.rejects(() => changeResearchReference(student, { operation: "add", project: projects.mine, citation: "A student" }), /unavailable/);
-  await assert.rejects(() => changeResearchReference(hod, { operation: "add", project: projects.mine, citation: "A head" }), /unavailable/);
-  await assert.rejects(() => changeResearchReference({ ...faculty, institution: f.otherInstitution }, { operation: "add", project: projects.mine, citation: "Elsewhere" }), /unavailable/);
-  await assert.rejects(() => changeResearchReference(faculty, { operation: "add", project: projects.returned, citation: "Returned project" }), /unavailable/);
+  await assert.rejects(() => changeResearchReference(replacement, { operation: "add", project: projects.mine, citation: "Not the lead" }), /unavailable|out of date|can do this/);
+  await assert.rejects(() => changeResearchReference(replacement, { operation: "remove", reference: first }), /unavailable|out of date|can do this/);
+  await assert.rejects(() => changeResearchReference(student, { operation: "add", project: projects.mine, citation: "A student" }), /unavailable|out of date|can do this/);
+  await assert.rejects(() => changeResearchReference(hod, { operation: "add", project: projects.mine, citation: "A head" }), /unavailable|out of date|can do this/);
+  await assert.rejects(() => changeResearchReference({ ...faculty, institution: f.otherInstitution }, { operation: "add", project: projects.mine, citation: "Elsewhere" }), /unavailable|out of date|can do this/);
+  await assert.rejects(() => changeResearchReference(faculty, { operation: "add", project: projects.returned, citation: "Returned project" }), /unavailable|out of date|can do this/);
   for (const link of ["http://example.org", "javascript:alert(1)", "not a link"])
     await assert.rejects(() => changeResearchReference(faculty, { operation: "add", project: projects.mine, citation: "Bad link", link }), link);
   await assert.rejects(() => changeResearchReference(faculty, { operation: "add", project: projects.mine, citation: " " }));

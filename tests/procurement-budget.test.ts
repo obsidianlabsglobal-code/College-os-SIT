@@ -114,7 +114,7 @@ test("the principal sees the remaining head balance and cannot authorize a propo
 
     // Other colleges and roles still cannot authorize.
     const fourth = await submitted("Breadboards", "10", "20");
-    for (const alias of ["admin", "hod", "faculty", "tenant"]) await rejects(() => advanceRequest(as.get(alias)!, { operation: "authorize", request: fourth.request, proposal: fourth.proposals["10"], reason: "Yes" }), /unavailable/);
+    for (const alias of ["admin", "hod", "faculty", "tenant"]) await rejects(() => advanceRequest(as.get(alias)!, { operation: "authorize", request: fourth.request, proposal: fourth.proposals["10"], reason: "Yes" }), /unavailable|out of date|can do this/);
     assert.equal((await seen("tenant", fourth.request)), undefined);
   } finally {
     await cleanup();

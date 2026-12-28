@@ -25,7 +25,7 @@ test("the office publishes and withdraws directory entries; every current member
   const made: string[] = [];
   try {
     for (const who of [as("student", "student"), as("faculty", "faculty"), as("hod", "hod"), as("principal", "principal"), as("admin", "admin", fixtures.otherInstitution)])
-      await assert.rejects(changeOfficeDirectory(who, office), /unavailable/);
+      await assert.rejects(changeOfficeDirectory(who, office), /unavailable|out of date|can do this/);
     await assert.rejects(changeOfficeDirectory(admin, { ...office, channel: "fax" }));
     await assert.rejects(changeOfficeDirectory(admin, { ...office, requirements: " " }));
 
@@ -42,7 +42,7 @@ test("the office publishes and withdraws directory entries; every current member
     try { assert.deepEqual(await officeDirectory(as("student", "student")), []); }
     finally { await owner.query("UPDATE membership SET ended_at=NULL WHERE institution_id=$1 AND account_id=$2 AND role='student'", [fixtures.institution, id.get("student")]); }
 
-    await assert.rejects(changeOfficeDirectory(as("student", "student"), { operation: "withdraw", entry }), /unavailable/);
+    await assert.rejects(changeOfficeDirectory(as("student", "student"), { operation: "withdraw", entry }), /unavailable|out of date|can do this/);
     await changeOfficeDirectory(admin, { operation: "withdraw", entry });
     await assert.rejects(changeOfficeDirectory(admin, { operation: "withdraw", entry }), /already withdrawn/);
     assert.equal((await officeDirectory(as("student", "student"))).some(o => o.id === entry), false);

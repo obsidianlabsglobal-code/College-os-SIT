@@ -6,12 +6,13 @@ import { holdsDuty, holdsLabDuty, myLabs } from "./delegation";
 import { inQueue, queueOrder } from "./operations";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
+import { onlyFor, stale } from "./workflow-error";
 
 // AD-026 / AD-019: lab staff are not a separate membership role. The office lends the bounded "Lab staff" duty for one
 // named lab (lib/delegation.ts); while it lasts the holder runs that lab's inventory, maintenance, booking requests and
 // equipment loans, and nothing in any other lab. The office places existing equipment in a lab and sees every lab.
 // Booking decisions and loans themselves go through lib/operations.ts, which checks the same duty.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 
 async function requireLab(client: PoolClient, scope: Scope, lab: string | null) {
   if (!lab || (scope.role !== "admin" && scope.role !== "faculty" && scope.role !== "hod")) throw unavailable();
@@ -127,7 +128,7 @@ const placeInput = z.object({ lab: z.uuid(), equipment: z.uuid() });
 /** The office places a piece of equipment in a lab, moving it from any other lab. */
 export function placeEquipment(scope: Scope, raw: unknown) {
   const input = placeInput.parse(raw);
-  if (scope.role !== "admin") throw unavailable();
+  if (scope.role !== "admin") throw onlyFor("admin");
   return transaction(async client => {
     const { rowCount } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL FOR SHARE",
       [scope.institution, scope.account]);

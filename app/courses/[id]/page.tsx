@@ -93,7 +93,7 @@ export default async function CourseWorkspace({params, searchParams}: {
       <div className="row spread"><h2 id="classwork-title">Course assignments</h2>
         {progress && <Link href={href("/grading", query, { status: "all", offering: id })}>Check work for this course</Link>}</div>
       {teacher && <details className={styles.compose}><summary>New assignment</summary>
-        <ActionForm action={workflow} context={actor} operation="create" label="Create draft">
+        <ActionForm action={workflow} context={actor} operation="create" once label="Create draft">
           <input type="hidden" name="offering" value={id} />
           <label>Title<input name="title" required maxLength={160} /></label>
           <label>Instructions<textarea name="description" required maxLength={10000} /></label>

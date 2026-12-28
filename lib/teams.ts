@@ -4,13 +4,14 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
+import { onlyFor, stale } from "./workflow-error";
 
 // FC-017 / FC-018: project teams inside one offering. Its current teachers form teams from the active roster
 // (one team per student per offering), set milestones and review evidence; team members submit evidence.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 
 async function teaching(client: PoolClient, scope: Scope, offering: string) {
-  if (scope.role !== "faculty") throw unavailable();
+  if (scope.role !== "faculty") throw onlyFor("faculty");
   const { rowCount } = await client.query(`SELECT 1 FROM roster r JOIN membership m USING (institution_id,account_id,role)
     WHERE r.institution_id=$1 AND r.offering_id=$2 AND r.account_id=$3 AND r.role='faculty' AND r.ended_at IS NULL AND m.ended_at IS NULL FOR SHARE OF r,m`,
   [scope.institution, offering, scope.account]);
@@ -86,7 +87,7 @@ export function addMilestone(scope: Scope, raw: unknown) {
 const evidenceInput = z.object({ milestone: z.uuid(), body: z.string().trim().min(1).max(4000) });
 export function submitEvidence(scope: Scope, raw: unknown) {
   const input = evidenceInput.parse(raw);
-  if (scope.role !== "student") throw unavailable();
+  if (scope.role !== "student") throw onlyFor("student");
   return transaction(async client => {
     const { rows: [team] } = await client.query<{ team_id: string; offering_id: string }>(`SELECT tm.team_id,tm.offering_id FROM team_milestone ms
       JOIN team_member tm ON (tm.institution_id,tm.offering_id)=(ms.institution_id,ms.offering_id) AND tm.student_id=$3

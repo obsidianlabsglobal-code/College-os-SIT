@@ -10,6 +10,7 @@ import { internalScore } from "./internal-marks";
 import type { Scope } from "./scope";
 import { phaseOrder, semesterJoin, semesterPhase, type SemesterPhase } from "./semester-dates";
 import { studentName } from "./student-name";
+import { stale } from "./workflow-error";
 
 // SA-016 / SA-007: eligibility for the semester-end examination (SEE) per course offering. A read model: the published internal
 // (CIE) marks as a share, scaled to the scheme's CIE maximum, and attendance after approved exceptions and excused bus delays,
@@ -17,7 +18,7 @@ import { studentName } from "./student-name";
 // records their source. A student in the condonation band, or their mentor, asks for condonation; the department head
 // recommends and the principal decides. The department head freezes the list once per offering: the snapshot is kept and every
 // not-eligible student is recorded on the course's published university sittings through the exam service.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 type Q = Pick<PoolClient, "query">;
 
 export type Status = "eligible" | "not_eligible" | "condonable";

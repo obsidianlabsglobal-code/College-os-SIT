@@ -101,24 +101,24 @@ test("a class notice reaches that class only; the principal can also address one
 
   const department = await publish("principal", `Department notice ${tag}`, fixtures.department);
   assert.ok((await told(department)).includes(as.get("student")!.account));
-  await assert.rejects(draftNotice({ ...as.get("principal")!, institution: fixtures.otherInstitution }, `Other college ${tag}`, "x"), /unavailable/);
+  await assert.rejects(draftNotice({ ...as.get("principal")!, institution: fixtures.otherInstitution }, `Other college ${tag}`, "x"), /unavailable|out of date|can do this/);
 });
 
 test("audiences stay within each author's responsibility", async () => {
   const faculty = as.get("faculty")!, hod = as.get("hod")!, admin = as.get("admin")!, principal = as.get("principal")!;
-  await assert.rejects(draftNotice(faculty, "x", "x", fixtures.otherOffering), /unavailable/, "a teacher cannot target another class's course");
-  await assert.rejects(draftNotice(faculty, "x", "x", undefined, { section: fixtures.section }), /unavailable/, "a teacher cannot address a whole class");
-  await assert.rejects(draftNotice(as.get("student")!, "x", "x", undefined, { section: fixtures.section }), /unavailable/);
-  await assert.rejects(draftNotice(admin, "x", "x", fixtures.department), /unavailable/, "the office posts to the college, a class or a building");
+  await assert.rejects(draftNotice(faculty, "x", "x", fixtures.otherOffering), /unavailable|out of date|can do this/, "a teacher cannot target another class's course");
+  await assert.rejects(draftNotice(faculty, "x", "x", undefined, { section: fixtures.section }), /unavailable|out of date|can do this/, "a teacher cannot address a whole class");
+  await assert.rejects(draftNotice(as.get("student")!, "x", "x", undefined, { section: fixtures.section }), /unavailable|out of date|can do this/);
+  await assert.rejects(draftNotice(admin, "x", "x", fixtures.department), /unavailable|out of date|can do this/, "the office posts to the college, a class or a building");
   await assert.rejects(draftNotice(admin, "x", "x", undefined, { section: fixtures.section, forGuardians: true }), /guardians/);
-  await assert.rejects(draftNotice(hod, "x", "x", fixtures.department, { section: fixtures.section }), /unavailable/, "one audience at a time");
+  await assert.rejects(draftNotice(hod, "x", "x", fixtures.department, { section: fixtures.section }), /unavailable|out of date|can do this/, "one audience at a time");
   // A class taught only by another department is not the head's to address.
   const section = randomUUID(), offering = randomUUID();
   await owner.query("INSERT INTO section (institution_id,id,name) VALUES ($1,$2,$3)", [fixtures.institution, section, `Mech ${tag}`]);
   await owner.query("INSERT INTO offering (institution_id,id,course_id,section_id,term_id) VALUES ($1,$2,$3,$4,$5)",
     [fixtures.institution, offering, fixtures.otherDepartment, section, fixtures.term]);
   try {
-    await assert.rejects(draftNotice(hod, "x", "x", undefined, { section }), /unavailable/);
+    await assert.rejects(draftNotice(hod, "x", "x", undefined, { section }), /unavailable|out of date|can do this/);
     await draftNotice(hod, `HOD class ${tag}`, "x", undefined, { section: fixtures.otherSection });
     await draftNotice(admin, `Office class ${tag}`, "x", undefined, { section });
   } finally {
@@ -128,13 +128,13 @@ test("audiences stay within each author's responsibility", async () => {
     await owner.query("DELETE FROM offering WHERE institution_id=$1 AND id=$2", [fixtures.institution, offering]);
     await owner.query("DELETE FROM section WHERE institution_id=$1 AND id=$2", [fixtures.institution, section]);
   }
-  await assert.rejects(draftNotice(principal, "x", "x", undefined, { section: randomUUID() }), /unavailable/, "an unknown class");
+  await assert.rejects(draftNotice(principal, "x", "x", undefined, { section: randomUUID() }), /unavailable|out of date|can do this/, "an unknown class");
   // An ended membership cannot post or publish.
   const draft = await draftNotice(principal, `Ended ${tag}`, "x");
   await owner.query("UPDATE membership SET ended_at=now() WHERE institution_id=$1 AND account_id=$2 AND role='principal'", [fixtures.institution, principal.account]);
   try {
-    await assert.rejects(draftNotice(principal, "x", "x"), /unavailable/);
-    await assert.rejects(publishNotice(principal, draft), /unavailable/);
+    await assert.rejects(draftNotice(principal, "x", "x"), /unavailable|out of date|can do this/);
+    await assert.rejects(publishNotice(principal, draft), /unavailable|out of date|can do this/);
   } finally {
     await owner.query("UPDATE membership SET ended_at=NULL WHERE institution_id=$1 AND account_id=$2 AND role='principal'", [fixtures.institution, principal.account]);
   }

@@ -153,7 +153,7 @@ async function section(actor: GuardianActor, link: string, type: RecordType, whe
     case "service_requests": {
       const r = await guardianRequests(actor, link);
       return <>
-        <ActionForm action={guardianSelf} operation="raise-request" label="Send request">
+        <ActionForm action={guardianSelf} operation="raise-request" once label="Send request">
           <input type="hidden" name="link" value={link} />
           <label>Kind of request<select name="category" required>{r.categories.map(c => <option key={c} value={c}>{categoryLabel[c]}</option>)}</select></label>
           <label>What do you need?<textarea name="description" required maxLength={4000} /></label>

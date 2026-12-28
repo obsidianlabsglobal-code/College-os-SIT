@@ -62,8 +62,8 @@ test("the office uploads the agreement as a private PDF that only readers of the
   await assert.rejects(parseUpload(new File(["%PDF-1.4 not really"], "fake.pdf", { type: "application/pdf" })), /valid PDF/);
   await rejects(() => uploadAgreementDocument(admin, { agreement: id }, { filename: "notes.txt", mime: "text/plain", bytes: Buffer.from("notes") }), /PDF/);
   await rejects(() => uploadAgreementDocument(admin, { agreement: id }, null), /PDF/);
-  for (const alias of ["principal", "hod", "faculty", "student"]) await rejects(() => uploadAgreementDocument(as.get(alias)!, { agreement: id }, upload("x")), /unavailable/);
-  await rejects(() => uploadAgreementDocument({ ...admin, institution: fixtures.otherInstitution }, { agreement: id }, upload("x")), /unavailable/);
+  for (const alias of ["principal", "hod", "faculty", "student"]) await rejects(() => uploadAgreementDocument(as.get(alias)!, { agreement: id }, upload("x")), /unavailable|out of date|can do this/);
+  await rejects(() => uploadAgreementDocument({ ...admin, institution: fixtures.otherInstitution }, { agreement: id }, upload("x")), /unavailable|out of date|can do this/);
 
   assert.equal(await uploadAgreementDocument(admin, { agreement: id, note: "Draft for signature" }, file), 1);
   assert.equal(await uploadAgreementDocument(admin, { agreement: id }, upload("countersigned")), 2);
@@ -119,7 +119,7 @@ test("an approved agreement reminds the office and the principal once, the confi
   assert.equal(new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Kolkata" }).format(waiting.run_after), `${day(170)} 09:00`);
   assert.deepEqual(await alerts(later), []);
   // The office lengthens the notice period: the waiting job is re-read at once and the reminder goes out now.
-  for (const alias of ["principal", "hod", "faculty"]) await rejects(() => setRenewalReminder(as.get(alias)!, { agreement: later, days: 365 }), /unavailable/);
+  for (const alias of ["principal", "hod", "faculty"]) await rejects(() => setRenewalReminder(as.get(alias)!, { agreement: later, days: 365 }), /unavailable|out of date|can do this/);
   await rejects(() => setRenewalReminder(admin, { agreement: later, days: 0 }), /between 1 and 365/);
   await setRenewalReminder(admin, { agreement: later, days: 365 });
   assert.equal((await work(later)).status, "succeeded");

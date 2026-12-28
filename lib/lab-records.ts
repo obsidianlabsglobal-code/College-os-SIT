@@ -6,6 +6,7 @@ import { db, transaction } from "./db";
 import { createAssessment, type Entry, parseCell, saveMarks, teacherGrid } from "./internal-marks";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
+import { onlyFor, stale } from "./workflow-error";
 
 // Lab records (batch Q). Per lab offering a current teacher keeps numbered experiments and marks each student on each one for
 // conduct, record and viva, or AB for absent. Maximums are per offering; until a teacher sets them the unconfirmed default
@@ -19,7 +20,7 @@ export const LAB_PARTS = ["conduct", "record", "viva"] as const;
 export type LabPart = typeof LAB_PARTS[number];
 export type LabScheme = Record<`${LabPart}_max`, number> & { confirmed: boolean };
 export type LabMark = { absent: boolean } & Record<LabPart, number | null>;
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 
 /** Per-experiment maximum, and a student's total over the experiments they have an entry for (absent counts as 0). */
 export function labTotal(scheme: Omit<LabScheme, "confirmed">, marks: (LabMark | undefined)[]) {
@@ -37,7 +38,7 @@ const enrolled = (offering: string, student: string) => `EXISTS (SELECT 1 FROM r
   WHERE sr.institution_id=$1 AND sr.offering_id=${offering} AND sr.account_id=${student} AND sr.role='student' AND sr.ended_at IS NULL AND sm.ended_at IS NULL)`;
 
 async function lockTeacher(client: PoolClient, scope: Scope, offering: string) {
-  if (scope.role !== "faculty") throw unavailable();
+  if (scope.role !== "faculty") throw onlyFor("faculty");
   const { rowCount } = await client.query(`SELECT 1 FROM roster t JOIN membership tm USING (institution_id,account_id,role)
     WHERE t.institution_id=$1 AND t.offering_id=$3 AND t.account_id=$2 AND t.role='faculty' AND t.ended_at IS NULL AND tm.ended_at IS NULL
     FOR SHARE OF t,tm`, [scope.institution, scope.account, offering]);

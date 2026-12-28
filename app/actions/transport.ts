@@ -23,6 +23,7 @@ import { saveTransportPreferences } from "../../lib/transport/pickup-alerts";
 import { changeTransportTrip } from "../../lib/transport/trips";
 import { changeWeekTrips, noBusDays, tripDays } from "../../lib/transport/week-trips";
 import { issueTransportDevice, purgeTransportHistory, publishFictionalTransportPosition, revokeTransportDevice } from "../../lib/transport/telemetry";
+import { sendKey } from "../../lib/send-once";
 import type { ActionState } from "./workflow";
 
 function number(x:unknown) {
@@ -42,7 +43,7 @@ export async function transportAction(_prior:ActionState,form:FormData):Promise<
       revalidatePath("/transport");return {message:operation==="correct-count"?"Count corrected without removing the original.":"Passenger count recorded."};
     }
     if(operation==="report-lost-item"||operation==="record-found-item"||operation==="resolve-lost-item"){
-      await changeLostItem(s,Object.fromEntries(form));revalidatePath("/transport");
+      await changeLostItem(s,Object.fromEntries(form),sendKey(form));revalidatePath("/transport");
       return {message:operation==="resolve-lost-item"?"Verified return recorded.":"Private item report saved."};
     }
     if(operation==="record-stop-event"){
@@ -111,7 +112,7 @@ export async function transportAction(_prior:ActionState,form:FormData):Promise<
       const stop=String(form.get("stop")??"");
       await changeDisruption(s,{...Object.fromEntries(form),when,expiresAt,stop:stop||undefined,
         delay:form.get("delay")?number(form.get("delay")):undefined,expected:number(form.get("expected")),
-        sequence:number(form.get("sequence")),alternative:form.get("alternative")||undefined});
+        sequence:number(form.get("sequence")),alternative:form.get("alternative")||undefined},undefined,sendKey(form));
       revalidatePath("/transport"); return {message:"Transport notice updated."};
     }
     if (operation==="save-transport-prefs") {

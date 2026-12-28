@@ -110,12 +110,12 @@ test("a student asks a question and gets cited passages from current course mate
 
 test("asking is refused outside the asker's current courses, roles and college, and bad questions are rejected", async () => {
   const neel = as("outsider", "student");
-  await rejects(() => askCourseMaterial(neel, { question: "null pointer", offering }), /unavailable/);
+  await rejects(() => askCourseMaterial(neel, { question: "null pointer", offering }), /unavailable|out of date|can do this/);
   assert.ok((await askCourseMaterial(neel, { question: "null pointer" })).passages.every(p => !p.title.startsWith(tag)), "another course's materials never appear");
   // The other college has a course with the same identifier; its student sees only that college's materials.
   assert.ok((await askCourseMaterial(as("tenant", "student", fixtures.otherInstitution), { question: "null pointer", offering })).passages.every(p => !p.title.startsWith(tag)));
   for (const who of [as("admin", "admin"), as("hod", "hod"), as("replacement", "faculty"), as("student", "student", fixtures.otherInstitution)])
-    await rejects(() => askCourseMaterial(who, { question: "null pointer", offering }), /unavailable/);
+    await rejects(() => askCourseMaterial(who, { question: "null pointer", offering }), /unavailable|out of date|can do this/);
   await rejects(() => askCourseMaterial(as("student", "student"), { question: "what is it?", offering }), /specific words/);
   await rejects(() => askCourseMaterial(as("student", "student"), { question: "x", offering }));
   await rejects(() => askCourseMaterial(as("student", "student"), { question: "null pointer", offering: "not-a-course" }));
@@ -126,7 +126,7 @@ test("asking is refused outside the asker's current courses, roles and college, 
   assert.ok((await askCourseMaterial(temp, { question: "null pointer", offering })).passages.length);
   await owner.query("UPDATE roster SET ended_at=now() WHERE institution_id=$1 AND offering_id=$2 AND account_id=$3", [i, offering, temp.account]);
   try {
-    await rejects(() => askCourseMaterial(temp, { question: "null pointer", offering }), /unavailable/);
+    await rejects(() => askCourseMaterial(temp, { question: "null pointer", offering }), /unavailable|out of date|can do this/);
   } finally {
     await owner.query("UPDATE roster SET ended_at=NULL WHERE institution_id=$1 AND offering_id=$2 AND account_id=$3", [i, offering, temp.account]);
   }
@@ -201,7 +201,7 @@ test("teachers write concept explanations linked to course materials; students s
   const riya = as("faculty", "faculty"), asha = as("student", "student");
   const input = { operation: "create", offering, concept: `${tag} null pointer`, explanation: "A null pointer is a pointer that holds no valid address. Always test it first.", sources: [resources[0]] };
   for (const who of [asha, as("replacement", "faculty"), as("admin", "admin"), as("faculty", "faculty", fixtures.otherInstitution)])
-    await rejects(() => changeConceptNote(who, input), /unavailable/);
+    await rejects(() => changeConceptNote(who, input), /unavailable|out of date|can do this/);
   await rejects(() => changeConceptNote(riya, { ...input, explanation: "" }));
   await rejects(() => changeConceptNote(riya, { ...input, sources: [resources[3]] }), /current materials/);  // withdrawn material
   const otherCourse = (await owner.query<{ id: string }>("SELECT id FROM course_resource WHERE institution_id=$1 AND offering_id<>$2 LIMIT 1", [i, offering])).rows[0]?.id;
@@ -224,7 +224,7 @@ test("teachers write concept explanations linked to course materials; students s
   assert.ok(explained.passages.length && explained.passages.every(p => p.kind === "material"));
   assert.equal(explained.passages[0].passage, 2);
   assert.equal(explained.needsModel, noModel);
-  await rejects(() => explainConcept(as("outsider", "student"), { offering, concept: "null pointer" }), /unavailable/);
+  await rejects(() => explainConcept(as("outsider", "student"), { offering, concept: "null pointer" }), /unavailable|out of date|can do this/);
   calls.length = 0;
   const written = await explainConcept(asha, { offering, concept: "null pointer" }, { model: fixtureModel(), write: true });
   assert.equal(written.written?.citations[0], `note:${note}:1`, "the teacher's explanation is supplied first");
@@ -254,7 +254,7 @@ test("a student keeps a question privately; its references are re-checked agains
   // Nobody else sees or removes it.
   for (const who of [as("outsider", "student"), riya, as("tenant", "student", fixtures.otherInstitution)])
     assert.equal((await savedTutorQuestions(who)).filter(q => q.id === kept).length, 0);
-  await rejects(() => forgetTutorQuestion(as("outsider", "student"), kept), /unavailable/);
+  await rejects(() => forgetTutorQuestion(as("outsider", "student"), kept), /unavailable|out of date|can do this/);
   await rejects(() => saveTutorQuestion(asha, { kind: "question", question: `${tag} zebra quantum`, offering }), /nothing to keep/);
   await rejects(() => saveTutorQuestion(asha, { kind: "concept", question: "null pointer" }), /Choose a course/);
 
@@ -271,7 +271,7 @@ test("a student keeps a question privately; its references are re-checked agains
   assert.equal(mine.citations.find(c => c.ref.startsWith(`material:${resources[0]}`))?.text, null, "withdrawn text is never shown again");
 
   await forgetTutorQuestion(asha, kept);
-  await rejects(() => forgetTutorQuestion(asha, kept), /unavailable/);
+  await rejects(() => forgetTutorQuestion(asha, kept), /unavailable|out of date|can do this/);
   assert.equal((await savedTutorQuestions(asha)).filter(q => q.id === kept).length, 0);
   const { rows } = await owner.query<{ action: string }>("SELECT action FROM audit_event WHERE institution_id=$1 AND entity_id=$2 ORDER BY id", [i, kept]);
   assert.deepEqual(rows.map(r => r.action), ["tutor.question_kept", "tutor.question_forgotten"]);

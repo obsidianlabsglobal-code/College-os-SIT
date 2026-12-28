@@ -13,6 +13,7 @@ import { changeSkillMap } from "../../lib/career-skill-map";
 import { changeGraduateOutcome } from "../../lib/graduate-outcomes";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 const messages: Record<string, string> = { track: "Saved to My applications.", draft: "Draft saved.", submit: "Application marked as submitted.",
   withdraw: "Application withdrawn.", outcome: "Outcome recorded.", "skill-add": "Skill added.", "skill-remove": "Skill removed.", "skill-link": "Evidence linked.", "credential-submit": "Sent for verification.",
@@ -49,7 +50,7 @@ export async function careersAction(_state: ActionState, form: FormData): Promis
       await changeSkillMap(current,{operation,skill:value("skill"),kind,record,id:value("map")});
     } else if (operation === "graduate-add" || operation === "graduate-outcome" || operation === "graduate-retract")
       await changeGraduateOutcome(current,{operation,student:value("student"),year:value("year"),kind:value("kind"),evidence:value("evidence"),id:value("outcome")});
-    else return { error: "This action is unavailable." };
+    else return { error: STALE };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
     if (error instanceof z.ZodError) return { error: "Check the required fields." };

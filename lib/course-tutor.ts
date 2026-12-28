@@ -9,6 +9,7 @@ import type { Scope } from "./scope";
 import { randomUUID } from "node:crypto";
 import { reserveFeatureSpend, settleFeatureSpend } from "./aura/spend";
 import { ModelNotSent } from "./providers/ai";
+import { onlyFor, stale } from "./workflow-error";
 
 // PL-001 / PL-002: course tutor. A student or teacher asks a question against the course materials they can open now
 // (latest version of each material that is not withdrawn, through the course-delivery readers) and the concept
@@ -16,7 +17,7 @@ import { ModelNotSent } from "./providers/ai";
 // cited (material, version, paragraph). Written answers go only through the AURA catalog model port, which is closed
 // until a model is approved; without it the page says so and shows the cited passages. Nothing is sent anywhere else.
 
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 const text = (max: number) => z.string().trim().min(1).max(max);
 export type TutorDeps = { model?: ModelPort | null };
 export const tutorLimits = { passages: 5, perSource: 2, savesPerHour: 20, maxWords: 300, materialBytes: 200_000 } as const;
@@ -206,7 +207,7 @@ const noteInput = z.discriminatedUnion("operation", [
 ]);
 
 async function teaches(client: PoolClient, scope: Scope, offering: string) {
-  if (scope.role !== "faculty") throw unavailable();
+  if (scope.role !== "faculty") throw onlyFor("faculty");
   const { rowCount } = await client.query(`SELECT 1 FROM roster r JOIN membership m USING (institution_id,account_id,role)
     WHERE r.institution_id=$1 AND r.offering_id=$2 AND r.account_id=$3 AND r.role='faculty' AND r.ended_at IS NULL AND m.ended_at IS NULL
     FOR SHARE OF r,m`, [scope.institution, offering, scope.account]);

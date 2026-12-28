@@ -3,8 +3,9 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { phaseOrder, semesterJoin } from "./semester-dates";
+import { onlyFor, stale } from "./workflow-error";
 
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 // Inner aliases are distinct from callers' (`o`), so the offering reference cannot bind to the subquery itself.
 const hodOf = (offering: string) => `EXISTS (SELECT 1 FROM offering ho JOIN course hc ON (hc.institution_id,hc.id)=(ho.institution_id,ho.course_id)
   JOIN membership hm ON hm.institution_id=hc.institution_id AND hm.department_id=hc.department_id AND hm.account_id=$2 AND hm.role='hod' AND hm.ended_at IS NULL
@@ -43,7 +44,7 @@ export async function allocationOptions(scope: Scope) {
 const proposeInput = z.object({ offering: z.uuid(), faculty: z.string().min(1).max(100), reason: z.string().trim().min(1).max(500) });
 export function proposeAllocation(scope: Scope, raw: unknown) {
   const input = proposeInput.parse(raw);
-  if (scope.role !== "hod") throw unavailable();
+  if (scope.role !== "hod") throw onlyFor("hod");
   return transaction(async client => {
     const { rows: [ok] } = await client.query<{ hod: boolean; faculty: boolean; teaching: boolean }>(`SELECT ${hodOf("$3")} AS hod,
       EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$4 AND role='faculty' AND ended_at IS NULL) AS faculty,
@@ -68,7 +69,7 @@ const decideInput = z.object({ proposal: z.uuid(), decision: z.enum(["approve", 
 /** The office decides. Approval adds (or reactivates) the faculty roster row in the same transaction. */
 export function decideAllocation(scope: Scope, raw: unknown) {
   const input = decideInput.parse(raw);
-  if (scope.role !== "admin") throw unavailable();
+  if (scope.role !== "admin") throw onlyFor("admin");
   return transaction(async client => {
     const { rowCount } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL FOR SHARE",
       [scope.institution, scope.account]);

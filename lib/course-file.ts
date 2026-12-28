@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { audit, WorkflowError } from "./assignments";
+import { audit } from "./assignments";
 import { cieCourses, type CiePlan } from "./cie";
 import { coursePlan, courseResources, type Plan, type Resource } from "./course-delivery";
 import { db, transaction } from "./db";
@@ -7,6 +7,7 @@ import { departmentMarks, teacherGrid } from "./internal-marks";
 import { type Attainment, courseOutcomes, offeringAttainment, programmeAttainment } from "./outcomes";
 import type { Scope } from "./scope";
 import { phaseOrder, semesterJoin, type SemesterPhase } from "./semester-dates";
+import { onlyFor, stale } from "./workflow-error";
 
 // Course file (batch Q): one read-only page per offering that gathers the records already kept elsewhere: lesson plan and its
 // delivery log, course materials, course outcomes with their attainment, the approved CIE plan, internal marks and lab
@@ -82,13 +83,13 @@ async function marksSummary(scope: Scope, offering: string): Promise<MarksSummar
 /** The head of the offering's department adds a dated sign-off note. Notes are kept as history and never edited. */
 export function signCourseFile(scope: Scope, raw: unknown) {
   const input = z.object({ offering: z.uuid(), note: z.string().trim().min(1, "Write a short sign-off note.").max(1000) }).parse(raw);
-  if (scope.role !== "hod") throw new WorkflowError("This action is unavailable.");
+  if (scope.role !== "hod") throw onlyFor("hod");
   return transaction(async client => {
     const { rowCount } = await client.query(`SELECT 1 FROM membership me JOIN course c ON c.institution_id=me.institution_id AND c.department_id=me.department_id
       JOIN offering o ON (o.institution_id,o.course_id)=(c.institution_id,c.id)
       WHERE me.institution_id=$1 AND me.account_id=$2 AND me.role='hod' AND me.ended_at IS NULL AND o.id=$3 FOR SHARE OF me`,
     [scope.institution, scope.account, input.offering]);
-    if (!rowCount) throw new WorkflowError("This action is unavailable.");
+    if (!rowCount) throw stale();
     const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO course_file_signoff (institution_id,offering_id,note,signed_by) VALUES ($1,$2,$3,$4) RETURNING id`,
       [scope.institution, input.offering, input.note, scope.account]);
     await audit(client, scope, row.id, "course_file.signed_off");

@@ -8,10 +8,12 @@ import { deliverPush } from "./push";
 import { checkLabInduction } from "./lab-induction";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
+import { once } from "./send-once";
+import { onlyFor, stale } from "./workflow-error";
 
 // OP-002 / OP-003 / OP-004 / OP-005 / OP-009 / OP-014: room and lab bookings approved by the office, custody of equipment and
 // library copies, and a room-use summary. The office is the admin role.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 const member = (client: PoolClient, scope: Scope, account = scope.account, role: string = scope.role) => client.query(
   "SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL", [scope.institution, account, role]).then(r => !!r.rowCount);
 async function requireAdmin(client: PoolClient, scope: Scope) {
@@ -52,11 +54,11 @@ export async function bookings(scope: Scope) {
 const bookingInput = z.object({ room: z.uuid(), purpose: z.string().trim().min(1).max(300), supervisor: z.string().max(100).optional(),
   attendance: z.coerce.number().int().min(1).max(5000).optional(), ...slotInput });
 /** OP-002: a student must name a current teacher as supervisor; staff book for themselves. */
-export function requestBooking(scope: Scope, raw: unknown) {
+export function requestBooking(scope: Scope, raw: unknown, key?: string) {
   const input = bookingInput.parse(raw);
   if (scope.role === "principal" || scope.role === "admin") throw unavailable();
   const slot = range(input.start, input.minutes);
-  return transaction(async client => {
+  return transaction(client => once(client, scope, "booking-request", key, input, async () => {
     if (!(await member(client, scope))) throw unavailable();
     if (new Date(slot.slice(1, slot.indexOf(","))) <= new Date()) throw new WorkflowError("Choose a future time.");
     if (scope.role === "student") {
@@ -70,7 +72,7 @@ export function requestBooking(scope: Scope, raw: unknown) {
       input.attendance ?? null]);
     await audit(client, scope, row.id, "booking.requested");
     return row.id;
-  });
+  }));
 }
 
 // OP-009: the allocation policy for a room request `b` (asked for room `asked`) and a candidate room `r`: the same type as the room
@@ -169,7 +171,7 @@ export function setRoomDetails(scope: Scope, raw: unknown) {
 /** OP-014: the named supervising teacher endorses a student's request for the office, or declines it, with a reason. */
 export function endorseBooking(scope: Scope, raw: unknown) {
   const input = z.object({ booking: z.uuid(), decision: z.enum(["endorsed", "declined"]), reason: z.string().trim().min(1).max(500) }).parse(raw);
-  if (scope.role !== "faculty") throw unavailable();
+  if (scope.role !== "faculty") throw onlyFor("faculty");
   return transaction(async client => {
     if (!(await activeMember(client, scope))) throw unavailable();
     const { rows: [b] } = await client.query<{ revision: number }>(`SELECT revision FROM facility_booking WHERE institution_id=$1 AND id=$2 AND supervisor_id=$3

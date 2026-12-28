@@ -60,7 +60,7 @@ test("subscriptions are saved per kind and per channel for the member's own role
   await rejects(() => saveSubscriptions(student, roleKinds.student, { in_app: ["escalation"], phone: [] }), /not sent to your role/);
   await rejects(() => saveSubscriptions(student, roleKinds.student, { in_app: [], phone: ["transport"] }), /not sent to your role/);
   await rejects(() => saveSubscriptions(student, roleKinds.student, { in_app: [], phone: ["sms"] }));
-  await rejects(() => saveSubscriptions({ ...student, role: "faculty" }, roleKinds.faculty, allOn(faculty)), /unavailable/);  // a role the account does not hold
+  await rejects(() => saveSubscriptions({ ...student, role: "faculty" }, roleKinds.faculty, allOn(faculty)), /unavailable|out of date|can do this/);  // a role the account does not hold
   assert.deepEqual((await preferences(faculty)).muted_push_kinds, [], "nobody else's choices change");
   assert.deepEqual((await preferences({ ...as.get("tenant")!, account: student.account })).muted_push_kinds, [], "another institution keeps its own");
 });

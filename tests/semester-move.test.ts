@@ -108,15 +108,15 @@ test("who may move a class: the office and the head of its department, nobody el
   for (const scope of [otherHod, teacher(0), student(0), elsewhere, { ...hod, role: "principal" as const }]) {
     assert.ok(!(await movableClasses(scope)).some(c => c.id === x.sections[0]), scope.role);
     assert.deepEqual(await moveSetup(scope, [x.sections[0]]), []);
-    await rejects(() => previewMove(scope, input()), /unavailable/);
-    await rejects(() => moveClasses(scope, input(), "0".repeat(64)), /unavailable/);
+    await rejects(() => previewMove(scope, input()), /unavailable|out of date|can do this/);
+    await rejects(() => moveClasses(scope, input(), "0".repeat(64)), /unavailable|out of date|can do this/);
   }
   // A department head whose department only lends one subject to the class does not move it.
   const lent = randomUUID();
   await owner.query("INSERT INTO offering (institution_id,id,course_id,section_id,term_id) VALUES ($1,$2,$3,$4,$5)", [i, lent, (await owner.query("SELECT id FROM course WHERE institution_id=$1 AND department_id=$2 LIMIT 1", [i, f.otherDepartment])).rows[0].id, x.sections[1], f.term]);
   await owner.query("INSERT INTO offering (institution_id,course_id,section_id,term_id) VALUES ($1,$2,$3,$4)", [i, x.courses[0], x.sections[1], f.term]);
   assert.ok(!(await movableClasses(otherHod)).some(c => c.id === x.sections[1]));
-  await rejects(() => previewMove(otherHod, input({ section: x.sections[1] })), /unavailable/);
+  await rejects(() => previewMove(otherHod, input({ section: x.sections[1] })), /unavailable|out of date|can do this/);
   await owner.query("DELETE FROM offering WHERE institution_id=$1 AND section_id=$2 AND id<>$3", [i, x.sections[1], x.offerings[1]]);
 });
 
@@ -294,8 +294,8 @@ test("a second class joins the same term with the first one's subjects; both sta
 
 test("undo puts a class back while nothing is recorded, and says why not afterwards", async () => {
   const { id } = (await moveRecord(hod, x.sections[1]))!;
-  await rejects(() => undoMove(otherHod, { move: id }), /unavailable/);
-  await rejects(() => undoMove({ ...admin, institution: f.otherInstitution }, { move: id }), /already undone|unavailable/);
+  await rejects(() => undoMove(otherHod, { move: id }), /unavailable|out of date|can do this/);
+  await rejects(() => undoMove({ ...admin, institution: f.otherInstitution }, { move: id }), /already undone|out of date|can do this/);
   assert.deepEqual(await undoMove(hod, { move: id }), { section: `Fictional section ${x.tag} 2`, restored: 3, taken: 0 });
   await rejects(() => undoMove(hod, { move: id }), /already undone/);
   assert.equal((await classSubjects(hod, x.sections[1]))!.section.term, f.term);
@@ -365,7 +365,7 @@ test("late joiners land in the new term; a waiting request from before the move 
 test("a student left out can be brought along later, and one who moved can be taken out with a reason", async () => {
   const { id } = (await moveRecord(hod, x.sections[0]))!;
   const change = (n: number, outcome: string, extra = {}) => ({ move: id, student: x.students[0][n], outcome, ...extra });
-  await rejects(() => placeStudent(otherHod, change(4, "moved")), /unavailable/);
+  await rejects(() => placeStudent(otherHod, change(4, "moved")), /unavailable|out of date|can do this/);
   await rejects(() => placeStudent(hod, change(1, "left_out", { reason: "other" })), /Write the reason/);
   await placeStudent(hod, change(4, "moved"));
   await rejects(() => placeStudent(hod, change(4, "moved")), /already changed/);

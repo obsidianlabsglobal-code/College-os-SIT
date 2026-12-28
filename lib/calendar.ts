@@ -8,6 +8,7 @@ import { holidayOn, lockSchedule, notReplaced } from "./academic-day";
 import { applyTeachingCalendar } from "./term-end";
 import { listingEligible } from "./opportunities";
 import { ownSeat, seatRoom } from "./exam-room";
+import { stale } from "./workflow-error";
 
 // SA-010: institution dates published by the office, and one month of dated records the caller can already see — assignment deadlines, classes and published
 // examinations in their current rosters (and invigilation duties), and campus events they registered for. Nothing here is a separate calendar store; dates come from the records.
@@ -116,7 +117,7 @@ export function addCalendarEntry(scope: Scope, raw: unknown) {
     const { rows: [row] } = await client.query<{ id: string }>(`INSERT INTO calendar_entry (institution_id,title,kind,starts_on,ends_on,created_by)
       SELECT $1,$4,$5,$6,$7,$2 WHERE ${holdsDuty("calendar")} RETURNING id`,
     [scope.institution, scope.account, scope.role, input.title, input.kind, input.from, input.to]);
-    if (!row) throw new WorkflowError("This action is unavailable.");
+    if (!row) throw stale();
     await audit(client, scope, row.id, "calendar.published");
     // A holiday cancels the classes on those days that have no attendance yet (lib/term-end.ts).
     if (input.kind === "holiday") {

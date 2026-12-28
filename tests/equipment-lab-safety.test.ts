@@ -181,11 +181,11 @@ test("equipment in no lab returned damaged goes under repair until the office re
 test("another college and the wrong role are still refused", async () => {
   const admin = as.get("admin")!, faculty = as.get("faculty")!, student = as.get("student")!, tenant = { ...as.get("tenant")!, role: "admin" as const };
   const id = await requestEquipment(faculty, { item: kit.probe, purpose: "Check", from: day(6), to: day(6) });
-  for (const who of [tenant, student, faculty, as.get("hod")!]) await rejects(() => decideEquipmentRequest(who, { request: id, decision: "approved", reason: "x" }), /unavailable/);
+  for (const who of [tenant, student, faculty, as.get("hod")!]) await rejects(() => decideEquipmentRequest(who, { request: id, decision: "approved", reason: "x" }), /unavailable|out of date|can do this/);
   await decideEquipmentRequest(admin, { request: id, decision: "approved", reason: "Free" });
-  for (const who of [tenant, student, faculty]) await rejects(() => handOverEquipment(who, id), /unavailable/);
+  for (const who of [tenant, student, faculty]) await rejects(() => handOverEquipment(who, id), /unavailable|out of date|can do this/);
   const loan = await issueLoan(admin, { item: kit.probe, kind: "equipment", borrower: faculty.account, due: day(0) });
-  for (const who of [tenant, student, faculty, as.get("replacement")!]) await rejects(() => returnLoan(who, { loan, condition: "damaged" }), /unavailable/);
+  for (const who of [tenant, student, faculty, as.get("replacement")!]) await rejects(() => returnLoan(who, { loan, condition: "damaged" }), /unavailable|out of date|can do this/);
   assert.deepEqual((await openFaults(kit.probe)).filter(f => f.kind === "fault"), [], "a refused return opens no fault");
   await rejects(() => issueLoan(tenant, { item: kit.probe, kind: "equipment", borrower: student.account, due: day(0) }));
   await returnLoan(admin, { loan, condition: "good" });
@@ -202,7 +202,7 @@ test("the office withdraws an approval the item can no longer meet: the dates ar
   // While approved, the request holds the item against everyone else.
   await rejects(() => issueLoan(admin, { item: kit.scope, kind: "equipment", borrower: faculty.account, due: day(0) }), /approved request holds/);
 
-  for (const who of [tenant, student, faculty]) await rejects(() => decideEquipmentRequest(who, { request: id, decision: "declined", reason: "x" }), /unavailable/);
+  for (const who of [tenant, student, faculty]) await rejects(() => decideEquipmentRequest(who, { request: id, decision: "declined", reason: "x" }), /unavailable|out of date|can do this/);
   await rejects(() => decideEquipmentRequest(admin, { request: id, decision: "approved", reason: "Again" }), /already decided/);
   await decideEquipmentRequest(admin, { request: id, decision: "declined", reason: "The scope failed its check; please ask again next week." });
   const [mine] = (await equipmentRequests(student)).filter(r => r.id === id);
@@ -210,7 +210,7 @@ test("the office withdraws an approval the item can no longer meet: the dates ar
   assert.equal((await owner.query("SELECT count(*) FROM audit_event WHERE institution_id=$1 AND entity_id=$2 AND action='equipment_request.approval_withdrawn' AND subject_id=$3",
     [i, id, student.account])).rows[0].count, "1");
   assert.ok((await recordHistory(student, "equipment_request", id))!.some(s => s.label === "Approval withdrawn by the office"));
-  await rejects(() => handOverEquipment(admin, id), /unavailable/);
+  await rejects(() => handOverEquipment(admin, id), /unavailable|out of date|can do this/);
   await rejects(() => decideEquipmentRequest(admin, { request: id, decision: "declined", reason: "Twice" }), /already decided/);
 
   // The hold is gone: the desk lends it on those dates.

@@ -6,6 +6,7 @@ import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { cohortProgress } from "./department";
 import { ATTAIN_PERCENT } from "./outcomes";
+import { stale } from "./workflow-error";
 
 // LE-003: approved academic indicators by cohort (term and section). Each indicator in the catalogue has one computation over
 // current records; the office proposes which ones the principal tracks and their targets, and the principal approves the set.
@@ -23,7 +24,7 @@ export const indicatorCatalogue = {
 export type IndicatorKey = keyof typeof indicatorCatalogue;
 export const indicatorDirection = { at_least: "at least", at_most: "at most" } as const;
 const keys = Object.keys(indicatorCatalogue) as [IndicatorKey, ...IndicatorKey[]];
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 
 async function holds(client: PoolClient, scope: Scope, role: Scope["role"]) {
   return scope.role === role && !!(await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL FOR SHARE",

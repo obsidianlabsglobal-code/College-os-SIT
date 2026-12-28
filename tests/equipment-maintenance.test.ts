@@ -40,7 +40,7 @@ test("the office schedules and records equipment services; department heads read
   const admin = as.get("admin")!, hod = as.get("hod")!;
   const due = day(14);
   for (const alias of ["hod", "faculty", "principal", "student"]) await rejects(() => scheduleMaintenance(as.get(alias)!, { item: scope, task: "Calibrate", due }));
-  await rejects(() => scheduleMaintenance({ ...admin, institution: fixtures.otherInstitution }, { item: other, task: "Calibrate", due }), /unavailable/);
+  await rejects(() => scheduleMaintenance({ ...admin, institution: fixtures.otherInstitution }, { item: other, task: "Calibrate", due }), /unavailable|out of date|can do this/);
   await rejects(() => scheduleMaintenance(admin, { item: other, task: "Other college item", due }), /this college/);
   await rejects(() => scheduleMaintenance(admin, { item: room, task: "A room is not equipment", due }), /this college/);
   await rejects(() => scheduleMaintenance(admin, { item: scope, task: "In the past", due: day(-1) }), /today/);
@@ -57,7 +57,7 @@ test("the office schedules and records equipment services; department heads read
   assert.equal((await maintenanceSchedule(admin)).find(m => m.id === scope)?.overdue, true);
   await rejects(() => completeMaintenance(hod, { service, outcome: "serviced" }));
   await completeMaintenance(admin, { service, outcome: "needs_repair", note: "Channel 2 drifts" });
-  await rejects(() => completeMaintenance(admin, { service, outcome: "serviced" }), /unavailable/);
+  await rejects(() => completeMaintenance(admin, { service, outcome: "serviced" }), /unavailable|out of date|can do this/);
   const after = (await maintenanceSchedule(hod)).find(m => m.id === scope)!;
   assert.deepEqual([after.service_id, after.overdue, after.last_outcome, after.last_done_on], [null, false, "needs_repair", day(0)]);
   const { rows } = await owner.query("SELECT action FROM audit_event WHERE entity_id=$1 ORDER BY id", [service]);

@@ -47,8 +47,8 @@ test("the office proposes criteria; the principal approves, returns and retires 
   const admin = as.get("admin")!, principal = as.get("principal")!, hod = as.get("hod")!;
   const entry = (code: string, applicability: "institution" | "department") => ({ framework, code, title: `Test criterion ${code}`, description: "Fictional description", applicability });
 
-  for (const alias of ["principal", "hod", "faculty", "student"]) await rejects(() => proposeCriterion(as.get(alias)!, entry("1.1", "department")), /unavailable/);
-  await rejects(() => proposeCriterion({ ...admin, institution: fixtures.otherInstitution }, entry("1.1", "department")), /unavailable/);
+  for (const alias of ["principal", "hod", "faculty", "student"]) await rejects(() => proposeCriterion(as.get(alias)!, entry("1.1", "department")), /unavailable|out of date|can do this/);
+  await rejects(() => proposeCriterion({ ...admin, institution: fixtures.otherInstitution }, entry("1.1", "department")), /unavailable|out of date|can do this/);
   await rejects(() => proposeCriterion(admin, { ...entry("1.1", "department"), applicability: "everyone" }));
   const teaching = await proposeCriterion(admin, entry("1.1", "department"));
   await rejects(() => proposeCriterion(admin, { ...entry("1.1", "institution"), framework: framework.toUpperCase() }), /already has a current criterion/);
@@ -62,7 +62,7 @@ test("the office proposes criteria; the principal approves, returns and retires 
   assert.deepEqual(await accreditationCriteria({ ...principal, institution: fixtures.otherInstitution }), []);
   await rejects(() => submitEvidence(hod, { criterion: teaching, claim: "Workshop", kind: "development_record", source: record }), /approved criterion/);
 
-  for (const alias of ["admin", "hod"]) await rejects(() => decideCriterion(as.get(alias)!, { criterion: teaching, decision: "approve" }), /unavailable/);
+  for (const alias of ["admin", "hod"]) await rejects(() => decideCriterion(as.get(alias)!, { criterion: teaching, decision: "approve" }), /unavailable|out of date|can do this/);
   await rejects(() => decideCriterion(principal, { criterion: vague, decision: "return" }), /reason/);
   await decideCriterion(principal, { criterion: vague, decision: "return", reason: "Too broad to evidence" });
   await decideCriterion(principal, { criterion: teaching, decision: "approve" });
@@ -115,7 +115,7 @@ test("evidence recorded before the catalogue stays flagged until the office file
   assert.deepEqual([before.criterion, before.criterion_id, before.criterion_state], [`Test free text ${tag}`, null, null]);
   await rejects(() => decideEvidence(principal, { evidence: legacy, decision: "approve", reason: "Looks right" }), /File this evidence/);
 
-  for (const alias of ["principal", "hod"]) await rejects(() => fileEvidence(as.get(alias)!, { evidence: legacy, criterion: governance }), /unavailable/);
+  for (const alias of ["principal", "hod"]) await rejects(() => fileEvidence(as.get(alias)!, { evidence: legacy, criterion: governance }), /unavailable|out of date|can do this/);
   await rejects(() => fileEvidence(admin, { evidence: legacy, criterion: narrowed }), /approved criterion/);
   await decideCriterion(principal, { criterion: narrowed, decision: "approve" });
   await fileEvidence(admin, { evidence: legacy, criterion: narrowed });

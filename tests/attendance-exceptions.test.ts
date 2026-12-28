@@ -38,7 +38,7 @@ test("an HOD excuses a student's absences for approved leave without changing th
     const before = (await excusedAbsences(asha)).get(f.offering) ?? 0;
 
     // Only students ask; dates are bounded and ordered.
-    await assert.rejects(requestException(as("faculty", "faculty"), { from: ist(-2), to: ist(-2), kind: "medical", reason: "Fever" }), /unavailable/);
+    await assert.rejects(requestException(as("faculty", "faculty"), { from: ist(-2), to: ist(-2), kind: "medical", reason: "Fever" }), /unavailable|out of date|can do this/);
     await assert.rejects(requestException(asha, { from: ist(-1), to: ist(-3), kind: "medical", reason: "Fever" }));
     await assert.rejects(requestException(asha, { from: ist(-90), to: ist(-89), kind: "medical", reason: "Fever" }), /last 60 days/);
     await assert.rejects(requestException(asha, { from: ist(-40), to: ist(-2), kind: "medical", reason: "Fever" }), /31 days/);
@@ -54,10 +54,10 @@ test("an HOD excuses a student's absences for approved leave without changing th
 
     // Who decides: only that HOD, once, with a reason.
     for (const who of [asha, as("faculty", "faculty"), as("admin", "admin"), otherHod])
-      await assert.rejects(decideException(who, { exception: leave, decision: "approve", reason: "OK" }), /unavailable/);
+      await assert.rejects(decideException(who, { exception: leave, decision: "approve", reason: "OK" }), /unavailable|out of date|can do this/);
     await assert.rejects(decideException(dev, { exception: leave, decision: "approve", reason: " " }));
     await decideException(dev, { exception: leave, decision: "approve", reason: "Doctor's note seen" });
-    await assert.rejects(decideException(dev, { exception: leave, decision: "decline", reason: "Changed mind" }), /unavailable/);
+    await assert.rejects(decideException(dev, { exception: leave, decision: "decline", reason: "Changed mind" }), /unavailable|out of date|can do this/);
     assert.equal((await excusedAbsences(asha)).get(f.offering), before + 1, "the absence inside the range is excused");
     // Exams and timetable read the same standing: with a published attendance policy, the row carries the offering and the excused count.
     const policy = await attendanceEligibility(asha);

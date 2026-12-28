@@ -59,8 +59,8 @@ test("the library-desk duty lends holdings, book loans and catalogue loading; th
   const admin = as.get("admin")!, desk = as.get("faculty")!, student = as.get("student")!;
   const source = `District reading room ${tag}`;
   assert.equal(await hasDuty(desk, "library"), false);
-  await rejects(() => addHolding(desk, { title: `Early ${tag}`, author: "Fictional", copies: 1 }), /unavailable/);
-  await rejects(() => stageCatalogue(desk, { source, filename: "a.csv", text: "title,author\nA,B" }), /unavailable/);
+  await rejects(() => addHolding(desk, { title: `Early ${tag}`, author: "Fictional", copies: 1 }), /unavailable|out of date|can do this/);
+  await rejects(() => stageCatalogue(desk, { source, filename: "a.csv", text: "title,author\nA,B" }), /unavailable|out of date|can do this/);
   assert.deepEqual(await catalogueImports(desk), []);
   assert.deepEqual(await libraryDeskLoans(desk), []);
   await rejects(() => grantDelegation(admin, { duty: "lab", delegate: desk.account, days: 5, reason: `x ${tag}` }), /Choose the lab/);
@@ -77,8 +77,8 @@ test("the library-desk duty lends holdings, book loans and catalogue loading; th
   await owner.query("INSERT INTO library_item (institution_id,title,author,copies,isbn,created_by) VALUES ($1,$2,'Another Writer',3,$3,$4)",
     [i, `Network Theory ${tag}`, isbn(2), admin.account]);
   const due = day(7);
-  await rejects(() => issueLoan(desk, { item: held, kind: "book", borrower: desk.account, due }), /unavailable/);
-  await rejects(() => issueLoan(desk, { item: scope1, kind: "equipment", borrower: student.account, due }), /unavailable/);
+  await rejects(() => issueLoan(desk, { item: held, kind: "book", borrower: desk.account, due }), /unavailable|out of date|can do this/);
+  await rejects(() => issueLoan(desk, { item: scope1, kind: "equipment", borrower: student.account, due }), /unavailable|out of date|can do this/);
   const loan = await issueLoan(desk, { item: held, kind: "book", borrower: student.account, due });
   assert.ok((await libraryDeskLoans(desk)).some(l => l.id === loan && l.borrower === personas.student[0] && !l.overdue));
   assert.ok((await deskBorrowers(desk)).some(p => p.id === student.account));
@@ -113,13 +113,13 @@ test("the library-desk duty lends holdings, book loans and catalogue loading; th
   assert.equal((await holdings(student, `Circuits, Volume One ${tag}`)).length, 0, "nothing reaches the holdings before the office applies the file");
 
   // Only the office reviews and applies; choices must fit the duplicate check.
-  await rejects(() => reviewImportRow(desk, { import: staged.id, line: 3, action: "add_copies" }), /unavailable/);
-  await rejects(() => applyImport(desk, staged.id), /unavailable/);
-  await rejects(() => applyImport({ ...admin, institution: fixtures.otherInstitution }, staged.id), /unavailable/);
+  await rejects(() => reviewImportRow(desk, { import: staged.id, line: 3, action: "add_copies" }), /unavailable|out of date|can do this/);
+  await rejects(() => applyImport(desk, staged.id), /unavailable|out of date|can do this/);
+  await rejects(() => applyImport({ ...admin, institution: fixtures.otherInstitution }, staged.id), /unavailable|out of date|can do this/);
   await rejects(() => reviewImportRow(admin, { import: staged.id, line: 4, action: "add" }), /already held/);
   await rejects(() => reviewImportRow(admin, { import: staged.id, line: 5, action: "add" }), /repeats an earlier line/);
   await rejects(() => reviewImportRow(admin, { import: staged.id, line: 2, action: "add_copies" }), /add or skip/);
-  await rejects(() => reviewImportRow(admin, { import: staged.id, line: 99, action: "skip" }), /unavailable/);
+  await rejects(() => reviewImportRow(admin, { import: staged.id, line: 99, action: "skip" }), /unavailable|out of date|can do this/);
   await reviewImportRow(admin, { import: staged.id, line: 3, action: "add_copies" });
   await reviewImportRow(admin, { import: staged.id, line: 6, action: "skip" });
   const done = await applyImport(admin, staged.id);
@@ -146,8 +146,8 @@ test("the library-desk duty lends holdings, book loans and catalogue loading; th
 
   // Revoking the duty ends the desk.
   await revokeDelegation(admin, duty);
-  await rejects(() => addHolding(desk, { title: `Late ${tag}`, author: "Fictional", copies: 1 }), /unavailable/);
-  await rejects(() => stageCatalogue(desk, { source, filename: "a.csv", text: file }), /unavailable/);
+  await rejects(() => addHolding(desk, { title: `Late ${tag}`, author: "Fictional", copies: 1 }), /unavailable|out of date|can do this/);
+  await rejects(() => stageCatalogue(desk, { source, filename: "a.csv", text: file }), /unavailable|out of date|can do this/);
   assert.deepEqual(await catalogueImports(desk), []);
 });
 
@@ -157,8 +157,8 @@ test("lab staff run only their own lab's inventory, maintenance, bookings and eq
   await rejects(() => placeEquipment(admin, { lab: labA, equipment: scope1 }), /already in that lab/);
   await placeEquipment(admin, { lab: labB, equipment: scope2 });
   await rejects(() => placeEquipment(admin, { lab: scope1, equipment: scope2 }), /Choose a lab/);
-  await rejects(() => placeEquipment(staff, { lab: labA, equipment: scope2 }), /unavailable/);
-  await rejects(() => placeEquipment({ ...admin, institution: fixtures.otherInstitution }, { lab: labA, equipment: scope2 }), /unavailable/);
+  await rejects(() => placeEquipment(staff, { lab: labA, equipment: scope2 }), /unavailable|out of date|can do this/);
+  await rejects(() => placeEquipment({ ...admin, institution: fixtures.otherInstitution }, { lab: labA, equipment: scope2 }), /unavailable|out of date|can do this/);
   assert.equal(await audited(scope1, "lab.equipment_placed"), 1);
   assert.equal((await equipmentPlacement(admin)).find(e => e.id === scope2)!.lab, `Physics lab ${tag}`);
   assert.deepEqual(await equipmentPlacement(staff), []);
@@ -170,8 +170,8 @@ test("lab staff run only their own lab's inventory, maintenance, bookings and eq
   const ownRequest = await requestBooking(staff, { room: labA, purpose: `Staff prep ${tag}`, ...slot(2) });
 
   assert.deepEqual(await labDesk(staff), []);
-  await rejects(() => recordMaintenance(staff, { equipment: scope1, kind: "service", note: "x" }), /unavailable/);
-  await rejects(() => decideBooking(staff, { booking: inA, decision: "approved", reason: "x" }), /unavailable/);
+  await rejects(() => recordMaintenance(staff, { equipment: scope1, kind: "service", note: "x" }), /unavailable|out of date|can do this/);
+  await rejects(() => decideBooking(staff, { booking: inA, decision: "approved", reason: "x" }), /unavailable|out of date|can do this/);
   const duty = await grantDelegation(admin, { duty: "lab", delegate: staff.account, days: 30, reason: `Electronics lab staff ${tag}`, lab: labA });
   assert.ok((await delegations(admin)).some(d => d.id === duty && d.lab === `Electronics lab ${tag}`));
   assert.deepEqual((await myLabs(staff)).map(l => l.id), [labA]);
@@ -180,7 +180,7 @@ test("lab staff run only their own lab's inventory, maintenance, bookings and eq
   // Inventory.
   const meter = await addLabItem(staff, { lab: labA, name: `Multimeter ${tag}` });
   await rejects(() => addLabItem(staff, { lab: labA, name: `Multimeter ${tag}` }), /already has an item/);
-  await rejects(() => addLabItem(staff, { lab: labB, name: `Prism ${tag}` }), /unavailable/);
+  await rejects(() => addLabItem(staff, { lab: labB, name: `Prism ${tag}` }), /unavailable|out of date|can do this/);
   await rejects(() => addLabItem(staff, { lab: labA, name: "x" }));
   let [view] = await labDesk(staff);
   assert.equal(view.id, labA);
@@ -189,10 +189,10 @@ test("lab staff run only their own lab's inventory, maintenance, bookings and eq
 
   // Access: decide requests for this lab only, never one's own.
   assert.deepEqual(view.requests.map(r => r.id), [inA], "own requests and other labs' requests are not offered");
-  await rejects(() => decideBooking(staff, { booking: inB, decision: "approved", reason: "Other lab" }), /unavailable/);
-  await rejects(() => decideBooking(staff, { booking: ownRequest, decision: "approved", reason: "Own" }), /unavailable/);
+  await rejects(() => decideBooking(staff, { booking: inB, decision: "approved", reason: "Other lab" }), /unavailable|out of date|can do this/);
+  await rejects(() => decideBooking(staff, { booking: ownRequest, decision: "approved", reason: "Own" }), /unavailable|out of date|can do this/);
   // Only the office assigns another room (OP-009); lab staff cannot move a request out of their lab.
-  await rejects(() => decideBooking(staff, { booking: inA, decision: "approved", reason: "Move it", room: labB }), /unavailable/);
+  await rejects(() => decideBooking(staff, { booking: inA, decision: "approved", reason: "Move it", room: labB }), /unavailable|out of date|can do this/);
   // Lab staff keep the product's rules: the supervising teacher's endorsement, then a valid lab induction where required.
   await rejects(() => decideBooking(staff, { booking: inA, decision: "approved", reason: "Too early" }), /not endorsed this request yet/);
   await endorseBooking(teacher, { booking: inA, decision: "endorsed", reason: "I will supervise" });
@@ -205,8 +205,8 @@ test("lab staff run only their own lab's inventory, maintenance, bookings and eq
 
   // Equipment loans for this lab only, never to oneself.
   const due = day(5);
-  await rejects(() => issueLoan(staff, { item: scope2, kind: "equipment", borrower: student.account, due }), /unavailable/);
-  await rejects(() => issueLoan(staff, { item: scope1, kind: "equipment", borrower: staff.account, due }), /unavailable/);
+  await rejects(() => issueLoan(staff, { item: scope2, kind: "equipment", borrower: student.account, due }), /unavailable|out of date|can do this/);
+  await rejects(() => issueLoan(staff, { item: scope1, kind: "equipment", borrower: staff.account, due }), /unavailable|out of date|can do this/);
   const loan = await issueLoan(staff, { item: scope1, kind: "equipment", borrower: student.account, due });
   [view] = await labDesk(staff);
   assert.deepEqual(view.items.find(x => x.id === scope1)!.state, "on loan");
@@ -226,7 +226,7 @@ test("lab staff run only their own lab's inventory, maintenance, bookings and eq
   // Maintenance: a fault takes the item out of service until it is closed.
   await rejects(() => recordMaintenance(staff, { equipment: scope1, kind: "repainting", note: "x" }));
   await rejects(() => recordMaintenance(staff, { equipment: scope1, kind: "fault", note: " " }));
-  await rejects(() => recordMaintenance(staff, { equipment: scope2, kind: "fault", note: "Other lab" }), /unavailable/);
+  await rejects(() => recordMaintenance(staff, { equipment: scope2, kind: "fault", note: "Other lab" }), /unavailable|out of date|can do this/);
   const fault = await recordMaintenance(staff, { equipment: scope1, kind: "fault", note: "Channel 2 dead after return", out_of_service: true });
   assert.equal(await audited(fault, "lab.maintenance_fault"), 1);
   await rejects(() => issueLoan(staff, { item: scope1, kind: "equipment", borrower: student.account, due }), /reported broken/);
@@ -235,7 +235,7 @@ test("lab staff run only their own lab's inventory, maintenance, bookings and eq
   assert.equal(view.items.find(x => x.id === scope1)!.state, "out of service");
   assert.deepEqual(view.maintenance.filter(m => m.state === "open").map(m => [m.kind, m.state, m.out_of_service, m.equipment]), [["fault", "open", true, `Oscilloscope ${tag}`]]);
   await recordMaintenance(staff, { equipment: meter, kind: "calibration", note: "Yearly calibration" });
-  await rejects(() => closeMaintenance(as.get("faculty")!, { record: fault, outcome: "x" }), /unavailable/);
+  await rejects(() => closeMaintenance(as.get("faculty")!, { record: fault, outcome: "x" }), /unavailable|out of date|can do this/);
   await closeMaintenance(staff, { record: fault, outcome: "Probe replaced" });
   await rejects(() => closeMaintenance(staff, { record: fault, outcome: "Again" }), /already closed/);
   assert.equal(await audited(fault, "lab.maintenance_closed"), 1);
@@ -251,12 +251,12 @@ test("lab staff run only their own lab's inventory, maintenance, bookings and eq
   // Expiry ends it; a fresh duty revoked early ends it too.
   await owner.query("UPDATE delegation SET starts_at=now()-interval '40 days',expires_at=now()-interval '1 second' WHERE institution_id=$1 AND id=$2", [i, duty]);
   assert.deepEqual(await labDesk(staff), []);
-  await rejects(() => recordMaintenance(staff, { equipment: scope1, kind: "service", note: "After expiry" }), /unavailable/);
-  await rejects(() => decideBooking(staff, { booking: ownRequest, decision: "declined", reason: "x" }), /unavailable/);
+  await rejects(() => recordMaintenance(staff, { equipment: scope1, kind: "service", note: "After expiry" }), /unavailable|out of date|can do this/);
+  await rejects(() => decideBooking(staff, { booking: ownRequest, decision: "declined", reason: "x" }), /unavailable|out of date|can do this/);
   const fresh = await grantDelegation(admin, { duty: "lab", delegate: staff.account, days: 2, reason: `Short cover ${tag}`, lab: labA });
   assert.equal((await labDesk(staff)).length, 1);
   await revokeDelegation(admin, fresh);
   assert.deepEqual(await labDesk(staff), []);
-  await rejects(() => issueLoan(staff, { item: scope1, kind: "equipment", borrower: student.account, due }), /unavailable/);
-  await rejects(() => addLabItem(staff, { lab: labA, name: `Late ${tag}` }), /unavailable/);
+  await rejects(() => issueLoan(staff, { item: scope1, kind: "equipment", borrower: student.account, due }), /unavailable|out of date|can do this/);
+  await rejects(() => addLabItem(staff, { lab: labA, name: `Late ${tag}` }), /unavailable|out of date|can do this/);
 });

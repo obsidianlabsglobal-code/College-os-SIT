@@ -9,6 +9,7 @@ import { decideEvidence, submitEvidence } from "../../lib/accreditation";
 import { assignResponsibility, completeResponsibility, decideAgreement, recordAgreement } from "../../lib/partnerships";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 // HOD and leadership writes (LE-010 milestones and the rows that follow). Each call goes through its domain service.
 const messages: Record<string, string> = { "milestone-add": "Milestone added.", "milestone-done": "Milestone marked done.",
@@ -35,7 +36,7 @@ export async function leadershipAction(_state: ActionState, form: FormData): Pro
     else if (operation === "agreement-decide") await decideAgreement(current, { agreement: value("agreement"), decision: value("decision"), reason: value("reason") });
     else if (operation === "responsibility-assign") await assignResponsibility(current, { agreement: value("agreement"), task: value("task"), owner: value("owner"), due: value("due") });
     else if (operation === "responsibility-done") await completeResponsibility(current, value("responsibility"));
-    else return { error: "This action is unavailable." };
+    else return { error: STALE };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
     if (error instanceof z.ZodError) return { error: error.issues.find(i => i.code === "custom")?.message ?? "Check the required fields." };

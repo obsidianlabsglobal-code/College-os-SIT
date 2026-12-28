@@ -69,8 +69,8 @@ test("the office records seats per section; the catalog counts the roster and co
 });
 
 test("only the office of the same college can record seats, with whole numbers from 1 to 1000", async () => {
-  for (const who of [student, faculty]) await assert.rejects(() => setOfferingSeats(who, { offering: ids.oo, seats: "10" }), /unavailable/);
-  await assert.rejects(() => setOfferingSeats({ ...admin, institution: f.otherInstitution }, { offering: ids.otherOffering, seats: "10" }), /unavailable/);
+  for (const who of [student, faculty]) await assert.rejects(() => setOfferingSeats(who, { offering: ids.oo, seats: "10" }), /unavailable|out of date|can do this/);
+  await assert.rejects(() => setOfferingSeats({ ...admin, institution: f.otherInstitution }, { offering: ids.otherOffering, seats: "10" }), /unavailable|out of date|can do this/);
   await assert.rejects(() => setOfferingSeats(admin, { offering: ids.otherOffering, seats: "10" }), /offering is unavailable/);
   for (const seats of ["0", "-3", "1001", "2.5", "many"]) await assert.rejects(() => setOfferingSeats(admin, { offering: ids.fo, seats }), seats);
   assert.equal((await courseCatalog(admin)).find(e => e.offering === ids.fo)?.seat_limit, 1, "refused changes leave the record as it was");

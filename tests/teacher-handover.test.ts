@@ -53,8 +53,8 @@ test("a new teacher takes over the coming classes and can record them; clashes, 
   const [soon, later, clash] = [await klass("old", "1 day"), await klass("old", "8 days"), await klass("old", "3 days")];
   await klass("next", "3 days", { of: other });
   const pending = await klass("old", "5 days", { pending: "Dr Not Joined" });
-  await assert.rejects(async () => setSubjectTeachers(as("next", "faculty"), { offering, teachers: [people.next] }), /unavailable/);
-  await assert.rejects(async () => setSubjectTeachers(as("admin", "admin", f.otherInstitution), { offering, teachers: [people.next] }), /unavailable/);
+  await assert.rejects(async () => setSubjectTeachers(as("next", "faculty"), { offering, teachers: [people.next] }), /unavailable|out of date|can do this/);
+  await assert.rejects(async () => setSubjectTeachers(as("admin", "admin", f.otherInstitution), { offering, teachers: [people.next] }), /unavailable|out of date|can do this/);
   assert.equal(await holder(soon), people.old, "a refused change moves nothing");
 
   assert.deepEqual(await setSubjectTeachers(as("hod", "hod"), { offering, teachers: [people.next] }), { moved: 2, left: 1 });
@@ -84,14 +84,14 @@ test("an attendance correction for a teacher who no longer teaches the course go
 
   // While the teacher who held the class still teaches the course, only they decide.
   assert.equal((await corrections(as("third", "faculty"))).length, 0);
-  await assert.rejects(decideCorrection(as("third", "faculty"), { correction: request, decision: "accept", reason: "Seen" }), /unavailable/);
+  await assert.rejects(decideCorrection(as("third", "faculty"), { correction: request, decision: "accept", reason: "Seen" }), /unavailable|out of date|can do this/);
   await owner.query("UPDATE roster SET ended_at=now() WHERE institution_id=$1 AND offering_id=$2 AND account_id=$3", [i, offering, people.old]);
-  await assert.rejects(decideCorrection(as("old", "faculty"), { correction: request, decision: "accept", reason: "Seen" }), /unavailable/);
-  await assert.rejects(decideCorrection(as("next", "faculty"), { correction: request, decision: "accept", reason: "Seen" }), /unavailable/, "a teacher of another course never decides");
+  await assert.rejects(decideCorrection(as("old", "faculty"), { correction: request, decision: "accept", reason: "Seen" }), /unavailable|out of date|can do this/);
+  await assert.rejects(decideCorrection(as("next", "faculty"), { correction: request, decision: "accept", reason: "Seen" }), /unavailable|out of date|can do this/, "a teacher of another course never decides");
   assert.deepEqual((await corrections(as("third", "faculty"))).map(c => c.id), [request]);
   await decideCorrection(as("third", "faculty"), { correction: request, decision: "accept", reason: "Seen" });
   assert.equal((await sessionDetail(as("learner", "student"), held))!.row.attendance, "present");
-  await assert.rejects(decideCorrection(as("third", "faculty"), { correction: request, decision: "accept", reason: "Again" }), /unavailable/);
+  await assert.rejects(decideCorrection(as("third", "faculty"), { correction: request, decision: "accept", reason: "Again" }), /unavailable|out of date|can do this/);
 });
 
 const drain = async () => { for (let n = 0; n < 50 && Object.values(await runJobs({ worker: "handover-test" })).some(Boolean); n++); };
@@ -165,7 +165,7 @@ test("N3: a class already running, or held this week and not recorded, passes to
   const today = new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date());
   const queue = (await facultyAttendanceWork(as("next", "faculty"), today)).filter(row => row.state === "published").map(row => row.id);
   assert.ok(queue.includes(running) && queue.includes(yesterday), "both are waiting in the new teacher's attendance queue");
-  await assert.rejects(save("old", running), /unavailable/, "the earlier teacher's access ended with the subject");
+  await assert.rejects(save("old", running), /unavailable|out of date|can do this/, "the earlier teacher's access ended with the subject");
   await assert.rejects(save("next", running, 0), /This class changed/, "a page opened before the change is refused");
   await save("next", running);
   assert.equal((await sessionDetail(as("learner", "student"), running))!.row.attendance, "present");

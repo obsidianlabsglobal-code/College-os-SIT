@@ -3,10 +3,11 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
+import { onlyFor, stale } from "./workflow-error";
 
 // FC-016: one current faculty mentor per student, assigned by an administrator. The mentor records goals and
 // follow-ups; the student reads them and marks goals agreed. Ending either membership hides the relationship.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 const active = (alias: string, account: string, role: string) =>
   `EXISTS (SELECT 1 FROM membership x WHERE x.institution_id=${alias}.institution_id AND x.account_id=${account} AND x.role='${role}' AND x.ended_at IS NULL)`;
 
@@ -45,7 +46,7 @@ const assignInput = z.object({ student: z.string().min(1).max(100), mentor: z.st
 /** Admin assigns (or replaces) a student's mentor. The previous pairing ends; its records are kept. */
 export function assignMentor(scope: Scope, raw: unknown) {
   const input = assignInput.parse(raw);
-  if (scope.role !== "admin") throw unavailable();
+  if (scope.role !== "admin") throw onlyFor("admin");
   return transaction(async client => {
     const { rows } = await client.query<{ account_id: string; role: string }>(`SELECT account_id,role FROM membership
       WHERE institution_id=$1 AND ended_at IS NULL AND ((account_id=$2 AND role='admin') OR (account_id=$3 AND role='student') OR (account_id=$4 AND role='faculty'))
@@ -73,7 +74,7 @@ const classInput = z.object({ section: z.uuid(), mentor: z.string().min(1).max(1
  * student's previous pairing ends (records kept). Returns how many students were paired. */
 export function assignClassMentor(scope: Scope, raw: unknown) {
   const input = classInput.parse(raw);
-  if (scope.role !== "admin") throw unavailable();
+  if (scope.role !== "admin") throw onlyFor("admin");
   return transaction(async client => {
     const { rows } = await client.query<{ role: string }>(`SELECT role FROM membership
       WHERE institution_id=$1 AND ended_at IS NULL AND ((account_id=$2 AND role='admin') OR (account_id=$3 AND role='faculty')) FOR SHARE`,
@@ -110,7 +111,7 @@ export function assignClassMentor(scope: Scope, raw: unknown) {
 const recordInput = z.object({ assignment: z.uuid(), kind: z.enum(["goal", "followup"]), body: z.string().trim().min(1).max(1000) });
 export function addMentoringRecord(scope: Scope, raw: unknown) {
   const input = recordInput.parse(raw);
-  if (scope.role !== "faculty") throw unavailable();
+  if (scope.role !== "faculty") throw onlyFor("faculty");
   return transaction(async client => {
     const { rowCount } = await client.query(`SELECT 1 FROM mentor_assignment a WHERE a.institution_id=$1 AND a.id=$2 AND a.mentor_id=$3 AND a.ended_at IS NULL
       AND ${active("a", "a.mentor_id", "faculty")} AND ${active("a", "a.student_id", "student")} FOR SHARE`, [scope.institution, input.assignment, scope.account]);
@@ -124,7 +125,7 @@ export function addMentoringRecord(scope: Scope, raw: unknown) {
 
 export function agreeGoal(scope: Scope, record: unknown) {
   const id = z.uuid().parse(record);
-  if (scope.role !== "student") throw unavailable();
+  if (scope.role !== "student") throw onlyFor("student");
   return transaction(async client => {
     const { rowCount } = await client.query(`UPDATE mentoring_record r SET agreed_at=clock_timestamp() FROM mentor_assignment a
       WHERE r.institution_id=$1 AND r.id=$2 AND r.kind='goal' AND r.agreed_at IS NULL

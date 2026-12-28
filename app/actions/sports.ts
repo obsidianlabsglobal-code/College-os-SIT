@@ -7,6 +7,7 @@ import { addSportVenue, addTraining, announce, assignCoach, publishSportDate, sa
 import { decideSportTravel, makeSportShareInvitation, moveKit, requestKit, requestSportTravel, revokeSportResult, sendSportResult, verifyExternalOpponent } from "../../lib/sports-operations";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 const messages: Record<string, string> = { seed: "Seed saved.", tiebreak: "Tie-break rule saved.", opponent: "External opponent verified.", kit: "Equipment requested.", kitmove: "Equipment status updated.", travel: "Travel requested.", traveldecide: "Travel decision recorded.", share: "Result shared with the other sports office.", revoke: "Result sharing stopped.", venue: "Sports venue registered.", bracket: "Bracket published.", bracketfixture: "Knockout match scheduled.", profile: "Sporting profile saved.", eligibility: "Eligibility updated.", sportdate: "Season date published.", dropdate: "Season date unpublished.", achievement: "Portfolio choice saved.", tournament: "Tournament created.", team: "Team created.", coach: "Coach assigned.", trials: "Trials updated.",
   trial: "Trial requested. The coach will decide.", decide: "Decision recorded.", enter: "Team entered.", fixture: "Fixture scheduled.",
@@ -50,7 +51,7 @@ export async function sportsAction(_state: ActionState, form: FormData): Promise
     else if (operation === "seed") await setEntrySeed(current, { tournament: value("tournament"), team: value("team"), seed: value("seed") });
     else if (operation === "tiebreak") await setTiebreakRule(current, { tournament: value("tournament"), rule: value("rule") });
     else if (operation === "opponent") await verifyExternalOpponent(current, { team: value("team"), institution: value("opponent_college"), contactRole: value("contact_role"), method: value("method") });
-    else return { error: "This action is unavailable." };
+    else return { error: STALE };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
     if (error instanceof z.ZodError) return { error: error.issues.find(i => i.code === "custom")?.message ?? "Check the required fields." };

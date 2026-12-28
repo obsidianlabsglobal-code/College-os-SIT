@@ -6,6 +6,7 @@ import { WorkflowError } from "../../lib/assignments";
 import { changeFeed, decideSuggestion } from "../../lib/research-feeds";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 const text = (form: FormData, name: string) => { const value = form.get(name); return typeof value === "string" ? value : undefined; };
 const pick = (form: FormData, names: string[]) => Object.fromEntries(names.map(name => [name, text(form, name)]).filter(([, value]) => value !== undefined));
@@ -29,7 +30,7 @@ export async function researchFeedAction(_state: ActionState, form: FormData): P
     } else if (operation === "suggestion-dismiss") {
       await decideSuggestion(current, { operation: "dismiss", ...pick(form, ["item"]) });
       message = "Suggestion dismissed.";
-    } else return { error: "This action is unavailable." };
+    } else return { error: STALE };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
     if (error instanceof z.ZodError) {

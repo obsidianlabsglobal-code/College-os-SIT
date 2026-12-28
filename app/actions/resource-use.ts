@@ -6,6 +6,7 @@ import { WorkflowError } from "../../lib/assignments";
 import { correctResourceUse, recordResourceUse } from "../../lib/resource-use";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 const messages: Record<string, string> = { "resource-record": "Figure recorded with its source.", "resource-correct": "Correction recorded as a new version." };
 
@@ -18,7 +19,7 @@ export async function resourceUseAction(_state: ActionState, form: FormData): Pr
   try {
     if (operation === "resource-record") await recordResourceUse(current, { building: value("building"), month: value("month"), resource: value("resource"), ...source });
     else if (operation === "resource-correct") await correctResourceUse(current, { entry: value("entry"), version: value("version"), reason: value("reason"), ...source });
-    else return { error: "This action is unavailable." };
+    else return { error: STALE };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
     if (error instanceof z.ZodError) return { error: operation === "resource-correct" ? "Give the corrected figure, its source, reference, date and a reason."

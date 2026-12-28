@@ -107,8 +107,8 @@ const seen = async (viewer: Scope) => (await sportProfiles(viewer)).find(p => p.
 
 // covers: SP-002
 test("the player chooses who sees their profile and which verified items appear, and can withdraw it", async () => {
-  await rejects(() => saveSportProfile(coach, { sport, position: "Striker", visible: true, audience: "team" }), /unavailable/);
-  await rejects(() => saveSportProfile({ ...player, institution: fixtures.otherInstitution }, { sport, position: "Striker", visible: true }), /unavailable/);
+  await rejects(() => saveSportProfile(coach, { sport, position: "Striker", visible: true, audience: "team" }), /unavailable|out of date|can do this/);
+  await rejects(() => saveSportProfile({ ...player, institution: fixtures.otherInstitution }, { sport, position: "Striker", visible: true }), /unavailable|out of date|can do this/);
   assert.deepEqual((await verifiedSportResults(player)).map(r => r.fixture_id), [id.played]);
   await rejects(() => saveSportProfile(player, { sport, position: "Striker", visible: true, audience: "team", showPosition: true, results: [id.unverified] }), /verified for you/);
   await rejects(() => saveSportProfile(mate, { sport, position: "Keeper", visible: true, results: [id.played] }), /verified for you/);
@@ -163,7 +163,7 @@ test("the player chooses who sees their profile and which verified items appear,
 // covers: SP-013
 test("a coach reserves equipment for a future window that is free; overlaps with held times are refused", async () => {
   const window = { team: id.teamA, resource: id.kit, start: local(30), end: local(34) };
-  await rejects(() => requestKit(otherCoach, window), /unavailable/);
+  await rejects(() => requestKit(otherCoach, window), /unavailable|out of date|can do this/);
   await rejects(() => requestKit(coach, { ...window, start: local(-3), end: local(-1) }), /future time/);
   await rejects(() => requestKit(coach, { ...window, resource: id.broken }), /out of service/);
   assert.ok(!(await sportOperations(coach)).equipment.some(e => e.id === id.broken));
@@ -196,8 +196,8 @@ test("the office approves a trip with a college vehicle that is free, big enough
     { team, fixture, destination: `Fictional ground ${tag}`, seats: 20, start: local(from), end: local(from + 6) });
   const a = await trip(id.teamA, id.tripA, 57), b = await trip(id.teamB, id.tripB, 58), c = await trip(id.teamA, id.later, 117);
 
-  await rejects(() => decideSportTravel(coach, { id: a, state: "approved", note: "Not the office", vehicle: id.bus }), /unavailable/);
-  await rejects(() => decideSportTravel(otherCollege, { id: a, state: "approved", note: "Other college", vehicle: id.bus }), /unavailable/);
+  await rejects(() => decideSportTravel(coach, { id: a, state: "approved", note: "Not the office", vehicle: id.bus }), /unavailable|out of date|can do this/);
+  await rejects(() => decideSportTravel(otherCollege, { id: a, state: "approved", note: "Other college", vehicle: id.bus }), /unavailable|out of date|can do this/);
   await rejects(() => decideSportTravel(admin, { id: a, state: "approved", note: "No vehicle" }), /college vehicle/);
   await rejects(() => decideSportTravel(admin, { id: a, state: "approved", note: "Too small", vehicle: id.van }), /fewer seats/);
   await rejects(() => decideSportTravel(admin, { id: a, state: "approved", note: "Parked", vehicle: id.parked }), /active vehicle/);

@@ -4,11 +4,13 @@ import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
 import { busDelayExcusedAbsence } from "./bus-delay-decisions";
+import { once } from "./send-once";
+import { onlyFor, stale } from "./workflow-error";
 
 // SA-006 / SA-007: attendance exceptions. A student asks for a date range (medical leave, official duty); an HOD of a
 // department whose course the student is on approves or declines with a reason. Absences on classes inside an approved
 // range do not count against eligibility. Recorded marks are never changed.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 const reason = z.string().trim().min(1).max(500);
 const today = "(now() AT TIME ZONE 'Asia/Kolkata')::date";
 export const exceptionKinds = { medical: "Medical leave", official_duty: "Official college duty", other: "Other approved reason" } as const;
@@ -23,10 +25,10 @@ const hodFor = `EXISTS (SELECT 1 FROM roster r JOIN membership sm USING (institu
     JOIN membership h ON h.institution_id=c.institution_id AND h.department_id=c.department_id AND h.account_id=$2 AND h.role='hod' AND h.ended_at IS NULL
   WHERE r.institution_id=e.institution_id AND r.account_id=e.student_id AND r.role='student' AND r.ended_at IS NULL AND sm.ended_at IS NULL)`;
 
-export async function requestException(scope: Scope, raw: unknown) {
+export async function requestException(scope: Scope, raw: unknown, key?: string) {
   const x = request.parse(raw);
-  if (scope.role !== "student") throw unavailable();
-  return transaction(async client => {
+  if (scope.role !== "student") throw onlyFor("student");
+  return transaction(client => once(client, scope, "exception-request", key, x, async () => {
     const { rowCount } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL FOR SHARE",
       [scope.institution, scope.account]);
     if (!rowCount) throw unavailable();
@@ -37,12 +39,12 @@ export async function requestException(scope: Scope, raw: unknown) {
     if (!row) throw new WorkflowError("Choose dates from the last 60 days or the next 30, at most 31 days long.");
     await audit(client, scope, row.id, "attendance_exception.requested");
     return row.id;
-  });
+  }));
 }
 
 export async function decideException(scope: Scope, raw: unknown) {
   const x = decision.parse(raw);
-  if (scope.role !== "hod") throw unavailable();
+  if (scope.role !== "hod") throw onlyFor("hod");
   return transaction(async client => {
     const { rowCount } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='hod' AND ended_at IS NULL FOR SHARE",
       [scope.institution, scope.account]);

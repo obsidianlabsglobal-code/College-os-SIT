@@ -213,7 +213,7 @@ export async function MissionControl({ current, timezone }: { current: Scope; ti
       </section>}
       <section className="panel" aria-labelledby="create-assignment">
         <h2 id="create-assignment" tabIndex={-1}>Create assignment</h2>
-        {courses.length ? <ActionForm action={workflow} context={current} operation="create" label="Create draft">
+        {courses.length ? <ActionForm action={workflow} context={current} operation="create" once label="Create draft">
           <label>Subject and class<select name="offering" required>{teaching.map(course => <option key={course.id} value={course.id}>{course.label}</option>)}</select></label>
           <label>Title<input name="title" required maxLength={160} /></label>
           <label>Instructions<textarea name="description" required maxLength={10000} /></label>

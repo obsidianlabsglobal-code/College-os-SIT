@@ -3,6 +3,7 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
+import { stale } from "./workflow-error";
 
 // Pilot privacy notice. The wording is a draft until the college approves it; change the version whenever the text
 // changes, and every member is asked again. Institutions that require consent block their workspaces until accepted.
@@ -59,7 +60,7 @@ export function setConsentRequired(scope: Scope, raw: unknown) {
   return transaction(async client => {
     const { rowCount } = await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL FOR SHARE",
       [scope.institution, scope.account]);
-    if (scope.role !== "admin" || !rowCount) throw new WorkflowError("This action is unavailable.");
+    if (scope.role !== "admin" || !rowCount) throw stale();
     await client.query("UPDATE institution SET consent_required=$2 WHERE id=$1", [scope.institution, required]);
     await audit(client, scope, scope.institution, required ? "consent.required_on" : "consent.required_off");
   });

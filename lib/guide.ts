@@ -1,8 +1,9 @@
 import { z } from "zod";
-import { audit, WorkflowError } from "./assignments";
+import { audit } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { resolveDriverPhone } from "./transport/driver-phone";
+import { stale } from "./workflow-error";
 
 // ID-017: whether the member still gets the first sign-in walkthrough for this role, saved per member in the database.
 const member = "SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL";
@@ -20,7 +21,7 @@ const input = z.object({ outcome: z.enum(["finished", "skipped", "turned_off"]) 
 export function saveWalkthrough(scope: Scope, raw: unknown) {
   const { outcome } = input.parse(raw);
   return transaction(async client => {
-    if (!(await client.query(`${member} FOR SHARE`, [scope.institution, scope.account, scope.role])).rowCount) throw new WorkflowError("This action is unavailable.");
+    if (!(await client.query(`${member} FOR SHARE`, [scope.institution, scope.account, scope.role])).rowCount) throw stale();
     await client.query(`INSERT INTO guide_walkthrough (institution_id,account_id,role,outcome) VALUES ($1,$2,$3,$4)
       ON CONFLICT (institution_id,account_id,role) DO UPDATE SET outcome=EXCLUDED.outcome,updated_at=clock_timestamp()`,
     [scope.institution, scope.account, scope.role, outcome]);
@@ -42,7 +43,7 @@ export function hideFirstSteps(scope: Scope, raw: unknown) {
   return transaction(async client => {
     const { rows: [membership] } = await client.query<{ id: string }>(`SELECT id FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3
       AND ended_at IS NULL ORDER BY id LIMIT 1 FOR SHARE`, [scope.institution, scope.account, scope.role]);
-    if (!membership) throw new WorkflowError("This action is unavailable.");
+    if (!membership) throw stale();
     const { rowCount } = await client.query(`INSERT INTO guide_first_steps (institution_id,account_id,role) VALUES ($1,$2,$3)
       ON CONFLICT DO NOTHING`, [scope.institution, scope.account, scope.role]);
     if (rowCount) await audit(client, scope, membership.id, "guide.first_steps_hidden", undefined, scope.account);
@@ -64,9 +65,9 @@ export function saveDriverPhoneWalkthrough(phone: unknown, session: unknown, raw
   const { outcome } = input.parse(raw);
   return transaction(async client => {
     const bound = await resolveDriverPhone(client, phone, session);
-    if (!bound) throw new WorkflowError("This action is unavailable.");
+    if (!bound) throw stale();
     const scope: Scope = { institution: bound.institution_id, account: bound.session_driver, role: "driver" };
-    if (!(await client.query(`${member} FOR SHARE`, [scope.institution, scope.account, scope.role])).rowCount) throw new WorkflowError("This action is unavailable.");
+    if (!(await client.query(`${member} FOR SHARE`, [scope.institution, scope.account, scope.role])).rowCount) throw stale();
     await client.query(`INSERT INTO guide_phone_walkthrough (institution_id,account_id,outcome) VALUES ($1,$2,$3)
       ON CONFLICT (institution_id,account_id) DO UPDATE SET outcome=EXCLUDED.outcome,updated_at=clock_timestamp()`,
     [scope.institution, scope.account, outcome]);

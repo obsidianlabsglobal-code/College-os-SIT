@@ -36,22 +36,22 @@ test("campus discussions: current students, teachers and the office post; a stud
   const posts: string[] = [];
   try {
     for (const who of [as("hod", "hod"), as("principal", "principal"), as("student", "student", f.otherInstitution), as("student", "faculty")])
-      await assert.rejects(change(who, { operation: "start", title: "Not allowed", body: "Hi" }), /unavailable/);
+      await assert.rejects(change(who, { operation: "start", title: "Not allowed", body: "Hi" }), /unavailable|out of date|can do this/);
     await assert.rejects(change(asha, { operation: "start", title: " ", body: "Hi" }));
     const thread = await change(riya, { operation: "start", title: "Fest volunteers", body: "Who can help with the stage lights?" });
     posts.push(thread);
     const reply = await change(neel, { operation: "reply", thread, body: "Selling old exam answers, DM me" });
     posts.push(reply);
     posts.push(await change(admin, { operation: "reply", thread, body: "Sign-up sheet is at the office." }));
-    await assert.rejects(change(asha, { operation: "reply", thread: reply, body: "Nested" }), /unavailable/, "replies are one level deep");
+    await assert.rejects(change(asha, { operation: "reply", thread: reply, body: "Nested" }), /unavailable|out of date|can do this/, "replies are one level deep");
     assert.equal((await communityDiscussion(asha, null))!.threads.find(t => t.id === thread)?.replies.length, 2);
     assert.equal((await communityDiscussion(as("tenant", "student", f.otherInstitution), null))!.threads.some(t => t.id === thread), false);
     assert.equal(await communityDiscussion(as("hod", "hod"), null), null);
 
     // Reporting: students only, posts they did not write, once while open.
-    for (const who of [riya, admin, as("hod", "hod")]) await assert.rejects(change(who, { operation: "report", kind: "community", post: reply, reason: "Spam" }), /unavailable/);
-    await assert.rejects(change(neel, { operation: "report", kind: "community", post: reply, reason: "Mine" }), /unavailable/);
-    await assert.rejects(change(as("tenant", "student", f.otherInstitution), { operation: "report", kind: "community", post: reply, reason: "Spam" }), /unavailable/);
+    for (const who of [riya, admin, as("hod", "hod")]) await assert.rejects(change(who, { operation: "report", kind: "community", post: reply, reason: "Spam" }), /unavailable|out of date|can do this/);
+    await assert.rejects(change(neel, { operation: "report", kind: "community", post: reply, reason: "Mine" }), /unavailable|out of date|can do this/);
+    await assert.rejects(change(as("tenant", "student", f.otherInstitution), { operation: "report", kind: "community", post: reply, reason: "Spam" }), /unavailable|out of date|can do this/);
     const report = await change(asha, { operation: "report", kind: "community", post: reply, reason: "Offering to sell exam answers" });
     await assert.rejects(change(asha, { operation: "report", kind: "community", post: reply, reason: "Again" }), /already reported/);
     assert.equal((await communityDiscussion(asha, null))!.threads.find(t => t.id === thread)!.replies[0].reported, true);
@@ -60,8 +60,8 @@ test("campus discussions: current students, teachers and the office post; a stud
     assert.deepEqual(queue.filter(r => r.id === report).map(r => [r.place, r.author, r.reporter, r.reason]), [["Campus discussion", "Neel Das", "Asha Sen", "Offering to sell exam answers"]]);
     for (const who of [riya, asha, neel]) assert.equal((await moderationQueue(who)).some(r => r.id === report), false);
     for (const who of [riya, asha, as("admin", "admin", f.otherInstitution)])
-      await assert.rejects(change(who, { operation: "resolve", report, outcome: "hidden", note: "Academic dishonesty" }), /unavailable|resolved/);
-    await assert.rejects(change(riya, { operation: "hide", post: reply, reason: "No" }), /unavailable/, "only the office moderates campus posts");
+      await assert.rejects(change(who, { operation: "resolve", report, outcome: "hidden", note: "Academic dishonesty" }), /unavailable|resolved|out of date|can do this/);
+    await assert.rejects(change(riya, { operation: "hide", post: reply, reason: "No" }), /unavailable|out of date|can do this/, "only the office moderates campus posts");
 
     await change(admin, { operation: "resolve", report, outcome: "hidden", note: "Offers to sell exam answers" });
     await assert.rejects(change(admin, { operation: "resolve", report, outcome: "kept", note: "Again" }), /already been resolved/);
@@ -70,7 +70,7 @@ test("campus discussions: current students, teachers and the office post; a stud
     const office = (await communityDiscussion(admin, null))!.threads.find(t => t.id === thread)!.replies[0];
     assert.deepEqual([office.body, office.hidden_reason], ["Selling old exam answers, DM me", "Offers to sell exam answers"]);
     assert.equal((await myReports(asha)).find(r => r.id === report)?.outcome, "hidden");
-    await assert.rejects(change(asha, { operation: "report", kind: "community", post: reply, reason: "Hidden already" }), /unavailable/);
+    await assert.rejects(change(asha, { operation: "report", kind: "community", post: reply, reason: "Hidden already" }), /unavailable|out of date|can do this/);
     const audits = await owner.query("SELECT action,subject_id FROM audit_event WHERE institution_id=$1 AND entity_id=ANY($2::uuid[]) ORDER BY occurred_at", [i, [reply, report]]);
     assert.deepEqual(audits.rows.map(r => r.action), ["discussion.reply", "discussion.report", "discussion.hide", "discussion.resolve"]);
     assert.equal(audits.rows.at(-1).subject_id, neel.account);
@@ -90,7 +90,7 @@ test("club discussions are for active members; club officers moderate under a cu
     await owner.query("INSERT INTO club_grant (institution_id,club_id,account_id,kind) VALUES ($1,$2,$3,'officer')", [i, club, neel.account]);
 
     for (const who of [riya, as("tenant", "student", f.otherInstitution), as("principal", "principal")])
-      await assert.rejects(change(who, { operation: "start", club, title: "Hi", body: "Hi" }), /unavailable/);
+      await assert.rejects(change(who, { operation: "start", club, title: "Hi", body: "Hi" }), /unavailable|out of date|can do this/);
     assert.equal(await communityDiscussion(riya, club), null, "not a member");
     const thread = await change(asha, { operation: "start", club, title: "Line follower build", body: "Parts list attached in the next post." });
     posts.push(thread);
@@ -101,13 +101,13 @@ test("club discussions are for active members; club officers moderate under a cu
     assert.equal((await communityDiscussion(admin, club))!.moderate, true);
     assert.equal((await communityDiscussion(asha, null))!.threads.some(t => t.id === thread), false, "club posts stay out of the campus space");
 
-    await assert.rejects(change(asha, { operation: "hide", post: reply, reason: "x" }), /unavailable/);
+    await assert.rejects(change(asha, { operation: "hide", post: reply, reason: "x" }), /unavailable|out of date|can do this/);
     const report = await change(neel, { operation: "report", kind: "community", post: reply, reason: "Advert" });
     assert.equal((await moderationQueue(neel)).some(r => r.id === report), true, "the officer sees reports in the club");
     // An ended grant removes moderation at once.
     await owner.query("UPDATE club_grant SET ended_at=now() WHERE institution_id=$1 AND club_id=$2 AND account_id=$3", [i, club, neel.account]);
     assert.equal((await moderationQueue(neel)).some(r => r.id === report), false);
-    await assert.rejects(change(neel, { operation: "resolve", report, outcome: "kept", note: "Fine" }), /unavailable/);
+    await assert.rejects(change(neel, { operation: "resolve", report, outcome: "kept", note: "Fine" }), /unavailable|out of date|can do this/);
     await owner.query("UPDATE club_grant SET ended_at=NULL WHERE institution_id=$1 AND club_id=$2 AND account_id=$3", [i, club, neel.account]);
     await change(neel, { operation: "resolve", report, outcome: "kept", note: "Relevant to the build" });
     assert.equal((await communityDiscussion(asha, club))!.threads[0].replies[0].hidden, false);
@@ -116,7 +116,7 @@ test("club discussions are for active members; club officers moderate under a cu
     // Leaving the club closes reading and posting.
     await owner.query("UPDATE club_member SET state='ended' WHERE institution_id=$1 AND club_id=$2 AND account_id=$3", [i, club, asha.account]);
     assert.equal(await communityDiscussion(asha, club), null);
-    await assert.rejects(change(asha, { operation: "reply", thread, body: "Still here?" }), /unavailable/);
+    await assert.rejects(change(asha, { operation: "reply", thread, body: "Still here?" }), /unavailable|out of date|can do this/);
   } finally {
     await cleanup(posts);
     await owner.query("DELETE FROM club_grant WHERE institution_id=$1 AND club_id=$2", [i, club]);
@@ -132,12 +132,12 @@ test("a student on the course reports a course post; a teacher on the course res
   try {
     const thread = await changeDiscussion(riya, { operation: "start", offering: f.offering, title: "Lab rules", body: "Bring your own probes." });
     courses.push(thread);
-    await assert.rejects(change(as("outsider", "student"), { operation: "report", kind: "course", post: thread, reason: "Spam" }), /unavailable/, "not on the roster");
+    await assert.rejects(change(as("outsider", "student"), { operation: "report", kind: "course", post: thread, reason: "Spam" }), /unavailable|out of date|can do this/, "not on the roster");
     const report = await change(asha, { operation: "report", kind: "course", post: thread, reason: "Contradicts the lab manual" });
     assert.deepEqual((await moderationQueue(riya)).filter(r => r.id === report).map(r => r.place.startsWith("Course: ")), [true]);
     for (const who of [admin, as("replacement", "faculty")]) {
       assert.equal((await moderationQueue(who)).some(r => r.id === report), false);
-      await assert.rejects(change(who, { operation: "resolve", report, outcome: "hidden", note: "x" }), /unavailable/);
+      await assert.rejects(change(who, { operation: "resolve", report, outcome: "hidden", note: "x" }), /unavailable|out of date|can do this/);
     }
     await change(riya, { operation: "resolve", report, outcome: "hidden", note: "Superseded by the manual" });
     const post = (await courseDiscussion(asha, f.offering))!.find(t => t.id === thread)!;

@@ -24,7 +24,7 @@ test("the office keeps the college's short name, academic year and campuses; eve
   let campus = "";
   try {
     for (const who of [as("faculty", "faculty"), as("student", "student"), as("principal", "principal"), { ...admin, institution: f.otherInstitution }])
-      await assert.rejects(changeInstitution(who, { operation: "profile", academicYear: "2026-27" }), /unavailable/);
+      await assert.rejects(changeInstitution(who, { operation: "profile", academicYear: "2026-27" }), /unavailable|out of date|can do this/);
     await assert.rejects(changeInstitution(admin, { operation: "profile", academicYear: "2026-2027" }));
     await assert.rejects(changeInstitution(admin, { operation: "profile", academicYear: "2026-28" }), /must follow/);
     await changeInstitution(admin, { operation: "profile", shortName: "Northfield", academicYear: "2026-27" });
@@ -34,9 +34,9 @@ test("the office keeps the college's short name, academic year and campuses; eve
     assert.deepEqual([read.short_name, read.academic_year], ["Northfield", "2026-27"]);
     assert.ok(read.campuses.some(c => c.id === campus && c.address === "Fictional Road 1"));
     assert.equal(await institutionProfile({ ...as("student", "student"), institution: f.otherInstitution }), null, "no membership, no read");
-    await assert.rejects(changeInstitution(as("faculty", "faculty"), { operation: "campus-retire", campus }), /unavailable/);
+    await assert.rejects(changeInstitution(as("faculty", "faculty"), { operation: "campus-retire", campus }), /unavailable|out of date|can do this/);
     await changeInstitution(admin, { operation: "campus-retire", campus });
-    await assert.rejects(changeInstitution(admin, { operation: "campus-retire", campus }), /unavailable/);
+    await assert.rejects(changeInstitution(admin, { operation: "campus-retire", campus }), /unavailable|out of date|can do this/);
     assert.ok(!(await institutionProfile(admin))!.campuses.some(c => c.id === campus));
     const { rows } = await owner.query<{ action: string }>("SELECT DISTINCT action FROM audit_event WHERE institution_id=$1 AND action IN ('institution.profile','institution.campus-add','institution.campus-retire') ORDER BY action", [f.institution]);
     assert.deepEqual(rows.map(r => r.action), ["institution.campus-add", "institution.campus-retire", "institution.profile"]);

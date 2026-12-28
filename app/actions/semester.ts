@@ -7,6 +7,7 @@ import { WorkflowError } from "../../lib/assignments";
 import { scope, workspaceQuery } from "../../lib/scope";
 import { moveClasses, placeStudent, previewMove, undoMove, type MoveInput, type MovePlan } from "../../lib/semester-move";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 export type MoveState = { error?: string; plan?: MovePlan };
 
@@ -58,7 +59,7 @@ export async function semesterRecordAction(_state: ActionState, form: FormData):
       }
       case "bring": message = `The student is now in ${await placeStudent(current, { move: text("move"), student: text("student"), outcome: "moved" })}’s new semester.`; break;
       case "take-out": message = `The student is no longer in ${await placeStudent(current, { move: text("move"), student: text("student"), outcome: "left_out", reason: text("reason"), note: text("note") || undefined })}’s new semester.`; break;
-      default: return { error: "This action is unavailable." };
+      default: return { error: STALE };
     }
   } catch (error) { return fail(error); }
   revalidatePath("/", "layout");

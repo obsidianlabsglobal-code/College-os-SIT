@@ -76,8 +76,8 @@ test("the office sees the rooms that fit a request and can approve into one of t
 
 test("the office records seats and type that the policy uses; nobody else can", async () => {
   const admin = as.get("admin")!;
-  for (const other of ["faculty", "student", "hod", "principal"]) await rejects(() => setRoomDetails(as.get(other)!, { room: room.unknown, capacity: 30, type: "lab" }), /unavailable/);
-  await rejects(() => setRoomDetails({ ...as.get("tenant")!, role: "admin" }, { room: room.unknown, capacity: 30, type: "lab" }), /unavailable/);
+  for (const other of ["faculty", "student", "hod", "principal"]) await rejects(() => setRoomDetails(as.get(other)!, { room: room.unknown, capacity: 30, type: "lab" }), /unavailable|out of date|can do this/);
+  await rejects(() => setRoomDetails({ ...as.get("tenant")!, role: "admin" }, { room: room.unknown, capacity: 30, type: "lab" }), /unavailable|out of date|can do this/);
   await rejects(() => setRoomDetails(admin, { room: room.unknown, capacity: 30, type: "garage" }));
   await setRoomDetails(admin, { room: room.unknown, capacity: 30, type: "lab" });
   const row = (await roomUse(admin)).find(r => r.room === `Unmeasured lab ${tag}`)!;

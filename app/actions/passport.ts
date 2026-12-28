@@ -7,6 +7,7 @@ import { issuePassport, revokePassport } from "../../lib/passport";
 import { redirect } from "next/navigation";
 import { scope, workspaceQuery } from "../../lib/scope";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 // INV-012: the student issues or revokes a passport. The link is shown once in the confirmation message; only its
 // fingerprint is stored.
@@ -24,7 +25,7 @@ export async function passportAction(_state: ActionState, form: FormData): Promi
     } else if (form.get("operation") === "revoke") {
       await revokePassport(current, { passport: form.get("passport") });
       revoked = true;
-    } else return { error: "This action is unavailable." };
+    } else return { error: STALE };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
     if (error instanceof z.ZodError) {

@@ -37,8 +37,8 @@ test("the HOD nominates teachers for training and follows each nominee from plan
 
   // Denials: other roles, an HOD role without the post, another college, another department, a past date, a teacher outside the department.
   for (const who of [riya, as("principal", "principal"), as("admin", "admin"), as("student", "student"), as("faculty", "hod"), as("hod", "hod", f.otherInstitution)])
-    await assert.rejects(async () => nominateTraining(who, workshop), /unavailable/);
-  await assert.rejects(async () => nominateTraining(hod, { ...workshop, department: randomUUID() }), /unavailable/);
+    await assert.rejects(async () => nominateTraining(who, workshop), /unavailable|out of date|can do this/);
+  await assert.rejects(async () => nominateTraining(hod, { ...workshop, department: randomUUID() }), /unavailable|out of date|can do this/);
   await assert.rejects(async () => nominateTraining(hod, { ...workshop, target: ist(-1) }), /future date/);
   await assert.rejects(async () => nominateTraining(hod, { ...workshop, faculty: [riya.account, id.get("replacement")!] }), /currently teach in this department/);
   await assert.rejects(async () => nominateTraining(hod, { ...workshop, faculty: [] }));

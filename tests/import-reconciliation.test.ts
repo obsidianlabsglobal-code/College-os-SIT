@@ -108,12 +108,12 @@ test("the office compares an outside list: same, differs (which field), only out
 test("only the office of the same college runs or reads a reconciliation", async () => {
   const admin = as("admin", "admin"), otherAdmin = as("otherAdmin", "admin", f.otherInstitution);
   for (const who of [as("faculty", "faculty"), as("student", "student"), as("faculty", "admin"), as("otherAdmin", "admin")])
-    await refused(() => reconcileStudentList(who, outsideList, source), /unavailable/);
+    await refused(() => reconcileStudentList(who, outsideList, source), /unavailable|out of date|can do this/);
   const ours = await reconcileStudentList(admin, list(`1,${usn("01")},Recon Same ${tag},${mail("same")},3`), source);
   runs.push(ours);
   assert.equal(await reconciliationRun(otherAdmin, ours), null, "another college's office cannot read this college's run");
-  await refused(() => reconciliationRun(as("faculty", "faculty"), ours), /unavailable/);
-  await refused(() => reconciliationRuns(as("student", "student")), /unavailable/);
+  await refused(() => reconciliationRun(as("faculty", "faculty"), ours), /unavailable|out of date|can do this/);
+  await refused(() => reconciliationRuns(as("student", "student")), /unavailable|out of date|can do this/);
   assert.ok(!(await reconciliationRuns(otherAdmin)).some(r => r.id === ours));
   const theirs = await reconcileStudentList(otherAdmin, outsideList, source);
   runs.push(theirs);

@@ -60,7 +60,7 @@ test("a member saves their own locale per institution; leaving it out keeps it, 
   assert.deepEqual(kept.muted_kinds, ["case"], "a save without mutes keeps them");
   assert.equal(kept.large_text, true);
   await rejects(() => savePreferences(student, { ...quiet, locale: "fr-FR" }));
-  await rejects(() => savePreferences({ ...student, role: "admin" }, { ...quiet, locale: "en-US" }), /unavailable/);
+  await rejects(() => savePreferences({ ...student, role: "admin" }, { ...quiet, locale: "en-US" }), /unavailable|out of date|can do this/);
   await savePreferences(faculty, { ...quiet, locale: "en-US" });
   assert.equal((await preferences(student)).locale, "kn-IN", "each member has their own");
   assert.equal((await preferences({ ...as.get("tenant")!, account: student.account })).locale, "en-IN", "another institution keeps its own");
@@ -77,7 +77,7 @@ test("interests edited from Settings are the profile's interests, kept with the 
   assert.equal(profile?.bio, "Fictional: second-year ECE.", "the description is unchanged");
   assert.equal(profile?.visibility, "teachers", "the visibility is unchanged");
   await rejects(() => saveInterests(student, { interests: "x".repeat(301) }));
-  await rejects(() => saveInterests(as.get("faculty")!, { interests: "teaching" }), /unavailable/);
-  await rejects(() => saveInterests({ ...student, role: "faculty" }, { interests: "x" }), /unavailable/);
-  await rejects(() => saveInterests({ ...as.get("tenant")!, account: student.account }, { interests: "x" }), /unavailable/);  // not a student in that institution
+  await rejects(() => saveInterests(as.get("faculty")!, { interests: "teaching" }), /unavailable|out of date|can do this/);
+  await rejects(() => saveInterests({ ...student, role: "faculty" }, { interests: "x" }), /unavailable|out of date|can do this/);
+  await rejects(() => saveInterests({ ...as.get("tenant")!, account: student.account }, { interests: "x" }), /unavailable|out of date|can do this/);  // not a student in that institution
 });

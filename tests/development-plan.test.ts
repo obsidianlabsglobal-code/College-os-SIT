@@ -24,7 +24,7 @@ test("a teacher plans development ahead, records it as done or drops it, and the
   const made: string[] = [];
   try {
     for (const who of [as("hod", "hod"), as("student", "student")])
-      await assert.rejects(changeDevelopmentPlan(who, { operation: "plan", department: f.department, title: "x", target: ist(30), hours: 4 }), /unavailable/);
+      await assert.rejects(changeDevelopmentPlan(who, { operation: "plan", department: f.department, title: "x", target: ist(30), hours: 4 }), /unavailable|out of date|can do this/);
     await assert.rejects(changeDevelopmentPlan(riya, { operation: "plan", department: f.department, title: "Past", target: ist(-1), hours: 4 }), /future target/);
     await assert.rejects(changeDevelopmentPlan(as("replacement", "faculty"), { operation: "plan", department: f.department, title: "Not my department", target: ist(30), hours: 4 }), /department you teach/);
     const workshop = await changeDevelopmentPlan(riya, { operation: "plan", department: f.department, title: `Power electronics workshop ${tag}`, target: ist(30), hours: 12 });
@@ -38,9 +38,9 @@ test("a teacher plans development ahead, records it as done or drops it, and the
     const record = await addDevelopmentRecord(riya, { department: f.department, title: `Power electronics workshop ${tag}`, completed: ist(0), hours: 12, evidence: "Certificate PE-1", plan: workshop });
     made.push(record);
     await assert.rejects(addDevelopmentRecord(riya, { department: f.department, title: "Again", completed: ist(0), hours: 1, evidence: "x", plan: workshop }), /not open/);
-    await assert.rejects(changeDevelopmentPlan(as("replacement", "faculty"), { operation: "drop", plan: course }), /unavailable/);
+    await assert.rejects(changeDevelopmentPlan(as("replacement", "faculty"), { operation: "drop", plan: course }), /unavailable|out of date|can do this/);
     await changeDevelopmentPlan(riya, { operation: "drop", plan: course });
-    await assert.rejects(changeDevelopmentPlan(riya, { operation: "drop", plan: course }), /unavailable/);
+    await assert.rejects(changeDevelopmentPlan(riya, { operation: "drop", plan: course }), /unavailable|out of date|can do this/);
     const states = Object.fromEntries((await developmentPlans(riya)).filter(p => made.includes(p.id)).map(p => [p.id, p.state]));
     assert.deepEqual([states[workshop], states[course]], ["done", "dropped"]);
   } finally {

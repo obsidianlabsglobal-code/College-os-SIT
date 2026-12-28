@@ -9,6 +9,7 @@ import { importStatement, removeSpendCap, reviewDifference, setSpendCap } from "
 import { setAgentSetting } from "../../lib/aura/studio";
 import { scope, workspaceQuery } from "../../lib/scope";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 // AI-010 spending limits and provider statements; AI-015 evaluation runs; PL-016 per-college agent switches. The office
 // acts; the domain services re-check.
@@ -38,7 +39,7 @@ export async function spendAction(_state: ActionState, form: FormData): Promise<
       const statement = z.uuid().parse(text(form, "statement"));
       await reviewDifference(actor, { statement, sequence: text(form, "sequence"), note: text(form, "note") });
       target = `&statement=${statement}&done=reviewed#statement`;
-    } else return { error: "This action is unavailable." };
+    } else return { error: STALE };
   } catch (error) {
     return failure(error, "Check the details you entered.");
   }

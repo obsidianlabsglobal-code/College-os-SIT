@@ -7,10 +7,11 @@ import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { semesterJoin, type SemesterPhase } from "./semester-dates";
 import { studentName } from "./student-name";
+import { onlyFor, stale } from "./workflow-error";
 
 // AD-011 / AD-012: certificates drafted from current records (with the source records listed), issued by an
 // administrator with a verification code, and revocable with a reason. Students see only issued certificates.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 export type CertificateKind = "bonafide" | "attendance" | "results";
 export const kindLabel: Record<CertificateKind, string> = { bonafide: "Bonafide (enrollment)", attendance: "Attendance", results: "Published results" };
 const admin = `EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL)`;
@@ -87,14 +88,14 @@ export async function draftCertificate(scope: Scope, raw: unknown) {
  * The draft carries the request; issuing it resolves the request. One request gives at most one certificate. */
 export async function draftCertificateFromRequest(scope: Scope, request: unknown) {
   const id = z.uuid().parse(request);
-  if (scope.role !== "admin") throw unavailable();
+  if (scope.role !== "admin") throw onlyFor("admin");
   const { rows: [row] } = await db.query<{ student_id: string }>("SELECT student_id FROM service_request WHERE institution_id=$1 AND id=$2", [scope.institution, id]);
   if (!row) throw new WorkflowError("This request is unavailable.");
   return prepare(scope, { student: row.student_id, kind: "bonafide" }, id);
 }
 
 async function prepare(scope: Scope, input: z.infer<typeof draftInput>, request?: string) {
-  if (scope.role !== "admin") throw unavailable();
+  if (scope.role !== "admin") throw onlyFor("admin");
   const { rows: [ok] } = await db.query<{ admin: boolean; student: boolean }>(`SELECT ${admin} AS admin,
     EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$3 AND role='student' AND ended_at IS NULL) AS student`,
   [scope.institution, scope.account, input.student]);
@@ -120,7 +121,7 @@ async function prepare(scope: Scope, input: z.infer<typeof draftInput>, request?
  * Same checks as `draftCertificate`: the caller holds a current office post and the student is current. */
 export async function certificatePreview(scope: Scope, raw: unknown) {
   const input = draftInput.parse(raw);
-  if (scope.role !== "admin") throw unavailable();
+  if (scope.role !== "admin") throw onlyFor("admin");
   const { rows: [ok] } = await db.query<{ admin: boolean; student: boolean; name: string | null }>(`SELECT ${admin} AS admin,
     EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$3 AND role='student' AND ended_at IS NULL) AS student,
     (SELECT ${studentName("$1", "u.id")} FROM "user" u WHERE u.id=$3) AS name`, [scope.institution, scope.account, input.student]);
@@ -136,7 +137,7 @@ export async function certificatePreview(scope: Scope, raw: unknown) {
  * both happen or neither does. */
 export function issueCertificate(scope: Scope, id: unknown) {
   const certificate = z.uuid().parse(id);
-  if (scope.role !== "admin") throw unavailable();
+  if (scope.role !== "admin") throw onlyFor("admin");
   const code = randomBytes(6).toString("hex").toUpperCase();
   return transaction(async client => {
     const { rows: [row] } = await client.query<{ kind: CertificateKind; request_id: string | null }>(`UPDATE certificate SET state='issued',issued_by=$2,issued_at=clock_timestamp(),verification_code=$4
@@ -152,7 +153,7 @@ export function issueCertificate(scope: Scope, id: unknown) {
 
 export function revokeCertificate(scope: Scope, raw: unknown) {
   const input = z.object({ certificate: z.uuid(), reason: z.string().trim().min(1).max(500) }).parse(raw);
-  if (scope.role !== "admin") throw unavailable();
+  if (scope.role !== "admin") throw onlyFor("admin");
   return transaction(async client => {
     const { rows: [row] } = await client.query<{ request_id: string | null }>(`UPDATE certificate SET state='revoked',revoked_at=clock_timestamp(),revoke_reason=$4
       WHERE institution_id=$1 AND id=$3 AND state='issued' AND ${admin} RETURNING request_id`, [scope.institution, scope.account, input.certificate, input.reason]);

@@ -6,13 +6,14 @@ import { db, transaction } from "./db";
 import type { Upload } from "./files";
 import type { Scope } from "./scope";
 import { notifyStudents, readableSql, requireManage } from "./study-materials";
+import { onlyFor, stale } from "./workflow-error";
 
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 const text = (max: number) => z.string().trim().min(1).max(max);
 
 // Active roster of the given role on the offering, locked for the transaction.
 async function teaches(client: PoolClient, scope: Scope, offering: string) {
-  if (scope.role !== "faculty") throw unavailable();
+  if (scope.role !== "faculty") throw onlyFor("faculty");
   const { rowCount } = await client.query(`SELECT 1 FROM roster r JOIN membership m USING (institution_id,account_id,role)
     WHERE r.institution_id=$1 AND r.offering_id=$2 AND r.account_id=$3 AND r.role='faculty' AND r.ended_at IS NULL AND m.ended_at IS NULL
     FOR SHARE OF r,m`, [scope.institution, offering, scope.account]);
@@ -159,7 +160,7 @@ const decisionInput = z.object({ offering: z.uuid(), decision: z.enum(["approve"
  * department, for courses they do not teach, and the decision records the rule. */
 export function decidePlan(scope: Scope, raw: unknown) {
   const input = decisionInput.parse(raw);
-  if (scope.role !== "hod" && scope.role !== "faculty") throw unavailable();
+  if (scope.role !== "hod" && scope.role !== "faculty") throw onlyFor("hod", "faculty");
   return transaction(async client => {
     let rule: string | null = null;
     if (scope.role === "hod") {

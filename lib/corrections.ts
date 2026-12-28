@@ -3,6 +3,7 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
+import { once } from "./send-once";
 
 // SA-021: attendance correction requests. A student may challenge only their own latest "absent" mark on a recorded class;
 // only the class's current teacher decides, with a reason. When the teacher who held the class no longer teaches the course, the
@@ -19,11 +20,11 @@ export const decidesCorrection = (person: string) => `(s.faculty_id=${person} OR
 const decides = decidesCorrection("$2");
 const member = `SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL FOR SHARE`;
 
-export async function requestCorrection(scope: Scope, raw: unknown) {
+export async function requestCorrection(scope: Scope, raw: unknown, key?: string) {
   const input = requestInput.parse(raw);
   if (scope.role !== "student") throw unavailable();
   try {
-    return await transaction(async client => {
+    return await transaction(client => once(client, scope, "correction-request", key, input, async () => {
       if (!(await client.query(member, [scope.institution, scope.account, scope.role])).rowCount) throw unavailable();
       const { rows: [mark] } = await client.query<{ revision: number }>(
         `SELECT m.revision FROM class_session s
@@ -38,7 +39,7 @@ export async function requestCorrection(scope: Scope, raw: unknown) {
          VALUES ($1,$2,$3,$4,$5) RETURNING id`, [scope.institution, input.session, scope.account, mark.revision, input.reason]);
       await audit(client, scope, saved.id, "attendance_correction.requested", mark.revision);
       return saved.id;
-    });
+    }));
   } catch (error) {
     if ((error as { code?: string }).code === "23505") throw new WorkflowError("You already have an open correction request for this class.");
     throw error;

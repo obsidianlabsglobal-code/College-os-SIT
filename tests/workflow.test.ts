@@ -43,7 +43,7 @@ test("assignment persists with tenant, section, file and grade boundaries", asyn
   const upload = await parseUpload(new File(["Evidence"],"instructions.txt",{ type:"text/plain" }));
   assert.ok(upload);
   const id = await createAssignment(teacher,{ ...draft(), file: upload });
-  await assert.rejects(publishAssignment(viewer("replacement","faculty"),id),/unavailable/);
+  await assert.rejects(publishAssignment(viewer("replacement","faculty"),id),/unavailable|out of date|can do this/);
   assert.equal((await assignments(student,id)).length,0);
   assert.ok(!(await studentAssignmentSummaries(student)).some(item=>item.id===id));
   await publishAssignment(teacher,id);
@@ -57,7 +57,7 @@ test("assignment persists with tenant, section, file and grade boundaries", asyn
     assert.equal((await assignments(unrelated,id)).length,0);
     assert.equal((await files(unrelated,id,attachment.id)).length,0);
     assert.ok(!(await studentAssignmentSummaries(unrelated)).some(item=>item.id===id));
-    await assert.rejects(submitAssignment(unrelated,id,randomUUID(),"Work",null),/unavailable/);
+    await assert.rejects(submitAssignment(unrelated,id,randomUUID(),"Work",null),/unavailable|out of date|can do this/);
   }
   await assert.rejects(submitAssignment(student,id,randomUUID(),"",null),/Enter a response/);
   const request = randomUUID();
@@ -134,7 +134,7 @@ test("deadline, inactive membership and faculty handover take effect immediately
   await changeCatalog(admin,{ ...facultyGrant, operation:"end-roster" });
   try {
     const grading = { assignment: id, submission: submitted, expected: 0, expectedDraft: false, marks: 15, feedback: "Reviewed.", publish: false };
-    await assert.rejects(updateGrade(teacher,grading),/unavailable/);
+    await assert.rejects(updateGrade(teacher,grading),/unavailable|out of date|can do this/);
     await changeCatalog(admin,{ ...facultyGrant, account:replacement.account });
     try {
       await updateGrade(replacement,grading);
@@ -174,7 +174,7 @@ test("notices, service transitions and leadership aggregates enforce scopes", as
   const tenant = viewer("tenant","student",f.otherInstitution);
   const admin = viewer("admin","admin");
   const title = `Notice ${randomUUID()}`;
-  await assert.rejects(draftNotice(teacher,title,"Bring notes.",f.otherOffering),/unavailable/);
+  await assert.rejects(draftNotice(teacher,title,"Bring notes.",f.otherOffering),/unavailable|out of date|can do this/);
   await draftNotice(teacher,title,"Bring notes.",f.offering);
   const record = (await notices(teacher,"draft")).find(row => row.title === title);
   assert.ok(record);
@@ -193,7 +193,7 @@ test("notices, service transitions and leadership aggregates enforce scopes", as
   assert.ok(saved);
   assert.equal((await institutionSummary(principal))[0].open_requests,before + 1);
   assert.ok(!(await requests(tenant)).some(row => row.id === saved.id));
-  await assert.rejects(advanceRequest(student,saved.id,"in_progress"),/unavailable/);
+  await assert.rejects(advanceRequest(student,saved.id,"in_progress"),/unavailable|out of date|can do this/);
   await assert.rejects(advanceRequest(admin,saved.id,"resolved","Ready."),/has already changed/);
   await advanceRequest(admin,saved.id,"in_progress");
   await advanceRequest(admin,saved.id,"resolved","Ready.");

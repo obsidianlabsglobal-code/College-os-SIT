@@ -3,9 +3,10 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
+import { onlyFor, stale } from "./workflow-error";
 
 // SL-016: student representatives recorded by the office (admin) with a reason; ending a term needs one too.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 const text = (max: number) => z.string().trim().min(1).max(max);
 const input = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("record"), student: z.string().min(1).max(100), position: text(120), department: z.uuid().optional(),
@@ -15,7 +16,7 @@ const input = z.discriminatedUnion("operation", [
 
 export async function changeRepresentative(scope: Scope, raw: unknown) {
   const x = input.parse(raw);
-  if (scope.role !== "admin") throw unavailable();
+  if (scope.role !== "admin") throw onlyFor("admin");
   return transaction(async client => {
     if (!(await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL FOR SHARE",
       [scope.institution, scope.account])).rowCount) throw unavailable();

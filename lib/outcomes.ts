@@ -4,13 +4,14 @@ import { audit, WorkflowError } from "./assignments";
 import { measurableOffering } from "./course-delivery";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { onlyFor, stale } from "./workflow-error";
 
 // DH-012 / DH-013 / FC-014 / SA-019: outcome-based evidence.
 // Attainment rule (stated on every screen that shows it): a student attains a course outcome when their published marks on the
 // assessments tagged with it total at least 60% of the available marks. Level 3 when at least 70% of assessed students attain it,
 // 2 at 60%, 1 at 50%, otherwise 0. A programme outcome's level is the mapping-weighted mean of its course outcome levels.
 export const ATTAIN_PERCENT = 60;
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 const text = (max: number) => z.string().trim().min(1).max(max);
 
 async function holds(client: PoolClient, scope: Scope, role: Scope["role"]) {
@@ -198,7 +199,7 @@ export async function outcomeChoices(scope: Scope) {
 const correctiveInput = z.object({ offering: z.uuid(), outcome: z.uuid(), title: text(160), measure: text(500), owner: z.string().min(1).max(100), due: z.iso.date() });
 export async function raiseCorrectiveAction(scope: Scope, raw: unknown) {
   const input = correctiveInput.parse(raw);
-  if (scope.role !== "hod") throw unavailable();
+  if (scope.role !== "hod") throw onlyFor("hod");
   const row = (await offeringAttainment(scope, input.offering))?.find(r => r.outcome_id === input.outcome);
   if (!row) throw new WorkflowError("Choose an outcome with attainment evidence in a course your department offers.");
   if (row.level >= 2) throw new WorkflowError("This outcome meets the attainment target; corrective actions are for outcomes that need support.");

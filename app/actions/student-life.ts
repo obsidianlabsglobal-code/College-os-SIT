@@ -11,6 +11,7 @@ import { changeOfficeDirectory } from "../../lib/office-directory";
 import { scope } from "../../lib/scope";
 import { changeRepresentative } from "../../lib/student-representatives";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 const messages: Record<string, string> = { "office-publish": "Office added to the directory.", "office-withdraw": "Office removed from the directory.",
   "mentorship-request": "Request sent. The office or the mentor you named will decide.", "mentorship-withdraw": "Request withdrawn.", "mentorship-decide": "Decision recorded.",
@@ -31,7 +32,7 @@ export async function studentLifeAction(_state: ActionState, form: FormData): Pr
     else if (area === "representative") await changeRepresentative(current, { ...fields, operation: verb });
     else if (area === "discussion") await changeCommunityDiscussion(current, { ...fields, operation: verb });
     else if (operation === "society-join") await changeClub(current, clubInput.parse({ operation: "join", club: fields.club }));
-    else return { error: "This action is unavailable." };
+    else return { error: STALE };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
     if (error instanceof z.ZodError) return { error: "Check the required fields." };

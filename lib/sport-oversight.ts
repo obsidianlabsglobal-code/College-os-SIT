@@ -5,11 +5,12 @@ import type { Scope } from "./scope";
 import { notSuspendedSql } from "./suspension-sql";
 import { batchVisible } from "./lab-batches";
 import { studentName } from "./student-name";
+import { onlyFor, stale } from "./workflow-error";
 
 // DH-021: a current HOD reviews sports activity in their department's scope. A team is in scope for department D when it
 // is D's own team, or an open (all-student) team with a selected player who is a current student of D. A student of D is
 // a current student taking a current course of D. Reviews and the away list never change the fixture, training or travel.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 
 const studentOf = (student: string, dept: string) => `(EXISTS (SELECT 1 FROM membership dsm WHERE dsm.institution_id=$1 AND dsm.account_id=${student}
     AND dsm.role='student' AND dsm.ended_at IS NULL AND ${notSuspendedSql("$1",student)})
@@ -84,7 +85,7 @@ export async function reviewSportActivity(scope: Scope, raw: unknown) {
   const input = reviewInput.parse(raw);
   const reason = input.reason || null;
   if (input.decision === "concern" && !reason) throw new WorkflowError("Give a reason for the concern, for example the class or exam it clashes with.");
-  if (scope.role !== "hod") throw unavailable();
+  if (scope.role !== "hod") throw onlyFor("hod");
   return transaction(async client => {
     const { rowCount: post } = await client.query(`SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='hod' AND department_id=$3
       AND ended_at IS NULL FOR SHARE`, [scope.institution, scope.account, input.department]);

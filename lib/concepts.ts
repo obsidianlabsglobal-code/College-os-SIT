@@ -4,6 +4,7 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { notSuspendedSql } from "./suspension-sql";
+import { stale } from "./workflow-error";
 
 // SA-019: concept-level evidence. Concepts sit under an approved course outcome and are named by a current teacher of the course,
 // who tags practice-quiz questions with them. The only per-question results in the system are practice-quiz answers (graded work
@@ -16,7 +17,7 @@ export const conceptLimits = [
   `Every attempt counts, including repeats of the same quiz, so retries raise the number of answers. Fewer than ${CONCEPT_MIN_ANSWERS} answers is too few to read much into.`,
   "Withdrawn quizzes are left out. Graded assignments and tests have no per-question marks, so they are not part of this view.",
 ];
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 
 async function holds(client: PoolClient, scope: Scope, role: Scope["role"]) {
   return scope.role === role && !!(await client.query("SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role=$3 AND ended_at IS NULL FOR SHARE",

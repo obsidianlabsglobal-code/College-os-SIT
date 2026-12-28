@@ -6,6 +6,7 @@ import { holderName, kindLabel, type CertificateKind } from "./certificates";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { viewerLocale } from "./locale-format";
+import { onlyFor, stale } from "./workflow-error";
 
 // CR-025: credential verification for certificates issued in NEXUS. The office enters the verification code and the
 // details printed on a presented copy. Provenance checks are computed from the issue record: the issuing college, the
@@ -15,7 +16,7 @@ import { viewerLocale } from "./locale-format";
 // of another college only its public verification details are compared. A student sees each check of their own
 // certificates (date and outcome) and whether its stored text is unchanged since issue.
 
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 const office = `EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL)`;
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(v => { const t = Date.parse(`${v}T00:00:00Z`); return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === v; }, "Enter a real date.");
 const presented = z.object({
@@ -114,7 +115,7 @@ async function provenance(query: Query, scope: Scope, input: z.infer<typeof pres
 /** The office's provenance checks for a presented credential. Read-only. */
 export async function checkCredential(scope: Scope, raw: unknown) {
   const input = presented.parse(clean(raw));
-  if (scope.role !== "admin") throw unavailable();
+  if (scope.role !== "admin") throw onlyFor("admin");
   const { rows: [ok] } = await db.query<{ ok: boolean }>(`SELECT ${office} AS ok`, [scope.institution, scope.account]);
   if (!ok.ok) throw unavailable();
   return provenance(db, scope, input);
@@ -123,7 +124,7 @@ export async function checkCredential(scope: Scope, raw: unknown) {
 /** Records the office's outcome. The checks are recomputed inside the transaction and stored with the outcome. */
 export function recordCredentialCheck(scope: Scope, raw: unknown) {
   const input = recordInput.parse(clean(raw));
-  if (scope.role !== "admin") throw unavailable();
+  if (scope.role !== "admin") throw onlyFor("admin");
   return transaction(async client => {
     const { rowCount } = await client.query(`SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL FOR SHARE`,
       [scope.institution, scope.account]);

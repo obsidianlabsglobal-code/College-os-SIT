@@ -45,8 +45,8 @@ test("a student asks for equipment with a supervising teacher; the teacher endor
   const ask = { item: kit.meter, purpose: "Circuits lab practice", from: day(0), to: day(2) };
   await rejects(() => requestEquipment(student, ask), /current teacher/);
   await rejects(() => requestEquipment(student, { ...ask, supervisor: as.get("outsider")!.account }), /current teacher/);
-  for (const office of [admin, as.get("principal")!]) await rejects(() => requestEquipment(office, ask), /unavailable/);
-  await rejects(() => requestEquipment({ ...as.get("tenant")!, role: "student" }, { ...ask, supervisor: faculty.account }), /unavailable/);
+  for (const office of [admin, as.get("principal")!]) await rejects(() => requestEquipment(office, ask), /unavailable|out of date|can do this/);
+  await rejects(() => requestEquipment({ ...as.get("tenant")!, role: "student" }, { ...ask, supervisor: faculty.account }), /unavailable|out of date|can do this/);
   await rejects(() => requestEquipment(student, { ...ask, supervisor: faculty.account, from: day(-1) }), /from today/);
   await rejects(() => requestEquipment(student, { ...ask, supervisor: faculty.account, to: day(40) }), /31 days/);
   await rejects(() => requestEquipment(student, { ...ask, supervisor: faculty.account, from: day(3), to: day(2) }));
@@ -58,9 +58,9 @@ test("a student asks for equipment with a supervising teacher; the teacher endor
     assert.equal(await find(other, id), undefined, `${other.role} does not see it`);
   await rejects(() => decideEquipmentRequest(admin, { request: id, decision: "approved", reason: "Free" }), /not endorsed/);
   await rejects(() => endorseEquipmentRequest(as.get("replacement")!, { request: id, decision: "approved", reason: "x" }), /unavailable or already/);
-  await rejects(() => endorseEquipmentRequest(student, { request: id, decision: "approved", reason: "x" }), /unavailable/);
+  await rejects(() => endorseEquipmentRequest(student, { request: id, decision: "approved", reason: "x" }), /unavailable|out of date|can do this/);
   await endorseEquipmentRequest(faculty, { request: id, decision: "approved", reason: "I will supervise in Lab 2" });
-  await rejects(() => decideEquipmentRequest(faculty, { request: id, decision: "approved", reason: "x" }), /unavailable/);
+  await rejects(() => decideEquipmentRequest(faculty, { request: id, decision: "approved", reason: "x" }), /unavailable|out of date|can do this/);
   await decideEquipmentRequest(admin, { request: id, decision: "approved", reason: "Collect from the store" });
   // Approving twice is refused; withdrawing an approval before hand-over is covered in equipment-lab-safety.test.ts.
   await rejects(() => decideEquipmentRequest(admin, { request: id, decision: "approved", reason: "Twice" }), /already decided/);
@@ -73,7 +73,7 @@ test("a student asks for equipment with a supervising teacher; the teacher endor
   await rejects(() => issueLoan(admin, { item: kit.meter, kind: "equipment", borrower: faculty.account, due: day(1) }), /approved request holds/);
 
   assert.equal((await find(admin, id))?.hand_over_today, true);
-  await rejects(() => handOverEquipment(faculty, id), /unavailable/);
+  await rejects(() => handOverEquipment(faculty, id), /unavailable|out of date|can do this/);
   const loan = await handOverEquipment(admin, id);
   await rejects(() => handOverEquipment(admin, id), /already handed over/);
   assert.equal((await find(student, id))?.state, "issued");

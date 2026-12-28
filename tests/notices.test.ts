@@ -25,12 +25,12 @@ async function idOf(title: string) { return (await owner.query("SELECT id FROM n
 
 test("department notices reach only the HOD's department audience after publication", async () => {
   const title = `Department notice ${randomUUID()}`;
-  await assert.rejects(draftNotice(as.get("hod")!, title, "Fictional", fixtures.otherDepartment), /unavailable/);
-  await assert.rejects(draftNotice(as.get("student")!, title, "Fictional", fixtures.department), /unavailable/);
+  await assert.rejects(draftNotice(as.get("hod")!, title, "Fictional", fixtures.otherDepartment), /unavailable|out of date|can do this/);
+  await assert.rejects(draftNotice(as.get("student")!, title, "Fictional", fixtures.department), /unavailable|out of date|can do this/);
   await draftNotice(as.get("hod")!, title, "Fictional lab schedule", fixtures.department);
   assert.ok((await titles("hod", "draft")).includes(title));
   assert.ok(!(await titles("student", "all")).includes(title), "drafts stay private to the author");
-  await assert.rejects(publishNotice(as.get("admin")!, await idOf(title)), /unavailable/);
+  await assert.rejects(publishNotice(as.get("admin")!, await idOf(title)), /unavailable|out of date|can do this/);
   await publishNotice(as.get("hod")!, await idOf(title));
   await publishNotice(as.get("hod")!, await idOf(title)); // idempotent
   assert.ok((await titles("student")).includes(title));
@@ -43,14 +43,14 @@ test("department notices reach only the HOD's department audience after publicat
 
 test("institution announcements are drafted by admins and readable by every member, including leadership", async () => {
   const title = `Institution notice ${randomUUID()}`;
-  await assert.rejects(draftNotice(as.get("faculty")!, title, "Fictional"), /unavailable/);
-  await assert.rejects(draftNotice(as.get("hod")!, title, "Fictional"), /unavailable/);
+  await assert.rejects(draftNotice(as.get("faculty")!, title, "Fictional"), /unavailable|out of date|can do this/);
+  await assert.rejects(draftNotice(as.get("hod")!, title, "Fictional"), /unavailable|out of date|can do this/);
   await draftNotice(as.get("admin")!, title, "Fictional campus closure");
   assert.ok(!(await titles("principal")).includes(title));
   await publishNotice(as.get("admin")!, await idOf(title));
   for (const alias of ["principal", "hod", "faculty", "student", "outsider"]) assert.ok((await titles(alias)).includes(title), alias);
   assert.ok(!(await titles("tenant")).includes(title));
-  await assert.rejects(publishNotice({ ...as.get("admin")!, institution: fixtures.otherInstitution }, await idOf(title)), /unavailable/);
+  await assert.rejects(publishNotice({ ...as.get("admin")!, institution: fixtures.otherInstitution }, await idOf(title)), /unavailable|out of date|can do this/);
 });
 
 test("an operational notice shows its kind and end date, and disappears for readers once the date has passed", async () => {

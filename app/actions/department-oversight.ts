@@ -8,6 +8,7 @@ import { replyToDepartmentNote, decideClubEventEndorsement, nameClubCoordinator,
 import { reviewSportActivity } from "../../lib/sport-oversight";
 import { scope, workspaceQuery } from "../../lib/scope";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 function failure(error: unknown, area: string): ActionState {
   if (error instanceof WorkflowError) return { error: error.message };
@@ -31,7 +32,7 @@ export async function departmentClubAction(_state: ActionState, form: FormData):
     if (operation === "coordinator") await nameClubCoordinator(current, { club, teacher: text(form, "teacher") ?? "" });
     else if (operation === "endorse") await decideClubEventEndorsement(current, { club, event: text(form, "event"), decision: text(form, "decision"), reason: text(form, "reason") });
     else if (operation === "note") await sendClubDepartmentNote(current, { club, kind: text(form, "kind"), body: text(form, "body") });
-    else return { error: "This action is unavailable." };
+    else return { error: STALE };
   } catch (error) {
     return failure(error, "Department club");
   }
@@ -46,7 +47,7 @@ export async function sportOversightAction(_state: ActionState, form: FormData):
   const current = await scope(form.get("institution"), form.get("role"));
   const decision = text(form, "decision");
   try {
-    if (text(form, "operation") !== "review") return { error: "This action is unavailable." };
+    if (text(form, "operation") !== "review") return { error: STALE };
     await reviewSportActivity(current, { kind: text(form, "kind"), id: text(form, "id"), department: text(form, "department"), decision, reason: text(form, "reason") });
   } catch (error) {
     return failure(error, "Sports oversight");

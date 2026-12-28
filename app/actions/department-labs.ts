@@ -7,6 +7,7 @@ import { WorkflowError } from "../../lib/assignments";
 import { decideLabAllocation, requestLabAllocation, setLabDepartment } from "../../lib/department-labs";
 import { scope, workspaceQuery } from "../../lib/scope";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 // DH-018: lab allocation requests (HOD), decisions on them and lab records (office). Each form leaves the page once it
 // is saved, so the page shows a fixed confirmation for the done key and returns to the same day or week.
@@ -26,7 +27,7 @@ export async function departmentLabAction(_state: ActionState, form: FormData): 
     } else if (operation === "assign") {
       await setLabDepartment(current, { resource: value("resource"), department: String(form.get("department") ?? "") });
       done = "assigned";
-    } else return { error: "This action is unavailable." };
+    } else return { error: STALE };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
     if (error instanceof z.ZodError) return { error: "Check the required fields." };

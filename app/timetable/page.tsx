@@ -343,7 +343,7 @@ export default async function Timetable({searchParams}:{searchParams:Promise<Rec
         {current.role==="student" && detail.row.state==="conducted" && detail.row.attendance==="absent"
           && !requests.some(row=>row.session_id===detail.row.id && row.status==="submitted") && <details>
           <summary>Request an attendance correction</summary>
-          <ActionForm action={timetableAction} context={current} operation="correction-request" label="Send correction request">
+          <ActionForm action={timetableAction} context={current} operation="correction-request" once label="Send correction request">
             <input type="hidden" name="session" value={detail.row.id} />
             <label>Why should this mark change?<textarea name="reason" maxLength={500} required /></label>
           </ActionForm>

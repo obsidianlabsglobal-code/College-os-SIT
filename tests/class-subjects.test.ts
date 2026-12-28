@@ -104,13 +104,13 @@ test("the HOD adds real subjects; every approved student joins them, withdrawn s
 
 test("only the office and the class's own HOD manage subjects", async () => {
   const input = { section, name: `Denied ${tag}`, teachers: [] };
-  await rejects(() => addSubject(scopeOf("otherHead", "hod"), input), /unavailable/);
-  await rejects(() => addSubject(scopeOf("faculty", "faculty"), input), /unavailable/);
-  await rejects(() => addSubject(scopeOf("admin", "admin", fixtures.otherInstitution), input), /unavailable/);
-  await rejects(() => addSubject(scopeOf("former", "admin"), input), /unavailable/);
-  await rejects(() => setSubjectTeachers(scopeOf("otherHead", "hod"), { offering: circuits, teachers: [] }), /unavailable/);
-  await rejects(() => retireSubject(scopeOf("faculty", "faculty"), { offering: circuits, action: "retired" }), /unavailable/);
-  await rejects(() => renameSubject(scopeOf("admin", "admin", fixtures.otherInstitution), { offering: circuits, name: "Nope" }), /unavailable/);
+  await rejects(() => addSubject(scopeOf("otherHead", "hod"), input), /unavailable|out of date|can do this/);
+  await rejects(() => addSubject(scopeOf("faculty", "faculty"), input), /unavailable|out of date|can do this/);
+  await rejects(() => addSubject(scopeOf("admin", "admin", fixtures.otherInstitution), input), /unavailable|out of date|can do this/);
+  await rejects(() => addSubject(scopeOf("former", "admin"), input), /unavailable|out of date|can do this/);
+  await rejects(() => setSubjectTeachers(scopeOf("otherHead", "hod"), { offering: circuits, teachers: [] }), /unavailable|out of date|can do this/);
+  await rejects(() => retireSubject(scopeOf("faculty", "faculty"), { offering: circuits, action: "retired" }), /unavailable|out of date|can do this/);
+  await rejects(() => renameSubject(scopeOf("admin", "admin", fixtures.otherInstitution), { offering: circuits, name: "Nope" }), /unavailable|out of date|can do this/);
   assert.equal(await classSubjects(scopeOf("otherHead", "hod"), section), null);
   assert.ok(!(await managedClasses(scopeOf("otherHead", "hod"))).some(c => c.id === section));
   assert.deepEqual(await managedClasses(scopeOf("faculty", "faculty")), []);
@@ -156,7 +156,7 @@ test("an assignment draft is private to its author until published; older drafts
   const draft = await createAssignment(a, { offering: machines, title: `Draft ${tag}`, description: "Fictional task", deadline, marks: 10, file: null });
   assert.ok((await assignments(a, undefined, machines)).some(x => x.id === draft));
   assert.ok(!(await assignments(b, undefined, machines)).some(x => x.id === draft), "another teacher of the subject does not see the draft");
-  await rejects(() => publishAssignment(b, draft), /unavailable/);
+  await rejects(() => publishAssignment(b, draft), /unavailable|out of date|can do this/);
   await publishAssignment(a, draft);
   assert.ok((await assignments(b, undefined, machines)).some(x => x.id === draft), "published work is visible to every teacher");
   assert.ok((await assignments(student, undefined, machines)).some(x => x.id === draft));

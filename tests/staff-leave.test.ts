@@ -89,9 +89,9 @@ test("leave settings: suggested defaults until the office or principal saves the
   assert.deepEqual([policy.builtIn, policy.principalAfter, policy.kinds.length], [true, 3, 4]);
   assert.equal(await leavePolicy(as("faculty", "faculty", f.otherInstitution)), null);
   const body = { revision: 0, kinds: ["Casual leave", "On duty", "Earned leave", "Other"], principalAfter: 3 };
-  await assert.rejects(saveLeavePolicy(as("faculty", "faculty"), body), /unavailable/);
-  await assert.rejects(saveLeavePolicy(as("hod", "hod"), body), /unavailable/);
-  await assert.rejects(saveLeavePolicy(as("admin", "admin", f.otherInstitution), body), /unavailable/);
+  await assert.rejects(saveLeavePolicy(as("faculty", "faculty"), body), /unavailable|out of date|can do this/);
+  await assert.rejects(saveLeavePolicy(as("hod", "hod"), body), /unavailable|out of date|can do this/);
+  await assert.rejects(saveLeavePolicy(as("admin", "admin", f.otherInstitution), body), /unavailable|out of date|can do this/);
   await assert.rejects(saveLeavePolicy(as("admin", "admin"), { ...body, kinds: ["A", "a"] }), /different name/);
   await saveLeavePolicy(as("admin", "admin"), body);
   await assert.rejects(saveLeavePolicy(as("principal", "principal"), body), /changed/);
@@ -101,8 +101,8 @@ test("leave settings: suggested defaults until the office or principal saves the
 test("leave requests: the HOD decides, longer leave also needs the principal, and the request lists its classes", async () => {
   const teacher = as("faculty", "faculty"), hod = as("hod", "hod"), principal = as("principal", "principal");
   const s1 = await session(A.offering, A.section, id.get("faculty")!, at(day, "04:00", "04:40"));
-  await assert.rejects(requestLeave(as("student", "student"), { kind: "Casual leave", from: day, to: day, halfDay: false, reason: "x" }), /unavailable/);
-  await assert.rejects(requestLeave(as("faculty", "faculty", f.otherInstitution), { kind: "Casual leave", from: day, to: day, halfDay: false, reason: "x" }), /unavailable/);
+  await assert.rejects(requestLeave(as("student", "student"), { kind: "Casual leave", from: day, to: day, halfDay: false, reason: "x" }), /unavailable|out of date|can do this/);
+  await assert.rejects(requestLeave(as("faculty", "faculty", f.otherInstitution), { kind: "Casual leave", from: day, to: day, halfDay: false, reason: "x" }), /unavailable|out of date|can do this/);
   await assert.rejects(requestLeave(as("replacement", "faculty"), { kind: "Sabbatical", from: day, to: day, halfDay: false, reason: "x" }), /kinds of leave/);
   await assert.rejects(requestLeave(teacher, { kind: "Casual leave", from: day, to: far, halfDay: true, reason: "x" }), /half day is a single day/);
   const short = await requestLeave(teacher, { kind: "Casual leave", from: day, to: day, halfDay: true, reason: `Family function ${tag}` });
@@ -116,11 +116,11 @@ test("leave requests: the HOD decides, longer leave also needs the principal, an
   assert.deepEqual(await myLeave(as("faculty", "faculty", f.otherInstitution)), []);
 
   // Denials: the teacher, the principal before the HOD, another department's HOD, another college, an ended HOD seat.
-  await assert.rejects(decideLeave(teacher, { leave: short, decision: "approve" }), /unavailable/);
+  await assert.rejects(decideLeave(teacher, { leave: short, decision: "approve" }), /unavailable|out of date|can do this/);
   await assert.rejects(decideLeave(principal, { leave: short, decision: "approve" }), /not waiting for the principal/);
   await assert.rejects(decideLeave(as("admin", "hod"), { leave: short, decision: "approve" }), /not in your department/);
-  await assert.rejects(decideLeave(as("hod", "hod", f.otherInstitution), { leave: short, decision: "approve" }), /unavailable/);
-  await assert.rejects(decideLeave(as("principal", "hod"), { leave: short, decision: "approve" }), /unavailable/);
+  await assert.rejects(decideLeave(as("hod", "hod", f.otherInstitution), { leave: short, decision: "approve" }), /unavailable|out of date|can do this/);
+  await assert.rejects(decideLeave(as("principal", "hod"), { leave: short, decision: "approve" }), /unavailable|out of date|can do this/);
   await assert.rejects(decideLeave(hod, { leave: short, decision: "decline" }), /Say why/);
   assert.ok((await leaveQueue(hod)).some(l => l.id === short));
   assert.ok(!(await leaveQueue(as("admin", "hod"))).some(l => l.id === short));
@@ -129,7 +129,8 @@ test("leave requests: the HOD decides, longer leave also needs the principal, an
   assert.equal(await decideLeave(hod, { leave: long, decision: "decline", note: "Exams that week" }), "declined");
   assert.equal(await decideLeave(hod, { leave: longer, decision: "approve" }), "with_principal");
   assert.ok((await leaveQueue(principal)).some(l => l.id === longer));
-  await assert.rejects(decideLeave(hod, { leave: longer, decision: "approve" }), /already decided/);
+  assert.equal(await decideLeave(hod, { leave: longer, decision: "approve" }), "with_principal", "a second press of the same answer stands");
+  await assert.rejects(decideLeave(hod, { leave: longer, decision: "decline", note: "Changed my mind" }), /already decided/);
   assert.equal(await decideLeave(principal, { leave: longer, decision: "approve", note: "Approved" }), "approved");
 
   const week = (await departmentLeave(hod, day))!;
@@ -150,10 +151,10 @@ test("cover: only free teachers, the substitute is told and may mark that one cl
   assert.equal(await coverPlan(as("admin", "hod"), leave.id), null);
   assert.equal(await coverPlan(sub, leave.id), null);
 
-  await assert.rejects(assignCover(sub, { leave: leave.id, session: s1, substitute: sub.account }), /unavailable/);
+  await assert.rejects(assignCover(sub, { leave: leave.id, session: s1, substitute: sub.account }), /unavailable|out of date|can do this/);
   await assert.rejects(assignCover(as("admin", "hod"), { leave: leave.id, session: s1, substitute: sub.account }), /can no longer be covered/);
-  await assert.rejects(assignCover(as("hod", "hod", f.otherInstitution), { leave: leave.id, session: s1, substitute: sub.account }), /unavailable/);
-  await assert.rejects(assignCover(as("principal", "hod"), { leave: leave.id, session: s1, substitute: sub.account }), /unavailable/);
+  await assert.rejects(assignCover(as("hod", "hod", f.otherInstitution), { leave: leave.id, session: s1, substitute: sub.account }), /unavailable|out of date|can do this/);
+  await assert.rejects(assignCover(as("principal", "hod"), { leave: leave.id, session: s1, substitute: sub.account }), /unavailable|out of date|can do this/);
   await assert.rejects(assignCover(hod, { leave: leave.id, session: s1, substitute: id.get("student")! }), /teacher of your department/);
   await assert.rejects(assignCover(hod, { leave: leave.id, session: s2, substitute: sub.account }), /not free/);
   assert.equal(await assignCover(hod, { leave: leave.id, session: s1, substitute: sub.account }), "Rohan Roy");
@@ -180,8 +181,8 @@ test("cover: only free teachers, the substitute is told and may mark that one cl
     [f.institution, [s1, s2]]);
   const mark = (s: Scope, session: string, revision: number) => changeClass(s, { operation: "attendance", session, revision, reason: "",
     marks: [{ student: id.get("student")!, status: "present" }] });
-  await assert.rejects(mark(sub, s2, 0), /unavailable/);
-  await assert.rejects(mark(as("replacement", "faculty", f.otherInstitution), s1, 0), /unavailable/);
+  await assert.rejects(mark(sub, s2, 0), /unavailable|out of date|can do this/);
+  await assert.rejects(mark(as("replacement", "faculty", f.otherInstitution), s1, 0), /unavailable|out of date|can do this/);
   await assert.rejects(mark(as("faculty", "faculty"), s1, 0), /covering this class/, "the absent teacher cannot mark a covered class");
   await mark(sub, s1, 0);
   const { rows: [held] } = await owner.query("SELECT state,revision FROM class_session WHERE institution_id=$1 AND id=$2", [f.institution, s1]);
@@ -191,7 +192,7 @@ test("cover: only free teachers, the substitute is told and may mark that one cl
   await assert.rejects(endCover(as("admin", "hod"), { session: s1 }), /no cover/);
   await endCover(hod, { session: s1 });
   await assert.rejects(changeClass(sub, { operation: "attendance", session: s1, revision: held.revision, reason: "Fix",
-    marks: [{ student: id.get("student")!, status: "absent" }] }), /unavailable/);
+    marks: [{ student: id.get("student")!, status: "absent" }] }), /unavailable|out of date|can do this/);
   assert.ok(!(await notifications(sub)).some(n => n.entity_id === s1));
   assert.ok(!(await timetable(sub, day, 1)).some(s => s.id === s1));
   // With the cover ended, the class's own teacher may correct it again.
@@ -201,7 +202,7 @@ test("cover: only free teachers, the substitute is told and may mark that one cl
 
 test("the HOD records a single absence for a teacher of the department", async () => {
   const hod = as("hod", "hod"), date = `${Number(day.slice(0, 4)) + 2}${day.slice(4)}`;
-  await assert.rejects(recordAbsence(as("faculty", "faculty"), { teacher: id.get("replacement"), date, halfDay: false }), /unavailable/);
+  await assert.rejects(recordAbsence(as("faculty", "faculty"), { teacher: id.get("replacement"), date, halfDay: false }), /unavailable|out of date|can do this/);
   await assert.rejects(recordAbsence(hod, { teacher: id.get("student"), date, halfDay: false }), /teacher of your department/);
   await assert.rejects(recordAbsence(as("admin", "hod"), { teacher: id.get("replacement"), date, halfDay: false }), /teacher of your department/);
   const leave = await recordAbsence(hod, { teacher: id.get("replacement"), date, halfDay: false });

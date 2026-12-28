@@ -3,6 +3,7 @@ import { z } from "zod";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { onlyFor, stale } from "./workflow-error";
 
 // AD-019 / ID-008 slice: bounded duties the office lends to a faculty member or HOD until an expiry. Holding a duty lets
 // that person do exactly the duty's admin-only operations while acting in their own role; nothing else widens.
@@ -68,13 +69,13 @@ const grantInput = z.object({ duty: z.enum(["exam_cell", "calendar", "library", 
   days: z.coerce.number().int().min(1).max(365), reason: z.string().trim().min(1).max(500), lab: z.uuid().optional() });
 export function grantDelegation(scope: Scope, raw: unknown) {
   const input = grantInput.parse(raw);
-  if (scope.role !== "admin" || input.delegate === scope.account) throw new WorkflowError("This action is unavailable.");
+  if (scope.role !== "admin" || input.delegate === scope.account) throw stale();
   return transaction(async client => {
     const { rows: [ok] } = await client.query<{ admin: boolean; staff: boolean }>(`SELECT
       EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='admin' AND ended_at IS NULL) AS admin,
       EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$3 AND role IN ('faculty','hod') AND ended_at IS NULL) AS staff`,
     [scope.institution, scope.account, input.delegate]);
-    if (!ok.admin) throw new WorkflowError("This action is unavailable.");
+    if (!ok.admin) throw stale();
     if (!ok.staff) throw new WorkflowError("Choose a current faculty member or department head.");
     const lab = input.duty === "lab" ? input.lab : undefined;
     if (input.duty === "lab") {
@@ -91,7 +92,7 @@ export function grantDelegation(scope: Scope, raw: unknown) {
 
 export function revokeDelegation(scope: Scope, id: unknown) {
   const delegation = z.uuid().parse(id);
-  if (scope.role !== "admin") throw new WorkflowError("This action is unavailable.");
+  if (scope.role !== "admin") throw onlyFor("admin");
   return transaction(async client => {
     const { rowCount } = await client.query(`UPDATE delegation SET revoked_at=clock_timestamp(),revoked_by=$3
       WHERE institution_id=$1 AND id=$2 AND revoked_at IS NULL AND clock_timestamp() < expires_at

@@ -54,8 +54,8 @@ test("one office member asks to correct a name with a reason; a second office me
 
   // Who may ask, and what is accepted.
   for (const denied of [as.get("faculty")!, as.get("hod")!, principal, student])
-    await rejects(() => requestNameCorrection(denied, { account: learner, name: corrected, reason: "Admission letter" }), /unavailable/);
-  await rejects(() => requestNameCorrection({ ...admin, institution: fixtures.otherInstitution }, { account: learner, name: corrected, reason: "x" }), /unavailable/);
+    await rejects(() => requestNameCorrection(denied, { account: learner, name: corrected, reason: "Admission letter" }), /unavailable|out of date|can do this/);
+  await rejects(() => requestNameCorrection({ ...admin, institution: fixtures.otherInstitution }, { account: learner, name: corrected, reason: "x" }), /unavailable|out of date|can do this/);
   await rejects(() => requestNameCorrection(admin, { account: as.get("faculty")!.account, name: corrected, reason: "x" }), /student is unavailable/);
   for (const bad of ["K", "12345", "Kavya <b>", "x".repeat(121)]) await rejects(() => requestNameCorrection(admin, { account: learner, name: bad, reason: "x" }));
   await rejects(() => requestNameCorrection(admin, { account: learner, name: corrected, reason: "  " }));
@@ -75,8 +75,8 @@ test("one office member asks to correct a name with a reason; a second office me
   assert.deepEqual(await pendingNameCorrections(student), []);
   await rejects(() => decideNameCorrection(admin, { correction: first, decision: "approve", reason: "Mine" }), /Another office member or the principal/);
   for (const denied of [as.get("faculty")!, as.get("hod")!, student])
-    await rejects(() => decideNameCorrection(denied, { correction: first, decision: "approve", reason: "x" }), /unavailable/);
-  await rejects(() => decideNameCorrection({ ...principal, institution: fixtures.otherInstitution }, { correction: first, decision: "approve", reason: "x" }), /unavailable/);
+    await rejects(() => decideNameCorrection(denied, { correction: first, decision: "approve", reason: "x" }), /unavailable|out of date|can do this/);
+  await rejects(() => decideNameCorrection({ ...principal, institution: fixtures.otherInstitution }, { correction: first, decision: "approve", reason: "x" }), /unavailable|out of date|can do this/);
   await rejects(() => decideNameCorrection(second, { correction: first, decision: "approve", reason: "" }));
   await decideNameCorrection(second, { correction: first, decision: "reject", reason: "No document attached" });
   assert.equal(await audited(first, "student_record.name_rejected"), 1);
@@ -105,7 +105,7 @@ test("one office member asks to correct a name with a reason; a second office me
   // An office member who has left can no longer decide.
   const third = await requestNameCorrection(admin, { account: learner, name: "Kavya R Rao", reason: "Initial added" });
   await owner.query("UPDATE membership SET ended_at=now() WHERE institution_id=$1 AND account_id=$2 AND role='admin'", [i, clerk]);
-  await rejects(() => decideNameCorrection(second, { correction: third, decision: "approve", reason: "Gone" }), /unavailable/);
+  await rejects(() => decideNameCorrection(second, { correction: third, decision: "approve", reason: "Gone" }), /unavailable|out of date|can do this/);
   await decideNameCorrection(principal, { correction: third, decision: "reject", reason: "Keep the admission letter name" });
   assert.equal((await studentRecord(admin, learner))!.name, corrected);
 });

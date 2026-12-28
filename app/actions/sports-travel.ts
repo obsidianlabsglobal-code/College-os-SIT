@@ -6,6 +6,7 @@ import { WorkflowError } from "../../lib/assignments";
 import { decideTravel, requestTravel, withdrawTravel } from "../../lib/sports-travel";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 const messages: Record<string, string> = { request: "Travel request sent to the office.", decide: "Decision recorded.", withdraw: "Travel request withdrawn." };
 
@@ -19,7 +20,7 @@ export async function sportsTravelAction(_state: ActionState, form: FormData): P
       await requestTravel(current, { team, tournament, destination: value("destination"), purpose: value("purpose"), departs: value("departs"), returns: value("returns") });
     } else if (operation === "decide") await decideTravel(current, { travel: value("travel"), decision: value("decision"), reason: value("reason") });
     else if (operation === "withdraw") await withdrawTravel(current, value("travel"));
-    else return { error: "This action is unavailable." };
+    else return { error: STALE };
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };
     if (error instanceof z.ZodError) return { error: "Check the required fields." };

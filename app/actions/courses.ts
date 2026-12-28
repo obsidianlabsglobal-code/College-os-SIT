@@ -8,6 +8,7 @@ import { parseDocument } from "../../lib/files";
 import { addMentoringRecord, agreeGoal, assignClassMentor, assignMentor } from "../../lib/mentoring";
 import { scope } from "../../lib/scope";
 import type { ActionState } from "./workflow";
+import { STALE } from "../../lib/workflow-error";
 
 const messages: Record<string, string> = {
   "resource-add": "Material published to the course.", "resource-revise": "New version published.", "resource-withdraw": "Material withdrawn.",
@@ -35,7 +36,7 @@ export async function courseAction(_state: ActionState, form: FormData): Promise
       case "mentor-assign-class": await assignClassMentor(current, { section: value("section"), mentor: value("mentor"), replace: form.get("replace") === "on" }); break;
       case "mentor-record": await addMentoringRecord(current, { assignment: value("assignment"), kind: value("kind"), body: value("body") }); break;
       case "goal-agree": await agreeGoal(current, value("record")); break;
-      default: return { error: "This action is unavailable." };
+      default: return { error: STALE };
     }
   } catch (error) {
     if (error instanceof WorkflowError) return { error: error.message };

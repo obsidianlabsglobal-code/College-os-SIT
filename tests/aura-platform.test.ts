@@ -162,7 +162,7 @@ test("the knowledge assistant explains the letter process from approved sources 
   assert.equal(run.draft!.fields.description, "Enrollment letter request. Purpose: Scholarship application");
   assert.equal((await owner.query("SELECT 1 FROM service_request WHERE institution_id=$1 AND student_id=$2 AND description LIKE '%Scholarship application%' AND created_at >= $3", [i, student.account, started])).rowCount, 0, "nothing is sent before confirmation");
   // Another student cannot decide this run; confirming twice replays the first outcome.
-  await assert.rejects(() => decideAgentRun(outsider, runId, "confirmed"), /unavailable/);
+  await assert.rejects(() => decideAgentRun(outsider, runId, "confirmed"), /unavailable|out of date|can do this/);
   const saved = await decideAgentRun(student, runId, "confirmed", { description: `Enrollment letter request. Purpose: scholarship ${tag}` });
   created.requests.push(saved!.entity);
   assert.equal(saved!.href, "/requests");
@@ -230,7 +230,7 @@ test("assignment drafting builds an editable draft from approved outcomes and sa
   assertWrittenFromSources(await withTestModel(async () => agentRun(faculty, await runAgent(faculty, "assignment-drafting", { offering: fixtures.offering, focus: tag, deadline, marks: "9" }))));
   // Another teacher cannot draft for this course; a student cannot use the agent; bad edits are refused and nothing is saved.
   await assert.rejects(() => runAgent(replacement, "assignment-drafting", { offering: fixtures.offering }, { model: null }), /teach/);
-  await assert.rejects(() => runAgent(student, "assignment-drafting", { offering: fixtures.offering }), /unavailable/);
+  await assert.rejects(() => runAgent(student, "assignment-drafting", { offering: fixtures.offering }), /unavailable|out of date|can do this/);
   await assert.rejects(() => decideAgentRun(faculty, runId, "confirmed", { deadline: "next week" }), /due date/);
   await assert.rejects(() => decideAgentRun(faculty, runId, "confirmed", { offering: fixtures.otherOffering }), /Only the draft's own fields/);
   assert.equal((await agentRun(faculty, runId))!.state, "awaiting_confirmation");
@@ -297,7 +297,7 @@ test("office limits refuse catalog model calls before they are made, and spend i
   assert.deepEqual(await reserveFeatureSpend(faculty, { feature: "faculty_workflow", operation: `op-${tag}`, model: "fixture-model", reserveMicros: 10 }), { denied: "This request was already submitted." });
   assert.equal(await settleFeatureSpend(faculty, (first as { id: string }).id, { state: "settled", costMicros: 8, providerRequestId: `req_${tag}_b` }), true);
   assert.equal(await settleFeatureSpend(faculty, (first as { id: string }).id, { state: "failed" }), false, "a settled reservation cannot change");
-  await assert.rejects(() => reserveFeatureSpend({ ...tenant, institution: i }, { feature: "faculty_workflow", operation: `x-${tag}`, model: "m", reserveMicros: 1 }), /unavailable/);
+  await assert.rejects(() => reserveFeatureSpend({ ...tenant, institution: i }, { feature: "faculty_workflow", operation: `x-${tag}`, model: "m", reserveMicros: 1 }), /unavailable|out of date|can do this/);
   assert.ok(await audits("aura.spend_cap_set") >= 3 && await audits("aura.spend_cap_removed") >= 1);
   await removeSpendCap(admin, { feature: "knowledge_assistant", period: "day" });
   await clearRuns([faculty]);

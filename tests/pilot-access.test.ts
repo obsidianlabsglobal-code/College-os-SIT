@@ -89,7 +89,7 @@ test("the office previews a teacher sheet with per-row errors and writes nothing
   assert.match(errors[5], /Section "Section Z" does not exist/);
   assert.equal((await owner.query('SELECT 1 FROM "user" WHERE email=$1', [mail("t1")])).rowCount, 0, "a preview writes no account");
   await rejects(() => applyTeacherImport(admin, preview.id), /no longer pass/);
-  await rejects(() => teacherImport({ ...as.get("tenant")!, role: "admin" }, preview.id), /unavailable/);
+  await rejects(() => teacherImport({ ...as.get("tenant")!, role: "admin" }, preview.id), /unavailable|out of date|can do this/);
 
   const clean = await previewTeacherImport(admin, [header,
     `Fictional Teacher ${tag},${mail("t1")},+91 98450 00001,Electronics and Communication Engineering,Introduction to Programming / Section B,Section B`].join("\r\n"), source);
@@ -176,7 +176,8 @@ test("students ask to join a switched-on section; only that section's teachers d
   assert.equal((await owner.query(`SELECT ${studentName("$1", "u.id")} AS name FROM "user" u WHERE u.id=$2`, [i, priya.id])).rows[0].name, "Fictional Student");
   await decideJoinRequests(teacher, { requests: [first, second], decision: "approved" });
   assert.equal((await owner.query('SELECT name FROM "user" WHERE id=$1', [priya.id])).rows[0].name, "Fictional Student", "approval saves the typed name");
-  await rejects(() => decideJoinRequests(teacher, { requests: [first], decision: "approved" }), /already decided/);
+  assert.deepEqual(await decideJoinRequests(teacher, { requests: [first], decision: "approved" }), { done: 0, already: 1 }, "a second press writes nothing");
+  await rejects(() => decideJoinRequests(teacher, { requests: [first], decision: "rejected", reason: "Changed my mind" }), /already approved/);
   const { rows: [access] } = await owner.query(`SELECT
       EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL) AS member,
       EXISTS (SELECT 1 FROM roster WHERE institution_id=$1 AND account_id=$2 AND offering_id=$3 AND role='student' AND ended_at IS NULL) AS rostered,

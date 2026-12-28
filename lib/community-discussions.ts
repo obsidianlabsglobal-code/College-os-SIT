@@ -6,11 +6,12 @@ import { clubView } from "./club-views";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
 import { studentName } from "./student-name";
+import { onlyFor, stale } from "./workflow-error";
 
 // SL-017: campus-wide and club discussions, and student reports of posts (here or in a course discussion) for moderation.
 // Campus: current students, teachers and the office post; the office moderates. Club: active members post; current club
 // leads and officers (scoped club grants) or the office moderate. A course post's moderator is a teacher on its roster.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 const text = (max: number) => z.string().trim().min(1).max(max);
 const input = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("start"), club: z.uuid().optional(), title: text(160), body: text(4000) }),
@@ -69,7 +70,7 @@ export async function changeCommunityDiscussion(scope: Scope, raw: unknown) {
       }
     } else if (x.operation === "report") {
       // Students report posts they can read and did not write.
-      if (scope.role !== "student") throw unavailable();
+      if (scope.role !== "student") throw onlyFor("student");
       if (x.kind === "community") {
         const post = await lockPost(client, scope, x.post);
         if (!post || post.hidden || post.author_id === scope.account) throw unavailable();

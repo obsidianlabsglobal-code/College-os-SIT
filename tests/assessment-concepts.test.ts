@@ -86,8 +86,8 @@ test("the head of the course's department approves, returns or retires concepts;
   // The HOD heads the programming department only, not the other department's course.
   const mechanics = await owner.query(`INSERT INTO course_concept (institution_id,course_outcome_id,name,created_by) VALUES ($1,$2,$3,$4) RETURNING id`,
     [i, o.otherDept, `Torque ${tag}`, faculty.account]);
-  await rejects(() => decideConcept(hod, { concept: mechanics.rows[0].id, decision: "approved", reason: "Fine" }), /unavailable/);
-  await rejects(() => decideConcept(hod, { concept: k.foreign, decision: "retired", reason: "Fine" }), /unavailable/);
+  await rejects(() => decideConcept(hod, { concept: mechanics.rows[0].id, decision: "approved", reason: "Fine" }), /unavailable|out of date|can do this/);
+  await rejects(() => decideConcept(hod, { concept: k.foreign, decision: "retired", reason: "Fine" }), /unavailable|out of date|can do this/);
   await rejects(() => decideConcept(hod, { concept: k.loops, decision: "retired", reason: "Too early" }), /Only an approved concept/);
 
   for (const id of [k.loops, k.arrays, k.recursion, k.retired]) await decideConcept(hod, { concept: id, decision: "approved", reason: "Clear and assessable" });

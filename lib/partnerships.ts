@@ -4,10 +4,11 @@ import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Upload } from "./files";
 import type { Scope } from "./scope";
+import { stale } from "./workflow-error";
 
 // LE-013: industry agreements recorded by the office and approved by the principal, with dated responsibilities owned by staff.
 // Readers: principal and office (all); an HOD (their department's and institution-wide agreements); anyone holding a responsibility.
-const unavailable = () => new WorkflowError("This action is unavailable.");
+const unavailable = stale;
 const staff = ["faculty", "hod", "admin", "principal"];
 const readable = `EXISTS (SELECT 1 FROM membership me WHERE me.institution_id=a.institution_id AND me.account_id=$2 AND me.role=$3 AND me.ended_at IS NULL)
   AND ($3 IN ('principal','admin')
