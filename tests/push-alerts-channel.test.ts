@@ -136,7 +136,7 @@ test("the worker wakes each subscribed member once, with an empty VAPID-signed r
   const seen: { open: number; leased: boolean }[] = [];
   const fetch = async (url: string, init: Call["init"]) => {
     // While the push service is called, the claim is already committed and no worker transaction is open.
-    seen.push({ open: Number((await owner.query("SELECT count(*) AS n FROM pg_stat_activity WHERE usename='nexus_worker' AND state LIKE 'idle in transaction%'")).rows[0].n),
+    seen.push({ open: Number((await owner.query("SELECT count(*) AS n FROM pg_stat_activity WHERE datname=current_database() AND usename='nexus_worker' AND state LIKE 'idle in transaction%'")).rows[0].n),
       leased: (await message(ids[0])).lease_token !== null });
     return service.fetch(url, init);
   };
