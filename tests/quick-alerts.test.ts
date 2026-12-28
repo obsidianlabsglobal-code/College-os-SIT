@@ -8,11 +8,11 @@ import { Pool } from "pg";
 import { createAssignment, publishAssignment } from "../lib/assignments";
 import { alertsRightAway, automationOverview, notifications, runJobs, setQuickAlerts, setRuleState } from "../lib/automation";
 import { closeHostedWorkerPool, hostedWorkerPass } from "../lib/cron-worker";
-import { createRequest, draftNotice, publishNotice } from "../lib/connected";
+import { createRequest, draftNotice, publishNotice, withdrawNotice } from "../lib/connected";
 import { createDatabasePool, db, routeDatabase, transaction } from "../lib/db";
 import { quickSteps, runQuickPass, type QuickPass } from "../lib/quick-alerts";
 import { LOOK_EVERY_MS, setQueuedWork, startQuickAlerts } from "../lib/queued-work";
-import { savePushSubscription } from "../lib/push";
+import { savePushSubscription, takeAllPushMessages } from "../lib/push";
 import { WorkflowError } from "../lib/workflow-error";
 import { demoEmail, fixtures as f, personas } from "../scripts/fixtures";
 import type { Scope } from "../lib/scope";
@@ -283,6 +283,19 @@ test("what the night held is dropped in the morning when it no longer helps: too
   await runQuickPass({ steps: steps() });
   assert.deepEqual([await phoneState("Late supper"), await phoneState("Forgotten"), calls.length],
     [{ phone_state: "skipped", attempts: 1, error_category: "expired" }, { phone_state: "skipped", attempts: 0, error_category: "expired" }, 0]);
+});
+
+test("a notice withdrawn at night does not ring in the morning, and its words do not reach a phone another alert woke", async () => {
+  await clockTo(22);
+  const author = as.get("principal")!, id = await draftNotice(author, `Wrong hall ${tag}`, "Fictional.");
+  await publishNotice(author, id);
+  await runQuickPass({ steps: steps() });
+  assert.deepEqual([(await phoneState("Wrong hall")).phone_state, calls.length], ["waiting", 0]);
+  await withdrawNotice(author, id);
+  assert.equal((await takeAllPushMessages(account("student"))).some(m => m.title.includes(`Wrong hall ${tag}`)), false);
+  await clockTo(8);
+  await runQuickPass({ steps: steps() });
+  assert.deepEqual([await phoneState("Wrong hall"), calls.length], [{ phone_state: "skipped", attempts: 1, error_category: "expired" }, 0]);
 });
 
 test("safety and transport-office alerts keep their own pace: a quick pass never touches them", async () => {
