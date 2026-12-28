@@ -423,4 +423,10 @@ export const cases: Case[] = [
   { action: "actions/your-data.ts#yourDataAction", name: "ask for deletion", as: "student", also: ["faculty", "hod", "admin", "principal", "transport", "driver"], makes: true, form: { operation: "delete-ask", what: "part", details: "My old goals" }, keep: newest("deletion_request", "deletion") },
   { action: "actions/your-data.ts#yourDataAction", name: "take the request back", as: "student", others: ["student2"], form: ({ id }) => ({ operation: "delete-withdraw", request: id.deletion }) },
   { action: "actions/your-data.ts#yourDataAction", name: "answer a request", as: "admin", form: ({ id }) => ({ operation: "delete-answer", request: id.deletion, decision: "agreed", answer: "We will delete them this week." }) },
+  { action: "actions/your-data.ts#yourDataAction", name: "check a deletion first", as: "admin", first: async ({ q, id, who }) => {
+    id.erasure = randomUUID();
+    await q("INSERT INTO deletion_request (institution_id,id,account_id,what,details,state,answer,answered_by,closed_at) VALUES ($1,$2,$3,'everything','All of it','agreed','Agreed',$4,now())", [f.institution, id.erasure, who.student3.id, who.admin.id]);
+  }, form: ({ id }) => ({ operation: "erase-prepare", request: id.erasure, name: "sam third  student" }), keep: async () => undefined },
+  { action: "actions/your-data.ts#yourDataAction", name: "carry a deletion out", as: "admin2", also: ["principal"], others: ["admin"], form: ({ id }) => ({ operation: "erase-now", request: id.erasure, name: "Sam Third Student" }) },
+  { action: "actions/your-data.ts#yourDataAction", name: "stop a deletion", as: "admin", also: ["principal"], form: ({ id }) => ({ operation: "erase-stop", request: id.erasure }) },
 ];

@@ -29,7 +29,7 @@ These records are kept, so decisions and marks stay traceable:
 - cases and their decisions;
 - transport boarding and incident records.
 
-Ending a membership or roster hides these records from the person and from their former classmates. Deletion requests for a real college follow its policy and must be approved by a human. No deletion tool exists yet.
+Ending a membership or roster hides these records from the person and from their former classmates. Deletion requests for a real college follow its policy and must be approved by a human. The deletion tool described under "Ask for deletion" below is started by people only; there is no timer.
 
 ## What each person can do about their data
 
@@ -41,7 +41,7 @@ Settings has a **Your data** page for everyone who signs in (`app/settings/data`
 | Give a copy | One file (a page, or JSON) with the person's own records at that college that they can open themselves. No other person's name, no unpublished mark. Each copy is recorded | Answer questions about what the file leaves out |
 | Correct it | Students use the existing name and USN requests; staff find the office | Check and decide |
 | Take a choice back | Every optional choice that is on is listed with one button: phone alerts, being found by classmates, profile and sports visibility, research and mentor listings, trials, parent access, skill passport links, phone help for bus trips | Nothing |
-| Ask for deletion | A request with a date, a state and the college's written answer (`deletion_request`). The office answers on College setup, Privacy and staff sign-in. Nobody answers their own | Decide, remove agreed records by hand with a second person checking, and note it in the register that `docs/BACKUP_AND_RESTORE.md` asks for |
+| Ask for deletion | A request with a date, a state and the college's written answer (`deletion_request`). The office answers on College setup, Privacy and staff sign-in. Nobody answers their own. An agreed request to delete everything a student has is carried out there by a tool: it lists what goes and what stays, a first person checks it and types the name, a second person (the office or the principal) types it again and deletes, in one step or not at all. The rule for each table is in `erasure_rule` (migration 185); a new table without one fails `tests/erasure.test.ts`. Marks, attendance, results, payments and the audit trail stay without a name. Staff accounts, and requests for one part only, are not done by the tool | Decide, check which records must be kept by law, do requests for one part by hand, and note it in the register that `docs/BACKUP_AND_RESTORE.md` asks for |
 | Name a contact | The office sets a person or office and how to reach them. Until then the page says that there is no contact yet | Name the contact before real records are used. **Needs the college's review** |
 
 The app does not claim that a college meets India's Digital Personal Data Protection Act or its rules. The words on the page, the notice, the answer times and which records must be kept **need review by the college and its adviser** before real records are used.

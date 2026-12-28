@@ -9,6 +9,7 @@ import { globSync, readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { formOf, load, outcomeOf, person, signInAs, Stage, type Fields, type Person } from "./support/act";
 import { cases, noRefusalCase, people, prepare, rolesOf, type Case, type World } from "./support/action-cases";
+import { leftOf, tablesWith } from "./support/person-left";
 import { fixtures as f } from "../scripts/fixtures";
 import type { Role } from "../lib/scope";
 
@@ -159,4 +160,22 @@ test("every route handler in the source is tried here or listed as open to anyon
   assert.ok(listed.length > 25, "the source was read");
   const tried = new Set(routes.map(item => `${item.method} ${item.file}`));
   assert.deepEqual(listed.filter(name => !tried.has(name) && !(name.split(" ")[1] in openRoutes)), [], "Add these to the routes table");
+});
+
+// Last, because it takes Asha away: by now she has records in many modules, made by the app itself, under every rule of the tables.
+test("a student who used the whole app is deleted by two people, and none of her words, names or contacts stay", async () => {
+  const her = world.who.student, client = { query: async (text: string, values?: unknown[]) => { const rows = await stage.owner(text, values); return { rows, rowCount: rows.length }; } } as unknown as Parameters<typeof tablesWith>[0];
+  const { rows: [account] } = await client.query<{ name: string; email: string }>('SELECT name,email FROM "user" WHERE id=$1', [her.id]);
+  const request = "aaaaaaaa-0000-4000-8000-00000000e4a5";
+  await stage.owner("UPDATE custody_loan SET returned_at=clock_timestamp(),received_by=$2,condition='good' WHERE borrower_id=$1 AND returned_at IS NULL", [her.id, world.who.admin.id]);
+  await stage.owner("UPDATE ragging_report r SET state='closed',closed_at=clock_timestamp(),closed_by=$2,outcome='Settled' FROM ragging_reporter x WHERE x.report_id=r.id AND x.reporter_id=$1", [her.id, world.who.principal.id]);
+  await stage.owner("INSERT INTO deletion_request (institution_id,id,account_id,what,details,state,answer,answered_by,closed_at) VALUES ($1,$2,$3,'everything','All of it','agreed','Agreed',$4,now())", [f.institution, request, her.id, world.who.admin.id]);
+  const tables = (await leftOf(client, her.id)).length;
+  assert.ok(tables > 40, `she stands in ${tables} columns before`);
+  const first = await world.send("actions/your-data.ts#yourDataAction", "admin", "admin", { operation: "erase-prepare", request, name: account.name });
+  assert.equal(first.error, undefined);
+  const done = await world.send("actions/your-data.ts#yourDataAction", "admin2", "admin", { operation: "erase-now", request, name: account.name });
+  assert.equal(done.error, undefined);
+  for (const word of [account.name, account.email]) assert.deepEqual(await tablesWith(client, word), [], word);
+  assert.equal((await stage.owner<{ n: string }>("SELECT count(*) AS n FROM membership WHERE account_id=$1 AND ended_at IS NULL", [her.id]))[0].n, "0");
 });

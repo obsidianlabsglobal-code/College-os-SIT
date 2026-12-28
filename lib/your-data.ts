@@ -166,7 +166,7 @@ export async function deletionRequests(scope: Scope): Promise<OfficeDeletionRequ
 }
 
 const answerInput = z.object({ request: z.uuid(), decision: z.enum(["agreed", "partly", "declined"], "Choose an answer."), answer: z.string().trim().min(1, "Write the answer the person will read.").max(1000) });
-/** The office answers. It records the decision; the deletion itself is done by hand, with a second person checking. */
+/** The office answers. It records the decision and deletes nothing; an agreed request is carried out by two people (lib/erasure.ts). */
 export async function answerDeletion(scope: Scope, raw: unknown) {
   if (scope.role !== "admin") throw unavailable();
   const x = answerInput.parse(raw);

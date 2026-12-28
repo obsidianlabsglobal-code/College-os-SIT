@@ -1,3 +1,4 @@
+import { erasuresWaiting } from "./erasure";
 import { allocationProposals } from "./allocation";
 import { caseKinds, cases, coordinatorRole, type CaseKind } from "./cases";
 import { db } from "./db";
@@ -29,6 +30,12 @@ export async function caseWork(scope: Scope, query: string): Promise<WorkItem[]>
       href: `/cases?${query}&kind=${c.kind}`, since: c.created_at }));
 }
 
+/** A deletion that somebody of the office checked and that needs a second person. */
+async function erasureWork(scope: Scope, query: string): Promise<WorkItem[]> {
+  const { n, since } = await erasuresWaiting(scope);
+  return n ? [{ source: "Data to delete", title: n === 1 ? "1 deletion needs a second person" : `${n} deletions need a second person`, detail: "Somebody checked it. Look at it and decide", href: `/admin/privacy?${query}#erase-title`, since }] : [];
+}
+
 const leaveDays = (l: { starts_on: string; ends_on: string }) => `${l.starts_on}${l.ends_on !== l.starts_on ? ` to ${l.ends_on}` : ""}`;
 
 /** Every source is read at the same time; the order of equal items is the order of the sources below. With `missing`, a source that cannot be
@@ -37,7 +44,7 @@ export async function myWork(scope: Scope, query: string, missing?: string[]): P
   const items: WorkItem[] = [], or = <T,>(part: string, read: Promise<T[]>, words: string) => missing ? orMissing(`work.${part}`, read, [], missing, words) : read;
   if (scope.role === "admin") {
     const [open, proposals, mine] = await Promise.all([or("requests", requests(scope, "all", { open: true }), "student requests"),
-      or("allocation", allocationProposals(scope), "teaching proposals"), or("cases", caseWork(scope, query), "cases")]);
+      or("allocation", allocationProposals(scope), "teaching proposals"), or("cases", caseWork(scope, query), "cases"), or("erasure", erasureWork(scope, query), "data to delete")]).then(([a, b, c, d]) => [a, b, [...c, ...d]] as const);
     for (const r of open)
       if (r.assigned_to === scope.account || !r.assigned_to)
         items.push({ source: "Service request", title: r.description.slice(0, 80), detail: r.assigned_to ? "Assigned to you" : "Needs an owner",
@@ -66,8 +73,9 @@ export async function myWork(scope: Scope, query: string, missing?: string[]): P
     items.push(...mine);
   }
   if (scope.role === "principal") {
-    const [policies, names, leave, condonations] = await Promise.all([or("policies", policyVersions(scope), "policies"),
-      or("names", pendingNameCorrections(scope), "name corrections"), or("leave", leaveQueue(scope), "leave requests"), or("condonation", condonationQueue(scope), "condonation requests")]);
+    const [policies, names, leave, condonations, erasing] = await Promise.all([or("policies", policyVersions(scope), "policies"),
+      or("names", pendingNameCorrections(scope), "name corrections"), or("leave", leaveQueue(scope), "leave requests"), or("condonation", condonationQueue(scope), "condonation requests"), or("erasure", erasureWork(scope, query), "data to delete")]);
+    items.push(...erasing);
     for (const v of policies) if (v.state === "draft")
       items.push({ source: "Policy", title: `${v.title} · version ${v.version}`, detail: "Awaiting your approval", href: `/policies?${query}`, since: null });
     for (const n of names)
