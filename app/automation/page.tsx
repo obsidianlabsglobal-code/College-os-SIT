@@ -54,7 +54,8 @@ export default async function AutomationCentre({ searchParams }: { searchParams:
       {overview.workerOnTimer && !overview.workerLive ? <><strong>Worker runs on a timer</strong>{` · last run ${when.format(overview.workerSeenAt!)}. `}
         {alerts.quick ? "The night run does the rest: reminders, clean-up and anything left over." : "This server runs it at set times, not all day, so alerts prepared here can arrive hours later, often the next morning."}</> : <>
       <strong>{overview.workerLive ? `Worker running (${overview.workersLive})` : "Worker not running"}</strong>
-      {overview.workerLive ? ` · last check-in ${when.format(overview.workerSeenAt!)}` : overview.workerSeenAt
+      {!overview.workerLive && alerts.quick ? " · That is normal here: alerts go out right after a change, and a night run does the rest."
+        : overview.workerLive ? ` · last check-in ${when.format(overview.workerSeenAt!)}` : overview.workerSeenAt
         ? ` · last seen ${when.format(overview.workerSeenAt)}. New work is queued safely and runs when a worker restarts.`
         : " · no worker has started yet. Automations are queued, not executed."}</>}
     </p>
