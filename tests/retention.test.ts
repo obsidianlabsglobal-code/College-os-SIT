@@ -23,6 +23,7 @@ test("the worker deletes expired short-lived personal data and keeps recent rows
   // Old and fresh rows of each kind.
   await owner.query("INSERT INTO sign_in_failure (email,method,failed_at) VALUES ($1,'code',now()-interval '31 days'),($2,'code',now())", [email("old"), email("new")]);
   await owner.query("INSERT INTO sign_in_code_request (email,requested_at) VALUES ($1,now()-interval '8 days'),($2,now())", [email("old"), email("new")]);
+  await owner.query("INSERT INTO sign_in_lock (email,tries,last_at) VALUES ($1,3,now()-interval '3 days'),($2,3,now())", [email("old"), email("new")]);
   await owner.query("INSERT INTO dev_mailbox (to_email,subject,body,created_at) VALUES ($1,'x','x',now()-interval '2 days'),($2,'x','x',now())", [email("old"), email("new")]);
   await owner.query("INSERT INTO search_recent (institution_id,account_id,query,searched_at) VALUES ($1,$2,$3,now()-interval '91 days'),($1,$2,$4,now())",
     [f.institution, student, `old ${tag}`, `new ${tag}`]);
@@ -31,10 +32,11 @@ test("the worker deletes expired short-lived personal data and keeps recent rows
   try {
     await assert.rejects(db.query("DELETE FROM push_message WHERE account_id=$1 AND title=$2", [student, `new ${tag}`]), /permission denied/, "the web app cannot delete phone alerts; only the worker cleans them up");
     const deleted = await runRetention(worker);
-    for (const table of ["sign_in_failure", "sign_in_code_request", "dev_mailbox", "search_recent", "push_message"]) assert.ok(deleted[table] >= 1, table);
+    for (const table of ["sign_in_failure", "sign_in_code_request", "sign_in_lock", "dev_mailbox", "search_recent", "push_message"]) assert.ok(deleted[table] >= 1, table);
     const left = async (sql: string, args: unknown[]) => (await owner.query<{ n: number }>(sql, args)).rows[0].n;
     assert.equal(await left("SELECT count(*)::int AS n FROM sign_in_failure WHERE email IN ($1,$2)", [email("old"), email("new")]), 1);
     assert.equal(await left("SELECT count(*)::int AS n FROM sign_in_code_request WHERE email IN ($1,$2)", [email("old"), email("new")]), 1);
+    assert.equal(await left("SELECT count(*)::int AS n FROM sign_in_lock WHERE email IN ($1,$2)", [email("old"), email("new")]), 1);
     assert.equal(await left("SELECT count(*)::int AS n FROM dev_mailbox WHERE to_email IN ($1,$2)", [email("old"), email("new")]), 1);
     assert.equal(await left("SELECT count(*)::int AS n FROM search_recent WHERE account_id=$1 AND query LIKE $2", [student, `% ${tag}`]), 1);
     assert.equal(await left("SELECT count(*)::int AS n FROM push_message WHERE account_id=$1 AND title LIKE $2", [student, `% ${tag}`]), 1);
@@ -44,6 +46,7 @@ test("the worker deletes expired short-lived personal data and keeps recent rows
   } finally {
     await owner.query("DELETE FROM sign_in_failure WHERE email LIKE $1", [`%-${tag}@nexus.example.invalid`]);
     await owner.query("DELETE FROM sign_in_code_request WHERE email LIKE $1", [`%-${tag}@nexus.example.invalid`]);
+    await owner.query("DELETE FROM sign_in_lock WHERE email LIKE $1", [`%-${tag}@nexus.example.invalid`]);
     await owner.query("DELETE FROM dev_mailbox WHERE to_email LIKE $1", [`%-${tag}@nexus.example.invalid`]);
     await owner.query("DELETE FROM search_recent WHERE account_id=$1 AND query LIKE $2", [student, `% ${tag}`]);
     await owner.query("DELETE FROM push_message WHERE account_id=$1 AND title LIKE $2", [student, `% ${tag}`]);

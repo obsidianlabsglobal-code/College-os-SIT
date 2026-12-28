@@ -53,6 +53,11 @@ export default async function PilotHealth({ searchParams }: { searchParams: Prom
       <p>{health.adoption.trained} of {health.adoption.staff} staff trained{health.adoption.waiting ? ` · ${health.adoption.waiting} help ${health.adoption.waiting === 1 ? "request" : "requests"} waiting` : ""}</p>
       <p className="meta"><Link href={`/admin/adoption?${query}`}>Record decisions, training and replies</Link></p>
     </section>
+    <section className="panel stack" aria-labelledby="privacy-title">
+      <h2 id="privacy-title">Privacy and staff sign-in</h2>
+      <p className="meta">Who people ask about their data, requests to delete data, and which staff accounts use a second step.</p>
+      <p><Link href={`/admin/privacy?${query}`}>Open privacy and staff sign-in</Link></p>
+    </section>
     <section className="panel stack" aria-labelledby="people-title">
       <h2 id="people-title">People</h2>
       {health.people.length ? <p>{health.people.map(p => `${roleLabels[p.role as keyof typeof roleLabels] ?? p.role}: ${p.n}`).join(" · ")}</p> : <p className="empty-state">No members yet.</p>}

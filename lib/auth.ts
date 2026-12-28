@@ -1,11 +1,14 @@
 import { betterAuth } from "better-auth";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { emailOTP } from "better-auth/plugins";
 import { loopbackTrustedOrigins } from "./auth-origins";
 import { db } from "./db";
 import { sendMail } from "./email";
 import { claimSignInSlot, notTaken, returnMail } from "./email/quota";
+import { PASSWORD_MIN, weakPassword } from "./password-rules";
 import { safeNextPath } from "./safe-next";
+import { secondStep } from "./second-step-plugin";
+import { clearTries, countTry, waitMessage } from "./sign-in-lock";
 
 export const CODES_PER_EMAIL_PER_HOUR = 5;
 
@@ -40,12 +43,40 @@ export function googleSignInEnabled(env: NodeJS.ProcessEnv = process.env) {
   return !!env.GOOGLE_CLIENT_ID?.trim() && !!env.GOOGLE_CLIENT_SECRET?.trim();
 }
 
+/** The library's answers these two rules add, so a form can show their words. */
+export const WAIT_CODE = "WAIT_BEFORE_PASSWORD", WEAK_CODE = "PASSWORD_TOO_WEAK";
+
 export const auth = betterAuth({
+  appName: "College OS",
   database: db,
   // A session lasts 30 days and is renewed at most daily while in use, so a student signs in once, not every few days
   // (each sign-in by code costs an email). Shared phones: Settings offers "sign out everywhere".
   session: { expiresIn: 30 * 24 * 3600, updateAge: 24 * 3600 },
-  emailAndPassword: { enabled: true, disableSignUp: true },
+  emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: PASSWORD_MIN },
+  hooks: {
+    // These run for every way in, whether a form of this app or the library's own address was used.
+    before: createAuthMiddleware(async ctx => {
+      if (ctx.path === "/sign-in/email") {
+        const seconds = typeof ctx.body?.email === "string" ? await countTry(ctx.body.email) : 0;
+        if (seconds) throw new APIError("TOO_MANY_REQUESTS", { code: WAIT_CODE, message: waitMessage(seconds) });
+      }
+      // The library stores a new code before our sender runs, so the limit is checked before a code exists at all.
+      if (ctx.path === "/email-otp/send-verification-otp") {
+        if (ctx.body?.type !== "sign-in" || typeof ctx.body.email !== "string") throw new APIError("BAD_REQUEST", { message: "Only sign-in codes are sent." });
+        // The same answer as for a code that is sent; the sign-in page says the limit itself before it asks.
+        if (await signInCodesThisHour(ctx.body.email) >= CODES_PER_EMAIL_PER_HOUR) return ctx.json({ success: true });
+      }
+      const chosen = ctx.path === "/sign-up/email" ? ctx.body?.password : ctx.path === "/change-password" || ctx.path === "/set-password" || ctx.path === "/reset-password" ? ctx.body?.newPassword : undefined;
+      if (typeof chosen === "string") {
+        const person = (await getSessionFromCtx(ctx).catch(() => null))?.user;
+        const weak = weakPassword(chosen, [person?.name ?? ctx.body?.name, person?.email ?? ctx.body?.email]);
+        if (weak) throw new APIError("BAD_REQUEST", { code: WEAK_CODE, message: weak });
+      }
+    }),
+    after: createAuthMiddleware(async ctx => {
+      if (ctx.path === "/sign-in/email" && ctx.context.newSession) await clearTries(ctx.context.newSession.user.email);
+    }),
+  },
   ...(googleSignInEnabled() ? {
     socialProviders: { google: { clientId: process.env.GOOGLE_CLIENT_ID!.trim(), clientSecret: process.env.GOOGLE_CLIENT_SECRET!.trim(), prompt: "select_account" as const } },
     account: { accountLinking: { enabled: true, trustedProviders: ["google"] } },
@@ -68,9 +99,10 @@ export const auth = betterAuth({
     // address, so these allow a class at once. Codes stay safe by their own limits: 5 codes per email an hour, a code
     // works once, expires in 10 minutes and allows three tries.
     customRules: { "/sign-in/email": { window: 60, max: 60 }, "/email-otp/send-verification-otp": { window: 600, max: 300 },
-      "/sign-in/email-otp": { window: 60, max: 200 }, "/sign-in/social": { window: 60, max: 200 }, "/callback/*": { window: 60, max: 200 } },
+      "/sign-in/email-otp": { window: 60, max: 200 }, "/sign-in/social": { window: 60, max: 200 },
+      "/two-factor/*": { window: 60, max: 200 }, "/callback/*": { window: 60, max: 200 } },
   },
-  plugins: [emailOTP({
+  plugins: [secondStep(), emailOTP({
     // AD-002: a 6-digit code that works once, expires in 10 minutes and allows three attempts; stored hashed.
     otpLength: 6, expiresIn: 600, allowedAttempts: 3, storeOTP: "hashed",
     async sendVerificationOTP({ email, otp, type }, ctx) {
@@ -103,6 +135,8 @@ export const auth = betterAuth({
           throw error;
         }
       } finally {
+        // A code nobody was sent must not stay usable.
+        if (!sent) await db.query("DELETE FROM verification WHERE identifier=$1", [`sign-in-otp-${email.trim().toLowerCase()}`]).catch(() => undefined);
         if (!sent) await returnMail("sign_in", slot.day).catch(() => undefined);
       }
     },

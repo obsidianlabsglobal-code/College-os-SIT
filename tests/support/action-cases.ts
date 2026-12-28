@@ -93,6 +93,7 @@ export const noRefusalCase: Record<string, string> = {
   "actions/session.ts#requestSignInCode": "Open to someone signed out; its limits are in tests/sign-in-code-resend.test.ts",
   "actions/session.ts#signInWithCode": "Open to someone signed out; the code itself is the check (tests/pilot-access.test.ts)",
   "actions/session.ts#signInWithGoogle": "Open to someone signed out; Google confirms the person",
+  "actions/account-security.ts#finishSignIn": "Open to someone who has just given a password, email code or Google; the app's code is the check (tests/account-security.test.ts)",
   "actions/session.ts#signOut": "Ends only the caller's own session",
   "actions/session.ts#signOutEverywhere": "Ends only the caller's own sessions",
 };
@@ -403,4 +404,18 @@ export const cases: Case[] = [
     for (const cell of draft?.cells ?? []) for (const entry of cell.entries) entry.teacher = who.faculty.id;
     return { section: f.section, draft: JSON.stringify(draft ?? null) };
   } },
+  // The person's own sign-in: no form can name someone else, so signed out is the case; the changes themselves are in tests/account-security.test.ts
+  { action: "actions/account-security.ts#changePasswordAction", name: "change", as: "student", personal: true, reads: true, form: { current: "not the present one", new: "seven quiet yellow boats", again: "seven quiet yellow boats" } },
+  { action: "actions/account-security.ts#startSecondStep", name: "start", as: "hod2", personal: true, others: ["student", "faculty", "transport"], form: {}, keep: async () => undefined },
+  { action: "actions/account-security.ts#confirmSecondStep", name: "confirm", as: "hod2", personal: true, reads: true, others: ["student"], form: { code: "000000" } },
+  { action: "actions/account-security.ts#stopSecondStep", name: "stop", as: "hod2", personal: true, reads: true, others: ["student"], form: { code: "000000" } },
+  { action: "actions/account-security.ts#officeSecondStepOff", name: "office switches it off", as: "admin", first: ({ q, who }) => q('UPDATE "user" SET "twoFactorEnabled"=true WHERE id=$1', [who.hod2.id]),
+    form: ({ who }) => ({ account: who.hod2.id, checked: "on" }) },
+  // Privacy
+  { action: "actions/your-data.ts#yourDataAction", name: "who to contact", as: "admin", makes: true, form: { operation: "contact", name: "College office", reach: "Room 2" } },
+  { action: "actions/your-data.ts#yourDataAction", name: "take a choice back", as: "student", others: ["student2"], first: ({ q, who }) =>
+    q("INSERT INTO account_preference (institution_id,account_id,discoverable) VALUES ($1,$2,true) ON CONFLICT (institution_id,account_id) DO UPDATE SET discoverable=true", [f.institution, who.student.id]), form: { operation: "take-back", choice: "discoverable" } },
+  { action: "actions/your-data.ts#yourDataAction", name: "ask for deletion", as: "student", also: ["faculty", "hod", "admin", "principal", "transport", "driver"], makes: true, form: { operation: "delete-ask", what: "part", details: "My old goals" }, keep: newest("deletion_request", "deletion") },
+  { action: "actions/your-data.ts#yourDataAction", name: "take the request back", as: "student", others: ["student2"], form: ({ id }) => ({ operation: "delete-withdraw", request: id.deletion }) },
+  { action: "actions/your-data.ts#yourDataAction", name: "answer a request", as: "admin", form: ({ id }) => ({ operation: "delete-answer", request: id.deletion, decision: "agreed", answer: "We will delete them this week." }) },
 ];

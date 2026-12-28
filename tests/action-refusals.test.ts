@@ -13,7 +13,7 @@ import { fixtures as f } from "../scripts/fixtures";
 import type { Role } from "../lib/scope";
 
 /** Tables that only record that something was tried or seen; a refusal may add to them. */
-const logs = ["session", "rateLimit", "sign_in_failure", "sign_in_code_request", "verification", "dev_mailbox", "mail_quota"];
+const logs = ["session", "rateLimit", "sign_in_failure", "sign_in_code_request", "sign_in_lock", "verification", "dev_mailbox", "mail_quota"];
 const stage = new Stage();
 const world = { q: (text: string, values?: unknown[]) => stage.owner(text, values), who: {} as Record<string, Person>, id: {} as Record<string, string>,
   send: async (action, who, role, fields) => {
@@ -115,6 +115,7 @@ const routes: Route[] = [
   { file: "notices/files/[id]", method: "GET", as: "student", params: () => ({ id: world.id.entry }) }, { file: "learning/plan.ics", method: "GET", as: "student", open: true },
   { file: "timetable/upload/template", method: "GET", as: "admin", query: () => ({ section: f.section }) }, { file: "college-logo", method: "GET", as: "student" },
   { file: "search/ask", method: "POST", as: "student", json: { q: "fees" } }, { file: "api/push", method: "GET", as: "student" },
+  { file: "settings/data/copy", method: "GET", as: "student", open: true },
   { file: "api/transport/timeline", method: "GET", as: "student", open: true }, { file: "api/transport/office-alerts", method: "POST", as: "transport" },
   { file: "api/transport/backup", method: "POST", as: "student", json: { trip: f.offering } }, { file: "api/transport/driver/photo", method: "GET", as: "transport", query: () => ({ report: f.offering }) },
   ...(["GET", "POST"] as const).flatMap(method => ["api/transport/driver", "api/transport/boarding", "api/transport/osmand", "api/cron/worker"].map(file => ({ file, method, ...(method === "POST" ? { json: { operation: "start" } } : {}) }))),
@@ -126,7 +127,7 @@ const openRoutes: Record<string, string> = {
   "driver/sw.js": "The driver app's own script", "driver/manifest.webmanifest": "The driver app's name and icon", ".well-known/assetlinks.json": "The Android app's public fingerprint",
 };
 for (const item of routes) test(`${item.method} /${item.file}`, async () => {
-  const module = await import(`../app/${item.file}/route.ts`) as Record<string, (request: Request, context: unknown) => Promise<Response>>;
+  const handlers = await import(`../app/${item.file}/route.ts`) as Record<string, (request: Request, context: unknown) => Promise<Response>>;
   const { NextRequest } = load("next/server") as { NextRequest: new (url: string, init: RequestInit) => Request };
   const saved = { ...process.env };
   Object.assign(process.env, { NEXUS_TRANSPORT_LIVE_ENABLED: "true", NEXUS_TRANSPORT_LOCAL_TEST: "1", NEXUS_TRANSPORT_RIDER_BACKUP_ENABLED: "true", CRON_SECRET: "a-fictional-secret-of-32-characters" });
@@ -134,7 +135,7 @@ for (const item of routes) test(`${item.method} /${item.file}`, async () => {
     const query = new URLSearchParams({ ...(item.as ? Object.fromEntries(own(item.as)()) : {}), ...item.query?.() });
     const body = item.json === undefined ? undefined : JSON.stringify({ ...(item.as ? Object.fromEntries(own(item.as)()) : {}), ...item.json as object });
     signInAs(who);
-    const result = await stage.changes(() => routed(() => module[item.method](new NextRequest(`http://127.0.0.1:3000/${item.file}?${query}`, { method: item.method, ...(body ? { body } : {}),
+    const result = await stage.changes(() => routed(() => handlers[item.method](new NextRequest(`http://127.0.0.1:3000/${item.file}?${query}`, { method: item.method, ...(body ? { body } : {}),
       headers: { origin: "http://127.0.0.1:3000", host: "127.0.0.1:3000", ...(body ? { "content-type": "application/json", "content-length": String(body.length) } : {}), ...item.headers } }),
     { params: Promise.resolve(item.params?.() ?? {}) })));
     signInAs(null);

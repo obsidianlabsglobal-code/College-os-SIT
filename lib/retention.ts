@@ -14,6 +14,7 @@ export const retentionRules = [
   { table: "sign_in_code_request", column: "requested_at", keep: "7 days", days: 7, label: "Sign-in code request times (rate limiting)" },
   { table: "push_message", column: "created_at", keep: "7 days", days: 7, label: "Phone alert messages", perCollege: { floor: 1, ceiling: 30 } },
   { table: "sign_in_failure", column: "failed_at", keep: "30 days", days: 30, label: "Failed sign-in records" },
+  { table: "sign_in_lock", column: "last_at", keep: "2 days", days: 2, label: "Wrong password counts (the wait at sign-in)" },
   { table: "search_recent", column: "searched_at", keep: "90 days", days: 90, label: "Recent searches", perCollege: { floor: 7, ceiling: 180 } },
 ] as const;
 
