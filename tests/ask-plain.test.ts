@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
+import { changeClass } from "../lib/academic-day";
 import { ask } from "../lib/ask";
 import { plusDays } from "../lib/ask/dates";
 import { understand } from "../lib/ask/understand";
@@ -114,6 +115,9 @@ test("a holiday is named, and a class on it is not promised", async () => {
   assert.match(await said(student(room), "next holiday"), new RegExp(`^Fictional Fair ${tag}, `));
   assert.match(await said(student(room), "my classes tomorrow"), /^No classes tomorrow: it is a holiday/);
   assert.match(await said(student(room), "is my class cancelled tomorrow"), /is a holiday: Fictional Fair/);
+  // Nor can a class be moved onto it: students would be told of a class that their home and the calendar call a holiday.
+  const office: Scope = { institution: i, account: admin, role: "admin" }, planned = await room.session(0, 2, "published", { at: 900, length: 50 }), day = plusDays(today, 1);
+  await assert.rejects(changeClass(office, { operation: "move", session: planned, revision: 0, reason: "Fictional", start: `${day}T15:00`, end: `${day}T15:50` }), /holiday or after the term ends/);
   await q("DELETE FROM calendar_entry WHERE id=$1", [ids.holiday]);
 });
 

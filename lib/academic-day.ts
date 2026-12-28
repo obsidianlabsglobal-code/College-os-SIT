@@ -476,6 +476,8 @@ export async function changeClass(scope:Scope,raw:unknown) {
           await audit(client,scope,input.proposal,"class.change_approved",session.revision+1);
         }
         const [slot] = await scheduleSlots(client,institution,input.start,input.end,1);
+        // The rule of a new class: on a holiday or after the term end it would be on the timetable and, to the student's home and the calendar, not held.
+        if (!(await usableSlots(client,institution,session.offering_id,[slot])).length) throw new WorkflowError("That day is a holiday or after the term ends. Choose another day.");
         const booking = await client.query(`SELECT 1 FROM class_session s WHERE s.institution_id=$1 AND s.id=$4
           AND ${confirmedUse("$2::uuid","$3::tstzrange")}`,[institution,session.room_id,slot,session.id]);
         if (booking.rowCount) throw new WorkflowError("A confirmed booking overlaps the proposed class time.");
