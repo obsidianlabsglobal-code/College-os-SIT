@@ -13,26 +13,26 @@
 
 .hero { display: grid; align-content: start; justify-items: start; gap: .75rem; min-height: 15rem; padding: clamp(1.375rem, 3vw, 2.25rem);
   border: 0; border-radius: var(--radius-focus); }
-.eyebrow { display: inline-flex; align-items: center; gap: .5rem; margin: 0; color: var(--volt) !important; font: 600 .6875rem/1.2 var(--font-mono);
-  letter-spacing: .16em; text-transform: uppercase; }
+.eyebrow { display: inline-flex; align-items: center; gap: .5rem; margin: 0; color: var(--volt) !important; font: 600 var(--text-xs)/1.2 var(--font-mono);
+  letter-spacing: .06em; text-transform: uppercase; }
 .eyebrow::before { content: ""; width: .55rem; height: .62rem; background: var(--volt); clip-path: var(--nx-hex-shape); }
-.hero h2 { margin: .25rem 0 0; max-width: 18ch; color: var(--slab-text); font: 700 clamp(2rem, 4.4vw, 3.25rem)/1 var(--font-display); letter-spacing: -.045em; }
-.hero :global(.meta) { margin: 0; max-width: 52ch; color: var(--slab-muted); font-size: .9375rem; }
+.hero h2 { margin: .25rem 0 0; max-width: 18ch; color: var(--slab-text); font: 700 var(--text-title)/1 var(--font-display); letter-spacing: -.045em; }
+.hero :global(.meta) { margin: 0; max-width: 52ch; color: var(--slab-muted); font-size: var(--text-base); }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
 
-.priority h2 { margin: .25rem 0 .75rem; font: 700 clamp(1.5rem, 2.6vw, 2rem)/1.05 var(--font-display); letter-spacing: -.035em; }
+.priority h2 { margin: .25rem 0 .75rem; font: 700 var(--text-xl)/1.05 var(--font-display); letter-spacing: -.035em; }
 .priority .eyebrow { color: var(--muted) !important; }
 .priority .eyebrow::before { background: var(--ink); }
 .aura { background: var(--surface); }
 
 .attendanceWork { display: grid; gap: .75rem; border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
-.attendanceWork h2 { margin: .25rem 0; font: 700 1.5rem/1.1 var(--font-display); letter-spacing: -.03em; }
+.attendanceWork h2 { margin: .25rem 0; font: 700 var(--text-xl)/1.1 var(--font-display); letter-spacing: -.03em; }
 .attendanceList { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
 .attendanceList li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem 1rem; padding: .75rem .875rem .75rem 1rem;
   border: 1px solid var(--border); border-radius: 16px; background: var(--canvas); }
-.attendanceList h3 { margin: 0; font-size: .9375rem; }
+.attendanceList h3 { margin: 0; font-size: var(--text-base); }
 .attendanceList a { display: inline-flex; align-items: center; gap: .375rem; min-height: 44px; padding: 0 1rem; border-radius: 999px; background: var(--volt);
-  color: var(--volt-ink); font-weight: 650; font-size: .875rem; text-decoration: none; }
+  color: var(--volt-ink); font-weight: 650; font-size: var(--text-base); text-decoration: none; }
 .attendanceList a:hover { background: var(--volt-strong); }
 .summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
 @media (min-width: 48rem) { .summary { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

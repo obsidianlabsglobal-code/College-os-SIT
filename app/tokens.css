@@ -85,21 +85,17 @@
   --font-editorial: var(--font-serif);
   --font-kannada: var(--font-noto-kannada, "Noto Sans Kannada"), var(--font-geist, "Geist"), sans-serif;
   --font-mono: var(--font-geist-mono, "Geist Mono"), ui-monospace, monospace;
-  --text-meta: .8125rem;
-  --text-heading: clamp(2rem, 4.2vw, 3.25rem);
-  --text-display: clamp(2.5rem, 6vw, 4.5rem);
-  --text-title: 1.75rem;
-  --text-section: 1.125rem;
-  --text-label: 1rem;
-  --text-body: .9375rem;
-  --text-kicker: .6875rem;
-  /* One type ramp for interface text (Linear/Stripe-style: few sizes, each with its own line height). Display sizes above stay for page titles. */
+  /* The eight text sizes, and the only ones (tests/text-sizes.test.ts). Nothing is smaller than 12 px; fields are 16 px so a phone does not zoom in.
+     xs labels and marks, sm supporting text and tables, base reading text and buttons, md fields, lg section headings, xl figures and
+     sheet titles, title page titles and big figures, hero the one large line of a page. */
   --text-xs: .75rem;     --leading-xs: 1.35;
   --text-sm: .8125rem;   --leading-sm: 1.45;
   --text-base: .9375rem; --leading-base: 1.55;
   --text-md: 1rem;       --leading-md: 1.5;
   --text-lg: 1.125rem;   --leading-lg: 1.35;
-  --text-xl: 1.375rem;   --leading-xl: 1.2;
+  --text-xl: 1.5rem;     --leading-xl: 1.2;
+  --text-title: clamp(1.75rem, 1.2rem + 2.2vw, 2.5rem);
+  --text-hero: clamp(2.5rem, 1.5rem + 4.6vw, 4.5rem);
 
   /* Space, size and shape */
   --space-1: .25rem;

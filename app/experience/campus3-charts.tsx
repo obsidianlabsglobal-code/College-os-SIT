@@ -38,7 +38,7 @@ export function FleetMap({ map, title, width = 360, height = 240 }: { map: Fleet
         </g>)}
         {buses.map((b, i) => <g key={b.key} transform={`translate(${b.x} ${b.y})`} className={styles.bus} data-signal={b.signal}>
           {b.signal === "receiving" && <circle r="9" className={styles.busPulse} />}
-          <circle r="8" className={styles.busDot} />
+          <circle r="9.5" className={styles.busDot} />
           <text className={styles.busNumber} textAnchor="middle" dy="0.35em">{i + 1}</text>
           <title>{`${i + 1}. ${b.vehicle} · ${b.route} · ${signalText[b.signal]} · last received ${ist(b.received)}`}</title>
         </g>)}
@@ -246,12 +246,12 @@ export function EcosystemNetwork({ data, title }: { data: EcosystemData; title: 
         {teachers.map(t => { const p = at(t.a, ring);
           return t.list.map(({ key }) => { const c = classPos.get(key);
             return c ? <line key={`t${t.name}|${key}`} x1={c.x} y1={c.y} x2={p.x} y2={p.y} className={styles.ecoTeach} /> : null; }); })}
-        <circle cx={cx} cy={cy} r={16} className={styles.ecoCore} />
+        <circle cx={cx} cy={cy} r={25} className={styles.ecoCore} />
         <text x={cx} y={cy} className={styles.ecoCoreText} textAnchor="middle" dy="0.35em">College</text>
         {hubs.map((h, i) => { const p = at(angle(i, hubs.length), 70);
           return <g key={`h${i}`} data-kind={h.kind}>
             {h.kind === "route" ? <rect x={p.x - 7} y={p.y - 7} width={14} height={14} rx={3} className={styles.ecoHub} /> : <circle cx={p.x} cy={p.y} r={9} className={styles.ecoHub} />}
-            <text x={p.x} y={p.y + (p.y < cy ? -13 : 19)} textAnchor="middle" className={styles.ecoLabel}>{short(h.name)}</text>
+            <text x={p.x} y={p.y + (p.y < cy ? -13 : 19)} textAnchor="middle" className={styles.ecoLabel}>{short(h.name, 11)}</text>
             <title>{h.kind === "route" ? `Bus route ${h.name}` : h.name}</title></g>; })}
         {outer.map(o => <g key={`o${o.key}`} data-kind={o.kind}>
           {o.kind === "club" ? <rect x={o.x - 5} y={o.y - 5} width={10} height={10} transform={`rotate(45 ${o.x} ${o.y})`} className={styles.ecoLeaf} />

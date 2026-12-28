@@ -11,10 +11,10 @@
 .map svg { width: 100%; height: 100%; }
 .mine { fill: none; stroke: var(--sky-strong); stroke-width: 2; stroke-dasharray: 3 3; }
 .caption { position: absolute; inset-inline-end: var(--space-3); inset-block-end: var(--space-2); margin: 0; padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-pill); background: var(--glass-fill); color: var(--muted); font-size: 12px; }
+  border-radius: var(--radius-pill); background: var(--glass-fill); color: var(--muted); font-size: var(--text-xs); }
 .eta { display: grid; gap: var(--space-1); }
 .eta p { margin: 0; }
-.etaValue { font: 700 var(--text-display, 2.5rem)/1 var(--font-display); color: var(--ink); }
+.etaValue { font: 700 var(--text-hero)/1 var(--font-display); color: var(--ink); }
 .etaValue span { font-size: var(--text-lg); color: var(--muted); font-weight: 600; }
 .etaNote { font-size: var(--text-lg); font-weight: 600; color: var(--ink); }
 .card[data-state="breakdown"] .etaNote { color: var(--rose-text); }

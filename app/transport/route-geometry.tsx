@@ -12,7 +12,7 @@ export function RouteGeometry({route,geometry}:{route:TransportRoute;geometry?:S
     <svg className={styles.map} viewBox={`0 0 ${mapWidth} ${mapHeight}`} aria-hidden="true" focusable="false">
       <polyline className={styles.route} points={positions.map(p=>p.join(",")).join(" ")} />
       {positions.map(([x,y],index)=><g key={route.stops[index].id} transform={`translate(${x},${y})`}>
-        <circle r="10" className={styles.pin}/><text className={styles.number} textAnchor="middle" dy="0.34em">{index+1}</text>
+        <circle r="11" className={styles.pin}/><text className={styles.number} textAnchor="middle" dy="0.34em">{index+1}</text>
       </g>)}
     </svg>
     <figcaption>Published stop map. Straight lines show stop order, not road directions or a live bus location. The ordered stop list below is the text equivalent.</figcaption>

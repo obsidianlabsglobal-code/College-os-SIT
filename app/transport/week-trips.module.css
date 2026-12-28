@@ -3,12 +3,12 @@
 .status[data-attention] { background: var(--apricot-tint); box-shadow: inset 3px 0 0 var(--apricot-strong); }
 .days { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
 .days li { --fam: var(--border-strong); display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: .125rem .75rem; align-items: baseline; min-block-size: 44px; padding: .625rem .75rem;
-  border-radius: 12px; background: var(--sunken); border: 1px solid var(--border); border-block-start: 3px solid var(--fam); color: var(--ink); font-size: .875rem; overflow-wrap: anywhere; }
+  border-radius: 12px; background: var(--sunken); border: 1px solid var(--border); border-block-start: 3px solid var(--fam); color: var(--ink); font-size: var(--text-base); overflow-wrap: anywhere; }
 .days li[data-state="made"] { --fam: var(--mint-strong); }
 .days li[data-state="holiday"] { --fam: var(--lavender-strong); }
 .days li[data-state="check"] { --fam: var(--apricot-strong); }
 .days li[data-state="missing"] { --fam: var(--rose-strong); }
-.days small { grid-column: 2; color: var(--muted); font-size: .8125rem; }
+.days small { grid-column: 2; color: var(--muted); font-size: var(--text-sm); }
 .day { font-weight: 600; }
 .offer { display: grid; gap: .5rem; padding: .875rem; border-radius: var(--radius-panel); background: var(--sunken); border: 1px solid var(--apricot-strong); overflow-wrap: anywhere; }
 .offer h3, .offer p, .switch p { margin: 0; }

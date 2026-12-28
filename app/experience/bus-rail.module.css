@@ -2,23 +2,23 @@
    local class. */
 .wrap { display: grid; gap: var(--space-3); min-width: 0; color: var(--slab-text); }
 .head { display: grid; gap: var(--space-2); }
-.title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; font-size: 1.125rem; line-height: 1.3; }
+.title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--text-lg); line-height: 1.3; }
 .plate { display: inline-flex; align-items: center; min-height: 26px; padding: 0 var(--space-2); border: 1.5px solid var(--slab-text);
-  border-radius: 6px; font: 700 .8125rem/1 var(--font-mono); letter-spacing: .04em; }
+  border-radius: 6px; font: 700 var(--text-sm)/1 var(--font-mono); letter-spacing: .04em; }
 .chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .chip { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 var(--space-4); border-radius: var(--radius-pill);
-  background: var(--slab-2); color: var(--slab-text); border: 0; font: 600 .9375rem/1 var(--font-body, inherit); text-decoration: none; cursor: pointer; }
+  background: var(--slab-2); color: var(--slab-text); border: 0; font: 600 var(--text-base)/1 var(--font-body, inherit); text-decoration: none; cursor: pointer; }
 .pickup { margin: 0; padding: var(--space-3); border-radius: var(--radius-control); background: var(--slab-2); font-weight: 650; line-height: 1.4;
   overflow-wrap: break-word; border-left: 4px solid var(--volt); }
 .pickup[data-live="true"] { border-left-color: var(--mint-strong); }
 .bar { display: grid; grid-template-columns: 4.75rem minmax(0, 1fr) 4.75rem; align-items: center; min-height: 40px; padding: 0 var(--space-2);
-  background: #000; color: #fff; border-radius: var(--radius-control); font-weight: 650; font-size: .875rem; }
+  background: #000; color: #fff; border-radius: var(--radius-control); font-weight: 650; font-size: var(--text-base); }
 .barDay { text-align: center; }
 .bar span:last-child { text-align: right; }
 .rail { list-style: none; margin: 0; padding: 0; display: grid; min-width: 0; }
 .stop, .busRow { display: grid; grid-template-columns: 4.25rem 28px minmax(0, 1fr) 4.25rem; column-gap: var(--space-2); min-width: 0; }
 .stop { min-height: 64px; }
-.planned, .live { align-self: center; font: 600 .875rem/1.2 var(--font-mono); white-space: nowrap; }
+.planned, .live { align-self: center; font: 600 var(--text-sm)/1.2 var(--font-mono); white-space: nowrap; }
 .planned { color: var(--slab-text); }
 .live { text-align: right; color: var(--mint-strong); }
 .live[data-late="late"] { color: var(--apricot-strong); }
@@ -37,9 +37,9 @@
 .mineRow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-1, 4px) 0 0; }
 .directions { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-pill);
   background: var(--slab-2); color: var(--sky-strong); font-weight: 650; text-decoration: none; }
-.count { margin: 0; color: var(--slab-muted); font-size: 13px; line-height: 18px; }
+.count { margin: 0; color: var(--slab-muted); font-size: var(--text-sm); line-height: 18px; }
 .badge { display: inline-flex; align-items: center; min-height: 24px; padding: 0 var(--space-2); border-radius: var(--radius-pill);
-  background: var(--volt); color: var(--volt-ink); font: 600 .6875rem/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; }
+  background: var(--volt); color: var(--volt-ink); font: 600 var(--text-xs)/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; }
 .passed .body, .passed .planned { opacity: .5; }
 .mine .dot { width: 22px; height: 22px; border: 5px solid var(--volt); background: var(--slab); }
 .mine .name strong { color: var(--volt); }
@@ -54,7 +54,7 @@
   padding: var(--space-3); border-radius: var(--radius-control); background: var(--slab-2); }
 .statusText { display: grid; gap: 2px; min-width: 0; flex: 1; }
 .statusText strong { color: var(--mint-strong); overflow-wrap: break-word; }
-.statusText span { color: var(--slab-muted); font-size: .8125rem; }
+.statusText span { color: var(--slab-muted); font-size: var(--text-sm); }
 .refresh { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 50%; border: 0; background: var(--sky-strong);
   color: var(--on-status); cursor: pointer; }
 @media (min-width: 64rem) { .status { bottom: var(--space-3); } }

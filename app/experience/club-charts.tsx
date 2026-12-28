@@ -39,8 +39,8 @@ export function MilestoneBoard({ items, today, title = "Milestone board" }: { it
 
 export type Partner = { id: string; name: string; projects: number };
 
-const W = 420, H = 260, CX = W / 2, CY = H / 2, R = 82, MAX_DRAWN = 8;
-const short = (name: string, max = 16) => name.length > max ? `${name.slice(0, max - 1).trimEnd()}…` : name;
+const W = 360, H = 240, CX = W / 2, CY = H / 2, R = 70, MAX_DRAWN = 8;
+const short = (name: string, max = 13) => name.length > max ? `${name.slice(0, max - 1).trimEnd()}…` : name;
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join("") || "?";
 
 /** Collaboration graph: this club in the middle, partner clubs around it, one line each, labelled with the number of shared projects. */
@@ -54,15 +54,15 @@ export function CollaborationGraph({ club, partners, title = "Clubs we work with
   const nodes = drawn.map((p, i) => {
     const angle = -Math.PI / 2 + (2 * Math.PI * i) / drawn.length;
     const cos = Math.cos(angle), sin = Math.sin(angle);
-    return { ...p, cos, sin, x: CX + R * cos, y: CY + R * sin, lx: CX + (R + 28) * cos, ly: CY + (R + 28) * sin };
+    return { ...p, cos, sin, x: CX + R * cos, y: CY + R * sin, lx: CX + (R + 21) * cos, ly: CY + (R + 28) * sin };
   });
   return <figure className={styles.figure}>
     <figcaption className={styles.title}>{title}</figcaption>
     <svg className={styles.graph} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
       {nodes.map(n => <line key={`l-${n.id}`} className={styles.edge} x1={CX} y1={CY} x2={n.x} y2={n.y} strokeWidth={1.5 + Math.min(n.projects, 5)} />)}
-      {nodes.map(n => { const mx = CX + R * .5 * n.cos, my = CY + R * .5 * n.sin;
+      {nodes.map(n => { const mx = CX + R * .58 * n.cos, my = CY + R * .58 * n.sin;
         return <g key={`c-${n.id}`} className={styles.count}><circle cx={mx} cy={my} r={10} /><text x={mx} y={my} dy=".35em">{n.projects}</text></g>; })}
-      <g className={styles.hub}><circle cx={CX} cy={CY} r={26} /><text x={CX} y={CY} dy=".35em">{initials(club)}</text></g>
+      <g className={styles.hub}><circle cx={CX} cy={CY} r={24} /><text x={CX} y={CY} dy=".35em">{initials(club)}</text></g>
       {nodes.map(n => <g key={`n-${n.id}`} className={styles.node}>
         <circle cx={n.x} cy={n.y} r={16} /><text x={n.x} y={n.y} dy=".35em" textAnchor="middle">{initials(n.name)}</text>
         <text className={styles.name} x={n.lx} y={n.ly} dy=".35em" textAnchor={n.cos > .3 ? "start" : n.cos < -.3 ? "end" : "middle"}>{short(n.name)}</text>

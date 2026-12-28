@@ -54,7 +54,7 @@ export function TermTimeline({ terms, now, timeZone, title = "Term timeline" }: 
   const sorted = [...terms].sort((a, b) => a.from.getTime() - b.from.getTime() || a.name.localeCompare(b.name));
   const start = Math.min(now.getTime(), ...sorted.map(t => t.from.getTime()));
   const end = Math.max(now.getTime() + 30 * 86400000, ...sorted.map(t => (t.until ?? t.from).getTime()));
-  const W = 640, L = 170, R = 16, ROW = 30, TOP = 26, H = TOP + sorted.length * ROW + 22;
+  const W = 360, L = 112, R = 6, ROW = 30, TOP = 26, H = TOP + sorted.length * ROW + 22;
   const x = (t: number) => L + (W - L - R) * (t - start) / Math.max(1, end - start);
   const label = `${title}: ` + sorted.map(t => `${t.name}, ${t.kind === "advisor" ? "faculty advisor" : "officer"}, from ${date.format(t.from)}${t.until ? ` to ${date.format(t.until)}` : ", no end date"}`).join("; ") + ".";
   return <figure className={styles.figure}>
@@ -66,14 +66,14 @@ export function TermTimeline({ terms, now, timeZone, title = "Term timeline" }: 
         const y = TOP + i * ROW, x1 = x(t.from.getTime()), x2 = t.until ? x(t.until.getTime()) : W - R;
         const state = t.until && t.until <= now ? "past" : t.from > now ? "next" : "now";
         return <g key={t.id}>
-          <text className={styles.rowLabel} x={L - 10} y={y + 15} textAnchor="end">{short(t.name, 22)}</text>
+          <text className={styles.rowLabel} x={L - 10} y={y + 15} textAnchor="end">{short(t.name, 15)}</text>
           <rect className={styles.termTrack} x={L} y={y + 6} width={W - L - R} height={14} rx={7} />
           <rect className={styles.termBar} data-kind={t.kind === "advisor" ? "advisor" : "officer"} data-state={state}
             x={x1} y={y + 6} width={Math.max(6, x2 - x1)} height={14} rx={7} strokeDasharray={t.until ? undefined : "4 3"} />
         </g>;
       })}
       <line className={styles.today} x1={x(now.getTime())} x2={x(now.getTime())} y1={TOP - 4} y2={H - 16} />
-      <text className={styles.axis} x={x(now.getTime())} y={H - 4} textAnchor="middle">Today</text>
+      <text className={styles.axis} x={Math.min(W - 24, Math.max(24, x(now.getTime())))} y={H - 4} textAnchor="middle">Today</text>
     </svg>
     <p className={styles.note}>Lavender bars are officers, mint bars are faculty advisors. A dashed bar has no end date; a faded bar has ended.</p>
   </figure>;
@@ -242,7 +242,7 @@ export function BracketTree({ matches, title }: { matches: readonly BracketBox[]
   return <figure className={styles.figure}>
     <figcaption className={styles.title}>{title}</figcaption>
     <div className={styles.scroll}>
-      <svg className={styles.bracket} viewBox={`0 0 ${W} ${H}`} style={{ minInlineSize: `${Math.min(W, last * 200)}px` }} role="img" aria-label={label}>
+      <svg className={styles.bracket} viewBox={`0 0 ${W} ${H}`} style={{ minInlineSize: `${W}px` }} role="img" aria-label={label}>
         {matches.filter(m => m.round > 1).flatMap(m => [m.position * 2 - 1, m.position * 2].filter(p => known.has(`${m.round - 1}.${p}`)).map(p => {
           const x1 = x(m.round - 1) + BW, y1 = centre(m.round - 1, p), x2 = x(m.round), y2 = centre(m.round, m.position), mid = x1 + COL / 2;
           return <path key={`${m.round}.${m.position}.${p}`} className={styles.link} d={`M${x1} ${y1}H${mid}V${y2}H${x2}`} />;

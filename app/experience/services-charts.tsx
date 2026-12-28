@@ -56,7 +56,7 @@ export function PassRateTrend({ runs, title, timezone, locale }: { runs: readonl
   const shown = [...runs].filter(run => run.cases > 0).sort((a, b) => a.at.getTime() - b.at.getTime());
   if (shown.length < 2) return null;
   const day = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: timezone });
-  const W = 320, H = 130, top = 12, bottom = 104, left = 30, right = 310;
+  const W = 320, H = 130, top = 12, bottom = 104, left = 36, right = 310;
   const x = (i: number) => left + (right - left) * i / (shown.length - 1);
   const y = (v: number) => bottom - (bottom - top) * v / 100;
   const values = shown.map(run => 100 * run.passed / run.cases);
@@ -67,7 +67,7 @@ export function PassRateTrend({ runs, title, timezone, locale }: { runs: readonl
     <figcaption className={styles.title}>{title}</figcaption>
     <svg viewBox={`0 0 ${W} ${H}`} className={styles.svg} role="img" aria-label={`${title}, oldest first: ${words}.`}>
       {[0, 50, 100].map(g => <g key={g}><line x1={left} x2={right} y1={y(g)} y2={y(g)} className={styles.grid} />
-        <text x={left - 6} y={y(g) + 3} textAnchor="end" className={styles.axis}>{g}%</text></g>)}
+        <text x={left - 6} y={y(g) + 4} textAnchor="end" className={styles.axis}>{g}%</text></g>)}
       <path d={line} className={styles.line} />
       {shown.map((run, i) => <circle key={run.id} cx={x(i)} cy={y(values[i])} r={i === shown.length - 1 ? 4.5 : 3.5}
         className={run.passed === run.cases ? styles.dot : styles.dotLow}><title>{`${day.format(run.at)}: ${run.passed} of ${run.cases} passed`}</title></circle>)}
@@ -118,7 +118,7 @@ export function ReviewClock({ submitted, started, closed, reviewing, now, target
       {!unknown && <rect x={left} y={y - 4} width={Math.max(4, x(waited) - left)} height={8} rx={4} className={late ? styles.barLate : styles.bar} />}
       {started && <rect x={x(hours(started))} y={y - 4} width={Math.max(2, x(hours(end)) - x(hours(started)))} height={8} rx={4} className={styles.barWork} />}
       {targetHours !== null && <g className={styles.mark}><line x1={x(targetHours)} x2={x(targetHours)} y1={6} y2={36} />
-        <text x={x(targetHours) > 250 ? x(targetHours) - 4 : x(targetHours) + 4} y={10} textAnchor={x(targetHours) > 250 ? "end" : "start"}>{targetHours} h review mark</text></g>}
+        <text x={x(targetHours) > 190 ? x(targetHours) - 4 : x(targetHours) + 4} y={10} textAnchor={x(targetHours) > 190 ? "end" : "start"}>{targetHours} h review mark</text></g>}
     </svg>
     <figcaption className={styles.note}>{words.charAt(0).toUpperCase() + words.slice(1)}.</figcaption>
   </figure>;
@@ -166,7 +166,7 @@ export function SkillTimeline({ skills, timezone, locale }: { skills: readonly {
       {dated.map((s, i) => {
         const cy = top + i * rowH + rowH / 2;
         return <g key={s.key}>
-          <text x={0} y={cy + 3} className={styles.rowLabel}>{clip(s.skill, 16)}</text>
+          <text x={0} y={cy + 4} className={styles.rowLabel}>{clip(s.skill, 14)}</text>
           <line x1={left} x2={right} y1={cy} y2={cy} className={styles.grid} />
           {s.added && s.linked && <line x1={x(s.added)} x2={x(s.linked)} y1={cy} y2={cy} className={styles.span} />}
           {s.added && <circle cx={x(s.added)} cy={cy} r={4} className={styles.dot}><title>{`${s.skill}: added ${day.format(s.added)}`}</title></circle>}
@@ -217,7 +217,7 @@ export type NetworkLink = { key: string; name: string; kind: string; state: "joi
 export function OptInNetwork({ links, title }: { links: readonly NetworkLink[]; title: string }) {
   if (!links.length) return null;
   const shown = links.slice(0, 12);
-  const W = 320, H = 240, cx = W / 2, cy = H / 2, r = 88;
+  const W = 320, H = 240, cx = W / 2, cy = H / 2, r = 88, rx = 62; // narrower than tall, so 12 px names fit at the sides
   const stateWord = { joined: "joined", invited: "invited you", approved: "paired by the office", requested: "you asked", open: "you can join" } as const;
   return <figure className={styles.figure}>
     <figcaption className={styles.title}>{title}</figcaption>
@@ -225,13 +225,13 @@ export function OptInNetwork({ links, title }: { links: readonly NetworkLink[]; 
       aria-label={`${title}: ${shown.map(link => `${link.kind} ${link.name}, ${stateWord[link.state]}`).join("; ")}.`}>
       {shown.map((link, i) => {
         const angle = -Math.PI / 2 + 2 * Math.PI * i / shown.length;
-        const x = cx + r * Math.cos(angle), y = cy + r * Math.sin(angle);
+        const x = cx + rx * Math.cos(angle), y = cy + r * Math.sin(angle);
         const anchor = Math.abs(Math.cos(angle)) < 0.3 ? "middle" : Math.cos(angle) > 0 ? "start" : "end";
         const tx = x + (anchor === "start" ? 10 : anchor === "end" ? -10 : 0), ty = y + (anchor === "middle" ? (Math.sin(angle) > 0 ? 20 : -12) : 4);
         return <g key={link.key} className={styles.peer} data-state={link.state}>
           <line x1={cx} y1={cy} x2={x} y2={y} />
           <circle cx={x} cy={y} r={7}><title>{`${link.kind} ${link.name}: ${stateWord[link.state]}`}</title></circle>
-          <text x={tx} y={ty} textAnchor={anchor}>{clip(link.name, 18)}</text>
+          <text x={tx} y={ty} textAnchor={anchor}>{clip(link.name, 13)}</text>
         </g>;
       })}
       <circle cx={cx} cy={cy} r={18} className={styles.me} />

@@ -1,28 +1,28 @@
 :root .driver-console { max-width: 54rem; min-height: 100svh; margin-inline: auto; padding: max(var(--space-4),env(safe-area-inset-top)) var(--space-4) max(var(--space-6),env(safe-area-inset-bottom)); color: var(--ink); background: var(--canvas); font-family: var(--font-body); }
 :root .driver-console:lang(kn) { font-family: var(--font-kannada); line-height: 1.6; }
 :root .driver-console h1,:root .driver-console h2 { color: var(--ink); margin: 0; font-weight: 700; overflow-wrap: anywhere; }
-:root .driver-console h1 { font-size: clamp(1.5rem,4vw,2rem); }
+:root .driver-console h1 { font-size: var(--text-xl); }
 :root .driver-console header { margin-bottom: var(--space-4); }
 :root .driver-console section { min-width: 0; padding: clamp(.875rem,3vw,1.5rem); border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface); box-shadow: var(--elevation-panel); margin-block: var(--space-3); }
-:root .driver-console .driver-action { display: inline-flex; justify-content: center; align-items: center; gap: var(--space-2); min-height: 64px; min-width: 64px; padding: var(--space-2) var(--space-4); border: 1px solid transparent; border-radius: var(--radius-control); background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 700; font-size: clamp(1rem,3.5vw,1.15rem); cursor: pointer; text-align: center; text-decoration: none; touch-action: manipulation; }
+:root .driver-console .driver-action { display: inline-flex; justify-content: center; align-items: center; gap: var(--space-2); min-height: 64px; min-width: 64px; padding: var(--space-2) var(--space-4); border: 1px solid transparent; border-radius: var(--radius-control); background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 700; font-size: var(--text-md); cursor: pointer; text-align: center; text-decoration: none; touch-action: manipulation; }
 :root .driver-console .driver-action:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 :root .driver-console .driver-action:disabled { opacity: .58; cursor: default; }
 :root .driver-console .driver-danger { background: var(--danger-solid); color: light-dark(white,#090b10); user-select: none; }
 :root .driver-console .driver-warn { padding: var(--space-3); border-inline-start: 5px solid var(--warning-solid); border-radius: var(--radius-control); background: var(--peach); color: var(--warning); }
 .driver-console .driver-row { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; justify-content: space-between; }
 .driver-console .driver-top { padding: var(--space-2) 0; }
-.driver-console .driver-top p,.driver-console .driver-kicker { margin: 0; color: var(--accent-text); font-size: var(--text-meta); font-weight: 650; }
+.driver-console .driver-top p,.driver-console .driver-kicker { margin: 0; color: var(--accent-text); font-size: var(--text-sm); font-weight: 650; }
 :root .driver-console .driver-duty { background: var(--atmosphere); }
-.driver-console .driver-vehicle,.driver-console .driver-next { margin-block: var(--space-2); font-size: clamp(1.1rem,4vw,1.7rem); line-height: 1.4; overflow-wrap: anywhere; }
+.driver-console .driver-vehicle,.driver-console .driver-next { margin-block: var(--space-2); font-size: var(--text-lg); line-height: 1.4; overflow-wrap: anywhere; }
 .driver-console .driver-next { font-weight: 760; }
 .driver-console .driver-section-title { margin-block-end: var(--space-3); }
-.driver-console .driver-chip { display: inline-flex; align-items: center; width: fit-content; max-width: 100%; margin: 0; min-height: 28px; border-radius: var(--radius-pill); padding: var(--space-1) var(--space-3); font-size: var(--text-meta); font-weight: 650; color: var(--accent-text); background: var(--lilac); }
+.driver-console .driver-chip { display: inline-flex; align-items: center; width: fit-content; max-width: 100%; margin: 0; min-height: 28px; border-radius: var(--radius-pill); padding: var(--space-1) var(--space-3); font-size: var(--text-sm); font-weight: 650; color: var(--accent-text); background: var(--lilac); }
 .driver-console .driver-check-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--space-2); }
 .driver-console .driver-check { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-panel); }
 .driver-console .driver-check strong { min-width: 0; overflow-wrap: anywhere; }
-.driver-console .driver-check-number { display: inline-block; margin-inline-end: var(--space-2); color: var(--muted); font-size: var(--text-meta); }
+.driver-console .driver-check-number { display: inline-block; margin-inline-end: var(--space-2); color: var(--muted); font-size: var(--text-sm); }
 .driver-console .driver-check-actions { display: flex; flex: none; gap: var(--space-2); }
-:root .driver-console .driver-check-actions .driver-action { padding-inline: var(--space-2); font-size: 1.3rem; }
+:root .driver-console .driver-check-actions .driver-action { padding-inline: var(--space-2); font-size: var(--text-xl); }
 :root .driver-console .driver-check-ok { background: var(--sage); color: var(--success); border-color: var(--success); }
 :root .driver-console .driver-check-issue { background: var(--rose); color: var(--danger); border-color: var(--danger); }
 :root .driver-console .driver-check-ok[aria-pressed="true"],:root .driver-console .driver-go { background: var(--success); color: light-dark(white,#090b10); }
@@ -44,7 +44,7 @@
 .driver-console { font-variant-numeric: tabular-nums; }
 .driver-console[data-trip-state="on-trip"] { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
 .driver-console .driver-action-label { display: grid; text-align: start; }
-.driver-console [lang="en-IN"] small,.driver-console small[lang="en-IN"] { font: 500 12px/16px var(--font-body); }
+.driver-console [lang="en-IN"] small,.driver-console small[lang="en-IN"] { font: 500 var(--text-xs)/16px var(--font-body); }
 .driver-console .driver-action:has(.driver-action-label small) { min-height: 72px; }
 .driver-console .driver-progress { appearance: none; display: block; width: 100%; height: 8px; border: 0; border-radius: var(--radius-pill); background: var(--sunken); margin-bottom: var(--space-3); }
 .driver-console .driver-progress::-webkit-progress-bar { background: var(--sunken); border-radius: var(--radius-pill); }
@@ -53,18 +53,18 @@
 .driver-console .driver-check { min-height: 72px; }
 .driver-console .driver-check[data-result="true"] { border-color: var(--success); background: var(--sage); }
 .driver-console .driver-check[data-result="false"] { border-color: var(--danger); background: var(--rose); }
-.driver-console .driver-check strong { font-size: 17px; line-height: 28px; }
+.driver-console .driver-check strong { font-size: var(--text-lg); line-height: 28px; }
 .driver-console .driver-check small { display: block; color: var(--muted); }
-.driver-console .driver-checklist h2 { font-size: 24px; line-height: 36px; }
+.driver-console .driver-checklist h2 { font-size: var(--text-xl); line-height: 36px; }
 :root .driver-console .driver-lockbar { display: flex; align-items: center; gap: var(--space-2); margin-block: var(--space-2); }
 :root .driver-console .driver-journey { background: transparent; border: 0; box-shadow: none; padding: 0; }
 :root .driver-console .driver-trip-summary { display: block; background: #101828; color: #fff; border-radius: 24px; padding: var(--space-5); }
-:root .driver-console .driver-trip-summary h2 { color: #d0d5dd; font-size: 14px; line-height: 22px; }
-.driver-console .driver-trip-summary .driver-next { font-size: 28px; line-height: 40px; margin: var(--space-1) 0 var(--space-4); }
+:root .driver-console .driver-trip-summary h2 { color: #d0d5dd; font-size: var(--text-sm); line-height: 22px; }
+.driver-console .driver-trip-summary .driver-next { font-size: var(--text-title); line-height: 40px; margin: var(--space-1) 0 var(--space-4); }
 .driver-console .driver-trip-metrics { display: flex; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); padding-top: var(--space-3); border-top: 1px solid #ffffff3d; }
-.driver-console .driver-trip-metrics time { font-size: clamp(1.625rem,6vw,2.75rem); line-height: 1.1; font-weight: 600; }
-.driver-console .driver-trip-metrics strong { font-size: 22px; }
-.driver-console .driver-trip-metrics small,.driver-console .driver-seat-count { display: block; color: #d0d5dd; font-size: 14px; }
+.driver-console .driver-trip-metrics time { font-size: var(--text-title); line-height: 1.1; font-weight: 600; }
+.driver-console .driver-trip-metrics strong { font-size: var(--text-xl); }
+.driver-console .driver-trip-metrics small,.driver-console .driver-seat-count { display: block; color: #d0d5dd; font-size: var(--text-sm); }
 .driver-console .driver-seat-count { margin-bottom: 0; }
 .driver-console .driver-trip-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--space-2); }
 :root .driver-console .driver-trip-tile { flex-wrap: wrap; justify-content: start; text-align: left; min-width: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-panel); overflow-wrap: anywhere; }
@@ -81,7 +81,7 @@
 /* Living Geometry, full pass: the driver console stays distraction-free. 64 px controls, Kannada at 17/28, checks drawn with a single stroke; no decorative art or motion. */
 :root .driver-console { background-image: none; }
 :root .driver-console::before, :root .driver-console section::after { content: none; }
-:root .driver-console:lang(kn) { font-size: 1.0625rem; line-height: 1.75rem; }
+:root .driver-console:lang(kn) { font-size: var(--text-lg); line-height: 1.75rem; }
 :root .driver-console .driver-action { min-height: 64px; border-radius: var(--radius-control); font-weight: 650; }
 :root .driver-console .driver-check-actions .driver-action { min-width: 64px; }
 :root .driver-console .driver-duty { background: var(--surface); border-color: var(--border-strong); }
@@ -95,10 +95,10 @@
 /* NEXUS Ink (4 Dec): the bus phone. Ink and paper, one volt signal for "go" and the next stop, status colours only for checks
    and danger. 64 px targets, Kannada sizes and the no-motion rule are unchanged. */
 :root .driver-console { background: var(--canvas); }
-:root .driver-console h1 { font: 700 clamp(1.75rem, 6vw, 2.5rem)/1.02 var(--font-display); letter-spacing: -.04em; }
+:root .driver-console h1 { font: 700 var(--text-title)/1.02 var(--font-display); letter-spacing: -.04em; }
 :root .driver-console:lang(kn) h1 { font-family: var(--font-kannada); letter-spacing: 0; line-height: 1.3; }
 :root .driver-console section { border-radius: 22px; box-shadow: none; }
-.driver-console .driver-top p, .driver-console .driver-kicker { color: var(--muted); font: 600 .75rem/1.3 var(--font-mono); letter-spacing: .08em; }
+.driver-console .driver-top p, .driver-console .driver-kicker { color: var(--muted); font: 600 var(--text-xs)/1.3 var(--font-mono); letter-spacing: .08em; }
 .driver-console:lang(kn) .driver-top p, .driver-console:lang(kn) .driver-kicker { font-family: var(--font-kannada); letter-spacing: 0; }
 :root .driver-console .driver-action { border-radius: 18px; }
 :root .driver-console .driver-action:not(.driver-danger, .driver-check-ok, .driver-check-issue, .driver-trip-warn, .driver-trip-neutral, .driver-go, :disabled) { background: var(--ink); color: var(--canvas); }
@@ -110,8 +110,8 @@
 :root .driver-console .driver-duty .driver-action:not(.driver-danger) { background: var(--volt); color: var(--volt-ink); }
 .driver-console .driver-chip { background: var(--sunken); color: var(--ink); font-family: var(--font-mono); }
 :root .driver-console .driver-trip-summary { background: var(--slab) var(--nx-hex) right -10px top -10px / 34.64px 60px; border-radius: 28px; }
-:root .driver-console .driver-trip-summary h2 { color: var(--volt); font: 600 .75rem/1.3 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; }
-.driver-console .driver-trip-summary .driver-next { font: 700 clamp(1.75rem, 7vw, 2.5rem)/1.1 var(--font-display); letter-spacing: -.035em; color: var(--slab-text); }
+:root .driver-console .driver-trip-summary h2 { color: var(--volt); font: 600 var(--text-xs)/1.3 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; }
+.driver-console .driver-trip-summary .driver-next { font: 700 var(--text-title)/1.1 var(--font-display); letter-spacing: -.035em; color: var(--slab-text); }
 .driver-console:lang(kn) .driver-trip-summary .driver-next { font-family: var(--font-kannada); letter-spacing: 0; line-height: 1.4; }
 .driver-console .driver-trip-metrics { border-top-color: var(--slab-line); }
 .driver-console .driver-trip-metrics time { font-family: var(--font-display); font-weight: 700; letter-spacing: -.04em; color: var(--volt); }
@@ -122,20 +122,20 @@
 .driver-console .driver-progress::-webkit-progress-value { background: var(--ink); }
 .driver-console .driver-progress::-moz-progress-bar { background: var(--ink); }
 :root .driver-console .driver-sos { border-top: 1px solid var(--border); }
-.driver-console:lang(kn) .driver-trip-summary h2 { font-family: var(--font-kannada); letter-spacing: 0; text-transform: none; font-size: .875rem; }
+.driver-console:lang(kn) .driver-trip-summary h2 { font-family: var(--font-kannada); letter-spacing: 0; text-transform: none; font-size: var(--text-sm); }
 
 /* 11 Dec, rows 243-244: trip state rail and the low-distraction moving screen. Layout and look only; every control, the
    lock rule and GPS sending are unchanged. No motion anywhere (row 427). */
 .driver-console .driver-rail { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-1); margin: var(--space-2) 0 var(--space-3); padding: 0; list-style: none; }
 .driver-console .driver-rail li { display: flex; align-items: center; gap: var(--space-2); min-width: 0; min-height: 44px; padding: var(--space-1) var(--space-2);
-  border-radius: 14px; background: var(--sunken); color: var(--muted); font-weight: 650; font-size: .9375rem; overflow-wrap: anywhere; }
+  border-radius: 14px; background: var(--sunken); color: var(--muted); font-weight: 650; font-size: var(--text-base); overflow-wrap: anywhere; }
 .driver-console .driver-rail li span { display: inline-grid; place-items: center; flex: none; inline-size: 1.75rem; block-size: 1.75rem; border-radius: 50%;
-  border: 2px solid var(--border-strong); font: 700 .8125rem/1 var(--font-mono); }
+  border: 2px solid var(--border-strong); font: 700 var(--text-sm)/1 var(--font-mono); }
 .driver-console .driver-rail li[data-step="done"] { color: var(--ink); }
 .driver-console .driver-rail li[data-step="done"] span { background: var(--ink); border-color: var(--ink); color: var(--canvas); }
 .driver-console .driver-rail li[data-step="now"] { background: var(--volt); color: var(--volt-ink); }
 .driver-console .driver-rail li[data-step="now"] span { border-color: var(--volt-ink); }
-@media (max-width: 420px) { .driver-console .driver-rail li { flex-direction: column; justify-content: center; text-align: center; font-size: .8125rem; gap: 2px; } }
+@media (max-width: 420px) { .driver-console .driver-rail li { flex-direction: column; justify-content: center; text-align: center; font-size: var(--text-sm); gap: 2px; } }
 
 /* While the bus moves (controls locked): black screen, the next stop in very large type, SOS as the one action. Other
    details step back; the locked tiles stay in place, disabled, so the driver sees nothing has moved. */
@@ -143,18 +143,18 @@
 :root .driver-console[data-locked] :is(h1, h2) { color: var(--slab-text); }
 .driver-console[data-locked] .driver-top p, .driver-console[data-locked] .driver-seat-count,
 .driver-console[data-locked] .driver-trip-metrics > div:nth-child(2) { display: none; }
-:root .driver-console[data-locked] h1 { font-size: 1.25rem; }
+:root .driver-console[data-locked] h1 { font-size: var(--text-lg); }
 :root .driver-console[data-locked] section:not(.driver-journey, .driver-sos) { background: var(--slab); border-color: var(--slab-line); color: var(--slab-text); }
 :root .driver-console[data-locked] .driver-rail li { background: var(--slab); color: var(--slab-muted); }
 :root .driver-console[data-locked] .driver-rail li[data-step="now"] { background: var(--volt); color: var(--volt-ink); }
 :root .driver-console[data-locked] .driver-lockbar { background: var(--slab); color: var(--volt); border-inline-start-color: var(--volt); font-weight: 700; }
 :root .driver-console[data-locked] .driver-trip-summary { padding: var(--space-6) var(--space-5); border: 1px solid var(--slab-line); }
-.driver-console[data-locked] .driver-trip-summary .driver-next { font-size: clamp(2.5rem, 12vw, 4.5rem); line-height: 1.05; margin-block-end: var(--space-5); }
+.driver-console[data-locked] .driver-trip-summary .driver-next { font-size: var(--text-hero); line-height: 1.05; margin-block-end: var(--space-5); }
 .driver-console[data-locked]:lang(kn) .driver-trip-summary .driver-next { line-height: 1.3; }
-.driver-console[data-locked] .driver-trip-metrics time { font-size: clamp(2.25rem, 10vw, 3.5rem); }
+.driver-console[data-locked] .driver-trip-metrics time { font-size: var(--text-title); }
 .driver-console[data-locked] .driver-trip-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-1); }
 :root .driver-console[data-locked] .driver-trip-tile:disabled { min-height: 48px; padding: var(--space-1); justify-content: center; text-align: center;
-  background: transparent; color: var(--slab-muted); border: 1px solid var(--slab-line); font-size: .75rem; }
+  background: transparent; color: var(--slab-muted); border: 1px solid var(--slab-line); font-size: var(--text-xs); }
 .driver-console[data-locked] .driver-trip-tile:disabled small { display: none; }
 :root .driver-console[data-locked] .driver-sos { background: var(--volt-ink); border-top-color: var(--slab-line); box-shadow: none; }
 :root .driver-console[data-locked] .driver-warn { background: var(--slab); color: var(--slab-text); }
@@ -164,10 +164,10 @@
 /* 11 Dec, super simple driver screen. The main screen holds only the bus and route, one status line (green: sending,
    red: not sending), one huge button and, on a live trip, "Reached: next stop". Everything else sits behind four big
    icon buttons. Kannada and English together on the main things, large. Lock rule, SOS and no-motion are unchanged. */
-.driver-console .driver-icon { display: inline-grid; place-items: center; flex: none; font-size: 1.6em; line-height: 1; }
+.driver-console .driver-icon { display: inline-grid; place-items: center; flex: none; font-size: var(--text-title); line-height: 1; }
 .driver-console .driver-both { display: grid; gap: 2px; min-width: 0; text-align: start; overflow-wrap: anywhere; }
-.driver-console .driver-both > span:first-child { font: 700 1.25rem/1.45 var(--font-kannada); }
-.driver-console .driver-both > span:last-child { font: 650 1.0625rem/1.35 var(--font-body); }
+.driver-console .driver-both > span:first-child { font: 700 var(--text-lg)/1.45 var(--font-kannada); }
+.driver-console .driver-both > span:last-child { font: 650 var(--text-lg)/1.35 var(--font-body); }
 .driver-console .driver-alerts { display: grid; gap: var(--space-2); margin-block: var(--space-2); }
 :root .driver-console .driver-alert { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-4);
   border-radius: 18px; border-inline-start: 6px solid var(--warning-solid); background: var(--peach); color: var(--ink); }
@@ -180,34 +180,34 @@
 .driver-console .driver-get-app a { display: flex; align-items: center; gap: var(--space-2); min-height: 48px; padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border); border-radius: 14px; color: var(--ink); background: var(--surface); text-decoration: none; font-weight: 600; }
 .driver-console .driver-get-app a:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
-.driver-console .driver-get-app .driver-icon { font-size: 1.3rem; }
+.driver-console .driver-get-app .driver-icon { font-size: var(--text-xl); }
 .driver-console .driver-get-app small { display: block; color: var(--muted); }
-.driver-console .driver-home .driver-bus { margin: var(--space-1) 0 0; font: 800 clamp(2rem, 10vw, 3.25rem)/1.05 var(--font-display); letter-spacing: -.03em; overflow-wrap: anywhere; }
-.driver-console .driver-home .driver-route { margin: var(--space-1) 0; font-size: clamp(1.25rem, 5vw, 1.6rem); font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
-.driver-console .driver-home .driver-when { margin: 0; font-size: 1.125rem; }
+.driver-console .driver-home .driver-bus { margin: var(--space-1) 0 0; font: 800 var(--text-title)/1.05 var(--font-display); letter-spacing: -.03em; overflow-wrap: anywhere; }
+.driver-console .driver-home .driver-route { margin: var(--space-1) 0; font-size: var(--text-xl); font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; }
+.driver-console .driver-home .driver-when { margin: 0; font-size: var(--text-lg); }
 .driver-console .driver-home .driver-when time { font-weight: 800; color: var(--volt); }
 :root .driver-console .driver-home .driver-ready { margin: var(--space-2) 0 0; padding: var(--space-2) var(--space-3); border-radius: 12px; background: var(--volt); color: var(--volt-ink); font-weight: 750; }
 :root .driver-console .driver-pill { display: flex; align-items: center; gap: var(--space-3); min-height: 72px; margin: var(--space-3) 0; padding: var(--space-3) var(--space-4);
   border-radius: 20px; background: var(--sunken); color: var(--ink); border: 2px solid var(--border-strong); }
 :root .driver-console .driver-pill[data-sending="yes"] { background: var(--success); border-color: var(--success); color: light-dark(white, #090b10); }
 :root .driver-console .driver-pill[data-sending="no"] { background: var(--danger-solid); border-color: var(--danger-solid); color: light-dark(white, #090b10); }
-.driver-console .driver-pill .driver-both > span:first-child { font-size: 1.4rem; }
+.driver-console .driver-pill .driver-both > span:first-child { font-size: var(--text-xl); }
 :root .driver-console .driver-action.driver-big { display: flex; width: 100%; min-height: 96px; margin-block: var(--space-3); padding: var(--space-3) var(--space-4);
-  justify-content: start; gap: var(--space-3); border-radius: 24px; font-size: 1.25rem; }
-.driver-console .driver-big .driver-both > span:first-child { font-size: clamp(1.4rem, 6vw, 1.75rem); }
-.driver-console .driver-big .driver-both > span:last-child { font-size: clamp(1.1rem, 4.5vw, 1.35rem); }
+  justify-content: start; gap: var(--space-3); border-radius: 24px; font-size: var(--text-lg); }
+.driver-console .driver-big .driver-both > span:first-child { font-size: var(--text-xl); }
+.driver-console .driver-big .driver-both > span:last-child { font-size: var(--text-lg); }
 :root .driver-console .driver-action.driver-end { background: var(--ink); color: var(--canvas); }
 :root .driver-console .driver-action.driver-quiet { background: var(--surface); color: var(--ink); border: 2px solid var(--ink); }
 :root .driver-console .driver-action.driver-reached { background: var(--volt); color: var(--volt-ink); border-color: var(--volt); }
 :root .driver-console .driver-action.driver-big:disabled { opacity: 1; background: var(--sunken); color: var(--tertiary); border: 1px solid var(--border); }
-.driver-console .driver-reached-time { margin-inline-start: auto; font: 800 1.25rem/1 var(--font-display); white-space: nowrap; }
+.driver-console .driver-reached-time { margin-inline-start: auto; font: 800 var(--text-xl)/1 var(--font-display); white-space: nowrap; }
 :root .driver-console .driver-note { padding: var(--space-3); border-radius: 14px; background: var(--sunken); color: var(--ink); }
 .driver-console .driver-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin-block: var(--space-3); }
 @media (min-width: 720px) { .driver-console .driver-tools { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 :root .driver-console .driver-action.driver-tool { flex-direction: column; justify-content: center; gap: var(--space-1); min-height: 104px; padding: var(--space-2);
   border-radius: 20px; background: var(--surface); color: var(--ink); border: 2px solid var(--ink); }
 .driver-console .driver-tool .driver-action-label { text-align: center; justify-items: center; }
-.driver-console .driver-tool-icon { font-size: 2rem; line-height: 1; }
+.driver-console .driver-tool-icon { font-size: var(--text-title); line-height: 1; }
 :root .driver-console .driver-action.driver-tool[data-tool="emergency"] { background: var(--danger-solid); border-color: var(--danger-solid); color: light-dark(white, #090b10); }
 :root .driver-console .driver-action.driver-tool[aria-expanded="true"] { box-shadow: inset 0 0 0 4px var(--volt); }
 :root .driver-console .driver-action.driver-tool:disabled { opacity: 1; background: var(--sunken); color: var(--tertiary); border: 1px solid var(--border); }
@@ -228,7 +228,7 @@
   padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
 .driver-console .driver-today li[data-current] { background: var(--volt-tint); border-radius: 14px; }
 .driver-console .driver-today li[data-state="completed"], .driver-console .driver-today li[data-state="cancelled"] { color: var(--muted); }
-.driver-console .driver-today time { font: 800 1.35rem/1.1 var(--font-display); }
+.driver-console .driver-today time { font: 800 var(--text-xl)/1.1 var(--font-display); }
 .driver-console .driver-today small { display: block; color: var(--muted); }
 .driver-console .driver-more-item + .driver-more-item { margin-block-start: var(--space-4); padding-block-start: var(--space-4); border-top: 1px solid var(--border); }
 .driver-console .driver-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }

@@ -9,10 +9,10 @@
 .block { display: grid; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--border); min-width: 0; }
 .block:first-of-type { border-top: 0; padding-top: 0; }
 .block h3 { margin: 0; }
-.block textarea { min-height: 11rem; font-family: var(--font-mono); font-size: .9rem; line-height: 1.6; }
+.block textarea { min-height: 11rem; font-family: var(--font-mono); font-size: var(--text-base); line-height: 1.6; }
 
 .progress { display: flex; gap: var(--space-2); list-style: none; margin: 0; padding: 0 0 var(--space-3); border-bottom: 1px solid var(--border); }
-.progress li { display: flex; align-items: center; gap: .5rem; color: var(--muted); font-size: .875rem; }
+.progress li { display: flex; align-items: center; gap: .5rem; color: var(--muted); font-size: var(--text-base); }
 .progress span { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; border: 1px solid var(--border-strong); font-weight: 650; font-variant-numeric: tabular-nums; }
 .progress b { font-weight: 500; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .progress li[data-state="now"] { color: var(--ink); }

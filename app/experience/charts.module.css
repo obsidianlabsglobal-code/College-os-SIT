@@ -1,8 +1,8 @@
 /* Real-data charts (10 Dec). Data in ink, "below the minimum" in the warning text colour with the words beside it, a quiet track.
    Every mark is focusable and shows its exact figures in a tooltip on hover or keyboard focus. */
 .figure { display: grid; gap: .625rem; margin: 0; min-width: 0; container-type: inline-size; }
-.title { font-weight: 600; font-size: .9375rem; color: var(--ink); }
-.empty, .legend { margin: 0; color: var(--muted); font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.title { font-weight: 600; font-size: var(--text-base); color: var(--ink); }
+.empty, .legend { margin: 0; color: var(--muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
 .legend { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem; }
 .keyTick { display: inline-block; inline-size: 2px; block-size: .875rem; background: var(--ink); vertical-align: middle; }
 
@@ -11,7 +11,7 @@
 .figure [data-tip]:hover::after, .figure [data-tip]:focus-visible::after {
   content: attr(data-tip); position: absolute; z-index: 5; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%);
   inline-size: max-content; max-inline-size: 16rem; padding: .375rem .5rem; border-radius: 8px; background: var(--ink); color: var(--surface);
-  font: 500 .75rem/1.35 var(--font-body); white-space: normal; text-align: left; pointer-events: none; box-shadow: 0 4px 14px rgb(0 0 0 / .18);
+  font: 500 var(--text-xs)/1.35 var(--font-body); white-space: normal; text-align: left; pointer-events: none; box-shadow: 0 4px 14px rgb(0 0 0 / .18);
 }
 
 /* Horizontal bars */
@@ -20,15 +20,15 @@
 /* Label, bar and value on one line only when the chart itself is wide enough for a real bar (half-width charts stack). */
 @container (min-width: 40rem) { .barRow { grid-template-columns: minmax(8rem, 15rem) minmax(0, 1fr) 6.5rem; grid-template-areas: "label track value"; } }
 .barRow:hover .fill { filter: brightness(1.25); }
-.barLabel { grid-area: label; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .875rem; color: var(--ink); }
-.barLabel small { margin-inline-start: .375rem; color: var(--muted); font-size: .75rem; }
+.barLabel { grid-area: label; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-sm); color: var(--ink); }
+.barLabel small { margin-inline-start: .375rem; color: var(--muted); font-size: var(--text-xs); }
 .barLabel a { color: inherit; }
 .track { grid-area: track; position: relative; display: block; block-size: .75rem; border-radius: 4px; background: var(--chart-track); }
 .fill { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 0 4px 4px 0; background: var(--chart-1); }
 .barRow[data-low] .fill { background: var(--apricot-strong); }
 .tick { position: absolute; inset-block: -3px; inline-size: 2px; margin-inline-start: -1px; background: var(--ink); opacity: .55; }
-.value { grid-area: value; justify-self: end; display: inline-flex; gap: .375rem; align-items: baseline; font: 600 .875rem/1.2 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
-.value em { font: 600 .6875rem/1 var(--font-body); font-style: normal; color: var(--warning); }
+.value { grid-area: value; justify-self: end; display: inline-flex; gap: .375rem; align-items: baseline; font: 600 var(--text-sm)/1.2 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+.value em { font: 600 var(--text-xs)/1 var(--font-body); font-style: normal; color: var(--warning); }
 
 /* Day columns */
 .columns { position: relative; display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 2px; align-items: end; block-size: 8rem;
@@ -38,9 +38,9 @@
 .column[data-low] .bar { background: var(--apricot-strong); }
 .column[data-none]::before { content: ""; display: block; inline-size: 40%; block-size: 2px; margin-inline: auto; background: var(--chart-grid); }
 .column:hover .bar { filter: brightness(1.25); }
-.day { position: absolute; inset-block-end: -1.25rem; inset-inline: 0; text-align: center; font: 500 .6875rem/1.25rem var(--font-mono); color: var(--muted); }
+.day { position: absolute; inset-block-end: -1.25rem; inset-inline: 0; text-align: center; font: 500 var(--text-xs)/1.25rem var(--font-mono); color: var(--muted); }
 .target { position: absolute; inset-inline: 0; block-size: 0; border-block-start: 1.5px dashed var(--ink); opacity: .5; pointer-events: none; z-index: 1; }
-.target b { position: absolute; inset-inline-end: 0; inset-block-end: 2px; font: 600 .625rem/1 var(--font-mono); color: var(--ink); }
+.target b { position: absolute; inset-inline-end: 0; inset-block-end: 2px; font: 600 var(--text-xs)/1 var(--font-mono); color: var(--ink); }
 
 /* Band bar */
 .band { display: flex; gap: 2px; block-size: .875rem; border-radius: 4px; overflow: visible; }
@@ -48,7 +48,7 @@
 .band [data-tone="ok"], .bandKey [data-tone="ok"]::before { background: var(--mint-strong); }
 .band [data-tone="warn"], .bandKey [data-tone="warn"]::before { background: var(--apricot-strong); }
 .band [data-tone="low"], .bandKey [data-tone="low"]::before { background: var(--rose-strong); }
-.bandKey { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin: 0; color: var(--muted); font-size: .8125rem; }
+.bandKey { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin: 0; color: var(--muted); font-size: var(--text-sm); }
 .bandKey span::before { content: ""; display: inline-block; inline-size: .625rem; block-size: .625rem; margin-inline-end: .375rem; border-radius: 2px; vertical-align: baseline; }
 .bandKey b { color: var(--ink); font-variant-numeric: tabular-nums; }
 
