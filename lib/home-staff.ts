@@ -167,7 +167,7 @@ export async function leaderHome(scope: Scope, { unread = 0, alsoTeaches = false
 }
 /** The main button says what the press does. */
 const act: Record<string, string> = { late: "See the requests", unmarked: "See the classes", students: "Review students", staff: "Review staff", timetable: "Open weekly timetable", "work:Leave": "Decide leave",
-  "work:Service request": "Open the requests", "work:Case": "Open cases", "work:Attendance condonation": "Decide condonation", "work:Policy": "Read the policy", "work:Name correction": "Decide the names", "work:Course plan": "Read the plan" };
+  "work:Service request": "Open the requests", "work:Case": "Open cases", "work:Attendance condonation": "Decide condonation", "work:Data to delete": "See the deletion", "work:Policy": "Read the policy", "work:Name correction": "Decide the names", "work:Course plan": "Read the plan" };
 
 // ---- Transport office and drivers ----
 

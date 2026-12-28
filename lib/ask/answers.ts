@@ -9,7 +9,7 @@ import { localeDateFormat } from "../locale-format";
 import { loans } from "../operations";
 import type { Scope } from "../scope";
 import { myBus } from "../transport/bus-list";
-import { chosenStop } from "../transport/catalog";
+import { riderStop } from "../home-bus";
 import { mergeLive, type RailStop } from "../transport/bus-list-sheet";
 import { pickupLine, updatedLine } from "../transport/bus-view";
 import { isSection, moreAnswers } from "./more-answers";
@@ -76,8 +76,8 @@ export async function answerFor(scope: Scope, choice: Choice, at: Setting): Prom
     }
     case "answer:bus": {
       const mine = await myBus(scope), link = { label: "Open your bus", path: "/transport" }, source = "The college bus list";
-      const picked = mine ? null : await chosenStop(scope);
-      if (picked) return { title: "Your bus", summary: `Your stop is ${picked.stop}, on ${picked.route}. The Transport page shows the next pickup.`, source: "The stop you chose on the Transport page", link, ...none };
+      const picked = mine ? null : await riderStop(scope);
+      if (picked) return { title: "Your bus", summary: `Your stop is ${picked.stop}, on ${picked.bus}. ${picked.next ? `The next bus ${picked.next.home ? "home leaves college" : "comes"} ${long.format(picked.next.at)}, the planned time.` : "The office has set no time yet."}`, source: "The stop you chose on the Transport page", link, ...none };
       if (!mine) return { title: "Your bus", summary: "You are not on a bus yet. Choose your bus and stop on the Transport page.", source, link, ...none };
       // The same rail the Transport page shows: the running trip's times where there is one, else the planned ones.
       const planned: RailStop[] = mine.bus.stops.map(s => ({ id: s.id, label: s.label, planned: s.time, expected: null, passed: false, routeStop: s.routeStop }));

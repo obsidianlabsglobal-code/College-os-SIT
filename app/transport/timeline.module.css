@@ -83,37 +83,37 @@
   @keyframes stop-pulse { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--chart-1) 45%, transparent); } to { box-shadow: 0 0 0 10px transparent; } }
 }
 
-/* NEXUS Ink (4 Dec): My Bus. Ink route on a honeycomb map, a volt bus marker, the ETA as the biggest figure on the page,
-   hex stop nodes with the pickup in volt. Sizes and positions are unchanged so the phone map keeps its 340 px. */
+/* NEXUS Ink (4 Dec): My Bus. Ink route on a honeycomb map, a bus marker in the colour of the bus pages, the ETA as the biggest figure on the page,
+   hex stop nodes with the pickup in the same colour. Sizes and positions are unchanged so the phone map keeps its 340 px. */
 .workspace { border-radius: 28px; }
 .mapContent:not(:has(img)) .mapFigure { background-color: var(--sunken); background-image: var(--nx-hex); background-size: 56px 97px; }
 .routeLine, .mapStop { stroke: var(--ink); }
 .routeCasing { stroke: var(--canvas); }
-.marker { fill: var(--volt); color: var(--volt-ink); }
+.marker { fill: var(--area-solid); color: var(--volt-ink); }
 .mapTitle { background: var(--slab); color: var(--slab-text); border-color: var(--slab-line); font: 600 var(--text-sm)/1.2 var(--font-mono); letter-spacing: .02em; box-shadow: none; }
 .mapTitle span { color: var(--volt); }
 .bell { background: var(--slab); color: var(--slab-text); border-color: var(--slab-line); box-shadow: none; }
 .sheet { background: var(--surface); }
 .badge, .pickup { font: 600 var(--text-xs)/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; }
-.badge[data-state="on-time"] { background: var(--volt); color: var(--volt-ink); }
-.pickup { background: var(--volt); color: var(--volt-ink); }
+.badge[data-state="on-time"] { background: var(--mint-solid); color: var(--volt-ink); }
+.pickup { background: var(--area-solid); color: var(--volt-ink); }
 .etaValue { font: 700 var(--text-hero)/.95 var(--font-display); letter-spacing: -.05em; color: var(--ink); }
 .etaValue span { font: 400 italic var(--text-xl)/1 var(--font-serif); letter-spacing: 0; color: var(--muted); }
 .etaTitle { font: 700 var(--text-title)/1.05 var(--font-display); letter-spacing: -.035em; }
-.eta strong { background: var(--volt); color: var(--volt-ink); font-family: var(--font-mono); }
+.eta strong { background: var(--area-solid); color: var(--volt-ink); font-family: var(--font-mono); }
 .sheet h3 { font: 600 var(--text-xs)/1.2 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .rail::before, .rail::after { background: var(--border-strong); }
 .rail > span { border-radius: 0; clip-path: var(--nx-hex-shape); border: 0; background: var(--border-strong); width: 12px; height: 13px; }
 .stops li[data-passed="true"] .rail > span { background: var(--ink); opacity: .35; width: 10px; height: 11px; }
-.stops li[data-pickup="true"] .rail > span { width: 20px; height: 22px; border: 0; background: var(--volt); box-shadow: none; }
+.stops li[data-pickup="true"] .rail > span { width: 20px; height: 22px; border: 0; background: var(--area-solid); box-shadow: none; }
 .stops li[data-bus="true"]:not([data-pickup="true"]) .rail > span { width: 28px; height: 31px; background: var(--ink); color: var(--volt); box-shadow: none; }
 .stopHeading strong { font-weight: 650; }
 .sheetAction { border: 0; border-radius: 999px; background: var(--ink); color: var(--canvas); }
-.sheetAction:hover { box-shadow: 0 0 0 4px var(--volt); }
+.sheetAction:hover { box-shadow: 0 0 0 4px var(--area-solid); }
 .incident { border-radius: var(--radius-card); }
 @media (prefers-reduced-motion: no-preference) {
-  @keyframes stop-pulse { from { filter: drop-shadow(0 0 0 var(--volt)); } to { filter: drop-shadow(0 0 8px transparent); } }
+  @keyframes stop-pulse { from { filter: drop-shadow(0 0 0 var(--area-solid)); } to { filter: drop-shadow(0 0 8px transparent); } }
 }
-.sheet :global(.tag) { display: block; height: auto; padding: .625rem .875rem; border: 0; border-radius: 14px; background: var(--volt-tint); color: var(--ink);
+.sheet :global(.tag) { display: block; height: auto; padding: .625rem .875rem; border: 0; border-radius: 14px; background: var(--area-tint); color: var(--ink);
   font: 500 var(--text-base)/1.4 var(--font-body); letter-spacing: 0; text-transform: none; white-space: normal; }
 .sheet :global(.tag)::before { display: none; }
