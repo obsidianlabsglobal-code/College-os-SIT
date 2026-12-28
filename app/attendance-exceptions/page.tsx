@@ -4,6 +4,7 @@ import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { exceptionAction } from "../actions/attendance-exceptions";
+import { recordOpened } from "../../lib/record-access";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { attendanceExceptions, exceptionKinds } from "../../lib/attendance-exceptions";
 import { localeDateFormat } from "../../lib/locale-format";
@@ -20,6 +21,7 @@ export default async function AttendanceExceptions({ searchParams }: { searchPar
   const current = await scope(params.institution, params.role);
   if (current.role !== "student" && current.role !== "hod") notFound();
   const rows = await attendanceExceptions(current);
+  await recordOpened(current, "attendance", rows.map(r => r.student_id));
   const student = current.role === "student";
   const query = workspaceQuery(current);
   const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date());

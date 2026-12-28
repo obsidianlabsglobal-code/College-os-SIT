@@ -4,6 +4,7 @@ import { usnField } from "./usn";
 import { audit, WorkflowError } from "./assignments";
 import { db, transaction } from "./db";
 import type { Scope } from "./scope";
+import { recordOpened } from "./record-access";
 import { studentName } from "./student-name";
 import { onlyFor, stale } from "./workflow-error";
 
@@ -118,7 +119,9 @@ export function decideNameCorrection(scope: Scope, raw: unknown) {
 export async function studentRecords(scope: Scope, raw: unknown) {
   const accounts = z.array(z.string().min(1).max(100)).max(200).parse(raw);
   if (scope.role !== "admin" || !accounts.length) return [];
-  return (await db.query<StudentRecord>(`${record(`u.id=ANY($3::text[]) AND ${office}`)} ORDER BY name`, [scope.institution, scope.account, [...new Set(accounts)]])).rows;
+  const { rows } = await db.query<StudentRecord>(`${record(`u.id=ANY($3::text[]) AND ${office}`)} ORDER BY name`, [scope.institution, scope.account, [...new Set(accounts)]]);
+  await recordOpened(scope, "details", rows.map(r => r.account_id));
+  return rows;
 }
 
 const fields = { usn: usnField, semester: z.coerce.number().int().min(1).max(10),

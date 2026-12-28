@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "../../page-header";
 import { Chrome } from "../../chrome";
 import { PrintButton } from "../../mentoring/print-button";
+import { recordOpened } from "../../../lib/record-access";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { kindLabel, printableCertificate } from "../../../lib/certificates";
 import styles from "./print.module.css";
@@ -15,6 +16,7 @@ export default async function PrintableCertificatePage({ params, searchParams }:
   const current = await scope(query.institution, query.role);
   const certificate = await printableCertificate(current, id);
   if (!certificate) notFound();
+  await recordOpened(current, "details", [certificate.student_id]);
   const check = `/verify?code=${certificate.verification_code}`;
   const checkAt = (() => { try { return new URL(check, process.env.BETTER_AUTH_URL).toString(); } catch { return check; } })();
   const revoked = certificate.state === "revoked";

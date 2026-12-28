@@ -13,6 +13,7 @@ The background worker (`npm run worker`, role `nexus_worker`) deletes these abou
 | Phone alert messages | 7 days | 1 to 30 days | Woken phones fetch them once; the in-app view reads the same queue |
 | Failed sign-in records | 30 days | No (tied to an email) | Pilot health shows who cannot sign in |
 | Wrong password counts | 2 days | No (tied to an email) | The wait at sign-in after several wrong passwords on one email |
+| Who opened a student's records | 1 year | No | The student sees it on Your data, the office in the audit log (Records opened). One line per opening: who, what kind of record, whose, when. A refresh within ten minutes is the same opening. The app can only add lines (`record_access`, `lib/record-access.ts`) |
 | Recent searches | 90 days | 7 to 180 days | Offered back to the same person in the search bar |
 
 ### Per-college periods

@@ -9,6 +9,7 @@ import {
   guardianAttendance, guardianMeetings, guardianMessages, guardianNotices, guardianOverview, guardianProgress, guardianRequests, guardianTransport,
   relationshipLabel, type GuardianActor, type RecordType,
 } from "../../../lib/guardian";
+import { recordOpened } from "../../../lib/record-access";
 import { viewerLocale } from "../../../lib/locale-format";
 import { shared, sharedOrder } from "../shared";
 import { Chrome } from "../../chrome";
@@ -91,6 +92,7 @@ export default async function GuardianStudent({ params, searchParams }: { params
   let body: ReactNode;
   try {
     body = await section(actor, overview.link, chosen, when, overview.student);
+    if (chosen === "progress" || chosen === "attendance") await recordOpened({ institution: overview.institution, account: actor.id, role: "guardian" }, chosen === "progress" ? "marks" : "attendance", [overview.student_id]);
   } catch (error) {
     if (!(error instanceof WorkflowError)) throw error;
     body = <p>This is no longer shared with you.</p>;

@@ -507,12 +507,12 @@ async function holdAccess(client: PoolClient, actor: GuardianActor, link: string
   return row;
 }
 
-export type GuardianOverview = { link: string; college: string; student: string; relationship: typeof relationships[number]; types: RecordType[]; expires_at: Date };
+export type GuardianOverview = { link: string; institution: string; student_id: string; college: string; student: string; relationship: typeof relationships[number]; types: RecordType[]; expires_at: Date };
 /** Which record types this guardian may open for the link now. Reveals no records. */
 export async function guardianOverview(actor: GuardianActor, link: unknown): Promise<GuardianOverview | null> {
   const id = z.uuid().safeParse(link);
   if (!id.success) return null;
-  const { rows: [row] } = await db.query<GuardianOverview>(`SELECT l.id AS link,i.name AS college,${studentName("l.institution_id", "l.student_id", "s.name")} AS student,l.relationship,
+  const { rows: [row] } = await db.query<GuardianOverview>(`SELECT l.id AS link,l.institution_id AS institution,l.student_id,i.name AS college,${studentName("l.institution_id", "l.student_id", "s.name")} AS student,l.relationship,
       array_agg(DISTINCT t ORDER BY t) AS types,max(g.expires_at) AS expires_at
     FROM guardian_link l JOIN institution i ON i.id=l.institution_id JOIN "user" s ON s.id=l.student_id
     JOIN guardian_grant g ON (g.institution_id,g.link_id)=(l.institution_id,l.id) AND g.revoked_at IS NULL AND clock_timestamp() >= g.starts_at AND clock_timestamp() < g.expires_at

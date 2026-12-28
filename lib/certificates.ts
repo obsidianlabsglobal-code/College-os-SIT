@@ -168,14 +168,14 @@ export function revokeCertificate(scope: Scope, raw: unknown) {
   });
 }
 
-export type PrintableCertificate = { id: string; kind: CertificateKind; body: string; state: "issued" | "revoked"; student: string; institution: string;
+export type PrintableCertificate = { id: string; kind: CertificateKind; body: string; state: "issued" | "revoked"; student: string; student_id: string; institution: string;
   issued_on: string; verification_code: string; revoke_reason: string | null };
 /** One issued (or revoked) certificate in full, for printing: only its own student (while a current student) and the office. */
 export async function printableCertificate(scope: Scope, id: string) {
   if (!z.uuid().safeParse(id).success || (scope.role !== "admin" && scope.role !== "student")) return null;
   const reader = scope.role === "admin" ? admin
     : `k.student_id=$2 AND EXISTS (SELECT 1 FROM membership WHERE institution_id=$1 AND account_id=$2 AND role='student' AND ended_at IS NULL)`;
-  const { rows: [row] } = await db.query<PrintableCertificate>(`SELECT k.id,k.kind,k.body,k.state,${holderName} AS student,i.name AS institution,
+  const { rows: [row] } = await db.query<PrintableCertificate>(`SELECT k.id,k.kind,k.body,k.state,${holderName} AS student,k.student_id,i.name AS institution,
       to_char(k.issued_at AT TIME ZONE i.timezone,'DD Mon YYYY') AS issued_on,k.verification_code,k.revoke_reason
     FROM certificate k JOIN "user" u ON u.id=k.student_id JOIN institution i ON i.id=k.institution_id
     WHERE k.institution_id=$1 AND k.id=$3 AND k.state<>'draft' AND ${reader}`, [scope.institution, scope.account, id]);

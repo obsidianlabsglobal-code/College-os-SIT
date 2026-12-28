@@ -25,6 +25,7 @@ export const keptRecords: { what: string; why: string; long: string; for?: Scope
   { what: "Your bus and stop", why: "To show your bus and tell the transport office how many people ride it.", long: "While you use a bus. Bus positions are deleted after 7 days." },
   { what: "What you searched for", why: "To offer it to you again.", long: "90 days, or the college's own period." },
   { what: "Devices you are signed in on, and wrong password tries on your email", why: "To keep your account safe.", long: "Sign-ins end after 30 days without use. Wrong tries are kept 30 days." },
+  { what: "Who opened your records, with the time", why: "So you can see it, and misuse can be found. You see it below.", long: "1 year.", for: ["student"] },
   { what: "Which records you opened or changed, with the time", why: "So a mistake or misuse can be traced. It holds no text you wrote.", long: "Kept by the college." },
 ];
 

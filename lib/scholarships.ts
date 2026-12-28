@@ -131,7 +131,7 @@ export function advanceApplication(scope: Scope, raw: unknown) {
 
 export type Scheme = { id: string; name: string; sponsor: string; summary: string; min_semester: number; max_semester: number; min_marks_percent: number | null; closes_on: string;
   open: boolean; applications: number };
-export type Application = { id: string; scheme_id: string; scheme: string; student: string; usn: string | null; statement: string; checks: Check[]; eligible: boolean;
+export type Application = { id: string; student_id: string; scheme_id: string; scheme: string; student: string; usn: string | null; statement: string; checks: Check[]; eligible: boolean;
   state: "submitted" | "routed" | "awarded" | "declined" | "withdrawn"; submitted_at: Date; route_note: string | null; routed_by: string | null;
   decided_by: string | null; decision_reason: string | null };
 
@@ -151,7 +151,7 @@ export async function scholarshipSchemes(scope: Scope): Promise<Scheme[]> {
 export async function scholarshipApplications(scope: Scope): Promise<Application[]> {
   const visible = { student: "a.student_id=$2", admin: "true", principal: "a.routed_at IS NOT NULL AND a.state<>'withdrawn'" }[scope.role as string];
   if (!visible) return [];
-  return (await db.query<Application>(`SELECT a.id,a.scheme_id,s.name AS scheme,${studentName("$1", "u.id", "u.name")} AS student,p.usn,a.statement,a.checks,a.eligible,a.state,a.submitted_at,a.route_note,
+  return (await db.query<Application>(`SELECT a.id,a.scheme_id,a.student_id,s.name AS scheme,${studentName("$1", "u.id", "u.name")} AS student,p.usn,a.statement,a.checks,a.eligible,a.state,a.submitted_at,a.route_note,
       r.name AS routed_by,d.name AS decided_by,a.decision_reason
     FROM scholarship_application a JOIN scholarship_scheme s ON (s.institution_id,s.id)=(a.institution_id,a.scheme_id)
     JOIN "user" u ON u.id=a.student_id LEFT JOIN person_detail p ON (p.institution_id,p.account_id)=(a.institution_id,a.student_id)

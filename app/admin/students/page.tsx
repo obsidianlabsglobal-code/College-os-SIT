@@ -4,6 +4,7 @@ import { PageHeader } from "../../page-header";
 import { Chrome } from "../../chrome";
 import { ActionForm } from "../../forms";
 import { correctRecordAction, nameCorrectionAction } from "../../actions/onboarding";
+import { recordOpened } from "../../../lib/record-access";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { findStudents, pendingNameCorrections, studentRecord } from "../../../lib/student-records";
 import { localeDateFormat } from "../../../lib/locale-format";
@@ -21,6 +22,7 @@ export default async function StudentRecords({ searchParams }: { searchParams: P
   const q = (params.q ?? "").trim().slice(0, 80);
   const [found, chosen, waiting] = await Promise.all([q.length >= 2 ? findStudents(current, q) : [], params.student ? studentRecord(current, params.student) : null,
     pendingNameCorrections(current)]);
+  await recordOpened(current, "details", [chosen?.account_id]);
   const when = localeDateFormat({ dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" });
   return <Chrome user={user} current={current} section="/admin">
     <PageHeader title="Student records" parent={{ href: `/admin?${query}`, label: "College setup" }}

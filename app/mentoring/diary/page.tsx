@@ -7,6 +7,7 @@ import { studentCareAction } from "../../actions/student-care";
 import { account, scope, workspaceQuery } from "../../../lib/scope";
 import { parentContacts, proctorRecords } from "../../../lib/proctor-diary";
 import { snapshotText } from "./snapshot";
+import { recordOpened } from "../../../lib/record-access";
 import { viewerLocale } from "../../../lib/locale-format";
 import styles from "../care.module.css";
 
@@ -17,6 +18,8 @@ export default async function ProctorDiary({ searchParams }: { searchParams: Pro
   const current = await scope(params.institution, params.role);
   if (current.role !== "faculty" && current.role !== "hod") notFound();
   const records = await proctorRecords(current);
+  // A mentor's own list is their own notes; a department head reads somebody else's.
+  if (current.role === "hod") await recordOpened(current, "mentoring", records.filter(r => r.meetings.length || r.summaries.length).map(r => r.student_id));
   const query = workspaceQuery(current);
   const day = new Intl.DateTimeFormat(viewerLocale(), { dateStyle: "medium", timeZone: "Asia/Kolkata" });
   const date = (iso: string) => day.format(new Date(`${iso}T00:00:00+05:30`));

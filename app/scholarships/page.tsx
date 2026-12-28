@@ -3,6 +3,7 @@ import { PageHeader } from "../page-header";
 import { Chrome } from "../chrome";
 import { ActionForm } from "../forms";
 import { scholarshipAction } from "../actions/scholarships";
+import { recordOpened } from "../../lib/record-access";
 import { account, scope, workspaceQuery } from "../../lib/scope";
 import { scholarshipApplications, scholarshipSchemes, type Application } from "../../lib/scholarships";
 import { marksRule } from "../../lib/published-marks";
@@ -27,6 +28,7 @@ export default async function Scholarships({ searchParams }: { searchParams: Pro
   const current = await scope(params.institution, params.role);
   if (!["student", "admin", "principal"].includes(current.role)) notFound();
   const [schemes, applications] = await Promise.all([scholarshipSchemes(current), scholarshipApplications(current)]);
+  await recordOpened(current, "application", applications.map(a => a.student_id));
   const applied = new Set(applications.filter(a => a.state !== "withdrawn").map(a => a.scheme_id));
   const waiting = applications.filter(a => a.state === (current.role === "admin" ? "submitted" : "routed"));
   const others = applications.filter(a => !waiting.includes(a));
