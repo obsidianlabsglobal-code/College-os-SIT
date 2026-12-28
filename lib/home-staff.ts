@@ -205,7 +205,8 @@ export async function driverHome(scope: Scope, timezone: string, { unread = 0, n
       JOIN transport_route r ON (r.institution_id,r.id)=(t.institution_id,t.route_id) JOIN transport_vehicle v ON (v.institution_id,v.id)=(t.institution_id,t.vehicle_id)
       WHERE t.institution_id=$1 AND t.driver_id=$2 AND t.state IN ('scheduled','active') AND t.service_on>=(statement_timestamp() AT TIME ZONE 'Asia/Kolkata')::date
         AND t.mode=ANY($3) AND EXISTS (${transportMemberSql("$2", "'driver'")})
-      ORDER BY t.state='active' DESC,t.scheduled_departure_at,t.id LIMIT 12`, [scope.institution, scope.account, [...live() ? ["live"] : [], ...practice() ? ["simulated"] : []]]), unread, orMissing("home.cases", caseWork(scope, query), [], missing, "cases")]);
+      -- A trip nobody started, two hours after it should have left, no longer stands before the next one.
+      ORDER BY t.state='active' DESC,t.scheduled_departure_at<clock_timestamp()-interval '2 hours',t.scheduled_departure_at,t.id LIMIT 12`, [scope.institution, scope.account, [...live() ? ["live"] : [], ...practice() ? ["simulated"] : []]]), unread, orMissing("home.cases", caseWork(scope, query), [], missing, "cases")]);
   const [trip, after] = rows, second = { label: "In an emergency", href: `/transport/safety?${query}` };
   const main: HomeMain = trip ? { eyebrow: trip.state === "active" ? "Your trip now" : daysAway(trip.departure, now, timezone) === 0 ? "Next trip today" : "Next trip", live: trip.state === "active", title: trip.route,
       detail: `${trip.vehicle} · ${trip.state === "active" ? "started for" : "leaves"} ${dayWord(trip.departure, now, timezone)}, ${clockTime(trip.departure)}${trip.mode === "simulated" ? " · practice trip" : ""}`,
